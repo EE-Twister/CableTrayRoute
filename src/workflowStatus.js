@@ -20,7 +20,7 @@ import {
   READINESS_VOCABULARY,
   getPageContractReadiness,
   getPageContractReadinessMessages
-} from './pageContracts.js';
+} from './pageContractReadiness.js';
 
 export { READINESS_VOCABULARY };
 

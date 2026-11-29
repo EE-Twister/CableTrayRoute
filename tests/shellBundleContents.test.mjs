@@ -1,7 +1,8 @@
 /**
  * Every page bundles the shell (site.js, navigation, workflow status). The
  * design rule checker, deliverable readiness, and pull-card code are only
- * needed by the home page and the pages that use them, so they must not reach
+ * needed by the home page and the pages that use them, and the full page
+ * contracts by the audit and the pages that list them, so they must not reach
  * the shell through any import chain (modernization plan A2).
  */
 import assert from 'node:assert/strict';
@@ -22,6 +23,7 @@ const HEAVY_MODULES = [
   'analysis/designRuleChecker.mjs',
   'analysis/deliverableWorkflow.mjs',
   'analysis/pullCards.mjs',
+  'src/pageContracts.js',
 ];
 
 async function bundledModules(entryFile) {

@@ -33,7 +33,7 @@ import {
   removeItem,
   applyRemoteSnapshot
 } from "./dataStore.mjs";
-import { getPageContract } from "./src/pageContracts.js";
+import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot } from "./projectStorage.js";
@@ -2204,9 +2204,8 @@ function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;
   const pageName=(location.pathname.split('/').pop()||'index.html').toLowerCase();
   if(['battery.html','generatorsizing.html','projectreport.html'].includes(pageName)) return;
-  const contract=getPageContract(pageName);
-  const studyOutput=(contract?.outputs||[]).find(item=>/^studyResults\.[^.]+$/.test(item.key));
-  if(studyOutput&&getStudies()?.[studyOutput.key.slice('studyResults.'.length)]) return;
+  const studyOutputKey=getPageStudyOutputKey(pageName);
+  if(studyOutputKey&&getStudies()?.[studyOutputKey]) return;
   const state=getProjectState();
   const meta=normalizeProjectMeta(getProjectMeta(),state?.name||'');
   const basis=getDesignBasis()||{};
