@@ -24,6 +24,7 @@ const HEAVY_MODULES = [
   'analysis/deliverableWorkflow.mjs',
   'analysis/pullCards.mjs',
   'src/pageContracts.js',
+  'validation/rules.js',
 ];
 
 async function bundledModules(entryFile) {

@@ -1,6 +1,10 @@
 # UI Refinement Log
 
 
+## 2026-11-29 (Settings menu report action)
+
+- The Settings menu's **Export Reports** item downloaded a placeholder `reports.csv` (one `sample` / `demo` row) and a one-line validation CSV, and it shared the `export-reports-btn` id with the One-Line page's own **Export All Reports** button. It is now **Open Report Builder**, which goes to the Report Builder (`projectreport.html`) where the real report exports live. The One-Line page's **Export All Reports** button is unchanged.
+
 ## 2026-11-24 (home page for a never-saved workspace)
 
 - **Unsaved workspace:** when records exist but no project has been saved, My Projects shows "Save this workspace as a project" with Save Project and Open Existing Project and the record count, instead of Create New / Open / Sample. Creating a project or opening the sample from there would replace the unsaved records. The section-level "Save Current Project" button is hidden while this prompt shows, so Save appears once.

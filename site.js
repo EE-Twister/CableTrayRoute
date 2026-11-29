@@ -13,7 +13,6 @@ import {
   exportProject,
   getOneLine,
   getStudies,
-  getStudyAssessments,
   getProjectInputFingerprint,
   loadProject,
   saveProject,
@@ -47,7 +46,6 @@ import {
   countOneLineComponents,
   getWorkflowPageModeContext
 } from "./src/workflowStatus.js";
-import { runValidation } from "./validation/rules.js";
 import {
   PROJECT_KEY,
   defaultProject,
@@ -530,7 +528,7 @@ function enhanceSettingsMenu(settingsMenu){
     document.getElementById('run-self-check-btn'),
     document.getElementById('refresh-library-btn'),
     document.getElementById('generate-report-btn'),
-    document.getElementById('export-reports-btn'),
+    document.getElementById('open-report-builder-btn'),
     document.getElementById('print-labels-btn')
   ];
   const statusHost=document.getElementById('settings-operation-status');
@@ -1487,28 +1485,15 @@ function initSettings(){
       });
     });
 
-    const exportReportsBtn=document.createElement('button');
-    exportReportsBtn.id='export-reports-btn';
-    exportReportsBtn.innerHTML='<img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon"><span>Export Reports</span>';
-    settingsMenu.appendChild(exportReportsBtn);
-    exportReportsBtn.addEventListener('click',async()=>{
-      await runOperationWithStatus(operationStatusHost,{
-        pendingText:'Exporting report files…',
-        successText:'Report export complete.',
-        errorText:'Report export failed',
-        operation:async()=>{
-          const { downloadCSV } = await import('./reports/reporting.mjs');
-          const headers=['sample'];
-          const rows=[{sample:'demo'}];
-          downloadCSV(headers,rows,'reports.csv');
-          const oneLine=getOneLine();
-          const components=(oneLine?.sheets||[]).flatMap(sheet=>Array.isArray(sheet.components)?sheet.components:[]);
-          const issues=runValidation(components,getStudies(),{assessments:getStudyAssessments()});
-          const vHeaders=['component','message'];
-          const vRows=issues.length?issues:[{component:'-',message:'No issues'}];
-          downloadCSV(vHeaders,vRows,'validation-report.csv');
-        }
-      });
+    // Report exports live in the Report Builder. The menu used to download a
+    // placeholder reports.csv here and shared an id with the One-Line page's
+    // own Export All Reports button.
+    const reportBuilderBtn=document.createElement('button');
+    reportBuilderBtn.id='open-report-builder-btn';
+    reportBuilderBtn.innerHTML='<img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon"><span>Open Report Builder</span>';
+    settingsMenu.appendChild(reportBuilderBtn);
+    reportBuilderBtn.addEventListener('click',()=>{
+      window.location.href='projectreport.html';
     });
 
     const printLabelsBtn=document.createElement('button');
