@@ -1,3 +1,4 @@
+// @ts-check
 import { defaultProtectiveDeviceCatalog, runShortCircuit } from './shortCircuit.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
@@ -376,6 +377,7 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
     : {};
   const overrides = { ...deviceOverride, ...componentOverride, ...inlineOverride };
   const scaled = scaleCurve(dev, overrides);
+  /** @type {Record<string, any>} */
   const settings = scaled.settings || {};
   const downstreamKA = Number.isFinite(evalKA) && evalKA > 0
     ? evalKA
@@ -454,6 +456,7 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
  * calculationStatus, clearingTime }
  * where energy is in cal/cm^2 and boundary in millimeters.
  */
+/** @param {Record<string, any>} [options] study options; `shortCircuit` holds short-circuit options */
 export async function runArcFlash(options = {}) {
   const studyDate = new Date().toISOString().split('T')[0];
   let scOptions = {};
@@ -466,9 +469,11 @@ export async function runArcFlash(options = {}) {
   }
   const oneLine = getOneLine();
   const { sheets } = oneLine;
-  const comps = (Array.isArray(sheets[0]?.components)
+  // Legacy saves hold a bare component array instead of sheets.
+  const allComponents = /** @type {any[]} */ (Array.isArray(sheets[0]?.components)
     ? sheets.flatMap(s => s.components)
-    : sheets).filter(c => c && c.type !== 'annotation' && c.type !== 'dimension');
+    : sheets);
+  const comps = allComponents.filter(c => c && c.type !== 'annotation' && c.type !== 'dimension');
   const deviceIds = comps
     .filter(component => isProtectiveComponent(component) && component.tccId)
     .map(component => component.tccId);
@@ -706,13 +711,15 @@ export async function runArcFlash(options = {}) {
  *   E(T) = E(1 s) · T  ⟹  T = E_threshold / E(1 s)
  * evaluated for the maximum (full) arcing-current scenario.
  *
- * @param {object} params
- * @param {string} params.cfg|EC        - electrode configuration (VCB, VCBB, HCB, VOA, HOA)
- * @param {number} params.V|Voc_kV      - system voltage in kV
- * @param {number} params.gap|G_mm      - conductor gap in mm
- * @param {number} params.dist|D_mm     - working distance in mm
- * @param {string} params.enclosure     - 'open' or 'box' (selects default config)
- * @param {number} [params.height_mm|width_mm|depth_mm] - enclosure dimensions (default 508 mm cube)
+ * Parameters (each has an alias):
+ *   cfg or EC       - electrode configuration (VCB, VCBB, HCB, VOA, HOA)
+ *   V or Voc_kV     - system voltage in kV
+ *   gap or G_mm     - conductor gap in mm
+ *   dist or D_mm    - working distance in mm
+ *   enclosure       - 'open' or 'box' (selects default config)
+ *   height_mm, width_mm, depth_mm - enclosure dimensions (default 508 mm cube)
+ *
+ * @param {{ cfg?: string, EC?: string, V?: number, Voc_kV?: number, gap?: number, G_mm?: number, dist?: number, D_mm?: number, enclosure?: string, height_mm?: number, width_mm?: number, depth_mm?: number } | null} params
  * @param {number} thresholdCalCm2      - incident energy limit in cal/cm²
  * @param {number[]} currentRangeKA     - bolted fault currents (kA) to sweep
  * @returns {{ current: number, time: number }[]} sorted by ascending current
