@@ -2,13 +2,16 @@
  * CableTrayRoute Service Worker
  *
  * Strategy:
- *  - Shell assets (CSS, fonts, icons) are cached on install for instant loads.
+ *  - Shell assets (CSS, fonts, icons) are cached on install for instant loads and
+ *    served stale-while-revalidate: the cached copy answers at once and the
+ *    network copy replaces it for the next load. style.css is not fingerprinted,
+ *    so a cache-first copy would otherwise outlive every deploy.
  *  - HTML navigation requests use network-first so users always get fresh pages
  *    when online, falling back to the offline page when the network is gone.
  *  - API requests bypass the cache entirely.
  */
 
-const CACHE_NAME = 'ctr-shell-v4';
+const CACHE_NAME = 'ctr-shell-v5';
 
 // Core shell assets to pre-cache on install.
 // Includes all icons referenced by navigation.js so the sidebar renders correctly offline,
@@ -70,7 +73,27 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Fetch: network-first for navigation, cache-first for shell assets, bypass for API.
+// Stale-while-revalidate: answer from the cache when possible, and refresh the
+// cached copy from the network so the next load gets the deployed version.
+function staleWhileRevalidate(event) {
+  const { request } = event;
+  const network = fetch(request).then(response => {
+    if (response && response.ok) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
+    }
+    return response;
+  });
+  return caches.match(request).then(cached => {
+    if (cached) {
+      event.waitUntil(network.catch(() => undefined));
+      return cached;
+    }
+    return network;
+  });
+}
+
+// Fetch: network-first for navigation, stale-while-revalidate for shell assets, bypass for API.
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
@@ -88,11 +111,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Shell assets: cache-first.
+  // Shell assets: stale-while-revalidate.
   if (PRECACHE_PATH_SET.has(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then(cached => cached || fetch(request))
-    );
+    event.respondWith(staleWhileRevalidate(event));
     return;
   }
 });

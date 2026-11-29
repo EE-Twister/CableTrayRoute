@@ -66,9 +66,10 @@ Done in the Phase 0 pull request:
 - **Change:** move to Rollup 4, which is faster and needed for current plugins. Alternatively, evaluate Vite (Rollup 4 underneath) for the dev server and multi-page builds. Pick one and keep the 10-step `build` script as one entry (`scripts/build.mjs`).
 - **Success:** a shorter `npm run build` and one build entry point.
 
-**A4. Service worker from the build manifest.** S, low risk.
-- **Change:** generate the precache list in `sw.js` from the asset manifest instead of a hand-kept list, and version the cache per build. This also removes the stale-bundle problem seen in the preview browser during this work.
-- **Success:** no manual `CACHE_NAME` bumps; a new deploy is picked up on the next load.
+**A4. Stop the service worker serving stale shell assets.** S, low risk. **Done.**
+- **Found:** `sw.js` only precaches shell assets (`style.css`, icons, the offline page). It served them cache-first under a hand-bumped `CACHE_NAME`, and `style.css` is not fingerprinted, so a returning user kept the old stylesheet after every deploy until someone bumped the name. JavaScript bundles are not intercepted, so the stale bundles seen in the preview browser during this work were HTTP caching, not the service worker.
+- **Change:** shell assets are served stale-while-revalidate: the cached copy answers at once, and the network copy (when it succeeds) replaces it for the next load. The cache name moved to `ctr-shell-v5` once, to clear the old copies. A test runs `sw.js` against fake caches and fetch.
+- **Not done:** generating the precache list from the asset manifest. With revalidation the list only decides what is available offline, so a hand-kept list of shell assets is enough.
 
 ### B. Runtime platform
 
@@ -170,7 +171,7 @@ Done in the Phase 0 pull request:
 | Phase | Items | Why in this order |
 | --- | --- | --- |
 | 0: quick wins (1–2 weeks) | B1 Node 22, F1 one CI workflow, F3 local reliability, F4 steadier perf checks, merge #1829, #1831 and #1832 | Removes an unsupported runtime, cuts CI time per push by about 40 minutes, and stops false local failures before larger work starts. |
-| 1: delivery (2–4 weeks) | A1 bundling decision, A2 shell trim, A4 manifest-driven service worker | The largest user-facing gain. A2 helps every page under either bundling policy, so it can start while A1 is decided. |
+| 1: delivery (2–4 weeks) | A1 bundling decision, A2 shell trim, A4 service worker revalidation | The largest user-facing gain. A2 helps every page under either bundling policy, so it can start while A1 is decided. |
 | 2: structure (ongoing, in slices) | C1 entry-file splits, C3 move logic under `src/`, E1 type checking, E2 status rule | Low-risk slices that can run between other work, each lowering a budget. |
 | 3: platform (3–6 weeks) | A3 bundler upgrade, B2 dependency refresh, C2 page shell, F2 sharding | Easier after A1 has settled the build and C1 has shrunk the entry files. |
 | 4: data (4–6 weeks) | D1 IndexedDB, D2 schema validation | The highest-risk change, saved for a codebase with typed, tested storage boundaries. |
