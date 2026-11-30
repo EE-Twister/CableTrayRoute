@@ -2053,6 +2053,7 @@ Coverage: 81 contracts for 81 navigation routes.
 - `studyResults.harmonics` (study-result): Saved harmonic distortion results and source contributions. Consumers: `designcoach.html`, `projectreport.html`.
 - `studyResults.harmonicNetwork` (study-result): Saved per-source, per-bus, per-branch, and PCC radial network screening results. Consumers: `oneline.html`, `projectreport.html`.
 - `studyResults.frequencyScan` (study-result): Saved embedded frequency-scan points and resonance warnings. Consumers: `frequencyscan.html`, `projectreport.html`.
+- `studyResults.harmonicsPhaseInputs` (study-input): Per-phase harmonic current inputs kept by the unbalanced panel and restored on reload. Consumers: `harmonics.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Harmonic chart and report exports. Consumers: `projectreport.html`.
 

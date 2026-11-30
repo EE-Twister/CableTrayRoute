@@ -682,6 +682,8 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),
       output('studyResults.frequencyScan', 'study-result', 'Saved embedded frequency-scan points and resonance warnings.', ['frequencyscan.html', 'projectreport.html']),
+      // Saved with the study results but not a result: no lifecycle assessment.
+      output('studyResults.harmonicsPhaseInputs', 'study-input', 'Per-phase harmonic current inputs kept by the unbalanced panel and restored on reload.', ['harmonics.html']),
       studyApprovalOutput,
       exportOnly('Harmonic chart and report exports.', ['projectreport.html'])
     ],

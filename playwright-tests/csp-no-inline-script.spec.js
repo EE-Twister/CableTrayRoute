@@ -1,6 +1,7 @@
-// Every page must run under a script-src without 'unsafe-inline' (plan item H1).
-// The pages are served by the real Express app; the test tightens its policy
-// on the way to the browser and fails on any Content Security Policy violation.
+// Every page must run under the production script-src, which has no
+// 'unsafe-inline' (plan item H1). The pages are served by the real Express app
+// with its real headers, and the test fails on any Content Security Policy
+// violation.
 import { test, expect } from '@playwright/test';
 import fs from 'fs/promises';
 import os from 'os';
@@ -11,10 +12,8 @@ import { createApp } from '../server.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
 
-// Inline module blocks still to be moved into their page bundles.
-const PENDING = new Set(['harmonics.html', 'library.html']);
-
-// index.html registers the service worker; navigations it serves bypass page.route().
+// Keep every navigation on the server's own response (index.html registers a
+// service worker, which would otherwise serve later pages).
 test.use({ serviceWorkers: 'block' });
 
 let dataDir;
@@ -29,7 +28,7 @@ test.beforeAll(async () => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });
   origin = `http://127.0.0.1:${server.address().port}`;
-  pages = (await fs.readdir(root)).filter(name => name.endsWith('.html') && !PENDING.has(name)).sort();
+  pages = (await fs.readdir(root)).filter(name => name.endsWith('.html')).sort();
 });
 
 test.afterAll(async () => {
@@ -37,25 +36,8 @@ test.afterAll(async () => {
   if (dataDir) await fs.rm(dataDir, { recursive: true, force: true });
 });
 
-function strictPolicy(policy) {
-  return policy
-    .split(';')
-    .map(part => part.trim())
-    .map(part => (part.startsWith('script-src') ? part.replace(/\s'unsafe-inline'/g, '') : part))
-    .join('; ');
-}
-
-test('pages run without inline script under a strict script-src', async ({ page }) => {
+test('every page runs without inline script under the server CSP', async ({ page }) => {
   test.setTimeout(300_000);
-  await page.route('**/*', async route => {
-    const request = route.request();
-    if (request.resourceType() !== 'document') return route.continue();
-    const response = await route.fetch();
-    const headers = { ...response.headers() };
-    const policy = headers['content-security-policy'];
-    if (policy) headers['content-security-policy'] = strictPolicy(policy);
-    return route.fulfill({ response, headers });
-  });
   await page.addInitScript(() => {
     window.__cspViolations = [];
     document.addEventListener('securitypolicyviolation', event => {
@@ -64,19 +46,16 @@ test('pages run without inline script under a strict script-src', async ({ page 
   });
 
   const violations = [];
-  let checkedPolicy = false;
   for (const name of pages) {
     const response = await page.goto(`${origin}/${name}`, { waitUntil: 'load' });
     const policy = response?.headers()['content-security-policy'] || '';
-    if (policy) {
-      expect(policy).not.toContain("script-src 'self' 'unsafe-inline'");
-      checkedPolicy = true;
-    }
+    const scriptSrc = policy.split(';').map(part => part.trim()).find(part => part.startsWith('script-src'));
+    expect(scriptSrc, `${name} script-src`).toBe("script-src 'self'");
     // Let DOMContentLoaded/load handlers and deferred work run.
     await page.waitForTimeout(150);
     const found = await page.evaluate(() => window.__cspViolations || []);
     found.forEach(entry => violations.push(`${name}: ${entry}`));
   }
-  expect(checkedPolicy).toBe(true);
+  expect(pages.length).toBeGreaterThan(90);
   expect(violations).toEqual([]);
 });

@@ -176,10 +176,11 @@ Done in the Phase 0 pull request:
 **H1. Content Security Policy without inline script.** M.
 - **Change:** `server.mjs` sends a CSP, but pages still carry inline `<script>` blocks (for example `index.html` line 567). Move them to modules so the CSP can drop `'unsafe-inline'` for scripts. Verify the current policy before changing it.
 - **Found (2026-11-30):** only the self-hosted Express server sends a CSP. The Cloudflare Pages site sends none, so this work hardens self-hosted installs and is the prerequisite for any production policy. A production policy would need `connect-src` for Supabase and is a separate decision.
-- **Status:** in progress.
+- **Status:** done for the self-hosted server. `server.mjs` now sends `script-src 'self'` (styles keep `'unsafe-inline'`).
   - Done: 18 pages' inline scripts and 6 inline handlers moved to files (`src/page-scripts/`) or to the page's own bundle; the CDN fallback checks read their list from the `cdnFallback.js` tag; the offline page's script is precached by `sw.js`; generated Field View and arc-flash label markup no longer uses `onclick`. TCC now loads PDF.js on demand.
   - Guards: `tests/noInlineScripts.test.mjs` rejects inline script and `on*=` attributes in pages and generated markup; `playwright-tests/csp-no-inline-script.spec.js` loads every page through the Express app with `'unsafe-inline'` removed from `script-src` and fails on any violation.
-  - Left: the inline module blocks in `harmonics.html` and `library.html` (1,457 lines) move into their bundles, then `server.mjs` drops `'unsafe-inline'` from `script-src`.
+  - Then: the Harmonics unbalanced panel and the Library Manager page code (1,456 lines) moved from inline modules into `src/harmonics/unbalancedPanel.js` and `src/library/libraryPage.js`, bundled by their entries. Library's three top-level awaits became one non-awaited start-up call.
+  - Left: a production policy for Cloudflare Pages (a `_headers` file), which needs `connect-src` for Supabase; and moving inline `style` attributes to classes before styles can drop `'unsafe-inline'`.
   - Found on the way: One-Line's "print arc-flash labels" opened its window with `noopener`, which makes `window.open()` return `null`, so the label sheet was never written and the tab stayed blank. Fixed.
 
 **H2. Error reporting.** S.

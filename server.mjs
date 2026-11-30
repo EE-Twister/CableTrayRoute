@@ -1114,17 +1114,18 @@ export async function createApp(options = {}) {
     res.setHeader('X-Frame-Options', 'DENY');
     // Limit referrer information sent to third parties.
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // Content Security Policy. 'unsafe-inline' is retained for scripts and
-    // styles because the existing codebase relies on inline handlers; this
-    // still blocks external script injection, javascript: URIs, data: scripts,
-    // and loading resources from untrusted origins.
+    // Content Security Policy. Scripts run only from same-origin files: pages
+    // carry no inline <script> or on*= handlers (tests/noInlineScripts.test.mjs
+    // and playwright-tests/csp-no-inline-script.spec.js enforce this), so an
+    // injected inline script or handler does not execute. 'unsafe-inline' is
+    // still allowed for styles, which the pages set inline.
     // Keep script execution restricted to same-origin code so third-party CDN
     // supply-chain changes cannot run in the application origin.
     res.setHeader(
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
+        "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "img-src 'self' data: blob:",
         "connect-src 'self'",
