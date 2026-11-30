@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 12494,
+  'oneline.js': 11816,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'ductbankroute.js': 5185,
@@ -44,6 +44,8 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/one-line/voltageModel.mjs',
     './src/one-line/scheduleDataModel.mjs',
     './src/one-line/viewSettingsModel.mjs',
+    './src/one-line/cableChooserModel.mjs',
+    './src/one-line/cableChooserView.mjs',
     './src/protectiveDevices/catalogLoader.mjs'
   ],
   'analysis/tcc.js': [
