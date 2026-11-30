@@ -159,6 +159,13 @@ Done in the Phase 0 pull request:
 **G1. Measure, then fix the slowest pages.** M.
 - **Change:** after A2 (and A1, if adopted), profile `designsynthesis` (1.8 MB bundle), `tcc` (1.0 MB) and `oneline`, and record startup and longest-task figures in the performance contracts.
 - **Success:** every page starts within its budget with headroom, and no task over 200 ms on load.
+- **Status:** first pass done; the figures are in `docs/performance-contracts.md`.
+  - **One-Line is now bundled.** It had loaded about 167 modules unbundled, taking 4.9 s to DOMContentLoaded at 100 ms latency; that is now 1.1 s.
+  - **TCC sorts faster.** Its library sort used per-call collation and took about 400 ms at 4x CPU; it now takes 16 ms.
+  - **New contracts:** One-Line and Design Synthesis have startup contracts.
+  - **Top-level awaits removed:** the label template, conductor table and ampacity loader no longer await at module top level. In a bundle, those awaits could push the page shell's `DOMContentLoaded` listeners past the event. The build now rejects any page bundle with a top-level await.
+  - **Without throttling,** no load task on these pages exceeds 130 ms.
+  - **Still open:** at 4x CPU, TCC and Design Synthesis still have 250–350 ms tasks, mostly script parsing. Meeting the 200 ms target there needs lazy-loading parts of those pages.
 
 **G2. Move more work off the main thread.** M.
 - **Change:** `src/workers/` already has clients for cathodic protection, heat trace, ground grid and the one-line. Move routing recalculation (1.3–1.6 s on CI with a 255–335 ms longest task) and the long-running studies onto the same worker client pattern.

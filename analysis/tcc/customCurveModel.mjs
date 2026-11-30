@@ -1,5 +1,6 @@
 import { sanitizeCurve } from '../tccUtils.js';
 import { CUSTOM_CURVE_SETTING_CONFIG } from './viewModel.mjs';
+import { compareTextBase } from '../../utils/textCompare.mjs';
 
 export const CUSTOM_CURVE_VENDOR_FALLBACK = 'Custom Curves';
 export const CUSTOM_CURVE_CATEGORY = 'custom curve';
@@ -237,7 +238,7 @@ export function sortCustomCurveList(list = []) {
   return list.slice().sort((a, b) => {
     const sequenceDelta = (Number(a?.sequence) || 0) - (Number(b?.sequence) || 0);
     if (sequenceDelta) return sequenceDelta;
-    return String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base' });
+    return compareTextBase(a?.name || '', b?.name || '');
   });
 }
 

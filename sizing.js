@@ -4,15 +4,12 @@ import nec from './codes/necTables.js';
 import iec from './codes/iecTables.js';
 import { normalizeCablePhases } from './utils/cablePhases.js';
 import { createCalculationResult } from './analysis/resultContract.mjs';
+import conductorPropertiesTable from './data/conductor_properties.js';
 
-let conductorProps = {};
-try {
-  const url = new URL('./data/conductor_properties.json', import.meta.url);
-  conductorProps = await fetch(url).then(r => r.json());
-} catch (err) {
-  console.warn('Failed to load conductor properties', err);
-  conductorProps = {};
-}
+// Imported statically, not fetched at top level: a top-level await here held
+// back every module after it in a bundle until DOMContentLoaded had passed,
+// and under Node the fetch of a file: URL failed, leaving the table empty.
+const conductorProps = conductorPropertiesTable;
 
 const { sizeToArea } = ampacity;
 const codeLibs = { NEC: nec, IEC: iec };

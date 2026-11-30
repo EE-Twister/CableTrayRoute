@@ -4,7 +4,7 @@
 
 Engineering study pages and Library Manager depend on the shared shell, project persistence, workflow status, calculation or validation models, and page-specific UI. Loading those files as a browser-visible source-module graph creates many small requests, repeated module discovery, and duplicate initialization paths. It also makes startup performance depend on the number of internal files rather than on an intentional delivery contract.
 
-Short Circuit, IEC 60909, Arc Flash, TCC, Harmonics, Load Flow, Motor Start, Contingency, Transient Stability, and Library Manager therefore use production entry bundles. Source remains decomposed for maintainability; Rollup collapses each route's application dependencies into one minified entry for delivery.
+Short Circuit, IEC 60909, Arc Flash, TCC, Harmonics, Load Flow, Motor Start, Contingency, Transient Stability, Library Manager, and One-Line therefore use production entry bundles. Source remains decomposed for maintainability; Rollup collapses each route's application dependencies into one minified entry for delivery.
 
 ## Route entries
 
@@ -20,8 +20,9 @@ Short Circuit, IEC 60909, Arc Flash, TCC, Harmonics, Load Flow, Motor Start, Con
 | Contingency | `src/contingency.js` | `dist/contingency.js` | None |
 | Transient Stability | `src/transientstability.js` | `dist/transientstability.js` | Plotly and `dist/vendor/fast-json-patch.mjs` |
 | Library Manager | `src/library.js` | `dist/library.js` | `dist/vendor/xlsx.full.min.js` |
+| One-Line | `src/onelinePage.js` | `dist/oneline.js` | Handlebars and `dist/vendor/fast-json-patch.mjs` |
 
-Each source entry owns the complete route startup graph: shared site behavior, project controls, workflow status, study logic, and route-specific panels. HTML must reference the production entry and must not also load `dataStore.mjs`, `projectManager.js`, or page calculation modules directly. That rule avoids downloading and initializing multiple copies of the same stateful modules.
+Each source entry owns the complete route startup graph: shared site behavior, project controls, workflow status, study logic, and route-specific panels. HTML must reference the production entry and must not also load `dataStore.mjs`, `projectManager.js`, or page calculation modules directly. That rule avoids downloading and initializing multiple copies of the same stateful modules. One-Line's entry imports `dataStore.mjs`, `oneline.js`, `src/scenarios.js` and `src/projectManagerEntry.js` in the order the page used to load them, so scenario switches and project loads still reach the diagram through one store. No page bundle may await at module top level, because code after the await could run after `DOMContentLoaded` and miss the shared shell's listeners; `scripts/checkTopLevelAwait.mjs` enforces this during the build.
 
 D3 remains separate on TCC, Harmonics, and Motor Start; PDF.js remains separate on TCC; and Plotly remains separate on Transient Stability because they are stable vendor assets with independent cache lifetimes. `fast-json-patch` remains shared because project persistence resolves it through the generated vendor asset. The 952 KB XLSX runtime remains separate on Library Manager so its independent cache lifetime does not inflate the application entry or force a vendor re-download when Library code changes. These requests are intentional and are included in the route budgets rather than hidden from measurement.
 

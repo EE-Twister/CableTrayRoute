@@ -7,6 +7,7 @@ import {
   formatSettingLabel,
   formatSettingValue
 } from './settingModel.mjs';
+import { compareTextBase } from '../../utils/textCompare.mjs';
 
 const OVERLAY_GROUP_LABELS = {
   inrush: 'Transformer Inrush',
@@ -128,18 +129,18 @@ export function buildTypeGroups(entries = []) {
           ...manufacturer,
           entries: manufacturer.entries
             .slice()
-            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+            .sort((a, b) => compareTextBase(a.name, b.name))
         }))
         .sort((a, b) => (
           a.priority !== b.priority
             ? a.priority - b.priority
-            : a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+            : compareTextBase(a.name, b.name)
         ))
     }))
     .sort((a, b) => (
       a.priority !== b.priority
         ? a.priority - b.priority
-        : a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
+        : compareTextBase(a.label, b.label)
     ));
 }
 
