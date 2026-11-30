@@ -65,6 +65,7 @@ Done in the Phase 0 pull request:
 **A3. Upgrade the bundler.** M, medium risk. Do this after A1.
 - **Change:** move to Rollup 4, which is faster and needed for current plugins. Alternatively, evaluate Vite (Rollup 4 underneath) for the dev server and multi-page builds. Pick one and keep the 10-step `build` script as one entry (`scripts/build.mjs`).
 - **Success:** a shorter `npm run build` and one build entry point.
+- **Status:** Rollup 4 is in. The existing config and plugins needed no changes. Locally the 93 page builds dropped from 301 s to 180 s. Rollup 4's tree-shaking makes 87 of the 189 output files slightly smaller (the largest drops are 3.7 KB in `trustcenter.js` and 3.3 KB in `optimalRoute.js`) and leaves the rest byte-identical. Vite was not adopted, and the single `scripts/build.mjs` entry is still to do.
 
 **A4. Stop the service worker serving stale shell assets.** S, low risk. **Done.**
 - **Found:** `sw.js` only precaches shell assets (`style.css`, icons, the offline page). It served them cache-first under a hand-bumped `CACHE_NAME`, and `style.css` is not fingerprinted, so a returning user kept the old stylesheet after every deploy until someone bumped the name. JavaScript bundles are not intercepted, so the stale bundles seen in the preview browser during this work were HTTP caching, not the service worker.
@@ -112,6 +113,10 @@ Done in the Phase 0 pull request:
 
 **D2. Validate project files against a schema on import.** M, low risk.
 - **Change:** `ajv` is already a dependency. Validate `.ctr.json` imports against a versioned schema and report field-level errors instead of failing partway through `migrateProject`.
+- **Status:** already in place when checked on 2026-11-30.
+  - `importProject` validates the file and every scenario snapshot (`validateAndNormalizeCanonicalProject`) before writing anything, and writes inside a transaction.
+  - It reports field-level errors such as "/cables must be an array", and `tests/projectSchema.test.mjs` checks them against `schemas/project.schema.json`.
+  - The schema checks the top-level shape only (records are `{ type: object }`). Validating record fields is possible, but it risks rejecting older files that load today.
 
 ### E. Correctness contracts
 
@@ -122,6 +127,7 @@ Done in the Phase 0 pull request:
 **E2. One study-result status rule everywhere.** S–M, low risk.
 - **Problem:** `isStudyResultCurrent` (#1826) covers the three study pages, but 18 files still compare `freshness` and `eligible` inline.
 - **Change:** replace the inline checks that mean "current and eligible" with the helper, and leave the ones that mean something else with a comment.
+- **Finding (2026-11-30):** no bug to fix. Both producers of an assessment (`assessStudyResult` in `analysis/studyLifecycle.mjs` and the result context in `analysis/studyResultContext.mjs`) set `eligible` only when `freshness === 'current'`. So `eligible === true` already means current, and the remaining inline checks agree with the helper. Switch them to `isStudyResultCurrent` when the files are next edited; a dedicated pass would change no report.
 
 ### F. Testing and CI
 
