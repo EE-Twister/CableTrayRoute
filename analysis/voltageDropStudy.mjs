@@ -74,6 +74,12 @@ export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 
     : (kw * 1000) / (Math.sqrt(3) * voltage * pf);
 }
 
+/**
+ * @param {Object[]} [cables]
+ * @param {Object[]} [loads]
+ * @param {any} [loadFlowResult] saved Load Flow result; its shape varies by project revision
+ * @param {Object<string, any>} [source]
+ */
 export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult = null, source = {}) {
   const expectedFingerprint = source?.sourceFingerprint || fingerprintStudySource({ cables, loads, loadFlow: source?.loadFlow || undefined });
   const savedFingerprint = loadFlowResult?.runMetadata?.sourceFingerprint || loadFlowResult?.sourceFingerprint;
@@ -205,11 +211,12 @@ export function evaluateCable(cable, lengthFt) {
   };
   const calculatedResult = calculateVoltageDropResult(normalizedCable, len, phase);
   const calculated = calculatedResult.value;
-  const dropPct = Number.isFinite(calculated) ? calculated : 0;
+  const calculatedFinite = typeof calculated === 'number' && Number.isFinite(calculated);
+  const dropPct = calculatedFinite ? calculated : 0;
   const circuitType = classifyCircuit(cable);
   const limit = NEC_LIMITS[circuitType];
   const evaluated = len > 0 && currentA > 0 && voltageV > 0 && Boolean(conductorSize)
-    && Number.isFinite(calculated) && calculated >= 0;
+    && calculatedFinite && calculated >= 0;
   const tag = cable?.cable_tag || cable?.tag || cable?.id || '';
   const from = cable?.from_location || cable?.origin || cable?.from_tag || cable?.from || '';
   const to = cable?.to_location || cable?.destination || cable?.to_tag || cable?.to || '';

@@ -81,7 +81,7 @@ function withoutEndOfCurveMarker(curve) {
   const points = normalizeTimeCurrentCurve(curve);
   if (points.length < 2) return points;
   // normalizeTimeCurrentCurve sorts equal currents by descending time.
-  const lastCurrent = points.at(-1).current;
+  const lastCurrent = points[points.length - 1].current;
   return points.slice(0, points.findIndex(point => point.current === lastCurrent) + 1);
 }
 
@@ -223,7 +223,8 @@ export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents
     }
     const upTime = upstreamEvaluation.time;
     const downTime = downstreamEvaluation.time;
-    if (!Number.isFinite(upTime) || !Number.isFinite(downTime)) {
+    if (typeof upTime !== 'number' || typeof downTime !== 'number'
+      || !Number.isFinite(upTime) || !Number.isFinite(downTime)) {
       unevaluated.push({
         current: I,
         upstreamStatus: upstreamEvaluation.status,
@@ -352,6 +353,7 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
   const maxTestCurrent = Math.max(faultCurrentA, minTestCurrent * 10);
   const testCurrents = generateFaultCurrents(minTestCurrent, maxTestCurrent, sampleCount);
 
+  /** @type {Array<{id: string, found: boolean, timeDial: any, scaledResult: any, violations: any[], unevaluated?: any[]}>} */
   const results = [
     { id: entry0.id, found: true, timeDial: timeDial0, scaledResult: scaled0, violations: [] }
   ];

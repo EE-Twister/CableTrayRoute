@@ -188,10 +188,10 @@ export function transformerCorrectionKT(xTPu, cMax = 1.10) {
  * positive-, negative- and zero-sequence generator impedance alike.
  *
  * @param {object} params
- * @param {number} params.unKV    - Nominal system voltage U_n at the generator terminals (kV)
- * @param {number} params.urgKV   - Generator rated voltage U_rG (kV)
- * @param {number} params.xdppPu  - Subtransient reactance x"_d, per unit on the generator rating
- * @param {number} params.ratedPF - Generator rated power factor cos φ_rG (0 < pf ≤ 1)
+ * @param {number|null} params.unKV    - Nominal system voltage U_n at the generator terminals (kV)
+ * @param {number|null} params.urgKV   - Generator rated voltage U_rG (kV)
+ * @param {number|null} params.xdppPu  - Subtransient reactance x"_d, per unit on the generator rating
+ * @param {number|null} params.ratedPF - Generator rated power factor cos φ_rG (0 < pf ≤ 1)
  * @param {number} params.cMax    - c_max voltage factor for the generator voltage level
  * @returns {number|null} K_G, or null when the required generator data is absent
  */
@@ -465,6 +465,10 @@ export function computeDoubleLineGroundCurrents({ phaseVoltage, z1, z2, z0 } = {
  * @param {number}              params.faultDurationS - Fault duration Tk (s), for Ith
  * @param {number}              params.freqHz        - System frequency (Hz)
  * @param {number|null}         params.xrOverride    - Override X/R (from comp.xr_ratio)
+ * @param {number|null}         [params.generatorContributionKA] - Synchronous-machine share of I"k (kA), for the Ib decay
+ * @param {number|null}         [params.generatorRatedCurrentKA] - Summed generator rated current I_rG (kA)
+ * @param {number}              [params.minTimeDelayS] - Minimum time delay t_min (s)
+ * @param {object}              [params.provenance]   - Source notes carried into the result
  * @returns {object} IEC 60909 result fields
  */
 export function computeIEC60909Bus(params) {

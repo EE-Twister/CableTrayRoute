@@ -1,5 +1,8 @@
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 
+/**
+ * @param {{value?: any, units?: string, validity?: string, inputSources?: Object<string, any>, assumptions?: Object<string, any>, modelLimits?: Object<string, any>, warnings?: string[], inputs?: Object<string, any>}} [input]
+ */
 export function createCalculationResult({ value = null, units = '', validity = 'unevaluated', inputSources = {}, assumptions = {}, modelLimits = {}, warnings = [], inputs = {} } = {}) {
   // Do not let JavaScript's Number(null), Number(''), or boolean coercions
   // turn a missing result into an evaluated zero/one.

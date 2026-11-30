@@ -305,8 +305,12 @@ export function tableAmpacity(size, material = 'copper', tempRating = 75) {
   return ampacity ?? null;
 }
 
+/**
+ * @param {{requiredOcpd?: number|null, equipmentRatedAmps?: number|string|null}} [options]
+ * @returns {60|75}
+ */
 export function inferTerminalTempRating({ requiredOcpd = null, equipmentRatedAmps = null } = {}) {
-  const equipmentRating = Number.parseFloat(equipmentRatedAmps);
+  const equipmentRating = Number.parseFloat(String(equipmentRatedAmps));
   if (!Number.isFinite(equipmentRating) || equipmentRating <= 0) return 60;
   if (equipmentRating <= 100) return 60;
   return 75;
@@ -895,6 +899,10 @@ export function sizeTransformer(params) {
   requirePositive(secondaryVoltage, 'Secondary voltage');
 
   const xfmrKva = nextStandardXfmrKva(loadKva, phase);
+  if (xfmrKva === null) {
+    const series = STANDARD_XFMR_KVA[phase] || STANDARD_XFMR_KVA['3ph'];
+    throw new Error(`Load of ${loadKva} kVA exceeds the largest standard ${phase === '1ph' ? 'single-phase' : 'three-phase'} transformer (${series[series.length - 1]} kVA); size it from manufacturer data`);
+  }
   const sqrtPhase = phase === '3ph' ? Math.sqrt(3) : 1;
 
   const primaryRatedAmps = (xfmrKva * 1000) / (sqrtPhase * primaryVoltage);

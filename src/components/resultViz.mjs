@@ -163,7 +163,7 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null } 
       noBadge: true,
       note: aic ? `No rating entered. Equipment needs ≥ ${aic} kA interrupting rating` : 'Exceeds standard ratings',
     };
-  }).filter(Boolean);
+  }).filter(row => row !== null);
 }
 
 /**
@@ -184,7 +184,8 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
     const energy = finite(result?.incidentEnergy);
     if (energy === null) return null;
     const category = ppeCategoryForEnergy(energy);
-    const boundaryNote = finite(result.boundary) !== null ? `Arc-flash boundary ${Math.round(result.boundary)} mm` : '';
+    const boundaryMm = finite(result.boundary);
+    const boundaryNote = boundaryMm !== null ? `Arc-flash boundary ${Math.round(boundaryMm)} mm` : '';
     const state = typeof readiness === 'function' ? readiness(id, result) : null;
     if (state && state.ready === false) {
       return {
@@ -208,7 +209,7 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
       valueLabel: `${energy.toFixed(2)} cal/cm² · ${category.label}`,
       note: boundaryNote,
     };
-  }).filter(Boolean);
+  }).filter(row => row !== null);
 }
 
 /** Voltage-drop results -> bar rows, each with its own limit tick. */

@@ -123,6 +123,7 @@ Done in the Phase 0 pull request:
 **E1. Type checking, continued.** M, low risk.
 - **Change:** opt in `designRuleChecker.mjs` (give finding severity a literal union), `autoSize.mjs` and `arcFlash.mjs`, then the study producers (`analysis/shortCircuit.mjs`, `analysis/loadFlow.js`). Turn on `strictNullChecks` for the opted-in set once it is clean.
 - **Success:** every module that produces or consumes a saved study result is type-checked.
+- **Status:** done. The design rule checker, `autoSize.mjs` and `arcFlash.mjs` were opted in with #1838; the short-circuit and load-flow engines now are too, and `strictNullChecks` is on for the whole checked set. It found one real bug: transformer sizing above the largest standard kVA returned a 0 A result with #14 AWG conductors, and now reports the load as out of range. See `docs/type-checking.md`.
 
 **E2. One study-result status rule everywhere.** S–M, low risk.
 - **Problem:** `isStudyResultCurrent` (#1826) covers the three study pages, but 18 files still compare `freshness` and `eligible` inline.
