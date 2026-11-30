@@ -116,7 +116,8 @@ export function renderPageContractsMarkdown() {
 async function main() {
   const markdown = renderPageContractsMarkdown();
   if (process.argv.includes('--check')) {
-    const current = await fs.readFile(outputPath, 'utf8').catch(() => '');
+    // Compare content, not line endings: Windows checkouts write CRLF.
+    const current = (await fs.readFile(outputPath, 'utf8').catch(() => '')).replace(/\r\n/g, '\n');
     if (current !== markdown) {
       throw new Error('docs/page-contracts.md is out of date. Run node scripts/generatePageContractsDocs.mjs.');
     }

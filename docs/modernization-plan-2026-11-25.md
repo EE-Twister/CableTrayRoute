@@ -106,6 +106,10 @@ Done in the Phase 0 pull request:
 - **Problem:** 92 pages repeat the header and navigation, so every navigation change touches 92 files and the copies drift.
 - **Change:** generate the shared shell at build time from one template (the build already rewrites HTML), and keep each page's main content as its own file.
 - **Success:** one navigation source, and pages that differ only in their content.
+- **Status (2026-11-30):** done; see `docs/page-shell.md`.
+  - **Found:** the 94 app pages carried 33 variants of the nav bar and settings menu. Some had icon buttons and some text, some lacked `class="btn"`, unit labels differed, and 10 pages hard-coded navigation links that `navigation.js` removes at runtime anyway.
+  - **Now:** `src/pageShell/pageShellTemplate.mjs` is the one source. `scripts/generatePageShell.mjs` writes it between `<!-- page-shell -->` markers, with per-page options for the controls a page omits (no Units select, fewer project buttons, no settings menu) and slots for page-specific controls (One-Line, Optimal Route, Ductbank Route, home).
+  - **Guard:** `npm run lint` fails if any page drifts. Every page keeps exactly the same element IDs, label targets and ARIA references as before. The settings menu now looks the same on every page.
 
 **C3. Move root-level UI logic under `src/`.** M, low risk.
 - **Change:** `AGENTS.md` already asks for root entry points to delegate into `src/`. Move each page's code to `src/pages/<page>.js` behind a two-line root entry while doing C1.
