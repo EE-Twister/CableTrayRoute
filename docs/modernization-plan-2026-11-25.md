@@ -172,7 +172,7 @@ Done in the Phase 0 pull request:
   - **New contracts:** One-Line and Design Synthesis have startup contracts.
   - **Top-level awaits removed:** the label template, conductor table and ampacity loader no longer await at module top level. In a bundle, those awaits could push the page shell's `DOMContentLoaded` listeners past the event. The build now rejects any page bundle with a top-level await.
   - **Without throttling,** no load task on these pages exceeds 130 ms.
-  - **Still open:** at 4x CPU, TCC and Design Synthesis still have 250–350 ms tasks, mostly script parsing. Meeting the 200 ms target there needs lazy-loading parts of those pages.
+  - **Remaining long tasks are not script (2026-11-30):** a timeline trace shows the 250–350 ms tasks at 4x CPU are mostly the browser's first layout and paint, which every page pays (the 404 page has a 321 ms first layout). Design Synthesis runs about 160 ms of its own code during load. Lazy-loading its engine would cut its bundle by 28% but would not meet the 200 ms target, so it is not done; see `docs/performance-contracts.md`. TCC already loads PDF.js on demand.
 
 **G2. Move more work off the main thread.** M.
 - **Change:** `src/workers/` already has clients for cathodic protection, heat trace, ground grid and the one-line. Move routing recalculation (1.3–1.6 s on CI with a 255–335 ms longest task) and the long-running studies onto the same worker client pattern.
