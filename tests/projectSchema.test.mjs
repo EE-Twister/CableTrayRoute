@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv from 'ajv';
+import { createSchemaValidator } from '../utils/jsonSchemaValidator.mjs';
 import {
   PROJECT_SCHEMA_VERSION,
   defaultProject,
@@ -16,7 +16,7 @@ import {
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const schema = JSON.parse(fs.readFileSync(path.join(dirname, '..', 'schemas', 'project.schema.json'), 'utf8'));
-const validateJsonSchema = new Ajv({ allErrors: true }).compile(schema);
+const validateJsonSchema = createSchemaValidator().compile(schema);
 
 const legacyStoredProject = {
   name: 'Legacy storage project',

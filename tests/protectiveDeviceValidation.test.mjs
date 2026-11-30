@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv from 'ajv';
+import { createSchemaValidator } from '../utils/jsonSchemaValidator.mjs';
 
 import {
   getProtectiveDeviceProductionMissing,
@@ -129,7 +129,7 @@ const researchBatch = {
 };
 const researchResult = validateProtectiveDeviceCollection(researchBatch, { mode: 'research' });
 assert.deepEqual(researchResult.errors, []);
-const ajv = new Ajv({ allErrors: true, schemaId: 'auto' });
+const ajv = createSchemaValidator();
 assert.equal(ajv.validate(schema, researchBatch), true, JSON.stringify(ajv.errors));
 
 const promotedByAgent = structuredClone(researchBatch);
