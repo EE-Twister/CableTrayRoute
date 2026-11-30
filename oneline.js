@@ -152,6 +152,13 @@ import {
 } from './src/one-line/shapeDefaults.mjs';
 import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
+import { issuesForComponent, validationToastMessage } from './src/one-line/validationIssueModel.mjs';
+import {
+  applyValidationIssueMarkers as drawValidationIssueMarkers,
+  renderRightRailValidation as drawRightRailValidation,
+  renderValidationFixList,
+  resetValidationIssueMarkers as clearValidationIssueMarkers
+} from './src/one-line/validationIssueView.mjs';
 import {
   createStudyInputFieldSpecs,
   resolveStudyInputFieldSpecs as resolveStudyInputFieldSpecsForModel
@@ -3371,16 +3378,9 @@ function setComponentOperatingStatus(comp, status) {
 }
 
 function validationIssuesForComponent(comp) {
-  if (!comp) return [];
-  return validationIssues.filter(issue => {
-    if (!issue) return false;
-    if (issue.component === comp || issue.component?.id === comp.id) return true;
-    if (issue.target === comp || issue.target?.id === comp.id) return true;
-    if (issue.source === comp || issue.source?.id === comp.id) return true;
-    if (issue.targetId === comp.id || issue.sourceId === comp.id || issue.componentId === comp.id) return true;
-    return false;
-  });
+  return issuesForComponent(validationIssues, comp);
 }
+
 
 function componentHasAnyConnection(comp) {
   if (!comp) return false;
@@ -5001,14 +5001,6 @@ function renderRightRailProperties() {
   appendHandoffLinks(root, selectedComp);
 }
 
-function validationQuickFixLabel(issue) {
-  if (!issue || !issue.code) return '';
-  if (issue.code === 'voltage-mismatch') return 'Assign upstream voltage';
-  if (issue.code === 'provisional-cable') return 'Create cable row';
-  if (issue.code === 'missing-schedule-link') return 'Link schedule row';
-  if (issue.code === 'unconnected') return 'Mark assumption';
-  return '';
-}
 
 function assignVoltageFromNeighbor(componentId) {
   const comp = components.find(item => item.id === componentId);
@@ -5066,61 +5058,13 @@ function applyValidationQuickFix(issue) {
 }
 
 function renderRightRailValidation() {
-  const root = document.getElementById('right-rail-validation');
-  if (!root) return;
-  root.innerHTML = '';
-  const header = document.createElement('div');
-  header.className = 'right-rail-validation-header';
-  const count = document.createElement('strong');
-  count.textContent = validationIssues.length
-    ? `${validationIssues.length} issue${validationIssues.length === 1 ? '' : 's'}`
-    : 'No validation issues';
-  const validateBtn = document.createElement('button');
-  validateBtn.type = 'button';
-  validateBtn.className = 'btn';
-  validateBtn.textContent = 'Validate';
-  validateBtn.addEventListener('click', () => validateDiagram({ revealPanel: false }));
-  header.append(count, validateBtn);
-  root.appendChild(header);
-  if (!validationIssues.length) {
-    const empty = document.createElement('p');
-    empty.className = 'right-rail-empty';
-    empty.textContent = 'Run Validate after drawing or editing to refresh code and connectivity checks.';
-    root.appendChild(empty);
-    return;
-  }
-  const list = document.createElement('ul');
-  list.className = 'right-rail-list';
-  validationIssues.slice(0, 12).forEach(issue => {
-    const li = document.createElement('li');
-    li.className = 'right-rail-validation-item';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = issue.message;
-    button.addEventListener('click', () => focusComponent(issue.component));
-    li.appendChild(button);
-    const quickFix = validationQuickFixLabel(issue);
-    if (quickFix) {
-      const fixBtn = document.createElement('button');
-      fixBtn.type = 'button';
-      fixBtn.className = 'right-rail-fix-btn';
-      fixBtn.textContent = quickFix;
-      fixBtn.addEventListener('click', event => {
-        event.stopPropagation();
-        applyValidationQuickFix(issue);
-      });
-      li.appendChild(fixBtn);
-    }
-    list.appendChild(li);
+  drawRightRailValidation(document.getElementById('right-rail-validation'), validationIssues, {
+    onValidate: () => validateDiagram({ revealPanel: false }),
+    onShow: focusComponent,
+    onQuickFix: applyValidationQuickFix
   });
-  root.appendChild(list);
-  if (validationIssues.length > 12) {
-    const more = document.createElement('p');
-    more.className = 'right-rail-muted';
-    more.textContent = `${validationIssues.length - 12} more issue(s). Use Validate for the full Fix-it list.`;
-    root.appendChild(more);
-  }
 }
+
 
 function renderRightRail() {
   renderRightRailProperties();
@@ -10989,73 +10933,19 @@ function resolveConnectionVoltageVolts(component, connection, role) {
   return resolveComponentVoltageVolts(component);
 }
 
-function resetValidationIssueMarkers(svg) {
-  if (!svg) return;
-  const componentsById = new Map();
-  components.forEach(c => {
-    if (!componentsById.has(c.id)) componentsById.set(c.id, c);
-  });
-  svg.querySelectorAll('g.component').forEach(g => {
-    g.classList.remove('invalid');
-    g.querySelectorAll('.issue-badge').forEach(b => b.remove());
-    const comp = componentsById.get(g.dataset.id);
-    if (!comp) return;
-    const tip = [];
-    if (comp.label) tip.push(`Label: ${comp.label}`);
-    const tooltipVoltage = resolveComponentVoltageVolts(comp);
-    if (Number.isFinite(tooltipVoltage) && tooltipVoltage > 0) {
-      tip.push(`Voltage: ${formatVoltage(tooltipVoltage)}`);
-    } else if (comp.voltage) {
-      tip.push(`Voltage: ${comp.voltage}`);
-    }
-    if (comp.rating) tip.push(`Rating: ${comp.rating}`);
-    g.setAttribute('data-tooltip', tip.join('\n'));
-  });
+function validationMarkerDeps() {
+  return { resolveComponentVoltageVolts, formatVoltage, componentBounds };
 }
+
+function resetValidationIssueMarkers(svg) {
+  clearValidationIssueMarkers(svg, components, validationMarkerDeps());
+}
+
 
 function applyValidationIssueMarkers(svg) {
-  if (!svg) return;
-  resetValidationIssueMarkers(svg);
-  if (!validationIssues.length) return;
-
-  const byComp = {};
-  validationIssues.forEach(issue => {
-    if (!byComp[issue.component]) byComp[issue.component] = [];
-    byComp[issue.component].push(issue.message);
-  });
-
-  Object.entries(byComp).forEach(([id, msgs]) => {
-    const g = svg.querySelector(`g.component[data-id="${id}"]`);
-    if (!g) return;
-    g.classList.add('invalid');
-    const existing = g.getAttribute('data-tooltip');
-    const tip = existing ? existing + '\n' + msgs.join('\n') : msgs.join('\n');
-    g.setAttribute('data-tooltip', tip);
-    const badge = document.createElementNS(svgNS, 'g');
-    badge.setAttribute('class', 'issue-badge');
-    badge.dataset.issueCount = String(msgs.length);
-    const comp = components.find(c => c.id === id) || {};
-    const bounds = componentBounds(comp);
-    const bx = bounds.right - 7;
-    const by = bounds.top + 7;
-    const title = document.createElementNS(svgNS, 'title');
-    title.textContent = msgs.join('\n');
-    const circ = document.createElementNS(svgNS, 'circle');
-    circ.setAttribute('cx', bx);
-    circ.setAttribute('cy', by);
-    circ.setAttribute('r', 6);
-    const txt = document.createElementNS(svgNS, 'text');
-    txt.setAttribute('x', bx);
-    txt.setAttribute('y', by + 2.5);
-    txt.setAttribute('text-anchor', 'middle');
-    txt.setAttribute('dominant-baseline', 'middle');
-    txt.textContent = msgs.length > 1 ? String(Math.min(msgs.length, 9)) : '!';
-    badge.appendChild(title);
-    badge.appendChild(circ);
-    badge.appendChild(txt);
-    g.appendChild(badge);
-  });
+  drawValidationIssueMarkers(svg, components, validationIssues, validationMarkerDeps());
 }
+
 
 function validateDiagram(options = {}) {
   const revealPanel = options.revealPanel === true || options.reveal === true;
@@ -11091,21 +10981,8 @@ function validateDiagram(options = {}) {
   }
 
   if (lintList && lintPanel) {
-    lintList.innerHTML = '';
+    renderValidationFixList(lintList, validationIssues, { onShow: focusComponent });
     if (validationIssues.length) {
-      validationIssues.forEach(issue => {
-        const li = document.createElement('li');
-        const message = document.createElement('span');
-        message.textContent = issue.message;
-        const showBtn = document.createElement('button');
-        showBtn.type = 'button';
-        showBtn.className = 'cross-probe-link';
-        showBtn.textContent = 'Show';
-        showBtn.setAttribute('aria-label', `Show ${issue.component || 'issue'} on the one-line`);
-        showBtn.addEventListener('click', () => focusComponent(issue.component));
-        li.append(message, showBtn);
-        lintList.appendChild(li);
-      });
       if (revealPanel) {
         lintPanel.classList.remove('hidden');
       }
@@ -11116,7 +10993,7 @@ function validateDiagram(options = {}) {
 
   renderRightRail();
   if (notify) {
-    showToast(validationIssues.length ? `Validation found ${validationIssues.length} issue${validationIssues.length === 1 ? '' : 's'}` : 'Diagram valid');
+    showToast(validationToastMessage(validationIssues.length));
   }
   return validationIssues;
 }
