@@ -1,4 +1,4 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../insulationcoordination.js";
+import "./pages/insulationcoordination.js";
 import "./page-scripts/insulationSiFields.js";

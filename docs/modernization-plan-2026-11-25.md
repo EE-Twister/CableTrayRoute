@@ -113,6 +113,12 @@ Done in the Phase 0 pull request:
 
 **C3. Move root-level UI logic under `src/`.** M, low risk.
 - **Change:** `AGENTS.md` already asks for root entry points to delegate into `src/`. Move each page's code to `src/pages/<page>.js` behind a two-line root entry while doing C1.
+- **Status (2026-11-30):** 49 root page modules moved to `src/pages/` with `git mv`. These are the files whose only importer was their own `src/<page>.js` bundle entry, such as `battery.js`, `cableschedule.js` and `ductbankroute.js`. Every import that pointed at them was rewritten, along with the tests that read them by path and the architecture budgets keyed by path. Bundles, page URLs and behavior are unchanged. Still at the root, on purpose:
+  - shared modules (`dataStore.mjs`, `projectStorage.js`, `site.js`, `sizing.js`, `units.js`);
+  - workers loaded by URL;
+  - scripts the HTML loads directly (`app.mjs`, `dirtyTracker.js`, `cdnFallback.js`, `auth.js`, `account.js`);
+  - `server.mjs`, `sw.js` and config;
+  - `oneline.js` and the few page modules other source modules also import (C1 keeps splitting `oneline.js`).
 
 ### D. Data and persistence
 

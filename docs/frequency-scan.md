@@ -1,7 +1,7 @@
 # Harmonic Frequency Scan — Inputs, Equations, and Limits
 
 **Page:** `frequencyscan.html`  
-**Module:** `frequencyscan.js` → `analysis/frequencyScan.mjs`
+**Module:** `src/pages/frequencyscan.js` → `analysis/frequencyScan.mjs`
 
 This guide documents the engineering basis used by the Harmonic Frequency Scan study.
 

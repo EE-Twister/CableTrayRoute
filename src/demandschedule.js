@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../demandschedule.js";
+import "./pages/demandschedule.js";

@@ -91,7 +91,7 @@ are not pass/fail code determinations.
 |---|---|
 | `analysis/bessHazard.mjs` | Pure screening calculations and review flags |
 | `bessHazard.html` | Study page and limitations |
-| `bessHazard.js` | Page rendering and CSV export |
+| `src/pages/bessHazard.js` | Page rendering and CSV export |
 | `src/bessHazard.js` | Rollup bundle entry |
 | `tests/bessHazard.test.mjs` | Unit tests, including the no-compliance-pass invariant |
 

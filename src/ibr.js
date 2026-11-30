@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../ibr.js";
+import "./pages/ibr.js";

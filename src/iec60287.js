@@ -1,6 +1,6 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../iec60287.js";
+import "./pages/iec60287.js";
 import { initCableThermalPanel } from './components/cableThermalPanel.js';
 
 const initDetailedThermalPanel = async () => {

@@ -9,7 +9,7 @@ import {
   buildResultSummary,
   estimateDissimilarMetalsRisk,
   getAssemblyPreset
-} from '../dissimilarmetals.js';
+} from '../src/pages/dissimilarmetals.js';
 
 function describe(name, fn) {
   console.log(name);

@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../cathodicprotection.js";
+import "./pages/cathodicprotection.js";

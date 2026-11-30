@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../clashdetect.js";
+import "./pages/clashdetect.js";

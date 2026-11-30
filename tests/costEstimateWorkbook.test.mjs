@@ -193,7 +193,7 @@ describe('Snapshot of real estimator output', () => {
   });
 });
 
-const source = await readFile(new URL('../costestimate.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../src/pages/costestimate.js', import.meta.url), 'utf8');
 describe('Cost Estimate page export wiring', () => {
   const body = name => {
     const start = source.indexOf(`function ${name}(`);

@@ -27,9 +27,9 @@ describe('architecture boundaries', () => {
       'oneline.js': 20852,
       'analysis/tcc.js': 11308,
       'app.mjs': 6734,
-      'ductbankroute.js': 5377,
-      'cableschedule.js': 3644,
-      'cathodicprotection.js': 3401,
+      'src/pages/ductbankroute.js': 5377,
+      'src/pages/cableschedule.js': 3644,
+      'src/pages/cathodicprotection.js': 3401,
       'src/panelSchedule.js': 3234,
       'site.js': 2974
     });
@@ -43,18 +43,18 @@ describe('architecture boundaries', () => {
     assert.deepEqual(Object.keys(REQUIRED_BOUNDARIES).sort(), [
       'analysis/tcc.js',
       'app.mjs',
-      'cableschedule.js',
-      'cathodicprotection.js',
-      'ductbankroute.js',
       'oneline.js',
       'site.js',
+      'src/pages/cableschedule.js',
+      'src/pages/cathodicprotection.js',
+      'src/pages/ductbankroute.js',
       'src/panelSchedule.js'
     ]);
     Object.values(REQUIRED_BOUNDARIES).forEach(imports => assert.ok(imports.length >= 2));
     assert.ok(REQUIRED_BOUNDARIES['oneline.js'].includes('./src/one-line/eventBindingController.mjs'));
     assert.ok(REQUIRED_BOUNDARIES['analysis/tcc.js'].includes('./tcc/chartRenderer.mjs'));
     assert.ok(REQUIRED_BOUNDARIES['app.mjs'].includes('./src/routing/routingProjectAdapter.mjs'));
-    assert.ok(REQUIRED_BOUNDARIES['cableschedule.js'].includes('./src/cable-schedule/templateModel.js'));
+    assert.ok(REQUIRED_BOUNDARIES['src/pages/cableschedule.js'].includes('../cable-schedule/templateModel.js'));
     assert.ok(REQUIRED_BOUNDARIES['src/panelSchedule.js'].includes('./panel-schedule/breakerLayoutModel.js'));
   });
 

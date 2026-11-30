@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../pullcards.js";
+import "./pages/pullcards.js";

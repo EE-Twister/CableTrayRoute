@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../emf.js";
+import "./pages/emf.js";

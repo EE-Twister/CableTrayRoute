@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../groundgrid.js";
+import "./pages/groundgrid.js";

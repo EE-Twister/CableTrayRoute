@@ -31,21 +31,21 @@ The largest browser entry points are orchestration layers. New domain, state, an
 | `app.mjs` | Raceway sizing and containment recommendations | `src/routing/racewaySizingModel.mjs` |
 | `app.mjs` | Project adaptation, readiness, sample construction, and route-scene models | `src/routing/routingProjectAdapter.mjs`, `src/routing/routingReadinessModel.mjs`, `src/routing/routingSamples.mjs`, `src/routing/routeVisualizationModel.mjs` |
 | `app.mjs` | Plotly scene, pull-review, and manual-entry views | `src/routing/plotlyRouteScene.mjs`, `src/routing/routeGraphTheme.mjs`, `src/routing/pullReviewView.mjs`, `src/routing/manualEntryView.mjs` |
-| `ductbankroute.js` | Ductbank interchange adapter | `src/ductbankProjectAdapter.mjs` |
-| `ductbankroute.js` | Thermal constants and pure calculation primitives | `src/ductbank-route/thermalPrimitives.js` |
-| `ductbankroute.js` | Injected ductbank ampacity and conductor-temperature model | `src/ductbank-route/ampacityModel.js` |
-| `ductbankroute.js` | Input review issues (missing data, duplicates, assignment, fill, thermal, ampacity) and table filter matching | `src/ductbank-route/issueModel.js` |
-| `cableschedule.js` | Spreadsheet I/O and print rendering | `src/cable-schedule/io.js`, `src/cable-schedule/printReport.js` |
-| `cableschedule.js` | Raceway and panel selector option model | `src/cable-schedule/optionModel.js` |
-| `cableschedule.js` | Template normalization, tag parsing, and schedule configuration | `src/cable-schedule/templateModel.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/scheduleConfig.js` |
-| `cathodicprotection.js` | Distribution, criteria, interference, and coating models | `src/studies/cp/*.js` |
-| `cathodicprotection.js` | Sizing formulas, validation, profile construction, and sensitivity engine | `src/studies/cp/analysisEngine.js` |
+| `src/pages/ductbankroute.js` | Ductbank interchange adapter | `src/ductbankProjectAdapter.mjs` |
+| `src/pages/ductbankroute.js` | Thermal constants and pure calculation primitives | `src/ductbank-route/thermalPrimitives.js` |
+| `src/pages/ductbankroute.js` | Injected ductbank ampacity and conductor-temperature model | `src/ductbank-route/ampacityModel.js` |
+| `src/pages/ductbankroute.js` | Input review issues (missing data, duplicates, assignment, fill, thermal, ampacity) and table filter matching | `src/ductbank-route/issueModel.js` |
+| `src/pages/cableschedule.js` | Spreadsheet I/O and print rendering | `src/cable-schedule/io.js`, `src/cable-schedule/printReport.js` |
+| `src/pages/cableschedule.js` | Raceway and panel selector option model | `src/cable-schedule/optionModel.js` |
+| `src/pages/cableschedule.js` | Template normalization, tag parsing, and schedule configuration | `src/cable-schedule/templateModel.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/scheduleConfig.js` |
+| `src/pages/cathodicprotection.js` | Distribution, criteria, interference, and coating models | `src/studies/cp/*.js` |
+| `src/pages/cathodicprotection.js` | Sizing formulas, validation, profile construction, and sensitivity engine | `src/studies/cp/analysisEngine.js` |
 | `src/panelSchedule.js` | Panel identity, cloning, and selector model | `src/panel-schedule/panelModel.js` |
 | `src/panelSchedule.js` | Phase, pole, and breaker-span model | `src/panel-schedule/phaseModel.js` |
 | `src/panelSchedule.js` | Breaker layout and phase-load calculations | `src/panel-schedule/breakerLayoutModel.js`, `src/panel-schedule/phaseLoadModel.js` |
 | `site.js` | Canonical project hashing, compression, and share-link codec | `src/projectFileCodec.js` |
 | `site.js` | Homepage workflow summary model and autosave scheduler | `src/homepageSummary.js`, `src/autoSaveScheduler.js` |
-| `dissimilarmetals.js` | Galvanic compatibility calculation, report, worker dispatch, and fallback contract | `analysis/dissimilarMetalsModel.mjs` |
+| `src/pages/dissimilarmetals.js` | Galvanic compatibility calculation, report, worker dispatch, and fallback contract | `analysis/dissimilarMetalsModel.mjs` |
 
 Entrypoints retain page lifecycle orchestration and interaction callbacks. Extracted modules must not reach into entrypoint-local state; state and dependencies are passed explicitly.
 
@@ -58,9 +58,9 @@ The original line counts are immutable baselines. The current budgets equal the 
 | `oneline.js` | 20,852 | 12,775 | 38.7% |
 | `analysis/tcc.js` | 11,308 | 4,306 | 61.9% |
 | `app.mjs` | 6,734 | 4,453 | 33.9% |
-| `ductbankroute.js` | 5,377 | 5,185 | 3.6% |
-| `cableschedule.js` | 3,644 | 3,266 | 10.4% |
-| `cathodicprotection.js` | 3,401 | 2,764 | 18.7% |
+| `src/pages/ductbankroute.js` | 5,377 | 5,185 | 3.6% |
+| `src/pages/cableschedule.js` | 3,644 | 3,266 | 10.4% |
+| `src/pages/cathodicprotection.js` | 3,401 | 2,764 | 18.7% |
 | `src/panelSchedule.js` | 3,234 | 2,725 | 15.7% |
 | `site.js` | 2,974 | 2,825 | 5.0% |
 

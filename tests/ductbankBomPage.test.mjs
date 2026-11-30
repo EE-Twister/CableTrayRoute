@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html=fs.readFileSync(new URL('../ductbankroute.html',import.meta.url),'utf8');
-const script=fs.readFileSync(new URL('../ductbankroute.js',import.meta.url),'utf8');
+const script=fs.readFileSync(new URL('../src/pages/ductbankroute.js',import.meta.url),'utf8');
 const styles=fs.readFileSync(new URL('../src/styles/ductbank.css',import.meta.url),'utf8');
 
 test('ductbank route exposes a visible, assumption-driven BOM workflow',()=>{

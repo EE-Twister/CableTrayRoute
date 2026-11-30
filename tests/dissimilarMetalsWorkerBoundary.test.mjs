@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 
-import * as pageModule from '../dissimilarmetals.js';
+import * as pageModule from '../src/pages/dissimilarmetals.js';
 import {
   DISSIMILAR_METALS_WORKER_OPERATIONS,
   buildAssumptionRows,

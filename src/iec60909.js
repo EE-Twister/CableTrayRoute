@@ -1,4 +1,4 @@
 import '../site.js';
 import './projectManager.js';
-import '../iec60909.js';
+import './pages/iec60909.js';
 import './workflowStatus.js';
