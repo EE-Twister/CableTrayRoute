@@ -66,4 +66,62 @@ export function computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, len
   return Object.keys(result).length ? result : null;
 }
 
+/**
+ * True when a record (cable, connection, component) carries an impedance object.
+ * @param {any} holder
+ * @returns {boolean}
+ */
+export function hasImpedance(holder) {
+  return !!(holder && holder.impedance && typeof holder.impedance === 'object');
+}
+
+/**
+ * True when an impedance-like object has an `r` or `x` key.
+ * @param {any} obj
+ * @returns {boolean}
+ */
+export function hasImpedanceValues(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  return Object.prototype.hasOwnProperty.call(obj, 'r') || Object.prototype.hasOwnProperty.call(obj, 'x');
+}
+
+/**
+ * One part (`r` or `x`) of a record's impedance, or '' when it has none.
+ * @param {any} holder
+ * @param {'r'|'x'} key
+ */
+export function getImpedancePart(holder, key) {
+  if (!holder || !holder.impedance || typeof holder.impedance !== 'object') return '';
+  const val = holder.impedance[key];
+  return val === undefined || val === null ? '' : val;
+}
+
+/**
+ * Set or clear one part of a record's impedance. A blank or non-numeric value
+ * clears the part, and the impedance object is removed once it has neither
+ * part unless `keepEmpty` is set.
+ * @param {any} holder
+ * @param {'r'|'x'} key
+ * @param {unknown} value
+ * @param {{ keepEmpty?: boolean }} [options]
+ */
+export function setImpedancePart(holder, key, value, { keepEmpty = false } = {}) {
+  if (!holder || typeof holder !== 'object') return;
+  const raw = typeof value === 'string' ? value.trim() : value;
+  const num = raw === '' || raw === null || raw === undefined
+    ? Number.NaN
+    : (typeof raw === 'number' ? raw : Number.parseFloat(String(raw)));
+  if (!Number.isFinite(num)) {
+    if (holder.impedance && typeof holder.impedance === 'object') {
+      delete holder.impedance[key];
+      if (!keepEmpty && !hasImpedanceValues(holder.impedance)) {
+        delete holder.impedance;
+      }
+    }
+    return;
+  }
+  if (!holder.impedance || typeof holder.impedance !== 'object') holder.impedance = {};
+  holder.impedance[key] = num;
+}
+
 export default computeImpedanceFromPerKm;
