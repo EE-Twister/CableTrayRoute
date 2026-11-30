@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv from 'ajv';
+import { createSchemaValidator } from '../utils/jsonSchemaValidator.mjs';
 
 import { validateProtectiveDeviceCollection } from '../analysis/protectiveDeviceValidation.mjs';
 
@@ -61,11 +61,11 @@ function main() {
   }
 
   const payload = loadJson(options.file);
-  const ajv = new Ajv({ allErrors: true, schemaId: 'auto' });
+  const ajv = createSchemaValidator();
   const schemaValid = ajv.validate(schema, payload);
   if (!schemaValid) {
     const schemaErrors = (ajv.errors || []).map(error => ({
-      path: error.dataPath || '/',
+      path: error.instancePath || '/',
       message: `${error.message} (${error.schemaPath})`
     }));
     printIssues('JSON Schema errors', schemaErrors);

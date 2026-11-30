@@ -1148,6 +1148,13 @@ export async function createApp(options = {}) {
   });
 
   app.use(express.json({ limit: '1mb' }));
+  // Express 4's JSON parser always set req.body to {}; Express 5 leaves it
+  // undefined when a request carries no JSON. Keep the Express 4 contract so
+  // handlers that pass req.body on (project saves) see the same value.
+  app.use((req, res, next) => {
+    if (req.body === undefined) req.body = {};
+    next();
+  });
   app.use(compression({
     filter(req, res) {
       if (req.headers['x-no-compression'] || req.headers.range

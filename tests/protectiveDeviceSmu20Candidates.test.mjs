@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Ajv from 'ajv';
+import { createSchemaValidator } from '../utils/jsonSchemaValidator.mjs';
 
 import {
   getProtectiveDeviceProductionMissing,
@@ -17,7 +17,7 @@ const candidates = JSON.parse(fs.readFileSync(
   'utf8',
 ));
 
-const ajv = new Ajv({ allErrors: true, schemaId: 'auto' });
+const ajv = createSchemaValidator();
 assert.equal(ajv.validate(schema, candidates), true, JSON.stringify(ajv.errors, null, 2));
 
 const validation = validateProtectiveDeviceCollection(candidates, { mode: 'research' });

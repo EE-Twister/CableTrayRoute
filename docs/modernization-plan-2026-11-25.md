@@ -85,6 +85,12 @@ Done in the Phase 0 pull request:
   - Review `pdfkit` 0.13 against `jspdf` and keep one PDF engine where possible.
   - Bump `@axe-core/playwright` and `ajv` (v6 to v8).
 - **Success:** `npm audit` clean at moderate level, and one PDF engine.
+- **Status (2026-11-30):**
+  - Express 4 to 5.3. Routes needed no changes, and the auth, session, CSRF, `/ws/ticket`, rate-limit and HTTPS tests pass unchanged. Express 5 leaves `req.body` undefined when a request has no JSON; the server restores the Express 4 `{}` default, and `tests/expressBodyContract.test.mjs` checks that a save without a JSON body cannot overwrite an existing project.
+  - Ajv 6 to 8 (build tooling and tests only). The four call sites share `utils/jsonSchemaValidator.mjs`, which keeps strict mode except `strictTypes`; the schemas use union types on purpose.
+  - `@axe-core/playwright` 4.11 to 4.14; the accessibility specs pass.
+  - `npm audit` is clean at every severity (it had a new moderate `minimatch` advisory through ESLint; ESLint is now 10.16).
+  - Not changed: SheetJS stays on the 0.20.3 tarball from the SheetJS CDN. The npm registry stops at 0.18.5, which has known advisories, and the lockfile already pins the tarball with a sha512 checksum. `pdfkit` is only loaded optionally, for template PDFs; consolidating PDF engines is still open.
 
 ### C. Code structure
 
@@ -170,6 +176,7 @@ Done in the Phase 0 pull request:
 
 **G2. Move more work off the main thread.** M.
 - **Change:** `src/workers/` already has clients for cathodic protection, heat trace, ground grid and the one-line. Move routing recalculation (1.3–1.6 s on CI with a 255–335 ms longest task) and the long-running studies onto the same worker client pattern.
+- **Finding (2026-11-30):** routing already runs in a worker (`batchRouteWorker.js`). A traced profile of a repeat 200-cable recalculation at 4x CPU shows the worker taking about 290 ms off the main thread; the main-thread long task (about 280 ms) is a single `requestAnimationFrame` in the 3D viewer, almost all of it `renderer.render()` in software WebGL, which headless browsers use. A GPU draws the same scene far faster, so moving more work to a worker would not help users. Without throttling the longest main-thread task was 59 ms.
 
 ### H. Security and operations
 
