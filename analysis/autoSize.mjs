@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * NEC-Informed Equipment Auto-Sizing
  *
@@ -277,8 +278,14 @@ export function normalizeConductorMaterial(material = 'copper') {
   return text.includes('al') ? 'aluminum' : 'copper';
 }
 
+/**
+ * Round a stated temperature rating down to an NEC column (60, 75, or 90 °C).
+ * @param {unknown} value
+ * @param {60|75|90} [fallback=75]
+ * @returns {60|75|90}
+ */
 export function normalizeTemperatureRating(value, fallback = 75) {
-  const rating = Number.parseInt(value, 10);
+  const rating = Number.parseInt(String(value), 10);
   if (rating >= 90) return 90;
   if (rating >= 75) return 75;
   if (rating >= 60) return 60;
@@ -332,8 +339,8 @@ export function nextStandardXfmrKva(requiredKva, phase = '3ph') {
  * @param {number}  [options.bundledConductors=1]    Number of current-carrying conductors in raceway
  * @param {'conduit'|'tray_spaced'|'tray_touching'} [options.installationType='conduit']
  * @param {number|null} [options.requiredOcpd]   Minimum OCPD rating that must be allowed by NEC 240.4(D)
- * @param {60|75|90|null} [options.terminalTempRating] Equipment termination temperature rating for NEC 110.14(C)
- * @returns {{size: string, ampacity: number, tableAmpacity: number, terminalAmpacity: number, installedAmpacity: number, deratingFactor: number, trayFactor: number}|null}
+ * @param {number|string|null} [options.terminalTempRating] Equipment termination temperature rating for NEC 110.14(C)
+ * @returns {{size: string, ampacity: number, tableAmpacity: number, terminalAmpacity: number, terminalTempRating: 60|75|90|null, insulationTempRating: 60|75|90, deratedAmpacity: number, installedAmpacity: number, deratingFactor: number, trayFactor: number}|null}
  */
 export function selectConductorSize(requiredAmps, material = 'copper', tempRating = 75, options = {}) {
   const {
@@ -444,7 +451,7 @@ export function meetsParallelRequirement(size) {
  * @param {number} [options.ambientTempC=30]
  * @param {number} [options.bundledConductors=1]   Applies only when nParallel === 1
  * @param {'conduit'|'tray_spaced'|'tray_touching'} [options.installationType='conduit']
- * @param {60|75|90|null} [options.terminalTempRating]
+ * @param {number|string|null} [options.terminalTempRating]
  * @param {number|null} [options.requiredOcpd]
  * @returns {object|null}  null when no table entry can satisfy the requirement
  */
@@ -511,7 +518,7 @@ export function evaluateConductorOption(requiredAmps, material, tempRating, nPar
  * @param {'conduit'|'tray_spaced'|'tray_touching'} [options.installationType='conduit']
  * @param {boolean} [options.allowAluminum=true]
  * @param {number}  [options.maxParallel=4]
- * @param {60|75|90|null} [options.terminalTempRating]
+ * @param {number|string|null} [options.terminalTempRating]
  * @param {number|null} [options.requiredOcpd]
  * @returns {Array<object>}   Code-compliant options sorted by costPerFtPerPhase ascending
  */
@@ -527,6 +534,7 @@ export function minimizeCostConductors(requiredAmps, tempRating = 75, options = 
   } = options;
 
   const results = [];
+  /** @type {Array<'copper'|'aluminum'>} */
   const materials = allowAluminum ? ['copper', 'aluminum'] : ['copper'];
 
   for (const material of materials) {
@@ -643,6 +651,9 @@ function requirePositive(value, label) {
  * @param {60|75|90} [params.tempRating]        Conductor temperature rating. Default: 75
  * @param {number} [params.ambientTempC]        Ambient temperature in °C. Default: 30
  * @param {number} [params.bundledConductors]   Number of current-carrying conductors in raceway. Default: 1
+ * @param {'conduit'|'tray_spaced'|'tray_touching'} [params.installationType]  Default: 'conduit'
+ * @param {number|string|null} [params.terminalTempRating]  Equipment termination rating for NEC 110.14(C); blank means not stated
+ * @param {number|null} [params.equipmentRatedAmps]   Equipment rating the conductor must also serve
  * @returns {object} Sizing results
  */
 export function sizeFeeder(params) {
@@ -757,6 +768,9 @@ export function sizeFeeder(params) {
  * @param {boolean} [params.highSF]              True if service factor ≥ 1.15. Default: true
  * @param {number} [params.ambientTempC]         Ambient temperature in °C. Default: 30
  * @param {number} [params.bundledConductors]    Number of current-carrying conductors in raceway. Default: 1
+ * @param {'conduit'|'tray_spaced'|'tray_touching'} [params.installationType]  Default: 'conduit'
+ * @param {number|string|null} [params.terminalTempRating]  Equipment termination rating for NEC 110.14(C); blank means not stated
+ * @param {number|null} [params.equipmentRatedAmps]   Equipment rating the conductor must also serve
  * @returns {object} Motor branch circuit sizing
  */
 export function sizeMotorBranch(params) {
@@ -862,6 +876,8 @@ export function sizeMotorBranch(params) {
  * @param {number} params.primaryVoltage  Primary voltage (V)
  * @param {number} params.secondaryVoltage Secondary voltage (V)
  * @param {'3ph'|'1ph'} [params.phase]   Default '3ph'
+ * @param {number|string|null} [params.secondaryTerminalTempRating]  Secondary equipment termination rating; blank means not stated
+ * @param {number|null} [params.secondaryEquipmentRatedAmps]   Secondary equipment rating
  * @returns {object} Transformer sizing results
  */
 export function sizeTransformer(params) {

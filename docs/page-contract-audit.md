@@ -385,7 +385,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
   - ... 1 more
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:467 getOneLine()
+  - analysis/arcFlash.mjs:470 getOneLine()
   - analysis/harmonicNetwork.mjs:264 getOneLine()
   - analysis/harmonics.js:226 getOneLine()
   - analysis/harmonics.js:300 getOneLine()
@@ -429,7 +429,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studySettings`
   - oneline.js:2185 getItem(studySettings)
 - `settings.tccSettings`
-  - analysis/arcFlash.mjs:371 getItem(tccSettings)
+  - analysis/arcFlash.mjs:372 getItem(tccSettings)
   - analysis/shortCircuit.mjs:824 getItem(tccSettings)
   - oneline.js:4032 getItem(tccSettings)
 - `studyResults`
@@ -1976,7 +1976,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/shortCircuit.mjs:1296 getCables()
   - analysis/tcc.js:2997 getCables()
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:467 getOneLine()
+  - analysis/arcFlash.mjs:470 getOneLine()
   - analysis/shortCircuit.mjs:1290 getOneLine()
   - analysis/tcc.js:2108 getOneLine()
   - analysis/tcc.js:2220 getOneLine()
@@ -1986,7 +1986,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/tcc.js:2110 captureStudyRunContext()
   - analysis/tcc.js:3886 captureStudyRunContext()
 - `settings.tccSettings`
-  - analysis/arcFlash.mjs:371 getItem(tccSettings)
+  - analysis/arcFlash.mjs:372 getItem(tccSettings)
   - analysis/shortCircuit.mjs:824 getItem(tccSettings)
   - analysis/tcc.js:778 getItem(tccSettings)
 - `settings.trayHardwareCatalogCustomProducts`
@@ -2891,7 +2891,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - analysis/shortCircuit.mjs:1296 getCables()
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:467 getOneLine()
+  - analysis/arcFlash.mjs:470 getOneLine()
   - analysis/shortCircuit.mjs:1290 getOneLine()
   - studies/arcFlash.js:17 getOneLine()
 - `settings.designBasis`
@@ -2905,7 +2905,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - studies/arcFlash.js:26 captureStudyRunContext()
   - studies/arcFlash.js:271 getStudyAssessments()
 - `settings.tccSettings`
-  - analysis/arcFlash.mjs:371 getItem(tccSettings)
+  - analysis/arcFlash.mjs:372 getItem(tccSettings)
   - analysis/shortCircuit.mjs:824 getItem(tccSettings)
 - `studyResults`
   - studies/arcFlash.js:211 getStudies()

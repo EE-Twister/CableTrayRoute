@@ -982,8 +982,8 @@ export const removeEquipment = index => {
  */
 
 /**
- * Retrieve saved one-line sheets. Supports legacy single-sheet format.
- * @returns {OneLineSheet[]}
+ * Retrieve the saved one-line diagram. Supports legacy single-sheet format.
+ * @returns {{activeSheet:number, sheets:OneLineSheet[]}}
  */
 export const getOneLine = (scenario = getCurrentScenarioNameState()) => {
   const cloneView = value => {

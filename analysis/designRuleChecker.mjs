@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Design Rule Checker (DRC) — Electrical Cable Routing Validation
  *
@@ -38,11 +39,11 @@ import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillRe
 // ---------------------------------------------------------------------------
 // Severity constants
 // ---------------------------------------------------------------------------
-export const DRC_SEVERITY = {
+export const DRC_SEVERITY = Object.freeze({
   ERROR:   'error',    // Code violation — must resolve before construction
   WARNING: 'warning',  // Code advisory or best-practice concern
   INFO:    'info',     // Informational / optimization opportunity
-};
+});
 
 // ---------------------------------------------------------------------------
 // Aggregate-fill fallback used only when cable-level Article 392 inputs are
@@ -491,6 +492,7 @@ function article392Finding(tray, result, location = tray.tray_id) {
  */
 function checkTrayFill(trays, trayCableMap, options = {}) {
   const limit = options.fillLimit ?? DEFAULT_TRAY_CAPACITY_SCREENING_LIMIT;
+  /** @type {DrcFinding[]} */
   const findings = [];
   for (const tray of trays) {
     const trayId = String(tray.tray_id ?? tray.id ?? tray.tag ?? '').trim();
@@ -566,6 +568,7 @@ function checkTrayFill(trays, trayCableMap, options = {}) {
  * @returns {DrcFinding[]}
  */
 function checkSegregation(trays, trayCableMap) {
+  /** @type {DrcFinding[]} */
   const findings = [];
   for (const tray of trays) {
     const cables = trayCableMap.get(tray.tray_id) ?? [];
@@ -629,6 +632,7 @@ function checkSegregation(trays, trayCableMap) {
  * @returns {DrcFinding[]}
  */
 function checkAmpacity(cables, trayCableMap) {
+  /** @type {DrcFinding[]} */
   const findings = [];
 
   // Build a map of cable name → tray_ids containing that cable
@@ -733,6 +737,7 @@ const PARALLEL_UNDERSIZED_AWG = new Set([
  * @returns {DrcFinding[]}
  */
 function checkParallelConductors(cables) {
+  /** @type {DrcFinding[]} */
   const findings = [];
   for (const cable of cables) {
     const name = cable.name ?? cable.tag;
@@ -793,6 +798,7 @@ function checkParallelConductors(cables) {
  * @returns {DrcFinding[]}
  */
 function checkGrounding(cables) {
+  /** @type {DrcFinding[]} */
   const findings = [];
   for (const cable of cables) {
     const name = cable.name ?? cable.tag;
@@ -875,6 +881,7 @@ function checkGrounding(cables) {
  * @returns {DrcFinding[]}
  */
 function checkOcpdProtection(cables) {
+  /** @type {DrcFinding[]} */
   const findings = [];
   for (const cable of cables) {
     const name = cable.name ?? cable.tag;
@@ -972,6 +979,7 @@ function checkOcpdProtection(cables) {
  * @returns {DrcFinding[]}
  */
 function checkConduitFill(conduits, conduitCableMap) {
+  /** @type {DrcFinding[]} */
   const findings = [];
 
   for (const conduit of conduits) {
@@ -1059,6 +1067,7 @@ function checkConduitFill(conduits, conduitCableMap) {
 }
 
 function checkUnroutedCables(cables, trayCableMap, routedNames = new Set()) {
+  /** @type {DrcFinding[]} */
   const findings = [];
 
   // Build set of all cable names present in the tray map
@@ -1095,6 +1104,7 @@ function checkUnroutedCables(cables, trayCableMap, routedNames = new Set()) {
  * @returns {DrcFinding[]}
  */
 function checkDataCableSegregation(trayCableMap) {
+  /** @type {DrcFinding[]} */
   const findings = [];
   for (const [trayId, cables] of trayCableMap) {
     if (cables.length < 2) continue;
@@ -1194,6 +1204,7 @@ function checkDataCableSegregation(trayCableMap) {
  * @returns {import('./designRuleChecker.mjs').DrcFinding[]}
  */
 export function checkHazAreaCompatibility(equipment, areas, checkResult) {
+  /** @type {DrcFinding[]} */
   const findings = [];
   if (!checkResult || !Array.isArray(checkResult.results)) return findings;
 
