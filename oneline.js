@@ -143,6 +143,14 @@ import {
 } from './src/one-line/componentGeometry.mjs';
 import { CABLE_PROPERTY_METADATA, createBuiltInComponents } from './src/one-line/builtInComponentCatalog.mjs';
 import { hasStoredPhases } from './src/one-line/cableChooserModel.mjs';
+import {
+  DEFAULT_SHAPE_PROPS as defaultShapeProps,
+  SHAPE_PROP_KEYS as shapePropKeys,
+  SHAPE_DASH_PATTERNS as shapeDashPatterns,
+  normalizeLowerChoice,
+  applyShapeDefaults
+} from './src/one-line/shapeDefaults.mjs';
+import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
 import {
   createStudyInputFieldSpecs,
@@ -883,109 +891,10 @@ const defaultBusProps = {
   electrode_config: 'VCB'
 };
 
-const defaultShapeProps = {
-  shapeType: 'rectangle',
-  strokeColor: '#333333',
-  fillColor: '#ffffff',
-  fillOpacity: 1,
-  strokeWidth: 2,
-  strokeStyle: 'solid',
-  cornerRadius: 12
-};
-
-const shapePropKeys = [
-  'shapeType',
-  'strokeColor',
-  'fillColor',
-  'fillOpacity',
-  'strokeWidth',
-  'strokeStyle',
-  'cornerRadius'
-];
-
-const shapeDashPatterns = {
-  solid: '',
-  dashed: '8 4',
-  dotted: '2 2'
-};
-
-function normalizeLowerChoice(value, fallback, allowed, aliases = {}) {
-  const raw = typeof value === 'string' ? value : fallback;
-  const normalized = typeof raw === 'string' ? raw.toLowerCase() : '';
-  const mapped = aliases[normalized] || normalized;
-  return allowed.includes(mapped) ? mapped : fallback;
-}
-
 function ensureShapeDefaults(comp) {
   if (!comp || comp.subtype !== 'annotation_custom_shape') return;
   if (!comp.props || typeof comp.props !== 'object') comp.props = {};
-  const meta = resolveComponentMeta(comp);
-  const defaults = { ...defaultShapeProps, ...(meta.props || {}) };
-  shapePropKeys.forEach(key => {
-    const current = comp[key];
-    if (
-      current === undefined ||
-      current === null ||
-      (typeof current === 'string' && current.trim() === '')
-    ) {
-      const fallback = defaults[key];
-      if (fallback !== undefined) comp[key] = fallback;
-    }
-  });
-  comp.shapeType = normalizeLowerChoice(
-    comp.shapeType,
-    normalizeLowerChoice(defaults.shapeType, 'rectangle', ['rectangle', 'rounded', 'circle'], { rounded_rectangle: 'rounded' }),
-    ['rectangle', 'rounded', 'circle'],
-    { rounded_rectangle: 'rounded' }
-  );
-  comp.strokeStyle = normalizeLowerChoice(
-    comp.strokeStyle,
-    normalizeLowerChoice(defaults.strokeStyle, 'solid', ['solid', 'dashed', 'dotted']),
-    ['solid', 'dashed', 'dotted']
-  );
-  let strokeWidth = Number(comp.strokeWidth);
-  if (!Number.isFinite(strokeWidth) || strokeWidth <= 0) {
-    strokeWidth = Number(defaults.strokeWidth) || 1;
-  }
-  comp.strokeWidth = strokeWidth;
-  let radius = Number(comp.cornerRadius);
-  if (!Number.isFinite(radius) || radius < 0) {
-    radius = Number(defaults.cornerRadius) || 0;
-  }
-  const metaWidth = Number(meta.width);
-  const metaHeight = Number(meta.height);
-  let width = Number(comp.width);
-  let height = Number(comp.height);
-  if (!Number.isFinite(width) || width <= 0) width = Number.isFinite(metaWidth) ? metaWidth : 160;
-  if (!Number.isFinite(height) || height <= 0) height = Number.isFinite(metaHeight) ? metaHeight : 100;
-  if (comp.shapeType === 'circle') {
-    const diameter = Number.isFinite(width) ? width : height;
-    comp.width = Number.isFinite(diameter) && diameter > 0 ? diameter : (Number.isFinite(metaWidth) ? metaWidth : 160);
-    comp.height = comp.width;
-  } else {
-    comp.width = width;
-    comp.height = height;
-  }
-  const maxCorner = Math.min(comp.width, comp.height) / 2;
-  if (Number.isFinite(maxCorner) && maxCorner >= 0) {
-    comp.cornerRadius = Math.min(radius, maxCorner);
-  } else {
-    comp.cornerRadius = radius;
-  }
-  const strokeColor = typeof comp.strokeColor === 'string' ? comp.strokeColor.trim() : '';
-  comp.strokeColor = strokeColor || defaults.strokeColor || '#333333';
-  const fillColor = typeof comp.fillColor === 'string' ? comp.fillColor.trim() : '';
-  comp.fillColor = fillColor || defaults.fillColor || '#ffffff';
-  let fillOpacity = Number(comp.fillOpacity);
-  if (!Number.isFinite(fillOpacity)) {
-    const defaultOpacity = Number(defaults.fillOpacity);
-    fillOpacity = Number.isFinite(defaultOpacity) ? defaultOpacity : 1;
-  }
-  fillOpacity = Math.max(0, Math.min(1, fillOpacity));
-  comp.fillOpacity = fillOpacity;
-  shapePropKeys.forEach(key => {
-    comp.props[key] = comp[key];
-  });
+  applyShapeDefaults(comp, resolveComponentMeta(comp));
 }
 
 const builtinComponents = createBuiltInComponents({
@@ -11542,111 +11451,20 @@ function openScheduleReconcileModal() {
 
 function serializeState() {
   save(false);
-  function extractSchedules(comps) {
-    const mapFields = c => {
-      const src = comps.find(s => (s.connections || []).some(conn => conn.target === c.id));
-      const conn = src ? (src.connections || []).find(cc => cc.target === c.id) : null;
-      const inboundCable = src && isConductorSegmentComponent(src)
-        ? src
-        : comps.find(item => isConductorSegmentComponent(item) && (item.connections || []).some(cc => cc.target === c.id));
-      const cableInfo = inboundCable?.cable || null;
-      const connPhases = hasStoredPhases(conn?.phases)
-        ? formatCablePhases(conn.phases)
-        : hasStoredPhases(cableInfo?.phases)
-        ? formatCablePhases(cableInfo)
-        : formatCablePhases(c);
-      const connConductors = conn?.conductors || cableInfo?.conductors || conn?.cable?.conductors || '';
-      const fields = {
-        id: c.ref || c.id,
-        ref: c.id,
-        description: c.label,
-        manufacturer: c.manufacturer ?? '',
-        model: c.model ?? '',
-        phases: connPhases,
-        conductors: connConductors,
-        notes: c.notes ?? '',
-        voltage: c.voltage ?? '',
-        voltage_mag: typeof c.voltage_mag === 'number' ? c.voltage_mag : '',
-        voltage_angle: typeof c.voltage_angle === 'number' ? c.voltage_angle : '',
-        voltage_mag_a: c.voltage_mag?.A ?? c.voltage_mag?.a ?? '',
-        voltage_mag_b: c.voltage_mag?.B ?? c.voltage_mag?.b ?? '',
-        voltage_mag_c: c.voltage_mag?.C ?? c.voltage_mag?.c ?? '',
-        voltage_angle_a: c.voltage_angle?.A ?? c.voltage_angle?.a ?? '',
-        voltage_angle_b: c.voltage_angle?.B ?? c.voltage_angle?.b ?? '',
-        voltage_angle_c: c.voltage_angle?.C ?? c.voltage_angle?.c ?? '',
-        category: getCategory(c),
-        subCategory: c.subtype ?? '',
-        x: c.x ?? '',
-        y: c.y ?? '',
-        z: c.z ?? ''
-      };
-      (propSchemas[c.subtype] || []).forEach(f => {
-        const value = typeof f.getValue === 'function'
-          ? f.getValue(c)
-          : c[f.name];
-        fields[f.name] = value ?? fields[f.name] ?? '';
-      });
-      return fields;
-    };
-    const equipment = comps
-      .filter(c => getCategory(c) === 'equipment')
-      .map(mapFields);
-    const panels = comps
-      .filter(c => getCategory(c) === 'panel')
-      .map(mapFields);
-    const loads = comps
-      .filter(c => getCategory(c) === 'load')
-      .map(mapFields);
-    const buses = comps
-      .filter(c => isBusComponent(c))
-      .map(mapFields);
-    const cables = [];
-    const seenTags = new Set();
-    comps
-      .filter(c => isConductorSegmentComponent(c))
-      .forEach(cableComp => {
-        const spec = buildCableSpecFromComponent(cableComp, comps);
-        if (!spec) return;
-        if (spec.tag) seenTags.add(spec.tag);
-        cables.push(spec);
-      });
-    comps.forEach(c => {
-      (c.connections || []).forEach(conn => {
-        if (!conn.cable) return;
-        if (conn.cable.tag && seenTags.has(conn.cable.tag)) return;
-        const target = comps.find(t => t.id === conn.target);
-        const spec = {
-          ...conn.cable,
-          phases: hasStoredPhases(conn.phases) ? formatCablePhases(conn.phases) : formatCablePhases(conn.cable),
-          conductors: conn.conductors || conn.cable.conductors,
-          from_tag: getComponentTag(c),
-          to_tag: getComponentTag(target) || conn.target
-        };
-        const impedanceSource = conn.impedance || conn.cable?.impedance;
-        if (impedanceSource && typeof impedanceSource === 'object') {
-          spec.impedance = { ...impedanceSource };
-        }
-        spec.load_flow_current = formatLoadFlowCurrentValue(conn.loading_amps);
-        cables.push(spec);
-      });
-    });
-    return { equipment: [...equipment, ...buses], panels: [...panels, ...buses], loads, cables };
-  }
-  return {
-    meta: { scenario: getCurrentScenario() },
+  return serializeDiagramState({
+    scenario: getCurrentScenario(),
     version: DIAGRAM_VERSION,
-    templates: templates.map(t => ({ ...t })),
+    templates,
     scale: diagramScale,
-    sheets: sheets.map(s => {
-      const comps = s.components.map(c => ({
-        ...c,
-        rotation: c.rotation || 0,
-        flipped: !!c.flipped
-      }));
-      // Gap #51: include layers in serialized state
-      return { name: s.name, components: comps, schedules: extractSchedules(comps), layers: Array.isArray(s.layers) ? s.layers.map(l => ({ ...l })) : [] };
-    })
-  };
+    sheets
+  }, {
+    propSchemas,
+    getCategory,
+    isBusComponent,
+    isConductorSegmentComponent,
+    buildCableSpecFromComponent,
+    getComponentTag
+  });
 }
 
 let diagramFileController = null;
