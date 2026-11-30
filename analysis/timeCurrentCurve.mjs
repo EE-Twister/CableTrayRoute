@@ -11,6 +11,12 @@ function currentsMatch(a, b) {
   return Math.abs(a - b) <= scale * CURRENT_MATCH_RELATIVE_TOLERANCE;
 }
 
+/**
+ * Drop points without a positive current and time, then sort by current
+ * (equal currents by descending time).
+ * @param {any} [curve]
+ * @returns {Array<{current: number, time: number, sourceIndex: number}>}
+ */
 export function normalizeTimeCurrentCurve(curve = []) {
   if (!Array.isArray(curve)) return [];
   return curve

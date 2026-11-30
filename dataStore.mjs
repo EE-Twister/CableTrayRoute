@@ -1631,6 +1631,13 @@ export function setProjectEntityCollections(collections = {}) {
 }
 
 // generic access for other values so pages never touch localStorage directly
+/**
+ * Read a project key for the active (or given) scenario.
+ * @param {string} key
+ * @param {any} [fallback]
+ * @param {string} [scenario]
+ * @returns {any}
+ */
 export const getItem = (key, fallback = null, scenario) => read(key, fallback, scenario);
 export const setItem = (key, value, scenario) => {
   if (key === KEYS.equipment && Array.isArray(value)) return setEquipment(value, { scenario, preserveShape: true });

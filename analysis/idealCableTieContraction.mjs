@@ -31,6 +31,11 @@ function clone(bus) {
  * Ties must form forests on a common voltage base and may not merge PV/IBR
  * controls or multiple slack buses. Unsupported tie topologies are returned as
  * diagnostics so callers cannot silently treat a large admittance as exact.
+ *
+ * @param {Object[]} [buses]
+ * @returns {{status: 'unsupported', reason: string}
+ *   | {status: 'none', buses: any[]}
+ *   | {status: 'contracted', buses: any[], ties: any[], representativeById: Map<string, string>}}
  */
 export function contractIdealCableTies(buses = []) {
   if (!Array.isArray(buses)) return { status: 'unsupported', reason: 'Bus collection is not an array.' };

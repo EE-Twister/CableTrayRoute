@@ -1,4 +1,6 @@
+// @ts-check
 import { getOneLine } from '../dataStore.mjs';
+import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 import { buildLoadFlowModel, cloneData, isBusComponent, isIBRDevice, deriveIBRProfile } from './loadFlowModel.js';
 import { ibrPQCapability } from './ibrModeling.mjs';
 import { contractIdealCableTies, getIdealCableTieCurrent, recoverIdealCableTieCurrents } from './idealCableTieContraction.mjs';
@@ -250,13 +252,7 @@ function calcPQ(buses, Y, Vm, Va) {
   return { P, Q };
 }
 
-/**
- * Solve a balanced or single-phase power flow using Newton–Raphson.
- * @param {Object[]} buses array of bus objects with type (slack|PV|PQ), load and generation
- * @param {number} baseKV
- * @param {number} baseMVA
- * @returns {Array<{id:string, Vm:number, Va:number}>}
- */
+/** Convert a kW or kvar value to MW or Mvar; non-numeric values count as zero. */
 function toMW(value) {
   const num = Number(value);
   return Number.isFinite(num) ? num / 1000 : 0;
@@ -326,7 +322,7 @@ function buildRadialSweepModel(buses, baseMVA) {
   }
   if (edges.size !== buses.length - 1) return null;
 
-  const adjacency = Array.from({ length: buses.length }, () => []);
+  const adjacency = Array.from({ length: buses.length }, () => /** @type {Array<{index: number, impedance: any}>} */ ([]));
   edges.forEach(edge => {
     adjacency[edge.from].push({ index: edge.to, impedance: edge.impedance });
     adjacency[edge.to].push({ index: edge.from, impedance: edge.impedance });
@@ -427,8 +423,16 @@ function calcRadialPQ(model, Vm, Va) {
   return { P, Q };
 }
 
+/**
+ * Solve one phase (or the balanced network) using Newton–Raphson, or a
+ * radial sweep for large radial networks.
+ * @param {Object[]} buses bus objects with type (slack|PV|PQ), load and generation
+ * @param {number} baseMVA
+ * @param {{maxIterations?: number, [key: string]: any}} [options]
+ * @returns {{converged: boolean, iterations: number, maxMismatch: number, maxMismatchKW: number, warnings: string[], solver: string, buses: Object[], lines: Object[], losses: Object, sources: Object[], summary: Object}}
+ */
 function solvePhase(buses, baseMVA, options = {}) {
-  const requestedIter = Number.isFinite(options.maxIterations)
+  const requestedIter = isFiniteNumber(options.maxIterations)
     ? Math.floor(options.maxIterations)
     : null;
   const warnings = [];
@@ -477,7 +481,8 @@ function solvePhase(buses, baseMVA, options = {}) {
     ? null
     : buildRadialSweepModel(working, baseMVA);
   const admittance = radialModel ? null : buildYBus(working, baseMVA);
-  const Y = admittance?.matrix || null;
+  // Only the Newton-Raphson path reads Y; the radial sweep leaves it empty.
+  const Y = admittance?.matrix || [];
   const branchWarnings = admittance?.warnings || [];
   const maxIter = Math.max(1, requestedIter && requestedIter > 0 ? requestedIter : 20);
   const tol = 1e-6;
@@ -619,15 +624,17 @@ function solvePhase(buses, baseMVA, options = {}) {
   if (tiePlan.status === 'contracted') {
     const indexByRepresentative = new Map(working.map((bus, index) => [String(bus.id), index]));
     const memberIndex = tiePlan.representativeById;
+    // The contraction maps every original bus to a solved representative.
+    const solvedIndex = bus => /** @type {number} */ (indexByRepresentative.get(/** @type {string} */ (memberIndex.get(String(bus.id)))));
     outputWorking = originalWorking;
-    outputVm = originalWorking.map(bus => Vm[indexByRepresentative.get(memberIndex.get(String(bus.id)))]);
-    outputVa = originalWorking.map(bus => Va[indexByRepresentative.get(memberIndex.get(String(bus.id)))]);
+    outputVm = originalWorking.map(bus => Vm[solvedIndex(bus)]);
+    outputVa = originalWorking.map(bus => Va[solvedIndex(bus)]);
     outputAdmittance = buildYBus(originalWorking, baseMVA);
     const originalInjectionP = originalWorking.map(bus => bus.ibrProfile
-      ? Pspec[indexByRepresentative.get(memberIndex.get(String(bus.id)))]
+      ? Pspec[solvedIndex(bus)]
       : (toMW(bus.Pg) - toMW(bus.Pd)) / baseMVA);
     const originalInjectionQ = originalWorking.map(bus => bus.ibrProfile
-      ? Qspec[indexByRepresentative.get(memberIndex.get(String(bus.id)))]
+      ? Qspec[solvedIndex(bus)]
       : (toMW(bus.Qg) - toMW(bus.Qd)) / baseMVA);
     const recovered = recoverIdealCableTieCurrents(tiePlan, originalWorking, outputVm, outputVa, originalInjectionP, originalInjectionQ, baseMVA);
     if (recovered.issues.length) {
@@ -647,8 +654,8 @@ function solvePhase(buses, baseMVA, options = {}) {
     for (const edge of tiePlan.ties) {
       const current = getIdealCableTieCurrent(tieCurrents, edge.from, edge.to, edge.componentId);
       if (!current) continue;
-      const fromIndex = indexById.get(edge.from);
-      const toIndex = indexById.get(edge.to);
+      const fromIndex = /** @type {number} */ (indexById.get(edge.from));
+      const toIndex = /** @type {number} */ (indexById.get(edge.to));
       const fromVoltage = toComplex(outputVm[fromIndex] * Math.cos(outputVa[fromIndex]), outputVm[fromIndex] * Math.sin(outputVa[fromIndex]));
       const toVoltage = toComplex(outputVm[toIndex] * Math.cos(outputVa[toIndex]), outputVm[toIndex] * Math.sin(outputVa[toIndex]));
       const fromPower = mul(fromVoltage, conj(toComplex(current.re, current.im)));
@@ -1432,6 +1439,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
   });
 
   if (balanced) return phaseResults['balanced'];
+  /** @type {{buses: any[], lines: any[], losses: Object<string, any>, sources: any[], warnings: string[], converged: boolean, iterations: number, maxMismatch: number, maxMismatchKW: number, summary: Object<string, any>}} */
   const combined = {
     buses: [],
     lines: [],

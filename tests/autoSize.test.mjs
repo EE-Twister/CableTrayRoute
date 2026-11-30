@@ -378,6 +378,18 @@ describe('sizeTransformer — NEC 450.3(B)', () => {
   it('throws for zero load', () => {
     assert.throws(() => sizeTransformer({ loadKva: 0, primaryVoltage: 480, secondaryVoltage: 208 }));
   });
+  // It used to return 0 A rated current, a 15 A OCPD and #14 AWG secondary conductors.
+  it('rejects a load above the largest standard transformer instead of sizing a zero-amp one', () => {
+    assert.throws(
+      () => sizeTransformer({ loadKva: 3000, primaryVoltage: 13800, secondaryVoltage: 480 }),
+      /exceeds the largest standard three-phase transformer \(2500 kVA\)/
+    );
+    assert.throws(
+      () => sizeTransformer({ loadKva: 600, primaryVoltage: 480, secondaryVoltage: 240, phase: '1ph' }),
+      /largest standard single-phase transformer \(500 kVA\)/
+    );
+    assert.strictEqual(sizeTransformer({ loadKva: 2500, primaryVoltage: 13800, secondaryVoltage: 480 }).xfmrKva, 2500);
+  });
 
   it('includes NEC references', () => {
     const r = sizeTransformer({ loadKva: 100, primaryVoltage: 480, secondaryVoltage: 208 });

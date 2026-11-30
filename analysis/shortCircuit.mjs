@@ -1,5 +1,10 @@
+// @ts-check
 import { getOneLine, getItem, getCables } from '../dataStore.mjs';
 import { scaleCurve } from './tccUtils.js';
+import { isFiniteNumber } from '../utils/finiteNumber.mjs';
+
+/** @typedef {{ cMode?: string, lvTolerancePct?: number }} IecCorrections */
+/** @typedef {{ resolve: (connection: any, upstream: any, downstream: any) => any }} CableResolver */
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { resolvePtVtForComponent } from './ptVtMetadata.mjs';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
@@ -37,8 +42,8 @@ function toImpedance(value) {
   const r = Number(value.r);
   const x = Number(value.x);
   return {
-    r: Number.isFinite(r) ? r : 0,
-    x: Number.isFinite(x) ? x : 0
+    r: isFiniteNumber(r) ? r : 0,
+    x: isFiniteNumber(x) ? x : 0
   };
 }
 
@@ -55,51 +60,51 @@ function deriveLinearSegmentImpedance(comp) {
   for (const container of containers) {
     if (lengthFt === null) {
       const val = Number(container.length_ft ?? container.lengthFt);
-      if (Number.isFinite(val) && val > 0) lengthFt = val;
+      if (isFiniteNumber(val) && val > 0) lengthFt = val;
     }
     if (lengthForPerKm === null) {
       const ft = Number(container.length_ft ?? container.lengthFt);
       const meters = Number(container.length_m ?? container.lengthMeters);
       const km = Number(container.length_km ?? container.lengthKilometers);
       const generic = Number(container.length);
-      if (Number.isFinite(km) && km > 0) {
+      if (isFiniteNumber(km) && km > 0) {
         lengthForPerKm = km;
         lengthUnit = 'km';
-      } else if (Number.isFinite(meters) && meters > 0) {
+      } else if (isFiniteNumber(meters) && meters > 0) {
         lengthForPerKm = meters;
         lengthUnit = 'm';
-      } else if (Number.isFinite(ft) && ft > 0) {
+      } else if (isFiniteNumber(ft) && ft > 0) {
         lengthForPerKm = ft;
         lengthUnit = 'ft';
-      } else if (Number.isFinite(generic) && generic > 0) {
+      } else if (isFiniteNumber(generic) && generic > 0) {
         lengthForPerKm = generic;
         lengthUnit = container.length_unit || container.lengthUnit || container.unit || 'ft';
       }
     }
     if (rPerKft === null) {
       const val = Number(container.r_ohm_per_kft);
-      if (Number.isFinite(val) && val >= 0) rPerKft = val;
+      if (isFiniteNumber(val) && val >= 0) rPerKft = val;
     }
     if (xPerKft === null) {
       const val = Number(container.x_ohm_per_kft);
-      if (Number.isFinite(val) && val >= 0) xPerKft = val;
+      if (isFiniteNumber(val) && val >= 0) xPerKft = val;
     }
     if (rPerKm === null) {
       const val = Number(container.r_ohm_per_km ?? container.resistance_per_km);
-      if (Number.isFinite(val) && val >= 0) rPerKm = val;
+      if (isFiniteNumber(val) && val >= 0) rPerKm = val;
     }
     if (xPerKm === null) {
       const val = Number(container.x_ohm_per_km ?? container.reactance_per_km);
-      if (Number.isFinite(val) && val >= 0) xPerKm = val;
+      if (isFiniteNumber(val) && val >= 0) xPerKm = val;
     }
   }
-  if (Number.isFinite(lengthFt) && Number.isFinite(rPerKft) && Number.isFinite(xPerKft)) {
+  if (isFiniteNumber(lengthFt) && isFiniteNumber(rPerKft) && isFiniteNumber(xPerKft)) {
     return {
       r: (rPerKft * lengthFt) / 1000,
       x: (xPerKft * lengthFt) / 1000
     };
   }
-  if (Number.isFinite(lengthForPerKm) && (Number.isFinite(rPerKm) || Number.isFinite(xPerKm))) {
+  if (isFiniteNumber(lengthForPerKm) && (isFiniteNumber(rPerKm) || isFiniteNumber(xPerKm))) {
     const derived = computeImpedanceFromPerKm({
       resistancePerKm: rPerKm,
       reactancePerKm: xPerKm,
@@ -108,8 +113,8 @@ function deriveLinearSegmentImpedance(comp) {
     });
     if (derived) {
       return {
-        r: Number.isFinite(Number(derived.r)) ? Number(derived.r) : 0,
-        x: Number.isFinite(Number(derived.x)) ? Number(derived.x) : 0
+        r: isFiniteNumber(Number(derived.r)) ? Number(derived.r) : 0,
+        x: isFiniteNumber(Number(derived.x)) ? Number(derived.x) : 0
       };
     }
   }
@@ -138,13 +143,13 @@ function extractComponentImpedance(comp) {
 function parseNumeric(value) {
   if (value === undefined || value === null) return null;
   if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : null;
+    return isFiniteNumber(value) ? value : null;
   }
   if (typeof value === 'string') {
     const match = value.replace(/[,\s]+/g, ' ').match(/[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?/);
     if (!match) return null;
     const num = Number.parseFloat(match[0]);
-    return Number.isFinite(num) ? num : null;
+    return isFiniteNumber(num) ? num : null;
   }
   return null;
 }
@@ -158,7 +163,7 @@ function toKV(value) {
       const kvMatch = normalized.match(/([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*k\s*v\b/);
       if (kvMatch) {
         const num = Number.parseFloat(kvMatch[1]);
-        return Number.isFinite(num) ? num : null;
+        return isFiniteNumber(num) ? num : null;
       }
     }
   }
@@ -195,7 +200,7 @@ function hasNonFiniteImpedance(value) {
     && coordinate !== undefined
     && coordinate !== ''
     && typeof coordinate !== 'boolean'
-    && Number.isFinite(Number(coordinate));
+    && isFiniteNumber(Number(coordinate));
   return !coordinateIsNumeric(value.r) || !coordinateIsNumeric(value.x);
 }
 
@@ -250,7 +255,7 @@ const transformerPercentKeyMap = {
 
 function normalizePortIndex(port) {
   const idx = Number(port);
-  return Number.isFinite(idx) ? idx : 0;
+  return isFiniteNumber(idx) ? idx : 0;
 }
 
 function isSourceComponent(comp) {
@@ -295,7 +300,7 @@ function cableEndpoint(cable, side) {
 
 function positiveNumber(value) {
   const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : null;
+  return isFiniteNumber(number) && number > 0 ? number : null;
 }
 
 function scheduledCableImpedance(cable) {
@@ -341,7 +346,8 @@ function scheduledCableImpedance(cable) {
       assumptions
     };
   }
-  const lengthMeters = lengthFt * 0.3048;
+  // A missing length returned schedule-incomplete above.
+  const lengthMeters = /** @type {number} */ (lengthFt) * 0.3048;
   return {
     impedance: {
       r: (perMeter.R * lengthMeters) / parallelCount,
@@ -477,6 +483,7 @@ function getUpsStudyMetadata(comp) {
   const type = `${comp.type || ''}`.trim().toLowerCase();
   const subtype = `${comp.subtype || ''}`.trim().toLowerCase();
   if (type !== 'ups' && subtype !== 'ups') return null;
+  /** @type {(key: string, fallback?: number|null) => number|null} */
   const readNumber = (key, fallback = null) => {
     const num = parseNumeric(pickValue(comp, key));
     return num === null ? fallback : num;
@@ -691,7 +698,7 @@ function createIecCorrectionContext(opts = {}) {
 }
 
 function scaleImpedance(z, k) {
-  if (!Number.isFinite(k) || k <= 0) return z;
+  if (!isFiniteNumber(k) || k <= 0) return z;
   return { r: (z.r || 0) * k, x: (z.x || 0) * k };
 }
 
@@ -699,7 +706,7 @@ function scaleImpedance(z, k) {
 function referImpedanceByVoltage(z, fromKV, toKV) {
   const from = Number(fromKV);
   const to = Number(toKV);
-  if (!Number.isFinite(from) || from <= 0 || !Number.isFinite(to) || to <= 0) return z;
+  if (!isFiniteNumber(from) || from <= 0 || !isFiniteNumber(to) || to <= 0) return z;
   return scaleImpedance(z, (to / from) ** 2);
 }
 
@@ -715,6 +722,11 @@ function transformerConnectionPorts(xfmr, connection, reversed) {
   };
 }
 
+/**
+ * @param {any} xfmr
+ * @param {any} portIndex
+ * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
+ */
 function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   if (!xfmr || xfmr.type !== 'transformer') return { r: 0, x: 0 };
   const percent = getTransformerPercentForPort(xfmr, portIndex);
@@ -723,14 +735,14 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   const kv = toKV(voltage ?? pickValue(xfmr, 'voltage') ?? pickValue(xfmr, 'baseKV'));
   const xr = parseNumeric(pickValue(xfmr, 'xr_ratio') ?? pickValue(xfmr, 'xr'));
   const impedance = calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: xr });
-  if (impedance && Number.isFinite(impedance.r) && Number.isFinite(impedance.x)) {
+  if (impedance && isFiniteNumber(impedance.r) && isFiniteNumber(impedance.x)) {
     if (!corrections) return impedance;
     // Z_TK = K_T × Z_T (IEC 60909-0:2016 §6.3.3). K_T needs x_T per unit on the
     // transformer's own rating, so convert the ohmic reactance back onto that base.
-    const mva = Number.isFinite(kva) && kva > 0 ? kva / 1000 : null;
-    if (!mva || !Number.isFinite(kv) || kv <= 0) return impedance;
+    const mva = isFiniteNumber(kva) && kva > 0 ? kva / 1000 : null;
+    if (!mva || !isFiniteNumber(kv) || kv <= 0) return impedance;
     const zBase = (kv * kv) / mva;
-    if (!Number.isFinite(zBase) || zBase <= 0) return impedance;
+    if (!isFiniteNumber(zBase) || zBase <= 0) return impedance;
     const xTPu = Math.abs(impedance.x) / zBase;
     const cMax = iecCFactor(kv, 'max', corrections.lvTolerancePct);
     return scaleImpedance(impedance, transformerCorrectionKT(xTPu, cMax));
@@ -741,6 +753,10 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   return { r: 0, x: 0 };
 }
 
+/**
+ * @param {any} comp
+ * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
+ */
 function getSourceImpedance(comp, corrections = null) {
   const mva = parseNumeric(
     pickValue(comp, 'thevenin_mva')
@@ -891,16 +907,16 @@ function findNearestProtectiveComponent(comp, comps, compMap, cache) {
 }
 
 function computeLetThroughLimitKA(baseDevice, scaledDevice, faultKA) {
-  if (!baseDevice || !scaledDevice || !Number.isFinite(faultKA) || faultKA <= 0) return null;
+  if (!baseDevice || !scaledDevice || !isFiniteNumber(faultKA) || faultKA <= 0) return null;
   const letThrough = baseDevice.letThrough && typeof baseDevice.letThrough === 'object'
     ? baseDevice.letThrough
     : null;
-  if (letThrough && Number.isFinite(letThrough.i2t) && letThrough.i2t > 0) {
-    const window = Number.isFinite(letThrough.window) && letThrough.window > 0
+  if (letThrough && isFiniteNumber(letThrough.i2t) && letThrough.i2t > 0) {
+    const window = isFiniteNumber(letThrough.window) && letThrough.window > 0
       ? letThrough.window
       : DEFAULT_LET_THROUGH_WINDOW;
     const amps = Math.sqrt(letThrough.i2t / window);
-    if (Number.isFinite(amps) && amps > 0) return amps / 1000;
+    if (isFiniteNumber(amps) && amps > 0) return amps / 1000;
   }
   if (Array.isArray(scaledDevice.peakCurve) && scaledDevice.peakCurve.length) {
     const maxPeak = scaledDevice.peakCurve.reduce((max, point) => {
@@ -913,13 +929,13 @@ function computeLetThroughLimitKA(baseDevice, scaledDevice, faultKA) {
 }
 
 function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap) {
-  if (!comp?.id || !entry || !Number.isFinite(entry.threePhaseKA) || entry.threePhaseKA <= 0) return;
+  if (!comp?.id || !entry || !isFiniteNumber(entry.threePhaseKA) || entry.threePhaseKA <= 0) return;
   const protectiveComp = findNearestProtectiveComponent(comp, comps, compMap, protectiveCache);
   if (!protectiveComp) return;
   const resolved = getScaledDeviceForComponent(protectiveComp, tccSettings, scaledCache, protectiveDeviceMap);
   if (!resolved?.base || !resolved?.scaled) return;
   const limitKA = computeLetThroughLimitKA(resolved.base, resolved.scaled, entry.threePhaseKA);
-  if (!Number.isFinite(limitKA) || limitKA <= 0 || limitKA >= entry.threePhaseKA - 1e-6) return;
+  if (!isFiniteNumber(limitKA) || limitKA <= 0 || limitKA >= entry.threePhaseKA - 1e-6) return;
   const original = {
     threePhaseKA: entry.threePhaseKA,
     lineToGroundKA: entry.lineToGroundKA,
@@ -930,7 +946,7 @@ function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, sc
   const ratio = original.threePhaseKA > 0 ? limitKA / original.threePhaseKA : 0;
   entry.threePhaseKA = Number(limitKA.toFixed(2));
   const scaleField = key => {
-    if (!Number.isFinite(original[key]) || !Number.isFinite(ratio)) return;
+    if (!isFiniteNumber(original[key]) || !isFiniteNumber(ratio)) return;
     entry[key] = Number((original[key] * ratio).toFixed(2));
   };
   scaleField('lineToGroundKA');
@@ -946,7 +962,7 @@ function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, sc
       ? 'i2t'
       : Array.isArray(resolved.scaled.peakCurve) && resolved.scaled.peakCurve.length
         ? 'peak_curve'
-        : Number.isFinite(resolved.base.interruptRating)
+        : isFiniteNumber(resolved.base.interruptRating)
           ? 'interrupt_rating'
           : 'tcc'
   };
@@ -958,6 +974,14 @@ function combineParallel(base, addition) {
   return parallel(base, addition);
 }
 
+/**
+ * @param {any} comp
+ * @param {any[]} comps
+ * @param {Map<string, any>} compMap
+ * @param {Map<string, any>} cache
+ * @param {CableResolver|null} cableResolver
+ * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
+ */
 function resolveUpstreamImpedance(comp, comps, compMap, cache, cableResolver, corrections = null) {
   if (!comp?.id) return null;
   const visited = new Set();
@@ -984,7 +1008,7 @@ function resolveUpstreamImpedance(comp, comps, compMap, cache, cableResolver, co
 function transformerReferralFactor(xfmr, outPort, inPort) {
   const outKV = toKV(getTransformerVoltageForPort(xfmr, outPort));
   const inKV = toKV(getTransformerVoltageForPort(xfmr, inPort));
-  if (!Number.isFinite(outKV) || !Number.isFinite(inKV) || outKV <= 0 || inKV <= 0) return 1;
+  if (!isFiniteNumber(outKV) || !isFiniteNumber(inKV) || outKV <= 0 || inKV <= 0) return 1;
   return (outKV / inKV) ** 2;
 }
 
@@ -995,6 +1019,15 @@ function transformerInputPort(xfmr, comps, compMap, visited) {
   return normalizePortIndex(feed.reversed ? feed.connection.sourcePort : feed.connection.targetPort);
 }
 
+/**
+ * @param {any} comp
+ * @param {any[]} comps
+ * @param {Map<string, any>} compMap
+ * @param {Map<string, any>} cache
+ * @param {Set<string>} [visited]
+ * @param {CableResolver|null} [cableResolver]
+ * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
+ */
 function computeImpedance(comp, comps, compMap, cache, visited = new Set(), cableResolver = null, corrections = null) {
   if (!comp?.id) return { r: 0, x: 0 };
   if (cache.has(comp.id)) return cache.get(comp.id);
@@ -1081,6 +1114,13 @@ function generatorRatedCurrentKA(comp, faultKV = null) {
   return mvaRating / (Math.sqrt(3) * baseKV);
 }
 
+/**
+ * @param {any} comp
+ * @param {any[]} comps
+ * @param {Map<string, any>} compMap
+ * @param {CableResolver|null} cableResolver
+ * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
+ */
 function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = null) {
   const segments = [];
   const assumptions = [];
@@ -1358,7 +1398,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   const ensureNonZero = (z, comp, fallbackZ) => {
     const r = Number(z?.r);
     const x = Number(z?.x);
-    if (!Number.isFinite(r) || !Number.isFinite(x)) {
+    if (!isFiniteNumber(r) || !isFiniteNumber(x)) {
       if (comp?.id) missingImpedanceComponents.add(comp.id);
       return null;
     }
@@ -1428,7 +1468,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     let entry;
     const missingInputs = [...preflightPath.requiredInputs];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
-    if (!Number.isFinite(prefaultKV) || prefaultKV <= 0) missingInputs.push('A finite, positive prefault line-to-line voltage is required.');
+    if (!isFiniteNumber(prefaultKV) || prefaultKV <= 0) missingInputs.push('A finite, positive prefault line-to-line voltage is required.');
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
       missingInputs.push('Connected cable or busway impedance data is incomplete.');
     }
@@ -1513,7 +1553,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       }
 
       const xr = Math.abs(comp.xr_ratio || 0);
-      const asym = Number.isFinite(I3)
+      const asym = isFiniteNumber(I3)
         ? I3 * Math.SQRT2 * (1 + Math.exp(-Math.PI / Math.max(xr, 0.01)))
         : null;
 
@@ -1526,11 +1566,11 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         warnings: [],
         provenance: { standard: 'ANSI/IEEE C37', method: 'symmetrical-components' },
         modelLimits: { doubleLineGround: 'B/C faulted-phase RMS currents and earth residual are computed from complex symmetrical components; compatibility current is max(B,C).' },
-        threePhaseKA: Number.isFinite(I3) ? Number(I3.toFixed(2)) : null,
-        asymKA: Number.isFinite(asym) ? Number(asym.toFixed(2)) : null,
-        lineToGroundKA: Number.isFinite(ILG) ? Number(ILG.toFixed(2)) : null,
-        lineToLineKA: Number.isFinite(ILL) ? Number(ILL.toFixed(2)) : null,
-        doubleLineGroundKA: !incomplete && Number.isFinite(IDLG) ? Number(IDLG.toFixed(2)) : null,
+        threePhaseKA: isFiniteNumber(I3) ? Number(I3.toFixed(2)) : null,
+        asymKA: isFiniteNumber(asym) ? Number(asym.toFixed(2)) : null,
+        lineToGroundKA: isFiniteNumber(ILG) ? Number(ILG.toFixed(2)) : null,
+        lineToLineKA: isFiniteNumber(ILL) ? Number(ILL.toFixed(2)) : null,
+        doubleLineGroundKA: !incomplete && isFiniteNumber(IDLG) ? Number(IDLG.toFixed(2)) : null,
         doubleLineGroundPhaseBKA: !incomplete && dlg ? Number(dlg.phaseBKA.toFixed(2)) : null,
         doubleLineGroundPhaseCKA: !incomplete && dlg ? Number(dlg.phaseCKA.toFixed(2)) : null,
         doubleLineGroundEarthKA: !incomplete && dlg ? Number(dlg.earthKA.toFixed(2)) : null
@@ -1557,9 +1597,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     const nominalFaultKV = computeNominalFaultKV(comp, comps, compMap) || prefaultKV;
     entry.equipmentTag = componentIdentity(comp) || comp.id;
     entry.impedanceProvenance = {
-      totalR: z1 && Number.isFinite(Number(z1.r)) ? Number(z1.r) : null,
-      totalX: z1 && Number.isFinite(Number(z1.x)) ? Number(z1.x) : null,
-      faultBusVoltageKV: Number.isFinite(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
+      totalR: z1 && isFiniteNumber(Number(z1.r)) ? Number(z1.r) : null,
+      totalX: z1 && isFiniteNumber(Number(z1.x)) ? Number(z1.x) : null,
+      faultBusVoltageKV: isFiniteNumber(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
       segments: path.segments
     };
     entry.provenance = {

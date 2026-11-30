@@ -367,8 +367,8 @@ function racewayId(row, type) {
 }
 
 function racewayHasDimensions(row, type) {
-  const hasWidthHeight = numericValue(row.width) > 0 && numericValue(row.height) > 0;
-  if (type === 'tray') return hasWidthHeight || (numericValue(row.inside_width) > 0 && numericValue(row.tray_depth) > 0);
+  const hasWidthHeight = (numericValue(row.width) ?? 0) > 0 && (numericValue(row.height) ?? 0) > 0;
+  if (type === 'tray') return hasWidthHeight || ((numericValue(row.inside_width) ?? 0) > 0 && (numericValue(row.tray_depth) ?? 0) > 0);
   if (type === 'conduit') return hasWidthHeight || (hasValue(row.trade_size) && hasValue(row.type));
   return true;
 }
@@ -416,6 +416,7 @@ function addRacewayAliases(map, values) {
   });
 }
 
+/** @param {{ ductbanks?: object[], trays?: object[], conduits?: object[] }} [input] */
 function collectRacewayAliases({ ductbanks = [], trays = [], conduits = [] } = {}) {
   const aliases = new Map();
   meaningfulRecords(trays).forEach(tray => {
@@ -446,6 +447,9 @@ function collectRacewayAliases({ ductbanks = [], trays = [], conduits = [] } = {
   return aliases;
 }
 
+/**
+ * @param {{cables?: Object[], trays?: Object[], conduits?: Object[], ductbanks?: Object[]}} [records]
+ */
 export function buildRoutingReadinessDiagnostics({ cables = [], trays = [], conduits = [], ductbanks = [] } = {}) {
   const cableRows = meaningfulRecords(cables);
   const cableSummary = summarizeCableWorkflow(cableRows);

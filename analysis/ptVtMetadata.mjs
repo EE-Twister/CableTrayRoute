@@ -121,6 +121,11 @@ function findPtVtByConnection(component, allComponents) {
   }) || null;
 }
 
+/**
+ * @param {any} component
+ * @param {any[]} [allComponents]
+ * @param {Map<string, any>|null} [compMap]
+ */
 export function resolvePtVtForComponent(component, allComponents = [], compMap = null) {
   const map = compMap || new Map((allComponents || []).map(c => [c.id, c]));
   const linked = findPtVtByExplicitLink(component, allComponents, map)
