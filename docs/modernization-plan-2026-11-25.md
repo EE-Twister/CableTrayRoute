@@ -170,6 +170,12 @@ Done in the Phase 0 pull request:
 
 **H2. Error reporting.** S.
 - **Change:** collect client errors (the `window.onerror` and unhandled-rejection paths already log to the console) through a small `/client-errors` endpoint with rate limiting, so production failures are visible.
+- **Found:** the capture and the endpoint already existed. `src/utils/errorTracking.js` (installed by `site.js` on every page) sends de-duplicated reports, capped at 20 per page, to `POST /api/errors`, and `server.mjs` rate-limits and logs them. But the Cloudflare Pages deployment has no server, so production answered 405 and every report was lost.
+- **Done:**
+  - `functions/api/errors.js` serves the route on Cloudflare Pages.
+  - The Express route and the Function share one sanitizer (`utils/clientErrorReport.mjs`), so both hosts log the same `[client-error]` line.
+  - The Function adds a body-size cap and a best-effort per-instance rate limit.
+  - `docs/supabase-cloudflare.md` explains where to read the reports.
 
 ## 4. Sequencing
 
