@@ -33,6 +33,7 @@
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
+  <!-- page-shell {"units":false,"project":"none"} -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -44,6 +45,7 @@
       <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
+
   <div id="settings-menu" class="settings-menu">
     <label for="theme-select">Theme
       <select id="theme-select">
@@ -54,8 +56,12 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">Site Help</button>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
+      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
   </div>
+  <!-- /page-shell -->
 
   <div class="container">
     <main id="main-content" class="main-content">

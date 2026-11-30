@@ -29,7 +29,16 @@
 </head>
 <body data-report-title="Switching Procedure Planner">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <nav class="top-nav" aria-label="Primary"><button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false"><img src="icons/toolbar/grid.svg" alt="" class="control-icon"></button><div id="nav-links" class="nav-links" role="list"></div></nav>
+  <!-- page-shell {"settings":false} -->
+  <nav class="top-nav" aria-label="Primary">
+    <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
+      <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    </button>
+    <div id="nav-links" class="nav-links" role="list">
+      <!-- Populated dynamically by navigation.js -->
+    </div>
+  </nav>
+  <!-- /page-shell -->
   <main id="main-content" class="procedure-page">
     <nav aria-label="Breadcrumb"><ol class="breadcrumb-trail"><li><a href="index.html">Home</a></li><li>Workflow</li><li aria-current="page">Switching Procedures</li></ol></nav>
     <header class="page-header"><h1>Switching Procedure Planner</h1><p>Document proposed switching steps and review hold points from the project One-Line.</p></header>

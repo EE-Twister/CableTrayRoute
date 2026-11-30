@@ -24,6 +24,7 @@
 </head>
 <body class="heattracesizing-page" data-report-title="Heat Trace Sizing">
   <a href="#main-content" class="skip-link">Skip to main content</a>
+  <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -48,8 +49,8 @@
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
     <label for="unit-select">Units
       <select id="unit-select">
-        <option value="imperial">Imperial (ft, in)</option>
-        <option value="metric">Metric (m, mm)</option>
+        <option value="imperial">Imperial</option>
+        <option value="metric">Metric</option>
       </select>
     </label>
     <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
@@ -78,6 +79,7 @@
     </button>
     <input type="file" id="import-project-input" accept=".ctr.json" class="hidden" title="Select project file">
   </div>
+  <!-- /page-shell -->
 
   <div class="container">
     <main id="main-content" class="main-content">
