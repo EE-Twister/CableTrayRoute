@@ -23,18 +23,7 @@
     <script src="dist/vendor/plotly.min.js" defer></script>
     <script src="dist/vendor/xlsx.full.min.js" defer></script>
     <script src="dist/vendor/papaparse.min.js" defer></script>
-    <script src="cdnFallback.js" defer></script>
-    <script>
-      window.addEventListener('load', function () {
-        if (typeof initCdnFallback === 'function') {
-          initCdnFallback([
-            { global: 'Plotly', label: '3D route visualisation (Plotly)' },
-            { global: 'XLSX', label: 'Excel import/export (XLSX)' },
-            { global: 'Papa', label: 'CSV import (PapaParse)' }
-          ]);
-        }
-      });
-    </script>
+    <script src="cdnFallback.js" defer data-cdn-fallback='[{"global":"Plotly","label":"3D route visualisation (Plotly)"},{"global":"XLSX","label":"Excel import/export (XLSX)"},{"global":"Papa","label":"CSV import (PapaParse)"}]'></script>
     <script type="module" src="dirtyTracker.js"></script>
     <script type="module" src="tableUtils.mjs"></script>
     <script type="module" src="e2e-helpers.js"></script>
@@ -333,9 +322,9 @@
         </summary>
         <div class="table-controls route-cad-controls">
             <div class="table-import-export">
-                <button id="import-cad-btn" onclick="document.getElementById('import-cad-input').click()">Import CAD</button>
-                <input type="file" id="import-cad-input" accept=".json,.ifc" style="display:none;" onchange="dataStore.importFromCad(this.files[0])">
-                <button id="export-cad-btn" onclick="dataStore.exportToCad('json')">Export CAD</button>
+                <button id="import-cad-btn">Import CAD</button>
+                <input type="file" id="import-cad-input" accept=".json,.ifc" style="display:none;">
+                <button id="export-cad-btn">Export CAD</button>
             </div>
         </div>
         <div class="route-source-data-grid">

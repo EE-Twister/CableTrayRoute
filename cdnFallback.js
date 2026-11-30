@@ -5,12 +5,12 @@
  * globals are missing the user sees a non-intrusive banner instead of a
  * silent feature failure.
  *
- * Usage in HTML:
- *   <script>
- *     document.addEventListener('DOMContentLoaded', function () {
- *       initCdnFallback([{ global: 'XLSX', label: 'Excel import/export (XLSX)' }]);
- *     });
- *   </script>
+ * Usage in HTML: list the expected globals on the script tag itself, so the
+ * page needs no inline script (the Content Security Policy forbids them):
+ *   <script src="cdnFallback.js" defer
+ *     data-cdn-fallback='[{"global":"XLSX","label":"Excel import/export (XLSX)"}]'></script>
+ * The check runs on window load. Bundles that import this file can still call
+ * window.initCdnFallback(deps) directly.
  */
 
 window.initCdnFallback = function initCdnFallback(deps) {
@@ -47,3 +47,20 @@ window.initCdnFallback = function initCdnFallback(deps) {
   banner.appendChild(close);
   document.body.appendChild(banner);
 };
+
+// Read the dependency list from this script tag (absent when bundled).
+(function initFromScriptTag() {
+  const script = document.currentScript;
+  const config = script && script.getAttribute('data-cdn-fallback');
+  if (!config) return;
+  let deps;
+  try {
+    deps = JSON.parse(config);
+  } catch (err) {
+    console.warn('cdnFallback: data-cdn-fallback is not valid JSON', err);
+    return;
+  }
+  window.addEventListener('load', function () {
+    window.initCdnFallback(deps);
+  });
+})();

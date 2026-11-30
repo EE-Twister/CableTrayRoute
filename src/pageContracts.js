@@ -522,6 +522,8 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('settings.trayFillData', 'setting', 'Tray fill handoff data opened from route results.', ['cabletrayfill.html']),
       output('settings.conduitFillData', 'setting', 'Conduit fill handoff data opened from route results.', ['conduitfill.html']),
       output('settings.ductbankRouteData', 'setting', 'Ductbank route handoff data opened from route results.', ['ductbankroute.html']),
+      output('traySchedule', 'schedule', 'Tray records imported from a CAD JSON/IFC file with Import CAD.', ['racewayschedule.html', 'cabletrayfill.html']),
+      output('conduitSchedule', 'schedule', 'Conduit records imported from a CAD JSON/IFC file with Import CAD.', ['racewayschedule.html', 'conduitfill.html']),
       exportOnly('Route result CSV, summaries, and segment exports.', ['pullcards.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when routing-ready cables and routeable raceways with geometry are available; opted-in pull plans require complete constructability evidence for issue.', ['No routing-ready cables, no raceways, invalid raceway references, missing geometry, or incomplete opted-in pull evidence.']),

@@ -46,7 +46,10 @@ describe('MCC lineup page', () => {
     assert.ok(html.includes('id="mcc-selection-status"'), 'mcclineup.html missing bucket selection status');
     assert.ok(html.includes('id="mcc-section-list"'), 'mcclineup.html missing section editor');
     assert.ok(html.includes('id="mcc-file-protocol-warning"'), 'mcclineup.html missing file protocol warning');
-    assert.ok(html.includes("window.location.protocol === 'file:'"), 'mcclineup.html missing file protocol detection');
+    // The detection moved out of the page (no inline script) into the page bundle.
+    const protocolWarningJs = fs.readFileSync(path.join(root, 'src', 'page-scripts', 'fileProtocolWarning.js'), 'utf8');
+    assert.ok(entryJs.includes("import './page-scripts/fileProtocolWarning.js';"), 'MCC entry missing file protocol warning module');
+    assert.ok(protocolWarningJs.includes("window.location.protocol === 'file:'"), 'MCC page missing file protocol detection');
     assert.ok(html.includes('placeholder="e.g. MCC-101"'), 'mcclineup.html missing lineup tag hint text');
     assert.ok(html.includes('placeholder="e.g. 480V, 600V, 4160V"'), 'mcclineup.html missing voltage hint text');
     assert.ok(html.includes('placeholder="e.g. 1600"'), 'mcclineup.html missing horizontal bus hint text');

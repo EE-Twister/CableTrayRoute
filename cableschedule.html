@@ -33,14 +33,7 @@
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css">
   <script src="dist/vendor/xlsx.full.min.js" defer></script>
-  <script src="cdnFallback.js" defer></script>
-  <script>
-    window.addEventListener('load', function () {
-      if (typeof initCdnFallback === 'function') {
-        initCdnFallback([{ global: 'XLSX', label: 'Excel import/export (XLSX)' }]);
-      }
-    });
-  </script>
+  <script src="cdnFallback.js" defer data-cdn-fallback='[{"global":"XLSX","label":"Excel import/export (XLSX)"}]'></script>
   <!-- Bundled cable schedule logic -->
   <script type="module" src="dist/cableschedule.js" defer></script>
 </head>
@@ -424,18 +417,7 @@
     </div>
   </div>
   <script type="module" src="dist/projectManager.js"></script>
-  <script>
-    window.addEventListener('cableschedule-ready', () => {
-      window.__CableScheduleInitOK = true;
-    });
-    window.addEventListener('load', () => {
-      setTimeout(() => {
-        if (window.__CableScheduleInitOK !== true) {
-          console.warn('CableSchedule JS failed to initialize.');
-        }
-      }, 3000);
-    });
-  </script>
+  <script type="module" src="src/page-scripts/cableScheduleInitCheck.js"></script>
 
 </body>
 </html>

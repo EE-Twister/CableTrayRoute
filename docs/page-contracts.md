@@ -1257,6 +1257,8 @@ Coverage: 81 contracts for 81 navigation routes.
 - `settings.trayFillData` (setting): Tray fill handoff data opened from route results. Consumers: `cabletrayfill.html`.
 - `settings.conduitFillData` (setting): Conduit fill handoff data opened from route results. Consumers: `conduitfill.html`.
 - `settings.ductbankRouteData` (setting): Ductbank route handoff data opened from route results. Consumers: `ductbankroute.html`.
+- `traySchedule` (schedule): Tray records imported from a CAD JSON/IFC file with Import CAD. Consumers: `racewayschedule.html`, `cabletrayfill.html`.
+- `conduitSchedule` (schedule): Conduit records imported from a CAD JSON/IFC file with Import CAD. Consumers: `racewayschedule.html`, `conduitfill.html`.
 - `export-only` (export): Route result CSV, summaries, and segment exports. Consumers: `pullcards.html`, `projectreport.html`.
 
 **Readiness**

@@ -1,6 +1,10 @@
 import '../cdnFallback.js';
 import './components/navigation.js';
 
+window.addEventListener('load', () => {
+  window.initCdnFallback([{ global: 'XLSX', label: 'Library spreadsheet import/export (XLSX)' }]);
+});
+
 export { getItem, setItem } from './libraryStorage.mjs';
 export { default as openModal, showAlertModal } from './components/modal.js';
 export { getAuthContextState } from '../projectStorage.js';

@@ -14,6 +14,7 @@ import {
   buildArcFlashLabelData,
   buildLabelSheetHtml,
   isArcFlashLabelReady,
+  openLabelPrintWindow,
 } from '../reports/arcFlashReport.mjs';
 import { generateArcFlashLabel } from '../reports/labels.mjs';
 
@@ -135,9 +136,44 @@ describe('buildLabelSheetHtml', () => {
     assert.strictEqual(cellCount, 2, `Expected 2 label cells, got ${cellCount}`);
   });
 
-  it('includes window.print() for the print button', () => {
+  it('has a print button without an inline handler', () => {
     const html = buildLabelSheetHtml({ bus1: warningInfo });
-    assert.ok(html.includes('window.print()'), 'Expected window.print() in HTML');
+    assert.ok(html.includes('data-action="print"'), 'Expected a print button');
+    assert.ok(!/son[a-z]+=/i.test(html), 'Inline handlers are blocked by the Content Security Policy');
+    assert.ok(!html.includes('<script'), 'The label sheet carries no script');
+  });
+
+  it('writes the sheet into the new window and wires its print button', () => {
+    let printed = 0;
+    let clickHandler = null;
+    const written = [];
+    const fakeWin = {
+      opener: 'parent',
+      print: () => { printed += 1; },
+      document: {
+        open() {},
+        write(html) { written.push(html); },
+        close() {},
+        querySelector: selector => (selector === '[data-action="print"]'
+          ? { addEventListener: (type, fn) => { if (type === 'click') clickHandler = fn; } }
+          : null),
+      },
+    };
+    const openCalls = [];
+    const previous = globalThis.window;
+    globalThis.window = { open: (...args) => { openCalls.push(args); return fakeWin; } };
+    try {
+      assert.strictEqual(openLabelPrintWindow({ bus1: warningInfo }, 'Plant'), fakeWin);
+    } finally {
+      globalThis.window = previous;
+    }
+    // 'noopener' makes window.open() return null, which left the tab blank.
+    assert.ok(!String(openCalls[0][2] || '').includes('noopener'));
+    assert.strictEqual(fakeWin.opener, null);
+    assert.strictEqual(written.length, 1);
+    assert.ok(written[0].includes('label-cell'));
+    clickHandler();
+    assert.strictEqual(printed, 1);
   });
 
   it('empty results produces zero label cells', () => {

@@ -18,14 +18,7 @@
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css" />
   <script src="dist/vendor/xlsx.full.min.js" defer></script>
-  <script src="cdnFallback.js" defer></script>
-  <script>
-    window.addEventListener('load', function () {
-      if (typeof initCdnFallback === 'function') {
-        initCdnFallback([{ global: 'XLSX', label: 'Excel export (XLSX)' }]);
-      }
-    });
-  </script>
+  <script src="cdnFallback.js" defer data-cdn-fallback='[{"global":"XLSX","label":"Excel export (XLSX)"}]'></script>
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/spoolsheets.js" defer></script>
 </head>

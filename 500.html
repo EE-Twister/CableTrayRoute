@@ -108,7 +108,7 @@
     <h1 class="error-title">Internal Server Error</h1>
     <p class="error-body">Something went wrong on our end. Your project data in the browser is safe. Try refreshing the page, or go back to the home page.</p>
     <div class="error-actions">
-      <button class="hero-action-btn" onclick="location.reload()">Refresh Page</button>
+      <button type="button" id="error-refresh-btn" class="hero-action-btn">Refresh Page</button>
       <a href="index.html" class="hero-action-btn secondary">Go to Home</a>
       <a href="https://github.com/EE-Twister/CableTrayRoute/issues" class="hero-action-btn secondary" target="_blank" rel="noopener">Report Issue</a>
     </div>
@@ -122,31 +122,7 @@
     <p class="error-time" id="error-timestamp"></p>
   </main>
 
-  <script>
-    window.addEventListener('DOMContentLoaded', () => {
-      if (typeof initSettings === 'function') initSettings();
-      if (typeof initDarkMode === 'function') initDarkMode();
-      if (typeof initCompactMode === 'function') initCompactMode();
-      if (typeof initNavToggle === 'function') initNavToggle();
-
-      // Populate error timestamp
-      const ts = document.getElementById('error-timestamp');
-      if (ts) ts.textContent = 'Error occurred at: ' + new Date().toLocaleString();
-
-      // Populate error info if query params present (e.g. ?msg=...)
-      const info = document.getElementById('error-info');
-      if (info) {
-        const params = new URLSearchParams(location.search);
-        const msg = params.get('msg');
-        info.textContent = [
-          'Page: ' + document.referrer || '(unknown)',
-          'Time: ' + new Date().toISOString(),
-          msg ? 'Message: ' + msg : '',
-          'User-Agent: ' + navigator.userAgent,
-        ].filter(Boolean).join('\n');
-      }
-    });
-  </script>
+  <script type="module" src="src/page-scripts/errorPage.js"></script>
   <script type="module" src="dist/index.js" defer></script>
 </body>
 </html>

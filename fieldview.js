@@ -255,7 +255,7 @@ function renderCableCard(cable, trays, options = {}) {
         <a href="pullcards.html" class="fv-btn fv-btn-secondary">
           Pull Cards
         </a>
-        <button class="fv-btn fv-btn-print" onclick="window.print()">
+        <button type="button" class="fv-btn fv-btn-print" data-action="print">
           Print
         </button>`;
 
@@ -308,7 +308,7 @@ function renderTrayCard(tray) {
         <a href="trayhardwarebom.html" class="fv-btn fv-btn-secondary">
           Hardware BOM
         </a>
-        <button class="fv-btn fv-btn-print" onclick="window.print()">
+        <button type="button" class="fv-btn fv-btn-print" data-action="print">
           Print
         </button>
       </div>
@@ -523,6 +523,12 @@ function renderCurrentTarget() {
 }
 
 document.addEventListener('DOMContentLoaded', renderCurrentTarget);
+
+// Print buttons are rendered into #fv-content; one delegated listener handles them
+// (an inline onclick would be blocked by a Content Security Policy without 'unsafe-inline').
+document.addEventListener('click', event => {
+  if (event.target instanceof Element && event.target.closest('#fv-content [data-action="print"]')) window.print();
+});
 
 // Re-render if the user navigates to a different hash without reloading
 window.addEventListener('hashchange', () => {
