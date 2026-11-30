@@ -2030,7 +2030,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power Quality
-- Source files: `analysis/ctMetadata.mjs`, `analysis/harmonics.js`, `src/components/frequencyScanPanel.js`, `src/components/studyApproval.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/harmonicNetwork.lazy.js`, `src/harmonics.js`
+- Source files: `analysis/ctMetadata.mjs`, `analysis/harmonics.js`, `src/components/frequencyScanPanel.js`, `src/components/studyApproval.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/harmonicNetwork.lazy.js`, `src/harmonics.js`, `src/harmonics/unbalancedPanel.js`
 
 **Undocumented Reads**
 - None
@@ -2056,6 +2056,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:300 getOneLine()
   - analysis/harmonics.js:532 getOneLine()
   - analysis/harmonics.js:537 getOneLine()
+  - src/harmonics/unbalancedPanel.js:39 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
@@ -2069,6 +2070,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/frequencyScanPanel.js:19 getStudies()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:63 getStudyAssessment()
+  - src/harmonics/unbalancedPanel.js:28 getStudies()
+  - src/harmonics/unbalancedPanel.js:32 getStudies()
+- `studyResults.harmonicsPhaseInputs`
+  - src/harmonics/unbalancedPanel.js:28 getStudies().harmonicsPhaseInputs
 
 **Detected Writes**
 - `settings.studyApprovals`
@@ -2084,6 +2089,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:547 saveStudyResult()
   - analysis/harmonics.js:579 saveStudyResult()
   - src/components/frequencyScanPanel.js:243 saveStudyResult()
+  - src/harmonics/unbalancedPanel.js:34 setStudies()
+- `studyResults.harmonicsPhaseInputs`
+  - src/harmonics/unbalancedPanel.js:33 studies.harmonicsPhaseInputs
 
 ### Capacitor Bank (`capacitorbank.html`)
 

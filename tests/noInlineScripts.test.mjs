@@ -8,9 +8,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Inline module blocks still to be moved into their page bundles.
-const PENDING_INLINE_MODULES = new Set(['harmonics.html', 'library.html']);
-
 const SOURCE_DIRS = ['.', 'src', 'analysis', 'reports', 'utils', 'exporters', 'studies', 'validation', 'components'];
 // A tag (possibly spanning lines) with an on*= attribute.
 const HANDLER_ATTR = /<[a-z][^<>]*\son[a-z]+\s*=\s*["']/gi;
@@ -52,7 +49,6 @@ describe('no inline script', () => {
         const attrs = match[1];
         if (/\ssrc\s*=/.test(attrs)) continue;
         if (/type\s*=\s*["']application\/ld\+json["']/i.test(attrs)) continue;
-        if (PENDING_INLINE_MODULES.has(page) && /type\s*=\s*["']module["']/.test(attrs)) continue;
         offenders.push(`${page}: <script${attrs}>`);
       }
     }

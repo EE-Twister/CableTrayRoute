@@ -13,10 +13,12 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
   'oneline.js': 1_230_000,
-  'library.js': 125_000,
+  // The Library Manager page code moved here from a 1,456-line inline module
+  // (library.html dropped from 74 KB to 12 KB), so the CSP needs no 'unsafe-inline'.
+  'library.js': 160_000,
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
-  'harmonics.js': 215_000,
+  'harmonics.js': 222_000,
   'loadFlow.js': 345_000,
   'motorStart.js': 225_000,
   'contingency.js': 340_000,

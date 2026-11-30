@@ -1,5 +1,6 @@
 import '../cdnFallback.js';
 import './components/navigation.js';
+import './library/libraryPage.js';
 
 window.addEventListener('load', () => {
   window.initCdnFallback([{ global: 'XLSX', label: 'Library spreadsheet import/export (XLSX)' }]);

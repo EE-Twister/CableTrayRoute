@@ -36,6 +36,7 @@ test('lifecycle metadata stays aligned with navigation and page contracts', () =
       href: route.href,
       label: route.label,
       resultKeys: (PAGE_CONTRACTS_BY_HREF[route.href]?.outputs || [])
+        .filter(output => output.kind !== 'study-input')
         .map(output => output.key)
         .filter(key => key.startsWith('studyResults.'))
         .map(key => key.slice('studyResults.'.length)),

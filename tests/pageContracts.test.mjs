@@ -27,7 +27,8 @@ const workflowSteps = new Set([
   'deliverables'
 ]);
 
-const kinds = new Set(['schedule', 'model', 'study-result', 'setting', 'export']);
+// study-input: page inputs kept alongside study results (not a result).
+const kinds = new Set(['schedule', 'model', 'study-result', 'study-input', 'setting', 'export']);
 const knownKeys = new Set([
   'equipment',
   'loadList',
