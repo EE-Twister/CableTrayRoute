@@ -8,6 +8,7 @@ const entries = {
   workflowdashboard: 'src/workflowDashboard.js',
   designsynthesis: 'src/designSynthesis.js',
   datamanager: 'src/oneLineDataManager.js',
+  oneline: 'src/onelinePage.js',
   switchingprocedures: 'src/switchingProcedures.js',
   cableschedule: 'src/cableschedule.js',
   panelschedule: 'src/panelSchedule.js',

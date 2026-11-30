@@ -9,6 +9,11 @@ export const ROUTE_STARTUP_CONTRACTS = Object.freeze({
   'motorStart.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 2, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'contingency.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 1, maxCatalogRequests: 0, maxShardRequests: 0 }),
   'transientstability.html': Object.freeze({ maxReadyMs: 1500, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  // One-Line is one bundle (dist/oneline.js), the Handlebars vendor script,
+  // and the lazily loaded undo patch library; it used to load about 167
+  // modules unbundled.
+  'oneline.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
+  'designsynthesis.html': Object.freeze({ maxReadyMs: 2000, maxScriptRequests: 3, maxCatalogRequests: 0, maxShardRequests: 0 }),
 });
 
 const MONOLITH_PATTERNS = Object.freeze([

@@ -19,6 +19,8 @@ describe('route startup contracts', () => {
       'motorStart.html',
       'contingency.html',
       'transientstability.html',
+      'oneline.html',
+      'designsynthesis.html',
     ]);
   });
 

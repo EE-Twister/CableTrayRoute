@@ -1,6 +1,6 @@
-// Load the arc flash label template without using Node's fs module.
+// The arc flash label template, kept inline so the module has no top-level await.
 
-let template = `<svg xmlns="http://www.w3.org/2000/svg" width="6in" height="4in" viewBox="0 0 600 400">
+const template = `<svg xmlns="http://www.w3.org/2000/svg" width="6in" height="4in" viewBox="0 0 600 400">
   <rect width="600" height="400" fill="#ffffff" stroke="#000000" stroke-width="6"/>
   <rect x="0" y="0" width="600" height="110" fill="{{signalColor}}"/>
   <g transform="translate(36 20)">
@@ -28,13 +28,10 @@ let template = `<svg xmlns="http://www.w3.org/2000/svg" width="6in" height="4in"
   </g>
 </svg>`;
 
-try {
-  const p = new URL('./templates/arcflashLabel.svg', import.meta.url);
-  const res = await fetch(p);
-  if (res.ok) {
-    template = await res.text();
-  }
-} catch { /* template fetch optional; the inline default above is used as fallback */ }
+// The label used to re-fetch reports/templates/arcflashLabel.svg with a
+// top-level await. The file is identical to the inline template (a test keeps
+// them in sync), and the await held back every later module in a bundle, so
+// page shells could miss DOMContentLoaded.
 
 function escapeXml(value) {
   return String(value ?? '')

@@ -10,6 +10,9 @@ export const BUNDLE_BUDGETS = Object.freeze({
   'iec60909.js': 465_000,
   'arcFlash.js': 465_000,
   'tcc.js': 820_000,
+  // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
+  // manager); it replaced about 167 unbundled module requests.
+  'oneline.js': 1_230_000,
   'library.js': 125_000,
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.

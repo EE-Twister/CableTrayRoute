@@ -43,7 +43,7 @@ test('Optimal Route dependencies load under the production CSP', async ({ page }
   expect(requestedScripts.filter(url => new URL(url).origin !== origin)).toEqual([]);
 });
 
-test('One-Line modules remain decomposed while TCC loads its production entry', async ({ page }) => {
+test('One-Line and TCC load their production entries instead of source modules', async ({ page }) => {
   const requestedScripts = [];
   const pageErrors = [];
   page.on('request', request => {
@@ -51,10 +51,17 @@ test('One-Line modules remain decomposed while TCC loads its production entry', 
   });
   page.on('pageerror', error => pageErrors.push(error.message));
 
+  // One-Line's source stays decomposed under src/one-line/, but the page loads
+  // one bundle; it used to fetch about 167 source modules one level at a time.
   await page.goto(`${origin}/oneline.html?e2e=1`, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-oneline-ready="1"]');
-  expect(requestedScripts).toContain('/src/one-line/protectionZones.mjs');
-  expect(requestedScripts).toContain('/src/one-line/protectionZonePanel.mjs');
+  expect(requestedScripts.some(pathname => /^\/dist\/oneline(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
+  expect(requestedScripts).not.toContain('/oneline.js');
+  expect(requestedScripts).not.toContain('/dataStore.mjs');
+  expect(requestedScripts.filter(pathname => pathname.startsWith('/src/'))).toEqual([]);
+  // The shared shell registers on DOMContentLoaded; a top-level await in the
+  // bundle once made these listeners miss it.
+  await expect(page.locator('.workflow-step-nav')).toHaveCount(1);
 
   requestedScripts.length = 0;
   await page.goto(`${origin}/tcc.html`, { waitUntil: 'networkidle' });

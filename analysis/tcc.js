@@ -173,6 +173,7 @@ import { startPerformanceMeasurement } from '../src/performance/performanceMetri
 import { createProtectiveDeviceCatalogLoader } from '../src/protectiveDevices/catalogLoader.mjs';
 import { createTccCatalogHydrator } from '../src/protectiveDevices/tccCatalogHydrator.mjs';
 import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calculationCatalog.mjs';
+import { compareTextBase } from '../utils/textCompare.mjs';
 
 const MOTOR_TYPES = new Set(['motor_load', 'motor', 'motor_starter', 'motor_controller']);
 
@@ -2467,7 +2468,7 @@ function buildComponentEntries() {
     };
     entries.push(entry);
   });
-  return entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return entries.sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function buildComponentDisplayEntries() {
@@ -2505,7 +2506,7 @@ function buildComponentDisplayEntries() {
     entries.push(entry);
   });
 
-  return entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return entries.sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function buildComponentAssignmentOptions(component) {
@@ -2538,7 +2539,7 @@ function buildComponentAssignmentOptions(component) {
       else pushOption(others, dev);
     });
 
-  const sortOptions = list => list.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+  const sortOptions = list => list.sort((a, b) => compareTextBase(a.label, b.label));
   sortOptions(matches);
   sortOptions(others);
 
@@ -2594,7 +2595,7 @@ function buildLibraryEntries() {
       libraryAssessment: assessProtectiveDeviceLibraryEntry(dev),
       overrideSource: snapOverridesToOptions(dev, saved.settings?.[dev.id] || {})
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    .sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function buildGFPLibraryEntries() {
@@ -2611,7 +2612,7 @@ function buildGFPLibraryEntries() {
       libraryAssessment: assessProtectiveDeviceLibraryEntry(dev),
       overrideSource: snapOverridesToOptions(dev, saved.settings?.[dev.id] || {})
     }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    .sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function buildOverlayEntries() {
@@ -2898,7 +2899,7 @@ function buildTransformerInrushEntries(targetId) {
       autoSelect: true
     });
   });
-  return overlays.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return overlays.sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function buildTransformerDamageEntries(targetId) {
@@ -2931,7 +2932,7 @@ function buildTransformerDamageEntries(targetId) {
       autoSelect: true
     });
   });
-  return overlays.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return overlays.sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function buildCableEntries(targetId) {
@@ -3009,7 +3010,7 @@ function buildCableEntries(targetId) {
     });
   });
 
-  return overlays.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return overlays.sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function inferMotorOverlayVoltage(motor, fallbackVoltage) {
@@ -3149,20 +3150,24 @@ function buildMotorOverlayEntries(targetId) {
 
   collectContextComponents(targetId).forEach(addMotor);
 
-  return overlays.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return overlays.sort((a, b) => compareTextBase(a.name, b.name));
 }
 
 function renderDeviceList() {
   if (!deviceSelect) return;
   deviceSelect.innerHTML = '';
+  // Build the options off-document and attach them once; adding thousands of
+  // options to the live select one at a time was a measurable startup cost.
+  const fragment = document.createDocumentFragment();
   deviceGroups.forEach(group => {
     if (!group.items.length) return;
     group.items.forEach(item => {
       const opt = new Option(item.name, item.uid);
       opt.dataset.kind = item.kind;
-      deviceSelect.add(opt);
+      fragment.appendChild(opt);
     });
   });
+  deviceSelect.appendChild(fragment);
 }
 
 if (deviceModalBtn) {
