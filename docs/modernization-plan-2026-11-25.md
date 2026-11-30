@@ -89,10 +89,10 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 11,816 lines in four slices (#1825, #1830, #1831, and the cable chooser), each with tests and a lowered budget. The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
-- **Next slices, smallest risk first:**
-  - the `serializeState` and `ensureShapeDefaults` model code;
-  - the validation markers.
+- **Status:** `oneline.js` has gone from 12,771 to 11,634 lines in five slices (#1825, #1830, #1831, the cable chooser, and the save format), each with tests and a lowered budget.
+  - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
+  - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
+- **Next slice:** the validation markers.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
