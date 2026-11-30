@@ -259,13 +259,13 @@ function classifyDirectStorageHit(item) {
       purpose: 'Temporary custom component editor prefill; not durable project state.'
     };
   }
-  if (item.file === 'optimalRoute.js' && item.storage === 'sessionStorage' && item.key === 'resume:choice') {
+  if (item.file === 'src/pages/optimalRoute.js' && item.storage === 'sessionStorage' && item.key === 'resume:choice') {
     return {
       classification: 'session-handoff',
       purpose: 'E2E resume modal choice for the current tab only.'
     };
   }
-  if (item.file === 'pullcards.js' && item.storage === 'sessionStorage') {
+  if (item.file === 'src/pages/pullcards.js' && item.storage === 'sessionStorage') {
     return {
       classification: 'session-handoff',
       purpose: 'Temporary route-result handoff; persisted route results use settings.latestRouteResults.'

@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, '..');
 
 describe('equipment arrangements page', () => {
   const html = fs.readFileSync(path.join(root, 'equipmentarrangements.html'), 'utf8');
-  const js = fs.readFileSync(path.join(root, 'equipmentarrangements.js'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'src', 'pages', 'equipmentarrangements.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
   const distJs = fs.readFileSync(path.join(root, 'dist', 'equipmentarrangements.js'), 'utf8');
 

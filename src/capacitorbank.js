@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../capacitorbank.js";
+import "./pages/capacitorbank.js";

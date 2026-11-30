@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../voltageflicker.js";
+import "./pages/voltageflicker.js";

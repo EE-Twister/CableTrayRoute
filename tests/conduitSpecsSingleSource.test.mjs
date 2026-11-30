@@ -33,7 +33,7 @@ for (const [type, sizes] of Object.entries(thermalSpecs)) {
   assert.deepStrictEqual(sizes, CONDUIT_INTERNAL_AREA_IN2[type], `thermalPrimitives ${type} drifted`);
 }
 
-for (const file of ['conduitfill.js', 'app.mjs', 'src/racewayschedule.js']) {
+for (const file of ['src/pages/conduitfill.js', 'app.mjs', 'src/racewayschedule.js']) {
   assert.ok(!/"PVC Type EB"\s*:\s*\{/.test(read(file)), `${file} must import the shared conduit table instead of declaring it`);
 }
 assert.strictEqual(CONDUIT_INTERNAL_AREA_IN2.EMT['1'], 0.864);

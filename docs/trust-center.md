@@ -73,7 +73,7 @@ The Trust Center is implemented as three layers:
 |------|------|
 | `analysis/benchmarkLibrary.mjs` | Benchmark definitions: inputs, expected outputs, tolerances, standard references, fixture links, and official source URLs |
 | `analysis/benchmarkRunner.mjs` | Execution engine: calls `bm.run()`, evaluates checks, returns structured results |
-| `trustcenter.js` | UI layer: renders summary card, results table, expandable detail panels |
+| `src/pages/trustcenter.js` | UI layer: renders summary card, results table, expandable detail panels |
 
 The library and runner have no DOM access and are fully testable in Node.js (see `tests/trustcenter.test.mjs`).
 

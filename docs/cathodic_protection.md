@@ -1,7 +1,7 @@
 # Cathodic Protection (CP) Sizing — Inputs, Equations, and Limits
 
 **Page:** `cathodicprotection.html`  
-**Module:** `cathodicprotection.js`
+**Module:** `src/pages/cathodicprotection.js`
 
 This guide documents the engineering basis used by the Cathodic Protection sizing tool for buried metallic structures.
 

@@ -1,3 +1,3 @@
 import './workflowStatus.js';
 import '../site.js';
-import '../equipmentarrangements.js';
+import './pages/equipmentarrangements.js';

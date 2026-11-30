@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const procurementScript = fs.readFileSync(
-  new URL('../procurementschedule.js', import.meta.url),
+  new URL('../src/pages/procurementschedule.js', import.meta.url),
   'utf8'
 );
 const pullCardsScript = fs.readFileSync(
-  new URL('../pullcards.js', import.meta.url),
+  new URL('../src/pages/pullcards.js', import.meta.url),
   'utf8'
 );
 const ductbankScript = fs.readFileSync(
-  new URL('../ductbankroute.js', import.meta.url),
+  new URL('../src/pages/ductbankroute.js', import.meta.url),
   'utf8'
 );
 
@@ -24,7 +24,7 @@ test('procurement schedule reads canonical latest route results before legacy ca
 test('pull cards imports the shared alert modal used by empty and error states', () => {
   assert.match(
     pullCardsScript,
-    /import\s*\{\s*showAlertModal\s*\}\s*from\s*'\.\/src\/components\/modal\.js';/
+    /import\s*\{\s*showAlertModal\s*\}\s*from\s*'\.\.\/components\/modal\.js';/
   );
 });
 

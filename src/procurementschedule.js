@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../procurementschedule.js";
+import "./pages/procurementschedule.js";

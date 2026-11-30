@@ -5,7 +5,7 @@ import {
   calculatePredictedDesignLife,
   calculateIccpSourceSizing,
   runCathodicProtectionAnalysis
-} from '../cathodicprotection.js';
+} from '../src/pages/cathodicprotection.js';
 
 function baseInput(overrides = {}) {
   return {

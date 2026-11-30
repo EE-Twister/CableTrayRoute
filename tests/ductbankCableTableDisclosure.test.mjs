@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../ductbankroute.html', import.meta.url), 'utf8');
-const script = await readFile(new URL('../ductbankroute.js', import.meta.url), 'utf8');
+const script = await readFile(new URL('../src/pages/ductbankroute.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../src/styles/ductbank.css', import.meta.url), 'utf8');
 
 assert.match(html, /id="toggleCableTableBtn"[^>]*aria-expanded="false"[^>]*aria-controls="cable-section-content"/);

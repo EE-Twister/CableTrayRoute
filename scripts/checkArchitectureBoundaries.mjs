@@ -8,9 +8,9 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
   'oneline.js': 20852,
   'analysis/tcc.js': 11308,
   'app.mjs': 6734,
-  'ductbankroute.js': 5377,
-  'cableschedule.js': 3644,
-  'cathodicprotection.js': 3401,
+  'src/pages/ductbankroute.js': 5377,
+  'src/pages/cableschedule.js': 3644,
+  'src/pages/cathodicprotection.js': 3401,
   'src/panelSchedule.js': 3234,
   'site.js': 2974
 });
@@ -19,9 +19,9 @@ export const ENTRYPOINT_BUDGETS = Object.freeze({
   'oneline.js': 11634,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
-  'ductbankroute.js': 5185,
-  'cableschedule.js': 3270,
-  'cathodicprotection.js': 2765,
+  'src/pages/ductbankroute.js': 5185,
+  'src/pages/cableschedule.js': 3270,
+  'src/pages/cathodicprotection.js': 2765,
   'src/panelSchedule.js': 2725,
   'site.js': 2821
 });
@@ -82,26 +82,26 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/components/incrementalDom.js',
     './src/htmlSafety.mjs'
   ],
-  'ductbankroute.js': [
-    './src/ductbankProjectAdapter.mjs',
-    './src/ductbank-route/thermalPrimitives.js',
-    './src/ductbank-route/ampacityModel.js',
-    './src/ductbank-route/issueModel.js'
+  'src/pages/ductbankroute.js': [
+    '../ductbankProjectAdapter.mjs',
+    '../ductbank-route/thermalPrimitives.js',
+    '../ductbank-route/ampacityModel.js',
+    '../ductbank-route/issueModel.js'
   ],
-  'cableschedule.js': [
-    './src/cable-schedule/io.js',
-    './src/cable-schedule/printReport.js',
-    './src/cable-schedule/optionModel.js',
-    './src/cable-schedule/templateModel.js',
-    './src/cable-schedule/tagModel.js',
-    './src/cable-schedule/scheduleConfig.js'
+  'src/pages/cableschedule.js': [
+    '../cable-schedule/io.js',
+    '../cable-schedule/printReport.js',
+    '../cable-schedule/optionModel.js',
+    '../cable-schedule/templateModel.js',
+    '../cable-schedule/tagModel.js',
+    '../cable-schedule/scheduleConfig.js'
   ],
-  'cathodicprotection.js': [
-    './src/studies/cp/distributionModel.js',
-    './src/studies/cp/criteriaChecks.js',
-    './src/studies/cp/interferenceAssessment.js',
-    './src/studies/cp/coatingModel.js',
-    './src/studies/cp/analysisEngine.js'
+  'src/pages/cathodicprotection.js': [
+    '../studies/cp/distributionModel.js',
+    '../studies/cp/criteriaChecks.js',
+    '../studies/cp/interferenceAssessment.js',
+    '../studies/cp/coatingModel.js',
+    '../studies/cp/analysisEngine.js'
   ],
   'src/panelSchedule.js': [
     './panel-schedule/panelModel.js',

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { runCathodicProtectionAnalysis } from '../../cathodicprotection.js';
+import { runCathodicProtectionAnalysis } from '../../src/pages/cathodicprotection.js';
 import { buildInitialComplianceStatus, evaluateComplianceChecks } from '../../src/studies/cp/standardsProfile.js';
 
 function buildInput(overrides = {}) {

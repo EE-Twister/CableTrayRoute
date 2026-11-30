@@ -118,7 +118,7 @@ describe('worker and main-thread solver share one numerical kernel', () => {
     return source.slice(start, end).replace(/\s+/g, ' ').trim();
   };
   it('the relaxation kernel is identical in thermalWorker.js and ductbankroute.js', () => {
-    const page = fs.readFileSync(path.join(root, 'ductbankroute.js'), 'utf8');
+    const page = fs.readFileSync(path.join(root, 'src', 'pages', 'ductbankroute.js'), 'utf8');
     assert.equal(kernel(page), kernel(workerSource));
   });
 });

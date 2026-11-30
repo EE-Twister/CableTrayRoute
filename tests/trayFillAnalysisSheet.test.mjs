@@ -156,7 +156,7 @@ describe('Tray Fill analysis sheet', () => {
   });
 });
 
-const pageSource = await readFile(new URL('../cabletrayfill.js', import.meta.url), 'utf8');
+const pageSource = await readFile(new URL('../src/pages/cabletrayfill.js', import.meta.url), 'utf8');
 describe('Tray Fill Export Excel wiring', () => {
   const start = pageSource.indexOf('function exportCableXlsx(');
   const body = pageSource.slice(start, pageSource.indexOf('function importCableXlsx(', start));

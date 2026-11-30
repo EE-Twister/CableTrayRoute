@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../dcshortcircuit.js";
+import "./pages/dcshortcircuit.js";

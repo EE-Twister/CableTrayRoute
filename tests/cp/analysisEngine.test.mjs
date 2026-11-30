@@ -18,7 +18,7 @@ import {
   calculateRequiredAnodeMass as entryCalculateRequiredAnodeMass,
   calculateRequiredCurrent as entryCalculateRequiredCurrent,
   runCathodicProtectionAnalysis as runEntryAnalysis
-} from '../../cathodicprotection.js';
+} from '../../src/pages/cathodicprotection.js';
 import {
   isUsingFallback,
   runCathodicProtectionAnalysis as runWorkerAnalysis,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { runCathodicProtectionAnalysis } from '../../cathodicprotection.js';
+import { runCathodicProtectionAnalysis } from '../../src/pages/cathodicprotection.js';
 
 const FIXTURE_DIRECTORY = new URL('./fixtures/', import.meta.url);
 

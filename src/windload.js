@@ -1,3 +1,3 @@
 import "./workflowStatus.js";
 import "../site.js";
-import "../windload.js";
+import "./pages/windload.js";
