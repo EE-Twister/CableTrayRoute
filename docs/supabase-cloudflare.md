@@ -167,7 +167,7 @@ Use these build settings:
 | --- | --- |
 | Build command | `npm run build:cloudflare` |
 | Output directory | `/` |
-| Node version | 20 or newer |
+| Node version | 22 or newer |
 
 Add these Cloudflare Pages environment variables:
 
@@ -181,6 +181,15 @@ The build command writes `supabase-config.json` from those variables. The anon k
 Cloudflare Pages rejects any single file over 25 MiB and this project deploys from `/`, so `build:cloudflare` finishes with `scripts/pruneOversizedPagesAssets.mjs`. When `CF_PAGES=1` (set automatically by Pages) it deletes oversized files such as the legacy `data/protectiveDevices.json` fallback catalog from the build checkout; the app loads the sharded catalog under `data/protectiveDeviceCatalog/` instead. The script does nothing outside Pages unless run with `--force`.
 
 Generated build output under `dist/` is ignored by Git. Cloudflare Pages runs the build command during deployment, so feature work should not commit generated `dist` artifacts. Use `npm run check:dist-review` before opening review if you want to verify the working tree is free of generated build noise.
+
+### Browser error reports
+
+Every page reports uncaught errors and unhandled promise rejections to `POST /api/errors`. A page sends at most 20 reports, and each distinct error only once. On Cloudflare Pages that route is served by the Pages Function in `functions/api/errors.js`, which Pages deploys automatically from the repository root. Every other path is still a static asset.
+
+- **What is logged:** one line per report, starting with `[client-error]`, holding the error type and message, a stack trace of up to 3,000 characters, the script and line, the page path (no query string), the browser's user agent and a timestamp. Other fields are dropped. The Express server uses the same sanitizer (`utils/clientErrorReport.mjs`), so both hosts log the same record.
+- **Where to read it:** in the Cloudflare dashboard, open the Pages project, then **Functions > Real-time logs** to stream reports as they arrive. To keep a history, turn on Workers Logs or Logpush for the project. Without them, reports are only visible while streaming.
+- **Limits:** bodies over 16 KB are rejected (413), malformed reports get 400, and each Functions instance allows 50 reports per client IP per 15 minutes (429). That limit is per instance and best-effort; the browser's own cap is the main guard.
+- **Cost:** only `/api/errors` invokes a Function, so static page loads do not count against the Functions request quota.
 
 ## Local Development
 
