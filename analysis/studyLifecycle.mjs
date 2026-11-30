@@ -350,6 +350,10 @@ function collectEvaluation(result) {
   return 'unknown';
 }
 
+/**
+ * @param {any} result
+ * @param {any} [provenance] saved provenance record; its shape varies by project revision
+ */
 export function assessStudyValidity(result, provenance = null) {
   result = unwrapStudyResult(result);
   if (!hasResultEvidence(result)) return 'unevaluated';
@@ -422,6 +426,13 @@ function unknownReason(provenance) {
   return null;
 }
 
+/**
+ * @param {string} studyKey
+ * @param {any} result
+ * @param {any} [provenance] saved provenance record; its shape varies by project revision
+ * @param {any} [currentContext]
+ * @param {Object<string, any>} [dependencyAssessments]
+ */
 export function assessStudyResult(studyKey, result, provenance = null, currentContext = null, dependencyAssessments = {}) {
   const validity = assessStudyValidity(result, provenance);
   const evaluation = provenance?.evaluation?.state || collectEvaluation(result);

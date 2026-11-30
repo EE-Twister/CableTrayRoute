@@ -42,11 +42,34 @@ export interface Cable {
 export interface Tray {
   tray_id?: string;
   id?: string;
-  inside_width?: number | string;
+  /** Null when a compartment is split from a tray without a usable width. */
+  inside_width?: number | string | null;
   tray_depth?: number | string;
   tray_type?: string;
   num_slots?: number | string;
   slot_groups?: unknown;
+  [field: string]: unknown;
+}
+
+/** NEC 392.22(A) tray fill result from evaluateTrayFill() / evaluateTrayFillWithCompartments(). */
+export interface TrayFillResult {
+  trayId?: string;
+  status?: 'pass' | 'fail' | 'incomplete' | 'screening' | string;
+  /** True only when a selected Article 392 rule was applied; utilizationPercent is then a number. */
+  evaluable?: boolean;
+  arrangement?: string;
+  clause?: string;
+  tableColumn?: number | null;
+  used?: Record<string, number>;
+  allowable?: Record<string, number>;
+  utilizationPercent?: number | null;
+  marginPercent?: number | null;
+  missingInputs?: string[];
+  issues?: Array<{ code?: string; severity?: string; message?: string; [field: string]: unknown }>;
+  compartmented?: boolean;
+  compartments?: Array<{ index: number; label: string; widthIn: number | null; cableCount: number; result: TrayFillResult }>;
+  governingCompartment?: string | null;
+  unresolvedCables?: string[];
   [field: string]: unknown;
 }
 

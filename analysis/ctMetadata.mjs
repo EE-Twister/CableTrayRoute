@@ -85,6 +85,11 @@ function findCtByConnection(component, allComponents) {
   }) || null;
 }
 
+/**
+ * @param {any} component
+ * @param {any[]} [allComponents]
+ * @param {Map<string, any>|null} [compMap]
+ */
 export function resolveCtForComponent(component, allComponents = [], compMap = null) {
   const map = compMap || new Map((allComponents || []).map(c => [c.id, c]));
   const byExplicit = findCtByExplicitLink(component, allComponents, map);

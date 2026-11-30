@@ -295,7 +295,7 @@ export function buildReportPackage(config = {}, sectionData = {}) {
     if (key === 'cover') {
       builtSections.cover = { key: 'cover', title: 'Cover Sheet', data: cover };
     } else if (key === 'toc') {
-      builtSections.toc = { key: 'toc', title: 'Table of Contents', entries: [] };
+      builtSections.toc = { key: 'toc', title: 'Table of Contents', entries: /** @type {{key: string, label: string}[]} */ ([]) };
     } else if (key === 'revisions') {
       builtSections.revisions = { key: 'revisions', title: 'Revision History', rows: revTable };
     } else if (key === 'assumptions') {

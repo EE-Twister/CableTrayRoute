@@ -156,6 +156,10 @@ function utilization(used, allowable) {
   return allowable > 0 ? used / allowable * 100 : null;
 }
 
+/**
+ * @param {{missingInputs: string[], [key: string]: any}} base
+ * @param {{arrangement: string, clause: string, tableColumn: number|null, used: Object<string, number>, allowable: Object<string, number>, ratios: number[], issues?: any[]}} evaluation
+ */
 function finishResult(base, {
   arrangement,
   clause,
@@ -190,6 +194,7 @@ function finishResult(base, {
 /**
  * @param {import('../types/project').Tray} [tray]
  * @param {import('../types/project').Cable[]} [cables]
+ * @returns {import('../types/project').TrayFillResult}
  */
 export function evaluateTrayFill(tray = {}, cables = []) {
   const construction = normalizeTrayConstruction(
@@ -198,6 +203,7 @@ export function evaluateTrayFill(tray = {}, cables = []) {
   const widthIn = trayInsideWidthIn(tray);
   const depthIn = trayUsableDepthIn(tray);
   const rows = Array.isArray(cables) ? cables.filter(cable => cable && typeof cable === 'object') : [];
+  /** @type {any[]} */
   const issues = [];
   const missingInputs = [];
   const normalizedCables = [];
@@ -274,7 +280,7 @@ export function evaluateTrayFill(tray = {}, cables = []) {
       clause: '392.22(B)',
       tableColumn: null,
       used: {
-        cableAreaIn2: normalizedCables.reduce((sum, cable) => sum + cable.totalAreaIn2, 0),
+        cableAreaIn2: normalizedCables.reduce((sum, cable) => sum + (cable.totalAreaIn2 ?? 0), 0),
       },
       allowable: {},
       utilizationPercent: null,
@@ -307,8 +313,8 @@ export function evaluateTrayFill(tray = {}, cables = []) {
     }
     const depthBasisIn = Math.min(depthIn, 6);
     const limitFraction = construction === 'solid' ? 0.40 : 0.50;
-    const cableAreaIn2 = normalizedCables.reduce((sum, cable) => sum + cable.totalAreaIn2, 0);
-    const allowableAreaIn2 = widthIn * depthBasisIn * limitFraction;
+    const cableAreaIn2 = normalizedCables.reduce((sum, cable) => sum + (cable.totalAreaIn2 ?? 0), 0);
+    const allowableAreaIn2 = (widthIn ?? 0) * depthBasisIn * limitFraction;
     return finishResult(base, {
       arrangement: 'control-signal-only',
       clause: construction === 'solid' ? '392.22(A)(4)' : '392.22(A)(2)',
@@ -344,9 +350,9 @@ export function evaluateTrayFill(tray = {}, cables = []) {
 
   const large = normalizedCables.filter(cable => cable.fourOOrLarger);
   const small = normalizedCables.filter(cable => !cable.fourOOrLarger);
-  const largeDiameterIn = large.reduce((sum, cable) => sum + cable.diameterIn * cable.quantity, 0);
-  const smallCableAreaIn2 = small.reduce((sum, cable) => sum + cable.totalAreaIn2, 0);
-  const largeDiameterLimitIn = widthIn * (construction === 'solid' ? 0.90 : 1.00);
+  const largeDiameterIn = large.reduce((sum, cable) => sum + (cable.diameterIn ?? 0) * cable.quantity, 0);
+  const smallCableAreaIn2 = small.reduce((sum, cable) => sum + (cable.totalAreaIn2 ?? 0), 0);
+  const largeDiameterLimitIn = (widthIn ?? 0) * (construction === 'solid' ? 0.90 : 1.00);
   const clauseRoot = construction === 'solid' ? '392.22(A)(3)' : '392.22(A)(1)';
 
   if (large.length && !small.length) {
@@ -480,6 +486,7 @@ export function resolveCableCompartment(cable = {}, numSlots = 1, slotGroups = n
 /**
  * @param {import('../types/project').Tray} [tray]
  * @param {import('../types/project').Cable[]} [cables]
+ * @returns {import('../types/project').TrayFillResult}
  */
 export function evaluateTrayFillWithCompartments(tray = {}, cables = []) {
   const numSlots = traySlotCount(tray);
@@ -489,7 +496,7 @@ export function evaluateTrayFillWithCompartments(tray = {}, cables = []) {
   const slotGroups = traySlotGroups(tray, numSlots);
   const fullWidthIn = trayInsideWidthIn(tray);
   const compartmentWidthIn = fullWidthIn ? fullWidthIn / numSlots : null;
-  const byCompartment = Array.from({ length: numSlots }, () => []);
+  const byCompartment = Array.from({ length: numSlots }, () => /** @type {any[]} */ ([]));
   const unresolved = [];
   rows.forEach(cable => {
     const index = resolveCableCompartment(cable, numSlots, slotGroups);
@@ -510,7 +517,7 @@ export function evaluateTrayFillWithCompartments(tray = {}, cables = []) {
       }, compartmentCables);
       return { index, label, widthIn: compartmentWidthIn, cableCount: compartmentCables.length, result };
     })
-    .filter(Boolean);
+    .filter(entry => entry !== null);
 
   const failing = compartments.filter(entry => entry.result.status === 'fail');
   const incomplete = compartments.filter(entry => entry.result.evaluable !== true);
@@ -574,7 +581,7 @@ export function evaluateTrayFillWithCompartments(tray = {}, cables = []) {
   }
 
   return {
-    ...governing.result,
+    ...governing?.result,
     ...shared,
     issues: compartments.flatMap(entry => (entry.result.issues || []).map(issue => ({ ...issue, message: `${entry.label}: ${issue.message}` }))),
   };

@@ -119,7 +119,7 @@ function resolveVoltage(comp) {
     const val = pickValue(comp, key);
     if (val === undefined) continue;
     const volts = toVolts(val, key);
-    if (Number.isFinite(volts) && volts > 0) return volts;
+    if (volts !== null && Number.isFinite(volts) && volts > 0) return volts;
   }
   return null;
 }
@@ -498,23 +498,23 @@ export async function runArcFlash(options = {}) {
       : null;
     const enclosure = (pickValue(comp, 'enclosure') || 'box').toLowerCase();
     const gapRaw = parseNumeric(pickValue(comp, 'gap'));
-    const gap = Number.isFinite(gapRaw) && gapRaw > 0 ? gapRaw : 25;
+    const gap = gapRaw !== null && gapRaw > 0 ? gapRaw : 25;
     const workingDistanceRaw = parseNumeric(pickValue(comp, 'working_distance'));
-    const dist = Number.isFinite(workingDistanceRaw) && workingDistanceRaw > 0 ? workingDistanceRaw : 455;
+    const dist = workingDistanceRaw !== null && workingDistanceRaw > 0 ? workingDistanceRaw : 455;
     const heightRaw = firstParsedNumeric(pickValue(comp, 'enclosure_height'), pickValue(comp, 'box_height'));
     const widthRaw = firstParsedNumeric(pickValue(comp, 'enclosure_width'), pickValue(comp, 'box_width'));
     const depthRaw = firstParsedNumeric(pickValue(comp, 'enclosure_depth'), pickValue(comp, 'box_depth'));
-    const h = Number.isFinite(heightRaw) && heightRaw > 0 ? heightRaw : 508;
-    const w = Number.isFinite(widthRaw) && widthRaw > 0 ? widthRaw : 508;
-    const de = Number.isFinite(depthRaw) && depthRaw > 0 ? depthRaw : 508;
+    const h = heightRaw !== null && heightRaw > 0 ? heightRaw : 508;
+    const w = widthRaw !== null && widthRaw > 0 ? widthRaw : 508;
+    const de = depthRaw !== null && depthRaw > 0 ? depthRaw : 508;
     const cfgCandidate = pickValue(comp, 'electrode_config') ?? pickValue(comp, 'electrode_configuration') ?? null;
     const cfgRaw = typeof cfgCandidate === 'string' ? cfgCandidate.toUpperCase() : null;
-    const cfg = ELECTRODE_CONFIGS.includes(cfgRaw) ? cfgRaw : (enclosure === 'open' ? 'VOA' : 'VCB');
+    const cfg = cfgRaw !== null && ELECTRODE_CONFIGS.includes(cfgRaw) ? cfgRaw : (enclosure === 'open' ? 'VOA' : 'VCB');
     const voltageSettingRaw = firstParsedNumeric(pickValue(comp, 'kV'), pickValue(comp, 'baseKV'), pickValue(comp, 'prefault_voltage'));
     const componentVoltageV = resolveVoltage(comp);
-    const V = Number.isFinite(voltageSettingRaw) && voltageSettingRaw > 0
+    const V = voltageSettingRaw !== null && voltageSettingRaw > 0
       ? voltageSettingRaw
-      : (Number.isFinite(componentVoltageV) && componentVoltageV > 0 ? componentVoltageV / 1000 : 0.48);
+      : (componentVoltageV !== null && componentVoltageV > 0 ? componentVoltageV / 1000 : 0.48);
 
     // IEEE 1584-2018 incident-energy model. Evaluate BOTH the maximum (full)
     // and minimum (reduced) arcing-current scenarios — each with its own
@@ -569,7 +569,7 @@ export async function runArcFlash(options = {}) {
     const addRequired = message => {
       if (message && !requiredInputs.includes(message)) requiredInputs.push(message);
     };
-    [fullClearing, reducedClearing].filter(Boolean).forEach(evaluation => {
+    [fullClearing, reducedClearing].filter(evaluation => evaluation != null).forEach(evaluation => {
       addNote(evaluation.issue);
       addNote(evaluation.readinessIssue);
       if (evaluation.issue || evaluation.readinessIssue) {
@@ -618,9 +618,9 @@ export async function runArcFlash(options = {}) {
       addNote('Nominal voltage unavailable; approach boundaries could not be derived.');
       addRequired('Provide the equipment nominal voltage to compute approach boundaries.');
     }
-    if (Number.isFinite(voltageSettingRaw) && voltageSettingRaw <= 0) {
+    if (voltageSettingRaw !== null && voltageSettingRaw <= 0) {
       addNote('Nominal voltage value was non-positive; defaulted to 0.48 kV for calculations.');
-    } else if (!Number.isFinite(voltageSettingRaw) && !(componentVoltageV > 0)) {
+    } else if (voltageSettingRaw === null && !(componentVoltageV !== null && componentVoltageV > 0)) {
       addNote('No nominal voltage provided; defaulted to 0.48 kV for the energy model.');
     }
     if (energy > 40) {
@@ -727,8 +727,9 @@ export async function runArcFlash(options = {}) {
 export function incidentEnergyLimitCurve(params, thresholdCalCm2, currentRangeKA) {
   const p = params || {};
   const enclosure = (p.enclosure || 'box').toLowerCase();
-  const cfgRaw = typeof (p.EC ?? p.cfg) === 'string' ? (p.EC ?? p.cfg).toUpperCase() : null;
-  const EC = ELECTRODE_CONFIGS.includes(cfgRaw) ? cfgRaw : (enclosure === 'open' ? 'VOA' : 'VCB');
+  const cfgCandidate = p.EC ?? p.cfg;
+  const cfgRaw = typeof cfgCandidate === 'string' ? cfgCandidate.toUpperCase() : null;
+  const EC = cfgRaw !== null && ELECTRODE_CONFIGS.includes(cfgRaw) ? cfgRaw : (enclosure === 'open' ? 'VOA' : 'VCB');
   const Voc_kV = p.Voc_kV ?? p.V ?? 0.48;
   const G_mm = p.G_mm ?? p.gap ?? 25;
   const D_mm = p.D_mm ?? p.dist ?? 455;

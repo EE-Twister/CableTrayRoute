@@ -193,7 +193,8 @@ function buildTrayFillRow(tray, cables) {
       note: summarizeTrayFillResult(evaluation),
     };
   }
-  const usedPct = evaluation.utilizationPercent;
+  // evaluable results always carry a numeric utilization.
+  const usedPct = evaluation.utilizationPercent ?? 0;
   const status = usedPct > 100 ? 'over' : usedPct > 90 ? 'near' : 'ok';
   // 392.22(A)(1)(a)/(A)(3)(a) limit the sum of cable diameters, not an area.
   const diameterBasis = evaluation.allowable?.smallCableAreaIn2 === undefined
@@ -666,6 +667,11 @@ function resultFreshness(inputFingerprint, currentInputFingerprint) {
   return savedProject === current ? 'current' : 'stale';
 }
 
+/**
+ * @param {Object<string, any>} [studies]
+ * @param {Object<string, any>} [approvals]
+ * @param {{currentInputFingerprint?: string|null, studyProvenance?: Object<string, any>, [key: string]: any}} [options]
+ */
 export function buildShortCircuitSection(studies = {}, approvals = {}, options = undefined) {
   options = options || {};
   const approval = approvals.shortCircuit || null;
@@ -1422,7 +1428,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     .filter(lines => lines.length)
     .map(lines => {
       if (lines.length === 1) return `<p>${esc(lines[0].replace(/^[-*]\s*/, ''))}</p>`;
-      const heading = lines[0].endsWith(':') ? lines.shift().slice(0, -1) : '';
+      const heading = lines[0].endsWith(':') ? String(lines.shift()).slice(0, -1) : '';
       return `<div class="report-assumption-group">
         ${heading ? `<h3>${esc(heading)}</h3>` : ''}
         <ul>${lines.map(line => `<li>${esc(line.replace(/^[-*]\s*/, ''))}</li>`).join('')}</ul>

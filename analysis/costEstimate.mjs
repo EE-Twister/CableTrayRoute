@@ -518,7 +518,7 @@ export function estimateDuctbankCosts(ductbanks = [], quantityRows = [], prices 
 
   (Array.isArray(ductbanks) ? ductbanks : []).forEach(record => {
     const id = ductbankId(record);
-    const routeQuantityFt = quantityMap.get(id.toLowerCase());
+    const routeQuantityFt = quantityMap.get(id.toLowerCase()) ?? 0;
     if (!(routeQuantityFt > 0)) return;
     const depthIn = Number(
       record.depth_in

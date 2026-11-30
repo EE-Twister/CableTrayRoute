@@ -248,7 +248,7 @@ function tccDeviceSettingsLookup(tccSettings, oneLine) {
   const saved = isRecord(tccSettings) ? tccSettings : {};
   const byKey = new Map();
   oneLineComponents(oneLine).forEach(component => {
-    const libraryId = text(component.tccId);
+    const libraryId = text(component.tccId) ?? '';
     const overrides = {
       ...(isRecord(saved.settings?.[libraryId]) ? saved.settings[libraryId] : {}),
       ...(isRecord(saved.componentOverrides?.[component.id]) ? saved.componentOverrides[component.id] : {}),
