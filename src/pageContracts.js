@@ -1,14 +1,16 @@
 import { NAV_ROUTES } from './components/navigation.js';
+import {
+  READINESS_VOCABULARY,
+  describePageReadiness,
+  normalizeHref,
+  readinessMessages
+} from './pageContractReadiness.js';
+
+export { READINESS_VOCABULARY };
 
 export const PAGE_CONTRACT_SCHEMA_VERSION = 2;
 
 const CONTRACT_SECTIONS = new Set(['Workflow', 'Studies']);
-
-export const READINESS_VOCABULARY = Object.freeze({
-  ready: 'Ready',
-  missingInputs: 'Missing inputs',
-  downstreamHandoff: 'Downstream handoff'
-});
 
 function projectInput(key, kind, required, purpose, options = {}) {
   const input = { key, kind, required: Boolean(required), purpose };
@@ -42,17 +44,6 @@ function contract({
     downstream,
     notes
   };
-}
-
-function normalizeHref(href) {
-  return String(href || '').split('/').pop();
-}
-
-function routeLabel(href) {
-  const normalized = normalizeHref(href);
-  const route = NAV_ROUTES.find(item => item.href === normalized);
-  if (route?.label) return route.label;
-  return normalized.replace(/\.html$/i, '').replace(/[-_]/g, ' ');
 }
 
 const equipment = projectInput('equipment', 'schedule', true, 'Equipment tags, ratings, locations, and physical metadata.');
@@ -1183,34 +1174,12 @@ export function getPageContract(href) {
 }
 
 export function getPageContractReadiness(href) {
-  const normalized = normalizeHref(href);
-  const pageContract = getPageContract(normalized);
-  if (!pageContract) return null;
-  const downstream = pageContract.downstream.map(item => ({
-    href: item,
-    label: routeLabel(item)
-  }));
-  return {
-    href: normalized,
-    label: routeLabel(normalized),
-    terms: READINESS_VOCABULARY,
-    readyWhen: pageContract.readiness.readyWhen,
-    blockers: [...pageContract.readiness.blockers],
-    downstream,
-    downstreamText: downstream.length
-      ? downstream.map(item => item.label).join(', ')
-      : 'No downstream handoff declared.'
-  };
+  const pageContract = getPageContract(href);
+  return pageContract ? describePageReadiness(href, pageContract) : null;
 }
 
 export function getPageContractReadinessMessages(href) {
-  const readiness = getPageContractReadiness(href);
-  if (!readiness) return null;
-  return {
-    ready: `${READINESS_VOCABULARY.ready}: ${readiness.readyWhen}`,
-    missingInputs: `${READINESS_VOCABULARY.missingInputs}: ${readiness.blockers.join('; ')}`,
-    downstreamHandoff: `${READINESS_VOCABULARY.downstreamHandoff}: ${readiness.downstreamText}`
-  };
+  return readinessMessages(getPageContractReadiness(href));
 }
 
 export function getPageContractsForSection(section) {

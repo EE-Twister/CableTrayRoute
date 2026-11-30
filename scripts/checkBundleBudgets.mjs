@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const BUNDLE_BUDGETS = Object.freeze({
-  'workflowdashboard.js': 715_000,
-  'shortCircuit.js': 545_000,
-  'iec60909.js': 540_000,
-  'arcFlash.js': 540_000,
-  'tcc.js': 895_000,
+  'workflowdashboard.js': 660_000,
+  'shortCircuit.js': 490_000,
+  'iec60909.js': 485_000,
+  'arcFlash.js': 485_000,
+  'tcc.js': 840_000,
   'library.js': 125_000,
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
@@ -17,8 +17,8 @@ export const BUNDLE_BUDGETS = Object.freeze({
   'loadFlow.js': 345_000,
   'motorStart.js': 225_000,
   'contingency.js': 340_000,
-  'transientstability.js': 470_000,
-  'equipmentevaluation.js': 435_000,
+  'transientstability.js': 415_000,
+  'equipmentevaluation.js': 385_000,
 });
 
 export function evaluateBundleSizes(sizes, budgets = BUNDLE_BUDGETS) {
