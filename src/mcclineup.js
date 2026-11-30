@@ -1,6 +1,7 @@
 import './workflowStatus.js';
 import { initSettings, initDarkMode, initCompactMode, initHelpModal, initNavToggle } from '../site.js';
 import './mccLineupPage.js';
+import './page-scripts/fileProtocolWarning.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();

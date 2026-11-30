@@ -448,20 +448,5 @@
 
   <script type="module" src="dist/projectManager.js"></script>
 
-  <script>
-    // Show/hide input rows based on mode selection
-    document.addEventListener('DOMContentLoaded', () => {
-      document.querySelectorAll('input[name="feeder-mode"]').forEach(radio => {
-        radio.addEventListener('change', () => {
-          const isKw = document.querySelector('input[name="feeder-mode"]:checked').value === 'kw';
-          document.getElementById('row-amps').hidden = isKw;
-          document.getElementById('row-kw').hidden = !isKw;
-          document.getElementById('row-pf').hidden = !isKw;
-          document.getElementById('row-voltage').hidden = !isKw;
-          document.getElementById('row-phase').hidden = !isKw;
-        });
-      });
-    });
-  </script>
 </body>
 </html>

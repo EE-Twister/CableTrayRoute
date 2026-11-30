@@ -44,7 +44,6 @@ describe('route startup contracts', () => {
       readyMs: 800,
       requests: [
         'file:///app/dist/vendor/d3.min.js',
-        'file:///app/dist/vendor/pdf.min.mjs',
         'file:///app/dist/tcc.js',
         'file:///app/dist/vendor/fast-json-patch.mjs',
         'file:///app/data/protectiveDeviceIndex.json',

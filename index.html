@@ -564,11 +564,6 @@
     </div>
   </noscript>
   <script type="module" src="dist/index.js" defer></script>
-  <script>
-    // Register service worker for offline support.
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(() => { /* non-critical */ });
-    }
-  </script>
+  <script type="module" src="src/page-scripts/registerServiceWorker.js"></script>
 </body>
 </html>

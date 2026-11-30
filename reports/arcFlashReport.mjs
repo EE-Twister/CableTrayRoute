@@ -182,7 +182,7 @@ export function buildLabelSheetHtml(results = {}, projectName = '') {
 <body>
 <h1>Draft — ${safeHeading}</h1>
 <p class="meta">Generated: ${date} &nbsp;|&nbsp; ${entries.length} calculation-complete label draft(s)${omittedCount ? ` &nbsp;|&nbsp; ${omittedCount} incomplete result(s) withheld` : ''} &nbsp;|&nbsp; Engineer review required before field use</p>
-<button class="no-print" onclick="window.print()">Print All Labels</button>
+<button type="button" class="no-print" data-action="print">Print All Labels</button>
 <div class="label-grid">
 ${labelCells}
 </div>
@@ -198,11 +198,17 @@ ${labelCells}
  */
 export function openLabelPrintWindow(results = {}, projectName = '') {
   const html = buildLabelSheetHtml(results, projectName);
-  const win = window.open('', '_blank', 'noopener,noreferrer');
+  // Not 'noopener': with it window.open() returns null, so the sheet was never
+  // written and the tab stayed blank. Cut the back-reference by hand instead.
+  const win = window.open('', '_blank');
   if (!win) return null;
+  win.opener = null;
   win.document.open();
   win.document.write(html);
   win.document.close();
+  // The sheet carries no script (the CSP forbids inline handlers), so the
+  // Print button is wired from this page.
+  win.document.querySelector('[data-action="print"]')?.addEventListener('click', () => win.print());
   return win;
 }
 

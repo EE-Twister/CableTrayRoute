@@ -277,13 +277,11 @@
       <fieldset>
         <legend><strong>Calculation Mode</strong></legend>
         <label>
-          <input type="radio" name="sizingModeRadio" id="sizingModeSize" value="size" checked
-                 onchange="document.getElementById('sizingMode').value='size';document.getElementById('sizingMode').dispatchEvent(new Event('change'))">
+          <input type="radio" name="sizingModeRadio" id="sizingModeSize" value="size" checked>
           Size cable — find minimum adequate conductor cross-section
         </label>
         <label>
-          <input type="radio" name="sizingModeRadio" id="sizingModeCheck" value="check"
-                 onchange="document.getElementById('sizingMode').value='check';document.getElementById('sizingMode').dispatchEvent(new Event('change'))">
+          <input type="radio" name="sizingModeRadio" id="sizingModeCheck" value="check">
           Check adequacy — verify a specific cable size
         </label>
         <!-- Hidden select used by JS for mode state; radios drive it -->

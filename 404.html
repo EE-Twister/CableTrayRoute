@@ -188,14 +188,6 @@
     </div>
   </div>
   <script type="module" src="dist/404.js" defer></script>
-  <script>
-    window.addEventListener('DOMContentLoaded', () => {
-      // Wire the "Search with Ctrl+K" button to open the command palette
-      document.getElementById('open-command-palette-btn')?.addEventListener('click', () => {
-        document.dispatchEvent(new KeyboardEvent('keydown', {key:'k', ctrlKey:true, bubbles:true}));
-      });
-    });
-  </script>
   <footer class="site-footer">
     <div class="footer-left">
       <img src="icons/route.svg" alt="CableTrayRoute logo" class="footer-logo" loading="lazy" decoding="async">

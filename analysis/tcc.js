@@ -346,7 +346,10 @@ let pdfJsLibPromise = null;
 
 function ensurePdfJs() {
   if (pdfJsLibPromise) return pdfJsLibPromise;
-  pdfJsLibPromise = Promise.resolve(globalThis.pdfjsLib).then(module => {
+  // PDF.js (about 350 KB) loads only when a curve PDF is imported. The URL is
+  // computed so Rollup leaves the import alone instead of bundling it.
+  const pdfJsUrl = new URL('dist/vendor/pdf.min.mjs', document.baseURI).href;
+  pdfJsLibPromise = Promise.resolve(globalThis.pdfjsLib || import(pdfJsUrl)).then(module => {
     if (!module) {
       throw new Error('PDF.js library is not loaded.');
     }

@@ -19,14 +19,7 @@
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css" />
-  <script src="cdnFallback.js" defer></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      if (typeof initCdnFallback === 'function') {
-        initCdnFallback([{ global: 'XLSX', label: 'Excel export (XLSX)' }]);
-      }
-    });
-  </script>
+  <script src="cdnFallback.js" defer data-cdn-fallback='[{"global":"XLSX","label":"Excel export (XLSX)"}]'></script>
   <script type="module" src="dist/trayhardwarebom.js" defer></script>
 </head>
 <body class="trayhardwarebom-page" data-report-title="Tray Hardware BOM">

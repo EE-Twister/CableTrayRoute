@@ -32,6 +32,15 @@ it('keeps precache paths project-relative for GitHub Pages subpath hosting', () 
   assert.deepEqual(entries.filter(entry => entry.startsWith('/')), []);
 });
 
+it('precaches every script the offline page loads, so Retry works offline', () => {
+  const listMatch = serviceWorker.match(/const PRECACHE_PATHS = \[([\s\S]*?)\];/);
+  const entries = new Set([...listMatch[1].matchAll(/'([^']+)'/g)].map(match => match[1]));
+  const offlineHtml = fs.readFileSync(path.join(__dirname, '..', 'offline.html'), 'utf8');
+  const scripts = [...offlineHtml.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(scripts.length > 0, 'offline.html should load its script from a file');
+  assert.deepEqual(scripts.filter(src => !entries.has(src)), []);
+});
+
 // Behaviour: run sw.js against fake caches and fetch.
 const vm = await import('node:vm');
 

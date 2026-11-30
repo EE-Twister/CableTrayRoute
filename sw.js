@@ -18,6 +18,8 @@ const CACHE_NAME = 'ctr-shell-v5';
 // plus manifest.json so the PWA manifest is available when the device goes offline.
 const PRECACHE_PATHS = [
   'offline.html',
+  // Script for the offline page (Retry button, auto-reload); pages carry no inline script.
+  'src/page-scripts/offlinePage.js',
   'style.css',
   'manifest.json',
   'icons/favicon.svg',
