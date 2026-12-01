@@ -18,7 +18,8 @@ import { previewScheduleReconcile, applyScheduleReconcilePreview, synchronizeCan
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
-import { createTransformerTapReviewStaleNotice, formatTapReviewNumber, formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
+import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
+import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
 import { assessArcFlashResultPlausibility } from './analysis/arcFlashResultUnits.mjs';
@@ -3569,132 +3570,13 @@ function renderLoadFlowResults(res) {
 
 export { renderLoadFlowResults };
 
-function appendTapReviewCell(row, text, className = '') {
-  const cell = document.createElement('td');
-  if (className) cell.className = className;
-  cell.textContent = text;
-  row.appendChild(cell);
-  return cell;
-}
-
 function renderTransformerTapReview(review = transformerTapReview) {
   if (!transformerTapReviewEl) return;
-  transformerTapReviewEl.innerHTML = '';
-  if (!review) {
-    transformerTapReviewEl.classList.add('hidden');
-    return;
-  }
-  transformerTapReviewEl.classList.remove('hidden');
-
-  const heading = document.createElement('h3');
-  heading.textContent = 'Transformer tap review';
-  const intro = document.createElement('p');
-  intro.textContent = 'What-if load-flow cases are evaluated only at the configured LTC steps and range. No transformer setting changes until you approve a recommendation.';
-  transformerTapReviewEl.append(heading, intro);
-  const assessment = getStudyAssessments()?.transformerTapOptimization;
-  const reviewCurrent = isCurrentTransformerTapReview(review, assessment, getOneLineSheetsRevision(getOneLine()));
-  if (!reviewCurrent) {
-    transformerTapReviewEl.appendChild(createTransformerTapReviewStaleNotice(document));
-  }
-
-  const generated = document.createElement('p');
-  generated.className = 'tap-review-meta';
-  const voltageLimitLabel = review.voltageLimits?.source === 'workflow_override'
-    ? 'workflow voltage limits'
-    : 'default limits when transformer limits are unset';
-  generated.textContent = `Evaluated ${review.transformers?.length || 0} transformer${review.transformers?.length === 1 ? '' : 's'} · ${review.balanced ? 'balanced' : 'A/B/C'} load flow · ${voltageLimitLabel} ${formatTapReviewPu(review.voltageLimits?.minPu)} to ${formatTapReviewPu(review.voltageLimits?.maxPu)}`;
-  transformerTapReviewEl.appendChild(generated);
-
-  if (!Array.isArray(review.transformers) || !review.transformers.length) {
-    const empty = document.createElement('p');
-    empty.className = 'tap-review-empty';
-    empty.textContent = 'No transformer components were found in the active One-Line.';
-    transformerTapReviewEl.appendChild(empty);
-    return;
-  }
-
-  review.transformers.forEach(record => {
-    const card = document.createElement('article');
-    card.className = `tap-review-card${record.eligible ? '' : ' tap-review-card-warning'}`;
-    card.dataset.transformerId = record.transformerId || '';
-    const title = document.createElement('h4');
-    title.textContent = record.label || record.transformerId || 'Transformer';
-    card.appendChild(title);
-
-    if (!record.eligible) {
-      const reason = document.createElement('p');
-      reason.className = 'tap-review-warning';
-      reason.textContent = `${record.reasonText || 'Tap constraints are incomplete.'} Add or verify LTC enabled state, range, and step in transformer properties.`;
-      card.appendChild(reason);
-      transformerTapReviewEl.appendChild(card);
-      return;
-    }
-
-    const details = document.createElement('p');
-    const rangeText = Number.isFinite(record.minTapVolts) && Number.isFinite(record.maxTapVolts)
-      ? `${formatTapReviewNumber(record.minTapVolts, 1)}–${formatTapReviewNumber(record.maxTapVolts, 1)} V`
-      : `${formatTapReviewPercent((record.minRatio - 1) * 100)} to ${formatTapReviewPercent((record.maxRatio - 1) * 100)}`;
-    details.className = 'tap-review-meta';
-    details.textContent = `Permitted range ${rangeText} · step ${formatTapReviewPercent(record.stepPercent)} · setpoint ${formatTapReviewPu(record.setpointPu)} · voltage limits ${formatTapReviewPu(record.minVoltagePu)} to ${formatTapReviewPu(record.maxVoltagePu)} · controlled bus ${record.controlledBusId || 'secondary bus'}`;
-    card.appendChild(details);
-
-    const recommendation = document.createElement('p');
-    recommendation.className = record.recommendedTapRatio !== null ? 'tap-review-recommendation' : 'tap-review-warning';
-    recommendation.textContent = record.recommendedTapRatio !== null
-      ? record.recommendedTapRatio === record.currentTapRatio
-        ? `Recommendation: keep the current ${formatTapReviewPercent((record.currentTapRatio - 1) * 100)} tap. ${record.recommendationReason || ''}`
-        : `Recommendation: ${formatTapReviewPercent((record.recommendedTapRatio - 1) * 100)} tap (${formatTapReviewPu(record.recommendedTapRatio)} ratio). ${record.recommendationReason || ''}`
-      : record.recommendationReason || 'No feasible permitted tap step was found.';
-    card.appendChild(recommendation);
-
-    const table = document.createElement('table');
-    table.className = 'tap-review-table';
-    const head = document.createElement('thead');
-    const headRow = document.createElement('tr');
-    ['Tap', 'Controlled bus', 'Δ vs current', 'System range', 'Result', 'Action'].forEach(label => appendTapReviewCell(headRow, label, 'tap-review-heading'));
-    head.appendChild(headRow);
-    table.appendChild(head);
-    const body = document.createElement('tbody');
-    (record.cases || []).forEach(candidate => {
-      const row = document.createElement('tr');
-      if (candidate.isCurrent) row.classList.add('is-current');
-      if (candidate.tapRatio === record.recommendedTapRatio) row.classList.add('is-recommended');
-      appendTapReviewCell(row, `${formatTapReviewPercent(candidate.tapPercent)} (${formatTapReviewPu(candidate.tapRatio)})`);
-      appendTapReviewCell(row, `${formatTapReviewPu(candidate.targetVoltagePu)}${candidate.targetVoltagePu !== null ? ` · ${formatTapReviewPercent(candidate.deltaVoltagePct)}` : ''}`);
-      appendTapReviewCell(row, candidate.isCurrent ? 'Current' : formatTapReviewPu(candidate.deltaVoltagePu));
-      appendTapReviewCell(row, `${formatTapReviewPu(candidate.systemMinPu)}–${formatTapReviewPu(candidate.systemMaxPu)}`);
-      const resultCell = appendTapReviewCell(row, candidate.isCurrent
-        ? 'Current case'
-        : candidate.feasible
-          ? 'Permitted · feasible'
-          : candidate.converged
-            ? `Rejected · ${candidate.violations} limit violation${candidate.violations === 1 ? '' : 's'}`
-            : 'Rejected · no convergence');
-      if (candidate.feasible) resultCell.classList.add('tap-review-pass');
-      else if (!candidate.isCurrent) resultCell.classList.add('tap-review-fail');
-      const actionCell = document.createElement('td');
-      if (candidate.tapRatio === record.recommendedTapRatio && candidate.feasible && !candidate.isCurrent) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'btn btn-sm primary-btn';
-        button.textContent = record.appliedTapRatio === candidate.tapRatio ? 'Applied' : 'Approve & Apply';
-        button.disabled = !reviewCurrent || record.appliedTapRatio === candidate.tapRatio;
-        button.dataset.testid = 'tap-approve-apply';
-        button.dataset.tapApply = '1';
-        button.dataset.transformerId = record.transformerId;
-        button.dataset.tapRatio = String(candidate.tapRatio);
-        actionCell.appendChild(button);
-      } else if (candidate.isCurrent) {
-        actionCell.textContent = 'No change';
-      } else {
-        actionCell.textContent = 'Review only';
-      }
-      row.appendChild(actionCell);
-      body.appendChild(row);
-    });
-    table.appendChild(body);
-    card.appendChild(table);
-    transformerTapReviewEl.appendChild(card);
+  renderTransformerTapReviewPanel({
+    doc: document,
+    container: transformerTapReviewEl,
+    review,
+    reviewCurrent: isCurrentTransformerTapReview(review, getStudyAssessments()?.transformerTapOptimization, getOneLineSheetsRevision(getOneLine()))
   });
 }
 

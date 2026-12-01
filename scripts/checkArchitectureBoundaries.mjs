@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 9993,
+  'oneline.js': 9875,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'src/pages/ductbankroute.js': 5185,
@@ -68,6 +68,7 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/one-line/labelPrefixesModel.mjs',
     './src/one-line/labelPrefixesView.mjs',
     './src/one-line/shortcutSettingsView.mjs',
+    './src/one-line/transformerTapReviewView.mjs',
     './src/protectiveDevices/catalogLoader.mjs'
   ],
   'analysis/tcc.js': [
@@ -149,6 +150,8 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/labelPrefixesView.mjs': 140,
   'src/one-line/shortcutSettingsModel.mjs': 43,
   'src/one-line/shortcutSettingsView.mjs': 100,
+  'src/one-line/transformerTapReviewModel.mjs': 81,
+  'src/one-line/transformerTapReviewView.mjs': 141,
   'src/one-line/scheduleDataModel.mjs': 272,
   'analysis/dissimilarMetalsModel.mjs': 833,
   'src/one-line/protectionZones.mjs': 122,
@@ -254,6 +257,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/one-line/capacitorBankFields.mjs',
   'src/one-line/labelPrefixesModel.mjs',
   'src/one-line/shortcutSettingsModel.mjs',
+  'src/one-line/transformerTapReviewModel.mjs',
   'src/one-line/viewSettingsModel.mjs',
   'src/one-line/scheduleDataModel.mjs',
   'src/one-line/validationIssueModel.mjs',
