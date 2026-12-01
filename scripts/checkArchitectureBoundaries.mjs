@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 10334,
+  'oneline.js': 10231,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'src/pages/ductbankroute.js': 5185,
@@ -62,6 +62,9 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/one-line/autoLayoutModel.mjs',
     './src/one-line/shapeDialogView.mjs',
     './src/one-line/viewAttributesView.mjs',
+    './src/one-line/liveTelemetrySettingsModel.mjs',
+    './src/one-line/liveTelemetrySettingsView.mjs',
+    './src/one-line/capacitorBankFields.mjs',
     './src/protectiveDevices/catalogLoader.mjs'
   ],
   'analysis/tcc.js': [
@@ -136,6 +139,9 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/shapeDefaults.mjs': 227,
   'src/one-line/shapeDialogView.mjs': 152,
   'src/one-line/viewAttributesView.mjs': 224,
+  'src/one-line/liveTelemetrySettingsModel.mjs': 120,
+  'src/one-line/liveTelemetrySettingsView.mjs': 180,
+  'src/one-line/capacitorBankFields.mjs': 102,
   'src/one-line/scheduleDataModel.mjs': 272,
   'analysis/dissimilarMetalsModel.mjs': 833,
   'src/one-line/protectionZones.mjs': 122,
@@ -237,6 +243,8 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
 });
 
 export const DOM_FREE_MODULES = Object.freeze([
+  'src/one-line/liveTelemetrySettingsModel.mjs',
+  'src/one-line/capacitorBankFields.mjs',
   'src/one-line/viewSettingsModel.mjs',
   'src/one-line/scheduleDataModel.mjs',
   'src/one-line/validationIssueModel.mjs',

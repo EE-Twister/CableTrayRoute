@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 10,771 lines in eleven slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 10,231 lines in fourteen slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -109,7 +109,9 @@ Done in the Phase 0 pull request:
   - Found on the way: the topology walk never ended when a loop was reachable from a source (for example a tie breaker wired back to its bus), freezing the page on Arrange and Auto-Build. Levels now stop at the longest possible path, so the walk ends; loop-free diagrams lay out exactly as before.
   - The Add Shape and Component Views dialogs are now `src/one-line/shapeDialogView.mjs` and `src/one-line/viewAttributesView.mjs`; their field values, form reading and picker rules joined `shapeDefaults.mjs` and `viewSettingsModel.mjs` (DOM-free and type-checked).
   - Found on the way: ticking a datablock field renamed the "Component Fields" menu button to "Views (1)", then "Views". It now stays "Component Fields", with the count of fields shown.
-- **Next slice:** the live telemetry dialog (`openLiveTelemetryModal`) and the tuning fields it builds (`createTuningField`).
+  - The Live Telemetry settings dialog is now `src/one-line/liveTelemetrySettingsView.mjs`, built with DOM calls instead of an HTML string. Its field values, form reading and stale-redraw timing are `src/one-line/liveTelemetrySettingsModel.mjs`, and the capacitor bank and reactor property fields are `src/one-line/capacitorBankFields.mjs` (both DOM-free and type-checked).
+  - Found on the way: saving the Live Telemetry settings reset the WebSocket reconnect timing (initial and maximum backoff), which the dialog does not show, to its defaults. Settings the dialog does not show now carry over.
+- **Next slice:** the study settings menu (`applyStudySettingsToForm` and the study-settings form wiring).
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 

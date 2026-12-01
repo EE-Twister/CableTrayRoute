@@ -251,6 +251,9 @@ import {
 import { renderConnections } from './src/one-line/connectionRenderController.mjs';
 import { resolveRenderedConnectionLabelCollisions, symmetricOffsets } from './src/one-line/connectionLabelLayout.mjs';
 import { createLiveTelemetryViewController } from './src/one-line/liveTelemetryViewController.mjs';
+import { LIVE_TELEMETRY_DIALOG, openLiveTelemetryDialog } from './src/one-line/liveTelemetrySettingsView.mjs';
+import { nextFreshnessRedrawDelay } from './src/one-line/liveTelemetrySettingsModel.mjs';
+import { CAPACITOR_BANK_PROPERTY_FIELDS } from './src/one-line/capacitorBankFields.mjs';
 import { createStudyPanelController } from './src/one-line/studyPanelController.mjs';
 import { createSheetPersistenceController } from './src/one-line/sheetPersistenceController.mjs';
 import { createDiagramFileController } from './src/one-line/diagramFileController.mjs';
@@ -1031,76 +1034,6 @@ function getManufacturerModels(manu) {
   return Array.isArray(models) ? models : [];
 }
 
-function createTuningField(name, label, type, help) {
-  return {
-    name,
-    label,
-    type,
-    help,
-    getValue: comp => {
-      if (!comp) return '';
-      if (comp.props && Object.prototype.hasOwnProperty.call(comp.props, name)) {
-        return comp.props[name];
-      }
-      return comp[name] ?? '';
-    },
-    setValue: (comp, raw) => {
-      if (!comp) return;
-      let value;
-      if (type === 'number') {
-        if (raw === '' || raw === null || raw === undefined) {
-          value = '';
-        } else if (typeof raw === 'number' && Number.isFinite(raw)) {
-          value = raw;
-        } else {
-          const parsed = parseFloat(raw);
-          value = Number.isFinite(parsed) ? parsed : '';
-        }
-      } else if (type === 'checkbox') {
-        value = raw === true || raw === 'true' || raw === 'on' || raw === 1;
-      } else {
-        value = raw ?? '';
-      }
-      if (!comp.props || typeof comp.props !== 'object') {
-        comp.props = { ...(comp.props || {}) };
-      }
-      comp.props[name] = value;
-      comp[name] = value;
-    }
-  };
-}
-
-const capacitorBankPropertyFields = [
-  createTuningField('rated_kvar', 'Rated Reactive Power (kVAR)', 'number',
-    'Defines compensation capacity for capacitor/reactor studies.'),
-  createTuningField('rated_kv', 'Rated Voltage (kV)', 'number',
-    'Defines operating voltage for harmonic and compensation studies.'),
-  createTuningField('steps', 'Steps (#)', 'number',
-    'Defines switching granularity. Used for staged bank control.'),
-  createTuningField('detuned', 'Detuned Reactor Installed', 'checkbox',
-    'Flags whether detuned operation is enabled for resonance mitigation.'),
-  createTuningField('tuning_hz', 'Tuning Frequency (Hz)', 'number',
-    'Defines detuned tuning point used in harmonic resonance checks.'),
-  createTuningField('reactor_pct', 'Reactor Percent (%)', 'number',
-    'Defines series reactor percentage used for detuning calculations.'),
-  createTuningField('switching_transient_class', 'Switching Transient Class', 'text',
-    'Defines switching duty/transient class for capacitor bank operation.'),
-  createTuningField('rated_voltage_kv', 'Legacy Rated Voltage (kV)', 'number',
-    'Defines operating voltage. Used in power factor correction.'),
-  createTuningField('reactive_power_kvar', 'Legacy Reactive Power (kVAR)', 'number',
-    'Defines compensation capacity. Used in VAR support.'),
-  createTuningField('connection_type', 'Connection Type (Y or Δ)', 'text',
-    'Defines grounding scheme. Used in circuit calc.'),
-  createTuningField('losses', 'Losses (W or %)', 'text',
-    'Defines dielectric loss. Used for heat calc.'),
-  createTuningField('discharge_resistor_mohm', 'Discharge Resistor (MΩ)', 'number',
-    'Defines safety discharge. Used in transient modeling.'),
-  createTuningField('harmonic_impedance', 'Harmonic Impedance', 'text',
-    'Defines frequency response. Used in harmonic study.'),
-  createTuningField('control_mode', 'Control Mode (manual/auto)', 'text',
-    'Defines operation behavior. Used in network control.')
-];
-
 const generatorStudyFieldSpecs = [
   { name: 'rated_mva', label: 'Rated Power (MVA)', type: 'number', required: true, defaultValue: comp => {
     const ratedKw = Number(comp?.rated_kw ?? comp?.props?.rated_kw);
@@ -1613,7 +1546,7 @@ function ensureCapacitorReactorPropertyMetadata() {
     if (!meta.props || typeof meta.props !== 'object') {
       meta.props = { ...(meta.props || {}) };
     }
-    capacitorBankPropertyFields.forEach(field => {
+    CAPACITOR_BANK_PROPERTY_FIELDS.forEach(field => {
       if (!Object.prototype.hasOwnProperty.call(meta.props, field.name)) {
         meta.props[field.name] = '';
       }
@@ -1646,7 +1579,7 @@ function ensureCapacitorReactorPropertyMetadata() {
     if (!key) return;
     const existing = Array.isArray(propSchemas[key]) ? [...propSchemas[key]] : [];
     const nameMap = new Map(existing.map(field => [field.name, field]));
-    capacitorBankPropertyFields.forEach(field => {
+    CAPACITOR_BANK_PROPERTY_FIELDS.forEach(field => {
       const targetField = nameMap.get(field.name);
       if (targetField) {
         targetField.label = field.label;
@@ -2177,16 +2110,8 @@ function clearLiveTelemetryFreshnessTimer() {
 function scheduleLiveTelemetryFreshnessRender() {
   clearLiveTelemetryFreshnessTimer();
   if (!liveTelemetryController.running) return;
-  const thresholdMs = liveTelemetryConfig.staleAfterSeconds * 1000;
-  const now = Date.now();
-  const nextStaleAt = Object.values(liveTelemetryValues)
-    .map(reading => Date.parse(reading?.timestamp))
-    .filter(Number.isFinite)
-    .map(timestamp => timestamp + thresholdMs)
-    .filter(timestamp => timestamp > now)
-    .sort((left, right) => left - right)[0];
-  if (!Number.isFinite(nextStaleAt)) return;
-  const delay = Math.max(250, Math.min(60000, nextStaleAt - now + 25));
+  const delay = nextFreshnessRedrawDelay(liveTelemetryValues, liveTelemetryConfig.staleAfterSeconds, Date.now());
+  if (delay === null) return;
   liveTelemetryFreshnessTimer = setTimeout(() => {
     liveTelemetryFreshnessTimer = null;
     render();
@@ -2274,53 +2199,25 @@ function applyLiveOperatorLock() {
 }
 
 function openLiveTelemetryModal() {
-  openModal({
-    title: 'Live Telemetry',
-    description: 'Read-only HTTP polling or WebSocket streaming. Messages must provide { readings: [{ tag, values: { kw, kvar, kv, amps, status } }] }. Browser CORS and WebSocket origin rules apply; stale values and configured threshold alarms are marked in the one-line, and WebSocket recovery uses bounded backoff when enabled.',
-    primaryText: liveTelemetryController.running ? 'Stop live mode' : 'Start live mode',
-    secondaryText: 'Cancel',
-    render(body) {
-      const form = document.createElement('form');
-      form.className = 'modal-form';
-      form.innerHTML = `<label>Transport<select name="transport"><option value="http" ${liveTelemetryConfig.transport === 'websocket' ? '' : 'selected'}>HTTP polling</option><option value="websocket" ${liveTelemetryConfig.transport === 'websocket' ? 'selected' : ''}>WebSocket stream</option></select></label><label>Endpoint URL<input name="endpoint" type="url" value="${escapeHtml(liveTelemetryConfig.endpoint)}" placeholder="https://gateway.example/api/tags or wss://gateway.example/tags"></label><label>Poll interval (seconds)<input name="interval" type="number" min="5" max="3600" value="${liveTelemetryConfig.intervalSeconds}"></label><label>Stale after (seconds)<input name="staleAfter" type="number" min="5" max="86400" value="${liveTelemetryConfig.staleAfterSeconds}"></label><label>Mappings (component ID = tag, one per line)<textarea name="mappings" rows="5">${escapeHtml(liveTelemetryConfig.mappings.map(item => `${item.componentId}=${item.tag}`).join('\n'))}</textarea></label><label>Alarm limits (component.metric = low..high, one per line)<textarea name="alarms" rows="3" placeholder="BUS-1.kv=12.5..14.5&#10;MTR-1.amps=..800">${escapeHtml(liveTelemetryConfig.alarms.map(formatLiveAlarmRule).join('\n'))}</textarea></label><label><input name="reconnect" type="checkbox" ${liveTelemetryConfig.reconnect ? 'checked' : ''}> Reconnect WebSocket after disconnect (bounded backoff)</label><label><input name="operator" type="checkbox" ${liveTelemetryConfig.operatorMode ? 'checked' : ''}> Operator mode: lock editing commands while live</label>`;
-      const trendButton = document.createElement('button');
-      trendButton.type = 'button';
-      trendButton.className = 'btn';
-      trendButton.textContent = 'View 24-hour trend';
-      trendButton.addEventListener('click', () => openLiveTrendModal());
-      const alarmButton = document.createElement('button');
-      alarmButton.type = 'button';
-      alarmButton.className = 'btn';
-      const alarmCount = getLiveAlarms().length;
-      alarmButton.textContent = `View active alarms (${alarmCount})`;
-      alarmButton.addEventListener('click', () => openLiveAlarmModal());
-      form.append(trendButton, alarmButton);
-      body.appendChild(form);
-      return form.querySelector('[name="endpoint"]');
+  openLiveTelemetryDialog({
+    doc: document,
+    openModal,
+    running: liveTelemetryController.running,
+    config: liveTelemetryConfig,
+    formatAlarmRule: formatLiveAlarmRule,
+    alarmCount: getLiveAlarms().length,
+    readOnly: getAuthRole() === 'read-only',
+    onOpenTrend: () => openLiveTrendModal(),
+    onOpenAlarms: () => openLiveAlarmModal(),
+    onStop: () => {
+      liveTelemetryController.stop();
+      applyLiveOperatorLock();
+      render();
     },
-    onSubmit(controller) {
-      if (liveTelemetryController.running) {
-        liveTelemetryController.stop();
-        applyLiveOperatorLock();
-        render();
-        controller.close();
-        return false;
-      }
-      const form = controller.body.querySelector('form');
-      const mappingLines = form.elements.mappings.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      const alarmLines = form.elements.alarms.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      liveTelemetryConfig = normalizeLiveTagConfig({
-        endpoint: form.elements.endpoint.value,
-        transport: form.elements.transport.value,
-        intervalSeconds: form.elements.interval.value,
-        staleAfterSeconds: form.elements.staleAfter.value,
-        alarms: alarmLines,
-        reconnect: form.elements.reconnect.checked,
-        operatorMode: form.elements.operator.checked || getAuthRole() === 'read-only',
-        mappings: mappingLines.map(line => { const [componentId, ...tag] = line.split('='); return { componentId, tag: tag.join('=') || componentId }; })
-      });
+    onStart: configInput => {
+      liveTelemetryConfig = normalizeLiveTagConfig(configInput);
       if (!liveTelemetryConfig.endpoint) {
-        showAlertModal('Live Telemetry', 'Enter a read-only telemetry endpoint before starting live mode.');
+        showAlertModal(LIVE_TELEMETRY_DIALOG.title, LIVE_TELEMETRY_DIALOG.missingEndpoint);
         return false;
       }
       setItem(LIVE_TELEMETRY_CONFIG_KEY, liveTelemetryConfig);
