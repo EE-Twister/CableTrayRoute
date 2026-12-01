@@ -176,6 +176,18 @@ import {
 } from './src/one-line/rightRailPropertiesModel.mjs';
 import { createRightRailPropertiesView } from './src/one-line/rightRailPropertiesView.mjs';
 import {
+  appendHistoryEvent,
+  checkpointCreatedEvent,
+  checkpointRestoreDescription,
+  checkpointRestoredReason,
+  createCheckpoint,
+  createHistoryEvent,
+  defaultCheckpointName,
+  isHistoryIndexAvailable,
+  pruneCheckpoints as keepReachableCheckpoints
+} from './src/one-line/historyTimelineModel.mjs';
+import { promptCheckpointName as askCheckpointName, renderHistoryTimeline } from './src/one-line/historyTimelineView.mjs';
+import {
   applyValidationIssueMarkers as drawValidationIssueMarkers,
   renderRightRailValidation as drawRightRailValidation,
   renderValidationFixList,
@@ -2094,7 +2106,6 @@ let snapIndicatorTimeout = null;
 let checkpointCounter = 0;
 let historyEvents = [];
 let checkpoints = [];
-const MAX_HISTORY_EVENTS = 200;
 let validationIssues = [];
 const marqueeThreshold = 4;
 let templates = [];
@@ -4444,90 +4455,27 @@ function hideTooltip() {
 }
 
 
-function formatHistoryTimestamp(timestamp) {
-  const date = new Date(Number(timestamp) || Date.now());
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
 
 function recordHistoryEvent(type, description, extra = {}) {
-  const event = {
-    id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  historyEvents = appendHistoryEvent(historyEvents, createHistoryEvent({
     type,
     description,
-    timestamp: Date.now(),
     historyIndex: historyController.index,
-    ...extra
-  };
-  historyEvents.push(event);
-  if (historyEvents.length > MAX_HISTORY_EVENTS) {
-    historyEvents = historyEvents.slice(historyEvents.length - MAX_HISTORY_EVENTS);
-  }
+    extra
+  }));
   renderHistorySidebar();
 }
 
 function pruneCheckpoints() {
-  checkpoints = checkpoints.filter(point => (
-    point
-    && Number.isInteger(point.historyIndex)
-    && point.historyIndex >= 0
-    && point.historyIndex < historyController.length
-  ));
+  checkpoints = keepReachableCheckpoints(checkpoints, historyController.length);
 }
 
 function renderHistorySidebar() {
   const eventsList = document.getElementById('history-events');
   const checkpointList = document.getElementById('checkpoint-list');
   if (!eventsList || !checkpointList) return;
-
-  eventsList.innerHTML = '';
-  const eventItems = [...historyEvents].sort((a, b) => b.timestamp - a.timestamp);
-  if (!eventItems.length) {
-    const empty = document.createElement('li');
-    empty.className = 'history-item';
-    empty.textContent = 'No events yet.';
-    eventsList.appendChild(empty);
-  } else {
-    eventItems.forEach(event => {
-      const li = document.createElement('li');
-      li.className = 'history-item';
-      const title = document.createElement('p');
-      title.className = 'history-item-title';
-      title.textContent = event.description;
-      const time = document.createElement('p');
-      time.className = 'history-item-time';
-      time.textContent = `${formatHistoryTimestamp(event.timestamp)} • step ${event.historyIndex + 1}`;
-      li.append(title, time);
-      eventsList.appendChild(li);
-    });
-  }
-
-  checkpointList.innerHTML = '';
   pruneCheckpoints();
-  if (!checkpoints.length) {
-    const empty = document.createElement('li');
-    empty.className = 'history-item';
-    empty.textContent = 'No checkpoints yet.';
-    checkpointList.appendChild(empty);
-  } else {
-    const sorted = [...checkpoints].sort((a, b) => b.createdAt - a.createdAt);
-    sorted.forEach(point => {
-      const li = document.createElement('li');
-      li.className = 'history-item';
-      const title = document.createElement('p');
-      title.className = 'history-item-title';
-      title.textContent = point.name;
-      const time = document.createElement('p');
-      time.className = 'history-item-time';
-      time.textContent = `${formatHistoryTimestamp(point.createdAt)} • step ${point.historyIndex + 1}`;
-      const restoreBtn = document.createElement('button');
-      restoreBtn.type = 'button';
-      restoreBtn.className = 'btn';
-      restoreBtn.textContent = 'Restore';
-      restoreBtn.addEventListener('click', () => jumpToCheckpoint(point.id));
-      li.append(title, time, restoreBtn);
-      checkpointList.appendChild(li);
-    });
-  }
+  renderHistoryTimeline({ eventsList, checkpointList }, { events: historyEvents, checkpoints }, { onRestore: jumpToCheckpoint });
 }
 
 function setRightRailTab(tab) {
@@ -4711,38 +4659,8 @@ function renderRightRail() {
   setRightRailTab(rightRailActiveTab);
 }
 
-async function promptCheckpointName(defaultValue = '') {
-  const result = await openModal({
-    title: 'Create checkpoint',
-    description: 'Save a named milestone for the current undo/redo state.',
-    primaryText: 'Save checkpoint',
-    secondaryText: 'Cancel',
-    onSubmit: controller => {
-      const input = controller.body.querySelector('input[name="checkpointName"]');
-      const assistive = input ? ensureFieldAssistiveText(input, { helperText: 'Example: Before panel redesign' }) : null;
-      const value = input ? input.value.trim() : '';
-      if (!value) {
-        if (assistive) assistive.setError('Checkpoint name is required.');
-        return false;
-      }
-      if (assistive) assistive.setError('');
-      return value;
-    },
-    render: body => {
-      const label = document.createElement('label');
-      label.className = 'modal-form-field';
-      label.textContent = 'Checkpoint name';
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.name = 'checkpointName';
-      input.value = defaultValue;
-      label.appendChild(input);
-      body.appendChild(label);
-      ensureFieldAssistiveText(input, { helperText: 'Example: Before panel redesign' });
-      return { initialFocus: input };
-    }
-  });
-  return typeof result === 'string' ? result.trim() : '';
+function promptCheckpointName(defaultValue = '') {
+  return askCheckpointName(defaultValue, { documentRef: document, openModal, ensureFieldAssistiveText });
 }
 
 async function promptDialog(title, label, defaultValue = '', { helperText = '' } = {}) {
@@ -4784,25 +4702,19 @@ async function confirmDialog(title, description = '', { primaryText = 'Confirm' 
 }
 
 async function addCheckpoint() {
-  if (historyController.index < 0 || historyController.index >= historyController.length) {
+  if (!isHistoryIndexAvailable(historyController.index, historyController.length)) {
     showToast('No history state available for checkpoint');
     return;
   }
   checkpointCounter += 1;
-  const defaultName = `Checkpoint ${checkpointCounter}`;
-  const name = await promptCheckpointName(defaultName);
+  const name = await promptCheckpointName(defaultCheckpointName(checkpointCounter));
   if (!name) {
     checkpointCounter -= 1;
     return;
   }
-  const checkpoint = {
-    id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name,
-    historyIndex: historyController.index,
-    createdAt: Date.now()
-  };
+  const checkpoint = createCheckpoint({ name, historyIndex: historyController.index });
   checkpoints.push(checkpoint);
-  recordHistoryEvent('checkpoint', `Checkpoint "${name}" created`, { checkpointId: checkpoint.id });
+  recordHistoryEvent('checkpoint', checkpointCreatedEvent(name), { checkpointId: checkpoint.id });
   showToast(`Checkpoint "${name}" saved`);
 }
 
@@ -4811,12 +4723,12 @@ async function jumpToCheckpoint(checkpointId) {
   if (!checkpoint) return;
   const confirmed = await openModal({
     title: 'Restore checkpoint',
-    description: `Restore to "${checkpoint.name}"? Unsaved edits after this point will be discarded.`,
+    description: checkpointRestoreDescription(checkpoint.name),
     primaryText: 'Restore',
     secondaryText: 'Cancel'
   });
   if (!confirmed) return;
-  if (checkpoint.historyIndex < 0 || checkpoint.historyIndex >= historyController.length) {
+  if (!isHistoryIndexAvailable(checkpoint.historyIndex, historyController.length)) {
     showToast('Checkpoint no longer available');
     checkpoints = checkpoints.filter(point => point.id !== checkpointId);
     renderHistorySidebar();
@@ -4824,7 +4736,7 @@ async function jumpToCheckpoint(checkpointId) {
   }
   historyController.restore(checkpoint.historyIndex, {
     action: 'restore',
-    reason: `Restored checkpoint "${checkpoint.name}"`,
+    reason: checkpointRestoredReason(checkpoint.name),
     metadata: { checkpointId: checkpoint.id }
   });
 }
