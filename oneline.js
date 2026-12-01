@@ -154,6 +154,22 @@ import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
 import { issuesForComponent, validationToastMessage } from './src/one-line/validationIssueModel.mjs';
 import {
+  arcFlashState,
+  componentHasAnyConnection,
+  componentInterruptingRatingKA,
+  dataStateLegendItems,
+  faultDutyState,
+  loadFlowState,
+  operatingOverlayState,
+  overlayProvenanceLabel as formatOverlayProvenance,
+  overlayStudyKey as studyKeyForOverlay,
+  reviewState,
+  studyApprovalStatus,
+  studyProvenance,
+  validationState,
+  withStudyProvenance as applyStudyProvenance
+} from './src/one-line/dataStateOverlayModel.mjs';
+import {
   applyValidationIssueMarkers as drawValidationIssueMarkers,
   renderRightRailValidation as drawRightRailValidation,
   renderValidationFixList,
@@ -3382,128 +3398,64 @@ function validationIssuesForComponent(comp) {
 }
 
 
-function componentHasAnyConnection(comp) {
-  if (!comp) return false;
-  return Boolean((comp.connections || []).length || components.some(other => (other.connections || []).some(conn => conn.target === comp.id)));
-}
+
 
 function getComponentReviewState(comp) {
-  if (!comp) return { key: 'incomplete', label: 'Incomplete', color: '#ef4444' };
-  if (validationIssuesForComponent(comp).length) return { key: 'incomplete', label: 'Validation issue', color: '#ef4444' };
-  if (comp.reviewStatus === 'assumed' || (Array.isArray(comp.assumptions) && comp.assumptions.length)) {
-    return { key: 'estimated', label: 'Estimated / assumption', color: '#f59e0b' };
-  }
-  if (!hasResolvedScheduleLink(comp)) return { key: 'incomplete', label: 'Schedule link missing', color: '#ef4444' };
-  if (!componentHasAnyConnection(comp) && !isSourceComponent(comp)) return { key: 'incomplete', label: 'Unconnected', color: '#ef4444' };
-  if (comp.reviewStatus === 'approved' || comp.reviewStatus === 'verified') {
-    return { key: 'verified', label: 'Verified', color: '#2563eb' };
-  }
-  return { key: 'complete', label: 'Complete', color: '#16a34a' };
+  return reviewState(comp, comp ? {
+    hasValidationIssue: validationIssuesForComponent(comp).length > 0,
+    hasScheduleLink: hasResolvedScheduleLink(comp),
+    hasConnection: componentHasAnyConnection(comp, components),
+    isSource: isSourceComponent(comp)
+  } : { hasValidationIssue: false, hasScheduleLink: false, hasConnection: false, isSource: false });
 }
 
-function studyApprovalStatus(studyKey) {
-  const project = getProjectState() || {};
-  const approval = project.studyApprovals?.[studyKey]
-    || project.approvals?.[studyKey]
-    || project.settings?.studyApprovals?.[studyKey]
-    || null;
-  return String(approval?.status || 'pending').trim().toLowerCase();
-}
+
 
 function getStudyProvenance(studyKey) {
-  const result = cachedStudyResults?.[studyKey];
-  if (!result) return { status: 'none', scenario: getCurrentScenario() || 'default', approval: 'pending', runAt: null };
-  const currentScenario = getCurrentScenario() || 'default';
-  const approval = studyApprovalStatus(studyKey);
-  const assessment = getStudyAssessment(studyKey);
-  return {
-    status: assessment.freshness,
-    scenario: currentScenario,
-    approval,
-    runAt: assessment.provenance?.capturedAt || null,
-    validity: assessment.validity,
-    evaluation: assessment.evaluation,
-  };
+  const hasResult = Boolean(cachedStudyResults?.[studyKey]);
+  return studyProvenance({
+    hasResult,
+    scenario: getCurrentScenario() || 'default',
+    approval: hasResult ? studyApprovalStatus(getProjectState() || {}, studyKey) : 'pending',
+    assessment: hasResult ? getStudyAssessment(studyKey) : null
+  });
 }
 
-function withStudyProvenance(state, studyKey) {
-  const provenance = getStudyProvenance(studyKey);
-  if (provenance.status === 'stale') {
-    return { key: 'stale', label: `${state.label} · stale result`, color: '#7c3aed', provenance };
-  }
-  if (provenance.status === 'unknown') {
-    return { key: 'unknown', label: `${state.label} · freshness unknown`, color: '#64748b', provenance };
-  }
-  if (provenance.validity?.state !== 'evaluated') {
-    return { key: 'unknown', label: `${state.label} · result incomplete`, color: '#64748b', provenance };
-  }
-  return { ...state, provenance };
+
+function withStudyProvenance(studyKey) {
+  return state => applyStudyProvenance(state, getStudyProvenance(studyKey));
 }
+
 
 function getComponentLoadFlowState(comp) {
-  const voltageMagnitudes = getFiniteVoltageMagnitudes(comp?.voltage_mag);
-  if (!voltageMagnitudes.length) return { key: 'none', label: 'No load-flow result', color: '#94a3b8' };
-  const maxDev = voltageMagnitudes.reduce((max, mag) => Math.max(max, Math.abs(mag - 1) * 100), 0);
-  if (maxDev > 10) return withStudyProvenance({ key: 'fail', label: `Voltage deviation ${maxDev.toFixed(1)}%`, color: '#dc2626' }, 'loadFlow');
-  if (maxDev > 5) return withStudyProvenance({ key: 'warn', label: `Voltage deviation ${maxDev.toFixed(1)}%`, color: '#f59e0b' }, 'loadFlow');
-  return withStudyProvenance({ key: 'pass', label: `Voltage deviation ${maxDev.toFixed(1)}%`, color: '#16a34a' }, 'loadFlow');
+  return loadFlowState(getFiniteVoltageMagnitudes(comp?.voltage_mag), withStudyProvenance('loadFlow'));
 }
 
-function componentInterruptingRatingKA(comp) {
-  const candidates = [
-    comp?.interrupting_rating_ka,
-    comp?.props?.interrupting_rating_ka,
-    comp?.interrupt_rating_ka,
-    comp?.props?.interrupt_rating_ka,
-    comp?.main_interrupting_ka,
-    comp?.props?.main_interrupting_ka,
-    comp?.sccr_ka,
-    comp?.props?.sccr_ka
-  ];
-  const value = candidates.map(Number).find(Number.isFinite);
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
+
 
 function getComponentFaultDutyState(comp) {
   const sc = cachedStudyResults?.shortCircuit?.[comp?.id] || comp?.shortCircuit;
-  const faultKA = Number(sc?.threePhaseKA);
-  if (!Number.isFinite(faultKA)) return { key: 'none', label: 'No fault-duty result', color: '#94a3b8' };
-  if (Array.isArray(sc?.warnings) && sc.warnings.length) {
-    return withStudyProvenance({ key: 'warn', label: `${sc.warnings.length} short-circuit warning${sc.warnings.length === 1 ? '' : 's'}`, color: '#f59e0b' }, 'shortCircuit');
-  }
-  const ratingKA = componentInterruptingRatingKA(comp);
-  if (ratingKA !== null && faultKA > ratingKA) {
-    return withStudyProvenance({ key: 'fail', label: `${faultKA.toFixed(2)} kA exceeds ${ratingKA.toFixed(2)} kA rating`, color: '#dc2626' }, 'shortCircuit');
-  }
-  const label = ratingKA === null
-    ? `${faultKA.toFixed(2)} kA available; equipment rating not entered`
-    : `${faultKA.toFixed(2)} kA within ${ratingKA.toFixed(2)} kA rating`;
-  return withStudyProvenance({ key: ratingKA === null ? 'warn' : 'pass', label, color: ratingKA === null ? '#f59e0b' : '#16a34a' }, 'shortCircuit');
+  return faultDutyState(sc, componentInterruptingRatingKA(comp), withStudyProvenance('shortCircuit'));
 }
+
 
 function getComponentArcFlashState(comp) {
   const af = comp ? (cachedStudyResults?.arcFlash?.[comp.id] || comp.arcFlash) : null;
-  if (!af || !Number.isFinite(Number(af.incidentEnergy))) {
-    return { key: 'none', label: 'No arc flash result', color: '#94a3b8' };
-  }
-  const incidentEnergy = Number(af.incidentEnergy);
-  if (incidentEnergy >= 40) return withStudyProvenance({ key: 'very-high', label: `Very high incident energy (${incidentEnergy.toFixed(2)} cal/cm²)`, color: '#dc2626' }, 'arcFlash');
-  if (incidentEnergy >= 8) return withStudyProvenance({ key: 'high', label: `High incident energy (${incidentEnergy.toFixed(2)} cal/cm²)`, color: '#f97316' }, 'arcFlash');
-  if (incidentEnergy >= 1.2) return withStudyProvenance({ key: 'warning', label: `Arc flash warning (${incidentEnergy.toFixed(2)} cal/cm²)`, color: '#f59e0b' }, 'arcFlash');
-  return withStudyProvenance({ key: 'low', label: `Below 1.2 cal/cm² (${incidentEnergy.toFixed(2)} cal/cm²)`, color: '#16a34a' }, 'arcFlash');
+  return arcFlashState(af, withStudyProvenance('arcFlash'));
 }
+
 
 function getComponentOperatingOverlayState(comp) {
-  const status = getComponentOperatingStatus(comp);
-  if (status === 'open') return { key: 'open', label: `Open in ${operatingStateLabels[activeOperatingState]}`, color: '#f59e0b' };
-  if (operatingOverlayEnergizedSet.has(comp?.id)) return { key: 'energized', label: `Energized in ${operatingStateLabels[activeOperatingState]}`, color: '#16a34a' };
-  return { key: 'deenergized', label: `De-energized in ${operatingStateLabels[activeOperatingState]}`, color: '#64748b' };
+  return operatingOverlayState({
+    status: getComponentOperatingStatus(comp),
+    energized: operatingOverlayEnergizedSet.has(comp?.id),
+    stateLabel: operatingStateLabels[activeOperatingState]
+  });
 }
 
+
 function getComponentValidationState(comp) {
-  const issues = validationIssuesForComponent(comp);
-  if (issues.length) return { key: 'fail', label: `${issues.length} validation issue${issues.length === 1 ? '' : 's'}`, color: '#dc2626' };
-  return { key: 'pass', label: 'Diagram validation clear', color: '#16a34a' };
+  return validationState(validationIssuesForComponent(comp).length);
 }
 
 function getComponentColorInfo(comp) {
@@ -3736,77 +3688,16 @@ function closeCommandMenus(except = null) {
   });
 }
 
+
 function getDataStateLegendItems() {
-  if (dataStateOverlayMode === 'review') {
-    return [
-      { key: 'complete', label: 'Complete', color: '#16a34a' },
-      { key: 'verified', label: 'Verified', color: '#2563eb' },
-      { key: 'estimated', label: 'Estimated / assumption', color: '#f59e0b' },
-      { key: 'incomplete', label: 'Incomplete', color: '#ef4444' }
-    ];
-  }
-  if (dataStateOverlayMode === 'validation') {
-    return [
-      { key: 'pass', label: 'Diagram validation clear', color: '#16a34a' },
-      { key: 'fail', label: 'Validation issue', color: '#dc2626' }
-    ];
-  }
-  if (dataStateOverlayMode === 'loadFlow') {
-    return [
-      { key: 'pass', label: 'Voltage deviation ≤ 5%', color: '#16a34a' },
-      { key: 'warn', label: 'Voltage deviation 5–10%', color: '#f59e0b' },
-      { key: 'fail', label: 'Voltage deviation > 10%', color: '#dc2626' },
-      { key: 'none', label: 'No load-flow result', color: '#94a3b8' },
-      { key: 'stale', label: 'Stale result', color: '#7c3aed' },
-      { key: 'unknown', label: 'Freshness unknown', color: '#64748b' }
-    ];
-  }
-  if (dataStateOverlayMode === 'faultDuty') {
-    return [
-      { key: 'pass', label: 'Available fault within rating', color: '#16a34a' },
-      { key: 'warn', label: 'Rating missing or study warning', color: '#f59e0b' },
-      { key: 'fail', label: 'Available fault exceeds rating', color: '#dc2626' },
-      { key: 'none', label: 'No fault-duty result', color: '#94a3b8' },
-      { key: 'stale', label: 'Stale result', color: '#7c3aed' },
-      { key: 'unknown', label: 'Freshness unknown', color: '#64748b' }
-    ];
-  }
-  if (dataStateOverlayMode === 'arcFlash') {
-    return [
-      { key: 'low', label: 'Low incident energy', color: '#16a34a' },
-      { key: 'warning', label: 'Warning', color: '#f59e0b' },
-      { key: 'high', label: 'High', color: '#f97316' },
-      { key: 'very-high', label: 'Very high (≥ 40 cal/cm²)', color: '#dc2626' },
-      { key: 'none', label: 'No result', color: '#94a3b8' },
-      { key: 'stale', label: 'Stale result', color: '#7c3aed' },
-      { key: 'unknown', label: 'Freshness unknown', color: '#64748b' }
-    ];
-  }
-  if (dataStateOverlayMode === 'operating') {
-    return [
-      { key: 'energized', label: 'Energized', color: '#16a34a' },
-      { key: 'deenergized', label: 'De-energized', color: '#64748b' },
-      { key: 'open', label: 'Open switching device', color: '#f59e0b' }
-    ];
-  }
-  return [];
+  return dataStateLegendItems(dataStateOverlayMode);
 }
 
-function overlayStudyKey() {
-  if (dataStateOverlayMode === 'loadFlow') return 'loadFlow';
-  if (dataStateOverlayMode === 'faultDuty') return 'shortCircuit';
-  if (dataStateOverlayMode === 'arcFlash') return 'arcFlash';
-  return null;
-}
+
 
 function overlayProvenanceLabel() {
-  const studyKey = overlayStudyKey();
-  if (!studyKey) return '';
-  const provenance = getStudyProvenance(studyKey);
-  const status = provenance.status === 'none' ? 'no result' : provenance.status;
-  const date = provenance.runAt ? new Date(provenance.runAt) : null;
-  const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'run date unknown';
-  return `Scenario ${provenance.scenario} · ${status} · ${provenance.approval} · ${dateText}`;
+  const studyKey = studyKeyForOverlay(dataStateOverlayMode);
+  return studyKey ? formatOverlayProvenance(getStudyProvenance(studyKey)) : '';
 }
 
 function highlightFoundComponent(componentId) {
