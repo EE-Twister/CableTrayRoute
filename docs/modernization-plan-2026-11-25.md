@@ -95,12 +95,13 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 11,511 lines in six slices (#1825, #1830, #1831, the cable chooser, the save format, and the validation markers), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 11,402 lines in seven slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, and the data-state overlays), each with tests and a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
   - Found on the way: the Validation data-state overlay and the component review state never showed an issue, because they matched issues by component object while every validation pass files them by id string. They now match by id.
-- **Next slice:** the right-rail properties tab or the data-state overlays.
+  - The "Color devices by" overlays (review, validation, load flow, fault duty, arc flash, operating state), their legends and the study provenance line are now `src/one-line/dataStateOverlayModel.mjs` (DOM-free and type-checked); `oneline.js` keeps one-line wrappers that gather the inputs.
+- **Next slice:** the right-rail properties tab.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
