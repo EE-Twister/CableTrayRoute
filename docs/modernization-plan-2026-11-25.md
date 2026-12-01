@@ -105,7 +105,9 @@ Done in the Phase 0 pull request:
   - The History tab (the capped event log, named checkpoints and their restore checks, and the checkpoint-name prompt) is now `src/one-line/historyTimelineView.mjs` over `src/one-line/historyTimelineModel.mjs` (DOM-free and type-checked).
   - The header and toolbar command menus are now a declarative layout in `src/one-line/commandSurfaceModel.mjs` (which control goes in which menu, with what label and treatment), applied by `src/one-line/commandSurfaceView.mjs`, which also keeps one menu open at a time.
   - Auto-Build's plan (which schedule rows are missing from the drawing), symbol choice, record-to-component fields, placement grid and dialog summary are now `src/one-line/autoBuildModel.mjs` (DOM-free and type-checked) and `src/one-line/autoBuildView.mjs`; `oneline.js` keeps the step that adds components and provisional cables.
-- **Next slice:** the bus-centric auto layout (`buildTopologyLevels`, `applyBusCentricAutoLayout`).
+  - "Arrange source to load" (topology levels, the level grid and the bus-centric layout around the busiest bus) is now `src/one-line/autoLayoutModel.mjs` (DOM-free and type-checked); `oneline.js` supplies symbol geometry and re-routes connections.
+  - Found on the way: the topology walk never ended when a loop was reachable from a source (for example a tie breaker wired back to its bus), freezing the page on Arrange and Auto-Build. Levels now stop at the longest possible path, so the walk ends; loop-free diagrams lay out exactly as before.
+- **Next slice:** the Shape and View settings modals (`openShapeModal`, `openViewModal`).
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 

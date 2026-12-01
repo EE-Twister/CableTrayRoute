@@ -204,6 +204,14 @@ import {
 } from './src/one-line/autoBuildModel.mjs';
 import { AUTO_BUILD_DIALOG, renderAutoBuildSummary } from './src/one-line/autoBuildView.mjs';
 import {
+  AUTO_LAYOUT,
+  applyBusCentricLayout,
+  arrangedMessage,
+  buildTopologyLevels as topologyLevels,
+  gridSlot,
+  levelGroups
+} from './src/one-line/autoLayoutModel.mjs';
+import {
   closeCommandMenus as closeMenus,
   refineCommandSurface,
   setupCommandMenus
@@ -7094,117 +7102,35 @@ function openAutoBuildModal() {
 }
 
 function buildTopologyLevels(items = components) {
-  const scope = new Set(items.map(comp => comp.id));
-  const byId = new Map(items.map(comp => [comp.id, comp]));
-  const level = new Map();
-  const seeds = items.filter(comp => isSourceComponent(comp) || !items.some(other => (other.connections || []).some(conn => conn.target === comp.id)));
-  const queue = seeds.map(comp => {
-    level.set(comp.id, 0);
-    return comp.id;
-  });
-  while (queue.length) {
-    const id = queue.shift();
-    const current = byId.get(id);
-    const currentLevel = level.get(id) || 0;
-    (current?.connections || []).forEach(conn => {
-      if (!scope.has(conn.target)) return;
-      const nextLevel = currentLevel + 1;
-      if (!level.has(conn.target) || nextLevel > level.get(conn.target)) {
-        level.set(conn.target, nextLevel);
-        queue.push(conn.target);
-      }
-    });
-  }
-  items.forEach((comp, idx) => {
-    if (!level.has(comp.id)) level.set(comp.id, Math.floor(idx / 4));
-  });
-  return level;
+  return topologyLevels(items, isSourceComponent);
+}
+
+function autoLayoutSortKey(comp) {
+  return getComponentTag(comp) || comp.id;
+}
+
+function placeArrangedComponent(comp, left, top) {
+  comp.rotation = defaultRotationForComponent(comp);
+  comp.rotationManual = false;
+  alignComponentBoundsToTopLeft(comp, left, top);
+  comp.labelOffset = comp.labelOffset || { x: 0, y: 0 };
 }
 
 function applyBusCentricAutoLayout(targets) {
-  const buses = targets.filter(comp => isBusComponent(comp));
-  if (!buses.length) return false;
-  const byId = new Map(targets.map(comp => [comp.id, comp]));
-  const degree = bus => {
-    const outbound = (bus.connections || []).filter(conn => byId.has(conn.target)).length;
-    const inbound = targets.filter(comp => (comp.connections || []).some(conn => conn.target === bus.id)).length;
-    return outbound + inbound;
-  };
-  const mainBus = [...buses].sort((a, b) => degree(b) - degree(a))[0];
-  if (!mainBus) return false;
-  const branchSpacing = 150;
-  const levelSpacing = 118;
-  const topY = 72;
-  const busY = topY + levelSpacing;
-  const busChildren = (mainBus.connections || [])
-    .map(conn => byId.get(conn.target))
-    .filter(comp => comp && !isBusComponent(comp));
-  const upstream = targets
-    .filter(comp => comp !== mainBus && (comp.connections || []).some(conn => conn.target === mainBus.id))
-    .sort((a, b) => {
-      const sourceDelta = Number(isSourceComponent(b)) - Number(isSourceComponent(a));
-      return sourceDelta || (getComponentTag(a) || a.id).localeCompare(getComponentTag(b) || b.id);
-    });
-  const branchCount = Math.max(busChildren.length, upstream.length, 2);
-  const busWidth = Math.max(360, branchCount * branchSpacing + 80);
-  const busX = 140;
-  mainBus.rotation = defaultRotationForComponent(mainBus);
-  mainBus.rotationManual = false;
-  mainBus.width = busWidth;
-  mainBus.height = Number(mainBus.height) > 0 ? mainBus.height : 20;
-  alignComponentBoundsToTopLeft(mainBus, busX, busY);
-  updateBusPorts(mainBus);
-  const positioned = new Set([mainBus.id]);
-  const placeAtCenter = (comp, centerX, y) => {
-    if (!comp) return;
-    comp.rotation = defaultRotationForComponent(comp);
-    comp.rotationManual = false;
-    alignComponentBoundsToTopLeft(comp, centerX - ((Number(comp.width) || compWidth) / 2), y);
-    comp.labelOffset = comp.labelOffset || { x: 0, y: 0 };
-    positioned.add(comp.id);
-  };
-  upstream.forEach((comp, idx) => {
-    const centerX = busX + busWidth * ((idx + 1) / (upstream.length + 1));
-    placeAtCenter(comp, centerX, topY - (Number(comp.height) || compHeight));
+  return applyBusCentricLayout(targets, {
+    isBusComponent,
+    isSourceComponent,
+    sortKey: autoLayoutSortKey,
+    placeBus: (bus, { x, y, width }) => {
+      bus.rotation = defaultRotationForComponent(bus);
+      bus.rotationManual = false;
+      bus.width = width;
+      bus.height = Number(bus.height) > 0 ? bus.height : AUTO_LAYOUT.bus.defaultHeight;
+      alignComponentBoundsToTopLeft(bus, x, y);
+      updateBusPorts(bus);
+    },
+    place: placeArrangedComponent
   });
-  busChildren.forEach((comp, idx) => {
-    const centerX = busX + busWidth * ((idx + 1) / (busChildren.length + 1));
-    placeAtCenter(comp, centerX, busY + levelSpacing);
-  });
-  const outgoingBySource = new Map();
-  targets.forEach(comp => {
-    (comp.connections || []).forEach(conn => {
-      const target = byId.get(conn.target);
-      if (!target || target === mainBus || isBusComponent(target)) return;
-      if (!outgoingBySource.has(comp.id)) outgoingBySource.set(comp.id, []);
-      outgoingBySource.get(comp.id).push(target);
-    });
-  });
-  for (let depth = 0; depth < targets.length; depth++) {
-    let moved = false;
-    targets.forEach(parent => {
-      if (!positioned.has(parent.id)) return;
-      const children = (outgoingBySource.get(parent.id) || []).filter(child => !positioned.has(child.id));
-      if (!children.length) return;
-      const parentCenterX = Number(parent.x) + (Number(parent.width) || compWidth) / 2;
-      const spread = Math.max(1, children.length - 1) * 100;
-      children.forEach((child, idx) => {
-        const offset = children.length === 1 ? 0 : idx * 100 - spread / 2;
-        placeAtCenter(child, parentCenterX + offset, Number(parent.y) + (Number(parent.height) || compHeight) + levelSpacing);
-        moved = true;
-      });
-    });
-    if (!moved) break;
-  }
-  targets
-    .filter(comp => !positioned.has(comp.id))
-    .sort((a, b) => (getComponentTag(a) || a.id).localeCompare(getComponentTag(b) || b.id))
-    .forEach((comp, idx) => {
-      const centerX = busX + busWidth + 170 + (idx % 3) * branchSpacing;
-      const y = busY + Math.floor(idx / 3) * levelSpacing;
-      placeAtCenter(comp, centerX, y);
-    });
-  return true;
 }
 
 function ductbankSampleIdentity(comp) {
@@ -7286,21 +7212,11 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
   }
   targets.forEach(comp => applyIndustrySymbolGeometry(comp, resolveComponentMeta(comp)));
   const level = buildTopologyLevels(targets);
-  const groups = new Map();
-  targets.forEach(comp => {
-    const rank = level.get(comp.id) || 0;
-    if (!groups.has(rank)) groups.set(rank, []);
-    groups.get(rank).push(comp);
-  });
-  [...groups.entries()].sort((a, b) => a[0] - b[0]).forEach(([rank, group]) => {
-    group.sort((a, b) => (getComponentTag(a) || a.id).localeCompare(getComponentTag(b) || b.id));
+  levelGroups(targets, level, autoLayoutSortKey).forEach(group => {
+    const rank = level.get(group[0].id) || 0;
     group.forEach((comp, idx) => {
-      const x = 180 + idx * 190;
-      const y = 120 + rank * 140;
-      comp.rotation = defaultRotationForComponent(comp);
-      comp.rotationManual = false;
-      alignComponentBoundsToTopLeft(comp, x, y);
-      comp.labelOffset = comp.labelOffset || { x: 0, y: 0 };
+      const slot = gridSlot(rank, idx);
+      placeArrangedComponent(comp, slot.x, slot.y);
     });
   });
   applyBusCentricAutoLayout(targets);
@@ -7318,7 +7234,7 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
   pushHistory();
   render();
   save();
-  if (!silent) showToast(`Arranged ${targets.length} item${targets.length === 1 ? '' : 's'} from source to load`);
+  if (!silent) showToast(arrangedMessage(targets.length));
   return true;
 }
 
