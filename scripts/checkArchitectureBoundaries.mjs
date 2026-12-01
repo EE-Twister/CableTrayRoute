@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 11402,
+  'oneline.js': 11150,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'src/pages/ductbankroute.js': 5185,
@@ -51,6 +51,8 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/one-line/validationIssueModel.mjs',
     './src/one-line/validationIssueView.mjs',
     './src/one-line/dataStateOverlayModel.mjs',
+    './src/one-line/rightRailPropertiesModel.mjs',
+    './src/one-line/rightRailPropertiesView.mjs',
     './src/protectiveDevices/catalogLoader.mjs'
   ],
   'analysis/tcc.js': [
@@ -156,6 +158,8 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/validationIssueModel.mjs': 173,
   'src/one-line/validationIssueView.mjs': 180,
   'src/one-line/dataStateOverlayModel.mjs': 317,
+  'src/one-line/rightRailPropertiesModel.mjs': 275,
+  'src/one-line/rightRailPropertiesView.mjs': 277,
   'src/protectiveDevices/catalogLoader.mjs': 129,
   'src/protectiveDevices/tccCatalogHydrator.mjs': 48,
   'analysis/tcc/annotationModel.mjs': 93,
@@ -218,6 +222,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/one-line/scheduleDataModel.mjs',
   'src/one-line/validationIssueModel.mjs',
   'src/one-line/dataStateOverlayModel.mjs',
+  'src/one-line/rightRailPropertiesModel.mjs',
   'analysis/dissimilarMetalsModel.mjs',
   'analysis/tcc/catalogSelectionModel.mjs',
   'analysis/tcc/annotationModel.mjs',

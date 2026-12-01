@@ -170,6 +170,12 @@ import {
   withStudyProvenance as applyStudyProvenance
 } from './src/one-line/dataStateOverlayModel.mjs';
 import {
+  computeOneLineReadiness as computeReadiness,
+  countConnections,
+  normalizeRightRailTab
+} from './src/one-line/rightRailPropertiesModel.mjs';
+import { createRightRailPropertiesView } from './src/one-line/rightRailPropertiesView.mjs';
+import {
   applyValidationIssueMarkers as drawValidationIssueMarkers,
   renderRightRailValidation as drawRightRailValidation,
   renderValidationFixList,
@@ -2015,6 +2021,7 @@ let tempConnection = null;
 let hoverPort = null;
 let selectedConnection = null;
 let rightRailActiveTab = 'properties';
+let rightRailPropertiesView = null;
 let diagramFilterMode = getOneLineViewSetting('oneLineDiagramFilterMode', 'all');
 const DEFAULT_DIAGRAM_SCALE = Object.freeze({ unitPerPx: 1, unit: 'in' });
 const MIN_DIAGRAM_UNIT_PER_PX = 1e-6;
@@ -4524,8 +4531,7 @@ function renderHistorySidebar() {
 }
 
 function setRightRailTab(tab) {
-  const allowed = new Set(['properties', 'validation', 'history']);
-  rightRailActiveTab = allowed.has(tab) ? tab : 'properties';
+  rightRailActiveTab = normalizeRightRailTab(tab);
   document.querySelectorAll('[data-right-rail-tab]').forEach(button => {
     const active = button.dataset.rightRailTab === rightRailActiveTab;
     button.classList.toggle('is-active', active);
@@ -4538,358 +4544,100 @@ function setRightRailTab(tab) {
 }
 
 function getConnectionCount() {
-  return components.reduce((sum, comp) => sum + (Array.isArray(comp.connections) ? comp.connections.length : 0), 0);
+  return countConnections(components);
 }
 
 function computeOneLineReadiness() {
-  const drawable = components.filter(comp => comp.type !== 'dimension' && comp.type !== 'annotation');
-  const connectionCount = getConnectionCount();
-  const unconnected = drawable.filter(comp => {
-    if (comp.type === 'sheet_link') return false;
-    return !(comp.connections || []).length && !components.some(other => (other.connections || []).some(conn => conn.target === comp.id));
+  return computeReadiness(components, {
+    isSourceComponent,
+    scheduleKeyForComponent,
+    hasResolvedScheduleLink,
+    validationIssueCount: validationIssues.length
   });
-  const missingLinks = drawable.filter(comp => {
-    const key = scheduleKeyForComponent(comp);
-    return key && !hasResolvedScheduleLink(comp);
-  });
-  const provisionalConnections = [];
-  components.forEach(source => {
-    (source.connections || []).forEach(conn => {
-      if (conn.cable?.provisional || !conn.cable?.tag) provisionalConnections.push({ source, conn });
-    });
-  });
-  const checks = [
-    { label: 'Source present', ok: components.some(isSourceComponent) },
-    { label: 'Devices placed', ok: drawable.length > 0 },
-    { label: 'Connections drawn', ok: connectionCount > 0 },
-    { label: 'All devices connected', ok: unconnected.length === 0, count: unconnected.length },
-    { label: 'Schedule links complete', ok: missingLinks.length === 0, count: missingLinks.length },
-    { label: 'Cable details reviewed', ok: provisionalConnections.length === 0, count: provisionalConnections.length },
-    { label: 'Diagram validation clear', ok: validationIssues.length === 0, count: validationIssues.length }
-  ];
-  const passed = checks.filter(check => check.ok).length;
-  return {
-    checks,
-    score: Math.round((passed / checks.length) * 100),
-    unconnected,
-    missingLinks,
-    provisionalConnections
-  };
 }
 
-function appendReadinessPanel(root) {
-  const readiness = computeOneLineReadiness();
-  const panel = document.createElement('section');
-  panel.className = 'right-rail-card readiness-card';
-  const header = document.createElement('div');
-  header.className = 'readiness-header';
-  const title = document.createElement('h4');
-  title.textContent = readiness.score === 100
-    ? READINESS_VOCABULARY.ready
-    : READINESS_VOCABULARY.missingInputs;
-  const score = document.createElement('strong');
-  score.textContent = `${readiness.score}%`;
-  header.append(title, score);
-  const summary = document.createElement('p');
-  summary.className = 'field-hint';
-  summary.textContent = readiness.score === 100
-    ? (ONE_LINE_READINESS_COPY?.messages.ready || `${READINESS_VOCABULARY.ready}: one-line handoff is complete.`)
-    : (ONE_LINE_READINESS_COPY?.messages.missingInputs || `${READINESS_VOCABULARY.missingInputs}: complete diagram links and validation before handoff.`);
-  const list = document.createElement('ul');
-  list.className = 'readiness-list';
-  readiness.checks.forEach(check => {
-    const item = document.createElement('li');
-    item.className = check.ok ? 'is-ok' : 'needs-review';
-    const text = document.createElement('span');
-    text.textContent = check.count ? `${check.label} (${check.count})` : check.label;
-    item.appendChild(text);
-    list.appendChild(item);
-  });
-  const actions = document.createElement('div');
-  actions.className = 'right-rail-actions';
-  const validateBtn = document.createElement('button');
-  validateBtn.type = 'button';
-  validateBtn.className = 'btn';
-  validateBtn.textContent = 'Validate';
-  validateBtn.addEventListener('click', () => {
-    setRightRailTab('validation');
-    validateDiagram({ revealPanel: false });
-  });
-  const buildBtn = document.createElement('button');
-  buildBtn.type = 'button';
-  buildBtn.className = 'btn';
-  buildBtn.textContent = 'Auto-Build';
-  buildBtn.addEventListener('click', openAutoBuildModal);
-  actions.append(validateBtn, buildBtn);
-  panel.append(header, summary, list, actions);
-  root.appendChild(panel);
-}
 
-function createHandoffLink(label, href) {
-  const link = document.createElement('a');
-  link.className = 'right-rail-link';
-  link.href = href;
-  link.textContent = label;
-  return link;
-}
 
-function appendHandoffLinks(root, comp) {
-  if (!comp) return;
-  const tag = encodeURIComponent(getComponentTag(comp) || comp.ref || comp.id || '');
-  const section = document.createElement('section');
-  section.className = 'right-rail-card';
-  const heading = document.createElement('h4');
-  heading.textContent = 'Handoff';
-  const links = document.createElement('div');
-  links.className = 'right-rail-link-grid';
-  links.append(
-    createHandoffLink('Equipment', `equipmentlist.html?tag=${tag}`),
-    createHandoffLink('Loads', `loadlist.html?tag=${tag}`),
-    createHandoffLink('Cables', `cableschedule.html?tag=${tag}`),
-    createHandoffLink('Raceways', `racewayschedule.html?tag=${tag}`),
-    createHandoffLink('Routing', `optimalRoute.html?tag=${tag}`)
-  );
-  if (isProtectionComponent(comp)) {
-    links.appendChild(createHandoffLink('TCC Curve', `tcc.html?component=${encodeURIComponent(comp.id)}`));
-  }
-  section.append(heading, links);
-  root.appendChild(section);
-}
 
-function appendConnectionInspector(root, context) {
-  const { source, target, conn } = context;
-  const section = document.createElement('section');
-  section.className = 'right-rail-card connection-inspector';
-  const heading = document.createElement('h4');
-  heading.textContent = 'Connection';
-  const summary = document.createElement('p');
-  summary.className = 'right-rail-muted';
-  summary.textContent = `${getComponentTag(source) || source.id} -> ${getComponentTag(target) || target?.id || conn.target}`;
-  const form = document.createElement('form');
-  form.className = 'connection-inspector-form';
-  const fields = [
-    ['tag', 'Cable tag', connectionTag(source, target, conn)],
-    ['cable_type', 'Type', conn.cable?.cable_type || ''],
-    ['phases', 'Phases', formatCablePhases(conn.phases || conn.cable || source)],
-    ['conductors', 'Conductors', conn.conductors || conn.cable?.conductors || '']
-  ];
-  fields.forEach(([name, labelText, value]) => {
-    const label = document.createElement('label');
-    label.textContent = labelText;
-    const input = document.createElement('input');
-    input.name = name;
-    input.value = value || '';
-    label.appendChild(input);
-    form.appendChild(label);
-  });
-  const actions = document.createElement('div');
-  actions.className = 'right-rail-actions';
-  const saveBtn = document.createElement('button');
-  saveBtn.type = 'submit';
-  saveBtn.className = 'btn';
-  saveBtn.textContent = 'Save Cable';
-  const chooseBtn = document.createElement('button');
-  chooseBtn.type = 'button';
-  chooseBtn.className = 'btn';
-  chooseBtn.textContent = 'Open Cable Modal';
-  chooseBtn.addEventListener('click', async () => {
-    if (!target) return;
-    const result = await chooseCable(source, target, conn);
-    if (result && applyCableResultToConnection(conn, result)) {
-      pushHistory();
-      render();
-      save();
-      markScheduleReconcilePending();
-    }
-  });
-  actions.append(saveBtn, chooseBtn);
-  form.appendChild(actions);
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const data = new FormData(form);
-    const fields = {
-      tag: data.get('tag') || '',
-      cable_type: data.get('cable_type') || '',
-      phases: data.get('phases') || '',
-      conductors: data.get('conductors') || ''
-    };
-    conn.phases = normalizeCablePhases(fields.phases);
-    conn.conductors = fields.conductors;
-    upsertCableScheduleRecordForConnection(source, target, conn, fields);
-    pushHistory();
-    render();
-    save();
-    markScheduleReconcilePending();
-    showToast('Connection cable details saved');
-  });
-  const handoff = document.createElement('div');
-  handoff.className = 'right-rail-link-grid';
-  const tag = encodeURIComponent(connectionTag(source, target, conn));
-  handoff.append(
-    createHandoffLink('Cable Schedule', `cableschedule.html?tag=${tag}`),
-    createHandoffLink('Raceway Schedule', `racewayschedule.html?tag=${tag}`),
-    createHandoffLink('Routing', `optimalRoute.html?tag=${tag}`)
-  );
-  const protection = connectionProtectionController.build(context);
-  section.append(heading, summary, ...(protection ? [protection] : []), form, handoff);
-  root.appendChild(section);
-}
 
 const connectionProtectionController = createConnectionProtectionController({ documentRef: document, on, cableEvent: STORAGE_KEYS.cables, getCables, getEvidence: () => getItem('designSynthesisDeviceEvidence', {}), getContext: selectedConnectionContext, toggle: document.getElementById('toggle-device-candidates'), render });
 
-function appendOperatingStatePanel(root, comp) {
-  if (!root || !comp) return;
-  const section = document.createElement('section');
-  section.className = 'right-rail-card operating-state-card';
-  const heading = document.createElement('h4');
-  heading.textContent = 'Operating State';
-  const status = getComponentOperatingStatus(comp);
-  const override = getOperatingStateOverride(comp);
-  const summary = document.createElement('p');
-  summary.className = 'right-rail-muted operating-state-summary';
-  summary.textContent = `${operatingStateLabels[activeOperatingState]}: ${status === 'open' ? 'Open' : 'Closed'}${override ? ' override' : ' from base state'}`;
-  const actions = document.createElement('div');
-  actions.className = 'operating-state-buttons';
-  [
-    { value: 'closed', label: 'Closed' },
-    { value: 'open', label: 'Open' },
-    { value: 'normal', label: 'Use Base' }
-  ].forEach(option => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'operating-state-btn';
-    btn.textContent = option.label;
-    const active = option.value === 'normal' ? !override : override?.state === option.value;
-    btn.classList.toggle('is-active', active);
-    btn.setAttribute('aria-pressed', String(active));
-    btn.addEventListener('click', () => setComponentOperatingStatus(comp, option.value));
-    actions.appendChild(btn);
-  });
-  const note = document.createElement('p');
-  note.className = 'right-rail-muted operating-state-note';
-  note.textContent = 'Open devices stop energized-state tracing for the selected operating profile.';
-  section.append(heading, summary, actions, note);
-  root.appendChild(section);
-}
 
 function renderRightRailProperties() {
-  const root = document.getElementById('right-rail-properties');
-  if (!root) return;
-  root.innerHTML = '';
-  appendReadinessPanel(root);
-  const connectionContext = selectedConnectionContext();
-  if (connectionContext) {
-    appendConnectionInspector(root, connectionContext);
-    return;
-  }
-  const selectedComp = selected && components.includes(selected)
-    ? selected
-    : selection.length === 1 && components.includes(selection[0])
-      ? selection[0]
-      : null;
-  if (!selectedComp) {
-    const empty = document.createElement('div');
-    empty.className = 'right-rail-empty';
-    const heading = document.createElement('h4');
-    const hasDiagram = components.length > 0;
-    heading.textContent = hasDiagram ? 'Diagram Overview' : 'Start Drawing';
-    const copy = document.createElement('p');
-    copy.textContent = hasDiagram
-      ? `${components.length} component(s) and ${getConnectionCount()} connection(s) are shown. Select a component or feeder to inspect its linked project data.`
-      : 'Select a component to inspect it, or load the sample to see a complete source-to-load one-line.';
-    const actions = document.createElement('div');
-    actions.className = 'right-rail-actions';
-    const autoBuildBtn = document.createElement('button');
-    autoBuildBtn.type = 'button';
-    autoBuildBtn.className = 'btn';
-    autoBuildBtn.textContent = 'Auto-Build';
-    autoBuildBtn.addEventListener('click', openAutoBuildModal);
-    const connectBtn = document.createElement('button');
-    connectBtn.type = 'button';
-    connectBtn.className = 'btn';
-    connectBtn.textContent = 'Connect';
-    connectBtn.addEventListener('click', () => {
-      connectMode = true;
-      connectSource = null;
-      document.getElementById('connect-btn')?.classList.add('active');
-      updateStatusBar();
-      showToast('Connect mode: click a device, then click the next device.');
+  if (!rightRailPropertiesView) {
+    rightRailPropertiesView = createRightRailPropertiesView({
+      documentRef: document,
+      getState: () => ({ components, selected, selection, connectionCount: getConnectionCount() }),
+      getReadiness: computeOneLineReadiness,
+      readinessVocabulary: READINESS_VOCABULARY,
+      readinessCopy: ONE_LINE_READINESS_COPY,
+      getConnectionContext: selectedConnectionContext,
+      buildConnectionProtection: context => connectionProtectionController.build(context),
+      describeConnection: ({ source, target, conn }) => ({
+        tag: connectionTag(source, target, conn),
+        phases: formatCablePhases(conn.phases || conn.cable || source)
+      }),
+      componentTag: getComponentTag,
+      isProtectionComponent,
+      getOperatingState: comp => ({
+        status: getComponentOperatingStatus(comp),
+        override: getOperatingStateOverride(comp),
+        stateLabel: operatingStateLabels[activeOperatingState]
+      }),
+      isPropertiesLocked: isComponentPropertiesLocked,
+      actions: {
+        validateFromReadiness: () => {
+          setRightRailTab('validation');
+          validateDiagram({ revealPanel: false });
+        },
+        validate: () => validateDiagram(),
+        openAutoBuild: () => openAutoBuildModal(),
+        loadSample: () => loadSampleDiagram(),
+        startConnect: () => {
+          connectMode = true;
+          connectSource = null;
+          document.getElementById('connect-btn')?.classList.add('active');
+          updateStatusBar();
+          showToast('Connect mode: click a device, then click the next device.');
+        },
+        fitDiagram: () => zoomToFit({ pad: 100, maxZoom: 1.2 }),
+        chooseConnectionCable: async ({ source, target, conn }) => {
+          const result = await chooseCable(source, target, conn);
+          if (result && applyCableResultToConnection(conn, result)) {
+            pushHistory();
+            render();
+            save();
+            markScheduleReconcilePending();
+          }
+        },
+        saveConnectionCable: ({ source, target, conn }, fields) => {
+          conn.phases = normalizeCablePhases(fields.phases);
+          conn.conductors = fields.conductors;
+          upsertCableScheduleRecordForConnection(source, target, conn, fields);
+          pushHistory();
+          render();
+          save();
+          markScheduleReconcilePending();
+          showToast('Connection cable details saved');
+        },
+        editProperties: comp => selectComponent(comp.id),
+        selectConnected: comp => selectConnected(comp.id),
+        approveAssumption: comp => {
+          if (isComponentPropertiesLocked(comp)) {
+            showToast('Unlock component properties before approving assumptions');
+            return;
+          }
+          comp.reviewStatus = 'reviewed';
+          comp.assumptionsReviewedAt = new Date().toISOString();
+          render();
+          save();
+          showToast('Assumption marked reviewed');
+        },
+        setOperatingState: (comp, value) => setComponentOperatingStatus(comp, value)
+      }
     });
-    if (hasDiagram) {
-      const fitBtn = document.createElement('button');
-      fitBtn.type = 'button';
-      fitBtn.className = 'btn';
-      fitBtn.textContent = 'Fit Diagram';
-      fitBtn.addEventListener('click', () => zoomToFit({ pad: 100, maxZoom: 1.2 }));
-      const validateBtn = document.createElement('button');
-      validateBtn.type = 'button';
-      validateBtn.className = 'btn';
-      validateBtn.textContent = 'Validate';
-      validateBtn.addEventListener('click', () => validateDiagram());
-      actions.append(fitBtn, validateBtn);
-    } else {
-      const sampleBtn = document.createElement('button');
-      sampleBtn.type = 'button';
-      sampleBtn.className = 'btn';
-      sampleBtn.textContent = 'Load Sample';
-      sampleBtn.addEventListener('click', loadSampleDiagram);
-      actions.append(autoBuildBtn, sampleBtn, connectBtn);
-    }
-    empty.append(heading, copy, actions);
-    root.appendChild(empty);
-    return;
   }
-
-  const title = document.createElement('h4');
-  title.textContent = selectedComp.label || selectedComp.ref || selectedComp.subtype || selectedComp.id;
-  const grid = document.createElement('dl');
-  grid.className = 'right-rail-property-grid';
-  [
-    ['Type', selectedComp.type || ''],
-    ['Subtype', selectedComp.subtype || ''],
-    ['Voltage', selectedComp.voltage || selectedComp.volts || selectedComp.props?.voltage || selectedComp.props?.volts || ''],
-    ['Rating', selectedComp.rating || selectedComp.amp_rating || selectedComp.props?.rating || ''],
-    ['Connections', `${(selectedComp.connections || []).length} out / ${components.filter(c => (c.connections || []).some(conn => conn.target === selectedComp.id)).length} in`]
-  ].forEach(([label, value]) => {
-    const dt = document.createElement('dt');
-    dt.textContent = label;
-    const dd = document.createElement('dd');
-    dd.textContent = value === '' ? 'Not set' : String(value);
-    grid.append(dt, dd);
-  });
-  const actions = document.createElement('div');
-  actions.className = 'right-rail-actions';
-  const editBtn = document.createElement('button');
-  editBtn.type = 'button';
-  editBtn.className = 'btn';
-  editBtn.textContent = 'Edit Properties';
-  editBtn.addEventListener('click', () => selectComponent(selectedComp.id));
-  const connectedBtn = document.createElement('button');
-  connectedBtn.type = 'button';
-  connectedBtn.className = 'btn';
-  connectedBtn.textContent = 'Select Connected';
-  connectedBtn.addEventListener('click', () => selectConnected(selectedComp.id));
-  const approveBtn = document.createElement('button');
-  approveBtn.type = 'button';
-  approveBtn.className = 'btn';
-  approveBtn.textContent = 'Approve Assumption';
-  approveBtn.disabled = isComponentPropertiesLocked(selectedComp);
-  approveBtn.title = approveBtn.disabled ? 'Unlock component properties to approve assumptions' : '';
-  approveBtn.addEventListener('click', () => {
-    if (isComponentPropertiesLocked(selectedComp)) {
-      showToast('Unlock component properties before approving assumptions');
-      return;
-    }
-    selectedComp.reviewStatus = 'reviewed';
-    selectedComp.assumptionsReviewedAt = new Date().toISOString();
-    render();
-    save();
-    showToast('Assumption marked reviewed');
-  });
-  actions.append(editBtn, connectedBtn, approveBtn);
-  root.append(title, grid, actions);
-  appendOperatingStatePanel(root, selectedComp);
-  appendHandoffLinks(root, selectedComp);
+  rightRailPropertiesView(document.getElementById('right-rail-properties'));
 }
 
 
