@@ -253,7 +253,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('settings.labelCounters', 'setting', 'One-line label counter state.', ['oneline.html']),
       output('settings.labelPrefixes', 'setting', 'One-line label prefix settings.', ['oneline.html']),
       output('settings.manufacturerDefaults', 'setting', 'Manufacturer default selections for one-line component properties.', ['oneline.html']),
-      output('settings.diagramDatablockConfig', 'setting', 'One-line datablock display configuration.', ['oneline.html']),
       output('settings.diagramScale', 'setting', 'Diagram scale setting.', ['oneline.html']),
       output('settings.diagramTitleBlock', 'setting', 'One-line title block fields.', ['oneline.html']),
       output('settings.onelineTemplates', 'setting', 'Reusable one-line component templates saved with project settings.', ['oneline.html']),
