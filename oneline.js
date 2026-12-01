@@ -64,8 +64,10 @@ import {
   operatingStateLabels,
   paletteCategoryFilters,
   sanitizeViewAttributeKey,
-  sanitizeViewAttributeList
+  sanitizeViewAttributeList,
+  viewButtonLabel
 } from './src/one-line/viewSettingsModel.mjs';
+import { openViewAttributesDialog } from './src/one-line/viewAttributesView.mjs';
 import {
   buildCableSpecFromComponent as buildCableSpecFromComponentModel,
   buildScheduleDataFromComponents,
@@ -148,8 +150,10 @@ import {
   SHAPE_PROP_KEYS as shapePropKeys,
   SHAPE_DASH_PATTERNS as shapeDashPatterns,
   normalizeLowerChoice,
-  applyShapeDefaults
+  applyShapeDefaults,
+  shapeDialogDefaults
 } from './src/one-line/shapeDefaults.mjs';
+import { openShapeDialog } from './src/one-line/shapeDialogView.mjs';
 import { serializeDiagramState } from './src/one-line/diagramSerialization.mjs';
 import { createCableChooser } from './src/one-line/cableChooserView.mjs';
 import { issuesForComponent, validationToastMessage } from './src/one-line/validationIssueModel.mjs';
@@ -5513,388 +5517,41 @@ function getComponentDisplayLabel(key) {
 }
 
 function openViewModal() {
-  const btn = document.getElementById('view-menu-btn');
-  if (btn) btn.setAttribute('aria-expanded', 'true');
-  const hasComponents = componentAttributeList.length > 0;
-  const closePromise = openModal({
-    title: 'Component Views',
-    primaryText: 'Done',
-    secondaryText: null,
-    closeOnBackdrop: true,
-    variant: 'wide',
-    render(body, controller) {
-      body.classList.add('view-modal-body');
-      if (!hasComponents) {
-        const empty = document.createElement('p');
-        empty.className = 'view-modal-empty';
-        empty.textContent = 'No attributes are available to display.';
-        controller.setPrimaryDisabled(true);
-        body.appendChild(empty);
-        return empty;
+  return openViewAttributesDialog({
+    doc: document,
+    openModal,
+    getComponentList: () => componentAttributeList,
+    getAttributeOptions: () => componentAttributeOptions,
+    getSelectedComponent: () => selectedViewComponent,
+    setSelectedComponent: key => {
+      selectedViewComponent = key;
+      if (key) setOneLineViewSetting(viewComponentStorageKey, key);
+    },
+    isAttributeShown: key => viewAttributes.has(key),
+    setAttributeShown: (option, shown) => {
+      markDatablockFormatCustom();
+      if (shown) {
+        viewAttributes.add(option.key);
+      } else {
+        viewAttributes.delete(option.key);
       }
-
-      const layout = document.createElement('div');
-      layout.className = 'view-modal-layout';
-
-      const componentColumn = document.createElement('div');
-      componentColumn.className = 'view-modal-column view-modal-components';
-      const componentHeading = document.createElement('h3');
-      componentHeading.className = 'view-modal-heading';
-      componentHeading.textContent = 'Components';
-      const componentListEl = document.createElement('div');
-      componentListEl.className = 'view-component-list';
-      componentColumn.append(componentHeading, componentListEl);
-
-      const propertyColumn = document.createElement('div');
-      propertyColumn.className = 'view-modal-column view-modal-properties';
-      const propertyHeading = document.createElement('h3');
-      propertyHeading.className = 'view-modal-heading';
-      const propertyList = document.createElement('div');
-      propertyList.className = 'view-property-list';
-      propertyColumn.append(propertyHeading, propertyList);
-
-      layout.append(componentColumn, propertyColumn);
-      body.appendChild(layout);
-
-      const buttonMap = new Map();
-      let activeKey = selectedViewComponent;
-      if (!activeKey || !componentAttributeOptions.has(activeKey)) {
-        activeKey = componentAttributeList[0]?.key || null;
-      }
-      if (activeKey !== selectedViewComponent) {
-        selectedViewComponent = activeKey;
-        if (selectedViewComponent) setOneLineViewSetting(viewComponentStorageKey, selectedViewComponent);
-      }
-
-      function updateButtonStates() {
-        buttonMap.forEach((button, key) => {
-          const selected = key === activeKey;
-          const options = componentAttributeOptions.get(key) || [];
-          const hasSelection = options.some(opt => viewAttributes.has(opt.key));
-          button.classList.toggle('is-active', selected);
-           button.classList.toggle('has-selection', hasSelection);
-          button.setAttribute('aria-pressed', String(selected));
-          button.tabIndex = selected ? 0 : -1;
-          const indicator = button.querySelector('.view-component-indicator');
-          if (indicator) indicator.hidden = !hasSelection;
-        });
-      }
-
-      function toggleAttribute(option, checked) {
-        if (!option) return;
-        markDatablockFormatCustom();
-        if (checked) {
-          viewAttributes.add(option.key);
-        } else {
-          viewAttributes.delete(option.key);
-        }
-        const persisted = sanitizeViewAttributeList(Array.from(viewAttributes));
-        viewAttributes = new Set(persisted);
-        setOneLineViewSetting(viewAttributeStorageKey, persisted);
-        updateViewButtonLabel();
-        render();
-        updateButtonStates();
-      }
-
-      function renderProperties() {
-        propertyList.innerHTML = '';
-        if (!activeKey || !componentAttributeOptions.has(activeKey)) {
-          propertyHeading.textContent = 'Properties';
-          const empty = document.createElement('p');
-          empty.className = 'view-modal-empty';
-          empty.textContent = 'Select a component to see its properties.';
-          propertyList.appendChild(empty);
-          return;
-        }
-        const options = componentAttributeOptions.get(activeKey) || [];
-        const componentLabel = getComponentDisplayLabel(activeKey);
-        propertyHeading.textContent = `${componentLabel} Properties`;
-        if (!options.length) {
-          const empty = document.createElement('p');
-          empty.className = 'view-modal-empty';
-          empty.textContent = 'No properties available for this component.';
-          propertyList.appendChild(empty);
-          return;
-        }
-        options.forEach(opt => {
-          const label = document.createElement('label');
-          label.className = 'view-property-option';
-          label.dataset.key = opt.key;
-          const input = document.createElement('input');
-          input.type = 'checkbox';
-          input.checked = viewAttributes.has(opt.key);
-          input.addEventListener('change', () => {
-            label.classList.toggle('is-selected', input.checked);
-            toggleAttribute(opt, input.checked);
-          });
-          const text = document.createElement('span');
-          text.className = 'view-property-label';
-          const baseLabel = opt.displayLabel || opt.label;
-          text.textContent = opt.unit ? `${baseLabel} (${opt.unit})` : baseLabel;
-          label.classList.toggle('is-selected', input.checked);
-          label.append(input, text);
-          propertyList.appendChild(label);
-        });
-      }
-
-      function setActiveComponent(key) {
-        if (!key || !componentAttributeOptions.has(key)) return;
-        activeKey = key;
-        selectedViewComponent = key;
-        setOneLineViewSetting(viewComponentStorageKey, key);
-        updateButtonStates();
-        renderProperties();
-      }
-
-      componentAttributeList.forEach(entry => {
-        if (!componentAttributeOptions.has(entry.key)) return;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'view-component-option';
-        button.dataset.key = entry.key;
-        button.setAttribute('aria-pressed', 'false');
-
-        const labelText = entry.label || getComponentDisplayLabel(entry.key);
-        const labelSpan = document.createElement('span');
-        labelSpan.className = 'view-component-label';
-        labelSpan.textContent = labelText;
-
-        const indicator = document.createElement('span');
-        indicator.className = 'view-component-indicator';
-        indicator.textContent = 'Filtered';
-        indicator.hidden = true;
-
-        button.append(labelSpan, indicator);
-        button.addEventListener('click', () => setActiveComponent(entry.key));
-        button.addEventListener('keydown', event => {
-          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-          event.preventDefault();
-          const currentIndex = componentAttributeList.findIndex(item => item.key === activeKey);
-          if (currentIndex === -1) return;
-          const offset = event.key === 'ArrowUp' ? -1 : 1;
-          let nextIndex = currentIndex + offset;
-          if (nextIndex < 0) nextIndex = 0;
-          if (nextIndex >= componentAttributeList.length) nextIndex = componentAttributeList.length - 1;
-          const nextKey = componentAttributeList[nextIndex]?.key;
-          if (!nextKey) return;
-          setActiveComponent(nextKey);
-          const nextButton = buttonMap.get(nextKey);
-          nextButton?.focus();
-        });
-        buttonMap.set(entry.key, button);
-        componentListEl.appendChild(button);
-      });
-
-      updateButtonStates();
-      renderProperties();
-
-      const initialButton = buttonMap.get(activeKey);
-      if (initialButton) {
-        controller.setInitialFocus(initialButton);
-      }
-
-      return initialButton;
-    }
+      const persisted = sanitizeViewAttributeList(Array.from(viewAttributes));
+      viewAttributes = new Set(persisted);
+      setOneLineViewSetting(viewAttributeStorageKey, persisted);
+      updateViewButtonLabel();
+      render();
+    },
+    componentLabel: getComponentDisplayLabel
   });
-  if (closePromise && typeof closePromise.finally === 'function') {
-    closePromise.finally(() => {
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-    });
-  } else if (btn) {
-    btn.setAttribute('aria-expanded', 'false');
-  }
 }
 
 function openShapeModal() {
-  const meta = componentMeta['annotation_custom_shape'] || {};
-  const defaults = {
-    width: Number.isFinite(Number(meta.width)) ? Number(meta.width) : 160,
-    height: Number.isFinite(Number(meta.height)) ? Number(meta.height) : 100,
-    ...defaultShapeProps,
-    ...(meta.props || {})
-  };
-  let form;
-  let shapeSelect;
-  let widthInput;
-  let heightInput;
-  let strokeStyleSelect;
-  let strokeWidthInput;
-  let strokeColorInput;
-  let fillColorInput;
-  let fillOpacityInput;
-  let cornerRadiusInput;
-
-  const createLabeledField = (labelText, input, helpText) => {
-    const label = document.createElement('label');
-    label.className = 'shape-field';
-    const span = document.createElement('span');
-    span.className = 'shape-field-label';
-    span.textContent = labelText;
-    label.appendChild(span);
-    label.appendChild(input);
-    if (helpText) {
-      const help = document.createElement('span');
-      help.className = 'shape-field-help';
-      help.textContent = helpText;
-      label.appendChild(help);
-    }
-    return label;
-  };
-
-  openModal({
-    title: 'Add Shape',
-    primaryText: 'Add Shape',
-    secondaryText: 'Cancel',
-    closeOnBackdrop: true,
-    render(body, controller) {
-      form = document.createElement('form');
-      form.className = 'shape-modal-form';
-      const fieldset = document.createElement('fieldset');
-      fieldset.className = 'shape-modal-fieldset';
-      const legend = document.createElement('legend');
-      legend.textContent = 'Shape settings';
-      fieldset.appendChild(legend);
-
-      shapeSelect = document.createElement('select');
-      shapeSelect.name = 'shapeType';
-      [
-        { value: 'rectangle', label: 'Rectangle' },
-        { value: 'rounded', label: 'Rounded Rectangle' },
-        { value: 'circle', label: 'Circle' }
-      ].forEach(opt => {
-        const option = document.createElement('option');
-        option.value = opt.value;
-        option.textContent = opt.label;
-        if ((defaults.shapeType || 'rectangle').toLowerCase() === opt.value) option.selected = true;
-        shapeSelect.appendChild(option);
-      });
-
-      widthInput = document.createElement('input');
-      widthInput.type = 'number';
-      widthInput.name = 'width';
-      widthInput.min = '1';
-      widthInput.step = '1';
-      widthInput.value = Number(defaults.width) || 160;
-
-      heightInput = document.createElement('input');
-      heightInput.type = 'number';
-      heightInput.name = 'height';
-      heightInput.min = '1';
-      heightInput.step = '1';
-      heightInput.value = Number(defaults.height) || 100;
-
-      strokeStyleSelect = document.createElement('select');
-      strokeStyleSelect.name = 'strokeStyle';
-      [
-        { value: 'solid', label: 'Solid' },
-        { value: 'dashed', label: 'Dashed' },
-        { value: 'dotted', label: 'Dotted' }
-      ].forEach(opt => {
-        const option = document.createElement('option');
-        option.value = opt.value;
-        option.textContent = opt.label;
-        if ((defaults.strokeStyle || 'solid').toLowerCase() === opt.value) option.selected = true;
-        strokeStyleSelect.appendChild(option);
-      });
-
-      strokeWidthInput = document.createElement('input');
-      strokeWidthInput.type = 'number';
-      strokeWidthInput.name = 'strokeWidth';
-      strokeWidthInput.min = '0.1';
-      strokeWidthInput.step = '0.5';
-      strokeWidthInput.value = Number(defaults.strokeWidth) || 2;
-
-      strokeColorInput = document.createElement('input');
-      strokeColorInput.type = 'color';
-      strokeColorInput.name = 'strokeColor';
-      strokeColorInput.value = defaults.strokeColor || '#333333';
-
-      fillColorInput = document.createElement('input');
-      fillColorInput.type = 'color';
-      fillColorInput.name = 'fillColor';
-      fillColorInput.value = defaults.fillColor && defaults.fillColor !== 'none'
-        ? defaults.fillColor
-        : '#ffffff';
-
-      fillOpacityInput = document.createElement('input');
-      fillOpacityInput.type = 'number';
-      fillOpacityInput.name = 'fillOpacity';
-      fillOpacityInput.min = '0';
-      fillOpacityInput.max = '1';
-      fillOpacityInput.step = '0.05';
-      const defaultOpacity = Number(defaults.fillOpacity);
-      fillOpacityInput.value = Number.isFinite(defaultOpacity) ? defaultOpacity : 1;
-
-      cornerRadiusInput = document.createElement('input');
-      cornerRadiusInput.type = 'number';
-      cornerRadiusInput.name = 'cornerRadius';
-      cornerRadiusInput.min = '0';
-      cornerRadiusInput.step = '1';
-      cornerRadiusInput.value = Number(defaults.cornerRadius) || 12;
-
-      fieldset.appendChild(createLabeledField('Shape Type', shapeSelect));
-      fieldset.appendChild(createLabeledField('Width (px)', widthInput, 'For circles width is the diameter.'));
-      fieldset.appendChild(createLabeledField('Height (px)', heightInput, 'Circles keep height equal to width.'));
-      fieldset.appendChild(createLabeledField('Line Style', strokeStyleSelect));
-      fieldset.appendChild(createLabeledField('Line Weight', strokeWidthInput));
-      fieldset.appendChild(createLabeledField('Line Color', strokeColorInput));
-      fieldset.appendChild(createLabeledField('Fill Color', fillColorInput));
-      fieldset.appendChild(createLabeledField('Fill Opacity', fillOpacityInput, '0 is transparent, 1 is opaque.'));
-      fieldset.appendChild(createLabeledField('Corner Radius', cornerRadiusInput, 'Applies to rounded rectangles.'));
-
-      form.appendChild(fieldset);
-      controller.registerForm(form);
-      controller.setInitialFocus(shapeSelect);
-      body.appendChild(form);
-
-      const syncControlState = () => {
-        const shape = shapeSelect.value;
-        const isCircle = shape === 'circle';
-        heightInput.disabled = isCircle;
-        if (isCircle) {
-          heightInput.value = widthInput.value;
-        }
-        cornerRadiusInput.disabled = shape !== 'rounded';
-      };
-
-      shapeSelect.addEventListener('change', () => {
-        syncControlState();
-      });
-      widthInput.addEventListener('input', () => {
-        if (shapeSelect.value === 'circle') {
-          heightInput.value = widthInput.value;
-        }
-      });
-      syncControlState();
-
-      return shapeSelect;
-    },
-    onSubmit() {
-      if (!form) return false;
-      const data = new FormData(form);
-      const shapeType = String(data.get('shapeType') || defaults.shapeType || 'rectangle').toLowerCase();
-      let width = Number.parseFloat(data.get('width'));
-      let height = Number.parseFloat(data.get('height'));
-      let strokeWidth = Number.parseFloat(data.get('strokeWidth'));
-      const strokeStyle = String(data.get('strokeStyle') || defaults.strokeStyle || 'solid').toLowerCase();
-      const strokeColor = data.get('strokeColor') || defaults.strokeColor || '#333333';
-      const fillColor = data.get('fillColor') || defaults.fillColor || '#ffffff';
-      let fillOpacity = Number.parseFloat(data.get('fillOpacity'));
-      let cornerRadius = Number.parseFloat(data.get('cornerRadius'));
-
-      if (!Number.isFinite(width) || width <= 0) width = Number(defaults.width) || 160;
-      if (!Number.isFinite(height) || height <= 0) height = Number(defaults.height) || 100;
-      if (!Number.isFinite(strokeWidth) || strokeWidth <= 0) strokeWidth = Number(defaults.strokeWidth) || 1;
-      if (!Number.isFinite(fillOpacity)) {
-        const fallback = Number(defaults.fillOpacity);
-        fillOpacity = Number.isFinite(fallback) ? fallback : 1;
-      }
-      fillOpacity = Math.max(0, Math.min(1, fillOpacity));
-      if (!Number.isFinite(cornerRadius) || cornerRadius < 0) cornerRadius = Number(defaults.cornerRadius) || 0;
-      if (shapeType === 'circle') {
-        height = width;
-      }
-
+  const defaults = shapeDialogDefaults(componentMeta['annotation_custom_shape'] || {});
+  return openShapeDialog({
+    doc: document,
+    openModal,
+    defaults,
+    onAdd: settings => {
       const comp = addComponent({
         type: 'annotation',
         subtype: 'annotation_custom_shape',
@@ -5902,18 +5559,8 @@ function openShapeModal() {
         placeAtViewportCenter: true
       });
       if (!comp) return false;
-
-      comp.width = width;
-      comp.height = height;
-      comp.shapeType = shapeType;
-      comp.strokeStyle = strokeStyle;
-      comp.strokeWidth = strokeWidth;
-      comp.strokeColor = typeof strokeColor === 'string' ? strokeColor : defaults.strokeColor;
-      comp.fillColor = typeof fillColor === 'string' ? fillColor : defaults.fillColor;
-      comp.fillOpacity = fillOpacity;
-      comp.cornerRadius = cornerRadius;
+      Object.assign(comp, settings);
       ensureShapeDefaults(comp);
-
       pushHistory();
       render();
       save();
@@ -5927,7 +5574,7 @@ function updateViewButtonLabel() {
   const btn = document.getElementById('view-menu-btn');
   if (!btn) return;
   const count = viewAttributes.size;
-  btn.textContent = count ? `Views (${count})` : 'Views';
+  btn.textContent = viewButtonLabel(count);
   const hasOptions = attributeOptions.length > 0 && componentAttributeList.length > 0;
   btn.disabled = !hasOptions;
   if (!hasOptions) {

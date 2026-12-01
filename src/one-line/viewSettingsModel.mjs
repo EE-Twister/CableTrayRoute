@@ -1,7 +1,8 @@
 // @ts-check
 // View settings for the One-Line canvas: the option tables behind the
-// datablock, drawing-mode, overlay, operating-state, and palette menus, and
-// the sanitiser for stored datablock attribute lists. Pure data and helpers;
+// datablock, drawing-mode, overlay, operating-state, and palette menus,
+// the sanitiser for stored datablock attribute lists, and the Component Views
+// picker rules (viewAttributesView.mjs renders it). Pure data and helpers;
 // oneline.js owns reading and writing the stored settings.
 
 export const MAX_VIEW_ATTRIBUTE_COUNT = 250;
@@ -127,3 +128,68 @@ export const paletteCategoryFilters = Object.freeze({
   cable: 'Cables',
   annotations: 'Annotations'
 });
+
+/**
+ * @typedef {{ key: string, label?: string }} ViewComponentEntry
+ * @typedef {{ key: string, label?: string, displayLabel?: string, unit?: string }} ViewAttributeOption
+ */
+
+/**
+ * The component the Component Views dialog opens on: the remembered one if
+ * it still has attributes, else the first in the list.
+ *
+ * @param {string | null | undefined} selectedKey
+ * @param {ReadonlyMap<string, readonly ViewAttributeOption[]>} options
+ * @param {readonly ViewComponentEntry[]} list
+ * @returns {string | null}
+ */
+export function resolveActiveViewComponent(selectedKey, options, list) {
+  if (selectedKey && options.has(selectedKey)) return selectedKey;
+  return list[0]?.key || null;
+}
+
+/**
+ * The component an arrow key moves to, clamped to the ends of the list;
+ * null when the active component is not in the list.
+ *
+ * @param {readonly ViewComponentEntry[]} list
+ * @param {string | null} activeKey
+ * @param {'ArrowUp' | 'ArrowDown'} key
+ * @returns {string | null}
+ */
+export function nextViewComponentKey(list, activeKey, key) {
+  const currentIndex = list.findIndex(item => item.key === activeKey);
+  if (currentIndex === -1) return null;
+  const nextIndex = Math.max(0, Math.min(list.length - 1, currentIndex + (key === 'ArrowUp' ? -1 : 1)));
+  return list[nextIndex]?.key || null;
+}
+
+/**
+ * A datablock attribute's checkbox label, with its unit.
+ *
+ * @param {ViewAttributeOption} option
+ */
+export function viewAttributeLabel(option) {
+  const baseLabel = option.displayLabel || option.label || '';
+  return option.unit ? `${baseLabel} (${option.unit})` : baseLabel;
+}
+
+/**
+ * Whether any of a component's attributes is shown in datablocks.
+ *
+ * @param {readonly ViewAttributeOption[]} options
+ * @param {(key: string) => boolean} isShown
+ */
+export function hasShownViewAttribute(options, isShown) {
+  return options.some(option => isShown(option.key));
+}
+
+/**
+ * The datablock fields button label, matching its command-menu name
+ * (commandSurfaceModel.mjs) with the number of fields shown.
+ *
+ * @param {number} count
+ */
+export function viewButtonLabel(count) {
+  return count ? `Component Fields (${count})` : 'Component Fields';
+}

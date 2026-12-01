@@ -107,7 +107,9 @@ Done in the Phase 0 pull request:
   - Auto-Build's plan (which schedule rows are missing from the drawing), symbol choice, record-to-component fields, placement grid and dialog summary are now `src/one-line/autoBuildModel.mjs` (DOM-free and type-checked) and `src/one-line/autoBuildView.mjs`; `oneline.js` keeps the step that adds components and provisional cables.
   - "Arrange source to load" (topology levels, the level grid and the bus-centric layout around the busiest bus) is now `src/one-line/autoLayoutModel.mjs` (DOM-free and type-checked); `oneline.js` supplies symbol geometry and re-routes connections.
   - Found on the way: the topology walk never ended when a loop was reachable from a source (for example a tie breaker wired back to its bus), freezing the page on Arrange and Auto-Build. Levels now stop at the longest possible path, so the walk ends; loop-free diagrams lay out exactly as before.
-- **Next slice:** the Shape and View settings modals (`openShapeModal`, `openViewModal`).
+  - The Add Shape and Component Views dialogs are now `src/one-line/shapeDialogView.mjs` and `src/one-line/viewAttributesView.mjs`; their field values, form reading and picker rules joined `shapeDefaults.mjs` and `viewSettingsModel.mjs` (DOM-free and type-checked).
+  - Found on the way: ticking a datablock field renamed the "Component Fields" menu button to "Views (1)", then "Views". It now stays "Component Fields", with the count of fields shown.
+- **Next slice:** the live telemetry dialog (`openLiveTelemetryModal`) and the tuning fields it builds (`createTuningField`).
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
