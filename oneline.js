@@ -189,6 +189,21 @@ import {
 import { promptCheckpointName as askCheckpointName, renderHistoryTimeline } from './src/one-line/historyTimelineView.mjs';
 import { autoBuildHasChanges } from './src/one-line/commandSurfaceModel.mjs';
 import {
+  AUTO_BUILD_LAYOUT,
+  UTILITY_SOURCE_RECORD,
+  applyScheduleRecordFields,
+  autoBuiltMessage,
+  buildAutoBuildPlan as planAutoBuild,
+  chooseBuildSubtype as chooseSubtypeFromLibrary,
+  equipmentSubtypePreferences,
+  findComponentForScheduleRecord as findDrawnScheduleComponent,
+  generatedComponentType,
+  loadSlot,
+  loadSubtypePreferences,
+  loadUpstreamReference
+} from './src/one-line/autoBuildModel.mjs';
+import { AUTO_BUILD_DIALOG, renderAutoBuildSummary } from './src/one-line/autoBuildView.mjs';
+import {
   closeCommandMenus as closeMenus,
   refineCommandSurface,
   setupCommandMenus
@@ -6930,103 +6945,27 @@ function ensureDirectConnection(fromComp, toComp, fromPort, toPort) {
   return true;
 }
 
-function chooseBuildSubtype({ category = '', record = null, preferred = [] } = {}) {
-  const recordText = [
-    record?.category,
-    record?.subCategory,
-    record?.type,
-    record?.loadType,
-    record?.description,
-    record?.tag,
-    record?.id,
-    ...preferred
-  ].filter(Boolean).join(' ').toLowerCase();
-  const entries = Object.entries(componentMeta);
-  const match = entries.find(([, meta]) => {
-    const metaCategory = meta?.category || categoryForType(meta?.type);
-    if (category && metaCategory !== category) return false;
-    const label = `${meta?.label || ''} ${meta?.type || ''}`.toLowerCase();
-    return preferred.some(term => label.includes(String(term).toLowerCase()))
-      || (recordText && label.split(/\s+/).some(part => part && recordText.includes(part)));
-  });
-  if (match) return match[0];
-  if (category === 'sources') return entries.find(([, meta]) => meta?.category === 'sources')?.[0] || 'bus_Utility';
-  if (category === 'load') {
-    if (recordText.includes('motor')) return componentMeta.motor ? 'motor' : 'motor_load';
-    return componentMeta.static_load ? 'static_load' : 'Equipment';
-  }
-  if (category === 'protection') return entries.find(([, meta]) => meta?.category === 'protection')?.[0] || 'Equipment';
-  if (category === 'bus') return entries.find(([, meta]) => meta?.type === 'bus' || meta?.category === 'bus')?.[0] || 'Bus';
-  return componentMeta.Panel ? 'Panel' : componentMeta.Equipment ? 'Equipment' : entries[0]?.[0];
+function chooseBuildSubtype(request = {}) {
+  return chooseSubtypeFromLibrary(componentMeta, request, categoryForType);
 }
 
 function applyScheduleRecordToComponent(comp, record = {}, linkKey = scheduleKeyForComponent(comp)) {
   if (!comp || !record) return;
-  const tag = normalizeTagValue(record.tag || record.id || record.ref || comp.id);
-  const description = normalizeTagValue(record.description || record.name || '');
-  comp.ref = comp.ref || record.id || record.ref || '';
-  comp.tag = tag || comp.tag || '';
-  comp.label = tag || description || comp.label || record.id || comp.subtype;
-  comp.description = description || comp.description || '';
-  comp.voltage = comp.voltage || record.voltage || '';
-  comp.phases = comp.phases || record.phases || '';
-  comp.manufacturer = comp.manufacturer || record.manufacturer || '';
-  comp.model = comp.model || record.model || '';
-  comp.generated = true;
-  comp.reviewStatus = comp.reviewStatus || 'assumed';
-  comp.autoBuildSource = linkKey;
-  if (!Array.isArray(comp.assumptions)) comp.assumptions = [];
-  if (!comp.assumptions.some(item => item && item.source === 'Auto-Build Workflow')) {
-    comp.assumptions.push({
-      source: 'Auto-Build Workflow',
-      note: 'Generated from schedule data; verify placement, upstream source, and settings.',
-      createdAt: new Date().toISOString()
-    });
-  }
-  if (!comp.props || typeof comp.props !== 'object') comp.props = {};
-  ['tag', 'description', 'voltage', 'phases', 'manufacturer', 'model'].forEach(key => {
-    if (comp[key] !== undefined && comp[key] !== '') comp.props[key] = comp[key];
-  });
-  setComponentScheduleLink(comp, linkKey, record.id || record.tag || record.ref || tag);
-  if (linkKey === 'load') {
-    comp.kw = comp.kw || record.kw || record.load_kw || '';
-    comp.source = comp.source || record.source || record.panelId || '';
-  }
+  const linkValue = applyScheduleRecordFields(comp, record, linkKey, { normalizeTagValue });
+  setComponentScheduleLink(comp, linkKey, linkValue);
 }
 
 function findComponentForScheduleRecord(record, key) {
-  const identity = normalizeScheduleIdentity(record?.id || record?.tag || record?.ref || record?.description);
-  if (!identity) return null;
-  return components.find(comp => {
-    const compKey = scheduleKeyForComponent(comp);
-    if (compKey !== key && !(key === 'equipment' && compKey === 'panel')) return false;
-    const values = [
-      comp.scheduleLinks?.[key],
-      comp[`${key}Ref`],
-      comp.ref,
-      comp.tag,
-      comp.label,
-      comp.id
-    ].map(normalizeScheduleIdentity).filter(Boolean);
-    return values.includes(identity);
-  }) || null;
+  return findDrawnScheduleComponent(components, record, key, { scheduleKeyForComponent, normalizeScheduleIdentity });
 }
 
 function buildAutoBuildPlan() {
-  const hasContent = record => record && Object.values(record).some(value => String(value ?? '').trim());
-  const equipment = getEquipment().filter(hasContent);
-  const loads = getLoads().filter(hasContent);
-  const missingEquipment = equipment.filter(record => !findComponentForScheduleRecord(record, 'equipment'));
-  const missingLoads = loads.filter(record => !findComponentForScheduleRecord(record, 'load'));
-  const hasSource = components.some(isSourceComponent);
-  return {
-    equipment,
-    loads,
-    missingEquipment,
-    missingLoads,
-    createsSource: !hasSource,
-    estimatedConnections: Math.max(0, missingEquipment.length + missingLoads.length + (hasSource ? 0 : 1) - 1)
-  };
+  return planAutoBuild({
+    equipment: getEquipment(),
+    loads: getLoads(),
+    hasSource: components.some(isSourceComponent),
+    isDrawn: (record, key) => Boolean(findComponentForScheduleRecord(record, key))
+  });
 }
 
 function addAutoBuiltComponent({ subtype, type, x, y, record, linkKey }) {
@@ -7044,23 +6983,23 @@ function runAutoBuildWorkflow() {
   }
 
   const existingSource = components.find(isSourceComponent) || null;
-  const x = 220;
-  let y = 120;
+  const { x, rowStep } = AUTO_BUILD_LAYOUT;
+  let y = AUTO_BUILD_LAYOUT.startY;
   const created = [];
   let source = existingSource;
   if (!source) {
     const subtype = chooseBuildSubtype({ category: 'sources', preferred: ['utility', 'source'] });
     source = addAutoBuiltComponent({
       subtype,
-      type: componentMeta[subtype]?.type || 'utility_source',
+      type: generatedComponentType(componentMeta, subtype, 'utility_source'),
       x,
       y,
-      record: { id: 'UTILITY', tag: 'UTILITY', description: 'Utility Source', voltage: '480' },
+      record: { ...UTILITY_SOURCE_RECORD },
       linkKey: 'equipment'
     });
     if (source) created.push(source);
     if (source) autoLinkComponentToSchedule(source, { createIfMissing: true });
-    y += 140;
+    y += rowStep;
   }
 
   const equipmentByIdentity = new Map();
@@ -7071,13 +7010,10 @@ function runAutoBuildWorkflow() {
 
   let previous = source;
   plan.missingEquipment.forEach(record => {
-    const recordText = `${record.category || ''} ${record.subCategory || ''} ${record.description || ''}`.toLowerCase();
-    const subtype = recordText.includes('transformer')
-      ? chooseBuildSubtype({ category: 'equipment', record, preferred: ['xfmr', 'transformer'] })
-      : chooseBuildSubtype({ category: 'equipment', record, preferred: ['switchboard', 'panel', 'mcc', 'equipment'] });
+    const subtype = chooseBuildSubtype({ category: 'equipment', record, preferred: equipmentSubtypePreferences(record) });
     const comp = addAutoBuiltComponent({
       subtype,
-      type: componentMeta[subtype]?.type || 'equipment',
+      type: generatedComponentType(componentMeta, subtype, 'equipment'),
       x,
       y,
       record,
@@ -7096,23 +7032,22 @@ function runAutoBuildWorkflow() {
       }
     }
     previous = comp;
-    y += 140;
+    y += rowStep;
   });
 
   if (!previous) previous = source || components.find(comp => getCategory(comp) === 'equipment' || getCategory(comp) === 'panel') || null;
 
   let loadIndex = 0;
   plan.missingLoads.forEach(record => {
-    const sourceKey = normalizeScheduleIdentity(record.source || record.panelId || record.equipmentRef || '');
+    const sourceKey = normalizeScheduleIdentity(loadUpstreamReference(record));
     const upstream = (sourceKey ? equipmentByIdentity.get(sourceKey) : null) || previous || source;
-    const loadX = x + (loadIndex % 3) * 180;
-    const loadY = y + Math.floor(loadIndex / 3) * 130;
-    const subtype = chooseBuildSubtype({ category: 'load', record, preferred: [record.loadType || '', 'motor', 'load'] });
+    const slot = loadSlot(loadIndex, y);
+    const subtype = chooseBuildSubtype({ category: 'load', record, preferred: loadSubtypePreferences(record) });
     const comp = addAutoBuiltComponent({
       subtype,
-      type: componentMeta[subtype]?.type || 'static_load',
-      x: loadX,
-      y: loadY,
+      type: generatedComponentType(componentMeta, subtype, 'static_load'),
+      x: slot.x,
+      y: slot.y,
       record,
       linkKey: 'load'
     });
@@ -7139,46 +7074,22 @@ function runAutoBuildWorkflow() {
   zoomToFit({ pad: 140, maxZoom: 1.15 });
   save();
   markScheduleReconcilePending();
-  showToast(`Auto-built ${created.length} one-line item${created.length === 1 ? '' : 's'}`);
+  showToast(autoBuiltMessage(created.length));
   return true;
 }
 
 function openAutoBuildModal() {
   const plan = buildAutoBuildPlan();
   return openModal({
-    title: 'Auto-Build One-Line',
-    description: 'Create missing source, equipment, load, and provisional cable links from current project schedules.',
-    primaryText: 'Build One-Line',
-    secondaryText: 'Cancel',
+    title: AUTO_BUILD_DIALOG.title,
+    description: AUTO_BUILD_DIALOG.description,
+    primaryText: AUTO_BUILD_DIALOG.primaryText,
+    secondaryText: AUTO_BUILD_DIALOG.secondaryText,
     onSubmit: () => {
       runAutoBuildWorkflow();
       return true;
     },
-    render: body => {
-      const summary = document.createElement('div');
-      summary.className = 'auto-build-summary';
-      [
-        ['Schedule equipment found', plan.equipment.length],
-        ['Missing equipment components', plan.missingEquipment.length],
-        ['Schedule loads found', plan.loads.length],
-        ['Missing load components', plan.missingLoads.length],
-        ['Utility/source component needed', plan.createsSource ? 'Yes' : 'No'],
-        ['Estimated provisional cable links', plan.estimatedConnections]
-      ].forEach(([label, value]) => {
-        const row = document.createElement('div');
-        row.className = 'auto-build-summary-row';
-        const name = document.createElement('span');
-        name.textContent = label;
-        const count = document.createElement('strong');
-        count.textContent = String(value);
-        row.append(name, count);
-        summary.appendChild(row);
-      });
-      const note = document.createElement('p');
-      note.className = 'modal-note';
-      note.textContent = 'Generated items are marked as assumptions and can be approved, edited, or re-linked after placement.';
-      body.append(summary, note);
-    }
+    render: body => renderAutoBuildSummary(body, plan)
   });
 }
 
