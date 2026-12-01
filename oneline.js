@@ -254,6 +254,9 @@ import { createLiveTelemetryViewController } from './src/one-line/liveTelemetryV
 import { LIVE_TELEMETRY_DIALOG, openLiveTelemetryDialog } from './src/one-line/liveTelemetrySettingsView.mjs';
 import { nextFreshnessRedrawDelay } from './src/one-line/liveTelemetrySettingsModel.mjs';
 import { CAPACITOR_BANK_PROPERTY_FIELDS } from './src/one-line/capacitorBankFields.mjs';
+import { listPrefixSubtypes } from './src/one-line/labelPrefixesModel.mjs';
+import { LABEL_PREFIXES_DIALOG, openLabelPrefixesDialog } from './src/one-line/labelPrefixesView.mjs';
+import { openShortcutSettingsDialog } from './src/one-line/shortcutSettingsView.mjs';
 import { createStudyPanelController } from './src/one-line/studyPanelController.mjs';
 import { createSheetPersistenceController } from './src/one-line/sheetPersistenceController.mjs';
 import { createDiagramFileController } from './src/one-line/diagramFileController.mjs';
@@ -3961,128 +3964,20 @@ function applyNextLabel(comp) {
 }
 
 function editPrefixes() {
-  const subtypeSet = new Set([...Object.keys(componentMeta), ...Object.keys(labelPrefixes)]);
-  const subtypes = [...subtypeSet].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  const subtypes = listPrefixSubtypes(Object.keys(componentMeta), Object.keys(labelPrefixes));
   if (!subtypes.length) {
-    showToast('No component prefixes available to edit');
+    showToast(LABEL_PREFIXES_DIALOG.empty);
     return;
   }
-
-  let modal = document.getElementById('prefix-modal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'prefix-modal';
-    modal.className = 'prop-modal';
-    document.body.appendChild(modal);
-  }
-  if (modal._outsideHandler) modal.removeEventListener('click', modal._outsideHandler);
-  if (modal._keyHandler) document.removeEventListener('keydown', modal._keyHandler);
-  modal.innerHTML = '';
-
-  const form = document.createElement('form');
-  form.id = 'prefix-form';
-
-  const closeModal = () => {
-    modal.classList.remove('show');
-    modal.removeEventListener('click', outsideHandler);
-    document.removeEventListener('keydown', keyHandler);
-    delete modal._outsideHandler;
-    delete modal._keyHandler;
-  };
-
-  const outsideHandler = e => { if (e.target === modal) closeModal(); };
-  const keyHandler = e => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      closeModal();
+  openLabelPrefixesDialog({
+    doc: document,
+    subtypes,
+    valueFor: sub => labelPrefixes[sub] ?? getPrefix(sub),
+    onSave: prefixes => {
+      labelPrefixes = prefixes;
+      setItem('labelPrefixes', labelPrefixes);
     }
-  };
-
-  const header = document.createElement('div');
-  header.className = 'modal-header';
-  const title = document.createElement('h3');
-  title.textContent = 'Label Prefixes';
-  header.appendChild(title);
-  form.appendChild(header);
-
-  const helpText = document.createElement('p');
-  helpText.textContent = 'Update the prefix used for auto-generated labels by subtype.';
-  form.appendChild(helpText);
-
-  const table = document.createElement('table');
-  table.className = 'prefix-table';
-  const thead = document.createElement('thead');
-  const headRow = document.createElement('tr');
-  const subtypeHeader = document.createElement('th');
-  subtypeHeader.scope = 'col';
-  subtypeHeader.textContent = 'Subtype';
-  headRow.appendChild(subtypeHeader);
-  const prefixHeader = document.createElement('th');
-  prefixHeader.scope = 'col';
-  prefixHeader.textContent = 'Prefix';
-  headRow.appendChild(prefixHeader);
-  thead.appendChild(headRow);
-  table.appendChild(thead);
-
-  const tbody = document.createElement('tbody');
-  subtypes.forEach(sub => {
-    const row = document.createElement('tr');
-    const labelCell = document.createElement('th');
-    labelCell.scope = 'row';
-    labelCell.textContent = sub;
-    row.appendChild(labelCell);
-    const inputCell = document.createElement('td');
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.value = labelPrefixes[sub] ?? getPrefix(sub);
-    input.dataset.subtype = sub;
-    input.setAttribute('aria-label', `Label prefix for ${sub}`);
-    inputCell.appendChild(input);
-    row.appendChild(inputCell);
-    tbody.appendChild(row);
   });
-  table.appendChild(tbody);
-  form.appendChild(table);
-
-  const actions = document.createElement('div');
-  actions.className = 'modal-actions';
-  const cancelBtn = document.createElement('button');
-  cancelBtn.type = 'button';
-  cancelBtn.className = 'btn secondary-btn';
-  cancelBtn.textContent = 'Cancel';
-  cancelBtn.addEventListener('click', () => closeModal());
-  const saveBtn = document.createElement('button');
-  saveBtn.type = 'submit';
-  saveBtn.className = 'btn primary-btn';
-  saveBtn.textContent = 'Save';
-  actions.appendChild(cancelBtn);
-  actions.appendChild(saveBtn);
-  form.appendChild(actions);
-
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const updated = {};
-    form.querySelectorAll('input[data-subtype]').forEach(input => {
-      const subtype = input.dataset.subtype;
-      if (!subtype) return;
-      const value = input.value;
-      if (value !== null && value !== undefined && value !== '') {
-        updated[subtype] = value;
-      }
-    });
-    labelPrefixes = updated;
-    setItem('labelPrefixes', labelPrefixes);
-    closeModal();
-  });
-
-  modal.appendChild(form);
-  modal.classList.add('show');
-  modal._outsideHandler = outsideHandler;
-  modal._keyHandler = keyHandler;
-  modal.addEventListener('click', outsideHandler);
-  document.addEventListener('keydown', keyHandler);
-  const firstInput = form.querySelector('input');
-  if (firstInput) firstInput.focus();
 }
 
 function editManufacturerDefaults() {
@@ -8368,81 +8263,6 @@ function renderTitleBlock() {
   </table>`;
 }
 
-// ----------------------------------------------------------------
-// Gap #46 – Open datablock configuration modal
-// ----------------------------------------------------------------
-function openDatablocksModal() {
-  const subtypes = [...new Set(components.map(c => c.subtype || c.type).filter(Boolean))];
-  if (!subtypes.length) { showToast('No components in diagram to configure'); return; }
-  const studyFields = ['voltage_mag', 'shortCircuit.threePhaseKA', 'loading_kW', 'loading_amps', 'arcFlash.incidentEnergy', 'reliability.mtbf'];
-  let activeSubtype = subtypes[0];
-  const modal = openModal({
-    title: 'Configure Data Display (Datablocks)',
-    content: '',
-    buttons: [
-      { text: 'Save', primary: true, id: 'datablock-save-btn' },
-      { text: 'Cancel', id: 'datablock-cancel-btn' }
-    ]
-  });
-  if (!modal) return;
-  const body = modal.querySelector('.modal-body') || modal.querySelector('.prop-form');
-  if (!body) return;
-  const grid = document.createElement('div');
-  grid.className = 'datablock-config-grid';
-  const typeList = document.createElement('div');
-  typeList.className = 'datablock-type-list';
-  const fieldList = document.createElement('div');
-  fieldList.className = 'datablock-field-list';
-  grid.appendChild(typeList);
-  grid.appendChild(fieldList);
-  body.appendChild(grid);
-  const renderFieldList = (subtype) => {
-    fieldList.innerHTML = '';
-    const comp = components.find(c => (c.subtype || c.type) === subtype);
-    const meta = componentMeta[subtype] || {};
-    const schemaFields = (meta.schema || []).map(f => f.name).filter(Boolean);
-    const allFields = [...new Set([...schemaFields, ...studyFields])];
-    const current = diagramDatablockConfig[subtype] || [];
-    allFields.forEach(fieldName => {
-      const label = document.createElement('label');
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.value = fieldName;
-      cb.checked = current.includes(fieldName);
-      label.appendChild(cb);
-      label.appendChild(document.createTextNode(' ' + fieldName));
-      fieldList.appendChild(label);
-    });
-  };
-  const renderTypeList = () => {
-    typeList.innerHTML = '';
-    subtypes.forEach(st => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = st;
-      btn.className = st === activeSubtype ? 'active' : '';
-      btn.addEventListener('click', () => {
-        activeSubtype = st;
-        typeList.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.textContent === st));
-        renderFieldList(st);
-      });
-      typeList.appendChild(btn);
-    });
-  };
-  renderTypeList();
-  renderFieldList(activeSubtype);
-  const saveBtn = modal.querySelector('#datablock-save-btn');
-  if (saveBtn) {
-    saveBtn.addEventListener('click', () => {
-      // Collect checked fields for current subtype
-      const checked = [...fieldList.querySelectorAll('input[type=checkbox]:checked')].map(cb => cb.value);
-      diagramDatablockConfig[activeSubtype] = checked;
-      setItem('diagramDatablockConfig', diagramDatablockConfig);
-      render();
-      modal.classList.remove('show');
-    });
-  }
-}
 
 function flashSnapIndicator(x, y) {
   const svg = document.getElementById('diagram');
@@ -8866,73 +8686,15 @@ function executeShortcutCommand(commandId) {
 }
 
 function openKeyboardShortcutsModal() {
-  let draftBindings = { ...getShortcutBindings() };
-  const modalPromise = openModal({
-    title: 'One-Line Keyboard Shortcuts',
-    description: 'Choose a letter with optional Alt or Shift. Ctrl and Command combinations remain reserved for browser and editing commands.',
-    primaryText: 'Save Shortcuts',
-    secondaryText: 'Cancel',
-    variant: 'wide',
-    onSubmit() {
-      setShortcutBindings(draftBindings);
-      showToast('One-Line shortcuts saved');
-      return true;
-    },
-    render(body) {
-      body.classList.add('shortcut-settings-body');
-      const list = document.createElement('div');
-      list.className = 'shortcut-settings-list';
-      const help = document.createElement('p');
-      help.className = 'shortcut-settings-help';
-      help.textContent = 'Select Change, then press the new shortcut.';
-      const resetAll = document.createElement('button');
-      resetAll.type = 'button';
-      resetAll.className = 'btn secondary-btn';
-      resetAll.textContent = 'Restore Defaults';
-      const renderRows = () => {
-        list.innerHTML = '';
-        ONE_LINE_SHORTCUT_DEFINITIONS.forEach(definition => {
-          const row = document.createElement('div');
-          row.className = 'shortcut-settings-row';
-          const label = document.createElement('span');
-          label.textContent = definition.label;
-          const binding = document.createElement('kbd');
-          binding.textContent = draftBindings[definition.id];
-          const change = document.createElement('button');
-          change.type = 'button';
-          change.className = 'btn secondary-btn';
-          change.textContent = 'Change';
-          change.addEventListener('click', () => {
-            change.textContent = 'Press shortcut…';
-            change.focus();
-          });
-          change.addEventListener('keydown', event => {
-            const shortcut = shortcutFromEvent(event);
-            if (!shortcut) return;
-            event.preventDefault();
-            event.stopPropagation();
-            const conflict = ONE_LINE_SHORTCUT_DEFINITIONS.find(item => item.id !== definition.id && draftBindings[item.id] === shortcut);
-            if (conflict) {
-              showToast(`${shortcut} is already assigned to ${conflict.label}`);
-              return;
-            }
-            draftBindings = { ...draftBindings, [definition.id]: shortcut };
-            renderRows();
-          });
-          row.append(label, binding, change);
-          list.appendChild(row);
-        });
-      };
-      resetAll.addEventListener('click', () => {
-        draftBindings = Object.fromEntries(ONE_LINE_SHORTCUT_DEFINITIONS.map(definition => [definition.id, definition.defaultShortcut]));
-        renderRows();
-      });
-      renderRows();
-      body.append(help, list, resetAll);
-      return list;
-    }
+  return openShortcutSettingsDialog({
+    doc: document,
+    openModal,
+    definitions: ONE_LINE_SHORTCUT_DEFINITIONS,
+    getBindings: getShortcutBindings,
+    setBindings: setShortcutBindings,
+    shortcutFromEvent,
+    showToast
   });
-  return modalPromise;
 }
 
 function buildVirtualNodeEntries(allComponents, sheetConnections) {

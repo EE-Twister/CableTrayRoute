@@ -299,7 +299,6 @@ Coverage: 81 contracts for 81 navigation routes.
 - `settings.labelCounters` (setting): One-line label counter state. Consumers: `oneline.html`.
 - `settings.labelPrefixes` (setting): One-line label prefix settings. Consumers: `oneline.html`.
 - `settings.manufacturerDefaults` (setting): Manufacturer default selections for one-line component properties. Consumers: `oneline.html`.
-- `settings.diagramDatablockConfig` (setting): One-line datablock display configuration. Consumers: `oneline.html`.
 - `settings.diagramScale` (setting): Diagram scale setting. Consumers: `oneline.html`.
 - `settings.diagramTitleBlock` (setting): One-line title block fields. Consumers: `oneline.html`.
 - `settings.onelineTemplates` (setting): Reusable one-line component templates saved with project settings. Consumers: `oneline.html`.
