@@ -95,10 +95,12 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 11,634 lines in five slices (#1825, #1830, #1831, the cable chooser, and the save format), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 11,511 lines in six slices (#1825, #1830, #1831, the cable chooser, the save format, and the validation markers), each with tests and a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
-- **Next slice:** the validation markers.
+  - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
+  - Found on the way: the Validation data-state overlay and the component review state never showed an issue, because they matched issues by component object while every validation pass files them by id string. They now match by id.
+- **Next slice:** the right-rail properties tab or the data-state overlays.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
