@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 11,062 lines in nine slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, and the History tab), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 10,860 lines in ten slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, and the command menus), each with tests and a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -103,7 +103,8 @@ Done in the Phase 0 pull request:
   - The "Color devices by" overlays (review, validation, load flow, fault duty, arc flash, operating state), their legends and the study provenance line are now `src/one-line/dataStateOverlayModel.mjs` (DOM-free and type-checked); `oneline.js` keeps one-line wrappers that gather the inputs.
   - The right rail's Properties tab (readiness card, connection cable inspector, component summary, operating state and handoff links) is now `src/one-line/rightRailPropertiesView.mjs` over `src/one-line/rightRailPropertiesModel.mjs` (DOM-free and type-checked); `oneline.js` passes in state getters and the editor actions.
   - The History tab (the capped event log, named checkpoints and their restore checks, and the checkpoint-name prompt) is now `src/one-line/historyTimelineView.mjs` over `src/one-line/historyTimelineModel.mjs` (DOM-free and type-checked).
-- **Next slice:** the toolbar command menus (`refineOneLineCommandSurface`).
+  - The header and toolbar command menus are now a declarative layout in `src/one-line/commandSurfaceModel.mjs` (which control goes in which menu, with what label and treatment), applied by `src/one-line/commandSurfaceView.mjs`, which also keeps one menu open at a time.
+- **Next slice:** the Auto-Build plan and modal.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 

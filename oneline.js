@@ -187,6 +187,12 @@ import {
   pruneCheckpoints as keepReachableCheckpoints
 } from './src/one-line/historyTimelineModel.mjs';
 import { promptCheckpointName as askCheckpointName, renderHistoryTimeline } from './src/one-line/historyTimelineView.mjs';
+import { autoBuildHasChanges } from './src/one-line/commandSurfaceModel.mjs';
+import {
+  closeCommandMenus as closeMenus,
+  refineCommandSurface,
+  setupCommandMenus
+} from './src/one-line/commandSurfaceView.mjs';
 import {
   applyValidationIssueMarkers as drawValidationIssueMarkers,
   renderRightRailValidation as drawRightRailValidation,
@@ -3486,224 +3492,16 @@ function getComponentColorInfo(comp) {
   return null;
 }
 
-function createCommandMenu(label, options = {}) {
-  const details = document.createElement('details');
-  details.className = ['command-menu', options.align === 'right' ? 'command-menu-right' : ''].filter(Boolean).join(' ');
-  const summary = document.createElement('summary');
-  summary.className = 'btn command-menu-trigger';
-  summary.textContent = label;
-  const panel = document.createElement('div');
-  panel.className = ['command-menu-panel', options.wide ? 'command-menu-panel-wide' : '', options.icons ? 'command-menu-panel-icons' : ''].filter(Boolean).join(' ');
-  details.append(summary, panel);
-  return { details, summary, panel };
-}
-
-function normalizeCommandButton(button, label) {
-  if (!(button instanceof HTMLElement)) return null;
-  button.className = 'command-menu-item';
-  button.type = 'button';
-  if (label) {
-    button.textContent = label;
-  } else if (!button.textContent.trim()) {
-    button.textContent = button.getAttribute('aria-label') || button.getAttribute('title') || 'Command';
-  }
-  return button;
-}
-
-function normalizePrimaryButton(button, label) {
-  if (!(button instanceof HTMLElement)) return null;
-  button.className = 'btn primary-command-btn';
-  button.type = 'button';
-  if (label) button.textContent = label;
-  return button;
-}
-
-function normalizeMenuLabel(label) {
-  if (!(label instanceof HTMLElement)) return null;
-  label.classList.remove('icon-button');
-  label.classList.add('command-menu-check');
-  label.querySelector('img')?.remove();
-  label.querySelector('input')?.classList.remove('hidden-input');
-  return label;
-}
-
-function appendIfPresent(parent, node) {
-  if (parent && node) parent.appendChild(node);
-}
-
 function refineOneLineCommandSurface() {
-  const sheetControls = document.querySelector('.sheet-controls');
-  const toolbar = document.querySelector('.toolbar');
-  if (!sheetControls || !toolbar || sheetControls.dataset.commandUi === 'refined') return;
-  sheetControls.dataset.commandUi = 'refined';
-  sheetControls.classList.add('oneline-command-header');
-  toolbar.classList.add('refined-toolbar');
-
-  const scenarioControls = document.querySelector('.scenario-controls');
-  if (scenarioControls) scenarioControls.classList.add('command-context');
-
-  const sheetTabs = document.getElementById('sheet-tabs');
-  const sheetActions = document.querySelector('.sheet-action-group');
-  if (sheetTabs) {
-    const sheetSwitcher = document.createElement('div');
-    sheetSwitcher.className = 'sheet-switcher';
-    const label = document.createElement('span');
-    label.className = 'command-label';
-    label.textContent = 'Sheet';
-    const sheetMenu = createCommandMenu('Sheet');
-    appendIfPresent(sheetMenu.panel, normalizeCommandButton(document.getElementById('add-sheet-btn'), 'Add Sheet'));
-    appendIfPresent(sheetMenu.panel, normalizeCommandButton(document.getElementById('rename-sheet-btn'), 'Rename Sheet'));
-    appendIfPresent(sheetMenu.panel, normalizeCommandButton(document.getElementById('delete-sheet-btn'), 'Delete Sheet'));
-    sheetSwitcher.append(label, sheetTabs, sheetMenu.details);
-    sheetControls.insertBefore(sheetSwitcher, sheetActions || scenarioControls?.nextSibling || null);
-  }
-
-  const primaryActions = document.createElement('div');
-  primaryActions.className = 'primary-action-group';
-  const autoBuildButton = document.getElementById('auto-build-oneline-btn');
-  const autoBuildPlan = buildAutoBuildPlan();
-  const autoBuildHasChanges = autoBuildPlan.createsSource
-    || autoBuildPlan.missingEquipment.length > 0
-    || autoBuildPlan.missingLoads.length > 0;
-  if (autoBuildButton) autoBuildButton.hidden = !autoBuildHasChanges;
-  if (autoBuildHasChanges) appendIfPresent(primaryActions, normalizePrimaryButton(autoBuildButton, 'Auto-Build'));
-  appendIfPresent(primaryActions, normalizePrimaryButton(document.getElementById('validate-btn'), 'Validate'));
-  appendIfPresent(primaryActions, normalizePrimaryButton(document.getElementById('reconcile-schedules-primary-btn'), 'Review Schedule Changes'));
-  appendIfPresent(primaryActions, normalizePrimaryButton(document.getElementById('history-sidebar-toggle'), 'Inspector'));
-  const reviewMenu = createCommandMenu('Review', { align: 'right' });
-  appendIfPresent(reviewMenu.panel, normalizeCommandButton(document.getElementById('scenario-duplicate-btn'), 'Duplicate Scenario'));
-  appendIfPresent(reviewMenu.panel, normalizeCommandButton(document.getElementById('scenario-diff-btn'), 'Scenario Diff'));
-  appendIfPresent(reviewMenu.panel, normalizeCommandButton(document.getElementById('scenario-compare-btn'), 'Compare Scenarios'));
-  appendIfPresent(reviewMenu.panel, normalizeCommandButton(document.getElementById('revision-btn'), 'Revisions'));
-  appendIfPresent(reviewMenu.panel, normalizeCommandButton(document.getElementById('studies-panel-btn'), 'Studies'));
-  appendIfPresent(reviewMenu.panel, normalizeCommandButton(document.getElementById('tour-btn'), 'Tour'));
-  primaryActions.appendChild(reviewMenu.details);
-  sheetControls.appendChild(primaryActions);
-
-  const editGroup = toolbar.querySelector('.toolbar-group[aria-label="Edit"]');
-  if (editGroup) {
-    editGroup.classList.add('compact-tool-group');
-    const label = editGroup.querySelector('.toolbar-group-label');
-    if (label) label.textContent = 'Tools';
-  }
-
-  const buildMenu = createCommandMenu('Build');
-  appendIfPresent(buildMenu.panel, normalizeCommandButton(document.getElementById('sample-diagram-btn'), 'Load Sample'));
-  appendIfPresent(buildMenu.panel, normalizeCommandButton(document.getElementById('auto-arrange-btn'), 'Auto Arrange'));
-  appendIfPresent(buildMenu.panel, normalizeCommandButton(document.getElementById('reconcile-schedules-btn'), 'Review Shared Data'));
-
-  const insertMenu = createCommandMenu('Insert');
-  appendIfPresent(insertMenu.panel, normalizeCommandButton(document.getElementById('add-shape-btn'), 'Add Shape'));
-  appendIfPresent(insertMenu.panel, normalizeCommandButton(document.getElementById('layers-panel-toggle'), 'Layers Panel'));
-  appendIfPresent(insertMenu.panel, normalizeCommandButton(document.getElementById('protection-zones-panel-toggle'), 'Protection Zones'));
-
-  const arrangeMenu = createCommandMenu('Arrange', { icons: true });
-  ['align-left-btn', 'align-right-btn', 'align-top-btn', 'align-bottom-btn', 'distribute-h-btn', 'distribute-v-btn'].forEach(id => {
-    appendIfPresent(arrangeMenu.panel, document.getElementById(id));
-  });
-  appendIfPresent(arrangeMenu.panel, normalizeCommandButton(document.getElementById('auto-space-equipment-btn'), 'Auto Space Equipment'));
-
-  const viewMenu = createCommandMenu('View', { wide: true });
-  viewMenu.details.classList.add('drawing-mode-menu');
-  appendIfPresent(viewMenu.panel, normalizeCommandButton(document.getElementById('view-menu-btn'), 'Component Fields'));
-  appendIfPresent(viewMenu.panel, document.getElementById('drawing-mode-select')?.closest('label'));
-  appendIfPresent(viewMenu.panel, document.getElementById('datablock-format-select')?.closest('label'));
-  appendIfPresent(viewMenu.panel, document.getElementById('datablock-density-select')?.closest('label'));
-  appendIfPresent(viewMenu.panel, document.getElementById('data-state-overlay-select')?.closest('label'));
-  appendIfPresent(viewMenu.panel, document.getElementById('diagram-filter-select')?.closest('label'));
-  appendIfPresent(viewMenu.panel, normalizeMenuLabel(document.getElementById('minimap-toggle')?.closest('label')));
-  appendIfPresent(viewMenu.panel, normalizeMenuLabel(document.getElementById('toggle-energized')?.closest('label')));
-  appendIfPresent(viewMenu.panel, normalizeMenuLabel(document.getElementById('toggle-protection-zones')?.closest('label')));
-  appendIfPresent(viewMenu.panel, normalizeMenuLabel(document.getElementById('toggle-device-candidates')?.closest('label')));
-  appendIfPresent(viewMenu.panel, normalizeMenuLabel(document.getElementById('toggle-haz-area')?.closest('label')));
-  appendIfPresent(viewMenu.panel, document.getElementById('bg-image-input'));
-  appendIfPresent(viewMenu.panel, normalizeCommandButton(document.getElementById('bg-image-btn'), 'Background Image'));
-
-  const gridMenu = createCommandMenu('Grid');
-  appendIfPresent(gridMenu.panel, normalizeMenuLabel(document.getElementById('grid-toggle')?.closest('label')));
-  const gridSizeLabel = document.getElementById('grid-size')?.closest('label');
-  if (gridSizeLabel) {
-    gridSizeLabel.classList.remove('icon-button');
-    gridSizeLabel.classList.add('command-menu-field');
-    gridSizeLabel.querySelector('img')?.remove();
-    const text = document.createElement('span');
-    text.textContent = 'Grid Size';
-    gridSizeLabel.prepend(text);
-    gridMenu.panel.appendChild(gridSizeLabel);
-  }
-  appendIfPresent(gridMenu.panel, normalizeMenuLabel(document.getElementById('orthogonal-routing-toggle')?.closest('label')));
-  appendIfPresent(gridMenu.panel, normalizeMenuLabel(document.getElementById('alignment-guides-toggle')?.closest('label')));
-
-  const zoomMenu = createCommandMenu('Zoom', { wide: true });
-  zoomMenu.details.classList.add('drawing-mode-zoom-menu');
-  const zoomDisplay = document.getElementById('zoom-display');
-  if (zoomDisplay) {
-    zoomMenu.summary.textContent = 'Zoom ';
-    zoomMenu.summary.appendChild(zoomDisplay);
-  }
-  appendIfPresent(zoomMenu.panel, document.querySelector('.zoom-controls'));
-  appendIfPresent(zoomMenu.panel, document.querySelector('.pan-controls'));
-
-  const fileMenu = createCommandMenu('File');
-  appendIfPresent(fileMenu.panel, document.querySelector('.export-group'));
-  appendIfPresent(fileMenu.panel, document.getElementById('import-input'));
-  appendIfPresent(fileMenu.panel, normalizeCommandButton(document.getElementById('import-btn'), 'Import Drawing'));
-  appendIfPresent(fileMenu.panel, normalizeCommandButton(document.getElementById('diagram-export-btn'), 'Export JSON'));
-  appendIfPresent(fileMenu.panel, document.getElementById('diagram-import-input'));
-  appendIfPresent(fileMenu.panel, normalizeCommandButton(document.getElementById('diagram-import-btn'), 'Import JSON'));
-  appendIfPresent(fileMenu.panel, normalizeCommandButton(document.getElementById('diagram-share-btn'), 'Share'));
-  appendIfPresent(fileMenu.panel, normalizeCommandButton(document.getElementById('export-oneline-data-btn'), 'Export One-Line Data'));
-  appendIfPresent(fileMenu.panel, normalizeCommandButton(document.getElementById('title-block-btn'), 'Title Block'));
-
-  const findGroup = toolbar.querySelector('.toolbar-group[aria-label="Find devices"]');
-  if (findGroup) {
-    findGroup.classList.add('find-toolbar-group');
-    findGroup.querySelector('.toolbar-group-label')?.remove();
-  }
-
-  if (editGroup) {
-    editGroup.after(buildMenu.details, insertMenu.details, arrangeMenu.details, viewMenu.details, gridMenu.details, zoomMenu.details, fileMenu.details);
-  } else {
-    toolbar.prepend(buildMenu.details, insertMenu.details, arrangeMenu.details, viewMenu.details, gridMenu.details, zoomMenu.details, fileMenu.details);
-  }
-  if (findGroup) toolbar.appendChild(findGroup);
-
-  [sheetActions, document.querySelector('.scenario-action-group')].forEach(group => {
-    if (group && !group.querySelector('button, input, select, form, details')) group.remove();
-  });
-  toolbar.querySelectorAll('.toolbar-group').forEach(group => {
-    if (!group.querySelector('button, input, select, form, details')) group.remove();
-  });
+  refineCommandSurface(document, { autoBuildHasChanges: () => autoBuildHasChanges(buildAutoBuildPlan()) });
 }
 
 function setupToolbarMenus() {
-  const menus = Array.from(document.querySelectorAll('.command-menu'));
-  menus.forEach(menu => { menu.open = false; });
-  menus.forEach(menu => {
-    menu.addEventListener('toggle', () => {
-      if (!menu.open) return;
-      closeCommandMenus(menu);
-    });
-    menu.querySelectorAll('.command-menu-panel button').forEach(button => {
-      button.addEventListener('click', () => {
-        if (button.id !== 'export-btn') menu.open = false;
-      });
-    });
-  });
-  document.addEventListener('click', event => {
-    if (event.target instanceof Element && event.target.closest('.command-menu')) return;
-    closeCommandMenus();
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
-    closeCommandMenus();
-  });
+  setupCommandMenus(document);
 }
 
 function closeCommandMenus(except = null) {
-  document.querySelectorAll('.command-menu[open]').forEach(menu => {
-    if (menu !== except) menu.open = false;
-  });
+  closeMenus(document, except);
 }
 
 
