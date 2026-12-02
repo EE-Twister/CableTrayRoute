@@ -22,6 +22,7 @@ import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapRevie
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
+import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
 import { assessArcFlashResultPlausibility } from './analysis/arcFlashResultUnits.mjs';
@@ -6878,108 +6879,24 @@ function assignSelectedToLayer(layerId) {
 function renderLayerPanel() {
   const list = document.getElementById('layer-list');
   if (!list) return;
-  list.innerHTML = '';
-
-  // Count unassigned components for the default row
-  const assignedIds = new Set(layers.map(l => l.id));
-  const unassignedCount = components.filter(c => !c.layer || !assignedIds.has(c.layer)).length;
-
-  // Synthetic "(Default)" row — always shown, represents unassigned components
-  const defaultLi = document.createElement('li');
-  defaultLi.className = 'layer-row' + (activeLayerId === null ? ' active-layer' : '');
-  defaultLi.title = 'Default (unassigned) — always visible';
-  defaultLi.innerHTML = `
-    <span class="layer-row-icon" aria-hidden="true">&#9673;</span>
-    <span class="layer-row-name">(Default)</span>
-    <span class="layer-row-count">${unassignedCount}</span>`;
-  defaultLi.addEventListener('click', () => {
-    activeLayerId = null;
-    renderLayerPanel();
+  renderLayerPanelRows({
+    doc: document,
+    list,
+    layers,
+    components,
+    activeLayerId,
+    handlers: {
+      onSelectLayer: id => {
+        activeLayerId = id;
+        renderLayerPanel();
+      },
+      onToggleVisible: setLayerVisibility,
+      onToggleLocked: setLayerLocked,
+      onRename: renameLayer,
+      onDelete: deleteLayer,
+      onRefresh: renderLayerPanel
+    }
   });
-  list.appendChild(defaultLi);
-
-  layers.forEach(layer => {
-    const count = components.filter(c => c.layer === layer.id).length;
-    const li = document.createElement('li');
-    li.className = 'layer-row' +
-      (activeLayerId === layer.id ? ' active-layer' : '') +
-      (layer.locked ? ' layer-locked' : '');
-    li.dataset.layerId = layer.id;
-
-    const visBtn = document.createElement('button');
-    visBtn.className = 'layer-vis-btn';
-    visBtn.title = layer.visible ? 'Hide layer' : 'Show layer';
-    visBtn.setAttribute('aria-label', layer.visible ? 'Hide layer' : 'Show layer');
-    visBtn.textContent = layer.visible ? '👁' : '🚫';
-    visBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      setLayerVisibility(layer.id, !layer.visible);
-    });
-
-    const lockBtn = document.createElement('button');
-    lockBtn.className = 'layer-lock-btn';
-    lockBtn.title = layer.locked ? 'Unlock layer' : 'Lock layer';
-    lockBtn.setAttribute('aria-label', layer.locked ? 'Unlock layer' : 'Lock layer');
-    lockBtn.textContent = layer.locked ? '🔒' : '🔓';
-    lockBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      setLayerLocked(layer.id, !layer.locked);
-    });
-
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'layer-row-name';
-    nameSpan.textContent = layer.name;
-    nameSpan.title = 'Double-click to rename';
-    nameSpan.addEventListener('dblclick', e => {
-      e.stopPropagation();
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = layer.name;
-      input.className = 'layer-rename-input';
-      nameSpan.replaceWith(input);
-      input.focus();
-      input.select();
-      const commit = () => {
-        const newName = input.value.trim();
-        if (newName && newName !== layer.name) renameLayer(layer.id, newName);
-        else renderLayerPanel();
-      };
-      input.addEventListener('blur', commit);
-      input.addEventListener('keydown', e2 => {
-        if (e2.key === 'Enter') { commit(); }
-        if (e2.key === 'Escape') { renderLayerPanel(); }
-      });
-    });
-
-    const countSpan = document.createElement('span');
-    countSpan.className = 'layer-row-count';
-    countSpan.textContent = count;
-
-    const delBtn = document.createElement('button');
-    delBtn.className = 'layer-del-btn';
-    delBtn.title = 'Delete layer';
-    delBtn.setAttribute('aria-label', 'Delete layer');
-    delBtn.textContent = '✕';
-    delBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      deleteLayer(layer.id);
-    });
-
-    li.appendChild(visBtn);
-    li.appendChild(lockBtn);
-    li.appendChild(nameSpan);
-    li.appendChild(countSpan);
-    li.appendChild(delBtn);
-
-    // Click row to make it the active layer for new components
-    li.addEventListener('click', () => {
-      activeLayerId = activeLayerId === layer.id ? null : layer.id;
-      renderLayerPanel();
-    });
-
-    list.appendChild(li);
-  });
-
   // Update the "Assign to layer" dropdown in properties if selection exists
   refreshLayerAssignDropdown();
 }
@@ -6988,11 +6905,9 @@ function renderLayerPanel() {
  * Refresh the layer-assign dropdown in the properties panel (if present).
  */
 function refreshLayerAssignDropdown() {
-  const sel = document.getElementById('prop-layer-assign');
-  if (!sel) return;
-  const currentLayer = selected?.layer || '';
-  sel.innerHTML = '<option value="">— Default (unassigned) —</option>' +
-    layers.map(l => `<option value="${l.id}"${currentLayer === l.id ? ' selected' : ''}>${l.name}</option>`).join('');
+  const select = document.getElementById('prop-layer-assign');
+  if (!select) return;
+  renderLayerAssignOptions({ doc: document, select, layers, currentLayer: selected?.layer || '' });
 }
 
 // ============================================================
