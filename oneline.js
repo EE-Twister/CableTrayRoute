@@ -21,6 +21,7 @@ import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './an
 import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
+import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
 import { assessArcFlashResultPlausibility } from './analysis/arcFlashResultUnits.mjs';
@@ -4852,53 +4853,6 @@ function startInlineLabelEdit(comp, { key = 'label', fallbackKey = '', fieldLabe
   });
 }
 
-function formatAttributeLabel(key) {
-  if (!key) return '';
-  return key
-    .replace(/\./g, '_')
-    .split('_')
-    .filter(Boolean)
-    .map(part => {
-      const normalized = part.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-      if (normalized.length <= 3 && normalized === normalized.toUpperCase()) return normalized;
-      if (normalized.length <= 3) return normalized.toUpperCase();
-      return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-    })
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function formatOptionSourceLabel(source) {
-  if (!source) return '';
-  if (source.startsWith('study:')) {
-    const label = formatAttributeLabel(source.slice(6));
-    return label ? `${label} Study` : 'Study';
-  }
-  if (source === 'component') return 'Component';
-  if (source === 'componentProps') return 'Component Settings';
-  if (source === 'template') return 'Template Defaults';
-  return formatAttributeLabel(source);
-}
-
-function deriveOptionContextLabel(optionKey, baseLabel) {
-  if (!optionKey) return '';
-  if (optionKey.includes('.')) {
-    const [namespace, ...rest] = optionKey.split('.');
-    const nsLabel = formatAttributeLabel(namespace);
-    const propLabel = rest.length ? formatAttributeLabel(rest.join('.')) : '';
-    if (propLabel && propLabel !== baseLabel) return `${nsLabel ? `${nsLabel}: ` : ''}${propLabel}`.trim();
-    return nsLabel && nsLabel !== baseLabel ? nsLabel : '';
-  }
-  const parts = optionKey.split('_');
-  if (parts.length > 1) {
-    const tail = formatAttributeLabel(parts.slice(-1)[0]);
-    if (tail && tail !== baseLabel) return tail;
-  }
-  const formatted = formatAttributeLabel(optionKey);
-  return formatted !== baseLabel ? formatted : '';
-}
-
 function formatOverlayMetric(value, unit, decimals = 2) {
   if (value === null || value === undefined) return '';
   const formatNumber = val => {
@@ -4919,22 +4873,6 @@ function formatOverlayMetric(value, unit, decimals = 2) {
   }
   const formatted = formatNumber(value);
   return formatted === null ? '' : `${formatted} ${unit}`;
-}
-
-function inferAttributeUnit(key) {
-  const lower = key.toLowerCase();
-  if (lower.endsWith('kva') || lower.endsWith('_kva')) return 'kVA';
-  if (lower.endsWith('_ka') || lower.includes('ka')) return 'kA';
-  if (lower.endsWith('_kv') || lower.includes('kv')) return 'kV';
-  if (lower.includes('voltage') || lower.endsWith('volts') || lower.endsWith('_v')) return 'V';
-  if (lower.endsWith('_kw') || lower.endsWith('kw')) return 'kW';
-  if (lower.endsWith('_a') || lower.endsWith('amps') || lower.endsWith('current_a')) return 'A';
-  if (lower.includes('percent') || lower.endsWith('_pct') || lower.includes('impedance') || lower.endsWith('%')) return '%';
-  if (lower.includes('efficiency')) return '%';
-  if (lower.endsWith('_hz') || lower.endsWith('hz')) return 'Hz';
-  if (lower.endsWith('_ft')) return 'ft';
-  if (lower.endsWith('_m')) return 'm';
-  return '';
 }
 
 function getAttributeOption(key) {
@@ -5261,229 +5199,24 @@ function updateViewButtonLabel() {
 
 function refreshAttributeOptions() {
   cachedStudyResults = getStudies();
-  const optionMap = new Map();
-  const componentOptionMap = new Map();
-  const componentOptionSourceMap = new Map();
-  const componentLabelMap = new Map();
-  const componentById = new Map();
-
-  const registerOption = key => {
-    if (!key) return null;
-    if (attributeIgnoreKeys.has(key)) return null;
-    const normalized = sanitizeViewAttributeKey(key);
-    if (!normalized) return null;
-    if (optionMap.has(normalized)) return optionMap.get(normalized);
-    const override = attributeDisplayOverrides[normalized];
-    const label = override?.label || formatAttributeLabel(normalized);
-    const unit = override && Object.prototype.hasOwnProperty.call(override, 'unit')
-      ? override.unit
-      : inferAttributeUnit(normalized);
-    const option = { key: normalized, label, unit };
-    optionMap.set(normalized, option);
-    return option;
-  };
-
-  const registerComponentLabel = (compKey, fallbackLabel) => {
-    if (!compKey) return;
-    if (componentLabelMap.has(compKey)) return;
-    const meta = componentMeta[compKey];
-    if (meta?.label) {
-      componentLabelMap.set(compKey, meta.label);
-      return;
-    }
-    if (typeof fallbackLabel === 'string' && fallbackLabel.trim()) {
-      componentLabelMap.set(compKey, fallbackLabel.trim());
-      return;
-    }
-    if (meta?.subtype) {
-      componentLabelMap.set(compKey, formatAttributeLabel(meta.subtype));
-      return;
-    }
-    if (typeof compKey === 'string') {
-      const parts = compKey.split('_');
-      const formatted = formatAttributeLabel(parts.length > 1 ? parts.slice(1).join('_') : compKey);
-      componentLabelMap.set(compKey, formatted);
-      return;
-    }
-    componentLabelMap.set(compKey, 'Component');
-  };
-
-  const addComponentKey = (compKey, key, sourceHint = null) => {
-    if (!compKey) return;
-    const option = registerOption(key);
-    if (!option) return;
-    if (!componentOptionMap.has(compKey)) {
-      componentOptionMap.set(compKey, new Map());
-    }
-    componentOptionMap.get(compKey).set(option.key, option);
-    if (!componentOptionSourceMap.has(compKey)) {
-      componentOptionSourceMap.set(compKey, new Map());
-    }
-    const sourceMap = componentOptionSourceMap.get(compKey);
-    if (!sourceMap.has(option.key)) {
-      sourceMap.set(option.key, new Set());
-    }
-    if (sourceHint) {
-      sourceMap.get(option.key).add(sourceHint);
-    }
-  };
-
-  Object.entries(componentMeta).forEach(([compKey, meta]) => {
-    registerComponentLabel(compKey, meta?.label);
-    Object.entries(meta.props || {}).forEach(([key, value]) => {
-      if (value === undefined || value === null) return;
-      if (typeof value === 'object') return;
-      addComponentKey(compKey, key, 'template');
-    });
+  const catalog = buildAttributeCatalog({
+    componentMeta,
+    sheets,
+    studyResults: cachedStudyResults,
+    viewAttributes,
+    ignoreKeys: attributeIgnoreKeys,
+    displayOverrides: attributeDisplayOverrides,
+    sanitizeKey: sanitizeViewAttributeKey,
+    sanitizeList: sanitizeViewAttributeList
   });
-
-  const allSheets = Array.isArray(sheets) ? sheets : [];
-  allSheets.forEach(sheet => {
-    (sheet.components || []).forEach(comp => {
-      if (!comp) return;
-      const compKey = comp.subtype || comp.type;
-      if (!compKey) return;
-      if (comp.id) componentById.set(comp.id, comp);
-      const fallbackLabel = componentMeta[compKey]?.label || comp.type || comp.label;
-      registerComponentLabel(compKey, fallbackLabel);
-      Object.entries(comp).forEach(([key, value]) => {
-        if (value === undefined || value === null) return;
-        if (typeof value === 'object') return;
-        addComponentKey(compKey, key, 'component');
-      });
-      if (comp.props && typeof comp.props === 'object') {
-        Object.entries(comp.props).forEach(([key, value]) => {
-          if (value === undefined || value === null) return;
-          if (typeof value === 'object') return;
-          addComponentKey(compKey, key, 'componentProps');
-        });
-      }
-    });
-  });
-
-  const registerStudyAttributes = (namespace, data) => {
-    if (!data || typeof data !== 'object') return;
-    Object.entries(data).forEach(([id, record]) => {
-      const comp = componentById.get(id);
-      if (!comp) return;
-      const compKey = comp.subtype || comp.type;
-      if (!compKey) return;
-      if (!record || typeof record !== 'object') return;
-      Object.entries(record).forEach(([prop, value]) => {
-        if (value === undefined || value === null) return;
-        if (typeof value === 'object') return;
-        const combinedKey = `${namespace}.${prop}`;
-        const option = registerOption(combinedKey);
-        if (!option) return;
-        addComponentKey(compKey, option.key, `study:${namespace}`);
-      });
-    });
-  };
-
-  registerStudyAttributes('arcFlash', cachedStudyResults?.arcFlash);
-  registerStudyAttributes('shortCircuit', cachedStudyResults?.shortCircuit);
-  const reliabilityStats = cachedStudyResults?.reliability?.componentStats;
-  if (reliabilityStats && typeof reliabilityStats === 'object') {
-    const mapped = {};
-    Object.entries(reliabilityStats).forEach(([id, stats]) => {
-      if (!stats || typeof stats !== 'object') return;
-      mapped[id] = {
-        availability: stats.availability,
-        downtime: stats.downtime
-      };
-    });
-    registerStudyAttributes('reliability', mapped);
-  }
-
-  viewAttributes = new Set(sanitizeViewAttributeList(Array.from(viewAttributes)));
-  viewAttributes.forEach(key => registerOption(key));
-
-  attributeOptions = Array.from(optionMap.values()).sort((a, b) => a.label.localeCompare(b.label));
+  viewAttributes = catalog.viewAttributes;
+  attributeOptions = catalog.attributeOptions;
   attributeOptionsMap.clear();
   attributeOptions.forEach(opt => attributeOptionsMap.set(opt.key, opt));
-
-  componentAttributeOptions = new Map();
-  componentAttributeList = [];
-  componentAttributeLabelMap = new Map();
-  componentAttributeDisplayOverrides = new Map();
-
-  componentOptionMap.forEach((options, compKey) => {
-    const clones = Array.from(options.values()).map(opt => ({ ...opt }));
-    const sourceMap = componentOptionSourceMap.get(compKey) || new Map();
-    const grouped = new Map();
-    const displayMap = new Map();
-
-    clones.forEach(opt => {
-      const keyId = `${opt.label}__${opt.unit || ''}`;
-      if (!grouped.has(keyId)) grouped.set(keyId, []);
-      grouped.get(keyId).push(opt);
-    });
-
-    grouped.forEach(list => {
-      if (list.length === 1) {
-        const [single] = list;
-        single.displayLabel = single.label;
-        displayMap.set(single.key, single.displayLabel);
-        return;
-      }
-      list.forEach(opt => {
-        const sourceSet = sourceMap.get(opt.key);
-        const sources = sourceSet ? Array.from(sourceSet) : [];
-        const contextParts = sources.map(formatOptionSourceLabel).filter(Boolean);
-        if (!contextParts.length) {
-          const derived = deriveOptionContextLabel(opt.key, opt.label);
-          if (derived) contextParts.push(derived);
-        }
-        const context = contextParts.join(' • ');
-        opt.displayLabel = context ? `${opt.label} – ${context}` : opt.label;
-        displayMap.set(opt.key, opt.displayLabel);
-      });
-    });
-
-    clones.forEach(opt => {
-      if (!displayMap.has(opt.key)) {
-        opt.displayLabel = opt.label;
-        displayMap.set(opt.key, opt.displayLabel);
-      }
-    });
-
-    clones.sort((a, b) => {
-      const labelA = a.displayLabel || a.label;
-      const labelB = b.displayLabel || b.label;
-      return labelA.localeCompare(labelB);
-    });
-
-    componentAttributeOptions.set(compKey, clones);
-    const label = componentLabelMap.get(compKey) || getComponentDisplayLabel(compKey);
-    componentAttributeLabelMap.set(compKey, label);
-    componentAttributeList.push({ key: compKey, label });
-    componentAttributeDisplayOverrides.set(compKey, displayMap);
-  });
-
-  const orphanKeys = new Set(viewAttributes);
-  componentAttributeOptions.forEach(options => {
-    options.forEach(opt => orphanKeys.delete(opt.key));
-  });
-  if (orphanKeys.size) {
-    const orphanOptions = Array.from(orphanKeys)
-      .map(key => attributeOptionsMap.get(key))
-      .filter(Boolean)
-      .map(opt => ({ ...opt, displayLabel: opt.label }))
-      .sort((a, b) => (a.displayLabel || a.label).localeCompare(b.displayLabel || b.label));
-    if (orphanOptions.length) {
-      const orphanLabel = 'Other Attributes';
-      componentAttributeOptions.set('__other__', orphanOptions);
-      componentAttributeLabelMap.set('__other__', orphanLabel);
-      componentAttributeList.push({ key: '__other__', label: orphanLabel });
-      componentAttributeDisplayOverrides.set('__other__', new Map(orphanOptions.map(opt => [opt.key, opt.displayLabel || opt.label])));
-    }
-  }
-
-  componentAttributeList.sort((a, b) => {
-    if (a.key === '__other__') return 1;
-    if (b.key === '__other__') return -1;
-    return a.label.localeCompare(b.label);
-  });
+  componentAttributeOptions = catalog.componentAttributeOptions;
+  componentAttributeList = catalog.componentAttributeList;
+  componentAttributeLabelMap = catalog.componentAttributeLabelMap;
+  componentAttributeDisplayOverrides = catalog.componentAttributeDisplayOverrides;
 
   if (selectedViewComponent && !componentAttributeOptions.has(selectedViewComponent)) {
     selectedViewComponent = componentAttributeList[0]?.key || null;

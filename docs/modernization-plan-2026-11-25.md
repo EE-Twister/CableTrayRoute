@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 9,789 lines in seventeen slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 9,522 lines in eighteen slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -114,8 +114,9 @@ Done in the Phase 0 pull request:
   - The Label Prefixes and Keyboard Shortcuts dialogs are now `src/one-line/labelPrefixesView.mjs` and `src/one-line/shortcutSettingsView.mjs`; the subtype list, prefix reading, default bindings and conflict check are `labelPrefixesModel.mjs` and `shortcutSettingsModel.mjs` (DOM-free and type-checked). `oneline.js` is now under 10,000 lines.
   - The Transformer Tap Review panel (summary, per-transformer range and recommendation, and the what-if case table with its Approve & Apply button) is now `src/one-line/transformerTapReviewView.mjs` over `src/one-line/transformerTapReviewModel.mjs` (DOM-free and type-checked); `oneline.js` keeps the approve-and-apply flow.
   - The arc flash label badges drawn above components in label mode are now `src/one-line/arcFlashBadgeView.mjs` over `src/one-line/arcFlashBadgeModel.mjs` (DOM-free and type-checked: signal word, banner colour and the four result lines).
+  - The attribute catalog behind the Component Views dialog and datablock fields (which properties each component type has, from templates, sheet components and stored study results; their labels, units and disambiguating context; the "Other Attributes" group) is now `src/one-line/attributeCatalogModel.mjs` (DOM-free and type-checked); `refreshAttributeOptions` copies it into the view state.
   - Removed `openDatablocksModal`, an old per-type datablock dialog with no callers (the Views button opens the Component Views dialog) that could not have run against the current modal API.
-- **Next slice:** one of the larger functions still in `oneline.js`: `render` (about 300 lines), `refreshAttributeOptions`, `init` or `selectComponent`.
+- **Next slice:** one of the larger functions still in `oneline.js`: `render` (about 300 lines), `init`, `selectComponent` or `loadComponentLibrary`.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
