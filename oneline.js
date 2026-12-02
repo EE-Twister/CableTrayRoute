@@ -20,6 +20,7 @@ import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
 import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
+import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
 import { assessArcFlashResultPlausibility } from './analysis/arcFlashResultUnits.mjs';
@@ -8014,102 +8015,15 @@ function renderArcFlashLabelOverlays(svg) {
   svg.querySelectorAll('.af-label-badge').forEach(el => el.remove());
   const afResults = cachedStudyResults?.arcFlash;
   if (!afResults || typeof afResults !== 'object') return;
-  const arcFlashAssessment = getStudyAssessment('arcFlash');
-  if (!arcFlashAssessment.eligible) return;
-
-  const BADGE_W = 124;
-  const BANNER_H = 18;
-  const BODY_H = 52;
-  const BADGE_H = BANNER_H + BODY_H;
-  const FONT = 'Helvetica, Arial, sans-serif';
-
-  components.forEach(comp => {
-    const af = afResults[comp.id];
-    if (!af || !Number.isFinite(af.incidentEnergy)) return;
-
-    const bounds = componentBounds(comp);
-    const cx = (bounds.left + bounds.right) / 2;
-    const cy = bounds.top;
-
-    const ie = af.incidentEnergy;
-    const bannerColor = ie >= 40 ? '#b91c1c' : '#f57c00';
-    const signalWord = ie >= 40 ? 'DANGER' : 'WARNING';
-    const minArcRating = Number(af.minimumArcRatingCalCm2);
-    const ppeText = minArcRating > 0 ? `Arc rating ≥ ${minArcRating.toFixed(2)}` : 'IE method';
-    const ieText = `IE: ${ie.toFixed(2)} cal/cm²`;
-    const boundary = Number(af.boundary);
-    const clearingTime = Number(af.clearingTime);
-    const workingDistance = Number(af.workingDistance);
-    const boundaryText = !assessArcFlashResultPlausibility(af).plausible ? 'AFB: invalid, check units' : Number.isFinite(boundary) && boundary > 0 ? `AFB: ${Math.round(boundary)} mm` : 'AFB: not available';
-    const timingText = Number.isFinite(clearingTime) && clearingTime > 0
-      ? `Clear: ${clearingTime.toFixed(3)} s${Number.isFinite(workingDistance) ? ` @ ${Math.round(workingDistance)} mm` : ''}`
-      : 'Clearing time: not available';
-    const provenance = getStudyProvenance('arcFlash');
-
-    const g = document.createElementNS(svgNS, 'g');
-    g.setAttribute('class', 'af-label-badge');
-    g.setAttribute('transform', `translate(${cx - BADGE_W / 2},${cy - BADGE_H - 4})`);
-    g.setAttribute('pointer-events', 'none');
-
-    // Outer border
-    const border = document.createElementNS(svgNS, 'rect');
-    border.setAttribute('x', 0); border.setAttribute('y', 0);
-    border.setAttribute('width', BADGE_W); border.setAttribute('height', BADGE_H);
-    border.setAttribute('fill', '#fff'); border.setAttribute('stroke', '#000');
-    border.setAttribute('stroke-width', '1');
-    g.appendChild(border);
-
-    // Colored signal banner
-    const banner = document.createElementNS(svgNS, 'rect');
-    banner.setAttribute('x', 0); banner.setAttribute('y', 0);
-    banner.setAttribute('width', BADGE_W); banner.setAttribute('height', BANNER_H);
-    banner.setAttribute('fill', bannerColor);
-    g.appendChild(banner);
-
-    // Signal word text
-    const sigText = document.createElementNS(svgNS, 'text');
-    sigText.setAttribute('x', BADGE_W / 2); sigText.setAttribute('y', BANNER_H - 4);
-    sigText.setAttribute('text-anchor', 'middle');
-    sigText.setAttribute('font-size', '11'); sigText.setAttribute('font-weight', 'bold');
-    sigText.setAttribute('fill', '#fff'); sigText.setAttribute('font-family', FONT);
-    sigText.textContent = signalWord;
-    g.appendChild(sigText);
-
-    // Incident-energy PPE-selection line
-    const ppeLine = document.createElementNS(svgNS, 'text');
-    ppeLine.setAttribute('x', 4); ppeLine.setAttribute('y', BANNER_H + 11);
-    ppeLine.setAttribute('font-size', '9'); ppeLine.setAttribute('fill', '#000');
-    ppeLine.setAttribute('font-family', FONT);
-    ppeLine.textContent = ppeText;
-    g.appendChild(ppeLine);
-
-    // Incident energy line
-    const ieLine = document.createElementNS(svgNS, 'text');
-    ieLine.setAttribute('x', 4); ieLine.setAttribute('y', BANNER_H + 23);
-    ieLine.setAttribute('font-size', '9'); ieLine.setAttribute('fill', '#000');
-    ieLine.setAttribute('font-family', FONT);
-    ieLine.textContent = ieText;
-    g.appendChild(ieLine);
-
-    const boundaryLine = document.createElementNS(svgNS, 'text');
-    boundaryLine.setAttribute('x', 4); boundaryLine.setAttribute('y', BANNER_H + 34);
-    boundaryLine.setAttribute('font-size', '9'); boundaryLine.setAttribute('fill', '#000');
-    boundaryLine.setAttribute('font-family', FONT);
-    boundaryLine.textContent = boundaryText;
-    g.appendChild(boundaryLine);
-
-    const timingLine = document.createElementNS(svgNS, 'text');
-    timingLine.setAttribute('x', 4); timingLine.setAttribute('y', BANNER_H + 45);
-    timingLine.setAttribute('font-size', '8'); timingLine.setAttribute('fill', '#000');
-    timingLine.setAttribute('font-family', FONT);
-    timingLine.textContent = timingText;
-    g.appendChild(timingLine);
-
-    const statusTitle = document.createElementNS(svgNS, 'title');
-    statusTitle.textContent = `Arc-flash result: ${provenance.status}; ${provenance.approval}; scenario ${provenance.scenario}`;
-    g.appendChild(statusTitle);
-
-    svg.appendChild(g);
+  if (!getStudyAssessment('arcFlash').eligible) return;
+  renderArcFlashBadges({
+    doc: document,
+    svg,
+    components,
+    results: afResults,
+    boundsFor: componentBounds,
+    isPlausible: result => assessArcFlashResultPlausibility(result).plausible,
+    provenance: getStudyProvenance('arcFlash')
   });
 }
 
