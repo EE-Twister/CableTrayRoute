@@ -43,7 +43,11 @@ export function formatEngineeringNumber(value, maxDigits = 3) {
   const number = Number(value);
   if (!Number.isFinite(number)) return String(value ?? '').trim();
   if (Math.abs(number) >= 100) return number.toFixed(number % 1 === 0 ? 0 : 1);
-  if (Math.abs(number) >= 10) return number.toFixed(number % 1 === 0 ? 0 : 2).replace(/\.?0+$/, '');
+  if (Math.abs(number) >= 10) {
+    // Trim zeros after the decimal point only: "10" has none to trim (it used to read "1").
+    const text = number.toFixed(number % 1 === 0 ? 0 : 2);
+    return text.includes('.') ? text.replace(/\.?0+$/, '') : text;
+  }
   return number.toPrecision(maxDigits).replace(/\.?0+$/, '');
 }
 
