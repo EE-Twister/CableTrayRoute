@@ -23,6 +23,7 @@ import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapRe
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
+import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -1614,96 +1615,24 @@ async function loadComponentLibrary({ renderPalette = true } = {}) {
   subtypeCategory = {};
   componentTypes = {};
 
+  const registry = { componentMeta, subtypeCategory, componentTypes, propSchemas };
+  const definitionHelpers = {
+    compKey,
+    paletteCategories: PALETTE_CATEGORIES,
+    categoryForType,
+    resolveIconSource,
+    resolveAlternateIconSource,
+    normalizeRotation,
+    defaultRotationForType,
+    symbolGeometry: item => industrySymbolGeometry(getIndustrySymbolProfile(item, item)),
+    normalizePorts: normalizePortsForCategory,
+    inferSchemaFromProps,
+    defaultWidth: compWidth,
+    defaultHeight: compHeight
+  };
   const registerDefinition = (definition, { allowOverride = true } = {}) => {
-    if (!definition || typeof definition !== 'object') return;
-    const subtype = (definition.subtype || '').trim();
-    if (!subtype) return;
-    const baseType = (definition.type || definition.category || subtype).trim();
-    const key = compKey(baseType, subtype);
-    if (!allowOverride && componentMeta[key]) return;
-    if (componentMeta[key]) {
-      const prevCat = subtypeCategory[key];
-      if (prevCat && componentTypes[prevCat]) {
-        componentTypes[prevCat] = componentTypes[prevCat].filter(entry => entry !== key);
-      }
-    }
-    const resolvedType = definition.type || baseType;
-    const requestedCategory = typeof definition.category === 'string' ? definition.category.trim().toLowerCase() : '';
-    const category = PALETTE_CATEGORIES.has(requestedCategory)
-      ? requestedCategory
-      : categoryForType(resolvedType);
-    const icon = resolveIconSource(definition.icon, definition.symbol);
-    const iconIEC = resolveAlternateIconSource(definition.iconIEC);
-    const defaultRotation = normalizeRotation(
-      definition.defaultRotation ?? defaultRotationForType(resolvedType, category)
-    );
-    const widthVal = Number(definition.width);
-    const heightVal = Number(definition.height);
-    const profileGeometry = industrySymbolGeometry(getIndustrySymbolProfile({
-      type: resolvedType,
-      subtype,
-      label: definition.label || ''
-    }, {
-      type: resolvedType,
-      subtype,
-      label: definition.label || ''
-    }));
-    const resolvedWidth = Number.isFinite(widthVal) ? widthVal : profileGeometry?.width;
-    const resolvedHeight = Number.isFinite(heightVal) ? heightVal : profileGeometry?.height;
-    const rawPorts = Array.isArray(definition.ports) && definition.ports.length
-      ? definition.ports
-      : profileGeometry?.ports;
-    const ports = normalizePortsForCategory(
-      category,
-      rawPorts,
-      resolvedType,
-      subtype,
-      resolvedWidth || compWidth,
-      resolvedHeight || compHeight
-    );
-    const rawSource = typeof definition.source === 'string' ? definition.source.trim() : '';
-    const derivedSource = rawSource || (definition.isCustom ? 'custom' : '');
-    const isCustom = derivedSource.toLowerCase() === 'custom';
-    const rawProps = definition.props || {};
-    const props = {};
-    Object.entries(rawProps).forEach(([propKey, propValue]) => {
-      if (propKey === 'kv' || propKey.startsWith('kv_') || propKey.endsWith('_kv')) {
-        const newKey = propKey
-          .replace(/^kv_/, 'volts_')
-          .replace(/_kv$/, '_volts')
-          .replace('kv', 'volts');
-        props[newKey] = typeof propValue === 'number' ? propValue * 1000 : propValue;
-      } else {
-        props[propKey] = typeof propValue === 'object' && propValue !== null
-          ? JSON.parse(JSON.stringify(propValue))
-          : propValue;
-      }
-    });
-    const meta = {
-      icon,
-      ...(iconIEC ? { iconIEC } : {}),
-      label: definition.label || key,
-      category,
-      ports,
-      type: resolvedType,
-      subtype,
-      props,
-      defaultRotation,
-      source: derivedSource || null,
-      isCustom
-    };
-    if (definition.hidden) meta.hidden = true;
-    if (Number.isFinite(resolvedWidth)) meta.width = resolvedWidth;
-    if (Number.isFinite(resolvedHeight)) meta.height = resolvedHeight;
-    componentMeta[key] = meta;
-    componentMetaTypeIndex = null;
-    subtypeCategory[key] = category;
-    if (!componentTypes[category]) componentTypes[category] = [];
-    if (!componentTypes[category].includes(key)) componentTypes[category].push(key);
-    const schema = inferSchemaFromProps(props);
-    propSchemas[key] = schema;
-    if (!propSchemas[subtype] || allowOverride) {
-      propSchemas[subtype] = schema.map(field => ({ ...field }));
+    if (registerComponentDefinition(registry, definition, { allowOverride }, definitionHelpers)) {
+      componentMetaTypeIndex = null;
     }
   };
 
