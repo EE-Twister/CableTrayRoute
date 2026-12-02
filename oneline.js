@@ -23,6 +23,7 @@ import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapRe
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
+import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
 import { assessArcFlashResultPlausibility } from './analysis/arcFlashResultUnits.mjs';
@@ -9053,163 +9054,6 @@ function markScheduleReconcilePending(pending = false) {
   setItem(SCHEDULE_RECONCILE_PENDING_KEY, !!pending);
 }
 
-function collectionLabel(name) {
-  return ({
-    equipment: 'Equipment',
-    panels: 'Panels',
-    loads: 'Loads',
-    cables: 'Cables'
-  })[name] || name;
-}
-
-function appendReconcileTable(container, preview) {
-  const cards = document.createElement('div');
-  cards.className = 'reconcile-summary-grid';
-  [
-    ['Safe updates', preview.totals.updates],
-    ['New records', preview.totals.creates],
-    ['Needs decision', preview.totals.conflictRecords],
-    ['Unchanged', preview.totals.unchanged]
-  ].forEach(([label, value]) => {
-    const card = document.createElement('article');
-    const cardLabel = document.createElement('span');
-    const cardValue = document.createElement('strong');
-    cardLabel.textContent = label;
-    cardValue.textContent = String(value || 0);
-    card.append(cardLabel, cardValue);
-    cards.appendChild(card);
-  });
-  container.appendChild(cards);
-
-  const table = document.createElement('table');
-  table.className = 'data-table';
-  table.setAttribute('aria-label', 'Schedule reconcile preview');
-
-  const thead = document.createElement('thead');
-  const headerRow = document.createElement('tr');
-  ['Schedule', 'New', 'Safe updates', 'Decision fields', 'Unchanged'].forEach(label => {
-    const th = document.createElement('th');
-    th.textContent = label;
-    headerRow.appendChild(th);
-  });
-  thead.appendChild(headerRow);
-  table.appendChild(thead);
-
-  const tbody = document.createElement('tbody');
-  ['equipment', 'panels', 'loads', 'cables'].forEach(collection => {
-    const row = document.createElement('tr');
-    const counts = preview[collection]?.counts || {};
-    [
-      collectionLabel(collection),
-      counts.creates || 0,
-      counts.updates || 0,
-      counts.conflicts || 0,
-      counts.unchanged || 0
-    ].forEach(value => {
-      const cell = document.createElement('td');
-      cell.textContent = String(value);
-      row.appendChild(cell);
-    });
-    tbody.appendChild(row);
-  });
-  table.appendChild(tbody);
-  container.appendChild(table);
-
-  const affectedRows = [];
-  ['equipment', 'panels', 'loads', 'cables'].forEach(collection => {
-    const collectionPreview = preview[collection] || {};
-    (collectionPreview.creates || []).forEach(item => {
-      affectedRows.push({
-        collection,
-        action: 'Create',
-        identity: item.identity,
-        fields: Object.keys(item.record || {}).filter(key => item.record[key] !== null && item.record[key] !== undefined && String(item.record[key]).trim() !== '')
-      });
-    });
-    (collectionPreview.updates || []).forEach(item => {
-      affectedRows.push({ collection, action: 'Update', identity: item.identity, fields: item.fields || [] });
-    });
-    (collectionPreview.conflicts || []).forEach(item => {
-      affectedRows.push({
-        collection,
-        action: 'Conflict',
-        identity: item.identity,
-        fields: (item.fields || []).map(field => `${field.field}: schedule "${field.currentValue}" preserved over one-line "${field.incomingValue}"`)
-      });
-    });
-  });
-  if (!affectedRows.length) return;
-
-  const details = document.createElement('details');
-  const summary = document.createElement('summary');
-  summary.textContent = `${affectedRows.length} affected record(s)`;
-  details.appendChild(summary);
-
-  const affectedTable = document.createElement('table');
-  affectedTable.className = 'data-table reconcile-affected-table';
-  affectedTable.setAttribute('aria-label', 'Affected schedule records');
-  const affectedHead = document.createElement('thead');
-  const affectedHeader = document.createElement('tr');
-  ['Schedule', 'Action', 'Record', 'Fields'].forEach(label => {
-    const th = document.createElement('th');
-    th.textContent = label;
-    affectedHeader.appendChild(th);
-  });
-  affectedHead.appendChild(affectedHeader);
-  affectedTable.appendChild(affectedHead);
-
-  const affectedBody = document.createElement('tbody');
-  affectedRows.forEach(item => {
-    const row = document.createElement('tr');
-    [
-      collectionLabel(item.collection),
-      item.action,
-      item.identity || '(new record)',
-      item.fields.length ? item.fields.join(', ') : 'No field changes'
-    ].forEach(value => {
-      const cell = document.createElement('td');
-      cell.textContent = String(value);
-      row.appendChild(cell);
-    });
-    affectedBody.appendChild(row);
-  });
-  affectedTable.appendChild(affectedBody);
-  details.appendChild(affectedTable);
-  container.appendChild(details);
-}
-
-function appendConflictSummary(container, preview) {
-  const conflicts = ['equipment', 'panels', 'loads', 'cables'].flatMap(collection => {
-    return (preview[collection]?.conflicts || []).flatMap(item => {
-      return item.fields.map(field => ({
-        collection,
-        identity: item.identity,
-        ...field
-      }));
-    });
-  });
-  if (!conflicts.length) return;
-
-  const details = document.createElement('details');
-  const summary = document.createElement('summary');
-  summary.textContent = `${preview.totals.conflictRecords} record(s) need a decision (${preview.totals.conflicts} field(s))`;
-  details.appendChild(summary);
-
-  const list = document.createElement('ul');
-  conflicts.slice(0, 8).forEach(conflict => {
-    const item = document.createElement('li');
-    item.textContent = `${collectionLabel(conflict.collection)} ${conflict.identity || '(new record)'}: ${conflict.field} is "${conflict.currentValue}" in the schedule and "${conflict.incomingValue}" in the one-line.`;
-    list.appendChild(item);
-  });
-  if (conflicts.length > 8) {
-    const item = document.createElement('li');
-    item.textContent = `${conflicts.length - 8} additional conflict(s) are hidden from this preview.`;
-    list.appendChild(item);
-  }
-  details.appendChild(list);
-  container.appendChild(details);
-}
-
 function openScheduleReconcileModal() {
   save(false);
   const incoming = buildScheduleDataFromDiagram();
@@ -9219,36 +9063,20 @@ function openScheduleReconcileModal() {
     loads: getLoads(),
     cables: getCables()
   }, incoming);
-  const hasChanges = preview.totals.creates > 0 || preview.totals.updates > 0;
-
-  return openModal({
-    title: 'Review Shared Project Data',
-    description: 'One-Line saves update shared project records automatically. Use this review to inspect unresolved identity or legacy-data differences.',
-    primaryText: hasChanges ? 'Apply Safe Changes' : 'Close',
-    secondaryText: hasChanges ? 'Cancel' : null,
-    defaultWidth: 'wide',
-    onSubmit() {
-      if (!hasChanges) return true;
-      const next = applyScheduleReconcilePreview(preview);
+  return openScheduleReconcileDialog({
+    doc: document,
+    openModal,
+    preview,
+    applyPreview: pending => {
+      const next = applyScheduleReconcilePreview(pending);
       setEquipment(next.equipment);
       setPanels(next.panels);
       setLoads(next.loads);
       setCables(next.cables);
       markScheduleReconcilePending(false);
       if (projectId) saveProject(projectId);
-      showToast(`Schedules updated: ${preview.totals.creates} new record(s), ${preview.totals.updates} safe update(s), ${preview.totals.conflictRecords} record(s) still need a decision`);
-      return true;
     },
-    render(container) {
-      const summary = document.createElement('p');
-      summary.textContent = hasChanges
-        ? 'Legacy or unlinked records can still receive safe additions. Open the affected-record details for field-level context.'
-        : `Shared project data is current. ${preview.totals.conflictRecords} identity or legacy-data difference(s) still need review.`;
-      container.appendChild(summary);
-      appendReconcileTable(container, preview);
-      appendConflictSummary(container, preview);
-      return null;
-    }
+    showToast
   });
 }
 
