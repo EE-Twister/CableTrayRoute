@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 9,194 lines in twenty-one slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 9,121 lines in twenty-two slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -119,8 +119,9 @@ Done in the Phase 0 pull request:
   - Found on the way: the Assign to layer dropdown inserted layer names into HTML unescaped, so a layer named with markup (for example from an imported project) was rendered as markup. Names are now set as text.
   - The Review Shared Project Data dialog (summary cards, per-schedule counts, affected records and the conflict summary) is now `src/one-line/scheduleReconcileView.mjs` over `src/one-line/scheduleReconcileModel.mjs` (DOM-free and type-checked); `oneline.js` builds the preview and stores the applied result.
   - Registering a component library definition (kV-to-volts props, category, icon, rotation, geometry, ports and property schema) is now `src/one-line/componentDefinitionModel.mjs` (DOM-free and type-checked); `loadComponentLibrary` supplies the helpers and the registry.
+  - Parts of `render`: the connection-label placement (so labels miss each other and the components), the viewport bounds tracking, the background image underlay, the junction dots and the selection marquee are now `src/one-line/canvasRenderView.mjs` over `src/one-line/canvasRenderModel.mjs` (DOM-free and type-checked). `render` still drives the layers.
   - Removed `openDatablocksModal`, an old per-type datablock dialog with no callers (the Views button opens the Component Views dialog) that could not have run against the current modal API.
-- **Next slice:** one of the larger functions still in `oneline.js`: `render` (about 300 lines), `init` or `selectComponent`.
+- **Next slice:** one of the larger functions still in `oneline.js`: the rest of `render` (about 230 lines, mostly wiring into the connection and node renderers) or `init`. `selectComponent` is wiring into the property editor and is not worth splitting.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
