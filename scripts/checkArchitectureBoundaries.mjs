@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 9437,
+  'oneline.js': 9265,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'src/pages/ductbankroute.js': 5185,
@@ -72,6 +72,7 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/one-line/arcFlashBadgeView.mjs',
     './src/one-line/attributeCatalogModel.mjs',
     './src/one-line/layerPanelView.mjs',
+    './src/one-line/scheduleReconcileView.mjs',
     './src/protectiveDevices/catalogLoader.mjs'
   ],
   'analysis/tcc.js': [
@@ -160,6 +161,8 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/attributeCatalogModel.mjs': 328,
   'src/one-line/layerPanelModel.mjs': 62,
   'src/one-line/layerPanelView.mjs': 160,
+  'src/one-line/scheduleReconcileModel.mjs': 147,
+  'src/one-line/scheduleReconcileView.mjs': 137,
   'src/one-line/scheduleDataModel.mjs': 272,
   'analysis/dissimilarMetalsModel.mjs': 833,
   'src/one-line/protectionZones.mjs': 122,
@@ -269,6 +272,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/one-line/arcFlashBadgeModel.mjs',
   'src/one-line/attributeCatalogModel.mjs',
   'src/one-line/layerPanelModel.mjs',
+  'src/one-line/scheduleReconcileModel.mjs',
   'src/one-line/viewSettingsModel.mjs',
   'src/one-line/scheduleDataModel.mjs',
   'src/one-line/validationIssueModel.mjs',
