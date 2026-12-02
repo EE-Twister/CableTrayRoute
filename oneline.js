@@ -24,6 +24,8 @@ import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
+import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
+import { appendJunctionDots, appendSelectionMarquee, renderBackgroundUnderlay } from './src/one-line/canvasRenderView.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -6913,33 +6915,11 @@ function render() {
   const svg = document.getElementById('diagram');
   const { surface: renderSurface, commit: commitRenderSurface, componentById, routeCandidates } = prepareAtomicRenderLayer(svg, svgNS, components, componentBounds);
   // Gap #52: re-insert background image underlay (positioned later by applyDiagramZoom)
-  const existingBgUnderlay = svg.querySelector('#bg-underlay');
-  if (existingBgUnderlay) existingBgUnderlay.remove();
-  const bgImg = sheets[activeSheet]?.backgroundImage;
-  if (bgImg && bgImg.visible !== false && bgImg.url) {
-    const imgEl = document.createElementNS(svgNS, 'image');
-    imgEl.setAttribute('id', 'bg-underlay');
-    imgEl.setAttribute('href', bgImg.url);
-    imgEl.setAttribute('opacity', String(bgImg.opacity ?? 0.4));
-    imgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    const gridBgEl = svg.querySelector('#grid-bg');
-    if (gridBgEl) gridBgEl.after(imgEl);
-    else svg.insertBefore(imgEl, svg.firstChild);
-  }
+  renderBackgroundUnderlay({ doc: document, svgNS, svg, image: sheets[activeSheet]?.backgroundImage });
   const usedVoltageRanges = new Set();
-  const boundsState = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-  const includePoint = (x, y) => {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    boundsState.minX = Math.min(boundsState.minX, x);
-    boundsState.minY = Math.min(boundsState.minY, y);
-    boundsState.maxX = Math.max(boundsState.maxX, x);
-    boundsState.maxY = Math.max(boundsState.maxY, y);
-  };
+  const { state: boundsState, includePoint, includeBounds } = createBoundsAccumulator();
   const includeComponentBounds = comp => {
-    if (!comp) return;
-    const bounds = componentVisualBounds(comp);
-    includePoint(bounds.left, bounds.top);
-    includePoint(bounds.right, bounds.bottom);
+    if (comp) includeBounds(componentVisualBounds(comp));
   };
   let lengthsChanged = false;
   if (gridEnabled) {
@@ -6977,37 +6957,12 @@ function render() {
     .filter(comp => !isHiddenByLayer(comp))
     .map(componentVisualBounds)
     .filter(Boolean);
-  const labelCollisionIndex = createBoxSpatialIndex(labelCollisionBoxes);
-  const boxesOverlap = (a, b, padding = 14) => !(
-    a.right + padding < b.left
-    || a.left - padding > b.right
-    || a.bottom + padding < b.top
-    || a.top - padding > b.bottom
-  );
-  const connectionLabelBox = (position, text) => {
-    const width = estimateTextWidth(text, 12);
-    const left = position.textAnchor === 'start'
-      ? position.x
-      : position.textAnchor === 'end'
-        ? position.x - width
-        : position.x - width / 2;
-    return { left, top: position.y - 9, right: left + width, bottom: position.y + 9 };
-  };
-  const resolveConnectionLabelPosition = (position, text) => {
-    const offsets = symmetricOffsets(18, 216);
-    for (const offset of offsets) {
-      const candidate = { ...position, y: position.y + offset };
-      const box = connectionLabelBox(candidate, text);
-      if (!labelCollisionIndex.hasOverlap(box, existing => boxesOverlap(box, existing), 14)) {
-        labelCollisionBoxes.push(box); labelCollisionIndex.add(box);
-        return candidate;
-      }
-    }
-    const fallback = { ...position, y: position.y - 234 };
-    const fallbackBox = connectionLabelBox(fallback, text);
-    labelCollisionBoxes.push(fallbackBox); labelCollisionIndex.add(fallbackBox);
-    return fallback;
-  };
+  const resolveConnectionLabelPosition = createConnectionLabelPlacer({
+    boxes: labelCollisionBoxes,
+    createIndex: createBoxSpatialIndex,
+    measureText: estimateTextWidth,
+    symmetricOffsets
+  });
   const connectionRenderResult = renderConnections({
     documentRef: document,
     svgNS,
@@ -7124,39 +7079,11 @@ function render() {
     symbolStandard,
     usedVoltageRanges
   });
-  junctionPoints.forEach(point => {
-    const dot = document.createElementNS(svgNS, 'circle');
-    dot.setAttribute('cx', point.x);
-    dot.setAttribute('cy', point.y);
-    dot.setAttribute('r', 3.2);
-    dot.setAttribute('fill', point.color || '#111827');
-    dot.setAttribute('stroke', 'var(--ol-canvas-bg, #ffffff)');
-    dot.setAttribute('stroke-width', 1.2);
-    dot.classList.add('connection-junction');
-    dot.style.pointerEvents = 'none';
-    renderSurface.appendChild(dot);
-  });
+  appendJunctionDots({ doc: document, svgNS, surface: renderSurface, points: junctionPoints });
   commitRenderSurface();
   resolveRenderedConnectionLabelCollisions({ connectionLabels: Array.from(svg.querySelectorAll('.conn-label')), obstacleLabels: Array.from(svg.querySelectorAll('.component-label')) });
   if (!engineeringPrint) applyValidationIssueMarkers(svg);
-  if (!engineeringPrint && marquee && marquee.active) {
-    const rect = document.createElementNS(svgNS, 'rect');
-    const x = Math.min(marquee.x1, marquee.x2);
-    const y = Math.min(marquee.y1, marquee.y2);
-    const width = Math.abs(marquee.x2 - marquee.x1);
-    const height = Math.abs(marquee.y2 - marquee.y1);
-    rect.setAttribute('x', x);
-    rect.setAttribute('y', y);
-    rect.setAttribute('width', width);
-    rect.setAttribute('height', height);
-    rect.setAttribute('fill', marquee.x2 < marquee.x1 ? 'rgba(76, 175, 80, 0.15)' : 'rgba(33, 150, 243, 0.15)');
-    rect.setAttribute('stroke', marquee.x2 < marquee.x1 ? '#4caf50' : '#2196f3');
-    rect.setAttribute('stroke-width', '1');
-    if (marquee.x2 < marquee.x1) rect.setAttribute('stroke-dasharray', '6 4');
-    rect.classList.add('selection-marquee');
-    rect.style.pointerEvents = 'none';
-    renderSurface.appendChild(rect);
-  }
+  if (!engineeringPrint) appendSelectionMarquee({ doc: document, svgNS, surface: renderSurface, marquee });
 
   updateDiagramViewport(boundsState);
   applyDiagramZoom();
