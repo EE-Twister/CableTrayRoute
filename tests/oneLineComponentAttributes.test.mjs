@@ -32,6 +32,20 @@ describe('One-Line component attributes', () => {
     assert.equal(formatEngineeringVoltage(4160), '4.16 kV');
   });
 
+  it('keeps the zeros of whole numbers: 10, 20 and 50 are not shown as 1, 2 and 5', () => {
+    for (const value of [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 480, 1000]) {
+      assert.equal(formatEngineeringNumber(value), String(value));
+    }
+    assert.equal(formatEngineeringNumber(10.004), '10');
+    assert.equal(formatEngineeringNumber(30.1), '30.1');
+    assert.equal(formatEngineeringNumber(5), '5');
+  });
+
+  it('shows a utility source X/R of 10 as 10', () => {
+    const lines = getEngineeringLabelLines({ type: 'utility_source', voltage: 480, thevenin_mva: 20.78, xr_ratio: 10 });
+    assert.deepEqual(lines, ['480 V', '20.78 MVA', '10 X/R']);
+  });
+
   it('builds transformer labels from canonical or aliased properties', () => {
     const lines = getEngineeringLabelLines({
       type: 'transformer',
