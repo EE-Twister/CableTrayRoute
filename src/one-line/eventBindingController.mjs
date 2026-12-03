@@ -83,6 +83,7 @@ export async function initializeOneLineEvents(context, state) {
     exportDiagram,
     exportOneLineDiagnostics,
     exportPDF,
+    exportImage,
     finalizeMarqueeSelection,
     findComponentByTag,
     finishConnectionToCandidate,
@@ -536,20 +537,12 @@ export async function initializeOneLineEvents(context, state) {
       exportMenu.classList.remove('show');
       exportBtn.setAttribute('aria-expanded', 'false');
       const reviewNotice = preliminaryMotorNotice({ oneLine: { sheets: state.sheets } });
-      if (format === 'pdf') {
-        exportPDF({
-          svgEl: document.getElementById('diagram'),
-          sheets: state.sheets,
-          loadSheet,
-          serializeDiagram,
-          activeSheet: state.activeSheet,
-          reviewNotice
-        });
-      } else if (format === 'dxf') {
-        exportDXF(state.sheets[state.activeSheet]?.components || [], { reviewNotice });
-      } else if (format === 'dwg') {
-        exportDWG(state.sheets[state.activeSheet]?.components || [], { reviewNotice });
-      }
+      const sheet = state.sheets[state.activeSheet];
+      const svgEl = document.getElementById('diagram');
+      if (format === 'pdf') exportPDF({ svgEl, sheets: state.sheets, loadSheet, serializeDiagram, activeSheet: state.activeSheet, reviewNotice });
+      else if (format === 'svg' || format === 'png') exportImage(format, { svgEl, sheetName: sheet?.name, reviewNotice }).catch(error => showToast(error?.message || 'Could not export the image'));
+      else if (format === 'dxf') exportDXF(sheet?.components || [], { reviewNotice });
+      else if (format === 'dwg') exportDWG(sheet?.components || [], { reviewNotice });
     });
   }
   const viewMenuBtn = document.getElementById('view-menu-btn');
