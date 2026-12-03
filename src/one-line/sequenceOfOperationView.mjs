@@ -70,7 +70,7 @@ export function renderSequenceOfOperation(root, { targetTag = '', result = null,
       const tr = doc.createElement('tr');
       tr.dataset.componentId = row.componentId;
       tr.className = row.selective === false ? 'sequence-row-warn' : '';
-      const cells = [row.status === 'operates' ? String(row.order) : '-', null, formatOperatingTime(row.timeSec), STATUS_LABELS[row.status] || row.status];
+      const cells = [row.status === 'operates' ? String(row.order) : '-', null, formatOperatingTime(row.timeSec), (STATUS_LABELS[row.status] || row.status) + (row.generic ? ' (generic curve)' : '')];
       cells.forEach((text, index) => {
         const td = doc.createElement('td');
         if (index === 1) {

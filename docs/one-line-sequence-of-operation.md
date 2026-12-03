@@ -24,3 +24,7 @@ The summary reads, for example, `Fault at LOAD: 3.00 kA, cleared by BRANCH in 50
 - It uses the three-phase fault current already stored by the short-circuit study; run the study again after changing the diagram.
 
 The calculation is in `analysis/sequenceOfOperation.mjs` and the tab is drawn by `src/one-line/sequenceOfOperationView.mjs`.
+
+## Generic fallback curve
+
+Most catalog breakers carry no manufacturer curve. When a breaker has no curve but a known rating (catalog continuous current, trip rating or frame), the tab uses a generic thermal-magnetic curve (1.35x rating at 3600 s, 2x at 300 s, 5x at 25 s, instantaneous from 10x) so generated feeders are not skipped. Those rows are marked "(generic curve)" and an issue asks you to confirm against the published curve. A manufacturer curve is always preferred, and a device with neither is still reported as having no curve.
