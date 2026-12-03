@@ -54,6 +54,7 @@ import { sizeConductor } from './sizing.js';
 import { runValidation } from './validation/rules.js';
 import { runDiagramValidationPasses } from './src/one-line/validation.js';
 import { exportPDF } from './exporters/pdf.js';
+import { exportImage } from './exporters/image.js';
 import { exportDXF, exportDWG } from './exporters/dxf.js';
 import { ensureFieldAssistiveText, openModal, showAlertModal } from './src/components/modal.js';
 import { applyLiveReadings, createLivePollingController, evaluateLiveAlarms, exportLiveTrendCsv, formatLiveReading, formatLiveAlarmRule, getLiveTrendMetrics, getLiveTrendSeries, isLiveReadingStale, normalizeLiveTagConfig, summarizeLiveTrend } from './analysis/liveTagAdapter.mjs';
@@ -8221,6 +8222,7 @@ async function init() {
     exportDiagram,
     exportOneLineDiagnostics,
     exportPDF,
+    exportImage,
     finalizeMarqueeSelection,
     findComponentByTag,
     finishConnectionToCandidate,

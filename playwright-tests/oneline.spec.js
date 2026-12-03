@@ -1192,3 +1192,48 @@ test('Auto Arrange lays a multi-bus diagram out as a tree beneath its source', a
   expect(boxes.dp2.right).toBeGreaterThanOrEqual(boxes.l5.cx);
   expect(boxes.dp1.right).toBeLessThan(boxes.dp2.left);
 });
+
+test('exports the one-line as a standalone SVG and a PNG image', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Image Export',
+      components: [
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 60, width: 80, height: 40, props: {}, ports: [{ x: 40, y: 40 }], connections: [{ target: 'bus-a', sourcePort: 0, targetPort: 0 }] },
+        { id: 'bus-a', type: 'bus', subtype: 'bus', label: 'BUS-A', x: 120, y: 220, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [] }
+      ],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await expect(page.locator('#export-menu li[data-format="svg"]')).toHaveText('Export SVG image');
+
+  const svgDownload = page.waitForEvent('download');
+  await page.evaluate(() => document.querySelector('#export-menu li[data-format="svg"]').click());
+  const svgFile = await svgDownload;
+  expect(svgFile.suggestedFilename()).toBe('image-export.svg');
+  const svgText = (await import('node:fs')).readFileSync(await svgFile.path(), 'utf8');
+  expect(svgText.startsWith('<?xml')).toBe(true);
+  expect(svgText).toContain('xmlns="http://www.w3.org/2000/svg"');
+  expect(svgText).toMatch(/viewBox="[-\d. ]+"/);
+  expect(svgText).toContain('data-id="bus-a"');
+  expect(svgText).toContain('data-id="src"');
+  expect(svgText).not.toContain('grid-bg');
+  expect(svgText).toContain('stroke:');
+
+  const pngDownload = page.waitForEvent('download');
+  await page.evaluate(() => document.querySelector('#export-menu li[data-format="png"]').click());
+  const pngFile = await pngDownload;
+  expect(pngFile.suggestedFilename()).toBe('image-export.png');
+  const png = (await import('node:fs')).readFileSync(await pngFile.path());
+  expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(png.readUInt32BE(16)).toBeGreaterThan(200);
+  expect(png.readUInt32BE(20)).toBeGreaterThan(200);
+});
