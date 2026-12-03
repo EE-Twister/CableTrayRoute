@@ -1155,9 +1155,10 @@ test('Auto Arrange lays a multi-bus diagram out as a tree beneath its source', a
     id, type: 'bus', subtype: 'bus', label: id, x, y, width: 200, height: 20,
     props: { rated_voltage_kv: 0.48 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
   });
-  const load = (id, x, y) => ({ id, type: 'static_load', subtype: 'static_load', label: id, x, y, width: 80, height: 40, props: {}, connections: [] });
+  // No subtype, as a generated design draws them: they must not be mistaken for sources.
+  const load = (id, x, y) => ({ id, type: 'load', label: id, x, y, width: 80, height: 40, props: {}, connections: [] });
   const link = target => ({ target, sourcePort: 0, targetPort: 0 });
-  const src = { id: 'u1', type: 'utility_source', subtype: 'utility_source', label: 'U1', x: 900, y: 700, width: 80, height: 40, props: {}, connections: [link('main')] };
+  const src = { id: 'u1', type: 'utility_source', label: 'U1', x: 900, y: 700, width: 80, height: 40, props: {}, connections: [link('main')] };
   const main = bus('main', 60, 600); main.connections = [link('dp1'), link('dp2')];
   const dp1 = bus('dp1', 700, 80); dp1.connections = [link('l1'), link('l2'), link('l3')];
   const dp2 = bus('dp2', 60, 300); dp2.connections = [link('l4'), link('l5')];

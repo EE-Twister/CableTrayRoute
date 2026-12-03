@@ -62,7 +62,8 @@ export function applyTreeLayout(targets, { isBusComponent, isSourceComponent, so
   const inbound = new Set();
   targets.forEach(comp => (comp.connections || []).forEach(conn => { if (byId.has(conn.target) && conn.target !== comp.id) inbound.add(conn.target); }));
   const roots = targets
-    .filter(comp => isSourceComponent(comp) || !inbound.has(comp.id))
+    // A source with nothing to feed is a leaf, not a root, however it was classified.
+    .filter(comp => (isSourceComponent(comp) && (comp.connections || []).length > 0) || !inbound.has(comp.id))
     .sort((a, b) => Number(isSourceComponent(b)) - Number(isSourceComponent(a)) || byTag(a, b));
 
   /** @type {Map<string, TreeNode>} */

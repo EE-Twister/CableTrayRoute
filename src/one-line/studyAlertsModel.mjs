@@ -18,6 +18,8 @@ import {
 
 const SEVERITY_RANK = Object.freeze({ critical: 0, warning: 1, info: 2 });
 const NO_PROVENANCE = /** @type {<T>(state: T) => T} */ (state => state);
+/** Equipment that carries an interrupting rating, so a missing one is worth a reminder. Loads and cables do not. */
+const RATED_TYPES = new Set(['bus', 'breaker', 'fuse', 'recloser', 'switch', 'switchboard', 'switchgear', 'panel', 'mcc']);
 /** Components that are annotations or sheet furniture and never carry study results. */
 const SKIPPED_TYPES = new Set(['annotation', 'dimension', 'text_box', 'sheet_link']);
 
@@ -63,7 +65,8 @@ export function buildStudyAlerts(components, results) {
     const ratingKA = componentInterruptingRatingKA(comp);
     const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
     const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
-    push('faultDuty', duty, ratingMissing ? 'info' : undefined);
+    // A missing rating is only a reminder on equipment that should carry one.
+    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined);
 
     const magnitudes = finiteMagnitudes(comp.voltage_mag);
     if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));
