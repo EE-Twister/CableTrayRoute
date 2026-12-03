@@ -10,10 +10,11 @@ import {
   faultDutyState,
   loadFlowState
 } from './dataStateOverlayModel.mjs';
+import { buildClosedTieDuty } from '../../analysis/closedTieDuty.mjs';
 
 /**
  * @typedef {'critical' | 'warning' | 'info'} AlertSeverity
- * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash', severity: AlertSeverity, message: string }} StudyAlert
+ * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash' | 'closedTie', severity: AlertSeverity, message: string }} StudyAlert
  */
 
 const SEVERITY_RANK = Object.freeze({ critical: 0, warning: 1, info: 2 });
@@ -74,6 +75,14 @@ export function buildStudyAlerts(components, results) {
     const af = results?.arcFlash?.[comp.id] || comp.arcFlash;
     if (af) push('arcFlash', arcFlashState(af, NO_PROVENANCE));
   }
+  for (const duty of buildClosedTieDuty(components || [], results?.shortCircuit)) {
+    for (const item of duty.overDuty) {
+      alerts.push({
+        id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
+        message: `With ${duty.tieTag} closed the fault current is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`
+      });
+    }
+  }
   return alerts.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.tag.localeCompare(b.tag) || a.kind.localeCompare(b.kind));
 }
 
@@ -101,5 +110,6 @@ export function alertSummaryLabel(counts) {
 export const ALERT_KIND_LABELS = Object.freeze({
   faultDuty: 'Fault duty',
   loadFlow: 'Voltage',
-  arcFlash: 'Arc flash'
+  arcFlash: 'Arc flash',
+  closedTie: 'Closed tie'
 });
