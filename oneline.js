@@ -20,6 +20,7 @@ import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
 import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
+import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
 import { buildStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
@@ -5778,7 +5779,7 @@ function placeArrangedComponent(comp, left, top) {
 }
 
 function applyBusCentricAutoLayout(targets) {
-  return applyBusCentricLayout(targets, {
+  const layoutDeps = {
     isBusComponent,
     isSourceComponent,
     sortKey: autoLayoutSortKey,
@@ -5791,7 +5792,10 @@ function applyBusCentricAutoLayout(targets) {
       updateBusPorts(bus);
     },
     place: placeArrangedComponent
-  });
+  };
+  // Several buses read as a service-to-panel tree; a single bus keeps the bus-centric layout.
+  if (shouldUseTreeLayout(targets, isBusComponent)) return { tree: applyTreeLayout(targets, layoutDeps) };
+  return { tree: false, applied: applyBusCentricLayout(targets, layoutDeps) };
 }
 
 function ductbankSampleIdentity(comp) {
@@ -5880,7 +5884,7 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
       placeArrangedComponent(comp, slot.x, slot.y);
     });
   });
-  applyBusCentricAutoLayout(targets);
+  const { tree } = applyBusCentricAutoLayout(targets);
   targets.forEach(comp => {
     (comp.connections || []).forEach(conn => {
       const target = targets.find(item => item.id === conn.target) || components.find(item => item.id === conn.target);
@@ -5890,6 +5894,8 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
       conn.targetPort = targetPort;
       delete conn.dir;
       delete conn.mid;
+      // A tree hangs each component beneath its feeder, so draw straight down first.
+      if (tree && Number(target.y) > Number(comp.y)) conn.dir = 'v';
     });
   });
   pushHistory();
