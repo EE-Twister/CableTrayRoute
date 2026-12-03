@@ -1237,3 +1237,39 @@ test('exports the one-line as a standalone SVG and a PNG image', async ({ page }
   expect(png.readUInt32BE(16)).toBeGreaterThan(200);
   expect(png.readUInt32BE(20)).toBeGreaterThan(200);
 });
+
+test('the Sequence tab orders the protective devices between a fault and its source', async ({ page }) => {
+  const link = target => ({ target, sourcePort: 0, targetPort: 0 });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Sequence',
+      components: [
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 40, width: 80, height: 40, props: {}, connections: [link('main')] },
+        { id: 'main', type: 'breaker', subtype: 'lv_cb', label: 'MAIN', tccId: 'bussmann_lpsrksp_400', x: 212, y: 120, width: 56, height: 72, props: {}, connections: [link('bus')] },
+        { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 120, y: 240, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [link('br')] },
+        { id: 'br', type: 'breaker', subtype: 'lv_cb', label: 'BRANCH', tccId: 'abb_tmax_160', x: 212, y: 300, width: 56, height: 72, props: {}, connections: [link('load')] },
+        { id: 'load', type: 'static_load', subtype: 'static_load', label: 'LOAD', x: 200, y: 420, width: 80, height: 40, shortCircuit: { threePhaseKA: 3 }, props: {}, connections: [] }
+      ],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-sequence-tab').click();
+  await expect(page.locator('#right-rail-sequence')).toContainText('Select a bus');
+  await page.locator('g.component[data-id="load"]').click({ force: true });
+  await expect(page.locator('#sequence-summary')).toContainText('3.00 kA');
+  const rows = page.locator('#right-rail-sequence .sequence-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('BRANCH');
+  await expect(rows.nth(1)).toContainText('MAIN');
+  await expect(page.locator('#sequence-summary')).toContainText('cleared by BRANCH');
+  await expect(page.locator('#sequence-verdict')).toContainText('selectively');
+});

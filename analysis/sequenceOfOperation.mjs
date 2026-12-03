@@ -1,0 +1,169 @@
+// @ts-check
+// Sequence of operation for a fault on the one-line: which protective devices lie between
+// the fault and its source, how long each takes to operate at the fault current, which one
+// clears first, and whether the devices upstream of it stay selective (wait long enough).
+//
+// This is a screening view built from the catalog time-current curves. It does not model
+// relay settings, zone-selective interlocking, transformer inrush or arc-flash incident
+// energy, and the curve points are the catalog's, so a device without a curve is reported
+// rather than assumed.
+
+import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
+
+/**
+ * @typedef {{ id: string, connections?: { target: string }[], props?: Record<string, any>, [key: string]: any }} SequenceComponent
+ * @typedef {{ id?: string, name?: string, curve?: { current: number, time: number }[], [key: string]: any }} SequenceDevice
+ * @typedef {'operates' | 'below-pickup' | 'no-curve' | 'no-device'} DeviceStatus
+ * @typedef {{
+ *   order: number, componentId: string, tag: string, deviceName: string, distance: number,
+ *   timeSec: number | null, status: DeviceStatus, selective: boolean | null, note: string
+ * }} SequenceRow
+ */
+
+/** The coordination time interval a device must wait beyond the one below it, in seconds. */
+export const DEFAULT_COORDINATION_MARGIN_S = 0.1;
+
+/** @param {SequenceComponent} comp */
+function tagOf(comp) {
+  return String(comp.tag || comp.ref || comp.label || comp.id);
+}
+
+/**
+ * The shortest chain of components from a fault back to a source, nearest the fault first,
+ * not passing through open devices.
+ *
+ * @param {readonly SequenceComponent[]} components
+ * @param {string} faultId
+ * @param {{ isSource: (comp: SequenceComponent) => boolean, isOpen?: (comp: SequenceComponent) => boolean }} deps
+ * @returns {{ path: SequenceComponent[], sourceId: string | null }}
+ */
+export function upstreamPath(components, faultId, { isSource, isOpen = defaultIsOpen }) {
+  const byId = new Map(components.map(comp => [comp.id, comp]));
+  /** @type {Map<string, string[]>} */
+  const feeders = new Map();
+  for (const comp of components) {
+    for (const connection of comp.connections || []) {
+      if (!byId.has(connection.target)) continue;
+      if (!feeders.has(connection.target)) feeders.set(connection.target, []);
+      /** @type {string[]} */ (feeders.get(connection.target)).push(comp.id);
+    }
+  }
+  /** @type {Map<string, string | null>} */
+  const previous = new Map([[faultId, null]]);
+  const queue = [faultId];
+  let sourceId = null;
+  while (queue.length && sourceId === null) {
+    const id = /** @type {string} */ (queue.shift());
+    for (const feederId of feeders.get(id) || []) {
+      if (previous.has(feederId)) continue;
+      const feeder = /** @type {SequenceComponent} */ (byId.get(feederId));
+      if (isOpen(feeder)) continue;
+      previous.set(feederId, id);
+      if (isSource(feeder)) {
+        sourceId = feederId;
+        break;
+      }
+      queue.push(feederId);
+    }
+  }
+  if (sourceId === null) return { path: [], sourceId: null };
+  /** @type {SequenceComponent[]} */
+  const path = [];
+  /** @type {string | null | undefined} */
+  let cursor = sourceId;
+  // Each predecessor link points one step toward the fault, so following them from the source
+  // reaches the fault; reversed, the chain starts at the fault and runs out toward the source.
+  const chain = [];
+  while (cursor !== null && cursor !== undefined) {
+    chain.push(cursor);
+    cursor = previous.get(cursor);
+  }
+  chain.reverse();
+  for (const id of chain) if (id !== faultId) path.push(/** @type {SequenceComponent} */ (byId.get(id)));
+  return { path, sourceId };
+}
+
+/** @param {SequenceComponent} comp */
+function defaultIsOpen(comp) {
+  const state = String(comp.props?.state ?? comp.state ?? '').toLowerCase();
+  return state === 'open' || comp.props?.normally_open === true || comp.normally_open === true;
+}
+
+/**
+ * @param {{
+ *   components: readonly SequenceComponent[],
+ *   faultId: string,
+ *   faultCurrentA: number,
+ *   isSource: (comp: SequenceComponent) => boolean,
+ *   isProtective: (comp: SequenceComponent) => boolean,
+ *   resolveDevice: (comp: SequenceComponent) => SequenceDevice | null | undefined,
+ *   isOpen?: (comp: SequenceComponent) => boolean,
+ *   marginS?: number
+ * }} input
+ */
+export function buildSequenceOfOperation({ components, faultId, faultCurrentA, isSource, isProtective, resolveDevice, isOpen = defaultIsOpen, marginS = DEFAULT_COORDINATION_MARGIN_S }) {
+  const empty = { faultId, faultCurrentA, sourceId: null, rows: /** @type {SequenceRow[]} */ ([]), clearingTimeSec: null, firstToOperate: null, selective: null, issues: /** @type {string[]} */ ([]) };
+  if (!(faultCurrentA > 0)) return { ...empty, issues: ['No fault current for this location. Run short circuit first.'] };
+  const { path, sourceId } = upstreamPath(components, faultId, { isSource, isOpen });
+  if (sourceId === null) return { ...empty, issues: ['No closed path from a source to this location.'] };
+
+  /** @type {SequenceRow[]} */
+  const rows = [];
+  path.forEach((comp, index) => {
+    if (!isProtective(comp)) return;
+    const device = resolveDevice(comp);
+    const distance = index + 1;
+    const base = { componentId: comp.id, tag: tagOf(comp), deviceName: String(device?.name || ''), distance };
+    if (!device) {
+      rows.push({ ...base, order: 0, timeSec: null, status: 'no-device', selective: null, note: 'No catalog device is linked, so no curve is available.' });
+      return;
+    }
+    if (!Array.isArray(device.curve) || device.curve.length < 2) {
+      rows.push({ ...base, order: 0, timeSec: null, status: 'no-curve', selective: null, note: 'The linked device has no time-current curve.' });
+      return;
+    }
+    // Below the curve the device does not operate; above it the last point is the instantaneous region.
+    let result = evaluateTimeCurrentCurve(device.curve, faultCurrentA, { boundary: 'upper', outOfRange: 'reject' });
+    if (result.status === 'above-domain') result = evaluateTimeCurrentCurve(device.curve, faultCurrentA, { boundary: 'upper', outOfRange: 'clamp' });
+    if (result.status === 'below-domain' || result.time === null) {
+      rows.push({ ...base, order: 0, timeSec: null, status: 'below-pickup', selective: null, note: 'The fault current is below this device\'s curve, so it does not operate.' });
+      return;
+    }
+    const note = result.status === 'clamped-above-domain' ? 'Above the end of the curve; the last point (instantaneous) is used.' : '';
+    rows.push({ ...base, order: 0, timeSec: result.time, status: 'operates', selective: null, note });
+  });
+
+  const issues = [];
+  const operating = rows.filter(row => row.status === 'operates');
+  const sorted = [...operating].sort((a, b) => /** @type {number} */ (a.timeSec) - /** @type {number} */ (b.timeSec) || a.distance - b.distance);
+  sorted.forEach((row, index) => { row.order = index + 1; });
+  const first = sorted[0] || null;
+
+  // Selectivity: each device must wait at least the margin longer than the nearest operating device below it.
+  let selective = operating.length ? true : null;
+  rows.forEach(row => {
+    if (row.status !== 'operates') return;
+    const below = operating.filter(other => other.distance < row.distance).sort((a, b) => b.distance - a.distance)[0];
+    if (!below) {
+      row.selective = true;
+      return;
+    }
+    const wait = /** @type {number} */ (row.timeSec) - /** @type {number} */ (below.timeSec);
+    row.selective = wait >= marginS;
+    if (!row.selective) {
+      selective = false;
+      issues.push(`${row.tag} operates ${wait <= 0 ? 'no later than' : `only ${wait.toFixed(2)} s after`} ${below.tag} at ${faultCurrentA.toFixed(0)} A; it needs at least ${marginS} s more to stay selective.`);
+    }
+  });
+  const nearest = rows[0];
+  if (nearest && nearest.status !== 'operates' && operating.length) {
+    issues.push(`${nearest.tag}, the device nearest the fault, does not operate here; ${first?.tag} clears it instead.`);
+    selective = false;
+  }
+  if (!operating.length && rows.length) issues.push('No device on this path operates at the fault current.');
+  const unknown = rows.filter(row => row.status === 'no-device' || row.status === 'no-curve');
+  if (unknown.length) issues.push(`${unknown.length} device${unknown.length === 1 ? '' : 's'} on the path ${unknown.length === 1 ? 'has' : 'have'} no curve (${unknown.map(row => row.tag).join(', ')}), so selectivity is only checked among the rest.`);
+  if (!rows.length) issues.push('There is no protective device between this location and its source.');
+
+  return { faultId, faultCurrentA, sourceId, rows, clearingTimeSec: first ? first.timeSec : null, firstToOperate: first ? first.tag : null, selective, issues };
+}

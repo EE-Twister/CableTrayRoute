@@ -21,6 +21,8 @@ import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './an
 import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
+import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
+import { renderSequenceOfOperation as drawSequenceOfOperation } from './src/one-line/sequenceOfOperationView.mjs';
 import { buildStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
@@ -761,6 +763,7 @@ const attributeIgnoreKeys = new Set([
 ]);
 
 let cachedStudyResults = getStudies();
+let sequenceRenderToken = 0;
 
 const studyAttributeResolvers = {
   arcFlash: comp => {
@@ -3763,6 +3766,7 @@ function setRightRailTab(tab) {
   document.querySelectorAll('[data-right-rail-panel]').forEach(panel => {
     panel.classList.toggle('hidden', panel.dataset.rightRailPanel !== rightRailActiveTab);
   });
+  if (rightRailActiveTab === 'sequence') renderRightRailSequence();
 }
 
 function getConnectionCount() {
@@ -3926,6 +3930,24 @@ function renderRightRailValidation() {
   });
 }
 
+
+async function renderRightRailSequence() {
+  const token = ++sequenceRenderToken;
+  const root = document.getElementById('right-rail-sequence');
+  const target = selected;
+  const faultA = Number((cachedStudyResults?.shortCircuit?.[target?.id] || target?.shortCircuit)?.threePhaseKA) * 1000;
+  if (!target || !(faultA > 0)) {
+    drawSequenceOfOperation(root, { message: target ? 'Run short circuit to get a fault current for this location.' : '' }, { onShow: focusComponent });
+    return;
+  }
+  const devices = new Map((await loadReferencedProtectiveDevices(components)).map(device => [device.id, device]));
+  if (token !== sequenceRenderToken) return;
+  const result = buildSequenceOfOperation({
+    components, faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
+    resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null
+  });
+  drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });
+}
 
 function renderRightRailAlerts() {
   const results = cachedStudyResults || {};

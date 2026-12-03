@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { buildSequenceOfOperation, upstreamPath } from '../analysis/sequenceOfOperation.mjs';
+import { formatOperatingTime } from '../src/one-line/sequenceOfOperationView.mjs';
+import { normalizeRightRailTab } from '../src/one-line/rightRailPropertiesModel.mjs';
+
+const comp = (id, type, targets = [], extra = {}) => ({ id, type, tag: id, connections: targets.map(target => ({ target })), ...extra });
+const isSource = c => c.type === 'utility_source';
+const isProtective = c => c.type === 'breaker' || c.type === 'fuse';
+
+// SRC -> MAIN -> BUS -> FEED -> PANEL -> BR -> LOAD
+const plant = () => [
+  comp('SRC', 'utility_source', ['MAIN']),
+  comp('MAIN', 'breaker', ['BUS']),
+  comp('BUS', 'bus', ['FEED']),
+  comp('FEED', 'breaker', ['PANEL']),
+  comp('PANEL', 'bus', ['BR']),
+  comp('BR', 'breaker', ['LOAD']),
+  comp('LOAD', 'load')
+];
+const device = (name, points) => ({ name, curve: points.map(([current, time]) => ({ current, time })) });
+// time falls as current rises; larger devices wait longer
+const small = device('Branch 50A', [[60, 100], [500, 0.05], [1000, 0.02]]);
+const medium = device('Feeder 200A', [[220, 100], [2000, 0.4], [8000, 0.15]]);
+const large = device('Main 800A', [[900, 100], [4000, 0.6], [20000, 0.3]]);
+const devices = { BR: small, FEED: medium, MAIN: large };
+const resolveDevice = c => devices[c.id] || null;
+const run = (extra = {}) => buildSequenceOfOperation({ components: plant(), faultId: 'LOAD', faultCurrentA: 6000, isSource, isProtective, resolveDevice, ...extra });
+
+describe('Sequence of operation', () => {
+  it('finds the chain from the fault out to the source, nearest first', () => {
+    const { path, sourceId } = upstreamPath(plant(), 'LOAD', { isSource });
+    assert.equal(sourceId, 'SRC');
+    assert.deepEqual(path.map(c => c.id), ['BR', 'PANEL', 'FEED', 'BUS', 'MAIN', 'SRC']);
+  });
+
+  it('orders the devices by operating time, nearest to the fault first when selective', () => {
+    const result = run();
+    assert.equal(result.firstToOperate, 'BR');
+    assert.deepEqual(result.rows.map(row => [row.tag, row.order]), [['BR', 1], ['FEED', 2], ['MAIN', 3]]);
+    assert.equal(result.selective, true);
+    assert.equal(result.clearingTimeSec, result.rows[0].timeSec);
+    assert.deepEqual(result.issues, []);
+  });
+
+  it('flags an upstream device that does not wait long enough', () => {
+    const tight = { ...devices, FEED: device('Feeder fast', [[220, 100], [2000, 0.06], [8000, 0.04]]) };
+    const result = run({ resolveDevice: c => tight[c.id] || null });
+    assert.equal(result.selective, false);
+    assert.ok(result.issues.some(text => text.includes('FEED') && text.includes('selective')), result.issues.join(' | '));
+    assert.equal(result.rows.find(row => row.tag === 'FEED').selective, false);
+  });
+
+  it('reports a device below its curve as not operating and an upstream device as clearing', () => {
+    const result = run({ faultCurrentA: 150 });
+    assert.equal(result.rows.find(row => row.tag === 'BR').status, 'operates');
+    assert.equal(result.rows.find(row => row.tag === 'FEED').status, 'below-pickup');
+    assert.equal(result.firstToOperate, 'BR');
+    const low = run({ faultCurrentA: 50 });
+    assert.equal(low.firstToOperate, null);
+    assert.ok(low.issues.some(text => text.includes('No device on this path operates')));
+  });
+
+  it('reports devices without a curve instead of assuming one', () => {
+    const result = run({ resolveDevice: c => (c.id === 'MAIN' ? null : devices[c.id] || null) });
+    assert.equal(result.rows.find(row => row.tag === 'MAIN').status, 'no-device');
+    assert.ok(result.issues.some(text => text.includes('MAIN') && text.includes('no curve')));
+    assert.equal(result.firstToOperate, 'BR');
+  });
+
+  it('does not pass through an open tie and says when no source is reachable', () => {
+    const items = plant();
+    items.find(c => c.id === 'MAIN').props = { state: 'open' };
+    const result = buildSequenceOfOperation({ components: items, faultId: 'LOAD', faultCurrentA: 6000, isSource, isProtective, resolveDevice });
+    assert.equal(result.sourceId, null);
+    assert.ok(result.issues[0].includes('No closed path'));
+  });
+
+  it('asks for a fault current when there is none', () => {
+    const result = run({ faultCurrentA: 0 });
+    assert.ok(result.issues[0].includes('short circuit'));
+    assert.deepEqual(result.rows, []);
+  });
+
+  it('formats operating times and knows the Sequence tab', () => {
+    assert.equal(formatOperatingTime(0.0052), '5.2 ms');
+    assert.equal(formatOperatingTime(0.25), '0.250 s');
+    assert.equal(formatOperatingTime(42.37), '42.4 s');
+    assert.equal(formatOperatingTime(null), '-');
+    assert.equal(normalizeRightRailTab('sequence'), 'sequence');
+  });
+});
