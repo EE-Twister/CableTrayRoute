@@ -1,0 +1,35 @@
+# One-Line: Where It Stands Against Commercial Tools
+
+This is a working assessment of the One-Line against what engineers expect from commercial power-system tools such as ETAP and SKM PowerTools. It is not a claim of parity: the first section lists what is in place, the second lists the gaps, and the last says what is and is not demonstrated. Each "present" row names the module that implements it so it can be checked.
+
+## Present
+
+| Area | What the application does | Where |
+| --- | --- | --- |
+| Diagram editing | Symbol palette with favourites and recents, click-to-connect, bus ports, rotate/flip, align/distribute, snap guides, layers, groups, locking, multiple sheets with off-page links, minimap, title block | `oneline.js`, `src/one-line/` |
+| Auto drawing | Auto-Build from equipment and load lists; Auto Arrange (bus-centric, and a source-to-load tree when there are several buses); Auto Space | `src/one-line/autoBuildModel.mjs`, `autoLayoutModel.mjs`, `treeLayoutModel.mjs` |
+| Design from a list | Equipment list to a full design: panels, feeders with protective-device candidates, cables, raceways, one-line drawn as service main, service bus, panel buses, branch breakers, cables, loads | `analysis/designSynthesis*.mjs`, [example-design-package.md](example-design-package.md) |
+| Studies on the diagram | Short circuit (ANSI and IEC 60909), load flow (balanced, unbalanced, probabilistic, optimal), arc flash (IEEE 1584), TCC, motor starting, harmonics, voltage drop, DC short circuit, grounding, reliability, contingency, transient and voltage stability | `analysis/`, study pages |
+| Results on the diagram | Colour overlays for review, validation, load flow, fault duty, arc flash and operating state; engineering datablocks; study provenance and staleness; **Alerts tab** ranking over-duty equipment, voltage deviation and incident energy with click-to-zoom | `dataStateOverlayModel.mjs`, `studyAlertsModel.mjs` |
+| Protection | Protective-device catalog and selection, TCC with adjacent-device context opened from the diagram, protection zones, differential protection, equipment duty evaluation | `analysis/tcc/`, `src/protectiveDevices/`, `protectionZonePanel.mjs` |
+| Data and revisions | Spreadsheet-style one-line data manager, schedule reconcile, scenarios and operating states, history with checkpoints, scenario comparison | `oneLineDataManager.js`, `scenarioComparison.js` |
+| Output | PDF, DXF, DWG, **SVG and PNG**, arc-flash labels, project report | `exporters/`, `docs/one-line-image-export.md` |
+| Live data | Live telemetry overlay, alarms, operator lock | `liveTelemetry*.mjs` |
+
+## Gaps
+
+These are real and not yet addressed. They are listed roughly by how often a commercial one-line user would hit them.
+
+1. **Sequence of operation.** There is no view that answers "for a fault here, which devices operate, in what order, and how long does each take". The ingredients exist (fault current per bus, device curves, TCC), but nothing walks the upstream path and orders the operating times on the diagram. The Switching Procedures page covers manual switching steps, not protective operation.
+2. **Trip curves on generated breakers.** Breakers drawn by Design Synthesis carry a catalog candidate and rating but are not linked to curves, so arc-flash clearing time falls back to an assumed 0.2 s. The service main breakers have no catalog device at all.
+3. **Composite and nested networks.** A subsystem (a substation, a motor control centre) cannot be collapsed into a single symbol and opened into its own diagram; sheets are linked by off-page connectors only.
+4. **Importing other tools' drawings.** DXF, DWG and PDF export exist; there is no DXF or vendor-format import, so an existing ETAP or SKM drawing cannot be brought in.
+5. **Closed-tie and transfer studies for generated designs.** The multi-service example studies each service with its tie open; paralleled operation, a higher fault level and transfer are not studied.
+6. **Project size.** The browser keeps several copies of each scenario in local storage, so a project with a few hundred symbols leaves little headroom; the 50-load example sits about 0.4 MB under the limit after Auto Arrange.
+7. **Scale of the editor.** `oneline.js` is still about 8,800 lines even after many extractions, which slows further feature work.
+
+## What is and is not demonstrated
+
+- Demonstrated: the items under Present work in the application's own tests (`npm test`, the one-line Playwright specs) and, for the generated 50-load, two-utility example, in a rendered one-line, cable schedule and report.
+- Not demonstrated: any side-by-side result comparison with ETAP or SKM, or accuracy against their solvers. The engines have their own benchmark tests (`analysis/benchmarks.mjs`), but those are not a vendor comparison.
+- Conclusion: the One-Line covers a broad share of what the commercial tools do on the diagram itself and is ahead on automatic design from a list, but it should not be described as competitive until the gaps above, sequence of operation first, are closed.
