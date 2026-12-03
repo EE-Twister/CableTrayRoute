@@ -4280,7 +4280,7 @@ function resolveComponentCategory(comp) {
     const typeCategory = categoryForType(meta.type);
     if (typeCategory) return typeCategory;
   }
-  const storedCategory = normalizeCategoryValue(subtypeCategory[metaKey] || subtypeCategory[comp.subtype]);
+  const storedCategory = normalizeCategoryValue(subtypeCategory[metaKey] || (comp.subtype ? subtypeCategory[comp.subtype] : ''));
   if (storedCategory) return storedCategory;
   const compCategory = normalizeCategoryValue(comp.category);
   if (compCategory) return compCategory;
@@ -8350,7 +8350,7 @@ async function init() {
 function getCategory(c) {
   if (c?.type === 'panel') return 'panel';
   const metaKey = resolveComponentMetaKey(c);
-  return subtypeCategory[metaKey] || subtypeCategory[c.subtype] || c.type;
+  return subtypeCategory[metaKey] || (c.subtype ? subtypeCategory[c.subtype] : '') || c.type;
 }
 
 function buildCableSpecFromComponent(comp, allComps) {

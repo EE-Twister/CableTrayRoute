@@ -273,7 +273,7 @@ export async function initializeOneLineEvents(context, state) {
       if (resolvedMetaKey && resolvedMetaKey !== c.subtype && state.componentMeta[resolvedMetaKey]) {
         c.subtype = resolvedMetaKey;
       }
-      if (!state.componentMeta[c.subtype]) {
+      if (c.subtype && !state.componentMeta[c.subtype]) {
         const icon = state.typeIcons[c.type] || asset('icons/equipment.svg');
         const category = categoryForType(c.type);
         state.componentMeta[c.subtype] = {
@@ -284,7 +284,7 @@ export async function initializeOneLineEvents(context, state) {
           ports: normalizePortsForCategory(category, c.ports, c.type, c.subtype, c.width || compWidth, c.height || compHeight)
         };
       }
-      if (!state.propSchemas[c.subtype]) {
+      if (c.subtype && !state.propSchemas[c.subtype]) {
         const skip = new Set(['id', 'type', 'subtype', 'x', 'y', 'rotation', 'rotationManual', 'flipped', 'connections', 'label', 'ref', 'props']);
         const raw = {};
         Object.entries(c).forEach(([k, v]) => {
