@@ -1149,3 +1149,45 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   await items.first().locator('button').click();
   await expect(page.locator('#diagram .bus-handle').first()).toBeVisible();
 });
+
+test('Auto Arrange lays a multi-bus diagram out as a tree beneath its source', async ({ page }) => {
+  const bus = (id, x, y) => ({
+    id, type: 'bus', subtype: 'bus', label: id, x, y, width: 200, height: 20,
+    props: { rated_voltage_kv: 0.48 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+  });
+  const load = (id, x, y) => ({ id, type: 'static_load', subtype: 'static_load', label: id, x, y, width: 80, height: 40, props: {}, connections: [] });
+  const link = target => ({ target, sourcePort: 0, targetPort: 0 });
+  const src = { id: 'u1', type: 'utility_source', subtype: 'utility_source', label: 'U1', x: 900, y: 700, width: 80, height: 40, props: {}, connections: [link('main')] };
+  const main = bus('main', 60, 600); main.connections = [link('dp1'), link('dp2')];
+  const dp1 = bus('dp1', 700, 80); dp1.connections = [link('l1'), link('l2'), link('l3')];
+  const dp2 = bus('dp2', 60, 300); dp2.connections = [link('l4'), link('l5')];
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{ name: 'Arrange', components: [src, main, dp1, dp2, load('l1', 20, 20), load('l2', 600, 500), load('l3', 300, 700), load('l4', 800, 40), load('l5', 40, 400)], connections: [] }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => document.getElementById('auto-arrange-btn').click());
+  const boxes = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#diagram g.component[data-id]')].map(g => {
+    const r = g.getBoundingClientRect();
+    return [g.dataset.id, { cx: r.x + r.width / 2, top: r.y, bottom: r.y + r.height, left: r.x, right: r.x + r.width }];
+  })));
+  expect(boxes.u1.bottom).toBeLessThanOrEqual(boxes.main.top + 1);
+  expect(boxes.main.bottom).toBeLessThanOrEqual(boxes.dp1.top + 1);
+  expect(Math.abs(boxes.dp1.top - boxes.dp2.top)).toBeLessThan(2);
+  for (const id of ['l1', 'l2', 'l3', 'l4', 'l5']) expect(boxes[id].top).toBeGreaterThan(boxes.dp1.bottom);
+  expect(boxes.l1.cx).toBeLessThan(boxes.l2.cx);
+  expect(boxes.l2.cx).toBeLessThan(boxes.l3.cx);
+  // each panel bus spans its own loads, and the two panels do not share columns
+  expect(boxes.dp1.left).toBeLessThanOrEqual(boxes.l1.cx);
+  expect(boxes.dp1.right).toBeGreaterThanOrEqual(boxes.l3.cx);
+  expect(boxes.dp2.left).toBeLessThanOrEqual(boxes.l4.cx);
+  expect(boxes.dp2.right).toBeGreaterThanOrEqual(boxes.l5.cx);
+  expect(boxes.dp1.right).toBeLessThan(boxes.dp2.left);
+});
