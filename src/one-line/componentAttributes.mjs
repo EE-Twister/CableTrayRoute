@@ -51,6 +51,11 @@ export function formatEngineeringNumber(value, maxDigits = 3) {
   return number.toPrecision(maxDigits).replace(/\.?0+$/, '');
 }
 
+/** A rating only means something when it is positive; an unset rating defaults to 0 and should not print as "0 kA". */
+function positiveRating(value) {
+  return Number(value) > 0 ? value : undefined;
+}
+
 export function formatEngineeringVoltage(value, sourceKey = '') {
   const number = Number(value);
   if (!Number.isFinite(number)) return String(value ?? '').trim();
@@ -129,10 +134,10 @@ export function getEngineeringLabelLines(component, {
     add(formatEngineeringValueWithUnit(resolve(['battery_runtime_min', 'runtime_min']), 'min'));
   } else if (category === 'equipment' || ['panel', 'switchboard', 'switchgear', 'mcc'].includes(type)) {
     add(formatEngineeringValueWithUnit(resolve(['bus_rating_a', 'rating_a']), 'A'));
-    add(formatEngineeringValueWithUnit(resolve(['interrupting_ka', 'main_interrupting_ka', 'withstand_1s_ka']), 'kA'));
+    add(formatEngineeringValueWithUnit(positiveRating(resolve(['interrupting_ka', 'main_interrupting_ka', 'withstand_1s_ka'])), 'kA'));
   } else if (isProtectionComponent(component)) {
-    add(formatEngineeringValueWithUnit(resolve(['rating_a', 'frame_a', 'pickup_amps']), 'A'));
-    add(formatEngineeringValueWithUnit(resolve(['interrupt_rating_ka', 'interrupting_rating_ka', 'short_circuit_rating_ka']), 'kA'));
+    add(formatEngineeringValueWithUnit(positiveRating(resolve(['rating_a', 'frame_a', 'pickup_amps'])), 'A'));
+    add(formatEngineeringValueWithUnit(positiveRating(resolve(['interrupt_rating_ka', 'interrupting_rating_ka', 'short_circuit_rating_ka'])), 'kA'));
   }
   add(formatEngineeringValueWithUnit(resolve(['shortCircuit.threePhaseKA']), 'kA fault'));
   return lines.slice(0, maxLines);

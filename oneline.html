@@ -177,6 +177,8 @@
               <button id="export-btn" class="icon-button" title="Export" aria-label="Export" aria-haspopup="true" aria-expanded="false"><img src="./icons/toolbar/export.svg" alt="" loading="lazy" decoding="async"></button>
               <ul id="export-menu" class="export-menu" role="menu">
                 <li data-format="pdf" role="menuitem">Export PDF</li>
+                <li data-format="svg" role="menuitem">Export SVG image</li>
+                <li data-format="png" role="menuitem">Export PNG image</li>
                 <li data-format="dxf" role="menuitem">Export DXF</li>
                 <li data-format="dwg" role="menuitem">Export DWG</li>
               </ul>
@@ -485,11 +487,13 @@
               <button id="right-rail-properties-tab" class="right-rail-tab is-active" type="button" role="tab" aria-selected="true" data-right-rail-tab="properties">Properties</button>
               <button id="right-rail-validation-tab" class="right-rail-tab" type="button" role="tab" aria-selected="false" data-right-rail-tab="validation">Validation</button>
               <button id="right-rail-alerts-tab" class="right-rail-tab" type="button" role="tab" aria-selected="false" data-right-rail-tab="alerts">Alerts</button>
+              <button id="right-rail-sequence-tab" class="right-rail-tab" type="button" role="tab" aria-selected="false" data-right-rail-tab="sequence">Sequence</button>
               <button id="right-rail-history-tab" class="right-rail-tab" type="button" role="tab" aria-selected="false" data-right-rail-tab="history">History</button>
             </div>
             <section id="right-rail-properties" class="right-rail-panel" role="tabpanel" aria-labelledby="right-rail-properties-tab" data-right-rail-panel="properties"></section>
             <section id="right-rail-validation" class="right-rail-panel hidden" role="tabpanel" aria-labelledby="right-rail-validation-tab" data-right-rail-panel="validation"></section>
             <section id="right-rail-alerts" class="right-rail-panel hidden" role="tabpanel" aria-labelledby="right-rail-alerts-tab" data-right-rail-panel="alerts"></section>
+            <section id="right-rail-sequence" class="right-rail-panel hidden" role="tabpanel" aria-labelledby="right-rail-sequence-tab" data-right-rail-panel="sequence"></section>
             <section id="right-rail-history" class="right-rail-panel hidden" role="tabpanel" aria-labelledby="right-rail-history-tab" data-right-rail-panel="history">
               <div class="history-sidebar-header">
                 <h3>History</h3>

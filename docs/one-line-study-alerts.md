@@ -23,3 +23,7 @@ Annotations, dimensions, text boxes and sheet links never raise alerts. Componen
 Alerts update whenever the diagram or study results change.
 
 The model is `src/one-line/studyAlertsModel.mjs` and the tab is drawn by `src/one-line/studyAlertsView.mjs`.
+
+## Closed-tie duty
+
+The short-circuit study analyses the diagram as drawn, so a normally-open tie never contributes. For each normally-open breaker or switch between two studied buses, the Alerts tab adds the two buses' fault currents (the sources paralleled through a tie of negligible impedance, which is conservative) and raises a "Closed tie" warning on any of those buses, or the breakers and fuses connected to them, whose interrupting rating is below that total. This is a screening sum, not a re-solved network; closing the tie in the study itself is still future work.

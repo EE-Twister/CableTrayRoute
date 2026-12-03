@@ -10,14 +10,17 @@ import {
   faultDutyState,
   loadFlowState
 } from './dataStateOverlayModel.mjs';
+import { buildClosedTieDuty } from '../../analysis/closedTieDuty.mjs';
 
 /**
  * @typedef {'critical' | 'warning' | 'info'} AlertSeverity
- * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash', severity: AlertSeverity, message: string }} StudyAlert
+ * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash' | 'closedTie', severity: AlertSeverity, message: string }} StudyAlert
  */
 
 const SEVERITY_RANK = Object.freeze({ critical: 0, warning: 1, info: 2 });
 const NO_PROVENANCE = /** @type {<T>(state: T) => T} */ (state => state);
+/** Equipment that carries an interrupting rating, so a missing one is worth a reminder. Loads and cables do not. */
+const RATED_TYPES = new Set(['bus', 'breaker', 'fuse', 'recloser', 'switch', 'switchboard', 'switchgear', 'panel', 'mcc']);
 /** Components that are annotations or sheet furniture and never carry study results. */
 const SKIPPED_TYPES = new Set(['annotation', 'dimension', 'text_box', 'sheet_link']);
 
@@ -63,13 +66,22 @@ export function buildStudyAlerts(components, results) {
     const ratingKA = componentInterruptingRatingKA(comp);
     const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
     const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
-    push('faultDuty', duty, ratingMissing ? 'info' : undefined);
+    // A missing rating is only a reminder on equipment that should carry one.
+    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined);
 
     const magnitudes = finiteMagnitudes(comp.voltage_mag);
     if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));
 
     const af = results?.arcFlash?.[comp.id] || comp.arcFlash;
     if (af) push('arcFlash', arcFlashState(af, NO_PROVENANCE));
+  }
+  for (const duty of buildClosedTieDuty(components || [], results?.shortCircuit)) {
+    for (const item of duty.overDuty) {
+      alerts.push({
+        id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
+        message: `With ${duty.tieTag} closed the fault current is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`
+      });
+    }
   }
   return alerts.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.tag.localeCompare(b.tag) || a.kind.localeCompare(b.kind));
 }
@@ -98,5 +110,6 @@ export function alertSummaryLabel(counts) {
 export const ALERT_KIND_LABELS = Object.freeze({
   faultDuty: 'Fault duty',
   loadFlow: 'Voltage',
-  arcFlash: 'Arc flash'
+  arcFlash: 'Arc flash',
+  closedTie: 'Closed tie'
 });

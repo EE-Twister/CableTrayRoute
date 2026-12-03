@@ -1149,3 +1149,134 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   await items.first().locator('button').click();
   await expect(page.locator('#diagram .bus-handle').first()).toBeVisible();
 });
+
+test('Auto Arrange lays a multi-bus diagram out as a tree beneath its source', async ({ page }) => {
+  const bus = (id, x, y) => ({
+    id, type: 'bus', subtype: 'bus', label: id, x, y, width: 200, height: 20,
+    props: { rated_voltage_kv: 0.48 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+  });
+  // No subtype, as a generated design draws them: they must not be mistaken for sources.
+  const load = (id, x, y) => ({ id, type: 'load', label: id, x, y, width: 80, height: 40, props: {}, connections: [] });
+  const link = target => ({ target, sourcePort: 0, targetPort: 0 });
+  const src = { id: 'u1', type: 'utility_source', label: 'U1', x: 900, y: 700, width: 80, height: 40, props: {}, connections: [link('main')] };
+  const main = bus('main', 60, 600); main.connections = [link('dp1'), link('dp2')];
+  const dp1 = bus('dp1', 700, 80); dp1.connections = [link('l1'), link('l2'), link('l3')];
+  const dp2 = bus('dp2', 60, 300); dp2.connections = [link('l4'), link('l5')];
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{ name: 'Arrange', components: [src, main, dp1, dp2, load('l1', 20, 20), load('l2', 600, 500), load('l3', 300, 700), load('l4', 800, 40), load('l5', 40, 400)], connections: [] }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => document.getElementById('auto-arrange-btn').click());
+  const boxes = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#diagram g.component[data-id]')].map(g => {
+    const r = g.getBoundingClientRect();
+    return [g.dataset.id, { cx: r.x + r.width / 2, top: r.y, bottom: r.y + r.height, left: r.x, right: r.x + r.width }];
+  })));
+  expect(boxes.u1.bottom).toBeLessThanOrEqual(boxes.main.top + 1);
+  expect(boxes.main.bottom).toBeLessThanOrEqual(boxes.dp1.top + 1);
+  expect(Math.abs(boxes.dp1.top - boxes.dp2.top)).toBeLessThan(2);
+  for (const id of ['l1', 'l2', 'l3', 'l4', 'l5']) expect(boxes[id].top).toBeGreaterThan(boxes.dp1.bottom);
+  expect(boxes.l1.cx).toBeLessThan(boxes.l2.cx);
+  expect(boxes.l2.cx).toBeLessThan(boxes.l3.cx);
+  // each panel bus spans its own loads, and the two panels do not share columns
+  expect(boxes.dp1.left).toBeLessThanOrEqual(boxes.l1.cx);
+  expect(boxes.dp1.right).toBeGreaterThanOrEqual(boxes.l3.cx);
+  expect(boxes.dp2.left).toBeLessThanOrEqual(boxes.l4.cx);
+  expect(boxes.dp2.right).toBeGreaterThanOrEqual(boxes.l5.cx);
+  expect(boxes.dp1.right).toBeLessThan(boxes.dp2.left);
+});
+
+test('exports the one-line as a standalone SVG and a PNG image', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Image Export',
+      components: [
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 60, width: 80, height: 40, props: {}, ports: [{ x: 40, y: 40 }], connections: [{ target: 'bus-a', sourcePort: 0, targetPort: 0 }] },
+        { id: 'bus-a', type: 'bus', subtype: 'bus', label: 'BUS-A', x: 120, y: 220, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [] }
+      ],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await expect(page.locator('#export-menu li[data-format="svg"]')).toHaveText('Export SVG image');
+
+  const svgDownload = page.waitForEvent('download');
+  await page.evaluate(() => document.querySelector('#export-menu li[data-format="svg"]').click());
+  const svgFile = await svgDownload;
+  expect(svgFile.suggestedFilename()).toBe('image-export.svg');
+  const svgText = (await import('node:fs')).readFileSync(await svgFile.path(), 'utf8');
+  expect(svgText.startsWith('<?xml')).toBe(true);
+  expect(svgText).toContain('xmlns="http://www.w3.org/2000/svg"');
+  expect(svgText).toMatch(/viewBox="[-\d. ]+"/);
+  expect(svgText).toContain('data-id="bus-a"');
+  expect(svgText).toContain('data-id="src"');
+  expect(svgText).not.toContain('grid-bg');
+  expect(svgText).toContain('stroke:');
+
+  const pngDownload = page.waitForEvent('download');
+  await page.evaluate(() => document.querySelector('#export-menu li[data-format="png"]').click());
+  const pngFile = await pngDownload;
+  expect(pngFile.suggestedFilename()).toBe('image-export.png');
+  const png = (await import('node:fs')).readFileSync(await pngFile.path());
+  expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(png.readUInt32BE(16)).toBeGreaterThan(200);
+  expect(png.readUInt32BE(20)).toBeGreaterThan(200);
+});
+
+test('the Sequence tab orders the protective devices between a fault and its source', async ({ page }) => {
+  const link = target => ({ target, sourcePort: 0, targetPort: 0 });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Sequence',
+      components: [
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 20, width: 80, height: 40, props: {}, connections: [link('main')] },
+        { id: 'main', type: 'breaker', subtype: 'lv_cb', label: 'MAIN', tccId: 'bussmann_lpsrksp_400', x: 212, y: 80, width: 56, height: 72, props: {}, connections: [link('bus')] },
+        { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 120, y: 170, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [link('br')] },
+        { id: 'br', type: 'breaker', subtype: 'lv_cb', label: 'BRANCH', tccId: 'abb_tmax_160', x: 212, y: 210, width: 56, height: 72, props: {}, connections: [link('load')] },
+        { id: 'load', type: 'static_load', subtype: 'static_load', label: 'LOAD', x: 200, y: 300, width: 80, height: 40, shortCircuit: { threePhaseKA: 3 }, props: {}, connections: [] }
+      ],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-sequence-tab').click();
+  await expect(page.locator('#right-rail-sequence')).toContainText('Select a bus');
+  // Dispatch the pointer events directly: Firefox reports the SVG node as outside the viewport for a real click.
+  await page.evaluate(() => {
+    const node = document.querySelector('g.component[data-id="load"]');
+    const rect = node.getBoundingClientRect();
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      node.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    }
+  });
+  await expect(page.locator('#sequence-summary')).toContainText('3.00 kA');
+  const rows = page.locator('#right-rail-sequence .sequence-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('BRANCH');
+  await expect(rows.nth(1)).toContainText('MAIN');
+  await expect(page.locator('#sequence-summary')).toContainText('cleared by BRANCH');
+  await expect(page.locator('#sequence-verdict')).toContainText('selectively');
+});

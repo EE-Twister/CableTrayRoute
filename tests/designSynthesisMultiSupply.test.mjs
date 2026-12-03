@@ -31,7 +31,7 @@ describe('Multi-supply design', () => {
     assert.deepEqual(design.tieIds, ['TIE-AB']);
     assert.equal(design.canonical.loads.length, 10);
     const sheet = design.oneLine.sheets[0];
-    assert.equal(sheet.connections.length, design.canonical.cables.length * 3 + design.canonical.panels.length + 2, "three links per feeder, a main per panel, and the tie connections");
+    assert.equal(sheet.connections.length, design.canonical.cables.length * 3 + design.canonical.panels.length + 2 + 2 * design.proposals.length, 'three links per feeder, a main per panel, the tie connections, and a main and a bus link per service');
     const tie = sheet.components.find(component => component.id === 'TIE-AB');
     assert.equal(tie.props.normally_open, true);
     for (const collection of ['equipment', 'panels', 'loads', 'cables', 'trays', 'conduits']) {

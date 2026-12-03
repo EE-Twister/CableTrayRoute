@@ -20,6 +20,9 @@ import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
 import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
+import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
+import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
+import { renderSequenceOfOperation as drawSequenceOfOperation } from './src/one-line/sequenceOfOperationView.mjs';
 import { buildStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
@@ -53,6 +56,7 @@ import { sizeConductor } from './sizing.js';
 import { runValidation } from './validation/rules.js';
 import { runDiagramValidationPasses } from './src/one-line/validation.js';
 import { exportPDF } from './exporters/pdf.js';
+import { exportImage } from './exporters/image.js';
 import { exportDXF, exportDWG } from './exporters/dxf.js';
 import { ensureFieldAssistiveText, openModal, showAlertModal } from './src/components/modal.js';
 import { applyLiveReadings, createLivePollingController, evaluateLiveAlarms, exportLiveTrendCsv, formatLiveReading, formatLiveAlarmRule, getLiveTrendMetrics, getLiveTrendSeries, isLiveReadingStale, normalizeLiveTagConfig, summarizeLiveTrend } from './analysis/liveTagAdapter.mjs';
@@ -759,6 +763,7 @@ const attributeIgnoreKeys = new Set([
 ]);
 
 let cachedStudyResults = getStudies();
+let sequenceRenderToken = 0;
 
 const studyAttributeResolvers = {
   arcFlash: comp => {
@@ -3761,6 +3766,7 @@ function setRightRailTab(tab) {
   document.querySelectorAll('[data-right-rail-panel]').forEach(panel => {
     panel.classList.toggle('hidden', panel.dataset.rightRailPanel !== rightRailActiveTab);
   });
+  if (rightRailActiveTab === 'sequence') renderRightRailSequence();
 }
 
 function getConnectionCount() {
@@ -3924,6 +3930,24 @@ function renderRightRailValidation() {
   });
 }
 
+
+async function renderRightRailSequence() {
+  const token = ++sequenceRenderToken;
+  const root = document.getElementById('right-rail-sequence');
+  const target = selected;
+  const faultA = Number((cachedStudyResults?.shortCircuit?.[target?.id] || target?.shortCircuit)?.threePhaseKA) * 1000;
+  if (!target || !(faultA > 0)) {
+    drawSequenceOfOperation(root, { message: target ? 'Run short circuit to get a fault current for this location.' : '' }, { onShow: focusComponent });
+    return;
+  }
+  const devices = new Map((await loadReferencedProtectiveDevices(components)).map(device => [device.id, device]));
+  if (token !== sequenceRenderToken) return;
+  const result = buildSequenceOfOperation({
+    components, faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
+    resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null
+  });
+  drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });
+}
 
 function renderRightRailAlerts() {
   const results = cachedStudyResults || {};
@@ -4279,7 +4303,7 @@ function resolveComponentCategory(comp) {
     const typeCategory = categoryForType(meta.type);
     if (typeCategory) return typeCategory;
   }
-  const storedCategory = normalizeCategoryValue(subtypeCategory[metaKey] || subtypeCategory[comp.subtype]);
+  const storedCategory = normalizeCategoryValue(subtypeCategory[metaKey] || (comp.subtype ? subtypeCategory[comp.subtype] : ''));
   if (storedCategory) return storedCategory;
   const compCategory = normalizeCategoryValue(comp.category);
   if (compCategory) return compCategory;
@@ -5778,7 +5802,7 @@ function placeArrangedComponent(comp, left, top) {
 }
 
 function applyBusCentricAutoLayout(targets) {
-  return applyBusCentricLayout(targets, {
+  const layoutDeps = {
     isBusComponent,
     isSourceComponent,
     sortKey: autoLayoutSortKey,
@@ -5791,7 +5815,10 @@ function applyBusCentricAutoLayout(targets) {
       updateBusPorts(bus);
     },
     place: placeArrangedComponent
-  });
+  };
+  // Several buses read as a service-to-panel tree; a single bus keeps the bus-centric layout.
+  if (shouldUseTreeLayout(targets, isBusComponent)) return { tree: applyTreeLayout(targets, layoutDeps) };
+  return { tree: false, applied: applyBusCentricLayout(targets, layoutDeps) };
 }
 
 function ductbankSampleIdentity(comp) {
@@ -5880,7 +5907,7 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
       placeArrangedComponent(comp, slot.x, slot.y);
     });
   });
-  applyBusCentricAutoLayout(targets);
+  const { tree } = applyBusCentricAutoLayout(targets);
   targets.forEach(comp => {
     (comp.connections || []).forEach(conn => {
       const target = targets.find(item => item.id === conn.target) || components.find(item => item.id === conn.target);
@@ -5890,6 +5917,8 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
       conn.targetPort = targetPort;
       delete conn.dir;
       delete conn.mid;
+      // A tree hangs each component beneath its feeder, so draw straight down first.
+      if (tree && Number(target.y) > Number(comp.y)) conn.dir = 'v';
     });
   });
   pushHistory();
@@ -8215,6 +8244,7 @@ async function init() {
     exportDiagram,
     exportOneLineDiagnostics,
     exportPDF,
+    exportImage,
     finalizeMarqueeSelection,
     findComponentByTag,
     finishConnectionToCandidate,
@@ -8344,7 +8374,7 @@ async function init() {
 function getCategory(c) {
   if (c?.type === 'panel') return 'panel';
   const metaKey = resolveComponentMetaKey(c);
-  return subtypeCategory[metaKey] || subtypeCategory[c.subtype] || c.type;
+  return subtypeCategory[metaKey] || (c.subtype ? subtypeCategory[c.subtype] : '') || c.type;
 }
 
 function buildCableSpecFromComponent(comp, allComps) {
