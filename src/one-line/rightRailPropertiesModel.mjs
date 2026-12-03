@@ -10,7 +10,7 @@
  * @typedef {{ label: string, href: string }} HandoffLink
  */
 
-export const RIGHT_RAIL_TABS = Object.freeze(['properties', 'validation', 'history']);
+export const RIGHT_RAIL_TABS = Object.freeze(['properties', 'validation', 'alerts', 'history']);
 
 /**
  * The right-rail tab to show: the requested one when it exists, otherwise

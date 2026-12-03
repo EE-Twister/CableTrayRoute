@@ -20,6 +20,8 @@ import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
 import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
+import { buildStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
+import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
@@ -3923,9 +3925,20 @@ function renderRightRailValidation() {
 }
 
 
+function renderRightRailAlerts() {
+  const results = cachedStudyResults || {};
+  const hasResults = Boolean(Object.keys(results.shortCircuit || {}).length || Object.keys(results.arcFlash || {}).length
+    || components.some(comp => comp?.voltage_mag !== undefined || comp?.shortCircuit || comp?.arcFlash));
+  const alerts = buildStudyAlerts(components, results);
+  drawStudyAlerts(document.getElementById('right-rail-alerts'), alerts, { hasResults, onShow: focusComponent });
+  const tab = document.getElementById('right-rail-alerts-tab');
+  if (tab) tab.textContent = alerts.length ? `Alerts (${alerts.length})` : 'Alerts';
+}
+
 function renderRightRail() {
   renderRightRailProperties();
   renderRightRailValidation();
+  renderRightRailAlerts();
   setRightRailTab(rightRailActiveTab);
 }
 
