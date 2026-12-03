@@ -4398,3 +4398,9 @@ body.dark-mode .protective-review-badge.is-ready {
 .study-alert-warning button { border-left: 4px solid #ef8f00; }
 .study-alert-info button { border-left: 4px solid #607d8b; }
 .study-alert button { text-align: left; width: 100%; }
+
+.sequence-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.sequence-table th, .sequence-table td { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--border-color, #d0d7de); }
+.sequence-row-warn td { background: rgba(198, 40, 40, 0.1); }
+.sequence-selective { color: #2e7d32; }
+.sequence-not-selective { color: #c62828; }
