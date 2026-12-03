@@ -32,7 +32,7 @@ describe('Example plant: 50 loads, two utility services', () => {
   it('keeps the one-line, the cable schedule and the equipment list consistent', () => {
     const ids = new Set(sheet.components.map(component => component.id));
     assert.equal(ids.size, sheet.components.length, 'component ids are unique');
-    assert.equal(sheet.connections.length, canonical.cables.length * 3 + canonical.panels.length + 2, 'breaker, cable and load links per feeder, a main per panel, and the two tie connections');
+    assert.equal(sheet.connections.length, canonical.cables.length * 3 + canonical.panels.length + 2 + 2 * example.proposals.length, 'breaker, cable and load links per feeder, a main per panel, the two tie connections, and a main and a bus link per service');
     for (const connection of sheet.connections) {
       assert.ok(ids.has(connection.from), `dangling source ${connection.from}`);
       assert.ok(ids.has(connection.to), `dangling target ${connection.to}`);
@@ -54,7 +54,8 @@ describe('Example plant: 50 loads, two utility services', () => {
       assert.equal(breaker.type, 'breaker');
       assert.equal(segment.type, 'cable');
       assert.equal(segment.tag, cable.tag);
-      assert.ok(components.get(cable.from).connections.some(connection => connection.target === breaker.id), `${cable.tag} starts at a breaker`);
+      const start = /^SWGR-/.test(cable.from) ? `SWBD-${cable.from.split('-')[1]}` : cable.from;
+      assert.ok(components.get(start).connections.some(connection => connection.target === breaker.id), `${cable.tag} starts at a breaker`);
       assert.ok(breaker.connections.some(connection => connection.target === segment.id));
     }
     for (const panel of canonical.panels) {
@@ -64,6 +65,25 @@ describe('Example plant: 50 loads, two utility services', () => {
       assert.ok(main.connections.some(connection => connection.target === panel.id), `${panel.id} is fed through its main`);
       assert.equal(components.get(panel.id).connections.length, panel.loadIds.length, `${panel.id} has one branch breaker per load`);
     }
+  });
+
+  it('feeds each service through a main breaker onto a switchgear bus, and ties the two buses', () => {
+    const components = new Map(project.oneLine.sheets[0].components.map(component => [component.id, component]));
+    for (const key of ['A', 'B']) {
+      const source = components.get(`SWGR-${key}`);
+      const main = components.get(`MAIN-${key}`);
+      const bus = components.get(`SWBD-${key}`);
+      assert.equal(source.type, 'utility_source');
+      assert.equal(main.type, 'breaker');
+      assert.equal(bus.type, 'bus');
+      assert.deepEqual(source.connections.map(connection => connection.target), [main.id], 'the utility feeds only its main');
+      assert.deepEqual(main.connections.map(connection => connection.target), [bus.id], 'the main feeds the service bus');
+      const feeders = bus.connections.filter(connection => /^CB-F-/.test(connection.target));
+      assert.equal(feeders.length, canonical.panels.filter(panel => panel.id.startsWith(`DP-${key}`)).length, 'one feeder breaker per panel hangs from the bus');
+    }
+    const tie = components.get('TIE-AB');
+    assert.ok(components.get('SWBD-A').connections.some(connection => connection.target === tie.id));
+    assert.deepEqual(tie.connections.map(connection => connection.target), ['SWBD-B']);
   });
 
   it('never routes a cable across the two areas', () => {
@@ -88,6 +108,8 @@ describe('Example plant: 50 loads, two utility services', () => {
   it('computes fault current at every bus that falls with distance from the service', () => {
     const buses = ['SWGR-A', ...canonical.panels.filter(panel => panel.id.startsWith('DP-A')).map(panel => panel.id)];
     for (const id of buses.slice(1)) assert.ok(shortCircuit[id].threePhaseKA < shortCircuit['SWGR-A'].threePhaseKA, id);
+    assert.ok(shortCircuit['SWBD-A'].threePhaseKA <= shortCircuit['SWGR-A'].threePhaseKA, 'the service bus sees no more than the utility');
+    for (const id of buses.slice(1)) assert.ok(shortCircuit[id].threePhaseKA < shortCircuit['SWBD-A'].threePhaseKA, `${id} is below the service bus`);
     for (const load of canonical.loads) {
       assert.ok(shortCircuit[load.id].threePhaseKA < shortCircuit[load.panelRef].threePhaseKA, load.id);
     }

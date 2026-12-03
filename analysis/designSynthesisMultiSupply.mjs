@@ -12,21 +12,27 @@
 import { generateDesignProposal } from './designSynthesis.mjs';
 import { reconcileDesignProposal } from './designProposalReconcile.mjs';
 
-/** One-line layout, in diagram units. Each service is a tree, the services are stacked, and the ties join them on the left. */
+/**
+ * One-line layout, in diagram units. Each service is a tree (utility, service main breaker, switchgear
+ * bus, then a feeder breaker, cable and main breaker down to each panel bus), the services are stacked,
+ * and the ties join the service buses at their left ends.
+ */
 // Sizes are the application's own symbol sizes. Components are placed by centre column, and the
 // bus ports sit every 20 units, so a view with grid snapping off is needed to draw this exactly.
 export const MULTI_SUPPLY_LAYOUT = Object.freeze({
-  servicePitchY: 1050,
-  sourceX: 80,
+  servicePitchY: 1310,
   sourceY: 80,
-  feederBreakerY: 140,
-  feederCableY: 280,
-  mainBreakerY: 360,
-  busY: 520,
+  serviceMainY: 170,
+  serviceBusY: 300,
+  serviceBusLeftX: 100,
+  serviceFeedX: 300,
+  tieX: 120,
+  mainBreakerY: 620,
+  busY: 780,
   busHeight: 20,
-  branchBreakerY: 590,
-  branchCableY: 730,
-  loadRowY: 840,
+  branchBreakerY: 850,
+  branchCableY: 990,
+  loadRowY: 1100,
   firstLoadX: 300,
   loadPitchX: 200,
   panelGapX: 100,
@@ -86,12 +92,11 @@ function validateServices(services) {
  * left; each panel is a bus (on the 20-unit grid the application gives bus ports) with its
  * loads' branch columns beneath it. Components are positioned by their centre column.
  */
-function layoutService(proposal, supplyId, serviceIndex, layout) {
+function layoutService(proposal, supplyId, serviceIndex, layout, key) {
   const components = structuredClone(proposal.oneLine.sheets[0].components);
   const byId = new Map(components.map(component => [component.id, component]));
   const baseY = serviceIndex * layout.servicePitchY;
   const source = byId.get(supplyId);
-  source.x = layout.sourceX;
   source.y = baseY + layout.sourceY;
   let cursor = layout.firstLoadX;
   for (const panel of [...proposal.panels].sort((left, right) => String(left.id).localeCompare(String(right.id)))) {
@@ -118,7 +123,36 @@ function layoutService(proposal, supplyId, serviceIndex, layout) {
     component.feedColumnX = centres.length ? centres[Math.floor((centres.length - 1) / 2)] : cursor;
     cursor = last + layout.loadPitchX + layout.panelGapX;
   }
+  addServiceBus(components, byId, source, proposal, key, baseY, layout);
   return components;
+}
+
+/**
+ * The service switchgear: the utility feeds a main breaker, the main feeds a bus, and the feeder
+ * breakers to the panels hang from that bus. The bus runs from the tie column on the left to the
+ * last panel feed, and the utility and its main sit over its left end.
+ */
+function addServiceBus(components, byId, source, proposal, key, baseY, layout) {
+  const lastFeed = Math.max(layout.serviceFeedX, ...proposal.panels.map(panel => byId.get(panel.id).feedColumnX));
+  const left = layout.serviceBusLeftX;
+  const width = Math.ceil((lastFeed + 60 - left) / 20) * 20;
+  const busId = `SWBD-${key}`;
+  const mainId = `MAIN-${key}`;
+  const bus = {
+    id: busId, type: 'bus', subtype: 'bus', tag: busId, label: busId, x: left, y: baseY + layout.serviceBusY,
+    width, height: layout.busHeight, voltage: source.voltage, phases: source.phases,
+    props: { tag: busId, description: `Service switchgear bus, ${key}`, rated_voltage_kv: 0.48, phases: source.phases },
+    ports: [], feedColumnX: layout.serviceFeedX, connections: source.connections || []
+  };
+  for (let px = 0; px <= width; px += 20) bus.ports.push({ x: px, y: 0 }, { x: px, y: layout.busHeight });
+  const main = breakerOf(mainId, mainId, null, null, { main_for: busId }, layout.serviceFeedX - layout.breakerWidth / 2, baseY + layout.serviceMainY, source.voltage, source.phases, { width: layout.breakerWidth, height: layout.breakerHeight });
+  main.connections.push({ id: `${key}-MAIN-B`, target: busId, sourcePort: 1, targetPort: busPortIndex(bus, layout.serviceFeedX, false), ...VERTICAL });
+  const sourcePort = (bus.connections.find(connection => Number.isInteger(connection.sourcePort)) || {}).sourcePort ?? 0;
+  source.x = layout.serviceFeedX - (Number(source.width) || 80) / 2;
+  source.connections = [{ id: `${key}-SRC-A`, target: mainId, sourcePort, targetPort: 0, ...VERTICAL }];
+  components.push(main, bus);
+  byId.set(mainId, main);
+  byId.set(busId, bus);
 }
 
 function breakerOf(id, tag, device, ratingA, props, x, y, voltage, phases, size) {
@@ -261,23 +295,24 @@ export function generateMultiSupplyDesign({ areas, layout: layoutOverrides = {},
   const sources = [];
   proposals.forEach(({ area, proposal }, index) => {
     const supplyId = area.input.supply.id;
-    components.push(...layoutService(proposal, supplyId, index, layout));
+    components.push(...layoutService(proposal, supplyId, index, layout, area.key));
     sources.push(supplyId);
   });
   const byId = new Map(components.map(component => [component.id, component]));
   if (cableSymbols) insertProtectionAndCables(components, byId, layout);
   const tieIds = [];
   for (let index = 0; index + 1 < sources.length; index += 1) {
-    const upper = byId.get(sources[index]);
-    const lower = byId.get(sources[index + 1]);
+    const upper = byId.get(`SWBD-${areas[index].key}`);
+    const lower = byId.get(`SWBD-${areas[index + 1].key}`);
     const id = tieIdFor(areas[index].key, areas[index + 1].key);
     components.push({
       id, type: 'breaker', subtype: 'lv_cb', tag: id, label: `${id} (normally open)`,
-      x: upper.x, y: Math.round((upper.y + lower.y) / 2), voltage: upper.voltage, phases: upper.phases,
+      x: layout.tieX - layout.breakerWidth / 2, y: Math.round((upper.y + lower.y) / 2 - layout.breakerHeight / 2), width: layout.breakerWidth, height: layout.breakerHeight,
+      voltage: upper.voltage, phases: upper.phases,
       props: { state: 'open', normally_open: true, description: 'Main-tie-main tie breaker, normally open' },
-      connections: [{ id: `${id}-B`, target: lower.id, sourcePort: 1, targetPort: 0 }]
+      connections: [{ id: `${id}-B`, target: lower.id, sourcePort: 1, targetPort: busPortIndex(lower, layout.tieX, false), ...VERTICAL }]
     });
-    upper.connections.push({ id: `${id}-A`, target: id, sourcePort: 1, targetPort: 0 });
+    upper.connections.push({ id: `${id}-A`, target: id, sourcePort: busPortIndex(upper, layout.tieX, true), targetPort: 0, ...VERTICAL });
     tieIds.push(id);
   }
   areas.forEach((area, index) => {

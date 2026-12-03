@@ -71,4 +71,10 @@ describe('One-Line component attributes', () => {
     });
     assert.deepEqual(lines, ['480 V', '1200 A', '31.2 kA fault']);
   });
+
+  it('leaves an unset protective-device rating off the label instead of printing 0 kA', () => {
+    const options = { isProtectionComponent: candidate => candidate.type === 'breaker' };
+    assert.deepEqual(getEngineeringLabelLines({ type: 'breaker', voltage: 480, interrupt_rating_ka: 0, frame_a: 0 }, options), ['480 V']);
+    assert.deepEqual(getEngineeringLabelLines({ type: 'breaker', voltage: 480, props: { interrupt_rating_ka: 65, frame_a: 400 } }, options), ['480 V', '400 A', '65 kA']);
+  });
 });
