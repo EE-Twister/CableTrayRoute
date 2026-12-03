@@ -1280,3 +1280,25 @@ test('the Sequence tab orders the protective devices between a fault and its sou
   await expect(page.locator('#sequence-summary')).toContainText('cleared by BRANCH');
   await expect(page.locator('#sequence-verdict')).toContainText('selectively');
 });
+
+test('imports a DXF drawing as components with connections', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+  });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const pair = (code, value) => `${code}\n${value}`;
+  const insert = (name, x, y) => [pair(0, 'INSERT'), pair(8, '0'), pair(2, name), pair(10, x), pair(20, y)];
+  const text = (value, x, y) => [pair(0, 'TEXT'), pair(8, 'TEXT'), pair(1, value), pair(10, x), pair(20, y)];
+  const line = (x1, y1, x2, y2) => [pair(0, 'LINE'), pair(8, 'WIRE'), pair(10, x1), pair(20, y1), pair(11, x2), pair(21, y2)];
+  const dxf = ['0', 'SECTION', '2', 'ENTITIES', ...insert('UTILITY', 500, 900), ...text('UTIL-1', 520, 940), ...insert('CB_MAIN', 500, 600), ...text('MAIN', 530, 630), ...insert('MOTOR', 500, 200), ...text('P-101', 540, 230), ...line(500, 880, 500, 620), ...line(500, 580, 500, 220), '0', 'ENDSEC', '0', 'EOF'].join('\n');
+  await page.setInputFiles('#diagram-import-input', { name: 'plant.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxf) });
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.length)).toBe(3);
+  const imported = await page.evaluate(() => window.dataStore.getOneLine().sheets[0]);
+  expect(imported.name).toBe('plant');
+  expect(imported.components.map(comp => comp.label)).toEqual(['UTIL-1', 'MAIN', 'P-101']);
+  expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
+  await expect(page.locator('g.component[data-id]')).toHaveCount(3);
+});

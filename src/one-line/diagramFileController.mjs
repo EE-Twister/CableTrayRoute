@@ -1,4 +1,5 @@
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { applyDxfImport } from './dxfImportModel.mjs';
 export function buildDiagramExportData(sheets = [], reviewNotice = '') {
   return {
     ...(reviewNotice ? { reviewNotice } : {}),
@@ -171,7 +172,9 @@ export function createDiagramFileController({
     const file = event.target.files[0];
     if (!file) return;
     try {
-      await importDiagram(JSON.parse(await file.text()));
+      const text = await file.text();
+      if (/\.dxf$/i.test(file.name)) await applyDxfImport(text, file.name, { importDiagram, showToast, log: console.info });
+      else await importDiagram(JSON.parse(text));
     } catch (error) {
       console.error('Failed to import diagram', error);
     }
