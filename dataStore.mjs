@@ -1078,7 +1078,9 @@ export function buildProjectAnalysisModel(project = {}) {
  */
 const REVISION_KEY = 'oneLineRevisions';
 const MAX_REVISION_COUNT = 6;
-const MAX_REVISION_BYTES = 512 * 1024;
+// Each revision holds a whole diagram and every scenario is stored more than once, so a large
+// diagram's history would crowd out the project itself. Past this size no revisions are kept.
+const MAX_REVISION_BYTES = 256 * 1024;
 
 function pruneRevisions(revisions) {
   if (!Array.isArray(revisions)) return [];

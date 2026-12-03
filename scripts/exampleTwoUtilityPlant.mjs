@@ -163,11 +163,13 @@ const DEVICE_SUMMARY_FIELDS = [
 
 /**
  * A generated cable carries the full research record of its protective-device
- * candidate (about 7 KB each). The stored project keeps the identifying and
+ * candidate (about 7 KB each) and its generation evidence. The stored project keeps the identifying and
  * rating fields; the full records stay in the proposal files.
  */
 export function compactCable(cable) {
-  const { protectiveDeviceCandidates: _candidates, protectiveDevice, ...rest } = cable;
+  // Generation-time evidence (thermal re-check, installation coverage, catalog fingerprint) is read
+  // only by Design Synthesis; the schedules never use it, and it stays in the proposal files.
+  const { protectiveDeviceCandidates: _candidates, thermalAssessment: _thermal, installationCoverage: _coverage, cableCatalogFingerprint: _fingerprint, protectiveDevice, ...rest } = cable;
   if (!protectiveDevice) return rest;
   const summary = {};
   for (const field of DEVICE_SUMMARY_FIELDS) if (protectiveDevice[field] !== undefined) summary[field] = protectiveDevice[field];
@@ -216,9 +218,14 @@ export async function buildExampleProject(list = buildEquipmentListFile()) {
   // records stay in design-synthesis-proposals.json.
   const storedOneLine = structuredClone(example.oneLine);
   for (const component of storedOneLine.sheets[0].components) delete component.physical;
+  // Duty results matter on buses and sources, where the diagram shows them; breakers, cables and loads
+  // carry no fault or arc-flash rating of their own, and keeping a row for each of the 185 symbols
+  // would triple what the browser stores (four copies per scenario) and fill local storage.
+  const studiedIds = new Set(storedOneLine.sheets[0].components.filter(component => component.type === 'bus' || component.type === 'utility_source').map(component => component.id));
+  const onlyStudied = rows => Object.fromEntries(Object.entries(rows).filter(([id]) => studiedIds.has(id)));
   const storedStudies = {
-    shortCircuit: Object.fromEntries(Object.entries(shortCircuit).map(([id, row]) => [id, Object.fromEntries(Object.entries(row).filter(([key]) => !['provenance', 'impedanceProvenance', 'modelLimits'].includes(key)))])),
-    arcFlash: Object.fromEntries(Object.entries(arcFlash).map(([id, row]) => [id, Object.fromEntries(Object.entries(row).filter(([key]) => !['notes', 'requiredInputs'].includes(key)))]))
+    shortCircuit: Object.fromEntries(Object.entries(onlyStudied(shortCircuit)).map(([id, row]) => [id, Object.fromEntries(Object.entries(row).filter(([key]) => !['provenance', 'impedanceProvenance', 'modelLimits'].includes(key)))])),
+    arcFlash: Object.fromEntries(Object.entries(onlyStudied(arcFlash)).map(([id, row]) => [id, Object.fromEntries(Object.entries(row).filter(([key]) => !['notes', 'requiredInputs'].includes(key)))]))
   };
   const project = {
     schemaVersion: 1,
