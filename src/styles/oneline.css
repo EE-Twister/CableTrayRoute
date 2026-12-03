@@ -4393,3 +4393,8 @@ body.dark-mode .protective-review-badge.is-ready {
   }
 }
 
+
+.study-alert-critical button { border-left: 4px solid #c62828; }
+.study-alert-warning button { border-left: 4px solid #ef8f00; }
+.study-alert-info button { border-left: 4px solid #607d8b; }
+.study-alert button { text-align: left; width: 100%; }

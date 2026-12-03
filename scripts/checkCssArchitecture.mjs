@@ -16,7 +16,7 @@ export const CSS_LAYER_ORDER = Object.freeze([
 
 export const CSS_LINE_BUDGETS = Object.freeze({
   'style.css': 5260,
-  'src/styles/oneline.css': 4394,
+  'src/styles/oneline.css': 4400,
   'src/styles/panel-schedule.css': 3991,
   // Raised from 260 for the theme-following alias table that replaced 63
   // undefined custom properties (application review U1, 2026-11-23).

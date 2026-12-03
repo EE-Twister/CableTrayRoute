@@ -1,0 +1,102 @@
+// @ts-check
+// Study alerts for the One-Line right rail: every component whose short-circuit,
+// load-flow or arc-flash result needs attention, ranked so the worst show first.
+// This is the one-line counterpart of an Alert View: it reuses the overlay state
+// rules so the list always agrees with the colours on the diagram.
+
+import {
+  arcFlashState,
+  componentInterruptingRatingKA,
+  faultDutyState,
+  loadFlowState
+} from './dataStateOverlayModel.mjs';
+
+/**
+ * @typedef {'critical' | 'warning' | 'info'} AlertSeverity
+ * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash', severity: AlertSeverity, message: string }} StudyAlert
+ */
+
+const SEVERITY_RANK = Object.freeze({ critical: 0, warning: 1, info: 2 });
+const NO_PROVENANCE = /** @type {<T>(state: T) => T} */ (state => state);
+/** Components that are annotations or sheet furniture and never carry study results. */
+const SKIPPED_TYPES = new Set(['annotation', 'dimension', 'text_box', 'sheet_link']);
+
+/** @param {any} comp */
+function tagOf(comp) {
+  return String(comp?.tag || comp?.ref || comp?.label || comp?.id || '');
+}
+
+/** @param {unknown} value */
+function finiteMagnitudes(value) {
+  const list = Array.isArray(value) ? value : (value === undefined || value === null ? [] : [value]);
+  return list.map(Number).filter(Number.isFinite);
+}
+
+/**
+ * @param {string} key an overlay state key
+ * @returns {AlertSeverity | null}
+ */
+function severityForKey(key) {
+  if (key === 'fail' || key === 'very-high') return 'critical';
+  if (key === 'warn' || key === 'high' || key === 'warning') return 'warning';
+  return null;
+}
+
+/**
+ * @param {readonly any[]} components
+ * @param {{ shortCircuit?: Record<string, any>, arcFlash?: Record<string, any> } | null | undefined} results
+ * @returns {StudyAlert[]} worst first, then by tag
+ */
+export function buildStudyAlerts(components, results) {
+  /** @type {StudyAlert[]} */
+  const alerts = [];
+  for (const comp of components || []) {
+    if (!comp?.id || SKIPPED_TYPES.has(String(comp.type || '').toLowerCase())) continue;
+    const tag = tagOf(comp);
+    /** @type {(kind: StudyAlert['kind'], state: { key: string, label: string }, severityOverride?: AlertSeverity) => void} */
+    const push = (kind, state, severityOverride) => {
+      const severity = severityOverride || severityForKey(state.key);
+      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: state.label });
+    };
+
+    const sc = results?.shortCircuit?.[comp.id] || comp.shortCircuit;
+    const ratingKA = componentInterruptingRatingKA(comp);
+    const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
+    const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
+    push('faultDuty', duty, ratingMissing ? 'info' : undefined);
+
+    const magnitudes = finiteMagnitudes(comp.voltage_mag);
+    if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));
+
+    const af = results?.arcFlash?.[comp.id] || comp.arcFlash;
+    if (af) push('arcFlash', arcFlashState(af, NO_PROVENANCE));
+  }
+  return alerts.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.tag.localeCompare(b.tag) || a.kind.localeCompare(b.kind));
+}
+
+/**
+ * @param {readonly StudyAlert[]} alerts
+ * @returns {{ critical: number, warning: number, info: number }}
+ */
+export function countAlertsBySeverity(alerts) {
+  const counts = { critical: 0, warning: 0, info: 0 };
+  for (const alert of alerts) counts[alert.severity] += 1;
+  return counts;
+}
+
+/** @param {{ critical: number, warning: number, info: number }} counts */
+export function alertSummaryLabel(counts) {
+  const total = counts.critical + counts.warning + counts.info;
+  if (!total) return 'No study alerts';
+  const parts = [];
+  if (counts.critical) parts.push(`${counts.critical} critical`);
+  if (counts.warning) parts.push(`${counts.warning} warning${counts.warning === 1 ? '' : 's'}`);
+  if (counts.info) parts.push(`${counts.info} for review`);
+  return parts.join(', ');
+}
+
+export const ALERT_KIND_LABELS = Object.freeze({
+  faultDuty: 'Fault duty',
+  loadFlow: 'Voltage',
+  arcFlash: 'Arc flash'
+});

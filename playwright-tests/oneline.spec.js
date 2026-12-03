@@ -1100,3 +1100,52 @@ test('editing a source voltage updates inherited props and connections', async (
   expect(connection.props.voltage).toBe('4160');
   expect(connection.props.volts).toBe('4160');
 });
+
+test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms to the component', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Alerts',
+      components: [
+        {
+          id: 'bus-alert', type: 'bus', subtype: 'bus', label: 'BUS-ALERT', x: 220, y: 180,
+          width: 200, height: 20, voltage_mag: 0.94, interrupting_rating_ka: 25,
+          shortCircuit: { threePhaseKA: 31 },
+          arcFlash: { incidentEnergy: 12.4, minimumArcRatingCalCm2: 20, boundary: 1675, clearingTime: 0.185, workingDistance: 455 },
+          props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 25 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+        },
+        {
+          id: 'bus-ok', type: 'bus', subtype: 'bus', label: 'BUS-OK', x: 220, y: 320,
+          width: 200, height: 20, voltage_mag: 1.0, interrupting_rating_ka: 65,
+          shortCircuit: { threePhaseKA: 12 },
+          props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 65 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+        }
+      ],
+      connections: []
+    }]
+  };
+  const studies = {
+    shortCircuit: { 'bus-alert': { threePhaseKA: 31 }, 'bus-ok': { threePhaseKA: 12 } },
+    arcFlash: { 'bus-alert': { incidentEnergy: 12.4, minimumArcRatingCalCm2: 20, boundary: 1675, clearingTime: 0.185, workingDistance: 455 } }
+  };
+  await page.addInitScript(({ diagram, studies }) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:studyResults', JSON.stringify(studies));
+  }, { diagram, studies });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+
+  await expect(page.locator('#right-rail-alerts-tab')).toHaveText('Alerts (3)');
+  await page.locator('#right-rail-alerts-tab').click();
+  await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical, 2 warnings');
+  const items = page.locator('#right-rail-alerts .study-alert');
+  await expect(items).toHaveCount(3);
+  await expect(items.first()).toContainText('BUS-ALERT');
+  await expect(items.first()).toContainText('31.00 kA exceeds 25.00 kA');
+  await expect(page.locator('#right-rail-alerts')).not.toContainText('BUS-OK');
+  await items.first().locator('button').click();
+  await expect(page.locator('#diagram .bus-handle').first()).toBeVisible();
+});
