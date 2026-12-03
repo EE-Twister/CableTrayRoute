@@ -1245,11 +1245,11 @@ test('the Sequence tab orders the protective devices between a fault and its sou
     sheets: [{
       name: 'Sequence',
       components: [
-        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 40, width: 80, height: 40, props: {}, connections: [link('main')] },
-        { id: 'main', type: 'breaker', subtype: 'lv_cb', label: 'MAIN', tccId: 'bussmann_lpsrksp_400', x: 212, y: 120, width: 56, height: 72, props: {}, connections: [link('bus')] },
-        { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 120, y: 240, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [link('br')] },
-        { id: 'br', type: 'breaker', subtype: 'lv_cb', label: 'BRANCH', tccId: 'abb_tmax_160', x: 212, y: 300, width: 56, height: 72, props: {}, connections: [link('load')] },
-        { id: 'load', type: 'static_load', subtype: 'static_load', label: 'LOAD', x: 200, y: 420, width: 80, height: 40, shortCircuit: { threePhaseKA: 3 }, props: {}, connections: [] }
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 20, width: 80, height: 40, props: {}, connections: [link('main')] },
+        { id: 'main', type: 'breaker', subtype: 'lv_cb', label: 'MAIN', tccId: 'bussmann_lpsrksp_400', x: 212, y: 80, width: 56, height: 72, props: {}, connections: [link('bus')] },
+        { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 120, y: 170, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [link('br')] },
+        { id: 'br', type: 'breaker', subtype: 'lv_cb', label: 'BRANCH', tccId: 'abb_tmax_160', x: 212, y: 210, width: 56, height: 72, props: {}, connections: [link('load')] },
+        { id: 'load', type: 'static_load', subtype: 'static_load', label: 'LOAD', x: 200, y: 300, width: 80, height: 40, shortCircuit: { threePhaseKA: 3 }, props: {}, connections: [] }
       ],
       connections: []
     }]
@@ -1264,7 +1264,14 @@ test('the Sequence tab orders the protective devices between a fault and its sou
   await page.waitForSelector('[data-oneline-ready="1"]');
   await page.locator('#right-rail-sequence-tab').click();
   await expect(page.locator('#right-rail-sequence')).toContainText('Select a bus');
-  await page.locator('g.component[data-id="load"]').click({ force: true });
+  // Dispatch the pointer events directly: Firefox reports the SVG node as outside the viewport for a real click.
+  await page.evaluate(() => {
+    const node = document.querySelector('g.component[data-id="load"]');
+    const rect = node.getBoundingClientRect();
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      node.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    }
+  });
   await expect(page.locator('#sequence-summary')).toContainText('3.00 kA');
   const rows = page.locator('#right-rail-sequence .sequence-table tbody tr');
   await expect(rows).toHaveCount(2);
