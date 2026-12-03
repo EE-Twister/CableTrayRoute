@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { buildSequenceOfOperation, upstreamPath } from '../analysis/sequenceOfOperation.mjs';
+import { buildSequenceOfOperation, genericBreakerCurve, upstreamPath } from '../analysis/sequenceOfOperation.mjs';
 import { formatOperatingTime } from '../src/one-line/sequenceOfOperationView.mjs';
 import { normalizeRightRailTab } from '../src/one-line/rightRailPropertiesModel.mjs';
 
@@ -88,5 +88,21 @@ describe('Sequence of operation', () => {
     assert.equal(formatOperatingTime(42.37), '42.4 s');
     assert.equal(formatOperatingTime(null), '-');
     assert.equal(normalizeRightRailTab('sequence'), 'sequence');
+  });
+
+  it('uses a labelled generic curve for a rated breaker with no catalog curve', () => {
+    const ratings = { BR: 100, FEED: 400, MAIN: 1200 };
+    const result = run({ resolveDevice: () => null, resolveRating: c => ratings[c.id] });
+    assert.deepEqual(result.rows.map(row => [row.tag, row.status, row.generic]), [['BR', 'operates', true], ['FEED', 'operates', true], ['MAIN', 'operates', true]]);
+    assert.ok(result.issues.some(issue => /generic curve/.test(issue)));
+    assert.equal(result.firstToOperate, 'BR');
+    assert.deepEqual(genericBreakerCurve(100)[0], { current: 135, time: 3600 });
+  });
+
+  it('prefers a manufacturer curve over the generic one and skips unrated devices', () => {
+    const result = run({ resolveRating: () => 100 });
+    assert.ok(result.rows.every(row => !row.generic));
+    const none = run({ resolveDevice: () => null, resolveRating: () => null });
+    assert.ok(none.rows.every(row => row.status === 'no-device'));
   });
 });

@@ -16,12 +16,26 @@ import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
  * @typedef {'operates' | 'below-pickup' | 'no-curve' | 'no-device'} DeviceStatus
  * @typedef {{
  *   order: number, componentId: string, tag: string, deviceName: string, distance: number,
- *   timeSec: number | null, status: DeviceStatus, selective: boolean | null, note: string
+ *   timeSec: number | null, status: DeviceStatus, selective: boolean | null, note: string, generic?: boolean
  * }} SequenceRow
  */
 
 /** The coordination time interval a device must wait beyond the one below it, in seconds. */
 export const DEFAULT_COORDINATION_MARGIN_S = 0.1;
+
+/** Typical thermal-magnetic trip shape as multiples of the device rating: thermal region, then instantaneous at 10x. */
+const GENERIC_MULTIPLES = Object.freeze([[1.35, 3600], [2, 300], [3, 80], [5, 25], [8, 10], [10, 0.02], [20, 0.01]]);
+
+/**
+ * A generic inverse-time curve for a breaker of the given rating, for screening when the catalog
+ * has no manufacturer curve. It is not manufacturer data and is reported as generic.
+ *
+ * @param {number} ratingA
+ * @returns {{ current: number, time: number }[]}
+ */
+export function genericBreakerCurve(ratingA) {
+  return GENERIC_MULTIPLES.map(([multiple, time]) => ({ current: multiple * ratingA, time }));
+}
 
 /** @param {SequenceComponent} comp */
 function tagOf(comp) {
@@ -84,6 +98,11 @@ export function upstreamPath(components, faultId, { isSource, isOpen = defaultIs
 }
 
 /** @param {SequenceComponent} comp */
+function defaultRating(comp) {
+  return Number(comp.protectiveDevice?.continuousCurrentA ?? comp.props?.trip_rating_a ?? comp.props?.frame_a) || null;
+}
+
+/** @param {SequenceComponent} comp */
 function defaultIsOpen(comp) {
   const state = String(comp.props?.state ?? comp.state ?? '').toLowerCase();
   return state === 'open' || comp.props?.normally_open === true || comp.normally_open === true;
@@ -98,10 +117,11 @@ function defaultIsOpen(comp) {
  *   isProtective: (comp: SequenceComponent) => boolean,
  *   resolveDevice: (comp: SequenceComponent) => SequenceDevice | null | undefined,
  *   isOpen?: (comp: SequenceComponent) => boolean,
+ *   resolveRating?: (comp: SequenceComponent) => number | null | undefined,
  *   marginS?: number
  * }} input
  */
-export function buildSequenceOfOperation({ components, faultId, faultCurrentA, isSource, isProtective, resolveDevice, isOpen = defaultIsOpen, marginS = DEFAULT_COORDINATION_MARGIN_S }) {
+export function buildSequenceOfOperation({ components, faultId, faultCurrentA, isSource, isProtective, resolveDevice, isOpen = defaultIsOpen, resolveRating = defaultRating, marginS = DEFAULT_COORDINATION_MARGIN_S }) {
   const empty = { faultId, faultCurrentA, sourceId: null, rows: /** @type {SequenceRow[]} */ ([]), clearingTimeSec: null, firstToOperate: null, selective: null, issues: /** @type {string[]} */ ([]) };
   if (!(faultCurrentA > 0)) return { ...empty, issues: ['No fault current for this location. Run short circuit first.'] };
   const { path, sourceId } = upstreamPath(components, faultId, { isSource, isOpen });
@@ -114,23 +134,26 @@ export function buildSequenceOfOperation({ components, faultId, faultCurrentA, i
     const device = resolveDevice(comp);
     const distance = index + 1;
     const base = { componentId: comp.id, tag: tagOf(comp), deviceName: String(device?.name || ''), distance };
-    if (!device) {
+    const rating = Number(resolveRating(comp));
+    const generic = !(Array.isArray(device?.curve) && device.curve.length >= 2) && rating > 0;
+    if (!device && !generic) {
       rows.push({ ...base, order: 0, timeSec: null, status: 'no-device', selective: null, note: 'No catalog device is linked, so no curve is available.' });
       return;
     }
-    if (!Array.isArray(device.curve) || device.curve.length < 2) {
+    if (!generic && !(Array.isArray(device?.curve) && device.curve.length >= 2)) {
       rows.push({ ...base, order: 0, timeSec: null, status: 'no-curve', selective: null, note: 'The linked device has no time-current curve.' });
       return;
     }
+    const curve = generic ? genericBreakerCurve(rating) : /** @type {SequenceDevice} */ (device).curve;
     // Below the curve the device does not operate; above it the last point is the instantaneous region.
-    let result = evaluateTimeCurrentCurve(device.curve, faultCurrentA, { boundary: 'upper', outOfRange: 'reject' });
-    if (result.status === 'above-domain') result = evaluateTimeCurrentCurve(device.curve, faultCurrentA, { boundary: 'upper', outOfRange: 'clamp' });
+    let result = evaluateTimeCurrentCurve(curve, faultCurrentA, { boundary: 'upper', outOfRange: 'reject' });
+    if (result.status === 'above-domain') result = evaluateTimeCurrentCurve(curve, faultCurrentA, { boundary: 'upper', outOfRange: 'clamp' });
     if (result.status === 'below-domain' || result.time === null) {
       rows.push({ ...base, order: 0, timeSec: null, status: 'below-pickup', selective: null, note: 'The fault current is below this device\'s curve, so it does not operate.' });
       return;
     }
-    const note = result.status === 'clamped-above-domain' ? 'Above the end of the curve; the last point (instantaneous) is used.' : '';
-    rows.push({ ...base, order: 0, timeSec: result.time, status: 'operates', selective: null, note });
+    const note = [generic ? `Generic ${rating} A thermal-magnetic curve; no manufacturer curve in the catalog.` : '', result.status === 'clamped-above-domain' ? 'Above the end of the curve; the last point (instantaneous) is used.' : ''].filter(Boolean).join(' ');
+    rows.push({ ...base, order: 0, timeSec: result.time, status: 'operates', selective: null, note, generic });
   });
 
   const issues = [];
@@ -162,6 +185,8 @@ export function buildSequenceOfOperation({ components, faultId, faultCurrentA, i
   }
   if (!operating.length && rows.length) issues.push('No device on this path operates at the fault current.');
   const unknown = rows.filter(row => row.status === 'no-device' || row.status === 'no-curve');
+  const genericRows = rows.filter(row => row.generic);
+  if (genericRows.length) issues.push(`${genericRows.map(row => row.tag).join(', ')} use${genericRows.length === 1 ? 's' : ''} a generic curve (no manufacturer curve in the catalog); confirm with the device's published curve.`);
   if (unknown.length) issues.push(`${unknown.length} device${unknown.length === 1 ? '' : 's'} on the path ${unknown.length === 1 ? 'has' : 'have'} no curve (${unknown.map(row => row.tag).join(', ')}), so selectivity is only checked among the rest.`);
   if (!rows.length) issues.push('There is no protective device between this location and its source.');
 
