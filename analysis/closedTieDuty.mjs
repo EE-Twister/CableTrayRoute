@@ -10,6 +10,7 @@
 
 import { componentInterruptingRatingKA } from '../src/one-line/dataStateOverlayModel.mjs';
 import { solveClosedTieNetwork } from './closedTieNetwork.mjs';
+import { isMarkedNormallyOpen, isSwitchOpen } from './switchState.mjs';
 
 /**
  * @typedef {{ id: string, type?: string, tag?: string, ref?: string, label?: string, props?: Record<string, any>, connections?: { target: string }[], [key: string]: any }} TieComponent
@@ -23,11 +24,15 @@ const PROTECTIVE = new Set(['breaker', 'fuse', 'recloser', 'switch']);
 /** @param {TieComponent} comp */
 const tagOf = comp => String(comp.tag || comp.ref || comp.label || comp.id);
 
-/** @param {TieComponent} comp */
+/**
+ * A tie to study as if closed: marked normally open and open now. A normally-open tie that has been
+ * closed is already part of the short-circuit network, so it is not studied again here.
+ *
+ * @param {TieComponent} comp
+ */
 export function isNormallyOpenTie(comp) {
   if (!PROTECTIVE.has(String(comp.type || '').toLowerCase())) return false;
-  const state = String(comp.props?.state ?? comp.state ?? '').toLowerCase();
-  return comp.props?.normally_open === true || comp.normally_open === true || state === 'open';
+  return isMarkedNormallyOpen(comp) && isSwitchOpen(comp);
 }
 
 /**

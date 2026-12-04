@@ -9,6 +9,7 @@
 // rather than assumed.
 
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
+import { isSwitchOpen } from './switchState.mjs';
 
 /**
  * @typedef {{ id: string, connections?: { target: string }[], props?: Record<string, any>, [key: string]: any }} SequenceComponent
@@ -104,8 +105,7 @@ function defaultRating(comp) {
 
 /** @param {SequenceComponent} comp */
 function defaultIsOpen(comp) {
-  const state = String(comp.props?.state ?? comp.state ?? '').toLowerCase();
-  return state === 'open' || comp.props?.normally_open === true || comp.normally_open === true;
+  return isSwitchOpen(comp);
 }
 
 /**

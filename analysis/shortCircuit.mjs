@@ -18,6 +18,8 @@ import {
   transformerCorrectionKT
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
+import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
+import { isSwitchOpen } from './switchState.mjs';
 
 // Basic complex math utilities
 function add(a, b) {
@@ -1066,6 +1068,36 @@ function computeImpedance(comp, comps, compMap, cache, visited = new Set(), cabl
   return total;
 }
 
+const OPENABLE_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
+
+/**
+ * Network solver adapter: the same impedance rules the radial walk uses, offered one piece at a time.
+ *
+ * @param {CableResolver|null} cableResolver
+ * @param {IecCorrections|null} corrections
+ * @param {string} operatingState
+ */
+function createNetworkAdapter(cableResolver, corrections, operatingState) {
+  return {
+    isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState),
+    isSource: comp => isSourceComponent(comp),
+    isTransformer: comp => comp?.type === 'transformer',
+    isLeaf: comp => fallbackTypes.has(comp?.type),
+    isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
+    sourceImpedance: comp => getSourceImpedance(comp, corrections),
+    sourceKV: comp => toKV(
+      pickValue(comp, 'voltage') ?? pickValue(comp, 'volts') ?? pickValue(comp, 'baseKV') ?? pickValue(comp, 'rated_kv')
+    ),
+    ownImpedance: comp => extractComponentImpedance(comp),
+    connectionImpedance: (connection, upstream, downstream) => {
+      const resolved = cableResolver?.resolve(connection, upstream, downstream);
+      return resolved?.impedance || toImpedance(connection?.impedance);
+    },
+    transformerImpedance: (xfmr, port) => getTransformerImpedance(xfmr, port, corrections),
+    transformerPorts: (xfmr, connection, reversed) => transformerConnectionPorts(xfmr, connection, reversed)
+  };
+}
+
 /**
  * Walks the upstream chain to the terminal source feeding a bus.
  *
@@ -1358,6 +1390,15 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     : defaultProtectiveDeviceCatalog;
   const protectiveDeviceMap = new Map(protectiveDeviceLibrary.map(device => [device.id, device]));
   const results = {};
+  // Loops, closed ties and parallel sources are solved as one network. A plain radial tree keeps the
+  // radial walk, whose result the network reproduces exactly.
+  const network = opts.solver === 'radial'
+    ? null
+    : solveShortCircuitNetwork(
+      comps.filter(comp => comp?.id && compMap.get(comp.id) === comp),
+      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal'),
+      { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
+    );
 
   const missingImpedanceComponents = new Set();
   const defaultedLowImpedanceComponents = new Map();
@@ -1427,7 +1468,10 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     // unsupported ratio must withhold the result instead of preserving an
     // upstream ohmic value as though it were already on the fault-bus base.
     const preflightPath = buildImpedancePath(comp, comps, compMap, cableResolver, iecCorrections);
-    const baseZ = computeImpedance(comp, comps, compMap, impedanceCache, new Set(), cableResolver, iecCorrections);
+    const networkNode = network?.solutions.get(comp.id) || null;
+    const baseZ = networkNode
+      ? networkNode.z
+      : computeImpedance(comp, comps, compMap, impedanceCache, new Set(), cableResolver, iecCorrections);
     const fallbackZ = (!hasBusNodes || isBusStudyNode(comp))
       ? resolveUpstreamImpedance(comp, comps, compMap, impedanceCache, cableResolver, iecCorrections)
       : null;
@@ -1478,7 +1522,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       // synchronous machine it supplies the whole initial current at this bus, so
       // I"kG = I"k3 and μ applies to all of it. Any other source type leaves
       // generatorRatedCurrentKA null, which yields μ = 1.
-      const terminalSource = findTerminalSource(comp, comps, compMap);
+      // A node solved as a network may be fed by several sources, so no single machine supplies it
+      // all: mu stays 1, which is the conservative value.
+      const terminalSource = networkNode ? null : findTerminalSource(comp, comps, compMap);
       const nominalFaultKV = computeNominalFaultKV(comp, comps, compMap) || prefaultKV;
       const iRatedKA = generatorRatedCurrentKA(terminalSource, nominalFaultKV);
       const c = iecCFactor(prefaultKV, opts.cMode || 'max', opts.lvTolerancePct ?? 10);
@@ -1600,8 +1646,25 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       totalR: z1 && isFiniteNumber(Number(z1.r)) ? Number(z1.r) : null,
       totalX: z1 && isFiniteNumber(Number(z1.x)) ? Number(z1.x) : null,
       faultBusVoltageKV: isFiniteNumber(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
-      segments: path.segments
+      segments: networkNode ? [] : path.segments
     };
+    if (networkNode) {
+      entry.impedanceProvenance.solver = 'network';
+      entry.impedanceProvenance.network = {
+        nodes: networkNode.nodes,
+        sources: networkNode.sources,
+        meshed: networkNode.meshed,
+        sourceShares: networkNode.shares
+          .filter(share => share.fraction > 0.0005)
+          .map(share => ({
+            sourceId: share.sourceId,
+            tag: componentIdentity(compMap.get(share.sourceId)) || share.sourceId,
+            sharePct: Number((share.fraction * 100).toFixed(1))
+          }))
+      };
+    } else if (network?.notes.has(comp.id)) {
+      entry.warnings = [...new Set([...(entry.warnings || []), `Solved radially: ${network.notes.get(comp.id)}`])];
+    }
     entry.provenance = {
       ...(entry.provenance || {}),
       impedance: entry.impedanceProvenance
