@@ -33,6 +33,7 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   transformerImpedance: (xfmr: NetworkComponent, port: number) => Impedance,
  *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null }
  * }} NetworkAdapter
+ * @typedef {{ u: number, d: number, connection: any, reversed: boolean }} RegionEdge
  * @typedef {{ sourceId: string, fraction: number }} SourceShare
  * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], sources: number, nodes: number, meshed: boolean }} NodeSolution
  * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
@@ -41,7 +42,7 @@ const VOLTAGE_TOLERANCE = 0.005;
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 
 /** @param {number[]} parent @param {number} i */
-function find(parent, i) {
+export function find(parent, i) {
   let root = i;
   while (parent[root] !== root) root = parent[root];
   while (parent[i] !== root) {
@@ -53,7 +54,7 @@ function find(parent, i) {
 }
 
 /** @param {number[]} parent @param {number} a @param {number} b */
-function union(parent, a, b) {
+export function union(parent, a, b) {
   const ra = find(parent, a);
   const rb = find(parent, b);
   if (ra !== rb) parent[rb] = ra;
@@ -118,15 +119,16 @@ export function invertComplexMatrix(n, re, im) {
 const isZero = z => Math.hypot(z.r, z.x) < 1e-12;
 
 /**
+ * The closed, source-fed parts of the drawing. Open devices are removed.
+ *
  * @param {NetworkComponent[]} comps unique components (one per id)
  * @param {NetworkAdapter} adapter
- * @param {{ baseMVA?: number, all?: boolean }} [options] `all` solves every region, not just meshed ones
- * @returns {NetworkResult}
+ * @param {boolean} all include every region, not only meshed ones
+ * @returns {Array<{ nodeList: number[], sources: number[], regionEdges: RegionEdge[], meshed: boolean }>}
  */
-export function solveShortCircuitNetwork(comps, adapter, options = {}) {
-  const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
-  /** @type {NetworkResult} */
-  const result = { solutions: new Map(), notes: new Map(), meshedIds: new Set() };
+export function findRegions(comps, adapter, all) {
+  /** @type {Array<{ nodeList: number[], sources: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
+  const regions = [];
   const index = new Map();
   comps.forEach((comp, i) => { if (comp?.id && !index.has(comp.id)) index.set(comp.id, i); });
   const count = comps.length;
@@ -174,8 +176,8 @@ export function solveShortCircuitNetwork(comps, adapter, options = {}) {
   fullNodes.forEach((nodes, root) => {
     if ((fullEdges.get(root) || 0) >= nodes || (fullSources.get(root) || 0) > 1) meshedRoot.add(root);
   });
-  if (options.all) fullNodes.forEach((_, root) => meshedRoot.add(root));
-  if (!meshedRoot.size) return result;
+  if (all) fullNodes.forEach((_, root) => meshedRoot.add(root));
+  if (!meshedRoot.size) return regions;
 
   // Closed network: open devices are removed.
   const closed = comps.map((_, i) => i);
@@ -197,31 +199,47 @@ export function solveShortCircuitNetwork(comps, adapter, options = {}) {
     const inRegion = new Set(nodeList);
     const regionEdges = edges.filter(edge => inRegion.has(edge.u) && inRegion.has(edge.d));
     const meshed = regionEdges.length >= nodeList.length || sources.length > 1;
-    const fail = (/** @type {string} */ reason) => {
-      nodeList.forEach(i => result.notes.set(/** @type {string} */ (comps[i].id), reason));
-    };
+    regions.push({ nodeList, sources, regionEdges, meshed });
+  });
+  return regions;
+}
+
+/**
+ * @param {NetworkComponent[]} comps unique components (one per id)
+ * @param {NetworkAdapter} adapter
+ * @param {{ baseMVA?: number, all?: boolean }} [options] `all` solves every region, not just meshed ones
+ * @returns {NetworkResult}
+ */
+export function solveShortCircuitNetwork(comps, adapter, options = {}) {
+  const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
+  /** @type {NetworkResult} */
+  const result = { solutions: new Map(), notes: new Map(), meshedIds: new Set() };
+  for (const { nodeList, sources, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
     const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges);
-    if (typeof solved === 'string') { fail(solved); return; }
+    if (typeof solved === 'string') {
+      nodeList.forEach(i => result.notes.set(/** @type {string} */ (comps[i].id), solved));
+      continue;
+    }
     solved.forEach((solution, i) => {
       const id = /** @type {string} */ (comps[i].id);
       result.solutions.set(id, { ...solution, sources: sources.length, nodes: nodeList.length, meshed });
       if (meshed) result.meshedIds.add(id);
     });
-  });
+  }
   return result;
 }
 
 /**
+ * Base voltage per node, propagated from the sources across transformer windings.
+ *
  * @param {NetworkComponent[]} comps
  * @param {NetworkAdapter} adapter
- * @param {number} baseMVA
  * @param {number[]} nodeList
  * @param {number[]} sources
- * @param {Array<{ u: number, d: number, connection: any, reversed: boolean }>} regionEdges
- * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }> | string}
+ * @param {RegionEdge[]} regionEdges
+ * @returns {Map<number, number> | string}
  */
-function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
-  // Base voltage per node, propagated from the sources across transformer windings.
+export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
   /** @type {Map<number, number>} */
   const volts = new Map();
   /** @type {Map<number, typeof regionEdges>} */
@@ -274,6 +292,22 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
     }
   }
   if (volts.size !== nodeList.length) return 'Part of this network is not tied to a voltage level.';
+
+  return volts;
+}
+
+/**
+ * @param {NetworkComponent[]} comps
+ * @param {NetworkAdapter} adapter
+ * @param {number} baseMVA
+ * @param {number[]} nodeList
+ * @param {number[]} sources
+ * @param {Array<{ u: number, d: number, connection: any, reversed: boolean }>} regionEdges
+ * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }> | string}
+ */
+function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
+  const volts = assignVoltages(comps, adapter, nodeList, sources, regionEdges);
+  if (typeof volts === 'string') return volts;
 
   // Matrix nodes: an "in" terminal and an "out" terminal per component, merged when no impedance
   // sits between them.

@@ -33,11 +33,48 @@ Where the network cannot be built, the bus is solved radially and a warning says
 voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
 than 700 nodes, or a singular network.
 
+## Zero sequence
+
+Line-to-ground and double-line-to-ground currents used to reuse the positive-sequence impedance as the
+zero-sequence value. `analysis/zeroSequenceNetwork.mjs` now solves a zero-sequence network wherever a
+drawing has a transformer or an ungrounded source (a drawing with neither has no winding to change
+anything, so z0 stays equal to z1).
+
+Zero-sequence current needs a return path through ground, and the transformer windings decide where
+one exists:
+
+| Windings (in the drawing) | Zero-sequence model |
+| --- | --- |
+| Grounded wye on both sides | Series Z_T + 3 Z_n on each grounded side |
+| Grounded wye on one side, delta on the other | Shunt Z_T + 3 Z_n to ground on the wye side; the delta side is isolated |
+| Delta on both sides, or any ungrounded wye side with no ground behind it | No path |
+| Zig-zag winding | Treated as a grounded wye (stated in the result) |
+
+- The study works out which parts of the drawing are still joined once the windings have blocked what
+  they block. A part with no ground reference has no zero-sequence path, and the result says so with
+  a line-to-ground current of zero. Three-phase and line-to-line currents are not affected.
+- A solidly grounded Dyn transformer gives a secondary fault that sees only the transformer, so its
+  line-to-ground current is larger than its three-phase current. That is correct, not an error.
+- Neutral grounding comes from `neutral_grounding.primary` / `.secondary` (`solid` or `ungrounded`),
+  or an ohm value in `neutral_grounding.primary_ohms` / `.secondary_ohms`. A grounding entry with no
+  ohm value, an unspecified winding connection, a generator whose neutral is not stated, or a
+  three-winding, auto or grounding transformer is "unknown": the bus keeps z0 = z1 and the reason is
+  recorded in `impedanceProvenance.zeroSequence.reason` (shown in the calculation, not as a warning,
+  because it applies to every drawing whose transformer data is incomplete). The study never reports zero for missing data.
+- An explicit `z0` on a component still wins.
+- Defaults that are assumptions, not data, are listed in each result's warnings and in
+  `impedanceProvenance.zeroSequence.assumptions`: transformer Z0 equals Z1, source Z0 equals Z1, a
+  utility neutral that is not stated is solidly grounded, and cable and busway Z0 equals Z1 unless the
+  connection carries `z0` or `cableZeroSequenceRatio` is passed (typical 3-conductor cable is nearer
+  3). Pass `zeroSequence: 'off'` to get the previous behaviour.
+
 ## Limits
 
-- Positive sequence only. Negative-sequence impedance equals positive; zero-sequence impedance still
-  defaults to the positive-sequence value unless entered, so line-to-ground results are not a solved
-  zero-sequence network.
+- Negative sequence still equals positive sequence. Machine and motor zero-sequence data (generator
+  `x0`) and mutual coupling between parallel lines are not modelled.
+- Protection and equipment-duty checks (alerts, interrupting-rating comparison) still read the
+  three-phase current. A solidly grounded secondary can have a larger line-to-ground current, so those
+  checks do not yet see the governing fault.
 - Motor contribution, source angle differences and prefault load flow are not modelled.
 - For a node solved as a network the IEC 60909 near-to-generator factor μ is taken as 1 (conservative),
   because no single machine supplies the whole current.

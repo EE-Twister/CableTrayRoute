@@ -20,6 +20,7 @@ import {
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
 import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { isSwitchOpen } from './switchState.mjs';
+import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 
 // Basic complex math utilities
 function add(a, b) {
@@ -1098,6 +1099,109 @@ function createNetworkAdapter(cableResolver, corrections, operatingState) {
   };
 }
 
+/** Zero-sequence impedance reported for a bus with no ground return path: effectively infinite. */
+const OPEN_ZERO_SEQUENCE = Object.freeze({ r: 1e9, x: 1e9 });
+
+/**
+ * @param {unknown} connection transformer winding connection as entered, e.g. "Delta", "Wye (Grounded)"
+ * @returns {'delta' | 'wye' | 'wye-grounded' | 'wye-ungrounded' | 'zigzag' | null}
+ */
+function parseWindingConnection(connection) {
+  const text = `${connection ?? ''}`.trim().toLowerCase();
+  if (!text) return null;
+  if (text.startsWith('delta')) return 'delta';
+  if (text.startsWith('zig')) return 'zigzag';
+  if (/^(wye|y)(\b|$)/.test(text)) {
+    if (text.includes('ungrounded')) return 'wye-ungrounded';
+    if (text.includes('grounded')) return 'wye-grounded';
+    return 'wye';
+  }
+  return null;
+}
+
+/** @param {unknown} raw neutral or source grounding as entered */
+function classifyGrounding(raw) {
+  const text = `${raw ?? ''}`.trim().toLowerCase();
+  if (!text) return 'missing';
+  if (/ungrounded|isolated|floating|^none$/.test(text)) return 'ungrounded';
+  if (/solid/.test(text)) return 'solid';
+  return 'other';
+}
+
+/**
+ * Zero-sequence adapter: how each component behaves for zero sequence, from the data on the drawing.
+ * Anything it cannot read becomes an "unknown" so the study falls back to z0 = z1 with a warning
+ * instead of inventing a ground path.
+ *
+ * @param {ReturnType<typeof createNetworkAdapter>} base
+ * @param {CableResolver|null} cableResolver
+ * @param {IecCorrections|null} corrections
+ * @param {number} cableRatio zero- to positive-sequence ratio for cables with no zero-sequence value
+ * @returns {import('./zeroSequenceNetwork.mjs').ZeroAdapter}
+ */
+function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio) {
+  return {
+    ...base,
+    ownZeroImpedance: comp => extractComponentImpedance(comp),
+    connectionZeroImpedance: (connection, upstream, downstream) => {
+      const entered = connection?.z0 ?? connection?.zeroSequence;
+      if (entered && typeof entered === 'object') return toImpedance(entered);
+      const positive = base.connectionImpedance(connection, upstream, downstream);
+      return scaleImpedance(positive, cableRatio);
+    },
+    sourceZero: comp => {
+      const kinds = [comp?.type, comp?.subtype].map(value => `${value || ''}`.trim().toLowerCase());
+      const type = kinds.find(value => value === 'utility_source' || value === 'generator') || '';
+      if (!type) return /** @type {const} */ ({ kind: 'none' });
+      const raw = pickValue(comp, 'grounding') ?? pickValue(comp, 'grounding_type') ?? pickValue(comp, 'neutral_grounding');
+      const grounding = classifyGrounding(raw);
+      if (grounding === 'ungrounded') return /** @type {const} */ ({ kind: 'ungrounded' });
+      if (grounding === 'other') return /** @type {const} */ ({ kind: 'unknown', reason: `The ${type.replace('_', ' ')} neutral grounding "${raw}" has no ohm value to use.` });
+      if (grounding === 'missing' && type === 'generator') return /** @type {const} */ ({ kind: 'unknown', reason: 'The generator neutral grounding is not specified.' });
+      const entered = pickValue(comp, 'z0');
+      if (entered && typeof entered === 'object') return /** @type {const} */ ({ kind: 'grounded', z: toImpedance(entered) });
+      return /** @type {const} */ ({
+        kind: 'grounded',
+        z: getSourceImpedance(comp, corrections),
+        assumption: grounding === 'missing'
+          ? 'The utility neutral is assumed solidly grounded and its zero-sequence impedance is taken equal to positive-sequence.'
+          : 'Source zero-sequence impedance is taken equal to positive-sequence.'
+      });
+    },
+    transformerZero: xfmr => {
+      const subtype = `${xfmr?.subtype || ''}`.trim().toLowerCase();
+      if (subtype && subtype !== 'two_winding') return /** @type {const} */ ({ ok: false, reason: 'Three-winding, auto and grounding transformers are not modelled for zero sequence.' });
+      const neutral = pickValue(xfmr, 'neutral_grounding');
+      const assumptions = ['Transformer zero-sequence impedance is taken equal to its positive-sequence impedance.'];
+      /** @type {any[]} */
+      const windings = [];
+      for (const [port, side] of [[0, 'primary'], [1, 'secondary']]) {
+        const kind = parseWindingConnection(pickValue(xfmr, `${side}_connection`));
+        if (!kind || kind === 'wye') return /** @type {const} */ ({ ok: false, reason: `The transformer ${side} winding connection is not specified.` });
+        const kv = toKV(getTransformerVoltageForPort(xfmr, port));
+        let resolved = kind;
+        let znOhm = 0;
+        if (kind === 'wye-grounded') {
+          const grounding = neutral && typeof neutral === 'object' ? neutral[side] : undefined;
+          const ohms = neutral && typeof neutral === 'object' ? Number(neutral[`${side}_ohms`] ?? neutral[`${side}_ohm`]) : NaN;
+          const klass = classifyGrounding(grounding);
+          if (klass === 'ungrounded') resolved = 'wye-ungrounded';
+          else if (isFiniteNumber(ohms) && ohms >= 0) znOhm = ohms;
+          else if (klass === 'other') return /** @type {const} */ ({ ok: false, reason: `The transformer ${side} neutral grounding "${grounding}" has no ohm value to use.` });
+          else if (klass === 'missing') assumptions.push(`The transformer ${side} neutral is assumed solidly grounded.`);
+        }
+        windings.push({ kind: resolved, znOhm, kv });
+      }
+      return /** @type {const} */ ({
+        ok: true,
+        windings,
+        zt: [getTransformerImpedance(xfmr, 0, corrections), getTransformerImpedance(xfmr, 1, corrections)],
+        assumptions
+      });
+    }
+  };
+}
+
 /**
  * Walks the upstream chain to the terminal source feeding a bus.
  *
@@ -1400,6 +1504,19 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
     );
 
+  const zeroNetwork = opts.zeroSequence === 'off'
+    ? null
+    : solveZeroSequenceNetwork(
+      comps.filter(comp => comp?.id && compMap.get(comp.id) === comp),
+      createZeroSequenceAdapter(
+        createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal'),
+        cableResolver,
+        iecCorrections,
+        isFiniteNumber(Number(opts.cableZeroSequenceRatio)) && Number(opts.cableZeroSequenceRatio) > 0 ? Number(opts.cableZeroSequenceRatio) : 1
+      ),
+      { baseMVA: opts.networkBaseMVA }
+    );
+
   const missingImpedanceComponents = new Set();
   const defaultedLowImpedanceComponents = new Map();
   const cablesMissingImpedance = new Set();
@@ -1477,7 +1594,10 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       : null;
     let z1 = comp.z1 ? toImpedance(comp.z1) : baseZ;
     let z2 = comp.z2 ? toImpedance(comp.z2) : z1;
-    let z0 = comp.z0 ? toImpedance(comp.z0) : z1;
+    const zeroNode = zeroNetwork?.solutions.get(comp.id) || null;
+    let z0 = comp.z0
+      ? toImpedance(comp.z0)
+      : zeroNode ? (zeroNode.open ? { ...OPEN_ZERO_SEQUENCE } : zeroNode.z) : z1;
 
     const sourceList = Array.isArray(comp.sources) ? comp.sources : [];
     const hasInvalidSequenceInput = ['z1', 'z2', 'z0'].some(key => hasInvalidImpedanceField(comp, key))
@@ -1648,6 +1768,16 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       faultBusVoltageKV: isFiniteNumber(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
       segments: networkNode ? [] : path.segments
     };
+    if (zeroNode && !comp.z0) {
+      entry.impedanceProvenance.zeroSequence = { solver: 'network', open: zeroNode.open, assumptions: zeroNode.assumptions };
+      const notes = [`Zero-sequence assumptions: ${zeroNode.assumptions.join(' ')}`];
+      if (zeroNode.open) notes.unshift('No zero-sequence path reaches this bus (a delta or ungrounded winding is in the way), so line-to-ground fault current is zero.');
+      entry.warnings = [...new Set([...(entry.warnings || []), ...notes])];
+    } else if (zeroNetwork?.notes.has(comp.id) && !comp.z0) {
+      // Not a warning: this is the long-standing default, and it applies to every drawing whose
+      // transformer data is incomplete. It is recorded where the calculation is explained.
+      entry.impedanceProvenance.zeroSequence = { solver: 'positive-sequence-assumed', reason: zeroNetwork.notes.get(comp.id) };
+    }
     if (networkNode) {
       entry.impedanceProvenance.solver = 'network';
       entry.impedanceProvenance.network = {
