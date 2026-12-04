@@ -23,7 +23,7 @@ import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapRe
 import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
 import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
 import { renderSequenceOfOperation as drawSequenceOfOperation } from './src/one-line/sequenceOfOperationView.mjs';
-import { buildStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
+import { buildStudyAlerts, diffStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
 import { applyRatingFix } from './analysis/alertFixProposals.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
@@ -3959,12 +3959,18 @@ function applyAlertFix(fix) {
   renderRightRail();
 }
 
+let lastStudyAlerts = null;
+let lastAlertChanges = null;
+
 function renderRightRailAlerts() {
   const results = cachedStudyResults || {};
   const hasResults = Boolean(Object.keys(results.shortCircuit || {}).length || Object.keys(results.arcFlash || {}).length
     || components.some(comp => comp?.voltage_mag !== undefined || comp?.shortCircuit || comp?.arcFlash));
   const alerts = buildStudyAlerts(components, results);
-  drawStudyAlerts(document.getElementById('right-rail-alerts'), alerts, { hasResults, onShow: focusComponent, onApplyFix: applyAlertFix });
+  const diff = diffStudyAlerts(lastStudyAlerts, alerts);
+  if (diff.changed) lastAlertChanges = diff;
+  lastStudyAlerts = alerts;
+  drawStudyAlerts(document.getElementById('right-rail-alerts'), alerts, { hasResults, onShow: focusComponent, onApplyFix: applyAlertFix, changes: lastAlertChanges });
   const tab = document.getElementById('right-rail-alerts-tab');
   if (tab) tab.textContent = alerts.length ? `Alerts (${alerts.length})` : 'Alerts';
 }

@@ -1340,9 +1340,11 @@ test('an over-duty alert offers a fix that applies with undo', async ({ page }) 
   await expect(apply).toHaveText('Apply: set rating to 35 kA');
   await apply.click();
   await expect(page.locator('#study-alerts-summary')).toHaveText('No study alerts');
+  await expect(page.locator('#study-alerts-changes')).toContainText('Resolved: BUS-FIX fault duty');
   const rating = () => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components[0].props.interrupting_rating_ka);
   await expect.poll(rating).toBe(35);
   await page.evaluate(() => document.getElementById('undo-btn')?.click());
   await expect.poll(rating).toBe(25);
   await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
+  await expect(page.locator('#study-alerts-changes')).toContainText('New: BUS-FIX fault duty');
 });

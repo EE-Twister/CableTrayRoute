@@ -99,6 +99,22 @@ export function buildStudyAlerts(components, results) {
 }
 
 /**
+ * What changed between two alert lists, so an edit shows its effect: alerts that cleared and alerts
+ * that appeared. An alert is the same alert when its component, kind and tie match (its id).
+ *
+ * @param {readonly StudyAlert[] | null | undefined} before
+ * @param {readonly StudyAlert[]} after
+ * @returns {{ resolved: StudyAlert[], added: StudyAlert[], changed: boolean }}
+ */
+export function diffStudyAlerts(before, after) {
+  const was = new Map((before || []).map(alert => [alert.id, alert]));
+  const now = new Map(after.map(alert => [alert.id, alert]));
+  const resolved = [...was.values()].filter(alert => !now.has(alert.id));
+  const added = before ? after.filter(alert => !was.has(alert.id)) : [];
+  return { resolved, added, changed: resolved.length > 0 || added.length > 0 };
+}
+
+/**
  * @param {readonly StudyAlert[]} alerts
  * @returns {{ critical: number, warning: number, info: number }}
  */

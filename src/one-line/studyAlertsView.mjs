@@ -9,9 +9,9 @@ const ALERT_LIMIT = 200;
 /**
  * @param {HTMLElement | null} root
  * @param {readonly import('./studyAlertsModel.mjs').StudyAlert[]} alerts
- * @param {{ hasResults: boolean, onShow: (componentId: string) => void, onApplyFix?: (fix: import('../../analysis/alertFixProposals.mjs').RatingFix) => void }} options
+ * @param {{ hasResults: boolean, onShow: (componentId: string) => void, onApplyFix?: (fix: import('../../analysis/alertFixProposals.mjs').RatingFix) => void, changes?: { resolved: readonly import('./studyAlertsModel.mjs').StudyAlert[], added: readonly import('./studyAlertsModel.mjs').StudyAlert[] } | null }} options
  */
-export function renderStudyAlerts(root, alerts, { hasResults, onShow, onApplyFix }) {
+export function renderStudyAlerts(root, alerts, { hasResults, onShow, onApplyFix, changes = null }) {
   if (!root) return;
   const doc = root.ownerDocument;
   root.innerHTML = '';
@@ -22,6 +22,14 @@ export function renderStudyAlerts(root, alerts, { hasResults, onShow, onApplyFix
   summary.textContent = hasResults ? alertSummaryLabel(countAlertsBySeverity(alerts)) : 'No study results yet';
   header.append(summary);
   root.appendChild(header);
+  if (changes && (changes.resolved.length || changes.added.length)) {
+    const diff = doc.createElement('p');
+    diff.id = 'study-alerts-changes';
+    diff.className = 'study-alerts-changes';
+    const part = (label, list) => (list.length ? `${label}: ${list.map(alert => `${alert.tag} ${ALERT_KIND_LABELS[alert.kind].toLowerCase()}`).join(', ')}` : '');
+    diff.textContent = `Since the last update - ${[part('Resolved', changes.resolved), part('New', changes.added)].filter(Boolean).join('. ')}.`;
+    root.appendChild(diff);
+  }
   if (!alerts.length) {
     const empty = doc.createElement('p');
     empty.className = 'right-rail-empty';

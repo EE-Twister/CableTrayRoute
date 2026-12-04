@@ -366,22 +366,22 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - analysis/shortCircuit.mjs:1336 getCables()
   - oneline.js:2889 getCables()
-  - oneline.js:5412 getCables()
-  - oneline.js:8615 getCables()
-  - oneline.js:8633 getCables()
+  - oneline.js:5418 getCables()
+  - oneline.js:8621 getCables()
+  - oneline.js:8639 getCables()
   - ... 6 more
 - `equipment`
   - analysis/motorStart.js:54 getEquipment()
-  - oneline.js:5667 getEquipment()
-  - oneline.js:8615 getEquipment()
-  - oneline.js:8630 getEquipment()
+  - oneline.js:5673 getEquipment()
+  - oneline.js:8621 getEquipment()
+  - oneline.js:8636 getEquipment()
   - reports/exportAll.mjs:442 getEquipment()
   - ... 2 more
 - `loadList`
   - analysis/motorStart.js:55 getLoads()
-  - oneline.js:5668 getLoads()
-  - oneline.js:8615 getLoads()
-  - oneline.js:8632 getLoads()
+  - oneline.js:5674 getLoads()
+  - oneline.js:8621 getLoads()
+  - oneline.js:8638 getLoads()
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
   - ... 1 more
 - `oneLineDiagram`
@@ -392,8 +392,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:532 getOneLine()
   - ... 20 more
 - `panelSchedule`
-  - oneline.js:8615 getPanels()
-  - oneline.js:8631 getPanels()
+  - oneline.js:8621 getPanels()
+  - oneline.js:8637 getPanels()
   - reports/exportAll.mjs:443 getPanels()
   - src/one-line/propertyDetailView.mjs:597 getPanels()
 - `settings.activeSampleWorkflow`
@@ -418,7 +418,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.manufacturerDefaults`
   - oneline.js:1523 getItem(manufacturerDefaults)
 - `settings.onelineTemplates`
-  - oneline.js:4104 migrateLegacyItem(..., onelineTemplates)
+  - oneline.js:4110 migrateLegacyItem(..., onelineTemplates)
 - `settings.studyProvenance`
   - analysis/harmonics.js:531 captureStudyRunContext()
   - analysis/harmonics.js:536 captureStudyRunContext()
@@ -459,26 +459,26 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - oneline.js:2790 setCables()
   - oneline.js:2899 setCables()
-  - oneline.js:8644 setCables()
+  - oneline.js:8650 setCables()
 - `conduitSchedule`
-  - oneline.js:5644 addRaceway()
-  - oneline.js:6040 addRaceway()
+  - oneline.js:5650 addRaceway()
+  - oneline.js:6046 addRaceway()
 - `equipment`
   - oneline.js:2792 setEquipment()
-  - oneline.js:8641 setEquipment()
+  - oneline.js:8647 setEquipment()
 - `loadList`
   - oneline.js:2786 setLoads()
-  - oneline.js:8643 setLoads()
+  - oneline.js:8649 setLoads()
 - `oneLineDiagram`
   - oneline.js:3411 setOneLine()
 - `panelSchedule`
   - oneline.js:2788 setPanels()
-  - oneline.js:8642 setPanels()
+  - oneline.js:8648 setPanels()
 - `settings.activeSampleWorkflow`
   - src/one-line/eventBindingController.mjs:2143 setItem(activeSampleWorkflow)
 - `settings.diagramScale`
-  - oneline.js:7344 setItem(diagramScale)
-  - oneline.js:8689 setItem(diagramScale)
+  - oneline.js:7350 setItem(diagramScale)
+  - oneline.js:8695 setItem(diagramScale)
 - `settings.diagramTitleBlock`
   - src/one-line/eventBindingController.mjs:2106 setItem(diagramTitleBlock)
 - `settings.labelCounters`
@@ -490,10 +490,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.manufacturerDefaults`
   - oneline.js:3699 setItem(manufacturerDefaults)
 - `settings.oneLineScheduleReconcilePending`
-  - oneline.js:8623 setItem(oneLineScheduleReconcilePending)
+  - oneline.js:8629 setItem(oneLineScheduleReconcilePending)
 - `settings.onelineTemplates`
-  - oneline.js:4104 migrateLegacyItem(..., onelineTemplates)
-  - oneline.js:4112 setItem(onelineTemplates)
+  - oneline.js:4110 migrateLegacyItem(..., onelineTemplates)
+  - oneline.js:4118 setItem(onelineTemplates)
 - `settings.scenarios`
   - src/one-line/diagramFileController.mjs:152 switchScenario()
 - `settings.studyProvenance`
@@ -514,8 +514,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.duty`
   - validation/rules.js:703 studies.duty
 - `traySchedule`
-  - oneline.js:5644 addRaceway()
-  - oneline.js:6040 addRaceway()
+  - oneline.js:5650 addRaceway()
+  - oneline.js:6046 addRaceway()
 
 ### Demand Schedule (`demandschedule.html`)
 

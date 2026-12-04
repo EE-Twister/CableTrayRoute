@@ -45,3 +45,18 @@ describe('Alert fix proposals', () => {
     assert.ok(!alerts.some(alert => alert.componentId === 'good'));
   });
 });
+
+describe('Alert diff', () => {
+  it('reports resolved and new alerts between two lists', async () => {
+    const { diffStudyAlerts } = await import('../src/one-line/studyAlertsModel.mjs');
+    const a = { id: 'x:faultDuty', tag: 'X', kind: 'faultDuty' };
+    const b = { id: 'y:faultDuty', tag: 'Y', kind: 'faultDuty' };
+    assert.deepEqual(diffStudyAlerts(null, [a]), { resolved: [], added: [], changed: false });
+    assert.deepEqual(diffStudyAlerts([a], [a]).changed, false);
+    const swapped = diffStudyAlerts([a], [b]);
+    assert.deepEqual(swapped.resolved, [a]);
+    assert.deepEqual(swapped.added, [b]);
+    assert.equal(swapped.changed, true);
+    assert.deepEqual(diffStudyAlerts([a], []).resolved, [a]);
+  });
+});
