@@ -4,6 +4,7 @@
 // This is the one-line counterpart of an Alert View: it reuses the overlay state
 // rules so the list always agrees with the colours on the diagram.
 
+import { governingFault } from '../../analysis/governingFault.mjs';
 import {
   arcFlashState,
   componentInterruptingRatingKA,
@@ -69,7 +70,7 @@ export function buildStudyAlerts(components, results) {
     const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
     const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
     // A missing rating is only a reminder on equipment that should carry one.
-    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA }), duty.key === 'fail' ? proposeRatingFix({ componentId: String(comp.id), tag, faultKA: Number(sc?.threePhaseKA), ratingKA, voltageKV: Number(sc?.prefaultKV) || null }) : null);
+    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA }), duty.key === 'fail' ? proposeRatingFix({ componentId: String(comp.id), tag, faultKA: governingFault(sc)?.kA ?? Number(sc?.threePhaseKA), ratingKA, voltageKV: Number(sc?.prefaultKV) || null }) : null);
 
     const magnitudes = finiteMagnitudes(comp.voltage_mag);
     if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));

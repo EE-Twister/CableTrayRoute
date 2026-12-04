@@ -62,8 +62,9 @@ one exists:
   recorded in `impedanceProvenance.zeroSequence.reason` (shown in the calculation, not as a warning,
   because it applies to every drawing whose transformer data is incomplete). The study never reports zero for missing data.
 - An explicit `z0` on a component still wins.
-- Defaults that are assumptions, not data, are listed in each result's warnings and in
-  `impedanceProvenance.zeroSequence.assumptions`: transformer Z0 equals Z1, source Z0 equals Z1, a
+- Defaults that are assumptions, not data, are listed in
+  `impedanceProvenance.zeroSequence.assumptions` and in the Show calculation text (not as warnings,
+  which would replace the over-duty verdict in the alerts): transformer Z0 equals Z1, source Z0 equals Z1, a
   utility neutral that is not stated is solidly grounded, and cable and busway Z0 equals Z1 unless the
   connection carries `z0` or `cableZeroSequenceRatio` is passed (typical 3-conductor cable is nearer
   3). Pass `zeroSequence: 'off'` to get the previous behaviour.
@@ -72,9 +73,11 @@ one exists:
 
 - Negative sequence still equals positive sequence. Machine and motor zero-sequence data (generator
   `x0`) and mutual coupling between parallel lines are not modelled.
-- Protection and equipment-duty checks (alerts, interrupting-rating comparison) still read the
-  three-phase current. A solidly grounded secondary can have a larger line-to-ground current, so those
-  checks do not yet see the governing fault.
+- The equipment-duty overlay, the Alerts tab, the one-click rating fix and Show calculation compare the
+  interrupting rating with the larger of the three-phase and line-to-ground currents
+  (`analysis/governingFault.mjs`) and say when line-to-ground governs. Double-line-to-ground current,
+  protective-device let-through and arc flash still use the three-phase current, and the closed-tie
+  estimate adds three-phase currents only.
 - Motor contribution, source angle differences and prefault load flow are not modelled.
 - For a node solved as a network the IEC 60909 near-to-generator factor μ is taken as 1 (conservative),
   because no single machine supplies the whole current.

@@ -4,6 +4,7 @@
 // operating state, the legend for each overlay, and the study provenance
 // (fresh, stale, unknown) that study overlays carry. Nothing here touches the
 // DOM or project storage; oneline.js supplies the inputs.
+import { governingFault } from '../../analysis/governingFault.mjs';
 
 /**
  * @typedef {{ key: string, label: string, color: string }} OverlayState
@@ -264,25 +265,24 @@ export function componentInterruptingRatingKA(comp) {
  * Fault duty: study warnings first, then available fault current against the
  * equipment's interrupting rating.
  *
- * @param {{ threePhaseKA?: unknown, warnings?: unknown } | null | undefined} shortCircuit
+ * @param {{ threePhaseKA?: unknown, lineToGroundKA?: unknown, warnings?: unknown } | null | undefined} shortCircuit
  * @param {number | null} ratingKA
  * @param {ApplyProvenance} applyProvenance
  * @returns {OverlayStateWithProvenance}
  */
 export function faultDutyState(shortCircuit, ratingKA, applyProvenance) {
-  const faultKA = Number(shortCircuit?.threePhaseKA);
-  if (!Number.isFinite(faultKA)) return { key: 'none', label: 'No fault-duty result', color: C.none };
+  const governing = governingFault(shortCircuit);
+  if (!governing) return { key: 'none', label: 'No fault-duty result', color: C.none };
   const warnings = shortCircuit?.warnings;
-  if (Array.isArray(warnings) && warnings.length) {
-    return applyProvenance({ key: 'warn', label: `${warnings.length} short-circuit warning${warnings.length === 1 ? '' : 's'}`, color: C.warn });
-  }
+  if (Array.isArray(warnings) && warnings.length) return applyProvenance({ key: 'warn', label: `${warnings.length} short-circuit warning${warnings.length === 1 ? '' : 's'}`, color: C.warn });
+  const faultKA = governing.kA, kind = governing.kind === 'line-to-ground' ? ' line-to-ground' : '';
   if (ratingKA !== null && faultKA > ratingKA) {
-    return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(2)} kA exceeds ${ratingKA.toFixed(2)} kA rating`, color: C.fail });
+    return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(2)} kA${kind} exceeds ${ratingKA.toFixed(2)} kA rating`, color: C.fail });
   }
   if (ratingKA === null) {
-    return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA available; equipment rating not entered`, color: C.warn });
+    return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA${kind} available; equipment rating not entered`, color: C.warn });
   }
-  return applyProvenance({ key: 'pass', label: `${faultKA.toFixed(2)} kA within ${ratingKA.toFixed(2)} kA rating`, color: C.pass });
+  return applyProvenance({ key: 'pass', label: `${faultKA.toFixed(2)} kA${kind} within ${ratingKA.toFixed(2)} kA rating`, color: C.pass });
 }
 
 /**
