@@ -33,6 +33,32 @@ Where the network cannot be built, the bus is solved radially and a warning says
 voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
 than 700 nodes, or a singular network.
 
+## Motor contribution
+
+Running motors feed a fault. Each `motor_load` is a Thevenin shunt in the positive-sequence network
+behind its subtransient impedance, so the study adds it in parallel with the source at the bus, behind
+its feeder cable, and through any transformer between the motor and the fault.
+
+- Z_M = U_rM² / S_rM × X″ (IEC 60909-0 §3.8), in ohms at the motor's own rated voltage, so a 460 V
+  motor on a 480 V bus needs no special handling. X″ is 1 / locked-rotor current (`lr_current_pu`,
+  6 pu if not entered) for an induction motor, and `xdpp_pu` (0.20 pu if not entered) for a motor with
+  subtype or `motor_type` synchronous. R/X is the IEC typical value: 0.42 low voltage, 0.15 medium
+  voltage below 1 MW, 0.1 at 1 MW and above.
+- S_rM comes from `rated_kva`, or from `kw` or `hp` with `efficiency` (0.90 if not entered) and
+  `pf` (0.85 if not entered).
+- A motor is left out if it is on a drive (`vfd: true` or a VFD starting method), marked off or out of
+  service, or on the far side of an open device. A motor in a part of the drawing with no live source
+  never energises it.
+- The motor current is the undecayed first-cycle value. That is conservative for interrupting duty,
+  which falls as the motor flux decays; the study does not derate it.
+- Each result lists how many motors contribute and their share of the current, with the source path
+  shown on its own and the total with motors in parallel, in Show calculation
+  (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.
+- Pass `motorContribution: 'off'` to leave motors out. If the network cannot be built for a part of the
+  drawing (see above), motors are left out of it and the calculation says so.
+- Motors add no zero-sequence path and no ground-fault current of their own; negative sequence is taken
+  equal to positive, so a line-to-ground current moves with the positive-sequence impedance only.
+
 ## Zero sequence
 
 Line-to-ground and double-line-to-ground currents used to reuse the positive-sequence impedance as the
@@ -71,14 +97,17 @@ one exists:
 
 ## Limits
 
-- Negative sequence still equals positive sequence. Machine and motor zero-sequence data (generator
-  `x0`) and mutual coupling between parallel lines are not modelled.
+- Negative sequence still equals positive sequence. Machine zero-sequence data (generator `x0`) and
+  mutual coupling between parallel lines are not modelled.
 - The equipment-duty overlay, the Alerts tab, the one-click rating fix and Show calculation compare the
   interrupting rating with the larger of the three-phase and line-to-ground currents
   (`analysis/governingFault.mjs`) and say when line-to-ground governs. Double-line-to-ground current,
   protective-device let-through and arc flash still use the three-phase current, and the closed-tie
   estimate adds three-phase currents only.
-- Motor contribution, source angle differences and prefault load flow are not modelled.
+- Source angle differences and prefault load flow are not modelled, and motor current is not decayed
+  (see above). Inverter-based sources (PV, UPS) still add nothing to the fault current.
+- Protective-device let-through caps the total at a bus, which now includes downstream motor current that
+  does not flow through the upstream device.
 - For a node solved as a network the IEC 60909 near-to-generator factor μ is taken as 1 (conservative),
   because no single machine supplies the whole current.
 - Protection let-through and the other downstream checks use the resulting three-phase current as

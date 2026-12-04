@@ -19,7 +19,7 @@ import {
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
 import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
-import { isSwitchOpen } from './switchState.mjs';
+import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 
 // Basic complex math utilities
@@ -1071,15 +1071,72 @@ function computeImpedance(comp, comps, compMap, cache, visited = new Set(), cabl
 
 const OPENABLE_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
 
+const MOTOR_ASSUMPTION = 'Motor contribution assumes every listed motor is running, with X" = 1/locked-rotor current and the undecayed first-cycle current, which is conservative for interrupting duty. Motors on a variable-frequency drive or marked off or out of service are left out.';
+
+/**
+ * Running motors as Thevenin sources behind their subtransient impedance, in ohms at the motor's own
+ * rated voltage. Z_M = U_rM^2 / S_rM x X" (IEC 60909-0 section 3.8), with X" = 1/I_LR/I_rM for an
+ * induction motor and the subtransient reactance for a synchronous one. R/X follows the IEC 60909
+ * typical values: 0.42 low voltage, 0.15 medium voltage under 1 MW, 0.1 at 1 MW and above.
+ *
+ * @param {string} operatingState
+ */
+function createMotorModel(operatingState) {
+  /** @type {Set<string>} */
+  const assumptions = new Set([MOTOR_ASSUMPTION]);
+  /** @param {any} comp @returns {{ r: number, x: number } | null} */
+  const shunt = comp => {
+    if (comp?.type !== 'motor_load') return null;
+    if (explicitSwitchState(comp, operatingState) === 'open') return null;
+    const starting = `${pickValue(comp, 'starting') ?? ''}`.toLowerCase();
+    if (pickValue(comp, 'vfd') === true || /vfd|drive/.test(starting)) return null;
+    const kv = toKV(pickValue(comp, 'volts') ?? pickValue(comp, 'voltage') ?? pickValue(comp, 'baseKV') ?? pickValue(comp, 'rated_kv'));
+    if (!isFiniteNumber(kv) || kv <= 0) return null;
+    let kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
+    let kw = parseNumeric(pickValue(comp, 'kw') ?? pickValue(comp, 'rated_kw'));
+    if (!kw) {
+      const hp = parseNumeric(pickValue(comp, 'hp'));
+      if (hp) kw = hp * 0.746;
+    }
+    if (!kva) {
+      if (!kw) return null;
+      let eff = parseNumeric(pickValue(comp, 'efficiency'));
+      if (!eff) { eff = 0.9; assumptions.add('Motor efficiency is taken as 0.90 where not entered.'); }
+      if (eff > 1) eff /= 100;
+      let pf = parseNumeric(pickValue(comp, 'pf') ?? pickValue(comp, 'power_factor'));
+      if (!pf) { pf = 0.85; assumptions.add('Motor power factor is taken as 0.85 where not entered.'); }
+      kva = kw / (eff * pf);
+    }
+    if (!isFiniteNumber(kva) || kva <= 0) return null;
+    const synchronous = `${comp?.subtype ?? ''} ${pickValue(comp, 'motor_type') ?? ''}`.toLowerCase().includes('synchronous');
+    let xPu;
+    if (synchronous) {
+      xPu = parseNumeric(pickValue(comp, 'xdpp_pu') ?? pickValue(comp, 'xd_double_prime_pu'));
+      if (!xPu || xPu <= 0) { xPu = 0.2; assumptions.add('A synchronous motor without a subtransient reactance is taken as 0.20 pu.'); }
+    } else {
+      const lrc = parseNumeric(pickValue(comp, 'lr_current_pu') ?? pickValue(comp, 'lrc_pu'));
+      if (!lrc || lrc <= 0) assumptions.add('A motor without a locked-rotor current is taken as 6 pu.');
+      xPu = 1 / (lrc && lrc > 0 ? lrc : 6);
+    }
+    const zMag = ((kv * kv) / (kva / 1000)) * xPu;
+    const rx = kv < 1 ? 0.42 : ((kw ?? 0) >= 1000 ? 0.1 : 0.15);
+    const x = zMag / Math.sqrt(1 + rx * rx);
+    return { r: rx * x, x };
+  };
+  return { shunt, assumptions };
+}
+
 /**
  * Network solver adapter: the same impedance rules the radial walk uses, offered one piece at a time.
  *
  * @param {CableResolver|null} cableResolver
  * @param {IecCorrections|null} corrections
  * @param {string} operatingState
+ * @param {ReturnType<typeof createMotorModel> | null} [motorModel] running-motor contribution; null leaves motors out
  */
-function createNetworkAdapter(cableResolver, corrections, operatingState) {
+function createNetworkAdapter(cableResolver, corrections, operatingState, motorModel = null) {
   return {
+    ...(motorModel ? { loadShunt: motorModel.shunt } : {}),
     isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState),
     isSource: comp => isSourceComponent(comp),
     isTransformer: comp => comp?.type === 'transformer',
@@ -1496,13 +1553,15 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   const results = {};
   // Loops, closed ties and parallel sources are solved as one network. A plain radial tree keeps the
   // radial walk, whose result the network reproduces exactly.
+  const motorModel = opts.motorContribution === 'off' ? null : createMotorModel(opts.operatingState || 'normal');
   const network = opts.solver === 'radial'
     ? null
     : solveShortCircuitNetwork(
       comps.filter(comp => comp?.id && compMap.get(comp.id) === comp),
-      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal'),
+      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel),
       { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
     );
+  const motorsPresent = Boolean(motorModel) && comps.some(comp => motorModel?.shunt(comp));
 
   const zeroNetwork = opts.zeroSequence === 'off'
     ? null
@@ -1629,6 +1688,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       ? methodCandidate.toUpperCase()
       : (prefaultKV > 1 ? 'IEC' : 'ANSI');
 
+    // Share of the bus current that comes from the sources (the rest is running motors).
+    const motorShare = networkNode ? Math.min(1, networkNode.shares.filter(share => share.kind === 'motor').reduce((sum, share) => sum + share.fraction, 0)) : 0;
+    const sourceFraction = 1 - motorShare;
     let entry;
     const missingInputs = [...preflightPath.requiredInputs];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
@@ -1644,7 +1706,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       // generatorRatedCurrentKA null, which yields μ = 1.
       // A node solved as a network may be fed by several sources, so no single machine supplies it
       // all: mu stays 1, which is the conservative value.
-      const terminalSource = networkNode ? null : findTerminalSource(comp, comps, compMap);
+      // With a single source (a tree, with or without motors) the source path still names the machine
+      // behind this bus; only its share of the current is the generator contribution.
+      const terminalSource = networkNode?.meshed ? null : findTerminalSource(comp, comps, compMap);
       const nominalFaultKV = computeNominalFaultKV(comp, comps, compMap) || prefaultKV;
       const iRatedKA = generatorRatedCurrentKA(terminalSource, nominalFaultKV);
       const c = iecCFactor(prefaultKV, opts.cMode || 'max', opts.lvTolerancePct ?? 10);
@@ -1687,7 +1751,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         faultDurationS: opts.faultDurationS ?? 1.0,
         freqHz: opts.freqHz ?? 50,
         xrOverride: Math.abs(comp.xr_ratio || 0) > 0 ? Math.abs(comp.xr_ratio) : null,
-        generatorContributionKA: iRatedKA === null ? null : ikTotalKA,
+        generatorContributionKA: iRatedKA === null || ikTotalKA === null ? null : ikTotalKA * sourceFraction,
         generatorRatedCurrentKA: iRatedKA,
         minTimeDelayS: opts.minTimeDelayS ?? 0.05
       });
@@ -1766,7 +1830,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       totalR: z1 && isFiniteNumber(Number(z1.r)) ? Number(z1.r) : null,
       totalX: z1 && isFiniteNumber(Number(z1.x)) ? Number(z1.x) : null,
       faultBusVoltageKV: isFiniteNumber(Number(nominalFaultKV)) ? Number(nominalFaultKV) : null,
-      segments: networkNode ? [] : path.segments
+      segments: networkNode?.meshed ? [] : path.segments
     };
     if (zeroNode && !comp.z0) {
       // Recorded where the calculation is explained, not as warnings: a warning on every result would
@@ -1784,15 +1848,26 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         sources: networkNode.sources,
         meshed: networkNode.meshed,
         sourceShares: networkNode.shares
-          .filter(share => share.fraction > 0.0005)
+          .filter(share => share.kind === 'source' && share.fraction > 0.0005)
           .map(share => ({
             sourceId: share.sourceId,
             tag: componentIdentity(compMap.get(share.sourceId)) || share.sourceId,
             sharePct: Number((share.fraction * 100).toFixed(1))
           }))
       };
+      if (networkNode.motors > 0 && motorModel) {
+        const radialZ = computeImpedance(comp, comps, compMap, impedanceCache, new Set(), cableResolver, iecCorrections);
+        entry.impedanceProvenance.network.motors = {
+          count: networkNode.shares.filter(share => share.kind === 'motor' && share.fraction > 0.0005).length,
+          sharePct: Number((motorShare * 100).toFixed(1)),
+          assumptions: [...motorModel.assumptions],
+          ...(isFiniteNumber(radialZ?.r) && isFiniteNumber(radialZ?.x) && !networkNode.meshed ? { sourcePath: { r: radialZ.r, x: radialZ.x } } : {})
+        };
+      }
     } else if (network?.notes.has(comp.id)) {
       entry.warnings = [...new Set([...(entry.warnings || []), `Solved radially: ${network.notes.get(comp.id)}`])];
+      // Said in the calculation, not as a further warning (a warning would replace the duty verdict).
+      if (motorsPresent) entry.impedanceProvenance.motorContribution = { included: false, reason: network.notes.get(comp.id) };
     }
     entry.provenance = {
       ...(entry.provenance || {}),

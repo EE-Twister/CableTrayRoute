@@ -41,7 +41,19 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
     const label = `${segment.tag || segment.type || 'segment'}${segment.type ? ` (${segment.type}${segment.method ? `, ${segment.method}` : ''})` : ''}`;
     lines.push(`${label}: R ${formatOhm(Number(segment.rOhm) || 0)}, X ${formatOhm(Number(segment.xOhm) || 0)}.`);
   }
-  lines.push(`Total from source to fault: R ${formatOhm(totalR)} + jX ${formatOhm(totalX)}, |Z| ${formatOhm(magnitude)}.`);
+  const motors = provenance.network?.motors;
+  const sourcePath = motors?.sourcePath;
+  if (sourcePath && Number.isFinite(sourcePath.r) && Number.isFinite(sourcePath.x)) {
+    lines.push(`Source path alone: R ${formatOhm(sourcePath.r)} + jX ${formatOhm(sourcePath.x)}, |Z| ${formatOhm(Math.hypot(sourcePath.r, sourcePath.x))}.`);
+  }
+  lines.push(`Total ${motors ? 'with running motors in parallel' : 'from source to fault'}: R ${formatOhm(totalR)} + jX ${formatOhm(totalX)}, |Z| ${formatOhm(magnitude)}.`);
+  if (motors) {
+    lines.push(`${motors.count} running motor${motors.count === 1 ? '' : 's'} supply about ${sig(motors.sharePct)}% of this current (${sig((reportedKA * motors.sharePct) / 100)} kA).`);
+    for (const note of Array.isArray(motors.assumptions) ? motors.assumptions : []) lines.push(`Assumed: ${note}`);
+  }
+  if (provenance.motorContribution?.included === false) {
+    lines.push(`Motor contribution was not included: ${provenance.motorContribution.reason}`);
+  }
 
   const bolted = kv / (Math.sqrt(3) * magnitude);
   const factor = reportedKA / bolted;
