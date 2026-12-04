@@ -9,9 +9,9 @@ const ALERT_LIMIT = 200;
 /**
  * @param {HTMLElement | null} root
  * @param {readonly import('./studyAlertsModel.mjs').StudyAlert[]} alerts
- * @param {{ hasResults: boolean, onShow: (componentId: string) => void }} options
+ * @param {{ hasResults: boolean, onShow: (componentId: string) => void, onApplyFix?: (fix: import('../../analysis/alertFixProposals.mjs').RatingFix) => void }} options
  */
-export function renderStudyAlerts(root, alerts, { hasResults, onShow }) {
+export function renderStudyAlerts(root, alerts, { hasResults, onShow, onApplyFix }) {
   if (!root) return;
   const doc = root.ownerDocument;
   root.innerHTML = '';
@@ -43,6 +43,15 @@ export function renderStudyAlerts(root, alerts, { hasResults, onShow }) {
     button.textContent = `${alert.tag} - ${ALERT_KIND_LABELS[alert.kind]}: ${alert.message}`;
     button.addEventListener('click', () => onShow(alert.componentId));
     li.appendChild(button);
+    if (alert.fix && onApplyFix) {
+      const apply = doc.createElement('button');
+      apply.type = 'button';
+      apply.className = 'study-alert-fix';
+      apply.textContent = `Apply: set rating to ${alert.fix.to} kA`;
+      apply.title = `${alert.fix.summary} ${alert.fix.caveat}`;
+      apply.addEventListener('click', () => onApplyFix(alert.fix));
+      li.appendChild(apply);
+    }
     if (alert.explanation?.length) {
       const details = doc.createElement('details');
       details.className = 'study-alert-explanation';

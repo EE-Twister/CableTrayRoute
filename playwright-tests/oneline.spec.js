@@ -1155,7 +1155,7 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   await expect(explanation).toContainText('Total from source to fault');
   await expect(explanation).toContainText('F-1');
   await expect(explanation).toContainText('exceeded by');
-  await items.first().locator('button').click();
+  await items.first().locator('button[data-component-id]').click();
   await expect(page.locator('#diagram .bus-handle').first()).toBeVisible();
 });
 
@@ -1310,4 +1310,39 @@ test('imports a DXF drawing as components with connections', async ({ page }) =>
   expect(imported.components.map(comp => comp.label)).toEqual(['UTIL-1', 'MAIN', 'P-101']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
   await expect(page.locator('g.component[data-id]')).toHaveCount(3);
+});
+
+test('an over-duty alert offers a fix that applies with undo', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Fix',
+      components: [{
+        id: 'bus-fix', type: 'bus', subtype: 'bus', label: 'BUS-FIX', x: 220, y: 180, width: 200, height: 20,
+        interrupting_rating_ka: 25, shortCircuit: { threePhaseKA: 31 },
+        props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 25 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+      }],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:studyResults', JSON.stringify({ shortCircuit: { 'bus-fix': { threePhaseKA: 31 } } }));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-alerts-tab').click();
+  await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
+  const apply = page.locator('#right-rail-alerts .study-alert-fix');
+  await expect(apply).toHaveText('Apply: set rating to 35 kA');
+  await apply.click();
+  await expect(page.locator('#study-alerts-summary')).toHaveText('No study alerts');
+  const rating = () => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components[0].props.interrupting_rating_ka);
+  await expect.poll(rating).toBe(35);
+  await page.evaluate(() => document.getElementById('undo-btn')?.click());
+  await expect.poll(rating).toBe(25);
+  await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
 });

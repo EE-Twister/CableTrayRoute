@@ -24,6 +24,7 @@ import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutM
 import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
 import { renderSequenceOfOperation as drawSequenceOfOperation } from './src/one-line/sequenceOfOperationView.mjs';
 import { buildStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
+import { applyRatingFix } from './analysis/alertFixProposals.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
@@ -3949,12 +3950,21 @@ async function renderRightRailSequence() {
   drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });
 }
 
+function applyAlertFix(fix) {
+  const comp = components.find(item => item.id === fix.componentId);
+  if (!comp || !applyRatingFix(comp, fix)) return;
+  pushHistory(`Set ${getComponentTag(comp)} interrupting rating to ${fix.to} kA`);
+  render();
+  save();
+  renderRightRail();
+}
+
 function renderRightRailAlerts() {
   const results = cachedStudyResults || {};
   const hasResults = Boolean(Object.keys(results.shortCircuit || {}).length || Object.keys(results.arcFlash || {}).length
     || components.some(comp => comp?.voltage_mag !== undefined || comp?.shortCircuit || comp?.arcFlash));
   const alerts = buildStudyAlerts(components, results);
-  drawStudyAlerts(document.getElementById('right-rail-alerts'), alerts, { hasResults, onShow: focusComponent });
+  drawStudyAlerts(document.getElementById('right-rail-alerts'), alerts, { hasResults, onShow: focusComponent, onApplyFix: applyAlertFix });
   const tab = document.getElementById('right-rail-alerts-tab');
   if (tab) tab.textContent = alerts.length ? `Alerts (${alerts.length})` : 'Alerts';
 }
