@@ -27,3 +27,7 @@ The model is `src/one-line/studyAlertsModel.mjs` and the tab is drawn by `src/on
 ## Closed-tie duty
 
 The short-circuit study analyses the diagram as drawn, so a normally-open tie never contributes. For each normally-open breaker or switch between two studied buses, the Alerts tab adds the two buses' fault currents (the sources paralleled through a tie of negligible impedance, which is conservative) and raises a "Closed tie" warning on any of those buses, or the breakers and fuses connected to them, whose interrupting rating is below that total. This is a screening sum, not a re-solved network; closing the tie in the study itself is still future work.
+
+## Show calculation
+
+A fault-duty alert carries a **Show calculation** disclosure when the short-circuit result includes its impedance provenance. It lists the fault-bus voltage, each impedance segment from the source (with its source tag and method), the total R and X, and the current they give, then whether the interrupting rating covers it and by how much. The voltage factor the solver applied is worked out from its own result (reported current divided by the plain V over sqrt 3 Z value) and shown, not assumed. A closed-tie alert shows each side's open-tie current and their sum. The wording is built in `analysis/faultCalculationExplanation.mjs`; a result without provenance gets no disclosure rather than an invented one.

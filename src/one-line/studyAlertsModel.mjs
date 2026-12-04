@@ -11,10 +11,11 @@ import {
   loadFlowState
 } from './dataStateOverlayModel.mjs';
 import { buildClosedTieDuty } from '../../analysis/closedTieDuty.mjs';
+import { explainFaultCurrent } from '../../analysis/faultCalculationExplanation.mjs';
 
 /**
  * @typedef {'critical' | 'warning' | 'info'} AlertSeverity
- * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash' | 'closedTie', severity: AlertSeverity, message: string }} StudyAlert
+ * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash' | 'closedTie', severity: AlertSeverity, message: string, explanation?: string[] }} StudyAlert
  */
 
 const SEVERITY_RANK = Object.freeze({ critical: 0, warning: 1, info: 2 });
@@ -56,10 +57,10 @@ export function buildStudyAlerts(components, results) {
   for (const comp of components || []) {
     if (!comp?.id || SKIPPED_TYPES.has(String(comp.type || '').toLowerCase())) continue;
     const tag = tagOf(comp);
-    /** @type {(kind: StudyAlert['kind'], state: { key: string, label: string }, severityOverride?: AlertSeverity) => void} */
-    const push = (kind, state, severityOverride) => {
+    /** @type {(kind: StudyAlert['kind'], state: { key: string, label: string }, severityOverride?: AlertSeverity, explanation?: string[] | null) => void} */
+    const push = (kind, state, severityOverride, explanation = null) => {
       const severity = severityOverride || severityForKey(state.key);
-      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: state.label });
+      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: state.label, ...(explanation ? { explanation } : {}) });
     };
 
     const sc = results?.shortCircuit?.[comp.id] || comp.shortCircuit;
@@ -67,7 +68,7 @@ export function buildStudyAlerts(components, results) {
     const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
     const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
     // A missing rating is only a reminder on equipment that should carry one.
-    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined);
+    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA }));
 
     const magnitudes = finiteMagnitudes(comp.voltage_mag);
     if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));
@@ -79,7 +80,12 @@ export function buildStudyAlerts(components, results) {
     for (const item of duty.overDuty) {
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
-        message: `With ${duty.tieTag} closed the fault current is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`
+        message: `With ${duty.tieTag} closed the fault current is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`,
+        explanation: [
+          ...duty.sides.map(side => `${side.tag} on its own source: ${side.openKA.toFixed(2)} kA (tie open).`),
+          `Tie closed, both sources feed the fault: ${duty.sides.map(side => side.openKA.toFixed(2)).join(' + ')} = ${item.closedKA.toFixed(2)} kA (screening sum, tie impedance neglected, so this is conservative).`,
+          `${item.tag} is rated ${item.ratingKA} kA.`
+        ]
       });
     }
   }

@@ -43,6 +43,20 @@ export function renderStudyAlerts(root, alerts, { hasResults, onShow }) {
     button.textContent = `${alert.tag} - ${ALERT_KIND_LABELS[alert.kind]}: ${alert.message}`;
     button.addEventListener('click', () => onShow(alert.componentId));
     li.appendChild(button);
+    if (alert.explanation?.length) {
+      const details = doc.createElement('details');
+      details.className = 'study-alert-explanation';
+      const toggle = doc.createElement('summary');
+      toggle.textContent = 'Show calculation';
+      const steps = doc.createElement('ol');
+      alert.explanation.forEach(line => {
+        const step = doc.createElement('li');
+        step.textContent = line;
+        steps.appendChild(step);
+      });
+      details.append(toggle, steps);
+      li.appendChild(details);
+    }
     list.appendChild(li);
   });
   root.appendChild(list);

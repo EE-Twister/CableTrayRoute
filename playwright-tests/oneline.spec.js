@@ -1125,7 +1125,10 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
     }]
   };
   const studies = {
-    shortCircuit: { 'bus-alert': { threePhaseKA: 31 }, 'bus-ok': { threePhaseKA: 12 } },
+    shortCircuit: {
+      'bus-alert': { threePhaseKA: 31, impedanceProvenance: { totalR: 0.0020, totalX: 0.0100, faultBusVoltageKV: 0.48, segments: [{ type: 'source', tag: 'UTIL', method: 'thevenin', rOhm: 0.0005, xOhm: 0.006 }, { type: 'cable', tag: 'F-1', method: 'component-impedance', rOhm: 0.0015, xOhm: 0.004 }] } },
+      'bus-ok': { threePhaseKA: 12 }
+    },
     arcFlash: { 'bus-alert': { incidentEnergy: 12.4, minimumArcRatingCalCm2: 20, boundary: 1675, clearingTime: 0.185, workingDistance: 455 } }
   };
   await page.addInitScript(({ diagram, studies }) => {
@@ -1146,6 +1149,12 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   await expect(items.first()).toContainText('BUS-ALERT');
   await expect(items.first()).toContainText('31.00 kA exceeds 25.00 kA');
   await expect(page.locator('#right-rail-alerts')).not.toContainText('BUS-OK');
+  const explanation = items.first().locator('details.study-alert-explanation');
+  await expect(explanation).toHaveCount(1);
+  await explanation.locator('summary').click();
+  await expect(explanation).toContainText('Total from source to fault');
+  await expect(explanation).toContainText('F-1');
+  await expect(explanation).toContainText('exceeded by');
   await items.first().locator('button').click();
   await expect(page.locator('#diagram .bus-handle').first()).toBeVisible();
 });
