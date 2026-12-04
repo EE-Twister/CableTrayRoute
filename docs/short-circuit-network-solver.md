@@ -49,8 +49,16 @@ its feeder cable, and through any transformer between the motor and the fault.
 - A motor is left out if it is on a drive (`vfd: true` or a VFD starting method), marked off or out of
   service, or on the far side of an open device. A motor in a part of the drawing with no live source
   never energises it.
-- The motor current is the undecayed first-cycle value. That is conservative for interrupting duty,
-  which falls as the motor flux decays; the study does not derate it.
+- The initial current `threePhaseKA` includes the undecayed motor current. For the IEC method, a motor
+  with `poles` (or `pole_pairs`) entered also has its breaking current decayed: I_bM = μ q I"kM
+  (IEC 60909-0 §9.1.2), with μ from I"kM / I_rM and q = c + 0.12 ln m, where m is the rated power per pole
+  pair in MW and c is 1.03, 0.79, 0.57 or 0.26 for t_min of 0.02, 0.05, 0.10 or 0.25 s (interpolated, q
+  limited to 1). The reduction lowers `Ib` only. The pole count is never assumed (the decay lowers the
+  duty, so a guessed value would be non-conservative); `poles` is 0 (not entered) on a new motor, and a
+  motor with no pole count stays undecayed, which is conservative. The decay uses each motor's own
+  current magnitude and adds breaking currents as magnitudes, as the standard does for independent
+  sources. ANSI/IEEE interrupting multipliers are not applied (the table was not available from a
+  primary source), so the ANSI result stays at the first-cycle value.
 - Each result lists how many motors contribute and their share of the current, with the source path
   shown on its own and the total with motors in parallel, in Show calculation
   (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.
@@ -148,7 +156,8 @@ one exists:
   interrupting rating with the larger of the three-phase, line-to-ground and double-line-to-ground currents
   (`analysis/governingFault.mjs`) and say which governs, including double-line-to-ground. Arc flash still
   uses the three-phase current, and the closed-tie estimate adds three-phase currents only.
-- Prefault load flow is not modelled, and motor current is not decayed (see above). A UPS contributes
+- Prefault load flow is not modelled. Motor decay is IEC-only and needs a pole count; the ANSI result
+  is the undecayed first-cycle value, which is conservative for interrupting duty. A UPS contributes
   as a Thevenin source because it has no fault-current rating.
 - For a node solved as a network the IEC 60909 near-to-generator factor μ is taken as 1 (conservative),
   because no single machine supplies the whole current.

@@ -27,7 +27,7 @@ export function createBuiltInComponents({
       category: 'load', type: 'motor_load', defaultRotation: 0, ports: [{ x: 32, y: 0 }],
       props: {
         hp: 150, volts: 480, pf: 0.88, service_factor: 1.15, efficiency: 95,
-        lr_current_pu: 6.0, starting: 'DOL', vfd: false,
+        lr_current_pu: 6.0, poles: 0, starting: 'DOL', vfd: false,
         load: { kw: 117.789, kvar: 63.576 }
       }
     },

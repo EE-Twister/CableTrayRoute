@@ -2510,6 +2510,7 @@
         "service_factor": 1.15,
         "efficiency": 95,
         "lr_current_pu": 6.0,
+        "poles": 0,
         "starting": "DOL",
         "vfd": false,
         "baseKV": 0.48,

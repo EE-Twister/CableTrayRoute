@@ -270,6 +270,56 @@ export function muFactor(q, tMinS = 0.05) {
 }
 
 /**
+ * q factors for the breaking current of asynchronous motors (IEC 60909-0 §9.1.2). q = c + 0.12 ln m,
+ * where m is the rated active power per pole pair in MW and c depends on the minimum time delay:
+ * 1.03 (0.02 s), 0.79 (0.05 s), 0.57 (0.10 s), 0.26 (0.25 s or more). Interpolated linearly between
+ * the tabulated delays like mu, and limited to 1.
+ */
+const Q_CURVES = [
+  [0.02, 1.03],
+  [0.05, 0.79],
+  [0.10, 0.57],
+  [0.25, 0.26]
+];
+
+/**
+ * @param {number} powerPerPolePairMW rated active power per pole pair, MW
+ * @param {number} [tMinS] minimum time delay t_min, s
+ * @returns {number} q in [0, 1]
+ */
+export function qFactor(powerPerPolePairMW, tMinS = 0.05) {
+  const m = Number(powerPerPolePairMW);
+  if (!Number.isFinite(m) || m <= 0) return 1;
+  const t = Number.isFinite(Number(tMinS)) ? Number(tMinS) : 0.05;
+  let c;
+  if (t <= Q_CURVES[0][0]) c = Q_CURVES[0][1];
+  else if (t >= Q_CURVES[Q_CURVES.length - 1][0]) c = Q_CURVES[Q_CURVES.length - 1][1];
+  else {
+    let upper = 1;
+    while (upper < Q_CURVES.length && Q_CURVES[upper][0] < t) upper += 1;
+    const [t0, c0] = Q_CURVES[upper - 1];
+    const [t1, c1] = Q_CURVES[upper];
+    c = c0 + ((t - t0) / (t1 - t0)) * (c1 - c0);
+  }
+  return Math.min(1, Math.max(0, c + 0.12 * Math.log(m)));
+}
+
+/**
+ * Symmetrical breaking current of one asynchronous motor (IEC 60909-0 Table 4 form):
+ * I_bM = mu x q x I"kM, with mu from I"kM / I_rM and q from the power per pole pair. The motor's
+ * breaking current is never above its initial current.
+ *
+ * @param {{ ikMotorKA: number, ratedCurrentKA: number, powerPerPolePairMW: number, minTimeDelayS?: number }} p
+ * @returns {{ ibKA: number, mu: number, q: number, ratio: number }}
+ */
+export function motorBreakingCurrent({ ikMotorKA, ratedCurrentKA, powerPerPolePairMW, minTimeDelayS = 0.05 }) {
+  const ratio = ratedCurrentKA > 0 ? ikMotorKA / ratedCurrentKA : 0;
+  const mu = muFactor(ratio, minTimeDelayS);
+  const q = qFactor(powerPerPolePairMW, minTimeDelayS);
+  return { ibKA: Math.min(ikMotorKA, mu * q * ikMotorKA), mu, q, ratio };
+}
+
+/**
  * Resolves the symmetrical short-circuit breaking current I_b (IEC 60909-0 §8).
  *
  * Only the synchronous-machine contribution decays, so μ is applied to that
