@@ -112,6 +112,26 @@ Negative-sequence impedance equals positive, as in the standard method, except f
 Z2 = Z1 and converters add no negative-sequence current). With no `x2_pu` anywhere the results are
 unchanged.
 
+## Three-winding, auto and grounding transformers
+
+- **Three-winding** (`subtype: three_winding`): a star equivalent with one branch from each winding
+  terminal to a centre node. Each pairwise impedance (`z_hv_lv_percent`, `z_hv_tv_percent`,
+  `z_lv_tv_percent`) is read as a percentage on the smaller kVA of its two windings (the nameplate
+  convention), moved to the HV base, and combined as Z_H = (Z_HL + Z_HT − Z_LT) / 2 and so on; a leg can
+  be negative, as it often is for the LV leg of a large unit. A region with a three-winding transformer is
+  always solved as a network, because the radial walk cannot carry one. Edges leave a winding by their
+  `sourcePort` (0 HV, 1 LV, 2 TV) and enter by their `targetPort`; the unit is assumed to be fed at its HV
+  winding, and a unit fed from another winding falls back with a message.
+- **Autotransformer** (`subtype: auto_transformer`) is a two-winding unit for zero sequence, with the
+  winding connections as entered (grounded wye on both sides passes zero sequence through). A delta
+  tertiary, if there is one, is not modelled, and the result says so.
+- **Grounding (zig-zag) transformer** (`subtype: grounding_transformer`) is a zero-sequence shunt to
+  ground on the bus it hangs on, with no positive-sequence effect. Its `percent_z` is read as its
+  zero-sequence impedance on its own `kva`.
+- Neutral grounding for a three-winding unit is read per winding from `neutral_grounding.primary`,
+  `.secondary` and `.tertiary`, as for a two-winding one.
+- IEC K_T is not applied to three-winding transformers.
+
 ## Zero sequence
 
 Line-to-ground and double-line-to-ground currents used to reuse the positive-sequence impedance as the
@@ -128,6 +148,7 @@ one exists:
 | Grounded wye on one side, delta on the other | Shunt Z_T + 3 Z_n to ground on the wye side; the delta side is isolated |
 | Delta on both sides, or any ungrounded wye side with no ground behind it | No path |
 | Zig-zag winding | Treated as a grounded wye (stated in the result) |
+| Three windings | Star equivalent: a grounded wye joins its terminal to the centre through Z + 3 Z_n; a delta ties the centre to ground through Z; an ungrounded wye does neither |
 
 - The study works out which parts of the drawing are still joined once the windings have blocked what
   they block. A part with no ground reference has no zero-sequence path, and the result says so with
@@ -150,8 +171,8 @@ one exists:
 
 ## Limits
 
-- Negative sequence still equals positive sequence. Machine zero-sequence data (generator `x0`) and
-  mutual coupling between parallel lines are not modelled.
+- Negative sequence still equals positive sequence except for a generator's `x2_pu`. Machine
+  zero-sequence data (generator `x0`) and mutual coupling between parallel lines are not modelled.
 - The equipment-duty overlay, the Alerts tab, the one-click rating fix and Show calculation compare the
   interrupting rating with the larger of the three-phase, line-to-ground and double-line-to-ground currents
   (`analysis/governingFault.mjs`) and say which governs, including double-line-to-ground. Arc flash still
