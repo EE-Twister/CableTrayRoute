@@ -1,0 +1,378 @@
+// @ts-check
+// Nodal (Zbus) positive-sequence network for the short-circuit study.
+//
+// The radial solver adds up impedance along one parent chain, so a loop, a closed tie or a second
+// source is either ignored or depends on the order the components were drawn. This module builds the
+// whole network instead: every component is a node, every connection a branch, every source a
+// Thevenin shunt to ground, and every open switching device is removed. Z_kk of the inverted
+// admittance matrix is the Thevenin impedance seen at node k, and Z_sk / (z_s Z_kk) is the share of
+// the fault current that source s supplies.
+//
+// Everything is solved in per unit on one MVA base with a voltage level per node, so a transformer
+// is just a branch between two base voltages. On a radial tree the result equals the radial walk
+// exactly; that is the parity the tests pin.
+
+export const DEFAULT_BASE_MVA = 100;
+export const MAX_NETWORK_NODES = 700;
+const TINY_PU = 1e-12;
+const VOLTAGE_TOLERANCE = 0.005;
+
+/**
+ * @typedef {{ r: number, x: number }} Impedance
+ * @typedef {{ id?: string, type?: string, connections?: Array<{ target?: string, [key: string]: any }>, [key: string]: any }} NetworkComponent
+ * @typedef {{
+ *   isOpen: (comp: NetworkComponent) => boolean,
+ *   isSource: (comp: NetworkComponent) => boolean,
+ *   isTransformer: (comp: NetworkComponent) => boolean,
+ *   isLeaf: (comp: NetworkComponent) => boolean,
+ *   isUpstreamCandidate: (comp: NetworkComponent) => boolean,
+ *   sourceImpedance: (comp: NetworkComponent) => Impedance,
+ *   sourceKV: (comp: NetworkComponent) => number | null,
+ *   ownImpedance: (comp: NetworkComponent) => Impedance,
+ *   connectionImpedance: (connection: any, upstream: NetworkComponent, downstream: NetworkComponent) => Impedance,
+ *   transformerImpedance: (xfmr: NetworkComponent, port: number) => Impedance,
+ *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null }
+ * }} NetworkAdapter
+ * @typedef {{ sourceId: string, fraction: number }} SourceShare
+ * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], sources: number, nodes: number, meshed: boolean }} NodeSolution
+ * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
+ */
+
+const finite = value => typeof value === 'number' && Number.isFinite(value);
+
+/** @param {number[]} parent @param {number} i */
+function find(parent, i) {
+  let root = i;
+  while (parent[root] !== root) root = parent[root];
+  while (parent[i] !== root) {
+    const next = parent[i];
+    parent[i] = root;
+    i = next;
+  }
+  return root;
+}
+
+/** @param {number[]} parent @param {number} a @param {number} b */
+function union(parent, a, b) {
+  const ra = find(parent, a);
+  const rb = find(parent, b);
+  if (ra !== rb) parent[rb] = ra;
+}
+
+/**
+ * Inverts a complex matrix by Gauss-Jordan with partial pivoting. Returns null when singular.
+ *
+ * @param {number} n
+ * @param {Float64Array} re row-major real part, destroyed
+ * @param {Float64Array} im row-major imaginary part, destroyed
+ * @returns {{ re: Float64Array, im: Float64Array } | null}
+ */
+export function invertComplexMatrix(n, re, im) {
+  const ire = new Float64Array(n * n);
+  const iim = new Float64Array(n * n);
+  for (let i = 0; i < n; i += 1) ire[i * n + i] = 1;
+  for (let col = 0; col < n; col += 1) {
+    let pivot = col;
+    let best = Math.hypot(re[col * n + col], im[col * n + col]);
+    for (let row = col + 1; row < n; row += 1) {
+      const m = Math.hypot(re[row * n + col], im[row * n + col]);
+      if (m > best) { best = m; pivot = row; }
+    }
+    if (!(best > 1e-300)) return null;
+    if (pivot !== col) {
+      for (let k = 0; k < n; k += 1) {
+        let t = re[col * n + k]; re[col * n + k] = re[pivot * n + k]; re[pivot * n + k] = t;
+        t = im[col * n + k]; im[col * n + k] = im[pivot * n + k]; im[pivot * n + k] = t;
+        t = ire[col * n + k]; ire[col * n + k] = ire[pivot * n + k]; ire[pivot * n + k] = t;
+        t = iim[col * n + k]; iim[col * n + k] = iim[pivot * n + k]; iim[pivot * n + k] = t;
+      }
+    }
+    const pr = re[col * n + col];
+    const pi = im[col * n + col];
+    const denom = pr * pr + pi * pi;
+    const dr = pr / denom;
+    const di = -pi / denom;
+    for (let k = 0; k < n; k += 1) {
+      const ar = re[col * n + k]; const ai = im[col * n + k];
+      re[col * n + k] = ar * dr - ai * di; im[col * n + k] = ar * di + ai * dr;
+      const br = ire[col * n + k]; const bi = iim[col * n + k];
+      ire[col * n + k] = br * dr - bi * di; iim[col * n + k] = br * di + bi * dr;
+    }
+    for (let row = 0; row < n; row += 1) {
+      if (row === col) continue;
+      const fr = re[row * n + col];
+      const fi = im[row * n + col];
+      if (fr === 0 && fi === 0) continue;
+      for (let k = 0; k < n; k += 1) {
+        const cr = re[col * n + k]; const ci = im[col * n + k];
+        re[row * n + k] -= fr * cr - fi * ci; im[row * n + k] -= fr * ci + fi * cr;
+        const er = ire[col * n + k]; const ei = iim[col * n + k];
+        ire[row * n + k] -= fr * er - fi * ei; iim[row * n + k] -= fr * ei + fi * er;
+      }
+    }
+  }
+  return { re: ire, im: iim };
+}
+
+/** @param {Impedance} z */
+const isZero = z => Math.hypot(z.r, z.x) < 1e-12;
+
+/**
+ * @param {NetworkComponent[]} comps unique components (one per id)
+ * @param {NetworkAdapter} adapter
+ * @param {{ baseMVA?: number, all?: boolean }} [options] `all` solves every region, not just meshed ones
+ * @returns {NetworkResult}
+ */
+export function solveShortCircuitNetwork(comps, adapter, options = {}) {
+  const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
+  /** @type {NetworkResult} */
+  const result = { solutions: new Map(), notes: new Map(), meshedIds: new Set() };
+  const index = new Map();
+  comps.forEach((comp, i) => { if (comp?.id && !index.has(comp.id)) index.set(comp.id, i); });
+  const count = comps.length;
+
+  // Directed connections, then orientation upstream -> downstream.
+  /** @type {Array<{ u: number, d: number, connection: any, reversed: boolean }>} */
+  const edges = [];
+  const inbound = new Array(count).fill(0);
+  /** @type {Array<{ a: number, b: number, connection: any }>} */
+  const raw = [];
+  comps.forEach((comp, a) => {
+    (comp.connections || []).forEach(connection => {
+      const b = index.get(connection?.target);
+      if (b === undefined || b === a) return;
+      raw.push({ a, b, connection });
+      inbound[b] += 1;
+    });
+  });
+  raw.forEach(({ a, b, connection }) => {
+    const reversed = adapter.isLeaf(comps[a]) && inbound[a] === 0
+      && (adapter.isUpstreamCandidate(comps[b]) || adapter.isTransformer(comps[b]));
+    edges.push(reversed ? { u: b, d: a, connection, reversed } : { u: a, d: b, connection, reversed });
+  });
+
+  const open = comps.map(comp => adapter.isOpen(comp));
+  const sourceNode = comps.map((comp, i) => !open[i] && adapter.isSource(comp));
+
+  // Regions of the full drawing, open devices included: that is where a loop or a second source can
+  // make the radial walk order-dependent.
+  const full = comps.map((_, i) => i);
+  edges.forEach(edge => union(full, edge.u, edge.d));
+  const fullNodes = new Map();
+  const fullEdges = new Map();
+  const fullSources = new Map();
+  comps.forEach((_, i) => {
+    const root = find(full, i);
+    fullNodes.set(root, (fullNodes.get(root) || 0) + 1);
+    if (sourceNode[i]) fullSources.set(root, (fullSources.get(root) || 0) + 1);
+  });
+  edges.forEach(edge => {
+    const root = find(full, edge.u);
+    fullEdges.set(root, (fullEdges.get(root) || 0) + 1);
+  });
+  const meshedRoot = new Set();
+  fullNodes.forEach((nodes, root) => {
+    if ((fullEdges.get(root) || 0) >= nodes || (fullSources.get(root) || 0) > 1) meshedRoot.add(root);
+  });
+  if (options.all) fullNodes.forEach((_, root) => meshedRoot.add(root));
+  if (!meshedRoot.size) return result;
+
+  // Closed network: open devices are removed.
+  const closed = comps.map((_, i) => i);
+  edges.forEach(edge => {
+    if (!open[edge.u] && !open[edge.d]) union(closed, edge.u, edge.d);
+  });
+  /** @type {Map<number, number[]>} */
+  const members = new Map();
+  comps.forEach((_, i) => {
+    if (open[i] || !meshedRoot.has(find(full, i))) return;
+    const root = find(closed, i);
+    if (!members.has(root)) members.set(root, []);
+    /** @type {number[]} */ (members.get(root)).push(i);
+  });
+
+  members.forEach(nodeList => {
+    const sources = nodeList.filter(i => sourceNode[i]);
+    if (!sources.length) return;
+    const inRegion = new Set(nodeList);
+    const regionEdges = edges.filter(edge => inRegion.has(edge.u) && inRegion.has(edge.d));
+    const meshed = regionEdges.length >= nodeList.length || sources.length > 1;
+    const fail = (/** @type {string} */ reason) => {
+      nodeList.forEach(i => result.notes.set(/** @type {string} */ (comps[i].id), reason));
+    };
+    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges);
+    if (typeof solved === 'string') { fail(solved); return; }
+    solved.forEach((solution, i) => {
+      const id = /** @type {string} */ (comps[i].id);
+      result.solutions.set(id, { ...solution, sources: sources.length, nodes: nodeList.length, meshed });
+      if (meshed) result.meshedIds.add(id);
+    });
+  });
+  return result;
+}
+
+/**
+ * @param {NetworkComponent[]} comps
+ * @param {NetworkAdapter} adapter
+ * @param {number} baseMVA
+ * @param {number[]} nodeList
+ * @param {number[]} sources
+ * @param {Array<{ u: number, d: number, connection: any, reversed: boolean }>} regionEdges
+ * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }> | string}
+ */
+function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
+  // Base voltage per node, propagated from the sources across transformer windings.
+  /** @type {Map<number, number>} */
+  const volts = new Map();
+  /** @type {Map<number, typeof regionEdges>} */
+  const adjacent = new Map();
+  nodeList.forEach(i => adjacent.set(i, []));
+  regionEdges.forEach(edge => {
+    /** @type {any[]} */ (adjacent.get(edge.u)).push(edge);
+    /** @type {any[]} */ (adjacent.get(edge.d)).push(edge);
+  });
+  const queue = [];
+  for (const s of sources) {
+    const kv = adapter.sourceKV(comps[s]);
+    if (!finite(kv) || /** @type {number} */ (kv) <= 0) return 'A source in this network has no nominal voltage.';
+    if (volts.has(s)) {
+      if (Math.abs(/** @type {number} */ (volts.get(s)) / /** @type {number} */ (kv) - 1) > VOLTAGE_TOLERANCE) return 'Sources in this network disagree on the voltage at a shared node.';
+    } else {
+      volts.set(s, /** @type {number} */ (kv));
+      queue.push(s);
+    }
+  }
+  /** @param {number} node @param {number} kv */
+  const assign = (node, kv) => {
+    if (!finite(kv) || kv <= 0) return 'A transformer in this network has no winding voltage.';
+    if (volts.has(node)) {
+      return Math.abs(/** @type {number} */ (volts.get(node)) / kv - 1) > VOLTAGE_TOLERANCE
+        ? 'The voltage levels around this loop do not agree across its transformers.' : null;
+    }
+    volts.set(node, kv);
+    queue.push(node);
+    return null;
+  };
+  while (queue.length) {
+    const node = /** @type {number} */ (queue.shift());
+    const here = /** @type {number} */ (volts.get(node));
+    for (const edge of /** @type {typeof regionEdges} */ (adjacent.get(node))) {
+      const ports = adapter.isTransformer(comps[edge.u])
+        ? adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed) : null;
+      if (node === edge.u) {
+        const next = ports ? ports.currentVoltageKV : here;
+        if (ports && (!finite(ports.upstreamVoltageKV) || Math.abs(here / /** @type {number} */ (ports.upstreamVoltageKV) - 1) > VOLTAGE_TOLERANCE)) {
+          return 'A transformer in this network has no usable winding voltages.';
+        }
+        const problem = assign(edge.d, /** @type {number} */ (next));
+        if (problem) return problem;
+      } else {
+        const next = ports ? ports.upstreamVoltageKV : here;
+        const problem = assign(edge.u, /** @type {number} */ (next));
+        if (problem) return problem;
+      }
+    }
+  }
+  if (volts.size !== nodeList.length) return 'Part of this network is not tied to a voltage level.';
+
+  // Matrix nodes: an "in" terminal and an "out" terminal per component, merged when no impedance
+  // sits between them.
+  const slot = new Map();
+  nodeList.forEach((i, k) => slot.set(i, k));
+  const total = nodeList.length;
+  const parent = Array.from({ length: total * 2 }, (_, i) => i);
+  const inOf = (/** @type {number} */ i) => /** @type {number} */ (slot.get(i)) * 2;
+  const outOf = (/** @type {number} */ i) => inOf(i) + 1;
+  const zBase = (/** @type {number} */ i) => {
+    const kv = /** @type {number} */ (volts.get(i));
+    return (kv * kv) / baseMVA;
+  };
+  /** @type {Array<{ p: number, q: number, z: Impedance }>} */
+  const branches = [];
+  /** @type {Array<{ node: number, z: Impedance, source: number }>} */
+  const shunts = [];
+  /** @param {number} p @param {number} q @param {Impedance} z */
+  const connect = (p, q, z) => {
+    if (!finite(z.r) || !finite(z.x)) return false;
+    if (isZero({ r: z.r, x: z.x })) { union(parent, p, q); return true; }
+    branches.push({ p, q, z });
+    return true;
+  };
+  for (const i of nodeList) {
+    const comp = comps[i];
+    const own = adapter.ownImpedance(comp);
+    const ownPu = { r: own.r / zBase(i), x: own.x / zBase(i) };
+    if (sources.includes(i)) {
+      const src = adapter.sourceImpedance(comp);
+      const z = { r: (src.r + own.r) / zBase(i), x: (src.x + own.x) / zBase(i) };
+      if (!finite(z.r) || !finite(z.x) || isZero(z)) return 'A source in this network has no usable impedance.';
+      union(parent, inOf(i), outOf(i));
+      shunts.push({ node: outOf(i), z, source: i });
+    } else if (!connect(inOf(i), outOf(i), ownPu)) {
+      return 'A component in this network has a non-numeric impedance.';
+    }
+  }
+  for (const edge of regionEdges) {
+    let z = adapter.connectionImpedance(edge.connection, comps[edge.u], comps[edge.d]);
+    if (adapter.isTransformer(comps[edge.u])) {
+      const ports = adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed);
+      const zt = adapter.transformerImpedance(comps[edge.u], ports.transformerPort);
+      z = { r: z.r + zt.r, x: z.x + zt.x };
+    }
+    const scale = zBase(edge.d);
+    if (!connect(outOf(edge.u), inOf(edge.d), { r: z.r / scale, x: z.x / scale })) {
+      return 'A connection in this network has a non-numeric impedance.';
+    }
+  }
+  /** @type {Map<number, number>} */
+  const dense = new Map();
+  for (let k = 0; k < total * 2; k += 1) {
+    const root = find(parent, k);
+    if (!dense.has(root)) dense.set(root, dense.size);
+  }
+  const size = dense.size;
+  if (size > MAX_NETWORK_NODES) return `This network has ${size} nodes, more than the ${MAX_NETWORK_NODES} the solver handles.`;
+  const row = (/** @type {number} */ k) => /** @type {number} */ (dense.get(find(parent, k)));
+  const yr = new Float64Array(size * size);
+  const yi = new Float64Array(size * size);
+  /** @param {number} a @param {number} b @param {Impedance} z */
+  const stamp = (a, b, z) => {
+    const d = z.r * z.r + z.x * z.x;
+    const gr = z.r / d;
+    const gi = -z.x / d;
+    yr[a * size + a] += gr; yi[a * size + a] += gi;
+    if (b >= 0) {
+      yr[b * size + b] += gr; yi[b * size + b] += gi;
+      yr[a * size + b] -= gr; yi[a * size + b] -= gi;
+      yr[b * size + a] -= gr; yi[b * size + a] -= gi;
+    }
+  };
+  for (const branch of branches) {
+    const a = row(branch.p);
+    const b = row(branch.q);
+    if (a !== b) stamp(a, b, branch.z);
+  }
+  for (const shunt of shunts) stamp(row(shunt.node), -1, shunt.z);
+  const inverse = invertComplexMatrix(size, yr, yi);
+  if (!inverse) return 'The network equations are singular: part of it has no path to a source.';
+
+  /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }>} */
+  const out = new Map();
+  for (const i of nodeList) {
+    const k = row(outOf(i));
+    const zr = inverse.re[k * size + k];
+    const zi = inverse.im[k * size + k];
+    const scale = zBase(i);
+    const shares = shunts.map(shunt => {
+      const s = row(shunt.node);
+      const ar = inverse.re[s * size + k];
+      const ai = inverse.im[s * size + k];
+      // With the fault drawing I_f = E / Z_kk, source s supplies (E - V_s) / z_s = Z_sk I_f / z_s, so
+      // its share of the fault current is Z_sk / z_s. The shares add to one as complex numbers.
+      const den = Math.hypot(shunt.z.r, shunt.z.x);
+      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: den > 0 ? Math.hypot(ar, ai) / den : 0 };
+    });
+    out.set(i, { z: { r: zr * scale, x: zi * scale }, voltageKV: /** @type {number} */ (volts.get(i)), shares });
+  }
+  return out;
+}
