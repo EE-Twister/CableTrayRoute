@@ -1,3 +1,7 @@
+import { buildStudyAlerts } from '../src/one-line/studyAlertsModel.mjs';
+import { buildReviewPackage, renderReviewHtml } from '../src/one-line/reviewPackageModel.mjs';
+import { getProjectState } from '../projectStorage.js';
+import { getStudies } from '../dataStore.mjs';
 import { EDITING_AID_SELECTOR, INLINED_STYLE_PROPERTIES, exportFileName, exportFrame, pngScaleFor } from '../src/one-line/imageExportModel.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -110,8 +114,16 @@ export async function exportSVG({ svgEl, sheetName = '', reviewNotice = '' }) {
   download(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${markup}`], { type: 'image/svg+xml;charset=utf-8' }), exportFileName(sheetName, 'svg'));
 }
 
-/** Download the current sheet in the given image format ('svg' or 'png'). */
-export const exportImage = (format, options) => (format === 'svg' ? exportSVG : exportPNG)(options);
+/** Download the current sheet in the given format: 'svg', 'png' or 'review' (a self-contained review package). */
+export const exportImage = (format, options) => ({ svg: exportSVG, png: exportPNG, review: exportReview })[format](options);
+
+/** Download the sheet, its study alerts and their calculations as a standalone HTML review package. */
+export async function exportReview({ svgEl, sheetName = '', reviewNotice = '', components = [] }) {
+  const { markup } = await buildStandaloneSvg(svgEl, { reviewNotice });
+  const studies = getStudies();
+  const pkg = await buildReviewPackage({ projectName: getProjectState()?.name || '', sheetName, svg: markup, alerts: buildStudyAlerts(components, studies), studies });
+  download(new Blob([renderReviewHtml(pkg)], { type: 'text/html;charset=utf-8' }), exportFileName(`${sheetName || 'oneline'}-review`, 'html'));
+}
 
 /** Download the current sheet as a PNG file. */
 export async function exportPNG({ svgEl, sheetName = '', reviewNotice = '' }) {

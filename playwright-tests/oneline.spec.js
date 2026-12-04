@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
 
@@ -1347,4 +1349,59 @@ test('an over-duty alert offers a fix that applies with undo', async ({ page }) 
   await expect.poll(rating).toBe(25);
   await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
   await expect(page.locator('#study-alerts-changes')).toContainText('New: BUS-FIX fault duty');
+});
+
+test('exports a review package that checks its own integrity and records a decision', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Review',
+      components: [{
+        id: 'bus-r', type: 'bus', subtype: 'bus', label: 'BUS-R', x: 220, y: 180, width: 200, height: 20,
+        interrupting_rating_ka: 25, shortCircuit: { threePhaseKA: 31 },
+        props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 25 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+      }],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:studyResults', JSON.stringify({ shortCircuit: { 'bus-r': { threePhaseKA: 31, impedanceProvenance: { totalR: 0.002, totalX: 0.01, faultBusVoltageKV: 0.48, segments: [{ type: 'source', tag: 'UTIL', method: 'thevenin', rOhm: 0.002, xOhm: 0.01 }] } } } }));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => { document.getElementById('export-btn')?.click(); });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => document.querySelector('#export-menu [data-format="review"]')?.click());
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/review\.html$/);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ctr-review-')), 'review.html');
+  await download.saveAs(file);
+
+  const reviewer = await page.context().newPage();
+  await reviewer.goto(pathToFileURL(String(file)).href);
+  await expect(reviewer.locator('#integrity')).toContainText('Package intact');
+  await expect(reviewer.locator('li.alert')).toContainText('BUS-R');
+  await expect(reviewer.locator('li.alert')).toContainText('exceeds');
+  await expect(reviewer.locator('.diagram svg')).toHaveCount(1);
+  await reviewer.locator('#reviewer').fill('A. Reviewer');
+  await reviewer.locator('#decision').selectOption('changes-requested');
+  const recordPromise = reviewer.waitForEvent('download');
+  await reviewer.locator('#record').click();
+  const record = JSON.parse(fs.readFileSync(await (await recordPromise).path(), 'utf8'));
+  expect(record.reviewer).toBe('A. Reviewer');
+  expect(record.decision).toBe('changes-requested');
+  expect(record.packageHash).toMatch(/^[0-9a-f]{64}$/);
+
+  // Editing the file makes the check fail.
+  const original = fs.readFileSync(file, 'utf8');
+  const tampered = original.replace('"critical":1', '"critical":0');
+  expect(tampered).not.toBe(original);
+  const tamperedPath = file + '.tampered.html';
+  fs.writeFileSync(tamperedPath, tampered);
+  await reviewer.goto(pathToFileURL(tamperedPath).href);
+  await expect(reviewer.locator('#integrity')).toContainText('Package has been modified');
 });

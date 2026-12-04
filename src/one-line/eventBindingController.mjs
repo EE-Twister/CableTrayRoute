@@ -540,7 +540,7 @@ export async function initializeOneLineEvents(context, state) {
       const sheet = state.sheets[state.activeSheet];
       const svgEl = document.getElementById('diagram');
       if (format === 'pdf') exportPDF({ svgEl, sheets: state.sheets, loadSheet, serializeDiagram, activeSheet: state.activeSheet, reviewNotice });
-      else if (format === 'svg' || format === 'png') exportImage(format, { svgEl, sheetName: sheet?.name, reviewNotice }).catch(error => showToast(error?.message || 'Could not export the image'));
+      else if (format === 'svg' || format === 'png' || format === 'review') exportImage(format, { svgEl, sheetName: sheet?.name, reviewNotice, components: sheet?.components }).catch(error => showToast(error?.message || 'Could not export the image'));
       else if (format === 'dxf') exportDXF(sheet?.components || [], { reviewNotice });
       else if (format === 'dwg') exportDWG(sheet?.components || [], { reviewNotice });
     });
