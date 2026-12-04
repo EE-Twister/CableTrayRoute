@@ -31,11 +31,12 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   ownImpedance: (comp: NetworkComponent) => Impedance,
  *   connectionImpedance: (connection: any, upstream: NetworkComponent, downstream: NetworkComponent) => Impedance,
  *   transformerImpedance: (xfmr: NetworkComponent, port: number) => Impedance,
- *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null }
+ *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null },
+ *   loadShunt?: (comp: NetworkComponent) => Impedance | null
  * }} NetworkAdapter
  * @typedef {{ u: number, d: number, connection: any, reversed: boolean }} RegionEdge
- * @typedef {{ sourceId: string, fraction: number }} SourceShare
- * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], sources: number, nodes: number, meshed: boolean }} NodeSolution
+ * @typedef {{ sourceId: string, fraction: number, kind: 'source' | 'motor' }} SourceShare
+ * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], sources: number, motors: number, nodes: number, meshed: boolean }} NodeSolution
  * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
  */
 
@@ -124,10 +125,10 @@ const isZero = z => Math.hypot(z.r, z.x) < 1e-12;
  * @param {NetworkComponent[]} comps unique components (one per id)
  * @param {NetworkAdapter} adapter
  * @param {boolean} all include every region, not only meshed ones
- * @returns {Array<{ nodeList: number[], sources: number[], regionEdges: RegionEdge[], meshed: boolean }>}
+ * @returns {Array<{ nodeList: number[], sources: number[], motors: number[], regionEdges: RegionEdge[], meshed: boolean }>}
  */
 export function findRegions(comps, adapter, all) {
-  /** @type {Array<{ nodeList: number[], sources: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
+  /** @type {Array<{ nodeList: number[], sources: number[], motors: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
   const regions = [];
   const index = new Map();
   comps.forEach((comp, i) => { if (comp?.id && !index.has(comp.id)) index.set(comp.id, i); });
@@ -155,6 +156,8 @@ export function findRegions(comps, adapter, all) {
 
   const open = comps.map(comp => adapter.isOpen(comp));
   const sourceNode = comps.map((comp, i) => !open[i] && adapter.isSource(comp));
+  // Running motors feed a fault but are not sources: they never seed a voltage or energise a region.
+  const motorNode = comps.map((comp, i) => !open[i] && !sourceNode[i] && Boolean(adapter.loadShunt?.(comp)));
 
   // Regions of the full drawing, open devices included: that is where a loop or a second source can
   // make the radial walk order-dependent.
@@ -163,10 +166,12 @@ export function findRegions(comps, adapter, all) {
   const fullNodes = new Map();
   const fullEdges = new Map();
   const fullSources = new Map();
+  const fullMotors = new Map();
   comps.forEach((_, i) => {
     const root = find(full, i);
     fullNodes.set(root, (fullNodes.get(root) || 0) + 1);
     if (sourceNode[i]) fullSources.set(root, (fullSources.get(root) || 0) + 1);
+    if (motorNode[i]) fullMotors.set(root, (fullMotors.get(root) || 0) + 1);
   });
   edges.forEach(edge => {
     const root = find(full, edge.u);
@@ -175,6 +180,7 @@ export function findRegions(comps, adapter, all) {
   const meshedRoot = new Set();
   fullNodes.forEach((nodes, root) => {
     if ((fullEdges.get(root) || 0) >= nodes || (fullSources.get(root) || 0) > 1) meshedRoot.add(root);
+    else if ((fullSources.get(root) || 0) > 0 && (fullMotors.get(root) || 0) > 0) meshedRoot.add(root);
   });
   if (all) fullNodes.forEach((_, root) => meshedRoot.add(root));
   if (!meshedRoot.size) return regions;
@@ -198,8 +204,9 @@ export function findRegions(comps, adapter, all) {
     if (!sources.length) return;
     const inRegion = new Set(nodeList);
     const regionEdges = edges.filter(edge => inRegion.has(edge.u) && inRegion.has(edge.d));
+    const motors = nodeList.filter(i => motorNode[i]);
     const meshed = regionEdges.length >= nodeList.length || sources.length > 1;
-    regions.push({ nodeList, sources, regionEdges, meshed });
+    regions.push({ nodeList, sources, motors, regionEdges, meshed });
   });
   return regions;
 }
@@ -214,15 +221,15 @@ export function solveShortCircuitNetwork(comps, adapter, options = {}) {
   const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
   /** @type {NetworkResult} */
   const result = { solutions: new Map(), notes: new Map(), meshedIds: new Set() };
-  for (const { nodeList, sources, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
-    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges);
+  for (const { nodeList, sources, motors, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
+    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors);
     if (typeof solved === 'string') {
       nodeList.forEach(i => result.notes.set(/** @type {string} */ (comps[i].id), solved));
       continue;
     }
     solved.forEach((solution, i) => {
       const id = /** @type {string} */ (comps[i].id);
-      result.solutions.set(id, { ...solution, sources: sources.length, nodes: nodeList.length, meshed });
+      result.solutions.set(id, { ...solution, sources: sources.length, motors: motors.length, nodes: nodeList.length, meshed });
       if (meshed) result.meshedIds.add(id);
     });
   }
@@ -303,9 +310,10 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
  * @param {number[]} nodeList
  * @param {number[]} sources
  * @param {Array<{ u: number, d: number, connection: any, reversed: boolean }>} regionEdges
+ * @param {number[]} [motors] running motors in the region, each a shunt to ground
  * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }> | string}
  */
-function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
+function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors = []) {
   const volts = assignVoltages(comps, adapter, nodeList, sources, regionEdges);
   if (typeof volts === 'string') return volts;
 
@@ -323,7 +331,7 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
   };
   /** @type {Array<{ p: number, q: number, z: Impedance }>} */
   const branches = [];
-  /** @type {Array<{ node: number, z: Impedance, source: number }>} */
+  /** @type {Array<{ node: number, z: Impedance, source: number, kind: 'source' | 'motor' }>} */
   const shunts = [];
   /** @param {number} p @param {number} q @param {Impedance} z */
   const connect = (p, q, z) => {
@@ -341,10 +349,16 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
       const z = { r: (src.r + own.r) / zBase(i), x: (src.x + own.x) / zBase(i) };
       if (!finite(z.r) || !finite(z.x) || isZero(z)) return 'A source in this network has no usable impedance.';
       union(parent, inOf(i), outOf(i));
-      shunts.push({ node: outOf(i), z, source: i });
+      shunts.push({ node: outOf(i), z, source: i, kind: 'source' });
     } else if (!connect(inOf(i), outOf(i), ownPu)) {
       return 'A component in this network has a non-numeric impedance.';
     }
+  }
+  for (const i of motors) {
+    const zm = adapter.loadShunt?.(comps[i]);
+    if (!zm) continue;
+    const z = { r: zm.r / zBase(i), x: zm.x / zBase(i) };
+    if (finite(z.r) && finite(z.x) && !isZero(z)) shunts.push({ node: outOf(i), z, source: i, kind: 'motor' });
   }
   for (const edge of regionEdges) {
     let z = adapter.connectionImpedance(edge.connection, comps[edge.u], comps[edge.d]);
@@ -404,7 +418,7 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
       // With the fault drawing I_f = E / Z_kk, source s supplies (E - V_s) / z_s = Z_sk I_f / z_s, so
       // its share of the fault current is Z_sk / z_s. The shares add to one as complex numbers.
       const den = Math.hypot(shunt.z.r, shunt.z.x);
-      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: den > 0 ? Math.hypot(ar, ai) / den : 0 };
+      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: den > 0 ? Math.hypot(ar, ai) / den : 0, kind: shunt.kind };
     });
     out.set(i, { z: { r: zr * scale, x: zi * scale }, voltageKV: /** @type {number} */ (volts.get(i)), shares });
   }
