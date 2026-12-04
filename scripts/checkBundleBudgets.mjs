@@ -6,9 +6,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const BUNDLE_BUDGETS = Object.freeze({
   'workflowdashboard.js': 660_000,
-  'shortCircuit.js': 485_000,
-  'iec60909.js': 480_000,
-  'arcFlash.js': 480_000,
+  'shortCircuit.js': 495_000,
+  'iec60909.js': 490_000,
+  'arcFlash.js': 490_000,
   'tcc.js': 835_000,
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.

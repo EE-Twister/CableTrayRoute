@@ -14,6 +14,10 @@
 
 export const DEFAULT_BASE_MVA = 100;
 export const MAX_NETWORK_NODES = 700;
+/** Matrix nodes per component: in, out, a third winding terminal, and a star centre (three-winding only). */
+export const SLOTS = 4;
+/** @param {unknown} port @param {number} fallback */
+export const portOrDefault = (port, fallback) => (port === undefined || port === null || !Number.isFinite(Number(port)) ? fallback : Number(port));
 const TINY_PU = 1e-12;
 const VOLTAGE_TOLERANCE = 0.005;
 
@@ -33,6 +37,8 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   transformerImpedance: (xfmr: NetworkComponent, port: number) => Impedance,
  *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null },
  *   loadShunt?: (comp: NetworkComponent) => Impedance | null,
+ *   threeWinding?: (xfmr: NetworkComponent) => { ok: true, sRefMVA: number, star: Impedance[] } | { ok: false, reason: string } | null,
+ *   isGroundingBank?: (comp: NetworkComponent) => boolean,
  *   currentInjection?: (comp: NetworkComponent) => number | null,
  *   sourceAngleDeg?: (comp: NetworkComponent) => number
  * }} NetworkAdapter
@@ -152,8 +158,9 @@ export function findRegions(comps, adapter, all) {
     });
   });
   raw.forEach(({ a, b, connection }) => {
-    const reversed = adapter.isLeaf(comps[a]) && inbound[a] === 0
-      && (adapter.isUpstreamCandidate(comps[b]) || adapter.isTransformer(comps[b]));
+    const reversed = (adapter.isGroundingBank?.(comps[a]) ?? false)
+      || (adapter.isLeaf(comps[a]) && inbound[a] === 0
+      && (adapter.isUpstreamCandidate(comps[b]) || adapter.isTransformer(comps[b])));
     edges.push(reversed ? { u: b, d: a, connection, reversed } : { u: a, d: b, connection, reversed });
   });
 
@@ -173,12 +180,15 @@ export function findRegions(comps, adapter, all) {
   const fullSources = new Map();
   const fullMotors = new Map();
   const fullInjections = new Map();
+  const fullThree = new Map();
   comps.forEach((_, i) => {
     const root = find(full, i);
     fullNodes.set(root, (fullNodes.get(root) || 0) + 1);
     if (sourceNode[i]) fullSources.set(root, (fullSources.get(root) || 0) + 1);
     if (motorNode[i]) fullMotors.set(root, (fullMotors.get(root) || 0) + 1);
     if (injectionNode[i]) fullInjections.set(root, (fullInjections.get(root) || 0) + 1);
+    // The radial walk has no way to carry a three-winding transformer, so its region is always solved.
+    if (!open[i] && adapter.threeWinding?.(comps[i])) fullThree.set(root, (fullThree.get(root) || 0) + 1);
   });
   edges.forEach(edge => {
     const root = find(full, edge.u);
@@ -187,7 +197,7 @@ export function findRegions(comps, adapter, all) {
   const meshedRoot = new Set();
   fullNodes.forEach((nodes, root) => {
     if ((fullEdges.get(root) || 0) >= nodes || (fullSources.get(root) || 0) > 1) meshedRoot.add(root);
-    else if ((fullSources.get(root) || 0) > 0 && ((fullMotors.get(root) || 0) > 0 || (fullInjections.get(root) || 0) > 0)) meshedRoot.add(root);
+    else if ((fullSources.get(root) || 0) > 0 && ((fullMotors.get(root) || 0) > 0 || (fullInjections.get(root) || 0) > 0 || (fullThree.get(root) || 0) > 0)) meshedRoot.add(root);
   });
   if (all) fullNodes.forEach((_, root) => meshedRoot.add(root));
   if (!meshedRoot.size) return regions;
@@ -331,9 +341,11 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   const slot = new Map();
   nodeList.forEach((i, k) => slot.set(i, k));
   const total = nodeList.length;
-  const parent = Array.from({ length: total * 2 }, (_, i) => i);
-  const inOf = (/** @type {number} */ i) => /** @type {number} */ (slot.get(i)) * 2;
+  const parent = Array.from({ length: total * SLOTS }, (_, i) => i);
+  const inOf = (/** @type {number} */ i) => /** @type {number} */ (slot.get(i)) * SLOTS;
   const outOf = (/** @type {number} */ i) => inOf(i) + 1;
+  const auxOf = (/** @type {number} */ i) => inOf(i) + 2;
+  const centerOf = (/** @type {number} */ i) => inOf(i) + 3;
   const zBase = (/** @type {number} */ i) => {
     const kv = /** @type {number} */ (volts.get(i));
     return (kv * kv) / baseMVA;
@@ -349,8 +361,34 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
     branches.push({ p, q, z });
     return true;
   };
+  // A three-winding transformer is a star: one branch from each winding terminal to a centre node.
+  /** @type {Map<number, { sRefMVA: number, star: Impedance[] }>} */
+  const three = new Map();
+  for (const i of nodeList) {
+    const model = adapter.threeWinding?.(comps[i]);
+    if (model && !model.ok) return model.reason;
+    if (model) three.set(i, model);
+    else { union(parent, auxOf(i), inOf(i)); union(parent, centerOf(i), inOf(i)); }
+  }
+  /** @param {number} i @param {number} port */
+  const terminalOf = (i, port) => (port === 0 ? inOf(i) : port === 2 ? auxOf(i) : outOf(i));
+  /** @param {RegionEdge} edge */
+  const upTerminal = edge => (three.has(edge.u)
+    ? terminalOf(edge.u, portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1))
+    : outOf(edge.u));
+  /** @param {RegionEdge} edge */
+  const downTerminal = edge => (three.has(edge.d) ? terminalOf(edge.d, portOrDefault(edge.connection?.targetPort, 0)) : inOf(edge.d));
   for (const i of nodeList) {
     const comp = comps[i];
+    const model = three.get(i);
+    if (model) {
+      const scaleToSystem = baseMVA / model.sRefMVA;
+      for (let winding = 0; winding < 3; winding += 1) {
+        const z = model.star[winding];
+        if (!connect(terminalOf(i, winding), centerOf(i), { r: z.r * scaleToSystem, x: z.x * scaleToSystem })) return 'A three-winding transformer has a non-numeric impedance.';
+      }
+      continue;
+    }
     const own = adapter.ownImpedance(comp);
     const ownPu = { r: own.r / zBase(i), x: own.x / zBase(i) };
     if (sources.includes(i)) {
@@ -371,19 +409,19 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   }
   for (const edge of regionEdges) {
     let z = adapter.connectionImpedance(edge.connection, comps[edge.u], comps[edge.d]);
-    if (adapter.isTransformer(comps[edge.u])) {
+    if (adapter.isTransformer(comps[edge.u]) && !three.has(edge.u)) {
       const ports = adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed);
       const zt = adapter.transformerImpedance(comps[edge.u], ports.transformerPort);
       z = { r: z.r + zt.r, x: z.x + zt.x };
     }
     const scale = zBase(edge.d);
-    if (!connect(outOf(edge.u), inOf(edge.d), { r: z.r / scale, x: z.x / scale })) {
+    if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale })) {
       return 'A connection in this network has a non-numeric impedance.';
     }
   }
   /** @type {Map<number, number>} */
   const dense = new Map();
-  for (let k = 0; k < total * 2; k += 1) {
+  for (let k = 0; k < total * SLOTS; k += 1) {
     const root = find(parent, k);
     if (!dense.has(root)) dense.set(root, dense.size);
   }
@@ -422,7 +460,8 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
     .map(i => ({ i, amps: Number(adapter.currentInjection?.(comps[i])) }))
     .filter(item => Number.isFinite(item.amps) && item.amps > 0);
   for (const i of nodeList) {
-    const k = row(outOf(i));
+    // A three-winding transformer is reported at its input (primary) terminal, like a two-winding one.
+    const k = row(three.has(i) ? inOf(i) : outOf(i));
     const zr = inverse.re[k * size + k];
     const zi = inverse.im[k * size + k];
     const scale = zBase(i);

@@ -1146,6 +1146,33 @@ function createMotorModel(operatingState) {
 }
 
 /**
+ * Star equivalent of a three-winding transformer, in per unit on the HV rating. Each pairwise impedance
+ * is read as a percentage on the smaller of the two windings' kVA (the nameplate convention), moved to
+ * the HV base, then Z_H = (Z_HL + Z_HT - Z_LT) / 2 and so on. A leg can come out negative, which is
+ * physical for a three-winding unit. The X/R ratio is the transformer's `xr_ratio` (10 if not entered).
+ *
+ * @param {any} xfmr
+ * @returns {{ ok: true, sRefMVA: number, star: Array<{ r: number, x: number }>, assumptions: string[] } | { ok: false, reason: string } | null}
+ */
+function threeWindingStar(xfmr) {
+  if (xfmr?.type !== 'transformer' || `${xfmr?.subtype || ''}`.trim().toLowerCase() !== 'three_winding') return null;
+  const kva = [0, 1, 2].map(port => Number(getTransformerKvaForPort(xfmr, port)));
+  const pairs = ['z_hv_lv_percent', 'z_hv_tv_percent', 'z_lv_tv_percent'].map(key => Number(parseNumeric(pickValue(xfmr, key))));
+  if (kva.some(value => !(value > 0)) || pairs.some(value => !(value > 0))) {
+    return { ok: false, reason: 'A three-winding transformer needs the three winding kVA ratings and the three pairwise impedances.' };
+  }
+  const base = kva[0];
+  const [hl, ht, lt] = [pairs[0] * (base / Math.min(kva[0], kva[1])), pairs[1] * (base / Math.min(kva[0], kva[2])), pairs[2] * (base / Math.min(kva[1], kva[2]))];
+  const xrEntered = parseNumeric(pickValue(xfmr, 'xr_ratio'));
+  const xr = xrEntered && xrEntered > 0 ? xrEntered : 10;
+  const denominator = Math.sqrt(1 + xr * xr);
+  const star = [0.5 * (hl + ht - lt), 0.5 * (hl + lt - ht), 0.5 * (ht + lt - hl)].map(percent => ({ r: percent / 100 / denominator, x: (percent / 100 * xr) / denominator }));
+  const assumptions = ['Three-winding impedances are read as percent on the smaller kVA of each winding pair and combined as a star equivalent.'];
+  if (!(xrEntered && xrEntered > 0)) assumptions.push('Three-winding transformer X/R is taken as 10 where not entered.');
+  return { ok: true, sRefMVA: base / 1000, star, assumptions };
+}
+
+/**
  * Network solver adapter: the same impedance rules the radial walk uses, offered one piece at a time.
  *
  * @param {CableResolver|null} cableResolver
@@ -1179,7 +1206,25 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
       return resolved?.impedance || toImpedance(connection?.impedance);
     },
     transformerImpedance: (xfmr, port) => getTransformerImpedance(xfmr, port, corrections),
-    transformerPorts: (xfmr, connection, reversed) => transformerConnectionPorts(xfmr, connection, reversed)
+    threeWinding: xfmr => {
+      const model = threeWindingStar(xfmr);
+      if (!model) return null;
+      return model.ok
+        ? { ok: /** @type {const} */ (true), sRefMVA: model.sRefMVA, star: model.star }
+        : { ok: /** @type {const} */ (false), reason: model.reason };
+    },
+    isGroundingBank: comp => comp?.type === 'transformer' && `${comp?.subtype || ''}`.trim().toLowerCase() === 'grounding_transformer',
+    transformerPorts: (xfmr, connection, reversed) => {
+      const ports = transformerConnectionPorts(xfmr, connection, reversed);
+      if (`${xfmr?.subtype || ''}`.trim().toLowerCase() !== 'three_winding') return ports;
+      // The radial walk cannot refer a three-winding transformer (no opposite winding); the network
+      // can: the unit is fed at its HV winding, and each outgoing edge leaves from its own winding.
+      return {
+        transformerPort: ports.transformerPort,
+        upstreamVoltageKV: toKV(getTransformerVoltageForPort(xfmr, 0)),
+        currentVoltageKV: toKV(getTransformerVoltageForPort(xfmr, ports.transformerPort))
+      };
+    }
   };
 }
 
@@ -1254,12 +1299,34 @@ function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio)
     },
     transformerZero: xfmr => {
       const subtype = `${xfmr?.subtype || ''}`.trim().toLowerCase();
-      if (subtype && subtype !== 'two_winding') return /** @type {const} */ ({ ok: false, reason: 'Three-winding, auto and grounding transformers are not modelled for zero sequence.' });
-      const neutral = pickValue(xfmr, 'neutral_grounding');
       const assumptions = ['Transformer zero-sequence impedance is taken equal to its positive-sequence impedance.'];
+      if (subtype === 'grounding_transformer') {
+        // A grounding (zig-zag) bank carries only zero-sequence current. Its percent_z is read as that
+        // zero-sequence impedance on its own kVA.
+        const percent = parseNumeric(pickValue(xfmr, 'percent_z'));
+        const kva = parseNumeric(pickValue(xfmr, 'kva'));
+        if (!percent || percent <= 0 || !kva || kva <= 0) {
+          return /** @type {const} */ ({ ok: false, reason: 'A grounding transformer needs percent_z and kva (its zero-sequence impedance on its own rating).' });
+        }
+        const xrEntered = parseNumeric(pickValue(xfmr, 'xr_ratio'));
+        const xr = xrEntered && xrEntered > 0 ? xrEntered : 10;
+        const root = Math.sqrt(1 + xr * xr);
+        return /** @type {const} */ ({
+          ok: true,
+          windings: [],
+          zt: [],
+          assumptions: ['A grounding transformer percent_z is read as its zero-sequence impedance on its own kVA.'],
+          grounding: { z: { r: percent / 100 / root, x: (percent / 100 * xr) / root }, kva }
+        });
+      }
+      if (subtype && subtype !== 'two_winding' && subtype !== 'auto_transformer' && subtype !== 'three_winding') {
+        return /** @type {const} */ ({ ok: false, reason: 'This transformer type is not modelled for zero sequence.' });
+      }
+      const sides = subtype === 'three_winding' ? ['primary', 'secondary', 'tertiary'] : ['primary', 'secondary'];
+      const neutral = pickValue(xfmr, 'neutral_grounding');
       /** @type {any[]} */
       const windings = [];
-      for (const [port, side] of [[0, 'primary'], [1, 'secondary']]) {
+      for (const [port, side] of sides.entries()) {
         const kind = parseWindingConnection(pickValue(xfmr, `${side}_connection`));
         if (!kind || kind === 'wye') return /** @type {const} */ ({ ok: false, reason: `The transformer ${side} winding connection is not specified.` });
         const kv = toKV(getTransformerVoltageForPort(xfmr, port));
@@ -1275,6 +1342,15 @@ function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio)
           else if (klass === 'missing') assumptions.push(`The transformer ${side} neutral is assumed solidly grounded.`);
         }
         windings.push({ kind: resolved, znOhm, kv });
+      }
+      if (subtype === 'three_winding') {
+        const star = threeWindingStar(xfmr);
+        if (!star) return /** @type {const} */ ({ ok: false, reason: 'A three-winding transformer is not modelled.' });
+        if (!star.ok) return /** @type {const} */ ({ ok: false, reason: star.reason });
+        return /** @type {const} */ ({ ok: true, windings, zt: [], assumptions: [...assumptions, ...star.assumptions], star: star.star, sRefMVA: star.sRefMVA });
+      }
+      if (subtype === 'auto_transformer') {
+        assumptions.push('An autotransformer is modelled as two grounded-wye windings; a delta tertiary, if any, is not modelled.');
       }
       return /** @type {const} */ ({
         ok: true,
@@ -1776,7 +1852,11 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     const injectionKA = networkNode ? networkNode.injectionKA : 0;
     const emfFactor = networkNode ? networkNode.emfFactor : 1;
     let entry;
-    const missingInputs = [...preflightPath.requiredInputs];
+    // The radial walk cannot refer a three-winding transformer; where the network solved this bus it
+    // has already checked every winding voltage on the way, so that one message does not apply.
+    const windingVoltageMessage = /winding voltages are required/i;
+    const preflightRequired = networkNode ? preflightPath.requiredInputs.filter(message => !windingVoltageMessage.test(message)) : preflightPath.requiredInputs;
+    const missingInputs = [...preflightRequired];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
     if (!isFiniteNumber(prefaultKV) || prefaultKV <= 0) missingInputs.push('A finite, positive prefault line-to-line voltage is required.');
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
@@ -2002,8 +2082,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     if (path.assumptions.length) {
       entry.warnings = [...new Set([...(entry.warnings || []), ...path.assumptions])];
     }
-    if (path.requiredInputs.length) {
-      entry.requiredInputs = [...new Set([...(entry.requiredInputs || []), ...path.requiredInputs])];
+    const pathRequired = networkNode ? path.requiredInputs.filter(message => !windingVoltageMessage.test(message)) : path.requiredInputs;
+    if (pathRequired.length) {
+      entry.requiredInputs = [...new Set([...(entry.requiredInputs || []), ...pathRequired])];
     }
     if (incomplete) {
       entry.warnings = [...new Set([...(entry.warnings || []), 'Short-circuit currents were not evaluated because required network inputs are incomplete.'])];

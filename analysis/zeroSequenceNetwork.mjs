@@ -10,7 +10,7 @@
 //
 // Per unit on one MVA base, like the positive-sequence network in `shortCircuitNetwork.mjs`.
 
-import { DEFAULT_BASE_MVA, MAX_NETWORK_NODES, assignVoltages, find, findRegions, invertComplexMatrix, union } from './shortCircuitNetwork.mjs';
+import { DEFAULT_BASE_MVA, MAX_NETWORK_NODES, SLOTS, assignVoltages, find, findRegions, invertComplexMatrix, portOrDefault, union } from './shortCircuitNetwork.mjs';
 
 /**
  * @typedef {import('./shortCircuitNetwork.mjs').NetworkAdapter} PositiveAdapter
@@ -21,7 +21,7 @@ import { DEFAULT_BASE_MVA, MAX_NETWORK_NODES, assignVoltages, find, findRegions,
  *   ownZeroImpedance: (comp: any) => Impedance,
  *   connectionZeroImpedance: (connection: any, upstream: any, downstream: any) => Impedance,
  *   sourceZero: (comp: any) => { kind: 'grounded', z: Impedance, assumption?: string } | { kind: 'ungrounded' | 'none' } | { kind: 'unknown', reason: string },
- *   transformerZero: (xfmr: any) => { ok: true, windings: Winding[], zt: Impedance[], assumptions: string[] } | { ok: false, reason: string }
+ *   transformerZero: (xfmr: any) => { ok: true, windings: Winding[], zt: Impedance[], assumptions: string[], star?: Impedance[], sRefMVA?: number, grounding?: { z: Impedance, kva: number } } | { ok: false, reason: string }
  * }} ZeroAdapter
  * @typedef {{ z: Impedance | null, open: boolean, voltageKV: number, assumptions: string[] }} ZeroSolution
  * @typedef {{ solutions: Map<string, ZeroSolution>, notes: Map<string, string> }} ZeroResult
@@ -66,9 +66,27 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   if (typeof volts === 'string') return volts;
   const slot = new Map();
   nodeList.forEach((i, k) => slot.set(i, k));
-  const parent = Array.from({ length: nodeList.length * 2 }, (_, i) => i);
-  const inOf = (/** @type {number} */ i) => /** @type {number} */ (slot.get(i)) * 2;
+  const parent = Array.from({ length: nodeList.length * SLOTS }, (_, i) => i);
+  const inOf = (/** @type {number} */ i) => /** @type {number} */ (slot.get(i)) * SLOTS;
   const outOf = (/** @type {number} */ i) => inOf(i) + 1;
+  const auxOf = (/** @type {number} */ i) => inOf(i) + 2;
+  const centerOf = (/** @type {number} */ i) => inOf(i) + 3;
+  // Only a three-winding transformer uses its third terminal and star centre; fold them away elsewhere.
+  /** @type {Set<number>} */
+  const threeWinding = new Set();
+  for (const i of nodeList) {
+    const model = adapter.isTransformer(comps[i]) ? adapter.transformerZero(comps[i]) : null;
+    if (model?.ok && model.star && model.sRefMVA) threeWinding.add(i);
+    else { union(parent, auxOf(i), inOf(i)); union(parent, centerOf(i), inOf(i)); }
+  }
+  /** @param {number} i @param {number} port */
+  const terminalOf = (i, port) => (port === 0 ? inOf(i) : port === 2 ? auxOf(i) : outOf(i));
+  /** @param {import('./shortCircuitNetwork.mjs').RegionEdge} edge */
+  const upTerminal = edge => (threeWinding.has(edge.u)
+    ? terminalOf(edge.u, portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1))
+    : outOf(edge.u));
+  /** @param {import('./shortCircuitNetwork.mjs').RegionEdge} edge */
+  const downTerminal = edge => (threeWinding.has(edge.d) ? terminalOf(edge.d, portOrDefault(edge.connection?.targetPort, 0)) : inOf(edge.d));
   const zBase = (/** @type {number} */ i) => {
     const kv = /** @type {number} */ (volts.get(i));
     return (kv * kv) / baseMVA;
@@ -93,6 +111,32 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
       const model = adapter.transformerZero(comp);
       if (!model.ok) return `${model.reason}`;
       model.assumptions.forEach(note => assumptions.add(note));
+      if (model.grounding) {
+        // A zig-zag or grounding bank: a shunt to ground at the bus it hangs on, with no series path.
+        const z = { r: model.grounding.z.r * (baseMVA / (model.grounding.kva / 1000)), x: model.grounding.z.x * (baseMVA / (model.grounding.kva / 1000)) };
+        if (!finite(z.r) || !finite(z.x) || Math.hypot(z.r, z.x) < 1e-12) return 'A grounding transformer has no usable zero-sequence impedance.';
+        shunts.push({ node: inOf(i), z });
+        continue;
+      }
+      if (model.star && model.sRefMVA) {
+        // Three windings: each grounded wye joins its terminal to a star centre through Z_w + 3 Z_n;
+        // each delta ties the centre to ground through Z_w; an ungrounded wye does neither.
+        for (let w = 0; w < 3; w += 1) {
+          const winding = model.windings[w];
+          const star = model.star[w];
+          if (!winding || !star) return 'A three-winding transformer is missing winding data.';
+          const toSystem = baseMVA / model.sRefMVA;
+          const zStar = { r: star.r * toSystem, x: star.x * toSystem };
+          if (isGrounded(winding.kind)) {
+            const neutral = winding.znOhm * 3 / ((winding.kv * winding.kv) / baseMVA);
+            if (!connect(terminalOf(i, w), centerOf(i), { r: zStar.r + neutral, x: zStar.x })) return 'A transformer in this network has non-numeric impedance.';
+          } else if (winding.kind === 'delta') {
+            shunts.push({ node: centerOf(i), z: zStar });
+          }
+          if (winding.kind === 'zigzag') assumptions.add('A zig-zag winding is treated as a grounded wye for zero sequence.');
+        }
+        continue;
+      }
       const inbound = regionEdges.find(edge => edge.d === i && !edge.reversed);
       const inPort = inbound ? normalizePort(inbound.connection?.targetPort) : 0;
       const outPort = inPort === 0 ? 1 : 0;
@@ -137,14 +181,14 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   for (const edge of regionEdges) {
     const z = adapter.connectionZeroImpedance(edge.connection, comps[edge.u], comps[edge.d]);
     const scale = zBase(edge.d);
-    if (!connect(outOf(edge.u), inOf(edge.d), { r: z.r / scale, x: z.x / scale })) return 'A connection in this network has a non-numeric impedance.';
+    if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale })) return 'A connection in this network has a non-numeric impedance.';
   }
   if (!differs) return null;
 
   // Islands: nodes still joined after the windings have blocked what they block.
   /** @type {Map<number, number>} */
   const dense = new Map();
-  for (let k = 0; k < nodeList.length * 2; k += 1) {
+  for (let k = 0; k < nodeList.length * SLOTS; k += 1) {
     const root = find(parent, k);
     if (!dense.has(root)) dense.set(root, dense.size);
   }
@@ -196,7 +240,7 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   /** @type {Map<number, ZeroSolution>} */
   const out = new Map();
   for (const i of nodeList) {
-    const k = row(outOf(i));
+    const k = row(threeWinding.has(i) ? inOf(i) : outOf(i));
     const root = find(island, k);
     const inverse = inverses.get(root);
     const base = { voltageKV: /** @type {number} */ (volts.get(i)), assumptions: [...assumptions] };
