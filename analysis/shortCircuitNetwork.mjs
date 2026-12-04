@@ -37,7 +37,7 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   sourceAngleDeg?: (comp: NetworkComponent) => number
  * }} NetworkAdapter
  * @typedef {{ u: number, d: number, connection: any, reversed: boolean }} RegionEdge
- * @typedef {{ sourceId: string, fraction: number, kind: 'source' | 'motor' }} SourceShare
+ * @typedef {{ sourceId: string, fraction: number, magnitude: number, kind: 'source' | 'motor' }} SourceShare
  * @typedef {{ sourceId: string, kA: number }} InjectionShare
  * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, sources: number, motors: number, nodes: number, meshed: boolean }} NodeSolution
  * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
@@ -442,7 +442,7 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
       const angle = (angles[n] * Math.PI) / 180;
       emfRe += cRe * Math.cos(angle) - cIm * Math.sin(angle);
       emfIm += cRe * Math.sin(angle) + cIm * Math.cos(angle);
-      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: cRe, kind: shunt.kind };
+      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: cRe, magnitude: Math.hypot(cRe, cIm), kind: shunt.kind };
     });
     // Current-limited converters: a fixed current J at node s divides into a bolted fault at k as
     // J Z_sk / Z_kk. Their phase is not known, so the magnitudes are added (conservative).

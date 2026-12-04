@@ -13,6 +13,7 @@ import { table9Impedance } from '../src/necTable9.mjs';
 import {
   computeIEC60909Bus,
   computeDoubleLineGroundCurrents,
+  motorBreakingCurrent,
   cFactor as iecCFactor,
   generatorCorrectionKG,
   transformerCorrectionKT
@@ -1095,6 +1096,9 @@ const MOTOR_ASSUMPTION = 'Motor contribution assumes every listed motor is runni
 function createMotorModel(operatingState) {
   /** @type {Set<string>} */
   const assumptions = new Set([MOTOR_ASSUMPTION]);
+  // Ratings of the motors that contribute, for the IEC breaking-current decay.
+  /** @type {Map<string, { kva: number, kw: number | null, poles: number | null }>} */
+  const ratings = new Map();
   /** @param {any} comp @returns {{ r: number, x: number } | null} */
   const shunt = comp => {
     if (comp?.type !== 'motor_load') return null;
@@ -1129,12 +1133,16 @@ function createMotorModel(operatingState) {
       if (!lrc || lrc <= 0) assumptions.add('A motor without a locked-rotor current is taken as 6 pu.');
       xPu = 1 / (lrc && lrc > 0 ? lrc : 6);
     }
+    // Pole count is read only where entered: the decay it enables lowers the duty, so it is never assumed.
+    const polePairs = parseNumeric(pickValue(comp, 'pole_pairs'));
+    const poleCount = polePairs && polePairs >= 1 ? polePairs * 2 : parseNumeric(pickValue(comp, 'poles'));
+    ratings.set(comp.id, { kva, kw: kw || null, poles: poleCount && poleCount >= 2 && poleCount % 2 === 0 ? poleCount : null });
     const zMag = ((kv * kv) / (kva / 1000)) * xPu;
     const rx = kv < 1 ? 0.42 : ((kw ?? 0) >= 1000 ? 0.1 : 0.15);
     const x = zMag / Math.sqrt(1 + rx * rx);
     return { r: rx * x, x };
   };
-  return { shunt, assumptions };
+  return { shunt, assumptions, ratings };
 }
 
 /**
@@ -1842,6 +1850,31 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         const factor = (entry.threePhaseKA * emfFactor + injectionKA) / entry.threePhaseKA;
         for (const key of ['threePhaseKA', 'ip', 'Ib', 'Ith', 'asymKA']) {
           if (isFiniteNumber(entry[key])) entry[key] = Number((entry[key] * factor).toFixed(2));
+        }
+      }
+      // Induction motors with a known pole count decay before the contacts part (IEC 60909-0 §9.1.2):
+      // I_bM = mu q I"kM. That lowers the breaking current I_b only; the initial current is untouched.
+      if (!incomplete && networkNode && motorModel && networkNode.motors > 0 && isFiniteNumber(entry.Ib)) {
+        const tMin = opts.minTimeDelayS ?? 0.05;
+        const driven = entry.threePhaseKA - injectionKA;
+        let reduction = 0;
+        let decayed = 0;
+        let undecayed = 0;
+        for (const share of networkNode.shares) {
+          if (share.kind !== 'motor' || !(share.magnitude > 0)) continue;
+          const rating = motorModel.ratings.get(share.sourceId);
+          if (!rating) continue;
+          if (!rating.poles || !rating.kw) { undecayed += 1; continue; }
+          // IEC applies mu q to each motor's own current and adds breaking currents as magnitudes.
+          const ikMotorKA = share.magnitude * driven;
+          const ratedCurrentKA = rating.kva / (Math.sqrt(3) * prefaultKV);
+          const result = motorBreakingCurrent({ ikMotorKA, ratedCurrentKA, powerPerPolePairMW: rating.kw / 1000 / (rating.poles / 2), minTimeDelayS: tMin });
+          reduction += ikMotorKA - result.ibKA;
+          decayed += 1;
+        }
+        if (decayed > 0) {
+          entry.Ib = Number(Math.max(0, entry.Ib - reduction).toFixed(2));
+          entry.motorBreaking = { decayedMotors: decayed, motorsWithoutPoleData: undecayed, reductionKA: Number(reduction.toFixed(3)), minTimeDelayS: tMin };
         }
       }
     } else {
