@@ -759,8 +759,9 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
 /**
  * @param {any} comp
  * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
+ * @param {boolean} [negative] negative sequence: a generator with `x2_pu` uses it in place of X"d
  */
-function getSourceImpedance(comp, corrections = null) {
+function getSourceImpedance(comp, corrections = null, negative = false) {
   const mva = parseNumeric(
     pickValue(comp, 'thevenin_mva')
     ?? pickValue(comp, 'mva')
@@ -785,8 +786,10 @@ function getSourceImpedance(comp, corrections = null) {
       ?? pickValue(comp, 'xd_prime_pu')
       ?? pickValue(comp, 'xd_pu')
     );
-    if (xdpp && xdpp > 0) {
-      zMag *= xdpp;
+    const x2 = negative ? parseNumeric(pickValue(comp, 'x2_pu')) : null;
+    const xUsed = x2 && x2 > 0 ? x2 : xdpp;
+    if (xUsed && xUsed > 0) {
+      zMag *= xUsed;
     }
     // Z_GK = K_G × Z_G (IEC 60909-0:2016 §6.6.1). K_G is defined for
     // synchronous machines; induction (asynchronous) generators have their own
@@ -931,14 +934,17 @@ function computeLetThroughLimitKA(baseDevice, scaledDevice, faultKA) {
   return null;
 }
 
-function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap) {
+function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap, throughKA = /** @type {number | null} */ (null)) {
   if (!comp?.id || !entry || !isFiniteNumber(entry.threePhaseKA) || entry.threePhaseKA <= 0) return;
   const protectiveComp = findNearestProtectiveComponent(comp, comps, compMap, protectiveCache);
   if (!protectiveComp) return;
   const resolved = getScaledDeviceForComponent(protectiveComp, tccSettings, scaledCache, protectiveDeviceMap);
   if (!resolved?.base || !resolved?.scaled) return;
-  const limitKA = computeLetThroughLimitKA(resolved.base, resolved.scaled, entry.threePhaseKA);
-  if (!isFiniteNumber(limitKA) || limitKA <= 0 || limitKA >= entry.threePhaseKA - 1e-6) return;
+  // Only the current that passes the device is limited. Motors and converters on the fault side of it
+  // feed the fault without passing through it, so they are added back after the cap.
+  const through = isFiniteNumber(throughKA) && throughKA > 0 && throughKA < entry.threePhaseKA ? throughKA : entry.threePhaseKA;
+  const limitKA = computeLetThroughLimitKA(resolved.base, resolved.scaled, through);
+  if (!isFiniteNumber(limitKA) || limitKA <= 0 || limitKA >= through - 1e-6) return;
   const original = {
     threePhaseKA: entry.threePhaseKA,
     lineToGroundKA: entry.lineToGroundKA,
@@ -946,8 +952,9 @@ function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, sc
     doubleLineGroundKA: entry.doubleLineGroundKA,
     asymKA: entry.asymKA
   };
-  const ratio = original.threePhaseKA > 0 ? limitKA / original.threePhaseKA : 0;
-  entry.threePhaseKA = Number(limitKA.toFixed(2));
+  const capped = limitKA + (original.threePhaseKA - through);
+  const ratio = original.threePhaseKA > 0 ? capped / original.threePhaseKA : 0;
+  entry.threePhaseKA = Number(capped.toFixed(2));
   const scaleField = key => {
     if (!isFiniteNumber(original[key]) || !isFiniteNumber(ratio)) return;
     entry[key] = Number((original[key] * ratio).toFixed(2));
@@ -956,6 +963,10 @@ function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, sc
   scaleField('lineToLineKA');
   scaleField('doubleLineGroundKA');
   scaleField('asymKA');
+  if (entry.impedanceProvenance) {
+    entry.impedanceProvenance.uncappedKA = original.threePhaseKA;
+    if (through < original.threePhaseKA) entry.impedanceProvenance.throughDeviceKA = Number(through.toFixed(3));
+  }
   entry.protectionLimit = {
     deviceId: resolved.base.id,
     componentId: protectiveComp.id,
@@ -1133,16 +1144,24 @@ function createMotorModel(operatingState) {
  * @param {IecCorrections|null} corrections
  * @param {string} operatingState
  * @param {ReturnType<typeof createMotorModel> | null} [motorModel] running-motor contribution; null leaves motors out
+ * @param {{ negative?: boolean, inverters?: boolean }} [mode]
  */
-function createNetworkAdapter(cableResolver, corrections, operatingState, motorModel = null) {
+function createNetworkAdapter(cableResolver, corrections, operatingState, motorModel = null, { negative = false, inverters = true } = {}) {
+  // A current-limited converter is an injection, not a Thevenin source. Negative sequence has none.
+  const converter = comp => (inverters ? getIBRStudyMetadata(comp) : null);
   return {
     ...(motorModel ? { loadShunt: motorModel.shunt } : {}),
+    currentInjection: comp => {
+      const meta = negative ? null : converter(comp);
+      return meta && !meta.tripped ? meta.Ifault_A : null;
+    },
+    sourceAngleDeg: comp => parseNumeric(pickValue(comp, 'angle_deg') ?? pickValue(comp, 'emf_angle_deg')) || 0,
     isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState),
-    isSource: comp => isSourceComponent(comp),
+    isSource: comp => isSourceComponent(comp) && !converter(comp),
     isTransformer: comp => comp?.type === 'transformer',
     isLeaf: comp => fallbackTypes.has(comp?.type),
     isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
-    sourceImpedance: comp => getSourceImpedance(comp, corrections),
+    sourceImpedance: comp => getSourceImpedance(comp, corrections, negative),
     sourceKV: comp => toKV(
       pickValue(comp, 'voltage') ?? pickValue(comp, 'volts') ?? pickValue(comp, 'baseKV') ?? pickValue(comp, 'rated_kv')
     ),
@@ -1554,13 +1573,23 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   // Loops, closed ties and parallel sources are solved as one network. A plain radial tree keeps the
   // radial walk, whose result the network reproduces exactly.
   const motorModel = opts.motorContribution === 'off' ? null : createMotorModel(opts.operatingState || 'normal');
+  const uniqueComps = comps.filter(comp => comp?.id && compMap.get(comp.id) === comp);
+  const inverters = opts.inverterModel !== 'thevenin';
   const network = opts.solver === 'radial'
     ? null
     : solveShortCircuitNetwork(
-      comps.filter(comp => comp?.id && compMap.get(comp.id) === comp),
-      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel),
+      uniqueComps,
+      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel, { inverters }),
       { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
     );
+  // Negative sequence equals positive unless a generator carries its own negative-sequence reactance.
+  const negativeNetwork = opts.solver !== 'radial' && uniqueComps.some(comp => comp?.type === 'generator' && (parseNumeric(pickValue(comp, 'x2_pu')) || 0) > 0)
+    ? solveShortCircuitNetwork(
+      uniqueComps,
+      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel, { negative: true, inverters }),
+      { baseMVA: opts.networkBaseMVA, all: true }
+    )
+    : null;
   const motorsPresent = Boolean(motorModel) && comps.some(comp => motorModel?.shunt(comp));
 
   const zeroNetwork = opts.zeroSequence === 'off'
@@ -1575,6 +1604,49 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       ),
       { baseMVA: opts.networkBaseMVA }
     );
+
+  // Which contributors the nearest protective device separates from a fault bus: those on the far side
+  // of it on the closed drawing. Their current passes the device; the rest does not.
+  let closedAdjacency = null;
+  const adjacency = () => {
+    if (closedAdjacency) return closedAdjacency;
+    const operatingState = opts.operatingState || 'normal';
+    const isOpen = comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState);
+    const graph = new Map();
+    const link = (from, to) => {
+      if (!graph.has(from)) graph.set(from, new Set());
+      graph.get(from).add(to);
+    };
+    uniqueComps.forEach(comp => {
+      if (isOpen(comp)) return;
+      (comp.connections || []).forEach(conn => {
+        const target = compMap.get(conn?.target);
+        if (!target || target === comp || isOpen(target)) return;
+        link(comp.id, target.id);
+        link(target.id, comp.id);
+      });
+    });
+    closedAdjacency = graph;
+    return graph;
+  };
+  const throughDeviceKA = (totalKA, node, faultComp) => {
+    const device = findNearestProtectiveComponent(faultComp, comps, compMap, protectiveLookupCache);
+    const graph = adjacency();
+    if (!device?.id || !graph.has(device.id) || !graph.has(faultComp.id)) return null;
+    const reached = new Set([faultComp.id]);
+    const queue = [faultComp.id];
+    while (queue.length) {
+      const id = queue.shift();
+      for (const next of graph.get(id) || []) {
+        if (next === device.id || reached.has(next)) continue;
+        reached.add(next);
+        queue.push(next);
+      }
+    }
+    const beyond = node.shares.filter(share => !reached.has(share.sourceId)).reduce((sum, share) => sum + share.fraction, 0);
+    const beyondInjection = node.injections.filter(item => !reached.has(item.sourceId)).reduce((sum, item) => sum + item.kA, 0);
+    return Math.max(0, (totalKA - node.injectionKA) * Math.min(1, Math.max(0, beyond)) + beyondInjection);
+  };
 
   const missingImpedanceComponents = new Set();
   const defaultedLowImpedanceComponents = new Map();
@@ -1652,7 +1724,8 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       ? resolveUpstreamImpedance(comp, comps, compMap, impedanceCache, cableResolver, iecCorrections)
       : null;
     let z1 = comp.z1 ? toImpedance(comp.z1) : baseZ;
-    let z2 = comp.z2 ? toImpedance(comp.z2) : z1;
+    const negativeNode = negativeNetwork?.solutions.get(comp.id) || null;
+    let z2 = comp.z2 ? toImpedance(comp.z2) : negativeNode ? negativeNode.z : z1;
     const zeroNode = zeroNetwork?.solutions.get(comp.id) || null;
     let z0 = comp.z0
       ? toImpedance(comp.z0)
@@ -1691,6 +1764,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     // Share of the bus current that comes from the sources (the rest is running motors).
     const motorShare = networkNode ? Math.min(1, networkNode.shares.filter(share => share.kind === 'motor').reduce((sum, share) => sum + share.fraction, 0)) : 0;
     const sourceFraction = 1 - motorShare;
+    // Converter current (added to the Thevenin-driven current) and the effect of source EMF angles.
+    const injectionKA = networkNode ? networkNode.injectionKA : 0;
+    const emfFactor = networkNode ? networkNode.emfFactor : 1;
     let entry;
     const missingInputs = [...preflightPath.requiredInputs];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
@@ -1760,12 +1836,20 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         prefaultKV: Number(prefaultKV.toFixed(3)),
         ...iecFields
       };
+      if (!incomplete && (emfFactor !== 1 || injectionKA > 0) && isFiniteNumber(entry.threePhaseKA) && entry.threePhaseKA > 0) {
+        // Converter current and EMF angles act on the three-phase current; the peak, breaking, thermal
+        // and asymmetrical values follow it in proportion.
+        const factor = (entry.threePhaseKA * emfFactor + injectionKA) / entry.threePhaseKA;
+        for (const key of ['threePhaseKA', 'ip', 'Ib', 'Ith', 'asymKA']) {
+          if (isFiniteNumber(entry[key])) entry[key] = Number((entry[key] * factor).toFixed(2));
+        }
+      }
     } else {
       // ANSI/IEEE C37 calculation (unchanged)
       const vFactor = comp.v_factor || 1.05;
       const V = (prefaultKV * vFactor) / Math.sqrt(3); // phase voltage in kV
 
-      const I3 = incomplete ? null : V / mag(z1);
+      const I3 = incomplete ? null : (V / mag(z1)) * emfFactor + injectionKA;
       const lineGroundImpedance = incomplete ? null : add(add(z1, z2), z0);
       const lineLineImpedance = incomplete ? null : add(z1, z2);
       const ILG = incomplete ? null : (3 * V) / mag(lineGroundImpedance);
@@ -1855,6 +1939,15 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
             sharePct: Number((share.fraction * 100).toFixed(1))
           }))
       };
+      if (injectionKA > 0) {
+        entry.impedanceProvenance.network.injectionKA = Number(injectionKA.toFixed(3));
+        entry.impedanceProvenance.network.injections = networkNode.injections.filter(item => item.kA > 0.0005).map(item => ({
+          sourceId: item.sourceId,
+          tag: componentIdentity(compMap.get(item.sourceId)) || item.sourceId,
+          kA: Number(item.kA.toFixed(3))
+        }));
+      }
+      if (emfFactor !== 1) entry.impedanceProvenance.network.emfFactor = Number(emfFactor.toFixed(4));
       if (networkNode.motors > 0 && motorModel) {
         const radialZ = computeImpedance(comp, comps, compMap, impedanceCache, new Set(), cableResolver, iecCorrections);
         entry.impedanceProvenance.network.motors = {
@@ -1893,7 +1986,8 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       protectiveLookupCache,
       scaledDeviceCache,
       tccSettings,
-      protectiveDeviceMap
+      protectiveDeviceMap,
+      networkNode ? throughDeviceKA(entry.threePhaseKA, networkNode, comp) : null
     );
     const ct = resolveCtForComponent(comp, comps, compMap);
     if (ct) entry.ct = ct;
