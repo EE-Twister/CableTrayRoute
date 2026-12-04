@@ -77,13 +77,16 @@ export function buildStudyAlerts(components, results) {
     if (af) push('arcFlash', arcFlashState(af, NO_PROVENANCE));
   }
   for (const duty of buildClosedTieDuty(components || [], results?.shortCircuit)) {
+    const tieImpedanceNote = 'taken from the tie tie_r_ohm and tie_x_ohm properties, or zero if not set';
     for (const item of duty.overDuty) {
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
-        message: `With ${duty.tieTag} closed the fault current is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`,
+        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`,
         explanation: [
           ...duty.sides.map(side => `${side.tag} on its own source: ${side.openKA.toFixed(2)} kA (tie open).`),
-          `Tie closed, both sources feed the fault: ${duty.sides.map(side => side.openKA.toFixed(2)).join(' + ')} = ${item.closedKA.toFixed(2)} kA (screening sum, tie impedance neglected, so this is conservative).`,
+          duty.method === 'network'
+            ? `Tie closed, the sources are joined through the tie as a network (each bus keeps its own source impedance, the tie impedance is ${tieImpedanceNote}): ${duty.sides.map(side => `${side.tag} ${side.closedKA.toFixed(2)} kA`).join(', ')}.`
+            : `Tie closed, both sources feed the fault: ${duty.sides.map(side => side.openKA.toFixed(2)).join(' + ')} = ${item.closedKA.toFixed(2)} kA (screening sum, tie impedance neglected, so this is conservative).`,
           `${item.tag} is rated ${item.ratingKA} kA.`
         ]
       });

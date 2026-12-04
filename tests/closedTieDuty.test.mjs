@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildClosedTieDuty, isNormallyOpenTie } from '../analysis/closedTieDuty.mjs';
 import { buildStudyAlerts } from '../src/one-line/studyAlertsModel.mjs';
+import { runShortCircuit } from '../analysis/shortCircuit.mjs';
+import { buildExampleProject, buildEquipmentListFile } from '../scripts/exampleTwoUtilityPlant.mjs';
 
 const parts = (ratingA = 30, ratingB = 65) => [
   { id: 'BA', type: 'bus', tag: 'BUS-A', interrupt_rating_ka: ratingA, connections: [{ target: 'TIE' }] },
@@ -32,5 +34,49 @@ describe('Closed-tie fault duty', () => {
     const alerts = buildStudyAlerts(parts(), results).filter(alert => alert.kind === 'closedTie');
     assert.equal(alerts.length, 1);
     assert.match(alerts[0].message, /TIE closed/);
+  });
+
+  const provenance = (r, x, kv = 0.48) => ({ totalR: r, totalX: x, faultBusVoltageKV: kv, segments: [] });
+  const withProvenance = () => ({
+    BA: { threePhaseKA: 0.48 / (Math.sqrt(3) * Math.hypot(0.002, 0.01)), impedanceProvenance: provenance(0.002, 0.01) },
+    BB: { threePhaseKA: 0.48 / (Math.sqrt(3) * Math.hypot(0.004, 0.02)), impedanceProvenance: provenance(0.004, 0.02) }
+  });
+
+  it('solves the closed tie as a network when impedance data is present', () => {
+    const results = withProvenance();
+    const [duty] = buildClosedTieDuty(parts(), results);
+    assert.equal(duty.method, 'network');
+    const sum = results.BA.threePhaseKA + results.BB.threePhaseKA;
+    duty.sides.forEach(side => assert.ok(side.closedKA > side.openKA && side.closedKA <= sum + 1e-9));
+    // each side sees its own closed-tie current, not one shared total
+    assert.notEqual(duty.sides[0].closedKA, duty.sides[1].closedKA);
+  });
+
+  it('lets the tie impedance reduce the closed current', () => {
+    const bolted = buildClosedTieDuty(parts(), withProvenance())[0].sides[0].closedKA;
+    const components = parts();
+    components[1].props.tie_r_ohm = 0.01;
+    components[1].props.tie_x_ohm = 0.05;
+    const limited = buildClosedTieDuty(components, withProvenance())[0].sides[0].closedKA;
+    assert.ok(limited < bolted);
+  });
+
+  it('falls back to the sum when a side has no impedance data', () => {
+    const results = withProvenance();
+    delete results.BB.impedanceProvenance;
+    assert.equal(buildClosedTieDuty(parts(), results)[0].method, 'sum');
+  });
+
+  it('closes the tie in the generated two-utility example', async () => {
+    const example = await buildExampleProject(buildEquipmentListFile());
+    const components = example.project.oneLine.sheets[0].components;
+    const results = runShortCircuit(structuredClone(components), { cables: example.project.cables || [] });
+    const duties = buildClosedTieDuty(components, results);
+    const duty = duties.find(item => item.tieId === 'TIE-AB');
+    assert.ok(duty, 'TIE-AB is studied');
+    assert.equal(duty.method, 'network');
+    const [a, b] = duty.sides;
+    assert.ok(a.closedKA > a.openKA && b.closedKA > b.openKA);
+    assert.ok(a.closedKA < a.openKA + b.openKA + 1e-9);
   });
 });

@@ -26,7 +26,11 @@ The model is `src/one-line/studyAlertsModel.mjs` and the tab is drawn by `src/on
 
 ## Closed-tie duty
 
-The short-circuit study analyses the diagram as drawn, so a normally-open tie never contributes. For each normally-open breaker or switch between two studied buses, the Alerts tab adds the two buses' fault currents (the sources paralleled through a tie of negligible impedance, which is conservative) and raises a "Closed tie" warning on any of those buses, or the breakers and fuses connected to them, whose interrupting rating is below that total. This is a screening sum, not a re-solved network; closing the tie in the study itself is still future work.
+The short-circuit study analyses the diagram as drawn, so a normally-open tie never contributes. For each normally-open breaker or switch between two studied buses, the Alerts tab computes the fault current each bus would see with the tie closed and raises a "Closed tie" warning on any of those buses, or the breakers and fuses connected to them, whose interrupting rating is below it.
+
+When both buses' results carry their impedance provenance, the tie is solved as a network (`analysis/closedTieNetwork.mjs`): each bus keeps the impedance of its own source path to ground, the tie joins them (zero impedance unless the tie has `tie_r_ohm` and `tie_x_ohm` properties), and the impedance looking into each bus is the diagonal of the inverse of the nodal admittance matrix. That accounts for unequal sources, source X/R, the tie impedance, a chain of ties and a ring of ties. Each bus gets its own closed-tie current. On the generated two-utility example, closing TIE-AB takes SWBD-A from 26.2 to 49.3 kA and SWBD-B from 23.1 to 49.3 kA.
+
+Without impedance provenance it falls back to adding the two sides' currents, which neglects the tie impedance and is conservative; the alert says which method it used. Limits: sources behind different buses are assumed independent, motor contribution and source angle differences are not modelled, the voltage factor is the one the solver applied with the tie open, and the short-circuit solver itself is unchanged (it still walks one upstream chain per bus), so a loop in the drawn network, as opposed to a tie, is not solved.
 
 ## Show calculation
 
