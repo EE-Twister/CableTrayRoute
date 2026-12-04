@@ -32,5 +32,6 @@ These are real and not yet addressed. They are listed roughly by how often a com
 ## What is and is not demonstrated
 
 - Demonstrated: the items under Present work in the application's own tests (`npm test`, the one-line Playwright specs) and, for the generated 50-load, two-utility example, in a rendered one-line, cable schedule and report.
-- Not demonstrated: any side-by-side result comparison with ETAP or SKM, or accuracy against their solvers. The engines have their own benchmark tests (`analysis/benchmarks.mjs`), but those are not a vendor comparison.
+- Partly demonstrated: the load-flow solver reproduces the published IEEE 14-bus case (UW archive / MATPOWER case14) to 0.0013 pu and 0.02 degrees at every bus, as Trust Center benchmark `LFLOW-IEEE14`. The archive does not publish a solved table, so this is agreement with the commonly cited values, not a certified solution. The Trust Center holds 31 known-answer benchmarks.
+- Not demonstrated: any side-by-side result comparison with ETAP or SKM, or accuracy against their solvers. The benchmarks are known-answer and published-case checks, not a vendor comparison.
 - Conclusion: the One-Line covers a broad share of what the commercial tools do on the diagram itself and is ahead on automatic design from a list, but it should not be described as competitive until the gaps above, sequence of operation first, are closed.
