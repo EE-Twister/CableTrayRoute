@@ -129,8 +129,8 @@
             <button id="rename-sheet-btn" class="icon-button" title="Rename Sheet" aria-label="Rename Sheet">✎</button>
             <button id="delete-sheet-btn" class="icon-button" title="Delete Sheet" aria-label="Delete Sheet">🗑</button>
             <button id="diagram-export-btn" type="button" class="icon-button" title="Export Diagram" aria-label="Export Diagram"><img src="./icons/toolbar/export.svg" alt="" loading="lazy" decoding="async"></button>
-            <input type="file" id="diagram-import-input" accept=".json,.dxf" class="hidden-input">
-            <button id="diagram-import-btn" type="button" class="icon-button" title="Import Diagram (JSON or DXF)" aria-label="Import Diagram (JSON or DXF)"><img src="./icons/toolbar/import.svg" alt="" loading="lazy" decoding="async"></button>
+            <input type="file" id="diagram-import-input" accept=".json,.dxf,.pdf" class="hidden-input">
+            <button id="diagram-import-btn" type="button" class="icon-button" title="Import Diagram (JSON, DXF or PDF)" aria-label="Import Diagram (JSON, DXF or PDF)"><img src="./icons/toolbar/import.svg" alt="" loading="lazy" decoding="async"></button>
             <button id="sample-diagram-btn" type="button" class="btn" title="Load sample diagram">Load Sample</button>
             <button id="auto-build-oneline-btn" type="button" class="btn" title="Build or update the one-line from Equipment and Load List records">Auto-Build</button>
             <button id="auto-arrange-btn" type="button" class="btn" title="Arrange devices from source to load">Auto Arrange</button>
@@ -179,6 +179,7 @@
                 <li data-format="pdf" role="menuitem">Export PDF</li>
                 <li data-format="svg" role="menuitem">Export SVG image</li>
                 <li data-format="png" role="menuitem">Export PNG image</li>
+                <li data-format="review" role="menuitem">Export review package (HTML)</li>
                 <li data-format="dxf" role="menuitem">Export DXF</li>
                 <li data-format="dwg" role="menuitem">Export DWG</li>
               </ul>

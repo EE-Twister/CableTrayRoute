@@ -11,10 +11,12 @@ import {
   loadFlowState
 } from './dataStateOverlayModel.mjs';
 import { buildClosedTieDuty } from '../../analysis/closedTieDuty.mjs';
+import { explainFaultCurrent } from '../../analysis/faultCalculationExplanation.mjs';
+import { proposeRatingFix } from '../../analysis/alertFixProposals.mjs';
 
 /**
  * @typedef {'critical' | 'warning' | 'info'} AlertSeverity
- * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash' | 'closedTie', severity: AlertSeverity, message: string }} StudyAlert
+ * @typedef {{ id: string, componentId: string, tag: string, kind: 'faultDuty' | 'loadFlow' | 'arcFlash' | 'closedTie', severity: AlertSeverity, message: string, explanation?: string[], fix?: import('../../analysis/alertFixProposals.mjs').RatingFix }} StudyAlert
  */
 
 const SEVERITY_RANK = Object.freeze({ critical: 0, warning: 1, info: 2 });
@@ -56,10 +58,10 @@ export function buildStudyAlerts(components, results) {
   for (const comp of components || []) {
     if (!comp?.id || SKIPPED_TYPES.has(String(comp.type || '').toLowerCase())) continue;
     const tag = tagOf(comp);
-    /** @type {(kind: StudyAlert['kind'], state: { key: string, label: string }, severityOverride?: AlertSeverity) => void} */
-    const push = (kind, state, severityOverride) => {
+    /** @type {(kind: StudyAlert['kind'], state: { key: string, label: string }, severityOverride?: AlertSeverity, explanation?: string[] | null, fix?: import('../../analysis/alertFixProposals.mjs').RatingFix | null) => void} */
+    const push = (kind, state, severityOverride, explanation = null, fix = null) => {
       const severity = severityOverride || severityForKey(state.key);
-      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: state.label });
+      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: state.label, ...(explanation ? { explanation } : {}), ...(fix ? { fix } : {}) });
     };
 
     const sc = results?.shortCircuit?.[comp.id] || comp.shortCircuit;
@@ -67,7 +69,7 @@ export function buildStudyAlerts(components, results) {
     const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
     const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
     // A missing rating is only a reminder on equipment that should carry one.
-    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined);
+    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA }), duty.key === 'fail' ? proposeRatingFix({ componentId: String(comp.id), tag, faultKA: Number(sc?.threePhaseKA), ratingKA, voltageKV: Number(sc?.prefaultKV) || null }) : null);
 
     const magnitudes = finiteMagnitudes(comp.voltage_mag);
     if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));
@@ -76,14 +78,40 @@ export function buildStudyAlerts(components, results) {
     if (af) push('arcFlash', arcFlashState(af, NO_PROVENANCE));
   }
   for (const duty of buildClosedTieDuty(components || [], results?.shortCircuit)) {
+    const tieImpedanceNote = 'taken from the tie tie_r_ohm and tie_x_ohm properties, or zero if not set';
     for (const item of duty.overDuty) {
+      const fix = proposeRatingFix({ componentId: item.componentId, tag: item.tag, faultKA: item.closedKA, ratingKA: item.ratingKA });
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
-        message: `With ${duty.tieTag} closed the fault current is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`
+        ...(fix ? { fix } : {}),
+        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`,
+        explanation: [
+          ...duty.sides.map(side => `${side.tag} on its own source: ${side.openKA.toFixed(2)} kA (tie open).`),
+          duty.method === 'network'
+            ? `Tie closed, the sources are joined through the tie as a network (each bus keeps its own source impedance, the tie impedance is ${tieImpedanceNote}): ${duty.sides.map(side => `${side.tag} ${side.closedKA.toFixed(2)} kA`).join(', ')}.`
+            : `Tie closed, both sources feed the fault: ${duty.sides.map(side => side.openKA.toFixed(2)).join(' + ')} = ${item.closedKA.toFixed(2)} kA (screening sum, tie impedance neglected, so this is conservative).`,
+          `${item.tag} is rated ${item.ratingKA} kA.`
+        ]
       });
     }
   }
   return alerts.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.tag.localeCompare(b.tag) || a.kind.localeCompare(b.kind));
+}
+
+/**
+ * What changed between two alert lists, so an edit shows its effect: alerts that cleared and alerts
+ * that appeared. An alert is the same alert when its component, kind and tie match (its id).
+ *
+ * @param {readonly StudyAlert[] | null | undefined} before
+ * @param {readonly StudyAlert[]} after
+ * @returns {{ resolved: StudyAlert[], added: StudyAlert[], changed: boolean }}
+ */
+export function diffStudyAlerts(before, after) {
+  const was = new Map((before || []).map(alert => [alert.id, alert]));
+  const now = new Map(after.map(alert => [alert.id, alert]));
+  const resolved = [...was.values()].filter(alert => !now.has(alert.id));
+  const added = before ? after.filter(alert => !was.has(alert.id)) : [];
+  return { resolved, added, changed: resolved.length > 0 || added.length > 0 };
 }
 
 /**

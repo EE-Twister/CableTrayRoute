@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
 
@@ -1125,7 +1127,10 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
     }]
   };
   const studies = {
-    shortCircuit: { 'bus-alert': { threePhaseKA: 31 }, 'bus-ok': { threePhaseKA: 12 } },
+    shortCircuit: {
+      'bus-alert': { threePhaseKA: 31, impedanceProvenance: { totalR: 0.0020, totalX: 0.0100, faultBusVoltageKV: 0.48, segments: [{ type: 'source', tag: 'UTIL', method: 'thevenin', rOhm: 0.0005, xOhm: 0.006 }, { type: 'cable', tag: 'F-1', method: 'component-impedance', rOhm: 0.0015, xOhm: 0.004 }] } },
+      'bus-ok': { threePhaseKA: 12 }
+    },
     arcFlash: { 'bus-alert': { incidentEnergy: 12.4, minimumArcRatingCalCm2: 20, boundary: 1675, clearingTime: 0.185, workingDistance: 455 } }
   };
   await page.addInitScript(({ diagram, studies }) => {
@@ -1146,7 +1151,13 @@ test('the Alerts tab lists over-duty equipment, voltage and arc flash, and zooms
   await expect(items.first()).toContainText('BUS-ALERT');
   await expect(items.first()).toContainText('31.00 kA exceeds 25.00 kA');
   await expect(page.locator('#right-rail-alerts')).not.toContainText('BUS-OK');
-  await items.first().locator('button').click();
+  const explanation = items.first().locator('details.study-alert-explanation');
+  await expect(explanation).toHaveCount(1);
+  await explanation.locator('summary').click();
+  await expect(explanation).toContainText('Total from source to fault');
+  await expect(explanation).toContainText('F-1');
+  await expect(explanation).toContainText('exceeded by');
+  await items.first().locator('button[data-component-id]').click();
   await expect(page.locator('#diagram .bus-handle').first()).toBeVisible();
 });
 
@@ -1301,4 +1312,127 @@ test('imports a DXF drawing as components with connections', async ({ page }) =>
   expect(imported.components.map(comp => comp.label)).toEqual(['UTIL-1', 'MAIN', 'P-101']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
   await expect(page.locator('g.component[data-id]')).toHaveCount(3);
+});
+
+test('an over-duty alert offers a fix that applies with undo', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Fix',
+      components: [{
+        id: 'bus-fix', type: 'bus', subtype: 'bus', label: 'BUS-FIX', x: 220, y: 180, width: 200, height: 20,
+        interrupting_rating_ka: 25, shortCircuit: { threePhaseKA: 31 },
+        props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 25 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+      }],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:studyResults', JSON.stringify({ shortCircuit: { 'bus-fix': { threePhaseKA: 31 } } }));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-alerts-tab').click();
+  await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
+  const apply = page.locator('#right-rail-alerts .study-alert-fix');
+  await expect(apply).toHaveText('Apply: set rating to 35 kA');
+  await apply.click();
+  await expect(page.locator('#study-alerts-summary')).toHaveText('No study alerts');
+  await expect(page.locator('#study-alerts-changes')).toContainText('Resolved: BUS-FIX fault duty');
+  const rating = () => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components[0].props.interrupting_rating_ka);
+  await expect.poll(rating).toBe(35);
+  await page.evaluate(() => document.getElementById('undo-btn')?.click());
+  await expect.poll(rating).toBe(25);
+  await expect(page.locator('#study-alerts-summary')).toHaveText('1 critical');
+  await expect(page.locator('#study-alerts-changes')).toContainText('New: BUS-FIX fault duty');
+});
+
+test('exports a review package that checks its own integrity and records a decision', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Review',
+      components: [{
+        id: 'bus-r', type: 'bus', subtype: 'bus', label: 'BUS-R', x: 220, y: 180, width: 200, height: 20,
+        interrupting_rating_ka: 25, shortCircuit: { threePhaseKA: 31 },
+        props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 25 }, ports: [{ x: 0, y: 10 }, { x: 200, y: 10 }], connections: []
+      }],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:studyResults', JSON.stringify({ shortCircuit: { 'bus-r': { threePhaseKA: 31, impedanceProvenance: { totalR: 0.002, totalX: 0.01, faultBusVoltageKV: 0.48, segments: [{ type: 'source', tag: 'UTIL', method: 'thevenin', rOhm: 0.002, xOhm: 0.01 }] } } } }));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => { document.getElementById('export-btn')?.click(); });
+  const downloadPromise = page.waitForEvent('download');
+  await page.evaluate(() => document.querySelector('#export-menu [data-format="review"]')?.click());
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/review\.html$/);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ctr-review-')), 'review.html');
+  await download.saveAs(file);
+
+  const reviewer = await page.context().newPage();
+  await reviewer.goto(pathToFileURL(String(file)).href);
+  await expect(reviewer.locator('#integrity')).toContainText('Package intact');
+  await expect(reviewer.locator('li.alert')).toContainText('BUS-R');
+  await expect(reviewer.locator('li.alert')).toContainText('exceeds');
+  await expect(reviewer.locator('.diagram svg')).toHaveCount(1);
+  await reviewer.locator('#reviewer').fill('A. Reviewer');
+  await reviewer.locator('#decision').selectOption('changes-requested');
+  const recordPromise = reviewer.waitForEvent('download');
+  await reviewer.locator('#record').click();
+  const record = JSON.parse(fs.readFileSync(await (await recordPromise).path(), 'utf8'));
+  expect(record.reviewer).toBe('A. Reviewer');
+  expect(record.decision).toBe('changes-requested');
+  expect(record.packageHash).toMatch(/^[0-9a-f]{64}$/);
+
+  // Editing the file makes the check fail.
+  const original = fs.readFileSync(file, 'utf8');
+  const tampered = original.replace('"critical":1', '"critical":0');
+  expect(tampered).not.toBe(original);
+  const tamperedPath = file + '.tampered.html';
+  fs.writeFileSync(tamperedPath, tampered);
+  await reviewer.goto(pathToFileURL(tamperedPath).href);
+  await expect(reviewer.locator('#integrity')).toContainText('Package has been modified');
+});
+
+test('imports a vector PDF drawing from its text labels', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+  });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  // Build a small vector PDF in the page with the bundled jsPDF, then import it as a file.
+  const bytes = await page.evaluate(async () => {
+    const { jsPDF } = await import('./dist/vendor/jspdf.umd.min.js').catch(() => ({}));
+    const Pdf = jsPDF || window.jspdf?.jsPDF || window.jsPDF;
+    if (!Pdf) return null;
+    const doc = new Pdf({ unit: 'pt', format: [612, 792] });
+    doc.setFontSize(12);
+    doc.text('UTILITY', 300, 60, { align: 'center' });
+    doc.text('CB-MAIN', 300, 190, { align: 'center' });
+    doc.text('MOTOR M-1', 300, 330, { align: 'center' });
+    doc.line(300, 70, 300, 170);
+    doc.line(300, 200, 300, 310);
+    return Array.from(new Uint8Array(doc.output('arraybuffer')));
+  });
+  test.skip(!bytes, 'jsPDF is not available on this page to build the fixture');
+  await page.setInputFiles('#diagram-import-input', { name: 'plant.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets?.[0]?.components?.length ?? 0), { timeout: 15000 }).toBe(3);
+  const imported = await page.evaluate(() => window.dataStore.getOneLine().sheets[0]);
+  expect(imported.name).toBe('plant');
+  expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
+  expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
 });

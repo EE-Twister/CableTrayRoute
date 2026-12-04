@@ -1,0 +1,57 @@
+// @ts-check
+// Plain-language explanation of a short-circuit result: the impedance segments from the source to
+// the fault, their total, and the current they give, so an engineer can check the number by hand.
+// It uses only what the solver already reports (the impedance provenance and the reported current);
+// the voltage factor is whatever the solver applied, worked out from its own result, never assumed.
+
+/** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number }} ImpedanceSegment */
+
+/** @param {number} ohm */
+function formatOhm(ohm) {
+  const abs = Math.abs(ohm);
+  if (abs === 0) return '0 ohm';
+  if (abs < 0.1) return `${Number((ohm * 1000).toPrecision(4))} mohm`;
+  return `${Number(ohm.toPrecision(4))} ohm`;
+}
+
+/** @param {number} value */
+const sig = value => Number(value.toPrecision(4));
+
+/**
+ * @param {Record<string, any> | null | undefined} shortCircuit one component's short-circuit result
+ * @param {{ ratingKA?: number | null }} [options]
+ * @returns {string[] | null} lines, or null when the result carries no impedance provenance to explain
+ */
+export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
+  const provenance = shortCircuit?.impedanceProvenance || shortCircuit?.provenance?.impedance;
+  const reportedKA = Number(shortCircuit?.threePhaseKA);
+  const totalR = Number(provenance?.totalR);
+  const totalX = Number(provenance?.totalX);
+  const kv = Number(provenance?.faultBusVoltageKV ?? shortCircuit?.prefaultKV);
+  if (!provenance || !Number.isFinite(totalR) || !Number.isFinite(totalX) || !(kv > 0) || !(reportedKA > 0)) return null;
+  /** @type {ImpedanceSegment[]} */
+  const segments = Array.isArray(provenance.segments) ? provenance.segments : [];
+  const magnitude = Math.hypot(totalR, totalX);
+  if (!(magnitude > 0)) return null;
+
+  /** @type {string[]} */
+  const lines = [`Fault bus voltage: ${sig(kv)} kV line to line.`];
+  for (const segment of segments) {
+    const label = `${segment.tag || segment.type || 'segment'}${segment.type ? ` (${segment.type}${segment.method ? `, ${segment.method}` : ''})` : ''}`;
+    lines.push(`${label}: R ${formatOhm(Number(segment.rOhm) || 0)}, X ${formatOhm(Number(segment.xOhm) || 0)}.`);
+  }
+  lines.push(`Total from source to fault: R ${formatOhm(totalR)} + jX ${formatOhm(totalX)}, |Z| ${formatOhm(magnitude)}.`);
+
+  const bolted = kv / (Math.sqrt(3) * magnitude);
+  const factor = reportedKA / bolted;
+  const factorText = Math.abs(factor - 1) < 0.005 ? '' : `${sig(factor)} x `;
+  lines.push(`Three-phase current = ${factorText}${sig(kv)} kV / (sqrt 3 x ${formatOhm(magnitude)}) = ${sig(reportedKA)} kA${factorText ? ` (the ${sig(factor)} is the voltage factor the solver applied)` : ''}.`);
+
+  if (ratingKA !== null && ratingKA > 0) {
+    const margin = ratingKA - reportedKA;
+    lines.push(margin >= 0
+      ? `Interrupting rating ${sig(ratingKA)} kA covers this with ${sig(margin)} kA (${sig((margin / ratingKA) * 100)}%) to spare.`
+      : `Interrupting rating ${sig(ratingKA)} kA is exceeded by ${sig(-margin)} kA (${sig((-margin / ratingKA) * 100)}% of the rating).`);
+  }
+  return lines;
+}

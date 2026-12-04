@@ -1,16 +1,21 @@
 // @ts-check
 // Fault duty with a normally-open tie closed. The short-circuit solver studies the diagram
 // as drawn, so it never shows what a bus sees when its tie is closed and both sources feed
-// a fault. This screening check adds the two sides' contributions (the sources are paralleled
-// through a tie of negligible impedance, which is conservative) and compares the total with
-// the interrupting rating of each bus and of the devices connected to it.
+// a fault. When a bus's result carries its impedance provenance, the two sides are joined as a
+// network (analysis/closedTieNetwork.mjs): each bus keeps its own source impedance to ground and
+// the tie joins them, so unequal sources, source X/R and the tie impedance are all accounted for.
+// Without that data it falls back to adding the two sides' currents (tie impedance neglected,
+// which is conservative). Either way the result is compared with the interrupting rating of each
+// bus and of the devices connected to it.
 
 import { componentInterruptingRatingKA } from '../src/one-line/dataStateOverlayModel.mjs';
+import { solveClosedTieNetwork } from './closedTieNetwork.mjs';
 
 /**
  * @typedef {{ id: string, type?: string, tag?: string, ref?: string, label?: string, props?: Record<string, any>, connections?: { target: string }[], [key: string]: any }} TieComponent
  * @typedef {{ componentId: string, tag: string, ratingKA: number, closedKA: number }} TieOverDuty
- * @typedef {{ tieId: string, tieTag: string, sides: { busId: string, tag: string, openKA: number }[], closedKA: number, overDuty: TieOverDuty[] }} ClosedTieDuty
+ * @typedef {{ busId: string, tag: string, openKA: number, closedKA: number }} TieSide
+ * @typedef {{ tieId: string, tieTag: string, method: 'network' | 'sum', sides: TieSide[], closedKA: number, overDuty: TieOverDuty[] }} ClosedTieDuty
  */
 
 const PROTECTIVE = new Set(['breaker', 'fuse', 'recloser', 'switch']);
@@ -27,7 +32,7 @@ export function isNormallyOpenTie(comp) {
 
 /**
  * @param {readonly TieComponent[]} components
- * @param {Record<string, { threePhaseKA?: unknown }> | null | undefined} shortCircuit results by component id
+ * @param {Record<string, { threePhaseKA?: unknown, impedanceProvenance?: { totalR?: unknown, totalX?: unknown, faultBusVoltageKV?: unknown } }> | null | undefined} shortCircuit results by component id
  * @returns {ClosedTieDuty[]}
  */
 export function buildClosedTieDuty(components, shortCircuit) {
@@ -49,10 +54,21 @@ export function buildClosedTieDuty(components, shortCircuit) {
       .map(id => /** @type {TieComponent} */ (byId.get(id)))
       .filter(comp => String(comp.type || '').toLowerCase() === 'bus' && kA(comp.id) > 0);
     if (sides.length < 2) continue;
-    const closedKA = sides.reduce((sum, bus) => sum + kA(bus.id), 0);
+    const sum = sides.reduce((total, bus) => total + kA(bus.id), 0);
+    const nodes = sides.map(bus => {
+      const provenance = shortCircuit?.[bus.id]?.impedanceProvenance;
+      return { id: bus.id, rOhm: Number(provenance?.totalR), xOhm: Number(provenance?.totalX), voltageKV: Number(provenance?.faultBusVoltageKV), openKA: kA(bus.id) };
+    });
+    const solvable = nodes.every(node => Number.isFinite(node.rOhm) && Number.isFinite(node.xOhm) && node.voltageKV > 0 && Math.hypot(node.rOhm, node.xOhm) > 0);
+    const solved = solvable
+      ? solveClosedTieNetwork(nodes, sides.slice(1).map(bus => ({ a: sides[0].id, b: bus.id, rOhm: Number(tie.props?.tie_r_ohm) || 0, xOhm: Number(tie.props?.tie_x_ohm) || 0 })))
+      : null;
+    /** @type {Map<string, number>} */
+    const closedByBus = new Map(sides.map(bus => [bus.id, solved ? /** @type {number} */ (solved.find(item => item.id === bus.id)?.closedKA) : sum]));
     /** @type {TieOverDuty[]} */
     const overDuty = [];
     for (const bus of sides) {
+      const closedKA = /** @type {number} */ (closedByBus.get(bus.id));
       const candidates = [bus, ...[...(neighbours.get(bus.id) || [])].map(id => /** @type {TieComponent} */ (byId.get(id))).filter(comp => comp.id !== tie.id && PROTECTIVE.has(String(comp.type || '').toLowerCase()))];
       for (const comp of candidates) {
         const ratingKA = componentInterruptingRatingKA(comp);
@@ -61,7 +77,7 @@ export function buildClosedTieDuty(components, shortCircuit) {
         }
       }
     }
-    duties.push({ tieId: tie.id, tieTag: tagOf(tie), sides: sides.map(bus => ({ busId: bus.id, tag: tagOf(bus), openKA: kA(bus.id) })), closedKA, overDuty });
+    duties.push({ tieId: tie.id, tieTag: tagOf(tie), method: solved ? 'network' : 'sum', sides: sides.map(bus => ({ busId: bus.id, tag: tagOf(bus), openKA: kA(bus.id), closedKA: /** @type {number} */ (closedByBus.get(bus.id)) })), closedKA: Math.max(...closedByBus.values()), overDuty });
   }
   return duties;
 }

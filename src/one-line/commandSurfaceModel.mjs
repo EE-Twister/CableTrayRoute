@@ -181,7 +181,7 @@ export const TOOLBAR_MENUS = Object.freeze([
       command('import-btn', 'Import Drawing'),
       command('diagram-export-btn', 'Export JSON'),
       node({ id: 'diagram-import-input' }),
-      command('diagram-import-btn', 'Import JSON or DXF'),
+      command('diagram-import-btn', 'Import JSON, DXF or PDF'),
       command('diagram-share-btn', 'Share'),
       command('export-oneline-data-btn', 'Export One-Line Data'),
       command('title-block-btn', 'Title Block')

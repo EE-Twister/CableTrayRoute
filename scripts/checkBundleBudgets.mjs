@@ -12,7 +12,8 @@ export const BUNDLE_BUDGETS = Object.freeze({
   'tcc.js': 820_000,
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
-  'oneline.js': 1_230_000,
+  // Raised from 1_230_000 for the alert calculation and fix, review package, DXF and PDF import modules.
+  'oneline.js': 1_250_000,
   // The Library Manager page code moved here from a 1,456-line inline module
   // (library.html dropped from 74 KB to 12 KB), so the CSP needs no 'unsafe-inline'.
   'library.js': 160_000,
