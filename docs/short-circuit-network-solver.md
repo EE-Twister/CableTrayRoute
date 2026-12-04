@@ -59,6 +59,51 @@ its feeder cable, and through any transformer between the motor and the fault.
 - Motors add no zero-sequence path and no ground-fault current of their own; negative sequence is taken
   equal to positive, so a line-to-ground current moves with the positive-sequence impedance only.
 
+## Inverter-based sources
+
+A PV inverter, battery or other converter (`pv_inverter`, `solar`, `pv`, `bess`, `ibr`) is a
+current-limited source, not a voltage source behind an impedance. In a network that also has a real
+source it is a fixed current injection of `fault_limit_factor` (default 1.1) times its rated current
+(IEEE 1547 §6.4, IEEE 2800 §6.7.1). A converter with `ride_through: false` trips and adds nothing.
+
+- A current J injected at node s divides into a bolted fault at bus k as J × Z_sk / Z_kk, so a converter
+  behind a cable contributes less to a fault past it. The converter's phase is not known, so its current
+  is added to the Thevenin-driven current as a magnitude, which is conservative.
+- The injection acts on the three-phase current only. It adds nothing to line-to-ground or
+  line-to-line currents (a converter's negative-sequence and zero-sequence behaviour is not modelled).
+- Before this model a `pv_inverter` was a Thevenin source whose impedance was its own rating
+  (about 1 pu of rated current), which ignored `ride_through` and the limit factor, and `solar`, `pv`,
+  `bess` and `ibr` components were not sources at all. A converter with no other source in its part of
+  the drawing still falls back to that Thevenin model. `inverterModel: 'thevenin'` restores it
+  everywhere. A UPS keeps the Thevenin model because the study has no UPS fault-current rating.
+- A converter that is the only source in its part of the drawing is still solved by the old path, and a
+  tripped one there is not zeroed.
+
+## Protective-device let-through with motors and converters
+
+A current-limiting device limits only the current that passes through it. The study finds which
+sources, motors and converters the nearest protective device separates from the fault bus on the closed
+drawing, caps that current at the device's let-through, and adds the rest back. A motor on the fault
+side of a fuse therefore adds to the limited source current, while a motor on the source side is capped
+with it. Show calculation says so. Where a loop gives a contributor a second path to the fault that
+avoids the device, the split is approximate (it counts the contributor as passing the device only if the
+device cuts it off).
+
+## Source angles
+
+`angle_deg` (or `emf_angle_deg`) on a source sets its EMF angle, in degrees from the common reference.
+With sources at different angles the driving voltage at the fault is the vector sum of each source's
+share, so two equal sources 60° apart supply cos 30° of the in-phase current. The default is in phase,
+which is the standard method; an angle is an input you enter, not something the study derives from a
+load flow, and a result that uses one says so in `impedanceProvenance.network.emfFactor`.
+
+## Negative sequence
+
+Negative-sequence impedance equals positive, as in the standard method, except for a generator with
+`x2_pu`, which is used in place of X″d in a separate negative-sequence network solve (motors keep
+Z2 = Z1 and converters add no negative-sequence current). With no `x2_pu` anywhere the results are
+unchanged.
+
 ## Zero sequence
 
 Line-to-ground and double-line-to-ground currents used to reuse the positive-sequence impedance as the
@@ -100,14 +145,11 @@ one exists:
 - Negative sequence still equals positive sequence. Machine zero-sequence data (generator `x0`) and
   mutual coupling between parallel lines are not modelled.
 - The equipment-duty overlay, the Alerts tab, the one-click rating fix and Show calculation compare the
-  interrupting rating with the larger of the three-phase and line-to-ground currents
-  (`analysis/governingFault.mjs`) and say when line-to-ground governs. Double-line-to-ground current,
-  protective-device let-through and arc flash still use the three-phase current, and the closed-tie
-  estimate adds three-phase currents only.
-- Source angle differences and prefault load flow are not modelled, and motor current is not decayed
-  (see above). Inverter-based sources (PV, UPS) still add nothing to the fault current.
-- Protective-device let-through caps the total at a bus, which now includes downstream motor current that
-  does not flow through the upstream device.
+  interrupting rating with the larger of the three-phase, line-to-ground and double-line-to-ground currents
+  (`analysis/governingFault.mjs`) and say which governs, including double-line-to-ground. Arc flash still
+  uses the three-phase current, and the closed-tie estimate adds three-phase currents only.
+- Prefault load flow is not modelled, and motor current is not decayed (see above). A UPS contributes
+  as a Thevenin source because it has no fault-current rating.
 - For a node solved as a network the IEC 60909 near-to-generator factor μ is taken as 1 (conservative),
   because no single machine supplies the whole current.
 - Protection let-through and the other downstream checks use the resulting three-phase current as

@@ -55,10 +55,29 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
     lines.push(`Motor contribution was not included: ${provenance.motorContribution.reason}`);
   }
 
+  // The reported current can include converter current, an EMF-angle effect and a let-through cap on
+  // top of the impedance calculation, so each is taken out before the voltage factor is worked out.
+  const network = provenance.network;
+  const uncapped = Number(provenance.uncappedKA);
+  const beforeCap = Number.isFinite(uncapped) && uncapped > 0 ? uncapped : reportedKA;
+  const injectionKA = Number(network?.injectionKA) || 0;
+  const emfFactor = Number(network?.emfFactor) || 1;
+  const impedanceKA = Math.max(0, beforeCap - injectionKA) / emfFactor;
   const bolted = kv / (Math.sqrt(3) * magnitude);
-  const factor = reportedKA / bolted;
+  const factor = impedanceKA / bolted;
   const factorText = Math.abs(factor - 1) < 0.005 ? '' : `${sig(factor)} x `;
-  lines.push(`Three-phase current = ${factorText}${sig(kv)} kV / (sqrt 3 x ${formatOhm(magnitude)}) = ${sig(reportedKA)} kA${factorText ? ` (the ${sig(factor)} is the voltage factor the solver applied)` : ''}.`);
+  lines.push(`Three-phase current = ${factorText}${sig(kv)} kV / (sqrt 3 x ${formatOhm(magnitude)}) = ${sig(impedanceKA)} kA${factorText ? ` (the ${sig(factor)} is the voltage factor the solver applied)` : ''}.`);
+  if (emfFactor !== 1) {
+    lines.push(`Source EMF angles reduce the driving voltage to ${sig(emfFactor)} of the in-phase value, giving ${sig(impedanceKA * emfFactor)} kA.`);
+  }
+  if (injectionKA > 0) {
+    const names = (Array.isArray(network?.injections) ? network.injections : []).map(item => `${item.tag} ${sig(item.kA)} kA`).join(', ');
+    lines.push(`Current-limited converters add ${sig(injectionKA)} kA${names ? ` (${names})` : ''}, added as magnitudes because their phase is not known (conservative).`);
+  }
+  if (beforeCap !== reportedKA) {
+    const through = Number(provenance.throughDeviceKA);
+    lines.push(`A protective device limits the ${Number.isFinite(through) ? sig(through) : sig(beforeCap)} kA that passes through it, so the reported current is ${sig(reportedKA)} kA (motors and converters on the fault side of it are not limited).`);
+  }
 
   const zeroSequence = provenance.zeroSequence;
   if (zeroSequence?.solver === 'network') {
@@ -71,8 +90,9 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
   }
   const governing = governingFault(shortCircuit);
   const dutyKA = governing ? governing.kA : reportedKA;
-  if (governing?.kind === 'line-to-ground') {
-    lines.push(`Line-to-ground current ${sig(governing.kA)} kA exceeds the three-phase ${sig(reportedKA)} kA, so it is the duty the equipment must clear.`);
+  if (governing && governing.kind !== 'three-phase') {
+    const name = governing.kind === 'line-to-ground' ? 'Line-to-ground' : 'Double-line-to-ground';
+    lines.push(`${name} current ${sig(governing.kA)} kA exceeds the three-phase ${sig(reportedKA)} kA, so it is the duty the equipment must clear.`);
   }
 
   if (ratingKA !== null && ratingKA > 0) {

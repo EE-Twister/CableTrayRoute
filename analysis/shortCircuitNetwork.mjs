@@ -32,11 +32,14 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   connectionImpedance: (connection: any, upstream: NetworkComponent, downstream: NetworkComponent) => Impedance,
  *   transformerImpedance: (xfmr: NetworkComponent, port: number) => Impedance,
  *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null },
- *   loadShunt?: (comp: NetworkComponent) => Impedance | null
+ *   loadShunt?: (comp: NetworkComponent) => Impedance | null,
+ *   currentInjection?: (comp: NetworkComponent) => number | null,
+ *   sourceAngleDeg?: (comp: NetworkComponent) => number
  * }} NetworkAdapter
  * @typedef {{ u: number, d: number, connection: any, reversed: boolean }} RegionEdge
  * @typedef {{ sourceId: string, fraction: number, kind: 'source' | 'motor' }} SourceShare
- * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], sources: number, motors: number, nodes: number, meshed: boolean }} NodeSolution
+ * @typedef {{ sourceId: string, kA: number }} InjectionShare
+ * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, sources: number, motors: number, nodes: number, meshed: boolean }} NodeSolution
  * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
  */
 
@@ -125,10 +128,10 @@ const isZero = z => Math.hypot(z.r, z.x) < 1e-12;
  * @param {NetworkComponent[]} comps unique components (one per id)
  * @param {NetworkAdapter} adapter
  * @param {boolean} all include every region, not only meshed ones
- * @returns {Array<{ nodeList: number[], sources: number[], motors: number[], regionEdges: RegionEdge[], meshed: boolean }>}
+ * @returns {Array<{ nodeList: number[], sources: number[], motors: number[], injections: number[], regionEdges: RegionEdge[], meshed: boolean }>}
  */
 export function findRegions(comps, adapter, all) {
-  /** @type {Array<{ nodeList: number[], sources: number[], motors: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
+  /** @type {Array<{ nodeList: number[], sources: number[], motors: number[], injections: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
   const regions = [];
   const index = new Map();
   comps.forEach((comp, i) => { if (comp?.id && !index.has(comp.id)) index.set(comp.id, i); });
@@ -158,6 +161,8 @@ export function findRegions(comps, adapter, all) {
   const sourceNode = comps.map((comp, i) => !open[i] && adapter.isSource(comp));
   // Running motors feed a fault but are not sources: they never seed a voltage or energise a region.
   const motorNode = comps.map((comp, i) => !open[i] && !sourceNode[i] && Boolean(adapter.loadShunt?.(comp)));
+  // A current-limited converter injects a fixed current; like a motor it never seeds a voltage.
+  const injectionNode = comps.map((comp, i) => !open[i] && !sourceNode[i] && !motorNode[i] && Number(adapter.currentInjection?.(comp)) > 0);
 
   // Regions of the full drawing, open devices included: that is where a loop or a second source can
   // make the radial walk order-dependent.
@@ -167,11 +172,13 @@ export function findRegions(comps, adapter, all) {
   const fullEdges = new Map();
   const fullSources = new Map();
   const fullMotors = new Map();
+  const fullInjections = new Map();
   comps.forEach((_, i) => {
     const root = find(full, i);
     fullNodes.set(root, (fullNodes.get(root) || 0) + 1);
     if (sourceNode[i]) fullSources.set(root, (fullSources.get(root) || 0) + 1);
     if (motorNode[i]) fullMotors.set(root, (fullMotors.get(root) || 0) + 1);
+    if (injectionNode[i]) fullInjections.set(root, (fullInjections.get(root) || 0) + 1);
   });
   edges.forEach(edge => {
     const root = find(full, edge.u);
@@ -180,7 +187,7 @@ export function findRegions(comps, adapter, all) {
   const meshedRoot = new Set();
   fullNodes.forEach((nodes, root) => {
     if ((fullEdges.get(root) || 0) >= nodes || (fullSources.get(root) || 0) > 1) meshedRoot.add(root);
-    else if ((fullSources.get(root) || 0) > 0 && (fullMotors.get(root) || 0) > 0) meshedRoot.add(root);
+    else if ((fullSources.get(root) || 0) > 0 && ((fullMotors.get(root) || 0) > 0 || (fullInjections.get(root) || 0) > 0)) meshedRoot.add(root);
   });
   if (all) fullNodes.forEach((_, root) => meshedRoot.add(root));
   if (!meshedRoot.size) return regions;
@@ -205,8 +212,9 @@ export function findRegions(comps, adapter, all) {
     const inRegion = new Set(nodeList);
     const regionEdges = edges.filter(edge => inRegion.has(edge.u) && inRegion.has(edge.d));
     const motors = nodeList.filter(i => motorNode[i]);
+    const injections = nodeList.filter(i => injectionNode[i]);
     const meshed = regionEdges.length >= nodeList.length || sources.length > 1;
-    regions.push({ nodeList, sources, motors, regionEdges, meshed });
+    regions.push({ nodeList, sources, motors, injections, regionEdges, meshed });
   });
   return regions;
 }
@@ -221,15 +229,15 @@ export function solveShortCircuitNetwork(comps, adapter, options = {}) {
   const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
   /** @type {NetworkResult} */
   const result = { solutions: new Map(), notes: new Map(), meshedIds: new Set() };
-  for (const { nodeList, sources, motors, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
-    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors);
+  for (const { nodeList, sources, motors, injections, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
+    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors, injections);
     if (typeof solved === 'string') {
       nodeList.forEach(i => result.notes.set(/** @type {string} */ (comps[i].id), solved));
       continue;
     }
     solved.forEach((solution, i) => {
       const id = /** @type {string} */ (comps[i].id);
-      result.solutions.set(id, { ...solution, sources: sources.length, motors: motors.length, nodes: nodeList.length, meshed });
+      result.solutions.set(id, { ...solution, sources: sources.length, motors: motors.length, nodes: nodeList.length, meshed: meshed || injections.length > 0 });
       if (meshed) result.meshedIds.add(id);
     });
   }
@@ -311,9 +319,10 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
  * @param {number[]} sources
  * @param {Array<{ u: number, d: number, connection: any, reversed: boolean }>} regionEdges
  * @param {number[]} [motors] running motors in the region, each a shunt to ground
- * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }> | string}
+ * @param {number[]} [injections] current-limited converters in the region, each a fixed current injection
+ * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number }> | string}
  */
-function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors = []) {
+function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors = [], injections = []) {
   const volts = assignVoltages(comps, adapter, nodeList, sources, regionEdges);
   if (typeof volts === 'string') return volts;
 
@@ -404,23 +413,54 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   const inverse = invertComplexMatrix(size, yr, yi);
   if (!inverse) return 'The network equations are singular: part of it has no path to a source.';
 
-  /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[] }>} */
+  /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number }>} */
   const out = new Map();
+  const angles = shunts.map(shunt => (shunt.kind === 'source' ? Number(adapter.sourceAngleDeg?.(comps[shunt.source])) || 0 : 0));
+  const anglesDiffer = angles.some(angle => angle !== 0);
+  const baseAmps = (/** @type {number} */ i) => (baseMVA * 1000) / (Math.sqrt(3) * /** @type {number} */ (volts.get(i)));
+  const injected = injections
+    .map(i => ({ i, amps: Number(adapter.currentInjection?.(comps[i])) }))
+    .filter(item => Number.isFinite(item.amps) && item.amps > 0);
   for (const i of nodeList) {
     const k = row(outOf(i));
     const zr = inverse.re[k * size + k];
     const zi = inverse.im[k * size + k];
     const scale = zBase(i);
-    const shares = shunts.map(shunt => {
+    let emfRe = 0;
+    let emfIm = 0;
+    const shares = shunts.map((shunt, n) => {
       const s = row(shunt.node);
       const ar = inverse.re[s * size + k];
       const ai = inverse.im[s * size + k];
       // With the fault drawing I_f = E / Z_kk, source s supplies (E - V_s) / z_s = Z_sk I_f / z_s, so
-      // its share of the fault current is Z_sk / z_s. The shares add to one as complex numbers.
-      const den = Math.hypot(shunt.z.r, shunt.z.x);
-      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: den > 0 ? Math.hypot(ar, ai) / den : 0, kind: shunt.kind };
+      // its share of the fault current is the complex number c = Z_sk / z_s, and the shares add to one.
+      // The real part is the share of the total current in phase with it, so the parts always add up
+      // (a motor's R/X is not the utility's, so the magnitudes would add to more than one).
+      const den = shunt.z.r * shunt.z.r + shunt.z.x * shunt.z.x;
+      const cRe = den > 0 ? (ar * shunt.z.r + ai * shunt.z.x) / den : 0;
+      const cIm = den > 0 ? (ai * shunt.z.r - ar * shunt.z.x) / den : 0;
+      const angle = (angles[n] * Math.PI) / 180;
+      emfRe += cRe * Math.cos(angle) - cIm * Math.sin(angle);
+      emfIm += cRe * Math.sin(angle) + cIm * Math.cos(angle);
+      return { sourceId: /** @type {string} */ (comps[shunt.source].id), fraction: cRe, kind: shunt.kind };
     });
-    out.set(i, { z: { r: zr * scale, x: zi * scale }, voltageKV: /** @type {number} */ (volts.get(i)), shares });
+    // Current-limited converters: a fixed current J at node s divides into a bolted fault at k as
+    // J Z_sk / Z_kk. Their phase is not known, so the magnitudes are added (conservative).
+    const zkk = Math.hypot(zr, zi);
+    const injectionShares = injected.map(({ i: node, amps }) => {
+      const s = row(outOf(node));
+      const zsk = Math.hypot(inverse.re[s * size + k], inverse.im[s * size + k]);
+      const pu = (amps / baseAmps(node)) * (zkk > 0 ? zsk / zkk : 0);
+      return { sourceId: /** @type {string} */ (comps[node].id), kA: (pu * baseAmps(i)) / 1000 };
+    });
+    out.set(i, {
+      z: { r: zr * scale, x: zi * scale },
+      voltageKV: /** @type {number} */ (volts.get(i)),
+      shares,
+      injections: injectionShares,
+      injectionKA: injectionShares.reduce((sum, item) => sum + item.kA, 0),
+      emfFactor: anglesDiffer ? Math.hypot(emfRe, emfIm) : 1
+    });
   }
   return out;
 }

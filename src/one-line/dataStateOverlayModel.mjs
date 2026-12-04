@@ -265,7 +265,7 @@ export function componentInterruptingRatingKA(comp) {
  * Fault duty: study warnings first, then available fault current against the
  * equipment's interrupting rating.
  *
- * @param {{ threePhaseKA?: unknown, lineToGroundKA?: unknown, warnings?: unknown } | null | undefined} shortCircuit
+ * @param {{ threePhaseKA?: unknown, lineToGroundKA?: unknown, doubleLineGroundKA?: unknown, warnings?: unknown } | null | undefined} shortCircuit
  * @param {number | null} ratingKA
  * @param {ApplyProvenance} applyProvenance
  * @returns {OverlayStateWithProvenance}
@@ -275,7 +275,7 @@ export function faultDutyState(shortCircuit, ratingKA, applyProvenance) {
   if (!governing) return { key: 'none', label: 'No fault-duty result', color: C.none };
   const warnings = shortCircuit?.warnings;
   if (Array.isArray(warnings) && warnings.length) return applyProvenance({ key: 'warn', label: `${warnings.length} short-circuit warning${warnings.length === 1 ? '' : 's'}`, color: C.warn });
-  const faultKA = governing.kA, kind = governing.kind === 'line-to-ground' ? ' line-to-ground' : '';
+  const faultKA = governing.kA, kind = governing.kind === 'three-phase' ? '' : ` ${governing.kind}`;
   if (ratingKA !== null && faultKA > ratingKA) {
     return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(2)} kA${kind} exceeds ${ratingKA.toFixed(2)} kA rating`, color: C.fail });
   }
