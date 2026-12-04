@@ -57,8 +57,20 @@ its feeder cable, and through any transformer between the motor and the fault.
   duty, so a guessed value would be non-conservative); `poles` is 0 (not entered) on a new motor, and a
   motor with no pole count stays undecayed, which is conservative. The decay uses each motor's own
   current magnitude and adds breaking currents as magnitudes, as the standard does for independent
-  sources. ANSI/IEEE interrupting multipliers are not applied (the table was not available from a
-  primary source), so the ANSI result stays at the first-cycle value.
+  sources.
+- **ANSI/IEEE interrupting duty** (`interruptingKA`) is computed only on an explicit ANSI run
+  (`method: 'ANSI'`) and only above 1 kV, because ANSI/IEEE C37.010-1979 is the application guide for AC
+  high-voltage circuit breakers; the default method above 1 kV is IEC, and a low-voltage bus gets no
+  `interruptingKA`. It is E/X with the guide's rotating-machine reactance multipliers: a synchronous motor
+  1.5 X″d; an induction motor above 1000 hp at 1800 r/min or less, or above 250 hp at 3600 r/min, 1.5 X″;
+  50 to 1000 hp at 1800 r/min or less, or 50 to 250 hp at 3600 r/min, 3.0 X″; every induction motor below
+  50 hp neglected. Two poles is read as 3600 r/min; where the size or speed class that decides between
+  1.5 and 3.0 is not entered, 1.5 is used (the larger current) and the result says so. The first-cycle
+  `threePhaseKA` is unchanged (every motor at its undecayed X″, a conservative 1.0). **It is not the
+  complete interrupting duty:** the remote and local AC-decay E/X multipliers of the guide's Figs 8 and 9
+  are not applied, so it is reported in its own field with its basis stated, is not used by the duty
+  checks or alerts, and is not a substitute for the full C37.010 calculation. Generator multipliers are
+  not applied either (a generator keeps X″d).
 - Each result lists how many motors contribute and their share of the current, with the source path
   shown on its own and the total with motors in parallel, in Show calculation
   (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.

@@ -51,6 +51,10 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
     lines.push(`${motors.count} running motor${motors.count === 1 ? '' : 's'} supply about ${sig(motors.sharePct)}% of this current (${sig((reportedKA * motors.sharePct) / 100)} kA).`);
     for (const note of Array.isArray(motors.assumptions) ? motors.assumptions : []) lines.push(`Assumed: ${note}`);
   }
+  if (Number.isFinite(Number(shortCircuit?.interruptingKA))) {
+    lines.push(`ANSI interrupting duty (C37.010 E/X with the rotating-machine reactance multipliers): ${sig(Number(shortCircuit.interruptingKA))} kA, against the first-cycle ${sig(reportedKA)} kA above. The AC-decay E/X multipliers of the guide's Figs 8 and 9 are not applied, so this is not the complete interrupting duty.`);
+    for (const note of Array.isArray(shortCircuit.interruptingAssumptions) ? shortCircuit.interruptingAssumptions.slice(1) : []) lines.push(`Assumed: ${note}`);
+  }
   const decay = shortCircuit?.motorBreaking;
   if (decay) {
     lines.push(`Breaking current: ${decay.decayedMotors} motor${decay.decayedMotors === 1 ? '' : 's'} with a known pole count decay (IEC 60909-0 section 9.1.2, I_bM = mu q I"kM at t_min ${sig(decay.minTimeDelayS)} s), lowering I_b by ${sig(decay.reductionKA)} kA${decay.motorsWithoutPoleData ? `; ${decay.motorsWithoutPoleData} without a pole count are not decayed` : ''}. The initial current above is unchanged.`);
