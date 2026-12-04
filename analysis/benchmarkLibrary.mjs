@@ -47,6 +47,7 @@ import { evaluateTrayFill, table39222AllowableArea } from './trayFill.mjs';
 import { FAULT_PROTECTION_BENCHMARKS } from './benchmarks/faultProtectionEvidence.mjs';
 import { THERMAL_GROUND_BENCHMARKS } from './benchmarks/thermalGroundEvidence.mjs';
 import { CABLE_THERMAL_BENCHMARKS } from './benchmarks/cableThermalEvidence.mjs';
+import { IEEE14_BASE_MVA, IEEE14_REFERENCE, ieee14SolverInput } from './benchmarks/ieee14Case.mjs';
 
 const TCC_SMC20_SOURCE_POINTS = FAULT_PROTECTION_BENCHMARKS
   .find(benchmark => benchmark.id === 'PROTECTION-SC-SMU20-25E')?.inputs?.curvePoints || [];
@@ -403,6 +404,41 @@ export const BENCHMARKS = [
     checks: [
       { key: 'converged', description: 'Solver converges', expectedVal: true, tolerance: 0, type: 'boolean' },
       { key: 'receiving_voltage_pu', description: 'Receiving bus voltage (pu)', expectedVal: 0.9998634, tolerance: 0.000001 }
+    ]
+  },
+
+  {
+    id: 'LFLOW-IEEE14',
+    label: 'IEEE 14-bus load flow against the published case',
+    studyType: 'Load Flow',
+    standardRef: 'IEEE 14-bus test case, University of Washington Power Systems Test Case Archive (ieee14cdf.txt); distributed as MATPOWER case14',
+    sourceUrl: 'https://labs.ece.uw.edu/pstca/pf14/pg_tca14bus.htm',
+    description:
+      'The full IEEE 14-bus network (100 MVA base): one slack, four PV buses with voltage setpoints, off-nominal tap transformers on 4-7, 4-9 and 5-6, line charging and a 19 MVAr shunt at bus 9. ' +
+      'The solver result is compared bus by bus with the voltages and angles published in the case file. The UW archive states the data has not been run through a power flow to check the answers, ' +
+      'so these are the commonly cited published values rounded to 3 decimals (pu) and 2 decimals (degrees), not an archive-certified solution; the tolerances allow for that rounding. ' +
+      'Slack generation is compared with the 232.4 MW scheduled in the same file.',
+    run() {
+      const result = runLoadFlow(ieee14SolverInput(), { baseMVA: IEEE14_BASE_MVA, maxIterations: 50, radialOptimization: false });
+      let maxV = 0;
+      let maxA = 0;
+      for (const reference of IEEE14_REFERENCE) {
+        const bus = result.buses.find(item => item.id === reference.bus);
+        maxV = Math.max(maxV, Math.abs((bus?.Vm ?? Infinity) - reference.vm));
+        maxA = Math.max(maxA, Math.abs((bus?.Va ?? Infinity) - reference.va));
+      }
+      return {
+        converged: result.converged,
+        max_voltage_error_pu: maxV,
+        max_angle_error_deg: maxA,
+        slack_generation_mw: (result.buses.find(item => item.id === 'B1')?.Pg ?? NaN) / 1000
+      };
+    },
+    checks: [
+      { key: 'converged', description: 'Solver converges', expectedVal: true, tolerance: 0, type: 'boolean' },
+      { key: 'max_voltage_error_pu', description: 'Largest bus voltage difference from the published case (pu)', expectedVal: 0, tolerance: 0.002, toleranceBasis: 'Published voltages are rounded to 3 decimals; the observed largest difference is about 0.0013 pu at bus 4.' },
+      { key: 'max_angle_error_deg', description: 'Largest bus angle difference from the published case (degrees)', expectedVal: 0, tolerance: 0.05, toleranceBasis: 'Published angles are rounded to 2 decimals.' },
+      { key: 'slack_generation_mw', description: 'Slack bus real power (MW)', expectedVal: 232.4, tolerance: 0.1, unit: 'MW', toleranceBasis: 'Case file schedules 232.4 MW at bus 1.' }
     ]
   },
 

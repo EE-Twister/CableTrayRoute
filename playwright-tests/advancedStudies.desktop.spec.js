@@ -97,7 +97,7 @@ test.describe('advanced study desktop workflows', () => {
     await expect(rows).toHaveCount(executableCount);
     const liveCount = await rows.count();
     expect(liveCount).toBe(executableCount);
-    expect(executableCount).toBe(30);
+    expect(executableCount).toBe(31);
     await expect(page.locator('#summary-card')).toContainText(`${liveCount} / ${liveCount}`);
     await page.locator('tr[data-benchmark-id="IEC60909-001"] button').click();
     await expect(page.locator('#detail-panel')).toContainText('Evidence source');
@@ -105,6 +105,7 @@ test.describe('advanced study desktop workflows', () => {
     await expect(page.locator('#detail-panel')).toContainText('Tolerance basis');
     await expect(page.locator('#detail-panel')).toContainText('Known limitations');
     await expect(page.locator('#detail-panel')).toContainText('iec60909-short-circuit');
+    await expect(page.locator('tr[data-benchmark-id="LFLOW-IEEE14"]')).toContainText('Pass');
     for (const id of ['CABLE-THERMAL-001', 'CABLE-THERMAL-002']) {
       const row = page.locator(`tr[data-benchmark-id="${id}"]`);
       await expect(row).toContainText('Pass');
