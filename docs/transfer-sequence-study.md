@@ -5,6 +5,24 @@ operations, and the fault duty changes with every one of them. `analysis/transfe
 short-circuit study at each step and reports the duty per bus, the worst step, and which steps are
 dangerous.
 
+## The Transfer Study screen
+
+On the One-Line page, **Review → Transfer Study** opens the dialog.
+
+1. **Add Step** adds a step; **Add Operation** adds a device and an action (Open or Close) to it. Every
+   switching device on the drawing is listed with its state now and whether it is normally open. A blank
+   step name is filled in from what the step does ("Close TIE-AB").
+2. **Suggest a Sequence** fills in one step per normally-open tie that is open now (close it). It is a
+   starting point to edit, not a transfer scheme.
+3. **Run Study** runs the short-circuit study at the initial state and after each step. The result shows
+   a headline (how many buses exceed their rating at some step), cards (steps, steps with sources in
+   parallel, steps leaving a bus dead, buses over duty), the duty by step, and the worst case by bus,
+   with over-duty buses first and a status in words (over duty, within rating, no rating entered).
+   Skipped operations are listed.
+
+The drawing used is the one on the page now, with the project's cable schedule. A step that names a
+device that has since been deleted is dropped when the dialog is reopened.
+
 ## Input
 
 ```js
@@ -55,5 +73,4 @@ input drawing is not changed: the states are written to a copy, where the shared
   re-acceleration, in-phase transfer or the transient between two steps is modelled.
 - The interrupting rating is read from the bus (`interrupting_rating_ka`, `interrupt_rating_ka` or
   `short_circuit_rating_ka`); a bus with none has no `overDuty` verdict.
-- There is no screen for it yet: it is an analysis module for scripts, tests and future one-line
-  integration.
+- Steps entered on the screen are kept for the browser session only (not saved with the project).

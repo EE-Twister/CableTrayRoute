@@ -91,7 +91,7 @@ export const REVIEW_MENU = Object.freeze({
     command('scenario-diff-btn', 'Scenario Diff'),
     command('scenario-compare-btn', 'Compare Scenarios'),
     command('revision-btn', 'Revisions'),
-    command('studies-panel-btn', 'Studies'),
+    command('studies-panel-btn', 'Studies'), command('transfer-study-btn', 'Transfer Study'),
     command('tour-btn', 'Tour')
   ]
 });

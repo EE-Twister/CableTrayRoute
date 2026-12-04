@@ -15,6 +15,7 @@
 @import "./src/styles/workflow-core.css" layer(layout);
 @import "./src/styles/oneline.css?v=mobile-workflow-drawer-v2" layer(pages);
 @import "./src/styles/oneline-a11y.css" layer(pages);
+@import "./src/styles/transfer-study.css" layer(pages);
 @import "./src/styles/ductbank.css" layer(pages);
 @import "./src/styles/tray-fill.css" layer(pages);
 @import "./src/styles/dissimilar-metals.css" layer(pages);
