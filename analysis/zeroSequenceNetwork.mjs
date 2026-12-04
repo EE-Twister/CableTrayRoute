@@ -41,8 +41,8 @@ export function solveZeroSequenceNetwork(comps, adapter, options = {}) {
   const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
   /** @type {ZeroResult} */
   const result = { solutions: new Map(), notes: new Map() };
-  for (const { nodeList, sources, regionEdges } of findRegions(comps, adapter, true)) {
-    const outcome = solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges);
+  for (const { nodeList, sources, seeds, regionEdges } of findRegions(comps, adapter, true)) {
+    const outcome = solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, seeds);
     if (typeof outcome === 'string') {
       nodeList.forEach(i => result.notes.set(comps[i].id, outcome));
     } else if (outcome) {
@@ -59,10 +59,11 @@ export function solveZeroSequenceNetwork(comps, adapter, options = {}) {
  * @param {number[]} nodeList
  * @param {number[]} sources
  * @param {import('./shortCircuitNetwork.mjs').RegionEdge[]} regionEdges
+ * @param {number[]} [seeds] nodes that seed the voltage levels (the sources, or converters when there are none)
  * @returns {Map<number, ZeroSolution> | string | null} null when the region has nothing that makes zero sequence differ from positive
  */
-function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges) {
-  const volts = assignVoltages(comps, adapter, nodeList, sources, regionEdges);
+function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, seeds = sources) {
+  const volts = assignVoltages(comps, adapter, nodeList, seeds, regionEdges);
   if (typeof volts === 'string') return volts;
   const slot = new Map();
   nodeList.forEach((i, k) => slot.set(i, k));
@@ -81,6 +82,11 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   }
   /** @param {number} i @param {number} port */
   const terminalOf = (i, port) => (port === 0 ? inOf(i) : port === 2 ? auxOf(i) : outOf(i));
+  /** @param {number} i */
+  const feedPortFor = i => {
+    const ports = regionEdges.filter(edge => edge.d === i && !edge.reversed).map(edge => portOrDefault(edge.connection?.targetPort, 0));
+    return ports.length ? Math.min(...ports) : 0;
+  };
   /** @param {import('./shortCircuitNetwork.mjs').RegionEdge} edge */
   const upTerminal = edge => (threeWinding.has(edge.u)
     ? terminalOf(edge.u, portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1))
@@ -180,7 +186,7 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   }
   for (const edge of regionEdges) {
     const z = adapter.connectionZeroImpedance(edge.connection, comps[edge.u], comps[edge.d]);
-    const scale = zBase(edge.d);
+    const scale = threeWinding.has(edge.d) && !adapter.isTransformer(comps[edge.u]) ? zBase(edge.u) : zBase(edge.d);
     if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale })) return 'A connection in this network has a non-numeric impedance.';
   }
   if (!differs) return null;
@@ -240,7 +246,7 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   /** @type {Map<number, ZeroSolution>} */
   const out = new Map();
   for (const i of nodeList) {
-    const k = row(threeWinding.has(i) ? inOf(i) : outOf(i));
+    const k = row(threeWinding.has(i) ? terminalOf(i, feedPortFor(i)) : outOf(i));
     const root = find(island, k);
     const inverse = inverses.get(root);
     const base = { voltageKV: /** @type {number} */ (volts.get(i)), assumptions: [...assumptions] };

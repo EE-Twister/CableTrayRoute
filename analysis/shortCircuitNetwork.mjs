@@ -37,15 +37,16 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   transformerImpedance: (xfmr: NetworkComponent, port: number) => Impedance,
  *   transformerPorts: (xfmr: NetworkComponent, connection: any, reversed: boolean) => { transformerPort: number, upstreamVoltageKV: number | null, currentVoltageKV: number | null },
  *   loadShunt?: (comp: NetworkComponent) => Impedance | null,
- *   threeWinding?: (xfmr: NetworkComponent) => { ok: true, sRefMVA: number, star: Impedance[] } | { ok: false, reason: string } | null,
+ *   threeWinding?: (xfmr: NetworkComponent) => { ok: true, sRefMVA: number, star: Impedance[], windingKV: number[] } | { ok: false, reason: string } | null,
  *   isGroundingBank?: (comp: NetworkComponent) => boolean,
  *   currentInjection?: (comp: NetworkComponent) => number | null,
+ *   isConverter?: (comp: NetworkComponent) => boolean,
  *   sourceAngleDeg?: (comp: NetworkComponent) => number
  * }} NetworkAdapter
  * @typedef {{ u: number, d: number, connection: any, reversed: boolean }} RegionEdge
  * @typedef {{ sourceId: string, fraction: number, magnitude: number, kind: 'source' | 'motor' }} SourceShare
  * @typedef {{ sourceId: string, kA: number }} InjectionShare
- * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, sources: number, motors: number, nodes: number, meshed: boolean }} NodeSolution
+ * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, sources: number, motors: number, nodes: number, meshed: boolean, convertersOnly: boolean }} NodeSolution
  * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
  */
 
@@ -134,10 +135,10 @@ const isZero = z => Math.hypot(z.r, z.x) < 1e-12;
  * @param {NetworkComponent[]} comps unique components (one per id)
  * @param {NetworkAdapter} adapter
  * @param {boolean} all include every region, not only meshed ones
- * @returns {Array<{ nodeList: number[], sources: number[], motors: number[], injections: number[], regionEdges: RegionEdge[], meshed: boolean }>}
+ * @returns {Array<{ nodeList: number[], sources: number[], seeds: number[], motors: number[], injections: number[], regionEdges: RegionEdge[], meshed: boolean }>}
  */
 export function findRegions(comps, adapter, all) {
-  /** @type {Array<{ nodeList: number[], sources: number[], motors: number[], injections: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
+  /** @type {Array<{ nodeList: number[], sources: number[], seeds: number[], motors: number[], injections: number[], regionEdges: RegionEdge[], meshed: boolean }>} */
   const regions = [];
   const index = new Map();
   comps.forEach((comp, i) => { if (comp?.id && !index.has(comp.id)) index.set(comp.id, i); });
@@ -169,7 +170,9 @@ export function findRegions(comps, adapter, all) {
   // Running motors feed a fault but are not sources: they never seed a voltage or energise a region.
   const motorNode = comps.map((comp, i) => !open[i] && !sourceNode[i] && Boolean(adapter.loadShunt?.(comp)));
   // A current-limited converter injects a fixed current; like a motor it never seeds a voltage.
-  const injectionNode = comps.map((comp, i) => !open[i] && !sourceNode[i] && !motorNode[i] && Number(adapter.currentInjection?.(comp)) > 0);
+  // A tripped converter is still a converter (it contributes exactly nothing), so a part of the drawing
+  // that only it feeds is solved as dead instead of falling back to a Thevenin model.
+  const injectionNode = comps.map((comp, i) => !open[i] && !sourceNode[i] && !motorNode[i] && Boolean(adapter.isConverter?.(comp)));
 
   // Regions of the full drawing, open devices included: that is where a loop or a second source can
   // make the radial walk order-dependent.
@@ -197,7 +200,8 @@ export function findRegions(comps, adapter, all) {
   const meshedRoot = new Set();
   fullNodes.forEach((nodes, root) => {
     if ((fullEdges.get(root) || 0) >= nodes || (fullSources.get(root) || 0) > 1) meshedRoot.add(root);
-    else if ((fullSources.get(root) || 0) > 0 && ((fullMotors.get(root) || 0) > 0 || (fullInjections.get(root) || 0) > 0 || (fullThree.get(root) || 0) > 0)) meshedRoot.add(root);
+    else if (((fullSources.get(root) || 0) > 0 && ((fullMotors.get(root) || 0) > 0 || (fullInjections.get(root) || 0) > 0 || (fullThree.get(root) || 0) > 0))
+      || ((fullSources.get(root) || 0) === 0 && (fullInjections.get(root) || 0) > 0)) meshedRoot.add(root);
   });
   if (all) fullNodes.forEach((_, root) => meshedRoot.add(root));
   if (!meshedRoot.size) return regions;
@@ -218,13 +222,15 @@ export function findRegions(comps, adapter, all) {
 
   members.forEach(nodeList => {
     const sources = nodeList.filter(i => sourceNode[i]);
-    if (!sources.length) return;
+    const injectionList = nodeList.filter(i => injectionNode[i]);
+    if (!sources.length && !injectionList.length) return;
     const inRegion = new Set(nodeList);
     const regionEdges = edges.filter(edge => inRegion.has(edge.u) && inRegion.has(edge.d));
     const motors = nodeList.filter(i => motorNode[i]);
     const injections = nodeList.filter(i => injectionNode[i]);
     const meshed = regionEdges.length >= nodeList.length || sources.length > 1;
-    regions.push({ nodeList, sources, motors, injections, regionEdges, meshed });
+    // A part of the drawing fed only by converters takes its voltage level from them.
+    regions.push({ nodeList, sources, seeds: sources.length ? sources : injections, motors, injections, regionEdges, meshed });
   });
   return regions;
 }
@@ -239,15 +245,15 @@ export function solveShortCircuitNetwork(comps, adapter, options = {}) {
   const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
   /** @type {NetworkResult} */
   const result = { solutions: new Map(), notes: new Map(), meshedIds: new Set() };
-  for (const { nodeList, sources, motors, injections, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
-    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors, injections);
+  for (const { nodeList, sources, seeds, motors, injections, regionEdges, meshed } of findRegions(comps, adapter, Boolean(options.all))) {
+    const solved = solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors, injections, seeds);
     if (typeof solved === 'string') {
       nodeList.forEach(i => result.notes.set(/** @type {string} */ (comps[i].id), solved));
       continue;
     }
     solved.forEach((solution, i) => {
       const id = /** @type {string} */ (comps[i].id);
-      result.solutions.set(id, { ...solution, sources: sources.length, motors: motors.length, nodes: nodeList.length, meshed: meshed || injections.length > 0 });
+      result.solutions.set(id, { ...solution, sources: sources.length, motors: motors.length, nodes: nodeList.length, meshed: meshed || injections.length > 0, convertersOnly: !sources.length && !motors.length });
       if (meshed) result.meshedIds.add(id);
     });
   }
@@ -274,6 +280,16 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
     /** @type {any[]} */ (adjacent.get(edge.u)).push(edge);
     /** @type {any[]} */ (adjacent.get(edge.d)).push(edge);
   });
+  // A three-winding transformer may be fed at any winding: its node voltage is the one at its feed port
+  // (the lowest port an incoming edge lands on), and every other winding is scaled from it.
+  /** @param {number} t */
+  const feedPortOf = t => regionEdges.filter(edge => edge.d === t && !edge.reversed)
+    .reduce((lowest, edge) => Math.min(lowest, portOrDefault(edge.connection?.targetPort, 0)), 3);
+  /** @param {number} i */
+  const winding = i => {
+    const model = adapter.threeWinding?.(comps[i]);
+    return model && model.ok ? model.windingKV : null;
+  };
   const queue = [];
   for (const s of sources) {
     const kv = adapter.sourceKV(comps[s]);
@@ -300,6 +316,32 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
     const node = /** @type {number} */ (queue.shift());
     const here = /** @type {number} */ (volts.get(node));
     for (const edge of /** @type {typeof regionEdges} */ (adjacent.get(node))) {
+      const kvU = winding(edge.u);
+      const kvD = winding(edge.d);
+      if (kvU) {
+        // edge leaves a three-winding transformer through one of its windings
+        const feed = feedPortOf(edge.u);
+        const port = portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1);
+        const feedKV = kvU[feed === 3 ? 0 : feed];
+        if (node === edge.u) {
+          if (Math.abs(here / feedKV - 1) > VOLTAGE_TOLERANCE) return 'A three-winding transformer is fed at a voltage that does not match its winding.';
+          const problem = assign(edge.d, kvU[port]);
+          if (problem) return problem;
+        } else {
+          const problem = assign(edge.u, feedKV);
+          if (problem) return problem;
+        }
+        continue;
+      }
+      if (kvD) {
+        // edge lands on a winding of a three-winding transformer
+        const feed = feedPortOf(edge.d);
+        const land = portOrDefault(edge.connection?.targetPort, 0);
+        const ratio = kvD[feed === 3 ? 0 : feed] / kvD[land];
+        const problem = node === edge.u ? assign(edge.d, here * ratio) : assign(edge.u, here / ratio);
+        if (problem) return problem;
+        continue;
+      }
       const ports = adapter.isTransformer(comps[edge.u])
         ? adapter.transformerPorts(comps[edge.u], edge.connection, edge.reversed) : null;
       if (node === edge.u) {
@@ -330,11 +372,32 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
  * @param {Array<{ u: number, d: number, connection: any, reversed: boolean }>} regionEdges
  * @param {number[]} [motors] running motors in the region, each a shunt to ground
  * @param {number[]} [injections] current-limited converters in the region, each a fixed current injection
+ * @param {number[]} [seeds] nodes whose own voltage level seeds the region (the sources, or the converters when there are none)
  * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number }> | string}
  */
-function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors = [], injections = []) {
-  const volts = assignVoltages(comps, adapter, nodeList, sources, regionEdges);
+function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors = [], injections = [], seeds = sources) {
+  const volts = assignVoltages(comps, adapter, nodeList, seeds, regionEdges);
   if (typeof volts === 'string') return volts;
+  if (!sources.length && !motors.length) {
+    // Only converters feed this part of the drawing. With no voltage source there is no Thevenin
+    // impedance (the node equations have no reference), but a bolted fault at any node simply
+    // receives every converter's limited current, and a tripped converter gives none.
+    const amps = injections.map(i => Number(adapter.currentInjection?.(comps[i])) || 0);
+    /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number }>} */
+    const dead = new Map();
+    const totalKA = amps.reduce((sum, value) => sum + value, 0) / 1000;
+    for (const i of nodeList) {
+      dead.set(i, {
+        z: { r: 1e9, x: 1e9 },
+        voltageKV: /** @type {number} */ (volts.get(i)),
+        shares: [],
+        injections: injections.map((node, n) => ({ sourceId: /** @type {string} */ (comps[node].id), kA: amps[n] / 1000 })),
+        injectionKA: totalKA,
+        emfFactor: 1
+      });
+    }
+    return dead;
+  }
 
   // Matrix nodes: an "in" terminal and an "out" terminal per component, merged when no impedance
   // sits between them.
@@ -372,6 +435,11 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   }
   /** @param {number} i @param {number} port */
   const terminalOf = (i, port) => (port === 0 ? inOf(i) : port === 2 ? auxOf(i) : outOf(i));
+  /** @param {number} i */
+  const feedPortFor = i => {
+    const ports = regionEdges.filter(edge => edge.d === i && !edge.reversed).map(edge => portOrDefault(edge.connection?.targetPort, 0));
+    return ports.length ? Math.min(...ports) : 0;
+  };
   /** @param {RegionEdge} edge */
   const upTerminal = edge => (three.has(edge.u)
     ? terminalOf(edge.u, portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1))
@@ -414,7 +482,9 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
       const zt = adapter.transformerImpedance(comps[edge.u], ports.transformerPort);
       z = { r: z.r + zt.r, x: z.x + zt.x };
     }
-    const scale = zBase(edge.d);
+    // A connection lands at the voltage of the winding it is wired to, which is not the transformer node's
+    // own reference voltage when a three-winding unit is fed at another winding.
+    const scale = three.has(edge.d) && !adapter.isTransformer(comps[edge.u]) ? zBase(edge.u) : zBase(edge.d);
     if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale })) {
       return 'A connection in this network has a non-numeric impedance.';
     }
@@ -460,8 +530,8 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
     .map(i => ({ i, amps: Number(adapter.currentInjection?.(comps[i])) }))
     .filter(item => Number.isFinite(item.amps) && item.amps > 0);
   for (const i of nodeList) {
-    // A three-winding transformer is reported at its input (primary) terminal, like a two-winding one.
-    const k = row(three.has(i) ? inOf(i) : outOf(i));
+    // A three-winding transformer is reported at the terminal it is fed through, like a two-winding one.
+    const k = row(three.has(i) ? terminalOf(i, feedPortFor(i)) : outOf(i));
     const zr = inverse.re[k * size + k];
     const zi = inverse.im[k * size + k];
     const scale = zBase(i);

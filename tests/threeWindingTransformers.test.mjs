@@ -119,3 +119,44 @@ describe('Autotransformers and grounding transformers', () => {
     assert.equal(grounded.LV.threePhaseKA, none.LV.threePhaseKA, 'a grounding bank carries no positive-sequence current');
   });
 });
+
+describe('Three-winding transformer fed from any winding', () => {
+  // per unit on 25 MVA; the source is 5000 MVA at X/R 15 in every case
+  const pu = (entry, kv) => ({ r: (entry.impedanceProvenance.totalR * 25) / (kv * kv), x: (entry.impedanceProvenance.totalX * 25) / (kv * kv) });
+  const root15 = Math.sqrt(1 + 15 * 15);
+  const sourcePu = { r: 0.005 / root15, x: (0.005 * 15) / root15 };
+  const root20 = Math.sqrt(1 + 20 * 20);
+  const legPu = percent => ({ r: percent / 100 / root20, x: (percent / 100 * 20) / root20 });
+  const utility = (id, kv, target) => ({ id, type: 'utility_source', voltage: kv * 1000, thevenin_mva: 5000, xr_ratio: 15, connections: [{ target, ...(id === 'U2' ? { targetPort: 1 } : {}) }] });
+  const bus = (id, kv, connections = []) => ({ id, type: 'bus', subtype: 'Bus', voltage: kv * 1000, connections });
+  const unit = connections => ({
+    ...T3(), connections,
+    primary_connection: 'Wye (Grounded)', secondary_connection: 'Wye (Grounded)', tertiary_connection: 'Wye (Grounded)'
+  });
+
+  it('gives the same per-unit impedance between two windings whichever one is fed (reciprocity)', () => {
+    const fromHV = run([utility('U', 115, 'HV'), bus('HV', 115, [{ target: 'T1', targetPort: 0 }]), unit([{ target: 'LV', sourcePort: 1 }]), bus('LV', 13.8)], { zeroSequence: 'off' });
+    const fromLV = run([utility('U', 13.8, 'LV'), bus('LV', 13.8, [{ target: 'T1', targetPort: 1 }]), unit([{ target: 'HV', sourcePort: 0 }]), bus('HV', 115)], { zeroSequence: 'off' });
+    const a = pu(fromHV.LV, 13.8);
+    const b = pu(fromLV.HV, 115);
+    close(a.r, b.r, 1e-9, 'R');
+    close(a.x, b.x, 1e-9, 'X');
+    close(a.x, sourcePu.x + legPu(STAR.h).x + legPu(STAR.l).x, 1e-9, 'X equals the source plus the two star legs');
+    assert.equal(fromLV.HV.impedanceProvenance.solver, 'network');
+  });
+
+  it('with sources on two windings, a fault on the third sees the two paths in parallel', () => {
+    const comps = [
+      utility('U', 115, 'HV'), bus('HV', 115, [{ target: 'T1', targetPort: 0 }]),
+      { ...utility('U2', 13.8, 'LV'), connections: [{ target: 'LV' }] }, bus('LV', 13.8, [{ target: 'T1', targetPort: 1 }]),
+      unit([{ target: 'TV', sourcePort: 2 }]), bus('TV', 4.16)
+    ];
+    const result = run(comps, { zeroSequence: 'off' });
+    const viaH = add(sourcePu, legPu(STAR.h));
+    const viaL = add(sourcePu, legPu(STAR.l));
+    const expected = add(legPu(STAR.t), par(viaH, viaL));
+    const got = pu(result.TV, 4.16);
+    close(got.r, expected.r, 1e-9, 'R');
+    close(got.x, expected.x, 1e-9, 'X');
+  });
+});

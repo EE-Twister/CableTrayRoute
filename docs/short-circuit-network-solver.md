@@ -57,8 +57,20 @@ its feeder cable, and through any transformer between the motor and the fault.
   duty, so a guessed value would be non-conservative); `poles` is 0 (not entered) on a new motor, and a
   motor with no pole count stays undecayed, which is conservative. The decay uses each motor's own
   current magnitude and adds breaking currents as magnitudes, as the standard does for independent
-  sources. ANSI/IEEE interrupting multipliers are not applied (the table was not available from a
-  primary source), so the ANSI result stays at the first-cycle value.
+  sources.
+- **ANSI/IEEE interrupting duty** (`interruptingKA`) is computed only on an explicit ANSI run
+  (`method: 'ANSI'`) and only above 1 kV, because ANSI/IEEE C37.010-1979 is the application guide for AC
+  high-voltage circuit breakers; the default method above 1 kV is IEC, and a low-voltage bus gets no
+  `interruptingKA`. It is E/X with the guide's rotating-machine reactance multipliers: a synchronous motor
+  1.5 X″d; an induction motor above 1000 hp at 1800 r/min or less, or above 250 hp at 3600 r/min, 1.5 X″;
+  50 to 1000 hp at 1800 r/min or less, or 50 to 250 hp at 3600 r/min, 3.0 X″; every induction motor below
+  50 hp neglected. Two poles is read as 3600 r/min; where the size or speed class that decides between
+  1.5 and 3.0 is not entered, 1.5 is used (the larger current) and the result says so. The first-cycle
+  `threePhaseKA` is unchanged (every motor at its undecayed X″, a conservative 1.0). **It is not the
+  complete interrupting duty:** the remote and local AC-decay E/X multipliers of the guide's Figs 8 and 9
+  are not applied, so it is reported in its own field with its basis stated, is not used by the duty
+  checks or alerts, and is not a substitute for the full C37.010 calculation. Generator multipliers are
+  not applied either (a generator keeps X″d).
 - Each result lists how many motors contribute and their share of the current, with the source path
   shown on its own and the total with motors in parallel, in Show calculation
   (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.
@@ -77,15 +89,24 @@ source it is a fixed current injection of `fault_limit_factor` (default 1.1) tim
 - A current J injected at node s divides into a bolted fault at bus k as J × Z_sk / Z_kk, so a converter
   behind a cable contributes less to a fault past it. The converter's phase is not known, so its current
   is added to the Thevenin-driven current as a magnitude, which is conservative.
-- The injection acts on the three-phase current only. It adds nothing to line-to-ground or
-  line-to-line currents (a converter's negative-sequence and zero-sequence behaviour is not modelled).
+- The injection acts on the three-phase current only. It is not added to the line-to-ground or
+  line-to-line current. Where a converter feeds a bus that has a ground-return path, the result carries
+  `impedanceProvenance.network.converterGroundFaultBound`: the line-to-ground current plus the
+  converter's limit current, as an upper bound (a converter limits the current in each phase it drives,
+  so it can add at most that). It is a labelled bound, not a standard-method result, no standard is cited
+  for it, and it stays out of `lineToGroundKA` and the duty checks. Where there is no ground-return path
+  the line-to-ground current is exactly zero and there is no bound.
 - Before this model a `pv_inverter` was a Thevenin source whose impedance was its own rating
   (about 1 pu of rated current), which ignored `ride_through` and the limit factor, and `solar`, `pv`,
-  `bess` and `ibr` components were not sources at all. A converter with no other source in its part of
-  the drawing still falls back to that Thevenin model. `inverterModel: 'thevenin'` restores it
-  everywhere. A UPS keeps the Thevenin model because the study has no UPS fault-current rating.
-- A converter that is the only source in its part of the drawing is still solved by the old path, and a
-  tripped one there is not zeroed.
+  `bess` and `ibr` components were not sources at all. `inverterModel: 'thevenin'` restores the old model.
+- A part of the drawing fed only by converters (no utility or generator) is solved directly: a bolted
+  fault anywhere in it receives the sum of the converters' limit currents, a tripped converter gives
+  exactly nothing, and a node with no converter or source path still reports no current. The result has
+  no Thevenin impedance, so its line-to-ground current is zero, and for the IEC method only the initial
+  and breaking currents are reported (peak, thermal and asymmetrical values are left empty).
+- A UPS has no fault-current rating in the library, so it stays a Thevenin source. Enter
+  `fault_limit_factor` on it (and `rated_kva`, a voltage, and optionally `ride_through: false`) and it is
+  treated as a current-limited converter like the others. With no factor entered nothing changes.
 
 ## Protective-device let-through with motors and converters
 
@@ -120,8 +141,9 @@ unchanged.
   convention), moved to the HV base, and combined as Z_H = (Z_HL + Z_HT − Z_LT) / 2 and so on; a leg can
   be negative, as it often is for the LV leg of a large unit. A region with a three-winding transformer is
   always solved as a network, because the radial walk cannot carry one. Edges leave a winding by their
-  `sourcePort` (0 HV, 1 LV, 2 TV) and enter by their `targetPort`; the unit is assumed to be fed at its HV
-  winding, and a unit fed from another winding falls back with a message.
+  `sourcePort` (0 HV, 1 LV, 2 TV) and enter by their `targetPort`, so a unit can be fed at any winding,
+  or at two (the lowest port an incoming edge lands on sets the unit's reference voltage, and each
+  connection is scaled by the voltage of the winding it is wired to).
 - **Autotransformer** (`subtype: auto_transformer`) is a two-winding unit for zero sequence, with the
   winding connections as entered (grounded wye on both sides passes zero sequence through). A delta
   tertiary, if there is one, is not modelled, and the result says so.
@@ -130,7 +152,9 @@ unchanged.
   zero-sequence impedance on its own `kva`.
 - Neutral grounding for a three-winding unit is read per winding from `neutral_grounding.primary`,
   `.secondary` and `.tertiary`, as for a two-winding one.
-- IEC K_T is not applied to three-winding transformers.
+- IEC K_T is not applied to three-winding transformers: neither the ABB manual nor the open-source IEC 60909
+  paper checked settles whether the correction is applied to the pairwise impedances before the star is
+  formed or to each star leg (the two give different numbers), and the standard's text was not available.
 
 ## Zero sequence
 

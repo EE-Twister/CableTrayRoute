@@ -577,6 +577,34 @@ function getIBRStudyMetadata(comp) {
   }
 }
 
+/**
+ * A current-limited converter for the fault study: an inverter-based resource, or a UPS whose
+ * `fault_limit_factor` was entered (a UPS with no factor has no fault-current rating, so it stays a
+ * Thevenin source). A tripped converter has a zero fault current.
+ *
+ * @param {any} comp
+ * @returns {{ Ifault_A: number, tripped: boolean } | null}
+ */
+function getConverterMetadata(comp) {
+  const resource = getIBRStudyMetadata(comp);
+  if (resource) return { Ifault_A: resource.Ifault_A, tripped: Boolean(resource.tripped) };
+  const type = `${comp?.type || ''}`.trim().toLowerCase();
+  const subtype = `${comp?.subtype || ''}`.trim().toLowerCase();
+  if (type !== 'ups' && subtype !== 'ups') return null;
+  const limitFactor = parseNumeric(pickValue(comp, 'fault_limit_factor'));
+  if (!limitFactor || limitFactor <= 0) return null;
+  const kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
+  const kv = toKV(pickValue(comp, 'output_voltage_kv') ?? pickValue(comp, 'voltage') ?? pickValue(comp, 'volts') ?? pickValue(comp, 'kV') ?? pickValue(comp, 'baseKV'));
+  if (!kva || kva <= 0 || !kv || kv <= 0) return null;
+  const rideThrough = comp.ride_through !== false && comp.rideThrough !== false;
+  try {
+    const result = ibrFaultContribution({ sRated_kVA: kva, vLL_kV: kv, limitFactor, rideThrough });
+    return { Ifault_A: result.Ifault_A, tripped: Boolean(result.tripped) };
+  } catch (_) {
+    return null;
+  }
+}
+
 function resolveIBRForComponent(component, components = [], componentMap = new Map()) {
   if (!component) return null;
   const direct = getIBRStudyMetadata(component);
@@ -1093,7 +1121,34 @@ const MOTOR_ASSUMPTION = 'Motor contribution assumes every listed motor is runni
  *
  * @param {string} operatingState
  */
-function createMotorModel(operatingState) {
+/**
+ * ANSI/IEEE C37.010-1979 rotating-machine reactance multipliers for interrupting duty (the guide is for
+ * AC high-voltage circuit breakers): a synchronous motor 1.5 X"d; an induction motor above 1000 hp at
+ * 1800 r/min or less, or above 250 hp at 3600 r/min, 1.5 X"; 50 to 1000 hp at 1800 r/min or less, or
+ * 50 to 250 hp at 3600 r/min, 3.0 X"; every three-phase induction motor below 50 hp is neglected.
+ * Where the size or speed class that decides between 1.5 and 3.0 is not entered, 1.5 is used, which is
+ * the larger current and so the conservative choice.
+ *
+ * @param {{ synchronous: boolean, hp: number | null, poles: number | null }} motor
+ * @returns {{ multiplier: number, assumed: string | null } | null} null when the motor is neglected
+ */
+function ansiInterruptingMultiplier({ synchronous, hp, poles }) {
+  if (synchronous) return { multiplier: 1.5, assumed: null };
+  if (hp === null) return { multiplier: 1.5, assumed: 'A motor with no hp or kW rating is given the 1.5 interrupting multiplier.' };
+  if (hp < 50) return null;
+  if (hp > 1000) return { multiplier: 1.5, assumed: null };
+  if (hp <= 250) return { multiplier: 3, assumed: null };
+  // above 250 and up to 1000 hp: 1.5 at 3600 r/min (two poles), 3.0 at 1800 r/min or less
+  if (poles === 2) return { multiplier: 1.5, assumed: null };
+  if (poles && poles >= 4) return { multiplier: 3, assumed: null };
+  return { multiplier: 1.5, assumed: 'A 250 to 1000 hp motor with no pole count is given the 1.5 interrupting multiplier (the 3600 r/min class), the larger current.' };
+}
+
+/**
+ * @param {string} operatingState
+ * @param {{ interrupting?: boolean }} [mode] `interrupting` applies the ANSI C37.010 interrupting-duty reactance multipliers
+ */
+function createMotorModel(operatingState, { interrupting = false } = {}) {
   /** @type {Set<string>} */
   const assumptions = new Set([MOTOR_ASSUMPTION]);
   // Ratings of the motors that contribute, for the IEC breaking-current decay.
@@ -1137,7 +1192,14 @@ function createMotorModel(operatingState) {
     const polePairs = parseNumeric(pickValue(comp, 'pole_pairs'));
     const poleCount = polePairs && polePairs >= 1 ? polePairs * 2 : parseNumeric(pickValue(comp, 'poles'));
     ratings.set(comp.id, { kva, kw: kw || null, poles: poleCount && poleCount >= 2 && poleCount % 2 === 0 ? poleCount : null });
-    const zMag = ((kv * kv) / (kva / 1000)) * xPu;
+    let multiplier = 1;
+    if (interrupting) {
+      const rule = ansiInterruptingMultiplier({ synchronous, hp: kw ? kw / 0.746 : null, poles: poleCount && poleCount >= 2 && poleCount % 2 === 0 ? poleCount : null });
+      if (!rule) return null;
+      multiplier = rule.multiplier;
+      if (rule.assumed) assumptions.add(rule.assumed);
+    }
+    const zMag = ((kv * kv) / (kva / 1000)) * xPu * multiplier;
     const rx = kv < 1 ? 0.42 : ((kw ?? 0) >= 1000 ? 0.1 : 0.15);
     const x = zMag / Math.sqrt(1 + rx * rx);
     return { r: rx * x, x };
@@ -1158,6 +1220,10 @@ function threeWindingStar(xfmr) {
   if (xfmr?.type !== 'transformer' || `${xfmr?.subtype || ''}`.trim().toLowerCase() !== 'three_winding') return null;
   const kva = [0, 1, 2].map(port => Number(getTransformerKvaForPort(xfmr, port)));
   const pairs = ['z_hv_lv_percent', 'z_hv_tv_percent', 'z_lv_tv_percent'].map(key => Number(parseNumeric(pickValue(xfmr, key))));
+  const windingVolts = [0, 1, 2].map(port => Number(toKV(getTransformerVoltageForPort(xfmr, port))));
+  if (windingVolts.some(value => !(value > 0))) {
+    return { ok: false, reason: 'A three-winding transformer needs the three winding voltages.' };
+  }
   if (kva.some(value => !(value > 0)) || pairs.some(value => !(value > 0))) {
     return { ok: false, reason: 'A three-winding transformer needs the three winding kVA ratings and the three pairwise impedances.' };
   }
@@ -1183,13 +1249,14 @@ function threeWindingStar(xfmr) {
  */
 function createNetworkAdapter(cableResolver, corrections, operatingState, motorModel = null, { negative = false, inverters = true } = {}) {
   // A current-limited converter is an injection, not a Thevenin source. Negative sequence has none.
-  const converter = comp => (inverters ? getIBRStudyMetadata(comp) : null);
+  const converter = comp => (inverters ? getConverterMetadata(comp) : null);
   return {
     ...(motorModel ? { loadShunt: motorModel.shunt } : {}),
     currentInjection: comp => {
       const meta = negative ? null : converter(comp);
-      return meta && !meta.tripped ? meta.Ifault_A : null;
+      return meta && !meta.tripped ? meta.Ifault_A : 0;
     },
+    isConverter: comp => !negative && Boolean(converter(comp)),
     sourceAngleDeg: comp => parseNumeric(pickValue(comp, 'angle_deg') ?? pickValue(comp, 'emf_angle_deg')) || 0,
     isOpen: comp => OPENABLE_TYPES.has(`${comp?.type || ''}`.toLowerCase()) && isSwitchOpen(comp, operatingState),
     isSource: comp => isSourceComponent(comp) && !converter(comp),
@@ -1210,7 +1277,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
       const model = threeWindingStar(xfmr);
       if (!model) return null;
       return model.ok
-        ? { ok: /** @type {const} */ (true), sRefMVA: model.sRefMVA, star: model.star }
+        ? { ok: /** @type {const} */ (true), sRefMVA: model.sRefMVA, star: model.star, windingKV: [0, 1, 2].map(port => Number(toKV(getTransformerVoltageForPort(xfmr, port)))) }
         : { ok: /** @type {const} */ (false), reason: model.reason };
     },
     isGroundingBank: comp => comp?.type === 'transformer' && `${comp?.subtype || ''}`.trim().toLowerCase() === 'grounding_transformer',
@@ -1675,6 +1742,17 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     )
     : null;
   const motorsPresent = Boolean(motorModel) && comps.some(comp => motorModel?.shunt(comp));
+  // ANSI C37.010 interrupting duty (E/X with the rotating-machine reactance multipliers) is computed only on
+  // an explicit ANSI run, and only above 1 kV (the guide is for high-voltage circuit breakers).
+  const explicitAnsi = `${opts.method ?? ''}`.toUpperCase() === 'ANSI' || uniqueComps.some(comp => `${comp?.method ?? ''}`.toUpperCase() === 'ANSI');
+  const interruptingModel = motorsPresent && explicitAnsi && opts.solver !== 'radial' ? createMotorModel(opts.operatingState || 'normal', { interrupting: true }) : null;
+  const interruptingNetwork = interruptingModel
+    ? solveShortCircuitNetwork(
+      uniqueComps,
+      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', interruptingModel, { inverters }),
+      { baseMVA: opts.networkBaseMVA, all: false }
+    )
+    : null;
 
   const zeroNetwork = opts.zeroSequence === 'off'
     ? null
@@ -1932,6 +2010,12 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
           if (isFiniteNumber(entry[key])) entry[key] = Number((entry[key] * factor).toFixed(2));
         }
       }
+      if (!incomplete && networkNode?.convertersOnly) {
+        // Fed only by converters: there is no Thevenin impedance, and the current is the converters' limit.
+        entry.threePhaseKA = Number(injectionKA.toFixed(2));
+        entry.Ib = entry.threePhaseKA;
+        for (const key of ['ip', 'Ith', 'asymKA']) entry[key] = null;
+      }
       // Induction motors with a known pole count decay before the contacts part (IEC 60909-0 §9.1.2):
       // I_bM = mu q I"kM. That lowers the breaking current I_b only; the initial current is untouched.
       if (!incomplete && networkNode && motorModel && networkNode.motors > 0 && isFiniteNumber(entry.Ib)) {
@@ -1984,8 +2068,21 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         ? I3 * Math.SQRT2 * (1 + Math.exp(-Math.PI / Math.max(xr, 0.01)))
         : null;
 
+      const interruptingNode = interruptingNetwork?.solutions.get(comp.id) || null;
+      /** @type {{ interruptingKA?: number, interruptingBasis?: string, interruptingAssumptions?: string[] }} */
+      const interruptingFields = {};
+      if (!incomplete && interruptingNode && prefaultKV > 1 && isFiniteNumber(I3)) {
+        // E/X with the C37.010 reactance multipliers. The remote and local AC-decay E/X multipliers of the
+        // guide's Figs 8 and 9 are not applied, so this is not the complete interrupting duty.
+        const interrupting = (V / mag(interruptingNode.z)) * interruptingNode.emfFactor + interruptingNode.injectionKA;
+        interruptingFields.interruptingKA = Number(Math.min(interrupting, I3).toFixed(2));
+        interruptingFields.interruptingBasis = 'ANSI/IEEE C37.010 E/X with rotating-machine reactance multipliers; the AC-decay E/X multipliers (Figs 8 and 9) are not applied.';
+        interruptingFields.interruptingAssumptions = [...(interruptingModel?.assumptions ?? [])];
+      }
+
       entry = {
         method: 'ANSI',
+        ...interruptingFields,
         prefaultKV: Number(prefaultKV.toFixed(3)),
         validity: incomplete ? 'unevaluated' : 'evaluated',
         calculationStatus: incomplete ? 'incomplete' : 'screening-only',
@@ -2061,6 +2158,13 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         }));
       }
       if (emfFactor !== 1) entry.impedanceProvenance.network.emfFactor = Number(emfFactor.toFixed(4));
+      if (networkNode.convertersOnly) entry.impedanceProvenance.network.convertersOnly = true;
+      // An upper bound only, kept out of lineToGroundKA and the duty checks: a converter limits the
+      // current in each phase it drives, so it can add at most its limit current to a ground fault, and
+      // nothing where there is no zero-sequence path. No standard is cited for this bound.
+      if (injectionKA > 0 && isFiniteNumber(entry.lineToGroundKA) && entry.lineToGroundKA > 0 && !networkNode.convertersOnly && !(zeroNode?.open)) {
+        entry.impedanceProvenance.network.converterGroundFaultBound = { lineToGroundKA: Number((entry.lineToGroundKA + injectionKA).toFixed(2)), addedKA: Number(injectionKA.toFixed(3)) };
+      }
       if (networkNode.motors > 0 && motorModel) {
         const radialZ = computeImpedance(comp, comps, compMap, impedanceCache, new Set(), cableResolver, iecCorrections);
         entry.impedanceProvenance.network.motors = {
