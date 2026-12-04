@@ -44,7 +44,8 @@ describe('Zero-sequence network', () => {
     assert.ok(result.LV.lineToGroundKA > result.LV.threePhaseKA, 'line-to-ground exceeds three-phase');
     assert.equal(result.LV.threePhaseKA, pieces().base.LV.threePhaseKA, 'three-phase is untouched');
     assert.equal(result.LV.impedanceProvenance.zeroSequence.open, false);
-    assert.ok(result.LV.warnings.some(message => /Zero-sequence assumptions/.test(message)));
+    assert.ok(result.LV.impedanceProvenance.zeroSequence.assumptions.some(message => /equal to its positive-sequence/.test(message)));
+    assert.equal(result.LV.warnings, undefined, 'assumptions are not warnings, which would hide the duty verdict');
   });
 
   it('YNyn: the source zero-sequence impedance is in series with the transformer', () => {
@@ -58,7 +59,6 @@ describe('Zero-sequence network', () => {
       const result = run(plant(primary, secondary));
       assert.equal(result.LV.lineToGroundKA, 0, `${primary}/${secondary}`);
       assert.equal(result.LV.impedanceProvenance.zeroSequence.open, true);
-      assert.ok(result.LV.warnings.some(message => /No zero-sequence path/.test(message)));
       assert.equal(result.LV.threePhaseKA, pieces().base.LV.threePhaseKA, 'three-phase is untouched');
       assert.equal(result.LV.validity, 'evaluated');
     }

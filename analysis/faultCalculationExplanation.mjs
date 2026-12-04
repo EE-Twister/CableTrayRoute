@@ -4,6 +4,7 @@
 // It uses only what the solver already reports (the impedance provenance and the reported current);
 // the voltage factor is whatever the solver applied, worked out from its own result, never assumed.
 
+import { governingFault } from './governingFault.mjs';
 /** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number }} ImpedanceSegment */
 
 /** @param {number} ohm */
@@ -47,8 +48,23 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
   const factorText = Math.abs(factor - 1) < 0.005 ? '' : `${sig(factor)} x `;
   lines.push(`Three-phase current = ${factorText}${sig(kv)} kV / (sqrt 3 x ${formatOhm(magnitude)}) = ${sig(reportedKA)} kA${factorText ? ` (the ${sig(factor)} is the voltage factor the solver applied)` : ''}.`);
 
+  const zeroSequence = provenance.zeroSequence;
+  if (zeroSequence?.solver === 'network') {
+    lines.push(zeroSequence.open
+      ? 'Zero sequence: no ground-return path reaches this bus (a delta or ungrounded winding is in the way), so line-to-ground fault current is zero.'
+      : 'Zero sequence: solved from the transformer windings and neutral grounding on the way to this bus.');
+    for (const note of Array.isArray(zeroSequence.assumptions) ? zeroSequence.assumptions : []) lines.push(`Assumed: ${note}`);
+  } else if (zeroSequence?.solver === 'positive-sequence-assumed') {
+    lines.push(`Zero sequence taken equal to positive sequence: ${zeroSequence.reason}`);
+  }
+  const governing = governingFault(shortCircuit);
+  const dutyKA = governing ? governing.kA : reportedKA;
+  if (governing?.kind === 'line-to-ground') {
+    lines.push(`Line-to-ground current ${sig(governing.kA)} kA exceeds the three-phase ${sig(reportedKA)} kA, so it is the duty the equipment must clear.`);
+  }
+
   if (ratingKA !== null && ratingKA > 0) {
-    const margin = ratingKA - reportedKA;
+    const margin = ratingKA - dutyKA;
     lines.push(margin >= 0
       ? `Interrupting rating ${sig(ratingKA)} kA covers this with ${sig(margin)} kA (${sig((margin / ratingKA) * 100)}%) to spare.`
       : `Interrupting rating ${sig(ratingKA)} kA is exceeded by ${sig(-margin)} kA (${sig((-margin / ratingKA) * 100)}% of the rating).`);

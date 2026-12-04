@@ -1769,10 +1769,9 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       segments: networkNode ? [] : path.segments
     };
     if (zeroNode && !comp.z0) {
+      // Recorded where the calculation is explained, not as warnings: a warning on every result would
+      // replace the over-duty verdict in the alerts.
       entry.impedanceProvenance.zeroSequence = { solver: 'network', open: zeroNode.open, assumptions: zeroNode.assumptions };
-      const notes = [`Zero-sequence assumptions: ${zeroNode.assumptions.join(' ')}`];
-      if (zeroNode.open) notes.unshift('No zero-sequence path reaches this bus (a delta or ungrounded winding is in the way), so line-to-ground fault current is zero.');
-      entry.warnings = [...new Set([...(entry.warnings || []), ...notes])];
     } else if (zeroNetwork?.notes.has(comp.id) && !comp.z0) {
       // Not a warning: this is the long-standing default, and it applies to every drawing whose
       // transformer data is incomplete. It is recorded where the calculation is explained.
