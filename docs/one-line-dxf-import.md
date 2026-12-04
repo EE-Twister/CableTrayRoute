@@ -15,6 +15,6 @@ The One-Line's **Import Diagram** button now reads ASCII `.dxf` drawings as well
 - It does not read binary DXF or DWG.
 - Ratings, voltages, cable sizes and protective devices are not in a drawing, so none are assumed. Set them in the properties panel before running studies.
 - It is a conversion of a drafted drawing, not a round trip of this application's own export. Unrecognised blocks come in as generic loads, stray lines are skipped, and distant text is left out. Each of these is listed as a note, and the toast says how many notes there are (they are logged to the console).
-- Lines connect to a component only if they end within about 30 diagram units of its box. A drawing whose symbols are much larger than that scale may need its lines ended on the symbol.
+- Lines connect to a component only if they end near its box: within about 30 diagram units, or about 15% of the typical gap between neighbouring components if that is larger. A drawing whose symbols are much larger than that may need its lines ended on the symbol.
 
 The import replaces the open diagram, as the JSON import does.

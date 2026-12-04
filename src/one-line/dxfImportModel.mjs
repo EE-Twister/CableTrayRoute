@@ -34,8 +34,10 @@ const DEFAULT_SIZE = Object.freeze({ width: 60, height: 60 });
 const BUS_SIZE = Object.freeze({ width: 200, height: 20 });
 /** The imported extent is scaled into this range, in diagram units, so a drawing in metres or millimetres is usable. */
 const TARGET_EXTENT = Object.freeze({ min: 400, max: 6000, fit: 1600 });
-/** A line end within this distance of a component's box (diagram units) counts as touching it. */
+/** A line end within this distance of a component's box (diagram units) counts as touching it, at least. */
 const SNAP_DISTANCE = 30;
+/** The snap also grows with the drawing: this fraction of the typical gap between neighbouring components. */
+const SNAP_SPACING_FRACTION = 0.15;
 /** A text label this close to a component's centre (diagram units) names it. */
 const LABEL_RADIUS = 120;
 
@@ -136,8 +138,18 @@ function extent(points) {
  * @param {{ idPrefix?: string }} [options]
  * @returns {DxfImportResult}
  */
-export function importDxf(text, { idPrefix = 'DXF' } = {}) {
-  const entities = parseDxfEntities(text);
+export function importDxf(text, options = {}) {
+  return importEntities(parseDxfEntities(text), options);
+}
+
+/**
+ * Convert drawing entities (from a DXF or any other source in the same shape) into components.
+ *
+ * @param {DxfEntity[]} entities
+ * @param {{ idPrefix?: string }} [options]
+ * @returns {DxfImportResult}
+ */
+export function importEntities(entities, { idPrefix = 'DXF' } = {}) {
   /** @type {Record<string, number>} */
   const entityCounts = {};
   for (const entity of entities) entityCounts[entity.type] = (entityCounts[entity.type] || 0) + 1;
@@ -211,9 +223,15 @@ export function importDxf(text, { idPrefix = 'DXF' } = {}) {
     const dy = Math.max(component.y - point.y, 0, point.y - (component.y + component.height));
     return Math.hypot(dx, dy);
   };
+  // A drawing scaled up to fit the canvas spreads its components apart, so a wire that stopped a few
+  // source units short of a symbol is far away in diagram units; the snap follows the spacing.
+  const centre = (/** @type {ImportedComponent} */ component) => ({ x: component.x + component.width / 2, y: component.y + component.height / 2 });
+  const gaps = components.map(component => Math.min(...components.filter(other => other !== component).map(other => Math.hypot(centre(component).x - centre(other).x, centre(component).y - centre(other).y))))
+    .filter(Number.isFinite).sort((a, b) => a - b);
+  const snap = Math.max(SNAP_DISTANCE, SNAP_SPACING_FRACTION * (gaps[Math.floor(gaps.length / 2)] || 0));
   const nearest = (/** @type {{ x: number, y: number }} */ point) => {
     let match = null;
-    let best = SNAP_DISTANCE;
+    let best = snap;
     for (const component of components) {
       const distance = distanceToBox(component, point);
       if (distance <= best) { match = component; best = distance; }

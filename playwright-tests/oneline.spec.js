@@ -1405,3 +1405,34 @@ test('exports a review package that checks its own integrity and records a decis
   await reviewer.goto(pathToFileURL(tamperedPath).href);
   await expect(reviewer.locator('#integrity')).toContainText('Package has been modified');
 });
+
+test('imports a vector PDF drawing from its text labels', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+  });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  // Build a small vector PDF in the page with the bundled jsPDF, then import it as a file.
+  const bytes = await page.evaluate(async () => {
+    const { jsPDF } = await import('./dist/vendor/jspdf.umd.min.js').catch(() => ({}));
+    const Pdf = jsPDF || window.jspdf?.jsPDF || window.jsPDF;
+    if (!Pdf) return null;
+    const doc = new Pdf({ unit: 'pt', format: [612, 792] });
+    doc.setFontSize(12);
+    doc.text('UTILITY', 300, 60, { align: 'center' });
+    doc.text('CB-MAIN', 300, 190, { align: 'center' });
+    doc.text('MOTOR M-1', 300, 330, { align: 'center' });
+    doc.line(300, 70, 300, 170);
+    doc.line(300, 200, 300, 310);
+    return Array.from(new Uint8Array(doc.output('arraybuffer')));
+  });
+  test.skip(!bytes, 'jsPDF is not available on this page to build the fixture');
+  await page.setInputFiles('#diagram-import-input', { name: 'plant.pdf', mimeType: 'application/pdf', buffer: Buffer.from(bytes) });
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets?.[0]?.components?.length ?? 0), { timeout: 15000 }).toBe(3);
+  const imported = await page.evaluate(() => window.dataStore.getOneLine().sheets[0]);
+  expect(imported.name).toBe('plant');
+  expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
+  expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
+});

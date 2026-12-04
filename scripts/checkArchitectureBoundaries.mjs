@@ -183,7 +183,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/connectionRenderController.mjs': 234,
   'src/one-line/connectionRouting.mjs': 310,
   'src/one-line/datablockLayout.mjs': 119,
-  'src/one-line/diagramFileController.mjs': 185,
+  'src/one-line/diagramFileController.mjs': 187,
   'src/one-line/diagramModel.mjs': 220,
   'src/one-line/eventBindingController.mjs': 2155,
   'src/one-line/harmonicProfiles.mjs': 190,
