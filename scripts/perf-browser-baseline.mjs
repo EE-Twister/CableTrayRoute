@@ -489,6 +489,20 @@ async function measureTcc(browser) {
   };
 }
 
+// The slowest plot of a run is its first, which loads the selected devices' curve shards. On a shared CI
+// runner that one plot varied from 342 to 624 ms for identical code (about 55 ms locally), so, like the
+// startup contract, the contract value is the median of the slowest plot over independent runs.
+const TCC_PLOT_RUNS = 3;
+
+async function measureTccMedian(browser) {
+  const runs = [];
+  for (let index = 0; index < TCC_PLOT_RUNS; index += 1) runs.push(await measureTcc(browser));
+  const slowest = runs.map(run => Math.max(...run.measurements.map(measurement => Number(measurement.durationMs))));
+  const representative = runs[slowest.indexOf(median(slowest))];
+  console.log(`[perf] ctr.tcc-plot slowest plot per run: ${slowest.map(value => `${value.toFixed(1)}ms`).join(', ')} (median is judged)`);
+  return { measurements: representative.measurements, profiles: runs[0].profiles };
+}
+
 async function measureRouteStartups(browser) {
   const profiles = [];
   for (const route of Object.keys(ROUTE_STARTUP_CONTRACTS)) {
@@ -520,7 +534,7 @@ async function main() {
   try {
     const routingAndImport = await measureRoutingAndImport(browser, project);
     const oneLine = await measureOneLine(browser);
-    const tcc = await measureTcc(browser);
+    const tcc = await measureTccMedian(browser);
     measurements = [...routingAndImport.measurements, ...oneLine.measurements, ...tcc.measurements];
     profiles = [...routingAndImport.profiles, ...oneLine.profiles, ...tcc.profiles];
     routeStartups = await measureRouteStartups(browser);
