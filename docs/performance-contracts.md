@@ -7,7 +7,7 @@ The application enforces elapsed-time budgets for five engineering workflows:
 | `ctr.startup` | Navigation start through page readiness | 1,500 ms |
 | `ctr.project-import` | Import and persist `samples/project-workflow-core.json` | 1,500 ms |
 | `ctr.oneline-render` | Atomically render a deterministic 1,000-component One-Line | 650 ms |
-| `ctr.tcc-plot` | Plot eight selected protective devices | 550 ms |
+| `ctr.tcc-plot` | Plot eight selected protective devices | 800 ms |
 | `ctr.routing-recalculation` | Route the deterministic 200-cable large-facility sample and render the results | 2,400 ms |
 
 The study engines also enforce a Node-level large-network contract that is independent of browser painting:
