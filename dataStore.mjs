@@ -303,6 +303,7 @@ const EXTRA_KEYS = {
   groundGridRiskPoints: 'groundGridRiskPoints',
   mccLineups: 'mccLineups',
   switchingProcedures: 'switchingProcedures',
+  transferStudySteps: 'transferStudySteps',
 };
 
 const LEGACY_STUDIES_SETTING_KEY = 'studies';
@@ -558,6 +559,8 @@ export const setEquipmentFilterPresets = presets => write(EXTRA_KEYS.equipmentFi
 
 export const getSwitchingProcedures = () => read(EXTRA_KEYS.switchingProcedures, []);
 export const setSwitchingProcedures = procedures => write(EXTRA_KEYS.switchingProcedures, Array.isArray(procedures) ? procedures : []);
+export const getTransferStudySteps = () => read(EXTRA_KEYS.transferStudySteps, []);
+export const setTransferStudySteps = steps => write(EXTRA_KEYS.transferStudySteps, Array.isArray(steps) ? steps : []);
 
 export const getTrayHardwareCatalogCustomProducts = () => read(EXTRA_KEYS.trayHardwareCatalogCustomProducts, []);
 export const setTrayHardwareCatalogCustomProducts = products => write(EXTRA_KEYS.trayHardwareCatalogCustomProducts, products);

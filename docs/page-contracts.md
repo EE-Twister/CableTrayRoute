@@ -273,9 +273,11 @@ Coverage: 81 contracts for 81 navigation routes.
 - `settings.studyProvenance` (setting, optional): Study scenario, revision, approval, and run metadata used to qualify one-line overlays.
 - `settings.activeSampleWorkflow` (setting, optional): Active sample context used to fit and guide the sample diagram.
 - `settings.designSynthesisDeviceEvidence` (setting, optional): Referenced design-synthesis protective-device evidence for the selected linked cable.
+- `settings.transferStudySteps` (setting, optional): Saved Transfer Study step sequence.
 - `settings.liveTelemetryConfig` (setting, optional): Read-only telemetry endpoint, polling interval, operator mode, and component/tag mappings.
 
 **Outputs**
+- `settings.transferStudySteps` (setting): Transfer Study steps the engineer entered, kept with the project. Consumers: `oneline.html`.
 - `oneLineDiagram` (model): One-line sheets, components, connections, layers, protection zones, and linked schedule refs. Consumers: `loadFlow.html`, `shortCircuit.html`, `arcFlash.html`, `tcc.html`, `designrulechecker.html`.
 - `cableSchedule` (schedule): Canonical cable rows automatically created or updated from linked diagram circuits. Consumers: `cableschedule.html`, `optimalRoute.html`.
 - `loadList` (schedule): Canonical load rows automatically created or updated from linked diagram components. Consumers: `loadlist.html`.
