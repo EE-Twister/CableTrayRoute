@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "purpose": "protective_device_curve_import",
+  "researchedOn": "YYYY-MM-DD",
+  "scope": "Replace with the manufacturer, product family and ratings covered by this import.",
+  "sourceDocuments": [
+    {
+      "id": "replace_curve_source_id",
+      "sourceType": "manufacturer",
+      "purposes": ["curve_data", "technical_data", "lifecycle", "market_prevalence"],
+      "publisher": "REPLACE",
+      "title": "REPLACE with the curve publication title",
+      "url": "https://replace.example/curve.pdf",
+      "documentNumber": "REPLACE",
+      "date": "YYYY-MM-DD",
+      "accessedOn": "YYYY-MM-DD",
+      "page": "REPLACE",
+      "notes": "What this document establishes (which curve, which boundary, test basis)."
+    }
+  ],
+  "tables": {
+    "melt": { "file": "REPLACE-minimum-melt.xlsx", "sheet": "REPLACE", "currentUnit": "A", "timeUnit": "s" },
+    "clear": { "file": "REPLACE-total-clearing.csv", "currentUnit": "A", "timeUnit": "s", "columns": { "current": "current_A", "time": "time_s" } }
+  },
+  "common": {
+    "type": "fuse",
+    "subtype": "REPLACE",
+    "voltageClass": "LV",
+    "vendor": "REPLACE",
+    "manufacturer": "REPLACE",
+    "series": "REPLACE",
+    "lifecycleStatus": "current",
+    "region": ["US"],
+    "standards": [],
+    "frequencyHz": [60],
+    "poles": [1],
+    "ratedVoltageVac": null,
+    "fieldSources": {},
+    "fieldStatus": {}
+  },
+  "devices": [
+    {
+      "id": "replace_normalized_device_id",
+      "name": "REPLACE",
+      "catalogNumber": "REPLACE",
+      "continuousCurrentA": null,
+      "settings": { "ampRating": null },
+      "profiles": [
+        {
+          "id": "replace_profile_id_minimum_melt",
+          "name": "REPLACE minimum melting",
+          "role": "melting",
+          "table": "melt",
+          "range": { "sheet": "REPLACE", "currentColumn": "P", "timeColumn": "Q", "firstRow": 10, "lastRow": 95 },
+          "operationalBoundary": "lower",
+          "evidence": {
+            "document": "REPLACE",
+            "date": "YYYY-MM-DD",
+            "curveNumber": "REPLACE",
+            "page": "REPLACE",
+            "representation": "minimum_melt",
+            "extractionMethod": "manufacturer spreadsheet; full source-point transcription; no curve reduction",
+            "sourceId": "replace_curve_source_id",
+            "referenceAmbientC": 25
+          }
+        },
+        {
+          "id": "replace_profile_id_total_clearing",
+          "name": "REPLACE total clearing",
+          "role": "clearing",
+          "table": "clear",
+          "where": { "rating": "REPLACE" },
+          "operationalBoundary": "upper",
+          "evidence": {
+            "document": "REPLACE",
+            "date": "YYYY-MM-DD",
+            "curveNumber": "REPLACE",
+            "page": "REPLACE",
+            "representation": "total_clearing",
+            "extractionMethod": "manufacturer CSV; full source-point transcription; no curve reduction",
+            "sourceId": "replace_curve_source_id",
+            "referenceAmbientC": 25
+          }
+        }
+      ]
+    }
+  ]
+}

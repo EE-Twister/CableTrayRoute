@@ -162,6 +162,14 @@ minus" must not be converted into an assumed symmetric percentage or a
 `timeLower`/`timeUpper` band. The legacy numeric time multipliers remain
 available only for sources that actually publish or support that representation.
 
+## Importing a manufacturer curve table
+
+To bring in a family for which the manufacturer publishes a curve spreadsheet or table, use the importer
+rather than typing points: `npm run import:protective-curves`. It keeps every published point, records
+the source range, runs automated spot checks, and writes a screening candidate batch with no reviewer
+that passes the research validator. It never sets a review state. See
+[Importing manufacturer curve tables](protective-device-curve-import.md).
+
 ## Recording reviewed custom curves
 
 The TCC **Custom Curve Builder** is also a controlled entry path for a local

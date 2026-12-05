@@ -106,7 +106,7 @@ export const PROTECTIVE_DEVICE_RESEARCH_REQUIRED_FIELDS = Object.freeze([
   'review'
 ]);
 
-const RESEARCH_STATUS_PATHS = Object.freeze([
+export const RESEARCH_STATUS_PATHS = Object.freeze([
   '/type',
   '/vendor',
   '/series',

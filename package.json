@@ -38,6 +38,7 @@
     "validate:protective-devices": "node scripts/validateProtectiveDevices.mjs",
     "build:protective-device-catalog": "node scripts/buildProtectiveDeviceCatalog.mjs",
     "promote:protective-devices": "node scripts/promoteProtectiveDeviceCandidates.mjs",
+    "import:protective-curves": "node scripts/importManufacturerCurves.mjs",
     "audit:components": "node scripts/componentCoverageAudit.mjs",
     "audit:symbol-continuity": "node scripts/auditOneLineSymbolContinuity.mjs",
     "audit:page-contracts": "node scripts/auditPageContracts.mjs",
