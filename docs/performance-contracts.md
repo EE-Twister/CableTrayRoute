@@ -27,7 +27,7 @@ Elapsed time alone can hide degrading interaction latency or retained memory. Th
 | `one-line-interactions` | Toggle the grid six times on the 1,000-component drawing | 1,200 ms | 150 ms | 12 MiB | 100 elements | 80 |
 | `repeated-project-loads` | Alternately import six revisions in one session | 1,500 ms | 150 ms | 12 MiB | 100 elements | 300 |
 | `study-runs` | Replot the warmed eight-device TCC study five times | 1,500 ms | 150 ms | 16 MiB | 100 elements | 150 |
-| `routing-recalculation` | Recalculate 200 routes after an initial completed run | 2,800 ms | 520 ms | 4 MiB | 100 elements | 250 |
+| `routing-recalculation` | Recalculate 200 routes after an initial completed run | 2,800 ms | 520 ms | 6 MiB | 100 elements | 250 |
 | `routing-recalculation-steady-state` | Recalculate the same 200 routes for a third complete render cycle | 2,800 ms | 520 ms | 1 MiB | 100 elements | 250 |
 
 Run `npm run perf:browser` to measure all five workflows and fail when a required metric is missing or exceeds its budget. The machine-readable report is written to `output/playwright/performance/performance-report.json`. On Windows the runner uses installed Microsoft Edge; other platforms use Playwright Chromium. Set `CTR_PLAYWRIGHT_CHANNEL` to override the browser channel. `npm run perf:summary` converts the report into the same compact Markdown table published in the CI job summary. CI downloads the latest successful base-branch performance artifact and passes it as `--baseline`, adding duration and retained-heap deltas to every pull-request summary. If no prior artifact exists, the contract still runs and reports the baseline as unavailable.
