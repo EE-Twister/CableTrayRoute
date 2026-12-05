@@ -1,8 +1,8 @@
 {
   "accessedOn": "2026-12-04",
   "source": "https://www.sandc.com/en/support/time-current-characteristic-curves/",
-  "records": 596,
-  "workbooksRead": 67,
+  "records": 640,
+  "workbooksRead": 70,
   "workbooks": [
     {
       "tcc": "TCC 115-1-5-1",
@@ -239,6 +239,24 @@
       "sha256": "9e6084381ddb5da0550260454879371e28649efed0912d3edb913d423827d5f5"
     },
     {
+      "tcc": "TCC 153-4-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-4-2.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "07435db0e7b35c6cbf0a5740e5000ca3ee20c3000569c68d6d66eb1c455e1016"
+    },
+    {
+      "tcc": "TCC 153-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-4.xlsx",
+      "dated": "1991-06-17",
+      "sha256": "53978162b87ff81c9a47322ad78652fdead5851aa01e20f29fe6c6cbe07d71c7"
+    },
+    {
+      "tcc": "TCC 153-4-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-4-4.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "a0fb3640f4c2984fad04443d2b45c545ed9d13108ad544f34732461d0e9048d0"
+    },
+    {
       "tcc": "TCC 165-2-2",
       "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-165-2-2.xlsx",
       "dated": "1998-08-29",
@@ -417,14 +435,6 @@
       "reason": "10 worksheets (one curve table per workbook is expected)"
     },
     {
-      "id": "153-4-2",
-      "reason": "no rating columns found"
-    },
-    {
-      "id": "153-4-4",
-      "reason": "no rating columns found"
-    },
-    {
       "id": "171-6-2",
       "reason": "2 worksheets (one curve table per workbook is expected)"
     },
@@ -434,15 +444,11 @@
     },
     {
       "id": "175-2-2",
-      "reason": "no rating columns found"
+      "reason": "a curve has a zero or negative current or time, so the sheet is not a plain curve table"
     },
     {
       "id": "175-2-4",
       "reason": "3 worksheets (one curve table per workbook is expected)"
-    },
-    {
-      "id": "175-2",
-      "reason": "no rating columns found"
     },
     {
       "id": "175-6-2",
@@ -625,5 +631,5 @@
       "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
     }
   ],
-  "warnings": 1121
+  "warnings": 1209
 }

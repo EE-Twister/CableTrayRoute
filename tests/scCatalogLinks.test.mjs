@@ -51,6 +51,7 @@ describe('resolving a curve record', () => {
   it('reads the voltages a series names', () => {
     assert.deepEqual(seriesVoltages('Type SMU-20 (14.4, 25, and 34.5 kV)'), [14.4, 25, 34.5]);
     assert.equal(seriesVoltages('Type SM-4 and SM-5'), null);
+    assert.deepEqual(seriesVoltages('Type SM-4 (7.2-14.4 kV) and SM-5 (4.16, 7.2, and 14.4 kV)'), [7.2, 14.4, 4.16]);
   });
 
   it('uses the voltage class and, when two product groups share a TCC number, the product', () => {
@@ -142,7 +143,7 @@ describe('the S&C library as shipped', () => {
   const tables = ['252-31', '242-31'].map(name => JSON.parse(fs.readFileSync(new URL(`../docs/protective-device-sc-ordering-tables-${name}.json`, import.meta.url), 'utf8')));
 
   it('links S&C catalog numbers, and every link points at a curve record with the same rating', () => {
-    assert.ok(linked.length >= 170, `only ${linked.length} records are linked`);
+    assert.ok(linked.length >= 215, `only ${linked.length} records are linked`);
     for (const device of linked) {
       const source = byId.get(device.curveLink.recordId);
       assert.ok(source?.curveProfiles?.length, `${device.id} points at ${device.curveLink.recordId}, which has no curve`);

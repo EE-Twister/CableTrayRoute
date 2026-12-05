@@ -400,7 +400,7 @@ test.describe('Time-Current Curves', () => {
     await expect(page.locator('.device-detail-meta')).toContainText('Library Status');
     await page.getByRole('button', { name: /^Fuse \(\d+\)$/ }).click();
     await page.getByRole('button', { name: /^S&C Electric Company \(\d+\)$/ }).click();
-    await expect(page.locator('.device-model-badge')).toHaveCount(599);
+    await expect(page.locator('.device-model-badge')).toHaveCount(643);
     const sourceVerifiedFilter = page.getByRole('button', { name: 'Source Verified (3)' });
     await expect(sourceVerifiedFilter).toBeEnabled();
     await sourceVerifiedFilter.click();

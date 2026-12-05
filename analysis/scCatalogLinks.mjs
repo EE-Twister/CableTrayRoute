@@ -8,9 +8,10 @@ const baseTcc = record => (String(record.name || '').match(/\(TCC ([\d-]+)\)/) |
 
 /** Voltage classes a curve record's series names: "Type SMU-20 (14.4, 25, and 34.5 kV)" gives [14.4, 25, 34.5]. */
 export function seriesVoltages(series) {
-  const named = String(series || '').match(/\(([^)]*\bkV)\)/);
-  if (!named) return null;
-  return (named[1].match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  // a series can name voltages for more than one product: "SM-4 (7.2-14.4 kV) and SM-5 (4.16, 7.2, and 14.4 kV)"
+  const groups = [...String(series || '').matchAll(/\(([^)]*kV)\)/g)];
+  if (!groups.length) return null;
+  return [...new Set(groups.flatMap(group => (group[1].match(/\d+(?:\.\d+)?/g) || []).map(Number)))];
 }
 
 const normalRating = label => String(label ?? '').trim().toUpperCase();
