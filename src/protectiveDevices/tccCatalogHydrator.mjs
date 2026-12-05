@@ -1,3 +1,4 @@
+import { attachLinkedCurves } from './linkedCurve.mjs';
 export function createTccCatalogHydrator({
   catalog,
   getBaseDevices,
@@ -12,14 +13,12 @@ export function createTccCatalogHydrator({
   return async function hydrateProtectiveDevices(ids) {
     const requestedIds = [...new Set((ids || []).filter(Boolean))];
     const libraryDevices = getLibraryDevices();
-    const metadataIds = requestedIds.filter(id => (
-      libraryDevices.find(device => device.id === id)?.catalogShard
-    ));
+    const metadataIds = requestedIds.filter(id => libraryDevices.find(device => device.id === id)?.catalogShard);
     if (!metadataIds.length) return [];
 
     let loaded;
     try {
-      loaded = await catalog.loadDevices(metadataIds);
+      loaded = await attachLinkedCurves(catalog, await catalog.loadDevices(metadataIds));
     } catch (error) {
       console.error('Failed to load selected protective-device curves', error);
       return [];

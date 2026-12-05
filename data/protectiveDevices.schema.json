@@ -37,6 +37,20 @@
         "sourceId": { "type": "string", "minLength": 1 }
       }
     },
+    "curveLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordId", "tcc", "rating", "sourceDocumentId", "page"],
+      "description": "Points a catalog-number record that has no curve of its own at the curve record that holds its time-current data. The manufacturer's ordering table ties the catalog number to the TCC number, rating and nominal voltage recorded here.",
+      "properties": {
+        "recordId": { "type": "string", "minLength": 1 },
+        "tcc": { "type": "string", "minLength": 1 },
+        "rating": { "type": "string", "minLength": 1 },
+        "nominalKv": { "type": ["number", "null"] },
+        "sourceDocumentId": { "type": "string", "minLength": 1 },
+        "page": { "type": "integer", "minimum": 1 }
+      }
+    },
     "curveEvidence": {
       "type": "object",
       "additionalProperties": false,
@@ -273,6 +287,7 @@
         "curve": { "type": ["array", "null"], "items": { "$ref": "#/definitions/curvePoint" } },
         "curveProfiles": { "type": ["array", "null"], "items": { "$ref": "#/definitions/curveProfile" } },
         "curveEvidence": { "oneOf": [{ "$ref": "#/definitions/curveEvidence" }, { "type": "null" }] },
+        "curveLink": { "oneOf": [{ "$ref": "#/definitions/curveLink" }, { "type": "null" }] },
         "curveValidation": {
           "type": ["object", "null"],
           "additionalProperties": false,
