@@ -1,8 +1,8 @@
 {
   "accessedOn": "2026-12-04",
   "source": "https://www.sandc.com/en/support/time-current-characteristic-curves/",
-  "records": 640,
-  "workbooksRead": 70,
+  "records": 648,
+  "workbooksRead": 73,
   "workbooks": [
     {
       "tcc": "TCC 115-1-5-1",
@@ -41,16 +41,34 @@
       "sha256": "6a90a5d7e86e9d03bc8361c250e945aa9769aef234a5aa5b37b0fc9d3df2fb4d"
     },
     {
-      "tcc": "TCC 115-2-4",
-      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-2-4.xlsx",
+      "tcc": "TCC 115-2-3-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-2-3-4.xlsx",
       "dated": "1988-08-29",
-      "sha256": "15aca7438700be4cc46471250cd3c1c6781f1a10da9c71c862a551192409062f"
+      "sha256": "2f717804d82898f072fa63b29d3f7748e2338e55c43cdf61b12f7e76035a3f3d"
     },
     {
       "tcc": "TCC 115-2",
       "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-2.xlsx",
       "dated": "1988-08-29",
       "sha256": "c4c7e53c24b483a583be9a07fc740640f391f2565fd03938d067f1e923b05a77"
+    },
+    {
+      "tcc": "TCC 115-2-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-2-4.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "15aca7438700be4cc46471250cd3c1c6781f1a10da9c71c862a551192409062f"
+    },
+    {
+      "tcc": "TCC 115-4-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-4-4.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "0f60a101b873452f7a1a5dca667aba0434d35d34b27f2e1010359836c0319e27"
+    },
+    {
+      "tcc": "TCC 115-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-4.xlsx",
+      "dated": "2006-08-14",
+      "sha256": "febac7f9f19b6da6c632b2e7260958cf86d25a1b7c96cfe192fc345dc632deb0"
     },
     {
       "tcc": "TCC 119-1-5-1",
@@ -595,41 +613,9 @@
       "reason": "4 worksheets (one curve table per workbook is expected)"
     },
     {
-      "id": "115-2-3-4 1 (4.8 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-2-3-4 1 (14.4-25 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-2-3-4 2 (4.8 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-2-3-4 2 (14.4-25 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-4-4 1 (4.160-14.4 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-4-4 1 (23.0-34.5 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-4-4 2 (4.16-14.4 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
-      "id": "115-4-4 2 (23.0-34.5 kV)",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
-    },
-    {
       "id": "166-6-2 150QR SP",
-      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+      "reason": "rating label is not a plain rating or a rating with a voltage range, so it cannot be matched to a minimum-melting column safely"
     }
   ],
-  "warnings": 1209
+  "warnings": 1221
 }

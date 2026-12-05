@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import { readOrderingPage } from '../analysis/scOrderingTables.mjs';
-import { resolveCurveLink, seriesVoltages } from '../analysis/scCatalogLinks.mjs';
+import { resolveCurveLink, seriesCoversKv } from '../analysis/scCatalogLinks.mjs';
 import { applyCurveLinks } from '../scripts/linkScCatalogCurves.mjs';
 import { withLinkedCurve } from '../src/protectiveDevices/linkedCurve.mjs';
 import { createTccCatalogHydrator } from '../src/protectiveDevices/tccCatalogHydrator.mjs';
@@ -48,10 +48,13 @@ const curves = [
 ];
 
 describe('resolving a curve record', () => {
-  it('reads the voltages a series names', () => {
-    assert.deepEqual(seriesVoltages('Type SMU-20 (14.4, 25, and 34.5 kV)'), [14.4, 25, 34.5]);
-    assert.equal(seriesVoltages('Type SM-4 and SM-5'), null);
-    assert.deepEqual(seriesVoltages('Type SM-4 (7.2-14.4 kV) and SM-5 (4.16, 7.2, and 14.4 kV)'), [7.2, 14.4, 4.16]);
+  it('reads the voltages a series names, as lists and as inclusive ranges', () => {
+    assert.ok(seriesCoversKv('Type SMU-20 (14.4, 25, and 34.5 kV)', 25));
+    assert.ok(!seriesCoversKv('Type SMU-20 (14.4, 25, and 34.5 kV)', 7.2));
+    assert.ok(seriesCoversKv('Type SM-4 and SM-5', 7.2), 'a series with no voltage covers any');
+    assert.ok(seriesCoversKv('Type SM-4 and SM-5 (4.16-14.4 kV)', 7.2));
+    assert.ok(seriesCoversKv('Type SMU-40 (14.4-25 kV)', 25) && !seriesCoversKv('Type SMU-40 (14.4-25 kV)', 4.8));
+    assert.ok(seriesCoversKv('Type SM-4 (7.2-14.4 kV) and SM-5 (4.16, 7.2, and 14.4 kV)', 4.16));
   });
 
   it('uses the voltage class and, when two product groups share a TCC number, the product', () => {
@@ -59,6 +62,13 @@ describe('resolving a curve record', () => {
     assert.equal(resolveCurveLink(entry, curves).status, 'ambiguous');
     assert.equal(resolveCurveLink(entry, curves, 'SMU-20').record.id, 'sc_tcc_153_2_2_25e');
     assert.equal(resolveCurveLink(entry, curves, 'SMU-40').record.id, 'sc_tcc_153_2_3_4_25e');
+  });
+
+  it('does not borrow the curve published for another product, even as the only match', () => {
+    const only = [curveRecord('sc_tcc_153_2_2_30e', '153-2-2', 'Type SMU-20 (14.4 kV)', '30E')];
+    const entry = { tcc: '153-2', rating: '30E', nominalKv: 14.4 };
+    assert.equal(resolveCurveLink(entry, only, 'SMU-20').status, 'linked');
+    assert.equal(resolveCurveLink(entry, only, 'SM-5').status, 'none');
   });
 
   it('finds nothing for a rating or voltage no curve covers', () => {
@@ -96,6 +106,15 @@ describe('linking catalog numbers to curve records', () => {
     assert.deepEqual(report.noCurve, ['612030']);
     assert.deepEqual(report.conflicting, ['999999']);
     assert.equal(report.linked, 1);
+  });
+
+  it('removes a link that no longer resolves, with its source document and field entries', () => {
+    const stale = applyCurveLinks(linked, [{ ...table, entries: table.entries.filter(entry => entry.catalogNumber !== '612025') }]);
+    const device = stale.devices.find(item => item.id === 'sc_612025');
+    assert.equal(stale.report.removed, 1);
+    assert.equal(device.curveLink, undefined);
+    assert.deepEqual(device.sourceDocuments, []);
+    assert.equal(device.fieldStatus['/curveLink'], undefined);
   });
 
   it('changes nothing the second time', () => {

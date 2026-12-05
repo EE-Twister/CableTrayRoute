@@ -120,6 +120,8 @@ export function scanWorkbook(dir, file) {
 export const baseTccId = id => id.split('-').slice(0, 2).join('-');
 
 const LABEL_SHAPE = /^(?:2-)?\d+(?:\.\d+)?\s?(?:E|K|T|N|QR|KSR|DR|A)?$/;
+// "1 (4.8 kV)" or "2 (14.4-25 kV)": the ampere rating of a fuse link whose curve depends on the system voltage
+const VOLTAGE_LABEL = /^(\d+(?:\.\d+)?)\s*\((\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?)\s*kV\)$/;
 
 /**
  * @param {string} dir
@@ -161,15 +163,19 @@ export function buildManifest(dir, { accessed }) {
     const shortFamily = family.replace(/^S&C\s+/i, '').replace(/^Power Fuses\s*-\s*/i, '').replace(/\s*\([^)]*\bthru\b[^)]*\)/gi, '').replace(/\s+/g, ' ').trim();
     const speedName = speed.replace(/\s*\(TCC .*$/, '').replace(/\s+/g, ' ').trim();
     for (const rating of clearing.ratings) {
-      if (!LABEL_SHAPE.test(rating.label)) { skipped.push({ id: `${clearing.id} ${rating.label}`, reason: 'rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely' }); continue; }
-      const meltingRating = meltingOk?.ratings.find(item => item.label === rating.label) || null;
+      const ranged = VOLTAGE_LABEL.exec(rating.label);
+      if (!LABEL_SHAPE.test(rating.label) && !ranged) { skipped.push({ id: `${clearing.id} ${rating.label}`, reason: 'rating label is not a plain rating or a rating with a voltage range, so it cannot be matched to a minimum-melting column safely' }); continue; }
+      // a rating with a voltage range is matched to the melting column of the same ampere rating ("1" and "1A")
+      const ratingLabel = ranged ? ranged[1] : rating.label;
+      const voltageRange = ranged ? ranged[2].replace(/\s+/g, '').split('-').map(value => Number(value)).join('-') : null;
+      const meltingRating = meltingOk?.ratings.find(item => item.label === ratingLabel || (ranged && item.label === `${ratingLabel}A`)) || null;
       const deviceId = `sc_tcc_${slug(clearing.id)}_${slug(rating.label)}`;
       const clearingSource = addSource(clearing);
       const meltingSource = meltingRating ? addSource(meltingOk) : null;
       const profiles = [];
       const semantics = [];
       if (meltingRating && meltingOk) {
-        const percent = statedCurrentTolerance(meltingOk.tolerance, rating.label);
+        const percent = statedCurrentTolerance(meltingOk.tolerance, ratingLabel);
         profiles.push({
           id: `${deviceId}_minimum_melting`, name: `${rating.label} minimum melting (TCC ${meltingOk.id})`, role: 'melting', table: meltingSource, operationalBoundary: 'lower',
           range: { sheet: meltingOk.sheet, currentColumn: meltingRating.currentColumn, timeColumn: meltingRating.timeColumn, firstRow: meltingRating.firstRow, lastRow: meltingRating.lastRow },
@@ -197,10 +203,10 @@ export function buildManifest(dir, { accessed }) {
         sourceDocumentIds: ['sc_tcc_index'],
         // The long title (with its rating ranges and voltages) stays in the source document; the name and
         // series carry the type and this rating, which keeps the startup locator small.
-        name: `S&C ${shortFamily} ${rating.label} ${speedName} (TCC ${clearing.id})`.replace(/\s+/g, ' '),
+        name: `S&C ${voltageRange ? shortFamily.replace(/\s*\([^)]*kV\)/g, '') : shortFamily} ${rating.label} ${speedName} (TCC ${clearing.id})`.replace(/\s+/g, ' '),
         subtype: positrol ? `distribution_fuse_link_${slug(speedName)}` : `medium_voltage_power_fuse_${slug(speedName)}`,
-        series: positrol ? 'Positrol Fuse Links' : shortFamily.replace(/^Power Fuses\s*-\s*/i, ''),
-        settings: { ampRating: ratingNumber(rating.label), ratingLabel: rating.label },
+        series: positrol ? 'Positrol Fuse Links' : (voltageRange ? `${shortFamily.replace(/\s*\([^)]*kV\)/g, '').replace(/\s+/g, ' ').trim()} (${voltageRange} kV)` : shortFamily.replace(/^Power Fuses\s*-\s*/i, '')),
+        settings: { ampRating: ratingNumber(ratingLabel), ratingLabel },
         fieldSources: { '/type': [clearingSource], '/vendor': [clearingSource], '/series': [clearingSource] },
         fieldStatus: { '/type': 'verified', '/vendor': 'verified', '/series': 'verified' },
         tolerance: semantics,

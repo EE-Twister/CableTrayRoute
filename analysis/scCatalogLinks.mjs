@@ -6,12 +6,19 @@
 
 const baseTcc = record => (String(record.name || '').match(/\(TCC ([\d-]+)\)/) || [])[1] || null;
 
-/** Voltage classes a curve record's series names: "Type SMU-20 (14.4, 25, and 34.5 kV)" gives [14.4, 25, 34.5]. */
-export function seriesVoltages(series) {
-  // a series can name voltages for more than one product: "SM-4 (7.2-14.4 kV) and SM-5 (4.16, 7.2, and 14.4 kV)"
+/**
+ * Whether a curve record's series covers a nominal voltage. A series names voltages as a list
+ * ("Type SMU-20 (14.4, 25, and 34.5 kV)") or a range ("Type SMU-40 (14.4-25 kV)", inclusive), and can name
+ * them for more than one product ("SM-4 (7.2-14.4 kV) and SM-5 (4.16, 7.2, and 14.4 kV)"). A series that
+ * names no voltage covers any.
+ */
+export function seriesCoversKv(series, kv) {
   const groups = [...String(series || '').matchAll(/\(([^)]*kV)\)/g)];
-  if (!groups.length) return null;
-  return [...new Set(groups.flatMap(group => (group[1].match(/\d+(?:\.\d+)?/g) || []).map(Number)))];
+  if (!groups.length) return true;
+  return groups.some(group => (group[1].match(/\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?/g) || []).some(part => {
+    const [low, high = low] = part.split('-').map(Number);
+    return kv >= Math.min(low, high) - 1e-9 && kv <= Math.max(low, high) + 1e-9;
+  }));
 }
 
 const normalRating = label => String(label ?? '').trim().toUpperCase();
@@ -32,12 +39,11 @@ export function resolveCurveLink(entry, curveRecords, product = '') {
     const tcc = baseTcc(record);
     if (!tcc || !coversTcc(tcc, entry.tcc)) return false;
     if (normalRating(record.settings?.ratingLabel) !== normalRating(entry.rating)) return false;
-    const voltages = seriesVoltages(record.series);
-    return !voltages || entry.nominalKv == null || voltages.includes(entry.nominalKv);
+    return entry.nominalKv == null || seriesCoversKv(record.series, entry.nominalKv);
   });
-  const named = candidates.length > 1 && product
-    ? candidates.filter(record => String(record.series || '').includes(product))
-    : candidates;
+  // a curve published for another product (an SMU-20 curve for an SMU-40 number) is not this number's curve,
+  // even when it is the only one with the same TCC number, rating and voltage
+  const named = product ? candidates.filter(record => String(record.series || '').includes(product)) : candidates;
   if (named.length === 1) return { status: 'linked', record: named[0] };
-  return candidates.length ? { status: 'ambiguous', candidates } : { status: 'none' };
+  return named.length ? { status: 'ambiguous', candidates: named } : { status: 'none' };
 }
