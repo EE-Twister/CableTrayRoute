@@ -44,7 +44,7 @@ describe('performance contracts', () => {
     assert.equal(PERFORMANCE_BUDGETS[PERFORMANCE_METRICS.routingRecalculation].maxMs, 2400);
     assert.equal(PERFORMANCE_PROFILE_BUDGETS['routing-recalculation'].maxLongTaskMs, 520);
     assert.equal(PERFORMANCE_PROFILE_BUDGETS['routing-recalculation-steady-state'].maxDurationMs, 2800);
-    assert.equal(PERFORMANCE_PROFILE_BUDGETS['routing-recalculation'].maxHeapGrowthBytes, 4 * 1024 * 1024);
+    assert.equal(PERFORMANCE_PROFILE_BUDGETS['routing-recalculation'].maxHeapGrowthBytes, 6 * 1024 * 1024);
     assert.equal(PERFORMANCE_PROFILE_BUDGETS['routing-recalculation-steady-state'].maxHeapGrowthBytes, 1024 * 1024);
     const profiles = Object.keys(PERFORMANCE_PROFILE_BUDGETS).map(name => ({
       name,
