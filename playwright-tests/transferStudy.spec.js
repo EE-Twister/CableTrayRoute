@@ -82,7 +82,7 @@ test.describe('Transfer Study dialog', () => {
     await expect(results.getByRole('status').first()).toContainText('No bus with a rating entered exceeds');
   });
 
-  test('keeps the steps for the session', async ({ page }) => {
+  test('keeps the steps with the project across a reload', async ({ page }) => {
     await openReviewMenu(page);
     await page.locator('#transfer-study-btn').click();
     const dialog = page.getByRole('dialog', { name: 'Transfer Study' });
@@ -91,6 +91,8 @@ test.describe('Transfer Study dialog', () => {
     await dialog.getByRole('button', { name: 'Close' }).last().click();
     await expect(dialog).toBeHidden();
 
+    await page.reload();
+    await page.waitForSelector('[data-oneline-ready="1"]');
     await openReviewMenu(page);
     await page.locator('#transfer-study-btn').click();
     await expect(page.getByRole('dialog', { name: 'Transfer Study' }).getByLabel('Step 1 name')).toHaveValue('Close TIE-AB');

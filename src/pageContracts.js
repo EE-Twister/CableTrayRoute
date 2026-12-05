@@ -227,9 +227,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
       projectInput('settings.studyProvenance', 'setting', false, 'Study scenario, revision, approval, and run metadata used to qualify one-line overlays.'),
       projectInput('settings.activeSampleWorkflow', 'setting', false, 'Active sample context used to fit and guide the sample diagram.'),
       projectInput('settings.designSynthesisDeviceEvidence', 'setting', false, 'Referenced design-synthesis protective-device evidence for the selected linked cable.'),
+      projectInput('settings.transferStudySteps', 'setting', false, 'Saved Transfer Study step sequence.'),
       liveTelemetryConfig
     ],
     outputs: [
+      output('settings.transferStudySteps', 'setting', 'Transfer Study steps the engineer entered, kept with the project.', ['oneline.html']),
       output('oneLineDiagram', 'model', 'One-line sheets, components, connections, layers, protection zones, and linked schedule refs.', ['loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html', 'designrulechecker.html']),
       output('cableSchedule', 'schedule', 'Canonical cable rows automatically created or updated from linked diagram circuits.', ['cableschedule.html', 'optimalRoute.html']),
       output('loadList', 'schedule', 'Canonical load rows automatically created or updated from linked diagram components.', ['loadlist.html']),

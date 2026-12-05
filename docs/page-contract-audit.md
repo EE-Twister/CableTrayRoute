@@ -432,6 +432,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/arcFlash.mjs:372 getItem(tccSettings)
   - analysis/shortCircuit.mjs:875 getItem(tccSettings)
   - oneline.js:3316 getItem(tccSettings)
+- `settings.transferStudySteps`
+  - src/one-line/transferStudyController.mjs:23 getTransferStudySteps()
 - `studyResults`
   - analysis/motorStart.js:285 getStudyAssessments()
   - analysis/motorStart.js:56 getStudies()
@@ -508,6 +510,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - oneline.js:3451 saveStudyResult()
 - `settings.studySettings`
   - oneline.js:2121 setItem(studySettings)
+- `settings.transferStudySteps`
+  - src/one-line/transferStudyController.mjs:29 setTransferStudySteps()
 - `studyResults`
   - analysis/harmonics.js:546 saveStudyResult()
   - analysis/harmonics.js:547 saveStudyResult()

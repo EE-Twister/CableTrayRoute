@@ -73,4 +73,4 @@ input drawing is not changed: the states are written to a copy, where the shared
   re-acceleration, in-phase transfer or the transient between two steps is modelled.
 - The interrupting rating is read from the bus (`interrupting_rating_ka`, `interrupt_rating_ka` or
   `short_circuit_rating_ka`); a bus with none has no `overDuty` verdict.
-- Steps entered on the screen are kept for the browser session only (not saved with the project).
+- Steps entered on the screen are saved with the project (`settings.transferStudySteps`) and reload with it. An operation naming a device that has since been deleted is dropped when the dialog opens.
