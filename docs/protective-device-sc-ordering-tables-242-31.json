@@ -1,0 +1,946 @@
+{
+  "file": "sb242-31.pdf",
+  "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/specification-bulletin-242-31.pdf",
+  "title": "S&C Specification Bulletin 242-31, SM and SMD power fuses (Table 5, SMU-40 fuse units)",
+  "accessedOn": "2026-12-05",
+  "sha256": "29812f3eced530e5fc751eac63884559d4fac9f33089c7530ccd9172b8179ed8",
+  "pages": "13",
+  "entries": [
+    {
+      "page": 13,
+      "catalogNumber": "820001",
+      "nominalKv": 4.8,
+      "rating": "1",
+      "tcc": "115-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822001",
+      "nominalKv": 14.4,
+      "rating": "1",
+      "tcc": "115-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823001",
+      "nominalKv": 25,
+      "rating": "1",
+      "tcc": "115-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820002",
+      "nominalKv": 4.8,
+      "rating": "2",
+      "tcc": "115-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822002",
+      "nominalKv": 14.4,
+      "rating": "2",
+      "tcc": "115-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823002",
+      "nominalKv": 25,
+      "rating": "2",
+      "tcc": "115-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820003",
+      "nominalKv": 4.8,
+      "rating": "3E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822003",
+      "nominalKv": 14.4,
+      "rating": "3E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823003",
+      "nominalKv": 25,
+      "rating": "3E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820005",
+      "nominalKv": 4.8,
+      "rating": "5E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822005",
+      "nominalKv": 14.4,
+      "rating": "5E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823005",
+      "nominalKv": 25,
+      "rating": "5E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820007",
+      "nominalKv": 4.8,
+      "rating": "7E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822007",
+      "nominalKv": 14.4,
+      "rating": "7E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823007",
+      "nominalKv": 25,
+      "rating": "7E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820010",
+      "nominalKv": 4.8,
+      "rating": "10E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822010",
+      "nominalKv": 14.4,
+      "rating": "10E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823010",
+      "nominalKv": 25,
+      "rating": "10E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820013",
+      "nominalKv": 4.8,
+      "rating": "13E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822013",
+      "nominalKv": 14.4,
+      "rating": "13E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823013",
+      "nominalKv": 25,
+      "rating": "13E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820015",
+      "nominalKv": 4.8,
+      "rating": "15E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830015",
+      "nominalKv": 14.4,
+      "rating": "15E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822015",
+      "nominalKv": 14.4,
+      "rating": "15E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832015",
+      "nominalKv": 25,
+      "rating": "15E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823015",
+      "nominalKv": 25,
+      "rating": "15E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833015",
+      "nominalKv": 25,
+      "rating": "15E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820020",
+      "nominalKv": 4.8,
+      "rating": "20E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830020",
+      "nominalKv": 14.4,
+      "rating": "20E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822020",
+      "nominalKv": 14.4,
+      "rating": "20E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832020",
+      "nominalKv": 25,
+      "rating": "20E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823020",
+      "nominalKv": 25,
+      "rating": "20E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833020",
+      "nominalKv": 25,
+      "rating": "20E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820025",
+      "nominalKv": 4.8,
+      "rating": "25E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830025",
+      "nominalKv": 14.4,
+      "rating": "25E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822025",
+      "nominalKv": 14.4,
+      "rating": "25E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832025",
+      "nominalKv": 25,
+      "rating": "25E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823025",
+      "nominalKv": 25,
+      "rating": "25E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833025",
+      "nominalKv": 25,
+      "rating": "25E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820030",
+      "nominalKv": 4.8,
+      "rating": "30E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830030",
+      "nominalKv": 14.4,
+      "rating": "30E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822030",
+      "nominalKv": 14.4,
+      "rating": "30E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832030",
+      "nominalKv": 25,
+      "rating": "30E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823030",
+      "nominalKv": 25,
+      "rating": "30E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833030",
+      "nominalKv": 25,
+      "rating": "30E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820040",
+      "nominalKv": 4.8,
+      "rating": "40E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830040",
+      "nominalKv": 14.4,
+      "rating": "40E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822040",
+      "nominalKv": 14.4,
+      "rating": "40E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832040",
+      "nominalKv": 25,
+      "rating": "40E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823040",
+      "nominalKv": 25,
+      "rating": "40E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833040",
+      "nominalKv": 25,
+      "rating": "40E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820050",
+      "nominalKv": 4.8,
+      "rating": "50E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830050",
+      "nominalKv": 14.4,
+      "rating": "50E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822050",
+      "nominalKv": 14.4,
+      "rating": "50E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832050",
+      "nominalKv": 25,
+      "rating": "50E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823050",
+      "nominalKv": 25,
+      "rating": "50E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833050",
+      "nominalKv": 25,
+      "rating": "50E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820065",
+      "nominalKv": 4.8,
+      "rating": "65E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830065",
+      "nominalKv": 14.4,
+      "rating": "65E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822065",
+      "nominalKv": 14.4,
+      "rating": "65E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832065",
+      "nominalKv": 25,
+      "rating": "65E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823065",
+      "nominalKv": 25,
+      "rating": "65E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833065",
+      "nominalKv": 25,
+      "rating": "65E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820080",
+      "nominalKv": 4.8,
+      "rating": "80E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830080",
+      "nominalKv": 14.4,
+      "rating": "80E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822080",
+      "nominalKv": 14.4,
+      "rating": "80E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832080",
+      "nominalKv": 25,
+      "rating": "80E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823080",
+      "nominalKv": 25,
+      "rating": "80E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833080",
+      "nominalKv": 25,
+      "rating": "80E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820100",
+      "nominalKv": 4.8,
+      "rating": "100E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830100",
+      "nominalKv": 14.4,
+      "rating": "100E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822100",
+      "nominalKv": 14.4,
+      "rating": "100E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832100",
+      "nominalKv": 25,
+      "rating": "100E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823100",
+      "nominalKv": 25,
+      "rating": "100E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833100",
+      "nominalKv": 25,
+      "rating": "100E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820125",
+      "nominalKv": 4.8,
+      "rating": "125E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830125",
+      "nominalKv": 14.4,
+      "rating": "125E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822125",
+      "nominalKv": 14.4,
+      "rating": "125E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832125",
+      "nominalKv": 25,
+      "rating": "125E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823125",
+      "nominalKv": 25,
+      "rating": "125E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833125",
+      "nominalKv": 25,
+      "rating": "125E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820150",
+      "nominalKv": 4.8,
+      "rating": "150E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830150",
+      "nominalKv": 14.4,
+      "rating": "150E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822150",
+      "nominalKv": 14.4,
+      "rating": "150E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832150",
+      "nominalKv": 25,
+      "rating": "150E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823150",
+      "nominalKv": 25,
+      "rating": "150E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833150",
+      "nominalKv": 25,
+      "rating": "150E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820175",
+      "nominalKv": 4.8,
+      "rating": "175E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830175",
+      "nominalKv": 14.4,
+      "rating": "175E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822175",
+      "nominalKv": 14.4,
+      "rating": "175E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832175",
+      "nominalKv": 25,
+      "rating": "175E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823175",
+      "nominalKv": 25,
+      "rating": "175E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833175",
+      "nominalKv": 25,
+      "rating": "175E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820200",
+      "nominalKv": 4.8,
+      "rating": "200E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830200",
+      "nominalKv": 14.4,
+      "rating": "200E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822200",
+      "nominalKv": 14.4,
+      "rating": "200E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832200",
+      "nominalKv": 25,
+      "rating": "200E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823200",
+      "nominalKv": 25,
+      "rating": "200E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833200",
+      "nominalKv": 25,
+      "rating": "200E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820250",
+      "nominalKv": 4.8,
+      "rating": "250E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830250",
+      "nominalKv": 14.4,
+      "rating": "250E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822250",
+      "nominalKv": 14.4,
+      "rating": "250E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832250",
+      "nominalKv": 25,
+      "rating": "250E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823250",
+      "nominalKv": 25,
+      "rating": "250E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833250",
+      "nominalKv": 25,
+      "rating": "250E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820300",
+      "nominalKv": 4.8,
+      "rating": "300E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830300",
+      "nominalKv": 14.4,
+      "rating": "300E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822300",
+      "nominalKv": 14.4,
+      "rating": "300E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832300",
+      "nominalKv": 25,
+      "rating": "300E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823300",
+      "nominalKv": 25,
+      "rating": "300E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833300",
+      "nominalKv": 25,
+      "rating": "300E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "820400",
+      "nominalKv": 4.8,
+      "rating": "400E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "830400",
+      "nominalKv": 14.4,
+      "rating": "400E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "822400",
+      "nominalKv": 14.4,
+      "rating": "400E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "832400",
+      "nominalKv": 25,
+      "rating": "400E",
+      "tcc": "119-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "823400",
+      "nominalKv": 25,
+      "rating": "400E",
+      "tcc": "153-2",
+      "notERated": false
+    },
+    {
+      "page": 13,
+      "catalogNumber": "833400",
+      "nominalKv": 25,
+      "rating": "400E",
+      "tcc": "119-2",
+      "notERated": false
+    }
+  ]
+}

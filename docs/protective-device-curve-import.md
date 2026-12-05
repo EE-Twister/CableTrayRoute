@@ -92,12 +92,40 @@ point.
 What the records say, and do not say:
 
 - Each is one curve family by rating (for example "S&C Type SMU-20 (14.4 kV) 25E Standard Speed (TCC 153-2-2)"),
-  not a catalog number: the workbooks do not map curves to catalog numbers, so "exact catalog number" stays on
-  the missing list and the existing catalog-number inventory is unchanged.
+  not a catalog number: the workbooks do not map curves to catalog numbers. The ordering tables in S&C's
+  specification bulletins do, and the next section uses them to link the existing catalog-number records.
 - The tolerance statements are S&C's own sentences, kept verbatim in each profile's `notes`. A percentage is set
   only where the sentence gives one for that rating; a rating it does not cover, or a compound label such as
   `2-250E`, stays null.
 - Ratings, standards and lifecycle are not in the workbooks and are left unset.
+
+## Linking catalog numbers to the curve records
+
+The workbooks name a TCC number and a rating but no catalog number; S&C's specification bulletins 252-31 and
+242-31 give each catalog number's rating, speed and TCC number in their ordering tables, in a grid whose columns
+are lost when the PDF is read as plain text. Two scripts bridge them:
+
+1. `node scripts/extractScOrderingTables.mjs --pdf <bulletin.pdf> --pages 10-16 --out <tables.json> --url <url> --title <title> --accessed <date>`
+   reads word positions with pdf.js and pairs each catalog number with the rating in its row, the TCC number
+   in its column header and the nominal voltage in its banner. The output (with the PDF's SHA-256) is kept in
+   `docs/protective-device-sc-ordering-tables-*.json` so it can be checked against the bulletin page by page.
+2. `node scripts/linkScCatalogCurves.mjs --tables <252-31.json> --tables <242-31.json>` adds a `curveLink` to
+   each S&C catalog-number record that has no curve of its own: the id of the curve record with the same TCC
+   number (the workbook's number may add a voltage suffix, 153-2-2 for TCC 153-2), the same rating and a
+   series that covers the table's voltage, with the bulletin and page as the source. Where two product groups
+   share a TCC number the record's own series (SMU-20 or SMU-40) picks the workbook. `--check` fails when the
+   links are out of date.
+
+A catalog number is left unlinked, and listed, when the bulletin rows for it disagree, when no curve record
+covers its rating and voltage, or when more than one does. The TCC picker follows a link when the record is
+selected: the catalog record keeps its own identity, ratings and review status and borrows the linked record's
+curve, so a linked catalog number is as much "screening only" as the curve it borrows. Nothing is marked
+reviewed.
+
+In the December 2026 run 179 of 274 SMU-20, SMU-40, SM-4 and SM-5 catalog numbers were linked. The rest have no
+imported curve: S&C's standard-speed SM-4/SM-5 workbooks (TCC 153-4 and 115-4) could not be read (no rating
+columns, or a rating label that also carries a voltage range), 17 SM-5 refill numbers name a TCC number that two
+workbooks share without a rating-and-voltage way to choose, and four SM-5 numbers read differently on two rows.
 
 ## Limits
 
