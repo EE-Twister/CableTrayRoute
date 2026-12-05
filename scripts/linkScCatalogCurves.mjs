@@ -33,16 +33,27 @@ export function applyCurveLinks(devices, tables) {
     }
   }
   const curveRecords = devices.filter(isCurveRecord);
-  const report = { linked: 0, unchanged: 0, conflicting: [], noCurve: [], ambiguous: [] };
+  const report = { linked: 0, unchanged: 0, removed: 0, conflicting: [], noCurve: [], ambiguous: [] };
+  // a link that no longer resolves (the rules got stricter, or the table was re-read) is removed with its evidence
+  const unlink = device => {
+    if (!device.curveLink) return device;
+    report.removed += 1;
+    const id = device.curveLink.sourceDocumentId;
+    const { curveLink, ...rest } = device;
+    const { '/curveLink': dropped, ...fieldSources } = rest.fieldSources || {};
+    const { '/curveLink': droppedStatus, ...fieldStatus } = rest.fieldStatus || {};
+    return { ...rest, sourceDocuments: (rest.sourceDocuments || []).filter(doc => doc.id !== id), fieldSources, fieldStatus };
+  };
   const next = devices.map(device => {
     const rows = rowsByNumber.get(device.catalogNumber);
-    if (!rows || isCurveRecord(device) || hasCurve(device) || !/S&C/i.test(device.manufacturer || '')) return device;
+    if (isCurveRecord(device) || hasCurve(device) || !/S&C/i.test(device.manufacturer || '')) return device;
+    if (!rows) return unlink(device);
     const keys = new Set(rows.map(({ entry }) => [entry.tcc, entry.rating, entry.nominalKv].join('|')));
-    if (keys.size > 1) { report.conflicting.push(device.catalogNumber); return device; }
+    if (keys.size > 1) { report.conflicting.push(device.catalogNumber); return unlink(device); }
     const { table, entry } = rows[0];
     const result = resolveCurveLink(entry, curveRecords, device.series);
-    if (result.status === 'none') { report.noCurve.push(device.catalogNumber); return device; }
-    if (result.status === 'ambiguous') { report.ambiguous.push(device.catalogNumber); return device; }
+    if (result.status === 'none') { report.noCurve.push(device.catalogNumber); return unlink(device); }
+    if (result.status === 'ambiguous') { report.ambiguous.push(device.catalogNumber); return unlink(device); }
     const sourceDocumentId = `${device.id}_${documentId(table)}`.replace(/[^A-Za-z0-9_-]/g, '_').toLowerCase();
     const curveLink = { recordId: result.record.id, tcc: entry.tcc, rating: entry.rating, nominalKv: entry.nominalKv, sourceDocumentId, page: entry.page };
     if (JSON.stringify(device.curveLink) === JSON.stringify(curveLink)) { report.unchanged += 1; return device; }
@@ -91,13 +102,13 @@ function main() {
   const devices = JSON.parse(fs.readFileSync(options.data, 'utf8'));
   const tables = options.tables.map(file => JSON.parse(fs.readFileSync(file, 'utf8')));
   const { devices: next, report } = applyCurveLinks(devices, tables);
-  console.log(`[sc-links] linked ${report.linked}, already linked ${report.unchanged}, no curve ${report.noCurve.length}, ambiguous ${report.ambiguous.length}, conflicting table rows ${report.conflicting.length}`);
+  console.log(`[sc-links] linked ${report.linked}, removed ${report.removed}, already linked ${report.unchanged}, no curve ${report.noCurve.length}, ambiguous ${report.ambiguous.length}, conflicting table rows ${report.conflicting.length}`);
   if (report.conflicting.length) console.log(`[sc-links] conflicting rows (left unlinked): ${report.conflicting.join(', ')}`);
   if (options.check) {
-    if (report.linked) { console.error('[sc-links] --check: links are out of date; run without --check.'); process.exitCode = 1; }
+    if (report.linked || report.removed) { console.error('[sc-links] --check: links are out of date; run without --check.'); process.exitCode = 1; }
     return;
   }
-  if (report.linked) fs.writeFileSync(options.data, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  if (report.linked || report.removed) fs.writeFileSync(options.data, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
 }
 
 if (process.argv[1]?.endsWith('linkScCatalogCurves.mjs')) {

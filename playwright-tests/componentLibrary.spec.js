@@ -94,8 +94,8 @@ test.describe('Component Library structured workflows', () => {
       expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);
     }
 
-    await expect(page.locator('#protective-library-summary')).toContainText('5858 bundled devices');
-    await expect(page.locator('#protective-library-summary')).toContainText('Showing the first 200 of 5858 matches');
+    await expect(page.locator('#protective-library-summary')).toContainText('5866 bundled devices');
+    await expect(page.locator('#protective-library-summary')).toContainText('Showing the first 200 of 5866 matches');
     await expect(page.locator('#protective-library-body tr')).toHaveCount(200);
 
     await page.locator('#protective-library-status-filter').selectOption('source_verified');

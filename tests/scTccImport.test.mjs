@@ -68,6 +68,31 @@ describe('S&C sheets that lay out ratings differently', () => {
   });
 });
 
+describe('S&C ratings that carry a voltage range', () => {
+  it('makes one record per range, matched to the melting column of the same ampere rating, with the range in the series', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-range-'));
+    try {
+      writeWorkbook(dir, 'tcc-number-905-2.xlsx', { titles: ['S&C Power Fuses - Type SYN-5 (4.8 and 14.4 kV)', 'Standard Speed (TCC 905-2)', 'Minimum Melting Time-Current Characteristic Curves Dated July 1, 2010', 'Tolerance in Terms of Current:', 'Plus 20%'], labels: [null, '1A', null], columns: [[], [2, 4, 8], [300, 30, 3]] });
+      writeWorkbook(dir, 'tcc-number-905-2-4.xlsx', { titles: ['S&C Power Fuses - Type SYN-5 (4.8 and 14.4 kV)', 'Standard Speed (TCC 905-2-4)', 'Total Clearing Time-Current Characteristic Curves Dated July 1, 2010', 'Tolerance: Curves are plotted to maximum test points.  All variations are minus.'], labels: [null, '1 (4.8 kV)', null, '1 (14.4-25 kV)', null], columns: [[], [3, 6, 12], [400, 40, 4], [3.5, 7, 14], [450, 45, 5]] });
+      const { manifest, skipped } = buildManifest(dir, { accessed: '2026-12-05' });
+      assert.deepEqual(manifest.devices.map(device => device.series), ['Type SYN-5 (4.8 kV)', 'Type SYN-5 (14.4-25 kV)']);
+      assert.deepEqual(manifest.devices.map(device => device.settings), [{ ampRating: 1, ratingLabel: '1' }, { ampRating: 1, ratingLabel: '1' }]);
+      assert.ok(manifest.devices.every(device => device.profiles.some(profile => profile.role === 'melting')), 'the "1A" melting column is the same rating');
+      assert.equal(skipped.filter(item => /voltage/.test(item.reason)).length, 0);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('still skips a label that is neither a plain rating nor a rating with a voltage range', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-range-'));
+    try {
+      writeWorkbook(dir, 'tcc-number-906-2-4.xlsx', { titles: ['S&C Power Fuses - Type SYN-6', 'Standard Speed (TCC 906-2-4)', 'Total Clearing Time-Current Characteristic Curves Dated July 1, 2010', 'Tolerance: x'], labels: [null, 'spare (see note)', null], columns: [[], [3, 6, 12], [400, 40, 4]] });
+      const { manifest, skipped } = buildManifest(dir, { accessed: '2026-12-05' });
+      assert.equal(manifest.devices.length, 0);
+      assert.equal(skipped.length, 1);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
 describe('S&C workbook helpers', () => {
   it('reads dates, rating numbers and base TCC numbers', () => {
     assert.equal(parseDated('Minimum Melting Time-Current Characteristic Curves Dated July 14, 2015'), '2015-07-14');
