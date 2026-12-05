@@ -1,0 +1,629 @@
+{
+  "accessedOn": "2026-12-04",
+  "source": "https://www.sandc.com/en/support/time-current-characteristic-curves/",
+  "records": 596,
+  "workbooksRead": 67,
+  "workbooks": [
+    {
+      "tcc": "TCC 115-1-5-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-1-5-1.xlsx",
+      "dated": "1985-01-28",
+      "sha256": "5ec3eba66a6f94c1371b33f00341dc9f4d7b1cc2ae62e3f13ec385362d78ece5"
+    },
+    {
+      "tcc": "TCC 115-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "9f2a5e892b6a2737b166836d23e365b62d76d85ba1447ab66dc1b7b6f3f71fd1"
+    },
+    {
+      "tcc": "TCC 115-1-5-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-1-5-2.xlsx",
+      "dated": "1985-01-28",
+      "sha256": "6209b3950216ac14afecf1b7ff567fdfa2806d3efe7e0512984bd24734afb4bc"
+    },
+    {
+      "tcc": "TCC 115-1-6-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-1-6-1.xlsx",
+      "dated": "1985-01-28",
+      "sha256": "28c14187c00fb7644d7ec7e3c3f58d527faf26d51879701bcec51073bb365342"
+    },
+    {
+      "tcc": "TCC 115-1-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-1-6.xlsx",
+      "dated": "1985-01-28",
+      "sha256": "9de28f1972593634e3d05893c5b98624c3034d30643ed84f7a26d27749a53a92"
+    },
+    {
+      "tcc": "TCC 115-1-9",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-1-9.xlsx",
+      "dated": "1985-01-28",
+      "sha256": "6a90a5d7e86e9d03bc8361c250e945aa9769aef234a5aa5b37b0fc9d3df2fb4d"
+    },
+    {
+      "tcc": "TCC 115-2-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-2-4.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "15aca7438700be4cc46471250cd3c1c6781f1a10da9c71c862a551192409062f"
+    },
+    {
+      "tcc": "TCC 115-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-115-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "c4c7e53c24b483a583be9a07fc740640f391f2565fd03938d067f1e923b05a77"
+    },
+    {
+      "tcc": "TCC 119-1-5-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-5-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "773b174bd6953944f7c467776283899fd8c5ed43091abac655415c462c592f84"
+    },
+    {
+      "tcc": "TCC 119-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "92573cb2fe12feec4f8c0f09346e4f9afe482e6bc6fd4041774edd7f0ada2d42"
+    },
+    {
+      "tcc": "TCC 119-1-5-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-5-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "d49722bf2e640006a0b937fe8160c8db056850a5415a33f26cbc9a3c6a0461e1"
+    },
+    {
+      "tcc": "TCC 119-1-5-5",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-5-5.xlsx",
+      "dated": "1988-01-25",
+      "sha256": "fae264ee20b1d35d73b7e68fbc33c812c508b85b9547370c1608b71782e9e12e"
+    },
+    {
+      "tcc": "TCC 119-1-6-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-6-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "80365c2f8aec187a8b229514792087d2bfa7547a2606703b4e83c18a92ae81f5"
+    },
+    {
+      "tcc": "TCC 119-1-6-5",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-6-5.xlsx",
+      "dated": "1988-01-25",
+      "sha256": "25db3fc8c3ee7d61f3b04420d2d7bd3e976c69d708ecb021ac8175eca3ceb9f0"
+    },
+    {
+      "tcc": "TCC 119-1-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-6.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "4f6e7d73067191c21a80e1e556bdbf26cdda9698127e5c738b3d3b76f3cc844b"
+    },
+    {
+      "tcc": "TCC 119-1-9",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-1-9.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "1c806da3d146ea6e8e7bc5c8897e26e1ce6f8ee84d29e12613916c2c473bb1db"
+    },
+    {
+      "tcc": "TCC 119-2-1-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-2-1-4.xlsx",
+      "dated": "1991-06-17",
+      "sha256": "2d5f48ccfd2b9cf390e8ffffee675592599020057a03134370ef4a22a6c0d56c"
+    },
+    {
+      "tcc": "TCC 119-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-2.xlsx",
+      "dated": "1991-06-17",
+      "sha256": "ab311029418c0e6fdfa15ffaaa6b1da3e06d420a2448b14ddd682ba1c7732ff2"
+    },
+    {
+      "tcc": "TCC 119-2-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-2-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "974d92bf4ee4712a23712149989e4e4f50b8c941cf65b250d9b79eb35d5ce2dd"
+    },
+    {
+      "tcc": "TCC 119-2-3-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-2-3-4.xlsx",
+      "dated": "1991-06-17",
+      "sha256": "afdc282406b1bf4e0f3a1ba12e5eeaf155f3cf298f78ae0b4b7a3e1b4e28007f"
+    },
+    {
+      "tcc": "TCC 119-2-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-2-4.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "7201b4f28799a84f673c78c3aa6a1376d0408482b3c6fe2da5de927704b37218"
+    },
+    {
+      "tcc": "TCC 119-4-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-4-2.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "1fb34e9c8f737e2f031500a85350a4f1ef685ea93e69a4c8b8f7054cb230d52f"
+    },
+    {
+      "tcc": "TCC 119-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-4.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "70235f6ba1044a8654fb0711e059ec0a0a0b3b73095c78126c473464ad3a6e5d"
+    },
+    {
+      "tcc": "TCC 119-4-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-119-4-4.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "7f9d644c9ffa0a594f2b7b14460a48b49b06da6a0eec09a1df85edd866a9b480"
+    },
+    {
+      "tcc": "TCC 123-6-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-123-6-2.xlsx",
+      "dated": "1986-01-20",
+      "sha256": "ccc30b4922de507b587e3cb1081730386e7d8d0ab6869eba92c4649bb7d6e283"
+    },
+    {
+      "tcc": "TCC 123-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-123-6.xlsx",
+      "dated": "1986-01-20",
+      "sha256": "60f4746500ba7806612c071e27ecec03165cac0747afc76a7341f8e91dccd1d5"
+    },
+    {
+      "tcc": "TCC 153-1-5-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-5-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "4af324c32d898dfafe4b93d1a4bc1cdf9a3fb093902352a6b5606b893d1aa9c9"
+    },
+    {
+      "tcc": "TCC 153-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "281e1e248a0a0ee7bb204ba87dff4ccaf0f2df9fc9ea9bf3efbdcd921518e775"
+    },
+    {
+      "tcc": "TCC 153-1-5-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-5-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "4389b1796dbdc985641e12f05d84bc9fff01e42a6cfdcbb84b9db10c1e1ee40c"
+    },
+    {
+      "tcc": "TCC 153-1-5-5",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-5-5.xlsx",
+      "dated": "1988-01-25",
+      "sha256": "4954a86776a4ad382fee065b485ee6df38790fd166a4c5f3fedd7866c83c440a"
+    },
+    {
+      "tcc": "TCC 153-1-6-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-6-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "aec320a38d50976d06c6dfcd72766ddc07b989deabe461804ea6f17da69fcdb8"
+    },
+    {
+      "tcc": "TCC 153-1-6-5",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-6-5.xlsx",
+      "dated": "1988-01-25",
+      "sha256": "cbbc775e3341396373b385ef27bcc5a94a7c08e7c9dce233647274477d2c7ed0"
+    },
+    {
+      "tcc": "TCC 153-1-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-6.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "ae80de23a62d0b6b3eca31466e91e333a2a29cb1dc06a531f78486e4ac4c56a2"
+    },
+    {
+      "tcc": "TCC 153-1-9",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-1-9.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "132c84c93e59725e9821297794b686a9e3f3aed6a53f97c06c6d4c24592fba4d"
+    },
+    {
+      "tcc": "TCC 153-2-1-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-2-1-4.xlsx",
+      "dated": "1991-06-17",
+      "sha256": "08fcbbcf8532ce3de9dc85e615f966ed48c5967bc1b869c8705dde16e3919fcb"
+    },
+    {
+      "tcc": "TCC 153-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-2.xlsx",
+      "dated": "2015-07-14",
+      "sha256": "51ff9d2200ab84e4cead97e278784a4c4a8305a18137742c9512a6f6168f6dd3"
+    },
+    {
+      "tcc": "TCC 153-2-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-2-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "9a1cdeacf7ab62b985008d3fe5f57268bc979eb196fb10f8f1af6251189510d7"
+    },
+    {
+      "tcc": "TCC 153-2-3-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-2-3-4.xlsx",
+      "dated": "1991-06-17",
+      "sha256": "1e76afd6ad25b6f1f9fa27349429c5d534eb319b5810f8622cdb0e9987ca2082"
+    },
+    {
+      "tcc": "TCC 153-2-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-153-2-4.xlsx",
+      "dated": "2015-07-14",
+      "sha256": "9e6084381ddb5da0550260454879371e28649efed0912d3edb913d423827d5f5"
+    },
+    {
+      "tcc": "TCC 165-2-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-165-2-2.xlsx",
+      "dated": "1998-08-29",
+      "sha256": "275fda39dad8295314e5fa8c2ca8fd8174fb1acd1eafce3997a44f609fe3d5a8"
+    },
+    {
+      "tcc": "TCC 165-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-165-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "320314dbbc449bfc0acae17043287b9c45a127afe43169f572a1f6084f8a00dd"
+    },
+    {
+      "tcc": "TCC 165-2-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-165-2-4.xlsx",
+      "dated": "1998-08-29",
+      "sha256": "72ede6d6d93c2a16e5725df747bb3c8dcbea220bf5bfce4a634fe383dc761c8d"
+    },
+    {
+      "tcc": "TCC 165-6-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-165-6-2.xlsx",
+      "dated": "1986-01-20",
+      "sha256": "603428962db3eb82a5dca96b84306a7819c855c0e50e6b872abedebdf343fcd1"
+    },
+    {
+      "tcc": "TCC 165-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-165-6.xlsx",
+      "dated": "1986-01-20",
+      "sha256": "f4d14018291373b89954f88be8c6bd36b99208dfa6c5413441a26856bd1b1345"
+    },
+    {
+      "tcc": "TCC 166-6-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-166-6-2.xlsx",
+      "dated": "1987-02-23",
+      "sha256": "c93b56935b72b6e78a3f7137a68c22ef345e1f9425cbb258d729a7ce8c49ca11"
+    },
+    {
+      "tcc": "TCC 166-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-166-6.xlsx",
+      "dated": "1987-02-23",
+      "sha256": "80802c1f2ec149564a1f893d47b0a98b20b67bacfa3de6e31475c0533364414e"
+    },
+    {
+      "tcc": "TCC 167-6-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-167-6-2.xlsx",
+      "dated": "1986-01-20",
+      "sha256": "9a1dac20fa57a14e869a48b92b93747047ad12b062fb6cb473ba16fdc942cf23"
+    },
+    {
+      "tcc": "TCC 167-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-167-6.xlsx",
+      "dated": "1986-01-20",
+      "sha256": "a85c2546e3408dc9ea6c9ada477796eb9a9981bd8709d871c85273458dc5897a"
+    },
+    {
+      "tcc": "TCC 170-6-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-170-6-2.xlsx",
+      "dated": "1984-12-17",
+      "sha256": "a087d641b04e4c226504784973f9c249d68e0d36ff46dc615427d13d17cd0338"
+    },
+    {
+      "tcc": "TCC 170-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-170-6.xlsx",
+      "dated": "1984-12-17",
+      "sha256": "30b4c62ad8402851e942293b16bfb661ef79f444e883d3662769c43e3e590805"
+    },
+    {
+      "tcc": "TCC 172-6-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-172-6-2.xlsx",
+      "dated": "1984-12-17",
+      "sha256": "b48961a9f98a3530b84f1ac3d14f40af933d6dbd320e9c14867f5edfc3df9fad"
+    },
+    {
+      "tcc": "TCC 172-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-172-6.xlsx",
+      "dated": "1984-12-17",
+      "sha256": "4292ac95450f98018918c75d44b916567986a10e82579e8bdfb0bdbaacab9701"
+    },
+    {
+      "tcc": "TCC 173-4-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-173-4-2.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "85577bc29da31c5e0d9a1bfe4266daaf226b95cc9d6218595ab51f764ef7185b"
+    },
+    {
+      "tcc": "TCC 173-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-173-4.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "60d8b7bcb9d7ecf4cffaf4487959eda1d41afdd3426bbc67448db1b90f72f138"
+    },
+    {
+      "tcc": "TCC 174-4-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-174-4-2.xlsx",
+      "dated": "1985-08-05",
+      "sha256": "693ec7d1890d40cdefd2d058ed369baf44a31616cf64affc4ccae83d9dbbce0c"
+    },
+    {
+      "tcc": "TCC 174-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-174-4.xlsx",
+      "dated": "1985-08-05",
+      "sha256": "7201bca302952ad15f07eaa1aad737d0af48b09aca9d16690cb0adf58109fa34"
+    },
+    {
+      "tcc": "TCC 176-1-5-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-1-5-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "bc46f91b693785245b5a5d5da1d3e829f7e0a9f5f3e4ee0038166cca2b87d952"
+    },
+    {
+      "tcc": "TCC 176-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "484c932bbb5f3f3f83da5d2907365a6c0bfc7bd9d6e8677cbf2008550cda83e5"
+    },
+    {
+      "tcc": "TCC 176-1-5-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-1-5-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "760439ecd5b64153d8ce00cb977cff4cf4fb49243dfe39b8bdd7e4034a1cd2f5"
+    },
+    {
+      "tcc": "TCC 176-1-6-1",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-1-6-1.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "18eb051ca96d86cd5fd9549f74d401bf5348721289b5b687a644d49ae576dc01"
+    },
+    {
+      "tcc": "TCC 176-1-6",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-1-6.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "f735db3b4eac75d00c9f4bc6c1a61ffca772240fe5d8ac42e7488b65877f9f6f"
+    },
+    {
+      "tcc": "TCC 176-1-9",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-1-9.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "ad1003060ef5ded374db313b053a26a2686e4480195d8ef377c021f43646e5bf"
+    },
+    {
+      "tcc": "TCC 176-2-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-2-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "f8f82eb29c2b47b66c06d55f3d11e1e12950ac853d3de56ef722b719ceb01b5d"
+    },
+    {
+      "tcc": "TCC 176-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-2.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "99565e8deeeea14230f47a368b3c557890b3e053bb93173613525ca7966dac0f"
+    },
+    {
+      "tcc": "TCC 176-2-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-176-2-4.xlsx",
+      "dated": "1988-08-29",
+      "sha256": "a202bf24a30c46a22bb6180f62f969321905d049198506b9e52c819e1cde93c6"
+    },
+    {
+      "tcc": "TCC 179-4-2",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-179-4-2.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "9003b9ea55cfaabff4f09a89ed9f03762ae8a4224b6f9cce46260d045d985471"
+    },
+    {
+      "tcc": "TCC 179-4",
+      "url": "https://www.sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/tcc-number-179-4.xlsx",
+      "dated": "1985-03-18",
+      "sha256": "dbf3e3bce54433bcbb31c574874a056f18e4ccb8a483ed005916a10495c0a487"
+    }
+  ],
+  "skipped": [
+    {
+      "id": "123-8-3",
+      "reason": "10 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "123-8",
+      "reason": "10 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "153-4-2",
+      "reason": "no rating columns found"
+    },
+    {
+      "id": "153-4-4",
+      "reason": "no rating columns found"
+    },
+    {
+      "id": "171-6-2",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "171-6",
+      "reason": "3 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "175-2-2",
+      "reason": "no rating columns found"
+    },
+    {
+      "id": "175-2-4",
+      "reason": "3 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "175-2",
+      "reason": "no rating columns found"
+    },
+    {
+      "id": "175-6-2",
+      "reason": "3 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "175-6",
+      "reason": "3 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "400-7-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "400-7",
+      "reason": "not a minimum-melting or total-clearing curve table"
+    },
+    {
+      "id": "410-7-2-p",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "410-7-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "410-7-p",
+      "reason": "no Current/Time column header"
+    },
+    {
+      "id": "410-7",
+      "reason": "not a minimum-melting or total-clearing curve table"
+    },
+    {
+      "id": "420-7-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "420-7",
+      "reason": "not a minimum-melting or total-clearing curve table"
+    },
+    {
+      "id": "421-7",
+      "reason": "3 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "422-7",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "450-8-3",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "450-8",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "680-211-k",
+      "reason": "4 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "680-9-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "680-9",
+      "reason": "not a minimum-melting or total-clearing curve table"
+    },
+    {
+      "id": "681-9-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "681-9",
+      "reason": "not a minimum-melting or total-clearing curve table"
+    },
+    {
+      "id": "685-9-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "685-9",
+      "reason": "not a minimum-melting or total-clearing curve table"
+    },
+    {
+      "id": "690-9-2",
+      "reason": "not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)"
+    },
+    {
+      "id": "690-9",
+      "reason": "no Current/Time column header"
+    },
+    {
+      "id": "691-9-u1",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "691-9-u2",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "691-9-u3",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "691-9-u4",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "691-9-u5",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "692-9-c1",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "692-9-c2",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "692-9-c3",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "692-9-c4",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "692-9-c5",
+      "reason": "2 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "695-9-2",
+      "reason": "4 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "696-9-2",
+      "reason": "4 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "697-9-2",
+      "reason": "4 worksheets (one curve table per workbook is expected)"
+    },
+    {
+      "id": "115-2-3-4 1 (4.8 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-2-3-4 1 (14.4-25 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-2-3-4 2 (4.8 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-2-3-4 2 (14.4-25 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-4-4 1 (4.160-14.4 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-4-4 1 (23.0-34.5 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-4-4 2 (4.16-14.4 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "115-4-4 2 (23.0-34.5 kV)",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    },
+    {
+      "id": "166-6-2 150QR SP",
+      "reason": "rating label also carries a voltage range, so the rating cannot be matched to a minimum-melting column safely"
+    }
+  ],
+  "warnings": 1121
+}

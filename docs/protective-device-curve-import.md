@@ -69,6 +69,36 @@ checks that each entry names a profile the device has, and does not invent a per
 3. `npm run promote:protective-devices -- --input <candidates.json> --apply` adds the records to the
    library as screening inventory. Calculation-ready status is a separate, reviewed step.
 
+## Worked example: S&C's published Excel curves
+
+S&C Electric publishes its time-current curves as Excel workbooks on
+<https://www.sandc.com/en/support/time-current-characteristic-curves/>. `scripts/buildScTccCandidates.mjs`
+uses this importer to turn them into candidates:
+
+```text
+node scripts/buildScTccCandidates.mjs --source-dir <folder of tcc-number-*.xlsx> --accessed YYYY-MM-DD --out <candidates.json> --report <report.json>
+```
+
+The workbooks are S&C's, so they are not in the repository. The script reads each workbook's own title rows
+(family, speed, curve kind, date, tolerance statement) and rating columns, pairs each total-clearing table with
+the minimum-melting table of the same TCC number, and writes one candidate per rating. It skips, and lists with
+the reason, any workbook it cannot read with confidence (control-module and recloser curves, multi-sheet files,
+labels that also carry a voltage range). The 2026-12-04 run produced 596 records from 67 workbooks;
+[`protective-device-sc-tcc-import-2026-12-04.json`](protective-device-sc-tcc-import-2026-12-04.json) lists the
+workbooks with their SHA-256 hashes (so a reviewer can confirm they are checking the same files) and everything
+skipped. The three SMU-20 ratings built independently in the earlier SMU-20 batch match this import point for
+point.
+
+What the records say, and do not say:
+
+- Each is one curve family by rating (for example "S&C Type SMU-20 (14.4 kV) 25E Standard Speed (TCC 153-2-2)"),
+  not a catalog number: the workbooks do not map curves to catalog numbers, so "exact catalog number" stays on
+  the missing list and the existing catalog-number inventory is unchanged.
+- The tolerance statements are S&C's own sentences, kept verbatim in each profile's `notes`. A percentage is set
+  only where the sentence gives one for that rating; a rating it does not cover, or a compound label such as
+  `2-250E`, stays null.
+- Ratings, standards and lifecycle are not in the workbooks and are left unset.
+
 ## Limits
 
 - It reads curve points from a table. Reading a curve off a PDF plot is a different, error-prone

@@ -49,8 +49,10 @@ support production clearing-time calculations.
 
 ## Current-library findings
 
-`data/protectiveDevices.json` now contains 5,218 records: 746 breakers, 4,418
-fuses, 31 reclosers, 16 relays, and 7 switches. The original governed library
+`data/protectiveDevices.json` now contains 5,814 records: 746 breakers, 5,014
+fuses, 31 reclosers, 16 relays, and 7 switches (5,218 at the 2026-07-31 batch; the
+596 S&C records added on 2026-12-04 are described in
+[Importing manufacturer curve tables](protective-device-curve-import.md)). The original governed library
 contributed 26 records; 5,192 records were promoted from the 2026-07-31 U.S.
 research batch as `libraryStatus: "screening"` and
 `researchStatus: "candidate"`. Those candidates are not source-verified or

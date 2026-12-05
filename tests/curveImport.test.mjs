@@ -95,6 +95,17 @@ describe('Candidate batch builder', () => {
     assert.equal(record.catalogNumber, 'T-25E');
   });
 
+  it('lists on each record only the source documents it cites', () => {
+    const m = manifest();
+    m.sourceDocuments.push({ ...m.sourceDocuments[0], id: 'unused_source', url: 'https://example.invalid/unused' });
+    m.sourceDocuments.push({ ...m.sourceDocuments[0], id: 'listed_source', url: 'https://example.invalid/listed' });
+    m.devices[0].sourceDocumentIds = ['listed_source'];
+    const record = buildCandidateBatch(m, csvReader()).batch.records[0];
+    assert.deepEqual(record.sourceDocuments.map(source => source.id).sort(), ['listed_source', 'test_tcc']);
+    assert.deepEqual(record.sourceUrls.sort(), ['https://example.invalid/listed', 'https://example.invalid/tcc']);
+    assert.equal('sourceDocumentIds' in record, false, 'the helper list is not kept on the record');
+  });
+
   it('refuses to let a manifest set any review-owned field', () => {
     for (const field of ['researchStatus', 'libraryStatus', 'review', 'lastVerified', 'missingForProduction']) {
       const result = buildCandidateBatch(manifest({ common: { ...manifest().common, [field]: 'x' } }), csvReader());
