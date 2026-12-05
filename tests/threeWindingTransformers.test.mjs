@@ -87,6 +87,55 @@ describe('Three-winding transformers', () => {
   });
 });
 
+describe('IEC K_T on a three-winding transformer', () => {
+  // K_T = 0.95 c_max / (1 + 0.6 x_T) on each winding pair's own rated power, applied to the pair before the star
+  const xr = 20;
+  const share = xr / Math.sqrt(1 + xr * xr);
+  const kT = percent => (0.95 * 1.10) / (1 + 0.6 * (percent / 100) * share);
+  const corrected = [20 * kT(8), 50 * kT(10), 60 * kT(12)];
+  const STAR_K = { h: 0.5 * (corrected[0] + corrected[1] - corrected[2]), l: 0.5 * (corrected[0] + corrected[2] - corrected[1]), t: 0.5 * (corrected[1] + corrected[2] - corrected[0]) };
+
+  it('corrects the pairs, not the star legs, on an IEC run', () => {
+    const results = run(plant(), { zeroSequence: 'off', method: 'IEC' });
+    const source = zOf(run(plant(), { solver: 'radial', zeroSequence: 'off', method: 'IEC' }).HV);
+    const expected = add(scale(source, (13.8 / 115) ** 2), add(ohm(STAR_K.h, 13.8), ohm(STAR_K.l, 13.8)));
+    close(zOf(results.LV).r, expected.r, 1e-9, 'LV R');
+    close(zOf(results.LV).x, expected.x, 1e-9, 'LV X');
+    const withZero = run(plant(), { method: 'IEC' });
+    assert.ok(withZero.LV.impedanceProvenance.zeroSequence.assumptions.some(text => /K_T applied to each winding pair/.test(text)));
+  });
+
+  it('uses the corrected star legs where more than one winding is fed (so correcting the legs instead would differ)', () => {
+    const rootXr = Math.sqrt(1 + xr * xr);
+    const legPuK = percent => ({ r: percent / 100 / rootXr, x: (percent / 100 * xr) / rootXr });
+    const feed = target => ({ id: 'F', type: 'utility_source', voltage: target === 'HV' ? 115000 : 13800, thevenin_mva: 5000, xr_ratio: 15, connections: [{ target }] });
+    const sourceOnly = run([feed('HV'), { id: 'HV', type: 'bus', subtype: 'Bus', voltage: 115000, connections: [] }], { zeroSequence: 'off', method: 'IEC' });
+    const sourcePuK = { r: (sourceOnly.HV.impedanceProvenance.totalR * 25) / (115 * 115), x: (sourceOnly.HV.impedanceProvenance.totalX * 25) / (115 * 115) };
+    const comps = [
+      { ...feed('HV'), id: 'U' }, { id: 'HV', type: 'bus', subtype: 'Bus', voltage: 115000, connections: [{ target: 'T1', targetPort: 0 }] },
+      { ...feed('LV'), id: 'U2' }, { id: 'LV', type: 'bus', subtype: 'Bus', voltage: 13800, connections: [{ target: 'T1', targetPort: 1 }] },
+      { ...T3(), connections: [{ target: 'TV', sourcePort: 2 }], primary_connection: 'Wye (Grounded)', secondary_connection: 'Wye (Grounded)', tertiary_connection: 'Wye (Grounded)' },
+      { id: 'TV', type: 'bus', subtype: 'Bus', voltage: 4160, connections: [] }
+    ];
+    const got = run(comps, { zeroSequence: 'off', method: 'IEC' }).TV.impedanceProvenance;
+    const viaH = add(sourcePuK, legPuK(STAR_K.h));
+    const viaL = add(sourcePuK, legPuK(STAR_K.l));
+    const expected = add(legPuK(STAR_K.t), par(viaH, viaL));
+    close((got.totalX * 25) / (4.16 * 4.16), expected.x, 1e-9, 'X');
+    close((got.totalR * 25) / (4.16 * 4.16), expected.r, 1e-9, 'R');
+    // the same sum with each star leg scaled by its own pair's K_T would not match
+    const wrong = add(legPuK(STAR.t * kT(12)), par(add(sourcePuK, legPuK(STAR.h * kT(8))), add(sourcePuK, legPuK(STAR.l * kT(8)))));
+    assert.ok(Math.abs(wrong.x - expected.x) > 1e-6, `the alternatives differ by ${Math.abs(wrong.x - expected.x)}`);
+  });
+
+  it('leaves the uncorrected star on an ANSI run', () => {
+    const results = run(plant(), { zeroSequence: 'off', method: 'ANSI' });
+    const source = zOf(run(plant(), { solver: 'radial', zeroSequence: 'off', method: 'ANSI' }).HV);
+    const expected = add(scale(source, (13.8 / 115) ** 2), add(ohm(STAR.h, 13.8), ohm(STAR.l, 13.8)));
+    close(zOf(results.LV).x, expected.x, 1e-9, 'LV X');
+  });
+});
+
 describe('Autotransformers and grounding transformers', () => {
   const lv = (extra = {}) => [
     { id: 'U', type: 'utility_source', voltage: 13800, thevenin_mva: 500, xr_ratio: 10, connections: [{ target: 'MV' }] },

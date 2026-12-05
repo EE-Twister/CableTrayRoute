@@ -152,9 +152,17 @@ unchanged.
   zero-sequence impedance on its own `kva`.
 - Neutral grounding for a three-winding unit is read per winding from `neutral_grounding.primary`,
   `.secondary` and `.tertiary`, as for a two-winding one.
-- IEC K_T is not applied to three-winding transformers: neither the ABB manual nor the open-source IEC 60909
-  paper checked settles whether the correction is applied to the pairwise impedances before the star is
-  formed or to each star leg (the two give different numbers), and the standard's text was not available.
+- On an IEC run K_T is applied to a three-winding transformer: K_T = 0.95 c_max / (1 + 0.6 x_T) is worked out
+  for each winding pair (HV-LV, HV-TV, LV-TV) from that pair's nameplate reactance on its own rated power (the
+  smaller winding kVA), with c_max for the lower-voltage winding of the pair; each pairwise impedance is
+  multiplied by its K_T and the star is formed from the corrected pairs, for positive and zero sequence alike.
+  This is not the same as scaling the star legs, and the two differ wherever more than one winding is fed. The
+  method is taken from the pandapower documentation (K_T applied to the pairwise impedances before the
+  star-delta conversion), IEC TR 60909-4's worked examples (K_TAB, K_TAC and K_TBC, one per pair) and
+  Geschwinder, "Impedance correction factor of three-winding transformers" (EEICT 2010: x_T on the pair's
+  rated power, c_max for the network on the low-voltage side); the text of IEC 60909-0 clause 6.3.3 itself was
+  not available, so check the c_max choice for a pair against it. ANSI runs are unchanged. The applied
+  factors are listed with the zero-sequence assumptions.
 
 ## Zero sequence
 
