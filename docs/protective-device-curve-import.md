@@ -83,7 +83,7 @@ The workbooks are S&C's, so they are not in the repository. The script reads eac
 (family, speed, curve kind, date, tolerance statement) and rating columns, pairs each total-clearing table with
 the minimum-melting table of the same TCC number, and writes one candidate per rating. It skips, and lists with
 the reason, any workbook it cannot read with confidence (control-module and recloser curves, multi-sheet files,
-labels that also carry a voltage range). The 2026-12-04 run produced 596 records from 67 workbooks;
+labels that also carry a voltage range). The 2026-12-04 run produced 640 records from 71 workbooks (596 from the first pass and 44 standard-speed SM-4/SM-5 records, TCC 153-4-2 and 153-4-4, once the reader learned their layout: ratings on the row below the Current/Time heading, or over the Time column);
 [`protective-device-sc-tcc-import-2026-12-04.json`](protective-device-sc-tcc-import-2026-12-04.json) lists the
 workbooks with their SHA-256 hashes (so a reviewer can confirm they are checking the same files) and everything
 skipped. The three SMU-20 ratings built independently in the earlier SMU-20 batch match this import point for
@@ -122,10 +122,11 @@ selected: the catalog record keeps its own identity, ratings and review status a
 curve, so a linked catalog number is as much "screening only" as the curve it borrows. Nothing is marked
 reviewed.
 
-In the December 2026 run 179 of 274 SMU-20, SMU-40, SM-4 and SM-5 catalog numbers were linked. The rest have no
-imported curve: S&C's standard-speed SM-4/SM-5 workbooks (TCC 153-4 and 115-4) could not be read (no rating
-columns, or a rating label that also carries a voltage range), 17 SM-5 refill numbers name a TCC number that two
-workbooks share without a rating-and-voltage way to choose, and four SM-5 numbers read differently on two rows.
+In the December 2026 run 238 of 274 SMU-20, SMU-40, SM-4 and SM-5 catalog numbers were linked. Of the rest, 14 have
+no imported curve (the ratings 1 and 2 of TCC 115-2 for SMU-40 and of TCC 115-4, whose workbook labels each rating
+with a voltage range, and the 400E SM-5 refills), 17 SM-5 refill numbers name a TCC number that two workbooks
+share without a rating-and-voltage way to choose, four SM-5 numbers read differently on two rows, and one SMU-20
+record already has curves of its own.
 
 ## Limits
 

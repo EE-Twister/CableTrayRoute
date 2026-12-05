@@ -33,6 +33,41 @@ const fixture = (origin = 'A1') => {
   return dir;
 };
 
+function writeRows(dir, file, rows) {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'SYN');
+  fs.writeFileSync(path.join(dir, file), XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }));
+}
+
+describe('S&C sheets that lay out ratings differently', () => {
+  const titles = [[null, 'S&C Power Fuses - Type SYN-4 (3E thru 5E)'], [null, 'Standard Speed (TCC 903-4-2)'], [null, 'Total Clearing Time-Current Characteristic Curves Dated March 18, 1985'], []];
+  const header = [null, 'Current', 'Time', 'Current', 'Time'];
+  const points = [[null, 100, 10, 200, 20], [null, 1000, 1, 2000, 2], [null, 10000, 0.1, 20000, 0.2]];
+  const scan = rows => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-layout-'));
+    try { writeRows(dir, 'tcc-number-903-4-2.xlsx', rows); return scanWorkbook(dir, 'tcc-number-903-4-2.xlsx'); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+
+  it('reads ratings from the row below the Current/Time heading', () => {
+    const info = scan([...titles, header, [null, null, '3E', null, '5E'], ...points]);
+    assert.deepEqual(info.ratings.map(item => [item.label, item.currentColumn, item.firstRow, item.lastRow, item.count]), [['3E', 'B', 7, 9, 3], ['5E', 'D', 7, 9, 3]]);
+  });
+
+  it('reads ratings written over the Time column, with stray spaces', () => {
+    const info = scan([...titles, [null, null, '3E   ', null, '5E '], header, ...points]);
+    assert.deepEqual(info.ratings.map(item => [item.label, item.firstRow, item.lastRow]), [['3E', 7, 9], ['5E', 7, 9]]);
+  });
+
+  it('does not take a data value for a rating when the sheet has no rating labels', () => {
+    assert.match(scan([...titles, header, ...points]).skip, /no rating columns/);
+  });
+
+  it('skips a sheet whose curve has a zero or negative value', () => {
+    const info = scan([...titles, [null, '4DR', null], header, [null, 100, 10], [null, -5, 1], [null, 1000, 0.1]]);
+    assert.match(info.skip, /zero or negative/);
+  });
+});
+
 describe('S&C workbook helpers', () => {
   it('reads dates, rating numbers and base TCC numbers', () => {
     assert.equal(parseDated('Minimum Melting Time-Current Characteristic Curves Dated July 14, 2015'), '2015-07-14');

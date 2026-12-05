@@ -84,23 +84,35 @@ export function scanWorkbook(dir, file) {
   info.kind = /Total Clearing/i.test(text) ? 'clearing' : /Minimum Melting/i.test(text) ? 'melting' : null;
   if (!info.kind) { info.skip = 'not a minimum-melting or total-clearing curve table'; return info; }
   if (!/S&C (Power Fuses|Positrol Fuse Links)/i.test(text)) { info.skip = 'not a power-fuse or Positrol fuse-link table (control-module and recloser curves are laid out differently)'; return info; }
-  const labels = rows[header - 1] || [];
+  // Most sheets put each rating above its Current/Time heading. The standard-speed SM-4 and SM-5 sheets
+  // (TCC 153-4) put it on the row below, over the Time column, with the points starting one row later.
+  const labelsAbove = rows[header - 1] || [];
+  const labelsBelow = rows[header + 1] || [];
   const names = rows[header] || [];
+  // a label sits over the Current column or, in some sheets, over the Time column beside it
+  const labelOf = (row, column) => (String(row[column] ?? '').trim() ? row[column] : row[column + 1]);
+  const hasLabelAbove = names.some((value, column) => value === 'Current' && String(labelOf(labelsAbove, column) ?? '').trim());
+  const labels = hasLabelAbove ? labelsAbove : labelsBelow;
+  const dataStart = hasLabelAbove ? header + 1 : header + 2;
   names.forEach((value, column) => {
     if (value !== 'Current' || names[column + 1] !== 'Time') return;
-    const label = labels[column];
+    const label = hasLabelAbove ? labelOf(labels, column) : (labels[column + 1] ?? labels[column]);
     if (label === undefined || label === null || !String(label).trim()) return;
-    let last = header + 1;
-    for (let row = header + 1; row < rows.length; row += 1) {
+    // a label read from below must be text with a rating letter, not the first data value of a sheet that has none
+    if (!hasLabelAbove && !(typeof label === 'string' && /[A-Za-z]/.test(label))) return;
+    let last = dataStart;
+    for (let row = dataStart; row < rows.length; row += 1) {
       const current = rows[row]?.[column];
       const time = rows[row]?.[column + 1];
       if (typeof current !== 'number' || typeof time !== 'number') break;
+      if (current <= 0 || time <= 0) info.badValues = true;
       last = row + 1;
     }
-    const count = last - (header + 1);
-    if (count >= 2) info.ratings.push({ label: String(label).trim(), currentColumn: XLSX.utils.encode_col(column), timeColumn: XLSX.utils.encode_col(column + 1), firstRow: header + 2, lastRow: last, count });
+    const count = last - dataStart;
+    if (count >= 2) info.ratings.push({ label: String(label).trim(), currentColumn: XLSX.utils.encode_col(column), timeColumn: XLSX.utils.encode_col(column + 1), firstRow: dataStart + 1, lastRow: last, count });
   });
   if (!info.ratings.length) info.skip = 'no rating columns found';
+  else if (info.badValues) info.skip = 'a curve has a zero or negative current or time, so the sheet is not a plain curve table';
   return info;
 }
 
