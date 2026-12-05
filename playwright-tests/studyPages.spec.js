@@ -400,16 +400,15 @@ test.describe('Time-Current Curves', () => {
     await expect(page.locator('.device-detail-meta')).toContainText('Library Status');
     await page.getByRole('button', { name: /^Fuse \(\d+\)$/ }).click();
     await page.getByRole('button', { name: /^S&C Electric Company \(\d+\)$/ }).click();
-    await expect(page.locator('.device-model-badge')).toHaveCount(3);
-    await expect(page.locator('.device-model-badge').first()).toContainText('Review');
-    await expect(page.locator('.device-detail-meta')).toContainText('Source verified — peer review pending');
-    await expect(page.locator('.device-detail-meta')).toContainText('612100');
+    await expect(page.locator('.device-model-badge')).toHaveCount(599);
     const sourceVerifiedFilter = page.getByRole('button', { name: 'Source Verified (3)' });
     await expect(sourceVerifiedFilter).toBeEnabled();
     await sourceVerifiedFilter.click();
     await expect(page.locator('.device-model-label')).toHaveCount(3);
     await expect(page.locator('.device-model-label', { hasText: '65E Standard Speed' })).toBeVisible();
     await expect(page.locator('.device-model-badge').first()).toContainText('Review');
+    await expect(page.locator('.device-detail-meta')).toContainText('Source verified — peer review pending');
+    await expect(page.locator('.device-detail-meta')).toContainText('612100');
   });
 
   test('custom curve builder captures promotion evidence', async ({ page }) => {
