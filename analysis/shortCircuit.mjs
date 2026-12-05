@@ -1213,10 +1213,15 @@ function createMotorModel(operatingState, { interrupting = false } = {}) {
  * the HV base, then Z_H = (Z_HL + Z_HT - Z_LT) / 2 and so on. A leg can come out negative, which is
  * physical for a three-winding unit. The X/R ratio is the transformer's `xr_ratio` (10 if not entered).
  *
+ * On an IEC run K_T is applied to each pairwise impedance on that pair's own rated power (the smaller winding
+ * kVA), with c_max for the lower-voltage winding of the pair, before the star is formed (IEC 60909-0 §6.3.3
+ * as described by the pandapower documentation, IEC TR 60909-4 and Geschwinder, EEICT 2010).
+ *
  * @param {any} xfmr
+ * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
  * @returns {{ ok: true, sRefMVA: number, star: Array<{ r: number, x: number }>, assumptions: string[] } | { ok: false, reason: string } | null}
  */
-function threeWindingStar(xfmr) {
+function threeWindingStar(xfmr, corrections = null) {
   if (xfmr?.type !== 'transformer' || `${xfmr?.subtype || ''}`.trim().toLowerCase() !== 'three_winding') return null;
   const kva = [0, 1, 2].map(port => Number(getTransformerKvaForPort(xfmr, port)));
   const pairs = ['z_hv_lv_percent', 'z_hv_tv_percent', 'z_lv_tv_percent'].map(key => Number(parseNumeric(pickValue(xfmr, key))));
@@ -1228,13 +1233,21 @@ function threeWindingStar(xfmr) {
     return { ok: false, reason: 'A three-winding transformer needs the three winding kVA ratings and the three pairwise impedances.' };
   }
   const base = kva[0];
-  const [hl, ht, lt] = [pairs[0] * (base / Math.min(kva[0], kva[1])), pairs[1] * (base / Math.min(kva[0], kva[2])), pairs[2] * (base / Math.min(kva[1], kva[2]))];
   const xrEntered = parseNumeric(pickValue(xfmr, 'xr_ratio'));
   const xr = xrEntered && xrEntered > 0 ? xrEntered : 10;
   const denominator = Math.sqrt(1 + xr * xr);
+  // x_T of a pair is its nameplate reactance on its own rated power, which does not depend on the base used later
+  const pairWindings = [[0, 1], [0, 2], [1, 2]];
+  const kT = pairWindings.map(([a, b], index) => {
+    if (!corrections) return 1;
+    const cMax = iecCFactor(Math.min(windingVolts[a], windingVolts[b]), 'max', corrections.lvTolerancePct);
+    return cMax ? transformerCorrectionKT((pairs[index] / 100) * (xr / denominator), cMax) : 1;
+  });
+  const [hl, ht, lt] = pairWindings.map(([a, b], index) => pairs[index] * (base / Math.min(kva[a], kva[b])) * kT[index]);
   const star = [0.5 * (hl + ht - lt), 0.5 * (hl + lt - ht), 0.5 * (ht + lt - hl)].map(percent => ({ r: percent / 100 / denominator, x: (percent / 100 * xr) / denominator }));
   const assumptions = ['Three-winding impedances are read as percent on the smaller kVA of each winding pair and combined as a star equivalent.'];
   if (!(xrEntered && xrEntered > 0)) assumptions.push('Three-winding transformer X/R is taken as 10 where not entered.');
+  if (corrections) assumptions.push(`IEC K_T applied to each winding pair on its own rated power (${kT.map(value => value.toFixed(4)).join(', ')} for HV-LV, HV-TV, LV-TV) before the star is formed.`);
   return { ok: true, sRefMVA: base / 1000, star, assumptions };
 }
 
@@ -1274,7 +1287,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
     },
     transformerImpedance: (xfmr, port) => getTransformerImpedance(xfmr, port, corrections),
     threeWinding: xfmr => {
-      const model = threeWindingStar(xfmr);
+      const model = threeWindingStar(xfmr, corrections);
       if (!model) return null;
       return model.ok
         ? { ok: /** @type {const} */ (true), sRefMVA: model.sRefMVA, star: model.star, windingKV: [0, 1, 2].map(port => Number(toKV(getTransformerVoltageForPort(xfmr, port)))) }
@@ -1411,7 +1424,7 @@ function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio)
         windings.push({ kind: resolved, znOhm, kv });
       }
       if (subtype === 'three_winding') {
-        const star = threeWindingStar(xfmr);
+        const star = threeWindingStar(xfmr, corrections);
         if (!star) return /** @type {const} */ ({ ok: false, reason: 'A three-winding transformer is not modelled.' });
         if (!star.ok) return /** @type {const} */ ({ ok: false, reason: star.reason });
         return /** @type {const} */ ({ ok: true, windings, zt: [], assumptions: [...assumptions, ...star.assumptions], star: star.star, sRefMVA: star.sRefMVA });
