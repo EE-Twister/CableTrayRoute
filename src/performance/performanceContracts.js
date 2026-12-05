@@ -20,7 +20,9 @@ export const PERFORMANCE_BUDGETS = Object.freeze({
     description: 'An atomic One-Line SVG render of the deterministic 1,000-component large-project fixture.',
   }),
   [PERFORMANCE_METRICS.studyRun]: Object.freeze({
-    maxMs: 550,
+    // 550 ms until 2026-12. Identical code measured 342 to 624 ms across CI jobs (about 55 ms locally):
+    // the whole job runs slow together, so a median over runs in one job does not help.
+    maxMs: 800,
     description: 'A TCC study run with eight selected protective devices.',
   }),
   [PERFORMANCE_METRICS.routingRecalculation]: Object.freeze({
