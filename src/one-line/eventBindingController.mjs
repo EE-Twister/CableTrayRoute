@@ -1,3 +1,4 @@
+import { openTransferStudy } from './transferStudyController.mjs';
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 export function createEventStateAdapter(descriptors) {
   const state = {};
@@ -610,6 +611,8 @@ export async function initializeOneLineEvents(context, state) {
   if (autoArrangeBtn) autoArrangeBtn.addEventListener('click', () => runRepeatableCommand({ id: 'auto-arrange' }));
   const reconcileBtn = document.getElementById('reconcile-schedules-btn');
   if (reconcileBtn) reconcileBtn.addEventListener('click', openScheduleReconcileModal);
+  const transferStudyBtn = document.getElementById('transfer-study-btn');
+  if (transferStudyBtn) transferStudyBtn.addEventListener('click', () => openTransferStudy({ doc: document, openModal, getComponents: () => state.sheets.flatMap(sheet => sheet.components || []) }));
   const primaryReconcileBtn = document.getElementById('reconcile-schedules-primary-btn');
   if (primaryReconcileBtn) primaryReconcileBtn.addEventListener('click', openScheduleReconcileModal);
   const onelineExportBtn = document.getElementById('export-oneline-data-btn');

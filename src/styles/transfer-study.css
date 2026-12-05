@@ -1,0 +1,93 @@
+/* The Transfer Study dialog on the One-Line page (src/one-line/transferStudyView.mjs). */
+
+.transfer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: .75rem 0;
+}
+
+.transfer-steps {
+  display: grid;
+  gap: .75rem;
+  margin: .75rem 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.transfer-step {
+  display: grid;
+  gap: .5rem;
+  padding: .75rem;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 6px;
+  background: var(--surface-muted, #f8fafc);
+}
+
+.transfer-step input[type="text"] {
+  max-width: 28rem;
+}
+
+.transfer-operations {
+  display: grid;
+  gap: .4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer-operations li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+}
+
+.transfer-empty,
+.transfer-limits,
+.transfer-status {
+  color: var(--text-muted, #64748b);
+}
+
+.transfer-over-duty {
+  font-weight: 600;
+  color: var(--danger-color, #b91c1c);
+}
+
+.transfer-controls .btn {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.transfer-status:empty {
+  display: none;
+}
+
+.transfer-status {
+  margin: 0 0 .5rem;
+}
+
+.transfer-operations select {
+  width: auto;
+  min-width: 12rem;
+  max-width: 26rem;
+  flex: 1 1 12rem;
+}
+
+.transfer-step .btn {
+  width: auto;
+  justify-self: start;
+}
+
+.transfer-operations .btn {
+  flex: 0 0 auto;
+}
+
+.transfer-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.transfer-headline {
+  margin: 1rem 0 .25rem;
+}
