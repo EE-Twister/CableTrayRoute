@@ -129,8 +129,7 @@ export function buildCandidateBatch(manifest, readProfile) {
     const { profiles: profileSpecs = [], ...deviceFields } = device;
     /** @type {any} */
     const record = merge(merge(emptyRecord(), manifest.common || {}), deviceFields);
-    record.sourceDocuments = structuredClone(sources);
-    record.sourceUrls = sources.map((/** @type {any} */ source) => source?.url).filter(Boolean);
+    // sourceDocuments is filled in below with only the documents this record actually uses.
     record.fieldSources = merge(manifest.common?.fieldSources || {}, deviceFields.fieldSources || {});
 
     if (!Array.isArray(profileSpecs) || !profileSpecs.length) error(`${at}/profiles`, 'Each device needs at least one curve profile.');
@@ -162,7 +161,9 @@ export function buildCandidateBatch(manifest, readProfile) {
       if (!currentFactor || !timeFactor) return;
 
       const read = readProfile({ device, profile, table });
-      read.errors.forEach(message => error(pat, `${profile.id}: ${message}`));
+      // A badly laid-out range makes every cell fail; show the first few and count the rest.
+      read.errors.slice(0, 5).forEach(message => error(pat, `${profile.id}: ${message}`));
+      if (read.errors.length > 5) error(pat, `${profile.id}: ...and ${read.errors.length - 5} more cells that are not numbers.`);
       if (read.errors.length) return;
       if (read.points.length < 2) { error(pat, `${profile.id}: a curve needs at least two points (found ${read.points.length}).`); return; }
       const curve = convert(read.points, currentFactor, timeFactor);
@@ -258,6 +259,17 @@ export function buildCandidateBatch(manifest, readProfile) {
       if (!Array.isArray(ids) || !ids.length) error(`${at}/fieldStatus${path}`, `${path} is marked ${status} but has no source document in fieldSources.`);
       else ids.filter((/** @type {string} */ id) => !sourceIds.has(id)).forEach((/** @type {string} */ id) => error(`${at}/fieldSources${path}`, `${path} cites "${id}", which is not one of the manifest's source documents.`));
     }
+    // A record lists only the source documents it cites: in a field source, a profile's evidence, a
+    // tolerance entry, or a `sourceDocumentIds` list on the device.
+    const used = new Set([
+      ...Object.values(record.fieldSources).flat(),
+      ...curveProfiles.map(profile => profile.curveEvidence.sourceId),
+      ...(Array.isArray(record.tolerance?.profileSemantics) ? record.tolerance.profileSemantics.map((/** @type {any} */ entry) => entry?.sourceId) : []),
+      ...(Array.isArray(device.sourceDocumentIds) ? device.sourceDocumentIds : [])
+    ].filter(Boolean));
+    record.sourceDocuments = structuredClone(sources.filter((/** @type {any} */ source) => used.has(source?.id)));
+    record.sourceUrls = record.sourceDocuments.map((/** @type {any} */ source) => source?.url).filter(Boolean);
+    delete record.sourceDocumentIds;
     record.lastVerified = manifest.researchedOn;
     record.review = { reviewer: null, reviewedOn: null, notes: record.review?.notes ?? 'Candidate for qualified human review. Automated checks are not independent engineering review.' };
     const missing = new Set(getProtectiveDeviceProductionMissing(record));

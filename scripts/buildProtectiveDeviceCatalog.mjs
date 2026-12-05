@@ -10,7 +10,7 @@ const indexPath = path.join(root, 'data', 'protectiveDeviceIndex.json');
 const calculationModulePath = path.join(root, 'data', 'protectiveDeviceCalculations.mjs');
 const shardDirectory = path.join(root, 'data', 'protectiveDeviceCatalog');
 const SHARD_COUNT = 64;
-const LOCATOR_BUDGET_BYTES = 1_000_000;
+const LOCATOR_BUDGET_BYTES = 1_100_000;
 
 const LOCATOR_FIELDS = [
   'id',

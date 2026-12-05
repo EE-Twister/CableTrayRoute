@@ -53,6 +53,16 @@ export function readCsvPoints(csvText, spec) {
   return { points, errors, range: `${spec.label ? `${spec.label} ` : ''}${span}${Object.keys(spec.where || {}).length ? ` (${Object.entries(spec.where || {}).map(([column, value]) => `${column}=${value}`).join(', ')})` : ''}`.trim() };
 }
 
+// A workbook holds many curves, and each is read separately, so parse each workbook once.
+/** @type {WeakMap<object, any>} */
+const parsedWorkbooks = new WeakMap();
+
+/** @param {ArrayBuffer | Uint8Array | Buffer} data */
+function parsedWorkbook(data) {
+  if (!parsedWorkbooks.has(data)) parsedWorkbooks.set(data, XLSX.read(data, { type: 'array', cellDates: false }));
+  return parsedWorkbooks.get(data);
+}
+
 /**
  * Cells of a worksheet range, one current and one time column, rows first to last inclusive.
  *
@@ -61,7 +71,7 @@ export function readCsvPoints(csvText, spec) {
  * @returns {{ points: RawPoint[], errors: string[], range: string }}
  */
 export function readWorksheetPoints(data, spec) {
-  const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+  const workbook = parsedWorkbook(data);
   const sheet = workbook.Sheets[spec.sheet];
   const range = `${spec.sheet}!${spec.currentColumn}${spec.firstRow}:${spec.timeColumn}${spec.lastRow}`;
   if (!sheet) return { points: [], errors: [`Workbook has no sheet "${spec.sheet}" (sheets: ${workbook.SheetNames.join(', ')}).`], range };
