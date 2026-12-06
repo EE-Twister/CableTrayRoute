@@ -21,7 +21,7 @@ The summary reads, for example, `Fault at LOAD: 3.00 kA, cleared by BRANCH in 50
 ## Limits
 
 - A screening view from catalog curves only. It does not model relay settings, zone-selective interlocking, transformer inrush or arc-flash incident energy.
-- A device with no linked catalog entry, or an entry without a curve, is reported as such and left out of the selectivity check. Only a small part of the catalog carries computed curves today, so most generated breakers show "No curve" until a device with a curve is assigned.
+- A device with no curve and no known rating is reported as having no curve and left out of the selectivity check. A device with a rating but no manufacturer curve is placed on the generic curve below, which is a stand-in, not manufacturer data.
 - It uses the three-phase fault current already stored by the short-circuit study; run the study again after changing the diagram.
 
 The calculation is in `analysis/sequenceOfOperation.mjs` and the tab is drawn by `src/one-line/sequenceOfOperationView.mjs`.
