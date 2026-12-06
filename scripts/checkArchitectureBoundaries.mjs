@@ -223,7 +223,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/canvasOverlayView.mjs': 307,
   'src/one-line/alignmentGuideModel.mjs': 113,
   'src/one-line/canvasOverlayModel.mjs': 286,
-  'src/one-line/connectionBuilderModel.mjs': 512,
+  'src/one-line/connectionBuilderModel.mjs': 515,
   'src/protectiveDevices/catalogLoader.mjs': 129,
   'src/protectiveDevices/tccCatalogHydrator.mjs': 48,
   'analysis/tcc/annotationModel.mjs': 93,

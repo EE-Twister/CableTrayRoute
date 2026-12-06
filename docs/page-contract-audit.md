@@ -468,7 +468,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - oneline.js:7578 setCables()
 - `conduitSchedule`
   - src/one-line/connectionBuilderModel.mjs:306 addRaceway()
-  - src/one-line/connectionBuilderModel.mjs:415 addRaceway()
+  - src/one-line/connectionBuilderModel.mjs:418 addRaceway()
 - `equipment`
   - oneline.js:2704 setEquipment()
   - oneline.js:7575 setEquipment()
@@ -523,7 +523,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - validation/rules.js:703 studies.duty
 - `traySchedule`
   - src/one-line/connectionBuilderModel.mjs:306 addRaceway()
-  - src/one-line/connectionBuilderModel.mjs:415 addRaceway()
+  - src/one-line/connectionBuilderModel.mjs:418 addRaceway()
 
 ### Demand Schedule (`demandschedule.html`)
 

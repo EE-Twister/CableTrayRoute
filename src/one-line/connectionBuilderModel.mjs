@@ -380,8 +380,11 @@ export function createConnectionBuilder(deps) {
         applyBusBaseKV(bus, inferredKV);
       }
       const busFromPort = nearestPortIndexForPoint(bus, startPos);
-      const busToPort = nearestPortIndexForPoint(bus, endPos);
       const createdA = ensureConnection(fromComp, bus, fromIdx, busFromPort);
+      // Choose the second bus port after the first link holds its port: when the
+      // two devices' ports meet, both links would otherwise ask for the same port
+      // and the second would fail, leaving one device off the new bus.
+      const busToPort = nearestPortIndexForPoint(bus, endPos);
       const createdB = ensureConnection(bus, toComp, busToPort, toIdx);
       return createdA || createdB;
     }

@@ -146,6 +146,19 @@ describe('One-Line connection builder: connecting', () => {
     assert.equal(builder.inferBusBaseKV(t2, 0, t1, 1), 13.8, 'from whichever end has a voltage');
   });
 
+  it('links both devices to the new bus when their ports meet', () => {
+    // Auto-attach moves a dropped device so its port sits on the other device's port.
+    // Both links used to ask for the bus port nearest that point, so the second one failed.
+    const upper = { id: 'upper', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 0, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] };
+    const lower = { id: 'lower', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 60, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] };
+    const components = [upper, lower];
+    const { builder } = makeDiagram(components);
+    assert.equal(builder.ensureConnection(lower, upper, 0, 1), true);
+    const bus = components[2];
+    assert.deepEqual(lower.connections.map(conn => [conn.target, conn.sourcePort, conn.targetPort]), [[bus.id, 0, 0]]);
+    assert.deepEqual(bus.connections.map(conn => [conn.target, conn.sourcePort, conn.targetPort]), [['upper', 1, 1]]);
+  });
+
   it('snaps a new bus to the grid when the grid is on', () => {
     const t1 = { id: 't1', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 0, ports: [{ x: 0, y: 0 }, { x: 7, y: 61 }], connections: [] };
     const t2 = { id: 't2', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 203, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] };
