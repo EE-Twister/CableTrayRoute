@@ -1,3 +1,5 @@
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
+
 const VISUAL_TYPES = new Set(['dimension', 'annotation']);
 const CONNECTOR_TYPE_KEYWORDS = ['link', 'cable', 'feeder', 'conductor', 'tap', 'splice'];
 const SOURCE_TYPES = new Set(['source', 'utility', 'generator', 'swing']);
@@ -219,7 +221,8 @@ function summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts) {
 }
 
 export function runReliability(components = [], options = {}) {
-  const diagram = (Array.isArray(components) ? components : []).filter(component => !isVisualComponent(component));
+  // Off-page link pairs are joined so a load on another sheet stays connected to its source.
+  const diagram = joinSheetLinks(Array.isArray(components) ? components : []).components.filter(component => !isVisualComponent(component));
   const eligible = diagram.filter(component => !isConnectorComponent(component));
   const componentStats = {};
   const availabilityMap = {};

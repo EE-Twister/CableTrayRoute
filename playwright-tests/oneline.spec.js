@@ -1292,6 +1292,52 @@ test('the Sequence tab orders the protective devices between a fault and its sou
   await expect(page.locator('#sequence-verdict')).toContainText('selectively');
 });
 
+test('the Sequence tab follows an off-page link to the source on another sheet', async ({ page }) => {
+  const link = target => ({ target, sourcePort: 0, targetPort: 0 });
+  const offPage = (id, subtype, linkedSheet, x, connections) => ({ id, type: 'sheet_link', subtype, label: 'FEEDER-1', x, y: 170, width: 80, height: 40, props: { link_id: 'FEEDER-1', linked_sheet: linkedSheet }, connections });
+  const diagram = {
+    activeSheet: 1,
+    sheets: [{
+      name: 'Switchboard',
+      components: [
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 20, width: 80, height: 40, props: {}, connections: [link('main')] },
+        { id: 'main', type: 'breaker', subtype: 'lv_cb', label: 'MAIN', tccId: 'bussmann_lpsrksp_400', x: 212, y: 80, width: 56, height: 72, props: {}, connections: [link('out')] },
+        offPage('out', 'link_source', 'MCC', 200, [])
+      ],
+      connections: []
+    }, {
+      name: 'MCC',
+      components: [
+        offPage('in', 'link_target', 'Switchboard', 200, [link('bus')]),
+        { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 120, y: 240, width: 240, height: 20, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [link('br')] },
+        { id: 'br', type: 'breaker', subtype: 'lv_cb', label: 'BRANCH', tccId: 'abb_tmax_160', x: 212, y: 280, width: 56, height: 72, props: {}, connections: [link('load')] },
+        { id: 'load', type: 'static_load', subtype: 'static_load', label: 'LOAD', x: 200, y: 370, width: 80, height: 40, shortCircuit: { threePhaseKA: 3 }, props: {}, connections: [] }
+      ],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-sequence-tab').click();
+  await page.evaluate(() => {
+    const node = document.querySelector('g.component[data-id="load"]');
+    const rect = node.getBoundingClientRect();
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      node.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    }
+  });
+  await expect(page.locator('#sequence-summary')).toContainText('cleared by BRANCH');
+  const rows = page.locator('#right-rail-sequence .sequence-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('MAIN');
+});
+
 test('imports a DXF drawing as components with connections', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();

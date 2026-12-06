@@ -14,6 +14,7 @@
 import { runShortCircuit } from './shortCircuit.mjs';
 import { governingFault } from './governingFault.mjs';
 import { isSwitchOpen } from './switchState.mjs';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 /**
  * @typedef {{ id: string, state: 'open' | 'closed' }} SwitchOperation
@@ -79,11 +80,13 @@ function applyStates(components, states, operatingState) {
  * Regions that are energized: the connected parts of the drawing, with the open devices removed, that
  * contain at least one source.
  *
- * @param {any[]} components
+ * @param {any[]} drawn
  * @param {string} operatingState
  * @returns {EnergizedRegion[]}
  */
-function energizedRegions(components, operatingState) {
+function energizedRegions(drawn, operatingState) {
+  // Off-page link pairs are joined so a bus on another sheet is in its source's region.
+  const components = joinSheetLinks(drawn).components;
   const byId = new Map(components.map(comp => [comp.id, comp]));
   /** @type {Map<string, Set<string>>} */
   const graph = new Map();

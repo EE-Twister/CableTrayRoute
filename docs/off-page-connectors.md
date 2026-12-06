@@ -96,6 +96,55 @@ the left edge (x=0).
 
 ---
 
+## Studies
+
+A matched Sheet Link Out and Sheet Link In are one point electrically, and the studies treat them
+that way. Before a study walks the diagram, each matched pair is taken out and the wire on the Out
+side is joined to the wire on the In side, so the study sees the network as if it had been drawn on
+one sheet without the connectors (`analysis/sheetLinkJoin.mjs`):
+
+- The joined wire runs in the drawn direction and keeps the port at each end, and the component that
+  drew a wire still owns it, so a transformer drawn into a Sheet Link Out still finds its secondary
+  bus on the next sheet.
+- Circuit data on either wire (a cable, an impedance, phases) is kept on the joined wire.
+- The drawing itself is not changed. The join is made on a copy each time a study runs.
+
+This applies to short circuit (ANSI and IEC), load flow and the studies built on its model
+(contingency, probabilistic and quasi-dynamic load flow, harmonic network, frequency scan,
+transformer tap optimisation), arc flash (including the search for the upstream protective device
+that sets the clearing time), TCC (upstream and downstream devices), reliability, the transfer
+study, and the Sequence tab, which now reads every sheet.
+
+A pair is joined only when that is unambiguous. Otherwise the study leaves the drawing as it is, so
+everything past the connector has no path to a source (as it had before this was added), and
+**Validate** says why:
+
+| Condition | Message |
+|---|---|
+| Two or more Out or In connectors share one `link_id` | `Off-page link "…" is used by 2 Out and 1 In connectors, so studies do not connect through it. Give each pair its own link id.` |
+| A connector has more than one wire | `Off-page link "…" has more than one wire on one connector, so studies do not connect through it.` |
+| The Out and In connectors are wired to each other | `Off-page link "…" has its Out and In connectors wired to each other, so studies do not connect through it.` |
+| The two wires carry different data, for example a cable on each | `Off-page link "…" has different cable on the wires either side; keep that data on one side only, so studies do not connect through it.` |
+
+A matched pair with nothing wired to one of its connectors is a dead end and is left alone. The
+sheet-level wire records the editor saves alongside the components (`sheet.connections`) are
+updated the same way: the records of the two wires are replaced by one record of the joined wire.
+
+Not covered:
+
+- The connectors themselves carry no study results, so in the fault-duty overlay the wire drawn
+  into a Sheet Link Out has no fault-current label, and load-flow loading is not drawn on the two
+  wires either side of a pair.
+- The Alerts tab looks only at the sheet on screen, so its closed-tie estimate does not see a bus on
+  the other side of an off-page link.
+
+Tests: `tests/sheetLinkStudies.test.mjs` (the join, and short circuit, load flow, sequence of
+operation, reliability and the transfer study on a split drawing compared with the same drawing on
+one sheet) and `tests/sheetLinkArcFlash.test.mjs` (arc-flash clearing time from a breaker on the
+other sheet).
+
+---
+
 ## Navigation Behavior
 
 **Double-clicking** any sheet link connector triggers navigation:
@@ -127,13 +176,20 @@ If navigation cannot resolve the target, a toast message appears and no navigati
 ## Validation
 
 The **Validate** button (or `Ctrl+Shift+V`) checks all sheet link components on the active
-sheet for three conditions:
+sheet for these conditions, and also lists the links the studies cannot connect through (see
+[Studies](#studies)):
 
 | Rule | Message |
 |---|---|
 | `link_id` is blank | `Sheet link has no link_id` |
 | `linked_sheet` is blank | `Sheet link has no target sheet set` |
 | No partner component with the same `link_id` found on any sheet | `No matching paired connector for link_id "…"` |
+
+Link ids are compared as trimmed text, so `FEEDER-MCC1` and ` FEEDER-MCC1 ` match, for navigation
+and for the studies alike. The editor saves a placed connector's subtype with its type in front
+(`sheet_link_link_source`, `sheet_link_link_target`); pairing, the badge arrow and the studies read
+either form. (Before 2026-12-06 pairing compared only `link_source` and `link_target`, so
+**Validate** reported every connector drawn in the editor as having no matching partner.)
 
 Sheet link components are **excluded** from the generic "Unconnected component" warning because
 they are designed to connect to only one wire (they terminate a feeder crossing a sheet boundary).
@@ -204,4 +260,5 @@ feeder tagged `FEEDER-MCC1`.
 
 **Result:** Double-clicking either connector instantly navigates to the paired sheet and
 highlights the matching connector, providing seamless traversal of the full electrical system
-across both drawing sheets.
+across both drawing sheets. A short-circuit or arc-flash study on the MCC bus is fed from the main
+switchboard through `CB-MCC1`, exactly as if both had been drawn on one sheet.

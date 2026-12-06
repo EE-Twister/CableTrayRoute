@@ -9,7 +9,9 @@ export const BUNDLE_BUDGETS = Object.freeze({
   'shortCircuit.js': 495_000,
   'iec60909.js': 490_000,
   'arcFlash.js': 490_000,
-  'tcc.js': 835_000,
+  // Raised from 835_000 for the off-page link join (analysis/sheetLinkJoin.mjs, about 5 kB minified),
+  // which the short-circuit study and the TCC device context both use.
+  'tcc.js': 840_000,
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
   // Raised from 1_230_000 for the alert calculation and fix, review package, DXF and PDF import modules.
