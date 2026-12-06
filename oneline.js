@@ -30,6 +30,7 @@ import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs'
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
 import { ATTRIBUTE_DISPLAY_OVERRIDES, ATTRIBUTE_IGNORE_KEYS, buildAttributeCatalog, buildAttributeLines, componentDisplayLabel, formatAttributeLabel, resolveAttributeOption } from './src/one-line/attributeCatalogModel.mjs';
 import { buildVirtualNodeEntries } from './src/one-line/virtualNodeModel.mjs';
+import { createOneLineTour } from './src/one-line/onboardingTourView.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
 import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
@@ -3390,119 +3391,12 @@ if (afLabelModeToggle) afLabelModeToggle.addEventListener('change', () => {
 async function runReliabilityFromButton() {
   return studyExecutionController.runReliabilityStudy();
 }
-// Guided tour steps
-const tourSteps = [
-  { element: '#component-buttons', text: 'Add components from the palette.' },
-  { element: '#connect-btn', text: 'Connect components using this button then selecting two components.' },
-  { element: '#diagram', text: 'Select a component to edit its properties.' },
-  { element: '#export-btn', text: 'Use Export to download your diagram.' }
-];
-let tourIndex = 0;
-let tourOverlay = null;
-let tourModal = null;
-let tourResizeHandler = null;
-let tourKeyHandler = null;
 
-function positionTourModal(target) {
-  if (!tourModal) return;
-  if (target) {
-    const rect = target.getBoundingClientRect();
-    const modalWidth = tourModal.offsetWidth;
-    const modalHeight = tourModal.offsetHeight;
-    let top = rect.bottom + 12;
-    if (top + modalHeight > window.innerHeight - 16) {
-      top = Math.max(16, rect.top - modalHeight - 12);
-    }
-    const maxLeft = Math.max(16, window.innerWidth - modalWidth - 16);
-    const left = Math.min(Math.max(16, rect.left), maxLeft);
-    tourModal.style.top = `${top}px`;
-    tourModal.style.left = `${left}px`;
-    tourModal.style.transform = 'none';
-    tourModal.classList.add('anchored');
-  } else {
-    tourModal.style.top = '50%';
-    tourModal.style.left = '50%';
-    tourModal.style.transform = 'translate(-50%, -50%)';
-    tourModal.classList.remove('anchored');
-  }
-}
-
-function showTourStep() {
-  if (!tourModal) return;
-  const step = tourSteps[tourIndex];
-  const textEl = tourModal.querySelector('#tour-text');
-  if (textEl) textEl.textContent = step.text;
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
-  const target = step.element ? document.querySelector(step.element) : null;
-  if (target) target.classList.add('tour-highlight');
-  const next = tourModal.querySelector('#tour-next');
-  if (next) next.textContent = tourIndex === tourSteps.length - 1 ? 'Finish' : 'Next';
-  positionTourModal(target);
-}
-
-function endTour() {
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
-  if (tourResizeHandler) {
-    window.removeEventListener('resize', tourResizeHandler);
-    tourResizeHandler = null;
-  }
-  if (tourKeyHandler) {
-    document.removeEventListener('keydown', tourKeyHandler, true);
-    tourKeyHandler = null;
-  }
-  tourOverlay?.remove();
-  tourModal?.remove();
-  tourOverlay = null;
-  tourModal = null;
-}
+let oneLineTour = null;
 
 function startTour() {
-  tourIndex = 0;
-  tourOverlay = document.createElement('div');
-  tourOverlay.className = 'tour-overlay';
-  tourModal = document.createElement('div');
-  tourModal.className = 'tour-modal';
-  tourModal.setAttribute('tabindex', '-1');
-  tourModal.innerHTML = `
-    <div class="tour-content">
-      <p id="tour-text"></p>
-      <div class="tour-actions">
-        <button type="button" id="tour-skip">Skip</button>
-        <button type="button" id="tour-next">Next</button>
-      </div>
-    </div>`;
-  document.body.appendChild(tourOverlay);
-  document.body.appendChild(tourModal);
-  const advance = () => {
-    tourIndex++;
-    if (tourIndex >= tourSteps.length) {
-      endTour();
-    } else {
-      showTourStep();
-    }
-  };
-  tourModal.querySelector('#tour-next').addEventListener('click', advance);
-  tourModal.querySelector('#tour-skip').addEventListener('click', () => endTour());
-  tourOverlay.addEventListener('click', advance);
-  tourKeyHandler = e => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      endTour();
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      if (!tourModal) return;
-      if (tourModal.contains(document.activeElement)) {
-        e.preventDefault();
-        advance();
-      }
-    }
-  };
-  document.addEventListener('keydown', tourKeyHandler, true);
-  tourResizeHandler = () => showTourStep();
-  window.addEventListener('resize', tourResizeHandler);
-  showTourStep();
-  try {
-    tourModal.focus();
-  } catch { /* element may have been detached between render and focus; tour still works without focus ring */ }
+  if (!oneLineTour) oneLineTour = createOneLineTour({ doc: document, win: window });
+  oneLineTour.start();
 }
 
 // Prefix settings and counters for component labels
