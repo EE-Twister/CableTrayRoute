@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 8,134 lines in twenty-seven slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, Auto-Build and those below), each with a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 7,768 lines in twenty-eight slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, Auto-Build and those below), each with a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -126,6 +126,7 @@ Done in the Phase 0 pull request:
   - The guided tour (its steps, the card placed beside each highlighted control, and the Next, Skip and keyboard handling) is now `src/one-line/onboardingTourView.mjs` over `src/one-line/onboardingTourModel.mjs` (DOM-free and type-checked).
   - More of `render`: the protection-zone and hazardous-area regions, the de-energized shading, the power-flow arrows, the minimap, the title block, the drag alignment guides and the grid snap indicator are now `src/one-line/canvasOverlayView.mjs` over `src/one-line/canvasOverlayModel.mjs` and `src/one-line/alignmentGuideModel.mjs` (both DOM-free and type-checked). `render` still decides which overlays are on.
   - Found on the way: the drag alignment guides and their ΔX/ΔY readout piled up on the canvas, one more set for every mouse move of a drag, and stayed there afterwards. They are drawn outside the render layer, which `render` has swapped whole since the atomic render layer arrived (2026-08-04), so nothing removed them. Each render now replaces the previous guides.
+  - Connecting components (a direct port-to-port link; routing through a bus both ends already share; a new bus between two impedance devices, at the voltage of either end; snapping a dropped component onto a nearby bus or port; and the provisional cable a new connection gets) is now `src/one-line/connectionBuilderModel.mjs` (DOM-free and type-checked); `oneline.js` passes in the diagram state and the editor actions. `oneline.js` is now under 8,000 lines.
 - **Next slice:** one of the larger functions still in `oneline.js`: the rest of `render` (about 230 lines, mostly wiring into the connection and node renderers) or `init`. `selectComponent` is wiring into the property editor and is not worth splitting.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
