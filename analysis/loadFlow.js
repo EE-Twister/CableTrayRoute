@@ -1383,7 +1383,8 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
   const busIds = busComps.map(b => b.id);
   // The first bus stands in for the source only when no bus is the slack. Treating it as a second
   // slack held its part of the network at 1.0 pu whenever a load bus was drawn before the source bus.
-  const hasSlack = busComps.some(c => String(c.busType || '').toLowerCase() === 'slack');
+  // Compared exactly, as the solver below compares bus types.
+  const hasSlack = busComps.some(c => c.busType === 'slack');
   const phases = balanced ? ['balanced'] : ['A', 'B', 'C'];
   const phaseResults = {};
   phases.forEach(phase => {
