@@ -88,7 +88,7 @@ export function renderComponentNodes(context) {
     g.addEventListener('dblclick', e => {
       e.stopPropagation();
       cancelPendingClickSelection();
-      if (c.type === 'sheet_link') { navigateToLinkedSheet(c); return; }
+      if (c.type === 'sheet_link' || c.type === 'subsystem') { navigateToLinkedSheet(c); return; }
       selectComponent(c);
     });
     const tooltipParts = [];
@@ -98,7 +98,7 @@ export function renderComponentNodes(context) {
     if (dataStateInfo) tooltipParts.push(`${dataStateOverlayLabels[dataStateOverlayMode]}: ${dataStateInfo.label}`);
     if (operatingStatus === 'open') tooltipParts.push(`Operating state: Open in ${operatingStateLabels[activeOperatingState]}`);
     // Gap #48 – Off-page connector tooltip
-    if (c.type === 'sheet_link') {
+    if (c.type === 'sheet_link' || c.type === 'subsystem') {
       const badge = getSheetLinkBadgeText(c, sheets);
       if (badge) tooltipParts.push(`Navigate: ${badge} (double-click)`);
       const lid = normalizeSheetLinkValue(c.props?.link_id);
@@ -313,7 +313,7 @@ export function renderComponentNodes(context) {
       img.setAttribute('width', w);
       img.setAttribute('height', h);
       img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', iconHref);
-      if (isBusComponent(c)) img.setAttribute('preserveAspectRatio', 'none');
+      if (isBusComponent(c) || c.type === 'subsystem') img.setAttribute('preserveAspectRatio', 'none');
       if (iconHref !== placeholderIcon) {
         img.addEventListener('error', () => {
           console.warn(`Missing icon for subtype ${c.subtype}`);
@@ -323,7 +323,7 @@ export function renderComponentNodes(context) {
       img.addEventListener('dblclick', e => {
         e.stopPropagation();
         cancelPendingClickSelection();
-        if (c.type === 'sheet_link') { navigateToLinkedSheet(c); return; }
+        if (c.type === 'sheet_link' || c.type === 'subsystem') { navigateToLinkedSheet(c); return; }
         selectComponent(c);
       });
       g.appendChild(img);
@@ -347,12 +347,12 @@ export function renderComponentNodes(context) {
         }
       }
       // Gap #48 – Off-page connector sheet badge
-      if (c.type === 'sheet_link') {
+      if (c.type === 'sheet_link' || c.type === 'subsystem') {
         const badgeText = getSheetLinkBadgeText(c, sheets);
         if (badgeText) {
           const badge = document.createElementNS(svgNS, 'text');
           badge.setAttribute('x', cx);
-          badge.setAttribute('y', c.y + h + 12);
+          badge.setAttribute('y', c.type === 'subsystem' && /block$/.test(c.subtype || '') ? c.y + h / 2 + 3 : c.y + h + 12);
           badge.setAttribute('text-anchor', 'middle');
           badge.setAttribute('font-size', '9');
           badge.setAttribute('font-family', 'Helvetica, Arial, sans-serif');

@@ -52,7 +52,7 @@ export function computeOneLineReadiness(components, { isSourceComponent, schedul
   const drawable = components.filter(comp => comp.type !== 'dimension' && comp.type !== 'annotation');
   const connectionCount = countConnections(components);
   const unconnected = drawable.filter(comp => {
-    if (comp.type === 'sheet_link') return false;
+    if (comp.type === 'sheet_link' || comp.type === 'subsystem') return false;
     return !(comp.connections || []).length && countIncomingConnections(comp, components) === 0;
   });
   const missingLinks = drawable.filter(comp => {
@@ -61,11 +61,11 @@ export function computeOneLineReadiness(components, { isSourceComponent, schedul
   });
   /** @type {{ source: RailComponent, conn: any }[]} */
   const provisionalConnections = [];
-  components.forEach(source => {
-    (source.connections || []).forEach(conn => {
-      if (conn.cable?.provisional || !conn.cable?.tag) provisionalConnections.push({ source, conn });
-    });
-  });
+  // The inside part of a wire split at a subsystem pin never carries the cable; its outside part does.
+  const pins = new Set(components.filter(comp => comp.type === 'subsystem' && /pin$/.test(comp.subtype || '')).map(comp => comp.id));
+  components.forEach(source => (source.connections || []).forEach(conn => {
+    if ((conn.cable?.provisional || !conn.cable?.tag) && !pins.has(source.id) && !pins.has(conn.target)) provisionalConnections.push({ source, conn });
+  }));
   /** @type {ReadinessCheck[]} */
   const checks = [
     { label: 'Source present', ok: components.some(isSourceComponent) },
