@@ -386,7 +386,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - ... 1 more
 - `oneLineDiagram`
   - analysis/arcFlash.mjs:471 getOneLine()
-  - analysis/harmonicNetwork.mjs:264 getOneLine()
+  - analysis/harmonicNetwork.mjs:266 getOneLine()
   - analysis/harmonics.js:226 getOneLine()
   - analysis/harmonics.js:300 getOneLine()
   - analysis/harmonics.js:532 getOneLine()

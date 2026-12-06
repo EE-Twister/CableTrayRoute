@@ -25,8 +25,15 @@
  * @typedef {{ owner: Entry, conn: StudyConnection | string, far: string, linkOwns: boolean }} Wire
  */
 
-/** Connection fields that only place the line on the drawing, or name its ends; they carry no circuit data. */
-const DRAWING_KEYS = new Set(['target', 'sourcePort', 'targetPort', 'mid', 'dir', 'length', 'points', 'vertices', 'waypoints', 'bends']);
+/**
+ * Connection fields that carry no circuit data: the ones that only place the line on the drawing or
+ * name its ends, and the study results the one-line writes back onto each wire
+ * (src/one-line/studyResultProjection.mjs). They are not compared and not kept on the joined wire.
+ */
+const DRAWING_KEYS = new Set([
+  'target', 'sourcePort', 'targetPort', 'mid', 'dir', 'length', 'points', 'vertices', 'waypoints', 'bends',
+  'faultKA', 'loading_kW', 'loading_amps', 'voltage_drop_pct', 'voltage_from_kv', 'voltage_to_kv', 'voltage_from_v', 'voltage_to_v'
+]);
 /** Endpoint fields a sheet-level connection record may use (see loadFlowModel and tcc). */
 const ENDPOINT_KEYS = ['from', 'to', 'source', 'target', 'a', 'b', 'start', 'end'];
 const ENDPOINT_ID_KEYS = ['component', 'componentId', 'id'];

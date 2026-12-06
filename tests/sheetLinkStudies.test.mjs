@@ -9,8 +9,10 @@ import { runLoadFlow } from '../analysis/loadFlow.js';
 import { buildSequenceOfOperation } from '../analysis/sequenceOfOperation.mjs';
 import { runReliability } from '../analysis/reliability.js';
 import { runTransferStudy } from '../analysis/transferStudy.mjs';
+import { runNetworkHarmonics } from '../analysis/harmonicNetwork.mjs';
 import { findPairedConnector, getSheetLinkBadgeText, validateSheetLinks } from '../src/one-line/sheetLinks.mjs';
 import { buildPersistedSheets } from '../src/one-line/sheetPersistenceController.mjs';
+import { applyLoadFlowResultsToDiagram, applyShortCircuitResultsToDiagram } from '../src/one-line/studyResultProjection.mjs';
 
 const out = (id, linkId, connections = []) => ({ id, type: 'sheet_link', subtype: 'link_source', props: { link_id: linkId, linked_sheet: 'Sheet 2' }, connections });
 const into = (id, linkId, connections = []) => ({ id, type: 'sheet_link', subtype: 'link_target', props: { link_id: linkId, linked_sheet: 'Sheet 1' }, connections });
@@ -227,6 +229,41 @@ describe('studies across an off-page link match the same drawing on one sheet', 
       assert.deepEqual(runShortCircuit({ oneLine: editorSaved(split), cables: [] }), runShortCircuit({ oneLine: editorSaved(direct), cables: [] }));
     });
   }
+
+  it('a second run, after the results are written onto the drawing, still joins the pair', () => {
+    // Both wires drawn out from the connectors, so after a run each carries the fault current of a different component.
+    const direct = transformerEdge.direct;
+    const split = twoSheets(
+      [utility('U', 4160, 'B0'), bus('B0', 4160, [wire('XF')]), transformer('XF', []), out('LO', 'L1', [wire('XF', 0, 1)])],
+      [into('LI', 'L1', [wire('B2')]), bus('B2', 480, [wire('LD')]), load('LD')]
+    );
+    const runTwice = oneLine => {
+      const drawn = editorSaved(oneLine);
+      const first = runShortCircuit({ oneLine: drawn, cables: [] });
+      applyShortCircuitResultsToDiagram(drawn, first);
+      const model = buildLoadFlowModel(drawn);
+      applyLoadFlowResultsToDiagram(drawn, runLoadFlow(model, { baseMVA: 1, balanced: true }));
+      return { drawn, first, second: runShortCircuit({ oneLine: drawn, cables: [] }), branches: buildLoadFlowModel(drawn).branches };
+    };
+    const expected = runTwice(direct);
+    const actual = runTwice(split);
+    const faultOn = id => flat(actual.drawn).find(comp => comp.id === id).connections[0].faultKA;
+    assert.ok(faultOn('LO') > 0 && faultOn('LI') > 0 && faultOn('LO') !== faultOn('LI'), 'the two wires carry different saved fault currents');
+    assert.deepEqual(actual.first, expected.first);
+    assert.deepEqual(actual.second, expected.second);
+    assert.deepEqual(actual.branches, expected.branches);
+    assert.deepEqual(joinSheetLinks(flat(actual.drawn)).issues, []);
+  });
+
+  it('the harmonic network places a source on the other sheet at its bus', () => {
+    const hbus = (id, busType, connections = []) => ({ id, type: 'bus', subtype: 'Bus', busType, baseKV: 0.48, connections });
+    const utilityBus = () => ({ ...hbus('UTILITY', 'slack', [{ target: 'BUS-1', impedance: { r: 0.01, x: 0.02 } }]), z1: { r: 0.01, x: 0.02 } });
+    const vfd = { id: 'VFD', type: 'load', subtype: 'VFD', harmonicSource: true, amps: 100, baseKV: 0.48, harmonics: { 5: 20 }, connections: [] };
+    const expected = runNetworkHarmonics({ oneLine: oneSheet([utilityBus(), hbus('BUS-1', 'PQ', [wire('VFD')]), vfd]) });
+    assert.equal(expected.sources.VFD.busId, 'BUS-1');
+    const actual = runNetworkHarmonics({ oneLine: twoSheets([utilityBus(), hbus('BUS-1', 'PQ', [wire('LO')]), out('LO', 'L1')], [into('LI', 'L1', [wire('VFD')]), vfd]) });
+    assert.deepEqual(actual, expected);
+  });
 
   it('sequence of operation finds the breaker on the other sheet', () => {
     const device = { id: 'dev', name: 'Test breaker', curve: [{ current: 100, time: 100 }, { current: 10000, time: 0.05 }] };

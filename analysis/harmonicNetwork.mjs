@@ -1,5 +1,6 @@
 import { getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, isBusComponent } from './loadFlowModel.js';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 const MIN_MAGNITUDE = 1e-12;
 
@@ -110,8 +111,9 @@ function readFundamentalCurrent(component, voltageV) {
 
 function normalizeOneLineComponents(oneLine) {
   const sheets = Array.isArray(oneLine?.sheets) ? oneLine.sheets : [];
-  return sheets.flatMap(sheet => Array.isArray(sheet?.components) ? sheet.components : [])
-    .filter(component => component && component.type !== 'annotation' && component.type !== 'dimension');
+  // Off-page link pairs are joined so a source finds its bus across sheets, as in the load-flow model.
+  return joinSheetLinks(sheets.flatMap(sheet => Array.isArray(sheet?.components) ? sheet.components : []))
+    .components.filter(component => component && component.type !== 'annotation' && component.type !== 'dimension');
 }
 
 function buildNearestBusMap(components, busIds) {

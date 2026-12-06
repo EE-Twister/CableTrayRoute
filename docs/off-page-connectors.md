@@ -138,10 +138,16 @@ Not covered:
 - The Alerts tab looks only at the sheet on screen, so its closed-tie estimate does not see a bus on
   the other side of an off-page link.
 
-Tests: `tests/sheetLinkStudies.test.mjs` (the join, and short circuit, load flow, sequence of
-operation, reliability and the transfer study on a split drawing compared with the same drawing on
-one sheet) and `tests/sheetLinkArcFlash.test.mjs` (arc-flash clearing time from a breaker on the
-other sheet).
+The study results the one-line writes back onto each wire after a run (`faultKA`, load-flow loading
+and voltage drop) are not circuit data, so they never stop a pair from being joined on the next run.
+
+Tests: `tests/sheetLinkStudies.test.mjs` (the join; short circuit, load flow, harmonic network,
+sequence of operation, reliability and the transfer study on a split drawing compared with the same
+drawing on one sheet, also as the editor saves it and on a second run after the results are written
+back), `tests/sheetLinkArcFlash.test.mjs` (arc-flash clearing time from a breaker on the other
+sheet), and two cases in `playwright-tests/oneline.spec.js` (the Sequence tab, and Short Circuit run
+twice from the page, on a two-sheet drawing). The TCC page's cross-sheet device context has no test
+of its own; it uses the same `joinOneLineSheetLinks` as the tests above.
 
 ---
 
