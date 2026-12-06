@@ -35,6 +35,17 @@ import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/l
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
 import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
 import { appendJunctionDots, appendSelectionMarquee, renderBackgroundUnderlay } from './src/one-line/canvasRenderView.mjs';
+import { alignmentGuidesFor } from './src/one-line/alignmentGuideModel.mjs';
+import {
+  appendDragSnapGuides,
+  createSnapIndicator,
+  renderDeEnergizedOverlays,
+  renderFlowArrows,
+  renderHazAreaOverlays,
+  renderMinimap as drawMinimap,
+  renderProtectionZoneOverlays,
+  renderTitleBlock as drawTitleBlock
+} from './src/one-line/canvasOverlayView.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -95,7 +106,6 @@ import { compatibleProtectiveDevices, componentProtectionKind } from './src/one-
 import { normalizeComponentElectricalProperties } from './src/one-line/componentElectricalSchema.mjs';
 import { createConnectionProtectionController } from './src/one-line/connectionProtection.mjs';
 import {
-  computeProtectionZoneBounds,
   createProtectionZone as createProtectionZoneModel,
   deleteProtectionZone as deleteProtectionZoneModel,
   getProtectionZones as getProtectionZonesModel,
@@ -1753,7 +1763,6 @@ let gridSize = Number(getOneLineViewSetting('gridSize', 20));
 let gridEnabled = getOneLineViewSetting('gridEnabled', true);
 let alignmentGuidesEnabled = getOneLineViewSetting('alignmentGuidesEnabled', true);
 let dragSnapGuides = null;
-let snapIndicatorTimeout = null;
 let checkpointCounter = 0;
 let historyEvents = [];
 let checkpoints = [];
@@ -4232,114 +4241,19 @@ function attachLabelInteractions(el, comp) {
   });
 }
 
-const ALIGNMENT_SNAP_THRESHOLD = 10;
-
-function alignmentAnchors(bounds, axis) {
-  if (axis === 'x') {
-    return [
-      { value: bounds.left, label: 'left' },
-      { value: (bounds.left + bounds.right) / 2, label: 'center' },
-      { value: bounds.right, label: 'right' }
-    ];
-  }
-  return [
-    { value: bounds.top, label: 'top' },
-    { value: (bounds.top + bounds.bottom) / 2, label: 'middle' },
-    { value: bounds.bottom, label: 'bottom' }
-  ];
-}
-
 function isComponentOnHiddenLayer(comp) {
   if (!comp?.layer) return false;
   return layers.some(layer => layer.id === comp.layer && layer.visible === false);
 }
 
-function findAlignmentSnap(movingBounds, candidateBounds, axis) {
-  let best = null;
-  alignmentAnchors(movingBounds, axis).forEach(movingAnchor => {
-    alignmentAnchors(candidateBounds, axis).forEach(candidateAnchor => {
-      const delta = candidateAnchor.value - movingAnchor.value;
-      if (Math.abs(delta) > ALIGNMENT_SNAP_THRESHOLD) return;
-      if (!best || Math.abs(delta) < Math.abs(best.delta)) {
-        best = {
-          delta,
-          value: candidateAnchor.value,
-          movingAnchor: movingAnchor.label,
-          candidateAnchor: candidateAnchor.label
-        };
-      }
-    });
-  });
-  return best;
-}
-
 function buildDragSnapGuides(projectedComponent, movingIds, startPosition) {
   if (!alignmentGuidesEnabled || !projectedComponent) return null;
-  const movingBounds = componentBounds(projectedComponent);
   const candidates = components.filter(comp => !movingIds.has(comp.id) && !isComponentOnHiddenLayer(comp));
-  let vertical = null;
-  let horizontal = null;
-  candidates.forEach(candidate => {
-    const candidateBounds = componentBounds(candidate);
-    const xMatch = findAlignmentSnap(movingBounds, candidateBounds, 'x');
-    const yMatch = findAlignmentSnap(movingBounds, candidateBounds, 'y');
-    if (xMatch && (!vertical || Math.abs(xMatch.delta) < Math.abs(vertical.delta))) {
-      vertical = {
-        ...xMatch,
-        min: Math.min(movingBounds.top, candidateBounds.top) - 18,
-        max: Math.max(movingBounds.bottom, candidateBounds.bottom) + 18
-      };
-    }
-    if (yMatch && (!horizontal || Math.abs(yMatch.delta) < Math.abs(horizontal.delta))) {
-      horizontal = {
-        ...yMatch,
-        min: Math.min(movingBounds.left, candidateBounds.left) - 18,
-        max: Math.max(movingBounds.right, candidateBounds.right) + 18
-      };
-    }
-  });
-  const dx = projectedComponent.x - startPosition.x + (vertical?.delta || 0);
-  const dy = projectedComponent.y - startPosition.y + (horizontal?.delta || 0);
-  return {
-    vertical,
-    horizontal,
-    readout: { x: projectedComponent.x + (vertical?.delta || 0), y: projectedComponent.y + (horizontal?.delta || 0), dx, dy }
-  };
+  return alignmentGuidesFor(projectedComponent, candidates, startPosition, componentBounds);
 }
 
 function renderDragSnapGuides(svg) {
-  if (!dragSnapGuides || isEngineeringPrintMode()) return;
-  const guides = document.createElementNS(svgNS, 'g');
-  guides.classList.add('alignment-snap-guides');
-  guides.style.pointerEvents = 'none';
-  if (dragSnapGuides.vertical) {
-    const line = document.createElementNS(svgNS, 'line');
-    line.classList.add('alignment-snap-guide', 'alignment-snap-guide-vertical');
-    line.setAttribute('x1', dragSnapGuides.vertical.value);
-    line.setAttribute('x2', dragSnapGuides.vertical.value);
-    line.setAttribute('y1', dragSnapGuides.vertical.min);
-    line.setAttribute('y2', dragSnapGuides.vertical.max);
-    guides.appendChild(line);
-  }
-  if (dragSnapGuides.horizontal) {
-    const line = document.createElementNS(svgNS, 'line');
-    line.classList.add('alignment-snap-guide', 'alignment-snap-guide-horizontal');
-    line.setAttribute('x1', dragSnapGuides.horizontal.min);
-    line.setAttribute('x2', dragSnapGuides.horizontal.max);
-    line.setAttribute('y1', dragSnapGuides.horizontal.value);
-    line.setAttribute('y2', dragSnapGuides.horizontal.value);
-    guides.appendChild(line);
-  }
-  const readout = dragSnapGuides.readout;
-  if (readout) {
-    const label = document.createElementNS(svgNS, 'text');
-    label.classList.add('alignment-snap-readout');
-    label.setAttribute('x', readout.x + 12);
-    label.setAttribute('y', readout.y - 12);
-    label.textContent = `ΔX ${Math.round(readout.dx)}  ΔY ${Math.round(readout.dy)}`;
-    guides.appendChild(label);
-  }
-  svg.appendChild(guides);
+  appendDragSnapGuides({ doc: document, svgNS, svg, guides: isEngineeringPrintMode() ? null : dragSnapGuides });
 }
 
 function isInlineLabelEditLocked(comp) {
@@ -6564,182 +6478,41 @@ export function toggleGrid() {
   if (gridEnabled && snapComponentsToGrid(components, gridSize)) render();
 }
 
-// ----------------------------------------------------------------
-// Gap #36 – Energized / de-energized state rendering
-// ----------------------------------------------------------------
 function renderEnergizedState(svg) {
-  // Remove previous de-energized overlays
-  svg.querySelectorAll('.de-energized-overlay').forEach(el => el.remove());
-  if (!showEnergizedState) return;
-  const energized = operatingOverlayEnergizedSet.size
-    ? operatingOverlayEnergizedSet
-    : computeEnergizedSet(components, connections);
-  components.forEach(c => {
-    const g = svg.querySelector(`g.component[data-id="${escapeHtml(c.id)}"]`);
-    if (!g) return;
-    if (!energized.has(c.id)) {
-      g.classList.add('de-energized');
-      if (isEngineeringPrintMode()) return;
-      const w = c.width || compWidth;
-      const h = c.height || compHeight;
-      const overlay = document.createElementNS(svgNS, 'rect');
-      overlay.setAttribute('x', c.x);
-      overlay.setAttribute('y', c.y);
-      overlay.setAttribute('width', w);
-      overlay.setAttribute('height', h);
-      overlay.classList.add('de-energized-overlay');
-      g.appendChild(overlay);
-    } else {
-      g.classList.remove('de-energized');
-    }
+  renderDeEnergizedOverlays({
+    doc: document,
+    svgNS,
+    svg,
+    components,
+    energized: showEnergizedState
+      ? (operatingOverlayEnergizedSet.size ? operatingOverlayEnergizedSet : computeEnergizedSet(components, connections))
+      : null,
+    shade: !isEngineeringPrintMode(),
+    escapeHtml,
+    defaultSize: { width: compWidth, height: compHeight }
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #50 – Protection zone translucent region overlays
-// ----------------------------------------------------------------
 function renderProtectionZones(svg) {
-  svg.querySelectorAll('.protection-zone-overlay, .protection-zone-label').forEach(el => el.remove());
-  const zones = (sheets[activeSheet] || {}).protectionZones || [];
-  zones.forEach(zone => {
-    if (!zone.visible || !zone.componentIds?.length) return;
-    const bounds = computeProtectionZoneBounds(zone, components, { boundsFor: componentBounds });
-    if (!bounds) return;
-    const { x: rx, y: ry, width: rw, height: rh } = bounds;
-
-    // Translucent zone rectangle — inserted before first connection so it renders beneath cables
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', rx);
-    rect.setAttribute('y', ry);
-    rect.setAttribute('width', rw);
-    rect.setAttribute('height', rh);
-    rect.setAttribute('fill', zone.color);
-    rect.setAttribute('stroke', zone.color);
-    rect.setAttribute('stroke-width', '1.5');
-    rect.classList.add('protection-zone-overlay');
-    const firstConn = svg.querySelector('polyline');
-    if (firstConn) firstConn.parentNode.insertBefore(rect, firstConn);
-    else svg.appendChild(rect);
-
-    // Zone name label above the rectangle
-    const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('x', rx + rw / 2);
-    label.setAttribute('y', ry - 4);
-    label.setAttribute('fill', zone.color);
-    label.classList.add('protection-zone-label');
-    label.textContent = zone.name;
-    svg.appendChild(label);
-
-    // In assignment mode: draw a small colored dot badge on each assigned component
-    if (activeZoneId === zone.id) {
-      zone.componentIds.forEach(id => {
-        const comp = components.find(c => c.id === id);
-        if (!comp) return;
-        const b = componentBounds(comp);
-        const dot = document.createElementNS(svgNS, 'circle');
-        dot.setAttribute('cx', b.right - 4);
-        dot.setAttribute('cy', b.top + 4);
-        dot.setAttribute('r', '5');
-        dot.setAttribute('fill', zone.color);
-        dot.setAttribute('stroke', '#fff');
-        dot.setAttribute('stroke-width', '1');
-        dot.classList.add('protection-zone-overlay', 'zone-assign-dot');
-        svg.appendChild(dot);
-      });
-    }
+  renderProtectionZoneOverlays({
+    doc: document,
+    svgNS,
+    svg,
+    zones: (sheets[activeSheet] || {}).protectionZones || [],
+    components,
+    boundsFor: componentBounds,
+    activeZoneId
   });
 }
 
-// Gap #94 – Hazardous area classification overlay
-// Color-codes components by their assigned hazAreaClassification zone.
-// Components carry an optional `hazAreaId` metadata field; areas and their
-// Ex-compatibility results are read from the project-level hazAreaClassification study.
 function renderHazAreaOverlay(svg) {
-  svg.querySelectorAll('.haz-area-overlay, .haz-area-label, .haz-area-badge').forEach(el => el.remove());
-
-  const hazStudy = cachedStudyResults?.hazAreaClassification || null;
-  if (!hazStudy || !hazStudy.areas) return;
-
-  // Zone color map — matches IEC severity (Zone 0 = red, Zone 1 = orange, Zone 2 = yellow)
-  const ZONE_COLORS = {
-    '0': 'rgba(220,50,50,0.18)', '1': 'rgba(230,140,40,0.18)', '2': 'rgba(220,200,50,0.18)',
-    '20': 'rgba(220,50,50,0.18)', '21': 'rgba(230,140,40,0.18)', '22': 'rgba(220,200,50,0.18)',
-    // NEC equivalents
-    'I-1': 'rgba(220,50,50,0.18)', 'I-2': 'rgba(220,200,50,0.18)',
-    'II-1': 'rgba(220,50,50,0.18)', 'II-2': 'rgba(220,200,50,0.18)',
-  };
-  const ZONE_STROKE = {
-    '0': '#dc3232', '1': '#e68c28', '2': '#dcc832',
-    '20': '#dc3232', '21': '#e68c28', '22': '#dcc832',
-    'I-1': '#dc3232', 'I-2': '#dcc832',
-    'II-1': '#dc3232', 'II-2': '#dcc832',
-  };
-
-  const areaFailIds = new Set((hazStudy.equipment || [])
-    .filter(r => r.pass === false)
-    .map(r => r.areaId));
-
-  hazStudy.areas.forEach(area => {
-    const areaKey = area.iecZone || area.dustZone ||
-                    (area.necClass && area.necDivision ? `${area.necClass}-${area.necDivision}` : null);
-    const fill   = (areaFailIds.has(area.id) ? 'rgba(220,50,50,0.28)' : ZONE_COLORS[areaKey]) || 'rgba(100,100,220,0.13)';
-    const stroke = (areaFailIds.has(area.id) ? '#dc3232' : ZONE_STROKE[areaKey]) || '#6464dc';
-
-    // Find all components in this area
-    const areaComponents = components.filter(c => c.hazAreaId === area.id);
-    if (areaComponents.length === 0) return;
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    areaComponents.forEach(comp => {
-      const b = componentBounds(comp);
-      minX = Math.min(minX, b.left);
-      minY = Math.min(minY, b.top);
-      maxX = Math.max(maxX, b.right);
-      maxY = Math.max(maxY, b.bottom);
-    });
-    if (!Number.isFinite(minX)) return;
-
-    const pad = 14;
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', minX - pad);
-    rect.setAttribute('y', minY - pad);
-    rect.setAttribute('width', maxX - minX + pad * 2);
-    rect.setAttribute('height', maxY - minY + pad * 2);
-    rect.setAttribute('fill', fill);
-    rect.setAttribute('stroke', stroke);
-    rect.setAttribute('stroke-width', '1.5');
-    rect.setAttribute('stroke-dasharray', '5,3');
-    rect.classList.add('haz-area-overlay');
-    const firstConn = svg.querySelector('polyline');
-    if (firstConn) firstConn.parentNode.insertBefore(rect, firstConn);
-    else svg.appendChild(rect);
-
-    // Designation label
-    const labelText = `${area.label || area.id} (${area.designation || ''})`;
-    const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('x', minX - pad + 4);
-    label.setAttribute('y', minY - pad - 4);
-    label.setAttribute('fill', stroke);
-    label.setAttribute('font-size', '10');
-    label.classList.add('haz-area-label');
-    label.textContent = labelText;
-    svg.appendChild(label);
-
-    // Fail badge on failing components
-    if (areaFailIds.has(area.id)) {
-      areaComponents.forEach(comp => {
-        const b = componentBounds(comp);
-        const badge = document.createElementNS(svgNS, 'circle');
-        badge.setAttribute('cx', b.right - 4);
-        badge.setAttribute('cy', b.top + 4);
-        badge.setAttribute('r', '5');
-        badge.setAttribute('fill', '#dc3232');
-        badge.setAttribute('stroke', '#fff');
-        badge.setAttribute('stroke-width', '1');
-        badge.classList.add('haz-area-badge');
-        svg.appendChild(badge);
-      });
-    }
+  renderHazAreaOverlays({
+    doc: document,
+    svgNS,
+    svg,
+    hazStudy: cachedStudyResults?.hazAreaClassification || null,
+    components,
+    boundsFor: componentBounds
   });
 }
 
@@ -6836,114 +6609,28 @@ function renderProtectionZonesPanel() {
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #45 – Animated power-flow indicators on connections
-// ----------------------------------------------------------------
 function renderFlowAnimations(svg) {
-  svg.querySelectorAll('.flow-arrow').forEach(el => el.remove());
-  if (dataStateOverlayMode !== 'loadFlow' || getStudyProvenance('loadFlow').status !== 'current') return;
-  components.forEach(comp => {
-    (comp.connections || []).forEach(conn => {
-      const kw = conn.loading_kW;
-      if (kw === undefined || kw === null) return;
-      const target = components.find(c => c.id === conn.target);
-      if (!target) return;
-      const fromPos = portPosition(comp, conn.sourcePort ?? 0);
-      const toPos = portPosition(target, conn.targetPort ?? 0);
-      if (!fromPos || !toPos) return;
-      const dx = toPos.x - fromPos.x;
-      const dy = toPos.y - fromPos.y;
-      const len = Math.hypot(dx, dy);
-      if (len < 10) return;
-      // Determine direction; negative kW means reverse flow
-      const forward = Number(kw) >= 0;
-      const sx = forward ? fromPos.x : toPos.x;
-      const sy = forward ? fromPos.y : toPos.y;
-      const ex = forward ? toPos.x : fromPos.x;
-      const ey = forward ? toPos.y : fromPos.y;
-      const pathD = `M${sx},${sy} L${ex},${ey}`;
-      // Arrow head
-      const arrow = document.createElementNS(svgNS, 'path');
-      arrow.setAttribute('d', 'M-4,-3 L4,0 L-4,3 Z');
-      arrow.classList.add('flow-arrow');
-      const animPath = document.createElementNS(svgNS, 'path');
-      animPath.setAttribute('d', pathD);
-      animPath.setAttribute('fill', 'none');
-      animPath.setAttribute('stroke', 'none');
-      const motion = document.createElementNS(svgNS, 'animateMotion');
-      const absMag = Math.min(Math.max(Math.abs(Number(kw)) || 50, 1), 5000);
-      const dur = Number(Math.max(0.5, Math.min(3, 200 / absMag)).toFixed(2));
-      motion.setAttribute('dur', `${dur}s`);
-      motion.setAttribute('repeatCount', 'indefinite');
-      motion.setAttribute('rotate', 'auto');
-      const mpathEl = document.createElementNS(svgNS, 'mpath');
-      // Inline path instead of href for compatibility
-      motion.setAttribute('path', pathD);
-      arrow.appendChild(motion);
-      svg.appendChild(arrow);
-    });
+  renderFlowArrows({
+    doc: document,
+    svgNS,
+    svg,
+    active: dataStateOverlayMode === 'loadFlow' && getStudyProvenance('loadFlow').status === 'current',
+    components,
+    portPosition
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #39 – Minimap / overview navigator
-// ----------------------------------------------------------------
 function renderMinimap() {
-  const container = document.getElementById('minimap-container');
-  const minimapSvg = document.getElementById('minimap-svg');
-  if (!container || !minimapSvg) return;
-  if (!minimapVisible) { container.classList.add('hidden'); return; }
-  container.classList.remove('hidden');
-  minimapSvg.innerHTML = '';
-  if (!components.length) return;
-  // Compute diagram bounds
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  components.forEach(c => {
-    const b = componentBounds(c);
-    minX = Math.min(minX, b.left); minY = Math.min(minY, b.top);
-    maxX = Math.max(maxX, b.right); maxY = Math.max(maxY, b.bottom);
+  drawMinimap({
+    doc: document,
+    svgNS,
+    visible: minimapVisible,
+    components,
+    boundsFor: componentBounds,
+    defaultSize: { width: compWidth, height: compHeight },
+    zoom: diagramZoom || DEFAULT_DIAGRAM_ZOOM,
+    viewport: diagramViewport
   });
-  if (!Number.isFinite(minX)) return;
-  const pad = 20;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-  const dw = maxX - minX || 1;
-  const dh = maxY - minY || 1;
-  const mw = 180, mh = 120;
-  const scale = Math.min(mw / dw, mh / dh);
-  const ox = (mw - dw * scale) / 2;
-  const oy = (mh - dh * scale) / 2;
-  const toMx = x => (x - minX) * scale + ox;
-  const toMy = y => (y - minY) * scale + oy;
-  // Draw simplified component rects
-  components.forEach(c => {
-    if (c.type === 'group') return;
-    const w = c.width || compWidth;
-    const h = c.height || compHeight;
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', toMx(c.x));
-    rect.setAttribute('y', toMy(c.y));
-    rect.setAttribute('width', Math.max(2, w * scale));
-    rect.setAttribute('height', Math.max(2, h * scale));
-    rect.setAttribute('fill', '#888');
-    rect.setAttribute('rx', '1');
-    minimapSvg.appendChild(rect);
-  });
-  // Draw viewport rectangle
-  const editor = document.querySelector('.oneline-canvas-scroll');
-  if (editor) {
-    const zoom = diagramZoom || DEFAULT_DIAGRAM_ZOOM;
-    const vpLeft = editor.scrollLeft / zoom + diagramViewport.minX;
-    const vpTop = editor.scrollTop / zoom + diagramViewport.minY;
-    const vpW = editor.clientWidth / zoom;
-    const vpH = editor.clientHeight / zoom;
-    const vpRect = document.createElementNS(svgNS, 'rect');
-    vpRect.setAttribute('x', Math.max(0, toMx(vpLeft)));
-    vpRect.setAttribute('y', Math.max(0, toMy(vpTop)));
-    vpRect.setAttribute('width', Math.min(mw, vpW * scale));
-    vpRect.setAttribute('height', Math.min(mh, vpH * scale));
-    vpRect.classList.add('minimap-viewport');
-    minimapSvg.appendChild(vpRect);
-  }
 }
 
 // ----------------------------------------------------------------
@@ -6965,55 +6652,15 @@ function renderArcFlashLabelOverlays(svg) {
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #38 – Title block rendering
-// ----------------------------------------------------------------
 function renderTitleBlock() {
-  let overlay = document.getElementById('title-block-overlay');
-  if (!showTitleBlock) {
-    if (overlay) overlay.style.display = 'none';
-    return;
-  }
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'title-block-overlay';
-    const canvasScroll = document.querySelector('.oneline-canvas-scroll');
-    if (canvasScroll) canvasScroll.appendChild(overlay);
-  }
-  overlay.style.display = 'block';
-  const f = titleBlockFields;
-  const rows = [
-    ['Project', f.projectName || ''],
-    ['Drawing No.', f.drawingNumber || ''],
-    ['Revision', f.revision || ''],
-    ['Date', f.revDate || ''],
-    ['Drawn By', f.drawnBy || ''],
-    ['Checked By', f.checkedBy || ''],
-    ['Company', f.company || ''],
-    ['PE Stamp', f.peStamp || ''],
-  ];
-  overlay.innerHTML = `<table class="title-block-table" aria-label="Drawing title block">
-    ${rows.map(([k, v]) => `<tr><td class="tb-key">${escapeHtml(k)}</td><td class="tb-val">${escapeHtml(v)}</td></tr>`).join('')}
-  </table>`;
+  drawTitleBlock({ doc: document, show: showTitleBlock, fields: titleBlockFields, escapeHtml });
 }
 
+let snapIndicator = null;
 
 function flashSnapIndicator(x, y) {
-  const svg = document.getElementById('diagram');
-  let indicator = document.getElementById('snap-indicator');
-  if (!indicator) {
-    indicator = document.createElementNS(svgNS, 'circle');
-    indicator.id = 'snap-indicator';
-    svg.appendChild(indicator);
-  }
-  indicator.setAttribute('r', Math.max(2, gridSize / 4));
-  indicator.setAttribute('cx', x);
-  indicator.setAttribute('cy', y);
-  indicator.style.opacity = '1';
-  clearTimeout(snapIndicatorTimeout);
-  snapIndicatorTimeout = setTimeout(() => {
-    indicator.style.opacity = '0';
-  }, 200);
+  if (!snapIndicator) snapIndicator = createSnapIndicator({ doc: document, svgNS });
+  snapIndicator(x, y, gridSize);
 }
 
 let sheetPersistenceController = null;
