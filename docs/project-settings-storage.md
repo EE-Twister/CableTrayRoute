@@ -6,11 +6,17 @@ Settings names beginning with `CTR_` or `ctr`, containing `:`, or belonging to a
 
 The existing project APIs still support collection aliases such as `cableSchedule`, `cableTypicals`, and `ctrSession`. Inside a document, use the authoritative top-level collections and `settings.session` instead of putting these aliases in `settings`. Application-only preferences must use the application storage APIs. Custom ordinary settings continue to support persistence, scenario isolation, session-only values, and undo/redo.
 
+## Where project data is stored
+
+Browser storage holds the project record (`CTR_PROJECT_V1`) and one copy per scenario (`base:cableSchedule`, `base:equipment`, and so on); `dataStore.mjs` reads the scenario copy. Earlier versions also kept a third copy of every collection and setting under its bare name (`cableSchedule`, `equipment`), which roughly doubled the space a large project used ([project-storage-size.md](project-storage-size.md)). Those bare copies are no longer written, and copies left by an earlier version are removed the first time the project record loads cleanly. Only `ctrSession`, `collapsedGroups`, `theme` and `units` are still kept under their bare name; they are small and are read that way.
+
+Storage from before the project record existed is still read from the bare keys and migrated. If the project record cannot be parsed, the schedules are recovered from the active scenario's copy. A project record from a newer version of the app is refused and nothing is removed.
+
 ## Failed save rollback
 
 Atomic project workflows capture tracked settings in addition to the main
-project and scenario records. This includes the unprefixed legacy settings
-mirrors used by existing pages. Rollback restores each local/session backend's
+project and scenario records, including any unprefixed settings keys still in
+storage. Rollback restores each local/session backend's
 original bytes independently and removes newly introduced settings.
 
 After a transient rejected save, storage health returns to its captured state

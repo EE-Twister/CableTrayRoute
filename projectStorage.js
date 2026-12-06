@@ -379,6 +379,11 @@ const DERIVED_SYNC_KEYS = {
   ductbanks: 'ductbankSchedule',
   cableTypicals: 'cableTypicals'
 };
+// Project data lives in PROJECT_KEY and in the scenario-prefixed copies (`base:cableSchedule`) that
+// dataStore reads. A third copy under the bare key doubled the stored size of a large project
+// (docs/project-storage-size.md), so only these small keys are still mirrored under their bare name:
+// site.js listens for `ctrSession` storage events, and theme and units have no scenario copy.
+const BARE_MIRROR_KEYS = new Set(['ctrSession', 'collapsedGroups', 'theme', 'units']);
 const NON_EXPORTABLE_SETTING_KEYS = new Set(['gistToken']);
 const UNDO_COALESCE_WINDOW_MS = 200;
 const MAX_UNDO_HISTORY_ENTRIES = 50;
@@ -1744,21 +1749,8 @@ function syncDerivedStorage(storage, changeSet = null) {
     writes++;
   };
 
-  if (hasChange(changeSet, 'cables')) {
-    if (!setDerived(DERIVED_SYNC_KEYS.cables, JSON.stringify(project.cables || []))) return { writes, skips };
-  }
-  if (hasChange(changeSet, 'trays')) {
-    if (!setDerived(DERIVED_SYNC_KEYS.trays, JSON.stringify(project.trays || []))) return { writes, skips };
-  }
-  if (hasChange(changeSet, 'conduits')) {
-    if (!setDerived(DERIVED_SYNC_KEYS.conduits, JSON.stringify(project.conduits || []))) return { writes, skips };
-  }
-  if (hasChange(changeSet, 'ductbanks')) {
-    if (!setDerived(DERIVED_SYNC_KEYS.ductbanks, JSON.stringify(project.ductbanks || []))) return { writes, skips };
-  }
-  if (hasChange(changeSet, 'cableTypicals')) {
-    if (!setDerived(DERIVED_SYNC_KEYS.cableTypicals, JSON.stringify(project.cableTypicals || []))) return { writes, skips };
-  }
+  // The collections (cableSchedule and the other DERIVED_SYNC_KEYS) are no longer copied to bare keys;
+  // PROJECT_KEY and the scenario copies hold them. See BARE_MIRROR_KEYS.
 
   if (hasChange(changeSet, 'settings:session')) {
     const session = project.settings?.session;
@@ -1793,8 +1785,8 @@ function syncDerivedStorage(storage, changeSet = null) {
       }
     }
     for (const key of filteredKeys) {
-      const value = settings[key];
-      if (!setDerived(key, JSON.stringify(value))) return { writes, skips };
+      if (!BARE_MIRROR_KEYS.has(key)) continue;
+      if (!setDerived(key, JSON.stringify(settings[key]))) return { writes, skips };
     }
     trackedSettingsKeys = new Set(filteredKeys);
   }
@@ -1838,12 +1830,16 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
 }
 
 function loadLegacyProject() {
+  // Storage from before PROJECT_KEY keeps collections under bare keys. Newer storage keeps them only in
+  // PROJECT_KEY and the scenario copies, so an unreadable PROJECT_KEY recovers them from the scenario copy.
+  const scenario = sanitizeScenarioName(readRawStorage(CURRENT_SCENARIO_KEY) || '') || 'base';
+  const collection = key => safeParse(readRawStorage(key) ?? readScenarioRaw(scenario, key), []);
   return {
-    cables: safeParse(readRawStorage('cableSchedule'), []),
-    trays: safeParse(readRawStorage('traySchedule'), []),
-    conduits: safeParse(readRawStorage('conduitSchedule'), []),
-    ductbanks: safeParse(readRawStorage('ductbankSchedule'), []),
-    cableTypicals: safeParse(readRawStorage('cableTypicals'), []),
+    cables: collection('cableSchedule'),
+    trays: collection('traySchedule'),
+    conduits: collection('conduitSchedule'),
+    ductbanks: collection('ductbankSchedule'),
+    cableTypicals: collection('cableTypicals'),
     settings: {
       session: safeParse(readRawStorage('ctrSession'), {}),
       collapsedGroups: safeParse(readRawStorage('collapsedGroups'), {}),
@@ -1877,6 +1873,22 @@ export function removeProjectSessionValue(key) {
   try { session?.removeItem(key); } catch {}
 }
 
+// Earlier versions also copied every collection and project setting to a bare key. Once PROJECT_KEY has
+// loaded cleanly those copies are redundant, so remove them to return the space. Only keys the loaded
+// project holds are touched; app settings that merely share the bare namespace are left alone.
+function removeStaleBareCopies(storage) {
+  if (!storage || storageWriteBlocked) return;
+  const keys = [...Object.values(DERIVED_SYNC_KEYS), ...Object.keys(project.settings || {})];
+  for (const key of keys) {
+    if (BARE_MIRROR_KEYS.has(key) || key === 'session' || !isProjectStorageKey(key)) continue;
+    if (safeGet(storage, key) === null) continue;
+    try { storage.removeItem(key); } catch { continue; }
+    memoryStorage.delete(key);
+    missingStorageKeys.add(key);
+  }
+  updateStorageScanLengths();
+}
+
 function loadExistingProject() {
   const storage = getStorage();
   if (!storage) {
@@ -1890,6 +1902,7 @@ function loadExistingProject() {
       project = migrateProject(JSON.parse(raw));
       projectSchemaLoadError = null;
       setTrackedSettings(Object.keys(project.settings || {}));
+      removeStaleBareCopies(storage);
       return;
     } catch (e) {
       if (e?.code === 'PROJECT_SCHEMA_INVALID' || e?.code === 'PROJECT_SCHEMA_UNSUPPORTED') {
@@ -2178,7 +2191,7 @@ export function setProjectKey(key, value, options = {}) {
     notifyChange();
     return;
   }
-  if (!options.skipLocalStorage) {
+  if (!options.skipLocalStorage && BARE_MIRROR_KEYS.has(key)) {
     const storage = getStorage();
     trySetStorage(storage, key, value);
   }

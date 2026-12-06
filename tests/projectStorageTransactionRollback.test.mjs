@@ -22,12 +22,14 @@ test('failed transaction snapshot restore remains fail-closed when a raw setting
   globalThis.sessionStorage = memoryStore();
   const project = await import('../projectStorage.js');
 
-  project.setProjectKey('transactionRollbackProbe', 'original');
+  // Project settings are stored in the project record and the scenario copy (not under a bare key), so
+  // the scenario copy is the raw setting whose restore is rejected.
+  project.writeScenarioValue('transactionRollbackProbe', 'original');
   const snapshot = project.captureProjectTransactionSnapshot();
-  project.setProjectKey('transactionRollbackProbe', 'changed');
-  globalThis.localStorage.rejectWritesTo('transactionRollbackProbe');
+  project.writeScenarioValue('transactionRollbackProbe', 'changed');
+  globalThis.localStorage.rejectWritesTo('base:transactionRollbackProbe');
 
   assert.equal(project.restoreProjectTransactionSnapshot(snapshot), false);
   assert.equal(project.getProjectStorageDiagnostics().storageWriteBlocked, true);
-  assert.equal(globalThis.localStorage.getItem('transactionRollbackProbe'), '"changed"');
+  assert.equal(globalThis.localStorage.getItem('base:transactionRollbackProbe'), '"changed"');
 });

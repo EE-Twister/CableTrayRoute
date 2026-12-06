@@ -38,10 +38,9 @@ test('packed active storage keeps public state, events, snapshots, history and s
   assert.deepEqual(after.settings[KEY], evidence);
   assert.deepEqual(store.exportProject().settings[KEY], evidence);
   const scoped = JSON.parse(values.get(`base:${KEY}`));
-  const unscoped = JSON.parse(values.get(KEY));
   const canonical = JSON.parse(values.get('CTR_PROJECT_V1'));
   assert.equal(scoped.encoding, DEVICE_EVIDENCE_ENCODING);
-  assert.deepEqual(unscoped, scoped);
+  assert.equal(values.has(KEY), false, 'project settings are not copied to a bare key');
   assert.deepEqual(canonical.settings[KEY], scoped);
 
   project.undoProjectChange();
