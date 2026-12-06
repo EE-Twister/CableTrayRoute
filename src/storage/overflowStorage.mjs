@@ -3,15 +3,19 @@
  * Browser storage for projects larger than the localStorage quota (docs/project-storage-size.md).
  *
  * localStorage stays the store for every value that fits. When a write is refused for quota, the
- * largest project values move to IndexedDB, largest first, until the write fits. Moved values are
- * held in memory, so reads stay synchronous; localStorage keeps a small index of the moved keys with
- * a generation number per write. The index tells a page at start-up that it must read IndexedDB
- * before the project loads, shows when a copy read back is older than the last write (a write still
- * committing as the previous page closed), and carries changes to other tabs, where IndexedDB raises
- * no `storage` event.
+ * value being written and the other large project values move to IndexedDB. A move is in two
+ * phases, so the last saved copy is never lost: the value is held in memory and written to
+ * IndexedDB, and only once that write has committed is its localStorage copy removed and the move
+ * recorded in a small localStorage index (key and generation). A failed or unfinished write
+ * therefore leaves the earlier localStorage copy, as a full localStorage always did. Reads stay
+ * synchronous: moved values are held in memory, and a page whose index lists moved values reads
+ * them back before the project loads. Each tab also notes in sessionStorage the writes it has not
+ * yet seen committed, so the next page in that tab can finish or report a write the previous page
+ * left in flight. Other tabs learn of moves from the index, since IndexedDB raises no `storage` event.
  */
 
 export const OVERFLOW_INDEX_KEY = 'ctr_storage_overflow_v1';
+export const OVERFLOW_PENDING_KEY = 'ctr_storage_overflow_pending_v1';
 const MIN_MOVE_LENGTH = 1024;
 
 /**
@@ -23,8 +27,9 @@ const MIN_MOVE_LENGTH = 1024;
  *   clear(): Promise<unknown>
  * }} OverflowBackend
  * @typedef {{ next: number, keys: Record<string, number> }} OverflowIndex
- * @typedef {'write' | 'read' | 'stale'} OverflowFailureKind
+ * @typedef {'write' | 'read' | 'stale' | 'missing'} OverflowFailureKind
  * @typedef {(kind: OverflowFailureKind, keys: string[], error?: unknown) => void} OverflowFailureHandler
+ * @typedef {{ getItem(key: string): string | null, setItem(key: string, value: string): void, removeItem(key: string): void }} SessionArea
  */
 
 /** @param {unknown} error */
@@ -54,37 +59,49 @@ export function parseOverflowIndex(raw) {
 
 /** @param {number} ms */
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+/** @param {object} object @param {string} key */
+const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 /**
- * @param {Storage} local
+ * @param {{ getItem(key: string): string | null } | null} area
  * @param {string} key
  */
-function safeGet(local, key) {
-  try { return local.getItem(key); } catch { return null; }
+function safeGet(area, key) {
+  try { return area ? area.getItem(key) : null; } catch { return null; }
 }
 
 /**
  * @param {{
  *   local: Storage,
+ *   session?: SessionArea | null,
  *   backend: OverflowBackend,
  *   canMove?: (key: string) => boolean,
  *   retries?: number,
- *   retryDelayMs?: number
+ *   retryDelayMs?: number,
+ *   now?: () => number
  * }} options
  */
-export function createOverflowStorage({ local, backend, canMove = () => true, retries = 20, retryDelayMs = 50 }) {
-  /** @type {Map<string, string>} */
+export function createOverflowStorage({ local, session = null, backend, canMove = () => true, retries = 20, retryDelayMs = 50, now = Date.now }) {
+  /** @type {Map<string, string>} values kept in IndexedDB, or on their way there */
   const values = new Map();
-  /** Moved keys that could not be read back: never overwritten, so the stored copy survives. */
+  /** @type {Map<string, number>} the latest write of each value on its way to IndexedDB */
+  const moving = new Map();
+  /** @type {Map<string, number>} when a value was removed, so an earlier write still committing does not bring it back */
+  const removedAt = new Map();
+  /** @type {Map<string, string>} values for localStorage waiting for the moves to make room */
+  const waiting = new Map();
+  /** Moved keys whose IndexedDB copy could not be read this session: never written over. */
   const unreadable = new Set();
   let index = parseOverflowIndex(safeGet(local, OVERFLOW_INDEX_KEY));
+  let lastGen = index.next;
+  let clearedAt = 0;
   /** @type {Promise<boolean>} */
   let settled = Promise.resolve(true);
   let writeFailed = false;
   let pendingWrites = 0;
   /** @type {Promise<boolean> | null} */
   let hydration = null;
-  let hydrated = !Object.keys(index.keys).length;
+  let hydrated = !Object.keys(index.keys).length && !Object.keys(readPending()).length;
   /** @type {string[] | null} */
   let keyCache = null;
   /** @type {Array<[OverflowFailureKind, string[], unknown]>} */
@@ -93,7 +110,8 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
   let failureHandler = null;
 
   /** @param {string} key */
-  const isMoved = key => Object.prototype.hasOwnProperty.call(index.keys, key);
+  const isMoved = key => has(index.keys, key) || moving.has(key);
+  const nextGen = () => (lastGen = Math.max(lastGen + 1, now()));
 
   /** @type {OverflowFailureHandler} */
   function fail(kind, keys, error) {
@@ -108,8 +126,35 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
     return error;
   }
 
-  /** @param {OverflowIndex} next */
-  function writeIndex(next) {
+  /** The writes this tab started and has not seen committed (sessionStorage survives the tab's navigations). */
+  function readPending() {
+    try {
+      const parsed = JSON.parse(safeGet(session, OVERFLOW_PENDING_KEY) || '{}');
+      return /** @type {Record<string, number>} */ (parsed && typeof parsed === 'object' ? parsed : {});
+    } catch {
+      return {};
+    }
+  }
+
+  /** @param {(pending: Record<string, number>) => void} change */
+  function updatePending(change) {
+    if (!session) return;
+    const pending = readPending();
+    change(pending);
+    try {
+      if (Object.keys(pending).length) session.setItem(OVERFLOW_PENDING_KEY, JSON.stringify(pending));
+      else session.removeItem(OVERFLOW_PENDING_KEY);
+    } catch { /* the note only improves the next page's report */ }
+  }
+
+  /**
+   * Change the index as it stands in localStorage now, so another tab's moves are kept.
+   * @param {(keys: Record<string, number>) => void} change
+   */
+  function updateIndex(change) {
+    const live = parseOverflowIndex(safeGet(local, OVERFLOW_INDEX_KEY));
+    change(live.keys);
+    const next = { next: Math.max(live.next, lastGen, ...Object.values(live.keys)), keys: live.keys };
     if (Object.keys(next.keys).length) local.setItem(OVERFLOW_INDEX_KEY, JSON.stringify(next));
     else local.removeItem(OVERFLOW_INDEX_KEY);
     index = next;
@@ -132,67 +177,91 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
   }
 
   /**
+   * A value is in IndexedDB: drop its localStorage copy, which makes room, then record the move.
+   * If the index cannot be written, the copy goes back, so the last saved value is still found.
    * @param {string} key
-   * @param {string} value
+   * @param {number} gen
    */
-  function putMoved(key, value) {
-    if (unreadable.has(key) || writeFailed) throw refuse(key);
-    // Drop the localStorage copy first so the index entry has room; put it back if the index is refused.
-    const previous = isMoved(key) ? null : safeGet(local, key);
+  function recordMove(key, gen) {
+    const previous = safeGet(local, key);
     if (previous !== null) local.removeItem(key);
-    const gen = index.next + 1;
     try {
-      writeIndex({ next: gen, keys: { ...index.keys, [key]: gen } });
+      updateIndex(keys => { keys[key] = gen; });
     } catch (error) {
       if (previous !== null) local.setItem(key, previous);
       throw error;
     }
-    values.set(key, value);
-    track(key, () => backend.put(key, value, gen));
   }
 
-  /** @param {string} skip */
-  function movableEntries(skip) {
-    /** @type {Array<[string, number]>} */
-    const entries = [];
-    for (let i = 0; i < local.length; i += 1) {
-      const key = local.key(i);
-      if (!key || key === skip || key === OVERFLOW_INDEX_KEY || !canMove(key)) continue;
-      const length = (safeGet(local, key) || '').length;
-      if (length >= MIN_MOVE_LENGTH) entries.push([key, length]);
-    }
-    return entries.sort((a, b) => b[1] - a[1]);
+  /**
+   * @param {string} key
+   * @param {number} gen
+   */
+  function commit(key, gen) {
+    if ((removedAt.get(key) ?? 0) > gen || clearedAt > gen) return;
+    if (moving.get(key) === gen) moving.delete(key);
+    if ((index.keys[key] ?? -1) < gen) recordMove(key, gen);
+    updatePending(pending => { if ((pending[key] ?? 0) <= gen) delete pending[key]; });
   }
 
   /**
    * @param {string} key
    * @param {string} value
    */
-  function trySetLocal(key, value) {
-    try {
-      local.setItem(key, value);
-      keyCache = null;
-      return true;
-    } catch (error) {
-      if (!isQuotaError(error)) throw error;
-      return false;
+  function move(key, value) {
+    if (unreadable.has(key) || writeFailed) throw refuse(key);
+    const gen = nextGen();
+    values.set(key, value);
+    moving.set(key, gen);
+    keyCache = null;
+    updatePending(pending => { pending[key] = gen; });
+    track(key, () => backend.put(key, value, gen).then(() => commit(key, gen)));
+  }
+
+  /** @param {string} skip */
+  function movableEntries(skip) {
+    /** @type {string[]} */
+    const keys = [];
+    for (let i = 0; i < local.length; i += 1) {
+      const key = local.key(i);
+      if (!key || key === skip || key === OVERFLOW_INDEX_KEY || isMoved(key) || !canMove(key)) continue;
+      if ((safeGet(local, key) || '').length >= MIN_MOVE_LENGTH) keys.push(key);
+    }
+    return keys;
+  }
+
+  /** Values for localStorage that waited for room: write them now the moves have committed. */
+  function writeWaiting() {
+    for (const [key, value] of [...waiting]) {
+      try {
+        local.setItem(key, value);
+        waiting.delete(key);
+        keyCache = null;
+      } catch (error) {
+        fail('write', [key], error);
+      }
     }
   }
 
   function allKeys() {
     if (keyCache) return keyCache;
-    const keys = [];
+    const keys = new Set();
     for (let i = 0; i < local.length; i += 1) {
       const key = local.key(i);
-      if (key && key !== OVERFLOW_INDEX_KEY && !isMoved(key)) keys.push(key);
+      if (key && key !== OVERFLOW_INDEX_KEY) keys.add(key);
     }
-    keys.push(...Object.keys(index.keys));
-    keyCache = keys;
+    Object.keys(index.keys).forEach(key => keys.add(key));
+    moving.forEach((_gen, key) => keys.add(key));
+    waiting.forEach((_value, key) => keys.add(key));
+    keyCache = [...keys];
     queueMicrotask(() => { keyCache = null; });
-    return keys;
+    return keyCache;
   }
 
-  /** @param {Array<[string, number]>} wanted */
+  /**
+   * Read records, retrying while any is older than wanted (a write still committing).
+   * @param {Array<[string, number]>} wanted
+   */
   async function loadCurrent(wanted) {
     let records = new Map();
     for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -204,31 +273,51 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
   }
 
   async function hydrate() {
-    const wanted = Object.entries(index.keys);
-    if (!wanted.length) return true;
+    const pending = readPending();
+    /** @type {Map<string, number>} */
+    const wanted = new Map(Object.entries(index.keys));
+    for (const [key, gen] of Object.entries(pending)) wanted.set(key, Math.max(gen, wanted.get(key) ?? 0));
+    if (!wanted.size) return true;
     let records;
     try {
-      records = await loadCurrent(wanted);
+      records = await loadCurrent([...wanted]);
     } catch (error) {
-      wanted.forEach(([key]) => unreadable.add(key));
-      fail('read', wanted.map(([key]) => key), error);
+      const keys = Object.keys(index.keys);
+      keys.forEach(key => unreadable.add(key));
+      fail('read', keys, error);
       return false;
     }
     const missing = [];
     const stale = [];
-    for (const [key, gen] of wanted) {
+    const unfinished = new Set();
+    for (const [key, wantedGen] of wanted) {
       const record = records.get(key);
-      if (!record) {
-        missing.push(key);
-        unreadable.add(key);
-        continue;
+      const recorded = has(index.keys, key);
+      try {
+        if (record && (recorded || record.gen >= (pending[key] ?? Infinity))) {
+          // In IndexedDB: hold it, and finish a move whose commit the previous page did not record.
+          values.set(key, record.value);
+          if (!recorded || index.keys[key] < record.gen) recordMove(key, record.gen);
+          else if (safeGet(local, key) !== null) local.removeItem(key);
+          if (record.gen < wantedGen) stale.push(key);
+        } else if (recorded) {
+          // The index names a value IndexedDB does not hold. A localStorage copy, if any, is the last saved one.
+          updateIndex(keys => { delete keys[key]; });
+          if (safeGet(local, key) === null) missing.push(key);
+        } else {
+          // A write the previous page started never arrived; its localStorage copy is the last saved one.
+          stale.push(key);
+        }
+      } catch {
+        // The move could not be recorded: keep the value for this page and let the next one finish it.
+        if (!recorded && record) moving.set(key, record.gen);
+        unfinished.add(key);
       }
-      values.set(key, record.value);
-      if (record.gen < gen) stale.push(key);
     }
-    if (missing.length) fail('read', missing);
+    updatePending(notes => { for (const key of wanted.keys()) if (!unfinished.has(key)) delete notes[key]; });
+    if (missing.length) fail('missing', missing);
     if (stale.length) fail('stale', stale);
-    return !missing.length;
+    return true;
   }
 
   /**
@@ -241,18 +330,18 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
     index = next;
     keyCache = null;
     for (const key of Object.keys(previous.keys)) {
-      if (isMoved(key)) continue;
+      if (has(next.keys, key) || moving.has(key)) continue;
       const oldValue = values.get(key) ?? null;
       values.delete(key);
       unreadable.delete(key);
       if (safeGet(local, key) === null) notify(key, oldValue, null);
     }
-    const changed = Object.entries(next.keys).filter(([key, gen]) => previous.keys[key] !== gen);
+    const changed = Object.entries(next.keys).filter(([key, gen]) => previous.keys[key] !== gen && !moving.has(key));
     if (!changed.length) return;
     const records = await loadCurrent(changed);
     for (const [key] of changed) {
       const record = records.get(key);
-      if (!record || !isMoved(key) || record.gen < index.keys[key]) continue;
+      if (!record || !has(index.keys, key) || record.gen < index.keys[key] || moving.has(key)) continue;
       const oldValue = values.get(key) ?? null;
       values.set(key, record.value);
       unreadable.delete(key);
@@ -263,6 +352,7 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
   return {
     /** @param {string} key */
     getItem(key) {
+      if (waiting.has(key)) return /** @type {string} */ (waiting.get(key));
       if (isMoved(key)) return values.get(key) ?? null;
       return local.getItem(key);
     },
@@ -272,33 +362,39 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
      */
     setItem(key, value) {
       const text = String(value);
-      if (isMoved(key)) return putMoved(key, text);
+      if (isMoved(key)) return move(key, text);
       let refused;
       try {
         local.setItem(key, text);
+        waiting.delete(key);
         keyCache = null;
         return;
       } catch (error) {
         if (!isQuotaError(error) || writeFailed) throw error;
         refused = error;
       }
-      // Free localStorage by moving the largest other values while they are larger than this one.
-      for (const [candidate, length] of movableEntries(key)) {
-        if (canMove(key) && text.length >= length) break;
-        putMoved(candidate, safeGet(local, candidate) ?? '');
-        if (trySetLocal(key, text)) return;
+      // Move the large project values to IndexedDB; their localStorage copies go once they have committed.
+      const others = movableEntries(key);
+      if (canMove(key)) {
+        move(key, text);
+      } else {
+        if (!others.length) throw refused;
+        waiting.set(key, text);
+        keyCache = null;
       }
-      if (!canMove(key)) throw refused;
-      putMoved(key, text);
+      others.forEach(other => move(other, /** @type {string} */ (safeGet(local, other))));
+      if (waiting.size) settled.then(ok => { if (ok) writeWaiting(); });
     },
     /** @param {string} key */
     removeItem(key) {
+      waiting.delete(key);
       if (isMoved(key)) {
         if (unreadable.has(key)) throw refuse(key);
         values.delete(key);
-        const keys = { ...index.keys };
-        delete keys[key];
-        writeIndex({ next: index.next, keys });
+        moving.delete(key);
+        removedAt.set(key, nextGen());
+        if (has(index.keys, key)) updateIndex(keys => { delete keys[key]; });
+        updatePending(pending => { delete pending[key]; });
         track(key, () => backend.remove(key));
       }
       local.removeItem(key);
@@ -307,9 +403,13 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
     clear() {
       local.clear();
       values.clear();
+      moving.clear();
+      waiting.clear();
       unreadable.clear();
-      index = { next: index.next, keys: {} };
+      clearedAt = nextGen();
+      index = { next: lastGen, keys: {} };
       keyCache = null;
+      updatePending(pending => { Object.keys(pending).forEach(key => delete pending[key]); });
       track('*', () => backend.clear());
     },
     /** @param {number} i */
@@ -330,7 +430,7 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
     },
     /**
      * Handle a `storage` event from another tab. Returns true when the event must not reach the
-     * page: the index itself, or a value that left localStorage because it moved to IndexedDB.
+     * page: the index itself, or a localStorage copy removed because its value moved to IndexedDB.
      * @param {{ key: string | null, newValue: string | null }} event
      * @param {(key: string, oldValue: string | null, newValue: string | null) => void} notify
      */
@@ -346,8 +446,7 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
         refresh(parseOverflowIndex(event.newValue), notify).catch(error => fail('read', [], error));
         return true;
       }
-      return event.newValue === null
-        && Object.prototype.hasOwnProperty.call(parseOverflowIndex(safeGet(local, OVERFLOW_INDEX_KEY)).keys, event.key);
+      return event.newValue === null && has(parseOverflowIndex(safeGet(local, OVERFLOW_INDEX_KEY)).keys, event.key);
     },
     /** Resolves true once every IndexedDB write so far has committed, false if any failed. */
     flush() {
@@ -361,6 +460,7 @@ export function createOverflowStorage({ local, backend, canMove = () => true, re
     diagnostics() {
       return {
         movedKeys: Object.keys(index.keys),
+        movingKeys: [...moving.keys()],
         pendingWrites,
         writeFailed,
         unreadableKeys: [...unreadable]

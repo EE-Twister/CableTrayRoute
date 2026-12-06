@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { OVERFLOW_INDEX_KEY, createOverflowStorage, parseOverflowIndex } from '../src/storage/overflowStorage.mjs';
+import { OVERFLOW_INDEX_KEY, OVERFLOW_PENDING_KEY, createOverflowStorage, parseOverflowIndex } from '../src/storage/overflowStorage.mjs';
 import { runLateReadyListeners } from '../src/storage/lateReadyListeners.mjs';
 import { canMoveToIndexedDb } from '../src/storage/browserStorage.mjs';
 
@@ -27,14 +27,22 @@ function createLocal(limitBytes) {
   };
 }
 
+/** sessionStorage: survives the navigations of one tab. */
+function createSession() {
+  const values = new Map();
+  return { values, getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) };
+}
+
 /** IndexedDB stand-in: records survive across storage instances, like the browser's database. */
-function createBackend({ putDelayMs = 0 } = {}) {
+function createBackend() {
   const records = new Map();
   const backend = {
     records,
     failPuts: false,
-    putDelayMs,
+    failLoads: false,
+    putDelayMs: 0,
     async load(keys) {
+      if (backend.failLoads) throw new Error('IndexedDB read refused');
       const found = new Map();
       keys.forEach(key => { if (records.has(key)) found.set(key, { ...records.get(key) }); });
       return found;
@@ -52,12 +60,15 @@ function createBackend({ putDelayMs = 0 } = {}) {
 
 const big = (char, length) => char.repeat(length);
 const movable = key => key !== 'theme';
+const moved = local => Object.keys(parseOverflowIndex(local.getItem(OVERFLOW_INDEX_KEY)).keys).sort();
+let clock = 1_000;
+const storageOver = (local, backend, extra = {}) => createOverflowStorage({ local, backend, canMove: movable, now: () => (clock += 1), ...extra });
 
 describe('overflow storage', () => {
   it('keeps everything in localStorage while it fits', async () => {
     const local = createLocal(100_000);
     const backend = createBackend();
-    const storage = createOverflowStorage({ local, backend, canMove: movable });
+    const storage = storageOver(local, backend);
     storage.setItem('CTR_PROJECT_V1', big('p', 10_000));
     storage.setItem('theme', 'dark');
     assert.equal(local.getItem('CTR_PROJECT_V1').length, 10_000);
@@ -67,52 +78,59 @@ describe('overflow storage', () => {
     assert.equal(await storage.flush(), true);
   });
 
-  it('moves a value to IndexedDB when localStorage refuses it, and still reads it back synchronously', async () => {
+  it('moves the large values to IndexedDB when localStorage refuses a write, and reads them back synchronously', async () => {
     const local = createLocal(50_000);
     const backend = createBackend();
-    const storage = createOverflowStorage({ local, backend, canMove: movable });
+    const storage = storageOver(local, backend);
     storage.setItem('theme', 'dark');
     storage.setItem('base:cableSchedule', big('c', 8_000));
     storage.setItem('CTR_PROJECT_V1', big('p', 30_000));
-    assert.equal(storage.getItem('CTR_PROJECT_V1').length, 30_000);
-    assert.equal(local.getItem('CTR_PROJECT_V1'), null);
-    assert.equal(local.getItem('base:cableSchedule').length, 8_000, 'the smaller value stays in localStorage');
-    assert.deepEqual(Object.keys(parseOverflowIndex(local.getItem(OVERFLOW_INDEX_KEY)).keys), ['CTR_PROJECT_V1']);
+    assert.equal(storage.getItem('CTR_PROJECT_V1').length, 30_000, 'readable at once, from memory');
+    assert.equal(local.getItem('base:cableSchedule').length, 8_000, 'the saved copy stays until IndexedDB has it');
+    assert.deepEqual(moved(local), [], 'nothing is recorded as moved before it has committed');
     assert.equal(await storage.flush(), true);
+    assert.deepEqual(moved(local), ['CTR_PROJECT_V1', 'base:cableSchedule']);
+    assert.equal(local.getItem('base:cableSchedule'), null);
+    assert.equal(local.getItem('theme'), 'dark');
     assert.equal(backend.records.get('CTR_PROJECT_V1').value.length, 30_000);
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).sort();
     assert.deepEqual(keys, ['CTR_PROJECT_V1', 'base:cableSchedule', 'theme'], 'the index key is not listed');
   });
 
-  it('frees room for a setting that must stay in localStorage by moving the largest project values', async () => {
+  it('keeps a setting that must stay in localStorage in memory until the moves make room', async () => {
     const local = createLocal(40_000);
     const backend = createBackend();
-    const storage = createOverflowStorage({ local, backend, canMove: movable });
+    const storage = storageOver(local, backend);
     storage.setItem('base:oneLineDiagram', big('d', 12_000));
     storage.setItem('base:cableSchedule', big('c', 7_000));
     storage.setItem('theme', big('t', 3_000));
-    assert.equal(local.getItem('theme').length, 3_000);
-    assert.equal(local.getItem('base:oneLineDiagram'), null, 'the largest value moved first');
-    assert.equal(storage.getItem('base:oneLineDiagram').length, 12_000);
+    assert.equal(storage.getItem('theme').length, 3_000);
+    assert.equal(local.getItem('theme'), null);
     assert.equal(await storage.flush(), true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(local.getItem('theme').length, 3_000, 'written once the large values had moved');
+    assert.deepEqual(moved(local), ['base:cableSchedule', 'base:oneLineDiagram']);
   });
 
   it('refuses a setting that cannot fit when nothing can move, as localStorage does', () => {
     const local = createLocal(10_000);
-    const storage = createOverflowStorage({ local, backend: createBackend(), canMove: movable });
+    const storage = storageOver(local, createBackend());
     assert.throws(() => storage.setItem('theme', big('t', 6_000)), { name: 'QuotaExceededError' });
   });
 
-  it('keeps a moved key in IndexedDB on later writes, with a new generation each time', async () => {
+  it('keeps a moved key in IndexedDB on later writes, with a newer generation each time', async () => {
     const local = createLocal(20_000);
     const backend = createBackend();
-    const storage = createOverflowStorage({ local, backend, canMove: movable });
+    const storage = storageOver(local, backend);
     storage.setItem('CTR_PROJECT_V1', big('a', 15_000));
+    await storage.flush();
+    const first = backend.records.get('CTR_PROJECT_V1').gen;
     storage.setItem('CTR_PROJECT_V1', 'small now');
     assert.equal(local.getItem('CTR_PROJECT_V1'), null);
     assert.equal(storage.getItem('CTR_PROJECT_V1'), 'small now');
     assert.equal(await storage.flush(), true);
-    assert.deepEqual(backend.records.get('CTR_PROJECT_V1'), { value: 'small now', gen: 2 });
+    assert.equal(backend.records.get('CTR_PROJECT_V1').value, 'small now');
+    assert.ok(backend.records.get('CTR_PROJECT_V1').gen > first);
     storage.removeItem('CTR_PROJECT_V1');
     assert.equal(storage.getItem('CTR_PROJECT_V1'), null);
     assert.equal(local.getItem(OVERFLOW_INDEX_KEY), null);
@@ -123,10 +141,10 @@ describe('overflow storage', () => {
   it('reads moved values back on the next page before it loads the project', async () => {
     const local = createLocal(20_000);
     const backend = createBackend();
-    const first = createOverflowStorage({ local, backend, canMove: movable });
+    const first = storageOver(local, backend);
     first.setItem('CTR_PROJECT_V1', big('p', 15_000));
     await first.flush();
-    const next = createOverflowStorage({ local, backend, canMove: movable });
+    const next = storageOver(local, backend);
     assert.equal(next.needsHydration(), true);
     assert.equal(next.getItem('CTR_PROJECT_V1'), null, 'not readable until hydrated');
     assert.equal(await next.hydrateOverflow(), true);
@@ -134,71 +152,114 @@ describe('overflow storage', () => {
     assert.equal(next.getItem('CTR_PROJECT_V1').length, 15_000);
   });
 
-  it('waits for a write the previous page had not finished committing', async () => {
+  it('keeps the last saved copy when IndexedDB refuses the first move', async () => {
+    const local = createLocal(40_000);
+    const backend = createBackend();
+    const storage = storageOver(local, backend);
+    storage.setItem('CTR_PROJECT_V1', big('1', 9_000));
+    storage.setItem('base:cableSchedule', big('c', 9_000));
+    backend.failPuts = true;
+    const failures = [];
+    storage.onFailure((kind, keys) => failures.push([kind, keys]));
+    storage.setItem('CTR_PROJECT_V1', big('2', 15_000));
+    assert.equal(await storage.flush(), false);
+    assert.deepEqual(failures.map(([kind]) => kind), ['write', 'write']);
+    assert.throws(() => storage.setItem('CTR_PROJECT_V1', 'later'), { name: 'QuotaExceededError' });
+    // The next page finds the copies saved before the refused move.
+    const next = storageOver(local, backend);
+    assert.equal(next.needsHydration(), false);
+    assert.equal(next.getItem('CTR_PROJECT_V1'), big('1', 9_000));
+    assert.equal(next.getItem('base:cableSchedule'), big('c', 9_000));
+  });
+
+  it('waits for a write the previous page in this tab had not finished committing', async () => {
     const local = createLocal(20_000);
-    const backend = createBackend({ putDelayMs: 0 });
-    const first = createOverflowStorage({ local, backend, canMove: movable });
+    const session = createSession();
+    const backend = createBackend();
+    const first = storageOver(local, backend, { session });
     first.setItem('CTR_PROJECT_V1', big('1', 15_000));
     await first.flush();
     backend.putDelayMs = 60;
     first.setItem('CTR_PROJECT_V1', big('2', 15_000));
-    const next = createOverflowStorage({ local, backend, canMove: movable, retryDelayMs: 10 });
+    assert.ok(session.getItem(OVERFLOW_PENDING_KEY), 'the tab notes the write in flight');
+    const next = storageOver(local, backend, { session, retryDelayMs: 10 });
     const failures = [];
     next.onFailure((kind, keys) => failures.push([kind, keys]));
+    assert.equal(next.needsHydration(), true);
     assert.equal(await next.hydrateOverflow(), true);
     assert.equal(next.getItem('CTR_PROJECT_V1'), big('2', 15_000));
     assert.deepEqual(failures, []);
+    assert.equal(session.getItem(OVERFLOW_PENDING_KEY), null);
   });
 
-  it('loads the earlier copy and reports it when the last write never arrived', async () => {
-    const local = createLocal(20_000);
+  it('finishes a first move whose commit the previous page did not get to record', async () => {
+    const local = createLocal(40_000);
+    const session = createSession();
     const backend = createBackend();
-    const first = createOverflowStorage({ local, backend, canMove: movable });
-    first.setItem('CTR_PROJECT_V1', big('1', 15_000));
-    await first.flush();
-    backend.failPuts = true;
-    first.setItem('CTR_PROJECT_V1', big('2', 15_000));
-    assert.equal(await first.flush(), false);
-    const next = createOverflowStorage({ local, backend, canMove: movable, retries: 2, retryDelayMs: 1 });
+    local.setItem('base:cableSchedule', big('o', 9_000));
+    // The previous page wrote the value to IndexedDB and closed before removing its copy and recording the move.
+    backend.records.set('base:cableSchedule', { value: big('n', 20_000), gen: 5_000 });
+    session.setItem(OVERFLOW_PENDING_KEY, JSON.stringify({ 'base:cableSchedule': 5_000 }));
+    const next = storageOver(local, backend, { session });
+    assert.equal(await next.hydrateOverflow(), true);
+    assert.equal(next.getItem('base:cableSchedule'), big('n', 20_000));
+    assert.equal(local.getItem('base:cableSchedule'), null);
+    assert.deepEqual(moved(local), ['base:cableSchedule']);
+  });
+
+  it('loads the copy saved before a write that never arrived, and says so', async () => {
+    const local = createLocal(40_000);
+    const session = createSession();
+    const backend = createBackend();
+    local.setItem('base:cableSchedule', big('o', 9_000));
+    session.setItem(OVERFLOW_PENDING_KEY, JSON.stringify({ 'base:cableSchedule': 7_000 }));
+    const next = storageOver(local, backend, { session, retries: 2, retryDelayMs: 1 });
     const failures = [];
     next.onFailure((kind, keys) => failures.push([kind, keys]));
     await next.hydrateOverflow();
-    assert.equal(next.getItem('CTR_PROJECT_V1'), big('1', 15_000));
-    assert.deepEqual(failures, [['stale', ['CTR_PROJECT_V1']]]);
+    assert.equal(next.getItem('base:cableSchedule'), big('o', 9_000));
+    assert.deepEqual(failures, [['stale', ['base:cableSchedule']]]);
   });
 
-  it('never saves over a moved value it could not read back', async () => {
-    const local = createLocal(20_000);
-    local.setItem(OVERFLOW_INDEX_KEY, JSON.stringify({ next: 3, keys: { CTR_PROJECT_V1: 3 } }));
-    const storage = createOverflowStorage({ local, backend: createBackend(), canMove: movable, retries: 1, retryDelayMs: 1 });
-    const failures = [];
-    storage.onFailure((kind, keys) => failures.push([kind, keys]));
-    assert.equal(await storage.hydrateOverflow(), false);
-    assert.equal(storage.getItem('CTR_PROJECT_V1'), null);
-    assert.deepEqual(failures, [['read', ['CTR_PROJECT_V1']]]);
-    assert.throws(() => storage.setItem('CTR_PROJECT_V1', '{}'), { name: 'QuotaExceededError' });
-    assert.throws(() => storage.removeItem('CTR_PROJECT_V1'), { name: 'QuotaExceededError' });
-  });
-
-  it('reports a refused IndexedDB write and stops moving values', async () => {
+  it('does not save over moved values it could not read, and tries again on the next page', async () => {
     const local = createLocal(20_000);
     const backend = createBackend();
-    backend.failPuts = true;
-    const storage = createOverflowStorage({ local, backend, canMove: movable });
+    const first = storageOver(local, backend);
+    first.setItem('CTR_PROJECT_V1', big('p', 15_000));
+    await first.flush();
+    backend.failLoads = true;
+    const next = storageOver(local, backend, { retries: 1, retryDelayMs: 1 });
+    const failures = [];
+    next.onFailure((kind, keys) => failures.push([kind, keys]));
+    assert.equal(await next.hydrateOverflow(), false);
+    assert.equal(failures[0][0], 'read');
+    assert.throws(() => next.setItem('CTR_PROJECT_V1', '{}'), { name: 'QuotaExceededError' });
+    assert.throws(() => next.removeItem('CTR_PROJECT_V1'), { name: 'QuotaExceededError' });
+    assert.deepEqual(moved(local), ['CTR_PROJECT_V1'], 'the index is left for the next page');
+    backend.failLoads = false;
+    const later = storageOver(local, backend);
+    assert.equal(await later.hydrateOverflow(), true);
+    assert.equal(later.getItem('CTR_PROJECT_V1').length, 15_000);
+  });
+
+  it('drops a moved value that is gone from IndexedDB, says so, and lets the project be saved again', async () => {
+    const local = createLocal(20_000);
+    local.setItem(OVERFLOW_INDEX_KEY, JSON.stringify({ next: 3, keys: { CTR_PROJECT_V1: 3 } }));
+    const storage = storageOver(local, createBackend(), { retries: 1, retryDelayMs: 1 });
     const failures = [];
     storage.onFailure((kind, keys) => failures.push([kind, keys]));
-    storage.setItem('CTR_PROJECT_V1', big('p', 15_000));
-    assert.equal(await storage.flush(), false);
-    assert.deepEqual(failures, [['write', ['CTR_PROJECT_V1']]]);
-    assert.throws(() => storage.setItem('CTR_PROJECT_V1', big('q', 15_000)), { name: 'QuotaExceededError' });
-    assert.equal(storage.diagnostics().writeFailed, true);
+    assert.equal(await storage.hydrateOverflow(), true);
+    assert.deepEqual(failures, [['missing', ['CTR_PROJECT_V1']]]);
+    assert.deepEqual(moved(local), []);
+    storage.setItem('CTR_PROJECT_V1', '{}');
+    assert.equal(local.getItem('CTR_PROJECT_V1'), '{}');
   });
 
   it('passes another tab\'s moved values to this page as storage events', async () => {
     const local = createLocal(20_000);
     const backend = createBackend();
-    const tabA = createOverflowStorage({ local, backend, canMove: movable });
-    const tabB = createOverflowStorage({ local, backend, canMove: movable });
+    const tabA = storageOver(local, backend);
+    const tabB = storageOver(local, backend);
     tabA.setItem('base:cableSchedule', big('x', 4_000));
     const indexBefore = local.getItem(OVERFLOW_INDEX_KEY);
     tabA.setItem('base:cableSchedule', big('y', 18_000));

@@ -39,7 +39,12 @@ function createBrowserStorage() {
     return null;
   }
   if (!local) return null;
-  const storage = createOverflowStorage({ local, backend: createIndexedDbBackend(indexedDB), canMove: canMoveToIndexedDb });
+  /** @type {Storage | null} */
+  let session = null;
+  try {
+    session = win.sessionStorage;
+  } catch { /* without it a write lost to an unload is not reported on the next page */ }
+  const storage = createOverflowStorage({ local, session, backend: createIndexedDbBackend(indexedDB), canMove: canMoveToIndexedDb });
   /** @type {WeakSet<Event>} */
   const relayed = new WeakSet();
   // Capture phase, so the index and the localStorage removals of moved values are hidden from the

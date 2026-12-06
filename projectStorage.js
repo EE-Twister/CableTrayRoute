@@ -1596,18 +1596,23 @@ function getStorage() {
   }
 }
 
-// IndexedDB failures arrive after the write that queued them, so they block further saves here.
+// IndexedDB failures arrive after the write that queued them. A failed write or read blocks further
+// saves here, as a full localStorage does; the earlier saved copy is kept either way.
 browserStorage?.onFailure((kind, keys) => {
   console.warn(`IndexedDB project storage ${kind} failed`, keys);
   if (kind === 'stale') {
-    showStorageBanner('The last change saved just before this page opened had not finished writing, so an earlier copy of part of the project was loaded. Check the project and save it again.');
+    showStorageBanner('The last change made before this page opened had not finished saving, so the copy saved before it was loaded. Check the project and save it again.');
+    return;
+  }
+  if (kind === 'missing') {
+    showStorageBanner('Part of this project could not be found in browser storage, so it was not loaded. Import a saved copy of the project to restore it.');
     return;
   }
   storageWriteBlocked = true;
   quotaWarningShown = true;
   showStorageBanner(kind === 'read'
-    ? 'Part of this project could not be read back from browser storage, so nothing is saved over it. Changes are kept in memory only; export the project to keep them.'
-    : 'Browser storage refused a save. Changes are kept in memory only and will be lost on page reload. Export the project to keep them.');
+    ? 'Part of this project could not be read back from browser storage, so nothing is saved over it on this page. Reload to try again; changes are kept in memory only.'
+    : 'Browser storage refused a save. The copy saved before it is kept; changes since are in memory only and will be lost on page reload. Export the project to keep them.');
 });
 
 function showStorageBanner(message) {

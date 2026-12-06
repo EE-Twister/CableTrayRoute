@@ -89,14 +89,17 @@ const movedKeys = () => Object.keys(JSON.parse(local.get(INDEX_KEY) || '{"keys":
 const cables = count => Array.from({ length: count }, (_, i) => ({ tag: `CBL-${i}`, from: 'SWBD-1', to: `MCC-${i}`, conductors: 3, conductor_size: '500 kcmil', note: 'n'.repeat(60) }));
 
 test('a project larger than localStorage is saved to IndexedDB and undo and redo still work', async () => {
+  const saved = local.get('CTR_PROJECT_V1');
   project.setProjectState({ ...project.getProjectState(), name: 'Large', cables: cables(2_000) }, { captureUndo: false });
-  assert.equal(local.has('CTR_PROJECT_V1'), false);
-  assert.ok(movedKeys().includes('CTR_PROJECT_V1'));
+  assert.equal(local.get('CTR_PROJECT_V1'), saved, 'the saved copy stays until IndexedDB has the new one');
+  assert.equal(project.getProjectState().cables.length, 2_000);
   const diagnostics = project.getProjectStorageDiagnostics();
   assert.equal(diagnostics.persistentStorageAvailable, true);
   assert.equal(diagnostics.storageWriteBlocked, false);
-  assert.ok(diagnostics.indexedDb.movedKeys.includes('CTR_PROJECT_V1'));
+  assert.ok(diagnostics.indexedDb.movingKeys.includes('CTR_PROJECT_V1'));
   assert.equal(await project.whenProjectStorageSettled(), true);
+  assert.equal(local.has('CTR_PROJECT_V1'), false);
+  assert.ok(movedKeys().includes('CTR_PROJECT_V1'));
   assert.equal(JSON.parse(idb.records().get('CTR_PROJECT_V1').value).cables.length, 2_000);
 
   project.setProjectKey('cableSchedule', JSON.stringify(cables(2_001)));
@@ -113,8 +116,8 @@ test('a scenario entry over 2.5 MB is saved when IndexedDB is there', async () =
   const large = cables(25_000);
   assert.ok(JSON.stringify(large).length > 2.5 * 1024 * 1024);
   assert.equal(project.writeScenarioValue('cableSchedule', large), true);
-  assert.ok(movedKeys().includes('base:cableSchedule'));
   assert.equal(await project.whenProjectStorageSettled(), true);
+  assert.ok(movedKeys().includes('base:cableSchedule'));
   assert.equal(JSON.parse(idb.records().get('base:cableSchedule').value).length, 25_000);
   assert.equal(project.readScenarioValue('cableSchedule', []).length, 25_000);
 });

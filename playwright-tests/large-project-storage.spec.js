@@ -86,12 +86,16 @@ test('a 50 MB project imports, reloads from IndexedDB and exports with every cab
   expect(exported.chars).toBeGreaterThan(50 * MB);
 });
 
-/** About 13 million characters: larger than any browser's localStorage quota. */
-const writeLargeConduitCache = page => page.evaluate(() => {
+/**
+ * About 13 million characters: larger than any browser's localStorage quota. Resolves once the move
+ * to IndexedDB has committed and been recorded, which is when other pages and tabs can see it.
+ */
+const writeLargeConduitCache = page => page.evaluate(async () => {
   const conduits = Array.from({ length: 120_000 }, (_, i) => ({
     conduit_id: `C-${i}`, ductbank_id: 'DB-1', trade_size: '4', type: 'PVC Sch 40', note: 'n'.repeat(40)
   }));
   globalThis.persistConduits({ ductbanks: [], conduits });
+  return window[Symbol.for('cabletrayroute.overflowStorage')].flush();
 });
 
 test('a change saved in the same moment the page is left is on the next page', async ({ page }) => {
@@ -138,18 +142,18 @@ test('another open tab receives a change to a value kept in IndexedDB', async ({
     .toBe('CHANGED-IN-THE-FIRST-TAB');
 });
 
-test('a value that cannot be read back from IndexedDB is not saved over', async ({ page }) => {
+test('a moved value that IndexedDB no longer holds is reported, and the project can be saved again', async ({ page }) => {
   await page.goto(`${origin}/index.html?e2e=1`);
-  // The index lists a moved project record that IndexedDB does not hold.
+  // The index lists a moved project record that IndexedDB does not hold (cleared by the browser, say).
   await page.evaluate(key => {
     localStorage.removeItem('CTR_PROJECT_V1');
     localStorage.setItem(key, JSON.stringify({ next: 4, keys: { CTR_PROJECT_V1: 4 } }));
   }, INDEX_KEY);
   await page.goto(`${origin}/index.html?e2e=1`);
   await readBackDone(page);
-  await expect(page.locator('.ctr-quota-banner')).toContainText('could not be read back');
-  expect(await movedKeys(page)).toEqual(['CTR_PROJECT_V1']);
-  expect(await page.evaluate(() => localStorage.getItem('CTR_PROJECT_V1'))).toBeNull();
+  await expect(page.locator('.ctr-quota-banner')).toContainText('could not be found');
+  expect(await movedKeys(page)).toEqual([]);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('CTR_PROJECT_V1') !== null)).toBe(true);
 });
 
 test('every page starts its shell the same way while a project is read back from IndexedDB', async ({ page }) => {
