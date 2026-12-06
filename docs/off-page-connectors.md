@@ -113,7 +113,10 @@ This applies to short circuit (ANSI and IEC), load flow and the studies built on
 (contingency, probabilistic and quasi-dynamic load flow, harmonic network, frequency scan,
 transformer tap optimisation), arc flash (including the search for the upstream protective device
 that sets the clearing time), TCC (upstream and downstream devices), reliability, the transfer
-study, and the Sequence tab, which now reads every sheet.
+study, and the Sequence tab, which now reads every sheet. The cable schedule the one-line keeps in
+step with the drawing reads the joined drawing as well, so a cable on a wire into a Sheet Link Out
+names the equipment at the far end of the link, not the connector. Subsystem symbols and their pins
+are joined by the same step ([one-line-subsystems.md](one-line-subsystems.md#studies)).
 
 A pair is joined only when that is unambiguous. Otherwise the study leaves the drawing as it is, so
 everything past the connector has no path to a source (as it had before this was added), and

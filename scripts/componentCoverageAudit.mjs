@@ -187,7 +187,7 @@ function isDiagramAssetComponent(component) {
   const type = normalizeType(component?.type);
   const subtype = normalizeType(component?.subtype);
   const label = normalizeType(component?.label);
-  if (type === 'annotation' || type === 'sheet_link') return false;
+  if (type === 'annotation' || type === 'sheet_link' || type === 'subsystem') return false;
   if (subtype === 'text_box' || subtype === 'link_source' || subtype === 'link_target') return false;
   if (label === 'text box' || label.startsWith('sheet link')) return false;
   return true;

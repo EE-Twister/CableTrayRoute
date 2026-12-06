@@ -21,7 +21,7 @@ export function categoryForType(type) {
   if (type === 'cable') return 'cable';
   if (['breaker', 'fuse', 'recloser', 'relay', 'contactor', 'switch'].includes(type)) return 'protection';
   if (['utility_source', 'generator', 'pv_inverter', 'pv_array', 'bess_inverter', 'battery'].includes(type)) return 'sources';
-  if (type === 'sheet_link') return 'links';
+  if (type === 'sheet_link' || type === 'subsystem') return 'links';
   if (type === 'annotation') return 'annotations';
   return 'equipment';
 }
@@ -168,7 +168,7 @@ export function shouldUseVerticalOneLinePorts(category, type) {
   const resolvedCategory = String(category || '').toLowerCase();
   const resolvedType = String(type || '').toLowerCase();
   if (['bus', 'load', 'cable', 'busway', 'annotations', 'links'].includes(resolvedCategory)) return false;
-  if (['bus', 'cable', 'busway', 'annotation', 'dimension', 'sheet_link'].includes(resolvedType)) return false;
+  if (['bus', 'cable', 'busway', 'annotation', 'dimension', 'sheet_link', 'subsystem'].includes(resolvedType)) return false;
   return true;
 }
 
