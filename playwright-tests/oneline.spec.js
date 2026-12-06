@@ -1410,7 +1410,7 @@ test('imports a DXF drawing as components with connections', async ({ page }) =>
   const line = (x1, y1, x2, y2) => [pair(0, 'LINE'), pair(8, 'WIRE'), pair(10, x1), pair(20, y1), pair(11, x2), pair(21, y2)];
   const dxf = ['0', 'SECTION', '2', 'ENTITIES', ...insert('UTILITY', 500, 900), ...text('UTIL-1', 520, 940), ...insert('CB_MAIN', 500, 600), ...text('MAIN', 530, 630), ...insert('MOTOR', 500, 200), ...text('P-101', 540, 230), ...line(500, 880, 500, 620), ...line(500, 580, 500, 220), '0', 'ENDSEC', '0', 'EOF'].join('\n');
   await page.setInputFiles('#diagram-import-input', { name: 'plant.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxf) });
-  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.length)).toBe(3);
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets?.[0]?.components.length ?? 0)).toBe(3);
   const imported = await page.evaluate(() => window.dataStore.getOneLine().sheets[0]);
   expect(imported.name).toBe('plant');
   expect(imported.components.map(comp => comp.label)).toEqual(['UTIL-1', 'MAIN', 'P-101']);
