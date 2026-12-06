@@ -15,9 +15,13 @@ async function harness() {
   });
   globalThis.localStorage = backend(local, true);
   globalThis.sessionStorage = backend(session, false);
+  // Each test gets a fresh module and fresh backends; the raw-storage cache is shared on globalThis.
+  for (const name of ['rawStorageCache', 'missingStorageCache', 'storageScanState']) {
+    delete globalThis[Symbol.for(`cabletrayroute.${name}`)];
+  }
   const storage = await import(`../projectStorage.js?root-transaction-acceptance=${++sequence}`);
   await storage.initializeProjectStorage();
-  storage.setProjectKey('transactionFixture', JSON.stringify({ value: 'canonical before' }));
+  storage.writeScenarioValue('transactionFixture', { value: 'canonical before' });
   return { storage, local, session, failures };
 }
 
@@ -39,14 +43,16 @@ test('transaction rollback restores tracked unprefixed settings with distinct ba
 
 for (const kind of ['write', 'remove']) test(`a persistent ${kind} rejection during rollback keeps storage unhealthy`, async () => {
   const { storage, local, failures } = await harness();
+  // Project settings are stored in the project record and the scenario copy (not under a bare key);
+  // the scenario copies are the raw entries rollback must rewrite or remove.
   const snapshot = storage.captureProjectTransactionSnapshot();
-  storage.setProjectKey('transactionFixture', '{"value":"after"}');
-  storage.setProjectKey('introducedFixture', '{"new":true}');
+  storage.writeScenarioValue('transactionFixture', { value: 'after' });
+  storage.writeScenarioValue('introducedFixture', { new: true });
   failures[kind] = true;
   assert.equal(storage.restoreProjectTransactionSnapshot(snapshot), false);
   const diagnostic = storage.getProjectStorageDiagnostics();
   assert.equal(diagnostic.storageWriteBlocked, true, 'Failed rollback cannot report healthy persistence');
   assert.equal(diagnostic.persistentStorageAvailable, false);
-  if (kind === 'write') assert.equal(local.get('transactionFixture'), '{"value":"after"}', 'The rejected backend really retained its changed bytes');
-  else assert.equal(local.has('introducedFixture'), true, 'The rejected backend really retained the new key');
+  if (kind === 'write') assert.equal(local.get('base:transactionFixture'), '{"value":"after"}', 'The rejected backend really retained its changed bytes');
+  else assert.equal(local.has('base:introducedFixture'), true, 'The rejected backend really retained the new key');
 });

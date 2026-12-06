@@ -62,7 +62,6 @@ import {
   setConduitCache,
   getConduitCache,
   getAuthContextState,
-  readAppSetting,
   writeAppSetting
 } from "./projectStorage.js";
 import { openModal, showAlertModal } from "./src/components/modal.js";
@@ -2240,22 +2239,12 @@ function loadConduits(){
   }catch(e){ console.warn('loadConduits: cache read failed', e); }
   let ductbanks=[];let conduits=[];
   try{
-    const raw=readAppSetting('ductbankSchedule');
-    if(raw!=null){
-      const parsed=JSON.parse(raw);
-      ductbanks=Array.isArray(parsed)?parsed:[];
-    }else{
-      ductbanks=getDuctbanks();
-    }
+    const stored=getDuctbanks();
+    ductbanks=Array.isArray(stored)?stored:[];
   }catch(e){ console.warn('loadConduits: ductbankSchedule read failed', e); }
   try{
-    const raw=readAppSetting('conduitSchedule');
-    if(raw!=null){
-      const parsed=JSON.parse(raw);
-      conduits=Array.isArray(parsed)?parsed:[];
-    }else{
-      conduits=getConduits();
-    }
+    const stored=getConduits();
+    conduits=Array.isArray(stored)?stored:[];
   }catch(e){ console.warn('loadConduits: conduitSchedule read failed', e); }
   const flattened=[];
   ductbanks=ductbanks.map(db=>{

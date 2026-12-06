@@ -24,7 +24,7 @@ This repository uses this file for all developer tasks. The rules below apply to
 ## Storage Invariants
 - Respect the `PROJECT_KEY` namespace and reuse `setProjectState`, `setProjectKey`, and `removeProjectKey` to mutate stored data so undo/redo tracking remains correct.
 - `migrateProject` is the single entry point for transforming legacy project shapes. Extend it when introducing new schema fields.
-- `syncDerivedStorage` is responsible for mirroring project data into legacy keys (`cableSchedule`, `traySchedule`, etc.) and tracking `settings` keys. Wire new settings through this function instead of writing to `localStorage` manually.
+- Project data is stored in `PROJECT_KEY` and in the scenario-prefixed copies (`base:cableSchedule`) that `dataStore.mjs` reads. It is not copied to bare legacy keys (`cableSchedule`, `equipment`, etc.); read it through `dataStore.mjs` or `readScenarioValue`, never through a bare key. `syncDerivedStorage` tracks `settings` keys and mirrors only the small keys in `BARE_MIRROR_KEYS` (`ctrSession`, `collapsedGroups`, `theme`, `units`). Wire new settings through it instead of writing to `localStorage` manually.
 - Preserve the undo/redo stacks maintained by `pushUndo`, `undoProjectChange`, and `redoProjectChange`. Ensure new mutations capture diffs through these helpers so change history stays accurate.
 
 ## Backend Security Requirements
