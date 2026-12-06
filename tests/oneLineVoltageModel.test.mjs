@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  alignSourceVoltageFields,
   buildTransformerPortLabel,
   computeComponentOperatingVoltage,
   formatOperatingVoltage,
@@ -107,5 +108,41 @@ describe('One-Line voltage model: formatting', () => {
     assert.equal(parseVoltageNumber('n/a'), null);
     assert.equal(parseVoltageNumber(Infinity), null);
     assert.equal(parseVoltageNumber(undefined), null);
+  });
+});
+
+describe('One-Line voltage model: source voltage fields', () => {
+  it('writes one voltage into every field on the component and its props', () => {
+    const source = { volts: 480, props: {} };
+    assert.equal(alignSourceVoltageFields(source), true);
+    assert.deepEqual(source, {
+      volts: 480,
+      voltage: '480',
+      baseKV: 0.48,
+      kV: 0.48,
+      kv: 0.48,
+      prefault_voltage: 0.48,
+      props: { voltage: '480', volts: 480, baseKV: 0.48, kV: 0.48, kv: 0.48, prefault_voltage: 0.48 }
+    });
+    assert.equal(alignSourceVoltageFields(source), false, 'nothing changes the second time');
+  });
+
+  it('takes the field just edited first, and keeps the source base field only where it exists', () => {
+    const source = { volts: 480, kV: 13.8, source_voltage_base: 0.48, props: {} };
+    assert.equal(alignSourceVoltageFields(source, 'kV'), true);
+    assert.deepEqual([source.volts, source.voltage, source.source_voltage_base, source.props.volts], [13800, '13800', 13.8, 13800]);
+    assert.equal('source_voltage_base' in source.props, false);
+  });
+
+  it('reads props when the component lacks a field, and ignores an unknown driver', () => {
+    const source = { props: { voltage: '4160', source_voltage_base: 4.16 } };
+    assert.equal(alignSourceVoltageFields(source, 'not_a_driver'), true);
+    assert.deepEqual([source.volts, source.kV, source.props.source_voltage_base], [4160, 4.16, 4.16]);
+  });
+
+  it('leaves a source with no readable voltage alone', () => {
+    const source = { volts: '', props: { kV: 'n/a' } };
+    assert.equal(alignSourceVoltageFields(source), false);
+    assert.deepEqual(source, { volts: '', props: { kV: 'n/a' } });
   });
 });

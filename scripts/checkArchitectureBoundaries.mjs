@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 7768,
+  'oneline.js': 7708,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'src/pages/ductbankroute.js': 5185,
@@ -204,7 +204,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/studyExecutionController.mjs': 236,
   'src/one-line/studyInputModel.mjs': 123,
   'src/one-line/studyPanelController.mjs': 155,
-  'src/one-line/voltageModel.mjs': 231,
+  'src/one-line/voltageModel.mjs': 302,
   'src/one-line/validationIssueModel.mjs': 173,
   'src/one-line/validationIssueView.mjs': 180,
   'src/one-line/dataStateOverlayModel.mjs': 348,
