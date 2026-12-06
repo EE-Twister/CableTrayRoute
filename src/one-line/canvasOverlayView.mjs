@@ -237,10 +237,13 @@ export function renderTitleBlock({ doc, show, fields, escapeHtml }) {
 
 /**
  * The alignment guides and distance readout while a component is dragged.
+ * They sit outside the render layer, so each call replaces the previous
+ * guides, and null removes them.
  *
  * @param {{ doc: Document, svgNS: string, svg: SVGSVGElement, guides: { vertical?: any, horizontal?: any, readout?: any } | null }} args
  */
-export function appendDragSnapGuides({ doc, svgNS, svg, guides: dragSnapGuides }) {
+export function renderAlignmentGuides({ doc, svgNS, svg, guides: dragSnapGuides }) {
+  svg.querySelectorAll('.alignment-snap-guides').forEach(el => el.remove());
   if (!dragSnapGuides) return;
   const guides = doc.createElementNS(svgNS, 'g');
   guides.classList.add('alignment-snap-guides');

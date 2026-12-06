@@ -219,7 +219,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/virtualNodeModel.mjs': 95,
   'src/one-line/onboardingTourView.mjs': 116,
   'src/one-line/onboardingTourModel.mjs': 52,
-  'src/one-line/canvasOverlayView.mjs': 304,
+  'src/one-line/canvasOverlayView.mjs': 307,
   'src/one-line/alignmentGuideModel.mjs': 113,
   'src/one-line/canvasOverlayModel.mjs': 286,
   'src/protectiveDevices/catalogLoader.mjs': 129,

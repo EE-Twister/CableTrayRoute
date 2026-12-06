@@ -14,8 +14,8 @@ import {
   titleBlockRows
 } from '../src/one-line/canvasOverlayModel.mjs';
 import {
-  appendDragSnapGuides,
   createSnapIndicator,
+  renderAlignmentGuides,
   renderDeEnergizedOverlays,
   renderFlowArrows,
   renderHazAreaOverlays,
@@ -288,9 +288,9 @@ describe('Canvas overlay view', () => {
 
   it('draws the alignment guides and distance readout', () => {
     const { doc, svg } = diagram();
-    appendDragSnapGuides({ doc, svgNS: 'svg', svg, guides: null });
+    renderAlignmentGuides({ doc, svgNS: 'svg', svg, guides: null });
     assert.equal(svg.querySelectorAll('.alignment-snap-guides').length, 0);
-    appendDragSnapGuides({
+    renderAlignmentGuides({
       doc,
       svgNS: 'svg',
       svg,
@@ -301,6 +301,19 @@ describe('Canvas overlay view', () => {
     assert.deepEqual(group.children.map(child => child.tagName), ['line', 'text']);
     assert.deepEqual([group.children[0].attributes.x1, group.children[0].attributes.y2], ['10', '90']);
     assert.equal(group.children[1].textContent, 'ΔX 12  ΔY -4');
+  });
+
+  it('replaces the alignment guides on each render and removes them when there are none', () => {
+    // The guides sit outside the render layer, which render() swaps; they used to pile up during a drag and stay after it.
+    const { doc, svg } = diagram();
+    const guides = dx => ({ vertical: { value: 10, min: 0, max: 90 }, horizontal: null, readout: { x: 10, y: 50, dx, dy: 0 } });
+    renderAlignmentGuides({ doc, svgNS: 'svg', svg, guides: guides(5) });
+    renderAlignmentGuides({ doc, svgNS: 'svg', svg, guides: guides(9) });
+    const groups = svg.querySelectorAll('.alignment-snap-guides');
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].children[1].textContent, 'ΔX 9  ΔY 0');
+    renderAlignmentGuides({ doc, svgNS: 'svg', svg, guides: null });
+    assert.equal(svg.querySelectorAll('.alignment-snap-guides').length, 0);
   });
 
   it('flashes one grid snap indicator and fades it', async () => {

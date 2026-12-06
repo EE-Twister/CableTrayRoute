@@ -463,6 +463,15 @@ test('dragging aligns components with persistent snap guides and distance readou
   await expect(page.locator('.alignment-snap-guide-vertical')).toHaveCount(1);
   await expect(page.locator('.alignment-snap-readout')).toContainText('ΔX');
 
+  // Each move redraws the guides instead of adding another set.
+  await page.locator('#diagram').dispatchEvent('mousemove', {
+    bubbles: true,
+    clientX: sourceCenterX,
+    clientY: movedCenterY + 70
+  });
+  await expect(page.locator('.alignment-snap-guides')).toHaveCount(1);
+  await expect(page.locator('.alignment-snap-readout')).toHaveCount(1);
+
   await page.locator('#diagram').dispatchEvent('mouseup', {
     button: 0,
     bubbles: true,

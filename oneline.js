@@ -37,8 +37,8 @@ import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-
 import { appendJunctionDots, appendSelectionMarquee, renderBackgroundUnderlay } from './src/one-line/canvasRenderView.mjs';
 import { alignmentGuidesFor } from './src/one-line/alignmentGuideModel.mjs';
 import {
-  appendDragSnapGuides,
   createSnapIndicator,
+  renderAlignmentGuides,
   renderDeEnergizedOverlays,
   renderFlowArrows,
   renderHazAreaOverlays,
@@ -4253,7 +4253,7 @@ function buildDragSnapGuides(projectedComponent, movingIds, startPosition) {
 }
 
 function renderDragSnapGuides(svg) {
-  appendDragSnapGuides({ doc: document, svgNS, svg, guides: isEngineeringPrintMode() ? null : dragSnapGuides });
+  renderAlignmentGuides({ doc: document, svgNS, svg, guides: isEngineeringPrintMode() ? null : dragSnapGuides });
 }
 
 function isInlineLabelEditLocked(comp) {
