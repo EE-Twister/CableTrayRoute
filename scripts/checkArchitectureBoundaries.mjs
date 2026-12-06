@@ -16,7 +16,7 @@ export const ORIGINAL_ENTRYPOINT_BASELINES = Object.freeze({
 });
 
 export const ENTRYPOINT_BUDGETS = Object.freeze({
-  'oneline.js': 8840,
+  'oneline.js': 8593,
   'analysis/tcc.js': 4306,
   'app.mjs': 4453,
   'src/pages/ductbankroute.js': 5185,
@@ -76,6 +76,7 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     './src/one-line/componentDefinitionModel.mjs',
     './src/one-line/canvasRenderModel.mjs',
     './src/one-line/canvasRenderView.mjs',
+    './src/one-line/virtualNodeModel.mjs',
     './src/protectiveDevices/catalogLoader.mjs'
   ],
   'analysis/tcc.js': [
@@ -161,7 +162,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/transformerTapReviewView.mjs': 141,
   'src/one-line/arcFlashBadgeModel.mjs': 50,
   'src/one-line/arcFlashBadgeView.mjs': 95,
-  'src/one-line/attributeCatalogModel.mjs': 328,
+  'src/one-line/attributeCatalogModel.mjs': 552,
   'src/one-line/layerPanelModel.mjs': 62,
   'src/one-line/layerPanelView.mjs': 160,
   'src/one-line/canvasRenderModel.mjs': 151,
@@ -202,7 +203,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/voltageModel.mjs': 231,
   'src/one-line/validationIssueModel.mjs': 173,
   'src/one-line/validationIssueView.mjs': 180,
-  'src/one-line/dataStateOverlayModel.mjs': 317,
+  'src/one-line/dataStateOverlayModel.mjs': 348,
   'src/one-line/rightRailPropertiesModel.mjs': 275,
   'src/one-line/rightRailPropertiesView.mjs': 277,
   'src/one-line/historyTimelineModel.mjs': 145,
@@ -212,6 +213,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/autoBuildModel.mjs': 262,
   'src/one-line/autoBuildView.mjs': 38,
   'src/one-line/autoLayoutModel.mjs': 292,
+  'src/one-line/virtualNodeModel.mjs': 95,
   'src/protectiveDevices/catalogLoader.mjs': 129,
   'src/protectiveDevices/tccCatalogHydrator.mjs': 48,
   'analysis/tcc/annotationModel.mjs': 93,
@@ -291,6 +293,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/one-line/autoBuildModel.mjs',
   'src/one-line/autoLayoutModel.mjs',
   'src/one-line/shapeDefaults.mjs',
+  'src/one-line/virtualNodeModel.mjs',
   'analysis/dissimilarMetalsModel.mjs',
   'analysis/tcc/catalogSelectionModel.mjs',
   'analysis/tcc/annotationModel.mjs',

@@ -315,3 +315,34 @@ export function operatingOverlayState({ status, energized, stateLabel }) {
   if (energized) return { key: 'energized', label: `Energized in ${stateLabel}`, color: C.pass };
   return { key: 'deenergized', label: `De-energized in ${stateLabel}`, color: C.muted };
 }
+
+/**
+ * A study value as overlay text, such as "12.35 kW", or "A:1.00, B:2.00 kW"
+ * for a value per phase. Parts that are not numbers are left out; nothing to
+ * show gives an empty string.
+ *
+ * @param {unknown} value
+ * @param {string} unit
+ * @param {number} [decimals]
+ */
+export function formatOverlayMetric(value, unit, decimals = 2) {
+  if (value === null || value === undefined) return '';
+  const formatNumber = val => {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return null;
+    return num.toFixed(decimals);
+  };
+  if (typeof value === 'object') {
+    const parts = Object.entries(value)
+      .map(([key, val]) => {
+        const formatted = formatNumber(val);
+        if (formatted === null) return null;
+        return `${key}:${formatted}`;
+      })
+      .filter(Boolean);
+    if (!parts.length) return '';
+    return `${parts.join(', ')} ${unit}`;
+  }
+  const formatted = formatNumber(value);
+  return formatted === null ? '' : `${formatted} ${unit}`;
+}

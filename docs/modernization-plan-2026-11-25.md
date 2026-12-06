@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 9,121 lines in twenty-two slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 8,593 lines in twenty-five slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, Auto-Build and those below), each with a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -121,6 +121,8 @@ Done in the Phase 0 pull request:
   - Registering a component library definition (kV-to-volts props, category, icon, rotation, geometry, ports and property schema) is now `src/one-line/componentDefinitionModel.mjs` (DOM-free and type-checked); `loadComponentLibrary` supplies the helpers and the registry.
   - Parts of `render`: the connection-label placement (so labels miss each other and the components), the viewport bounds tracking, the background image underlay, the junction dots and the selection marquee are now `src/one-line/canvasRenderView.mjs` over `src/one-line/canvasRenderModel.mjs` (DOM-free and type-checked). `render` still drives the layers.
   - Removed `openDatablocksModal`, an old per-type datablock dialog with no callers (the Views button opens the Component Views dialog) that could not have run against the current modal API.
+  - The generator, MCC and PT/VT baseline field specs and their helpers are now `src/one-line/componentBaselineFields.mjs`, and voltage inheritance from sources and transformer secondaries is `src/one-line/voltagePropagation.mjs`.
+  - The datablock attribute table (labels and units for well-known properties, and the fields never offered), the "Label: value unit" datablock lines and the overlay metric text joined `attributeCatalogModel.mjs` and `dataStateOverlayModel.mjs`. The virtual nodes the property editor lists for connections that point at no component are `src/one-line/virtualNodeModel.mjs` (all DOM-free and type-checked).
 - **Next slice:** one of the larger functions still in `oneline.js`: the rest of `render` (about 230 lines, mostly wiring into the connection and node renderers) or `init`. `selectComponent` is wiring into the property editor and is not worth splitting.
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.

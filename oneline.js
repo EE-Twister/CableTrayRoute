@@ -28,7 +28,8 @@ import { applyRatingFix } from './analysis/alertFixProposals.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
-import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
+import { ATTRIBUTE_DISPLAY_OVERRIDES, ATTRIBUTE_IGNORE_KEYS, buildAttributeCatalog, buildAttributeLines, componentDisplayLabel, formatAttributeLabel, resolveAttributeOption } from './src/one-line/attributeCatalogModel.mjs';
+import { buildVirtualNodeEntries } from './src/one-line/virtualNodeModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
 import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
@@ -179,6 +180,7 @@ import {
   componentInterruptingRatingKA,
   dataStateLegendItems,
   faultDutyState,
+  formatOverlayMetric,
   loadFlowState,
   operatingOverlayState,
   overlayProvenanceLabel as formatOverlayProvenance,
@@ -661,107 +663,6 @@ function clearPaletteRecent() {
 }
 
 let paletteContextTarget = null;
-
-const attributeDisplayOverrides = {
-  rating: { label: 'Rating', unit: '' },
-  rating_a: { label: 'Rating', unit: 'A' },
-  interrupt_rating_ka: { label: 'Interrupt Rating', unit: 'kA' },
-  frame_a: { label: 'Frame', unit: 'A' },
-  ref: { label: 'Node Tag', unit: '' },
-  voltage: { label: 'Voltage', unit: 'V' },
-  volts: { label: 'Voltage', unit: 'V' },
-  volts_primary: { label: 'Primary Voltage', unit: 'V' },
-  volts_secondary: { label: 'Secondary Voltage', unit: 'V' },
-  volts_hv: { label: 'HV Voltage', unit: 'V' },
-  volts_lv: { label: 'LV Voltage', unit: 'V' },
-  volts_tv: { label: 'Tertiary Voltage', unit: 'V' },
-  kva: { label: 'kVA', unit: '' },
-  kva_hv: { label: 'HV kVA', unit: '' },
-  kva_lv: { label: 'LV kVA', unit: '' },
-  kva_tv: { label: 'TV kVA', unit: '' },
-  percent_z: { label: 'Impedance', unit: '%' },
-  z_hv_lv_percent: { label: 'Z HV-LV', unit: '%' },
-  z_hv_tv_percent: { label: 'Z HV-TV', unit: '%' },
-  z_lv_tv_percent: { label: 'Z LV-TV', unit: '%' },
-  thevenin_mva: { label: 'Thevenin MVA', unit: 'MVA' },
-  xr_ratio: { label: 'X/R Ratio', unit: '' },
-  source_voltage_base: { label: 'Source Voltage', unit: 'kV' },
-  short_circuit_capacity: { label: 'Short Circuit Capacity', unit: 'MVA' },
-  source_impedance: { label: 'Source Impedance (R + jX)', unit: '' },
-  sequence_impedances: { label: 'Sequence Impedances (Z1,Z2,Z0)', unit: '' },
-  frequency_hz: { label: 'Frequency', unit: 'Hz' },
-  grounding: { label: 'Grounding Type', unit: '' },
-  voltage_regulation_percent: { label: 'Voltage Regulation', unit: '%' },
-  phase_angle: { label: 'Phase Angle', unit: '°' },
-  max_mw_delivery: { label: 'Max MW Delivery', unit: 'MW' },
-  losses_r_percent: { label: 'Losses (R%)', unit: '%' },
-  stability_response: { label: 'Stability Response', unit: '' },
-  transformer_impedance: { label: 'Transformer Impedance', unit: '' },
-  operating_mode: { label: 'Operating Mode', unit: '' },
-  short_circuit_duration_cycles: { label: 'Short Circuit Duration', unit: 'cycles' },
-  hp: { label: 'Horsepower', unit: 'HP' },
-  pf: { label: 'Power Factor', unit: '' },
-  service_factor: { label: 'Service Factor', unit: '' },
-  efficiency: { label: 'Efficiency', unit: '%' },
-  lr_current_pu: { label: 'Locked Rotor Current (p.u.)', unit: '' },
-  starting: { label: 'Starting', unit: '' },
-  vfd: { label: 'VFD', unit: '' },
-  length_m: { label: 'Length', unit: 'm' },
-  length_ft: { label: 'Length', unit: 'ft' },
-  length: { label: 'Length', unit: '' },
-  voltage_class: { label: 'Voltage Class', unit: '' },
-  thermal_rating: { label: 'Thermal Rating', unit: '' },
-  manufacturer: { label: 'Manufacturer', unit: '' },
-  model: { label: 'Model', unit: '' },
-  enclosure: { label: 'Enclosure', unit: '' },
-  gap: { label: 'Gap', unit: 'mm' },
-  working_distance: { label: 'Working Distance', unit: 'mm' },
-  clearing_time: { label: 'Clearing Time', unit: 's' },
-  tccId: { label: 'TCC Device', unit: '' },
-  nominal_voltage_vdc: { label: 'Nominal DC Voltage', unit: 'Vdc' },
-  grounding_scheme: { label: 'Grounding Scheme', unit: '' },
-  max_continuous_current_a: { label: 'Max Continuous Current', unit: 'A' },
-  short_circuit_rating_ka: { label: 'Short-Circuit Rating', unit: 'kA' },
-  voltage_mag: { label: 'Voltage (p.u.)', unit: '' },
-  voltage_mag_a: { label: 'Voltage A (p.u.)', unit: '' },
-  voltage_mag_b: { label: 'Voltage B (p.u.)', unit: '' },
-  voltage_mag_c: { label: 'Voltage C (p.u.)', unit: '' },
-  'arcFlash.incidentEnergy': { label: 'Arc Flash Incident Energy', unit: 'cal/cm²' },
-  'arcFlash.boundary': { label: 'Arc Flash Boundary', unit: 'mm' },
-  'arcFlash.minimumArcRatingCalCm2': { label: 'Minimum Arc Rating', unit: 'cal/cm²' },
-  'arcFlash.clearingTime': { label: 'Arc Flash Clearing Time', unit: 's' },
-  'shortCircuit.method': { label: 'Short-Circuit Method', unit: '' },
-  'shortCircuit.prefaultKV': { label: 'Prefault Voltage', unit: 'kV' },
-  'shortCircuit.threePhaseKA': { label: 'Three-Phase Fault', unit: 'kA' },
-  'shortCircuit.asymKA': { label: 'Asymmetrical Fault', unit: 'kA' },
-  'shortCircuit.lineToGroundKA': { label: 'Line-to-Ground Fault', unit: 'kA' },
-  'shortCircuit.lineToLineKA': { label: 'Line-to-Line Fault', unit: 'kA' },
-  'shortCircuit.doubleLineGroundKA': { label: 'Double-Line-Ground Fault', unit: 'kA' },
-  'reliability.availability': { label: 'Reliability Availability', unit: '' },
-  'reliability.downtime': { label: 'Reliability Downtime', unit: 'h/year' }
-};
-
-const attributeIgnoreKeys = new Set([
-  'id',
-  'type',
-  'subtype',
-  'x',
-  'y',
-  'rotation',
-  'rotationManual',
-  'flipped',
-  'connections',
-  'label',
-  'labelOffset',
-  'width',
-  'height',
-  'ports',
-  'impedance',
-  'props',
-  'arcFlash',
-  'shortCircuit',
-  'reliability'
-]);
 
 let cachedStudyResults = getStudies();
 let sequenceRenderToken = 0;
@@ -4675,59 +4576,8 @@ function startInlineLabelEdit(comp, { key = 'label', fallbackKey = '', fieldLabe
   });
 }
 
-function formatOverlayMetric(value, unit, decimals = 2) {
-  if (value === null || value === undefined) return '';
-  const formatNumber = val => {
-    const num = Number(val);
-    if (!Number.isFinite(num)) return null;
-    return num.toFixed(decimals);
-  };
-  if (typeof value === 'object') {
-    const parts = Object.entries(value)
-      .map(([key, val]) => {
-        const formatted = formatNumber(val);
-        if (formatted === null) return null;
-        return `${key}:${formatted}`;
-      })
-      .filter(Boolean);
-    if (!parts.length) return '';
-    return `${parts.join(', ')} ${unit}`;
-  }
-  const formatted = formatNumber(value);
-  return formatted === null ? '' : `${formatted} ${unit}`;
-}
-
 function getAttributeOption(key) {
-  if (!key) return null;
-  if (attributeOptionsMap.has(key)) return attributeOptionsMap.get(key);
-  const override = attributeDisplayOverrides[key];
-  const label = override?.label || formatAttributeLabel(key);
-  const unit = override && Object.prototype.hasOwnProperty.call(override, 'unit')
-    ? override.unit
-    : inferAttributeUnit(key);
-  const option = { key, label, unit };
-  attributeOptionsMap.set(key, option);
-  return option;
-}
-
-function formatAttributeValue(key, value) {
-  if (value === undefined || value === null) return null;
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return null;
-    const abs = Math.abs(value);
-    const decimals = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
-    let formatted = value.toFixed(decimals);
-    if (decimals > 0) formatted = formatted.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
-    return formatted;
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
-  }
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed ? trimmed : null;
-  }
-  return null;
+  return resolveAttributeOption(key, attributeOptionsMap);
 }
 
 function resolveComponentAttribute(comp, key) {
@@ -4747,27 +4597,11 @@ function getEngineeringLabelLines(comp) {
 function getComponentAttributeLines(comp) {
   if (datablockFormatMode === 'engineering') return [...liveReadingLines(comp), ...getEngineeringLabelLines(comp)].slice(0, datablockDensityMode === 'expanded' ? 6 : 4);
   if (!viewAttributes.size) return [];
-  const keys = Array.from(viewAttributes);
-  keys.sort((a, b) => {
-    const optA = getAttributeOption(a);
-    const optB = getAttributeOption(b);
-    return (optA?.label || a).localeCompare(optB?.label || b);
-  });
-  const lines = [];
-  keys.forEach(key => {
-    const option = getAttributeOption(key);
-    if (!option) return;
-    const compKey = comp?.subtype || comp?.type;
-    const displayMap = compKey ? componentAttributeDisplayOverrides.get(compKey) : null;
-    const displayLabel = displayMap?.get(option.key) || option.displayLabel || option.label;
-    const value = resolveComponentAttribute(comp, option.key);
-    const formatted = formatAttributeValue(option.key, value);
-    if (formatted === null) return;
-    const unit = option.unit || '';
-    const valueText = unit ? `${formatted} ${unit}`.trim() : formatted;
-    const baseLabel = displayLabel || option.label || formatAttributeLabel(option.key);
-    const labelText = baseLabel || formatAttributeLabel(option.key);
-    lines.push(`${labelText}: ${valueText}`.trim());
+  const lines = buildAttributeLines(comp, {
+    keys: viewAttributes,
+    getOption: getAttributeOption,
+    displayOverridesByComponent: componentAttributeDisplayOverrides,
+    resolveValue: resolveComponentAttribute
   });
   return [...lines, ...liveReadingLines(comp)];
 }
@@ -4935,20 +4769,7 @@ function renderDataStateBadge(svg, comp, dataStateInfo, mode, includePoint) {
 }
 
 function getComponentDisplayLabel(key) {
-  if (!key) return 'Component';
-  if (key === '__other__') return 'Other Attributes';
-  if (componentAttributeLabelMap.has(key)) return componentAttributeLabelMap.get(key);
-  const meta = componentMeta[key];
-  if (meta?.label) return meta.label;
-  if (meta?.subtype) return formatAttributeLabel(meta.subtype);
-  if (typeof key === 'string') {
-    const parts = key.split('_');
-    if (parts.length > 1) {
-      return formatAttributeLabel(parts.slice(1).join('_'));
-    }
-    return formatAttributeLabel(key);
-  }
-  return 'Component';
+  return componentDisplayLabel(key, componentAttributeLabelMap, componentMeta);
 }
 
 function openViewModal() {
@@ -5026,8 +4847,8 @@ function refreshAttributeOptions() {
     sheets,
     studyResults: cachedStudyResults,
     viewAttributes,
-    ignoreKeys: attributeIgnoreKeys,
-    displayOverrides: attributeDisplayOverrides,
+    ignoreKeys: ATTRIBUTE_IGNORE_KEYS,
+    displayOverrides: ATTRIBUTE_DISPLAY_OVERRIDES,
     sanitizeKey: sanitizeViewAttributeKey,
     sanitizeList: sanitizeViewAttributeList
   });
@@ -7714,74 +7535,6 @@ function openKeyboardShortcutsModal() {
     shortcutFromEvent,
     showToast
   });
-}
-
-function buildVirtualNodeEntries(allComponents, sheetConnections) {
-  const compById = new Map();
-  allComponents.forEach(comp => {
-    if (!comp || !comp.id) return;
-    if (!compById.has(comp.id)) compById.set(comp.id, comp);
-  });
-  const nodeMap = new Map();
-  const ensureNode = id => {
-    if (!id || compById.has(id)) return null;
-    if (!nodeMap.has(id)) {
-      nodeMap.set(id, {
-        id,
-        label: id,
-        type: 'nodes',
-        category: 'nodes',
-        isVirtualNode: true,
-        inbound: [],
-        outbound: []
-      });
-    }
-    return nodeMap.get(id);
-  };
-
-  allComponents.forEach(source => {
-    if (!source) return;
-    const list = Array.isArray(source.connections) ? source.connections : [];
-    list.forEach(conn => {
-      if (!conn || !conn.target) return;
-      const node = ensureNode(conn.target);
-      if (!node) return;
-      node.inbound.push({
-        sourceId: source.id || conn.source || '',
-        sourceComponent: source,
-        connection: conn
-      });
-    });
-  });
-
-  const sheetList = Array.isArray(sheetConnections) ? sheetConnections : [];
-  sheetList.forEach(conn => {
-    if (!conn) return;
-    const fromId = conn.from;
-    const toId = conn.to;
-    if (fromId && !compById.has(fromId)) {
-      const node = ensureNode(fromId);
-      if (node) {
-        node.outbound.push({
-          targetId: toId || '',
-          targetComponent: toId ? compById.get(toId) || null : null,
-          connection: conn
-        });
-      }
-    }
-    if (toId && !compById.has(toId)) {
-      const node = ensureNode(toId);
-      if (node) {
-        node.inbound.push({
-          sourceId: fromId || '',
-          sourceComponent: fromId ? compById.get(fromId) || null : null,
-          connection: conn
-        });
-      }
-    }
-  });
-
-  return Array.from(nodeMap.values());
 }
 
 function alignSelection(direction) {

@@ -16,6 +16,114 @@
 export const OTHER_ATTRIBUTES_KEY = '__other__';
 const OTHER_ATTRIBUTES_LABEL = 'Other Attributes';
 
+/**
+ * Labels and units for well-known properties, used instead of the label and
+ * unit inferred from the key.
+ *
+ * @type {Record<string, AttributeDisplayOverride>}
+ */
+export const ATTRIBUTE_DISPLAY_OVERRIDES = {
+  rating: { label: 'Rating', unit: '' },
+  rating_a: { label: 'Rating', unit: 'A' },
+  interrupt_rating_ka: { label: 'Interrupt Rating', unit: 'kA' },
+  frame_a: { label: 'Frame', unit: 'A' },
+  ref: { label: 'Node Tag', unit: '' },
+  voltage: { label: 'Voltage', unit: 'V' },
+  volts: { label: 'Voltage', unit: 'V' },
+  volts_primary: { label: 'Primary Voltage', unit: 'V' },
+  volts_secondary: { label: 'Secondary Voltage', unit: 'V' },
+  volts_hv: { label: 'HV Voltage', unit: 'V' },
+  volts_lv: { label: 'LV Voltage', unit: 'V' },
+  volts_tv: { label: 'Tertiary Voltage', unit: 'V' },
+  kva: { label: 'kVA', unit: '' },
+  kva_hv: { label: 'HV kVA', unit: '' },
+  kva_lv: { label: 'LV kVA', unit: '' },
+  kva_tv: { label: 'TV kVA', unit: '' },
+  percent_z: { label: 'Impedance', unit: '%' },
+  z_hv_lv_percent: { label: 'Z HV-LV', unit: '%' },
+  z_hv_tv_percent: { label: 'Z HV-TV', unit: '%' },
+  z_lv_tv_percent: { label: 'Z LV-TV', unit: '%' },
+  thevenin_mva: { label: 'Thevenin MVA', unit: 'MVA' },
+  xr_ratio: { label: 'X/R Ratio', unit: '' },
+  source_voltage_base: { label: 'Source Voltage', unit: 'kV' },
+  short_circuit_capacity: { label: 'Short Circuit Capacity', unit: 'MVA' },
+  source_impedance: { label: 'Source Impedance (R + jX)', unit: '' },
+  sequence_impedances: { label: 'Sequence Impedances (Z1,Z2,Z0)', unit: '' },
+  frequency_hz: { label: 'Frequency', unit: 'Hz' },
+  grounding: { label: 'Grounding Type', unit: '' },
+  voltage_regulation_percent: { label: 'Voltage Regulation', unit: '%' },
+  phase_angle: { label: 'Phase Angle', unit: '°' },
+  max_mw_delivery: { label: 'Max MW Delivery', unit: 'MW' },
+  losses_r_percent: { label: 'Losses (R%)', unit: '%' },
+  stability_response: { label: 'Stability Response', unit: '' },
+  transformer_impedance: { label: 'Transformer Impedance', unit: '' },
+  operating_mode: { label: 'Operating Mode', unit: '' },
+  short_circuit_duration_cycles: { label: 'Short Circuit Duration', unit: 'cycles' },
+  hp: { label: 'Horsepower', unit: 'HP' },
+  pf: { label: 'Power Factor', unit: '' },
+  service_factor: { label: 'Service Factor', unit: '' },
+  efficiency: { label: 'Efficiency', unit: '%' },
+  lr_current_pu: { label: 'Locked Rotor Current (p.u.)', unit: '' },
+  starting: { label: 'Starting', unit: '' },
+  vfd: { label: 'VFD', unit: '' },
+  length_m: { label: 'Length', unit: 'm' },
+  length_ft: { label: 'Length', unit: 'ft' },
+  length: { label: 'Length', unit: '' },
+  voltage_class: { label: 'Voltage Class', unit: '' },
+  thermal_rating: { label: 'Thermal Rating', unit: '' },
+  manufacturer: { label: 'Manufacturer', unit: '' },
+  model: { label: 'Model', unit: '' },
+  enclosure: { label: 'Enclosure', unit: '' },
+  gap: { label: 'Gap', unit: 'mm' },
+  working_distance: { label: 'Working Distance', unit: 'mm' },
+  clearing_time: { label: 'Clearing Time', unit: 's' },
+  tccId: { label: 'TCC Device', unit: '' },
+  nominal_voltage_vdc: { label: 'Nominal DC Voltage', unit: 'Vdc' },
+  grounding_scheme: { label: 'Grounding Scheme', unit: '' },
+  max_continuous_current_a: { label: 'Max Continuous Current', unit: 'A' },
+  short_circuit_rating_ka: { label: 'Short-Circuit Rating', unit: 'kA' },
+  voltage_mag: { label: 'Voltage (p.u.)', unit: '' },
+  voltage_mag_a: { label: 'Voltage A (p.u.)', unit: '' },
+  voltage_mag_b: { label: 'Voltage B (p.u.)', unit: '' },
+  voltage_mag_c: { label: 'Voltage C (p.u.)', unit: '' },
+  'arcFlash.incidentEnergy': { label: 'Arc Flash Incident Energy', unit: 'cal/cm²' },
+  'arcFlash.boundary': { label: 'Arc Flash Boundary', unit: 'mm' },
+  'arcFlash.minimumArcRatingCalCm2': { label: 'Minimum Arc Rating', unit: 'cal/cm²' },
+  'arcFlash.clearingTime': { label: 'Arc Flash Clearing Time', unit: 's' },
+  'shortCircuit.method': { label: 'Short-Circuit Method', unit: '' },
+  'shortCircuit.prefaultKV': { label: 'Prefault Voltage', unit: 'kV' },
+  'shortCircuit.threePhaseKA': { label: 'Three-Phase Fault', unit: 'kA' },
+  'shortCircuit.asymKA': { label: 'Asymmetrical Fault', unit: 'kA' },
+  'shortCircuit.lineToGroundKA': { label: 'Line-to-Ground Fault', unit: 'kA' },
+  'shortCircuit.lineToLineKA': { label: 'Line-to-Line Fault', unit: 'kA' },
+  'shortCircuit.doubleLineGroundKA': { label: 'Double-Line-Ground Fault', unit: 'kA' },
+  'reliability.availability': { label: 'Reliability Availability', unit: '' },
+  'reliability.downtime': { label: 'Reliability Downtime', unit: 'h/year' }
+};
+
+/** Component fields that are never offered as datablock attributes. */
+export const ATTRIBUTE_IGNORE_KEYS = new Set([
+  'id',
+  'type',
+  'subtype',
+  'x',
+  'y',
+  'rotation',
+  'rotationManual',
+  'flipped',
+  'connections',
+  'label',
+  'labelOffset',
+  'width',
+  'height',
+  'ports',
+  'impedance',
+  'props',
+  'arcFlash',
+  'shortCircuit',
+  'reliability'
+]);
+
 /** @param {string} key */
 export function formatAttributeLabel(key) {
   if (!key) return '';
@@ -325,4 +433,120 @@ export function buildAttributeCatalog(input) {
     componentAttributeLabelMap,
     componentAttributeDisplayOverrides
   };
+}
+
+/**
+ * The label and unit a datablock shows for a property: from the overrides,
+ * or inferred from the key. Each option is kept in `cache`, which the catalog
+ * also fills, so a key is resolved once.
+ *
+ * @param {string} key
+ * @param {Map<string, AttributeOption>} cache
+ * @param {Record<string, AttributeDisplayOverride>} [overrides]
+ */
+export function resolveAttributeOption(key, cache, overrides = ATTRIBUTE_DISPLAY_OVERRIDES) {
+  if (!key) return null;
+  if (cache.has(key)) return cache.get(key);
+  const override = overrides[key];
+  const label = override?.label || formatAttributeLabel(key);
+  const unit = override && Object.prototype.hasOwnProperty.call(override, 'unit')
+    ? override.unit
+    : inferAttributeUnit(key);
+  const option = /** @type {AttributeOption} */ ({ key, label, unit });
+  cache.set(key, option);
+  return option;
+}
+
+/**
+ * A property value as datablock text: numbers with two decimals below 10, one
+ * below 100 and none above, without trailing zeros; booleans as Yes or No; and
+ * trimmed text. Anything else, and an empty value, gives null, which leaves the
+ * line out.
+ *
+ * @param {string} key
+ * @param {unknown} value
+ * @returns {string | null}
+ */
+export function formatAttributeValue(key, value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null;
+    const abs = Math.abs(value);
+    const decimals = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
+    let formatted = value.toFixed(decimals);
+    if (decimals > 0) formatted = formatted.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
+    return formatted;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 'Yes' : 'No';
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  }
+  return null;
+}
+
+/**
+ * The "Label: value unit" lines a datablock shows for the selected
+ * properties, sorted by label. A label set for the component's type wins over
+ * the general one, and a property the component has no value for is left out.
+ *
+ * @param {any} comp
+ * @param {{
+ *   keys: Iterable<string>,
+ *   getOption: (key: string) => AttributeOption | null | undefined,
+ *   displayOverridesByComponent: ReadonlyMap<string, ReadonlyMap<string, string>>,
+ *   resolveValue: (comp: any, key: string) => unknown
+ * }} deps
+ * @returns {string[]}
+ */
+export function buildAttributeLines(comp, { keys: selectedKeys, getOption, displayOverridesByComponent, resolveValue }) {
+  const keys = Array.from(selectedKeys);
+  keys.sort((a, b) => {
+    const optA = getOption(a);
+    const optB = getOption(b);
+    return (optA?.label || a).localeCompare(optB?.label || b);
+  });
+  const lines = [];
+  keys.forEach(key => {
+    const option = getOption(key);
+    if (!option) return;
+    const compKey = comp?.subtype || comp?.type;
+    const displayMap = compKey ? displayOverridesByComponent.get(compKey) : null;
+    const displayLabel = displayMap?.get(option.key) || option.displayLabel || option.label;
+    const value = resolveValue(comp, option.key);
+    const formatted = formatAttributeValue(option.key, value);
+    if (formatted === null) return;
+    const unit = option.unit || '';
+    const valueText = unit ? `${formatted} ${unit}`.trim() : formatted;
+    const baseLabel = displayLabel || option.label || formatAttributeLabel(option.key);
+    const labelText = baseLabel || formatAttributeLabel(option.key);
+    lines.push(`${labelText}: ${valueText}`.trim());
+  });
+  return lines;
+}
+
+/**
+ * The name the Component Views dialog gives a component type.
+ *
+ * @param {string} key  component subtype or type
+ * @param {ReadonlyMap<string, string>} labelMap  labels the catalog collected
+ * @param {Record<string, any>} componentMeta
+ */
+export function componentDisplayLabel(key, labelMap, componentMeta) {
+  if (!key) return 'Component';
+  if (key === OTHER_ATTRIBUTES_KEY) return OTHER_ATTRIBUTES_LABEL;
+  if (labelMap.has(key)) return labelMap.get(key);
+  const meta = componentMeta[key];
+  if (meta?.label) return meta.label;
+  if (meta?.subtype) return formatAttributeLabel(meta.subtype);
+  if (typeof key === 'string') {
+    const parts = key.split('_');
+    if (parts.length > 1) {
+      return formatAttributeLabel(parts.slice(1).join('_'));
+    }
+    return formatAttributeLabel(key);
+  }
+  return 'Component';
 }
