@@ -3941,10 +3941,10 @@ async function renderRightRailSequence() {
     drawSequenceOfOperation(root, { message: target ? 'Run short circuit to get a fault current for this location.' : '' }, { onShow: focusComponent });
     return;
   }
-  const devices = new Map((await loadReferencedProtectiveDevices(components)).map(device => [device.id, device]));
+  const devices = new Map((await loadReferencedProtectiveDevices(sheets.flatMap(sheet => sheet.components || []))).map(device => [device.id, device]));
   if (token !== sequenceRenderToken) return;
-  const result = buildSequenceOfOperation({
-    components, faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
+  const result = buildSequenceOfOperation({ // every sheet: the source may be reached through an off-page link
+    components: sheets.flatMap(sheet => sheet.components || []), faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
     resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null
   });
   drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });

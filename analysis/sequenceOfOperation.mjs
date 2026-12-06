@@ -10,6 +10,7 @@
 
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
 import { isSwitchOpen } from './switchState.mjs';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 /**
  * @typedef {{ id: string, connections?: { target: string }[], props?: Record<string, any>, [key: string]: any }} SequenceComponent
@@ -124,7 +125,8 @@ function defaultIsOpen(comp) {
 export function buildSequenceOfOperation({ components, faultId, faultCurrentA, isSource, isProtective, resolveDevice, isOpen = defaultIsOpen, resolveRating = defaultRating, marginS = DEFAULT_COORDINATION_MARGIN_S }) {
   const empty = { faultId, faultCurrentA, sourceId: null, rows: /** @type {SequenceRow[]} */ ([]), clearingTimeSec: null, firstToOperate: null, selective: null, issues: /** @type {string[]} */ ([]) };
   if (!(faultCurrentA > 0)) return { ...empty, issues: ['No fault current for this location. Run short circuit first.'] };
-  const { path, sourceId } = upstreamPath(components, faultId, { isSource, isOpen });
+  // Off-page link pairs are joined so the path to the source can cross sheets.
+  const { path, sourceId } = upstreamPath(joinSheetLinks(components).components, faultId, { isSource, isOpen });
   if (sourceId === null) return { ...empty, issues: ['No closed path from a source to this location.'] };
 
   /** @type {SequenceRow[]} */

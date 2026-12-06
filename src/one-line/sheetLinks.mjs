@@ -1,3 +1,5 @@
+import { sheetLinkHalf, sheetLinkJoinIssues } from '../../analysis/sheetLinkJoin.mjs';
+
 export function normalizeSheetLinkValue(value) {
   if (value === null || value === undefined) return '';
   return String(value).trim();
@@ -10,13 +12,13 @@ export function resolveLinkedSheetIndex(component, sheets = []) {
 }
 
 export function findPairedConnector(linkId, subtype, sheets = []) {
-  if (!linkId) return null;
-  const partnerSubtype = subtype === 'link_source' ? 'link_target' : 'link_source';
+  const wanted = normalizeSheetLinkValue(linkId);
+  if (!wanted) return null;
+  // The editor stores the subtype as `sheet_link_link_source`; sheetLinkHalf reads either form.
+  const partner = sheetLinkHalf({ type: 'sheet_link', subtype }) === 'out' ? 'in' : 'out';
   for (let sheetIndex = 0; sheetIndex < sheets.length; sheetIndex += 1) {
     const component = (sheets[sheetIndex]?.components || []).find(candidate => (
-      candidate?.type === 'sheet_link'
-      && candidate.subtype === partnerSubtype
-      && (candidate.props?.link_id ?? candidate.link_id ?? '') === linkId
+      sheetLinkHalf(candidate) === partner && normalizeSheetLinkValue(candidate.props?.link_id ?? candidate.link_id) === wanted
     ));
     if (component) return { sheetIndex, component };
   }
@@ -37,20 +39,17 @@ export function validateSheetLinks(sheets = []) {
         issues.push({ component: component.id, sheetIndex, message: 'Sheet link has no target sheet set' });
       }
       if (linkId && !findPairedConnector(linkId, component.subtype, sheets)) {
-        issues.push({
-          component: component.id,
-          sheetIndex,
-          message: `No matching paired connector for link_id "${linkId}"`
-        });
+        issues.push({ component: component.id, sheetIndex, message: `No matching paired connector for link_id "${linkId}"` });
       }
     });
   });
+  issues.push(...sheetLinkJoinIssues(sheets)); // links the studies cannot connect through
   return issues;
 }
 
 export function getSheetLinkBadgeText(component) {
   const name = normalizeSheetLinkValue(component?.props?.linked_sheet ?? component?.linked_sheet);
   if (!name) return '';
-  const arrow = component?.subtype === 'link_source' ? '→' : '←';
+  const arrow = sheetLinkHalf(component) === 'out' ? '→' : '←';
   return `${arrow} ${name}`;
 }

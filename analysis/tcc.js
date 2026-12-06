@@ -14,6 +14,7 @@ import {
   getTrayHardwareCatalogCustomProducts
 } from '../dataStore.mjs';
 import { runShortCircuit } from './shortCircuit.mjs';
+import { joinOneLineSheetLinks } from './sheetLinkJoin.mjs';
 import { saveProjectOnChange } from '../src/projectSaveState.js';
 import { scaleCurve, checkDuty, sanitizeCurve } from './tccUtils.js';
 import { checkCoordination, greedyCoordinate, greedyCoordinateGFP, generateFaultCurrents, interpolateTime } from './tccAutoCoord.mjs';
@@ -2221,7 +2222,9 @@ function selectDefaults(ids) {
 }
 
 function buildComponentData() {
-  const { sheets } = getOneLine();
+  // Off-page link pairs are joined so upstream and downstream devices are found across sheets.
+  // This is a read-only view; assignments edit the stored one-line, never this copy.
+  const { sheets } = joinOneLineSheetLinks(getOneLine());
   const records = [];
   const lookup = new Map();
   const neighbors = new Map();

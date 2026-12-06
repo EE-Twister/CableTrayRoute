@@ -1,6 +1,7 @@
 import componentLibrary from '../componentLibrary.json' with { type: 'json' };
 import { normalizeVoltageToVolts, toBaseKV } from '../utils/voltage.js';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
   { type: 'bus', subtype: 'Bus' }
@@ -1107,7 +1108,9 @@ function connectionEndpointId(endpoint) {
 
 export function buildLoadFlowModel(oneLine = {}) {
   const { sheets } = oneLine;
-  const { components, connections } = normalizeSheets(sheets);
+  const drawn = normalizeSheets(sheets);
+  // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
+  const { components, connections } = joinSheetLinks(drawn.components, drawn.connections);
   const adjacency = new Map();
 
   components.forEach(comp => {

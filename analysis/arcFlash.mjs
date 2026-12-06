@@ -4,6 +4,7 @@ import { scaleCurve } from './tccUtils.js';
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
 import { assessProtectiveDeviceLibraryEntry } from './protectiveDeviceLibrary.mjs';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { getOneLine, getItem } from '../dataStore.mjs';
 import { showAlertModal } from '../src/components/modal.js';
 import { createProtectiveDeviceCatalogLoader } from '../src/protectiveDevices/catalogLoader.mjs';
@@ -473,7 +474,8 @@ export async function runArcFlash(options = {}) {
   const allComponents = /** @type {any[]} */ (Array.isArray(sheets[0]?.components)
     ? sheets.flatMap(s => s.components)
     : sheets);
-  const comps = allComponents.filter(c => c && c.type !== 'annotation' && c.type !== 'dimension');
+  // Off-page link pairs are joined so the upstream device search can cross sheets.
+  const comps = joinSheetLinks(allComponents.filter(c => c && c.type !== 'annotation' && c.type !== 'dimension')).components;
   const deviceIds = comps
     .filter(component => isProtectiveComponent(component) && component.tccId)
     .map(component => component.tccId);

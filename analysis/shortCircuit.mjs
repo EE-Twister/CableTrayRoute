@@ -22,6 +22,7 @@ import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
 import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
+import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 // Basic complex math utilities
 function add(a, b) {
@@ -1711,6 +1712,8 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     comps = comps.filter(c => c && c.type !== 'annotation' && c.type !== 'dimension');
     cables = Array.isArray(opts.cables) ? opts.cables : getCables();
   }
+  // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
+  comps = /** @type {any[]} */ (joinSheetLinks(comps).components);
   const isBusStudyNode = comp => comp?.subtype === 'Bus' || comp?.type === 'bus';
   const busNodes = comps.filter(isBusStudyNode);
   const hasBusNodes = busNodes.length > 0;
