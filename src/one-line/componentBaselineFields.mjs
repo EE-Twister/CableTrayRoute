@@ -96,7 +96,7 @@ export function isDiagramAssetComponentMeta(meta) {
   const type = `${meta.type || ''}`.trim().toLowerCase();
   if (!category && !type) return false;
   if (category === 'annotations' || type === 'annotation' || type === 'dimension') return false;
-  if (category === 'links' || type === 'sheet_link') return false;
+  if (category === 'links' || type === 'sheet_link' || type === 'subsystem') return false;
   return true;
 }
 

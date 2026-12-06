@@ -25,7 +25,7 @@ const NO_PROVENANCE = /** @type {<T>(state: T) => T} */ (state => state);
 /** Equipment that carries an interrupting rating, so a missing one is worth a reminder. Loads and cables do not. */
 const RATED_TYPES = new Set(['bus', 'breaker', 'fuse', 'recloser', 'switch', 'switchboard', 'switchgear', 'panel', 'mcc']);
 /** Components that are annotations or sheet furniture and never carry study results. */
-const SKIPPED_TYPES = new Set(['annotation', 'dimension', 'text_box', 'sheet_link']);
+const SKIPPED_TYPES = new Set(['annotation', 'dimension', 'text_box', 'sheet_link', 'subsystem']);
 
 /** @param {any} comp */
 function tagOf(comp) {

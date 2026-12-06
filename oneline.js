@@ -130,7 +130,9 @@ import {
   resolveLinkedSheetIndex,
   validateSheetLinks
 } from './src/one-line/sheetLinks.mjs';
+import { createSubsystemCommands, subsystemBadgeText } from './src/one-line/subsystemCommands.mjs';
 import { arrangeDuctbankSampleLayout as arrangeDuctbankSampleLayoutModel } from './src/one-line/ductbankSampleLayoutModel.mjs';
+import { joinSheetLinks } from './analysis/sheetLinkJoin.mjs';
 import {
   BUILT_IN_HARMONIC_PROFILES,
   MANUAL_HARMONIC_PROFILE_ID,
@@ -5904,7 +5906,7 @@ function render() {
     getLabelAlignment,
     getLabelBaseline,
     getLabelPosition,
-    getSheetLinkBadgeText,
+    getSheetLinkBadgeText: (comp, list) => (comp.type === 'subsystem' ? subsystemBadgeText(comp, list) : getSheetLinkBadgeText(comp, list)),
     getVoltageMagnitudeEntries,
     getVoltageRange,
     hideTooltip,
@@ -6259,6 +6261,10 @@ async function addSheet(name) {
  * partner connector. Called on double-click of any sheet_link component.
  */
 function navigateToLinkedSheet(comp) {
+  if (comp.type === 'subsystem') {
+    getSubsystemCommands().open(comp);
+    return;
+  }
   const linkId = normalizeSheetLinkValue(comp.props?.link_id ?? comp.link_id);
   let targetIdx = resolveLinkedSheetIndex(comp, sheets);
   let pairedComp = null;
@@ -6278,20 +6284,42 @@ function navigateToLinkedSheet(comp) {
     showToast('Sheet link points to current sheet');
     return;
   }
-  loadSheet(targetIdx);
-  if (pairedComp) {
-    selection = [pairedComp];
-    selected = pairedComp;
-    selectedConnection = null;
-    findHighlightId = pairedComp.id;
-    if (findHighlightTimer) clearTimeout(findHighlightTimer);
-    findHighlightTimer = window.setTimeout(() => {
-      findHighlightId = null;
-      findHighlightTimer = null;
-      render();
-    }, 3000);
+  revealOnSheet(targetIdx, pairedComp?.id || '');
+}
+
+/** Open a sheet and select and highlight one of its components for 3 s. */
+function revealOnSheet(index, componentId) {
+  if (index !== activeSheet) loadSheet(index);
+  const target = components.find(comp => comp.id === componentId);
+  if (!target) return;
+  selection = [target];
+  selected = target;
+  selectedConnection = null;
+  findHighlightId = target.id;
+  if (findHighlightTimer) clearTimeout(findHighlightTimer);
+  findHighlightTimer = window.setTimeout(() => {
+    findHighlightId = null;
+    findHighlightTimer = null;
     render();
-  }
+  }, 3000);
+  render();
+}
+
+let subsystemCommands = null;
+
+function getSubsystemCommands() {
+  subsystemCommands ||= createSubsystemCommands({
+    getSheets: () => { save(false); return sheets; },
+    getActiveSheet: () => activeSheet,
+    getSelection: () => selection,
+    // Grouping changes two sheets, which the per-sheet undo history cannot undo, so loading resets it.
+    replaceSheets: (next, index) => { sheets = next; loadSheet(index, { skipCurrentSave: true }); save(false); },
+    reveal: revealOnSheet,
+    promptDialog,
+    showToast,
+    makeId: () => createDiagramEntityId('n')
+  });
+  return subsystemCommands;
 }
 
 async function renameSheet(id, newName) {
@@ -7195,6 +7223,7 @@ async function init() {
     zoomToFit,
     zoomToSelection
   }, oneLineEventState);
+  getSubsystemCommands().bindContextMenu(document, () => contextTarget);
 }
 
 function getCategory(c) {
@@ -7414,7 +7443,8 @@ function updateComponent(id, fields = {}) {
 }
 
 function buildScheduleDataFromDiagram() {
-  return buildScheduleDataFromComponents(sheets.flatMap(s => s.components), {
+  // Read through off-page links and subsystems, so a cable names the equipment at its real ends.
+  return buildScheduleDataFromComponents(joinSheetLinks(sheets.flatMap(s => s.components)).components, {
     getCategory,
     getComponentTag,
     isConductorSegmentComponent,

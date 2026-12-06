@@ -126,7 +126,9 @@ export function runDiagramValidationPasses(components, deps) {
         }
       }
       const cableInfo = getCableForConnection(c, target, conn);
-      if (target && (!cableInfo?.tag || cableInfo?.provisional || conn.reviewStatus === 'assumed')) {
+      // The inside part of a wire split at a subsystem pin never carries the cable; its outside part does.
+      const atPin = [c, target].some(end => end?.type === 'subsystem' && /pin$/.test(end.subtype || ''));
+      if (target && !atPin && (!cableInfo?.tag || cableInfo?.provisional || conn.reviewStatus === 'assumed')) {
         issues.push({
           component: c.id,
           target: target.id,
@@ -139,8 +141,9 @@ export function runDiagramValidationPasses(components, deps) {
   });
 
   components.forEach(c => {
-    // Gap #48: sheet_link components are intentional terminators; exclude from unconnected check
-    if (c.type === 'dimension' || c.type === 'annotation' || c.type === 'sheet_link') return;
+    // Gap #48: sheet_link components are intentional terminators, as are subsystem symbols and pins;
+    // exclude them from the unconnected check
+    if (c.type === 'dimension' || c.type === 'annotation' || c.type === 'sheet_link' || c.type === 'subsystem') return;
     if ((c.connections || []).length + (inbound.get(c.id) || 0) === 0) {
       issues.push({ component: c.id, code: 'unconnected', message: 'Unconnected component' });
     }
