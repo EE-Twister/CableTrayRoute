@@ -4,29 +4,32 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Storing projects larger than localStorage in IndexedDB (src/storage/, about 8.3 kB minified in
+// every bundle that loads a project) raised by 9_000 each budget it pushed over or left within a
+// few hundred bytes of; the comment on each such entry gives the value before.
 export const BUNDLE_BUDGETS = Object.freeze({
   'workflowdashboard.js': 660_000,
-  'shortCircuit.js': 495_000,
-  'iec60909.js': 490_000,
-  'arcFlash.js': 490_000,
+  'shortCircuit.js': 504_000, // was 495_000 (IndexedDB storage)
+  'iec60909.js': 499_000, // was 490_000 (IndexedDB storage)
+  'arcFlash.js': 499_000, // was 490_000 (IndexedDB storage)
   // Raised from 835_000 for the off-page link join (analysis/sheetLinkJoin.mjs, about 5 kB minified),
   // which the short-circuit study and the TCC device context both use.
-  'tcc.js': 840_000,
+  'tcc.js': 849_000, // was 840_000 (IndexedDB storage)
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
   // Raised from 1_230_000 for the alert calculation and fix, review package, DXF and PDF import modules.
   'oneline.js': 1_310_000,
   // The Library Manager page code moved here from a 1,456-line inline module
   // (library.html dropped from 74 KB to 12 KB), so the CSP needs no 'unsafe-inline'.
-  'library.js': 160_000,
+  'library.js': 169_000, // was 160_000 (IndexedDB storage)
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
-  'harmonics.js': 222_000,
-  'loadFlow.js': 345_000,
-  'motorStart.js': 225_000,
-  'contingency.js': 340_000,
-  'transientstability.js': 390_000,
-  'equipmentevaluation.js': 360_000,
+  'harmonics.js': 231_000, // was 222_000 (IndexedDB storage)
+  'loadFlow.js': 354_000, // was 345_000 (IndexedDB storage)
+  'motorStart.js': 234_000, // was 225_000 (IndexedDB storage)
+  'contingency.js': 349_000, // was 340_000 (IndexedDB storage)
+  'transientstability.js': 399_000, // was 390_000 (IndexedDB storage)
+  'equipmentevaluation.js': 369_000, // was 360_000 (IndexedDB storage)
 });
 
 export function evaluateBundleSizes(sizes, budgets = BUNDLE_BUDGETS) {

@@ -22,6 +22,22 @@ describe('top-level await detector', () => {
     assert.equal(findTopLevelAwaits('if (typeof window !== "undefined") { await fetch("x"); }').length, 1);
   });
 
+  it('allows only the IndexedDB read-back of a project too large for localStorage', () => {
+    assert.deepEqual(findTopLevelAwaits('if (s && s.needsHydration()) { ready(document, window); await s.hydrateOverflow(); }'), []);
+    // The same statement after minification.
+    assert.deepEqual(findTopLevelAwaits('s&&s.needsHydration()&&(r(document,window),await s.hydrateOverflow())'), []);
+    assert.equal(findTopLevelAwaits('await s.hydrateOverflow(other);').length, 1);
+    assert.equal(findTopLevelAwaits('await s.hydrate();').length, 1);
+    assert.equal(findTopLevelAwaits('await s["hydrateOverflow"]();').length, 1);
+    assert.equal(findTopLevelAwaits('await hydrateOverflow();').length, 1);
+  });
+
+  it('finds the read-back in the storage module, and nothing else there', () => {
+    const source = fs.readFileSync(path.join(root, 'src', 'storage', 'browserStorage.mjs'), 'utf8');
+    assert.match(source, /await browserStorage\.hydrateOverflow\(\);/);
+    assert.deepEqual(findTopLevelAwaits(source), []);
+  });
+
   it('finds none in the modules that used to await at top level', () => {
     for (const file of ['reports/labels.mjs', 'sizing.js', 'ampacity.mjs']) {
       assert.deepEqual(findTopLevelAwaits(fs.readFileSync(path.join(root, file), 'utf8')), [], file);

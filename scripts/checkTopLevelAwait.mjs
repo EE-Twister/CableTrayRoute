@@ -7,6 +7,14 @@
 // DOMContentLoaded, so those listeners then never run. Unbundled modules hid
 // this because sibling modules kept evaluating; bundling One-Line exposed it.
 //
+// One await is allowed: `await <storage>.hydrateOverflow()` in
+// src/storage/browserStorage.mjs. It runs only when an earlier page moved a
+// project too large for localStorage to IndexedDB, and the project must be read
+// back before any page code loads it. While it waits, lateReadyListeners.mjs
+// runs the DOMContentLoaded and load listeners added late, and
+// playwright-tests/large-project-storage.spec.js checks that every page then
+// starts its shell the same way as without the wait.
+//
 // Usage: node scripts/checkTopLevelAwait.mjs [distDirectory]
 
 import fs from 'node:fs';
@@ -23,7 +31,9 @@ const FUNCTION_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'Ar
  * inside any function, i.e. that run while the module itself evaluates.
  * Awaits in the body of an `if` whose condition tests `process` are skipped:
  * those are Node-only branches (reading data files in tests) that a browser
- * never enters, so they never delay a page.
+ * never enters, so they never delay a page. The IndexedDB read-back described
+ * above (`await x.hydrateOverflow()`, a property name minification keeps) is
+ * also skipped.
  * @param {string} code
  * @returns {number[]}
  */
@@ -38,6 +48,7 @@ export function findTopLevelAwaits(code) {
       visit(node.alternate);
       return;
     }
+    if (node.type === 'AwaitExpression' && isStorageReadBack(node.argument)) return;
     if (node.type === 'AwaitExpression' || (node.type === 'ForOfStatement' && node.await)) found.push(node.start);
     for (const value of Object.values(node)) {
       if (Array.isArray(value)) value.forEach(visit);
@@ -46,6 +57,15 @@ export function findTopLevelAwaits(code) {
   };
   ast.body.forEach(visit);
   return found;
+}
+
+/** `x.hydrateOverflow()` with no arguments, the call browserStorage.mjs awaits. */
+function isStorageReadBack(node) {
+  return node?.type === 'CallExpression'
+    && node.arguments.length === 0
+    && node.callee?.type === 'MemberExpression'
+    && !node.callee.computed
+    && node.callee.property?.name === 'hydrateOverflow';
 }
 
 /**

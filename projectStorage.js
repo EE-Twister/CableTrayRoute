@@ -1,3 +1,6 @@
+// First import: when earlier pages moved project values to IndexedDB, it reads them back before
+// anything below loads the project (docs/project-storage-size.md).
+import { browserStorage } from './src/storage/browserStorage.mjs';
 import { repairMojibakeDeep } from './src/textEncoding.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packProjectDeviceEvidence, unpackDeviceEvidence, unpackProjectDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { isProjectSettingKey, isProjectStorageKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
@@ -844,7 +847,8 @@ export function writeScenarioValue(key, value, scenario = currentScenarioName, o
             || (target === currentScenarioName && !canReplaceUnsupportedDeviceEvidence(project.settings?.[key], value, options)))) {
       throw new Error('Unsupported or damaged device evidence cannot be replaced automatically.');
     }
-    if (serialized.length > MAX_SCENARIO_ENTRY_SIZE) {
+    // With IndexedDB the entry is stored like any other: a quota refusal moves it there.
+    if (serialized.length > MAX_SCENARIO_ENTRY_SIZE && !browserStorage) {
       writeScenarioRaw(target, key, serialized, { skipLocalStorage: true });
       if (target === currentScenarioName) {
         setProjectKey(key, serialized, { skipLocalStorage: true, captureUndo: options.captureUndo, allowUnsupportedDeviceEvidenceReplacement: options.allowUnsupportedDeviceEvidenceReplacement });
@@ -1584,11 +1588,47 @@ export function listAppSettingKeys(prefix = '') {
 }
 
 function getStorage() {
+  if (browserStorage) return browserStorage;
   try {
     return typeof localStorage !== 'undefined' ? localStorage : null;
   } catch {
     return null;
   }
+}
+
+// IndexedDB failures arrive after the write that queued them, so they block further saves here.
+browserStorage?.onFailure((kind, keys) => {
+  console.warn(`IndexedDB project storage ${kind} failed`, keys);
+  if (kind === 'stale') {
+    showStorageBanner('The last change saved just before this page opened had not finished writing, so an earlier copy of part of the project was loaded. Check the project and save it again.');
+    return;
+  }
+  storageWriteBlocked = true;
+  quotaWarningShown = true;
+  showStorageBanner(kind === 'read'
+    ? 'Part of this project could not be read back from browser storage, so nothing is saved over it. Changes are kept in memory only; export the project to keep them.'
+    : 'Browser storage refused a save. Changes are kept in memory only and will be lost on page reload. Export the project to keep them.');
+});
+
+function showStorageBanner(message) {
+  if (typeof window === 'undefined') return;
+  // Show a visible banner if no listener handles it within this tick.
+  setTimeout(() => {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+    if (document.querySelector('.ctr-quota-banner')) return;
+    const banner = document.createElement('div');
+    banner.className = 'ctr-quota-banner';
+    banner.setAttribute('role', 'alert');
+    banner.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#c0392b;color:#fff;padding:10px 16px;z-index:9999;font-size:14px;display:flex;justify-content:space-between;align-items:center;';
+    const text = document.createElement('span');
+    text.textContent = `⚠ ${message}`;
+    const close = document.createElement('button');
+    close.textContent = '×';
+    close.style.cssText = 'background:none;border:none;color:#fff;font-size:18px;cursor:pointer;margin-left:12px;';
+    close.onclick = () => banner.remove();
+    banner.append(text, close);
+    document.body?.appendChild(banner);
+  }, 0);
 }
 
 function getSessionStorage() {
@@ -1635,22 +1675,7 @@ function handleStorageWriteError(prefix, keyOrError, maybeError) {
       console.warn('Local storage quota exceeded. Further saves will be kept in memory only for this session.');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('ctr:storageQuotaExceeded'));
-        // Show a visible banner if no listener handles it within this tick.
-        setTimeout(() => {
-          if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-          if (document.querySelector('.ctr-quota-banner')) return;
-          const banner = document.createElement('div');
-          banner.className = 'ctr-quota-banner';
-          banner.setAttribute('role', 'alert');
-          banner.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#c0392b;color:#fff;padding:10px 16px;z-index:9999;font-size:14px;display:flex;justify-content:space-between;align-items:center;';
-          banner.innerHTML = '<span>&#9888; Local storage is full. Changes are saved in memory only and will be lost on page reload. Clear browser data or export your project to free space.</span>';
-          const close = document.createElement('button');
-          close.textContent = '\u00d7';
-          close.style.cssText = 'background:none;border:none;color:#fff;font-size:18px;cursor:pointer;margin-left:12px;';
-          close.onclick = () => banner.remove();
-          banner.appendChild(close);
-          document.body?.appendChild(banner);
-        }, 0);
+        showStorageBanner('Local storage is full. Changes are saved in memory only and will be lost on page reload. Clear browser data or export your project to free space.');
       }
     }
   }
@@ -2344,7 +2369,16 @@ export function getProjectStorageDiagnostics() {
     storageWriteBlocked,
     quotaWarningShown,
     savedProjectsError: savedProjectsError?.message || '',
+    indexedDb: browserStorage ? browserStorage.diagnostics() : null,
   };
+}
+
+/**
+ * Resolves true once every project value moved to IndexedDB has been written, false if a write
+ * failed. Without IndexedDB every write is already synchronous, so it resolves true at once.
+ */
+export function whenProjectStorageSettled() {
+  return browserStorage ? browserStorage.flush() : Promise.resolve(true);
 }
 
 /** Capture all local/session project state for an atomic multi-key workflow. */

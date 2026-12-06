@@ -28,16 +28,32 @@ The bare copy (4 above) is no longer written, except for `ctrSession`, `collapse
 
 Tests: `tests/projectStorageBareMirror.test.mjs`.
 
-## Remaining options
+## Projects larger than localStorage (option C, done 2026-12-06)
 
-| Option | Saves | Risk |
-| --- | --- | --- |
-| B. Keep the named save as a reference to the active project until it diverges | up to about 1.3 MB while they are the same | Needs a copy-on-write rule in `projectStorage.js` and care in export and import. |
-| C. Move large datasets (cable schedule, diagram, route results) to IndexedDB behind the existing `projectStorage.js` API | Removes the 5 MiB ceiling | Storage reads become asynchronous in places that are synchronous today; undo and redo patching needs a new path. Largest change. |
-| D. Compress values at rest (for example gzip through `CompressionStream`) | Often 5-10x on JSON | Same async problem as C for reads, and it hides sizes from the existing byte-budget tests. |
+`localStorage` is still where every value is kept while it fits, so a project under the quota is stored exactly as before. When the browser refuses a write for quota, the largest project values move to IndexedDB, largest first, until the write fits (`src/storage/overflowStorage.mjs`). Before this change that refusal stopped all saving for the session ("Local storage is full") and a single scenario entry over 2.5 MB was never saved at all; with IndexedDB available neither limit applies.
 
-The scenario copy (3) and the project record (1) still duplicate each other for the active scenario. Removing that duplicate means `dataStore.mjs` reading the active scenario from the project record, which is a larger change than this one.
+- **What can move:** the project record (`CTR_PROJECT_V1`), the named saves, the conduit cache and the scenario copies (`base:cableSchedule`). Session, theme, units and sign-in keys always stay in `localStorage`, where other code and other tabs read them directly (`canMoveToIndexedDb` in `src/storage/browserStorage.mjs`).
+- **Reads stay synchronous.** Moved values are held in memory. `localStorage` keeps a small index of the moved keys (`ctr_storage_overflow_v1`) with a generation number for each write.
+- **Opening a page.** When the index lists moved values, the page reads them back from IndexedDB before `projectStorage.js` loads the project. This is the one top-level await the build allows (`scripts/checkTopLevelAwait.mjs`). While it waits, DOMContentLoaded and load listeners that page code adds late are run by `src/storage/lateReadyListeners.mjs`, so the shared shell starts as usual. Pages with nothing moved do not touch IndexedDB.
+- **A value that cannot be read back is never saved over.** Writes to it are refused, saving stops for the session, and a banner says so. If the copy read back is older than the index says (a write that never arrived), the older copy is loaded and a banner asks the user to check the project.
+- **Leaving a page while a write is committing.** Edge dropped a 13 MB write when the next page opened at once. So the page's own navigations (links, `location` changes, reloads) wait until the moved values have been written (up to 15 s), through the Navigation API. A navigation the page cannot hold (the address bar, or a browser without that API) gets the browser's "leave site?" prompt while a write is pending. Project import (`site.js`) waits for the writes before it reloads, and reports a failed write as an import that was not saved.
+- **Other tabs.** IndexedDB raises no `storage` event, so a change to the index in one tab makes the others read the changed values and pass them to the page as ordinary `storage` events (`dataStore.mjs` and `projectStorage.js` listen for those).
+- **Without IndexedDB** (Node, and private windows that block it) storage behaves exactly as before.
+- **Size.** About 8.3 kB minified in every page bundle that loads a project; `scripts/checkBundleBudgets.mjs` records the budgets this raised.
+
+Tests: `tests/overflowStorage.test.mjs` (moving, read-back, a write still committing, a write that never arrived, a value that cannot be read back, a refused IndexedDB write, other tabs, the late listeners) and `playwright-tests/large-project-storage.spec.js` in a real browser: a 50 MB project file imports, reloads from IndexedDB and exports with every cable; a change made as the page is left is on the next page; another tab receives a change; a value that cannot be read back is not saved over; and every page starts its shell the same way while a project is read back as without.
+
+## Options B and D: not done
+
+| Option | Why not |
+| --- | --- |
+| B. Keep the named save as a reference to the active project until it diverges | Its only gain was quota while the two are the same, and with IndexedDB the quota no longer limits a project. The named save is written on an explicit Save (autosave is off by default), so it differs from the active record after the next edit. And a reference cannot restore a project when `CTR_PROJECT_V1` is refused or corrupt, which is when a separate saved copy matters most. |
+| D. Compress values at rest | The sample projects compress 4.3 to 5.2 times with gzip (`project-workflow-core.json`: 47,699 characters to 9,149 bytes), so a 5 MiB `localStorage` would hold about 25 MB of project, not the 50 MB target. The browser's compressor (`CompressionStream`) is asynchronous, so it needs the same read-back wait as IndexedDB, and compressed values would hide sizes from the byte-budget tests. IndexedDB removes the limit instead. |
+
+The scenario copy (3) and the project record (1) still duplicate each other for the active scenario. Removing that duplicate means `dataStore.mjs` reading the active scenario from the project record. With IndexedDB this costs space, not the ability to save.
 
 ## Not demonstrated
 
-- The measurement covers one generated project in Node. A hand-drawn diagram with many symbols and long labels will weigh differently, and a browser quota measurement has not been taken.
+- The measurement covers one generated project in Node. A hand-drawn diagram with many symbols and long labels will weigh differently.
+- The 50 MB round trip uses a generated project (the core workflow sample with its cables repeated), in Edge locally and in Firefox and Edge on CI. Pages that draw every record (the cable schedule table, the one-line) were not timed with a project that size.
+- A write lost to a navigation the page cannot hold (closing the tab, the address bar) is reported on the next page, not prevented.

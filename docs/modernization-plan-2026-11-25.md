@@ -149,6 +149,7 @@ Done in the Phase 0 pull request:
 - **Problem:** `localStorage` holds about 5–10 MB per origin, and large projects with span evidence or study history already exceed it in tests. Writes are also synchronous on the main thread.
 - **Change:** keep the `projectStorage.js` API and move the project payload to IndexedDB, with `localStorage` keeping only small session keys. Extend `migrateProject` for the move. Keep undo/redo through `pushUndo`/`undoProjectChange`.
 - **Success:** a 50 MB project saves and reloads, the quota warnings disappear, and the undo/redo tests pass unchanged.
+- **Status (2026-12-06):** done as an overflow rather than a full move. `localStorage` keeps every value that fits; a quota refusal moves the largest project values to IndexedDB (`src/storage/`), held in memory so the `projectStorage.js` API stays synchronous. A page with moved values reads them back before the project loads, the one top-level await the build allows, and runs late DOMContentLoaded listeners so the shell starts as usual. The project shape is unchanged, so `migrateProject` needed no step, and undo/redo is untouched (the Node undo/redo tests run as before). A generated 50 MB project imports, reloads and exports in the browser tests. See [project-storage-size.md](project-storage-size.md), including why options B (named save by reference) and D (compression) were not done.
 
 **D2. Validate project files against a schema on import.** M, low risk.
 - **Change:** `ajv` is already a dependency. Validate `.ctr.json` imports against a versioned schema and report field-level errors instead of failing partway through `migrateProject`.
@@ -253,7 +254,7 @@ Done in the Phase 0 pull request:
 | `oneline.js` | 12,494 lines | under 8,000 lines |
 | Type-checked modules | 19 | every study producer and consumer, with `strictNullChecks` |
 | Node in CI | 20 (end of life) | 22 LTS |
-| Largest saved project | quota errors at about 2–5 MB in tests | 50 MB saves and reloads |
+| Largest saved project | quota errors at about 2–5 MB in tests | 50 MB saves and reloads (met 2026-12-06, D1) |
 | Local `npm test` on `main` | 1 failure (fixed by #1832) | 0 failures |
 
 ## 6. Risks
