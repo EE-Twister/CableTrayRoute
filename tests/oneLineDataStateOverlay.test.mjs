@@ -8,6 +8,7 @@ import {
   componentInterruptingRatingKA,
   dataStateLegendItems,
   faultDutyState,
+  formatOverlayMetric,
   loadFlowState,
   operatingOverlayState,
   overlayProvenanceLabel,
@@ -170,5 +171,24 @@ describe('One-Line data-state overlay model', () => {
     assert.equal(validationState(2).color, legendColor('validation', 'fail'));
     assert.equal(operatingOverlayState({ status: 'open', energized: false, stateLabel: 'N' }).color, legendColor('operating', 'open'));
     assert.equal(withStudyProvenance({ key: 'pass', label: 'x', color: '' }, { ...fresh, status: 'stale' }).color, legendColor('loadFlow', 'stale'));
+  });
+});
+
+describe('One-Line overlay metric text', () => {
+  it('formats a value with its unit and decimals', () => {
+    assert.equal(formatOverlayMetric(12.345, 'kW'), '12.35 kW');
+    assert.equal(formatOverlayMetric('7', 'A', 1), '7.0 A');
+    assert.equal(formatOverlayMetric(-40, 'kW', 0), '-40 kW');
+  });
+
+  it('formats per-phase values and leaves out parts that are not numbers', () => {
+    assert.equal(formatOverlayMetric({ A: 1, B: '2.5', C: 'n/a' }, 'kW'), 'A:1.00, B:2.50 kW');
+    assert.equal(formatOverlayMetric({ A: 'x' }, 'kW'), '');
+  });
+
+  it('shows nothing for missing or non-numeric values', () => {
+    assert.equal(formatOverlayMetric(null, 'kA'), '');
+    assert.equal(formatOverlayMetric(undefined, 'kA'), '');
+    assert.equal(formatOverlayMetric('abc', 'kA'), '');
   });
 });

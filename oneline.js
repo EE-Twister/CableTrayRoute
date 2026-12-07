@@ -28,11 +28,25 @@ import { applyRatingFix } from './analysis/alertFixProposals.mjs';
 import { renderStudyAlerts as drawStudyAlerts } from './src/one-line/studyAlertsView.mjs';
 import { createVoltagePropagation } from './src/one-line/voltagePropagation.mjs';
 import { renderArcFlashBadges } from './src/one-line/arcFlashBadgeView.mjs';
-import { buildAttributeCatalog, formatAttributeLabel, inferAttributeUnit } from './src/one-line/attributeCatalogModel.mjs';
+import { ATTRIBUTE_DISPLAY_OVERRIDES, ATTRIBUTE_IGNORE_KEYS, buildAttributeCatalog, buildAttributeLines, componentDisplayLabel, formatAttributeLabel, resolveAttributeOption } from './src/one-line/attributeCatalogModel.mjs';
+import { buildVirtualNodeEntries } from './src/one-line/virtualNodeModel.mjs';
+import { createOneLineTour } from './src/one-line/onboardingTourView.mjs';
+import { applyCableResultToConnection, createConnectionBuilder, hasForwardConnection } from './src/one-line/connectionBuilderModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
 import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
 import { appendJunctionDots, appendSelectionMarquee, renderBackgroundUnderlay } from './src/one-line/canvasRenderView.mjs';
+import { alignmentGuidesFor } from './src/one-line/alignmentGuideModel.mjs';
+import {
+  createSnapIndicator,
+  renderAlignmentGuides,
+  renderDeEnergizedOverlays,
+  renderFlowArrows,
+  renderHazAreaOverlays,
+  renderMinimap as drawMinimap,
+  renderProtectionZoneOverlays,
+  renderTitleBlock as drawTitleBlock
+} from './src/one-line/canvasOverlayView.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -68,7 +82,7 @@ import {
 } from './src/workflowStatus.js';
 import { normalizeVoltageToVolts, toBaseKV } from './utils/voltage.js';
 import { calculateTransformerImpedance } from './utils/transformerImpedance.js';
-import { computeImpedanceFromPerKm, hasImpedance, hasImpedanceValues, getImpedancePart, setImpedancePart } from './utils/cableImpedance.js';
+import { computeImpedanceFromPerKm, hasImpedance, getImpedancePart, setImpedancePart } from './utils/cableImpedance.js';
 import { normalizeCablePhases, formatCablePhases } from './utils/cablePhases.js';
 import {
   dataStateOverlayLabels,
@@ -93,7 +107,6 @@ import { compatibleProtectiveDevices, componentProtectionKind } from './src/one-
 import { normalizeComponentElectricalProperties } from './src/one-line/componentElectricalSchema.mjs';
 import { createConnectionProtectionController } from './src/one-line/connectionProtection.mjs';
 import {
-  computeProtectionZoneBounds,
   createProtectionZone as createProtectionZoneModel,
   deleteProtectionZone as deleteProtectionZoneModel,
   getProtectionZones as getProtectionZonesModel,
@@ -179,6 +192,7 @@ import {
   componentInterruptingRatingKA,
   dataStateLegendItems,
   faultDutyState,
+  formatOverlayMetric,
   loadFlowState,
   operatingOverlayState,
   overlayProvenanceLabel as formatOverlayProvenance,
@@ -296,6 +310,7 @@ import {
   createPropertyClipboardFromComponent
 } from './src/one-line/propertyClipboardModel.mjs';
 import {
+  alignSourceVoltageFields,
   buildTransformerPortLabel,
   computeComponentOperatingVoltage,
   formatOperatingVoltage,
@@ -661,107 +676,6 @@ function clearPaletteRecent() {
 }
 
 let paletteContextTarget = null;
-
-const attributeDisplayOverrides = {
-  rating: { label: 'Rating', unit: '' },
-  rating_a: { label: 'Rating', unit: 'A' },
-  interrupt_rating_ka: { label: 'Interrupt Rating', unit: 'kA' },
-  frame_a: { label: 'Frame', unit: 'A' },
-  ref: { label: 'Node Tag', unit: '' },
-  voltage: { label: 'Voltage', unit: 'V' },
-  volts: { label: 'Voltage', unit: 'V' },
-  volts_primary: { label: 'Primary Voltage', unit: 'V' },
-  volts_secondary: { label: 'Secondary Voltage', unit: 'V' },
-  volts_hv: { label: 'HV Voltage', unit: 'V' },
-  volts_lv: { label: 'LV Voltage', unit: 'V' },
-  volts_tv: { label: 'Tertiary Voltage', unit: 'V' },
-  kva: { label: 'kVA', unit: '' },
-  kva_hv: { label: 'HV kVA', unit: '' },
-  kva_lv: { label: 'LV kVA', unit: '' },
-  kva_tv: { label: 'TV kVA', unit: '' },
-  percent_z: { label: 'Impedance', unit: '%' },
-  z_hv_lv_percent: { label: 'Z HV-LV', unit: '%' },
-  z_hv_tv_percent: { label: 'Z HV-TV', unit: '%' },
-  z_lv_tv_percent: { label: 'Z LV-TV', unit: '%' },
-  thevenin_mva: { label: 'Thevenin MVA', unit: 'MVA' },
-  xr_ratio: { label: 'X/R Ratio', unit: '' },
-  source_voltage_base: { label: 'Source Voltage', unit: 'kV' },
-  short_circuit_capacity: { label: 'Short Circuit Capacity', unit: 'MVA' },
-  source_impedance: { label: 'Source Impedance (R + jX)', unit: '' },
-  sequence_impedances: { label: 'Sequence Impedances (Z1,Z2,Z0)', unit: '' },
-  frequency_hz: { label: 'Frequency', unit: 'Hz' },
-  grounding: { label: 'Grounding Type', unit: '' },
-  voltage_regulation_percent: { label: 'Voltage Regulation', unit: '%' },
-  phase_angle: { label: 'Phase Angle', unit: '°' },
-  max_mw_delivery: { label: 'Max MW Delivery', unit: 'MW' },
-  losses_r_percent: { label: 'Losses (R%)', unit: '%' },
-  stability_response: { label: 'Stability Response', unit: '' },
-  transformer_impedance: { label: 'Transformer Impedance', unit: '' },
-  operating_mode: { label: 'Operating Mode', unit: '' },
-  short_circuit_duration_cycles: { label: 'Short Circuit Duration', unit: 'cycles' },
-  hp: { label: 'Horsepower', unit: 'HP' },
-  pf: { label: 'Power Factor', unit: '' },
-  service_factor: { label: 'Service Factor', unit: '' },
-  efficiency: { label: 'Efficiency', unit: '%' },
-  lr_current_pu: { label: 'Locked Rotor Current (p.u.)', unit: '' },
-  starting: { label: 'Starting', unit: '' },
-  vfd: { label: 'VFD', unit: '' },
-  length_m: { label: 'Length', unit: 'm' },
-  length_ft: { label: 'Length', unit: 'ft' },
-  length: { label: 'Length', unit: '' },
-  voltage_class: { label: 'Voltage Class', unit: '' },
-  thermal_rating: { label: 'Thermal Rating', unit: '' },
-  manufacturer: { label: 'Manufacturer', unit: '' },
-  model: { label: 'Model', unit: '' },
-  enclosure: { label: 'Enclosure', unit: '' },
-  gap: { label: 'Gap', unit: 'mm' },
-  working_distance: { label: 'Working Distance', unit: 'mm' },
-  clearing_time: { label: 'Clearing Time', unit: 's' },
-  tccId: { label: 'TCC Device', unit: '' },
-  nominal_voltage_vdc: { label: 'Nominal DC Voltage', unit: 'Vdc' },
-  grounding_scheme: { label: 'Grounding Scheme', unit: '' },
-  max_continuous_current_a: { label: 'Max Continuous Current', unit: 'A' },
-  short_circuit_rating_ka: { label: 'Short-Circuit Rating', unit: 'kA' },
-  voltage_mag: { label: 'Voltage (p.u.)', unit: '' },
-  voltage_mag_a: { label: 'Voltage A (p.u.)', unit: '' },
-  voltage_mag_b: { label: 'Voltage B (p.u.)', unit: '' },
-  voltage_mag_c: { label: 'Voltage C (p.u.)', unit: '' },
-  'arcFlash.incidentEnergy': { label: 'Arc Flash Incident Energy', unit: 'cal/cm²' },
-  'arcFlash.boundary': { label: 'Arc Flash Boundary', unit: 'mm' },
-  'arcFlash.minimumArcRatingCalCm2': { label: 'Minimum Arc Rating', unit: 'cal/cm²' },
-  'arcFlash.clearingTime': { label: 'Arc Flash Clearing Time', unit: 's' },
-  'shortCircuit.method': { label: 'Short-Circuit Method', unit: '' },
-  'shortCircuit.prefaultKV': { label: 'Prefault Voltage', unit: 'kV' },
-  'shortCircuit.threePhaseKA': { label: 'Three-Phase Fault', unit: 'kA' },
-  'shortCircuit.asymKA': { label: 'Asymmetrical Fault', unit: 'kA' },
-  'shortCircuit.lineToGroundKA': { label: 'Line-to-Ground Fault', unit: 'kA' },
-  'shortCircuit.lineToLineKA': { label: 'Line-to-Line Fault', unit: 'kA' },
-  'shortCircuit.doubleLineGroundKA': { label: 'Double-Line-Ground Fault', unit: 'kA' },
-  'reliability.availability': { label: 'Reliability Availability', unit: '' },
-  'reliability.downtime': { label: 'Reliability Downtime', unit: 'h/year' }
-};
-
-const attributeIgnoreKeys = new Set([
-  'id',
-  'type',
-  'subtype',
-  'x',
-  'y',
-  'rotation',
-  'rotationManual',
-  'flipped',
-  'connections',
-  'label',
-  'labelOffset',
-  'width',
-  'height',
-  'ports',
-  'impedance',
-  'props',
-  'arcFlash',
-  'shortCircuit',
-  'reliability'
-]);
 
 let cachedStudyResults = getStudies();
 let sequenceRenderToken = 0;
@@ -1851,7 +1765,6 @@ let gridSize = Number(getOneLineViewSetting('gridSize', 20));
 let gridEnabled = getOneLineViewSetting('gridEnabled', true);
 let alignmentGuidesEnabled = getOneLineViewSetting('alignmentGuidesEnabled', true);
 let dragSnapGuides = null;
-let snapIndicatorTimeout = null;
 let checkpointCounter = 0;
 let historyEvents = [];
 let checkpoints = [];
@@ -3489,119 +3402,12 @@ if (afLabelModeToggle) afLabelModeToggle.addEventListener('change', () => {
 async function runReliabilityFromButton() {
   return studyExecutionController.runReliabilityStudy();
 }
-// Guided tour steps
-const tourSteps = [
-  { element: '#component-buttons', text: 'Add components from the palette.' },
-  { element: '#connect-btn', text: 'Connect components using this button then selecting two components.' },
-  { element: '#diagram', text: 'Select a component to edit its properties.' },
-  { element: '#export-btn', text: 'Use Export to download your diagram.' }
-];
-let tourIndex = 0;
-let tourOverlay = null;
-let tourModal = null;
-let tourResizeHandler = null;
-let tourKeyHandler = null;
 
-function positionTourModal(target) {
-  if (!tourModal) return;
-  if (target) {
-    const rect = target.getBoundingClientRect();
-    const modalWidth = tourModal.offsetWidth;
-    const modalHeight = tourModal.offsetHeight;
-    let top = rect.bottom + 12;
-    if (top + modalHeight > window.innerHeight - 16) {
-      top = Math.max(16, rect.top - modalHeight - 12);
-    }
-    const maxLeft = Math.max(16, window.innerWidth - modalWidth - 16);
-    const left = Math.min(Math.max(16, rect.left), maxLeft);
-    tourModal.style.top = `${top}px`;
-    tourModal.style.left = `${left}px`;
-    tourModal.style.transform = 'none';
-    tourModal.classList.add('anchored');
-  } else {
-    tourModal.style.top = '50%';
-    tourModal.style.left = '50%';
-    tourModal.style.transform = 'translate(-50%, -50%)';
-    tourModal.classList.remove('anchored');
-  }
-}
-
-function showTourStep() {
-  if (!tourModal) return;
-  const step = tourSteps[tourIndex];
-  const textEl = tourModal.querySelector('#tour-text');
-  if (textEl) textEl.textContent = step.text;
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
-  const target = step.element ? document.querySelector(step.element) : null;
-  if (target) target.classList.add('tour-highlight');
-  const next = tourModal.querySelector('#tour-next');
-  if (next) next.textContent = tourIndex === tourSteps.length - 1 ? 'Finish' : 'Next';
-  positionTourModal(target);
-}
-
-function endTour() {
-  document.querySelectorAll('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
-  if (tourResizeHandler) {
-    window.removeEventListener('resize', tourResizeHandler);
-    tourResizeHandler = null;
-  }
-  if (tourKeyHandler) {
-    document.removeEventListener('keydown', tourKeyHandler, true);
-    tourKeyHandler = null;
-  }
-  tourOverlay?.remove();
-  tourModal?.remove();
-  tourOverlay = null;
-  tourModal = null;
-}
+let oneLineTour = null;
 
 function startTour() {
-  tourIndex = 0;
-  tourOverlay = document.createElement('div');
-  tourOverlay.className = 'tour-overlay';
-  tourModal = document.createElement('div');
-  tourModal.className = 'tour-modal';
-  tourModal.setAttribute('tabindex', '-1');
-  tourModal.innerHTML = `
-    <div class="tour-content">
-      <p id="tour-text"></p>
-      <div class="tour-actions">
-        <button type="button" id="tour-skip">Skip</button>
-        <button type="button" id="tour-next">Next</button>
-      </div>
-    </div>`;
-  document.body.appendChild(tourOverlay);
-  document.body.appendChild(tourModal);
-  const advance = () => {
-    tourIndex++;
-    if (tourIndex >= tourSteps.length) {
-      endTour();
-    } else {
-      showTourStep();
-    }
-  };
-  tourModal.querySelector('#tour-next').addEventListener('click', advance);
-  tourModal.querySelector('#tour-skip').addEventListener('click', () => endTour());
-  tourOverlay.addEventListener('click', advance);
-  tourKeyHandler = e => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      endTour();
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      if (!tourModal) return;
-      if (tourModal.contains(document.activeElement)) {
-        e.preventDefault();
-        advance();
-      }
-    }
-  };
-  document.addEventListener('keydown', tourKeyHandler, true);
-  tourResizeHandler = () => showTourStep();
-  window.addEventListener('resize', tourResizeHandler);
-  showTourStep();
-  try {
-    tourModal.focus();
-  } catch { /* element may have been detached between render and focus; tour still works without focus ring */ }
+  if (!oneLineTour) oneLineTour = createOneLineTour({ doc: document, win: window });
+  oneLineTour.start();
 }
 
 // Prefix settings and counters for component labels
@@ -4437,114 +4243,19 @@ function attachLabelInteractions(el, comp) {
   });
 }
 
-const ALIGNMENT_SNAP_THRESHOLD = 10;
-
-function alignmentAnchors(bounds, axis) {
-  if (axis === 'x') {
-    return [
-      { value: bounds.left, label: 'left' },
-      { value: (bounds.left + bounds.right) / 2, label: 'center' },
-      { value: bounds.right, label: 'right' }
-    ];
-  }
-  return [
-    { value: bounds.top, label: 'top' },
-    { value: (bounds.top + bounds.bottom) / 2, label: 'middle' },
-    { value: bounds.bottom, label: 'bottom' }
-  ];
-}
-
 function isComponentOnHiddenLayer(comp) {
   if (!comp?.layer) return false;
   return layers.some(layer => layer.id === comp.layer && layer.visible === false);
 }
 
-function findAlignmentSnap(movingBounds, candidateBounds, axis) {
-  let best = null;
-  alignmentAnchors(movingBounds, axis).forEach(movingAnchor => {
-    alignmentAnchors(candidateBounds, axis).forEach(candidateAnchor => {
-      const delta = candidateAnchor.value - movingAnchor.value;
-      if (Math.abs(delta) > ALIGNMENT_SNAP_THRESHOLD) return;
-      if (!best || Math.abs(delta) < Math.abs(best.delta)) {
-        best = {
-          delta,
-          value: candidateAnchor.value,
-          movingAnchor: movingAnchor.label,
-          candidateAnchor: candidateAnchor.label
-        };
-      }
-    });
-  });
-  return best;
-}
-
 function buildDragSnapGuides(projectedComponent, movingIds, startPosition) {
   if (!alignmentGuidesEnabled || !projectedComponent) return null;
-  const movingBounds = componentBounds(projectedComponent);
   const candidates = components.filter(comp => !movingIds.has(comp.id) && !isComponentOnHiddenLayer(comp));
-  let vertical = null;
-  let horizontal = null;
-  candidates.forEach(candidate => {
-    const candidateBounds = componentBounds(candidate);
-    const xMatch = findAlignmentSnap(movingBounds, candidateBounds, 'x');
-    const yMatch = findAlignmentSnap(movingBounds, candidateBounds, 'y');
-    if (xMatch && (!vertical || Math.abs(xMatch.delta) < Math.abs(vertical.delta))) {
-      vertical = {
-        ...xMatch,
-        min: Math.min(movingBounds.top, candidateBounds.top) - 18,
-        max: Math.max(movingBounds.bottom, candidateBounds.bottom) + 18
-      };
-    }
-    if (yMatch && (!horizontal || Math.abs(yMatch.delta) < Math.abs(horizontal.delta))) {
-      horizontal = {
-        ...yMatch,
-        min: Math.min(movingBounds.left, candidateBounds.left) - 18,
-        max: Math.max(movingBounds.right, candidateBounds.right) + 18
-      };
-    }
-  });
-  const dx = projectedComponent.x - startPosition.x + (vertical?.delta || 0);
-  const dy = projectedComponent.y - startPosition.y + (horizontal?.delta || 0);
-  return {
-    vertical,
-    horizontal,
-    readout: { x: projectedComponent.x + (vertical?.delta || 0), y: projectedComponent.y + (horizontal?.delta || 0), dx, dy }
-  };
+  return alignmentGuidesFor(projectedComponent, candidates, startPosition, componentBounds);
 }
 
 function renderDragSnapGuides(svg) {
-  if (!dragSnapGuides || isEngineeringPrintMode()) return;
-  const guides = document.createElementNS(svgNS, 'g');
-  guides.classList.add('alignment-snap-guides');
-  guides.style.pointerEvents = 'none';
-  if (dragSnapGuides.vertical) {
-    const line = document.createElementNS(svgNS, 'line');
-    line.classList.add('alignment-snap-guide', 'alignment-snap-guide-vertical');
-    line.setAttribute('x1', dragSnapGuides.vertical.value);
-    line.setAttribute('x2', dragSnapGuides.vertical.value);
-    line.setAttribute('y1', dragSnapGuides.vertical.min);
-    line.setAttribute('y2', dragSnapGuides.vertical.max);
-    guides.appendChild(line);
-  }
-  if (dragSnapGuides.horizontal) {
-    const line = document.createElementNS(svgNS, 'line');
-    line.classList.add('alignment-snap-guide', 'alignment-snap-guide-horizontal');
-    line.setAttribute('x1', dragSnapGuides.horizontal.min);
-    line.setAttribute('x2', dragSnapGuides.horizontal.max);
-    line.setAttribute('y1', dragSnapGuides.horizontal.value);
-    line.setAttribute('y2', dragSnapGuides.horizontal.value);
-    guides.appendChild(line);
-  }
-  const readout = dragSnapGuides.readout;
-  if (readout) {
-    const label = document.createElementNS(svgNS, 'text');
-    label.classList.add('alignment-snap-readout');
-    label.setAttribute('x', readout.x + 12);
-    label.setAttribute('y', readout.y - 12);
-    label.textContent = `ΔX ${Math.round(readout.dx)}  ΔY ${Math.round(readout.dy)}`;
-    guides.appendChild(label);
-  }
-  svg.appendChild(guides);
+  renderAlignmentGuides({ doc: document, svgNS, svg, guides: isEngineeringPrintMode() ? null : dragSnapGuides });
 }
 
 function isInlineLabelEditLocked(comp) {
@@ -4675,59 +4386,8 @@ function startInlineLabelEdit(comp, { key = 'label', fallbackKey = '', fieldLabe
   });
 }
 
-function formatOverlayMetric(value, unit, decimals = 2) {
-  if (value === null || value === undefined) return '';
-  const formatNumber = val => {
-    const num = Number(val);
-    if (!Number.isFinite(num)) return null;
-    return num.toFixed(decimals);
-  };
-  if (typeof value === 'object') {
-    const parts = Object.entries(value)
-      .map(([key, val]) => {
-        const formatted = formatNumber(val);
-        if (formatted === null) return null;
-        return `${key}:${formatted}`;
-      })
-      .filter(Boolean);
-    if (!parts.length) return '';
-    return `${parts.join(', ')} ${unit}`;
-  }
-  const formatted = formatNumber(value);
-  return formatted === null ? '' : `${formatted} ${unit}`;
-}
-
 function getAttributeOption(key) {
-  if (!key) return null;
-  if (attributeOptionsMap.has(key)) return attributeOptionsMap.get(key);
-  const override = attributeDisplayOverrides[key];
-  const label = override?.label || formatAttributeLabel(key);
-  const unit = override && Object.prototype.hasOwnProperty.call(override, 'unit')
-    ? override.unit
-    : inferAttributeUnit(key);
-  const option = { key, label, unit };
-  attributeOptionsMap.set(key, option);
-  return option;
-}
-
-function formatAttributeValue(key, value) {
-  if (value === undefined || value === null) return null;
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return null;
-    const abs = Math.abs(value);
-    const decimals = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
-    let formatted = value.toFixed(decimals);
-    if (decimals > 0) formatted = formatted.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
-    return formatted;
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
-  }
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed ? trimmed : null;
-  }
-  return null;
+  return resolveAttributeOption(key, attributeOptionsMap);
 }
 
 function resolveComponentAttribute(comp, key) {
@@ -4747,27 +4407,11 @@ function getEngineeringLabelLines(comp) {
 function getComponentAttributeLines(comp) {
   if (datablockFormatMode === 'engineering') return [...liveReadingLines(comp), ...getEngineeringLabelLines(comp)].slice(0, datablockDensityMode === 'expanded' ? 6 : 4);
   if (!viewAttributes.size) return [];
-  const keys = Array.from(viewAttributes);
-  keys.sort((a, b) => {
-    const optA = getAttributeOption(a);
-    const optB = getAttributeOption(b);
-    return (optA?.label || a).localeCompare(optB?.label || b);
-  });
-  const lines = [];
-  keys.forEach(key => {
-    const option = getAttributeOption(key);
-    if (!option) return;
-    const compKey = comp?.subtype || comp?.type;
-    const displayMap = compKey ? componentAttributeDisplayOverrides.get(compKey) : null;
-    const displayLabel = displayMap?.get(option.key) || option.displayLabel || option.label;
-    const value = resolveComponentAttribute(comp, option.key);
-    const formatted = formatAttributeValue(option.key, value);
-    if (formatted === null) return;
-    const unit = option.unit || '';
-    const valueText = unit ? `${formatted} ${unit}`.trim() : formatted;
-    const baseLabel = displayLabel || option.label || formatAttributeLabel(option.key);
-    const labelText = baseLabel || formatAttributeLabel(option.key);
-    lines.push(`${labelText}: ${valueText}`.trim());
+  const lines = buildAttributeLines(comp, {
+    keys: viewAttributes,
+    getOption: getAttributeOption,
+    displayOverridesByComponent: componentAttributeDisplayOverrides,
+    resolveValue: resolveComponentAttribute
   });
   return [...lines, ...liveReadingLines(comp)];
 }
@@ -4935,20 +4579,7 @@ function renderDataStateBadge(svg, comp, dataStateInfo, mode, includePoint) {
 }
 
 function getComponentDisplayLabel(key) {
-  if (!key) return 'Component';
-  if (key === '__other__') return 'Other Attributes';
-  if (componentAttributeLabelMap.has(key)) return componentAttributeLabelMap.get(key);
-  const meta = componentMeta[key];
-  if (meta?.label) return meta.label;
-  if (meta?.subtype) return formatAttributeLabel(meta.subtype);
-  if (typeof key === 'string') {
-    const parts = key.split('_');
-    if (parts.length > 1) {
-      return formatAttributeLabel(parts.slice(1).join('_'));
-    }
-    return formatAttributeLabel(key);
-  }
-  return 'Component';
+  return componentDisplayLabel(key, componentAttributeLabelMap, componentMeta);
 }
 
 function openViewModal() {
@@ -5026,8 +4657,8 @@ function refreshAttributeOptions() {
     sheets,
     studyResults: cachedStudyResults,
     viewAttributes,
-    ignoreKeys: attributeIgnoreKeys,
-    displayOverrides: attributeDisplayOverrides,
+    ignoreKeys: ATTRIBUTE_IGNORE_KEYS,
+    displayOverrides: ATTRIBUTE_DISPLAY_OVERRIDES,
     sanitizeKey: sanitizeViewAttributeKey,
     sanitizeList: sanitizeViewAttributeList
   });
@@ -5153,68 +4784,7 @@ function appendConnectedTerminalBridges(group, component, meta) {
 
 function syncSourceVoltageFields(component, preferredDriver = null) {
   if (!isSourceComponent(component)) return false;
-  const driverNames = [
-    'source_voltage_base',
-    'volts',
-    'voltage',
-    'voltage_primary',
-    'voltage_secondary',
-    'nominalVoltage',
-    'nominal_voltage',
-    'baseKV',
-    'kV',
-    'kv',
-    'prefault_voltage'
-  ];
-  const orderedDrivers = preferredDriver && driverNames.includes(preferredDriver)
-    ? [preferredDriver, ...driverNames.filter(name => name !== preferredDriver)]
-    : driverNames;
-  const readValue = name => {
-    if (component && Object.prototype.hasOwnProperty.call(component, name)) return component[name];
-    if (component?.props && Object.prototype.hasOwnProperty.call(component.props, name)) return component.props[name];
-    return null;
-  };
-  let baseKv = null;
-  for (const name of orderedDrivers) {
-    const raw = readValue(name);
-    if (raw === null || raw === undefined || raw === '') continue;
-    const kv = toBaseKV(raw);
-    if (Number.isFinite(kv) && kv > 0) {
-      baseKv = kv;
-      break;
-    }
-  }
-  if (!Number.isFinite(baseKv) || baseKv <= 0) return false;
-  const kv = Number(baseKv.toFixed(6));
-  const volts = Number((kv * 1000).toFixed(3));
-  const formattedVolts = formatVoltageString(volts);
-  let changed = false;
-  const assign = (holder, key, value) => {
-    if (!holder || typeof holder !== 'object') return;
-    if (holder[key] === value) return;
-    holder[key] = value;
-    changed = true;
-  };
-  if (!component.props || typeof component.props !== 'object') component.props = {};
-  assign(component, 'voltage', formattedVolts);
-  assign(component, 'volts', volts);
-  assign(component, 'baseKV', kv);
-  assign(component, 'kV', kv);
-  assign(component, 'kv', kv);
-  assign(component, 'prefault_voltage', kv);
-  assign(component.props, 'voltage', formattedVolts);
-  assign(component.props, 'volts', volts);
-  assign(component.props, 'baseKV', kv);
-  assign(component.props, 'kV', kv);
-  assign(component.props, 'kv', kv);
-  assign(component.props, 'prefault_voltage', kv);
-  if (Object.prototype.hasOwnProperty.call(component, 'source_voltage_base')) {
-    assign(component, 'source_voltage_base', kv);
-  }
-  if (Object.prototype.hasOwnProperty.call(component.props, 'source_voltage_base')) {
-    assign(component.props, 'source_voltage_base', kv);
-  }
-  return changed;
+  return alignSourceVoltageFields(component, preferredDriver);
 }
 
 let pendingImplicitHistoryUpdate = false;
@@ -5401,68 +4971,32 @@ function resetConnectInteraction({ keepMode = false } = {}) {
   }
 }
 
-function createProvisionalCableResult(source, target) {
-  const sourceTag = getComponentTag(source) || source?.id || 'FROM';
-  const targetTag = getComponentTag(target) || target?.id || 'TO';
-  const baseTag = `CBL-${sourceTag}-${targetTag}`
-    .replace(/[^A-Za-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 48) || `CBL-${Date.now()}`;
-  const usedTags = new Set();
-  components.forEach(comp => {
-    (comp.connections || []).forEach(conn => {
-      if (conn?.cable?.tag) usedTags.add(String(conn.cable.tag));
+let connectionBuilder = null;
+
+function getConnectionBuilder() {
+  if (!connectionBuilder) {
+    connectionBuilder = createConnectionBuilder({
+      getComponents: () => components,
+      getComponentMeta: () => componentMeta,
+      getGrid: () => ({ enabled: gridEnabled, size: gridSize }),
+      getCables,
+      getComponentTag,
+      isBusComponent,
+      resolveComponentCategory,
+      resolveComponentMeta,
+      resolveConnectionVoltageVolts,
+      normalizePortIndex,
+      portInUse,
+      portPosition,
+      addComponent,
+      addRaceway
     });
-    if (comp?.cable?.tag) usedTags.add(String(comp.cable.tag));
-  });
-  getCables().forEach(cable => {
-    if (cable?.tag) usedTags.add(String(cable.tag));
-  });
-  let tag = baseTag;
-  let suffix = 2;
-  while (usedTags.has(tag)) {
-    tag = `${baseTag}-${suffix}`;
-    suffix += 1;
   }
-  const sourcePhases = parseCablePhases(source?.phases || source?.props?.phases || source);
-  const targetPhases = parseCablePhases(target?.phases || target?.props?.phases || target);
-  const phases = sourcePhases.length ? sourcePhases : targetPhases.length ? targetPhases : ['A', 'B', 'C'];
-  const conductors = phases.length || 3;
-  return {
-    cable: {
-      tag,
-      cable_type: 'TBD',
-      conductor_size: 'TBD',
-      conductor_material: 'TBD',
-      length: '',
-      phases: phases.slice(),
-      provisional: true,
-      from_tag: sourceTag,
-      to_tag: targetTag
-    },
-    phases: phases.slice(),
-    conductors,
-    impedance: { r: 0, x: 0 }
-  };
+  return connectionBuilder;
 }
 
-function applyCableResultToConnection(conn, result) {
-  if (!conn || !result?.cable) return false;
-  const updatedCable = { ...result.cable };
-  if (hasImpedance(result.cable)) updatedCable.impedance = { ...result.cable.impedance };
-  const resolvedPhases = parseCablePhases(result.phases ?? updatedCable);
-  updatedCable.phases = resolvedPhases.slice();
-  conn.cable = updatedCable;
-  conn.phases = resolvedPhases.slice();
-  conn.conductors = result.conductors;
-  if (result.impedance && typeof result.impedance === 'object') {
-    conn.impedance = { ...result.impedance };
-  } else if (hasImpedance(updatedCable)) {
-    conn.impedance = { ...updatedCable.impedance };
-  } else {
-    delete conn.impedance;
-  }
-  return true;
+function createProvisionalCableResult(source, target) {
+  return getConnectionBuilder().createProvisionalCableResult(source, target);
 }
 
 function finishConnectionToCandidate(candidate, { provisional = true } = {}) {
@@ -5494,164 +5028,8 @@ function finishConnectionToCandidate(candidate, { provisional = true } = {}) {
   return true;
 }
 
-function componentsAreLinked(a, b) {
-  if (!a || !b) return false;
-  const forward = Array.isArray(a.connections) && a.connections.some(conn => conn?.target === b.id);
-  if (forward) return true;
-  return Array.isArray(b.connections) && b.connections.some(conn => conn?.target === a.id);
-}
-
-function hasForwardConnection(from, to) {
-  if (!from || !to) return false;
-  return Array.isArray(from.connections) && from.connections.some(conn => conn?.target === to.id);
-}
-
-function findSharedBusBetween(a, b) {
-  if (!a || !b) return null;
-  return components.find(comp => {
-    if (!isBusComponent(comp) || comp === a || comp === b) return false;
-    const linkedToA = componentsAreLinked(comp, a);
-    const linkedToB = componentsAreLinked(comp, b);
-    return linkedToA && linkedToB;
-  }) || null;
-}
-
-function isImpedanceDevice(comp) {
-  if (!comp) return false;
-  if (isBusComponent(comp)) return false;
-  const category = resolveComponentCategory(comp);
-  if (!category || category === 'annotations' || category === 'links') return false;
-  if (category === 'cable') {
-    return hasImpedance(comp) || hasImpedanceValues(comp?.cable) || hasImpedanceValues(comp?.seriesImpedance);
-  }
-  return hasImpedance(comp);
-}
-
-function getDefaultBusSubtype() {
-  const entry = Object.keys(componentMeta).find(key => componentMeta[key]?.type === 'bus');
-  return entry || 'Bus';
-}
-
-function nearestPortIndexForPoint(comp, point) {
-  if (!comp) return 0;
-  const meta = resolveComponentMeta(comp);
-  const ports = comp.ports || meta.ports || [];
-  if (!ports.length) return 0;
-  const target = point && Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
-  let bestIdx = 0;
-  let bestScore = Infinity;
-  ports.forEach((_, idx) => {
-    const pos = portPosition(comp, idx);
-    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
-    const baseDist = Math.hypot(pos.x - (target ? target.x : pos.x), pos.y - (target ? target.y : pos.y));
-    const occupied = portInUse(comp, idx);
-    const score = occupied ? baseDist + 1000 : baseDist;
-    if (score < bestScore) {
-      bestScore = score;
-      bestIdx = idx;
-    }
-  });
-  return bestIdx;
-}
-
-function inferComponentPortBaseKV(comp, portIndex, role = 'source') {
-  if (!comp) return null;
-  const idx = normalizePortIndex(portIndex);
-  let volts = null;
-  if (comp.type === 'transformer' && Number.isFinite(idx)) {
-    const portVoltage = resolveTransformerVoltageValue(comp, idx, componentMeta);
-    const normalized = normalizeVoltageToVolts(portVoltage);
-    if (Number.isFinite(normalized) && normalized > 0) {
-      volts = normalized;
-    }
-  }
-  if (volts === null) {
-    const mockConnection = role === 'target'
-      ? { targetPort: idx }
-      : { sourcePort: idx };
-    const resolved = resolveConnectionVoltageVolts(comp, mockConnection, role);
-    if (Number.isFinite(resolved) && resolved > 0) {
-      volts = resolved;
-    }
-  }
-  if (volts === null) {
-    const componentVoltage = resolveComponentVoltageVolts(comp);
-    if (Number.isFinite(componentVoltage) && componentVoltage > 0) {
-      volts = componentVoltage;
-    }
-  }
-  if (volts === null) {
-    const base = toBaseKV(comp?.baseKV ?? comp?.kV ?? comp?.kv ?? comp?.prefault_voltage);
-    return Number.isFinite(base) && base > 0 ? base : null;
-  }
-  const baseKV = toBaseKV(volts);
-  return Number.isFinite(baseKV) && baseKV > 0 ? baseKV : null;
-}
-
-function inferBusBaseKV(fromComp, fromPort, toComp, toPort) {
-  const candidates = [];
-  const fromBase = inferComponentPortBaseKV(fromComp, fromPort, 'source');
-  if (Number.isFinite(fromBase) && fromBase > 0) candidates.push(fromBase);
-  const toBase = inferComponentPortBaseKV(toComp, toPort, 'target');
-  if (Number.isFinite(toBase) && toBase > 0) candidates.push(toBase);
-  if (!candidates.length) return null;
-  return candidates.find(kv => kv >= 0.001) ?? candidates[0];
-}
-
-function applyBusBaseKV(bus, baseKV) {
-  if (!bus || !Number.isFinite(baseKV) || baseKV <= 0) return;
-  const kv = Number(baseKV.toFixed(6));
-  const volts = Number((kv * 1000).toFixed(3));
-  bus.baseKV = kv;
-  bus.kV = kv;
-  bus.kv = kv;
-  bus.prefault_voltage = kv;
-  bus.voltage = kv;
-  bus.volts = volts;
-  if (!bus.props || typeof bus.props !== 'object') bus.props = {};
-  bus.props.baseKV = kv;
-  bus.props.kV = kv;
-  bus.props.volts = volts;
-  bus.props.prefault_voltage = kv;
-}
-
 function ensureDirectConnection(fromComp, toComp, fromPort, toPort) {
-  if (!fromComp || !toComp) return false;
-  fromComp.connections = fromComp.connections || [];
-  const fromIdx = normalizePortIndex(fromPort);
-  const toIdx = normalizePortIndex(toPort);
-  const existingConn = fromComp.connections.find(conn => conn.target === toComp.id) || null;
-  if (existingConn && normalizePortIndex(existingConn.sourcePort) === fromIdx && normalizePortIndex(existingConn.targetPort) === toIdx) {
-    return false;
-  }
-  if (portInUse(fromComp, fromIdx, existingConn)) return false;
-  if (portInUse(toComp, toIdx, existingConn)) return false;
-  if (existingConn) {
-    existingConn.sourcePort = fromIdx;
-    existingConn.targetPort = toIdx;
-    delete existingConn.mid;
-    delete existingConn.dir;
-    return true;
-  }
-  const newConn = {
-    target: toComp.id,
-    sourcePort: fromIdx,
-    targetPort: toIdx,
-    cable: null,
-    phases: [],
-    conductors: 0,
-    impedance: { r: 0, x: 0 },
-    rating: null
-  };
-  fromComp.connections.push(newConn);
-  try {
-    const fromTag = getComponentTag(fromComp) || fromComp?.id || '';
-    const toTag = getComponentTag(toComp) || toComp?.id || '';
-    addRaceway({ conduit_id: `${fromTag}-${toTag}`, from_tag: fromTag, to_tag: toTag });
-  } catch (err) {
-    console.error('Failed to record connection', err);
-  }
-  return true;
+  return getConnectionBuilder().ensureDirectConnection(fromComp, toComp, fromPort, toPort);
 }
 
 function chooseBuildSubtype(request = {}) {
@@ -5944,187 +5322,12 @@ function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}
   return true;
 }
 
-function ensureConnection(fromComp, toComp, fromPort, toPort) {
-  if (!fromComp || !toComp) return false;
-  fromComp.connections = fromComp.connections || [];
-  const fromIdx = normalizePortIndex(fromPort);
-  const toIdx = normalizePortIndex(toPort);
-  const sharedBus = findSharedBusBetween(fromComp, toComp);
-  if (sharedBus) {
-    let changed = false;
-    const startPos = portPosition(fromComp, fromIdx);
-    const endPos = portPosition(toComp, toIdx);
-    if (!hasForwardConnection(fromComp, sharedBus)) {
-      const busPort = nearestPortIndexForPoint(sharedBus, startPos);
-      changed = ensureConnection(fromComp, sharedBus, fromIdx, busPort) || changed;
-    }
-    if (!hasForwardConnection(sharedBus, toComp)) {
-      const busPort = nearestPortIndexForPoint(sharedBus, endPos);
-      changed = ensureConnection(sharedBus, toComp, busPort, toIdx) || changed;
-    }
-    return changed;
-  }
-  const linkedBus = components.find(comp => {
-    if (!isBusComponent(comp) || comp === fromComp || comp === toComp) return false;
-    return componentsAreLinked(comp, fromComp) || componentsAreLinked(comp, toComp);
-  });
-  if (linkedBus && (isBusComponent(fromComp) || isBusComponent(toComp))) {
-    const busComp = isBusComponent(fromComp) ? fromComp : toComp;
-    const otherComp = busComp === fromComp ? toComp : fromComp;
-    const linkedToBus = componentsAreLinked(linkedBus, busComp);
-    const linkedToOther = componentsAreLinked(linkedBus, otherComp);
-    if (linkedToBus && linkedToOther) {
-      // Only reroute through an intermediate bus when it already links both components.
-      let changed = false;
-      const startPos = portPosition(fromComp, fromIdx);
-      const endPos = portPosition(toComp, toIdx);
-      if (!hasForwardConnection(fromComp, linkedBus)) {
-        const busPort = nearestPortIndexForPoint(linkedBus, startPos);
-        changed = ensureConnection(fromComp, linkedBus, fromIdx, busPort) || changed;
-      }
-      if (!hasForwardConnection(linkedBus, toComp)) {
-        const busPort = nearestPortIndexForPoint(linkedBus, endPos);
-        changed = ensureConnection(linkedBus, toComp, busPort, toIdx) || changed;
-      }
-      if (changed) return true;
-    }
-  }
-  if (isImpedanceDevice(fromComp) && isImpedanceDevice(toComp) && !componentsAreLinked(fromComp, toComp)) {
-    const startPos = portPosition(fromComp, fromIdx);
-    const endPos = portPosition(toComp, toIdx);
-    const busKey = getDefaultBusSubtype();
-    const busMeta = componentMeta[busKey] || {};
-    const defaultWidth = Number.isFinite(busMeta.width) ? busMeta.width : 200;
-    const defaultHeight = Number.isFinite(busMeta.height) ? busMeta.height : 20;
-    let busX = ((startPos?.x ?? 0) + (endPos?.x ?? 0)) / 2 - defaultWidth / 2;
-    let busY = ((startPos?.y ?? 0) + (endPos?.y ?? 0)) / 2 - defaultHeight / 2;
-    if (gridEnabled) {
-      busX = Math.round(busX / gridSize) * gridSize;
-      busY = Math.round(busY / gridSize) * gridSize;
-    }
-    const bus = addComponent({ subtype: busKey, type: 'bus', x: busX, y: busY, skipHistory: true });
-    if (!bus) return false;
-    bus.x = busX;
-    bus.y = busY;
-    const inferredKV = inferBusBaseKV(fromComp, fromIdx, toComp, toIdx);
-    if (Number.isFinite(inferredKV) && inferredKV > 0) {
-      applyBusBaseKV(bus, inferredKV);
-    }
-    const busFromPort = nearestPortIndexForPoint(bus, startPos);
-    const busToPort = nearestPortIndexForPoint(bus, endPos);
-    const createdA = ensureConnection(fromComp, bus, fromIdx, busFromPort);
-    const createdB = ensureConnection(bus, toComp, busToPort, toIdx);
-    return createdA || createdB;
-  }
-  const existingConn = fromComp.connections.find(conn => conn.target === toComp.id) || null;
-  if (existingConn && normalizePortIndex(existingConn.sourcePort) === fromIdx && normalizePortIndex(existingConn.targetPort) === toIdx) {
-    return false;
-  }
-  if (portInUse(fromComp, fromIdx, existingConn)) return false;
-  if (portInUse(toComp, toIdx, existingConn)) return false;
-  if (existingConn) {
-    existingConn.sourcePort = fromIdx;
-    existingConn.targetPort = toIdx;
-    delete existingConn.mid;
-    delete existingConn.dir;
-    return true;
-  }
-  const newConn = {
-    target: toComp.id,
-    sourcePort: fromIdx,
-    targetPort: toIdx,
-    cable: null,
-    phases: [],
-    conductors: 0,
-    impedance: { r: 0, x: 0 },
-    rating: null
-  };
-  fromComp.connections.push(newConn);
-  try {
-    const fromTag = getComponentTag(fromComp) || fromComp?.id || '';
-    const toTag = getComponentTag(toComp) || toComp?.id || '';
-    addRaceway({ conduit_id: `${fromTag}-${toTag}`, from_tag: fromTag, to_tag: toTag });
-  } catch (err) {
-    console.error('Failed to record connection', err);
-  }
-  return true;
+function autoAttachComponent(comp, exclude) {
+  return getConnectionBuilder().autoAttachComponent(comp, exclude);
 }
 
-function autoAttachComponent(comp, exclude = new Set()) {
-  if (!comp) return false;
-  const meta = resolveComponentMeta(comp);
-  const ports = comp.ports || meta.ports;
-  if (!ports || !ports.length) return false;
-  let best = null;
-  components.forEach(other => {
-    if (other === comp || exclude.has(other)) return;
-    const otherMeta = resolveComponentMeta(other);
-    const otherPorts = other.ports || otherMeta.ports;
-    if (!otherPorts || !otherPorts.length) return;
-    ports.forEach((_, portIdx) => {
-      const compPos = portPosition(comp, portIdx);
-      otherPorts.forEach((__, otherIdx) => {
-        const otherPos = portPosition(other, otherIdx);
-        const dist = Math.hypot(otherPos.x - compPos.x, otherPos.y - compPos.y);
-        if (!best || dist < best.distance) {
-          best = {
-            distance: dist,
-            portIdx,
-            other,
-            otherIdx,
-            compPos,
-            otherPos
-          };
-        }
-      });
-    });
-  });
-  if (!best) return false;
-  const threshold = Math.max(12, gridSize / 2);
-  if (best.distance > threshold) return false;
-  const updatedCompPos = portPosition(comp, best.portIdx);
-  const dx = best.otherPos.x - updatedCompPos.x;
-  const dy = best.otherPos.y - updatedCompPos.y;
-  let changed = false;
-  if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
-    comp.x = Number((comp.x + dx).toFixed(2));
-    comp.y = Number((comp.y + dy).toFixed(2));
-    changed = true;
-  }
-  const connected = ensureConnection(comp, best.other, best.portIdx, best.otherIdx);
-  return changed || connected;
-}
-
-/**
- * Gap #35 – Snap-to-Bus Auto-Connection.
- * When a non-bus component is dropped near a bus (within snapRadius px),
- * automatically connect the nearest port of the component to the nearest
- * available port of that bus.  Returns true if a connection was made.
- */
-function snapToNearestBus(comp, snapRadius = 30) {
-  if (!comp || isBusComponent(comp)) return false;
-  const meta = resolveComponentMeta(comp);
-  const ports = comp.ports || meta.ports || [];
-  if (!ports.length) return false;
-  let best = null;
-  components.forEach(bus => {
-    if (!isBusComponent(bus) || bus === comp) return;
-    const busMeta = resolveComponentMeta(bus);
-    const busPorts = bus.ports || busMeta.ports || [];
-    ports.forEach((_, portIdx) => {
-      const compPos = portPosition(comp, portIdx);
-      if (!Number.isFinite(compPos.x) || !Number.isFinite(compPos.y)) return;
-      const busPortIdx = nearestPortIndexForPoint(bus, compPos);
-      const busPos = portPosition(bus, busPortIdx);
-      if (!Number.isFinite(busPos.x) || !Number.isFinite(busPos.y)) return;
-      const dist = Math.hypot(busPos.x - compPos.x, busPos.y - compPos.y);
-      if (!best || dist < best.distance) {
-        best = { distance: dist, portIdx, bus, busPortIdx };
-      }
-    });
-  });
-  if (!best || best.distance > snapRadius) return false;
-  return ensureConnection(comp, best.bus, best.portIdx, best.busPortIdx);
+function snapToNearestBus(comp, snapRadius) {
+  return getConnectionBuilder().snapToNearestBus(comp, snapRadius);
 }
 
 function findSourceComponent(targetId, comps = components) {
@@ -6809,16 +6012,16 @@ function render() {
   updateStatusBar();
 
   // Gap #50 – Protection zone overlay (rendered first, beneath all other overlays)
-  if (!engineeringPrint && showProtectionZones) renderProtectionZones(svg);
+  renderProtectionZones(svg, !engineeringPrint && showProtectionZones);
 
   // Gap #94 – Hazardous area classification overlay
-  if (!engineeringPrint && showHazAreaOverlay) renderHazAreaOverlay(svg);
+  renderHazAreaOverlay(svg, !engineeringPrint && showHazAreaOverlay);
 
   // Gap #36 – Energized / de-energized operating-state overlay
   renderEnergizedState(svg);
 
   // Gap #45 – Animated power-flow indicators (when overlays are active)
-  if (!engineeringPrint && showOverlays) renderFlowAnimations(svg);
+  renderFlowAnimations(svg, !engineeringPrint && showOverlays);
 
   // Gap #39 – Minimap
   if (engineeringPrint) {
@@ -6828,7 +6031,7 @@ function render() {
   }
 
   // Gap #49 – Arc Flash label badge overlays
-  if (!engineeringPrint && arcFlashLabelMode) renderArcFlashLabelOverlays(svg);
+  renderArcFlashLabelOverlays(svg, !engineeringPrint && arcFlashLabelMode);
 
   renderDragSnapGuides(svg);
 
@@ -6849,182 +6052,41 @@ export function toggleGrid() {
   if (gridEnabled && snapComponentsToGrid(components, gridSize)) render();
 }
 
-// ----------------------------------------------------------------
-// Gap #36 – Energized / de-energized state rendering
-// ----------------------------------------------------------------
 function renderEnergizedState(svg) {
-  // Remove previous de-energized overlays
-  svg.querySelectorAll('.de-energized-overlay').forEach(el => el.remove());
-  if (!showEnergizedState) return;
-  const energized = operatingOverlayEnergizedSet.size
-    ? operatingOverlayEnergizedSet
-    : computeEnergizedSet(components, connections);
-  components.forEach(c => {
-    const g = svg.querySelector(`g.component[data-id="${escapeHtml(c.id)}"]`);
-    if (!g) return;
-    if (!energized.has(c.id)) {
-      g.classList.add('de-energized');
-      if (isEngineeringPrintMode()) return;
-      const w = c.width || compWidth;
-      const h = c.height || compHeight;
-      const overlay = document.createElementNS(svgNS, 'rect');
-      overlay.setAttribute('x', c.x);
-      overlay.setAttribute('y', c.y);
-      overlay.setAttribute('width', w);
-      overlay.setAttribute('height', h);
-      overlay.classList.add('de-energized-overlay');
-      g.appendChild(overlay);
-    } else {
-      g.classList.remove('de-energized');
-    }
+  renderDeEnergizedOverlays({
+    doc: document,
+    svgNS,
+    svg,
+    components,
+    energized: showEnergizedState
+      ? (operatingOverlayEnergizedSet.size ? operatingOverlayEnergizedSet : computeEnergizedSet(components, connections))
+      : null,
+    shade: !isEngineeringPrintMode(),
+    escapeHtml,
+    defaultSize: { width: compWidth, height: compHeight }
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #50 – Protection zone translucent region overlays
-// ----------------------------------------------------------------
-function renderProtectionZones(svg) {
-  svg.querySelectorAll('.protection-zone-overlay, .protection-zone-label').forEach(el => el.remove());
-  const zones = (sheets[activeSheet] || {}).protectionZones || [];
-  zones.forEach(zone => {
-    if (!zone.visible || !zone.componentIds?.length) return;
-    const bounds = computeProtectionZoneBounds(zone, components, { boundsFor: componentBounds });
-    if (!bounds) return;
-    const { x: rx, y: ry, width: rw, height: rh } = bounds;
-
-    // Translucent zone rectangle — inserted before first connection so it renders beneath cables
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', rx);
-    rect.setAttribute('y', ry);
-    rect.setAttribute('width', rw);
-    rect.setAttribute('height', rh);
-    rect.setAttribute('fill', zone.color);
-    rect.setAttribute('stroke', zone.color);
-    rect.setAttribute('stroke-width', '1.5');
-    rect.classList.add('protection-zone-overlay');
-    const firstConn = svg.querySelector('polyline');
-    if (firstConn) firstConn.parentNode.insertBefore(rect, firstConn);
-    else svg.appendChild(rect);
-
-    // Zone name label above the rectangle
-    const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('x', rx + rw / 2);
-    label.setAttribute('y', ry - 4);
-    label.setAttribute('fill', zone.color);
-    label.classList.add('protection-zone-label');
-    label.textContent = zone.name;
-    svg.appendChild(label);
-
-    // In assignment mode: draw a small colored dot badge on each assigned component
-    if (activeZoneId === zone.id) {
-      zone.componentIds.forEach(id => {
-        const comp = components.find(c => c.id === id);
-        if (!comp) return;
-        const b = componentBounds(comp);
-        const dot = document.createElementNS(svgNS, 'circle');
-        dot.setAttribute('cx', b.right - 4);
-        dot.setAttribute('cy', b.top + 4);
-        dot.setAttribute('r', '5');
-        dot.setAttribute('fill', zone.color);
-        dot.setAttribute('stroke', '#fff');
-        dot.setAttribute('stroke-width', '1');
-        dot.classList.add('protection-zone-overlay', 'zone-assign-dot');
-        svg.appendChild(dot);
-      });
-    }
+function renderProtectionZones(svg, visible) {
+  renderProtectionZoneOverlays({
+    doc: document,
+    svgNS,
+    svg,
+    zones: visible ? (sheets[activeSheet] || {}).protectionZones || [] : [],
+    components,
+    boundsFor: componentBounds,
+    activeZoneId
   });
 }
 
-// Gap #94 – Hazardous area classification overlay
-// Color-codes components by their assigned hazAreaClassification zone.
-// Components carry an optional `hazAreaId` metadata field; areas and their
-// Ex-compatibility results are read from the project-level hazAreaClassification study.
-function renderHazAreaOverlay(svg) {
-  svg.querySelectorAll('.haz-area-overlay, .haz-area-label, .haz-area-badge').forEach(el => el.remove());
-
-  const hazStudy = cachedStudyResults?.hazAreaClassification || null;
-  if (!hazStudy || !hazStudy.areas) return;
-
-  // Zone color map — matches IEC severity (Zone 0 = red, Zone 1 = orange, Zone 2 = yellow)
-  const ZONE_COLORS = {
-    '0': 'rgba(220,50,50,0.18)', '1': 'rgba(230,140,40,0.18)', '2': 'rgba(220,200,50,0.18)',
-    '20': 'rgba(220,50,50,0.18)', '21': 'rgba(230,140,40,0.18)', '22': 'rgba(220,200,50,0.18)',
-    // NEC equivalents
-    'I-1': 'rgba(220,50,50,0.18)', 'I-2': 'rgba(220,200,50,0.18)',
-    'II-1': 'rgba(220,50,50,0.18)', 'II-2': 'rgba(220,200,50,0.18)',
-  };
-  const ZONE_STROKE = {
-    '0': '#dc3232', '1': '#e68c28', '2': '#dcc832',
-    '20': '#dc3232', '21': '#e68c28', '22': '#dcc832',
-    'I-1': '#dc3232', 'I-2': '#dcc832',
-    'II-1': '#dc3232', 'II-2': '#dcc832',
-  };
-
-  const areaFailIds = new Set((hazStudy.equipment || [])
-    .filter(r => r.pass === false)
-    .map(r => r.areaId));
-
-  hazStudy.areas.forEach(area => {
-    const areaKey = area.iecZone || area.dustZone ||
-                    (area.necClass && area.necDivision ? `${area.necClass}-${area.necDivision}` : null);
-    const fill   = (areaFailIds.has(area.id) ? 'rgba(220,50,50,0.28)' : ZONE_COLORS[areaKey]) || 'rgba(100,100,220,0.13)';
-    const stroke = (areaFailIds.has(area.id) ? '#dc3232' : ZONE_STROKE[areaKey]) || '#6464dc';
-
-    // Find all components in this area
-    const areaComponents = components.filter(c => c.hazAreaId === area.id);
-    if (areaComponents.length === 0) return;
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    areaComponents.forEach(comp => {
-      const b = componentBounds(comp);
-      minX = Math.min(minX, b.left);
-      minY = Math.min(minY, b.top);
-      maxX = Math.max(maxX, b.right);
-      maxY = Math.max(maxY, b.bottom);
-    });
-    if (!Number.isFinite(minX)) return;
-
-    const pad = 14;
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', minX - pad);
-    rect.setAttribute('y', minY - pad);
-    rect.setAttribute('width', maxX - minX + pad * 2);
-    rect.setAttribute('height', maxY - minY + pad * 2);
-    rect.setAttribute('fill', fill);
-    rect.setAttribute('stroke', stroke);
-    rect.setAttribute('stroke-width', '1.5');
-    rect.setAttribute('stroke-dasharray', '5,3');
-    rect.classList.add('haz-area-overlay');
-    const firstConn = svg.querySelector('polyline');
-    if (firstConn) firstConn.parentNode.insertBefore(rect, firstConn);
-    else svg.appendChild(rect);
-
-    // Designation label
-    const labelText = `${area.label || area.id} (${area.designation || ''})`;
-    const label = document.createElementNS(svgNS, 'text');
-    label.setAttribute('x', minX - pad + 4);
-    label.setAttribute('y', minY - pad - 4);
-    label.setAttribute('fill', stroke);
-    label.setAttribute('font-size', '10');
-    label.classList.add('haz-area-label');
-    label.textContent = labelText;
-    svg.appendChild(label);
-
-    // Fail badge on failing components
-    if (areaFailIds.has(area.id)) {
-      areaComponents.forEach(comp => {
-        const b = componentBounds(comp);
-        const badge = document.createElementNS(svgNS, 'circle');
-        badge.setAttribute('cx', b.right - 4);
-        badge.setAttribute('cy', b.top + 4);
-        badge.setAttribute('r', '5');
-        badge.setAttribute('fill', '#dc3232');
-        badge.setAttribute('stroke', '#fff');
-        badge.setAttribute('stroke-width', '1');
-        badge.classList.add('haz-area-badge');
-        svg.appendChild(badge);
-      });
-    }
+function renderHazAreaOverlay(svg, visible) {
+  renderHazAreaOverlays({
+    doc: document,
+    svgNS,
+    svg,
+    hazStudy: visible ? cachedStudyResults?.hazAreaClassification || null : null,
+    components,
+    boundsFor: componentBounds
   });
 }
 
@@ -7121,123 +6183,37 @@ function renderProtectionZonesPanel() {
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #45 – Animated power-flow indicators on connections
-// ----------------------------------------------------------------
-function renderFlowAnimations(svg) {
-  svg.querySelectorAll('.flow-arrow').forEach(el => el.remove());
-  if (dataStateOverlayMode !== 'loadFlow' || getStudyProvenance('loadFlow').status !== 'current') return;
-  components.forEach(comp => {
-    (comp.connections || []).forEach(conn => {
-      const kw = conn.loading_kW;
-      if (kw === undefined || kw === null) return;
-      const target = components.find(c => c.id === conn.target);
-      if (!target) return;
-      const fromPos = portPosition(comp, conn.sourcePort ?? 0);
-      const toPos = portPosition(target, conn.targetPort ?? 0);
-      if (!fromPos || !toPos) return;
-      const dx = toPos.x - fromPos.x;
-      const dy = toPos.y - fromPos.y;
-      const len = Math.hypot(dx, dy);
-      if (len < 10) return;
-      // Determine direction; negative kW means reverse flow
-      const forward = Number(kw) >= 0;
-      const sx = forward ? fromPos.x : toPos.x;
-      const sy = forward ? fromPos.y : toPos.y;
-      const ex = forward ? toPos.x : fromPos.x;
-      const ey = forward ? toPos.y : fromPos.y;
-      const pathD = `M${sx},${sy} L${ex},${ey}`;
-      // Arrow head
-      const arrow = document.createElementNS(svgNS, 'path');
-      arrow.setAttribute('d', 'M-4,-3 L4,0 L-4,3 Z');
-      arrow.classList.add('flow-arrow');
-      const animPath = document.createElementNS(svgNS, 'path');
-      animPath.setAttribute('d', pathD);
-      animPath.setAttribute('fill', 'none');
-      animPath.setAttribute('stroke', 'none');
-      const motion = document.createElementNS(svgNS, 'animateMotion');
-      const absMag = Math.min(Math.max(Math.abs(Number(kw)) || 50, 1), 5000);
-      const dur = Number(Math.max(0.5, Math.min(3, 200 / absMag)).toFixed(2));
-      motion.setAttribute('dur', `${dur}s`);
-      motion.setAttribute('repeatCount', 'indefinite');
-      motion.setAttribute('rotate', 'auto');
-      const mpathEl = document.createElementNS(svgNS, 'mpath');
-      // Inline path instead of href for compatibility
-      motion.setAttribute('path', pathD);
-      arrow.appendChild(motion);
-      svg.appendChild(arrow);
-    });
+function renderFlowAnimations(svg, visible) {
+  renderFlowArrows({
+    doc: document,
+    svgNS,
+    svg,
+    active: visible && dataStateOverlayMode === 'loadFlow' && getStudyProvenance('loadFlow').status === 'current',
+    components,
+    portPosition
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #39 – Minimap / overview navigator
-// ----------------------------------------------------------------
 function renderMinimap() {
-  const container = document.getElementById('minimap-container');
-  const minimapSvg = document.getElementById('minimap-svg');
-  if (!container || !minimapSvg) return;
-  if (!minimapVisible) { container.classList.add('hidden'); return; }
-  container.classList.remove('hidden');
-  minimapSvg.innerHTML = '';
-  if (!components.length) return;
-  // Compute diagram bounds
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  components.forEach(c => {
-    const b = componentBounds(c);
-    minX = Math.min(minX, b.left); minY = Math.min(minY, b.top);
-    maxX = Math.max(maxX, b.right); maxY = Math.max(maxY, b.bottom);
+  drawMinimap({
+    doc: document,
+    svgNS,
+    visible: minimapVisible,
+    components,
+    boundsFor: componentBounds,
+    defaultSize: { width: compWidth, height: compHeight },
+    zoom: diagramZoom || DEFAULT_DIAGRAM_ZOOM,
+    viewport: diagramViewport
   });
-  if (!Number.isFinite(minX)) return;
-  const pad = 20;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-  const dw = maxX - minX || 1;
-  const dh = maxY - minY || 1;
-  const mw = 180, mh = 120;
-  const scale = Math.min(mw / dw, mh / dh);
-  const ox = (mw - dw * scale) / 2;
-  const oy = (mh - dh * scale) / 2;
-  const toMx = x => (x - minX) * scale + ox;
-  const toMy = y => (y - minY) * scale + oy;
-  // Draw simplified component rects
-  components.forEach(c => {
-    if (c.type === 'group') return;
-    const w = c.width || compWidth;
-    const h = c.height || compHeight;
-    const rect = document.createElementNS(svgNS, 'rect');
-    rect.setAttribute('x', toMx(c.x));
-    rect.setAttribute('y', toMy(c.y));
-    rect.setAttribute('width', Math.max(2, w * scale));
-    rect.setAttribute('height', Math.max(2, h * scale));
-    rect.setAttribute('fill', '#888');
-    rect.setAttribute('rx', '1');
-    minimapSvg.appendChild(rect);
-  });
-  // Draw viewport rectangle
-  const editor = document.querySelector('.oneline-canvas-scroll');
-  if (editor) {
-    const zoom = diagramZoom || DEFAULT_DIAGRAM_ZOOM;
-    const vpLeft = editor.scrollLeft / zoom + diagramViewport.minX;
-    const vpTop = editor.scrollTop / zoom + diagramViewport.minY;
-    const vpW = editor.clientWidth / zoom;
-    const vpH = editor.clientHeight / zoom;
-    const vpRect = document.createElementNS(svgNS, 'rect');
-    vpRect.setAttribute('x', Math.max(0, toMx(vpLeft)));
-    vpRect.setAttribute('y', Math.max(0, toMy(vpTop)));
-    vpRect.setAttribute('width', Math.min(mw, vpW * scale));
-    vpRect.setAttribute('height', Math.min(mh, vpH * scale));
-    vpRect.classList.add('minimap-viewport');
-    minimapSvg.appendChild(vpRect);
-  }
 }
 
 // ----------------------------------------------------------------
 // Gap #49 – Arc Flash label badge overlays on one-line diagram
 // ----------------------------------------------------------------
-function renderArcFlashLabelOverlays(svg) {
+function renderArcFlashLabelOverlays(svg, visible) {
   svg.querySelectorAll('.af-label-badge').forEach(el => el.remove());
   const afResults = cachedStudyResults?.arcFlash;
-  if (!afResults || typeof afResults !== 'object') return;
+  if (!visible || !afResults || typeof afResults !== 'object') return;
   if (!getStudyAssessment('arcFlash').eligible) return;
   renderArcFlashBadges({
     doc: document,
@@ -7250,55 +6226,15 @@ function renderArcFlashLabelOverlays(svg) {
   });
 }
 
-// ----------------------------------------------------------------
-// Gap #38 – Title block rendering
-// ----------------------------------------------------------------
 function renderTitleBlock() {
-  let overlay = document.getElementById('title-block-overlay');
-  if (!showTitleBlock) {
-    if (overlay) overlay.style.display = 'none';
-    return;
-  }
-  if (!overlay) {
-    overlay = document.createElement('div');
-    overlay.id = 'title-block-overlay';
-    const canvasScroll = document.querySelector('.oneline-canvas-scroll');
-    if (canvasScroll) canvasScroll.appendChild(overlay);
-  }
-  overlay.style.display = 'block';
-  const f = titleBlockFields;
-  const rows = [
-    ['Project', f.projectName || ''],
-    ['Drawing No.', f.drawingNumber || ''],
-    ['Revision', f.revision || ''],
-    ['Date', f.revDate || ''],
-    ['Drawn By', f.drawnBy || ''],
-    ['Checked By', f.checkedBy || ''],
-    ['Company', f.company || ''],
-    ['PE Stamp', f.peStamp || ''],
-  ];
-  overlay.innerHTML = `<table class="title-block-table" aria-label="Drawing title block">
-    ${rows.map(([k, v]) => `<tr><td class="tb-key">${escapeHtml(k)}</td><td class="tb-val">${escapeHtml(v)}</td></tr>`).join('')}
-  </table>`;
+  drawTitleBlock({ doc: document, show: showTitleBlock, fields: titleBlockFields, escapeHtml });
 }
 
+let snapIndicator = null;
 
 function flashSnapIndicator(x, y) {
-  const svg = document.getElementById('diagram');
-  let indicator = document.getElementById('snap-indicator');
-  if (!indicator) {
-    indicator = document.createElementNS(svgNS, 'circle');
-    indicator.id = 'snap-indicator';
-    svg.appendChild(indicator);
-  }
-  indicator.setAttribute('r', Math.max(2, gridSize / 4));
-  indicator.setAttribute('cx', x);
-  indicator.setAttribute('cy', y);
-  indicator.style.opacity = '1';
-  clearTimeout(snapIndicatorTimeout);
-  snapIndicatorTimeout = setTimeout(() => {
-    indicator.style.opacity = '0';
-  }, 200);
+  if (!snapIndicator) snapIndicator = createSnapIndicator({ doc: document, svgNS });
+  snapIndicator(x, y, gridSize);
 }
 
 let sheetPersistenceController = null;
@@ -7714,74 +6650,6 @@ function openKeyboardShortcutsModal() {
     shortcutFromEvent,
     showToast
   });
-}
-
-function buildVirtualNodeEntries(allComponents, sheetConnections) {
-  const compById = new Map();
-  allComponents.forEach(comp => {
-    if (!comp || !comp.id) return;
-    if (!compById.has(comp.id)) compById.set(comp.id, comp);
-  });
-  const nodeMap = new Map();
-  const ensureNode = id => {
-    if (!id || compById.has(id)) return null;
-    if (!nodeMap.has(id)) {
-      nodeMap.set(id, {
-        id,
-        label: id,
-        type: 'nodes',
-        category: 'nodes',
-        isVirtualNode: true,
-        inbound: [],
-        outbound: []
-      });
-    }
-    return nodeMap.get(id);
-  };
-
-  allComponents.forEach(source => {
-    if (!source) return;
-    const list = Array.isArray(source.connections) ? source.connections : [];
-    list.forEach(conn => {
-      if (!conn || !conn.target) return;
-      const node = ensureNode(conn.target);
-      if (!node) return;
-      node.inbound.push({
-        sourceId: source.id || conn.source || '',
-        sourceComponent: source,
-        connection: conn
-      });
-    });
-  });
-
-  const sheetList = Array.isArray(sheetConnections) ? sheetConnections : [];
-  sheetList.forEach(conn => {
-    if (!conn) return;
-    const fromId = conn.from;
-    const toId = conn.to;
-    if (fromId && !compById.has(fromId)) {
-      const node = ensureNode(fromId);
-      if (node) {
-        node.outbound.push({
-          targetId: toId || '',
-          targetComponent: toId ? compById.get(toId) || null : null,
-          connection: conn
-        });
-      }
-    }
-    if (toId && !compById.has(toId)) {
-      const node = ensureNode(toId);
-      if (node) {
-        node.inbound.push({
-          sourceId: fromId || '',
-          sourceComponent: fromId ? compById.get(fromId) || null : null,
-          connection: conn
-        });
-      }
-    }
-  });
-
-  return Array.from(nodeMap.values());
 }
 
 function alignSelection(direction) {

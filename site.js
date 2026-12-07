@@ -35,7 +35,7 @@ import {
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
 import { confirmProjectImport } from "./src/projectImport.js";
-import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot } from "./projectStorage.js";
+import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
 import { applyLinkedValue, attachProjectSourceBadge } from "./src/components/projectInputBinding.js";
 import {
@@ -2559,6 +2559,12 @@ function initProjectIO(){
               if (!confirmed) { resolve(false); return; }
               const transaction = captureProjectTransactionSnapshot();
               const result=importProjectFileData(obj,{fileName:file.name,hashName:currentProjectFromHash()});
+              // A project too large for localStorage is still being written to IndexedDB: reload once it is.
+              if(result.ok&&!(await whenProjectStorageSettled())){
+                restoreProjectTransactionSnapshot(transaction);
+                reject(new Error('The project could not be durably saved in this browser.'));
+                return;
+              }
               if(result.ok){
                 if(result.createdProject) history.replaceState(null,'',`${location.pathname}${location.search}#${encodeURIComponent(result.projectName)}`);
                 resolve(true);

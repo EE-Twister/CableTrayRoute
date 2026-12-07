@@ -463,6 +463,15 @@ test('dragging aligns components with persistent snap guides and distance readou
   await expect(page.locator('.alignment-snap-guide-vertical')).toHaveCount(1);
   await expect(page.locator('.alignment-snap-readout')).toContainText('ΔX');
 
+  // Each move redraws the guides instead of adding another set.
+  await page.locator('#diagram').dispatchEvent('mousemove', {
+    bubbles: true,
+    clientX: sourceCenterX,
+    clientY: movedCenterY + 70
+  });
+  await expect(page.locator('.alignment-snap-guides')).toHaveCount(1);
+  await expect(page.locator('.alignment-snap-readout')).toHaveCount(1);
+
   await page.locator('#diagram').dispatchEvent('mouseup', {
     button: 0,
     bubbles: true,
@@ -912,6 +921,17 @@ test('study overlays separate result types and disclose stale provenance', async
   });
   await expect(page.locator('.haz-area-overlay')).toBeVisible();
   await expect(page.locator('#voltage-legend')).toContainText('Hazardous area: Zone 2/22');
+
+  // Switching an overlay off takes its marks off the canvas; they are not left behind until the next study.
+  await page.evaluate(() => {
+    for (const id of ['toggle-haz-area', 'toggle-arcflash-label-mode']) {
+      const toggle = document.getElementById(id);
+      toggle.checked = false;
+      toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await expect(page.locator('.af-label-badge')).toHaveCount(0);
+  await expect(page.locator('.haz-area-overlay, .haz-area-label, .haz-area-badge')).toHaveCount(0);
 });
 
 test('operating overlay respects ATS selected source and source availability', async ({ page }) => {

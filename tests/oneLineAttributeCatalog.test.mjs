@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  ATTRIBUTE_DISPLAY_OVERRIDES,
+  ATTRIBUTE_IGNORE_KEYS,
   OTHER_ATTRIBUTES_KEY,
   buildAttributeCatalog,
+  buildAttributeLines,
+  componentDisplayLabel,
   deriveOptionContextLabel,
   formatAttributeLabel,
+  formatAttributeValue,
   formatOptionSourceLabel,
-  inferAttributeUnit
+  inferAttributeUnit,
+  resolveAttributeOption
 } from '../src/one-line/attributeCatalogModel.mjs';
 
 describe('attribute labels and units', () => {
@@ -127,5 +133,67 @@ describe('attribute catalog', () => {
     assert.equal(catalog.componentAttributeLabelMap.get(OTHER_ATTRIBUTES_KEY), 'Other Attributes');
     assert.deepEqual(catalog.componentAttributeList.map(group => group.key), ['breaker', OTHER_ATTRIBUTES_KEY]);
     assert.equal(catalog.componentAttributeDisplayOverrides.get(OTHER_ATTRIBUTES_KEY).get('legacy_field'), 'Legacy Field');
+  });
+});
+
+describe('datablock attribute lines', () => {
+  it('keeps the display overrides and ignored fields the one-line uses', () => {
+    assert.deepEqual(ATTRIBUTE_DISPLAY_OVERRIDES.rating_a, { label: 'Rating', unit: 'A' });
+    assert.deepEqual(ATTRIBUTE_DISPLAY_OVERRIDES['arcFlash.incidentEnergy'], { label: 'Arc Flash Incident Energy', unit: 'cal/cm²' });
+    assert.deepEqual(ATTRIBUTE_DISPLAY_OVERRIDES.phase_angle, { label: 'Phase Angle', unit: '°' });
+    assert.equal(Object.keys(ATTRIBUTE_DISPLAY_OVERRIDES).length, 76);
+    ['id', 'type', 'subtype', 'connections', 'props', 'arcFlash', 'shortCircuit', 'reliability'].forEach(key => assert.ok(ATTRIBUTE_IGNORE_KEYS.has(key), key));
+    assert.equal(ATTRIBUTE_IGNORE_KEYS.size, 19);
+  });
+
+  it('resolves a label and unit once, from the overrides or the key', () => {
+    const cache = new Map();
+    assert.equal(resolveAttributeOption('', cache), null);
+    assert.deepEqual(resolveAttributeOption('frame_a', cache), { key: 'frame_a', label: 'Frame', unit: 'A' });
+    assert.deepEqual(resolveAttributeOption('kva', cache), { key: 'kva', label: 'kVA', unit: '' }, 'an empty override unit is not inferred');
+    assert.deepEqual(resolveAttributeOption('feeder_kw', cache), { key: 'feeder_kw', label: 'Feeder KW', unit: 'kW' });
+    assert.equal(resolveAttributeOption('frame_a', cache), cache.get('frame_a'));
+    const known = { key: 'rating', label: 'Rating – Component', unit: '' };
+    cache.set('rating', known);
+    assert.equal(resolveAttributeOption('rating', cache), known, 'a catalog entry wins');
+    assert.deepEqual(resolveAttributeOption('x_ft', new Map(), { x_ft: { label: 'Run' } }), { key: 'x_ft', label: 'Run', unit: 'ft' });
+  });
+
+  it('formats values by size and type, and drops empty ones', () => {
+    assert.deepEqual([12.3, 5, 3.1, 1234.4, 10.04, -0.5].map(value => formatAttributeValue('k', value)), ['12.3', '5', '3.1', '1234', '10', '-0.5']);
+    assert.equal(formatAttributeValue('k', true), 'Yes');
+    assert.equal(formatAttributeValue('k', false), 'No');
+    assert.equal(formatAttributeValue('k', '  LSI '), 'LSI');
+    [null, undefined, Number.NaN, Infinity, '   ', {}, []].forEach(value => assert.equal(formatAttributeValue('k', value), null, String(value)));
+  });
+
+  it('builds sorted label lines with per-type labels and units', () => {
+    const cache = new Map();
+    const comp = { id: 'b1', subtype: 'breaker', rating_a: 125, trip: 'LSI', hp: null, flag: true };
+    const lines = buildAttributeLines(comp, {
+      keys: new Set(['trip', 'rating_a', 'hp', 'flag']),
+      getOption: key => resolveAttributeOption(key, cache),
+      displayOverridesByComponent: new Map([['breaker', new Map([['trip', 'Trip Unit']])]]),
+      resolveValue: (target, key) => target[key]
+    });
+    assert.deepEqual(lines, ['Flag: Yes', 'Rating: 125 A', 'Trip Unit: LSI']);
+    assert.deepEqual(buildAttributeLines(comp, {
+      keys: ['rating_a'],
+      getOption: () => null,
+      displayOverridesByComponent: new Map(),
+      resolveValue: () => 1
+    }), []);
+  });
+
+  it('names component types for the Component Views dialog', () => {
+    const labels = new Map([['cb_lv', 'LV Breaker']]);
+    const meta = { motor: { label: 'Motor' }, pump_load: { subtype: 'pump_load' } };
+    assert.equal(componentDisplayLabel('', labels, meta), 'Component');
+    assert.equal(componentDisplayLabel(OTHER_ATTRIBUTES_KEY, labels, meta), 'Other Attributes');
+    assert.equal(componentDisplayLabel('cb_lv', labels, meta), 'LV Breaker');
+    assert.equal(componentDisplayLabel('motor', labels, meta), 'Motor');
+    assert.equal(componentDisplayLabel('pump_load', labels, meta), 'Pump Load');
+    assert.equal(componentDisplayLabel('panel_board', labels, meta), 'Board');
+    assert.equal(componentDisplayLabel('switchgear', labels, meta), 'Switchgear');
   });
 });

@@ -95,7 +95,7 @@ Done in the Phase 0 pull request:
 ### C. Code structure
 
 **C1. Keep splitting the large entry files.** L, low risk per slice.
-- **Status:** `oneline.js` has gone from 12,771 to 9,121 lines in twenty-two slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, and Auto-Build), each with tests and a lowered budget.
+- **Status:** `oneline.js` has gone from 12,771 to 7,708 lines in twenty-nine slices (#1825, #1830, #1831, the cable chooser, the save format, the validation markers, the data-state overlays, the right-rail Properties tab, the History tab, the command menus, Auto-Build and those below), each with a lowered budget.
   - The cable chooser modal is now `src/one-line/cableChooserView.mjs` over a field table in `src/one-line/cableChooserModel.mjs`, and the impedance helpers moved to `utils/cableImpedance.js`.
   - The diagram save format and its derived schedules are now `src/one-line/diagramSerialization.mjs`, and the annotation-shape defaults are `src/one-line/shapeDefaults.mjs`.
   - The validation markers, Fix-it list and right-rail Validation tab are now `src/one-line/validationIssueView.mjs` over `src/one-line/validationIssueModel.mjs` (DOM-free and type-checked).
@@ -121,7 +121,15 @@ Done in the Phase 0 pull request:
   - Registering a component library definition (kV-to-volts props, category, icon, rotation, geometry, ports and property schema) is now `src/one-line/componentDefinitionModel.mjs` (DOM-free and type-checked); `loadComponentLibrary` supplies the helpers and the registry.
   - Parts of `render`: the connection-label placement (so labels miss each other and the components), the viewport bounds tracking, the background image underlay, the junction dots and the selection marquee are now `src/one-line/canvasRenderView.mjs` over `src/one-line/canvasRenderModel.mjs` (DOM-free and type-checked). `render` still drives the layers.
   - Removed `openDatablocksModal`, an old per-type datablock dialog with no callers (the Views button opens the Component Views dialog) that could not have run against the current modal API.
-- **Next slice:** one of the larger functions still in `oneline.js`: the rest of `render` (about 230 lines, mostly wiring into the connection and node renderers) or `init`. `selectComponent` is wiring into the property editor and is not worth splitting.
+  - The generator, MCC and PT/VT baseline field specs and their helpers are now `src/one-line/componentBaselineFields.mjs`, and voltage inheritance from sources and transformer secondaries is `src/one-line/voltagePropagation.mjs`.
+  - The datablock attribute table (labels and units for well-known properties, and the fields never offered), the "Label: value unit" datablock lines and the overlay metric text joined `attributeCatalogModel.mjs` and `dataStateOverlayModel.mjs`. The virtual nodes the property editor lists for connections that point at no component are `src/one-line/virtualNodeModel.mjs` (all DOM-free and type-checked).
+  - The guided tour (its steps, the card placed beside each highlighted control, and the Next, Skip and keyboard handling) is now `src/one-line/onboardingTourView.mjs` over `src/one-line/onboardingTourModel.mjs` (DOM-free and type-checked).
+  - More of `render`: the protection-zone and hazardous-area regions, the de-energized shading, the power-flow arrows, the minimap, the title block, the drag alignment guides and the grid snap indicator are now `src/one-line/canvasOverlayView.mjs` over `src/one-line/canvasOverlayModel.mjs` and `src/one-line/alignmentGuideModel.mjs` (both DOM-free and type-checked). `render` still decides which overlays are on.
+  - Found on the way: the drag alignment guides and their ΔX/ΔY readout piled up on the canvas, one more set for every mouse move of a drag, and stayed there afterwards. They are drawn outside the render layer, which `render` has swapped whole since the atomic render layer arrived (2026-08-04), so nothing removed them. Each render now replaces the previous guides.
+  - Connecting components (a direct port-to-port link; routing through a bus both ends already share; a new bus between two impedance devices, at the voltage of either end; snapping a dropped component onto a nearby bus or port; and the provisional cable a new connection gets) is now `src/one-line/connectionBuilderModel.mjs` (DOM-free and type-checked); `oneline.js` passes in the diagram state and the editor actions. `oneline.js` is now under 8,000 lines.
+  - Found on the way: dropping or dragging an impedance device (a transformer, for example) onto another put a new bus between them but linked only one of them to it, because both links were given the same bus port, so the other device stayed unconnected. The second link now takes the nearest free bus port.
+  - Making a source's voltage fields agree (volts, voltage, kV, base kV and prefault voltage, from the field just edited) is now `alignSourceVoltageFields` in `src/one-line/voltageModel.mjs`; `oneline.js` keeps the check that the component is a source.
+- **Next slice:** `oneline.js` is under 8,000 lines. Most of what remains is wiring that would not get shorter by moving: `render` (about 220 lines, mostly the inputs passed to the connection and node renderers), `init` (about 200 lines handing the editor's functions to the event bindings), `selectComponent` (wiring into the property editor) and the event-state adapter. The larger pieces that could still move are the datablock and badge drawing (about 150 lines), the zoom, pan and viewport functions (about 400 lines, which share the most state) and the step of Auto-Build that adds components and provisional cables (`runAutoBuildWorkflow`, about 100 lines).
 - **Then the other entry files:** apply the same pattern to `ductbankroute.js`, `app.mjs`, `analysis/tcc.js` and `cableschedule.js`.
 - **Success:** each entry file under its budget, lowered every slice; target `oneline.js` under 8,000 lines.
 
@@ -149,6 +157,7 @@ Done in the Phase 0 pull request:
 - **Problem:** `localStorage` holds about 5–10 MB per origin, and large projects with span evidence or study history already exceed it in tests. Writes are also synchronous on the main thread.
 - **Change:** keep the `projectStorage.js` API and move the project payload to IndexedDB, with `localStorage` keeping only small session keys. Extend `migrateProject` for the move. Keep undo/redo through `pushUndo`/`undoProjectChange`.
 - **Success:** a 50 MB project saves and reloads, the quota warnings disappear, and the undo/redo tests pass unchanged.
+- **Status (2026-12-06):** done as an overflow rather than a full move. `localStorage` keeps every value that fits; a quota refusal moves the largest project values to IndexedDB (`src/storage/`), held in memory so the `projectStorage.js` API stays synchronous. A page with moved values reads them back before the project loads, the one top-level await the build allows, and runs late DOMContentLoaded listeners so the shell starts as usual. The project shape is unchanged, so `migrateProject` needed no step, and undo/redo is untouched (the Node undo/redo tests run as before). A generated 50 MB project imports, reloads and exports in the browser tests. See [project-storage-size.md](project-storage-size.md), including why options B (named save by reference) and D (compression) were not done.
 
 **D2. Validate project files against a schema on import.** M, low risk.
 - **Change:** `ajv` is already a dependency. Validate `.ctr.json` imports against a versioned schema and report field-level errors instead of failing partway through `migrateProject`.
@@ -253,7 +262,7 @@ Done in the Phase 0 pull request:
 | `oneline.js` | 12,494 lines | under 8,000 lines |
 | Type-checked modules | 19 | every study producer and consumer, with `strictNullChecks` |
 | Node in CI | 20 (end of life) | 22 LTS |
-| Largest saved project | quota errors at about 2–5 MB in tests | 50 MB saves and reloads |
+| Largest saved project | quota errors at about 2–5 MB in tests | 50 MB saves and reloads (met 2026-12-06, D1) |
 | Local `npm test` on `main` | 1 failure (fixed by #1832) | 0 failures |
 
 ## 6. Risks
