@@ -832,6 +832,37 @@ function mapNearestBusIds(adjacency, busMap) {
   return nearestByNode;
 }
 
+/**
+ * Number each connected part of the drawing, keyed by component id, so a bus and the sources wired
+ * to it can be told apart from another service that shares no wire with it.
+ */
+function mapIslands(adjacency, busMap) {
+  const islandByNode = new Map();
+  let next = 0;
+  busMap.forEach((_bus, busId) => {
+    if (islandByNode.has(busId)) return;
+    islandByNode.set(busId, next);
+    const queue = [busId];
+    for (let head = 0; head < queue.length; head += 1) {
+      for (const neighbor of adjacency.get(queue[head]) || []) {
+        if (islandByNode.has(neighbor)) continue;
+        islandByNode.set(neighbor, next);
+        queue.push(neighbor);
+      }
+    }
+    next += 1;
+  });
+  return islandByNode;
+}
+
+/** A utility or other grid source is the reference first, then a generator, and an inverter last. */
+function slackSourceRank(comp) {
+  if (isIBRDevice(comp)) return 2;
+  const type = String(comp?.type || '').toLowerCase();
+  const subtype = String(comp?.subtype || '').toLowerCase();
+  return type.includes('generator') || subtype.includes('generator') ? 1 : 0;
+}
+
 function findNearestBusId(comp, busMap, adjacency, options) {
   if (!comp || !comp.id) return null;
   const direct = findDirectBusId(comp, busMap);
@@ -1138,12 +1169,20 @@ export function buildLoadFlowModel(oneLine = {}) {
   const nearestBusByNode = mapNearestBusIds(adjacency, busMap);
   const hasExplicitSlack = buses.some(bus => String(bus.busType || bus.type || '').toLowerCase() === 'slack');
   if (!hasExplicitSlack) {
-    const source = components.find(isGeneratorDevice);
-    const sourceBusId = source
-      ? nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency)
-      : null;
-    const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
-    if (sourceBus) sourceBus.busType = 'slack';
+    // Each separately fed part of the drawing needs its own reference. Within one, a utility beats a
+    // generator and a generator beats an inverter, whatever order the drawing lists them in.
+    const islandByNode = mapIslands(adjacency, busMap);
+    const referenceByIsland = new Map();
+    components.filter(isGeneratorDevice).forEach(source => {
+      const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
+      const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
+      if (!sourceBus) return;
+      const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
+      const rank = slackSourceRank(source);
+      const held = referenceByIsland.get(island);
+      if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus });
+    });
+    referenceByIsland.forEach(({ bus }) => { bus.busType = 'slack'; });
   }
 
   components.forEach(comp => {

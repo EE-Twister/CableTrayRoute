@@ -41,3 +41,64 @@ describe('load flow slack bus', () => {
     assert.ok(vm.B < 1);
   });
 });
+
+const flatOneLine = (list) => ({ activeSheet: 0, sheets: [{ name: 'Sheet 1', components: list.map(part => structuredClone(part)) }] });
+const solve = (list, options = {}) => runLoadFlow(buildLoadFlowModel(flatOneLine(list)), { baseMVA: 1, balanced: true, ...options });
+const byId = result => Object.fromEntries(result.buses.map(bus => [bus.id, Number(bus.Vm.toFixed(5))]));
+
+describe('load flow reference bus choice', () => {
+  const withInverter = [
+    parts.U, { ...parts.B0, connections: [wire('XF', 3, 0)] }, parts.XF,
+    { ...parts.B1, connections: [wire('LD'), wire('PVI')] }, parts.LD,
+    { id: 'PVI', type: 'pv_inverter', subtype: 'pv_inverter', voltage: 480, kw: 50, connections: [] }
+  ];
+  const named = ids => ids.map(id => withInverter.find(part => part.id === id));
+
+  it('uses the utility as the reference when an inverter is drawn before it', () => {
+    const utilityFirst = solve(named(['U', 'B0', 'XF', 'B1', 'LD', 'PVI']));
+    const inverterFirst = solve(named(['PVI', 'B1', 'LD', 'XF', 'B0', 'U']));
+    assert.equal(utilityFirst.buses.find(bus => bus.id === 'B0').type, 'slack');
+    assert.deepEqual(byId(inverterFirst), byId(utilityFirst));
+    assert.equal(inverterFirst.buses.find(bus => bus.id === 'B1').type, 'PQ');
+  });
+
+  it('gives each separately fed service its own reference, in any drawing order', () => {
+    const service = tag => [
+      { ...parts.U, id: 'U' + tag, connections: [wire('B0' + tag)] },
+      { ...parts.B0, id: 'B0' + tag, connections: [wire('XF' + tag, 3, 0)] },
+      { ...parts.XF, id: 'XF' + tag, connections: [wire('B1' + tag, 1, 0)] },
+      { ...parts.B1, id: 'B1' + tag, connections: [wire('LD' + tag)] },
+      { ...parts.LD, id: 'LD' + tag, connections: [] }
+    ];
+    const a = service('A');
+    const b = service('B');
+    const apart = byId(solve([...a, ...b]));
+    assert.ok(apart.B1A < 0.99 && apart.B0A === 1 && apart.B0B === 1);
+    const result = solve([...b.slice(1), ...a, b[0]]);
+    assert.equal(result.converged, true);
+    assert.deepEqual(byId(result), apart);
+  });
+
+  it('holds an unsourced section at 1.0 pu and says so, so the rest still solves', () => {
+    const spare = [
+      { id: 'SP', type: 'bus', subtype: 'Bus', voltage: 480, connections: [wire('SPL')] },
+      { id: 'SPL', type: 'load', subtype: 'load', voltage: 480, kw: 10, kvar: 5, connections: [] }
+    ];
+    const result = solve([...spare, parts.U, parts.B0, parts.XF, parts.B1, parts.LD]);
+    assert.equal(result.converged, true);
+    assert.ok(result.warnings.some(text => /No source is wired to SP/.test(text)));
+    assert.deepEqual({ ...byId(result), SP: undefined }, { ...byId(solve([parts.U, parts.B0, parts.XF, parts.B1, parts.LD])), SP: undefined });
+  });
+
+  it('solves an unbalanced run when a breaker records its phase count as a number', () => {
+    const breaker = { id: 'BRK', type: 'breaker', subtype: 'breaker', voltage: 480, phases: 3, connections: [wire('B2')] };
+    const list = [
+      parts.U, parts.B0, parts.XF,
+      { ...parts.B1, connections: [wire('BRK')] }, breaker,
+      { id: 'B2', type: 'bus', subtype: 'Bus', voltage: 480, connections: [wire('LD')] }, parts.LD
+    ];
+    const result = solve(list, { balanced: false });
+    assert.equal(result.converged, true);
+    assert.ok(result.buses.some(bus => bus.id === 'B2' && bus.Vm < 1));
+  });
+});
