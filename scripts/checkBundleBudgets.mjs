@@ -18,7 +18,7 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
   // Raised from 1_230_000 for the alert calculation and fix, review package, DXF and PDF import modules.
-  'oneline.js': 1_310_000,
+  'oneline.js': 1_322_000, // was 1_310_000 (the split's dependency objects plus IndexedDB storage)
   // The Library Manager page code moved here from a 1,456-line inline module
   // (library.html dropped from 74 KB to 12 KB), so the CSP needs no 'unsafe-inline'.
   'library.js': 171_000, // was 160_000 (IndexedDB storage)
