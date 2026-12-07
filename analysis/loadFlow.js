@@ -1314,6 +1314,63 @@ function extractPhasePQ(record, phase, balanced) {
 }
 
 /**
+ * The first bus of each connected part of the network that has no slack bus. A network drawn as
+ * several separately fed services needs one reference in each part, or the part without one has no
+ * angle reference and the whole solve diverges.
+ *
+ * @param {any[]} busComps buses with their `connections`
+ * @returns {Set<string>} ids of the buses to hold as reference
+ */
+function findStandInReferenceBuses(busComps) {
+  /** @type {Map<string, Set<string>>} */
+  const neighbors = new Map(busComps.map(bus => [bus.id, new Set()]));
+  busComps.forEach(bus => (bus.connections || []).forEach(conn => {
+    const to = neighbors.get(conn?.target);
+    if (!to) return;
+    to.add(bus.id);
+    neighbors.get(bus.id)?.add(conn.target);
+  }));
+  const seen = new Set();
+  /** @type {Set<string>} */
+  const standIns = new Set();
+  busComps.forEach(start => {
+    if (seen.has(start.id)) return;
+    const part = [start.id];
+    seen.add(start.id);
+    for (let head = 0; head < part.length; head += 1) {
+      (neighbors.get(part[head]) || []).forEach(id => {
+        if (seen.has(id)) return;
+        seen.add(id);
+        part.push(id);
+      });
+    }
+    // The part's first bus in drawing order stands in when none of its buses is the slack.
+    if (!busComps.some(bus => part.includes(bus.id) && bus.busType === 'slack')) {
+      const first = busComps.find(bus => part.includes(bus.id));
+      if (first) standIns.add(first.id);
+    }
+  });
+  return standIns;
+}
+
+/** Whether a branch carries a phase; a phase count such as 3 does not name phases, so it carries all. */
+function connectionCarriesPhase(phases, phase) {
+  if (Array.isArray(phases)) return phases.length === 0 || phases.map(p => String(p).toUpperCase()).includes(phase);
+  if (typeof phases === 'string') return !/[ABC]/i.test(phases) || phases.toUpperCase().includes(phase);
+  return true;
+}
+
+/** Say so when a part of the network with no source was held at 1.0 pu so the solve could run. */
+function withReferenceNotice(result, heldIds) {
+  if (!result || !heldIds.length) return result;
+  const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+  return {
+    ...result,
+    warnings: [...warnings, `No source is wired to ${heldIds.join(', ')}; ${heldIds.length === 1 ? 'it is' : 'each is'} held at 1.0 pu as a reference so the rest can be solved.`]
+  };
+}
+
+/**
  * Public API: run load flow on a model. When `model` is omitted the
  * current one-line diagram from dataStore is converted automatically.
  * Options may specify baseKV/baseMVA and whether the system is balanced.
@@ -1381,6 +1438,11 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     busComps = usable;
   }
   const busIds = busComps.map(b => b.id);
+  // The first bus of a connected part of the network stands in for the source only when none of its
+  // buses is the slack. Treating it as a second slack held its part of the network at 1.0 pu whenever
+  // a load bus was drawn before the source bus. Compared exactly, as the solver below compares bus types.
+  const standInIds = findStandInReferenceBuses(busComps);
+  const heldAtReference = busComps.some(c => c.busType === 'slack') ? [...standInIds] : [];
   const phases = balanced ? ['balanced'] : ['A', 'B', 'C'];
   const phaseResults = {};
   phases.forEach(phase => {
@@ -1397,7 +1459,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
         name,
         label,
         ref,
-        type: c.busType || (idx === 0 ? 'slack' : 'PQ'),
+        type: c.busType || (standInIds.has(c.id) ? 'slack' : 'PQ'),
         Vm: pickFiniteNumber([c.Vm]) || 1,
         Va: pickFiniteNumber([c.Va]) || 0,
         baseKV: resolveBusBaseKV(c),
@@ -1410,7 +1472,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
         connections: (c.connections || []).filter(conn => {
           if (!busIds.includes(conn.target)) return false;
           if (balanced) return true;
-          return !conn.phases || conn.phases.includes(phase);
+          return connectionCarriesPhase(conn.phases, phase);
         }).map(conn => ({
           target: conn.target,
           impedance: conn.impedance || conn.cable || {},
@@ -1438,7 +1500,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     });
   });
 
-  if (balanced) return phaseResults['balanced'];
+  if (balanced) return withReferenceNotice(phaseResults['balanced'], heldAtReference);
   /** @type {{buses: any[], lines: any[], losses: Object<string, any>, sources: any[], warnings: string[], converged: boolean, iterations: number, maxMismatch: number, maxMismatchKW: number, summary: Object<string, any>}} */
   const combined = {
     buses: [],
@@ -1470,5 +1532,5 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     }
     combined.summary[ph] = res.summary;
   });
-  return combined;
+  return withReferenceNotice(combined, heldAtReference);
 }

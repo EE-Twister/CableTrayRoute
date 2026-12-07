@@ -25,9 +25,9 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
   'harmonics.js': 233_000, // was 222_000 (IndexedDB storage)
-  'loadFlow.js': 356_000, // was 345_000 (IndexedDB storage)
+  'loadFlow.js': 359_000, // was 345_000 (IndexedDB storage, a reference bus per separately fed part)
   'motorStart.js': 236_000, // was 225_000 (IndexedDB storage)
-  'contingency.js': 351_000, // was 340_000 (IndexedDB storage)
+  'contingency.js': 354_000, // was 340_000 (IndexedDB storage, a reference bus per separately fed part)
   'transientstability.js': 401_000, // was 390_000 (IndexedDB storage)
   'equipmentevaluation.js': 371_000, // was 360_000 (IndexedDB storage)
 });
