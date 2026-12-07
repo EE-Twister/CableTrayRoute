@@ -2578,7 +2578,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1331 getOneLine()
+  - analysis/loadFlow.js:1388 getOneLine()
   - studies/loadFlow.js:10 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
@@ -2636,7 +2636,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1331 getOneLine()
+  - analysis/loadFlow.js:1388 getOneLine()
   - analysis/quasiDynamic.mjs:207 getOneLine()
   - quasidynamic.js:64 getOneLine()
 - `settings.designBasis`
@@ -2689,7 +2689,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1331 getOneLine()
+  - analysis/loadFlow.js:1388 getOneLine()
   - analysis/probabilisticLoadFlow.mjs:310 getOneLine()
   - probabilisticloadflow.js:62 getOneLine()
 - `settings.designBasis`
@@ -3720,7 +3720,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `oneLineDiagram`
   - analysis/contingency.mjs:265 getOneLine()
-  - analysis/loadFlow.js:1331 getOneLine()
+  - analysis/loadFlow.js:1388 getOneLine()
   - studies/contingency.js:156 getOneLine()
   - studies/contingency.js:22 getOneLine()
   - studies/contingency.js:89 getOneLine()
