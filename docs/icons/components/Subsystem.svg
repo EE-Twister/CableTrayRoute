@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" preserveAspectRatio="none">
+  <g stroke="#333" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke">
+    <rect x="1" y="1" width="118" height="58" rx="4"/>
+    <rect x="7" y="7" width="106" height="46" rx="2" stroke-dasharray="4 3"/>
+  </g>
+</svg>

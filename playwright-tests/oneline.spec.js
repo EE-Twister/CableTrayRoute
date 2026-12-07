@@ -1407,6 +1407,113 @@ test('short circuit reaches a bus on another sheet through an off-page link, run
   expect(await runShortCircuit()).toBe(first);
 });
 
+test('a selection grouped into a subsystem opens on its own sheet and studies the same', async ({ page }) => {
+  test.setTimeout(120_000);
+  const link = (target, sourcePort = 0, targetPort = 0) => ({ target, sourcePort, targetPort });
+  const load = (id, label, x) => ({ id, type: 'load', subtype: 'load', label, x, y: 470, width: 80, height: 40, voltage: 480, kw: 40, kvar: 20, props: {}, connections: [] });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{
+      name: 'Switchboard',
+      components: [
+        { id: 'src', type: 'utility_source', subtype: 'utility_source', label: 'UTILITY', x: 200, y: 20, width: 80, height: 40, voltage: 480, thevenin_mva: 20, xr_ratio: 10, props: {}, connections: [link('main')] },
+        { id: 'main', type: 'breaker', subtype: 'lv_cb', label: 'MAIN', x: 212, y: 100, width: 56, height: 72, props: {}, connections: [{ ...link('fdr'), cable: { tag: 'C-FDR', conductor_size: '500 kcmil', conductor_material: 'Copper', conductors: 3, insulation_type: 'THHN', length: 60, length_ft: 60 } }] },
+        { id: 'fdr', type: 'breaker', subtype: 'lv_cb', label: 'FDR', x: 212, y: 230, width: 56, height: 72, props: {}, connections: [link('mcc')] },
+        { id: 'mcc', type: 'bus', subtype: 'bus', label: 'MCC-1', x: 120, y: 360, width: 240, height: 20, voltage: 480, props: { rated_voltage_kv: 0.48 }, ports: [{ x: 120, y: 0 }, { x: 120, y: 20 }], connections: [link('m1', 1, 0), link('m2', 1, 0)] },
+        load('m1', 'M1', 80),
+        load('m2', 'M2', 320)
+      ],
+      connections: []
+    }]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('subsystemSeeded') === 'true') return;
+    sessionStorage.setItem('subsystemSeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    // The cable's data, with no ends yet: saving the one-line fills them in from the drawing.
+    const { tag, ...spec } = diagram.sheets[0].components[1].connections[0].cable;
+    localStorage.setItem('base:cableSchedule', JSON.stringify([{ tag, ...spec }]));
+  }, diagram);
+  const ready = async () => {
+    await page.waitForSelector('[data-oneline-ready="1"]');
+    await openToolbarMenu(page, 'Review');
+    await page.locator('#studies-panel-btn').click();
+  };
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await ready();
+  const runShortCircuit = async () => {
+    await page.evaluate(() => {
+      const studies = window.dataStore.getStudies();
+      delete studies.shortCircuit;
+      window.dataStore.setStudies(studies);
+    });
+    await page.locator('#run-shortcircuit-btn').click();
+    await page.waitForFunction(() => window.dataStore.getStudies().shortCircuit?.mcc);
+    return page.evaluate(() => window.dataStore.getStudies().shortCircuit.mcc.threePhaseKA);
+  };
+  const ungrouped = await runShortCircuit();
+  expect(ungrouped).toBeGreaterThan(1);
+
+  await page.locator('g.component[data-id="fdr"]').click();
+  await page.locator('g.component[data-id="mcc"]').click({ modifiers: ['Shift'] });
+  await page.locator('g.component[data-id="mcc"]').click({ button: 'right' });
+  await page.locator('#ctx-group-subsystem').click();
+  await page.locator('input[name="promptDialogValue"]').fill('MCC Room');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(page.locator('.sheet-tab', { hasText: 'MCC Room' })).toBeVisible();
+  // One port per wire that crossed the selection's edge (one in from MAIN, two out to the loads), and a pin for each.
+  const drawn = () => page.evaluate(() => {
+    const sheets = window.dataStore.getOneLine().sheets;
+    const block = sheets[0].components.find(comp => comp.type === 'subsystem');
+    const pins = sheets[1]?.components.filter(comp => comp.type === 'subsystem') || [];
+    return {
+      sheets: sheets.map(sheet => sheet.name),
+      blockId: block?.id,
+      ports: block?.ports?.length,
+      pins: pins.map(pin => pin.props.pin).sort(),
+      pinId: pins.find(pin => pin.props.pin === 1)?.id,
+      parent: sheets[0].components.map(comp => comp.id).sort(),
+      inside: (sheets[1]?.components || []).filter(comp => comp.type !== 'subsystem').map(comp => comp.id).sort()
+    };
+  });
+  const grouped = await drawn();
+  expect(grouped).toEqual(expect.objectContaining({ sheets: ['Switchboard', 'MCC Room'], ports: 3, pins: [1, 2, 3], inside: ['fdr', 'mcc'] }));
+  expect(grouped.parent).toEqual([grouped.blockId, 'm1', 'm2', 'main', 'src'].sort());
+  // Studied as if it had never been grouped, run after run.
+  expect(await runShortCircuit()).toBe(ungrouped);
+  expect(await runShortCircuit()).toBe(ungrouped);
+  // The cable on the split wire still runs from MAIN to FDR in the cable schedule, not to the symbol.
+  const cable = await page.evaluate(() => window.dataStore.getCables().find(row => row.tag === 'C-FDR'));
+  expect([cable?.from_tag, cable?.to_tag]).toEqual(['MAIN', 'FDR']);
+
+  // The same after a reload, and after the diagram is exported and imported again.
+  await page.reload();
+  await ready();
+  expect(await drawn()).toEqual(grouped);
+  expect(await runShortCircuit()).toBe(ungrouped);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.evaluate(() => document.getElementById('diagram-export-btn').click())
+  ]);
+  await page.setInputFiles('#diagram-import-input', { name: 'oneline.json', mimeType: 'application/json', buffer: fs.readFileSync(await download.path()) });
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets.length)).toBe(2);
+  expect(await drawn()).toEqual(grouped);
+  expect(await runShortCircuit()).toBe(ungrouped);
+
+  await page.locator(`g.component[data-id="${grouped.blockId}"] image`).dispatchEvent('dblclick');
+  await expect(page.locator('.sheet-tab.active')).toHaveText('MCC Room');
+  await page.locator(`g.component[data-id="${grouped.pinId}"] image`).dispatchEvent('dblclick');
+  await expect(page.locator('.sheet-tab.active')).toHaveText('Switchboard');
+
+  await page.locator(`g.component[data-id="${grouped.blockId}"]`).click({ button: 'right' });
+  await page.locator('#ctx-ungroup-subsystem').click();
+  await expect(page.locator('.sheet-tab', { hasText: 'MCC Room' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.map(comp => comp.id).sort())).toEqual(['fdr', 'm1', 'm2', 'main', 'mcc', 'src']);
+  expect(await runShortCircuit()).toBe(ungrouped);
+});
+
 test('imports a DXF drawing as components with connections', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
@@ -1421,7 +1528,7 @@ test('imports a DXF drawing as components with connections', async ({ page }) =>
   const line = (x1, y1, x2, y2) => [pair(0, 'LINE'), pair(8, 'WIRE'), pair(10, x1), pair(20, y1), pair(11, x2), pair(21, y2)];
   const dxf = ['0', 'SECTION', '2', 'ENTITIES', ...insert('UTILITY', 500, 900), ...text('UTIL-1', 520, 940), ...insert('CB_MAIN', 500, 600), ...text('MAIN', 530, 630), ...insert('MOTOR', 500, 200), ...text('P-101', 540, 230), ...line(500, 880, 500, 620), ...line(500, 580, 500, 220), '0', 'ENDSEC', '0', 'EOF'].join('\n');
   await page.setInputFiles('#diagram-import-input', { name: 'plant.dxf', mimeType: 'application/dxf', buffer: Buffer.from(dxf) });
-  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.length)).toBe(3);
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets?.[0]?.components.length ?? 0)).toBe(3);
   const imported = await page.evaluate(() => window.dataStore.getOneLine().sheets[0]);
   expect(imported.name).toBe('plant');
   expect(imported.components.map(comp => comp.label)).toEqual(['UTIL-1', 'MAIN', 'P-101']);

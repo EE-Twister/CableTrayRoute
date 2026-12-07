@@ -2259,6 +2259,47 @@
       }
     },
     {
+      "type": "subsystem",
+      "subtype": "block",
+      "label": "Subsystem",
+      "icon": "icons/components/Subsystem.svg",
+      "width": 120,
+      "height": 60,
+      "ports": [
+        {
+          "x": 60,
+          "y": 0
+        },
+        {
+          "x": 60,
+          "y": 60
+        }
+      ],
+      "props": {
+        "sheet": "",
+        "notes": ""
+      }
+    },
+    {
+      "type": "subsystem",
+      "subtype": "pin",
+      "label": "Subsystem Pin",
+      "icon": "icons/components/SubsystemPin.svg",
+      "width": 40,
+      "height": 40,
+      "ports": [
+        {
+          "x": 20,
+          "y": 40
+        }
+      ],
+      "props": {
+        "subsystem_id": "",
+        "pin": 1,
+        "notes": ""
+      }
+    },
+    {
       "type": "annotation",
       "subtype": "text_box",
       "label": "Text Box",

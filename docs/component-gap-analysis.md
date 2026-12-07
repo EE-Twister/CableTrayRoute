@@ -1,6 +1,6 @@
 # Component & Attribute Gap Analysis
 
-Generated on 2026-07-25 from `componentLibrary.json`.
+Generated on 2026-12-06 from `componentLibrary.json`.
 
 ## Missing Common Component Types
 
@@ -12,6 +12,7 @@ Generated on 2026-07-25 from `componentLibrary.json`.
 | --- | --- |
 | ats | — |
 | battery | — |
+| block | — |
 | breaker | — |
 | bus | — |
 | busway | — |
@@ -28,6 +29,7 @@ Generated on 2026-07-25 from `componentLibrary.json`.
 | motor | — |
 | overcurrent_relay | — |
 | panel | — |
+| pin | — |
 | pt_vt | — |
 | pv_array | — |
 | reactor | — |

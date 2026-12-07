@@ -130,6 +130,9 @@ import {
   resolveLinkedSheetIndex,
   validateSheetLinks
 } from './src/one-line/sheetLinks.mjs';
+import { createSubsystemCommands, subsystemBadgeText } from './src/one-line/subsystemCommands.mjs';
+import { arrangeDuctbankSampleLayout as arrangeDuctbankSampleLayoutModel } from './src/one-line/ductbankSampleLayoutModel.mjs';
+import { joinSheetLinks } from './analysis/sheetLinkJoin.mjs';
 import {
   BUILT_IN_HARMONIC_PROFILES,
   MANUAL_HARMONIC_PROFILE_ID,
@@ -5215,74 +5218,15 @@ function applyBusCentricAutoLayout(targets) {
   return { tree: false, applied: applyBusCentricLayout(targets, layoutDeps) };
 }
 
-function ductbankSampleIdentity(comp) {
-  return [
-    comp?.equipmentRef,
-    comp?.scheduleLinks?.equipment,
-    comp?.ref,
-    comp?.id,
-    comp?.label
-  ].map(value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
-}
-
 function arrangeDuctbankSampleLayout(items = components) {
-  const targets = items.filter(comp => comp && comp.type !== 'dimension' && comp.type !== 'annotation');
-  if (!targets.length) return false;
-  const placements = [
-    { tokens: ['substationsw1', 'sw1'], x: 250, y: 80 },
-    { tokens: ['padxfmrt2', 'xfmrt2', 't2'], x: 80, y: 360 },
-    { tokens: ['padxfmrt3', 'xfmrt3', 't3'], x: 400, y: 360 },
-    { tokens: ['substationsw2', 'sw2'], x: 880, y: 80 },
-    { tokens: ['bldgxfmrt1', 'xfmrt1', 'bldgmdp', 'mdp'], x: 880, y: 360 }
-  ];
-  const placed = new Set();
-  const useVerticalEdgePorts = comp => {
-    const width = Number(comp.width) || compWidth;
-    const height = Number(comp.height) || compHeight;
-    if (comp.type === 'utility_source') {
-      comp.ports = [{ x: width / 2, y: height }];
-    } else if (comp.type === 'transformer') {
-      comp.ports = [
-        { x: width / 2, y: 0 },
-        { x: width / 2, y: height }
-      ];
-    }
-  };
-  placements.forEach(placement => {
-    const comp = targets.find(candidate => {
-      if (placed.has(candidate)) return false;
-      const identity = ductbankSampleIdentity(candidate);
-      return placement.tokens.some(token => identity.includes(token));
-    });
-    if (!comp) return;
-    applyIndustrySymbolGeometry(comp, resolveComponentMeta(comp));
-    useVerticalEdgePorts(comp);
-    comp.rotation = defaultRotationForComponent(comp);
-    comp.rotationManual = false;
-    alignComponentBoundsToTopLeft(comp, placement.x, placement.y);
-    comp.labelOffset = { x: 0, y: 0 };
-    placed.add(comp);
+  return arrangeDuctbankSampleLayoutModel(items, {
+    compWidth,
+    compHeight,
+    applyGeometry: comp => applyIndustrySymbolGeometry(comp, resolveComponentMeta(comp)),
+    defaultRotation: defaultRotationForComponent,
+    alignTopLeft: alignComponentBoundsToTopLeft,
+    nearestPorts
   });
-  targets.filter(comp => !placed.has(comp)).forEach((comp, index) => {
-    applyIndustrySymbolGeometry(comp, resolveComponentMeta(comp));
-    useVerticalEdgePorts(comp);
-    comp.rotation = defaultRotationForComponent(comp);
-    comp.rotationManual = false;
-    alignComponentBoundsToTopLeft(comp, 80 + index * 280, 640);
-    comp.labelOffset = { x: 0, y: 0 };
-  });
-  targets.forEach(comp => {
-    (comp.connections || []).forEach(conn => {
-      const target = targets.find(candidate => candidate.id === conn.target);
-      if (!target) return;
-      const [sourcePort, targetPort] = nearestPorts(comp, target);
-      conn.sourcePort = sourcePort;
-      conn.targetPort = targetPort;
-      delete conn.dir;
-      delete conn.mid;
-    });
-  });
-  return true;
 }
 
 function arrangeSourceToLoad({ silent = false, componentsToArrange = null } = {}) {
@@ -5962,7 +5906,7 @@ function render() {
     getLabelAlignment,
     getLabelBaseline,
     getLabelPosition,
-    getSheetLinkBadgeText,
+    getSheetLinkBadgeText: (comp, list) => (comp.type === 'subsystem' ? subsystemBadgeText(comp, list) : getSheetLinkBadgeText(comp, list)),
     getVoltageMagnitudeEntries,
     getVoltageRange,
     hideTooltip,
@@ -6317,6 +6261,10 @@ async function addSheet(name) {
  * partner connector. Called on double-click of any sheet_link component.
  */
 function navigateToLinkedSheet(comp) {
+  if (comp.type === 'subsystem') {
+    getSubsystemCommands().open(comp);
+    return;
+  }
   const linkId = normalizeSheetLinkValue(comp.props?.link_id ?? comp.link_id);
   let targetIdx = resolveLinkedSheetIndex(comp, sheets);
   let pairedComp = null;
@@ -6336,20 +6284,42 @@ function navigateToLinkedSheet(comp) {
     showToast('Sheet link points to current sheet');
     return;
   }
-  loadSheet(targetIdx);
-  if (pairedComp) {
-    selection = [pairedComp];
-    selected = pairedComp;
-    selectedConnection = null;
-    findHighlightId = pairedComp.id;
-    if (findHighlightTimer) clearTimeout(findHighlightTimer);
-    findHighlightTimer = window.setTimeout(() => {
-      findHighlightId = null;
-      findHighlightTimer = null;
-      render();
-    }, 3000);
+  revealOnSheet(targetIdx, pairedComp?.id || '');
+}
+
+/** Open a sheet and select and highlight one of its components for 3 s. */
+function revealOnSheet(index, componentId) {
+  if (index !== activeSheet) loadSheet(index);
+  const target = components.find(comp => comp.id === componentId);
+  if (!target) return;
+  selection = [target];
+  selected = target;
+  selectedConnection = null;
+  findHighlightId = target.id;
+  if (findHighlightTimer) clearTimeout(findHighlightTimer);
+  findHighlightTimer = window.setTimeout(() => {
+    findHighlightId = null;
+    findHighlightTimer = null;
     render();
-  }
+  }, 3000);
+  render();
+}
+
+let subsystemCommands = null;
+
+function getSubsystemCommands() {
+  subsystemCommands ||= createSubsystemCommands({
+    getSheets: () => { save(false); return sheets; },
+    getActiveSheet: () => activeSheet,
+    getSelection: () => selection,
+    // Grouping changes two sheets, which the per-sheet undo history cannot undo, so loading resets it.
+    replaceSheets: (next, index) => { sheets = next; loadSheet(index, { skipCurrentSave: true }); save(false); },
+    reveal: revealOnSheet,
+    promptDialog,
+    showToast,
+    makeId: () => createDiagramEntityId('n')
+  });
+  return subsystemCommands;
 }
 
 async function renameSheet(id, newName) {
@@ -7253,6 +7223,7 @@ async function init() {
     zoomToFit,
     zoomToSelection
   }, oneLineEventState);
+  getSubsystemCommands().bindContextMenu(document, () => contextTarget);
 }
 
 function getCategory(c) {
@@ -7472,7 +7443,8 @@ function updateComponent(id, fields = {}) {
 }
 
 function buildScheduleDataFromDiagram() {
-  return buildScheduleDataFromComponents(sheets.flatMap(s => s.components), {
+  // Read through off-page links and subsystems, so a cable names the equipment at its real ends.
+  return buildScheduleDataFromComponents(joinSheetLinks(sheets.flatMap(s => s.components)).components, {
     getCategory,
     getComponentTag,
     isConductorSegmentComponent,
