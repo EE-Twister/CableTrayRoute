@@ -229,3 +229,74 @@ export function resolveComponentVoltageVolts(comp, options = {}) {
   }
   return null;
 }
+
+// Make a source's voltage fields agree. The voltage comes from the preferred
+// field when it holds one, else from the first driver field below that does;
+// it is written as volts, voltage, kV, baseKV and prefault voltage on the
+// component and its props, and as source_voltage_base where that field
+// exists. Returns whether anything changed. The caller checks that the
+// component is a source.
+export function alignSourceVoltageFields(component, preferredDriver = null) {
+  const driverNames = [
+    'source_voltage_base',
+    'volts',
+    'voltage',
+    'voltage_primary',
+    'voltage_secondary',
+    'nominalVoltage',
+    'nominal_voltage',
+    'baseKV',
+    'kV',
+    'kv',
+    'prefault_voltage'
+  ];
+  const orderedDrivers = preferredDriver && driverNames.includes(preferredDriver)
+    ? [preferredDriver, ...driverNames.filter(name => name !== preferredDriver)]
+    : driverNames;
+  const readValue = name => {
+    if (component && Object.prototype.hasOwnProperty.call(component, name)) return component[name];
+    if (component?.props && Object.prototype.hasOwnProperty.call(component.props, name)) return component.props[name];
+    return null;
+  };
+  let baseKv = null;
+  for (const name of orderedDrivers) {
+    const raw = readValue(name);
+    if (raw === null || raw === undefined || raw === '') continue;
+    const kv = toBaseKV(raw);
+    if (Number.isFinite(kv) && kv > 0) {
+      baseKv = kv;
+      break;
+    }
+  }
+  if (!Number.isFinite(baseKv) || baseKv <= 0) return false;
+  const kv = Number(baseKv.toFixed(6));
+  const volts = Number((kv * 1000).toFixed(3));
+  const formattedVolts = formatVoltageString(volts);
+  let changed = false;
+  const assign = (holder, key, value) => {
+    if (!holder || typeof holder !== 'object') return;
+    if (holder[key] === value) return;
+    holder[key] = value;
+    changed = true;
+  };
+  if (!component.props || typeof component.props !== 'object') component.props = {};
+  assign(component, 'voltage', formattedVolts);
+  assign(component, 'volts', volts);
+  assign(component, 'baseKV', kv);
+  assign(component, 'kV', kv);
+  assign(component, 'kv', kv);
+  assign(component, 'prefault_voltage', kv);
+  assign(component.props, 'voltage', formattedVolts);
+  assign(component.props, 'volts', volts);
+  assign(component.props, 'baseKV', kv);
+  assign(component.props, 'kV', kv);
+  assign(component.props, 'kv', kv);
+  assign(component.props, 'prefault_voltage', kv);
+  if (Object.prototype.hasOwnProperty.call(component, 'source_voltage_base')) {
+    assign(component, 'source_voltage_base', kv);
+  }
+  if (Object.prototype.hasOwnProperty.call(component.props, 'source_voltage_base')) {
+    assign(component.props, 'source_voltage_base', kv);
+  }
+  return changed;
+}
