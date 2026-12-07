@@ -189,6 +189,16 @@ function determineSideKV(comp, role, bus) {
   return fallback ?? null;
 }
 
+/** Nameplate kVA to load a transformer against: the first rating found on any winding. */
+function getTransformerRatedKva(comp) {
+  if (!isTransformerComponent(comp)) return undefined;
+  for (const role of ['primary', 'secondary', 'tertiary']) {
+    const kva = getTransformerKva(comp, role);
+    if (kva !== null && kva > 0) return kva;
+  }
+  return undefined;
+}
+
 function deriveTransformerImpedance(comp, fromRole, toRole, fromBus, toBus) {
   if (!isTransformerComponent(comp)) return null;
   const rolePriority = [];
@@ -1387,6 +1397,7 @@ export function buildLoadFlowModel(oneLine = {}) {
         tap,
         shunt,
         rating,
+        ratingKva: getTransformerRatedKva(comp),
         phases,
         name: componentName,
         label: componentLabel,
@@ -1420,6 +1431,7 @@ export function buildLoadFlowModel(oneLine = {}) {
             tap: branch.tap ? cloneData(branch.tap) : undefined,
             shunt: branch.shunt ? cloneData(branch.shunt) : undefined,
             rating: branch.rating,
+            ratingKva: branch.ratingKva,
             phases,
             componentId: comp.id,
             componentType: comp.type,

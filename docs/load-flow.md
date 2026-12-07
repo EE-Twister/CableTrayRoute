@@ -28,6 +28,10 @@ The enforced large-project contract converts and solves one common utility bus, 
 
 The results summary and the **Total Losses** line print a negative real-power loss as `0.00 kW` when it is within numerical tolerance of zero. The tolerance is the larger of 0.05 kW and the number of buses × the solver's reported maximum mismatch (kW). Ideal (zero-impedance) ties are solved as a very large admittance, and the round-off can appear as a slightly negative loss. The bundled Project Workflow Core sample, with two ideal-tie fuses, computes -0.007 kW. A more negative loss is printed as computed, with a warning that passive branches cannot generate real power. Negative reactive loss can be legitimate (line charging or shunt capacitance) and is shown unchanged. Saved study values are not modified.
 
+## Branch loading and N-1 overloads
+
+Each branch result carries `loadingPct` when its rating is known in a unit the study can use: a cable is loaded as its larger terminal current over its ampacity (amps), and a transformer as its larger terminal apparent power over its nameplate kVA (the first winding rating found). A branch with no rating, or only a rating whose unit is unknown, has no `loadingPct` and is not checked. The N-1 Contingency study uses this value: an outage that leaves a surviving branch above 100 % loading (or more than 5 percentage points heavier than it already was) is reported as an overload, so losing one of two parallel cables or transformers is now flagged when the survivor cannot carry the load. Protection-device and switchgear ratings are not yet part of this check.
+
 ## Balanced three-phase study
 
 **Balanced three-phase** is selected by default. The solver uses the total kW and kvar on each connected bus as a single three-phase load.

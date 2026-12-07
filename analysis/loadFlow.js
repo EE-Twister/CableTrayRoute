@@ -127,6 +127,19 @@ function isCableConnection(conn = {}) {
   const subtype = String(conn.componentSubtype || '').toLowerCase();
   return type === 'cable' || subtype.includes('cable');
 }
+/**
+ * How loaded a branch is, as a percent of its rating, or null when that cannot be said.
+ * A cable's `rating` is its ampacity in amps; a transformer is loaded against its nameplate kVA.
+ * Other branches carry a `rating` whose unit is not known, so they are not given a percentage.
+ */
+function branchLoadingPct(conn, { currentA, apparentKVA }) {
+  if (isCableConnection(conn)) {
+    const ampacity = Number(conn.rating);
+    return Number.isFinite(ampacity) && ampacity > 0 && Number.isFinite(currentA) ? (currentA / ampacity) * 100 : null;
+  }
+  const kva = Number(conn.ratingKva);
+  return Number.isFinite(kva) && kva > 0 && Number.isFinite(apparentKVA) ? (apparentKVA / kva) * 100 : null;
+}
 function hasExplicitFiniteImpedance(conn = {}) {
   const impedance = conn.impedance || conn.cable;
   const explicit = value => value !== null && value !== undefined && !(typeof value === 'string' && value.trim() === '') && Number.isFinite(Number(value));
@@ -793,6 +806,10 @@ function solvePhase(buses, baseMVA, options = {}) {
       const dropPct = fromTerminalPu ? (dropPu / fromTerminalPu) * 100 : 0;
       const lossKW = (Sij.re + Sji.re) * scale;
       const lossKVAR = (Sij.im + Sji.im) * scale;
+      const loadingPct = branchLoadingPct(conn, {
+        currentA: Math.max(currentA, toCurrentA),
+        apparentKVA: Math.max(Math.hypot(P, Q), Math.hypot(Sji.re * scale, Sji.im * scale))
+      });
       flows.push({
         id: conn.componentId || conn.id || `${bus.id}->${outputWorking[j].id}`,
         from: bus.id,
@@ -816,7 +833,8 @@ function solvePhase(buses, baseMVA, options = {}) {
         dropPct,
         dropBasis: { type: 'per-unit-terminal', fromPu: fromTerminalPu, toPu: toTerminalPu, deltaPu: dropPu },
         componentId: conn.componentId || conn.id,
-        rating: conn.rating
+        rating: conn.rating,
+        ...(loadingPct === null ? {} : { loadingPct })
       });
       const branchKeyParts = [];
       if (conn.componentId || conn.id) branchKeyParts.push(conn.componentId || conn.id);
@@ -1421,6 +1439,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
           tap: cloneData(branch.tap),
           shunt: cloneData(branch.shunt),
           rating: branch.rating,
+          ratingKva: branch.ratingKva,
           phases: cloneData(branch.phases),
           componentId,
           componentType: branch.type,
@@ -1485,6 +1504,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
           componentType: conn.componentType,
           componentSubtype: conn.componentSubtype,
           rating: conn.rating,
+          ratingKva: conn.ratingKva,
           phases: conn.phases,
           componentPort: conn.componentPort,
           connectionSide: conn.connectionSide,
