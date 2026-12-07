@@ -6012,16 +6012,16 @@ function render() {
   updateStatusBar();
 
   // Gap #50 – Protection zone overlay (rendered first, beneath all other overlays)
-  if (!engineeringPrint && showProtectionZones) renderProtectionZones(svg);
+  renderProtectionZones(svg, !engineeringPrint && showProtectionZones);
 
   // Gap #94 – Hazardous area classification overlay
-  if (!engineeringPrint && showHazAreaOverlay) renderHazAreaOverlay(svg);
+  renderHazAreaOverlay(svg, !engineeringPrint && showHazAreaOverlay);
 
   // Gap #36 – Energized / de-energized operating-state overlay
   renderEnergizedState(svg);
 
   // Gap #45 – Animated power-flow indicators (when overlays are active)
-  if (!engineeringPrint && showOverlays) renderFlowAnimations(svg);
+  renderFlowAnimations(svg, !engineeringPrint && showOverlays);
 
   // Gap #39 – Minimap
   if (engineeringPrint) {
@@ -6031,7 +6031,7 @@ function render() {
   }
 
   // Gap #49 – Arc Flash label badge overlays
-  if (!engineeringPrint && arcFlashLabelMode) renderArcFlashLabelOverlays(svg);
+  renderArcFlashLabelOverlays(svg, !engineeringPrint && arcFlashLabelMode);
 
   renderDragSnapGuides(svg);
 
@@ -6067,24 +6067,24 @@ function renderEnergizedState(svg) {
   });
 }
 
-function renderProtectionZones(svg) {
+function renderProtectionZones(svg, visible) {
   renderProtectionZoneOverlays({
     doc: document,
     svgNS,
     svg,
-    zones: (sheets[activeSheet] || {}).protectionZones || [],
+    zones: visible ? (sheets[activeSheet] || {}).protectionZones || [] : [],
     components,
     boundsFor: componentBounds,
     activeZoneId
   });
 }
 
-function renderHazAreaOverlay(svg) {
+function renderHazAreaOverlay(svg, visible) {
   renderHazAreaOverlays({
     doc: document,
     svgNS,
     svg,
-    hazStudy: cachedStudyResults?.hazAreaClassification || null,
+    hazStudy: visible ? cachedStudyResults?.hazAreaClassification || null : null,
     components,
     boundsFor: componentBounds
   });
@@ -6183,12 +6183,12 @@ function renderProtectionZonesPanel() {
   });
 }
 
-function renderFlowAnimations(svg) {
+function renderFlowAnimations(svg, visible) {
   renderFlowArrows({
     doc: document,
     svgNS,
     svg,
-    active: dataStateOverlayMode === 'loadFlow' && getStudyProvenance('loadFlow').status === 'current',
+    active: visible && dataStateOverlayMode === 'loadFlow' && getStudyProvenance('loadFlow').status === 'current',
     components,
     portPosition
   });
@@ -6210,10 +6210,10 @@ function renderMinimap() {
 // ----------------------------------------------------------------
 // Gap #49 – Arc Flash label badge overlays on one-line diagram
 // ----------------------------------------------------------------
-function renderArcFlashLabelOverlays(svg) {
+function renderArcFlashLabelOverlays(svg, visible) {
   svg.querySelectorAll('.af-label-badge').forEach(el => el.remove());
   const afResults = cachedStudyResults?.arcFlash;
-  if (!afResults || typeof afResults !== 'object') return;
+  if (!visible || !afResults || typeof afResults !== 'object') return;
   if (!getStudyAssessment('arcFlash').eligible) return;
   renderArcFlashBadges({
     doc: document,

@@ -921,6 +921,17 @@ test('study overlays separate result types and disclose stale provenance', async
   });
   await expect(page.locator('.haz-area-overlay')).toBeVisible();
   await expect(page.locator('#voltage-legend')).toContainText('Hazardous area: Zone 2/22');
+
+  // Switching an overlay off takes its marks off the canvas; they are not left behind until the next study.
+  await page.evaluate(() => {
+    for (const id of ['toggle-haz-area', 'toggle-arcflash-label-mode']) {
+      const toggle = document.getElementById(id);
+      toggle.checked = false;
+      toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  await expect(page.locator('.af-label-badge')).toHaveCount(0);
+  await expect(page.locator('.haz-area-overlay, .haz-area-label, .haz-area-badge')).toHaveCount(0);
 });
 
 test('operating overlay respects ATS selected source and source availability', async ({ page }) => {
