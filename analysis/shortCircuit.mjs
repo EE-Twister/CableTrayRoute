@@ -16,7 +16,8 @@ import {
   motorBreakingCurrent,
   cFactor as iecCFactor,
   generatorCorrectionKG,
-  transformerCorrectionKT
+  transformerCorrectionKT,
+  xrFromImpedance
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
 import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
@@ -2079,8 +2080,11 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         missingInputs.push('Sequence impedance network is singular or produced a non-finite fault current.');
       }
 
-      const xr = Math.abs(comp.xr_ratio || 0);
-      const asym = isFiniteNumber(I3)
+      // X/R for the DC offset: the bus's entered xr_ratio, else the solved positive-sequence impedance
+      // (the same choice the IEC path makes). Without the fallback a bus with no xr_ratio got no DC offset.
+      const xrEntered = Math.abs(comp.xr_ratio || 0);
+      const xr = xrEntered > 0 ? xrEntered : (incomplete ? null : xrFromImpedance(z1));
+      const asym = isFiniteNumber(I3) && isFiniteNumber(xr)
         ? I3 * Math.SQRT2 * (1 + Math.exp(-Math.PI / Math.max(xr, 0.01)))
         : null;
 
@@ -2108,6 +2112,8 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         modelLimits: { doubleLineGround: 'B/C faulted-phase RMS currents and earth residual are computed from complex symmetrical components; compatibility current is max(B,C).' },
         threePhaseKA: isFiniteNumber(I3) ? Number(I3.toFixed(2)) : null,
         asymKA: isFiniteNumber(asym) ? Number(asym.toFixed(2)) : null,
+        asymXR: isFiniteNumber(asym) && isFiniteNumber(xr) ? Number(xr.toFixed(2)) : null,
+        asymXRBasis: isFiniteNumber(asym) ? (xrEntered > 0 ? 'entered' : 'network') : null,
         lineToGroundKA: isFiniteNumber(ILG) ? Number(ILG.toFixed(2)) : null,
         lineToLineKA: isFiniteNumber(ILL) ? Number(ILL.toFixed(2)) : null,
         doubleLineGroundKA: !incomplete && isFiniteNumber(IDLG) ? Number(IDLG.toFixed(2)) : null,
