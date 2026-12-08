@@ -1761,43 +1761,43 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `ductbankSchedule`
   - src/projectreport.js:315 getDuctbanks()
 - `equipment`
-  - src/projectreport.js:1087 getEquipment()
+  - src/projectreport.js:1093 getEquipment()
   - src/projectreport.js:316 getEquipment()
 - `loadList`
-  - src/projectreport.js:1088 getLoads()
+  - src/projectreport.js:1094 getLoads()
   - src/projectreport.js:317 getLoads()
 - `oneLineDiagram`
-  - src/projectreport.js:1089 getOneLine()
+  - src/projectreport.js:1095 getOneLine()
   - src/projectreport.js:318 getOneLine()
 - `settings.costEstimateArtifact`
   - src/projectreport.js:331 getItem(costEstimateArtifact)
 - `settings.deliverableArtifacts`
   - src/projectreport.js:335 getDeliverableArtifacts()
 - `settings.designBasis`
-  - src/projectreport.js:1094 getDesignBasis()
+  - src/projectreport.js:1100 getDesignBasis()
   - src/projectreport.js:323 getDesignBasis()
 - `settings.designGateApprovals`
-  - src/projectreport.js:1095 getDesignGateApprovals()
+  - src/projectreport.js:1101 getDesignGateApprovals()
   - src/projectreport.js:324 getDesignGateApprovals()
 - `settings.designSynthesisReviewDraft`
-  - src/projectreport.js:1096 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:1102 getItem(designSynthesisReviewDraft)
   - src/projectreport.js:325 getItem(designSynthesisReviewDraft)
 - `settings.fieldExecutionRecords`
   - src/projectreport.js:332 getFieldExecutionRecords()
 - `settings.latestRouteResults`
-  - src/projectreport.js:1127 getItem(latestRouteResults)
-  - src/projectreport.js:1156 getItem(latestRouteResults)
-  - src/projectreport.js:1170 getItem(latestRouteResults)
+  - src/projectreport.js:1133 getItem(latestRouteResults)
+  - src/projectreport.js:1162 getItem(latestRouteResults)
+  - src/projectreport.js:1176 getItem(latestRouteResults)
   - src/projectreport.js:292 getItem(latestRouteResults)
   - src/projectreport.js:327 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/projectreport.js:1051 getLifecyclePackages()
-  - src/projectreport.js:1129 getLifecyclePackages()
-  - src/projectreport.js:1167 getLifecyclePackages()
-  - src/projectreport.js:1327 getLifecyclePackages()
-  - src/projectreport.js:1341 getLifecyclePackages()
+  - src/projectreport.js:1057 getLifecyclePackages()
+  - src/projectreport.js:1135 getLifecyclePackages()
+  - src/projectreport.js:1173 getLifecyclePackages()
+  - src/projectreport.js:1333 getLifecyclePackages()
+  - src/projectreport.js:1347 getLifecyclePackages()
 - `settings.oneLineScheduleReconcilePending`
-  - src/projectreport.js:1173 getItem(oneLineScheduleReconcilePending)
+  - src/projectreport.js:1179 getItem(oneLineScheduleReconcilePending)
 - `settings.procurementRegister`
   - src/projectreport.js:330 getProcurementRegister()
 - `settings.projectMeta`
@@ -1807,10 +1807,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.pullPlanArtifact`
   - src/projectreport.js:329 getItem(pullPlanArtifact)
 - `settings.reportSnapshots`
-  - src/projectreport.js:1128 getReportSnapshots()
-  - src/projectreport.js:1166 getReportSnapshots()
-  - src/projectreport.js:959 getReportSnapshots()
-  - src/projectreport.js:994 getReportSnapshots()
+  - src/projectreport.js:1000 getReportSnapshots()
+  - src/projectreport.js:1134 getReportSnapshots()
+  - src/projectreport.js:1172 getReportSnapshots()
+  - src/projectreport.js:965 getReportSnapshots()
 - `settings.studyApprovals`
   - src/projectreport.js:322 getStudyApprovals()
 - `settings.studyProvenance`
@@ -1820,7 +1820,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectreport.js:321 getStudyAssessments()
   - src/projectreport.js:695 captureStudyRunContext()
 - `settings.tccSettings`
-  - src/projectreport.js:1097 getItem(tccSettings)
+  - src/projectreport.js:1103 getItem(tccSettings)
   - src/projectreport.js:326 getItem(tccSettings)
 - `studyResults`
   - src/projectreport.js:319 getStudies()
@@ -1828,19 +1828,19 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.arcFlash`
   - analysis/projectReport.mjs:586 studies.arcFlash
 - `studyResults.bessHazard`
-  - analysis/projectReport.mjs:1343 studies.bessHazard
+  - analysis/projectReport.mjs:1379 studies.bessHazard
 - `studyResults.contingency`
-  - analysis/projectReport.mjs:1112 studies.contingency
+  - analysis/projectReport.mjs:1148 studies.contingency
 - `studyResults.cyberCompliance`
-  - analysis/projectReport.mjs:1117 studies.cyberCompliance
+  - analysis/projectReport.mjs:1153 studies.cyberCompliance
 - `studyResults.duty`
   - validation/rules.js:703 studies.duty
   - validation/rules.js:703 studies?.duty
   - validation/rules.js:707 studies?.duty
 - `studyResults.frequencyScan`
-  - analysis/projectReport.mjs:1114 studies.frequencyScan
+  - analysis/projectReport.mjs:1150 studies.frequencyScan
 - `studyResults.harmonics`
-  - analysis/projectReport.mjs:849 studies.harmonics
+  - analysis/projectReport.mjs:885 studies.harmonics
 - `studyResults.hazAreaClassification`
   - analysis/reportSupplementalSections.mjs:356 studies?.hazAreaClassification
 - `studyResults.heatTraceSizing`
@@ -1854,17 +1854,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.lighting`
   - analysis/reportSupplementalSections.mjs:603 studies?.lighting
 - `studyResults.loadFlow`
-  - analysis/projectReport.mjs:797 studies.loadFlow
+  - analysis/projectReport.mjs:833 studies.loadFlow
 - `studyResults.motorStart`
-  - analysis/projectReport.mjs:886 studies.motorStart
+  - analysis/projectReport.mjs:922 studies.motorStart
 - `studyResults.optimalPowerFlow`
-  - analysis/projectReport.mjs:1116 studies.optimalPowerFlow
+  - analysis/projectReport.mjs:1152 studies.optimalPowerFlow
 - `studyResults.probabilisticLoadFlow`
-  - analysis/projectReport.mjs:1111 studies.probabilisticLoadFlow
+  - analysis/projectReport.mjs:1147 studies.probabilisticLoadFlow
 - `studyResults.quasiDynamic`
-  - analysis/projectReport.mjs:1110 studies.quasiDynamic
+  - analysis/projectReport.mjs:1146 studies.quasiDynamic
 - `studyResults.reliability`
-  - analysis/projectReport.mjs:1005 studies.reliability
+  - analysis/projectReport.mjs:1041 studies.reliability
   - validation/rules.js:712 studies?.reliability
   - validation/rules.js:713 studies.reliability
   - validation/rules.js:715 studies?.reliability
@@ -1876,22 +1876,22 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.tcc`
   - analysis/reportSupplementalSections.mjs:274 studies?.tcc
 - `studyResults.transientStability`
-  - analysis/projectReport.mjs:1115 studies.transientStability
+  - analysis/projectReport.mjs:1151 studies.transientStability
 - `studyResults.voltageDropStudy`
-  - analysis/projectReport.mjs:925 studies.voltageDropStudy
+  - analysis/projectReport.mjs:961 studies.voltageDropStudy
 - `studyResults.voltageStability`
-  - analysis/projectReport.mjs:1113 studies.voltageStability
+  - analysis/projectReport.mjs:1149 studies.voltageStability
 - `traySchedule`
   - src/projectreport.js:297 getTrays()
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:1428 upsertDeliverableArtifact()
+  - src/projectreport.js:1434 upsertDeliverableArtifact()
 - `settings.projectMeta`
   - src/projectreport.js:213 setProjectMeta()
 - `settings.reportSnapshots`
-  - src/projectreport.js:1427 setReportSnapshot()
-  - src/projectreport.js:987 deleteReportSnapshot()
+  - src/projectreport.js:1433 setReportSnapshot()
+  - src/projectreport.js:993 deleteReportSnapshot()
 - `studyResults.duty`
   - validation/rules.js:703 studies.duty
 
