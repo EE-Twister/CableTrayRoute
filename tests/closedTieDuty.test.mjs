@@ -79,4 +79,27 @@ describe('Closed-tie fault duty', () => {
     assert.ok(a.closedKA > a.openKA && b.closedKA > b.openKA);
     assert.ok(a.closedKA < a.openKA + b.openKA + 1e-9);
   });
+
+  it('proposes a medium-voltage rating for medium-voltage gear', () => {
+    // Two 13.8 kV buses rated 31.5 kA, about 19 kA each, X/R 15: about 38 kA with the tie closed.
+    const side = kA => {
+      const z = 13.8 / (Math.sqrt(3) * kA);
+      return { threePhaseKA: kA, prefaultKV: 13.8, impedanceProvenance: provenance(z / Math.hypot(1, 15), 15 * z / Math.hypot(1, 15), 13.8) };
+    };
+    const components = [
+      { id: 'A', type: 'bus', tag: 'SWGR-A', interrupting_rating_ka: 31.5, connections: [{ target: 'TIE' }] },
+      { id: 'TIE', type: 'breaker', tag: 'TIE', props: { normally_open: true }, connections: [{ target: 'B' }] },
+      { id: 'B', type: 'bus', tag: 'SWGR-B', interrupting_rating_ka: 31.5, connections: [] }
+    ];
+    const alerts = buildStudyAlerts(components, { shortCircuit: { A: side(19), B: side(19) } }).filter(alert => alert.kind === 'closedTie');
+    assert.equal(alerts.length, 2);
+    // 40 kA from the C37.06 series, not 42 kA from the low-voltage series.
+    alerts.forEach(alert => assert.equal(alert.fix?.to, 40));
+  });
+
+  it('keeps the low-voltage series for low-voltage gear', () => {
+    const results = withProvenance();
+    const alert = buildStudyAlerts(parts(), { shortCircuit: results }).find(item => item.kind === 'closedTie' && item.tag === 'BUS-A');
+    assert.ok(alert?.fix && [10, 14, 18, 22, 25, 30, 35, 42, 50, 65, 100, 150, 200].includes(alert.fix.to));
+  });
 });

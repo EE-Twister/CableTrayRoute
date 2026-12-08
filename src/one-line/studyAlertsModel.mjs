@@ -81,7 +81,7 @@ export function buildStudyAlerts(components, results) {
   for (const duty of buildClosedTieDuty(components || [], results?.shortCircuit)) {
     const tieImpedanceNote = 'taken from the tie tie_r_ohm and tie_x_ohm properties, or zero if not set';
     for (const item of duty.overDuty) {
-      const fix = proposeRatingFix({ componentId: item.componentId, tag: item.tag, faultKA: item.closedKA, ratingKA: item.ratingKA });
+      const fix = proposeRatingFix({ componentId: item.componentId, tag: item.tag, faultKA: item.closedKA, ratingKA: item.ratingKA, voltageKV: item.voltageKV });
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
         ...(fix ? { fix } : {}),
