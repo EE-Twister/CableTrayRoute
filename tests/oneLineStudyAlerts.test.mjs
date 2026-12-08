@@ -43,4 +43,17 @@ describe('One-line study alerts', () => {
     assert.equal(alertSummaryLabel({ critical: 0, warning: 0, info: 0 }), 'No study alerts');
     assert.equal(normalizeRightRailTab('alerts'), 'alerts');
   });
+
+  it('alerts on a per-phase load-flow result and names the worst phase', () => {
+    // An unbalanced load flow writes voltage_mag as { A, B, C } (studyResultProjection.mjs).
+    const alerts = buildStudyAlerts([
+      { id: 'm1', type: 'bus', tag: 'MCC-1', voltage_mag: { A: 0.88, B: 0.97, C: 0.99 } },
+      { id: 'm2', type: 'bus', tag: 'MCC-2', voltage_mag: { A: 0.99, B: 1.0, C: 0.93 } },
+      { id: 'm3', type: 'bus', tag: 'MCC-3', voltage_mag: { A: 1.0, B: 0.99, C: 1.01 } }
+    ], null);
+    assert.deepEqual(alerts.map(alert => `${alert.severity}:${alert.tag}:${alert.message}`), [
+      'critical:MCC-1:Voltage deviation 12.0% (phase A)',
+      'warning:MCC-2:Voltage deviation 7.0% (phase C)'
+    ]);
+  });
 });
