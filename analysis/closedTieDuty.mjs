@@ -14,7 +14,7 @@ import { isMarkedNormallyOpen, isSwitchOpen } from './switchState.mjs';
 
 /**
  * @typedef {{ id: string, type?: string, tag?: string, ref?: string, label?: string, props?: Record<string, any>, connections?: { target: string }[], [key: string]: any }} TieComponent
- * @typedef {{ componentId: string, tag: string, ratingKA: number, closedKA: number }} TieOverDuty
+ * @typedef {{ componentId: string, tag: string, ratingKA: number, closedKA: number, voltageKV: number | null }} TieOverDuty
  * @typedef {{ busId: string, tag: string, openKA: number, closedKA: number }} TieSide
  * @typedef {{ tieId: string, tieTag: string, method: 'network' | 'sum', sides: TieSide[], closedKA: number, overDuty: TieOverDuty[] }} ClosedTieDuty
  */
@@ -37,7 +37,7 @@ export function isNormallyOpenTie(comp) {
 
 /**
  * @param {readonly TieComponent[]} components
- * @param {Record<string, { threePhaseKA?: unknown, impedanceProvenance?: { totalR?: unknown, totalX?: unknown, faultBusVoltageKV?: unknown } }> | null | undefined} shortCircuit results by component id
+ * @param {Record<string, { threePhaseKA?: unknown, prefaultKV?: unknown, impedanceProvenance?: { totalR?: unknown, totalX?: unknown, faultBusVoltageKV?: unknown } }> | null | undefined} shortCircuit results by component id
  * @returns {ClosedTieDuty[]}
  */
 export function buildClosedTieDuty(components, shortCircuit) {
@@ -52,6 +52,11 @@ export function buildClosedTieDuty(components, shortCircuit) {
     }
   }
   const kA = (/** @type {string} */ id) => Number(shortCircuit?.[id]?.threePhaseKA);
+  /** The bus voltage, so a rating fix picks from the series for that voltage class. */
+  const busKV = (/** @type {string} */ id) => {
+    const value = Number(shortCircuit?.[id]?.prefaultKV) || Number(shortCircuit?.[id]?.impedanceProvenance?.faultBusVoltageKV);
+    return value > 0 ? value : null;
+  };
   /** @type {ClosedTieDuty[]} */
   const duties = [];
   for (const tie of components.filter(isNormallyOpenTie)) {
@@ -78,7 +83,7 @@ export function buildClosedTieDuty(components, shortCircuit) {
       for (const comp of candidates) {
         const ratingKA = componentInterruptingRatingKA(comp);
         if (ratingKA !== null && closedKA > ratingKA && !overDuty.some(item => item.componentId === comp.id)) {
-          overDuty.push({ componentId: comp.id, tag: tagOf(comp), ratingKA, closedKA });
+          overDuty.push({ componentId: comp.id, tag: tagOf(comp), ratingKA, closedKA, voltageKV: busKV(bus.id) });
         }
       }
     }
