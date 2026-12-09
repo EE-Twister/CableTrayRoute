@@ -357,7 +357,7 @@ export function createConnectionBuilder(deps) {
         if (changed) return true;
       }
     }
-    if (isImpedanceDevice(fromComp) && isImpedanceDevice(toComp) && !componentsAreLinked(fromComp, toComp)) {
+    if (isImpedanceDevice(fromComp) && isImpedanceDevice(toComp) && !componentsAreLinked(fromComp, toComp) && !portInUse(fromComp, fromIdx) && !portInUse(toComp, toIdx)) {
       const startPos = portPosition(fromComp, fromIdx);
       const endPos = portPosition(toComp, toIdx);
       const busKey = getDefaultBusSubtype();
