@@ -1658,3 +1658,31 @@ test('imports a vector PDF drawing from its text labels', async ({ page }) => {
   expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
 });
+
+test('the next edit after a load flow run keeps the new voltages', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('loadFlowOverlayE2eStarted') === 'true') return;
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem('loadFlowOverlayE2eStarted', 'true');
+    localStorage.setItem('onelineTourDone', 'true');
+  });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => window.dataStore.setOneLine({ activeSheet: 0, sheets: [{ name: 'S1', components: [
+    { id: 'SRC', type: 'bus', busType: 'slack', baseKV: 0.48, Vm: 1, Va: 0, label: 'SRC', x: 100, y: 100, voltage_mag: 0.97, connections: [{ target: 'B2', sourcePort: 0 }] },
+    { id: 'B2', type: 'bus', busType: 'PQ', baseKV: 0.48, Vm: 1, Va: 0, label: 'B2', x: 300, y: 100, load: { kw: 100, kvar: 30 }, voltage_mag: 0.97, connections: [] }
+  ], connections: [] }] }));
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const voltages = () => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.map(comp => comp.voltage_mag));
+  expect(await voltages()).toEqual([0.97, 0.97]);
+
+  await page.evaluate(() => document.getElementById('run-loadflow-btn').click());
+  await expect.poll(voltages).toEqual([1, 1]);
+
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  expect(await voltages()).toEqual([1, 1]);
+});
