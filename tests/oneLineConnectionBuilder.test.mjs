@@ -159,6 +159,21 @@ describe('One-Line connection builder: connecting', () => {
     assert.deepEqual(bus.connections.map(conn => [conn.target, conn.sourcePort, conn.targetPort]), [['upper', 1, 1]]);
   });
 
+  it('makes no bus when one of the two ports is already taken', () => {
+    const mk = (id, y) => ({ id, subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] });
+    const t1 = mk('t1', 0);
+    const t2 = mk('t2', 200);
+    const other = mk('other', -300);
+    other.connections.push({ target: 't1', sourcePort: 1, targetPort: 1 });
+    const components = [t1, t2, other];
+    const { builder } = makeDiagram(components);
+    assert.equal(builder.ensureConnection(t1, t2, 1, 0), false, 'the taken port refuses the link');
+    assert.equal(components.length, 3, 'no bus is left holding only one device');
+    assert.deepEqual(t2.connections, []);
+    assert.equal(builder.ensureConnection(t1, t2, 0, 0), true, 'a free port still gets its bus');
+    assert.equal(components.length, 4);
+  });
+
   it('snaps a new bus to the grid when the grid is on', () => {
     const t1 = { id: 't1', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 0, ports: [{ x: 0, y: 0 }, { x: 7, y: 61 }], connections: [] };
     const t2 = { id: 't2', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 203, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] };
