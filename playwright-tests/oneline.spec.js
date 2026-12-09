@@ -1689,7 +1689,8 @@ test('a collaborator\'s edit does not cost the diagram its layers, zones or back
     { name: 'MCC', layers: ['L2'], zones: ['z2'], background: true, x: { c: 200 } }
   ];
 
-  // A collaborator moves CB-B and adds a layer on the sheet being shown; the patch lands in the stored diagram.
+  // The engineer has CB-A selected when a collaborator moves CB-B and adds a layer on the sheet being shown.
+  await page.locator('g.component[data-id="a"]').click();
   await page.evaluate(() => {
     const next = JSON.parse(JSON.stringify(window.dataStore.getOneLine()));
     next.sheets[0].components.find(comp => comp.id === 'b').x = 340;
@@ -1697,8 +1698,7 @@ test('a collaborator\'s edit does not cost the diagram its layers, zones or back
     window.dataStore.setOneLine(next);
     document.dispatchEvent(new CustomEvent('ctr:remote-applied', { detail: { projectId: 'default' } }));
   });
-  // The engineer's next edit saves the whole diagram; nothing the collaborator left may be lost.
-  await page.locator('g.component[data-id="a"]').click();
+  // The selection carries over to the rebuilt sheet, and the next edit saves the whole diagram: nothing the collaborator left may be lost.
   await page.keyboard.press('ArrowRight');
   await expect.poll(async () => (await stored())[0].x.a).toBe(120);
   expect(await stored()).toEqual(whole);

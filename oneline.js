@@ -7658,8 +7658,8 @@ async function __oneline_init() {
     connections = sheets[activeSheet].connections;
     layers = Array.isArray(sheets[activeSheet].layers) ? sheets[activeSheet].layers : [];
     activeLayerId = activeZoneId = null;
-    selection = [];
-    selected = selectedConnection = null;
+    selection = selection.map(item => components.find(comp => comp.id === item.id)).filter(Boolean);
+    selected = components.find(comp => comp.id === selected?.id) || null;
     renderSheetTabs();
     renderLayerPanel();
     renderBgPanel();
