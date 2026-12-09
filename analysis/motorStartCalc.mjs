@@ -333,26 +333,36 @@ export function runMotorStart(input = {}) {
     const dt   = 0.01;
     let time   = 0;
     let maxDrop = 0;
+    let peakLineI = 0;
     let steps = 0;
 
     while (w < wSync && time < 60 && steps < 6001) {
       steps += 1;
       const slip = Math.max(1 - w / wSync, 0.001);
+      // effectiveIlr is the line current drawn at standstill; torqueFactor is (motor voltage / line voltage)².
       let effectiveIlr;
+      let torqueFactor = 1;
       if (profile.type === 'soft_starter') {
         const rampFrac = Math.min(time / profile.rampTimeSec, 1.0);
         const vRamp = profile.initialVoltagePu + (1.0 - profile.initialVoltagePu) * rampFrac;
         // Induction-motor starting current is approximately proportional to
         // applied voltage. Starting torque is the quantity that scales with V².
         effectiveIlr = Ilr * vRamp;
+        torqueFactor = vRamp * vRamp;
       } else if (profile.type === 'wye_delta') {
-        effectiveIlr = time < profile.wyeDeltaSwitchTimeSec ? Ilr / 3 : Ilr;
+        const inWye = time < profile.wyeDeltaSwitchTimeSec;
+        // Each winding sees 1/sqrt(3) of line voltage in wye: a third of the line current and torque.
+        effectiveIlr = inWye ? Ilr / 3 : Ilr;
+        torqueFactor = inWye ? 1 / 3 : 1;
       } else if (profile.type === 'autotransformer') {
         const tap = profile.autotransformerTap;
+        // The motor sees tap × voltage and draws tap × its locked-rotor current; the line carries tap² of it.
         effectiveIlr = Ilr * tap * tap;
+        torqueFactor = tap * tap;
       } else {
         effectiveIlr = Ilr;
       }
+      peakLineI = Math.max(peakLineI, effectiveIlr * slip);
 
       let I = effectiveIlr * slip;
       let Vdrop = Math.sqrt(3) * I * Zth;
@@ -360,17 +370,19 @@ export function runMotorStart(input = {}) {
       I = effectiveIlr * slip * (Vterm / V);
       Vdrop = Math.sqrt(3) * I * Zth;
       Vterm = V - Vdrop;
-      const Tm = baseTorque * (Vterm / V) * (Vterm / V) * slip;
+      const Tm = baseTorque * torqueFactor * (Vterm / V) * (Vterm / V) * slip;
       const Tl = baseTorque * loadCurve(w / wSync);
       const accel = inertia ? (Tm - Tl) / inertia : 0;
-      w += accel * dt;
+      // A load the motor cannot turn holds it at standstill; it does not drive it backwards.
+      w = Math.max(0, w + accel * dt);
       time += dt;
       if (Vdrop > maxDrop) maxDrop = Vdrop;
       if (slip < 0.01) break;
     }
 
     results[c.id] = {
-      inrushKA: Number((Ilr / 1000).toFixed(2)),
+      // The highest line current the starter draws, which is what produced the reported sag.
+      inrushKA: Number((peakLineI / 1000).toFixed(2)),
       voltageSagPct: missingInputs ? null : Number(((maxDrop / V) * 100).toFixed(2)),
       accelTime: Number(time.toFixed(2)),
       starterType: profile.type,

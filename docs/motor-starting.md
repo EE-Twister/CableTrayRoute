@@ -25,4 +25,8 @@ A successful run stores its input provenance and the controlling motor's startin
 
 Enter the Thevenin resistance and reactance as **per-phase ohms at the motor voltage** (for example 480 V / (√3 × available fault current)). Voltage sag is the line-to-line drop as a percentage of the line voltage, √3 × I<sub>start</sub> × |Z| / V, which equals I<sub>start</sub> / I<sub>short-circuit</sub>. A motor without a source impedance is reported as not computed rather than as 0% sag.
 
+### One-Line motor-start study
+
+The motor-start study run from the One-Line steps each motor up to speed instead of using the closed-form screen above. There, a reduced-voltage starter lowers both the current and the torque: a soft starter applies its ramping voltage, an autotransformer its tap, and a wye-delta starter one-third of the torque while in wye. The reported inrush is the highest line current the starter draws during the start, so a wye-delta result includes the current at the switch to delta and a soft-start result includes the rise along the ramp. If the reduced torque cannot turn the load, the motor stays at standstill and the start is reported at the 60 s limit. Direct-on-line results are unchanged.
+
 The result is a Thevenin-equivalent screening calculation. It compares voltage sag and acceleration time with the project criteria and reports **Pass** or **Review**. It is not a full electromagnetic-transient or manufacturer-specific torque-speed simulation.
