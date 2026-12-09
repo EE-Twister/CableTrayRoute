@@ -1658,3 +1658,52 @@ test('imports a vector PDF drawing from its text labels', async ({ page }) => {
   expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
 });
+
+test('a collaborator\'s edit does not cost the diagram its layers, zones or background image', async ({ page }) => {
+  const breaker = (id, label, x) => ({ id, type: 'breaker', subtype: 'lv_cb', label, x, y: 100, width: 56, height: 72, props: {}, connections: [] });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [
+      { name: 'Main', components: [breaker('a', 'CB-A', 100), breaker('b', 'CB-B', 300)], connections: [], layers: [{ id: 'L1', name: 'Existing', visible: true }], protectionZones: [{ id: 'z1', name: 'Bus diff 87B', componentIds: ['a'] }] },
+      { name: 'MCC', components: [breaker('c', 'CB-C', 200)], connections: [], layers: [{ id: 'L2', name: 'Future', visible: false }], protectionZones: [{ id: 'z2', name: 'MCC zone', componentIds: ['c'] }], backgroundImage: { url: 'data:image/png;base64,iVBORw0KGgo=', opacity: 0.4, visible: true } }
+    ]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('remoteSeeded') === 'true') return;
+    sessionStorage.setItem('remoteSeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const stored = () => page.evaluate(() => window.dataStore.getOneLine().sheets.map(sheet => ({
+    name: sheet.name,
+    layers: (sheet.layers || []).map(layer => layer.id),
+    zones: (sheet.protectionZones || []).map(zone => zone.id),
+    background: !!sheet.backgroundImage,
+    x: Object.fromEntries(sheet.components.map(comp => [comp.id, comp.x]))
+  })));
+  const whole = [
+    { name: 'Main', layers: ['L1', 'L3'], zones: ['z1'], background: false, x: { a: 120, b: 340 } },
+    { name: 'MCC', layers: ['L2'], zones: ['z2'], background: true, x: { c: 200 } }
+  ];
+
+  // The engineer has CB-A selected when a collaborator moves CB-B and adds a layer on the sheet being shown.
+  await page.locator('g.component[data-id="a"]').click();
+  await page.evaluate(() => {
+    const next = JSON.parse(JSON.stringify(window.dataStore.getOneLine()));
+    next.sheets[0].components.find(comp => comp.id === 'b').x = 340;
+    next.sheets[0].layers.push({ id: 'L3', name: 'Collaborator', visible: true });
+    window.dataStore.setOneLine(next);
+    document.dispatchEvent(new CustomEvent('ctr:remote-applied', { detail: { projectId: 'default' } }));
+  });
+  // The selection carries over to the rebuilt sheet, and the next edit saves the whole diagram: nothing the collaborator left may be lost.
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await stored())[0].x.a).toBe(120);
+  expect(await stored()).toEqual(whole);
+
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  expect(await stored()).toEqual(whole);
+});

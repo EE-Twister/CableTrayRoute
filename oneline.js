@@ -1,3 +1,4 @@
+import { sheetsFromRemote } from './src/one-line/remoteSheets.mjs';
 import { bootstrapPage } from './src/lifecycle/pageBootstrap.js';
 import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
@@ -7652,18 +7653,17 @@ async function __oneline_init() {
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
   document.addEventListener('ctr:remote-applied', () => {
-    const { sheets: remoteSheets, activeSheet: remoteActiveSheet = 0 } = getOneLine();
-    sheets = (Array.isArray(remoteSheets) ? remoteSheets : []).map((s, i) => ({
-      name: s.name || `Sheet ${i + 1}`,
-      components: (Array.isArray(s.components) ? s.components : []).map(normalizeComponent),
-      connections: Array.isArray(s.connections) ? s.connections : [],
-    }));
-    if (!sheets.length) sheets = [{ name: 'Sheet 1', components: [], connections: [] }];
-    const normalizedRemoteActive = Number.isInteger(remoteActiveSheet) ? remoteActiveSheet : 0;
-    activeSheet = Math.min(Math.max(normalizedRemoteActive, 0), sheets.length - 1);
+    ({ sheets, activeSheet } = sheetsFromRemote(getOneLine(), normalizeComponent));
     components = sheets[activeSheet].components;
     connections = sheets[activeSheet].connections;
+    layers = Array.isArray(sheets[activeSheet].layers) ? sheets[activeSheet].layers : [];
+    activeLayerId = activeZoneId = null;
+    selection = selection.map(item => components.find(comp => comp.id === item.id)).filter(Boolean);
+    selected = components.find(comp => comp.id === selected?.id) || null;
     renderSheetTabs();
+    renderLayerPanel();
+    renderBgPanel();
+    renderProtectionZonesPanel();
     render();
   });
 }
