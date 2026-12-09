@@ -1658,3 +1658,85 @@ test('imports a vector PDF drawing from its text labels', async ({ page }) => {
   expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
 });
+
+test('a pasted or duplicated switchboard becomes its own equipment row and leaves the original alone', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{ name: 'Main', connections: [], components: [
+      { id: 'nA', type: 'equipment', subtype: 'switchboard', label: 'SWBD-1', ref: 'EQ-1', scheduleLinks: { equipment: 'EQ-1' }, equipmentRef: 'EQ-1', rating: 800, x: 100, y: 100, width: 80, height: 60, props: {}, connections: [] }
+    ] }]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('copySeeded') === 'true') return;
+    sessionStorage.setItem('copySeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:equipment', JSON.stringify([{ id: 'EQ-1', tag: 'SWBD-1', description: 'Main switchboard', rating: 800 }]));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const state = () => page.evaluate(() => ({
+    components: window.dataStore.getOneLine().sheets[0].components.map(comp => ({ id: comp.id, label: comp.label, ref: comp.ref })),
+    equipment: window.dataStore.getEquipment().map(row => ({ id: row.id, tag: row.tag }))
+  }));
+
+  await page.locator('g.component[data-id="nA"]').click();
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect.poll(async () => (await state()).components.length).toBe(2);
+  let seen = await state();
+  const copy = seen.components.find(comp => comp.id !== 'nA');
+  // The original keeps its link and its row; the copy has a row of its own, under its new label.
+  expect(seen.components.find(comp => comp.id === 'nA')).toEqual({ id: 'nA', label: 'SWBD-1', ref: 'EQ-1' });
+  expect(copy.ref).toBeUndefined();
+  expect(seen.equipment).toEqual([{ id: 'eq-1', tag: 'SWBD-1' }, { id: copy.id, tag: copy.label }]);
+
+  // The copy sits a grid step down and right of the original, so right-click the original's uncovered corner.
+  await page.locator('g.component[data-id="nA"]').click({ button: 'right', position: { x: 2, y: 2 } });
+  await page.locator('#context-menu li[data-action="duplicate"]').click();
+  await expect.poll(async () => (await state()).components.length).toBe(3);
+  seen = await state();
+  expect(seen.equipment).toHaveLength(3);
+  expect(seen.equipment[0]).toEqual({ id: 'eq-1', tag: 'SWBD-1' });
+  expect(new Set(seen.equipment.map(row => row.tag)).size).toBe(3);
+
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  expect((await state()).equipment).toEqual(seen.equipment);
+});
+
+test('a pasted wire is a new circuit, not a second end of the original cable', async ({ page }) => {
+  const cable = { tag: 'C-1', conductor_size: '500 kcmil', conductor_material: 'Copper', conductors: 3, insulation_type: 'THHN', length: 60, length_ft: 60 };
+  const breaker = (id, label, y, connections) => ({ id, type: 'breaker', subtype: 'lv_cb', label, x: 100, y, width: 56, height: 72, props: {}, connections });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{ name: 'Main', connections: [], components: [
+      breaker('a', 'CB-1', 100, [{ target: 'b', sourcePort: 0, targetPort: 0, cable }]),
+      breaker('b', 'CB-2', 260, [])
+    ] }]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('copyWireSeeded') === 'true') return;
+    sessionStorage.setItem('copyWireSeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    const { tag, ...spec } = diagram.sheets[0].components[0].connections[0].cable;
+    localStorage.setItem('base:cableSchedule', JSON.stringify([{ tag, ...spec }]));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('g.component[data-id="a"]').click();
+  await page.locator('g.component[data-id="b"]').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.length)).toBe(4);
+  const cables = await page.evaluate(() => window.dataStore.getCables().map(row => ({ tag: row.tag || '', from: row.from_tag, to: row.to_tag })));
+  // C-1 still runs CB-1 to CB-2; the copied wire is a separate row between the copies.
+  expect(cables).toHaveLength(2);
+  expect(cables).toContainEqual({ tag: 'C-1', from: 'CB-1', to: 'CB-2' });
+  const other = cables.find(row => row.tag !== 'C-1');
+  expect([other.from, other.to]).not.toContain('CB-1');
+  expect([other.from, other.to]).not.toContain('CB-2');
+});
