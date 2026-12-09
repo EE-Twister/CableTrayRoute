@@ -4,6 +4,7 @@ import {
   buildPersistedSheets,
   createSheetPersistenceController
 } from '../src/one-line/sheetPersistenceController.mjs';
+import { createDiagramHistoryController } from '../src/one-line/historyController.mjs';
 
 class FakeElement {
   constructor() {
@@ -91,5 +92,58 @@ describe('One-Line sheet persistence controller', () => {
     controller.renderTabs();
     assert.equal(tabs.children.length, 2);
     assert.equal(tabs.children[1].className, 'sheet-tab active');
+  });
+
+  it('starts a fresh undo history after deleting a sheet, so undo cannot overwrite the sheet left showing', async () => {
+    const breaker = (id, label) => ({ id, label, connections: [] });
+    let sheets = [
+      { name: 'Main', components: [breaker('a', 'MAIN-A'), breaker('b', 'MAIN-B')], connections: [], layers: [] },
+      { name: 'Scratch', components: [breaker('t', 'TEMP')], connections: [], layers: [] }
+    ];
+    let activeSheet = 0;
+    let components = sheets[0].components;
+    let connections = [];
+    let layers = [];
+    let persisted = null;
+    let controller;
+    const history = createDiagramHistoryController({
+      captureSnapshot: () => ({ components, layers }),
+      applySnapshot: snapshot => { components = snapshot.components; layers = snapshot.layers; },
+      onRestore: () => controller.save(false)
+    });
+    // As oneline.js wires it: activating a sheet clears the history unless told not to.
+    controller = createSheetPersistenceController({
+      documentRef: { getElementById: () => null },
+      getState: () => ({ sheets, activeSheet, components, connections, layers }),
+      onActivateSheet: (index, sheet, { resetHistory = true } = {}) => {
+        activeSheet = index;
+        components = sheet.components;
+        connections = sheet.connections;
+        layers = sheet.layers;
+        if (resetHistory) history.reset();
+      },
+      onPersistedSheets: next => ({ sheets, activeSheet, components, connections } = next),
+      onAfterSheetLoad: () => {},
+      onAfterSheetDelete: () => {},
+      persistOneLine: value => { persisted = JSON.parse(JSON.stringify(value)); },
+      persistDiagramScale: () => {},
+      getDiagramScale: () => ({ unitPerPx: 1 }),
+      normalizeDiagramScale: value => value,
+      synchronizeProjectData: () => ({ creates: 0, updates: 0 }),
+      validateDiagram: () => [],
+      getProtectionZones: () => [],
+      promptDialog: async () => '',
+      confirmDialog: async () => true,
+      showToast: () => {}
+    });
+    history.reset();
+    controller.load(1);
+    components[0].label = 'TEMP-2';
+    history.push();
+    controller.save(false);
+    assert.equal(await controller.remove(), true);
+    assert.equal(history.canUndo, false);
+    history.undo();
+    assert.deepEqual(persisted.sheets.map(sheet => sheet.components.map(comp => comp.label)), [['MAIN-A', 'MAIN-B']]);
   });
 });
