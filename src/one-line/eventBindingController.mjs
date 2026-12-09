@@ -1,4 +1,5 @@
 import { openTransferStudy } from './transferStudyController.mjs';
+import { cloneComponentForCopy } from './componentCopy.mjs';
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 export function createEventStateAdapter(descriptors) {
   const state = {};
@@ -1645,13 +1646,7 @@ export async function initializeOneLineEvents(context, state) {
       const base = Date.now();
       const idMap = {};
       const newComps = targets.map((comp, idx) => {
-        const clone = {
-          ...JSON.parse(JSON.stringify(comp)),
-          id: 'n' + (base + idx),
-          x: comp.x + state.gridSize,
-          y: comp.y + state.gridSize,
-          connections: (comp.connections || []).map(conn => ({ ...conn }))
-        };
+        const clone = cloneComponentForCopy(comp, { id: 'n' + (base + idx), offset: state.gridSize });
         idMap[comp.id] = clone.id;
         applyNextLabel(clone);
         return clone;
@@ -1686,13 +1681,7 @@ export async function initializeOneLineEvents(context, state) {
         const newComps = state.clipboard.map((c, idx) => {
           const newId = 'n' + (base + idx);
           idMap[c.id] = newId;
-          const clone = {
-            ...JSON.parse(JSON.stringify(c)),
-            id: newId,
-            x: c.x + state.gridSize,
-            y: c.y + state.gridSize,
-            connections: (c.connections || []).map(conn => ({ ...conn }))
-          };
+          const clone = cloneComponentForCopy(c, { id: newId, offset: state.gridSize });
           applyNextLabel(clone);
           return clone;
         });
@@ -1845,13 +1834,7 @@ export async function initializeOneLineEvents(context, state) {
         const newComps = state.clipboard.map((c, idx) => {
           const newId = 'n' + (base + idx);
           idMap[c.id] = newId;
-          const clone = {
-            ...JSON.parse(JSON.stringify(c)),
-            id: newId,
-            x: c.x + state.gridSize,
-            y: c.y + state.gridSize,
-            connections: (c.connections || []).map(conn => ({ ...conn }))
-          };
+          const clone = cloneComponentForCopy(c, { id: newId, offset: state.gridSize });
           applyNextLabel(clone);
           return clone;
         });
