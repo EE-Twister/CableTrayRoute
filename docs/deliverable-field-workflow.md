@@ -19,6 +19,10 @@ The Submittal page can save a package record after previewing it. The Project
 Report construction preset can include the deliverable register alongside
 equipment, load, raceway, routing, pull, procurement, and field records.
 Generic registered sections are included in HTML previews and XLSX exports.
+The Project Report XLSX export also carries **Clashes** and **Spools** sheets
+with the columns the printed Clash Detection and Spool Sheets tables show, and a
+**LoadFlow-Branches** sheet with each branch's from/to bus, kW, kvar and loading
+percent alongside the existing **LoadFlow-Buses** sheet.
 
 Named project Save/Load and collaboration snapshots include deliverable,
 procurement, field execution, report snapshot, lifecycle package, pull-plan,

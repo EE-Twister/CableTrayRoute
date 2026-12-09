@@ -335,6 +335,11 @@ test('backend-unavailable browser recovery preserves two scenarios, unknown fiel
     expect(await xlsxFile.suggestedFilename()).toMatch(/\.xlsx$/i);
     const workbook = XLSX.read(await fs.readFile(await xlsxFile.path()), { type: 'buffer', raw: true });
     expect(workbook.SheetNames).toContain('VoltageDrop');
+    // Clash Detection and Spool Sheets rows come from the base report, as in the printed report.
+    expect(workbook.SheetNames).toEqual(expect.arrayContaining(['Clashes', 'Spools']));
+    const spoolRows = XLSX.utils.sheet_to_json(workbook.Sheets.Spools, { defval: '', raw: true });
+    expect(spoolRows.length).toBeGreaterThan(0);
+    expect(spoolRows[0]).toEqual(expect.objectContaining({ Spool: expect.anything(), 'Length (ft)': expect.anything() }));
     const xlsxRows = XLSX.utils.sheet_to_json(workbook.Sheets.VoltageDrop, { defval: '', raw: true });
     const xlsxVoltageRow = xlsxRows.find(row => row.id === 'FUTURE-ONLY');
     expect(xlsxVoltageRow).toEqual(expect.objectContaining({

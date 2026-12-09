@@ -33,7 +33,7 @@ import { assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs
 import { buildSupplementalStudySections } from '../analysis/reportSupplementalSections.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { runDRC } from '../analysis/designRuleChecker.mjs';
-import { generateProjectReport } from '../analysis/projectReport.mjs';
+import { generateProjectReport, constructionWorkbookSheets } from '../analysis/projectReport.mjs';
 import {
   renderPackageHTML,
   buildArcFlashSection,
@@ -797,6 +797,7 @@ function exportXLSX(pkg, baseReport) {
     { key: 'arcFlash',     headers: ['id', 'incidentEnergy', 'ppeSelection', 'boundary', 'clearingTime', 'voltage'],   sheetName: 'ArcFlash' },
     { key: 'shortCircuit', headers: ['id', 'method', 'studySource', 'i3ph_kA', 'iSlg_kA', 'iLL_kA', 'iDLG_kA', 'iDLGPhaseB_kA', 'iDLGPhaseC_kA', 'iDLGEarth_kA', 'voltage', 'validity', 'calculationStatus', 'requiredInputs', 'warnings', 'provenance', 'modelLimits', 'studyOptions', 'inputFingerprint', 'currentInputFingerprint', 'freshness', 'calculatedAt'], sheetName: 'ShortCircuit' },
     { key: 'loadFlow',     headers: ['id', 'voltagePu', 'voltageKv', 'angleDeg', 'loadKW', 'loadKVAR'],               sheetName: 'LoadFlow-Buses', rowKey: 'busRows' },
+    { key: 'loadFlow',     headers: ['id', 'fromBus', 'toBus', 'flowKW', 'flowKVAR', 'loading_pct'],                 sheetName: 'LoadFlow-Branches', rowKey: 'branchRows' },
     { key: 'harmonics',    headers: ['id', 'ithd', 'vthd', 'limit', 'warning', 'calculationStatus'],                   sheetName: 'Harmonics' },
     { key: 'motorStart',   headers: ['id', 'inrushKA', 'voltageSagPct', 'accelTime', 'method', 'status'],              sheetName: 'MotorStart' },
     { key: 'voltageDrop',  headers: ['id', 'from', 'to', 'inputSource', 'path', 'dropPct', 'limitPct', 'status', 'combinedDropPct', 'combinedLimitPct', 'combinedStatus', 'recommendation', 'resultValidity', 'resultUnits', 'resultInputSources', 'resultAssumptions', 'resultModelLimits', 'resultWarnings', 'inputFingerprint'], sheetName: 'VoltageDrop' },
@@ -847,8 +848,13 @@ function exportXLSX(pkg, baseReport) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'HeatTrace');
   }
 
+  // Clash Detection and Spool Sheets come from the base report, like the printed report.
+  for (const { sheetName, aoa } of constructionWorkbookSheets(sections, baseReport)) {
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName);
+  }
+
   const handledKeys = new Set([
-    'cover', 'revisions', 'assumptions', 'cables', 'fill', 'drc', 'heatTrace',
+    'cover', 'revisions', 'assumptions', 'cables', 'fill', 'drc', 'heatTrace', 'clashes', 'spools',
     ...studySections.map(item => item.key),
   ]);
   for (const [key, section] of Object.entries(sections)) {

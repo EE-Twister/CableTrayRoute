@@ -791,6 +791,42 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
 }
 
 /**
+ * Clash Detection and Spool Sheets tables for the XLSX workbook, with the columns the printed report
+ * shows. Both come from the base report, so the report package has no rows for them.
+ * @param {Record<string, any>} sections - the report package's selected sections
+ * @param {Record<string, any>} baseReport - result of generateProjectReport
+ * @returns {{ sheetName: string, aoa: any[][] }[]}
+ */
+export function constructionWorkbookSheets(sections = {}, baseReport = {}) {
+  const sheets = [];
+  if (sections.clashes && baseReport.clashes) {
+    sheets.push({
+      sheetName: 'Clashes',
+      aoa: [
+        ['Tray A', 'Tray B', 'Severity', 'Min Gap (ft)', 'Description'],
+        ...(baseReport.clashes.clashes || []).map(c => [c.trayA, c.trayB, c.severity, c.minGapFt, c.description]),
+      ],
+    });
+  }
+  if (sections.spools && baseReport.spools) {
+    sheets.push({
+      sheetName: 'Spools',
+      aoa: [
+        ['Spool', 'Trays', 'Length (ft)', 'Width (in)', 'Sections', 'Brackets', 'Weight (lbs)', 'Cables'],
+        ...(baseReport.spools.spools || []).map(sp => [
+          sp.spoolId, sp.trayCount, sp.totalLengthFt, sp.width_in,
+          sp.straightSections, sp.bracketCount, sp.estimatedWeight, (sp.cables || []).length,
+        ]),
+      ],
+    });
+  }
+  return sheets.map(sheet => ({
+    ...sheet,
+    aoa: sheet.aoa.map(row => row.map(value => (value === undefined || value === null ? '' : value))),
+  }));
+}
+
+/**
  * Build a load flow section from study results.
  */
 export function buildLoadFlowSection(studies = {}, approvals = {}, options = {}) {
