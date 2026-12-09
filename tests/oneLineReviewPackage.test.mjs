@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CHECKER_SOURCE, buildReviewPackage, canonicalJson, renderReviewHtml, verifyReviewPackage } from '../src/one-line/reviewPackageModel.mjs';
+import { CHECKER_SOURCE, buildReviewPackage, canonicalJson, countStudyResults, renderReviewHtml, verifyReviewPackage } from '../src/one-line/reviewPackageModel.mjs';
 
 const alert = (extra = {}) => ({ id: 'a:faultDuty', componentId: 'a', tag: 'BUS-A', kind: 'faultDuty', severity: 'critical', message: '31 kA exceeds 25 kA', ...extra });
 const when = new Date('2026-12-04T10:00:00Z');
@@ -66,5 +66,22 @@ describe('Review package', () => {
     assert.equal(run.canonicalJson(content), canonicalJson(content));
     assert.equal(await run.sha256Hex(run.canonicalJson(content)), contentHash);
     assert.equal(run.canonicalJson({ b: undefined, a: [null, 1] }), canonicalJson({ b: undefined, a: [null, 1] }));
+  });
+
+  it('counts the results each stored study holds, not its top-level fields', async () => {
+    // A load-flow result: summary fields plus one bus row per phase when unbalanced.
+    const loadFlow = { converged: true, iterations: 4, warnings: [], lines: [{}, {}], summary: {}, buses: [{ id: 'B1', phase: 'A' }, { id: 'B1', phase: 'B' }, { id: 'B1', phase: 'C' }, { id: 'B2', phase: 'A' }, { id: 'B2', phase: 'B' }, { id: 'B2', phase: 'C' }] };
+    const arcFlash = { B1: { incidentEnergy: 5 }, _runMetadata: { studyKey: 'arcFlash', resultCount: 1 } };
+    const motorStart = { runAt: '2026-12-04', method: 'x', criteria: {}, cases: [], results: [{ id: 'M1' }] };
+    assert.equal(countStudyResults(loadFlow), 2);
+    assert.equal(countStudyResults(arcFlash), 1);
+    assert.equal(countStudyResults(motorStart), 1);
+    assert.equal(countStudyResults([{}, {}, {}]), 3);
+    assert.equal(countStudyResults(null), 0);
+    const pkg = await make({ studies: { loadFlow, arcFlash, motorStart } });
+    assert.deepEqual(pkg.studies, [{ name: 'arcFlash', buses: 1 }, { name: 'loadFlow', buses: 2 }, { name: 'motorStart', buses: 1 }]);
+    const html = renderReviewHtml(pkg);
+    assert.match(html, /arcFlash: 1 component result</);
+    assert.match(html, /loadFlow: 2 component results</);
   });
 });

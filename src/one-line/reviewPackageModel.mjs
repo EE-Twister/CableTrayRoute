@@ -23,6 +23,29 @@
 
 export const REVIEW_SCHEMA = 'ctr-review-package/1';
 
+/** @param {unknown} value */
+const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * How many results a stored study holds, whatever shape it was saved in: the entries of an array,
+ * the distinct buses of a load flow ({ buses: [...] }, one row per phase when unbalanced), the rows of
+ * a page that saves { results: [...] }, or else the per-component records of a result keyed by
+ * component id. Run metadata such as _runMetadata and scalar fields such as runAt are not results.
+ *
+ * @param {unknown} study
+ * @returns {number}
+ */
+export function countStudyResults(study) {
+  if (Array.isArray(study)) return study.length;
+  if (!isRecord(study)) return 0;
+  const record = /** @type {Record<string, unknown>} */ (study);
+  if (Array.isArray(record.buses)) {
+    return new Set(record.buses.map((bus, index) => (isRecord(bus) && /** @type {any} */ (bus).id !== undefined ? String(/** @type {any} */ (bus).id) : `#${index}`))).size;
+  }
+  if (Array.isArray(record.results)) return record.results.length;
+  return Object.entries(record).filter(([key, value]) => !key.startsWith('_') && isRecord(value)).length;
+}
+
 /** Stable JSON: keys sorted at every level, so the same content always gives the same text. Self-contained so it can be embedded in the page. */
 export function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -79,8 +102,8 @@ export async function buildReviewPackage({ projectName = '', sheetName = '', svg
       info: alerts.filter(alert => alert.severity === 'info').length
     },
     studies: Object.entries(studies || {})
-      .filter(([, value]) => value && typeof value === 'object' && !Array.isArray(value))
-      .map(([name, value]) => ({ name, buses: Object.keys(value).length }))
+      .filter(([, value]) => value && typeof value === 'object')
+      .map(([name, value]) => ({ name, buses: countStudyResults(value) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     alerts: alerts.map(alert => ({
       tag: alert.tag,
@@ -127,7 +150,7 @@ export function renderReviewHtml(pkg) {
   const alertItems = pkg.alerts.length
     ? pkg.alerts.map(alert => `<li class="alert ${escapeHtml(alert.severity)}"><strong>${escapeHtml(alert.tag)}</strong> - ${escapeHtml(alert.kind)}: ${escapeHtml(alert.message)}${alert.fix ? `<div class="fix">Proposed: ${escapeHtml(alert.fix)}</div>` : ''}${alert.explanation.length ? `<details><summary>Calculation</summary><ol>${alert.explanation.map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ol></details>` : ''}</li>`).join('')
     : '<li>No study alerts.</li>';
-  const studyItems = pkg.studies.length ? pkg.studies.map(study => `<li>${escapeHtml(study.name)}: ${study.buses} component results</li>`).join('') : '<li>No study results were stored with this diagram.</li>';
+  const studyItems = pkg.studies.length ? pkg.studies.map(study => `<li>${escapeHtml(study.name)}: ${study.buses} component result${study.buses === 1 ? '' : 's'}</li>`).join('') : '<li>No study results were stored with this diagram.</li>';
   const summary = `${pkg.summary.critical} critical, ${pkg.summary.warning} warning${pkg.summary.warning === 1 ? '' : 's'}, ${pkg.summary.info} for review`;
   const script = `
 ${CHECKER_SOURCE}

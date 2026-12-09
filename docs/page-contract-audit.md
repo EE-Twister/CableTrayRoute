@@ -448,11 +448,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - validation/rules.js:703 studies?.duty
   - validation/rules.js:707 studies?.duty
 - `studyResults.length`
-  - src/one-line/reviewPackageModel.mjs:130 studies.length
+  - src/one-line/reviewPackageModel.mjs:153 studies.length
 - `studyResults.loadFlow`
   - analysis/motorStartProjectInputs.mjs:176 studies.loadFlow
 - `studyResults.map`
-  - src/one-line/reviewPackageModel.mjs:130 studies.map
+  - src/one-line/reviewPackageModel.mjs:153 studies.map
 - `studyResults.reliability`
   - validation/rules.js:712 studies?.reliability
   - validation/rules.js:713 studies.reliability

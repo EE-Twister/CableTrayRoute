@@ -5,7 +5,7 @@
 ## What the reviewer sees
 
 - A status line: **Package intact** when the contents match the recorded hash, **Package has been modified** when they do not. The page recomputes the hash itself from the data embedded in the file.
-- The diagram as an SVG, then each alert (critical first) with a **Calculation** disclosure, then the studies stored with the diagram.
+- The diagram as an SVG, then each alert (critical first) with a **Calculation** disclosure, then the studies stored with the diagram and how many results each holds: buses for a load flow (each bus once, even when an unbalanced study stores a row per phase), rows for a page that saves a results list, and components for a result keyed by component. Run metadata is not counted.
 - A review form: reviewer name, decision (approved, approved with comments, changes requested) and comments. **Download review record** saves a small JSON file with those, the time, and the package hash, to send back.
 
 ## What the hash does and does not prove
