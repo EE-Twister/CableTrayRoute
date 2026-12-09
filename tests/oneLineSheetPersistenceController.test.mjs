@@ -92,4 +92,39 @@ describe('One-Line sheet persistence controller', () => {
     assert.equal(tabs.children.length, 2);
     assert.equal(tabs.children[1].className, 'sheet-tab active');
   });
+
+  it('keeps the editor component objects across a save, so a held reference is what the next save stores', () => {
+    const documentRef = { getElementById: () => null, createElement: () => new FakeElement() };
+    const live = [{ id: 'a', x: 100, connections: [] }, { id: 'b', x: 200, connections: [] }];
+    let state = { sheets: [{ name: 'A', components: live, connections: [], layers: [] }], activeSheet: 0, components: live, connections: [], layers: [] };
+    const persisted = [];
+    const controller = createSheetPersistenceController({
+      documentRef,
+      getState: () => state,
+      onActivateSheet: () => {},
+      onPersistedSheets: next => { state = { ...state, ...next }; },
+      onAfterSheetLoad: () => {},
+      onAfterSheetDelete: () => {},
+      persistOneLine: value => persisted.push(JSON.parse(JSON.stringify(value))),
+      persistDiagramScale: () => {},
+      getDiagramScale: () => ({ unitPerPx: 1 }),
+      normalizeDiagramScale: value => value,
+      synchronizeProjectData: () => ({ creates: 0, updates: 0 }),
+      validateDiagram: () => [],
+      getProtectionZones: () => [],
+      promptDialog: async () => '',
+      confirmDialog: async () => false,
+      showToast: () => {}
+    });
+    // Like the editor's selection or a drawn component's handler: a reference taken before the save.
+    const held = live[1];
+    held.x = 220;
+    controller.save(false);
+    assert.equal(state.components[1], held, 'the save keeps the same object');
+    assert.equal(held.rotation, 0);
+    assert.equal(held.flipped, false);
+    held.x = 240;
+    controller.save(false);
+    assert.deepEqual(persisted.map(value => value.sheets[0].components[1].x), [220, 240]);
+  });
 });
