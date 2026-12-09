@@ -381,7 +381,12 @@ export function breakingCurrent({
  * @param {{r: number, x: number}} z - Fault impedance
  * @returns {number} X/R ratio (≥ 0.01)
  */
-function xrFromImpedance(z) {
+/**
+ * X/R of an impedance at the fault point; 100 when R is zero (practically infinite).
+ * @param {{ r?: number, x?: number }} z
+ * @returns {number}
+ */
+export function xrFromImpedance(z) {
   const r = Math.abs(z.r || 0);
   const x = Math.abs(z.x || 0);
   if (r < 1e-12) return 100; // practically infinite X/R

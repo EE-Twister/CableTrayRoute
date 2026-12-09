@@ -71,6 +71,11 @@ its feeder cable, and through any transformer between the motor and the fault.
   are not applied, so it is reported in its own field with its basis stated, is not used by the duty
   checks or alerts, and is not a substitute for the full C37.010 calculation. Generator multipliers are
   not applied either (a generator keeps X″d).
+- **ANSI asymmetrical current** (`asymKA`) is the half-cycle peak, I3 × √2 × (1 + e^(−π / (X/R))). The
+  X/R is the bus's own `xr_ratio` when one is entered, otherwise the X/R of the solved positive-sequence
+  impedance at the fault, the same choice the IEC path makes for kappa. The result carries the value used
+  (`asymXR`) and where it came from (`asymXRBasis`: `entered` or `network`). Before this, a bus with no
+  `xr_ratio` got no DC offset at all (I3 × √2), which understated the peak.
 - Each result lists how many motors contribute and their share of the current, with the source path
   shown on its own and the total with motors in parallel, in Show calculation
   (`impedanceProvenance.network.motors`). The assumptions above are listed there, not as warnings.
