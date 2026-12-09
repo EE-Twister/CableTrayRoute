@@ -14,6 +14,7 @@ import {
 import { buildClosedTieDuty } from '../../analysis/closedTieDuty.mjs';
 import { explainFaultCurrent } from '../../analysis/faultCalculationExplanation.mjs';
 import { proposeRatingFix } from '../../analysis/alertFixProposals.mjs';
+import { getFiniteVoltageMagnitudes, getVoltageMagnitudeEntries } from './voltageModel.mjs';
 
 /**
  * @typedef {'critical' | 'warning' | 'info'} AlertSeverity
@@ -32,10 +33,21 @@ function tagOf(comp) {
   return String(comp?.tag || comp?.ref || comp?.label || comp?.id || '');
 }
 
-/** @param {unknown} value */
-function finiteMagnitudes(value) {
-  const list = Array.isArray(value) ? value : (value === undefined || value === null ? [] : [value]);
-  return list.map(Number).filter(Number.isFinite);
+/**
+ * The phase whose voltage is furthest from 1.0 pu, for a per-phase ({ A, B, C }) result.
+ * @param {unknown} voltageMag
+ * @returns {string | null}
+ */
+function worstPhase(voltageMag) {
+  if (!voltageMag || typeof voltageMag !== 'object' || Array.isArray(voltageMag)) return null;
+  /** @type {string | null} */
+  let worst = null;
+  let worstDev = -1;
+  for (const [phase, mag] of getVoltageMagnitudeEntries(voltageMag)) {
+    const dev = Math.abs(Number(mag) - 1);
+    if (dev > worstDev) { worst = String(phase); worstDev = dev; }
+  }
+  return worst;
 }
 
 /**
@@ -72,8 +84,13 @@ export function buildStudyAlerts(components, results) {
     // A missing rating is only a reminder on equipment that should carry one.
     if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA }), duty.key === 'fail' ? proposeRatingFix({ componentId: String(comp.id), tag, faultKA: governingFault(sc)?.kA ?? Number(sc?.threePhaseKA), ratingKA, voltageKV: Number(sc?.prefaultKV) || null }) : null);
 
-    const magnitudes = finiteMagnitudes(comp.voltage_mag);
-    if (magnitudes.length) push('loadFlow', loadFlowState(magnitudes, NO_PROVENANCE));
+    // Same reader as the diagram colour, so a per-phase ({ A, B, C }) result is alerted too.
+    const magnitudes = getFiniteVoltageMagnitudes(comp.voltage_mag);
+    if (magnitudes.length) {
+      const state = loadFlowState(magnitudes, NO_PROVENANCE);
+      const phase = worstPhase(comp.voltage_mag);
+      push('loadFlow', phase ? { ...state, label: `${state.label} (phase ${phase})` } : state);
+    }
 
     const af = results?.arcFlash?.[comp.id] || comp.arcFlash;
     if (af) push('arcFlash', arcFlashState(af, NO_PROVENANCE));

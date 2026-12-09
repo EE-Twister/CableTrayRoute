@@ -9,8 +9,10 @@ The rules are the same ones that colour the diagram overlays, so the list and th
 | Kind | Critical | Warning | For review |
 | --- | --- | --- | --- |
 | Fault duty | Available fault current (the larger of three-phase and line-to-ground, and the alert says which) exceeds the equipment's interrupting rating | The short-circuit study reported warnings | A fault result exists but no interrupting rating has been entered |
-| Voltage | Load-flow voltage deviates more than 10% from nominal | Deviates more than 5% | |
+| Voltage | Load-flow voltage (the worst phase, for an unbalanced study) deviates more than 10% from nominal | Deviates more than 5% | |
 | Arc flash | Incident energy of 40 cal/cm² or more | 1.2 cal/cm² or more | |
+
+An unbalanced (per-phase) load flow stores each bus voltage as phases A, B and C; the alert uses the phase furthest from nominal and names it, for example `Voltage deviation 12.0% (phase A)`.
 
 Annotations, dimensions, text boxes and sheet links never raise alerts. Components with no study results are not listed.
 
