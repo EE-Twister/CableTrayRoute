@@ -79,7 +79,7 @@ export function calculateDerived(load) {
   const lfKw = isNaN(lf) ? totalKw : totalKw * (lf / 100);
   const effKw = isNaN(eff) || eff === 0 ? lfKw : lfKw / (eff / 100);
   const kVA = pf ? effKw / pf : effKw;
-  const phaseFactor = phases === 1 ? 1 : Math.sqrt(3);
+  const phaseFactor = phases === 1 || phases === 2 ? 1 : Math.sqrt(3); // two phases is single-phase line to line
   const current = voltage ? (kVA * 1000) / (phaseFactor * voltage) : 0;
   const demandKW = effKw * (isNaN(df) ? 1 : df / 100);
   const demandKVA = pf ? demandKW / pf : demandKW;
@@ -664,7 +664,7 @@ if (typeof window !== 'undefined') {
         validation.invalidKw ? `${validation.invalidKw} invalid kW (must be 0 or more)` : '',
         validation.invalidVoltage ? `${validation.invalidVoltage} invalid voltage` : '',
         validation.invalidPowerFactor ? `${validation.invalidPowerFactor} invalid power factor (enter 0.85, not 85)` : '',
-        validation.invalidPhases ? `${validation.invalidPhases} invalid phases (1 or 3)` : ''
+        validation.invalidPhases ? `${validation.invalidPhases} invalid phases (1, 2 or 3)` : ''
       ].filter(Boolean);
       validationSummary.textContent = `${validation.incomplete} load${validation.incomplete === 1 ? '' : 's'} need workflow fields: ${parts.join(', ')}.`;
       validationSummary.className = 'load-validation-summary is-warning';
