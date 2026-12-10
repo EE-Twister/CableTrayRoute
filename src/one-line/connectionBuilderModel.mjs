@@ -432,15 +432,15 @@ export function createConnectionBuilder(deps) {
     let best = /** @type {{ distance: number, portIdx: number, other: any, otherIdx: number, compPos: { x: number, y: number }, otherPos: { x: number, y: number } } | null} */ (null);
     getComponents().forEach(other => {
       if (other === comp || exclude.has(other)) return;
-      const otherMeta = resolveComponentMeta(other);
-      const otherPorts = other.ports || otherMeta.ports;
+      const otherPorts = other.ports || resolveComponentMeta(other).ports;
       if (!otherPorts || !otherPorts.length) return;
+      const link = comp.connections?.find(conn => conn.target === other.id) || other.connections?.find(conn => conn.target === comp.id);
       ports.forEach((_, portIdx) => {
         const compPos = portPosition(comp, portIdx);
         otherPorts.forEach((__, otherIdx) => {
           const otherPos = portPosition(other, otherIdx);
           const dist = Math.hypot(otherPos.x - compPos.x, otherPos.y - compPos.y);
-          if (!best || dist < best.distance) {
+          if ((!best || dist < best.distance) && !portInUse(comp, portIdx, link) && !portInUse(other, otherIdx, link)) {
             best = {
               distance: dist,
               portIdx,
