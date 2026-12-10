@@ -1658,3 +1658,41 @@ test('imports a vector PDF drawing from its text labels', async ({ page }) => {
   expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
 });
+
+test('an alert from a run the diagram has since changed says so and offers no fix', async ({ page }) => {
+  const diagram = { activeSheet: 0, sheets: [{ name: 'S', connections: [], components: [
+    { id: 'src', type: 'utility_source', subtype: 'utility', label: 'UTIL', x: 140, y: 40, props: { volts: 480, baseKV: 0.48, kV: 0.48, thevenin_mva: 10, mva: 10, short_circuit_capacity: 10, xr_ratio: 10 }, ports: [{ x: 32, y: 64 }], connections: [{ target: 'bus', sourcePort: 0, targetPort: 0 }] },
+    { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 100, y: 240, width: 200, height: 20, baseKV: 0.48, props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 10 }, ports: [{ x: 100, y: 0 }, { x: 100, y: 20 }], connections: [] }
+  ] }] };
+  await page.addInitScript(seed => {
+    if (sessionStorage.getItem('staleAlertE2eStarted') === 'true') return;
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem('staleAlertE2eStarted', 'true');
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(seed));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => document.getElementById('run-shortcircuit-btn').click());
+  await page.locator('#right-rail-alerts-tab').click();
+  const alert = page.locator('#right-rail-alerts .study-alert').first();
+  await expect(alert).toContainText('exceeds 10.00 kA rating');
+  await expect(alert).not.toContainText('stale');
+  await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.dataStore.getStudyAssessment('shortCircuit')?.freshness)).toBe('current');
+
+  await page.evaluate(() => {
+    const stored = window.dataStore.getOneLine();
+    const source = stored.sheets[0].components[0];
+    source.props.thevenin_mva = 5;
+    source.props.mva = 5;
+    source.props.short_circuit_capacity = 5;
+    window.dataStore.setOneLine(stored);
+  });
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-alerts-tab').click();
+  await expect(alert).toContainText('stale result, rerun the study');
+  await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(0);
+});

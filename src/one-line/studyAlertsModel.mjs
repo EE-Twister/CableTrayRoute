@@ -63,9 +63,10 @@ function severityForKey(key) {
 /**
  * @param {readonly any[]} components
  * @param {{ shortCircuit?: Record<string, any>, arcFlash?: Record<string, any> } | null | undefined} results
+ * @param {ReadonlySet<string>} [staleStudies] studies whose result no longer matches the diagram: 'shortCircuit', 'loadFlow' or 'arcFlash'
  * @returns {StudyAlert[]} worst first, then by tag
  */
-export function buildStudyAlerts(components, results) {
+export function buildStudyAlerts(components, results, staleStudies = new Set()) {
   /** @type {StudyAlert[]} */
   const alerts = [];
   for (const comp of components || []) {
@@ -74,7 +75,9 @@ export function buildStudyAlerts(components, results) {
     /** @type {(kind: StudyAlert['kind'], state: { key: string, label: string }, severityOverride?: AlertSeverity, explanation?: string[] | null, fix?: import('../../analysis/alertFixProposals.mjs').RatingFix | null) => void} */
     const push = (kind, state, severityOverride, explanation = null, fix = null) => {
       const severity = severityOverride || severityForKey(state.key);
-      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: state.label, ...(explanation ? { explanation } : {}), ...(fix ? { fix } : {}) });
+      // An alert from an out-of-date run still shows, marked, but offers no fix built on its numbers.
+      const stale = staleStudies.has(kind === 'faultDuty' ? 'shortCircuit' : kind);
+      if (severity) alerts.push({ id: `${comp.id}:${kind}`, componentId: String(comp.id), tag, kind, severity, message: stale ? `${state.label} · stale result, rerun the study` : state.label, ...(explanation ? { explanation } : {}), ...(fix && !stale ? { fix } : {}) });
     };
 
     const sc = results?.shortCircuit?.[comp.id] || comp.shortCircuit;
@@ -101,8 +104,8 @@ export function buildStudyAlerts(components, results) {
       const fix = proposeRatingFix({ componentId: item.componentId, tag: item.tag, faultKA: item.closedKA, ratingKA: item.ratingKA, voltageKV: item.voltageKV });
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
-        ...(fix ? { fix } : {}),
-        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.`,
+        ...(fix && !staleStudies.has('shortCircuit') ? { fix } : {}),
+        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.${staleStudies.has('shortCircuit') ? ' · stale result, rerun the study' : ''}`,
         explanation: [
           ...duty.sides.map(side => `${side.tag} on its own source: ${side.openKA.toFixed(2)} kA (tie open).`),
           duty.method === 'network'
