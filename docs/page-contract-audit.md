@@ -425,7 +425,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:579 captureStudyRunContext()
   - analysis/motorStart.js:250 captureStudyRunContext()
   - analysis/motorStart.js:285 getStudyAssessments()
-  - ... 19 more
+  - ... 20 more
 - `settings.studySettings`
   - oneline.js:1763 getItem(studySettings)
 - `settings.tccSettings`
