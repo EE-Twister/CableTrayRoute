@@ -153,3 +153,16 @@ console.log('TCC equipment overlay model');
   assert.doesNotMatch(source, /\b(?:document|window|HTMLElement|HTMLCanvasElement|d3)\b/);
   console.log('  ✓ remains independent of browser and chart APIs');
 }
+
+{
+  // Two phases is single-phase line to line: 25 kVA at 240 V is 104.2 A, not 25000 / (root3 x 240) = 60.1 A.
+  const transformer = resolveTransformerOperatingPoint({ type: 'transformer', kva: 25, volts_secondary: 240, phases: 'A,B' });
+  nearlyEqual(transformer.fla, 25000 / 240, 1e-6);
+  const byPower = collectMotorOperatingData({ kw: 10, voltage: 240, pf: 1, efficiency: 1, phases: 2 }, 240);
+  nearlyEqual(byPower.fla, 10000 / 240, 1e-6);
+  const byHorsepower = collectMotorOperatingData({ hp: 5, voltage: 240, pf: 1, efficiency: 1, phases: 'A,B' }, 240);
+  nearlyEqual(byHorsepower.fla, 5 * 746 / 240, 1e-6);
+  const threePhase = resolveTransformerOperatingPoint({ type: 'transformer', kva: 25, volts_secondary: 240, phases: 3 });
+  nearlyEqual(threePhase.fla, 25000 / (Math.sqrt(3) * 240), 1e-6);
+  console.log('  ✓ two-phase equipment uses single-phase full-load current');
+}
