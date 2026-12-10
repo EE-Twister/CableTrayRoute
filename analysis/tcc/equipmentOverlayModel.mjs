@@ -348,7 +348,7 @@ export function resolveTransformerOperatingPoint(transformer, referenceVoltage, 
   const volts = Number(selected.volts);
   if (!Number.isFinite(kva) || !Number.isFinite(volts) || kva <= 0 || volts <= 0) return null;
   const apparent = kva * 1000;
-  const fla = phases === 1 ? apparent / volts : apparent / (Math.sqrt(3) * volts);
+  const fla = phases < 3 ? apparent / volts : apparent / (Math.sqrt(3) * volts); // two phases is single-phase line to line
   if (!Number.isFinite(fla) || fla <= 0) return null;
   return { fla, volts, phases, side: selected.label, source: selected.source || 'Project data' };
 }
@@ -384,11 +384,11 @@ export function collectMotorOperatingData(
     if (eff <= 0) eff = 0.9;
     if (Number.isFinite(hp) && hp > 0) {
       const watts = hp * 746;
-      const denom = (phases === 1 ? voltage : Math.sqrt(3) * voltage) * pf * eff;
+      const denom = (phases < 3 ? voltage : Math.sqrt(3) * voltage) * pf * eff;
       if (denom > 0) fla = watts / denom;
     } else if (Number.isFinite(kw) && kw > 0) {
       const watts = (kw * 1000) / eff;
-      const denom = (phases === 1 ? voltage : Math.sqrt(3) * voltage) * pf;
+      const denom = (phases < 3 ? voltage : Math.sqrt(3) * voltage) * pf;
       if (denom > 0) fla = watts / denom;
     }
   }
