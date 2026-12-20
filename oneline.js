@@ -307,6 +307,7 @@ import { createDiagramFileController } from './src/one-line/diagramFileControlle
 import { renderComponentNodes } from './src/one-line/componentNodeRenderController.mjs';
 import { createPropertyDetailRenderer } from './src/one-line/propertyDetailView.mjs';
 import { createStudyExecutionController } from './src/one-line/studyExecutionController.mjs';
+import { applyStoredStudyResults } from './src/one-line/studyResultSync.mjs';
 import { createEventStateAdapter, initializeOneLineEvents } from './src/one-line/eventBindingController.mjs';
 import {
   applyPropertyClipboardToComponent,
@@ -1069,7 +1070,6 @@ function ensureGeneratorStudyMetadata() {
     });
   });
 }
-
 
 
 function isMccComponentMeta(meta) {
@@ -3245,7 +3245,7 @@ const studyExecutionController = createStudyExecutionController({
   markScheduleReconcilePending,
   renderStudyResults,
   renderLoadFlowResults,
-  render,
+  render: () => { applyStoredStudyResults(sheets, getOneLine()); render(); },
   generateArcFlashReport,
   openLabelPrintWindow,
   highlightSPF,
