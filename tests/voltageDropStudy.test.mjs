@@ -225,3 +225,15 @@ describe('runVoltageDropStudy', () => {
   assert.strictEqual(fallback.results[0].inputSource.voltage, 'Cable insulation rating (assumed)');
   assert.ok(fallback.warnings.some(w => /insulation rating/.test(w)));
 }
+
+// Review regression: a two-pole load is single-phase line to line, not three-phase.
+{
+  const { currentFromLoad, runVoltageDropStudy } = await import('../analysis/voltageDropStudy.mjs');
+  const load = { tag: 'HTR-1', kw: 10, voltage: 240, powerFactor: 1 };
+  assert.ok(Math.abs(currentFromLoad(load, 240, 2) - 41.667) < 0.01, '10 kW at 240 V across two phases draws 41.7 A');
+  assert.strictEqual(currentFromLoad(load, 240, 2), currentFromLoad(load, 240, 1));
+  assert.ok(Math.abs(currentFromLoad(load, 240, 3) - 24.056) < 0.01, 'three-phase is unchanged');
+  const [result] = runVoltageDropStudy([{ tag: 'C1', to_tag: 'HTR-1', phases: 'A,B', conductor_size: '8 AWG', conductor_material: 'Copper', length: 200, operating_voltage: 240 }], { loads: [load] }).results;
+  assert.ok(Math.abs(result.currentA - 41.667) < 0.01);
+  assert.strictEqual(result.status, 'fail', 'about 5% drop on a 3% branch limit');
+}

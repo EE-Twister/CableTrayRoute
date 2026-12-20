@@ -3775,7 +3775,7 @@ function renderRightRailAlerts() {
   const results = cachedStudyResults || {};
   const hasResults = Boolean(Object.keys(results.shortCircuit || {}).length || Object.keys(results.arcFlash || {}).length
     || components.some(comp => comp?.voltage_mag !== undefined || comp?.shortCircuit || comp?.arcFlash));
-  const alerts = buildStudyAlerts(components, results);
+  const alerts = buildStudyAlerts(components, results, new Set(['shortCircuit', 'loadFlow', 'arcFlash'].filter(key => getStudyProvenance(key).status === 'stale')));
   const diff = diffStudyAlerts(lastStudyAlerts, alerts);
   if (diff.changed) lastAlertChanges = diff;
   lastStudyAlerts = alerts;

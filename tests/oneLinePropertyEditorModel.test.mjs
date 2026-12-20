@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { LABEL_FIELD, setPositiveDimension } from '../src/one-line/propertyFieldSetters.mjs';
 import {
   applyPropertyFieldFromForm,
   formatPropertyFieldLabel,
@@ -74,5 +75,22 @@ describe('One-Line property editor model', () => {
     assert.equal(schema.find(field => field.name === 'cable_length').label, 'Cable Length');
     assert.equal(schema.some(field => field.name === 'conductor_type'), false);
     assert.deepEqual(schema.find(field => field.name === 'harmonicProfileId').options(), ['IEEE Typical']);
+  });
+
+  it('applies the dialog Label, Width and Height fields despite their reserved names', () => {
+    const form = values => { const fd = new FormData(); Object.entries(values).forEach(([k, v]) => fd.set(k, v)); return fd; };
+    const breaker = { id: 'cb', label: 'CB-1', props: {} };
+    applyPropertyFieldFromForm(breaker, LABEL_FIELD, form({ label: 'CB-1-MAIN' }));
+    assert.equal(breaker.label, 'CB-1-MAIN');
+    // A label field without a setter is still ignored, as for any attribute inferred from props.
+    applyPropertyFieldFromForm(breaker, { name: 'label', type: 'text' }, form({ label: 'OVERWRITE' }));
+    assert.equal(breaker.label, 'CB-1-MAIN');
+
+    const shape = { id: 's', width: 80, height: 40 };
+    const width = { name: 'width', type: 'number', setValue: setPositiveDimension('width') };
+    applyPropertyFieldFromForm(shape, width, form({ width: '120' }));
+    assert.equal(shape.width, 120);
+    applyPropertyFieldFromForm(shape, width, form({ width: '' }));
+    assert.equal(shape.width, 120, 'a cleared box leaves the size alone');
   });
 });

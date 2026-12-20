@@ -428,6 +428,48 @@ test('position and properties locks protect distinct editing paths', async ({ pa
   await expect(propertyForm.getByRole('button', { name: 'Apply' })).toBeDisabled();
 });
 
+const editableBreaker = (id, label, x) => ({
+  id, type: 'breaker', subtype: 'lv_cb', label, x, y: 200, width: 40, height: 40,
+  interrupt_rating_ka: 65, rated_voltage_kv: 0.48, voltage: 480,
+  props: { interrupt_rating_ka: 65, rated_voltage_kv: 0.48 },
+  ports: [{ x: 20, y: 0 }, { x: 20, y: 40 }], connections: []
+});
+
+async function openEditableBreakers(page, components) {
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('editableBreakersSeeded')) return;
+    sessionStorage.setItem('editableBreakersSeeded', '1');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, { activeSheet: 0, sheets: [{ name: 'S1', components, connections: [] }] });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+}
+
+const storedComponents = page => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components);
+
+test('every arrow-key nudge of a selected component is saved, not just the first', async ({ page }) => {
+  await openEditableBreakers(page, [editableBreaker('A', 'CB-1', 100), editableBreaker('B', 'CB-2', 200), editableBreaker('C', 'CB-3', 300)]);
+  await page.locator('g.component[data-id="B"]').first().click();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await storedComponents(page)).map(c => c.x)).toEqual([100, 260, 300]);
+});
+
+test('the property dialog saves label edits, including after switching devices', async ({ page }) => {
+  await openEditableBreakers(page, [editableBreaker('A', 'CB-1', 100), editableBreaker('B', 'CB-2', 200)]);
+  await page.locator('g.component[data-id="A"] image').first().dispatchEvent('dblclick', { bubbles: true, cancelable: true });
+  const form = page.locator('#prop-modal form');
+  await expect(form).toBeVisible();
+  await form.locator('input[name="label"]').fill('CB-1-MAIN');
+  // Switching devices applies and saves CB-1 first; the edit to CB-2 must still reach the store.
+  await page.locator('#prop-modal .prop-component-option[data-component-id="B"]').click();
+  await expect(form.locator('input[name="label"]')).toHaveValue('CB-2');
+  await form.locator('input[name="label"]').fill('CB-2-FEEDER');
+  await page.click('#prop-modal button[type="submit"]');
+  await expect.poll(async () => (await storedComponents(page)).map(c => c.label)).toEqual(['CB-1-MAIN', 'CB-2-FEEDER']);
+});
+
 test('dragging aligns components with persistent snap guides and distance readout', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
@@ -1657,6 +1699,44 @@ test('imports a vector PDF drawing from its text labels', async ({ page }) => {
   expect(imported.name).toBe('plant');
   expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
+});
+
+test('an alert from a run the diagram has since changed says so and offers no fix', async ({ page }) => {
+  const diagram = { activeSheet: 0, sheets: [{ name: 'S', connections: [], components: [
+    { id: 'src', type: 'utility_source', subtype: 'utility', label: 'UTIL', x: 140, y: 40, props: { volts: 480, baseKV: 0.48, kV: 0.48, thevenin_mva: 10, mva: 10, short_circuit_capacity: 10, xr_ratio: 10 }, ports: [{ x: 32, y: 64 }], connections: [{ target: 'bus', sourcePort: 0, targetPort: 0 }] },
+    { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 100, y: 240, width: 200, height: 20, baseKV: 0.48, props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 10 }, ports: [{ x: 100, y: 0 }, { x: 100, y: 20 }], connections: [] }
+  ] }] };
+  await page.addInitScript(seed => {
+    if (sessionStorage.getItem('staleAlertE2eStarted') === 'true') return;
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem('staleAlertE2eStarted', 'true');
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(seed));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => document.getElementById('run-shortcircuit-btn').click());
+  await page.locator('#right-rail-alerts-tab').click();
+  const alert = page.locator('#right-rail-alerts .study-alert').first();
+  await expect(alert).toContainText('exceeds 10.00 kA rating');
+  await expect(alert).not.toContainText('stale');
+  await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.dataStore.getStudyAssessment('shortCircuit')?.freshness)).toBe('current');
+
+  await page.evaluate(() => {
+    const stored = window.dataStore.getOneLine();
+    const source = stored.sheets[0].components[0];
+    source.props.thevenin_mva = 5;
+    source.props.mva = 5;
+    source.props.short_circuit_capacity = 5;
+    window.dataStore.setOneLine(stored);
+  });
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-alerts-tab').click();
+  await expect(alert).toContainText('stale result, rerun the study');
+  await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(0);
 });
 
 test('undo after deleting a sheet leaves the remaining sheet alone', async ({ page }) => {
