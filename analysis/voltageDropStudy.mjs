@@ -69,7 +69,8 @@ export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 
   const phases = finiteNumber(phaseOverride, load.phases, load.num_phases, 3);
   const pf = finiteNumber(load.powerFactor, load.power_factor, load.pf, 0.9);
   if (!(kw > 0 && voltage > 0 && pf > 0)) return 0;
-  return phases === 1
+  // Two phases is a single-phase line-to-line circuit, the same as the drop calculation treats it.
+  return phases === 1 || phases === 2
     ? (kw * 1000) / (voltage * pf)
     : (kw * 1000) / (Math.sqrt(3) * voltage * pf);
 }

@@ -159,6 +159,21 @@ describe('One-Line connection builder: connecting', () => {
     assert.deepEqual(bus.connections.map(conn => [conn.target, conn.sourcePort, conn.targetPort]), [['upper', 1, 1]]);
   });
 
+  it('makes no bus when one of the two ports is already taken', () => {
+    const mk = (id, y) => ({ id, subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] });
+    const t1 = mk('t1', 0);
+    const t2 = mk('t2', 200);
+    const other = mk('other', -300);
+    other.connections.push({ target: 't1', sourcePort: 1, targetPort: 1 });
+    const components = [t1, t2, other];
+    const { builder } = makeDiagram(components);
+    assert.equal(builder.ensureConnection(t1, t2, 1, 0), false, 'the taken port refuses the link');
+    assert.equal(components.length, 3, 'no bus is left holding only one device');
+    assert.deepEqual(t2.connections, []);
+    assert.equal(builder.ensureConnection(t1, t2, 0, 0), true, 'a free port still gets its bus');
+    assert.equal(components.length, 4);
+  });
+
   it('snaps a new bus to the grid when the grid is on', () => {
     const t1 = { id: 't1', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 0, ports: [{ x: 0, y: 0 }, { x: 7, y: 61 }], connections: [] };
     const t2 = { id: 't2', subtype: 'transformer', type: 'transformer', category: 'transformers', impedance: { r: 1, x: 5 }, x: 0, y: 203, ports: [{ x: 0, y: 0 }, { x: 0, y: 60 }], connections: [] };
@@ -178,6 +193,29 @@ describe('One-Line connection builder: connecting', () => {
     assert.equal(moved.connections[0].target, 'fixed');
     assert.equal(builder.autoAttachComponent(far), false, 'nothing within reach');
     assert.equal(builder.autoAttachComponent(far, new Set([fixed, moved])), false);
+  });
+
+  it('does not move a dropped component onto a port that is already wired', () => {
+    const fixed = twoPort('fixed', 0, 0);
+    const far = twoPort('far', 500, 500);
+    fixed.connections.push({ target: 'far', sourcePort: 1, targetPort: 0 });
+    const moved = twoPort('moved', 5, 68);
+    const { builder } = makeDiagram([fixed, moved, far]);
+    assert.equal(builder.autoAttachComponent(moved), false, 'the only port in reach is taken');
+    assert.deepEqual([moved.x, moved.y], [5, 68], 'the component stays where it was dropped');
+    assert.deepEqual(moved.connections, []);
+  });
+
+  it('still re-seats a component on the port it is already connected to', () => {
+    const fixed = twoPort('fixed', 0, 0);
+    const moved = twoPort('moved', 0, 60);
+    fixed.connections.push({ target: 'moved', sourcePort: 1, targetPort: 0 });
+    moved.x = 4;
+    moved.y = 63;
+    const { builder } = makeDiagram([fixed, moved]);
+    assert.equal(builder.autoAttachComponent(moved), true);
+    assert.deepEqual([moved.x, moved.y], [0, 60]);
+    assert.equal(fixed.connections.length, 1, 'no second link is made');
   });
 
   it('snaps a dropped device onto the nearest free bus port', () => {
