@@ -1,6 +1,6 @@
-function clone(value) {
-  return JSON.parse(JSON.stringify(value));
-}
+import { reuseLiveComponents } from './persistedComponentIdentity.mjs';
+
+const clone = value => JSON.parse(JSON.stringify(value));
 
 export function buildPersistedSheets({ sheets, activeSheet, components, layers, protectionZones }) {
   const buildConnections = componentList => componentList.flatMap(component => (
@@ -73,7 +73,7 @@ export function createSheetPersistenceController({
     const activeSheet = persistedSheets.length
       ? Math.min(Math.max(state.activeSheet, 0), persistedSheets.length - 1)
       : 0;
-    const components = persistedSheets[activeSheet]?.components || [];
+    const components = reuseLiveComponents(persistedSheets[activeSheet], activeSheet === state.activeSheet ? state.components : null);
     const connections = persistedSheets[activeSheet]?.connections || [];
     onPersistedSheets({ sheets: persistedSheets, activeSheet, components, connections });
     persistOneLine({ activeSheet, sheets: persistedSheets });
