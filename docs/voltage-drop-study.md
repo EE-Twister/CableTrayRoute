@@ -12,6 +12,8 @@ For each cable, the study resolves current and voltage in this order:
 
 The cable's insulation rating (for example 600 V or 5 kV) is not an operating voltage. It is used only as a last resort when no operating, Load Flow or Load List voltage exists; the result is then marked "Cable insulation rating (assumed)" and the study warns, because a 600 V rating on a 480 V circuit would understate the percent drop by 20%.
 
+When current is derived from kW, a one- or two-phase circuit uses single-phase current (P / (V × PF), with V line to line for two phases); a three-phase circuit uses P / (√3 × V × PF).
+
 The result records the current source for every cable. A missing source leaves the cable not evaluated instead of substituting an unexplained default.
 
 ## Calculations

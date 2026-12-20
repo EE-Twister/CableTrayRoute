@@ -67,7 +67,7 @@ export function invalidLoadFields(load = {}) {
     kw: hasValue(load.kw) && !(Number.isFinite(kw) && kw >= 0),
     voltage: hasValue(load.voltage) && !(Number.isFinite(voltage) && voltage > 0),
     powerFactor: hasValue(load.powerFactor) && !(Number.isFinite(powerFactor) && powerFactor > 0 && powerFactor <= 1),
-    phases: hasValue(load.phases) && !(phases === 1 || phases === 3),
+    phases: hasValue(load.phases) && !(phases === 1 || phases === 2 || phases === 3),
   };
 }
 

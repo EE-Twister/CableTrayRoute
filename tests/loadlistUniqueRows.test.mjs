@@ -24,4 +24,10 @@ assert.equal(html.includes('data-column="quantity"'), false, 'Load List table mu
 assert.equal(pageSource.includes("{ key: 'quantity', label: 'Qty'"), false, 'Quantity must not be available as an import target');
 assert.equal(pageSource.includes('<span>Qty</span>'), false, 'Load entry form must not render Quantity');
 
+// Two phases is single-phase line to line: 10 kW at 240 V is 41.7 A, not 24.1 A.
+const heater = { kw: '10', voltage: '240', powerFactor: '1' };
+assert.ok(Math.abs(calculateDerived({ ...heater, phases: '2' }).current - 10000 / 240) < 1e-9);
+assert.ok(Math.abs(calculateDerived({ ...heater, phases: '1' }).current - 10000 / 240) < 1e-9);
+assert.ok(Math.abs(calculateDerived({ ...heater, phases: '3' }).current - 10000 / (Math.sqrt(3) * 240)) < 1e-9);
+
 console.log('Load List unique-row semantics tests passed');
