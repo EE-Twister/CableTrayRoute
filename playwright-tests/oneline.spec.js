@@ -428,6 +428,48 @@ test('position and properties locks protect distinct editing paths', async ({ pa
   await expect(propertyForm.getByRole('button', { name: 'Apply' })).toBeDisabled();
 });
 
+const editableBreaker = (id, label, x) => ({
+  id, type: 'breaker', subtype: 'lv_cb', label, x, y: 200, width: 40, height: 40,
+  interrupt_rating_ka: 65, rated_voltage_kv: 0.48, voltage: 480,
+  props: { interrupt_rating_ka: 65, rated_voltage_kv: 0.48 },
+  ports: [{ x: 20, y: 0 }, { x: 20, y: 40 }], connections: []
+});
+
+async function openEditableBreakers(page, components) {
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('editableBreakersSeeded')) return;
+    sessionStorage.setItem('editableBreakersSeeded', '1');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, { activeSheet: 0, sheets: [{ name: 'S1', components, connections: [] }] });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+}
+
+const storedComponents = page => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components);
+
+test('every arrow-key nudge of a selected component is saved, not just the first', async ({ page }) => {
+  await openEditableBreakers(page, [editableBreaker('A', 'CB-1', 100), editableBreaker('B', 'CB-2', 200), editableBreaker('C', 'CB-3', 300)]);
+  await page.locator('g.component[data-id="B"]').first().click();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await storedComponents(page)).map(c => c.x)).toEqual([100, 260, 300]);
+});
+
+test('the property dialog saves label edits, including after switching devices', async ({ page }) => {
+  await openEditableBreakers(page, [editableBreaker('A', 'CB-1', 100), editableBreaker('B', 'CB-2', 200)]);
+  await page.locator('g.component[data-id="A"] image').first().dispatchEvent('dblclick', { bubbles: true, cancelable: true });
+  const form = page.locator('#prop-modal form');
+  await expect(form).toBeVisible();
+  await form.locator('input[name="label"]').fill('CB-1-MAIN');
+  // Switching devices applies and saves CB-1 first; the edit to CB-2 must still reach the store.
+  await page.locator('#prop-modal .prop-component-option[data-component-id="B"]').click();
+  await expect(form.locator('input[name="label"]')).toHaveValue('CB-2');
+  await form.locator('input[name="label"]').fill('CB-2-FEEDER');
+  await page.click('#prop-modal button[type="submit"]');
+  await expect.poll(async () => (await storedComponents(page)).map(c => c.label)).toEqual(['CB-1-MAIN', 'CB-2-FEEDER']);
+});
+
 test('dragging aligns components with persistent snap guides and distance readout', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
@@ -1657,6 +1699,164 @@ test('imports a vector PDF drawing from its text labels', async ({ page }) => {
   expect(imported.name).toBe('plant');
   expect(imported.components.map(comp => comp.type).sort()).toEqual(['breaker', 'motor_load', 'utility_source']);
   expect(imported.components.reduce((sum, comp) => sum + comp.connections.length, 0)).toBe(2);
+});
+
+test('an alert from a run the diagram has since changed says so and offers no fix', async ({ page }) => {
+  const diagram = { activeSheet: 0, sheets: [{ name: 'S', connections: [], components: [
+    { id: 'src', type: 'utility_source', subtype: 'utility', label: 'UTIL', x: 140, y: 40, props: { volts: 480, baseKV: 0.48, kV: 0.48, thevenin_mva: 10, mva: 10, short_circuit_capacity: 10, xr_ratio: 10 }, ports: [{ x: 32, y: 64 }], connections: [{ target: 'bus', sourcePort: 0, targetPort: 0 }] },
+    { id: 'bus', type: 'bus', subtype: 'bus', label: 'BUS-1', x: 100, y: 240, width: 200, height: 20, baseKV: 0.48, props: { rated_voltage_kv: 0.48, interrupting_rating_ka: 10 }, ports: [{ x: 100, y: 0 }, { x: 100, y: 20 }], connections: [] }
+  ] }] };
+  await page.addInitScript(seed => {
+    if (sessionStorage.getItem('staleAlertE2eStarted') === 'true') return;
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem('staleAlertE2eStarted', 'true');
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(seed));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.evaluate(() => document.getElementById('run-shortcircuit-btn').click());
+  await page.locator('#right-rail-alerts-tab').click();
+  const alert = page.locator('#right-rail-alerts .study-alert').first();
+  await expect(alert).toContainText('exceeds 10.00 kA rating');
+  await expect(alert).not.toContainText('stale');
+  await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.dataStore.getStudyAssessment('shortCircuit')?.freshness)).toBe('current');
+
+  await page.evaluate(() => {
+    const stored = window.dataStore.getOneLine();
+    const source = stored.sheets[0].components[0];
+    source.props.thevenin_mva = 5;
+    source.props.mva = 5;
+    source.props.short_circuit_capacity = 5;
+    window.dataStore.setOneLine(stored);
+  });
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('#right-rail-alerts-tab').click();
+  await expect(alert).toContainText('stale result, rerun the study');
+  await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(0);
+});
+
+test('undo after deleting a sheet leaves the remaining sheet alone', async ({ page }) => {
+  const breaker = (id, label, x) => ({ id, type: 'breaker', subtype: 'lv_cb', label, x, y: 100, width: 56, height: 72, props: {}, connections: [] });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [
+      { name: 'Main', components: [breaker('a', 'MAIN-A', 100), breaker('b', 'MAIN-B', 300)], connections: [] },
+      { name: 'Scratch', components: [breaker('t', 'TEMP', 200)], connections: [] }
+    ]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('deleteSheetSeeded') === 'true') return;
+    sessionStorage.setItem('deleteSheetSeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const stored = () => page.evaluate(() => window.dataStore.getOneLine().sheets.map(sheet => ({ name: sheet.name, labels: sheet.components.map(comp => comp.label) })));
+  const main = { name: 'Main', labels: ['MAIN-A', 'MAIN-B'] };
+
+  // An edit on the Scratch sheet leaves an undo step behind.
+  await page.locator('.sheet-tab', { hasText: 'Scratch' }).click();
+  await page.locator('g.component[data-id="t"]').click();
+  await page.keyboard.press('ArrowRight');
+  await openToolbarMenu(page, 'Sheet');
+  await page.locator('#delete-sheet-btn').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('.sheet-tab')).toHaveCount(1);
+  expect(await stored()).toEqual([main]);
+
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(300);
+  expect(await stored()).toEqual([main]);
+  await expect(page.locator('g.component[data-id="a"]')).toHaveCount(1);
+  await expect(page.locator('g.component[data-id="t"]')).toHaveCount(0);
+});
+
+test('a pasted or duplicated switchboard becomes its own equipment row and leaves the original alone', async ({ page }) => {
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{ name: 'Main', connections: [], components: [
+      { id: 'nA', type: 'equipment', subtype: 'switchboard', label: 'SWBD-1', ref: 'EQ-1', scheduleLinks: { equipment: 'EQ-1' }, equipmentRef: 'EQ-1', rating: 800, x: 100, y: 100, width: 80, height: 60, props: {}, connections: [] }
+    ] }]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('copySeeded') === 'true') return;
+    sessionStorage.setItem('copySeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    localStorage.setItem('base:equipment', JSON.stringify([{ id: 'EQ-1', tag: 'SWBD-1', description: 'Main switchboard', rating: 800 }]));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const state = () => page.evaluate(() => ({
+    components: window.dataStore.getOneLine().sheets[0].components.map(comp => ({ id: comp.id, label: comp.label, ref: comp.ref })),
+    equipment: window.dataStore.getEquipment().map(row => ({ id: row.id, tag: row.tag }))
+  }));
+
+  await page.locator('g.component[data-id="nA"]').click();
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect.poll(async () => (await state()).components.length).toBe(2);
+  let seen = await state();
+  const copy = seen.components.find(comp => comp.id !== 'nA');
+  // The original keeps its link and its row; the copy has a row of its own, under its new label.
+  expect(seen.components.find(comp => comp.id === 'nA')).toEqual({ id: 'nA', label: 'SWBD-1', ref: 'EQ-1' });
+  expect(copy.ref).toBeUndefined();
+  expect(seen.equipment).toEqual([{ id: 'eq-1', tag: 'SWBD-1' }, { id: copy.id, tag: copy.label }]);
+
+  // The copy sits a grid step down and right of the original, so right-click the original's uncovered corner.
+  await page.locator('g.component[data-id="nA"]').click({ button: 'right', position: { x: 2, y: 2 } });
+  await page.locator('#context-menu li[data-action="duplicate"]').click();
+  await expect.poll(async () => (await state()).components.length).toBe(3);
+  seen = await state();
+  expect(seen.equipment).toHaveLength(3);
+  expect(seen.equipment[0]).toEqual({ id: 'eq-1', tag: 'SWBD-1' });
+  expect(new Set(seen.equipment.map(row => row.tag)).size).toBe(3);
+
+  await page.reload();
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  expect((await state()).equipment).toEqual(seen.equipment);
+});
+
+test('a pasted wire is a new circuit, not a second end of the original cable', async ({ page }) => {
+  const cable = { tag: 'C-1', conductor_size: '500 kcmil', conductor_material: 'Copper', conductors: 3, insulation_type: 'THHN', length: 60, length_ft: 60 };
+  const breaker = (id, label, y, connections) => ({ id, type: 'breaker', subtype: 'lv_cb', label, x: 100, y, width: 56, height: 72, props: {}, connections });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [{ name: 'Main', connections: [], components: [
+      breaker('a', 'CB-1', 100, [{ target: 'b', sourcePort: 0, targetPort: 0, cable }]),
+      breaker('b', 'CB-2', 260, [])
+    ] }]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('copyWireSeeded') === 'true') return;
+    sessionStorage.setItem('copyWireSeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+    const { tag, ...spec } = diagram.sheets[0].components[0].connections[0].cable;
+    localStorage.setItem('base:cableSchedule', JSON.stringify([{ tag, ...spec }]));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  await page.locator('g.component[data-id="a"]').click();
+  await page.locator('g.component[data-id="b"]').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.length)).toBe(4);
+  const cables = await page.evaluate(() => window.dataStore.getCables().map(row => ({ tag: row.tag || '', from: row.from_tag, to: row.to_tag })));
+  // C-1 still runs CB-1 to CB-2; the copied wire is a separate row between the copies.
+  expect(cables).toHaveLength(2);
+  expect(cables).toContainEqual({ tag: 'C-1', from: 'CB-1', to: 'CB-2' });
+  const other = cables.find(row => row.tag !== 'C-1');
+  expect([other.from, other.to]).not.toContain('CB-1');
+  expect([other.from, other.to]).not.toContain('CB-2');
 });
 
 test('a collaborator\'s edit does not cost the diagram its layers, zones or background image', async ({ page }) => {

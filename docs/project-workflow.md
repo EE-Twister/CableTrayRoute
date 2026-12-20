@@ -75,7 +75,7 @@ Older Underground Ductbank sample copies are repaired in place: missing parent t
 
 ## Shared Project Data Authority
 
-Equipment, panel, load, and cable schedules are the canonical engineering records. The One-Line stores diagram layout, connectivity, and stable links to those records. Reading the One-Line hydrates linked components from the canonical schedules, so schedule edits appear without duplicate re-entry. Saving a valid or in-progress One-Line automatically creates missing canonical records and updates populated shared fields edited on the diagram.
+Equipment, panel, load, and cable schedules are the canonical engineering records. The One-Line stores diagram layout, connectivity, and stable links to those records. Reading the One-Line hydrates linked components from the canonical schedules, so schedule edits appear without duplicate re-entry. Saving a valid or in-progress One-Line automatically creates missing canonical records and updates populated shared fields edited on the diagram. A component pasted or duplicated on the diagram is new equipment: it gets a new label and its own schedule row, and a copied wire becomes its own circuit, so editing a copy never changes the original's record.
 
 Automatic synchronization matches stable entity or circuit IDs first and falls back to `ref`, `id`, or `tag` without treating letter case as a different identity. Canvas-only fields such as X/Y position, size, rotation, and ports never enter schedule records. Rows not represented on the diagram are preserved, and blank diagram projections do not erase populated engineering values.
 

@@ -1,5 +1,6 @@
 import { createVirtualNodePropertyRenderer } from './virtualNodePropertyView.mjs';
 import { classifyPropertyTarget, partitionPropertyFields } from './propertySectionModel.mjs';
+import { LABEL_FIELD, setPositiveDimension } from './propertyFieldSetters.mjs';
 
 export function createPropertyDetailRenderer(context) {
   const {
@@ -194,7 +195,7 @@ export function createPropertyDetailRenderer(context) {
     let baseFields;
     if (isConductorSegmentComponent(targetComp)) {
       baseFields = [
-        { name: 'label', label: 'Label', type: 'text' },
+        LABEL_FIELD,
         { name: 'ref', label: 'Ref ID', type: 'text' },
         {
           name: 'cable_rating',
@@ -236,19 +237,11 @@ export function createPropertyDetailRenderer(context) {
     } else if (targetComp.type === 'annotation') {
       const isShapeAnnotation = targetComp.subtype === 'annotation_custom_shape';
       baseFields = [
-        { name: 'label', label: 'Label', type: 'text' },
-        {
-          name: 'width',
-          label: 'Width (px)',
-          type: 'number',
-          help: isShapeAnnotation ? 'For circles width controls the diameter.' : undefined
-        },
-        {
-          name: 'height',
-          label: 'Height (px)',
-          type: 'number',
-          help: isShapeAnnotation ? 'Circles keep height equal to width.' : undefined
-        }
+        LABEL_FIELD,
+        { name: 'width', label: 'Width (px)', type: 'number', setValue: setPositiveDimension('width'),
+          help: isShapeAnnotation ? 'For circles width controls the diameter.' : undefined },
+        { name: 'height', label: 'Height (px)', type: 'number', setValue: setPositiveDimension('height'),
+          help: isShapeAnnotation ? 'Circles keep height equal to width.' : undefined }
       ];
       if (isShapeAnnotation) {
         baseFields.push(
@@ -317,7 +310,7 @@ export function createPropertyDetailRenderer(context) {
       }
     } else {
       baseFields = [
-        { name: 'label', label: 'Label', type: 'text' },
+        LABEL_FIELD,
         { name: 'ref', label: 'Ref ID', type: 'text' },
         {
           name: 'enclosure',

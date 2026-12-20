@@ -56,4 +56,18 @@ describe('One-line study alerts', () => {
       'warning:MCC-2:Voltage deviation 7.0% (phase C)'
     ]);
   });
+
+  it('marks alerts from an out-of-date run and offers no fix built on them', () => {
+    const over = [{ id: 'b1', type: 'bus', tag: 'BUS-1', interrupting_rating_ka: 10, voltage_mag: 0.86 }];
+    const run = { shortCircuit: { b1: { threePhaseKA: 22.5, prefaultKV: 0.48 } } };
+    const current = buildStudyAlerts(over, run);
+    assert.ok(current.find(alert => alert.kind === 'faultDuty').fix, 'a current run proposes a rating');
+    const stale = buildStudyAlerts(over, run, new Set(['shortCircuit']));
+    const duty = stale.find(alert => alert.kind === 'faultDuty');
+    assert.equal(duty.severity, 'critical', 'a stale alert still shows');
+    assert.match(duty.message, /stale result, rerun the study$/);
+    assert.equal(duty.fix, undefined);
+    const loadFlow = stale.find(alert => alert.kind === 'loadFlow');
+    assert.doesNotMatch(loadFlow.message, /stale/, 'only the stale study is marked');
+  });
 });
