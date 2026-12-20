@@ -149,3 +149,7 @@ or module budget was weakened to obtain a pass.
 The full equipment-to-electrical-design objective remains active. This milestone
 corrects bounded comparisons of supplied curves; it does not complete source
 curve qualification, motor protection or issued-design readiness.
+
+## Full-load current for two-phase equipment
+
+Where the overlay derives full-load current from kVA, kW or horsepower, one- and two-phase equipment uses single-phase current (V is line to line for two phases). Only three-phase equipment divides by √3. Motor starting current and transformer inrush follow from this value.
