@@ -1738,3 +1738,41 @@ test('an alert from a run the diagram has since changed says so and offers no fi
   await expect(alert).toContainText('stale result, rerun the study');
   await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(0);
 });
+
+test('undo after deleting a sheet leaves the remaining sheet alone', async ({ page }) => {
+  const breaker = (id, label, x) => ({ id, type: 'breaker', subtype: 'lv_cb', label, x, y: 100, width: 56, height: 72, props: {}, connections: [] });
+  const diagram = {
+    activeSheet: 0,
+    sheets: [
+      { name: 'Main', components: [breaker('a', 'MAIN-A', 100), breaker('b', 'MAIN-B', 300)], connections: [] },
+      { name: 'Scratch', components: [breaker('t', 'TEMP', 200)], connections: [] }
+    ]
+  };
+  await page.addInitScript(diagram => {
+    if (sessionStorage.getItem('deleteSheetSeeded') === 'true') return;
+    sessionStorage.setItem('deleteSheetSeeded', 'true');
+    localStorage.clear();
+    localStorage.setItem('onelineTourDone', 'true');
+    localStorage.setItem('base:oneLineDiagram', JSON.stringify(diagram));
+  }, diagram);
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const stored = () => page.evaluate(() => window.dataStore.getOneLine().sheets.map(sheet => ({ name: sheet.name, labels: sheet.components.map(comp => comp.label) })));
+  const main = { name: 'Main', labels: ['MAIN-A', 'MAIN-B'] };
+
+  // An edit on the Scratch sheet leaves an undo step behind.
+  await page.locator('.sheet-tab', { hasText: 'Scratch' }).click();
+  await page.locator('g.component[data-id="t"]').click();
+  await page.keyboard.press('ArrowRight');
+  await openToolbarMenu(page, 'Sheet');
+  await page.locator('#delete-sheet-btn').click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('.sheet-tab')).toHaveCount(1);
+  expect(await stored()).toEqual([main]);
+
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(300);
+  expect(await stored()).toEqual([main]);
+  await expect(page.locator('g.component[data-id="a"]')).toHaveCount(1);
+  await expect(page.locator('g.component[data-id="t"]')).toHaveCount(0);
+});

@@ -136,7 +136,7 @@ export function createSheetPersistenceController({
     if (!confirmed) return false;
     state.sheets.splice(index, 1);
     const activeSheet = Math.max(0, index - 1);
-    onActivateSheet(activeSheet, state.sheets[activeSheet], { resetHistory: false });
+    onActivateSheet(activeSheet, state.sheets[activeSheet]); // fresh history: old undo steps would overwrite this sheet
     renderTabs();
     onAfterSheetDelete(activeSheet);
     save();
