@@ -2,7 +2,7 @@ import ampacity from './ampacity.mjs';
 import { calculateVoltageDrop, calculateVoltageDropResult } from './src/voltageDrop.js';
 import nec from './codes/necTables.js';
 import iec from './codes/iecTables.js';
-import { normalizeCablePhases } from './utils/cablePhases.js';
+import { phaseConductorLabels } from './utils/cablePhases.js';
 import { createCalculationResult } from './analysis/resultContract.mjs';
 import conductorPropertiesTable from './data/conductor_properties.js';
 
@@ -217,7 +217,7 @@ export function calculateAmpacity(cable, params = {}) {
 export { calculateVoltageDrop };
 
 export function summarizeCable(cable, params = {}) {
-  const normalizedPhases = normalizeCablePhases(cable);
+  const normalizedPhases = phaseConductorLabels(cable);
   const phaseCount = normalizedPhases.length || parseInt(cable.phases, 10) || 0;
   const load = {
     current: cable.est_load,
