@@ -20,8 +20,13 @@ function thermalResistanceOracle({ operatingTempC, frequencyHz }) {
   const rdc = r20 * (1 + 3.93e-3 * (operatingTempC - 20));
   const xs2 = (8 * Math.PI * frequencyHz * 1e-7) / rdc;
   const ys = (xs2 ** 2) / (192 + 0.8 * xs2 ** 2);
-  const xp2 = (8 * Math.PI * frequencyHz * 0.8e-7) / rdc;
-  const yp = 0.57 * ((xp2 ** 2) / (192 + 0.8 * xp2 ** 2));
+  // IEC 60287-1-1 §2.1.4: Cu round stranded with extruded insulation (kp = 1),
+  // three-core cable with touching cores, s = dc + 2·1.6 mm.
+  const xp2 = (8 * Math.PI * frequencyHz * 1e-7) / rdc;
+  const fp = (xp2 ** 2) / (192 + 0.8 * xp2 ** 2);
+  const dc = 2 * Math.sqrt(95 / Math.PI);
+  const ratio2 = (dc / (dc + 2 * 1.6)) ** 2;
+  const yp = fp * ratio2 * (0.312 * ratio2 + 1.18 / (fp + 0.27));
   return { rdc, rAc: rdc * (1 + ys + yp) };
 }
 

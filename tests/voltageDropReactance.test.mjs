@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { calculateVoltageDrop } from '../src/voltageDrop.js';
-import { table9Impedance, normalizeSizeToken } from '../src/necTable9.mjs';
+import { table9Impedance, table9ConduitType, normalizeSizeToken } from '../src/necTable9.mjs';
+import { phaseConductorLabels, formatCablePhases } from '../utils/cablePhases.js';
+import { evaluateCable } from '../analysis/voltageDropStudy.mjs';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: expected ${b}, got ${a}`);
 
@@ -80,4 +82,76 @@ test('unknown conductor descriptions remain unevaluated', () => {
   };
   const pct = calculateVoltageDrop(cable, 100, 3);
   assert.equal(pct, null);
+});
+
+// NEC Chapter 9 Table 9 (2017+) columns: R for PVC, aluminum and steel conduit.
+const per1000 = z => Math.round(z * 304.8 * 1e6) / 1e6;
+
+test('Table 9 copper resistance uses the PVC, aluminum and steel conduit columns', () => {
+  assert.equal(per1000(table9Impedance('500', 'CU', 'PVC').R), 0.027);
+  assert.equal(per1000(table9Impedance('500', 'CU', 'aluminum conduit').R), 0.032);
+  assert.equal(per1000(table9Impedance('500', 'CU', 'steel').R), 0.029);
+  assert.equal(per1000(table9Impedance('750', 'CU', 'RMC').R), 0.021);
+  assert.equal(per1000(table9Impedance('1/0', 'CU', 'EMT').R), 0.12);
+  assert.equal(per1000(table9Impedance('1/0', 'CU', 'Aluminium').R), 0.13);
+  assert.equal(per1000(table9Impedance('1000', 'CU', 'IMC').R), 0.018);
+});
+
+test('Table 9 aluminum-conductor resistance and reactance columns', () => {
+  assert.equal(per1000(table9Impedance('500', 'AL', 'PVC').R), 0.043);
+  assert.equal(per1000(table9Impedance('500', 'AL', 'aluminum').R), 0.048);
+  assert.equal(per1000(table9Impedance('500', 'AL', 'steel').R), 0.045);
+  assert.equal(per1000(table9Impedance('300', 'AL', 'steel').R), 0.072);
+  assert.equal(per1000(table9Impedance('750', 'AL', 'steel').R), 0.031);
+  // Reactance: PVC and aluminum conduit share a column; steel is separate.
+  assert.equal(per1000(table9Impedance('750', 'CU', 'aluminum').X), 0.038);
+  assert.equal(per1000(table9Impedance('750', 'CU', 'steel').X), 0.048);
+});
+
+test('sizes outside NEC Table 9 keep the PVC resistance for aluminum conduit', () => {
+  assert.equal(per1000(table9Impedance('800', 'CU', 'aluminum').R), 0.018);
+  assert.equal(per1000(table9Impedance('800', 'CU', 'steel').R), 0.022);
+});
+
+test('conduit classification maps materials to Table 9 columns', () => {
+  assert.equal(table9ConduitType('PVC Schedule 40'), 'pvc');
+  assert.equal(table9ConduitType(''), 'pvc');
+  assert.equal(table9ConduitType('Rigid aluminum'), 'aluminum');
+  assert.equal(table9ConduitType('nonmagnetic'), 'pvc');
+  assert.equal(table9ConduitType('Galvanized steel'), 'steel');
+  assert.equal(table9ConduitType('EMT'), 'steel');
+});
+
+test('neutral and ground phase labels do not change the phase count', () => {
+  const cable = {
+    est_load: '100', operating_voltage: '480',
+    conductor_size: '500 kcmil', conductor_material: 'CU',
+    conduit_material: 'PVC', power_factor: '0.85',
+  };
+  const threePhase = calculateVoltageDrop(cable, 500, 3);
+  close(calculateVoltageDrop(cable, 500, ['A', 'B', 'C', 'N']), threePhase, 1e-12, 'A,B,C,N');
+  close(calculateVoltageDrop(cable, 500, 'A,B,C,N,G'), threePhase, 1e-12, 'A,B,C,N,G');
+  const single = calculateVoltageDrop(cable, 500, 1);
+  close(calculateVoltageDrop(cable, 500, 'A,N,PE'), single, 1e-12, 'A,N,PE');
+});
+
+test('phaseConductorLabels drops neutral and ground labels only', () => {
+  assert.deepEqual(phaseConductorLabels('A,B,C,N'), ['A', 'B', 'C']);
+  assert.deepEqual(phaseConductorLabels(['a', 'b', 'gnd', 'pe']), ['A', 'B']);
+  assert.deepEqual(phaseConductorLabels('L1 L2 L3'), ['L1', 'L2', 'L3']);
+  assert.deepEqual(phaseConductorLabels(3), ['A', 'B', 'C']);
+  // The persisted labels are unchanged.
+  assert.equal(formatCablePhases('A,B,C,N'), 'A,B,C,N');
+});
+
+test('voltage-drop study evaluates a cable labeled A,B,C,N as three-phase', () => {
+  const cable = {
+    tag: 'C-1', est_load: 100, operating_voltage: 480, phases: 'A,B,C,N',
+    conductor_size: '500 kcmil', conductor_material: 'CU', conduit_material: 'PVC',
+    power_factor: 0.85, length: 500,
+  };
+  const labeled = evaluateCable(cable);
+  const numeric = evaluateCable({ ...cable, phases: 3 });
+  assert.ok(Number.isFinite(labeled.dropPct), 'labeled cable is evaluated');
+  close(labeled.dropPct, numeric.dropPct, 1e-9, 'study drop');
 });

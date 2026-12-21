@@ -687,7 +687,7 @@ export const BENCHMARKS = [
       };
     },
     checks: [
-      { key: 'ampacity_a', description: 'Continuous current rating (A)', expectedVal: 315.8, tolerance: 0.2, unit: 'A', toleranceBasis: '0.2 A reporting and floating-point tolerance' },
+      { key: 'ampacity_a', description: 'Continuous current rating (A)', expectedVal: 315.3, tolerance: 0.2, unit: 'A', toleranceBasis: '0.2 A reporting and floating-point tolerance' },
       { key: 'conductor_temp_c', description: 'Conductor temperature at rated current (°C)', expectedVal: 90, tolerance: 0.2, unit: '°C', toleranceBasis: '0.2 °C reporting and floating-point tolerance' },
       { key: 'grouping_factor', description: 'Single-circuit grouping factor', expectedVal: 1, tolerance: 0, unit: 'pu', toleranceBasis: 'Exact single-circuit factor' },
     ],

@@ -2,7 +2,7 @@ import { getItem, removeItem, getCables, getConduits, getDuctbanks } from '../..
 import { showAlertModal } from '../components/modal.js';
 import { createFillGauge } from '../components/fillGauge.js';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
-import { CONDUIT_INTERNAL_AREA_IN2 } from '../../analysis/conduitFill.mjs';
+import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR } from '../../analysis/conduitFill.mjs';
 import { buildProjectConduitFillContext, listProjectConduits } from '../conduitFillProjectAdapter.mjs';
 
 checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway Schedule'}]);
@@ -332,7 +332,8 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
         let jamRatioVal = null;
         if(cables.length === 3){
           for(const c of cables){
-            const jr = R / c.r;
+            // 1.05·D/d: conduit bends are slightly oval.
+            const jr = JAM_RATIO_OVALITY_FACTOR * R / c.r;
             if(jr >= 2.8 && jr <= 3.2){ jamRatioVal = jr; break; }
           }
         }

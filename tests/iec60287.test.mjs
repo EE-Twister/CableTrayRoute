@@ -82,6 +82,40 @@ describe('conductorAcResistance — AC resistance at temperature', () => {
     );
   });
 
+  // IEC 60287-1-1 §2.1.4: yp = F(xp)·(dc/s)²·[0.312(dc/s)² + 1.18/(F(xp)+0.27)],
+  // F(x) = x⁴/(192 + 0.8x⁴), xp² = 8πf·kp·1e-7/R'. 95 mm²: dc = 2√(95/π) = 10.998 mm,
+  // default spacing s = dc + 2·1.6 mm (touching cores, 0.6/1 kV insulation).
+  it('95 mm² Cu XLPE: kp = 1 and the full (dc/s) proximity expression', () => {
+    const r = conductorAcResistance({ sizeMm2: 95, material: 'Cu', operatingTempC: 90 });
+    within(r.yp, 0.003692, 0.000001, 'yp ');
+    within(r.ys, 0.001357, 0.000001, 'ys ');
+  });
+
+  it('Cu with paper insulation uses kp = 0.8; Al round stranded uses kp = 0.8', () => {
+    const paper = conductorAcResistance({ sizeMm2: 95, material: 'Cu', operatingTempC: 80, insulation: 'Paper-MV' });
+    within(paper.yp, 0.002520, 0.000001, 'Cu paper yp ');
+    const al = conductorAcResistance({ sizeMm2: 95, material: 'Al', operatingTempC: 90 });
+    within(al.yp, 0.000854, 0.000001, 'Al yp ');
+  });
+
+  it('two-core cables use yp = F(xp)·(dc/s)²·2.9', () => {
+    const r = conductorAcResistance({ sizeMm2: 95, material: 'Cu', operatingTempC: 90, nCores: 2 });
+    within(r.yp, 0.002361, 0.000001, 'two-core yp ');
+  });
+
+  it('wider spacing lowers the proximity effect', () => {
+    const touching = conductorAcResistance({ sizeMm2: 95, material: 'Cu', operatingTempC: 90 });
+    const spaced = conductorAcResistance({ sizeMm2: 95, material: 'Cu', operatingTempC: 90, spacingMm: 30 });
+    assert.ok(spaced.yp < touching.yp);
+    assert.throws(() => conductorAcResistance({ sizeMm2: 95, material: 'Cu', spacingMm: 5 }), /spacing/);
+  });
+
+  it('skin effect uses the 2.8 < xs ≤ 3.8 expression for large conductors', () => {
+    // 1000 mm² Cu at 20 °C, 60 Hz: xs = 2.9271 → ys = −0.136 − 0.0177·xs + 0.0563·xs² = 0.294567
+    const r = conductorAcResistance({ sizeMm2: 1000, material: 'Cu', operatingTempC: 20, frequencyHz: 60 });
+    within(r.ys, 0.294567, 0.000001, 'ys ');
+  });
+
   it('60 Hz increases skin/proximity vs 50 Hz', () => {
     const r50 = conductorAcResistance({ sizeMm2: 240, material: 'Cu', operatingTempC: 90, frequencyHz: 50 });
     const r60 = conductorAcResistance({ sizeMm2: 240, material: 'Cu', operatingTempC: 90, frequencyHz: 60 });

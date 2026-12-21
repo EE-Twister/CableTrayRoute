@@ -16,6 +16,9 @@
 
 import { tracePullTension } from '../src/pullCalc.js';
 import { resolveRouteResultConduits } from './ductbankConduitAssignment.mjs';
+import { JAM_RATIO_OVALITY_FACTOR } from './conduitFill.mjs';
+
+export { JAM_RATIO_OVALITY_FACTOR };
 
 const DEFAULT_PULL_ASSUMPTIONS = Object.freeze({
   coeffFriction: 0.35,
@@ -218,7 +221,7 @@ function directionResult(segments, cableProps) {
 /**
  * Screen the classic three-cable conduit-jamming condition. This intentionally
  * does not claim a result for other bundle configurations or materially
- * different cable diameters.
+ * different cable diameters. The ratio is 1.05·D/d (conduit ovality at bends).
  */
 export function evaluateJamRisk(cables = [], conduitInnerDiameterIn) {
   const physicalDiameters = [];
@@ -260,7 +263,7 @@ export function evaluateJamRisk(cables = [], conduitInnerDiameterIn) {
     };
   }
   const averageDiameter = physicalDiameters.reduce((sum, value) => sum + value, 0) / 3;
-  const ratio = conduitId / averageDiameter;
+  const ratio = JAM_RATIO_OVALITY_FACTOR * conduitId / averageDiameter;
   const caution = ratio >= 2.8 && ratio <= 3.2;
   return {
     status: caution ? 'caution' : 'clear',

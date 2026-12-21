@@ -13,6 +13,7 @@ import {
   normalizePullCable,
   evaluateJamRisk,
   createPullPlanArtifact,
+  JAM_RATIO_OVALITY_FACTOR,
 } from '../analysis/pullCards.mjs';
 import { parsePullRouteRows } from '../analysis/pullCardRouteImport.mjs';
 import { buildPullRouteVisualModel } from '../analysis/pullCardVisualModel.mjs';
@@ -504,7 +505,25 @@ describe('construction pull engineering', () => {
       { diameter: 1, parallel_count: 1 },
     ], 3);
     assert.strictEqual(caution.status, 'caution');
-    assert.strictEqual(caution.ratio, 3);
+    // Jam ratio = 1.05·D/d for conduit ovality at bends: 1.05 × 3 / 1.
+    assert.strictEqual(caution.ratio, 3.15);
+
+    // D/d = 2.7 screens as 2.835, inside the 2.8–3.2 band.
+    const ovalInside = evaluateJamRisk([
+      { diameter: 1, parallel_count: 1 },
+      { diameter: 1, parallel_count: 1 },
+      { diameter: 1, parallel_count: 1 },
+    ], 2.7);
+    assert.strictEqual(ovalInside.status, 'caution');
+    assert.strictEqual(ovalInside.ratio, 2.84);
+
+    // D/d = 3.1 screens as 3.255, above the band.
+    const ovalAbove = evaluateJamRisk([
+      { diameter: 1, parallel_count: 3 },
+    ], 3.1);
+    assert.strictEqual(ovalAbove.status, 'clear');
+    assert.strictEqual(ovalAbove.ratio, 3.26);
+    assert.strictEqual(JAM_RATIO_OVALITY_FACTOR, 1.05);
 
     const unsupported = evaluateJamRisk([{ diameter: 1 }, { diameter: 1 }], 3);
     assert.strictEqual(unsupported.status, 'not-applicable');
