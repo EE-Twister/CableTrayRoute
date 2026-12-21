@@ -9,11 +9,19 @@ import {
 /**
  * Edition-pinned NFPA 70 (NEC) 2023 cable-tray fill screening.
  *
- * Scope is intentionally limited to multiconductor cables rated 2000 V or
- * less in ladder, ventilated-trough/wire-mesh, and solid-bottom trays under
- * 392.22(A)(1) through (A)(4). Single-conductor arrangements, channel trays,
- * MV cable rules, ampacity spacing, and installation-specific exceptions are
- * reported as outside this evaluator rather than converted to a numeric pass.
+ * Scope is intentionally limited to:
+ * - multiconductor cables rated 2000 V or less in ladder, ventilated-trough/
+ *   wire-mesh, and solid-bottom trays under 392.22(A)(1) through (A)(4);
+ * - multiconductor cables rated 2000 V or less in ventilated channel and solid
+ *   channel trays under 392.22(A)(5) and (A)(6) (one cable vs. more than one);
+ * - cables rated over 2000 V (single- and multiconductor) in ladder,
+ *   ventilated-trough/wire-mesh, and solid-bottom trays under 392.22(C): the
+ *   sum of cable diameters may not exceed the tray width, in a single layer.
+ * Single-conductor arrangements rated 2000 V or less, cables over 2000 V in
+ * channel trays, trays that mix cables over 2000 V with lower-rated or unrated
+ * cables, ampacity spacing, and installation-specific exceptions are reported
+ * as outside this evaluator rather than converted to a numeric pass. A cable
+ * without a readable voltage rating is evaluated as rated 2000 V or less.
  */
 
 export const NEC_2023_TRAY_FILL_BASIS = Object.freeze({
@@ -24,6 +32,9 @@ export const NEC_2023_TRAY_FILL_BASIS = Object.freeze({
   intendedUse: 'Selected Article 392 multiconductor cable-fill screening; qualified review and the adopted code remain required.',
   sourceUrl: 'https://docinfofiles.nfpa.org/files/AboutTheCodes/70/70_A2022_NEC_P08_FD_PIReport_rev_1008.pdf',
 });
+
+/** Cable voltage rating above which 392.22(C) replaces the 392.22(A) rules. */
+export const TRAY_FILL_MV_THRESHOLD_V = 2000;
 
 const TABLE_392_22_A1 = Object.freeze({
   2: Object.freeze({ ladder: 2.5, solid: 2.0 }),
@@ -39,6 +50,37 @@ const TABLE_392_22_A1 = Object.freeze({
   30: Object.freeze({ ladder: 35.0, solid: 27.5 }),
   36: Object.freeze({ ladder: 42.0, solid: 33.0 }),
 });
+
+// Table 392.22(A)(5) ventilated channel and Table 392.22(A)(6) solid channel:
+// inside width (in) -> Column 1 (one multiconductor cable, in²) and Column 2
+// (more than one multiconductor cable, sum of areas, in²).
+const TABLE_392_22_A5 = Object.freeze({
+  3: Object.freeze({ one: 2.3, multiple: 1.3 }),
+  4: Object.freeze({ one: 4.5, multiple: 2.5 }),
+  6: Object.freeze({ one: 7.0, multiple: 3.8 }),
+});
+
+const TABLE_392_22_A6 = Object.freeze({
+  2: Object.freeze({ one: 1.3, multiple: 0.8 }),
+  3: Object.freeze({ one: 2.0, multiple: 1.1 }),
+  4: Object.freeze({ one: 3.7, multiple: 2.1 }),
+  6: Object.freeze({ one: 5.5, multiple: 3.2 }),
+});
+
+const CHANNEL_TABLES = Object.freeze({
+  'ventilated-channel': Object.freeze({ table: 'Table 392.22(A)(5)', clause: '392.22(A)(5)', rows: TABLE_392_22_A5 }),
+  'solid-channel': Object.freeze({ table: 'Table 392.22(A)(6)', clause: '392.22(A)(6)', rows: TABLE_392_22_A6 }),
+});
+
+const VOLTAGE_RATING_FIELDS = [
+  'cable_rating',
+  'voltage_rating',
+  'rated_voltage',
+  'cable_voltage_rating',
+  'voltageRating',
+  'ratedVoltage',
+  'voltageRatingV',
+];
 
 const CONDUCTOR_COUNT_FIELDS = [
   'conductors',
@@ -79,9 +121,25 @@ function cableId(cable = {}) {
   return text(cable.tag || cable.name || cable.cable_id || cable.cableId || cable.id) || 'Unnamed cable';
 }
 
+/**
+ * Classify a tray type or construction label as 'ladder' (ladder, ventilated
+ * trough, wire mesh, basket), 'solid' (solid bottom), 'ventilated-channel',
+ * 'solid-channel', or '' when it is missing or ambiguous. Channel is checked
+ * first so "Ventilated Channel" is never read as a ventilated-trough tray; a
+ * label naming both trough and channel, or channel without ventilated/solid,
+ * is ambiguous and returns ''.
+ * @param {unknown} value
+ * @returns {'' | 'ladder' | 'solid' | 'ventilated-channel' | 'solid-channel'}
+ */
 export function normalizeTrayConstruction(value) {
   const normalized = text(value).toLowerCase().replace(/[_-]+/g, ' ');
   if (!normalized) return '';
+  if (normalized.includes('channel')) {
+    if (normalized.includes('trough') || normalized.includes('ladder')) return '';
+    if (normalized.includes('solid')) return 'solid-channel';
+    if (normalized.includes('ventilat')) return 'ventilated-channel';
+    return '';
+  }
   if (normalized.includes('solid')) return 'solid';
   if (
     normalized.includes('ladder')
@@ -90,6 +148,11 @@ export function normalizeTrayConstruction(value) {
     || normalized.includes('basket')
   ) return 'ladder';
   return '';
+}
+
+/** @param {string} construction */
+function isChannelConstruction(construction) {
+  return construction === 'ventilated-channel' || construction === 'solid-channel';
 }
 
 export function trayInsideWidthIn(tray = {}) {
@@ -107,15 +170,76 @@ export function trayUsableDepthIn(tray = {}) {
   );
 }
 
+/**
+ * Table 392.22(A)(1) allowable area (Column 1 ladder or Column 3 solid bottom)
+ * for a listed width, or null. Channel trays use channelTrayAllowableArea().
+ * @returns {number|null}
+ */
 export function table39222AllowableArea(widthIn, construction) {
   const width = parsePositiveNumber(widthIn);
   const normalizedConstruction = normalizeTrayConstruction(construction);
-  if (!width || !normalizedConstruction) return null;
+  if (!width || (normalizedConstruction !== 'ladder' && normalizedConstruction !== 'solid')) return null;
   const exactWidth = Object.keys(TABLE_392_22_A1)
     .map(Number)
     .find(candidate => Math.abs(candidate - width) <= 0.01);
   if (exactWidth === undefined) return null;
   return TABLE_392_22_A1[exactWidth][normalizedConstruction];
+}
+
+/**
+ * Table 392.22(A)(5) (ventilated channel) or Table 392.22(A)(6) (solid
+ * channel) allowable area for a listed width: Column 1 for one multiconductor
+ * cable, Column 2 for more than one. Null for an unlisted width or a
+ * construction that is not a channel tray.
+ * @param {unknown} widthIn
+ * @param {unknown} construction
+ * @param {number} cableCount Physical multiconductor cables in the channel.
+ * @returns {number|null}
+ */
+export function channelTrayAllowableArea(widthIn, construction, cableCount) {
+  const width = parsePositiveNumber(widthIn);
+  const channel = CHANNEL_TABLES[normalizeTrayConstruction(construction)];
+  if (!width || !channel || !(cableCount > 0)) return null;
+  const exactWidth = Object.keys(channel.rows)
+    .map(Number)
+    .find(candidate => Math.abs(candidate - width) <= 0.01);
+  if (exactWidth === undefined) return null;
+  return cableCount === 1 ? channel.rows[exactWidth].one : channel.rows[exactWidth].multiple;
+}
+
+/**
+ * Cable insulation voltage rating in volts from cable_rating / voltage_rating
+ * (or an alias), or null when absent or unreadable. Accepts numbers (volts)
+ * and text such as "600V", "5 kV", "15kV", or "0.6/1kV" (the higher value of
+ * a Uo/U pair governs).
+ * @returns {number|null}
+ */
+export function cableVoltageRatingV(cable = {}) {
+  for (const field of VOLTAGE_RATING_FIELDS) {
+    const raw = cable?.[field];
+    if (typeof raw === 'number') {
+      if (Number.isFinite(raw) && raw > 0) return raw;
+      continue;
+    }
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const match = raw.trim().toLowerCase()
+      .match(/(\d+(?:\.\d+)?|\.\d+)(?:\s*\/\s*(\d+(?:\.\d+)?|\.\d+))?\s*(kv|v|vac|volts?)?\b/);
+    if (!match) continue;
+    const value = Math.max(Number(match[1]), match[2] ? Number(match[2]) : 0);
+    const volts = match[3] === 'kv' ? value * 1000 : value;
+    if (Number.isFinite(volts) && volts > 0) return volts;
+  }
+  return null;
+}
+
+/**
+ * NEC table and column a result was read from, such as
+ * "Table 392.22(A)(5) Column 2", or '' when no table column applies.
+ * @param {import('../types/project').TrayFillResult} [result]
+ */
+export function trayFillTableReference(result = {}) {
+  if (!result?.tableColumn) return '';
+  return `${result.table || NEC_2023_TRAY_FILL_BASIS.table} Column ${result.tableColumn}`;
 }
 
 export function cableConductorCount(cable = {}) {
@@ -158,11 +282,12 @@ function utilization(used, allowable) {
 
 /**
  * @param {{missingInputs: string[], [key: string]: any}} base
- * @param {{arrangement: string, clause: string, tableColumn: number|null, used: Object<string, number>, allowable: Object<string, number>, ratios: number[], issues?: any[]}} evaluation
+ * @param {{arrangement: string, clause: string, table?: string|null, tableColumn: number|null, used: Object<string, number>, allowable: Object<string, number>, ratios: number[], issues?: any[]}} evaluation
  */
 function finishResult(base, {
   arrangement,
   clause,
+  table = null,
   tableColumn,
   used,
   allowable,
@@ -178,6 +303,7 @@ function finishResult(base, {
     evaluable: true,
     arrangement,
     clause,
+    table: tableColumn ? (table || NEC_2023_TRAY_FILL_BASIS.table) : null,
     tableColumn,
     used,
     allowable,
@@ -185,6 +311,115 @@ function finishResult(base, {
     marginPercent: 100 - utilizationPercent,
     issues,
   };
+}
+
+/**
+ * 392.22(A)(5) / (A)(6): multiconductor cables of any type, rated 2000 V or
+ * less, in a ventilated or solid channel tray. One cable is limited by Column 1;
+ * more than one by the sum of areas against Column 2.
+ * @param {any} base
+ * @param {any[]} normalizedCables
+ * @param {string} construction
+ * @param {number|null} widthIn
+ */
+function evaluateChannelTray(base, normalizedCables, construction, widthIn) {
+  const channel = CHANNEL_TABLES[construction];
+  const cableCount = base.cableCount;
+  const allowableAreaIn2 = channelTrayAllowableArea(widthIn, construction, cableCount);
+  if (!allowableAreaIn2) {
+    const listed = Object.keys(channel.rows).join(', ');
+    return {
+      ...base,
+      status: 'incomplete',
+      evaluable: false,
+      arrangement: 'channel-multiconductor',
+      clause: channel.clause,
+      tableColumn: null,
+      used: {},
+      allowable: {},
+      utilizationPercent: null,
+      marginPercent: null,
+      missingInputs: [...base.missingInputs, `listed ${channel.table} channel width (received ${widthIn} in)`],
+      issues: [makeIssue(
+        'TRAY-FILL-UNLISTED-WIDTH',
+        'warning',
+        `${widthIn} in is not a ${channel.table} channel width (${listed} in). Verify the exact listed channel width or governing manufacturer/AHJ basis; interpolation is not performed.`
+      )],
+    };
+  }
+  const cableAreaIn2 = normalizedCables.reduce((sum, cable) => sum + (cable.totalAreaIn2 ?? 0), 0);
+  return finishResult(base, {
+    arrangement: cableCount === 1 ? 'channel-one-cable' : 'channel-multiple-cables',
+    clause: `${channel.clause}(${cableCount === 1 ? 'a' : 'b'})`,
+    table: channel.table,
+    tableColumn: cableCount === 1 ? 1 : 2,
+    used: { cableAreaIn2 },
+    allowable: { cableAreaIn2: allowableAreaIn2 },
+    ratios: [cableAreaIn2 / allowableAreaIn2],
+  });
+}
+
+/**
+ * 392.22(C): cables rated over 2000 V. The sum of the diameters of all single-
+ * and multiconductor cables may not exceed the tray width, in a single layer.
+ * Applied to ladder/ventilated-trough and solid-bottom trays only; channel
+ * trays and trays that also carry lower-rated or unrated cables get no pass.
+ * @param {any} base
+ * @param {any[]} normalizedCables
+ * @param {any[]} overMv
+ * @param {string} construction
+ * @param {number|null} widthIn
+ */
+function evaluateOver2000V(base, normalizedCables, overMv, construction, widthIn) {
+  const screening = (arrangement, clause, code, message) => ({
+    ...base,
+    status: 'screening',
+    evaluable: false,
+    arrangement,
+    clause,
+    tableColumn: null,
+    used: {
+      cableDiameterIn: normalizedCables.reduce((sum, cable) => sum + (cable.diameterIn ?? 0) * cable.quantity, 0),
+    },
+    allowable: {},
+    utilizationPercent: null,
+    marginPercent: null,
+    issues: [makeIssue(code, 'warning', message)],
+  });
+
+  const lowerRated = normalizedCables.filter(cable => !((cable.voltageRatingV ?? 0) > TRAY_FILL_MV_THRESHOLD_V));
+  if (lowerRated.length) {
+    return screening(
+      'mixed-voltage-ratings',
+      '392.20(B)',
+      'TRAY-FILL-MIXED-VOLTAGE',
+      `Cables rated over 2000 V (${overMv.map(cable => cable.id).join(', ')}) share this tray section with cables rated 2000 V or less or with no voltage rating (${lowerRated.map(cable => cable.id).join(', ')}). 392.22(C) and the 392.22(A) tables each cover one voltage class, and 392.20(B) limits mixing classes without a fixed barrier or Type MC construction; separate them into barrier compartments or confirm the ratings. No selected Article 392 pass is reported.`
+    );
+  }
+  if (isChannelConstruction(construction)) {
+    return screening(
+      'over-2000V-channel',
+      '392.22(C)',
+      'TRAY-FILL-MV-CHANNEL-OUT-OF-SCOPE',
+      `Cables rated over 2000 V in a channel tray are outside this evaluator; the 392.22(A)(5)/(A)(6) channel tables cover cables rated 2000 V or less. No selected Article 392 pass is reported. Affected: ${overMv.map(cable => cable.id).join(', ')}.`
+    );
+  }
+
+  const cableDiameterIn = normalizedCables.reduce((sum, cable) => sum + (cable.diameterIn ?? 0) * cable.quantity, 0);
+  const widthLimitIn = widthIn ?? 0;
+  return finishResult(base, {
+    arrangement: 'over-2000V-single-layer',
+    clause: '392.22(C)',
+    tableColumn: null,
+    used: { cableDiameterIn },
+    allowable: { cableDiameterIn: widthLimitIn },
+    ratios: [cableDiameterIn / widthLimitIn],
+    issues: [makeIssue(
+      'TRAY-FILL-MV-SINGLE-LAYER',
+      'info',
+      '392.22(C) also requires cables rated over 2000 V to lie in a single layer. Where single conductors are triplexed, quadruplexed, or bound in circuit groups, the sum counts each single conductor\'s diameter; enter those conductors individually rather than as one assembly diameter.'
+    )],
+  });
 }
 
 /**
@@ -208,7 +443,7 @@ export function evaluateTrayFill(tray = {}, cables = []) {
   const missingInputs = [];
   const normalizedCables = [];
 
-  if (!construction) missingInputs.push('tray construction (ladder/ventilated/wire-mesh or solid-bottom)');
+  if (!construction) missingInputs.push('tray construction (ladder/ventilated trough/wire-mesh, solid-bottom, ventilated channel, or solid channel)');
   if (!widthIn) missingInputs.push('tray inside width');
   if (!rows.length) missingInputs.push('assigned cables');
 
@@ -222,7 +457,11 @@ export function evaluateTrayFill(tray = {}, cables = []) {
 
     if (!conductorCount) missingInputs.push(`${id}: conductor count`);
     if (!areaPerCableIn2) missingInputs.push(`${id}: cable outside diameter or cross-sectional area`);
-    if (conductorCount && conductorCount > 1 && fourOOrLarger === null && !isControlOrSignal(cable)) {
+    // The 4/0 boundary only matters for the 392.22(A)(1)/(A)(3) area tables;
+    // channel tables and 392.22(C) do not split by conductor size.
+    const sizeMatters = !isChannelConstruction(construction)
+      && !((cableVoltageRatingV(cable) ?? 0) > TRAY_FILL_MV_THRESHOLD_V);
+    if (sizeMatters && conductorCount && conductorCount > 1 && fourOOrLarger === null && !isControlOrSignal(cable)) {
       missingInputs.push(`${id}: recognizable conductor size`);
     }
 
@@ -237,6 +476,7 @@ export function evaluateTrayFill(tray = {}, cables = []) {
       size,
       fourOOrLarger,
       controlOrSignal: isControlOrSignal(cable),
+      voltageRatingV: cableVoltageRatingV(cable),
     });
   }
 
@@ -270,6 +510,9 @@ export function evaluateTrayFill(tray = {}, cables = []) {
     };
   }
 
+  const overMv = normalizedCables.filter(cable => (cable.voltageRatingV ?? 0) > TRAY_FILL_MV_THRESHOLD_V);
+  if (overMv.length) return evaluateOver2000V(base, normalizedCables, overMv, construction, widthIn);
+
   const singleConductors = normalizedCables.filter(cable => cable.conductorCount === 1);
   if (singleConductors.length) {
     return {
@@ -292,6 +535,8 @@ export function evaluateTrayFill(tray = {}, cables = []) {
       )],
     };
   }
+
+  if (isChannelConstruction(construction)) return evaluateChannelTray(base, normalizedCables, construction, widthIn);
 
   const allControlSignal = normalizedCables.every(cable => cable.controlOrSignal);
   if (allControlSignal) {
