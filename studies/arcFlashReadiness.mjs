@@ -50,6 +50,17 @@ export function isArcFlashLabelEligible(info = {}) {
     && isArcFlashResultPlausible(info);
 }
 
+// Clearing-time sources that are assumptions rather than device evidence.
+// analysis/arcFlash.mjs writes 'default-assumption' and
+// 'maximum-arc-duration-assumption'; 'default-screening-assumption' is kept for
+// results saved under that name.
+const ASSUMED_CLEARING_SOURCES = new Set([
+  'default-assumption',
+  'default-screening-assumption',
+  'maximum-arc-duration-assumption',
+  'unavailable',
+]);
+
 export function summarizeArcFlashResults(results = {}, scope = 'project') {
   const entries = arcFlashResultEntries(results, scope);
   const total = entries.length;
@@ -59,7 +70,7 @@ export function summarizeArcFlashResults(results = {}, scope = 'project') {
   const invalid = entries.filter(([, result]) => !isArcFlashResultPlausible(result)).length;
   const assumedClearingTime = entries.filter(([, result]) => {
     const source = String(result.calculationInputs?.clearingTimeSource || '');
-    return source === 'default-screening-assumption' || source === 'unavailable';
+    return ASSUMED_CLEARING_SOURCES.has(source);
   }).length;
   const status = !total ? 'empty' : incomplete || outsideModelRange || invalid ? 'review' : 'ready';
 
@@ -107,7 +118,9 @@ export function formatArcFlashClearingBasis(result = {}) {
     'protective-device-instantaneous-setting': 'Instantaneous setting',
     'component-explicit': 'Equipment input',
     'upstream-explicit': 'Upstream equipment input',
+    'default-assumption': '0.2 s screening assumption',
     'default-screening-assumption': '0.2 s screening assumption',
+    'maximum-arc-duration-assumption': '2 s maximum arc duration (device may not clear)',
     unavailable: 'Unavailable',
   };
   return labels[source] || source.replaceAll('-', ' ') || 'Not recorded';
