@@ -34,7 +34,7 @@ import {
   smallConductorMaxOcpd,
   tableAmpacity,
 } from './autoSize.mjs';
-import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, traySlotCount } from './trayFill.mjs';
+import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
 
 // ---------------------------------------------------------------------------
 // Severity constants
@@ -449,7 +449,8 @@ function aggregateTrayFillFinding(tray, pct, limit, location = tray.tray_id, det
 }
 
 function article392Finding(tray, result, location = tray.tray_id) {
-  const reference = `NFPA 70 (NEC) 2023 ${result.clause}${result.tableColumn ? `, Table 392.22(A)(1) Column ${result.tableColumn}` : ''}`;
+  const tableReference = trayFillTableReference(result);
+  const reference = `NFPA 70 (NEC) 2023 ${result.clause}${tableReference ? `, ${tableReference}` : ''}`;
   if (result.status === 'fail') {
     return {
       ruleId: 'DRC-01',
@@ -480,7 +481,7 @@ function article392Finding(tray, result, location = tray.tray_id) {
       message: summarizeTrayFillResult(result),
       detail: `No selected Article 392 pass is reported for arrangement "${result.arrangement}".`,
       reference,
-      remediation: 'Complete the missing cable/tray inputs or use the governing single-conductor, channel-tray, MV, manufacturer, and AHJ basis applicable to the installation.',
+      remediation: 'Complete the missing cable/tray inputs or use the governing single-conductor, mixed-voltage, manufacturer, and AHJ basis applicable to the installation.',
     };
   }
   return null;

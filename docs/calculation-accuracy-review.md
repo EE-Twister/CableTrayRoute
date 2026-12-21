@@ -119,11 +119,47 @@ records clearing-time source, curve status/domain, and protective-library
 readiness. Screening or out-of-domain clearing-time use makes the result
 incomplete and therefore ineligible for draft labels.
 
+### Arc-flash clearing time
+
+The arc duration is the device's total clearing time at the arcing current
+(IEEE 1584-2018 §6.9). `analysis/arcFlash.mjs` builds it as follows and records
+the parts in `calculationInputs.clearingTimeComponents`:
+
+- **Fuses and other total-clearing curves.** The upper (total-clearing) curve
+  time is used as is. Fuses use their `clearing` profile.
+- **Low-voltage breakers with integral trip units.** The manufacturer curve is
+  already total clearing, so nothing is added on the curve. In the
+  instantaneous region the library holds only an instantaneous delay setting
+  (10 ms by default), which is not a clearing time, so the time is at least the
+  IEEE 1584-2018 Table 1 breaker time: 1.5 cycles for molded-case breakers and 3
+  cycles for insulated-case and power breakers, or the device's `openingTime`
+  when recorded.
+- **Relays, and medium- or high-voltage breaker records.** These curves are
+  relay operate time only, so the breaker opening time is added in every
+  region: the device's `openingTime` (a component `opening_time`, in seconds,
+  overrides the library record), otherwise Table 1 by device voltage — 3 cycles
+  below 1 kV, 5 cycles for 1–35 kV or unknown voltage, 8 cycles above 35 kV. A
+  relay instantaneous element is taken to operate in no less than 1 cycle, and a
+  recorded relay output-contact time is added.
+- **Frequency.** Cycles are converted at `options.frequencyHz`, else the first
+  component `frequency_hz`, else 60 Hz.
+- **Instantaneous pickup tolerance.** The arcing current is treated as
+  instantaneous only at or above the pickup × (1 + tolerance), using the
+  device's `instantaneousTolerance` (fraction or percent) or +10%. Between the
+  nominal pickup and that bound the time-delay curve is used and a note says so.
+- **Below the curve.** When the arcing current is below the device curve's
+  lowest current, the device may not clear the arc. The energy uses the 2 s
+  maximum arc duration and the result stays incomplete.
+
+Example: 13.8 kV switchgear, 20 kA bolted, VCB, 914 mm, cleared by a relay
+instantaneous element. The previous 10 ms clearing gave 0.22 cal/cm²; 1 cycle
+plus the 5-cycle default breaker opening (0.1 s) gives about 2.2 cal/cm².
+
 ## Clarified assumptions (no numeric change)
 
 | Module | Assumption now documented |
 | --- | --- |
-| `analysis/arcFlash.mjs` | Input defaults (electrode config VCB/VOA, gap 25 mm, working distance 455 mm, 508 mm cube enclosure, 0.48 kV, and a 0.2 s screening clearing-time assumption) are listed in the docstring and surfaced per-result when an input is missing. The clearing-time assumption is not calculation-ready. |
+| `analysis/arcFlash.mjs` | Input defaults (electrode config VCB/VOA, gap 25 mm, working distance 455 mm, 508 mm cube enclosure, 0.48 kV, a 0.2 s screening clearing-time assumption, a 2 s arc duration when the arcing current is below the device curve, and 60 Hz for converting breaker opening cycles) are listed in the docstring and surfaced per-result when an input is missing. The clearing-time assumption is not calculation-ready. |
 | `analysis/seismicBracing.mjs` & `analysis/seismicWindCombined.mjs` | The component-force equation is the **ASCE 7-16 §13.3.1 form** (`Fp = 0.4·ap·SDS·Wp·(1+2z/h)/(Rp/Ip)`); the revised ASCE 7-22 §13.3.1 equation (Hf, Rμ, Car, Rpo) is **not** implemented. The 12 ft / 40 ft brace spacings are NEMA VE 2 guidance values, not literal ASCE 7 limits. SDC E/F are derived from conservative SD1 thresholds as a stand-in for the §11.6 `S1 ≥ 0.75` rule, because the tool collects SD1 but not S1. |
 | `src/voltageDrop.js` | Power factor defaults to 0.9 lagging when `cable.power_factor` is absent; conduit material defaults to non-magnetic (PVC/aluminum) for the Table 9 column selection. |
 

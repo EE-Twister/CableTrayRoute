@@ -36,12 +36,29 @@ function temperatureFactor(code, ambient, rating) {
   const temps = Object.keys(lib.temperatureCorrection)
     .map(t => parseFloat(t))
     .sort((a, b) => a - b);
-  if (!Number.isFinite(Number(ambient)) || !temps.length || Number(ambient) < temps[0] || Number(ambient) > temps[temps.length - 1]) return null;
+  const amb = Number(ambient);
+  // Ambients below the first band use the first band (10 °C or less in the NEC
+  // table); ambients above the last band are outside the table.
+  if (!Number.isFinite(amb) || !temps.length || amb > temps[temps.length - 1]) return null;
   let sel = temps[temps.length - 1];
   for (const t of temps) {
-    if (ambient <= t) { sel = t; break; }
+    if (amb <= t) { sel = t; break; }
   }
-  return lib.temperatureCorrection[sel]?.[rating] ?? 1;
+  const row = lib.temperatureCorrection[sel] || {};
+  if (row[rating] != null) return row[rating];
+  // A rating the table covers but this band leaves out may not be used at this
+  // ambient (e.g. 60 °C conductors above 55 °C in NEC 310.15(B)(1)(1)).
+  const ratingCovered = temps.some(t => lib.temperatureCorrection[t]?.[rating] != null);
+  return ratingCovered ? null : 1;
+}
+
+// NEC 110.14(C)(1): with no termination rating stated, circuits of 100 A or
+// less are limited to the 60 °C column and larger circuits to 75 °C.
+function terminalRating(code, circuitAmps, insulationRating, stated) {
+  if (code !== 'NEC') return null;
+  const parsed = Number.parseInt(String(stated ?? ''), 10);
+  const rating = [60, 75, 90].includes(parsed) ? parsed : (circuitAmps <= 100 ? 60 : 75);
+  return Math.min(rating, Number(insulationRating) || 90);
 }
 
 function adjustmentFactor(code, conductors) {
@@ -114,6 +131,13 @@ export function sizeConductor(load = {}, params = {}) {
   if (params.maxVoltageDrop !== undefined && params.maxVoltageDrop !== null && params.maxVoltageDrop !== '' && Number(params.maxVoltageDrop) > 0 && (!(Number(params.length) > 0))) {
     return sizingContract({ size: null, ampacity: null, voltageDrop: null, codeRef: code, report: null, violation: 'Positive length is required when a voltage-drop constraint is requested' }, { ...load, ...params, phases });
   }
+  const insulationRating = params.insulation_rating || 90;
+  // The equipment (OCPD) rating sets the 110.14(C)(1) column when known;
+  // otherwise the 125% load current stands in for it.
+  const ocpdRating = Number(params.ocpd_rating ?? load.ocpd_rating);
+  const circuitAmps = Number.isFinite(ocpdRating) && ocpdRating > 0 ? ocpdRating : current * 1.25;
+  const termRating = terminalRating(code, circuitAmps, insulationRating,
+    params.terminal_rating ?? params.terminalTempRating ?? load.terminal_rating ?? load.terminal_temp_rating);
   let report = null;
   for (const sz of sizes) {
     const base = lookupAmpacity(code, params.material || 'cu', sz, params.insulation_rating || 90);
@@ -124,11 +148,21 @@ export function sizeConductor(load = {}, params = {}) {
       return sizingContract({ size: null, ampacity: null, voltageDrop: null, codeRef: code, report: { ambient, supportedAmbientRange: [Math.min(...Object.keys((codeLibs[code] || codeLibs.NEC).temperatureCorrection).map(Number)), Math.max(...Object.keys((codeLibs[code] || codeLibs.NEC).temperatureCorrection).map(Number))] }, violation: message }, { ...load, ...params, phases }, [message]);
     }
     const af = adjustmentFactor(code, conductors);
-    const available = base * tf * af;
+    const derated = base * tf * af;
+    // The termination check uses the terminal-rated column without correction
+    // factors; the conductor's own ampacity uses its insulation column, derated.
+    const terminalAmpacity = termRating == null
+      ? null
+      : lookupAmpacity(code, params.material || 'cu', sz, termRating);
+    if (termRating != null && !terminalAmpacity) continue;
+    const available = terminalAmpacity == null ? derated : Math.min(derated, terminalAmpacity);
     report = {
       baseAmpacity: base,
       tempFactor: tf,
       adjustFactor: af,
+      deratedAmpacity: derated,
+      terminalRating: termRating,
+      terminalAmpacity,
       available,
       requiredPerRun: required,
       parallelCount,
@@ -193,7 +227,9 @@ export function summarizeCable(cable, params = {}) {
     power_factor: cable.power_factor,
     parallel_count: cable.parallel_count ?? cable.parallel_runs ?? cable.parallel,
     impedance_per_1000ft: cable.impedance_per_1000ft ?? cable.impedance,
-    conduit_material: cable.conduit_material ?? cable.raceway_material ?? cable.conduit_type
+    conduit_material: cable.conduit_material ?? cable.raceway_material ?? cable.conduit_type,
+    terminal_temp_rating: cable.terminal_temp_rating,
+    ocpd_rating: cable.ocpd_rating
   };
   const res = sizeConductor(load, {
     ...params,

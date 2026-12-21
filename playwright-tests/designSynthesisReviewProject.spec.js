@@ -32,9 +32,14 @@ test('a motor proposal becomes a separate, persistently marked review project', 
   expect(created.snapshot.loads).toHaveLength(25);
   expect(created.snapshot.settings.designSynthesisReviewDraft.status).toBe('preliminary-review-only');
   expect(created.snapshot.settings.designSynthesisReviewDraft.limitations.join(' ')).toContain('not copied');
+  // openProjectByName sets the hash first and calls location.reload() only
+  // after the project has loaded. The hash change is not the end of the open:
+  // navigating before that reload lands lets the reload abort the navigation
+  // (net::ERR_ABORTED). Wait for the reload's own load event instead.
+  const projectReloaded = page.waitForEvent('load');
   await page.evaluate(name => { void window.projectManager.openProjectByName(name); }, created.name);
-  await page.waitForURL(url => decodeURIComponent(url.hash.slice(1)) === created.name);
-  await page.waitForLoadState('domcontentloaded');
+  await projectReloaded;
+  await expect.poll(() => page.evaluate(() => window.currentProjectId)).toBe(created.name);
   await page.goto(`${server.url('oneline.html')}#${encodeURIComponent(created.name)}`);
   await page.waitForSelector('[data-oneline-ready="1"]');
   await expect(page.locator('#design-synthesis-review-draft-banner')).toContainText('NOT FOR ISSUE');
