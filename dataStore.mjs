@@ -83,6 +83,7 @@ import {
   captureProjectTransactionSnapshot,
   restoreProjectTransactionSnapshot,
   getProjectStorageDiagnostics,
+  getProjectNameFromOtherTab,
   onProjectChange
 } from './projectStorage.js';
 
@@ -346,20 +347,39 @@ export const STORAGE_KEYS = { ...KEYS, ...EXTRA_KEYS };
 const listeners = {};
 let deferredEvents = null;
 
-function emit(event, detail) {
+/**
+ * Second argument passed to listeners for changes that another browser tab
+ * made. The working copy in localStorage is shared by every tab, so handlers
+ * that persist this tab's project (save-on-change) must ignore these: the
+ * other tab may have opened a different project.
+ */
+const REMOTE_CHANGE = Object.freeze({ remote: true });
+
+function emit(event, detail, meta) {
   if (deferredEvents) {
-    deferredEvents.set(event, detail);
+    deferredEvents.set(event, { detail, meta });
     return;
   }
   (listeners[event] || []).forEach(fn => {
-    try { fn(detail); } catch (e) { console.error(e); }
+    try { fn(detail, meta); } catch (e) { console.error(e); }
   });
 }
 
 /**
- * Subscribe to change events.
+ * True when a change event came from another tab's `storage` event.
+ * @param {{remote?:boolean}|undefined} meta Second listener argument.
+ * @returns {boolean}
+ */
+export function isRemoteChange(meta) {
+  return meta?.remote === true;
+}
+
+/**
+ * Subscribe to change events. Handlers receive `(detail, meta)`; `meta` is
+ * `{ remote: true }` when the change came from another tab (see
+ * isRemoteChange) and undefined for changes made in this tab.
  * @param {string} event
- * @param {(data:any)=>void} handler
+ * @param {(data:any, meta?:{remote?:boolean})=>void} handler
  */
 export function on(event, handler) {
   if (!listeners[event]) listeners[event] = [];
@@ -405,7 +425,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
       // Refresh this bundle's cache before notification, regardless of the
       // registration order of the separate project-storage listener.
       if (isCompactSynthesisKey(key)) refreshScenarioCacheFromStorageEvent(key, e.newValue);
-      emit(key, val);
+      emit(key, val, REMOTE_CHANGE);
     } catch (err) {
       console.warn('storage event: failed to parse value for key', e.key, err);
     }
@@ -1786,6 +1806,14 @@ export function saveProject(projectId, scenario = getCurrentScenarioNameState())
     const activeProjectName = resolveActiveProjectName(projectId);
     if (activeProjectName) {
       const state = getProjectState();
+      // The working copy is shared by every tab. When another tab has since
+      // opened a different project, saving it under this tab's project name
+      // would overwrite this project's saved copy with the other project.
+      const otherTabProject = getProjectNameFromOtherTab();
+      if (otherTabProject !== null && resolveActiveProjectName(state?.name) !== activeProjectName) {
+        console.warn(`Not saving project "${activeProjectName}": another tab opened project "${state?.name || 'Untitled'}" in this browser.`);
+        return false;
+      }
       if (state?.name !== activeProjectName) {
         setProjectState({ ...state, name: activeProjectName });
       }
@@ -2031,7 +2059,7 @@ function beginEventBatch() {
 function flushEventBatch() {
   const pending = deferredEvents;
   deferredEvents = null;
-  pending?.forEach((detail, event) => emit(event, detail));
+  pending?.forEach(({ detail, meta }, event) => emit(event, detail, meta));
 }
 
 let lastProjectImportError = '';
@@ -2381,6 +2409,7 @@ if (typeof window !== 'undefined') {
     getScenarioSnapshot,
     on,
     off,
+    isRemoteChange,
     keys,
     exportProject,
     importProject,

@@ -364,6 +364,10 @@ globalThis[MISSING_STORAGE_CACHE_SYMBOL] = missingStorageKeys;
 globalThis[STORAGE_SCAN_STATE_SYMBOL] = storageScanState;
 let storageWriteBlocked = false;
 let projectSchemaLoadError = null;
+// Name of the project another tab put into the shared working copy, or null
+// while the working copy's project is the one this tab loaded or named.
+/** @type {string|null} */
+let projectNameFromOtherTab = null;
 let quotaWarningShown = false;
 const sessionOnlyProjectKeys = new Set();
 const MAX_SCENARIO_ENTRY_SIZE = 2.5 * 1024 * 1024;
@@ -2018,7 +2022,9 @@ export async function initializeProjectStorage() {
       if (event.key === PROJECT_KEY) {
         if (!event.newValue) return;
         try {
+          const previousName = project?.name || '';
           project = migrateProject(JSON.parse(event.newValue));
+          if ((project.name || '') !== previousName) projectNameFromOtherTab = project.name || '';
           projectSchemaLoadError = null;
           setTrackedSettings(Object.keys(project.settings || {}));
           if (storage) syncDerivedStorage(storage);
@@ -2064,6 +2070,16 @@ export function getProjectState() {
   return unpackProjectDeviceEvidence(cloneProject());
 }
 
+/**
+ * The project name another tab gave the shared working copy (by opening or
+ * renaming a project there) since this tab last named it, or null. While it
+ * is set, the working copy no longer holds the project this tab shows.
+ * @returns {string|null}
+ */
+export function getProjectNameFromOtherTab() {
+  return projectNameFromOtherTab;
+}
+
 export function getProjectSchemaLoadError() {
   return projectSchemaLoadError;
 }
@@ -2075,6 +2091,8 @@ export function setProjectState(next, options = {}) {
   }
   const oldProject = cloneProject();
   project = packProjectDeviceEvidence(migrateProject(next || {}));
+  // Naming the working copy here makes it this tab's project again.
+  if ((project.name || '') !== (oldProject.name || '')) projectNameFromOtherTab = null;
   const changeSet = createChangeSet([
     'cables',
     'trays',
