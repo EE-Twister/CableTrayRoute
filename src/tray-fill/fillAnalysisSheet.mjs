@@ -1,4 +1,4 @@
-import { evaluateTrayFill, summarizeTrayFillResult, NEC_2023_TRAY_FILL_BASIS } from '../../analysis/trayFill.mjs';
+import { evaluateTrayFill, summarizeTrayFillResult, trayFillTableReference, NEC_2023_TRAY_FILL_BASIS } from '../../analysis/trayFill.mjs';
 
 /**
  * Pure builder for the Tray Fill page's "Fill Analysis" workbook sheet.
@@ -11,6 +11,14 @@ import { evaluateTrayFill, summarizeTrayFillResult, NEC_2023_TRAY_FILL_BASIS } f
  */
 
 export const TRAY_FILL_ANALYSIS_SHEET = 'Fill Analysis';
+
+// Tray Fill page #trayType values.
+const TRAY_TYPE_LABELS = Object.freeze({
+  ladder: 'Ladder / ventilated family',
+  solid: 'Solid Bottom',
+  'ventilated-channel': 'Ventilated Channel',
+  'solid-channel': 'Solid Channel',
+});
 
 const STATUS_LABELS = Object.freeze({
   pass: 'Selected-rule pass',
@@ -113,7 +121,7 @@ export function buildTrayFillAnalysisRows(input = {}) {
   const rows = [
     ['Tray Fill Analysis'],
     ['Tray', input.trayName || '(unnamed)'],
-    ['Tray type', input.trayType === 'ladder' ? 'Ladder / ventilated family' : input.trayType === 'solid' ? 'Solid Bottom' : String(input.trayType || 'not set')],
+    ['Tray type', TRAY_TYPE_LABELS[input.trayType] || String(input.trayType || 'not set')],
     ['Code basis', `${basis.standard} ${basis.edition} ${basis.article}, ${basis.table} (selected Article 392 rules)`],
     ['Evaluated', 'At export, from the Cables and Compartments sheets in this workbook. Click Draw Tray to refresh the on-screen result.'],
     ['Overall Article 392 status', trayFillStatusLabel(analysis.status)],
@@ -121,8 +129,8 @@ export function buildTrayFillAnalysisRows(input = {}) {
     [],
     [
       'Compartment', 'Width (in)', 'Depth (in)', 'Cables', 'Arrangement', 'NEC 2023 clause',
-      'Table 392.22(A)(1) column', 'Used cable area (in²)', 'Allowable cable area (in²)',
-      'Used large-cable diameter sum (in)', 'Allowable large-cable diameter sum (in)',
+      'NEC table column', 'Used cable area (in²)', 'Allowable cable area (in²)',
+      'Used cable diameter sum (in)', 'Allowable cable diameter sum (in)',
       'Utilization of selected allowance (%)', 'Status', 'Governing', 'Result note',
       'Geometric packing density (%) — not an NEC limit',
     ],
@@ -139,11 +147,11 @@ export function buildTrayFillAnalysisRows(input = {}) {
       result ? result.cableCount : 0,
       result ? result.arrangement : '',
       result ? result.clause : '',
-      result?.tableColumn ?? '',
+      result ? trayFillTableReference(result) : '',
       round(used.smallCableAreaIn2 ?? used.cableAreaIn2, 3),
       round(allowable.smallCableAreaIn2 ?? allowable.cableAreaIn2, 3),
-      round(used.largeCableDiameterIn, 3),
-      round(allowable.largeCableDiameterIn, 3),
+      round(used.largeCableDiameterIn ?? used.cableDiameterIn, 3),
+      round(allowable.largeCableDiameterIn ?? allowable.cableDiameterIn, 3),
       result?.evaluable === true ? round(result.utilizationPercent, 1) : '',
       result ? trayFillStatusLabel(result.status) : 'No cables assigned',
       result && entry.id === analysis.governingId ? 'Yes' : '',
