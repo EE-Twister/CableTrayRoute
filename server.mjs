@@ -977,6 +977,17 @@ function createRateLimiter({ windowMs, max, keyGenerator = null }) {
   };
 }
 
+// sessions.json is keyed by a SHA-256 digest of each bearer token, never the
+// token itself, so a copy of the file (a backup, a misconfigured static
+// folder) does not let anyone sign in. The prefix tells hashed keys apart
+// from the raw hex tokens that older versions stored.
+const SESSION_KEY_PREFIX = 'sha256:';
+
+/** The sessions-map key for a bearer token. */
+function sessionKey(token) {
+  return SESSION_KEY_PREFIX + crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
 class FileSessionStore {
   constructor(filePath, ttlMs, maxLifetimeMs = DEFAULT_SESSION_MAX_LIFETIME_MS) {
     this.filePath = filePath;
@@ -992,11 +1003,14 @@ class FileSessionStore {
       const data = JSON.parse(await fs.readFile(this.filePath, 'utf-8'));
       if (data && typeof data === 'object') {
         const now = Date.now();
-        Object.entries(data).forEach(([token, session]) => {
+        Object.entries(data).forEach(([storedKey, session]) => {
           if (session && session.expiresAt && session.expiresAt > now) {
             const issuedAt = Number(session.issuedAt) || (Number(session.expiresAt) - this.ttlMs);
             const absoluteExpiresAt = Number(session.absoluteExpiresAt) || (issuedAt + this.maxLifetimeMs);
-            this.sessions.set(token, { ...session, issuedAt, absoluteExpiresAt });
+            // Files written before session keys were hashed hold the raw
+            // bearer token as the key; hash it so the rewrite below drops it.
+            const key = storedKey.startsWith(SESSION_KEY_PREFIX) ? storedKey : sessionKey(storedKey);
+            this.sessions.set(key, { ...session, issuedAt, absoluteExpiresAt });
           }
         });
       }
@@ -1016,9 +1030,9 @@ class FileSessionStore {
   async #pruneExpired() {
     const now = Date.now();
     let changed = false;
-    for (const [token, session] of this.sessions.entries()) {
+    for (const [key, session] of this.sessions.entries()) {
       if (!session || session.expiresAt <= now) {
-        this.sessions.delete(token);
+        this.sessions.delete(key);
         changed = true;
       }
     }
@@ -1027,9 +1041,9 @@ class FileSessionStore {
 
   async createSession(username) {
     await this.#pruneExpired();
-    for (const [token, session] of this.sessions.entries()) {
+    for (const [key, session] of this.sessions.entries()) {
       if (session.username === username) {
-        this.sessions.delete(token);
+        this.sessions.delete(key);
       }
     }
 
@@ -1038,24 +1052,25 @@ class FileSessionStore {
     const csrfToken = crypto.randomBytes(32).toString('hex');
     const expiresAt = issuedAt + this.ttlMs;
     const absoluteExpiresAt = issuedAt + this.maxLifetimeMs;
-    this.sessions.set(token, { username, csrfToken, expiresAt, issuedAt, absoluteExpiresAt });
+    this.sessions.set(sessionKey(token), { username, csrfToken, expiresAt, issuedAt, absoluteExpiresAt });
     await this.#persist();
     return { token, csrfToken, expiresAt };
   }
 
   async refreshSession(token) {
     await this.#pruneExpired();
-    const current = this.sessions.get(token);
+    const currentKey = sessionKey(token);
+    const current = this.sessions.get(currentKey);
     if (!current) return null;
     const now = Date.now();
     if ((current.expiresAt - now) > SESSION_REFRESH_WINDOW_MS) return null;
     if (current.absoluteExpiresAt <= now) return null;
 
-    this.sessions.delete(token);
+    this.sessions.delete(currentKey);
     const newToken = crypto.randomBytes(32).toString('hex');
     const csrfToken = crypto.randomBytes(32).toString('hex');
     const expiresAt = Math.min(now + this.ttlMs, current.absoluteExpiresAt);
-    this.sessions.set(newToken, {
+    this.sessions.set(sessionKey(newToken), {
       username: current.username,
       csrfToken,
       expiresAt,
@@ -1069,9 +1084,9 @@ class FileSessionStore {
   async revokeUserSessions(username) {
     await this.#pruneExpired();
     let changed = false;
-    for (const [token, session] of this.sessions.entries()) {
+    for (const [key, session] of this.sessions.entries()) {
       if (session.username === username) {
-        this.sessions.delete(token);
+        this.sessions.delete(key);
         changed = true;
       }
     }
@@ -1079,8 +1094,9 @@ class FileSessionStore {
   }
 
   async revokeSession(token) {
-    if (!this.sessions.has(token)) return false;
-    this.sessions.delete(token);
+    const key = sessionKey(token);
+    if (!this.sessions.has(key)) return false;
+    this.sessions.delete(key);
     await this.#persist();
     return true;
   }
@@ -1088,11 +1104,13 @@ class FileSessionStore {
   async listUserSessions(username, currentToken = '') {
     await this.#pruneExpired();
     const rows = [];
-    for (const [token, session] of this.sessions.entries()) {
+    const currentKey = currentToken ? sessionKey(currentToken) : '';
+    for (const [key, session] of this.sessions.entries()) {
       if (session.username !== username) continue;
       rows.push({
-        id: crypto.createHash('sha256').update(token).digest('hex').slice(0, 12),
-        current: token === currentToken,
+        // The first 12 hex digits of the token's SHA-256, as before keys were hashed.
+        id: key.slice(SESSION_KEY_PREFIX.length, SESSION_KEY_PREFIX.length + 12),
+        current: key === currentKey,
         issuedAt: session.issuedAt,
         expiresAt: session.expiresAt
       });
@@ -1102,7 +1120,8 @@ class FileSessionStore {
 
   async get(token) {
     await this.#pruneExpired();
-    const session = this.sessions.get(token);
+    if (!token) return null;
+    const session = this.sessions.get(sessionKey(token));
     if (!session) return null;
     return { ...session };
   }
@@ -1280,6 +1299,46 @@ function isSubPath(parentDir, targetPath) {
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
+/**
+ * True when dir can also be opened under its name in the other case, as on
+ * macOS (APFS/HFS+ by default) and Windows (NTFS). There "/SERVER_DATA/"
+ * names the same folder as "/server_data/", so paths must be compared
+ * ignoring case.
+ */
+async function isCaseInsensitiveDirectory(dir) {
+  const platformDefault = process.platform === 'win32' || process.platform === 'darwin';
+  const base = path.basename(dir);
+  const swapped = base.toUpperCase() !== base ? base.toUpperCase() : base.toLowerCase();
+  if (swapped === base) return platformDefault;
+  try {
+    const [original, other] = await Promise.all([
+      fs.stat(dir),
+      fs.stat(path.join(path.dirname(dir), swapped))
+    ]);
+    return original.dev === other.dev && original.ino === other.ino;
+  } catch (err) {
+    return err?.code === 'ENOENT' ? process.platform === 'win32' : platformDefault;
+  }
+}
+
+/** The real path of p (symlinks, case and Windows short names resolved), or null if it does not exist. */
+async function realpathOrNull(p) {
+  try {
+    return await fs.realpath(p);
+  } catch {
+    return null;
+  }
+}
+
+// Windows ignores trailing dots and spaces in a path segment ("server_data."
+// opens "server_data") and accepts an 8.3 short name ("SERVER~1") for a long
+// one, so a request can name the data folder without spelling it.
+function stripTrailingDotsAndSpaces(p) {
+  return p.split(/([\\/])/).map(part => (part === '.' || part === '..' ? part : part.replace(/[. ]+$/, ''))).join('');
+}
+
+const SHORT_NAME_SEGMENT_RE = /(^|[\\/])[^\\/]*~\d+[^\\/]*($|[\\/])/;
+
 export async function createApp(options = {}) {
   const {
     dataDir,
@@ -1297,9 +1356,44 @@ export async function createApp(options = {}) {
     copilotDailyLimit,
     allowLocalSignup
   } = resolveOptions(options);
-  const dataDirWithinStaticRoot = isSubPath(staticRoot, dataDir);
 
   await fs.mkdir(dataDir, { recursive: true });
+
+  // The data folder holds users.json (password hashes) and sessions.json, so
+  // the static file server must never return anything inside it. Paths are
+  // compared after resolving symlinks and, where the filesystem ignores case,
+  // in lower case: "/SERVER_DATA/users.json" reaches the same file there.
+  const caseInsensitivePaths = await isCaseInsensitiveDirectory(dataDir);
+  const comparablePath = p => (caseInsensitivePaths ? p.toLowerCase() : p);
+  const dataDirReal = (await realpathOrNull(dataDir)) || dataDir;
+  const staticRootReal = (await realpathOrNull(staticRoot)) || staticRoot;
+  const dataDirCandidates = [...new Set([dataDir, dataDirReal].map(comparablePath))];
+  const isWithinDataDir = candidate => {
+    const target = comparablePath(candidate);
+    return dataDirCandidates.some(dir => isSubPath(dir, target));
+  };
+  const dataDirWithinStaticRoot = [staticRoot, staticRootReal]
+    .some(root => dataDirCandidates.some(dir => isSubPath(comparablePath(root), dir)));
+  if (dataDirWithinStaticRoot) {
+    console.warn(
+      `WARNING: the server data folder (${dataDir}) is inside the folder served as static files ` +
+      `(${staticRoot}). Requests for it are refused, but set SERVER_DATA_DIR to a folder outside ` +
+      'the static root so that account and session files cannot be served by mistake.'
+    );
+  }
+
+  /** True when the static file at absPath, under any spelling, is inside the data folder. */
+  async function isDataDirFile(absPath) {
+    if (dataDirWithinStaticRoot) {
+      if (isWithinDataDir(absPath) || isWithinDataDir(stripTrailingDotsAndSpaces(absPath))) return true;
+      // An 8.3 short name ("SERVER~1") could be any folder; the static files
+      // never use one, so refuse it rather than guess.
+      if (SHORT_NAME_SEGMENT_RE.test(path.relative(staticRoot, absPath))) return true;
+    }
+    // A symlink, a case variant or a short name that still reaches the folder.
+    const real = await realpathOrNull(absPath);
+    return real !== null && isWithinDataDir(real);
+  }
   const usersFile = path.join(dataDir, 'users.json');
   const sessionsFile = path.join(dataDir, 'sessions.json');
   const snapshotsFile = path.join(dataDir, 'snapshots.json');
@@ -1492,12 +1586,7 @@ export async function createApp(options = {}) {
       return compression.filter(req, res);
     }
   }));
-  app.use((req, res, next) => {
-    if (!dataDirWithinStaticRoot) {
-      next();
-      return;
-    }
-
+  app.use(async (req, res, next) => {
     let decodedPath;
     try {
       decodedPath = decodeURIComponent(req.path);
@@ -1507,7 +1596,7 @@ export async function createApp(options = {}) {
     }
 
     const requestedPath = path.resolve(staticRoot, `.${decodedPath}`);
-    if (isSubPath(dataDir, requestedPath)) {
+    if (await isDataDirFile(requestedPath)) {
       res.status(404).end();
       return;
     }
@@ -1540,7 +1629,8 @@ export async function createApp(options = {}) {
 
     const requestedPath = path.resolve(staticRoot, `.${decodedPath}`);
     const fallbackPath = path.resolve(staticRoot, `.${logicalAssetPath}`);
-    if (!isSubPath(staticRoot, requestedPath) || !isSubPath(staticRoot, fallbackPath)) {
+    if (!isSubPath(staticRoot, requestedPath) || !isSubPath(staticRoot, fallbackPath)
+      || await isDataDirFile(fallbackPath)) {
       res.status(404).end();
       return;
     }

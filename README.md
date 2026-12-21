@@ -51,7 +51,8 @@ For the Cloudflare Pages + Supabase path, see [docs/supabase-cloudflare.md](docs
 The bundled Express server persists credentials and sessions securely:
 
 - Passwords supplied during `/signup` are salted and hashed with Node's `crypto.scrypt` algorithm before being written to `server_data/users.json`.
-- `/login` verifies hashes, rotates any existing sessions for the account, and stores bearer tokens with CSRF secrets and expiry timestamps in `server_data/sessions.json`.
+- `/login` verifies hashes, rotates any existing sessions for the account, and stores each session with its CSRF secret and expiry timestamps in `server_data/sessions.json`, keyed by the SHA-256 digest of the bearer token rather than the token itself, so a copy of the file cannot be used to sign in. Files written by older versions are converted on startup.
+- The server also serves the repository folder as static files, and the default data folder (`<repo>/server_data`) sits inside it. Requests that reach the data folder are refused under any spelling, including symlinks, other letter case on case-insensitive filesystems (macOS, Windows), trailing dots or spaces and Windows short names, and the server logs a warning at startup. Set `SERVER_DATA_DIR` to a folder outside the repository for any shared deployment.
 - Browser clients use the HttpOnly `ctr_auth` cookie plus the matching `X-CSRF-Token` header for state-changing calls. The legacy `Authorization: Bearer <token>` header remains available for API clients during the deprecation window.
 - `/projects` endpoints are guarded by a lightweight rate limiter and will return HTTP `429` if the per-IP ceiling defined by `PROJECT_RATE_LIMIT_MAX` within `PROJECT_RATE_LIMIT_WINDOW_MS` is exceeded.
 - `POST /projects/:project` supports full saves (`{ data }`) and incremental merge-patch updates (`{ patch, baseVersion }`). Matching payloads are de-duplicated server-side to avoid unnecessary version writes.
