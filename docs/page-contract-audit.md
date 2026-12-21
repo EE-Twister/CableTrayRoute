@@ -896,11 +896,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `settings.trayFillData`
-  - src/pages/cabletrayfill.js:2161 getItem(trayFillData)
+  - src/pages/cabletrayfill.js:2179 getItem(trayFillData)
 
 **Detected Writes**
 - `settings.trayFillData`
-  - src/pages/cabletrayfill.js:2172 removeItem(trayFillData)
+  - src/pages/cabletrayfill.js:2190 removeItem(trayFillData)
 
 ### Conduit Fill (`conduitfill.html`)
 

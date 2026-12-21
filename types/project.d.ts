@@ -51,7 +51,7 @@ export interface Tray {
   [field: string]: unknown;
 }
 
-/** NEC 392.22(A) tray fill result from evaluateTrayFill() / evaluateTrayFillWithCompartments(). */
+/** NEC 392.22 tray fill result from evaluateTrayFill() / evaluateTrayFillWithCompartments(). */
 export interface TrayFillResult {
   trayId?: string;
   status?: 'pass' | 'fail' | 'incomplete' | 'screening' | string;
@@ -59,6 +59,8 @@ export interface TrayFillResult {
   evaluable?: boolean;
   arrangement?: string;
   clause?: string;
+  /** NEC table that tableColumn refers to, such as "Table 392.22(A)(5)"; null when no column applies. */
+  table?: string | null;
   tableColumn?: number | null;
   used?: Record<string, number>;
   allowable?: Record<string, number>;
