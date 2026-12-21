@@ -86,9 +86,20 @@ async function readFileConfig() {
 export async function getSupabaseConfig({ force = false } = {}) {
   if (force) configPromise = null;
   if (!configPromise) {
+    // The deployed configuration (a page global or supabase-config.json)
+    // always wins. The localStorage values are a development override, read
+    // only when no deployment configures Supabase, so stored values can never
+    // redirect a configured site's logins and projects to another backend.
     configPromise = Promise.resolve()
-      .then(() => readGlobalConfig() || readStorageConfig())
-      .then(config => config && config.enabled ? config : readFileConfig());
+      .then(() => {
+        const globalConfig = readGlobalConfig();
+        return globalConfig && globalConfig.enabled ? globalConfig : readFileConfig();
+      })
+      .then(config => {
+        if (config && config.enabled) return config;
+        const storageConfig = readStorageConfig();
+        return storageConfig && storageConfig.enabled ? storageConfig : config;
+      });
   }
   return configPromise;
 }

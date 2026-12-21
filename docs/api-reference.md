@@ -4,7 +4,7 @@ The CableTrayRoute server exposes a public REST API under `/api/v1` for scriptin
 
 ## Authentication
 
-Authenticated `/api/v1` endpoints accept the preferred HttpOnly `ctr_auth` cookie or the legacy Bearer token obtained from `/login`. Every state-changing request must also send the matching `X-CSRF-Token` header, regardless of which authentication form is used. `GET /api/v1/library/shared/:token` is intentionally public.
+Authenticated `/api/v1` endpoints accept the preferred HttpOnly `ctr_auth` cookie or the legacy Bearer token obtained from `/login`. When the cookie authenticates a request (the cookie wins if both are sent), every state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) must send the matching `X-CSRF-Token` header, or it gets `403`. Requests authenticated by the Bearer header alone may omit it on the project and study endpoints, since a cross-site page cannot set that header; the library, team-library and admin endpoints require `X-CSRF-Token` with either form. `GET /api/v1/library/shared/:token` is intentionally public.
 
 ```bash
 # 1. Log in to get a token
@@ -28,6 +28,12 @@ Tokens expire after the configured TTL (default: 1 hour). Refresh via `POST /ses
 All authenticated `/api/v1` routes use the API rate limiter. Authenticated `/api/v1/library` routes also use the project limiter. The public shared-library route uses the project limiter before the authentication middleware. Each limiter defaults to **100 requests per 15 minutes per IP**, configured through `PROJECT_RATE_LIMIT_MAX` and `PROJECT_RATE_LIMIT_WINDOW_MS`.
 
 The client IP is taken from Express's `trust proxy` setting (`TRUST_PROXY`), which defaults to one trusted proxy hop when HTTPS is enforced and to none otherwise, so a client cannot change its rate-limit key by sending its own `X-Forwarded-For` header. `/login` additionally returns `429` after `LOGIN_FAILURE_MAX` (default 10) failed attempts for one username within `LOGIN_FAILURE_WINDOW_MS` (default 15 minutes), whatever address they come from.
+
+`POST /api/copilot` (outside `/api/v1`) is limited to 10 requests a minute per IP, `COPILOT_USER_LIMIT_PER_HOUR` (default 20) per account per hour, and `COPILOT_DAILY_LIMIT` (default 500, `0` for none) across all accounts per 24-hour window; each returns `429` with `Retry-After`.
+
+## Stored versions
+
+Every project and cloud-library save that changes the data writes a new version file. The server keeps the newest `MAX_SAVED_VERSIONS` (default 50, `0` keeps all) per project or library and deletes older files after each successful write. The API only ever reads the latest version.
 
 ---
 

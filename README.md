@@ -60,6 +60,10 @@ The bundled Express server persists credentials and sessions securely:
 - Rate limits are keyed on the client address Express derives through its `trust proxy` setting. With HTTPS enforced and `TRUST_PROXY` unset, the server trusts exactly **one** proxy hop, so the address that proxy appends to `X-Forwarded-For` is used and anything a client adds in front of it is ignored. Set `TRUST_PROXY` to match your deployment: a hop count (`2` for a CDN in front of a load balancer), or a comma-separated list of proxy addresses or subnets (`loopback`, `10.0.0.0/8`). Do not set `true` unless every request reaches the app through proxies you control, since that lets any client choose its own rate-limit key. Without HTTPS enforcement no proxy is trusted unless `TRUST_PROXY` is set.
 - `/login` also limits failed attempts per account, from any address: after `LOGIN_FAILURE_MAX` failures within `LOGIN_FAILURE_WINDOW_MS` the account's sign-ins return HTTP `429` until the window ends. Unknown usernames are counted the same way, so the response does not reveal whether an account exists.
 - Usernames are unique ignoring case, and names that match server folders (`libraries`, `team-library-releases`) or JavaScript object members (`__proto__`, `constructor`, …) are rejected at signup and skipped during SSO provisioning.
+- Each project save and cloud-library save writes a new `<version>.json` file. After a successful write the server keeps the newest `MAX_SAVED_VERSIONS` files for that project or library and deletes older ones; only the latest version is ever read back.
+- Local `/signup` is open unless SSO (OIDC) is configured. With `OIDC_ISSUER` and `OIDC_CLIENT_ID` set it returns `403` by default, so the identity provider decides who gets an account; set `ALLOW_LOCAL_SIGNUP=true` to keep it open. Accounts created by local sign-up while SSO is configured get the same `reviewer` role as SSO's just-in-time accounts (an admin raises it); without SSO they get `engineer`, as before.
+- `POST /forgot-password` records a reset request, but the server has no email or other delivery channel and does not log the token, so no token reaches the user. The reply says so, and the server logs a warning. An administrator has to help a user who has forgotten their password.
+- The AI Copilot (`POST /api/copilot`, needs `ANTHROPIC_API_KEY`) is limited per address (10 a minute), per account (`COPILOT_USER_LIMIT_PER_HOUR`) and across all accounts (`COPILOT_DAILY_LIMIT` per 24 hours), and returns `429` past any of them. Without `ANTHROPIC_API_KEY` it returns `503`.
 - Personal cloud libraries are stored in `server_data/cloud-libraries.d/<username>`. On startup, libraries in the old `server_data/libraries/<username>` layout are moved there when the folder belongs to an existing account and holds only library versions. If an account named `libraries` exists, nothing is moved and a warning is logged: review that folder by hand, because such an account could write into it.
 
 Environment variables let you tune behaviour without code changes:
@@ -73,10 +77,16 @@ Environment variables let you tune behaviour without code changes:
 | `TRUST_PROXY` | Express `trust proxy` value: hop count, `true`/`false`, or comma-separated addresses/subnets | `1` when HTTPS is enforced, otherwise `false` |
 | `LOGIN_FAILURE_MAX` | Failed sign-ins per account before `/login` returns `429` | `10` |
 | `LOGIN_FAILURE_WINDOW_MS` | Window for counting failed sign-ins per account | `900000` (15 minutes) |
+| `MAX_SAVED_VERSIONS` | Saved versions kept per project and per cloud library; `0` keeps all | `50` |
+| `ALLOW_LOCAL_SIGNUP` | `true`/`false`: allow local `/signup` | `true` without SSO, `false` when `OIDC_ISSUER` and `OIDC_CLIENT_ID` are set |
+| `COPILOT_USER_LIMIT_PER_HOUR` | AI Copilot requests per account per hour | `20` |
+| `COPILOT_DAILY_LIMIT` | AI Copilot requests across all accounts per 24-hour window; `0` for no cap | `500` |
 
 Existing installs that contain plaintext passwords will be migrated automatically: the first successful login rehashes the credential using the secure format.
 
 For static hosting, set Cloudflare Pages to run `npm run build:cloudflare` and provide `SUPABASE_URL` plus `SUPABASE_ANON_KEY`. When `supabase-config.json` contains those values, the login page switches to Supabase email/password auth and project saves sync to the Supabase `projects` table.
+
+Cloudflare Pages serves the security headers in the root `_headers` file (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS). They mirror the Express server's headers, with Supabase (`https://*.supabase.co`) added to `connect-src`; `tests/staticHeaders.test.mjs` keeps the two in step. GitHub Pages ignores `_headers` and cannot set response headers, so that copy of the site runs without them.
 
 GitHub Pages deployments use `.github/workflows/deploy-pages.yml`. The workflow runs the production build and publishes the generated `dist/` bundles with the tracked static files; serving the repository root directly is unsupported because `dist/` is intentionally excluded from source control.
 
