@@ -1,5 +1,5 @@
 import { openTransferStudy } from './transferStudyController.mjs';
-import { cloneComponentForCopy } from './componentCopy.mjs';
+import { copyComponentsWithWires } from './componentCopy.mjs';
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 export function createEventStateAdapter(descriptors) {
   const state = {};
@@ -56,6 +56,7 @@ export async function initializeOneLineEvents(context, state) {
     componentBounds,
     computeDragConnections,
     createConnectionPreviewLine,
+    createDiagramEntityId,
     createLayer,
     createPropertyClipboardFromComponent,
     createProtectionZone,
@@ -210,6 +211,22 @@ export async function initializeOneLineEvents(context, state) {
     zoomToFit,
     zoomToSelection
   } = context;
+
+  // Paste and Duplicate: add copies of the given components and select them.
+  const placeCopies = sources => {
+    const copies = copyComponentsWithWires(sources, {
+      makeId: () => createDiagramEntityId('n'),
+      offset: state.gridSize,
+      label: applyNextLabel
+    });
+    state.components.push(...copies);
+    state.selection = copies;
+    state.selected = copies[0] || null;
+    state.selectedConnection = null;
+    pushHistory();
+    render();
+    save();
+  };
 
   state.lintPanel = document.getElementById('lint-panel');
   state.lintList = document.getElementById('lint-list');
@@ -1643,26 +1660,7 @@ export async function initializeOneLineEvents(context, state) {
     } else if (action === 'duplicate' && state.contextTarget) {
       const targets = getContextTargets(state.contextTarget);
       if (!targets.length) return;
-      const base = Date.now();
-      const idMap = {};
-      const newComps = targets.map((comp, idx) => {
-        const clone = cloneComponentForCopy(comp, { id: 'n' + (base + idx), offset: state.gridSize });
-        idMap[comp.id] = clone.id;
-        applyNextLabel(clone);
-        return clone;
-      });
-      newComps.forEach(clone => {
-        clone.connections = (clone.connections || [])
-          .filter(conn => idMap[conn.target])
-          .map(conn => ({ ...conn, target: idMap[conn.target] }));
-      });
-      state.components.push(...newComps);
-      state.selection = newComps;
-      state.selected = newComps[0] || null;
-      state.selectedConnection = null;
-      pushHistory();
-      render();
-      save();
+      placeCopies(targets);
     } else if (action === 'rotate' && state.contextTarget) {
       const targets = getContextTargets(state.contextTarget);
       if (!targets.length) return;
@@ -1675,28 +1673,7 @@ export async function initializeOneLineEvents(context, state) {
       render();
       save();
     } else if (action === 'paste') {
-      if (state.clipboard.length) {
-        const base = Date.now();
-        const idMap = {};
-        const newComps = state.clipboard.map((c, idx) => {
-          const newId = 'n' + (base + idx);
-          idMap[c.id] = newId;
-          const clone = cloneComponentForCopy(c, { id: newId, offset: state.gridSize });
-          applyNextLabel(clone);
-          return clone;
-        });
-        newComps.forEach(c => {
-          c.connections = (c.connections || [])
-            .filter(conn => idMap[conn.target])
-            .map(conn => ({ ...conn, target: idMap[conn.target] }));
-        });
-        state.components.push(...newComps);
-        state.selection = newComps;
-        state.selected = newComps[0] || null;
-        pushHistory();
-        render();
-        save();
-      }
+      if (state.clipboard.length) placeCopies(state.clipboard);
     // Gap #41 – Lock / unlock
     } else if (action === 'toggle-lock' && state.contextTarget) {
       const targets = getContextTargets(state.contextTarget);
@@ -1828,28 +1805,7 @@ export async function initializeOneLineEvents(context, state) {
       state.clipboard = state.selection.map(c => JSON.parse(JSON.stringify(c)));
     } else if (mod && key === 'v') {
       e.preventDefault();
-      if (state.clipboard.length) {
-        const base = Date.now();
-        const idMap = {};
-        const newComps = state.clipboard.map((c, idx) => {
-          const newId = 'n' + (base + idx);
-          idMap[c.id] = newId;
-          const clone = cloneComponentForCopy(c, { id: newId, offset: state.gridSize });
-          applyNextLabel(clone);
-          return clone;
-        });
-        newComps.forEach(c => {
-          c.connections = (c.connections || [])
-            .filter(conn => idMap[conn.target])
-            .map(conn => ({ ...conn, target: idMap[conn.target] }));
-        });
-        state.components.push(...newComps);
-        state.selection = newComps;
-        state.selected = newComps[0] || null;
-        pushHistory();
-        render();
-        save();
-      }
+      if (state.clipboard.length) placeCopies(state.clipboard);
     } else if (!mod && commandForShortcut(e)) {
       e.preventDefault();
       executeShortcutCommand(commandForShortcut(e).id);

@@ -26,7 +26,7 @@ form.addEventListener('submit', async (e) => {
     });
     const body = await res.json().catch(() => ({}));
     if (res.ok) {
-      statusEl.textContent = body.message || 'Request submitted. Contact your administrator for the reset token.';
+      statusEl.textContent = body.message || 'Request submitted. Contact your administrator for help signing in.';
       statusEl.dataset.error = 'false';
       form.querySelector('input').disabled = true;
       btn.disabled = true;

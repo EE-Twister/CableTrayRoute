@@ -1,6 +1,7 @@
 // src/copilot.js
 import { openModal } from './components/modal.js';
 import { getCables, getTrays } from '../dataStore.mjs';
+import { getAuthContextState } from '../projectStorage.js';
 
 let panel = null;
 let isOpen = false;
@@ -79,8 +80,9 @@ async function submitQuery(query) {
       appendMessage('Copilot API is not configured for this site. Set a <meta name="copilot-endpoint" content="https://your-server/api/copilot"> tag or window.__COPILOT_API_URL__.', 'error');
       return;
     }
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrf = csrfMeta ? csrfMeta.content : '';
+    // The CSRF token comes from the signed-in session, as for every other
+    // authenticated request the app makes (projectManager.js, admin.js).
+    const csrf = getAuthContextState()?.csrfToken || '';
     const isSameOrigin = endpoint.startsWith('/') || endpoint.startsWith(window.location.origin);
     const res = await fetch(endpoint, {
       method: 'POST',

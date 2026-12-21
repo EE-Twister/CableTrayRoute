@@ -1,5 +1,6 @@
 import { sizeFeederFromKw } from './autoSize.mjs';
 import { designBasisToAutomationOptions, summarizeDesignBasis } from './designBasis.mjs';
+import { currentPhaseBasis } from '../utils/cablePhases.js';
 
 const DEFAULT_OPTIONS = {
   defaultLengthFt: 100,
@@ -97,9 +98,9 @@ function loadPowerFactor(load, fallback = 0.9) {
   return pf && pf > 0 && pf <= 1 ? pf : fallback;
 }
 
+// Two phases is a single-phase load connected line to line, so it draws P / (V · pf).
 function loadPhase(load) {
-  const phases = Number.parseInt(fieldValue(load, ['phases', 'phase']), 10);
-  return phases === 1 ? '1ph' : '3ph';
+  return currentPhaseBasis(fieldValue(load, ['phases', 'phase']));
 }
 
 function connectedKw(load) {

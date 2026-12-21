@@ -1,0 +1,18 @@
+# Security headers for the static (Cloudflare Pages) deployment.
+#
+# Mirrors the headers server.mjs sends on every response, so the static site
+# gets the same CSP, framing, sniffing and HSTS protection as a self-hosted
+# install. tests/staticHeaders.test.mjs keeps the two in step. The one
+# deliberate difference: connect-src also allows Supabase (*.supabase.co),
+# which the static build uses for sign-in and saved projects.
+#
+# Cloudflare Pages deploys from the repository root, so this file is picked up
+# as is. GitHub Pages ignores _headers and cannot set response headers; the
+# GitHub Pages copy of the site runs without these headers.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; font-src 'self' https://fonts.gstatic.com; object-src 'none'; worker-src 'self' blob:; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

@@ -89,7 +89,8 @@ Tested with: Microsoft Entra ID (Azure AD), Okta, Google Workspace, Keycloak.
 | `OIDC_ISSUER` | Yes | The provider's issuer URL, e.g. `https://login.microsoftonline.com/<tenant>/v2.0` |
 | `OIDC_CLIENT_ID` | Yes | The application/client ID registered with the provider |
 | `OIDC_CLIENT_SECRET` | Recommended | Client secret (omit only for public clients) |
-| `OIDC_REDIRECT_URI` | Optional | Override the callback URL. Defaults to `<request origin>/auth/oidc/callback` |
+| `OIDC_REDIRECT_URI` | Required in production | The callback URL registered with the provider, e.g. `https://<your-domain>/auth/oidc/callback`. Required whenever HTTPS is enforced (`NODE_ENV=production`): without it SSO sign-in returns `503`, because the server will not build the URL from the request's `Host` header. In local development without HTTPS enforcement it defaults to `<request origin>/auth/oidc/callback` |
+| `ALLOW_LOCAL_SIGNUP` | Optional | Local `/signup` is disabled (`403`) while OIDC is configured. Set `true` to keep it open; such accounts then start as `reviewer`, like SSO accounts |
 
 ### Setup steps
 
@@ -104,7 +105,7 @@ Tested with: Microsoft Entra ID (Azure AD), Okta, Google Workspace, Keycloak.
 When a user signs in via SSO for the first time, a new CableTrayRoute account is created automatically:
 - Username is derived from the `email` claim's local part (e.g. `alice.smith` from `alice.smith@company.com`), sanitized to `[a-zA-Z0-9_-]`.
 - A numeric suffix is appended if the derived username is already taken.
-- The initial role is `reviewer`. Promote to `engineer` or `admin` via the Admin panel.
+- The initial role is `reviewer`. Promote to `engineer` or `admin` via the Admin panel. Local sign-up, when re-enabled with `ALLOW_LOCAL_SIGNUP=true` beside SSO, gives the same `reviewer` role.
 
 On subsequent logins, the existing account is reused (matched by the OIDC `sub` claim).
 
@@ -137,7 +138,9 @@ characters and an optional string `username`; omitted or empty usernames display
 as `Anonymous`, and displayed usernames retain the 100-character limit. Invalid
 join fields are rejected before leaving the current room. Unexpected message
 handler failures close the affected connection rather than escaping into the
-shared server process.
+shared server process. Frames larger than 64 KB are refused: the WebSocket
+server's `maxPayload` closes the connection while the frame is still being read,
+so an oversized frame is never buffered whole.
 
 ---
 
