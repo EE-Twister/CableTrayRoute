@@ -929,11 +929,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `settings.conduitFillData`
-  - src/pages/conduitfill.js:489 getItem(conduitFillData)
+  - src/pages/conduitfill.js:490 getItem(conduitFillData)
 
 **Detected Writes**
 - `settings.conduitFillData`
-  - src/pages/conduitfill.js:506 removeItem(conduitFillData)
+  - src/pages/conduitfill.js:507 removeItem(conduitFillData)
 
 ### Conduit Bend Schedule (`conduitbend.html`)
 
@@ -1083,7 +1083,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/catalogImport.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/pullCards.mjs`, `analysis/routingCatalog.mjs`, `analysis/supportSpan.mjs`, `analysis/trayHardware.mjs`, `src/catalogBrowser.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/trayhardwarebom.js`
+- Source files: `analysis/catalogImport.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/pullCards.mjs`, `analysis/routingCatalog.mjs`, `analysis/supportSpan.mjs`, `analysis/trayHardware.mjs`, `src/catalogBrowser.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/trayhardwarebom.js`
 
 **Undocumented Reads**
 - None

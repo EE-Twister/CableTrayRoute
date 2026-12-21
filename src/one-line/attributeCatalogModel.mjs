@@ -93,7 +93,7 @@ export const ATTRIBUTE_DISPLAY_OVERRIDES = {
   'shortCircuit.method': { label: 'Short-Circuit Method', unit: '' },
   'shortCircuit.prefaultKV': { label: 'Prefault Voltage', unit: 'kV' },
   'shortCircuit.threePhaseKA': { label: 'Three-Phase Fault', unit: 'kA' },
-  'shortCircuit.asymKA': { label: 'Asymmetrical Fault', unit: 'kA' },
+  'shortCircuit.asymKA': { label: 'Peak Asymmetrical Fault (crest)', unit: 'kA' },
   'shortCircuit.lineToGroundKA': { label: 'Line-to-Ground Fault', unit: 'kA' },
   'shortCircuit.lineToLineKA': { label: 'Line-to-Line Fault', unit: 'kA' },
   'shortCircuit.doubleLineGroundKA': { label: 'Double-Line-Ground Fault', unit: 'kA' },

@@ -2080,6 +2080,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
         missingInputs.push('Sequence impedance network is singular or produced a non-finite fault current.');
       }
 
+      // asymKA is the half-cycle PEAK (crest): I3·√2·(1 + e^(−π/(X/R))), not an rms value.
       // X/R for the DC offset: the bus's entered xr_ratio, else the solved positive-sequence impedance
       // (the same choice the IEC path makes). Without the fallback a bus with no xr_ratio got no DC offset.
       const xrEntered = Math.abs(comp.xr_ratio || 0);

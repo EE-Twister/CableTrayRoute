@@ -1,6 +1,6 @@
 import ampacity from "../ampacity.mjs";
 import { isMetricConductorSize, normalizeSizeToken, table9Impedance } from "./necTable9.mjs";
-import { normalizeCablePhases } from "../utils/cablePhases.js";
+import { phaseConductorLabels } from "../utils/cablePhases.js";
 import { createCalculationResult } from "../analysis/resultContract.mjs";
 
 /**
@@ -43,8 +43,9 @@ export function calculateVoltageDrop(cable = {}, length = 0, phase = 3) {
   const parallelCount = parallelRaw == null || parallelRaw === '' ? 1 : Number(parallelRaw);
   if (!Number.isInteger(parallelCount) || parallelCount < 1) return null;
   if (!(Number.isFinite(current) && current > 0 && Number.isFinite(voltage) && voltage > 0)) return null;
-  const phaseCount = normalizeCablePhases(phase).length ||
-    (Number.isFinite(Number(phase)) ? Number(phase) : normalizeCablePhases(cable).length);
+  // Neutral/ground labels (N, G, GND, PE) are not phases: "A,B,C,N" is three-phase.
+  const phaseCount = phaseConductorLabels(phase).length ||
+    (Number.isFinite(Number(phase)) ? Number(phase) : phaseConductorLabels(cable).length);
   if (![1, 2, 3].includes(phaseCount)) return null;
   const material = cable.conductor_material;
   const conduit = cable.conduit_material || cable.raceway_material || cable.conduit_type;
@@ -91,7 +92,7 @@ export function calculateVoltageDrop(cable = {}, length = 0, phase = 3) {
 
 export function calculateVoltageDropResult(cable = {}, length = 0, phase = 3) {
   const value = calculateVoltageDrop(cable, length, phase);
-  const phaseCount = normalizeCablePhases(phase).length || (Number.isFinite(Number(phase)) ? Number(phase) : 0);
+  const phaseCount = phaseConductorLabels(phase).length || (Number.isFinite(Number(phase)) ? Number(phase) : 0);
   const warnings = [];
   if (!(Number(length) > 0)) warnings.push('A positive cable length is required.');
   const currentValue = Number(cable?.est_load);

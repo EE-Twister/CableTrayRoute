@@ -19,7 +19,8 @@
  *
  * Key assumptions / simplifications:
  *   - Single-phase and three-phase cables; not DC.
- *   - Skin and proximity effects modelled via ys/yp correction (IEC §2.1.2).
+ *   - Skin and proximity effects modelled via ys/yp (IEC §2.1.2 and §2.1.4,
+ *     Table 2 ks/kp) with the conductor diameter and core/cable spacing.
  *   - No armour loss (λ2 = 0) for unarmoured cables; basic steel-wire armour λ2
  *     is included when armoured=true.
  *   - Dielectric losses W_d included for HV cables (> 36 kV) only.
@@ -100,7 +101,10 @@ function interpolateR20(table, sizeMm2) {
  * R_ac = R_dc_θ × (1 + y_s + y_p)
  *
  * Skin effect coefficient y_s and proximity effect coefficient y_p use the
- * formulae of §2.1.2 and §2.1.3 (valid for circular conductors, power frequency).
+ * formulae of §2.1.2 and §2.1.4 with the ks / kp values of Table 2.
+ * y_p = F(x_p)·(dc/s)²·[0.312·(dc/s)² + 1.18/(F(x_p) + 0.27)] for three-core
+ * cables and three single-core cables, F(x_p)·(dc/s)²·2.9 for two-core,
+ * where F(x) = x⁴/(192 + 0.8·x⁴).
  *
  * @param {object} p
  * @param {number} p.sizeMm2        Conductor cross-section (mm²)
@@ -109,6 +113,11 @@ function interpolateR20(table, sizeMm2) {
  * @param {number} [p.frequencyHz=50] System frequency (Hz)
  * @param {'round'|'sector'} [p.shape='round'] Conductor shape
  * @param {boolean} [p.interpolateResistance=false] Interpolate R20 for non-IEC cross-sections (e.g. AWG sizes)
+ * @param {string} [p.insulation='XLPE'] Insulation type; Paper-* is treated as dried and impregnated
+ * @param {number} [p.nCores=3]          2 uses the two-core proximity formula; otherwise three-phase
+ * @param {number} [p.conductorDiameterMm] Conductor diameter dc (mm); defaults to 2·√(A/π)
+ * @param {number} [p.spacingMm]         Axial spacing s between conductors (mm); defaults to touching cores
+ * @param {number} [p.insulThickMm]      Insulation thickness used for the default spacing (mm)
  * @returns {{ R_ac: number, R_dc20: number, R_dcTheta: number, ys: number, yp: number }}
  *   All resistances in Ω/m.
  */
@@ -119,6 +128,11 @@ export function conductorAcResistance({
   frequencyHz = 50,
   shape = 'round',
   interpolateResistance = false,
+  insulation = 'XLPE',
+  nCores = 3,
+  conductorDiameterMm,
+  spacingMm,
+  insulThickMm,
 }) {
   const mat = String(material);
   if (mat !== 'Al' && mat !== 'Cu') throw new Error(`Unsupported conductor material: ${material}. Use Cu or Al.`);
@@ -141,21 +155,49 @@ export function conductorAcResistance({
   const R20_SI = R20 * 1e-3; // convert mΩ/m → Ω/m
   const R_dcTheta = R20_SI * (1 + alpha * (operatingTempC - 20));
 
-  // Skin effect (IEC §2.1.2) — circular stranded conductors
-  const ks = shape === 'sector' ? 0.435 : 1.0; // ks for sector conductors (IEC Table 2)
-  const xs2 = (8 * Math.PI * frequencyHz * ks * 1e-7) / R_dcTheta;
-  const ys = xs2 <= 2.8
-    ? (xs2 ** 2) / (192 + 0.8 * xs2 ** 2)
-    : (xs2 ** 2) / (192 + 0.8 * xs2 ** 2); // same formula both regimes per standard
+  // Experimental ks / kp (IEC 60287-1-1 Table 2). Copper round stranded and
+  // sector-shaped conductors use kp = 0.8 only when dried and impregnated
+  // (fluid/paper insulation); with extruded insulation kp = 1. Aluminium round
+  // stranded uses kp = 0.8 for all insulation systems.
+  const impregnated = /^paper/i.test(String(insulation || ''));
+  let ks;
+  let kp;
+  if (mat === 'Cu') {
+    ks = 1.0;
+    kp = impregnated ? 0.8 : 1.0;
+  } else if (shape === 'round') {
+    ks = 1.0;
+    kp = 0.8;
+  } else {
+    // Aluminium sector-shaped conductors are not listed in Table 2; these
+    // legacy values are kept unverified.
+    ks = 0.435;
+    kp = 0.37;
+  }
 
-  // Proximity effect (IEC §2.1.3) — three-phase trefoil arrangement assumed
-  // Conservative: use flat spacing formula with s/d ratio ≈ 1 for touching cables
-  const kp = shape === 'sector' ? 0.37 : 0.8;
+  // Skin effect (IEC §2.1.2)
+  const xs2 = (8 * Math.PI * frequencyHz * ks * 1e-7) / R_dcTheta;
+  const xs = Math.sqrt(xs2);
+  let ys;
+  if (xs <= 2.8) ys = besselApproxF(xs2);
+  else if (xs <= 3.8) ys = -0.136 - 0.0177 * xs + 0.0563 * xs ** 2;
+  else ys = 0.354 * xs - 0.733;
+
+  // Proximity effect (IEC §2.1.4) with the conductor diameter dc and the
+  // axial spacing s between conductors. When s is not given, the cores are
+  // taken as touching inside a multi-core cable: s = dc + 2·insulation.
   const xp2 = (8 * Math.PI * frequencyHz * kp * 1e-7) / R_dcTheta;
-  const yp_base = (xp2 ** 2) / (192 + 0.8 * xp2 ** 2);
-  // For three-core cables in trefoil: yp = yp_base × f(d_c, s)
-  // Simplified: yp ≈ 0.57 × yp_base for typical industrial cables (touching trefoil)
-  const yp = 0.57 * yp_base;
+  const Fp = besselApproxF(xp2);
+  const dc = finitePositive(conductorDiameterMm) ? conductorDiameterMm : 2 * Math.sqrt(sizeMm2 / Math.PI);
+  const insulation_mm = finitePositive(insulThickMm) ? insulThickMm : defaultInsulThickMm(sizeMm2);
+  const s = finitePositive(spacingMm) ? spacingMm : dc + 2 * insulation_mm;
+  if (!(s >= dc)) throw new Error('Conductor spacing must not be less than the conductor diameter.');
+  const ratio2 = (dc / s) ** 2;
+  const yp = nCores === 2
+    // §2.1.4.1 two-core cable / two single-core cables
+    ? Fp * ratio2 * 2.9
+    // §2.1.4.2 three-core cable / three single-core cables
+    : Fp * ratio2 * (0.312 * ratio2 + 1.18 / (Fp + 0.27));
 
   const R_ac = R_dcTheta * (1 + ys + yp);
 
@@ -516,21 +558,29 @@ export function calcAmpacity({
 
   const deltaTheta = thetaMax - ambientTempC; // temperature rise budget (K)
 
-  // --- AC resistance at operating temperature ---
-  const { R_ac, R_dc20, R_dcTheta, ys, yp } = conductorAcResistance({
-    sizeMm2, material, operatingTempC: thetaMax, frequencyHz, interpolateResistance,
-  });
-
-  // --- Dielectric losses ---
-  const W_d = dielectricLoss({ U0_kV, sizeMm2, insulThickMm, frequencyHz });
-
-  // --- Thermal resistances ---
+  // --- Thermal resistances (and cable geometry) ---
   const {
     T1, T2, T3, T4: T4_self, lambdaSheath, D_e_mm, d_c_mm,
   } = thermalResistances({
     sizeMm2, insulation, insulThickMm, outerSheathMm,
     installMethod, burialDepthMm, soilResistivity, conduitOD_mm, nCores, armoured,
   });
+
+  // --- AC resistance at operating temperature ---
+  // Proximity-effect spacing s: cores touching inside a multi-core cable
+  // (s = dc + 2t); for single-core cables, touching cables (s = De) in trefoil
+  // or touching flat formation, and one cable diameter apart (s = 2·De) in
+  // spaced flat formation.
+  const conductorDiameterMm = 2 * Math.sqrt(sizeMm2 / Math.PI);
+  let spacingMm = conductorDiameterMm + 2 * insulThickMm;
+  if (nCores === 1) spacingMm = groupArrangement === 'flat' ? 2 * D_e_mm : D_e_mm;
+  const { R_ac, R_dc20, R_dcTheta, ys, yp } = conductorAcResistance({
+    sizeMm2, material, operatingTempC: thetaMax, frequencyHz, interpolateResistance,
+    insulation, nCores, conductorDiameterMm, spacingMm,
+  });
+
+  // --- Dielectric losses ---
+  const W_d = dielectricLoss({ U0_kV, sizeMm2, insulThickMm, frequencyHz });
   const T4 = T4_self + Math.max(0, Number(externalT4Extra) || 0);
 
   const lambda1 = lambdaSheath;
@@ -595,6 +645,8 @@ export function calcAmpacity({
 // ---------------------------------------------------------------------------
 
 function round4(v) { return Math.round(v * 10000) / 10000; }
+/** IEC 60287-1-1 F(x) = x⁴ / (192 + 0.8·x⁴), given x². */
+function besselApproxF(x2) { return (x2 ** 2) / (192 + 0.8 * x2 ** 2); }
 function round6(v) { return Math.round(v * 1e6) / 1e6; }
 function finiteNumber(v) { return typeof v === 'number' && Number.isFinite(v); }
 function finitePositive(v) { return finiteNumber(v) && v > 0; }

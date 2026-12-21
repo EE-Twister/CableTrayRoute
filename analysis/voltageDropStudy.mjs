@@ -9,7 +9,7 @@
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
-import { normalizeCablePhases } from '../utils/cablePhases.js';
+import { phaseConductorLabels } from '../utils/cablePhases.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { createCalculationResult } from './resultContract.mjs';
 
@@ -131,7 +131,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
       cable.voltageV,
     );
     const ratingVoltage = finiteNumber(cable.cable_rating);
-    const phaseLabels = normalizeCablePhases(cable?.phases ?? cable?.num_phases);
+    const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases);
     const phases = phaseLabels.length || finiteNumber(load?.phases, 3);
     const flowVoltage = finiteNumber(flowBus?.voltageV, Number(flowBus?.baseKV) * 1000);
     const loadVoltage = finiteNumber(load?.voltage, load?.voltageV, load?.nominal_voltage);
@@ -196,7 +196,7 @@ function statusForDrop(dropPct, limit, evaluated) {
 export function evaluateCable(cable, lengthFt) {
   const rawLength = lengthFt ?? cable?.length ?? cable?.route_length;
   const len = finiteNumber(rawLength);
-  const phaseLabels = normalizeCablePhases(cable?.phases ?? cable?.num_phases ?? cable);
+  const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases ?? cable);
   const rawPhase = cable?.phases ?? cable?.num_phases;
   // A missing phase defaults to three-phase; an explicit but unsupported value
   // (for example 4) stays unevaluated with a diagnostic.

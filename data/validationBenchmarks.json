@@ -800,7 +800,7 @@
         "The production temperature coefficient is evaluated at 85 °C; the manufacturer value is rounded to 0.001 Ω/km, so the allowed absolute error is 0.0005 Ω/km = 5e-7 Ω/m."
       ],
       "limitations": [
-        "The production proximity factor is a bounded three-core touching-trefoil approximation; this case does not validate arbitrary cable construction or sheath bonding."
+        "The production proximity factor uses the IEC 60287-1-1 §2.1.4 expression with touching cores by default; this case does not validate arbitrary cable construction or sheath bonding."
       ]
     },
     {
@@ -836,10 +836,10 @@
       },
       "expectedOutputs": {
         "ampacityA": {
-          "value": 315.8,
+          "value": 315.3,
           "tolerance": 0.1,
           "unit": "A RMS",
-          "toleranceBasis": "Absolute 0.1 A matches the production result display resolution; the independent heat-balance value is 315.8 A after one-decimal rounding."
+          "toleranceBasis": "Absolute 0.1 A matches the production result display resolution; the independent heat-balance value is 315.2 A after one-decimal rounding, and production returns 315.3 A after four-decimal intermediate rounding."
         },
         "conductorTemperatureC": {
           "value": 90,
@@ -854,8 +854,8 @@
           "toleranceBasis": "Absolute 2e-4 K·m/W covers the production four-decimal intermediate rounding (actual 2.8477) against the unrounded independent value 2.8478873 while catching installation geometry branch errors."
         }
       },
-      "independentDerivation": "With dc=2√(95/π) mm, T1=(3.5/2π)ln(1+2·1.6/dc), Dgroup=dc+3.2 mm, Dcable=2.16Dgroup, T3=(6/2π)ln(1+6/Dcable), De_mm=Dcable+6 mm, and De_m=De_mm/1000 before using T4=(1/2π)ln(2·0.8/De_m+√[(2·0.8/De_m)²−1]), the unrounded Rtotal is 2.8478873027 K·m/W. With Rac=0.00024654997977 Ω/m, I=√[70/(Rac·Rtotal)] = 315.7440 A. The production path rounds T1–T4 to four decimals before solving and returns 315.8 A; the declared 0.1 A tolerance covers this disclosed intermediate-rounding difference. The independent arithmetic is reproduced in tests/thermalGroundEvidence.test.mjs.",
-      "reference": "With dc=2√(95/π) mm, T1=(3.5/2π)ln(1+2·1.6/dc), Dgroup=dc+3.2 mm, Dcable=2.16Dgroup, T3=(6/2π)ln(1+6/Dcable), De_mm=Dcable+6 mm, and De_m=De_mm/1000 before using T4=(1/2π)ln(2·0.8/De_m+√[(2·0.8/De_m)²−1]), the unrounded Rtotal is 2.8478873027 K·m/W. With Rac=0.00024654997977 Ω/m, I=√[70/(Rac·Rtotal)] = 315.7440 A. The production path rounds T1–T4 to four decimals before solving and returns 315.8 A; the declared 0.1 A tolerance covers this disclosed intermediate-rounding difference. The independent arithmetic is reproduced in tests/thermalGroundEvidence.test.mjs.",
+      "independentDerivation": "With dc=2√(95/π) mm, T1=(3.5/2π)ln(1+2·1.6/dc), Dgroup=dc+3.2 mm, Dcable=2.16Dgroup, T3=(6/2π)ln(1+6/Dcable), De_mm=Dcable+6 mm, and De_m=De_mm/1000 before using T4=(1/2π)ln(2·0.8/De_m+√[(2·0.8/De_m)²−1]), the unrounded Rtotal is 2.8478873027 K·m/W. Rac uses IEC 60287-1-1 ys and yp with kp = 1 (Cu, extruded insulation) and yp = F(xp)·(dc/s)²·[0.312(dc/s)² + 1.18/(F(xp)+0.27)], s = dc + 3.2 mm, giving Rac=0.00024733673390 Ω/m and I=√[70/(Rac·Rtotal)] = 315.2414 A. The production path rounds T1–T4 to four decimals before solving and returns 315.3 A; the declared 0.1 A tolerance covers this disclosed intermediate-rounding difference. The independent arithmetic is reproduced in tests/thermalGroundEvidence.test.mjs.",
+      "reference": "With dc=2√(95/π) mm, T1=(3.5/2π)ln(1+2·1.6/dc), Dgroup=dc+3.2 mm, Dcable=2.16Dgroup, T3=(6/2π)ln(1+6/Dcable), De_mm=Dcable+6 mm, and De_m=De_mm/1000 before using T4=(1/2π)ln(2·0.8/De_m+√[(2·0.8/De_m)²−1]), the unrounded Rtotal is 2.8478873027 K·m/W. Rac uses IEC 60287-1-1 ys and yp with kp = 1 (Cu, extruded insulation) and yp = F(xp)·(dc/s)²·[0.312(dc/s)² + 1.18/(F(xp)+0.27)], s = dc + 3.2 mm, giving Rac=0.00024733673390 Ω/m and I=√[70/(Rac·Rtotal)] = 315.2414 A. The production path rounds T1–T4 to four decimals before solving and returns 315.3 A; the declared 0.1 A tolerance covers this disclosed intermediate-rounding difference. The independent arithmetic is reproduced in tests/thermalGroundEvidence.test.mjs.",
       "source": {
         "title": "IEC 60287-1-1:2023, Electric cables — Calculation of the current rating — Part 1-1",
         "url": "https://webstore.iec.ch/en/publication/68118",
@@ -917,20 +917,20 @@
       },
       "expectedOutputs": {
         "directBurialAmpacityA": {
-          "value": 315.8,
+          "value": 315.3,
           "tolerance": 0.1,
           "unit": "A RMS",
           "toleranceBasis": "Absolute 0.1 A matches one-decimal production display and detects direct-burial T4/soil-unit drift."
         },
         "trayAmpacityA": {
-          "value": 247.6,
+          "value": 247.2,
           "tolerance": 0.1,
           "unit": "A RMS",
           "toleranceBasis": "Absolute 0.1 A matches one-decimal production display and detects tray convection/ambient-branch drift."
         }
       },
-      "independentDerivation": "The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.7440 A unrounded; tray gives 247.5618 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.8 A and 247.6 A; 0.1 A tolerances cover that documented rounding.",
-      "reference": "The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.7440 A unrounded; tray gives 247.5618 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.8 A and 247.6 A; 0.1 A tolerances cover that documented rounding.",
+      "independentDerivation": "The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.2414 A unrounded; tray gives 247.2087 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.3 A and 247.2 A; 0.1 A tolerances cover that documented rounding.",
+      "reference": "The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.2414 A unrounded; tray gives 247.2087 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.3 A and 247.2 A; 0.1 A tolerances cover that documented rounding.",
       "source": {
         "title": "IEC 60287-1-1:2023, Electric cables — Calculation of the current rating — Part 1-1",
         "url": "https://webstore.iec.ch/en/publication/68118",
@@ -1384,7 +1384,7 @@
       },
       "expectedOutputs": {
         "ampacity_a": {
-          "value": 315.8,
+          "value": 315.3,
           "tolerance": 0.2,
           "unit": "A",
           "toleranceBasis": "0.2 A reporting and floating-point tolerance"

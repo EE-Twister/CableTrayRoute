@@ -15,7 +15,7 @@ import {
 } from '../../analysis/scheduleWorkflow.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import { calculateVoltageDrop as calculateSharedVoltageDrop } from '../voltageDrop.js';
-import { normalizeCablePhases } from '../../utils/cablePhases.js';
+import { phaseConductorLabels } from '../../utils/cablePhases.js';
 import {
   READINESS_VOCABULARY,
   getContractReadinessCopy
@@ -327,7 +327,7 @@ async function initCableSchedule() {
     voltageField.tabIndex = -1;
     const updateVoltageDropField = () => {
       activeRowData = { ...(activeRowData || {}), ...getEditorFieldValues() };
-      const phaseLabels = normalizeCablePhases(activeRowData);
+      const phaseLabels = phaseConductorLabels(activeRowData);
       const phaseValue = phaseLabels.length ? phaseLabels : 3;
       // The visible editor value is authoritative after opening. An empty
       // value deliberately clears a previously stored canonical override.

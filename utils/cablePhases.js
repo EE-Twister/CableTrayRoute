@@ -32,3 +32,17 @@ export function normalizeCablePhases(source) {
 export function formatCablePhases(value) {
   return normalizeCablePhases(value).join(',');
 }
+
+// Neutral and grounding conductors are listed alongside phases in some
+// schedules ("A,B,C,N"), but they are not phase conductors and must not be
+// counted when a calculation needs the number of phases.
+const NON_PHASE_CONDUCTOR_LABELS = new Set(['N', 'NEUTRAL', 'G', 'GND', 'GROUND', 'PE', 'PEN', 'EGC']);
+
+/**
+ * Phase-conductor labels only: the normalized labels without neutral and
+ * ground entries (N, G, GND, PE, ...). Use this, not normalizeCablePhases,
+ * when the length is used as a phase count.
+ */
+export function phaseConductorLabels(source) {
+  return normalizeCablePhases(source).filter(label => !NON_PHASE_CONDUCTOR_LABELS.has(label));
+}
