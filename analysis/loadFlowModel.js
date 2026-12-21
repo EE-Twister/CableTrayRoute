@@ -88,9 +88,18 @@ function parseNumeric(value) {
   return null;
 }
 
-function toKVValue(value) {
+/**
+ * Convert a stored voltage to kV. A field whose name says kV (kv_primary, baseKV,
+ * prefault_voltage ...) is kV up to 1,500; volts fields are divided by 1,000 except
+ * values of 100 or less, which older projects stored in kV. Without a field name, above
+ * 100 is taken as volts.
+ * @param {unknown} value
+ * @param {string} [key]
+ */
+function toKVValue(value, key) {
   const num = parseNumeric(value);
   if (num === null) return null;
+  if (key && (/kv/i.test(key) || key === 'prefault_voltage')) return num > 1500 ? num / 1000 : num;
   return num > 100 ? num / 1000 : num;
 }
 
@@ -130,7 +139,7 @@ function getTransformerSideVoltage(comp, role) {
   const roleKeys = transformerVoltageKeysByRole[role] || [];
   const candidates = [...roleKeys, 'voltage', 'volts', 'baseKV'];
   for (const key of candidates) {
-    const kv = toKVValue(pickNestedValue(comp, key));
+    const kv = toKVValue(pickNestedValue(comp, key), key);
     if (kv) return kv;
   }
   return null;

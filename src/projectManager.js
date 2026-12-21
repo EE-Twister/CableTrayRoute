@@ -16,7 +16,8 @@ import {
   writeProjectSessionValue,
   removeProjectSessionValue,
   writeProjectSaveStatus,
-  getProjectSaveStatusPresentation
+  getProjectSaveStatusPresentation,
+  getProjectNameFromOtherTab
 } from '../projectStorage.js';
 import { openModal, showAlertModal, ensureFieldAssistiveText } from './components/modal.js';
 import { resolveActiveProjectName } from './projectContext.js';
@@ -618,6 +619,15 @@ async function saveProject(options = {}) {
     });
   }
   if (!name) return;
+  const otherTabProject = getProjectNameFromOtherTab();
+  if (otherTabProject !== null && normalizeProjectName(otherTabProject) !== name) {
+    // Another tab opened a different project in the shared working copy;
+    // naming it after this tab's project would save that data over this one.
+    const opened = normalizeProjectName(otherTabProject);
+    const openedLabel = opened ? `project "${opened}"` : 'another project';
+    await showAlertModal('Save Failed', `Another tab opened ${openedLabel} in this browser, so this tab no longer holds "${name}". Reload this tab to keep working on "${name}". Your saved copy of "${name}" was not changed.`);
+    return;
+  }
   setProjectHash(name);
   applyProjectStateName(name);
   // Save locally and attempt server sync if logged in

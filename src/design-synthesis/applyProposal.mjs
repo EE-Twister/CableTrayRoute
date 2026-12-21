@@ -89,7 +89,11 @@ export function compactInputEvidence(evidence) {
       if (!value || typeof value !== 'object') return value === undefined ? null : ['primitive', value];
       const extras = Object.fromEntries(Object.entries(value).filter(([name]) => !['value', 'basis', 'source'].includes(name)));
       const present = ['value', 'basis', 'source'].filter(name => Object.prototype.hasOwnProperty.call(value, name)).map(name => name[0]).join('');
-      return ['record', value.value, value.basis, value.source, Object.keys(extras).length ? extras : null, present];
+      // `present` records which parts exist, so an absent or undefined part is
+      // stored as null. An undefined slot is not exact JSON, and the storage
+      // codec then keeps the whole record uncompressed.
+      const part = name => value[name] === undefined ? null : value[name];
+      return ['record', part('value'), part('basis'), part('source'), Object.keys(extras).length ? extras : null, present];
     });
     const metadata = Object.fromEntries(Object.entries(record || {}).filter(([key]) => !['id', 'values'].includes(key) && !(key in defaults && record[key] === defaults[key])));
     const absentDefaults = Object.keys(defaults).filter(key => !Object.prototype.hasOwnProperty.call(record || {}, key));
