@@ -64,6 +64,8 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       parallel_count: row.parallel_count,
       impedance_per_1000ft: impedanceOverride,
       conduit_material: conduitMaterial,
+      terminal_rating: row.terminal_temp_rating,
+      ocpd_rating: row.ocpd_rating,
       maxVoltageDrop: limit
     };
     const recommendation = sizeConductor(load, params);
