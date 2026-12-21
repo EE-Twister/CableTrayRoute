@@ -87,7 +87,14 @@ const SEL_CURVE_MAP = {
   IEC_LongTimeInverse:  'C4',
   LTI:                  'C4',
   IEC_DefiniteTime:     'U3',
+  // SEL U.S. curves are native SEL curve codes with the same TD meaning.
+  U1: 'U1', U2: 'U2', U3: 'U3', U4: 'U4', U5: 'U5',
 };
+
+// IEEE C37.112 constants differ from the SEL U-curve constants (U3 at TD 5 is
+// close to IEEE VI at TD 1, not equal), so these families get no curve code
+// rather than a silently different curve.
+const NO_NATIVE_CURVE_CODE = new Set(['IEEE_MI', 'IEEE_VI', 'IEEE_EI']);
 
 /**
  * Format a device entry as SEL SET/RDB (INI-style key=value).
@@ -121,17 +128,22 @@ export function formatSEL(entry = {}) {
     if (s.fifthHarmonicThresholdPct !== undefined)  lines.push(`PCT5=${sanitizeInlineValue(s.fifthHarmonicThresholdPct)}`);
   } else {
     const pickup   = s.longTimePickup  ?? s.pickup;
-    const tms      = s.tms ?? s.longTimeDelay ?? s.time;
+    const tms      = s.tms ?? s.td ?? s.longTimeDelay ?? s.time;
     const instPkup = s.instantaneousPickup ?? s.instantaneous;
     const stPickup = s.shortTimePickup;
     const stDelay  = s.shortTimeDelay;
-    const curve    = SEL_CURVE_MAP[s.curveProfile ?? s.curveFamily] ?? 'U1';
+    const family   = s.curveProfile ?? s.curveFamily;
+    const curve    = SEL_CURVE_MAP[family] ?? 'U1';
 
     lines.push(`[OVERCURRENT]`);
     if (instPkup !== undefined) lines.push(`50P1P=${sanitizeInlineValue(instPkup)}`);
     if (pickup    !== undefined) lines.push(`51P1P=${sanitizeInlineValue(pickup)}`);
     if (tms       !== undefined) lines.push(`51P1TD=${sanitizeInlineValue(tms)}`);
-    lines.push(`51P1C=${curve}`);
+    if (NO_NATIVE_CURVE_CODE.has(family)) {
+      lines.push(`; ${sanitizeInlineValue(family)} has no SEL curve code with the same constants; set 51P1C and 51P1TD by hand`);
+    } else {
+      lines.push(`51P1C=${curve}`);
+    }
     if (stPickup  !== undefined) lines.push(`51P1SP=${sanitizeInlineValue(stPickup)}`);
     if (stDelay   !== undefined) lines.push(`51P1SD=${sanitizeInlineValue(stDelay)}`);
   }
@@ -186,15 +198,21 @@ export function formatGEURS(entry = {}) {
     if (s.fifthHarmonicThresholdPct !== undefined)  lines.push(`PCT5H=${sanitizeInlineValue(s.fifthHarmonicThresholdPct)}`);
   } else {
     const pickup   = s.longTimePickup  ?? s.pickup;
-    const tms      = s.tms ?? s.longTimeDelay ?? s.time;
+    const tms      = s.tms ?? s.td ?? s.longTimeDelay ?? s.time;
     const instPkup = s.instantaneousPickup ?? s.instantaneous;
     const stPickup = s.shortTimePickup;
     const stDelay  = s.shortTimeDelay;
-    const curve    = GE_CURVE_MAP[s.curveProfile ?? s.curveFamily] ?? 'INVS';
+    const family   = s.curveProfile ?? s.curveFamily;
+    const curve    = GE_CURVE_MAP[family] ?? 'INVS';
+    const unmapped = NO_NATIVE_CURVE_CODE.has(family) || /^U[1-5]$/.test(String(family ?? ''));
 
     if (pickup    !== undefined) lines.push(`OC_PICKUP=${sanitizeInlineValue(pickup)}`);
     if (tms       !== undefined) lines.push(`OC_TIME_DIAL=${sanitizeInlineValue(tms)}`);
-    lines.push(`OC_CURVE=${curve}`);
+    if (unmapped) {
+      lines.push(`# ${sanitizeInlineValue(family)} has no verified GE curve code in this export; set OC_CURVE and OC_TIME_DIAL by hand`);
+    } else {
+      lines.push(`OC_CURVE=${curve}`);
+    }
     if (stPickup  !== undefined) lines.push(`OC_ST_PICKUP=${sanitizeInlineValue(stPickup)}`);
     if (stDelay   !== undefined) lines.push(`OC_ST_DELAY=${sanitizeInlineValue(stDelay)}`);
     if (instPkup  !== undefined) lines.push(`INST_PICKUP=${sanitizeInlineValue(instPkup)}`);

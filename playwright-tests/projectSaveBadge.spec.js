@@ -1,7 +1,7 @@
 /**
  * The header save badge must tell the truth on ordinary production URLs:
  * "Saved" only when the working copy matches the project's saved version
- * (what reloading or a project link restores), "Unsaved changes" otherwise,
+ * (what opening the project restores), "Unsaved changes" otherwise,
  * with server/cloud sync reported on a separate chip.
  */
 import { test, expect } from '@playwright/test';
@@ -94,7 +94,7 @@ test('badge follows edits, saves, reloads, and project links', async ({ page }) 
 
   await addCable(page, 'BDG-1');
   await expect(badge(page)).toHaveText('Unsaved changes');
-  await expect(badge(page)).toHaveAttribute('title', /restores the last saved version/);
+  await expect(badge(page)).toHaveAttribute('title', /opening another project replaces them/);
   await expect(page.locator('.project-actions-trigger')).toHaveAttribute('aria-label', /Badge Project\. Unsaved changes\./);
 
   await page.locator('#save-schedule-btn').click();

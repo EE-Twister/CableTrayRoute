@@ -6,13 +6,36 @@ import { phaseConductorLabels } from '../../utils/cablePhases.js';
 const { sizeToArea } = ampacity;
 
 /**
+ * First stored cable for each tag, as `tableData.find(entry => entry.tag === tag)` returns.
+ * @param {any[]} tableData
+ * @returns {Map<any, any>}
+ */
+export function indexStoredRowsByTag(tableData) {
+  const byTag = new Map();
+  (Array.isArray(tableData) ? tableData : []).forEach(entry => {
+    if (entry?.tag && !byTag.has(entry.tag)) byTag.set(entry.tag, entry);
+  });
+  return byTag;
+}
+
+/**
  * Recalculate the recommendation and the installed cable's displayed VD.
  * The selected cable result remains independent from the candidate returned
  * by sizing so the table cannot silently report a different conductor.
  */
-export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3 } = {}) {
+export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3, rows = null } = {}) {
   if (!tbody || !table) return;
-  Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+  // `rows` limits the pass to a few rows (the rows being typed in); those are
+  // looked up directly. A full pass indexes the body rows and the stored
+  // cables once: an indexOf/find per row made it O(n²) (about 14 s of a
+  // 17 s pass at 20,000 cables).
+  const subset = Array.isArray(rows);
+  const targetRows = subset ? rows : Array.from(tbody.querySelectorAll('tr'));
+  /** @type {Map<any, number> | null} */
+  const rowIndexes = subset ? null : new Map();
+  if (rowIndexes) Array.from(tbody.rows || []).forEach((tr, index) => rowIndexes.set(tr, index));
+  const storedByTag = subset ? null : indexStoredRowsByTag(tableData);
+  targetRows.forEach(tr => {
     const sizeSel = tr.querySelector('[name="conductor_size"]');
     const matSel = tr.querySelector('[name="conductor_material"]');
     const insSel = tr.querySelector('[name="insulation_rating"]');
@@ -30,8 +53,9 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     const renderedRow = typeof table.getRowData === 'function' ? table.getRowData(tr) : {};
     // Keep inputs intentionally hidden from table columns, such as phase
     // labels, alongside the visible cell values.
-    const rowIndex = Array.from(tbody.rows).indexOf(tr);
-    const storedRow = tableData?.find(entry => entry?.tag && entry.tag === renderedRow.tag)
+    const rowIndex = rowIndexes ? (rowIndexes.get(tr) ?? -1) : Array.prototype.indexOf.call(tbody.rows || [], tr);
+    const tag = renderedRow.tag;
+    const storedRow = (tag ? (storedByTag ? storedByTag.get(tag) : tableData?.find?.(entry => entry?.tag === tag)) : null)
       || (rowIndex >= 0 ? tableData?.[rowIndex] : null)
       || {};
     const row = { ...storedRow, ...renderedRow };

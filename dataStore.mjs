@@ -83,6 +83,7 @@ import {
   captureProjectTransactionSnapshot,
   restoreProjectTransactionSnapshot,
   getProjectStorageDiagnostics,
+  getProjectNameFromOtherTab,
   onProjectChange
 } from './projectStorage.js';
 
@@ -346,20 +347,39 @@ export const STORAGE_KEYS = { ...KEYS, ...EXTRA_KEYS };
 const listeners = {};
 let deferredEvents = null;
 
-function emit(event, detail) {
+/**
+ * Second argument passed to listeners for changes that another browser tab
+ * made. The working copy in localStorage is shared by every tab, so handlers
+ * that persist this tab's project (save-on-change) must ignore these: the
+ * other tab may have opened a different project.
+ */
+const REMOTE_CHANGE = Object.freeze({ remote: true });
+
+function emit(event, detail, meta) {
   if (deferredEvents) {
-    deferredEvents.set(event, detail);
+    deferredEvents.set(event, { detail, meta });
     return;
   }
   (listeners[event] || []).forEach(fn => {
-    try { fn(detail); } catch (e) { console.error(e); }
+    try { fn(detail, meta); } catch (e) { console.error(e); }
   });
 }
 
 /**
- * Subscribe to change events.
+ * True when a change event came from another tab's `storage` event.
+ * @param {{remote?:boolean}|undefined} meta Second listener argument.
+ * @returns {boolean}
+ */
+export function isRemoteChange(meta) {
+  return meta?.remote === true;
+}
+
+/**
+ * Subscribe to change events. Handlers receive `(detail, meta)`; `meta` is
+ * `{ remote: true }` when the change came from another tab (see
+ * isRemoteChange) and undefined for changes made in this tab.
  * @param {string} event
- * @param {(data:any)=>void} handler
+ * @param {(data:any, meta?:{remote?:boolean})=>void} handler
  */
 export function on(event, handler) {
   if (!listeners[event]) listeners[event] = [];
@@ -405,7 +425,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
       // Refresh this bundle's cache before notification, regardless of the
       // registration order of the separate project-storage listener.
       if (isCompactSynthesisKey(key)) refreshScenarioCacheFromStorageEvent(key, e.newValue);
-      emit(key, val);
+      emit(key, val, REMOTE_CHANGE);
     } catch (err) {
       console.warn('storage event: failed to parse value for key', e.key, err);
     }
@@ -1752,8 +1772,9 @@ function recordProjectSaveBaseline(projectName, scenario) {
 
 /**
  * Whether the working copy matches the active project's last saved version.
- * Opening a project link or reloading a project page restores that saved
- * version, so "unsaved" changes are the ones those actions would discard.
+ * Moving between pages and reloading keep the working copy (see openProject);
+ * opening another project replaces it, so "unsaved" changes are the ones
+ * that would be lost then.
  * @param {string} [projectId] Defaults to the active project.
  * @param {string} [scenario]
  * @returns {{state:'unnamed'|'saved'|'unsaved', projectName:string, hasSavedVersion:boolean}}
@@ -1786,6 +1807,14 @@ export function saveProject(projectId, scenario = getCurrentScenarioNameState())
     const activeProjectName = resolveActiveProjectName(projectId);
     if (activeProjectName) {
       const state = getProjectState();
+      // The working copy is shared by every tab. When another tab has since
+      // opened a different project, saving it under this tab's project name
+      // would overwrite this project's saved copy with the other project.
+      const otherTabProject = getProjectNameFromOtherTab();
+      if (otherTabProject !== null && resolveActiveProjectName(state?.name) !== activeProjectName) {
+        console.warn(`Not saving project "${activeProjectName}": another tab opened project "${state?.name || 'Untitled'}" in this browser.`);
+        return false;
+      }
       if (state?.name !== activeProjectName) {
         setProjectState({ ...state, name: activeProjectName });
       }
@@ -1805,6 +1834,74 @@ export function saveProject(projectId, scenario = getCurrentScenarioNameState())
     return true;
   } catch (e) {
     console.error('Failed to save project', e);
+    return false;
+  }
+}
+
+// Remove every stored value of a scenario that the open project no longer
+// lists. Keys that refuse removal (damaged device evidence) are left in place.
+function clearUnlistedScenarioStorage(scenario) {
+  if (!isValidScenarioName(scenario) || listScenarios().includes(scenario)) return;
+  for (const key of keys(scenario)) {
+    try {
+      removeScenarioValue(key, scenario);
+    } catch (e) {
+      console.warn('Failed to remove stale scenario value', scenario, key, e);
+    }
+  }
+  oneLineProjectViewCache.delete(scenario);
+}
+
+/**
+ * Replace the working copy with a new, empty project named `projectId` and
+ * store that as the project's saved version. The empty project is written as
+ * a versioned snapshot, so opening it goes through importProject, which
+ * replaces every collection, study result and setting; the storage of the
+ * previous project's other scenarios is removed. A new project used to keep
+ * the previous project's client and job number, study results, DRC findings,
+ * tool settings and other scenarios, and saved them as its own.
+ * @param {string} projectId
+ * @param {{cables?: object[], trays?: object[], conduits?: object[], ductbanks?: object[]}} [starter]
+ *   Template rows to start from.
+ * @returns {boolean} Whether the new project was created; nothing changes when it was not.
+ */
+export function createNewProject(projectId, starter = {}) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName) return false;
+  const rows = list => (Array.isArray(list) ? list.map(row => ({ ...row })) : []);
+  const snapshot = {
+    schemaVersion: PROJECT_SCHEMA_VERSION,
+    meta: { version: 1, scenario: 'base', scenarios: ['base'] },
+    ductbanks: rows(starter?.ductbanks),
+    conduits: rows(starter?.conduits),
+    trays: rows(starter?.trays),
+    cables: rows(starter?.cables),
+    cableTypicals: [],
+    panels: [],
+    equipment: [],
+    loads: [],
+    oneLine: { activeSheet: 0, sheets: [] },
+    mccLineups: [],
+    settings: {}
+  };
+  const previousScenarios = listScenarios();
+  const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
+  const transaction = captureProjectTransactionSnapshot();
+  try {
+    // importProject keeps the active scenario listed, so leave another
+    // scenario of the previous project before importing.
+    switchScenario('base');
+    const state = getProjectState();
+    if (state?.name !== projectName) setProjectState({ ...state, name: projectName });
+    if (typeof window !== 'undefined') window.currentProjectId = projectName;
+    writeSavedProject(projectName, snapshot, { replace: true });
+    if (!loadProject(projectName)) throw new Error(getLastProjectImportError() || 'The new project could not be opened.');
+    previousScenarios.forEach(clearUnlistedScenarioStorage);
+    return true;
+  } catch (e) {
+    console.error('Failed to create project', e);
+    restoreProjectTransactionSnapshot(transaction);
+    if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
     return false;
   }
 }
@@ -1904,6 +2001,32 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
 }
 
 /**
+ * Open a named project for a page that was reached with `#name` (or that
+ * names the active project on load). The working copy in this browser is the
+ * project being edited, so it is replaced by the saved version only when it
+ * holds another project or none. Restoring the saved version for the project
+ * that is already open threw away every edit made since the last save each
+ * time the user moved to another page or reloaded.
+ * @param {string} projectId
+ * @returns {boolean} Whether the working copy now holds that project.
+ */
+export function openProject(projectId) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName) return false;
+  let workingCopyName = '';
+  try {
+    workingCopyName = resolveActiveProjectName(getProjectState()?.name);
+  } catch {
+    workingCopyName = '';
+  }
+  if (workingCopyName === projectName) {
+    if (typeof window !== 'undefined') window.currentProjectId = projectName;
+    return true;
+  }
+  return loadProject(projectName);
+}
+
+/**
  * Apply a remote project snapshot received from the collaboration server.
  *
  * Unlike saveProject() + loadProject(), this function applies data directly
@@ -1916,8 +2039,40 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
  * @param {object} snapshot - Full project payload as sent by saveProject()
  * @param {string} [projectId] - Target project ID (defaults to window.currentProjectId)
  */
+/**
+ * Re-centre a whole-project snapshot on `scenario`. A collaborator's save
+ * carries their active scenario at the top level (meta.scenario) and every
+ * other scenario under scenarioData; importing it as-is would switch this
+ * user to the sender's scenario. Swapping the receiver's scenario to the top
+ * level imports the same data for every scenario while keeping the
+ * receiver's scenario active. Returns the snapshot unchanged when it has no
+ * copy of `scenario` (for example a scenario only this user has created).
+ * @param {object} snapshot
+ * @param {string} scenario
+ * @returns {object}
+ */
+function rebaseRemoteSnapshotOnScenario(snapshot, scenario) {
+  const senderScenario = snapshot?.meta?.scenario;
+  const scenarioData = snapshot?.scenarioData;
+  if (!isValidScenarioName(scenario) || !isValidScenarioName(senderScenario) || senderScenario === scenario) return snapshot;
+  if (!scenarioData || typeof scenarioData !== 'object' || Array.isArray(scenarioData)) return snapshot;
+  const receiverEntry = scenarioData[scenario];
+  if (!receiverEntry || typeof receiverEntry !== 'object' || Array.isArray(receiverEntry)) return snapshot;
+  const { scenarioData: _omitted, ...senderEntry } = snapshot;
+  const nextScenarioData = { ...scenarioData, [senderScenario]: senderEntry };
+  delete nextScenarioData[scenario];
+  return {
+    ...receiverEntry,
+    meta: { ...(receiverEntry.meta || {}), ...snapshot.meta, scenario },
+    scenarioData: nextScenarioData,
+  };
+}
+
 export function applyRemoteSnapshot(snapshot, projectId) {
   if (!snapshot || typeof snapshot !== 'object') return;
+  // Stay on this user's scenario; the sender's active scenario is only where
+  // their snapshot's top level came from.
+  snapshot = rebaseRemoteSnapshotOnScenario(snapshot, getCurrentScenarioNameState());
   if (snapshot.schemaVersion !== undefined && Array.isArray(snapshot.cables)
     && Array.isArray(snapshot.ductbanks) && Array.isArray(snapshot.conduits)) {
     if (!importProject(snapshot)) throw new Error(getLastProjectImportError() || 'Remote project snapshot is invalid.');
@@ -2031,7 +2186,7 @@ function beginEventBatch() {
 function flushEventBatch() {
   const pending = deferredEvents;
   deferredEvents = null;
-  pending?.forEach((detail, event) => emit(event, detail));
+  pending?.forEach(({ detail, meta }, event) => emit(event, detail, meta));
 }
 
 let lastProjectImportError = '';
@@ -2381,12 +2536,15 @@ if (typeof window !== 'undefined') {
     getScenarioSnapshot,
     on,
     off,
+    isRemoteChange,
     keys,
     exportProject,
     importProject,
     getLastProjectImportError,
     saveProject,
+    createNewProject,
     loadProject,
+    openProject,
     applyRemoteSnapshot,
     importFromCad,
     exportToCad,

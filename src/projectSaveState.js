@@ -1,4 +1,4 @@
-import { getProjectSaveState, on, saveProject } from '../dataStore.mjs';
+import { getProjectSaveState, isRemoteChange, on, saveProject } from '../dataStore.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { resolveActiveProjectName } from './projectContext.js';
 
@@ -24,7 +24,7 @@ export function describeProjectSaveState(saveState = {}) {
     return {
       label: 'Unsaved changes',
       tone: 'dirty',
-      detail: 'Some changes are not saved. Reloading or opening a project link restores the last saved version. Use Save Project to keep them.'
+      detail: 'Some changes are not in the saved project yet. They stay in this browser while you work, but opening another project replaces them. Use Save Project to keep them.'
     };
   }
   return {
@@ -93,9 +93,8 @@ export function startProjectSaveStateTracking({
 
 /**
  * Keep the active project's saved version current whenever this page writes
- * one of `keys` (coalesced), as the schedule pages do. Opening a project link
- * restores the saved version, so pages that write without saving lose those
- * edits on navigation and leave the project "Unsaved changes" on open.
+ * one of `keys` (coalesced), as the schedule pages do, so writes a page makes
+ * when it opens do not leave the project "Unsaved changes".
  * @param {string[]} keys dataStore keys whose writes should be saved.
  * @returns {() => void} Flush any pending save immediately.
  */
@@ -113,7 +112,10 @@ export function saveProjectOnChange(keys, { delayMs = 300 } = {}) {
     const name = resolveActiveProjectName(typeof window !== 'undefined' ? window.currentProjectId : '', storedName);
     if (name) saveProject(name);
   };
-  const schedule = () => {
+  const schedule = (_value, meta) => {
+    // Another tab's change may belong to a different project now held in the
+    // shared working copy; only this page's own writes are saved.
+    if (isRemoteChange(meta)) return;
     if (timer === null) timer = setTimeout(flush, delayMs);
   };
   (keys || []).forEach(key => on(key, schedule));
