@@ -486,6 +486,10 @@ async function newProject() {
       sections.raceways.ductbanks = Array.isArray(template.sections.raceways?.ductbanks) ? [...template.sections.raceways.ductbanks] : [];
     }
     writeSavedProject(trimmed, sections);
+    // The working copy already carries the new name, so the page load after
+    // the reload keeps it as the open project; load the new project's
+    // contents into it now.
+    dsLoadProject(trimmed);
   } catch (e) {
     console.error('Failed to initialize new project storage', e);
     await showAlertModal('Project Error', 'Failed to create new project storage. Please try again or reload the page.');
