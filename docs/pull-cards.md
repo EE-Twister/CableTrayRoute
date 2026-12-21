@@ -55,8 +55,11 @@ statuses, jam result, and input warnings.
 When Optimal Route has calculated Pull Constructability Assurance, Pull Cards also show a read-only table of each cable's reel, intermediate, and receiving access records. Status, station, coordinates, evidence source, access note, and constructability signature are retained. Blocked or incomplete constructability evidence is included in the input warnings. Edit these records in Optimal Route; Pull Cards deliberately does not create or approve field evidence.
 
 Jam-ratio screening is intentionally limited to three physical cables whose
-outside diameters are within 10% of one another. Ratios from 2.8 through 3.2 are
-flagged for detailed engineering review. Other bundle configurations are marked
+outside diameters are within 10% of one another. The jam ratio is 1.05·D/d
+(conduit inside diameter over the average cable diameter), where the 1.05 factor
+allows for the oval cross-section of conduit bends. Ratios from 2.8 through 3.2
+are flagged for detailed engineering review. The Conduit Fill page applies the
+same 1.05·D/d ratio to its three-conductor jam warning. Other bundle configurations are marked
 not applicable rather than given a misleading result.
 
 ## Saved Pull-Plan Artifact

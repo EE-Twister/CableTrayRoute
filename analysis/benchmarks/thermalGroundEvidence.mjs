@@ -124,7 +124,7 @@ export const THERMAL_GROUND_BENCHMARKS = [
     ],
     independentDerivation: 'Prysmian’s row 1×95 mm² lists Rdc = 0.193 Ω/km at +20 °C and 0.242 Ω/km at +85 °C. Convert by dividing by 1000: 0.000193 Ω/m and 0.000242 Ω/m. The production temperature model gives 0.000193·[1+0.00393·(85−20)] = 0.00024230185 Ω/m, within 5e-7 Ω/m of the published rounded value. This case does not validate the catalogue’s cable construction beyond the resistance row.',
     limitations: [
-      'The production proximity factor is a bounded three-core touching-trefoil approximation; this case does not validate arbitrary cable construction or sheath bonding.',
+      'The production proximity factor uses the IEC 60287-1-1 §2.1.4 expression with touching cores by default; this case does not validate arbitrary cable construction or sheath bonding.',
     ],
     run() {
       const result = conductorAcResistance(this.inputs);
@@ -180,7 +180,7 @@ export const THERMAL_GROUND_BENCHMARKS = [
       'XLPE insulation resistivity is 3.5 K·m/W; filler/bedding T2 = 0.02 K·m/W; jacket resistivity is 6 K·m/W; three-core cable diameter factor is 2.16.',
       'The direct-burial external resistance uses 0.8 m centreline depth and soil resistivity 1.0 K·m/W; no soil dry-out or cyclic load is included.',
     ],
-    independentDerivation: 'With dc=2√(95/π) mm, T1=(3.5/2π)ln(1+2·1.6/dc), Dgroup=dc+3.2 mm, Dcable=2.16Dgroup, T3=(6/2π)ln(1+6/Dcable), De_mm=Dcable+6 mm, and De_m=De_mm/1000 before using T4=(1/2π)ln(2·0.8/De_m+√[(2·0.8/De_m)²−1]), the unrounded Rtotal is 2.8478873027 K·m/W. With Rac=0.00024654997977 Ω/m, I=√[70/(Rac·Rtotal)] = 315.7440 A. The production path rounds T1–T4 to four decimals before solving and returns 315.8 A; the declared 0.1 A tolerance covers this disclosed intermediate-rounding difference. The independent arithmetic is reproduced in tests/thermalGroundEvidence.test.mjs.',
+    independentDerivation: 'With dc=2√(95/π) mm, T1=(3.5/2π)ln(1+2·1.6/dc), Dgroup=dc+3.2 mm, Dcable=2.16Dgroup, T3=(6/2π)ln(1+6/Dcable), De_mm=Dcable+6 mm, and De_m=De_mm/1000 before using T4=(1/2π)ln(2·0.8/De_m+√[(2·0.8/De_m)²−1]), the unrounded Rtotal is 2.8478873027 K·m/W. Rac uses IEC 60287-1-1 ys and yp with kp = 1 (Cu, extruded insulation) and yp = F(xp)·(dc/s)²·[0.312(dc/s)² + 1.18/(F(xp)+0.27)], s = dc + 3.2 mm, giving Rac=0.00024733673390 Ω/m and I=√[70/(Rac·Rtotal)] = 315.2414 A. The production path rounds T1–T4 to four decimals before solving and returns 315.3 A; the declared 0.1 A tolerance covers this disclosed intermediate-rounding difference. The independent arithmetic is reproduced in tests/thermalGroundEvidence.test.mjs.',
     limitations: [
       'Soil is uniform and no soil drying-out, cyclic loading, crossing cables, or measured cable construction is represented.',
       'The expected value is an independent heat-balance derivation using the fixture geometry and stated model assumptions, not a published worked-example value.',
@@ -198,10 +198,10 @@ export const THERMAL_GROUND_BENCHMARKS = [
       {
         key: 'ampacityA',
         description: 'Continuous current rating',
-        expectedVal: 315.8,
+        expectedVal: 315.3,
         tolerance: 0.1,
         unit: 'A RMS',
-        toleranceBasis: 'Absolute 0.1 A matches the production result display resolution; the independent heat-balance value is 315.8 A after one-decimal rounding.',
+        toleranceBasis: 'Absolute 0.1 A matches the production result display resolution; the independent heat-balance value is 315.2 A after one-decimal rounding, and production returns 315.3 A after four-decimal intermediate rounding.',
       },
       {
         key: 'conductorTemperatureC',
@@ -246,7 +246,7 @@ export const THERMAL_GROUND_BENCHMARKS = [
       'Both variants use outerSheathMm = 3 mm, armoured = false, U0_kV = 0, nCables = 1, and groupArrangement = flat defaults.',
       'Direct burial uses 0.8 m depth and 1.0 K·m/W soil; tray uses the implemented single-layer h = 8 W/(m²·K) free-air screen.',
     ],
-    independentDerivation: 'The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.7440 A unrounded; tray gives 247.5618 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.8 A and 247.6 A; 0.1 A tolerances cover that documented rounding.',
+    independentDerivation: 'The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.2414 A unrounded; tray gives 247.2087 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.3 A and 247.2 A; 0.1 A tolerances cover that documented rounding.',
     limitations: [
       'The tray branch is a single-layer free-air screen with a fixed convection coefficient; tray geometry, wind, spacing, and mutual heating require project-specific review.',
       'The direct-burial branch assumes homogeneous soil and does not validate manufacturer ampacity tables.',
@@ -261,7 +261,7 @@ export const THERMAL_GROUND_BENCHMARKS = [
       {
         key: 'directBurialAmpacityA',
         description: 'Direct-burial rating',
-        expectedVal: 315.8,
+        expectedVal: 315.3,
         tolerance: 0.1,
         unit: 'A RMS',
         toleranceBasis: 'Absolute 0.1 A matches one-decimal production display and detects direct-burial T4/soil-unit drift.',
@@ -269,7 +269,7 @@ export const THERMAL_GROUND_BENCHMARKS = [
       {
         key: 'trayAmpacityA',
         description: 'Tray rating',
-        expectedVal: 247.6,
+        expectedVal: 247.2,
         tolerance: 0.1,
         unit: 'A RMS',
         toleranceBasis: 'Absolute 0.1 A matches one-decimal production display and detects tray convection/ambient-branch drift.',

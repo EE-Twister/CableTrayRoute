@@ -1085,21 +1085,29 @@ const MAX_REVISION_COUNT = 6;
 // diagram's history would crowd out the project itself. Past this size no revisions are kept.
 const MAX_REVISION_BYTES = 256 * 1024;
 
-function pruneRevisions(revisions) {
+const revisionSize = revision => (JSON.stringify(revision) ?? 'null').length;
+// Length of JSON.stringify({ time, sheets }) when `sheets` is already serialized.
+const revisionSizeFrom = (time, serializedSheets) => '{"time":,"sheets":}'.length + JSON.stringify(time).length + serializedSheets.length;
+const isPlainRevision = revision => revision && Number.isFinite(revision.time)
+  && Object.keys(revision).join() === 'time,sheets';
+
+// `sizes` holds each entry's serialized length, so the list's own length is
+// "[" + the entries joined by "," + "]" and no entry is serialized twice.
+function pruneRevisions(revisions, sizes = Array.isArray(revisions) ? revisions.map(revisionSize) : []) {
   if (!Array.isArray(revisions)) return [];
   if (revisions.length > MAX_REVISION_COUNT) {
-    revisions.splice(0, revisions.length - MAX_REVISION_COUNT);
+    const excess = revisions.length - MAX_REVISION_COUNT;
+    revisions.splice(0, excess);
+    sizes.splice(0, excess);
   }
   if (MAX_REVISION_BYTES > 0) {
-    let serialized = JSON.stringify(revisions);
-    if (serialized.length > MAX_REVISION_BYTES) {
-      while (revisions.length > 1 && serialized.length > MAX_REVISION_BYTES) {
-        revisions.shift();
-        serialized = JSON.stringify(revisions);
-      }
-      if (serialized.length > MAX_REVISION_BYTES) {
-        revisions.length = 0;
-      }
+    let total = 2 + sizes.reduce((sum, size) => sum + size, 0) + Math.max(0, sizes.length - 1);
+    while (revisions.length > 1 && total > MAX_REVISION_BYTES) {
+      revisions.shift();
+      total -= sizes.shift() + 1;
+    }
+    if (total > MAX_REVISION_BYTES) {
+      revisions.length = 0;
     }
   }
   return revisions;
@@ -1109,8 +1117,23 @@ export const getRevisions = (scenario = getCurrentScenarioNameState()) => read(R
 
 function addRevision(sheets, scenario = getCurrentScenarioNameState()) {
   const revs = getRevisions(scenario);
-  revs.push({ time: Date.now(), sheets: JSON.parse(JSON.stringify(sheets)) });
-  pruneRevisions(revs);
+  const serialized = JSON.stringify(sheets);
+  // A save that changed nothing since the newest revision (a repeated save of the same diagram) adds none.
+  const newest = revs[revs.length - 1];
+  const newestSheets = newest ? JSON.stringify(newest.sheets) : null;
+  if (newestSheets === serialized) return;
+  const time = Date.now();
+  const newSize = revisionSizeFrom(time, serialized);
+  if (MAX_REVISION_BYTES > 0 && newSize + 2 > MAX_REVISION_BYTES) {
+    // Too large to keep even alone: skip copying it, and keep no revisions, as pruning would.
+    write(REVISION_KEY, [], scenario);
+    return;
+  }
+  const sizes = revs.map(revision => (revision === newest && isPlainRevision(revision)
+    ? revisionSizeFrom(revision.time, newestSheets)
+    : revisionSize(revision)));
+  revs.push({ time, sheets: JSON.parse(serialized) });
+  pruneRevisions(revs, [...sizes, newSize]);
   write(REVISION_KEY, revs, scenario);
 }
 

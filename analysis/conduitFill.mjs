@@ -7,6 +7,14 @@
  * conductor/cable construction, nipples, and AHJ basis.
  */
 
+/**
+ * Conduit bends are slightly oval, which reduces the effective inside
+ * diameter; jam-ratio screening scales D/d by 1.05 to account for it
+ * (jam ratio = 1.05·D/d, per Polywater's jamming study and manufacturer
+ * pulling guides).
+ */
+export const JAM_RATIO_OVALITY_FACTOR = 1.05;
+
 export const CONDUIT_INTERNAL_AREA_IN2 = Object.freeze({
   EMT: { '1/2': 0.304, '3/4': 0.533, '1': 0.864, '1-1/4': 1.496, '1-1/2': 2.036, '2': 3.356, '2-1/2': 5.858, '3': 8.846, '3-1/2': 11.545, '4': 14.753 },
   ENT: { '1/2': 0.285, '3/4': 0.508, '1': 0.832, '1-1/4': 1.453, '1-1/2': 1.986, '2': 3.291 },

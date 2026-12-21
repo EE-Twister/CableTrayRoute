@@ -1,7 +1,7 @@
 import ampacity from '../../ampacity.mjs';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
-import { normalizeCablePhases } from '../../utils/cablePhases.js';
+import { phaseConductorLabels } from '../../utils/cablePhases.js';
 
 const { sizeToArea } = ampacity;
 
@@ -35,7 +35,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       || (rowIndex >= 0 ? tableData?.[rowIndex] : null)
       || {};
     const row = { ...storedRow, ...renderedRow };
-    const phaseLabels = normalizeCablePhases(row);
+    const phaseLabels = phaseConductorLabels(row);
     const phaseCount = phaseLabels.length || 3;
     const impedanceOverride = row.impedance_per_1000ft ?? row.impedance;
     const conduitMaterial = row.conduit_material || row.raceway_material || row.conduit_type;

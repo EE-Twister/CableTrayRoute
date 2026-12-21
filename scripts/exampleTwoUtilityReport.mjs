@@ -357,7 +357,7 @@ export function buildReportHtml({ example, project, shortCircuit, arcFlash, imag
     <p>Method: ANSI/IEEE symmetrical components on the generated one-line, with each service modelled as a Thevenin source derived from its supplied available fault current (${proposals.map(({ area: a }) => `${a.supplyTag} ${a.availableFaultCurrentKA} kA`).join(', ')}), X/R = ${sourceDescriptions.xr}. Feeder impedances come from the cable schedule. Tie open.</p>
     ${table([
       { label: 'Bus', value: 'tag' }, { label: 'Area', value: 'area' }, { label: 'Voltage (kV)', value: row => num(row.kv, 2), align: 'num' },
-      { label: '3-phase (kA)', value: row => num(row.three, 2), align: 'num' }, { label: 'Asymmetrical (kA)', value: row => num(row.asym, 2), align: 'num' },
+      { label: '3-phase (kA)', value: row => num(row.three, 2), align: 'num' }, { label: 'Peak asym. (kA, crest)', value: row => num(row.asym, 2), align: 'num' },
       { label: 'Line-ground (kA)', value: row => num(row.lg, 2), align: 'num' }, { label: 'Line-line (kA)', value: row => num(row.ll, 2), align: 'num' },
       { label: 'Status', value: 'status' }
     ], scRows)}

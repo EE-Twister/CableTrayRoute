@@ -16,6 +16,10 @@ import {
 } from '../src/one-line/attributeCatalogModel.mjs';
 
 describe('attribute labels and units', () => {
+  it('labels the stored asymKA field as the peak (crest) current', () => {
+    assert.deepEqual(ATTRIBUTE_DISPLAY_OVERRIDES['shortCircuit.asymKA'], { label: 'Peak Asymmetrical Fault (crest)', unit: 'kA' });
+  });
+
   it('formats keys into labels', () => {
     assert.equal(formatAttributeLabel(''), '');
     assert.equal(formatAttributeLabel('rating_a'), 'Rating A');

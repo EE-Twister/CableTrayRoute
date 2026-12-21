@@ -40,6 +40,18 @@ resistance override with reactance assumed zero. An override therefore remains
 the governing value when the selected conductor size changes; clear it before
 expecting a conductor change to alter the drop.
 
+Table 9 resistance is taken from the column for the raceway material: PVC
+(and unrecognised or missing materials), aluminum conduit, or steel conduit
+(steel, iron, rigid, RMC, IMC, EMT, GRC). Reactance uses the shared PVC/aluminum
+column or the steel column. For example, 500 kcmil copper is 0.027 Ω/1000 ft in
+PVC, 0.032 in aluminum conduit and 0.029 in steel conduit. Sizes 700, 800, 900
+and 1250–2000 kcmil are not in NEC Table 9; their values are extrapolated and
+use the PVC resistance in aluminum conduit.
+
+Phase labels such as `A,B,C,N` count only the phase conductors: neutral and
+ground labels (`N`, `G`, `GND`, `PE`, `PEN`, `EGC`, `NEUTRAL`, `GROUND`) are
+ignored when the number of phases is determined.
+
 The 3% branch/feeder and 5% combined values are design recommendations used for screening; they are not presented as mandatory NEC pass/fail limits.
 
 ## Controlled writeback

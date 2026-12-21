@@ -89,3 +89,9 @@ test('summarizeCable passes the Cable Schedule terminal temperature through', ()
   const r = summarizeCable({ tag: 'C-1', est_load: 100, operating_voltage: 480, phases: 3, conductor_size: '#2 AWG', terminal_temp_rating: 90 });
   assert.equal(r.requiredSize, '#2 AWG');
 });
+
+test('summarizeCable ignores a neutral label when counting phases', () => {
+  const r = summarizeCable({ tag: 'C-N', est_load: 40, operating_voltage: 480, phases: 'A,B,C,N', conductor_size: '#8 AWG', length: 100 });
+  assert.notEqual(r.selectedVoltageDrop, null);
+  assert.equal(r.violation, null);
+});

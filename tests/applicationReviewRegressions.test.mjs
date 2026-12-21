@@ -61,7 +61,11 @@ assert.ok(Math.abs(twoRuns - oneRun / 2) < 1e-12);
 const pvc = table9Impedance('500 kcmil', 'CU', 'PVC');
 const nonmagnetic = table9Impedance('500 kcmil', 'CU', 'nonmagnetic');
 assert.deepEqual(nonmagnetic, pvc);
-assert.deepEqual(table9Impedance('500 kcmil', 'CU', 'rigid aluminum'), pvc);
+// Rigid aluminum conduit is nonmagnetic (PVC/aluminum reactance) but has its own
+// NEC Table 9 resistance column: 0.032 Ω/1000 ft for 500 kcmil copper.
+const rigidAluminum = table9Impedance('500 kcmil', 'CU', 'rigid aluminum');
+assert.equal(rigidAluminum.X, pvc.X);
+assert.ok(Math.abs(rigidAluminum.R * 304.8 - 0.032) < 1e-12);
 
 const singlePhaseCable = { ...cable, conductor_size: '10 AWG', est_load: 20, operating_voltage: 120, phases: ['A'], power_factor: 1, length: 100 };
 assert.equal(evaluateCable(singlePhaseCable).dropPct, 4);
