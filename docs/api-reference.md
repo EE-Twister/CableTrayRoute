@@ -27,6 +27,8 @@ Tokens expire after the configured TTL (default: 1 hour). Refresh via `POST /ses
 
 All authenticated `/api/v1` routes use the API rate limiter. Authenticated `/api/v1/library` routes also use the project limiter. The public shared-library route uses the project limiter before the authentication middleware. Each limiter defaults to **100 requests per 15 minutes per IP**, configured through `PROJECT_RATE_LIMIT_MAX` and `PROJECT_RATE_LIMIT_WINDOW_MS`.
 
+The client IP is taken from Express's `trust proxy` setting (`TRUST_PROXY`), which defaults to one trusted proxy hop when HTTPS is enforced and to none otherwise, so a client cannot change its rate-limit key by sending its own `X-Forwarded-For` header. `/login` additionally returns `429` after `LOGIN_FAILURE_MAX` (default 10) failed attempts for one username within `LOGIN_FAILURE_WINDOW_MS` (default 15 minutes), whatever address they come from.
+
 ---
 
 ## Endpoints

@@ -99,7 +99,7 @@
             <li>A_tray – usable inside area of the tray</li>
           </ul>
           <p>Citations: <a href="docs/standards.html">NEC 392</a></p>
-          <p>Applicability: the selected-rule evaluator covers NEC 2023 392.22(A)(1)–(4) multiconductor arrangements at 2000 V or less. It withholds a pass for incomplete or out-of-scope arrangements; qualified review remains required.</p>
+          <p>Applicability: the selected-rule evaluator covers NEC 2023 392.22(A)(1)–(4) multiconductor arrangements at 2000 V or less, ventilated and solid channel trays under 392.22(A)(5)–(6) (one cable or more than one), and cables rated over 2000 V under 392.22(C) (sum of diameters within the tray width, single layer) in ladder and solid-bottom trays. It withholds a pass for incomplete or out-of-scope arrangements; qualified review remains required.</p>
           <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
         </details>
 
@@ -136,6 +136,8 @@
         <select id="trayType">
           <option value="ladder">Ladder / Ventilated / Wire Mesh</option>
           <option value="solid">Solid Bottom</option>
+          <option value="ventilated-channel">Ventilated Channel</option>
+          <option value="solid-channel">Solid Channel</option>
         </select>
       </div>
       <div class="tray-param">
