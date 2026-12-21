@@ -734,7 +734,12 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
   }
   const unsynced = describeUnsyncedLocalCopy(name, cloudUpdatedAt);
   if (unsynced) {
-    const useCloud = await confirmReplaceLocal({ name, source, cloudUpdatedAt, ...unsynced });
+    // When the cloud copy is still the version this device last synced, the
+    // local copy is that version plus this device's changes: keeping it loses
+    // nothing on either side, so there is nothing to ask.
+    const base = readServerRevision(name, auth);
+    const cloudUnchanged = Boolean(base && version && base === version);
+    const useCloud = cloudUnchanged ? false : await confirmReplaceLocal({ name, source, cloudUpdatedAt, ...unsynced });
     if (!useCloud) {
       // Keep this device's copy. Its base becomes the cloud version the user
       // was shown, so the next Save replaces exactly that version and still

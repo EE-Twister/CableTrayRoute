@@ -203,11 +203,31 @@ describe('opening a cloud project', () => {
     const loaded = await serverLoadProject('Annex', { confirmReplaceLocal: async () => { asked += 1; return false; } });
     assert.equal(loaded, true);
     assert.equal(asked, 0);
-    // A real local edit after the sync still asks.
+    // A real local edit after the sync still asks once the cloud copy changed too.
+    rows.get('user-1:Annex').data = exportedProjectWithCable('OTHER-DEVICE');
+    rows.get('user-1:Annex').updated_at = nextTimestamp();
     dataStore.setCables([cable('EDITED')]);
     assert.equal(dataStore.saveProject('Annex'), true);
     projectStorage.writeProjectSaveStatus('Annex', { localSavedAt: new Date(Date.now() + 120_000).toISOString() });
     await serverLoadProject('Annex', { confirmReplaceLocal: async () => { asked += 1; return false; } });
+    assert.equal(asked, 1);
+  });
+
+  it('keeps this device\'s changes without asking while the cloud copy is the one it last synced', async () => {
+    putCloudRow('Shop', exportedProjectWithCable('SYNCED'));
+    assert.equal(await serverLoadProject('Shop'), true);
+    dataStore.setCables([cable('LOCAL-EDIT')]);
+    assert.equal(dataStore.saveProject('Shop'), true);
+    projectStorage.writeProjectSaveStatus('Shop', { localSavedAt: new Date(Date.now() + 60_000).toISOString() });
+    let asked = 0;
+    const loaded = await serverLoadProject('Shop', { confirmReplaceLocal: async () => { asked += 1; return true; } });
+    assert.equal(loaded, true);
+    assert.equal(asked, 0);
+    assert.deepEqual(cableTags(), ['LOCAL-EDIT']);
+    // Once another device changes the cloud copy, both sides have changes: ask.
+    rows.get('user-1:Shop').data = exportedProjectWithCable('OTHER-DEVICE');
+    rows.get('user-1:Shop').updated_at = nextTimestamp();
+    await serverLoadProject('Shop', { confirmReplaceLocal: async () => { asked += 1; return false; } });
     assert.equal(asked, 1);
   });
 
