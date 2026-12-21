@@ -19,6 +19,8 @@
  *   NEC 450.3   — Transformer overcurrent protection
  */
 
+import { currentPhaseBasis } from '../utils/cablePhases.js';
+
 // ---------------------------------------------------------------------------
 // Standard breaker/fuse ratings — NEC 240.6(A)
 // ---------------------------------------------------------------------------
@@ -879,7 +881,7 @@ export function sizeMotorBranch(params) {
  * @param {number} params.loadKva         Required transformer load (kVA)
  * @param {number} params.primaryVoltage  Primary voltage (V)
  * @param {number} params.secondaryVoltage Secondary voltage (V)
- * @param {'3ph'|'1ph'} [params.phase]   Default '3ph'
+ * @param {'3ph'|'1ph'|number|string} [params.phase]   Default '3ph'; 1 or 2 phases size as '1ph'
  * @param {number|string|null} [params.secondaryTerminalTempRating]  Secondary equipment termination rating; blank means not stated
  * @param {number|null} [params.secondaryEquipmentRatedAmps]   Secondary equipment rating
  * @returns {object} Transformer sizing results
@@ -889,7 +891,7 @@ export function sizeTransformer(params) {
     loadKva,
     primaryVoltage,
     secondaryVoltage,
-    phase = '3ph',
+    phase: phaseInput = '3ph',
     secondaryTerminalTempRating = null,
     secondaryEquipmentRatedAmps = null,
   } = params;
@@ -897,6 +899,7 @@ export function sizeTransformer(params) {
   requirePositive(loadKva, 'Load kVA');
   requirePositive(primaryVoltage, 'Primary voltage');
   requirePositive(secondaryVoltage, 'Secondary voltage');
+  const phase = currentPhaseBasis(phaseInput);
 
   const xfmrKva = nextStandardXfmrKva(loadKva, phase);
   if (xfmrKva === null) {
@@ -963,7 +966,7 @@ export function sizeTransformer(params) {
  * @param {number} params.kw              Real power (kW)
  * @param {number} [params.pf]            Power factor (0–1). Default 0.85
  * @param {number} params.voltage         Line-to-line voltage (V)
- * @param {'3ph'|'1ph'} [params.phase]   Default '3ph'
+ * @param {'3ph'|'1ph'|number|string} [params.phase]   Default '3ph'; 1 or 2 phases (line to line) size as '1ph'
  * @param {boolean} [params.continuous]   Default: true
  * @param {'copper'|'aluminum'} [params.material]
  * @param {60|75|90} [params.tempRating]
@@ -974,9 +977,11 @@ export function sizeFeederFromKw(params) {
     kw,
     pf = 0.85,
     voltage,
-    phase = '3ph',
+    phase: phaseInput = '3ph',
     ...rest
   } = params;
+  // A two-phase (line-to-line) load is single phase: I = P / (V · pf).
+  const phase = currentPhaseBasis(phaseInput);
 
   requirePositive(kw, 'Load kW');
   if (!Number.isFinite(pf) || pf <= 0 || pf > 1) throw new Error('Power factor must be a number between 0 and 1');
