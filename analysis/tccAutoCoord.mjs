@@ -26,14 +26,16 @@ const DEFAULT_MARGIN = 0.3;
 /**
  * Return the override key used to vary the time dial for a device.
  * IEC 60255-151 formula-based relays use 'tms'.
+ * IEEE C37.112-form relays (IEEE MI/VI/EI, SEL U1–U5) use 'td'.
  * Long-time electronic trip models use 'longTimeDelay'.
  * Other devices use the legacy 'time' alias.
  *
  * @param {object} device - Raw device object from protectiveDevices.json
- * @returns {string} 'tms' | 'longTimeDelay' | 'time'
+ * @returns {string} 'tms' | 'td' | 'longTimeDelay' | 'time'
  */
-function dialOverrideKey(device) {
+export function dialOverrideKey(device) {
   if (device?.iec60255 === true) return 'tms';
+  if (device?.ieeeC37112 === true) return 'td';
   const base = device?.settings ?? {};
   if (base.longTimePickup !== undefined || base.longTimeDelay !== undefined) return 'longTimeDelay';
   return 'time';
@@ -335,7 +337,7 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
   if (deviceEntries.length === 1) {
     const e = deviceEntries[0];
     const scaled = scaleCurve(e.device, e.overrides ?? {});
-    const timeDial = scaled.settings?.tms ?? scaled.settings?.time ?? scaled.settings?.longTimeDelay ?? 1;
+    const timeDial = scaled.settings?.tms ?? scaled.settings?.td ?? scaled.settings?.time ?? scaled.settings?.longTimeDelay ?? 1;
     return {
       results: [{ id: e.id, found: true, timeDial, scaledResult: scaled, violations: [] }],
       allCoordinated: true
@@ -348,7 +350,7 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
   // Scale the downstream reference device
   const entry0 = deviceEntries[0];
   const scaled0 = scaleCurve(entry0.device, entry0.overrides ?? {});
-  const timeDial0 = scaled0.settings?.tms ?? scaled0.settings?.time ?? scaled0.settings?.longTimeDelay ?? 1;
+  const timeDial0 = scaled0.settings?.tms ?? scaled0.settings?.td ?? scaled0.settings?.time ?? scaled0.settings?.longTimeDelay ?? 1;
   const minTestCurrent = scaled0.curve?.[0]?.current ?? 1;
   const maxTestCurrent = Math.max(faultCurrentA, minTestCurrent * 10);
   const testCurrents = generateFaultCurrents(minTestCurrent, maxTestCurrent, sampleCount);
