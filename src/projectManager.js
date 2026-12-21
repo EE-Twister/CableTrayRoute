@@ -18,6 +18,7 @@ import {
   readAppSetting,
   writeAppSetting,
   readProjectSaveStatus,
+  parseAppSettingObject,
   writeProjectSaveStatus,
   getProjectSaveStatusPresentation
 } from '../projectStorage.js';
@@ -70,7 +71,7 @@ function readServerRevision(name, auth) {
   // revision this device last synced, so a save after a restart is still
   // conditional instead of being refused as an unknown base.
   let stored = null;
-  try { stored = readAppSetting(serverRevisionDeviceKey(name, auth)); } catch { stored = null; }
+  try { stored = parseAppSettingObject(readAppSetting(serverRevisionDeviceKey(name, auth))); } catch { stored = null; }
   return matches(stored) ? stored.version : '';
 }
 
@@ -86,7 +87,7 @@ function persistServerRevision(name, auth, version) {
   }
   const sync = { account, project: name, version };
   writeProjectSessionValue(key, sync);
-  try { writeAppSetting(serverRevisionDeviceKey(name, auth), sync); } catch (e) { console.warn('Server revision save failed', e); }
+  try { writeAppSetting(serverRevisionDeviceKey(name, auth), JSON.stringify(sync)); } catch (e) { console.warn('Server revision save failed', e); }
   const record = readSavedProject(name);
   if (!record) return;
   writeSavedProject(name, {

@@ -231,6 +231,22 @@ describe('opening a cloud project', () => {
     assert.equal(asked, 1);
   });
 
+  it('keeps the sync record readable by the next page and by other tabs', async () => {
+    // localStorage holds strings only. The save status and the device's copy of
+    // the cloud revision are read back by a later page or another tab, so they
+    // must be stored as JSON rather than as an object ("[object Object]").
+    putCloudRow('Depot', exportedProjectWithCable('SYNCED'));
+    assert.equal(await serverLoadProject('Depot'), true);
+    const status = JSON.parse(store['ctrProjectSaveStatus:Depot']);
+    assert.ok(status.cloudFingerprint);
+    assert.ok(status.cloudSavedAt);
+    const deviceKey = Object.keys(store).find(key => key.startsWith('ctrServerRevisionDevice:') && key.endsWith(':Depot'));
+    assert.ok(deviceKey);
+    assert.equal(JSON.parse(store[deviceKey]).version, rows.get('user-1:Depot').updated_at);
+    assert.deepEqual(projectStorage.parseAppSettingObject(store['ctrProjectSaveStatus:Depot']), status);
+    assert.equal(projectStorage.parseAppSettingObject('[object Object]'), null);
+  });
+
   it('a save after another device saved reports a conflict instead of overwriting', async () => {
     putCloudRow('Yard', exportedProjectWithCable('V1'));
     assert.equal(await serverLoadProject('Yard'), true);
