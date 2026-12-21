@@ -1,4 +1,4 @@
-import { saveProject as dsSaveProject, loadProject as dsLoadProject, exportProject, importProject } from '../dataStore.mjs';
+import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, exportProject, importProject } from '../dataStore.mjs';
 import { PROJECT_TEMPLATES } from './projectTemplates.js';
 import {
   getProjectState,
@@ -216,18 +216,6 @@ function applyProjectStateName(name) {
     console.warn('Project state update failed', e);
   }
   return trimmed;
-}
-
-function createEmptyProjectSections() {
-  return {
-    equipment: [],
-    panels: [],
-    loads: [],
-    cables: [],
-    mccLineups: [],
-    raceways: { trays: [], conduits: [], ductbanks: [] },
-    oneLine: { activeSheet: 0, sheets: [] }
-  };
 }
 
 function clearAuthContext() {
@@ -474,22 +462,20 @@ async function newProject() {
 
   const template = await selectProjectTemplate();
 
-  setProjectHash(trimmed);
-  applyProjectStateName(trimmed);
-  try {
-    const sections = createEmptyProjectSections();
-    if (template?.sections) {
-      sections.cables = Array.isArray(template.sections.cables) ? [...template.sections.cables] : [];
-      sections.raceways.trays = Array.isArray(template.sections.raceways?.trays) ? [...template.sections.raceways.trays] : [];
-      sections.raceways.conduits = Array.isArray(template.sections.raceways?.conduits) ? [...template.sections.raceways.conduits] : [];
-      sections.raceways.ductbanks = Array.isArray(template.sections.raceways?.ductbanks) ? [...template.sections.raceways.ductbanks] : [];
-    }
-    writeSavedProject(trimmed, sections);
-  } catch (e) {
-    console.error('Failed to initialize new project storage', e);
+  // Start from an empty project, not the open one renamed: the new project
+  // must not inherit the open project's studies, settings or scenarios.
+  const starter = template?.sections || {};
+  const created = dsCreateNewProject(trimmed, {
+    cables: starter.cables,
+    trays: starter.raceways?.trays,
+    conduits: starter.raceways?.conduits,
+    ductbanks: starter.raceways?.ductbanks
+  });
+  if (!created) {
     await showAlertModal('Project Error', 'Failed to create new project storage. Please try again or reload the page.');
     return false;
   }
+  setProjectHash(trimmed);
   location.reload();
   return true;
 }

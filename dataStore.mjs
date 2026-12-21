@@ -1809,6 +1809,74 @@ export function saveProject(projectId, scenario = getCurrentScenarioNameState())
   }
 }
 
+// Remove every stored value of a scenario that the open project no longer
+// lists. Keys that refuse removal (damaged device evidence) are left in place.
+function clearUnlistedScenarioStorage(scenario) {
+  if (!isValidScenarioName(scenario) || listScenarios().includes(scenario)) return;
+  for (const key of keys(scenario)) {
+    try {
+      removeScenarioValue(key, scenario);
+    } catch (e) {
+      console.warn('Failed to remove stale scenario value', scenario, key, e);
+    }
+  }
+  oneLineProjectViewCache.delete(scenario);
+}
+
+/**
+ * Replace the working copy with a new, empty project named `projectId` and
+ * store that as the project's saved version. The empty project is written as
+ * a versioned snapshot, so opening it goes through importProject, which
+ * replaces every collection, study result and setting; the storage of the
+ * previous project's other scenarios is removed. A new project used to keep
+ * the previous project's client and job number, study results, DRC findings,
+ * tool settings and other scenarios, and saved them as its own.
+ * @param {string} projectId
+ * @param {{cables?: object[], trays?: object[], conduits?: object[], ductbanks?: object[]}} [starter]
+ *   Template rows to start from.
+ * @returns {boolean} Whether the new project was created; nothing changes when it was not.
+ */
+export function createNewProject(projectId, starter = {}) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName) return false;
+  const rows = list => (Array.isArray(list) ? list.map(row => ({ ...row })) : []);
+  const snapshot = {
+    schemaVersion: PROJECT_SCHEMA_VERSION,
+    meta: { version: 1, scenario: 'base', scenarios: ['base'] },
+    ductbanks: rows(starter?.ductbanks),
+    conduits: rows(starter?.conduits),
+    trays: rows(starter?.trays),
+    cables: rows(starter?.cables),
+    cableTypicals: [],
+    panels: [],
+    equipment: [],
+    loads: [],
+    oneLine: { activeSheet: 0, sheets: [] },
+    mccLineups: [],
+    settings: {}
+  };
+  const previousScenarios = listScenarios();
+  const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
+  const transaction = captureProjectTransactionSnapshot();
+  try {
+    // importProject keeps the active scenario listed, so leave another
+    // scenario of the previous project before importing.
+    switchScenario('base');
+    const state = getProjectState();
+    if (state?.name !== projectName) setProjectState({ ...state, name: projectName });
+    if (typeof window !== 'undefined') window.currentProjectId = projectName;
+    writeSavedProject(projectName, snapshot, { replace: true });
+    if (!loadProject(projectName)) throw new Error(getLastProjectImportError() || 'The new project could not be opened.');
+    previousScenarios.forEach(clearUnlistedScenarioStorage);
+    return true;
+  } catch (e) {
+    console.error('Failed to create project', e);
+    restoreProjectTransactionSnapshot(transaction);
+    if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
+    return false;
+  }
+}
+
 export function loadProject(projectId, scenario = getCurrentScenarioNameState()) {
   if (!projectId) return false;
   try {
@@ -2386,6 +2454,7 @@ if (typeof window !== 'undefined') {
     importProject,
     getLastProjectImportError,
     saveProject,
+    createNewProject,
     loadProject,
     applyRemoteSnapshot,
     importFromCad,
