@@ -2,6 +2,8 @@ import {
   assessProtectiveDeviceLibraryEntry,
   PROTECTIVE_DEVICE_LIBRARY_STATUS
 } from './protectiveDeviceLibrary.mjs';
+import { IEC_CURVE_FAMILIES } from './iecRelayCurves.mjs';
+import { IEEE_CURVE_FAMILIES } from './ieeeRelayCurves.mjs';
 
 export const PROTECTIVE_DEVICE_TYPES = Object.freeze([
   'breaker',
@@ -170,7 +172,48 @@ function hasDifferentialCharacteristic(record) {
 }
 
 function hasFormula(record) {
-  return record?.iec60255 === true || (record?.formula && typeof record.formula === 'object');
+  return record?.iec60255 === true
+    || record?.ieeeC37112 === true
+    || (record?.formula && typeof record.formula === 'object');
+}
+
+function optionValue(option) {
+  return option && typeof option === 'object' && !Array.isArray(option) ? option.value : option;
+}
+
+/**
+ * Formula relays compute their curve from curveFamily alone, so a family key
+ * the engine does not know (or one from the other standard) plots nothing.
+ * IEEE C37.112 records are new and must name a known family; legacy IEC
+ * records may carry a descriptive top-level curveFamily (for example a relay
+ * family summary), so only their selectable settings are checked.
+ */
+function validateFormulaRelayFamily(record, errors) {
+  const isIec = record.iec60255 === true;
+  const isIeee = record.ieeeC37112 === true;
+  if (!isIec && !isIeee) return;
+  if (isIec && isIeee) {
+    issue(errors, '/ieeeC37112', 'A relay cannot use both the IEC 60255-151 and IEEE C37.112 curve forms; set only one of iec60255 or ieeeC37112.');
+    return;
+  }
+  const families = isIeee ? IEEE_CURVE_FAMILIES : IEC_CURVE_FAMILIES;
+  const standard = isIeee ? 'IEEE C37.112' : 'IEC 60255-151';
+  const known = Object.keys(families).join(', ');
+  const check = (path, value) => {
+    if (value === undefined || value === null) return;
+    if (!Object.prototype.hasOwnProperty.call(families, value)) {
+      issue(errors, path, `Unknown ${standard} curve family "${value}"; use one of: ${known}.`);
+    }
+  };
+  if (isIeee) {
+    if (!text(record.curveFamily)) issue(errors, '/curveFamily', `IEEE C37.112 relays must name a curve family: ${known}.`);
+    else check('/curveFamily', record.curveFamily);
+  }
+  check('/settings/curveFamily', record?.settings?.curveFamily);
+  const options = record?.settingOptions?.curveFamily;
+  if (Array.isArray(options)) {
+    options.forEach((option, index) => check(`/settingOptions/curveFamily/${index}`, optionValue(option)));
+  }
 }
 
 function validSourceDocument(source) {
@@ -326,6 +369,7 @@ export function validateProtectiveDeviceRecord(record, { mode = 'library' } = {}
   if (NON_INTERRUPTING_TYPES.has(effectiveType(record)) && record.interruptRating !== null && record.interruptRating !== undefined) {
     issue(errors, '/interruptRating', 'Relays do not interrupt fault current; use null or omit this legacy field.');
   }
+  validateFormulaRelayFamily(record, errors);
 
   if ([PROTECTIVE_DEVICE_LIBRARY_STATUS.SOURCE_VERIFIED, PROTECTIVE_DEVICE_LIBRARY_STATUS.CALCULATION_READY].includes(record.libraryStatus)) {
     const assessment = assessProtectiveDeviceLibraryEntry(record);

@@ -1673,7 +1673,7 @@ function updateAssignmentStatus(panelId, loads, circuitCount) {
 }
 
 window.addEventListener("DOMContentLoaded", () => {
-  dataStore.loadProject(projectId);
+  dataStore.openProject(projectId);
   let panels = dataStore.getPanels();
   const params = typeof window !== "undefined"
     ? new URLSearchParams(window.location.search)

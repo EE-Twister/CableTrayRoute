@@ -154,9 +154,13 @@ REST API: `GET/PUT /api/v1/library`, share management via `POST/DELETE /api/v1/l
 
 After running the standard routing process, click **Rebalance Tray Fill** to
 automatically reroute cables in trays that exceed the allowed fill percentage.
-The script tries alternative paths for those cables until each tray is back
-under its limit. A progress bar now displays the rerouting progress so you can
-see the operation working.
+It starts from the fill the routing run left in each tray (schedule fill plus
+routed cables), checks every compartment against its own limit, and tries
+alternative paths for the cables on overfilled trays using the same routing
+engine as **Run Routing**. Locked cables and cables with a manual path or
+raceway assignment keep their routes. A cable that finds no other path stays
+where it was. A progress bar displays the rerouting progress, and a message
+names any tray that is still overfilled, or that has no movable cables.
 
 ## New Feature: Cable Tag Input
 
@@ -178,7 +182,7 @@ Supplying specific **Raceway IDs** on a cable requests those tray segments in or
 
 ## New Feature: Conduit Exclusion Diagnostics
 
-When routing, any raceway that cannot be used—because it is over capacity, belongs to a different cable group, or sits beyond the start/end proximity threshold—is recorded with a reason. The Route Breakdown now lists these exclusions so you can see why particular conduits were skipped.
+When routing, any raceway that cannot be used—because it is over capacity or belongs to a different cable group—is recorded with a reason. When no raceway is within the start/end proximity threshold, the nearest one is recorded once with its distance. The Route Breakdown now lists these exclusions so you can see why particular conduits were skipped.
 
 ## New Feature: Conduit Import Count
 

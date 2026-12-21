@@ -1,12 +1,14 @@
 /**
  * Collaboration conflict notifications.
  *
- * When the server detects that a remote patch arrived out of sequence —
- * meaning one or more intermediate patches were applied by other users
- * before the client had a chance to see them — it signals a conflict via
- * CollabClient's 'conflict' event.  This module listens for that event
- * and surfaces a brief, dismissible toast so the user knows their view
- * may differ from what other collaborators just saved.
+ * CollabClient raises a 'conflict' event of kind 'gap' when a remote patch
+ * arrives out of sequence (patches were missed); this module shows a brief,
+ * dismissible toast so the user knows their view may differ.
+ *
+ * Kind 'concurrent' means another user's save was shared while this user's
+ * own save was still unacknowledged. The server refuses the stale save and
+ * the client applies neither copy, so the toast stays up and asks the user
+ * to keep their version (share it over the other user's) or use theirs.
  *
  * Usage:
  *   import { initConflictNotifications } from './collaborationConflict.js';
@@ -16,6 +18,7 @@
 const TOAST_DURATION_MS = 6000;
 let toastEl = null;
 let toastTimer = null;
+let toastActions = null;
 
 /**
  * Attach conflict-notification handling to a CollabClient.
@@ -24,18 +27,33 @@ let toastTimer = null;
  */
 export function initConflictNotifications(client) {
   if (!client) return;
-  client.onConflict(({ username, gap }) => {
+  client.onConflict(({ username, gap, kind, canUseTheirs }) => {
     const who = username || 'Another user';
+    if (kind === 'concurrent') {
+      const choice = canUseTheirs
+        ? 'Keep mine replaces their version for everyone; Use theirs replaces yours.'
+        : 'Keep mine shares your version in place of theirs.';
+      showConflictToast(`${who} saved this project at the same time as you. Neither version has replaced the other yet. ${choice}`, {
+        actions: {
+          mine: () => client.resolveConflict?.('mine'),
+          theirs: canUseTheirs ? () => client.resolveConflict?.('theirs') : null,
+        }
+      });
+      return;
+    }
     const plural = gap > 1 ? `${gap} changes` : 'a change';
     showConflictToast(`${who} saved ${plural} that may overlap with yours. Please review before saving.`);
   });
+  client.addEventListener?.('conflictResolved', () => dismissToast());
 }
 
 /**
- * Show a dismissible conflict toast at the top of the page.
+ * Show a conflict toast at the top of the page. With `actions` the toast
+ * offers Keep mine / Use theirs and stays until one is chosen.
  * @param {string} message
+ * @param {{ actions?: { mine: () => void, theirs: (() => void) | null } }} [options]
  */
-function showConflictToast(message) {
+function showConflictToast(message, { actions = null } = {}) {
   if (toastTimer !== null) {
     clearTimeout(toastTimer);
     toastTimer = null;
@@ -48,15 +66,36 @@ function showConflictToast(message) {
 
   const msgEl = toastEl.querySelector('.collab-conflict-msg');
   if (msgEl) msgEl.textContent = message;
+  toastActions = actions;
+  const mineBtn = toastEl.querySelector('.collab-conflict-keep-mine');
+  const theirsBtn = toastEl.querySelector('.collab-conflict-use-theirs');
+  if (mineBtn) setHidden(mineBtn, !actions);
+  if (theirsBtn) setHidden(theirsBtn, !actions?.theirs);
   toastEl.removeAttribute('hidden');
   toastEl.setAttribute('aria-live', 'assertive');
 
-  toastTimer = setTimeout(() => dismissToast(), TOAST_DURATION_MS);
+  if (!actions) toastTimer = setTimeout(() => dismissToast(), TOAST_DURATION_MS);
+}
+
+function setHidden(el, hidden) {
+  if (hidden) el.setAttribute('hidden', '');
+  else el.removeAttribute('hidden');
+}
+
+function runAction(name) {
+  const action = toastActions?.[name];
+  if (typeof action !== 'function') return;
+  dismissToast();
+  action();
 }
 
 function dismissToast() {
+  if (toastTimer !== null) {
+    clearTimeout(toastTimer);
+  }
   if (toastEl) toastEl.setAttribute('hidden', '');
   toastTimer = null;
+  toastActions = null;
 }
 
 function createToastElement() {
@@ -70,6 +109,22 @@ function createToastElement() {
   const msg = document.createElement('span');
   msg.className = 'collab-conflict-msg';
   el.appendChild(msg);
+
+  const mine = document.createElement('button');
+  mine.type = 'button';
+  mine.className = 'collab-conflict-keep-mine';
+  mine.textContent = 'Keep mine';
+  mine.setAttribute('hidden', '');
+  mine.addEventListener('click', () => runAction('mine'));
+  el.appendChild(mine);
+
+  const theirs = document.createElement('button');
+  theirs.type = 'button';
+  theirs.className = 'collab-conflict-use-theirs';
+  theirs.textContent = 'Use theirs';
+  theirs.setAttribute('hidden', '');
+  theirs.addEventListener('click', () => runAction('theirs'));
+  el.appendChild(theirs);
 
   const btn = document.createElement('button');
   btn.type = 'button';

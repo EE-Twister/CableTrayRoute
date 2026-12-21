@@ -8,6 +8,8 @@ Browser recovery assumes the application shell and its static modules can load. 
 
 Multi-scenario import restores the complete active canonical projection after inactive scenarios are loaded, so active cables, raceways, cable typicals, MCC lineups, and settings cannot be replaced by inactive data. Collaboration snapshots accept the supported legacy storage envelope, normalize it into canonical settings, and persist the canonical envelope so workflow artifacts survive a save and reload.
 
+Choosing or duplicating a scenario on the one-line page, or restoring a one-line revision, saves the open project before the page reloads, so the reload opens the scenario just chosen together with the edits made since the last save.
+
 Local saves and imports report failure when persistent storage rejects any transaction stage, including the final authoritative project write. The previous durable backup remains available while ordinary edits may continue in memory for the current session. Rename uses the current in-memory project snapshot and rolls back the new name if either side of the storage operation fails. The save status preserves both timestamps: when the local timestamp is newer than the cloud timestamp, the compact header says `Local changes` and its detail exposes both times; otherwise it reports the last cloud or local save.
 
-Named-project reloads use the last saved snapshot. Save the active scenario and any completed study before navigating to another page when those results must survive the reload; unsaved scenario changes remain in the current page session.
+Moving to another page or reloading keeps the open project's working copy, including changes that are not saved yet; the saved snapshot is loaded only when a page opens a different project (or none is open). Opening another project replaces the working copy, so save before switching projects.
