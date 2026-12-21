@@ -16,7 +16,8 @@ import {
   writeProjectSessionValue,
   removeProjectSessionValue,
   writeProjectSaveStatus,
-  getProjectSaveStatusPresentation
+  getProjectSaveStatusPresentation,
+  getProjectNameFromOtherTab
 } from '../projectStorage.js';
 import { openModal, showAlertModal, ensureFieldAssistiveText } from './components/modal.js';
 import { resolveActiveProjectName } from './projectContext.js';
@@ -485,6 +486,10 @@ async function newProject() {
       sections.raceways.ductbanks = Array.isArray(template.sections.raceways?.ductbanks) ? [...template.sections.raceways.ductbanks] : [];
     }
     writeSavedProject(trimmed, sections);
+    // The working copy already carries the new name, so the page load after
+    // the reload keeps it as the open project; load the new project's
+    // contents into it now.
+    dsLoadProject(trimmed);
   } catch (e) {
     console.error('Failed to initialize new project storage', e);
     await showAlertModal('Project Error', 'Failed to create new project storage. Please try again or reload the page.');
@@ -632,6 +637,15 @@ async function saveProject(options = {}) {
     });
   }
   if (!name) return;
+  const otherTabProject = getProjectNameFromOtherTab();
+  if (otherTabProject !== null && normalizeProjectName(otherTabProject) !== name) {
+    // Another tab opened a different project in the shared working copy;
+    // naming it after this tab's project would save that data over this one.
+    const opened = normalizeProjectName(otherTabProject);
+    const openedLabel = opened ? `project "${opened}"` : 'another project';
+    await showAlertModal('Save Failed', `Another tab opened ${openedLabel} in this browser, so this tab no longer holds "${name}". Reload this tab to keep working on "${name}". Your saved copy of "${name}" was not changed.`);
+    return;
+  }
   setProjectHash(name);
   applyProjectStateName(name);
   // Save locally and attempt server sync if logged in

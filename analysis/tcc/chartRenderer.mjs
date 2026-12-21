@@ -1,4 +1,5 @@
 import { renderDutyResult } from './dutyLifecycle.mjs';
+import { plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
 
 export async function renderTccChart(dependencies = {}) {
   const {
@@ -61,6 +62,7 @@ export async function renderTccChart(dependencies = {}) {
     renderEquipmentMetrics,
     renderOneLinePreview,
     resolvePlotDomains,
+    resolvePlotVoltageReferral = () => null,
     saved,
     scaleCurve,
     selectedDeviceIds,
@@ -163,6 +165,9 @@ export async function renderTccChart(dependencies = {}) {
   const devicePlots = [];
   const overlays = [];
   const relationshipMap = getContextDeviceRelationshipMap(contextComponentId);
+  // Curves at other voltages are drawn in amps at one reference voltage (single-voltage plots unchanged).
+  const voltageReferral = resolvePlotVoltageReferral(selections);
+  const referDeviceCurve = (selection, scaled) => (voltageReferral ? voltageReferral.referScaled(selection.uid, scaled) : scaled);
 
   selections.forEach(selection => {
     if (selection.kind === 'library' || selection.kind === 'component') {
@@ -173,10 +178,10 @@ export async function renderTccChart(dependencies = {}) {
         ...gatherOverridesFromInputs(selection.uid)
         }
       );
-      const scaled = scaleCurve(selection.baseDevice, overrides);
+      const scaled = referDeviceCurve(selection, scaleCurve(selection.baseDevice, overrides));
       devicePlots.push({ selection, overrides, scaled, relationship: getDeviceRelationship(selection.uid, relationshipMap) });
     } else if (isEquipmentOverlayKind(selection.kind)) {
-      overlays.push({ ...selection });
+      overlays.push(voltageReferral ? voltageReferral.referOverlay({ ...selection }) : { ...selection });
     }
   });
 
@@ -338,19 +343,21 @@ export async function renderTccChart(dependencies = {}) {
     .call(axis => axis.select('.domain').remove())
     .call(axis => axis.selectAll('line').attr('stroke', chartAxisColor).attr('stroke-opacity', 0.28));
 
+  const currentAxisLabel = plotCurrentAxisLabel(voltageReferral, overlays);
+
   g.append('text')
     .attr('x', width / 2)
     .attr('y', height + margin.bottom - 5)
     .attr('text-anchor', 'middle')
     .attr('fill', chartTextColor)
-    .text('Current (A)');
+    .text(currentAxisLabel);
 
   g.append('text')
     .attr('x', width / 2)
     .attr('y', -margin.top + 20)
     .attr('text-anchor', 'middle')
     .attr('fill', chartTextColor)
-    .text('Current (A)');
+    .text(currentAxisLabel);
 
   g.append('text')
     .attr('transform', 'rotate(-90)')
@@ -1038,7 +1045,7 @@ export async function renderTccChart(dependencies = {}) {
     const faultKA = contextIdForFault ? getStudies().shortCircuit?.[contextIdForFault]?.threePhaseKA : null;
     const violations = [];
     plotted.forEach(entry => {
-      entry.scaled = scaleCurve(entry.selection.baseDevice, entry.overrides);
+      entry.scaled = referDeviceCurve(entry.selection, scaleCurve(entry.selection.baseDevice, entry.overrides));
       const envelope = entry.scaled.envelope || [];
       const minCurve = entry.scaled.minCurve || [];
       const maxCurve = entry.scaled.maxCurve || [];
@@ -1317,10 +1324,7 @@ export async function renderTccChart(dependencies = {}) {
 
   renderOneLinePreview(getActiveComponentId());
   clearPlotRefreshPending();
-  updateCoordinationStatus(
-    `${plotted.length} device ${plotted.length === 1 ? 'curve is' : 'curves are'} plotted. Run Auto-Coordinate to check margins.`,
-    'ok'
-  );
+  updateCoordinationStatus(...plotReadyStatus(plotted.length, voltageReferral, overlays));
   renderCoordOrderList();
   updateCurves();
     finishPlotMeasurement({ plottedCount: plotted.length });

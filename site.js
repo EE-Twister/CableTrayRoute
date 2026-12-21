@@ -14,7 +14,7 @@ import {
   getOneLine,
   getStudies,
   getProjectInputFingerprint,
-  loadProject,
+  openProject,
   saveProject,
   getDuctbanks,
   getConduits,
@@ -985,7 +985,7 @@ async function loadProjectFromHash(){
   } else if(location.hash){
     try{
       const name=decodeURIComponent(location.hash.slice(1));
-      if(name&&!isPageAnchorHash(name)) loadProject(name);
+      if(name&&!isPageAnchorHash(name)) openProject(name);
     }catch(e){console.error('hash load failed',e);}
   }
 }

@@ -438,6 +438,24 @@ curl -X PUT http://localhost:3000/api/v1/projects/myproject/cables \
 
 ---
 
+## TCC Voltage Referral
+
+A device curve is in amps at the device's own system voltage. When the plotted devices are at more than one voltage (a 13.8 kV fuse upstream of a 480 V breaker), `tcc.html` refers every curve to one plot reference voltage before drawing or comparing it, as ETAP and SKM do:
+
+`I_ref = I_device × V_device / V_ref`
+
+so the 13.8 kV fuse's currents are multiplied by 13800 / 480 = 28.75, and 160 A at 480 V is 5.6 A at 13.8 kV.
+
+- **Reference voltage:** the system voltage of the plotted one-line component (the voltage of the fault current on the chart), otherwise the lowest device voltage. The current axis then reads `Current (A at 480 V)`.
+- **Device voltage:** the Short Circuit study's prefault bus voltage for the device's one-line component, otherwise a voltage field on the component. Library devices have no system voltage.
+- **Unknown voltages:** when a device voltage is unknown and the devices span more than one voltage (two known voltages, or library voltage classes LV and MV), the curves are drawn unreferred with a warning, and Auto-Coordinate refuses with a message instead of comparing them. Plots of one voltage are unchanged.
+- **Transformer overlays:** inrush points and damage curves are referred from the winding they were computed on; the equipment metrics keep the winding current and add a "Plotted At" row. Motor and cable overlays are not referred.
+- Settings (pickups, instantaneous) stay in the device's own amps. Delta-wye phase-shift factors (0.58 / 0.87 for unbalanced faults) are not applied.
+
+`analysis/tcc/voltageReferralModel.mjs` holds the referral. `checkCoordination(up, down, currents, margin, { referenceVoltageV })` and `greedyCoordinate(entries, faultA, { referenceVoltageV })` refer curves whose scaled device or entry carries `voltageV`; test and fault currents are in amps at the reference voltage. An ambiguous pair returns `voltageWarning` (not coordinated, nothing compared); an ambiguous chain returns `error` and no results. The CTI report reads the referred `scaledResult` curves, so its test currents are in amps at the reference voltage.
+
+---
+
 ## CTI Report Export
 
 After running Auto-Coordinate on `tcc.html`, the "Export CTI Report" button downloads a CSV file (`coordination-cti-report.csv`) containing the standard Coordination Time Interval (CTI) table required for submission to utilities, AHJs, and clients.
