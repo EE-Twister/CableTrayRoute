@@ -28,7 +28,7 @@ export function renderTccSettings({ container, documentRef, selectedIds = [], de
       const defaultValue = base.settings?.[field];
       const overrideValue = overrides[field];
       const label = documentRef.createElement('label');
-      label.textContent = `${formatSettingLabel(field)} `;
+      label.textContent = `${formatSettingLabel(field, base)} `;
       const options = Array.isArray(base.settingOptions?.[field]) ? base.settingOptions[field] : null;
       const normalizedOptions = normalizeSettingOptions(options);
       if (normalizedOptions.length) {

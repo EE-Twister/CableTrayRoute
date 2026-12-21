@@ -116,13 +116,21 @@ source it is a fixed current injection of `fault_limit_factor` (default 1.1) tim
 
 ## Protective-device let-through with motors and converters
 
+The let-through of the nearest current-limiting device upstream is reported for information only, in
+`letThroughKA` and `protectionLimit` (device, basis, `limitKA`, `letThroughKA`, `availableKA`). It never
+replaces the available fault current: `threePhaseKA`, the line-to-ground, line-to-line,
+double-line-to-ground and asymmetrical currents stay the bolted available values, because equipment
+interrupting ratings and SCCR (NEC 110.9 and 110.10) and the IEEE 1584-2018 bolted fault current Ibf are
+judged against the available current. Equipment may lean on an upstream device's current limitation only
+as a tested series-rated combination, which the study does not model.
+
 A current-limiting device limits only the current that passes through it. The study finds which
 sources, motors and converters the nearest protective device separates from the fault bus on the closed
-drawing, caps that current at the device's let-through, and adds the rest back. A motor on the fault
-side of a fuse therefore adds to the limited source current, while a motor on the source side is capped
-with it. Show calculation says so. Where a loop gives a contributor a second path to the fault that
-avoids the device, the split is approximate (it counts the contributor as passing the device only if the
-device cuts it off).
+drawing, caps that current at the device's let-through, and adds the rest back to give `letThroughKA`. A
+motor on the fault side of a fuse therefore adds to the limited source current, while a motor on the
+source side is capped with it. Show calculation says so. Where a loop gives a contributor a second path to
+the fault that avoids the device, the split is approximate (it counts the contributor as passing the
+device only if the device cuts it off).
 
 ## Source angles
 
@@ -220,7 +228,7 @@ one exists:
   as a Thevenin source because it has no fault-current rating.
 - For a node solved as a network the IEC 60909 near-to-generator factor μ is taken as 1 (conservative),
   because no single machine supplies the whole current.
-- Protection let-through and the other downstream checks use the resulting three-phase current as
-  before.
+- Equipment duty, SCCR, arc flash and the other downstream checks use the available three-phase current;
+  the protective-device let-through is reported beside it and is not used by them.
 - A transfer sequence (opening one device then closing another) is not simulated; study each
   configuration by setting the switch states.
