@@ -1,4 +1,5 @@
 import { computeIecCurvePoints } from './iecRelayCurves.mjs';
+import { computeIeeeCurvePoints } from './ieeeRelayCurves.mjs';
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
 
 const MIN_TIME = 1e-4;
@@ -264,6 +265,42 @@ export function scaleCurve(device = {}, overrides = {}) {
         tms: safeTms,
         pickup: safeIs,
         longTimePickup: safeIs,
+        instantaneous: 0,
+        instantaneousPickup: 0,
+        instantaneousDelay: instDelay,
+        instantaneousMax: null,
+        shortTimePickup: null,
+        shortTimeDelay: null
+      },
+      tolerance: IEC_TOLERANCE
+    };
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
+  // ── IEEE C37.112-form relay (IEEE MI/VI/EI, SEL U1–U5): early return ─────
+  // The time dial is TD in t = TD × (A / (M^p − 1) + B), stored as `td` so it
+  // is never confused with the IEC TMS. The ±5% band matches the IEC curves.
+  if (device.ieeeC37112 === true && (device.curveFamily || overrides.curveFamily)) {
+    const td = Number(firstDefined(overrides.td, combinedBase.td, baseSettings.td, 1));
+    const ip = Number(firstDefined(overrides.pickup, combinedBase.pickup, baseSettings.pickup, 100));
+    const safeTd = Number.isFinite(td) && td > 0 ? td : 1;
+    const safeIp = Number.isFinite(ip) && ip > 0 ? ip : 100;
+    const effectiveFamily = firstDefined(overrides.curveFamily, device.curveFamily);
+    const pts    = computeIeeeCurvePoints(effectiveFamily, safeTd, safeIp);
+    const minPts = pts.map(p => ({ current: p.current, time: Math.max(p.time * IEC_TOLERANCE.timeLower, MIN_TIME) }));
+    const maxPts = pts.map(p => ({ current: p.current, time: Math.max(p.time * IEC_TOLERANCE.timeUpper, MIN_TIME) }));
+    return {
+      ...device,
+      curve: pts,
+      minCurve: minPts,
+      maxCurve: maxPts,
+      envelope: buildEnvelopeFromCurves(minPts, maxPts),
+      peakCurve: null,
+      settings: {
+        curveFamily: effectiveFamily,
+        td: safeTd,
+        pickup: safeIp,
+        longTimePickup: safeIp,
         instantaneous: 0,
         instantaneousPickup: 0,
         instantaneousDelay: instDelay,

@@ -109,7 +109,7 @@ globalThis.fetch = async (url, options = {}) => {
     return jsonResponse([{ name: 'Alpha' }, { name: 'Beta' }]);
   }
   if (call.url.includes('/rest/v1/projects') && call.url.includes('select=data')) {
-    return jsonResponse([{ data: { meta: { version: 1 }, cables: [] } }]);
+    return jsonResponse([{ data: { meta: { version: 1 }, cables: [] }, updated_at: '2026-06-02T12:00:00.000Z' }]);
   }
   return jsonResponse({});
 };
@@ -177,12 +177,12 @@ check('sends anon key on auth requests', () => {
   assert.equal(authCall.options.headers.apikey, 'anon-key');
 });
 
-await checkAsync('upserts project rows with user_id conflict target', async () => {
+await checkAsync('inserts a new project row without overwriting an existing one', async () => {
   await supabaseSaveProject(auth, 'Alpha', { cables: [{ tag: 'C-1' }] });
   const saveCall = calls.find(call => call.options.method === 'POST' && call.url.includes('/rest/v1/projects'));
-  assert.ok(saveCall.url.includes('on_conflict=user_id%2Cname'));
+  assert.ok(!saveCall.url.includes('on_conflict'));
   assert.equal(saveCall.options.headers.Authorization, 'Bearer access-token');
-  assert.equal(saveCall.options.headers.Prefer, 'resolution=merge-duplicates,return=minimal');
+  assert.equal(saveCall.options.headers.Prefer, 'return=representation');
   const body = JSON.parse(saveCall.options.body);
   assert.equal(body.user_id, 'user-1');
   assert.equal(body.name, 'Alpha');
