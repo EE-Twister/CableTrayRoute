@@ -130,7 +130,8 @@ export const REQUIRED_BOUNDARIES = Object.freeze({
     '../cable-schedule/optionModel.js',
     '../cable-schedule/templateModel.js',
     '../cable-schedule/tagModel.js',
-    '../cable-schedule/scheduleConfig.js'
+    '../cable-schedule/scheduleConfig.js',
+    '../cable-schedule/scheduleEditCommit.mjs'
   ],
   'src/pages/cathodicprotection.js': [
     '../studies/cp/distributionModel.js',
@@ -282,6 +283,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/cable-schedule/templateModel.js': 155,
   'src/cable-schedule/tagModel.js': 60,
   'src/cable-schedule/scheduleConfig.js': 206,
+  'src/cable-schedule/scheduleEditCommit.mjs': 174,
   'src/ductbank-route/thermalPrimitives.js': 74,
   'src/ductbank-route/ampacityModel.js': 275,
   'src/ductbank-route/issueModel.js': 154,
@@ -345,6 +347,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/homepageSummary.js',
   'src/cable-schedule/optionModel.js',
   'src/cable-schedule/scheduleConfig.js',
+  'src/cable-schedule/scheduleEditCommit.mjs',
   'src/cable-schedule/tagModel.js',
   'src/cable-schedule/templateModel.js',
   'src/panel-schedule/breakerLayoutModel.js',
