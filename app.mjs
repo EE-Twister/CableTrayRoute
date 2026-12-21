@@ -32,7 +32,7 @@ import { emitAsync } from './utils/safeEvents.mjs';
 import { fetchDataFile } from './src/fetchUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
 import { createDirtyTracker } from './dirtyTracker.js';
-import { normalizeRouteResultState } from './analysis/routeResults.mjs';
+import { normalizeRouteResultState, routeResultSucceeded } from './analysis/routeResults.mjs';
 import { filterRouteResultsForProject } from './analysis/deliverableWorkflow.mjs';
 import { buildCablePullPlan } from './analysis/cablePullPlan.mjs';
 import { buildPullGroupSuggestions } from './analysis/cablePullGroups.mjs';
@@ -113,7 +113,6 @@ import {
     recommendRaceway
 } from './src/routing/racewaySizingModel.mjs';
 import { buildRoutingReadiness } from './src/routing/routingReadinessModel.mjs';
-import { CableRoutingSystem } from './src/routing/cableRoutingSystem.mjs';
 import {
     buildRoutingRacewayData,
     expandScheduledRaceways,
@@ -3035,111 +3034,126 @@ const renderBatchResults = async (results) => {
 
     const sleep = (ms = 0) => new Promise(res => setTimeout(res, ms));
 
+    const runRebalanceWorker = (payload, onProgress) => new Promise((resolve, reject) => {
+        const worker = new Worker('batchRouteWorker.js');
+        worker.onmessage = e => {
+            const msg = e.data;
+            if (msg.type === 'rebalance-progress') {
+                onProgress(msg.completed, msg.total);
+            } else if (msg.type === 'rebalanced') {
+                worker.terminate();
+                resolve(msg);
+            }
+        };
+        worker.onerror = error => {
+            worker.terminate();
+            reject(error);
+        };
+        worker.postMessage({ type: 'rebalance', ...payload });
+    });
+
     const rebalanceTrayFill = async () => {
         if (!state.finalTrays || state.finalTrays.length === 0) {
             showAlertModal('Routing Error', 'Run routing first.');
             return;
         }
 
-        const fillLimit = parseFloat(elements.fillLimitIn.value) / 100;
-        const routingSystem = new CableRoutingSystem({
-            fillLimit,
-            proximityThreshold: parseFloat(document.getElementById('proximity-threshold').value),
-            fieldPenalty: parseFloat(document.getElementById('field-route-penalty').value),
-            sharedPenalty: parseFloat(document.getElementById('shared-field-penalty').value),
-            maxFieldEdge: parseFloat(document.getElementById('max-field-edge').value),
-            maxFieldNeighbors: 8,
-            includeDuctbankOutlines: state.includeDuctbankOutlines,
-            clock: () => performance.now(),
-            warningLog: message => console.warn(message),
-            debugLog: (...args) => {
-                if (window.debug?.enabled) window.debug.log(...args);
-            }
+        // Rebalance in the batch worker's engine, starting from the fill the
+        // routing run left (finalTrays[].slotFills), not the schedule fill.
+        const cableMap = new Map(state.cableList.map(c => [c.name, c]));
+        const routes = state.latestRouteData.map((row, index) => {
+            const cable = cableMap.get(row.cable);
+            if (!cable) return null;
+            return {
+                index,
+                name: cable.name,
+                id: cable.id,
+                diameter: cable.diameter,
+                parallel_count: cable.parallel_count,
+                start: cable.start,
+                end: cable.end,
+                allowed_cable_group: cable.allowed_cable_group,
+                manual_path: cable.manual_path,
+                raceway_ids: cable.raceway_ids,
+                locked: !!cable.locked,
+                routed: routeResultSucceeded(row),
+                route_segments: row.route_segments,
+                tray_segments: row.tray_segments
+            };
         });
-
-        const trayData = state.finalTrays.map(t => ({ ...t }));
-        trayData.forEach(t => routingSystem.addTraySegment(t));
-        routingSystem.prepareBaseGraph();
-
-        const overfilled = trayData.filter(t => t.current_fill > t.maxFill);
-        if (overfilled.length === 0) {
-            showAlertModal('Rebalance', 'No overfilled trays detected.');
-            return;
-        }
 
         elements.progressContainer.style.display = 'block';
         elements.progressBar.style.width = '0%';
         elements.progressBar.setAttribute('aria-valuenow', '0');
         elements.progressLabel.textContent = 'Rebalancing...';
 
-        const cableMap = new Map(state.cableList.map(c => [c.name, c]));
-        const resultMap = new Map(state.latestRouteData.map((r, i) => [r.cable, { row: r, index: i }]));
-        const cablesToReroute = new Set();
-        overfilled.forEach(t => {
-            const cabs = state.trayCableMap[t.tray_id] || [];
-            cabs.forEach(c => cablesToReroute.add(c.name));
-        });
-
-        let completed = 0;
-        const total = cablesToReroute.size;
-        for (const name of cablesToReroute) {
-            const cable = cableMap.get(name);
-            const info = resultMap.get(name);
-            if (!cable || !info) return;
-            const area = Math.PI * (cable.diameter / 2) ** 2 * getParallelCount(cable.parallel_count);
-            if (Array.isArray(info.row.tray_segments)) {
-                routingSystem.updateTrayFill(info.row.tray_segments, -area, cable.allowed_cable_group);
-            }
-            const res = routingSystem.calculateRoute(cable.start, cable.end, area, cable.allowed_cable_group);
-            if (res.success) {
-                routingSystem.updateTrayFill(res.tray_segments, area, cable.allowed_cable_group);
-                routingSystem.recordSharedFieldSegments(res.route_segments);
-                info.row = {
-                    cable: cable.name,
-                    status: '✓ Routed',
-                    total_length: res.total_length.toFixed(2),
-                    field_length: res.field_routed_length.toFixed(2),
-                    tray_segments_count: res.tray_segments.length,
-                    segments_count: res.route_segments.length,
-                    tray_segments: res.tray_segments,
-                    route_segments: res.route_segments,
-                    ...(state.pullChecksEnabled ? {
-                        pull_check: buildCablePullPlan(res.route_segments || [], cable, {
-                            ...getPullCheckOptions(),
-                            pullPointAccessRecords: state.pullPointAccessRecordsByCable[cable.name] || []
-                        })
-                    } : {}),
-                    breakdown: res.route_segments.map((seg, i) => {
-                        let tray_id = seg.type === 'field' ? 'Field Route' : (seg.tray_id || 'N/A');
-                        let type = getSegmentType(seg);
-                        let raceway = '';
-                        let conduit_id = seg.conduit_id || '';
-                        return {
-                            segment: i + 1,
-                            tray_id,
-                            type,
-                            from: formatPoint(seg.start),
-                            to: formatPoint(seg.end),
-                            length: seg.length.toFixed(2),
-                            raceway,
-                            conduit_id,
-                            ductbankTag: seg.ductbankTag
-                        };
-                    })
-                };
-                resultMap.set(name, info);
-            } else {
-                routingSystem.updateTrayFill(info.row.tray_segments, area, cable.allowed_cable_group);
-            }
-            completed++;
-            const pct = Math.round((completed / total) * 100);
-            elements.progressBar.style.width = pct + '%';
-            elements.progressBar.setAttribute('aria-valuenow', String(pct));
-            elements.progressLabel.textContent = `Rebalancing (${completed}/${total})`;
-            await sleep();
+        let outcome;
+        try {
+            outcome = await runRebalanceWorker({
+                trays: state.finalTrays,
+                options: getRouteCalculationOptions(),
+                routes
+            }, (completed, total) => {
+                const pct = Math.round((completed / total) * 100);
+                elements.progressBar.style.width = pct + '%';
+                elements.progressBar.setAttribute('aria-valuenow', String(pct));
+                elements.progressLabel.textContent = `Rebalancing (${completed}/${total})`;
+            });
+        } catch (error) {
+            elements.progressContainer.style.display = 'none';
+            showAlertModal('Rebalance', `Rebalancing failed: ${error?.message || error}`);
+            return;
         }
 
-        state.latestRouteData = Array.from(resultMap.values()).sort((a,b) => a.index - b.index).map(v => v.row);
+        if (outcome.overfilled.length === 0) {
+            elements.progressContainer.style.display = 'none';
+            showAlertModal('Rebalance', 'No overfilled trays detected.');
+            return;
+        }
+        if (outcome.rerouted.length === 0 && outcome.failed.length === 0) {
+            elements.progressContainer.style.display = 'none';
+            const fixedNote = outcome.fixedCount ? ` ${outcome.fixedCount} locked or manually routed cable(s) on them were left in place.` : '';
+            showAlertModal('Rebalance', `Overfilled trays: ${outcome.overfilled.join(', ')}. No routed cables on them can be moved.${fixedNote}`);
+            return;
+        }
+
+        outcome.rerouted.forEach(({ index, result: res }) => {
+            const cable = cableMap.get(state.latestRouteData[index].cable);
+            cable.route_segments = res.route_segments;
+            state.latestRouteData[index] = {
+                cable: cable.name,
+                status: '✓ Routed',
+                total_length: res.total_length.toFixed(2),
+                field_length: res.field_routed_length.toFixed(2),
+                tray_segments_count: res.tray_segments.length,
+                segments_count: res.route_segments.length,
+                tray_segments: res.tray_segments,
+                route_segments: res.route_segments,
+                ...(state.pullChecksEnabled ? {
+                    pull_check: buildCablePullPlan(res.route_segments || [], cable, {
+                        ...getPullCheckOptions(),
+                        pullPointAccessRecords: state.pullPointAccessRecordsByCable[cable.name] || []
+                    })
+                } : {}),
+                breakdown: res.route_segments.map((seg, i) => {
+                    let tray_id = seg.type === 'field' ? 'Field Route' : (seg.tray_id || 'N/A');
+                    let type = getSegmentType(seg);
+                    let raceway = '';
+                    let conduit_id = seg.conduit_id || '';
+                    return {
+                        segment: i + 1,
+                        tray_id,
+                        type,
+                        from: formatPoint(seg.start),
+                        to: formatPoint(seg.end),
+                        length: seg.length.toFixed(2),
+                        raceway,
+                        conduit_id,
+                        ductbankTag: seg.ductbankTag
+                    };
+                })
+            };
+        });
         buildFieldSegmentCableMap(state.latestRouteData);
 
         const nameMap = new Map(state.cableList.map(c => [c.name, c]));
@@ -3161,11 +3175,8 @@ const renderBatchResults = async (results) => {
             });
         });
 
-        const finalUtilization = routingSystem.getTrayUtilization();
-        const utilData = buildUtilizationRows(finalUtilization, trayData);
-
-        state.finalTrays = Array.from(routingSystem.trays.values()).map(t => ({ ...t }));
-        state.updatedUtilData = utilData;
+        state.finalTrays = outcome.finalTrays;
+        state.updatedUtilData = buildUtilizationRows(outcome.utilization, state.finalTrays);
         storeLatestRouteResults(state.latestRouteData, {
             source: 'optimalRouteRebalance',
             trayCableMap: state.trayCableMap,
@@ -3174,20 +3185,13 @@ const renderBatchResults = async (results) => {
         });
         renderBatchResults(state.latestRouteData);
         renderUpdatedUtilizationTable();
-
-        const plotRoutes = state.latestRouteData.map(row => ({
-            label: row.cable,
-            segments: row.route_segments,
-            startPoint: cableMap.get(row.cable).start,
-            endPoint: cableMap.get(row.cable).end,
-            startTag: cableMap.get(row.cable).start_tag,
-            endTag: cableMap.get(row.cable).end_tag,
-            allowed_cable_group: cableMap.get(row.cable).allowed_cable_group
-        }));
         visualize(state.finalTrays, viewerRoutes(), 'Rebalanced Routes');
 
         elements.progressLabel.textContent = 'Complete';
         elements.progressContainer.style.display = 'none';
+        if (outcome.stillOverfilled.length) {
+            showAlertModal('Rebalance', `Moved ${outcome.rerouted.length} cable(s). Still overfilled: ${outcome.stillOverfilled.join(', ')}.`);
+        }
     };
     
     // --- VISUALIZATION ---
