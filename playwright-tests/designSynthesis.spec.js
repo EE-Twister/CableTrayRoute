@@ -691,6 +691,11 @@ test.describe('Design synthesis workspace', () => {
   });
 
   test('normal named project applies a 50-load draft and survives reload', async ({ page }) => {
+    // Two 50-load syntheses, a project-template reload, two 50-row Cable
+    // Schedule renders and a 55-component one-line render do not fit the
+    // default 30 s on a loaded CI runner; it timed out at a different step each
+    // time. The other 50-load journeys already budget 120 s.
+    test.setTimeout(120000);
     await page.goto(server.url('designsynthesis.html'));
     await page.evaluate(() => localStorage.clear());
     await page.reload();

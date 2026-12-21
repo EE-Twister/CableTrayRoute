@@ -125,7 +125,7 @@ export const TRAY_TYPES = {
     rungSpacing_in: [6, 9, 12],
   },
   ventilated: {
-    label: 'Ventilated Trough / Channel Tray',
+    label: 'Ventilated Trough',
     description: 'Solid bottom with ventilation slots. Provides cable support ' +
                  'with partial ventilation. Suitable for mixed cable types.',
     applications: ['control', 'instrumentation', 'mixed'],

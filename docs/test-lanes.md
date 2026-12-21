@@ -32,6 +32,10 @@ This lane is intended for nightly/scheduled runs and release hardening.
 
 `npm run test:full` uses `scripts/runNodeTests.mjs` to discover every active Node test file matching `*.test.*` or `*.spec.*` under `tests/` and `analysis/`. There are no intentional Node-test exclusions in the full lane; browser Playwright specs stay in the `e2e:*` lanes.
 
+The runner runs every file even after one fails, then prints a summary of the failed files and exits non-zero, so one run shows every broken file and CI still fails the job.
+
+On CI (`CI` set), `playwright.config.cjs` uses the `list` reporter, which prints each test with its duration and names flaky tests in the summary, and writes the HTML report to `playwright-report/`, which the workflows upload when a job fails. The E2E shards in `ci.yml` and the nightly full lane both run with `--retries=1`; a retried attempt records a trace in that report. The acceptance lanes run without retries.
+
 ## CI compatibility policy
 
 To remain compatible with existing CI workflows that invoke `npm test` and `npm run e2e`:
@@ -71,7 +75,7 @@ merge on every PR; the full lane runs nightly.
 | `npm run e2e:next-features-export` | `.github/workflows/ci.yml` | `acceptance-lanes` | push / PR (main, master, claude/**) |
 | `npm run e2e:heat-trace` | `.github/workflows/ci.yml` | `acceptance-lanes` | push / PR (main, master, claude/**) |
 | `npm test` (full) | `.github/workflows/nightly-full-regression.yml` | `full-regression` | cron `0 6 * * *` + manual |
-| `npm run e2e` (full) | `.github/workflows/nightly-full-regression.yml` | `full-regression` | cron `0 6 * * *` + manual |
+| `npm run e2e:full -- --retries=1` | `.github/workflows/nightly-full-regression.yml` | `full-regression` | cron `0 6 * * *` + manual |
 | `npm run visual:regression` | `.github/workflows/ci.yml` | `visual-regression` (Windows/Edge) | push / PR (main, master, claude/**) |
 
 The `acceptance-lanes` job depends on `build` and downloads the same `dist`

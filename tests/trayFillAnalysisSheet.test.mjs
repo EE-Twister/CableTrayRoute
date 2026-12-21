@@ -82,7 +82,7 @@ describe('Tray Fill analysis sheet', () => {
     assert.deepEqual(rows.find(row => row[0] === 'Governing compartment'), ['Governing compartment', 'Power']);
     const power = dataRow(rows, 'Power');
     assert.equal(power['NEC 2023 clause'], '392.22(A)(1)(b)');
-    assert.equal(power['Table 392.22(A)(1) column'], 1);
+    assert.equal(power['NEC table column'], 'Table 392.22(A)(1) Column 1');
     assert.equal(power['Used cable area (in²)'], 1.571);
     assert.equal(power['Allowable cable area (in²)'], 14);
     assert.equal(power['Utilization of selected allowance (%)'], 11.2);
@@ -135,8 +135,8 @@ describe('Tray Fill analysis sheet', () => {
   it('uses the conductor size from the size picker the same way the page evaluator does', () => {
     const rows = buildTrayFillAnalysisRows({ ...baseInput, cables: [cable({ cable_size: '3/C 4/0 AWG', OD: 1.5 })] });
     assert.equal(dataRow(rows, 'Power')['NEC 2023 clause'], '392.22(A)(1)(a)');
-    assert.equal(dataRow(rows, 'Power')['Used large-cable diameter sum (in)'], 1.5);
-    assert.equal(dataRow(rows, 'Power')['Allowable large-cable diameter sum (in)'], 12);
+    assert.equal(dataRow(rows, 'Power')['Used cable diameter sum (in)'], 1.5);
+    assert.equal(dataRow(rows, 'Power')['Allowable cable diameter sum (in)'], 12);
   });
 
   it('flags only one governing compartment when labels repeat', () => {
