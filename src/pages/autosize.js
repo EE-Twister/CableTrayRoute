@@ -91,13 +91,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const terminalTempValue = document.getElementById('motor-terminal-temp').value;
     const terminalTempRating = terminalTempValue ? parseInt(terminalTempValue, 10) : null;
     const highSF = document.getElementById('motor-highsf').checked;
+    const nameplateInput = parseFloat(document.getElementById('motor-nameplate-fla')?.value ?? '');
+    const nameplateFla = Number.isFinite(nameplateInput) && nameplateInput > 0 ? nameplateInput : null;
     const ambientInput = parseFloat(document.getElementById('motor-ambient').value);
     const ambientTempC = Number.isFinite(ambientInput) ? ambientInput : 30;
     const bundledConductors = parseInt(document.getElementById('motor-bundled').value, 10) || 3;
     const installationType = document.getElementById('motor-install').value;
     let result;
     try {
-      result = sizeMotorBranch({ hp, voltage, phase, material, terminalTempRating, highSF, ambientTempC, bundledConductors, installationType });
+      result = sizeMotorBranch({ hp, voltage, phase, material, terminalTempRating, highSF, nameplateFla, ambientTempC, bundledConductors, installationType });
     } catch (err) {
       renderError('motor-results', err.message);
       return;
@@ -211,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row('Table ampacity before terminal cap', `${r.tableAmpacity} A`) : ''}
             ${r.deratingFactor < 1 ? row('Installed ampacity (derated)', r.installedAmpacity ? `${r.installedAmpacity} A` : 'N/A') : ''}
             ${row('Branch circuit OCPD', `${r.ocpdRating} A ${r.ocpdType}`)}
-            ${row('Overload relay setpoint', `${r.overloadSetpoint} A (${r.overloadPercent}% of FLC)`)}
+            ${row('Overload relay setpoint', `${r.overloadSetpoint} A (${r.overloadPercent}% of ${r.overloadBasis === 'nameplate' ? 'nameplate FLA' : 'table FLC'} ${r.overloadBasisAmps} A)`)}
           </tbody>
         </table>
         <details class="method-panel">

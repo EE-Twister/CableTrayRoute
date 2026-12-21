@@ -62,19 +62,22 @@ In most low-voltage DC distribution systems, inductance is negligible (< 0.1 mH)
 
 ### 3. DC Arcing Current (Stokes–Oppenlander / Ammerman Model)
 
-The arc voltage for DC arcs in air (Stokes & Oppenlander 1991):
+The arc resistance for DC arcs in air (Stokes & Oppenlander 1991, as used by Ammerman et al. 2010 and NFPA 70E Annex D), with the gap G in mm:
 
 ```
-V_arc = 20 + 0.534 × g (mm) × I_arc^0.12
+R_arc = (20 + 0.534 × G) / I_arc^0.88
+V_arc = I_arc × R_arc = (20 + 0.534 × G) × I_arc^0.12
 ```
 
 Combined with the circuit equation:
 
 ```
-I_arc = (V_oc − V_arc) / R_total
+V_oc = I_arc × R_total + V_arc(I_arc)
 ```
 
-These two equations are solved iteratively (25 Newton–Raphson steps, starting at `I_arc₀ = 0.85 × I_bf`). The arc current is bounded to [0, I_bf].
+The right-hand side rises monotonically with I_arc, so there is one operating point in [0, I_bf]; it is found by bisection. The arc model applies above the transition current `I_t = 10 + 0.2 × G` (A). When the operating point is below it, no sustained arc is predicted: the result has `arcSustained: false`, arcing current, arc voltage and incident energy of 0, and a note.
+
+Example: 600 V, R_total = 0.02 Ω, G = 25 mm gives V_arc = 33.35 × I_arc^0.12, I_arc ≈ 24,395 A and V_arc ≈ 112.1 V; at 100 ms and 455 mm open air that is 2.51 cal/cm².
 
 ### 4. Incident Energy (Ammerman/Wilkins Method)
 
