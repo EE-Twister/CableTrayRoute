@@ -1810,6 +1810,235 @@
     "curve": []
   },
   {
+    "id": "ieee_mi_relay",
+    "type": "relay",
+    "vendor": "IEEE C37.112",
+    "name": "IEEE Moderately Inverse (MI) Relay",
+    "ieeeC37112": true,
+    "curveFamily": "IEEE_MI",
+    "settings": {
+      "td": 1,
+      "pickup": 100
+    },
+    "settingOptions": {
+      "td": [
+        0.1,
+        0.2,
+        0.3,
+        0.5,
+        0.7,
+        1,
+        1.5,
+        2,
+        3,
+        5,
+        7,
+        10
+      ],
+      "pickup": [
+        50,
+        100,
+        200,
+        400,
+        800,
+        1600
+      ]
+    },
+    "interruptRating": null,
+    "curve": []
+  },
+  {
+    "id": "ieee_vi_relay",
+    "type": "relay",
+    "vendor": "IEEE C37.112",
+    "name": "IEEE Very Inverse (VI) Relay",
+    "ieeeC37112": true,
+    "curveFamily": "IEEE_VI",
+    "settings": {
+      "td": 1,
+      "pickup": 100
+    },
+    "settingOptions": {
+      "td": [
+        0.1,
+        0.2,
+        0.3,
+        0.5,
+        0.7,
+        1,
+        1.5,
+        2,
+        3,
+        5,
+        7,
+        10
+      ],
+      "pickup": [
+        50,
+        100,
+        200,
+        400,
+        800,
+        1600
+      ]
+    },
+    "interruptRating": null,
+    "curve": []
+  },
+  {
+    "id": "ieee_ei_relay",
+    "type": "relay",
+    "vendor": "IEEE C37.112",
+    "name": "IEEE Extremely Inverse (EI) Relay",
+    "ieeeC37112": true,
+    "curveFamily": "IEEE_EI",
+    "settings": {
+      "td": 1,
+      "pickup": 100
+    },
+    "settingOptions": {
+      "td": [
+        0.1,
+        0.2,
+        0.3,
+        0.5,
+        0.7,
+        1,
+        1.5,
+        2,
+        3,
+        5,
+        7,
+        10
+      ],
+      "pickup": [
+        50,
+        100,
+        200,
+        400,
+        800,
+        1600
+      ]
+    },
+    "interruptRating": null,
+    "curve": []
+  },
+  {
+    "id": "ieee_parametric_relay",
+    "type": "relay",
+    "vendor": "IEEE C37.112",
+    "name": "IEEE C37.112 Parametric Relay",
+    "ieeeC37112": true,
+    "curveFamily": "IEEE_VI",
+    "settings": {
+      "curveFamily": "IEEE_VI",
+      "td": 1,
+      "pickup": 100
+    },
+    "settingOptions": {
+      "curveFamily": [
+        {
+          "value": "IEEE_MI",
+          "label": "IEEE Moderately Inverse"
+        },
+        {
+          "value": "IEEE_VI",
+          "label": "IEEE Very Inverse"
+        },
+        {
+          "value": "IEEE_EI",
+          "label": "IEEE Extremely Inverse"
+        }
+      ],
+      "td": [
+        0.1,
+        0.2,
+        0.3,
+        0.5,
+        0.7,
+        1,
+        1.5,
+        2,
+        3,
+        5,
+        7,
+        10
+      ],
+      "pickup": [
+        50,
+        100,
+        200,
+        400,
+        800,
+        1600
+      ]
+    },
+    "interruptRating": null,
+    "curve": []
+  },
+  {
+    "id": "sel_us_curve_relay",
+    "type": "relay",
+    "vendor": "SEL U.S. curves",
+    "name": "SEL U.S. Curve Relay (U1–U5)",
+    "ieeeC37112": true,
+    "curveFamily": "U3",
+    "settings": {
+      "curveFamily": "U3",
+      "td": 5,
+      "pickup": 100
+    },
+    "settingOptions": {
+      "curveFamily": [
+        {
+          "value": "U1",
+          "label": "U1 Moderately Inverse"
+        },
+        {
+          "value": "U2",
+          "label": "U2 Inverse"
+        },
+        {
+          "value": "U3",
+          "label": "U3 Very Inverse"
+        },
+        {
+          "value": "U4",
+          "label": "U4 Extremely Inverse"
+        },
+        {
+          "value": "U5",
+          "label": "U5 Short-Time Inverse"
+        }
+      ],
+      "td": [
+        0.5,
+        1,
+        1.5,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        12,
+        15
+      ],
+      "pickup": [
+        50,
+        100,
+        200,
+        400,
+        800,
+        1600
+      ]
+    },
+    "interruptRating": null,
+    "curve": []
+  },
+  {
     "id": "gfp_ni_relay",
     "type": "relay",
     "vendor": "IEC 60255-151 (GFP)",

@@ -1,4 +1,4 @@
-import { getProjectSaveState, on, saveProject } from '../dataStore.mjs';
+import { getProjectSaveState, isRemoteChange, on, saveProject } from '../dataStore.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { resolveActiveProjectName } from './projectContext.js';
 
@@ -112,7 +112,10 @@ export function saveProjectOnChange(keys, { delayMs = 300 } = {}) {
     const name = resolveActiveProjectName(typeof window !== 'undefined' ? window.currentProjectId : '', storedName);
     if (name) saveProject(name);
   };
-  const schedule = () => {
+  const schedule = (_value, meta) => {
+    // Another tab's change may belong to a different project now held in the
+    // shared working copy; only this page's own writes are saved.
+    if (isRemoteChange(meta)) return;
     if (timer === null) timer = setTimeout(flush, delayMs);
   };
   (keys || []).forEach(key => on(key, schedule));

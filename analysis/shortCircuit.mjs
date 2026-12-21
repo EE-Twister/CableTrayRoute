@@ -160,7 +160,30 @@ function parseNumeric(value) {
   return null;
 }
 
-function toKV(value) {
+/**
+ * Fields whose names say they hold kilovolts (kV, baseKV, rated_kv, kv_primary,
+ * output_voltage_kv, prefault_voltage ...). Every other voltage field (volts,
+ * voltage, volts_primary, primary_voltage ...) holds volts.
+ * @param {string | undefined} key
+ */
+function isKVField(key) {
+  if (!key) return false;
+  return /kv/i.test(key) || key === 'prefault_voltage' || key === 'source_voltage_base';
+}
+
+/**
+ * Convert a stored voltage to kV.
+ *
+ * With a field name, the name decides the unit: kV fields are taken as kV up to
+ * 1,500 (no AC system runs above 1,200 kV, so a larger number is volts typed into a
+ * kV field), and volts fields are divided by 1,000 except values of 100 or less, which
+ * older projects stored in kV. Without a field name the old guess is kept: above 100 is
+ * volts. A string with an explicit "kV" unit is always kV.
+ *
+ * @param {unknown} value
+ * @param {string} [key] the field the value came from
+ */
+function toKV(value, key) {
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase();
     // Cheap pre-check avoids running the backtracking-prone regex on long
@@ -175,7 +198,24 @@ function toKV(value) {
   }
   const num = parseNumeric(value);
   if (num === null) return null;
+  if (key && isKVField(key)) return num > 1500 ? num / 1000 : num;
   return num > 100 ? num / 1000 : num;
+}
+
+/**
+ * The first of `keys` on the component that parses as a voltage, converted to kV by
+ * that field's own unit.
+ * @param {any} comp
+ * @param {string[]} keys
+ */
+function pickKV(comp, keys) {
+  for (const key of keys) {
+    const value = pickValue(comp, key);
+    if (value === undefined || value === null || value === '') continue;
+    const kv = toKV(value, key);
+    if (kv !== null) return kv;
+  }
+  return null;
 }
 
 function pickValue(comp, key) {
@@ -561,8 +601,8 @@ function getIBRStudyMetadata(comp) {
     return null;
   };
   const sRated_kVA = read('rated_kva', 'kva', 'kVA', 's_rated_kva') || 0;
-  const fromVoltage = toKV(pickValue(comp, 'voltage'));
-  const fromVolts = toKV(pickValue(comp, 'volts'));
+  const fromVoltage = pickKV(comp, ['voltage']);
+  const fromVolts = pickKV(comp, ['volts']);
   const vLL_kV = (
     (fromVoltage !== null && fromVoltage > 0 ? fromVoltage : null) ??
     (fromVolts !== null && fromVolts > 0 ? fromVolts : null) ??
@@ -596,7 +636,7 @@ function getConverterMetadata(comp) {
   const limitFactor = parseNumeric(pickValue(comp, 'fault_limit_factor'));
   if (!limitFactor || limitFactor <= 0) return null;
   const kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
-  const kv = toKV(pickValue(comp, 'output_voltage_kv') ?? pickValue(comp, 'voltage') ?? pickValue(comp, 'volts') ?? pickValue(comp, 'kV') ?? pickValue(comp, 'baseKV'));
+  const kv = pickKV(comp, ['output_voltage_kv', 'voltage', 'volts', 'kV', 'baseKV']);
   if (!kva || kva <= 0 || !kv || kv <= 0) return null;
   const rideThrough = comp.ride_through !== false && comp.rideThrough !== false;
   try {
@@ -658,7 +698,7 @@ function getNumericFromKeys(comp, keys) {
   return null;
 }
 
-function getTransformerVoltageForPort(xfmr, portIndex) {
+function transformerVoltageKeys(xfmr, portIndex) {
   const subtypeKeys = transformerVoltageKeyMap[xfmr?.subtype] || [];
   const kvFallbacks = portIndex === 0
     ? ['kv_primary', 'kv_hv']
@@ -670,7 +710,21 @@ function getTransformerVoltageForPort(xfmr, portIndex) {
     : portIndex === 1
       ? ['volts_secondary', 'voltage_secondary', 'secondary_voltage', 'volts_lv', 'voltage_lv', 'voltage']
       : ['volts_tv', 'volts_tertiary', 'tertiary_voltage', 'volts_lv', 'voltage_lv', 'voltage'];
-  return getNumericFromKeys(xfmr, [subtypeKeys[portIndex], ...kvFallbacks, ...fallbackKeys, 'baseKV', 'prefault_voltage']);
+  return [...new Set([subtypeKeys[portIndex], ...kvFallbacks, ...fallbackKeys, 'baseKV', 'prefault_voltage'].filter(Boolean))];
+}
+
+/**
+ * The winding voltage of a transformer port in kV, converted by the unit of the field it
+ * came from.
+ * @param {any} xfmr
+ * @param {number | null} portIndex
+ */
+function getTransformerKVForPort(xfmr, portIndex) {
+  return pickKV(xfmr, transformerVoltageKeys(xfmr, portIndex));
+}
+
+function getTransformerVoltageForPort(xfmr, portIndex) {
+  return getNumericFromKeys(xfmr, transformerVoltageKeys(xfmr, portIndex));
 }
 
 function getTransformerKvaForPort(xfmr, portIndex) {
@@ -751,8 +805,8 @@ function transformerConnectionPorts(xfmr, connection, reversed) {
   const oppositePort = twoWinding ? (transformerPort === 0 ? 1 : 0) : null;
   return {
     transformerPort,
-    upstreamVoltageKV: oppositePort === null ? null : toKV(getTransformerVoltageForPort(xfmr, oppositePort)),
-    currentVoltageKV: toKV(getTransformerVoltageForPort(xfmr, transformerPort))
+    upstreamVoltageKV: oppositePort === null ? null : getTransformerKVForPort(xfmr, oppositePort),
+    currentVoltageKV: getTransformerKVForPort(xfmr, transformerPort)
   };
 }
 
@@ -766,7 +820,7 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   const percent = getTransformerPercentForPort(xfmr, portIndex);
   const kva = getTransformerKvaForPort(xfmr, portIndex);
   const voltage = getTransformerVoltageForPort(xfmr, portIndex);
-  const kv = toKV(voltage ?? pickValue(xfmr, 'voltage') ?? pickValue(xfmr, 'baseKV'));
+  const kv = voltage === null ? pickKV(xfmr, ['voltage', 'baseKV']) : getTransformerKVForPort(xfmr, portIndex);
   const xr = parseNumeric(pickValue(xfmr, 'xr_ratio') ?? pickValue(xfmr, 'xr'));
   const impedance = calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: xr });
   if (impedance && isFiniteNumber(impedance.r) && isFiniteNumber(impedance.x)) {
@@ -800,12 +854,7 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
   );
   const kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
   const mvaBase = mva || (kva ? kva / 1000 : null);
-  const kv = toKV(
-    pickValue(comp, 'voltage')
-    ?? pickValue(comp, 'volts')
-    ?? pickValue(comp, 'baseKV')
-    ?? pickValue(comp, 'rated_kv')
-  );
+  const kv = pickKV(comp, ['voltage', 'volts', 'baseKV', 'rated_kv']);
   if (!mvaBase || !kv) return { r: 0, x: 0 };
   let zMag = (kv * kv) / mvaBase;
   if (comp?.type === 'generator') {
@@ -828,7 +877,7 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
     if (corrections && comp.subtype !== 'asynchronous') {
       const kG = generatorCorrectionKG({
         unKV: kv,
-        urgKV: toKV(pickValue(comp, 'rated_kv') ?? pickValue(comp, 'volts')) || kv,
+        urgKV: pickKV(comp, ['rated_kv', 'volts']) || kv,
         xdppPu: xdpp,
         ratedPF: parseNumeric(pickValue(comp, 'pf') ?? pickValue(comp, 'full_load_pf')),
         cMax: iecCFactor(kv, 'max', corrections.lvTolerancePct)
@@ -965,44 +1014,37 @@ function computeLetThroughLimitKA(baseDevice, scaledDevice, faultKA) {
   return null;
 }
 
-function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap, throughKA = /** @type {number | null} */ (null)) {
+/**
+ * Records what the nearest upstream current-limiting device would let through to this bus, without
+ * changing the available fault current. Equipment duty and SCCR (NEC 110.9/110.10) and the IEEE
+ * 1584-2018 bolted fault current Ibf need the available (prospective) current; a downstream rating may
+ * lean on an upstream device's limitation only as a tested series-rated combination, which this study
+ * does not model. The let-through is therefore kept in separate fields for display only.
+ */
+function recordProtectionLetThrough(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap, throughKA = /** @type {number | null} */ (null)) {
   if (!comp?.id || !entry || !isFiniteNumber(entry.threePhaseKA) || entry.threePhaseKA <= 0) return;
   const protectiveComp = findNearestProtectiveComponent(comp, comps, compMap, protectiveCache);
   if (!protectiveComp) return;
   const resolved = getScaledDeviceForComponent(protectiveComp, tccSettings, scaledCache, protectiveDeviceMap);
   if (!resolved?.base || !resolved?.scaled) return;
   // Only the current that passes the device is limited. Motors and converters on the fault side of it
-  // feed the fault without passing through it, so they are added back after the cap.
-  const through = isFiniteNumber(throughKA) && throughKA > 0 && throughKA < entry.threePhaseKA ? throughKA : entry.threePhaseKA;
+  // feed the fault without passing through it, so they are added back to the let-through.
+  const available = entry.threePhaseKA;
+  const through = isFiniteNumber(throughKA) && throughKA > 0 && throughKA < available ? throughKA : available;
   const limitKA = computeLetThroughLimitKA(resolved.base, resolved.scaled, through);
   if (!isFiniteNumber(limitKA) || limitKA <= 0 || limitKA >= through - 1e-6) return;
-  const original = {
-    threePhaseKA: entry.threePhaseKA,
-    lineToGroundKA: entry.lineToGroundKA,
-    lineToLineKA: entry.lineToLineKA,
-    doubleLineGroundKA: entry.doubleLineGroundKA,
-    asymKA: entry.asymKA
-  };
-  const capped = limitKA + (original.threePhaseKA - through);
-  const ratio = original.threePhaseKA > 0 ? capped / original.threePhaseKA : 0;
-  entry.threePhaseKA = Number(capped.toFixed(2));
-  const scaleField = key => {
-    if (!isFiniteNumber(original[key]) || !isFiniteNumber(ratio)) return;
-    entry[key] = Number((original[key] * ratio).toFixed(2));
-  };
-  scaleField('lineToGroundKA');
-  scaleField('lineToLineKA');
-  scaleField('doubleLineGroundKA');
-  scaleField('asymKA');
-  if (entry.impedanceProvenance) {
-    entry.impedanceProvenance.uncappedKA = original.threePhaseKA;
-    if (through < original.threePhaseKA) entry.impedanceProvenance.throughDeviceKA = Number(through.toFixed(3));
+  const letThrough = limitKA + (available - through);
+  entry.letThroughKA = Number(letThrough.toFixed(2));
+  if (entry.impedanceProvenance && through < available) {
+    entry.impedanceProvenance.throughDeviceKA = Number(through.toFixed(3));
   }
   entry.protectionLimit = {
     deviceId: resolved.base.id,
     componentId: protectiveComp.id,
     name: resolved.base.name || protectiveComp.tccId || resolved.base.id,
     limitKA: Number(limitKA.toFixed(2)),
+    letThroughKA: entry.letThroughKA,
+    availableKA: available,
     basis: resolved.base.letThrough?.i2t
       ? 'i2t'
       : Array.isArray(resolved.scaled.peakCurve) && resolved.scaled.peakCurve.length
@@ -1051,8 +1093,8 @@ function resolveUpstreamImpedance(comp, comps, compMap, cache, cableResolver, co
  * winding voltage is unknown so behaviour is unchanged for incomplete data.
  */
 function transformerReferralFactor(xfmr, outPort, inPort) {
-  const outKV = toKV(getTransformerVoltageForPort(xfmr, outPort));
-  const inKV = toKV(getTransformerVoltageForPort(xfmr, inPort));
+  const outKV = getTransformerKVForPort(xfmr, outPort);
+  const inKV = getTransformerKVForPort(xfmr, inPort);
   if (!isFiniteNumber(outKV) || !isFiniteNumber(inKV) || outKV <= 0 || inKV <= 0) return 1;
   return (outKV / inKV) ** 2;
 }
@@ -1162,7 +1204,7 @@ function createMotorModel(operatingState, { interrupting = false } = {}) {
     if (explicitSwitchState(comp, operatingState) === 'open') return null;
     const starting = `${pickValue(comp, 'starting') ?? ''}`.toLowerCase();
     if (pickValue(comp, 'vfd') === true || /vfd|drive/.test(starting)) return null;
-    const kv = toKV(pickValue(comp, 'volts') ?? pickValue(comp, 'voltage') ?? pickValue(comp, 'baseKV') ?? pickValue(comp, 'rated_kv'));
+    const kv = pickKV(comp, ['volts', 'voltage', 'baseKV', 'rated_kv']);
     if (!isFiniteNumber(kv) || kv <= 0) return null;
     let kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
     let kw = parseNumeric(pickValue(comp, 'kw') ?? pickValue(comp, 'rated_kw'));
@@ -1227,7 +1269,7 @@ function threeWindingStar(xfmr, corrections = null) {
   if (xfmr?.type !== 'transformer' || `${xfmr?.subtype || ''}`.trim().toLowerCase() !== 'three_winding') return null;
   const kva = [0, 1, 2].map(port => Number(getTransformerKvaForPort(xfmr, port)));
   const pairs = ['z_hv_lv_percent', 'z_hv_tv_percent', 'z_lv_tv_percent'].map(key => Number(parseNumeric(pickValue(xfmr, key))));
-  const windingVolts = [0, 1, 2].map(port => Number(toKV(getTransformerVoltageForPort(xfmr, port))));
+  const windingVolts = [0, 1, 2].map(port => Number(getTransformerKVForPort(xfmr, port)));
   if (windingVolts.some(value => !(value > 0))) {
     return { ok: false, reason: 'A three-winding transformer needs the three winding voltages.' };
   }
@@ -1279,9 +1321,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
     isLeaf: comp => fallbackTypes.has(comp?.type),
     isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
     sourceImpedance: comp => getSourceImpedance(comp, corrections, negative),
-    sourceKV: comp => toKV(
-      pickValue(comp, 'voltage') ?? pickValue(comp, 'volts') ?? pickValue(comp, 'baseKV') ?? pickValue(comp, 'rated_kv')
-    ),
+    sourceKV: comp => pickKV(comp, ['voltage', 'volts', 'baseKV', 'rated_kv']),
     ownImpedance: comp => extractComponentImpedance(comp),
     connectionImpedance: (connection, upstream, downstream) => {
       const resolved = cableResolver?.resolve(connection, upstream, downstream);
@@ -1292,7 +1332,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
       const model = threeWindingStar(xfmr, corrections);
       if (!model) return null;
       return model.ok
-        ? { ok: /** @type {const} */ (true), sRefMVA: model.sRefMVA, star: model.star, windingKV: [0, 1, 2].map(port => Number(toKV(getTransformerVoltageForPort(xfmr, port)))) }
+        ? { ok: /** @type {const} */ (true), sRefMVA: model.sRefMVA, star: model.star, windingKV: [0, 1, 2].map(port => Number(getTransformerKVForPort(xfmr, port))) }
         : { ok: /** @type {const} */ (false), reason: model.reason };
     },
     isGroundingBank: comp => comp?.type === 'transformer' && `${comp?.subtype || ''}`.trim().toLowerCase() === 'grounding_transformer',
@@ -1303,8 +1343,8 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
       // can: the unit is fed at its HV winding, and each outgoing edge leaves from its own winding.
       return {
         transformerPort: ports.transformerPort,
-        upstreamVoltageKV: toKV(getTransformerVoltageForPort(xfmr, 0)),
-        currentVoltageKV: toKV(getTransformerVoltageForPort(xfmr, ports.transformerPort))
+        upstreamVoltageKV: getTransformerKVForPort(xfmr, 0),
+        currentVoltageKV: getTransformerKVForPort(xfmr, ports.transformerPort)
       };
     }
   };
@@ -1411,7 +1451,7 @@ function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio)
       for (const [port, side] of sides.entries()) {
         const kind = parseWindingConnection(pickValue(xfmr, `${side}_connection`));
         if (!kind || kind === 'wye') return /** @type {const} */ ({ ok: false, reason: `The transformer ${side} winding connection is not specified.` });
-        const kv = toKV(getTransformerVoltageForPort(xfmr, port));
+        const kv = getTransformerKVForPort(xfmr, port);
         let resolved = kind;
         let znOhm = 0;
         if (kind === 'wye-grounded') {
@@ -1481,12 +1521,7 @@ function generatorRatedCurrentKA(comp, faultKV = null) {
   const mva = parseNumeric(pickValue(comp, 'rated_mva') ?? pickValue(comp, 'mva'));
   const kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
   const mvaRating = mva || (kva ? kva / 1000 : null);
-  const ratedKV = toKV(
-    pickValue(comp, 'rated_kv')
-    ?? pickValue(comp, 'volts')
-    ?? pickValue(comp, 'voltage')
-    ?? pickValue(comp, 'baseKV')
-  );
+  const ratedKV = pickKV(comp, ['rated_kv', 'volts', 'voltage', 'baseKV']);
   const baseKV = Number(faultKV) > 0 ? Number(faultKV) : ratedKV;
   if (!mvaRating || mvaRating <= 0 || !baseKV || baseKV <= 0) return null;
   return mvaRating / (Math.sqrt(3) * baseKV);
@@ -1589,14 +1624,7 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
 }
 
 function directNominalVoltageKV(comp) {
-  return toKV(
-    pickValue(comp, 'kV')
-    ?? pickValue(comp, 'kv')
-    ?? pickValue(comp, 'baseKV')
-    ?? pickValue(comp, 'voltage')
-    ?? pickValue(comp, 'volts')
-    ?? pickValue(comp, 'rated_kv')
-  );
+  return pickKV(comp, ['kV', 'kv', 'baseKV', 'voltage', 'volts', 'rated_kv']);
 }
 
 /** Resolve the nameplate voltage base at a fault node, excluding prefault overrides. */
@@ -1622,37 +1650,26 @@ function computePrefaultKV(comp, comps, compMap, cache, visited = new Set()) {
   if (cache.has(comp.id)) return cache.get(comp.id);
   if (visited.has(comp.id)) return 1;
   visited.add(comp.id);
-  const direct = toKV(pickValue(comp, 'prefault_voltage'));
+  const direct = pickKV(comp, ['prefault_voltage']);
   if (direct) {
     cache.set(comp.id, direct);
     visited.delete(comp.id);
     return direct;
   }
-  const baseKV = parseNumeric(pickValue(comp, 'baseKV'));
+  const baseKV = pickKV(comp, ['baseKV']);
   if (baseKV && baseKV > 0) {
     cache.set(comp.id, baseKV);
     visited.delete(comp.id);
     return baseKV;
   }
-  const voltageCandidates = [
-    pickValue(comp, 'voltage'),
-    pickValue(comp, 'volts'),
-    pickValue(comp, 'rated_kv'),
-    pickValue(comp, 'voltage_class'),
-    pickValue(comp, 'kV'),
-    pickValue(comp, 'kv'),
-    pickValue(comp, 'kv_ll')
-  ];
-  for (const candidate of voltageCandidates) {
-    const kv = toKV(candidate);
-    if (kv) {
-      cache.set(comp.id, kv);
-      visited.delete(comp.id);
-      return kv;
-    }
+  const candidateKV = pickKV(comp, ['voltage', 'volts', 'rated_kv', 'voltage_class', 'kV', 'kv', 'kv_ll']);
+  if (candidateKV) {
+    cache.set(comp.id, candidateKV);
+    visited.delete(comp.id);
+    return candidateKV;
   }
   if (comp.type === 'transformer') {
-    const kv = toKV(getTransformerVoltageForPort(comp, 0) ?? getTransformerVoltageForPort(comp, 1));
+    const kv = getTransformerKVForPort(comp, 0) ?? getTransformerKVForPort(comp, 1);
     if (kv) {
       cache.set(comp.id, kv);
       visited.delete(comp.id);
@@ -1665,7 +1682,7 @@ function computePrefaultKV(comp, comps, compMap, cache, visited = new Set()) {
     let upstreamKV;
     if (upstream.type === 'transformer' && connection) {
       const portIndex = normalizePortIndex(reversed ? connection?.targetPort : connection?.sourcePort);
-      upstreamKV = toKV(getTransformerVoltageForPort(upstream, portIndex));
+      upstreamKV = getTransformerKVForPort(upstream, portIndex);
     }
     if (!upstreamKV) {
       upstreamKV = computePrefaultKV(upstream, comps, compMap, cache, visited);
@@ -2219,7 +2236,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     if (!entry.warnings?.length) delete entry.warnings;
     if (!entry.requiredInputs?.length) delete entry.requiredInputs;
 
-    limitFaultByProtection(
+    recordProtectionLetThrough(
       entry,
       comp,
       comps,

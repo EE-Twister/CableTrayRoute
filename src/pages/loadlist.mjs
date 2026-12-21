@@ -105,7 +105,11 @@ if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
     const projectId = window.currentProjectId;
     dataStore.openProject(projectId);
-    dataStore.on(dataStore.STORAGE_KEYS.loads, () => dataStore.saveProject(projectId));
+    // Save only this tab's own edits: another tab's change may belong to a
+    // different project now held in the shared working copy.
+    dataStore.on(dataStore.STORAGE_KEYS.loads, (_loads, meta) => {
+      if (!dataStore.isRemoteChange(meta)) dataStore.saveProject(projectId);
+    });
     dataStore.on(dataStore.STORAGE_KEYS.equipment, () => refreshSourceOptions());
     initSettings();
     initDarkMode();
