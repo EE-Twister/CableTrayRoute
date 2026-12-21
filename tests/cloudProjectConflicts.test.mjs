@@ -191,6 +191,26 @@ describe('opening a cloud project', () => {
     assert.deepEqual(cableTags(), ['CLOUD-FROM-OTHER-DEVICE']);
   });
 
+  it('opens again without asking after the synced copy was only re-saved unchanged', async () => {
+    // Another tab of this browser opened the project, then a page saved the
+    // same contents again (later than the sync time). Nothing is unsynced.
+    putCloudRow('Annex', exportedProjectWithCable('SYNCED'));
+    assert.equal(await serverLoadProject('Annex'), true);
+    const later = new Date(Date.now() + 60_000).toISOString();
+    assert.equal(dataStore.saveProject('Annex'), true);
+    projectStorage.writeProjectSaveStatus('Annex', { localSavedAt: later });
+    let asked = 0;
+    const loaded = await serverLoadProject('Annex', { confirmReplaceLocal: async () => { asked += 1; return false; } });
+    assert.equal(loaded, true);
+    assert.equal(asked, 0);
+    // A real local edit after the sync still asks.
+    dataStore.setCables([cable('EDITED')]);
+    assert.equal(dataStore.saveProject('Annex'), true);
+    projectStorage.writeProjectSaveStatus('Annex', { localSavedAt: new Date(Date.now() + 120_000).toISOString() });
+    await serverLoadProject('Annex', { confirmReplaceLocal: async () => { asked += 1; return false; } });
+    assert.equal(asked, 1);
+  });
+
   it('a save after another device saved reports a conflict instead of overwriting', async () => {
     putCloudRow('Yard', exportedProjectWithCable('V1'));
     assert.equal(await serverLoadProject('Yard'), true);

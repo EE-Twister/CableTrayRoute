@@ -625,6 +625,36 @@ function latestTime(...values) {
 }
 
 /**
+ * A short fingerprint of a saved project record's contents, leaving out its
+ * save and sync metadata (the `__`-prefixed keys), so a copy that was saved again without changes (for example
+ * by a page saving on load) still matches the copy that was last synced.
+ * @param {string} name
+ * @returns {string}
+ */
+function savedRecordFingerprint(name) {
+  let record = null;
+  try { record = readSavedProject(name); } catch { record = null; }
+  if (!record || typeof record !== 'object') return '';
+  const contents = Object.fromEntries(Object.entries(record).filter(([key]) => !key.startsWith('__')));
+  const text = stableStringify(contents);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${text.length}:${hash.toString(16)}`;
+}
+
+/** @param {unknown} value */
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(/** @type {any} */ (value)[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
  * Report whether this device's saved copy of `name` holds changes the cloud
  * or server copy does not have: it was saved locally after its last sync
  * (for example "saved locally, server sync failed"), or, with no sync
@@ -639,6 +669,9 @@ function describeUnsyncedLocalCopy(name, cloudUpdatedAt = '') {
   try { record = readSavedProject(name); } catch { record = null; }
   if (!record) return null;
   const status = readProjectSaveStatus(name);
+  // The saved copy is exactly what was last synced: opening the cloud copy
+  // loses nothing, however often the copy was re-saved since.
+  if (status.cloudFingerprint && status.cloudFingerprint === savedRecordFingerprint(name)) return null;
   const localTime = latestTime(status.localSavedAt, record.__meta?.updatedAt);
   const localSavedAt = Number.isFinite(localTime) ? new Date(localTime).toISOString() : '';
   const syncedTime = latestTime(status.cloudSavedAt);
@@ -732,7 +765,7 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
   }
   persistServerRevision(name, auth, version);
   const syncedAt = new Date().toISOString();
-  writeProjectSaveStatus(name, { localSavedAt: syncedAt, cloudSavedAt: syncedAt });
+  writeProjectSaveStatus(name, { localSavedAt: syncedAt, cloudSavedAt: syncedAt, cloudFingerprint: savedRecordFingerprint(name) });
   return true;
 }
 
@@ -834,7 +867,7 @@ async function saveProject(options = {}) {
   } else {
     message = `Project "${name}" successfully saved.`;
     const savedAt = new Date().toISOString();
-    writeProjectSaveStatus(name, { localSavedAt: savedAt, cloudSavedAt: savedAt });
+    writeProjectSaveStatus(name, { localSavedAt: savedAt, cloudSavedAt: savedAt, cloudFingerprint: savedRecordFingerprint(name) });
     // The cloud chip reports server sync on its own; the local chip carries
     // the saved-at time.
     dispatchProjectSyncStatus({
