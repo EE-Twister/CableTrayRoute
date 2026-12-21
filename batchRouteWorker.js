@@ -68,6 +68,108 @@ function processFrom(index) {
     state = null;
 }
 
+// Trays a route occupies: field legs carry their tray's id but run outside it.
+function routeTrayIds(route) {
+    const ids = new Set();
+    (Array.isArray(route.route_segments) ? route.route_segments : []).forEach(seg => {
+        if (seg && seg.type === 'tray' && seg.tray_id != null && seg.tray_id !== '') ids.add(seg.tray_id);
+    });
+    if (!ids.size && Array.isArray(route.tray_segments)) {
+        route.tray_segments.forEach(id => { if (typeof id === 'string' && id) ids.add(id); });
+    }
+    return Array.from(ids);
+}
+
+const isOverfilled = tray => tray.slotFills.some(fill => fill > tray.maxFill * (1 + 1e-9));
+
+// Take a cable back out of its trays. Without slot groups the cable went to the
+// emptiest slot when it was added, so take it from the fullest one now.
+function removeTrayFill(system, trayIds, cableArea, cableGroup) {
+    trayIds.forEach(trayId => {
+        const tray = system.trays.get(trayId);
+        if (!tray) return;
+        let slot = system._findSlotForCable(tray, cableGroup);
+        if (tray.slotGroups.size === 0) {
+            slot = tray.slotFills.reduce((best, fill, i) => (fill > tray.slotFills[best] ? i : best), 0);
+        }
+        if (slot >= 0) tray.slotFills[slot] = Math.max(0, tray.slotFills[slot] - cableArea);
+    });
+}
+
+/**
+ * Move routed cables off overfilled trays, starting from the fill the batch run
+ * left (trays[].slotFills). Locked cables and cables with a manual path or
+ * raceway assignment keep their routes.
+ */
+function rebalanceRoutes({ trays, options, routes }, onProgress = () => {}) {
+    const system = new CableRoutingSystem(options);
+    trays.forEach(t => system.addTraySegment(t));
+    system.prepareBaseGraph();
+
+    const unseeded = new Set();
+    trays.forEach(t => {
+        const tray = system.trays.get(t.tray_id);
+        if (!tray) return;
+        const fills = Array.isArray(t.slotFills) ? t.slotFills.map(Number) : null;
+        if (fills && fills.length === tray.numSlots && fills.every(Number.isFinite)) {
+            tray.slotFills = fills;
+        } else {
+            unseeded.add(t.tray_id);
+        }
+    });
+    const routed = routes.filter(r => r && r.routed);
+    routed.forEach(route => {
+        route.trayIds = routeTrayIds(route);
+        route.area = Math.PI * (route.diameter / 2) ** 2 * getParallelCount(route.parallel_count);
+        // A tray saved without per-slot fill only holds its schedule fill; add the routed cables.
+        const missing = route.trayIds.filter(id => unseeded.has(id));
+        if (missing.length) system.updateTrayFill(missing, route.area, route.allowed_cable_group);
+        system.recordSharedFieldSegments(route.route_segments || []);
+    });
+
+    const overfilled = Array.from(system.trays.values()).filter(isOverfilled).map(t => t.tray_id);
+    const overfilledSet = new Set(overfilled);
+    const isFixed = route => route.locked
+        || String(route.manual_path || '').trim() !== ''
+        || (Array.isArray(route.raceway_ids) && route.raceway_ids.length > 0);
+    const onOverfilled = routed.filter(route => route.trayIds.some(id => overfilledSet.has(id)));
+    const candidates = onOverfilled.filter(route => !isFixed(route));
+
+    const rerouted = [];
+    const failed = [];
+    candidates.forEach((route, i) => {
+        removeTrayFill(system, route.trayIds, route.area, route.allowed_cable_group);
+        const result = system.calculateRoute(
+            route.start,
+            route.end,
+            route.area,
+            route.allowed_cable_group,
+            '',
+            [],
+            route.id || route.name || null
+        );
+        if (result.success) {
+            system.updateTrayFill(result.tray_segments, route.area, route.allowed_cable_group);
+            system.recordSharedFieldSegments(result.route_segments);
+            rerouted.push({ index: route.index, result });
+        } else {
+            system.updateTrayFill(route.trayIds, route.area, route.allowed_cable_group);
+            failed.push({ index: route.index, error: result.error || result.message || null });
+        }
+        onProgress(i + 1, candidates.length);
+    });
+
+    return {
+        overfilled,
+        stillOverfilled: Array.from(system.trays.values()).filter(isOverfilled).map(t => t.tray_id),
+        fixedCount: onOverfilled.length - candidates.length,
+        rerouted,
+        failed,
+        utilization: system.getTrayUtilization(),
+        finalTrays: Array.from(system.trays.values()).map(t => ({ ...t }))
+    };
+}
+
 self.onmessage = function(e) {
     const { type } = e.data;
     if (type === 'start') {
@@ -116,6 +218,11 @@ self.onmessage = function(e) {
             }
         });
         processFrom(0);
+    } else if (type === 'rebalance') {
+        const outcome = rebalanceRoutes(e.data, (completed, total) => {
+            self.postMessage({ type: 'rebalance-progress', completed, total });
+        });
+        self.postMessage({ type: 'rebalanced', ...outcome });
     } else if (type === 'cancel') {
         if (state && !cancel) {
             cancel = true;
