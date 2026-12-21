@@ -48,7 +48,8 @@ const sameWire = (a, b) => !!a && !!b && a.target === b.target
  * `{ component, index }` holds a component object that is no longer in the
  * diagram, so deleting through it would change nothing. The wire is matched by
  * target and ports, since the collaborator may have added or removed wires
- * before it; it is dropped when the component or the wire is gone.
+ * before it. A wire edited in place (same count, new target or ports) keeps its
+ * index. It is dropped when the component or the wire is gone.
  *
  * @param {{ component: any, index: number } | null | undefined} selectedConnection
  * @param {any[]} components
@@ -65,7 +66,16 @@ export function resolveSelectedConnection(selectedConnection, components) {
   if (!previous) return null;
   if (sameWire(source.connections[index], previous)) return { component: source, index };
   const moved = source.connections.findIndex(conn => sameWire(conn, previous));
-  return moved >= 0 ? { component: source, index: moved } : null;
+  if (moved >= 0) return { component: source, index: moved };
+  // The collaborator edited this wire in place (e.g. retargeted it): no wire was
+  // added or removed, and the wire now at this index is not one of the old ones.
+  const oldConnections = selectedConnection.component.connections;
+  const current = source.connections[index];
+  if (current && source.connections.length === oldConnections.length
+    && !oldConnections.some(conn => sameWire(conn, current))) {
+    return { component: source, index };
+  }
+  return null;
 }
 
 /**
