@@ -312,31 +312,31 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/loadlist.mjs:717 getEquipment()
+  - src/pages/loadlist.mjs:721 getEquipment()
 - `loadList`
-  - src/pages/loadlist.mjs:1052 getLoads()
-  - src/pages/loadlist.mjs:1285 getLoads()
-  - src/pages/loadlist.mjs:1322 getLoads()
-  - src/pages/loadlist.mjs:1819 getLoads()
-  - src/pages/loadlist.mjs:1838 getLoads()
+  - src/pages/loadlist.mjs:1056 getLoads()
+  - src/pages/loadlist.mjs:1289 getLoads()
+  - src/pages/loadlist.mjs:1326 getLoads()
+  - src/pages/loadlist.mjs:1823 getLoads()
+  - src/pages/loadlist.mjs:1842 getLoads()
   - ... 18 more
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
 - `settings.loadListViewPreset`
-  - src/pages/loadlist.mjs:138 getItem(settings.loadListViewPreset)
+  - src/pages/loadlist.mjs:142 getItem(settings.loadListViewPreset)
 
 **Detected Writes**
 - `loadList`
-  - src/pages/loadlist.mjs:1324 setLoads()
-  - src/pages/loadlist.mjs:1742 addLoad()
-  - src/pages/loadlist.mjs:1830 setLoads()
-  - src/pages/loadlist.mjs:1841 setLoads()
-  - src/pages/loadlist.mjs:1853 setLoads()
+  - src/pages/loadlist.mjs:1328 setLoads()
+  - src/pages/loadlist.mjs:1746 addLoad()
+  - src/pages/loadlist.mjs:1834 setLoads()
+  - src/pages/loadlist.mjs:1845 setLoads()
+  - src/pages/loadlist.mjs:1857 setLoads()
   - ... 11 more
 - `settings.loadListViewPreset`
-  - src/pages/loadlist.mjs:1953 setItem(settings.loadListViewPreset)
+  - src/pages/loadlist.mjs:1957 setItem(settings.loadListViewPreset)
 
 ### One-Line (`oneline.html`)
 
@@ -360,28 +360,28 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Direct Browser Storage**
-- oneline.js:1529 sessionStorage.setItem(<dynamic>) - session-handoff: Temporary custom component editor prefill; not durable project state.
+- oneline.js:1532 sessionStorage.setItem(<dynamic>) - session-handoff: Temporary custom component editor prefill; not durable project state.
 
 **Detected Reads**
 - `cableSchedule`
   - analysis/shortCircuit.mjs:1714 getCables()
-  - oneline.js:2802 getCables()
-  - oneline.js:7453 getCables()
-  - oneline.js:7471 getCables()
+  - oneline.js:2805 getCables()
+  - oneline.js:7456 getCables()
+  - oneline.js:7474 getCables()
   - reports/exportAll.mjs:444 getCables()
   - ... 7 more
 - `equipment`
   - analysis/motorStart.js:46 getEquipment()
-  - oneline.js:5042 getEquipment()
-  - oneline.js:7453 getEquipment()
-  - oneline.js:7468 getEquipment()
+  - oneline.js:5045 getEquipment()
+  - oneline.js:7456 getEquipment()
+  - oneline.js:7471 getEquipment()
   - reports/exportAll.mjs:442 getEquipment()
   - ... 2 more
 - `loadList`
   - analysis/motorStart.js:47 getLoads()
-  - oneline.js:5043 getLoads()
-  - oneline.js:7453 getLoads()
-  - oneline.js:7470 getLoads()
+  - oneline.js:5046 getLoads()
+  - oneline.js:7456 getLoads()
+  - oneline.js:7473 getLoads()
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
   - ... 1 more
 - `oneLineDiagram`
@@ -392,33 +392,33 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:533 getOneLine()
   - ... 21 more
 - `panelSchedule`
-  - oneline.js:7453 getPanels()
-  - oneline.js:7469 getPanels()
+  - oneline.js:7456 getPanels()
+  - oneline.js:7472 getPanels()
   - reports/exportAll.mjs:443 getPanels()
   - src/one-line/propertyDetailView.mjs:591 getPanels()
 - `settings.activeSampleWorkflow`
   - src/one-line/eventBindingController.mjs:2081 getItem(activeSampleWorkflow)
 - `settings.designSynthesisDeviceEvidence`
-  - oneline.js:3590 getItem(designSynthesisDeviceEvidence)
+  - oneline.js:3593 getItem(designSynthesisDeviceEvidence)
 - `settings.designSynthesisReviewDraft`
   - src/design-synthesis/preliminaryProjectNotice.mjs:8 getItem(designSynthesisReviewDraft)
 - `settings.diagramDatablockConfig`
   - src/one-line/eventBindingController.mjs:2069 getItem(diagramDatablockConfig)
 - `settings.diagramScale`
-  - oneline.js:1706 getItem(diagramScale)
+  - oneline.js:1709 getItem(diagramScale)
 - `settings.diagramTitleBlock`
   - src/one-line/eventBindingController.mjs:2016 getItem(diagramTitleBlock)
 - `settings.labelCounters`
-  - oneline.js:3415 getItem(labelCounters)
+  - oneline.js:3418 getItem(labelCounters)
   - src/one-line/eventBindingController.mjs:351 getItem(labelCounters)
 - `settings.labelPrefixes`
-  - oneline.js:3414 getItem(labelPrefixes)
+  - oneline.js:3417 getItem(labelPrefixes)
 - `settings.liveTelemetryConfig`
-  - oneline.js:1786 getItem(liveTelemetryConfig)
+  - oneline.js:1789 getItem(liveTelemetryConfig)
 - `settings.manufacturerDefaults`
-  - oneline.js:1435 getItem(manufacturerDefaults)
+  - oneline.js:1438 getItem(manufacturerDefaults)
 - `settings.onelineTemplates`
-  - oneline.js:3907 migrateLegacyItem(..., onelineTemplates)
+  - oneline.js:3910 migrateLegacyItem(..., onelineTemplates)
 - `settings.studyProvenance`
   - analysis/harmonics.js:532 captureStudyRunContext()
   - analysis/harmonics.js:537 captureStudyRunContext()
@@ -427,19 +427,19 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/motorStart.js:277 getStudyAssessments()
   - ... 20 more
 - `settings.studySettings`
-  - oneline.js:1751 getItem(studySettings)
+  - oneline.js:1754 getItem(studySettings)
 - `settings.tccSettings`
   - analysis/arcFlash.mjs:541 getItem(tccSettings)
   - analysis/shortCircuit.mjs:877 getItem(tccSettings)
-  - oneline.js:3229 getItem(tccSettings)
+  - oneline.js:3232 getItem(tccSettings)
 - `settings.transferStudySteps`
   - src/one-line/transferStudyController.mjs:23 getTransferStudySteps()
 - `studyResults`
   - analysis/motorStart.js:277 getStudyAssessments()
   - analysis/motorStart.js:48 getStudies()
   - exporters/image.js:123 getStudies()
-  - oneline.js:1976 getStudies()
-  - oneline.js:2014 getStudies()
+  - oneline.js:1979 getStudies()
+  - oneline.js:2017 getStudies()
   - ... 17 more
 - `studyResults.arcFlash`
   - reports/exportAll.mjs:447 getStudies().arcFlash
@@ -459,47 +459,47 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - validation/rules.js:715 studies?.reliability
   - validation/rules.js:728 studies?.reliability
 - `studyResults.transformerTapOptimization`
-  - oneline.js:2014 getStudies().transformerTapOptimization
+  - oneline.js:2017 getStudies().transformerTapOptimization
 
 **Detected Writes**
 - `cableSchedule`
-  - oneline.js:2703 setCables()
-  - oneline.js:2812 setCables()
-  - oneline.js:7482 setCables()
+  - oneline.js:2706 setCables()
+  - oneline.js:2815 setCables()
+  - oneline.js:7485 setCables()
 - `conduitSchedule`
   - src/one-line/connectionBuilderModel.mjs:306 addRaceway()
   - src/one-line/connectionBuilderModel.mjs:418 addRaceway()
 - `equipment`
-  - oneline.js:2705 setEquipment()
-  - oneline.js:7479 setEquipment()
+  - oneline.js:2708 setEquipment()
+  - oneline.js:7482 setEquipment()
 - `loadList`
-  - oneline.js:2699 setLoads()
-  - oneline.js:7481 setLoads()
+  - oneline.js:2702 setLoads()
+  - oneline.js:7484 setLoads()
 - `oneLineDiagram`
-  - oneline.js:3324 setOneLine()
+  - oneline.js:3327 setOneLine()
 - `panelSchedule`
-  - oneline.js:2701 setPanels()
-  - oneline.js:7480 setPanels()
+  - oneline.js:2704 setPanels()
+  - oneline.js:7483 setPanels()
 - `settings.activeSampleWorkflow`
   - src/one-line/eventBindingController.mjs:2088 setItem(activeSampleWorkflow)
 - `settings.diagramScale`
-  - oneline.js:6218 setItem(diagramScale)
-  - oneline.js:7527 setItem(diagramScale)
+  - oneline.js:6221 setItem(diagramScale)
+  - oneline.js:7530 setItem(diagramScale)
 - `settings.diagramTitleBlock`
   - src/one-line/eventBindingController.mjs:2051 setItem(diagramTitleBlock)
 - `settings.labelCounters`
-  - oneline.js:3424 setItem(labelCounters)
+  - oneline.js:3427 setItem(labelCounters)
 - `settings.labelPrefixes`
-  - oneline.js:3445 setItem(labelPrefixes)
+  - oneline.js:3448 setItem(labelPrefixes)
 - `settings.liveTelemetryConfig`
-  - oneline.js:1910 setItem(liveTelemetryConfig)
+  - oneline.js:1913 setItem(liveTelemetryConfig)
 - `settings.manufacturerDefaults`
-  - oneline.js:3505 setItem(manufacturerDefaults)
+  - oneline.js:3508 setItem(manufacturerDefaults)
 - `settings.oneLineScheduleReconcilePending`
-  - oneline.js:7461 setItem(oneLineScheduleReconcilePending)
+  - oneline.js:7464 setItem(oneLineScheduleReconcilePending)
 - `settings.onelineTemplates`
-  - oneline.js:3907 migrateLegacyItem(..., onelineTemplates)
-  - oneline.js:3915 setItem(onelineTemplates)
+  - oneline.js:3910 migrateLegacyItem(..., onelineTemplates)
+  - oneline.js:3918 setItem(onelineTemplates)
 - `settings.scenarios`
   - src/one-line/diagramFileController.mjs:154 switchScenario()
 - `settings.studyProvenance`
@@ -507,9 +507,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:548 saveStudyResult()
   - analysis/harmonics.js:570 saveStudyResult()
   - analysis/motorStart.js:263 saveStudyResult()
-  - oneline.js:3364 saveStudyResult()
+  - oneline.js:3367 saveStudyResult()
 - `settings.studySettings`
-  - oneline.js:2034 setItem(studySettings)
+  - oneline.js:2037 setItem(studySettings)
 - `settings.transferStudySteps`
   - src/one-line/transferStudyController.mjs:29 setTransferStudySteps()
 - `studyResults`
@@ -517,7 +517,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:548 saveStudyResult()
   - analysis/harmonics.js:570 saveStudyResult()
   - analysis/motorStart.js:263 saveStudyResult()
-  - oneline.js:3335 setStudies()
+  - oneline.js:3338 setStudies()
   - ... 1 more
 - `studyResults.duty`
   - validation/rules.js:703 studies.duty
@@ -754,21 +754,21 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - src/components/scheduleSummaryMount.js:16 getCables()
   - src/components/scheduleSummaryMount.js:21 getCables()
-  - src/racewayschedule.js:1445 getCables()
-  - src/racewayschedule.js:2398 getCables()
-  - src/racewayschedule.js:857 getCables()
+  - src/racewayschedule.js:1449 getCables()
+  - src/racewayschedule.js:2402 getCables()
+  - src/racewayschedule.js:861 getCables()
 - `conduitSchedule`
   - src/components/scheduleSummaryMount.js:19 getConduits()
-  - src/racewayschedule.js:1082 TableUtils.createTable(conduitSchedule)
+  - src/racewayschedule.js:1086 TableUtils.createTable(conduitSchedule)
   - src/racewayschedule.js:211 getConduits()
-  - src/racewayschedule.js:2397 getConduits()
-  - src/racewayschedule.js:2449 getConduits()
+  - src/racewayschedule.js:2401 getConduits()
+  - src/racewayschedule.js:2453 getConduits()
   - ... 1 more
 - `ductbankSchedule`
   - ductbankTable.js:1089 getDuctbanks()
   - src/components/scheduleSummaryMount.js:20 getDuctbanks()
-  - src/racewayschedule.js:1218 getDuctbanks()
-  - src/racewayschedule.js:2447 getDuctbanks()
+  - src/racewayschedule.js:1222 getDuctbanks()
+  - src/racewayschedule.js:2451 getDuctbanks()
 - `settings.activeSampleWorkflow`
   - ductbankTable.js:88 getItem(activeSampleWorkflow)
 - `settings.bimCoordinationIssues`
@@ -782,40 +782,40 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/projectCatalog.mjs:24 getTrayHardwareCatalogCustomProducts()
 - `traySchedule`
   - src/components/scheduleSummaryMount.js:18 getTrays()
-  - src/racewayschedule.js:1012 TableUtils.createTable(traySchedule)
+  - src/racewayschedule.js:1016 TableUtils.createTable(traySchedule)
   - src/racewayschedule.js:211 getTrays()
-  - src/racewayschedule.js:2396 getTrays()
-  - src/racewayschedule.js:2448 getTrays()
+  - src/racewayschedule.js:2400 getTrays()
+  - src/racewayschedule.js:2452 getTrays()
   - ... 1 more
 
 **Detected Writes**
 - `cableSchedule`
   - ductbankTable.js:1188 addCable()
 - `conduitSchedule`
-  - src/racewayschedule.js:1082 TableUtils.createTable(conduitSchedule)
-  - src/racewayschedule.js:1174 setConduits()
-  - src/racewayschedule.js:1249 setConduits()
+  - src/racewayschedule.js:1086 TableUtils.createTable(conduitSchedule)
+  - src/racewayschedule.js:1178 setConduits()
+  - src/racewayschedule.js:1253 setConduits()
   - src/racewayschedule.js:700 setConduits()
-  - src/racewayschedule.js:956 importFromCad()
+  - src/racewayschedule.js:960 importFromCad()
 - `ductbankSchedule`
   - ductbankTable.js:695 setDuctbanks()
-  - src/racewayschedule.js:1170 setDuctbanks()
+  - src/racewayschedule.js:1174 setDuctbanks()
   - src/racewayschedule.js:698 setDuctbanks()
-  - src/racewayschedule.js:976 setDuctbanks()
+  - src/racewayschedule.js:980 setDuctbanks()
 - `settings.bimCoordinationIssues`
   - src/racewayschedule.js:197 setItem(bimCoordinationIssues)
 - `settings.bimCoordinationSnapshot`
   - src/racewayschedule.js:295 setItem(bimCoordinationSnapshot)
 - `settings.conduitFillData`
-  - src/racewayschedule.js:1105 setItem(conduitFillData)
+  - src/racewayschedule.js:1109 setItem(conduitFillData)
 - `settings.ductbankSession`
   - ductbankTable.js:661 setItem(ductbankSession)
 - `settings.trayFillData`
-  - src/racewayschedule.js:1037 setItem(trayFillData)
+  - src/racewayschedule.js:1041 setItem(trayFillData)
 - `traySchedule`
-  - src/racewayschedule.js:1012 TableUtils.createTable(traySchedule)
+  - src/racewayschedule.js:1016 TableUtils.createTable(traySchedule)
   - src/racewayschedule.js:699 setTrays()
-  - src/racewayschedule.js:956 importFromCad()
+  - src/racewayschedule.js:960 importFromCad()
 
 ### Ductbank (`ductbankroute.html`)
 
