@@ -427,6 +427,15 @@ export async function supabaseListProjectSummaries(auth) {
 }
 
 export async function supabaseLoadProject(auth, name) {
+  const record = await supabaseLoadProjectRecord(auth, name);
+  return record ? record.data : null;
+}
+
+/**
+ * Load a project row's data with its updated_at, the version a later
+ * conditional save must name so it does not overwrite another device's save.
+ */
+export async function supabaseLoadProjectRecord(auth, name) {
   const projectName = typeof name === 'string' ? name.trim() : '';
   if (!projectName) return null;
   const config = await getSupabaseConfig();
@@ -434,39 +443,102 @@ export async function supabaseLoadProject(auth, name) {
   requireProjectAuth(auth);
   const url = projectFilterUrl(config, projectName);
   addProjectOwnerFilter(url, auth);
-  url.searchParams.set('select', 'data');
+  url.searchParams.set('select', 'data,updated_at');
+  url.searchParams.set('limit', '1');
+  const res = await fetch(url.href, {
+    headers: authHeaders(config, auth.accessToken)
+  });
+  const rows = await parseSupabaseResponse(res);
+  if (!Array.isArray(rows) || !rows.length || !rows[0]?.data) return null;
+  return {
+    data: rows[0].data,
+    updatedAt: typeof rows[0].updated_at === 'string' ? rows[0].updated_at : ''
+  };
+}
+
+async function readProjectUpdatedAt(config, auth, projectName) {
+  const url = projectFilterUrl(config, projectName);
+  addProjectOwnerFilter(url, auth);
+  url.searchParams.set('select', 'updated_at');
   url.searchParams.set('limit', '1');
   const res = await fetch(url.href, {
     headers: authHeaders(config, auth.accessToken)
   });
   const rows = await parseSupabaseResponse(res);
   if (!Array.isArray(rows) || !rows.length) return null;
-  return rows[0]?.data || null;
+  return typeof rows[0]?.updated_at === 'string' ? rows[0].updated_at : '';
 }
 
-export async function supabaseSaveProject(auth, name, data) {
+/**
+ * Save a project without overwriting a save made elsewhere.
+ *
+ * With `baseUpdatedAt` (the updated_at this device last loaded or saved) the
+ * row is updated only while it still has that updated_at; PostgREST returns
+ * no rows when another device saved in between. Without one, the row is
+ * inserted, and an existing row with the same name is a conflict.
+ *
+ * @returns {Promise<{ ok: true, updatedAt: string } | { ok: false, conflict: true, currentUpdatedAt: string }>}
+ */
+export async function supabaseSaveProject(auth, name, data, { baseUpdatedAt = '' } = {}) {
   const projectName = typeof name === 'string' ? name.trim() : '';
   if (!projectName) throw new Error('Project name is required.');
   const config = await getSupabaseConfig();
   requireConfigured(config);
   requireProjectAuth(auth);
+  const updatedAt = new Date().toISOString();
+  const headers = {
+    ...authHeaders(config, auth.accessToken),
+    Prefer: 'return=representation'
+  };
+  const savedVersion = rows => (Array.isArray(rows) && typeof rows[0]?.updated_at === 'string'
+    ? rows[0].updated_at
+    : updatedAt);
+  const base = typeof baseUpdatedAt === 'string' ? baseUpdatedAt.trim() : '';
+  if (base) {
+    const url = projectFilterUrl(config, projectName);
+    addProjectOwnerFilter(url, auth);
+    url.searchParams.set('updated_at', `eq.${base}`);
+    url.searchParams.set('select', 'updated_at');
+    const res = await fetch(url.href, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ data, updated_at: updatedAt })
+    });
+    const rows = await parseSupabaseResponse(res);
+    if (Array.isArray(rows) && rows.length) {
+      return { ok: true, updatedAt: savedVersion(rows) };
+    }
+    const currentUpdatedAt = await readProjectUpdatedAt(config, auth, projectName);
+    if (currentUpdatedAt !== null) {
+      return { ok: false, conflict: true, currentUpdatedAt };
+    }
+    // The row was deleted elsewhere since this device saw it: create it again.
+  }
   const url = restUrl(config, '/projects');
-  url.searchParams.set('on_conflict', 'user_id,name');
-  const res = await fetch(url.href, {
-    method: 'POST',
-    headers: {
-      ...authHeaders(config, auth.accessToken),
-      Prefer: 'resolution=merge-duplicates,return=minimal'
-    },
-    body: JSON.stringify({
-      user_id: auth.userId,
-      name: projectName,
-      data,
-      updated_at: new Date().toISOString()
-    })
-  });
-  await parseSupabaseResponse(res);
-  return true;
+  url.searchParams.set('select', 'updated_at');
+  let rows;
+  try {
+    const res = await fetch(url.href, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        user_id: auth.userId,
+        name: projectName,
+        data,
+        updated_at: updatedAt
+      })
+    });
+    rows = await parseSupabaseResponse(res);
+  } catch (error) {
+    // 409 is the unique (user_id, name) violation: a cloud copy this device
+    // has not loaded already exists.
+    if (error instanceof SupabaseRequestError && error.status === 409) {
+      const currentUpdatedAt = await readProjectUpdatedAt(config, auth, projectName);
+      return { ok: false, conflict: true, currentUpdatedAt: currentUpdatedAt || '' };
+    }
+    throw error;
+  }
+  return { ok: true, updatedAt: savedVersion(rows) };
 }
 
 export async function supabaseDeleteProject(auth, name) {

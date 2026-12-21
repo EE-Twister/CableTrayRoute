@@ -73,6 +73,19 @@ export class CollabClient extends EventTarget {
   #pingTimer = null;
   /** Sequence number of the last patch received from the server. */
   #lastSeq = 0;
+  /** Local patch sent and not yet acknowledged (or refused) by the server. */
+  #pending = null;
+  /** The baseSeq the pending patch was sent with. */
+  #pendingBaseSeq = 0;
+  /** Newest local patch saved while another was pending; sent after the ack. */
+  #queued = null;
+  /**
+   * Unresolved concurrent edit: `local` is this user's newest unshared patch,
+   * `remote` the newest patch another user shared first (null when only the
+   * server's refusal reported it). Neither is applied until resolveConflict().
+   * @type {{ local: object, remote: { username: string, patch: object, seq: number|null } | null } | null}
+   */
+  #conflict = null;
 
   constructor({ projectId, username }) {
     super();
@@ -91,6 +104,9 @@ export class CollabClient extends EventTarget {
 
     this.#intentionalClose = false;
     this.#lastSeq = 0;
+    this.#pending = null;
+    this.#queued = null;
+    this.#conflict = null;
     const protocols = await buildWsProtocols();
     // A second concurrent connect() may have raced ahead while we were
     // fetching the ticket; bail if so.
@@ -141,20 +157,64 @@ export class CollabClient extends EventTarget {
    */
   sendPatch(patch) {
     if (!this.connected) return;
-    this.#send({
-      type: 'patch',
-      projectId: this.#projectId,
-      username: this.#username,
-      patch,
-      baseSeq: this.#lastSeq,
-    });
+    if (this.#conflict) {
+      // Saves made while a conflict is open wait for the user's choice;
+      // sending them would silently replace the other user's change.
+      this.#conflict.local = patch;
+      this.#announceConflict();
+      return;
+    }
+    if (this.#pending) {
+      // Patches are whole-project snapshots, so only the newest one needs to
+      // follow the pending one, based on its acknowledged sequence.
+      this.#queued = patch;
+      return;
+    }
+    this.#transmit(patch);
+  }
+
+  /** Whether a concurrent edit is waiting for resolveConflict(). */
+  get hasConflict() {
+    return this.#conflict !== null;
+  }
+
+  /**
+   * Resolve a concurrent edit reported by a `conflict` event of kind
+   * 'concurrent'. 'mine' shares this user's newest patch over the other
+   * user's change; 'theirs' applies the other user's patch locally (through
+   * a remotePatch event) and drops this user's unshared patch.
+   * @param {'mine'|'theirs'} choice
+   * @returns {boolean} whether the choice could be applied
+   */
+  resolveConflict(choice) {
+    const conflict = this.#conflict;
+    if (!conflict) return false;
+    if (choice === 'theirs') {
+      if (!conflict.remote) return false;
+      this.#conflict = null;
+      this.#queued = null;
+      // The unshared save is dropped, so its refusal no longer matters.
+      this.#pending = null;
+      this.dispatchEvent(detailEvent('remotePatch', conflict.remote));
+      this.dispatchEvent(detailEvent('conflictResolved', { choice }));
+      return true;
+    }
+    if (choice !== 'mine' || !this.connected) return false;
+    this.#conflict = null;
+    this.#queued = null;
+    this.#transmit(conflict.local);
+    this.dispatchEvent(detailEvent('conflictResolved', { choice }));
+    return true;
   }
 
   /**
    * Register a callback for conflict notifications.
-   * Fired when a remote patch is received out of sequence, indicating
-   * that a concurrent edit overwrote a local change.
-   * @param {function({username:string, gap:number}):void} handler
+   * kind 'gap': a remote patch arrived out of sequence (patches were missed).
+   * kind 'concurrent': another user's patch was accepted while this user's
+   * own patch was unacknowledged; neither copy is overwritten until
+   * resolveConflict() is called (canUseTheirs says whether 'theirs' is
+   * available).
+   * @param {function({username:string, gap:number, kind?:string, canUseTheirs?:boolean}):void} handler
    */
   onConflict(handler) {
     this.addEventListener('conflict', ev => handler(ev.detail));
@@ -180,6 +240,38 @@ export class CollabClient extends EventTarget {
   // Private helpers
   // ---------------------------------------------------------------------------
 
+  #transmit(patch) {
+    this.#pending = patch;
+    this.#pendingBaseSeq = this.#lastSeq;
+    this.#send({
+      type: 'patch',
+      projectId: this.#projectId,
+      username: this.#username,
+      patch,
+      baseSeq: this.#lastSeq,
+    });
+  }
+
+  #openConflict(remote) {
+    const local = this.#queued || this.#pending || this.#conflict?.local;
+    this.#queued = null;
+    this.#conflict = {
+      local,
+      remote: remote || this.#conflict?.remote || null,
+    };
+    this.#announceConflict();
+  }
+
+  #announceConflict() {
+    if (!this.#conflict) return;
+    this.dispatchEvent(detailEvent('conflict', {
+      kind: 'concurrent',
+      username: this.#conflict.remote?.username || '',
+      gap: 1,
+      canUseTheirs: Boolean(this.#conflict.remote),
+    }));
+  }
+
   #send(msg) {
     if (this.#ws?.readyState === WebSocket.OPEN) {
       this.#ws.send(JSON.stringify(msg));
@@ -194,35 +286,68 @@ export class CollabClient extends EventTarget {
         break;
       case 'patch': {
         const incomingSeq = typeof msg.seq === 'number' ? msg.seq : null;
+        const remote = { username: msg.username, patch: msg.patch, seq: incomingSeq };
         if (incomingSeq !== null) {
           const expected = this.#lastSeq + 1;
           if (incomingSeq > expected) {
             // One or more patches were missed — signal a conflict so the UI
             // can warn the user that remote changes may have overwritten theirs.
             this.dispatchEvent(detailEvent('conflict', {
-              username: msg.username, gap: incomingSeq - expected
+              kind: 'gap', username: msg.username, gap: incomingSeq - expected
             }));
           }
           this.#lastSeq = incomingSeq;
         }
-        this.dispatchEvent(detailEvent('remotePatch', {
-          username: msg.username, patch: msg.patch, seq: incomingSeq
-        }));
+        if (this.#pending || this.#queued || this.#conflict) {
+          // Another user's save was accepted before this user's unshared
+          // save. Applying it would discard this user's change, and this
+          // user's save will be refused (or would discard theirs), so hold
+          // both until the user chooses.
+          this.#openConflict(remote);
+          break;
+        }
+        this.dispatchEvent(detailEvent('remotePatch', remote));
         break;
       }
+      case 'conflict':
+        // The server refused a patch because its baseSeq was stale. A refusal
+        // of an earlier send that was already superseded (the user chose
+        // 'mine' and it was sent again on a newer base) changes nothing.
+        if (!this.#pending || (typeof msg.baseSeq === 'number' && msg.baseSeq !== this.#pendingBaseSeq)) break;
+        if (typeof msg.seq === 'number') this.#lastSeq = msg.seq;
+        if (!this.#conflict) this.#openConflict(null);
+        this.#pending = null;
+        break;
       case 'sync':
         // Server sends the current sequence on join so the client starts in sync
         if (typeof msg.seq === 'number') this.#lastSeq = msg.seq;
         break;
-      case 'ack':
+      case 'ack': {
         // Server acknowledges our patch and confirms the assigned sequence
         if (typeof msg.seq === 'number') this.#lastSeq = msg.seq;
+        const acked = this.#pending;
+        this.#pending = null;
+        if (this.#conflict && acked && this.#conflict.local === acked) {
+          // A server without baseSeq checks relayed this patch after the
+          // other user's, so every client now holds this one.
+          this.#conflict = null;
+          this.dispatchEvent(detailEvent('conflictResolved', { choice: 'mine' }));
+        } else if (this.#queued && !this.#conflict) {
+          const next = this.#queued;
+          this.#queued = null;
+          this.#transmit(next);
+        }
         break;
+      }
       case 'pong':
         // keepalive acknowledged
         break;
       case 'error':
         console.warn('[collab] Server error:', msg.message);
+        // The refused patch (for example without write permission) will not
+        // be acknowledged; do not hold later saves behind it.
+        this.#pending = null;
+        this.#queued = null;
         break;
     }
   }

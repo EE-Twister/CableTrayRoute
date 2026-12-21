@@ -80,9 +80,12 @@ test('calculateAmpacity uses the corrected #12 Cu value', () => {
 
 test('an OCPD over 100 A selects the 75 C terminal column for a small load', () => {
   const r = sizeConductor({ current: 80, voltage: 480, phases: 3 }, { insulation_rating: 75, ocpd_rating: 110 });
-  // 100 A required: #3 is 100 A at 75 C; with a 100 A-or-less circuit it would need #2 at 60 C.
+  // 100 A required: #3 (100 A at 75 C) carries the load but NEC 240.4(B) only
+  // lets it take a 100 A device, so the 110 A OCPD needs #2 (115 A at 75 C).
+  // In the 60 C column #2 would be 95 A and #1 would be needed.
   assert.equal(r.report.terminalRating, 75);
-  assert.equal(r.size, '#3 AWG');
+  assert.equal(r.size, '#2 AWG');
+  assert.equal(r.report.governingRule, 'NEC 240.4(B)');
 });
 
 test('summarizeCable passes the Cable Schedule terminal temperature through', () => {

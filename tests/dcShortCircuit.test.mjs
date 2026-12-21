@@ -10,16 +10,17 @@
  *   I_bf = 48 / 0.021 = 2285.7 A
  *
  *   Arc flash (gap = 25 mm, D = 455 mm, t = 50 ms, open_air):
- *   I_arc iteratively from Stokes–Oppenlander:
- *     V_arc ≈ 20 + 0.534 × 25 × 3000^0.12 ≈ 20 + 13.35 × 2.64 ≈ 55.2 V
- *     I_arc ≈ (48 − 55.2) / 0.016 → clamped to ~0 (arc barely sustained at 48 V, 25 mm)
+ *   Stokes–Oppenlander / Ammerman: R_arc = (20 + 0.534·G) / I_arc^0.88, so
+ *     V_arc = (20 + 0.534 × 25) × I_arc^0.12 = 33.35 × I_arc^0.12
+ *   solved with V_oc = I_arc × R_total + V_arc:
+ *     I_arc ≈ 19.4 A, V_arc ≈ 47.6 V — just above the 15 A transition current
+ *     (10 + 0.2 × 25), so an arc is barely sustained at 48 V, 25 mm.
  *
  *   Higher-voltage golden path — 125 V DC station battery:
  *   V_oc = 125 V, R_total = 0.030 Ω → I_bf = 4166.7 A
- *   Arc: gap = 25 mm, D = 455 mm, t = 50 ms open_air
- *     V_arc ≈ 20 + 0.534×25×5000^0.12 ≈ 20 + 13.35×2.78 ≈ 57.1 V
- *     I_arc ≈ (125 − 57.1) / 0.025 ≈ 2716 A
- *     P_arc ≈ 2716 × 57.1 ≈ 155,083 W
+ *     I_arc ≈ 1494 A, V_arc = 33.35 × 1494^0.12 ≈ 33.35 × 2.404 ≈ 80.2 V
+ *     check: 1494 × 0.030 + 80.2 ≈ 125 V
+ *     P_arc ≈ 1494 × 80.2 ≈ 119,800 W
  *   Incident energy is independently checked below using the Ammerman open-air
  *   energy-density equation E = E_arc / (4πd²), followed by unit conversion.
  */
@@ -234,9 +235,40 @@ describe('calcDcArcingCurrent', () => {
     const gap = 25;
     const { arcCurrentA, arcVoltageV } = calcDcArcingCurrent(V_oc, R_total, I_bf, gap);
     if (arcCurrentA > 0) {
-      const V_arc_expected = 20 + 0.534 * gap * Math.pow(arcCurrentA, 0.12);
-      approx(arcVoltageV, V_arc_expected, 0.01);
+      const V_arc_expected = (20 + 0.534 * gap) * Math.pow(arcCurrentA, 0.12);
+      approx(arcVoltageV, V_arc_expected, 0.001);
     }
+  });
+
+  it('matches a hand calculation: 600 V, 0.02 Ω, 25 mm gap', () => {
+    // V_arc = 33.35 × I^0.12 and 600 = 0.02·I + V_arc  →  I ≈ 24 395 A, V_arc ≈ 112.1 V
+    // check: 0.02 × 24395.4 = 487.91 V; 33.35 × 24395.4^0.12 = 33.35 × 3.3611 = 112.09 V; sum 600.0 V
+    const r = calcDcArcingCurrent(600, 0.02, 30000, 25);
+    assert.ok(Math.abs(r.arcCurrentA - 24395.4) <= 1, `I_arc ${r.arcCurrentA}`);
+    assert.ok(Math.abs(r.arcVoltageV - 112.09) <= 0.02, `V_arc ${r.arcVoltageV}`);
+    assert.ok(Math.abs(r.arcCurrentA * 0.02 + r.arcVoltageV - 600) < 0.05, 'circuit equation');
+    assert.strictEqual(r.arcSustained, true);
+  });
+
+  it('reproduces the published 256 V battery example (I_arc ≈ 11 434 A, R_arc ≈ 0.00895 Ω)', () => {
+    // batterydesign.net "DC Arc Flash Hazard Calculations": 256 V, 0.01150 + 0.00194 Ω, G = 25 mm
+    const R = 0.01150 + 0.00194;
+    const r = calcDcArcingCurrent(256, R, 256 / R, 25);
+    assert.ok(Math.abs(r.arcCurrentA - 11433.7) / 11433.7 < 0.001, `I_arc ${r.arcCurrentA}`);
+    assert.ok(Math.abs(r.arcVoltageV / r.arcCurrentA - 0.00895) < 0.00002, 'R_arc');
+  });
+
+  it('converges near the sustain limit and reports a non-sustaining arc clearly', () => {
+    // 48 V, 0.016 Ω: operating point ≈ 19.7 A, above the 15 A transition current
+    const near = calcDcArcingCurrent(48, 0.016, 3000, 25);
+    assert.strictEqual(near.arcSustained, true);
+    assert.ok(Math.abs(near.arcCurrentA * 0.016 + near.arcVoltageV - 48) < 0.01, 'circuit equation near the limit');
+    // 24 V, 0.05 Ω: operating point far below 15 A
+    const none = calcDcArcingCurrent(24, 0.05, 480, 25);
+    assert.strictEqual(none.arcSustained, false);
+    assert.strictEqual(none.arcCurrentA, 0);
+    assert.strictEqual(none.arcVoltageV, 0);
+    assert.strictEqual(none.transitionCurrentA, 15);
   });
 });
 
@@ -312,6 +344,22 @@ describe('calcDcArcFlash', () => {
     const low = calcDcArcFlash({ ...baseParams, batteryVoltageV: 48, batteryInternalResistanceOhm: 0.02 });
     const high = calcDcArcFlash({ ...baseParams, batteryVoltageV: 600, batteryInternalResistanceOhm: 0.02 });
     assert.ok(high.incidentEnergyCalCm2 >= low.incidentEnergyCalCm2);
+  });
+
+  it('matches a hand calculation of incident energy: 600 V, 0.02 Ω, 100 ms, 455 mm, open air', () => {
+    // I_arc 24 395.4 A × V_arc 112.09 V = 2.7345 MW; × 0.1 s = 273 448 J
+    // E = 273 448 / (4π × 455²) = 0.10511 J/mm² × 100 / 4.184 = 2.512 cal/cm²
+    const r = calcDcArcFlash({ batteryVoltageV: 600, batteryInternalResistanceOhm: 0.02, gapMm: 25, workingDistanceMm: 455, arcDurationMs: 100 });
+    assert.ok(Math.abs(r.arcVoltageV - 112.09) <= 0.02, `V_arc ${r.arcVoltageV}`);
+    assert.ok(Math.abs(r.incidentEnergyCalCm2 - 2.51) <= 0.01, `E ${r.incidentEnergyCalCm2}`);
+    assert.strictEqual(r.arcSustained, true);
+  });
+
+  it('notes a non-sustaining arc with zero incident energy', () => {
+    const r = calcDcArcFlash({ batteryVoltageV: 24, batteryInternalResistanceOhm: 0.05, gapMm: 25, workingDistanceMm: 455, arcDurationMs: 100 });
+    assert.strictEqual(r.arcSustained, false);
+    assert.strictEqual(r.incidentEnergyCalCm2, 0);
+    assert.ok(r.notes.some(note => /No sustained arc is predicted/.test(note)));
   });
 
   it('throws for missing arcDurationMs', () => {
