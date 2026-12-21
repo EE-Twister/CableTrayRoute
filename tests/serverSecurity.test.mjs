@@ -1015,6 +1015,343 @@ async function wsTicketScenario() {
   }
 }
 
+async function hashForTest(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const key = await scrypt(password, salt, 64);
+  return `scrypt:${salt}:${Buffer.from(key).toString('hex')}`;
+}
+
+function jsonPost(url, body, headers = {}) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body)
+  });
+}
+
+async function signupAndLogin(baseUrl, username, password) {
+  const signup = await jsonPost(`${baseUrl}/signup`, { username, password });
+  assert.strictEqual(signup.status, 201, `signup ${username}`);
+  const login = await jsonPost(`${baseUrl}/login`, { username, password });
+  assert.strictEqual(login.status, 200, `login ${username}`);
+  return login.json();
+}
+
+function sessionHeaders(session) {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${session.token}`,
+    'X-CSRF-Token': session.csrfToken
+  };
+}
+
+const SAMPLE_LIBRARY = {
+  categories: ['bus'],
+  components: [{ subtype: 'bus-main', label: 'Bus', icon: 'icons/components/Bus.svg', category: 'bus' }],
+  icons: { 'icons/components/Bus.svg': 'icons/components/Bus.svg' }
+};
+
+async function storeIsolationScenario() {
+  console.log('server security - username reservation and store isolation');
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-stores-'));
+  const adminPassword = 'AdminPass!123';
+  await fs.writeFile(path.join(tmpDir, 'users.json'), JSON.stringify({
+    store_admin: { password: await hashForTest(adminPassword), role: 'admin', createdAt: new Date().toISOString() }
+  }));
+  const { server, port } = await startServer({
+    dataDir: tmpDir,
+    tokenTtlMs: 60000,
+    rateLimit: { windowMs: 60000, max: 200 },
+    enforceHttps: false
+  });
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    await check('rejects usernames that collide with server folders or Object.prototype', async () => {
+      for (const username of ['libraries', 'LIBRARIES', 'Libraries', 'team-library-releases', '__proto__', 'constructor', 'toString']) {
+        const res = await jsonPost(`${baseUrl}/signup`, { username, password: 'Reserved!123' });
+        assert.strictEqual(res.status, 400, `signup of ${username} must be rejected`);
+      }
+      const users = JSON.parse(await fs.readFile(path.join(tmpDir, 'users.json'), 'utf-8'));
+      assert.deepStrictEqual(Object.keys(users), ['store_admin']);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(users, '__proto__'), false);
+    });
+
+    const alice = await signupAndLogin(baseUrl, 'alice', 'AlicePass!123');
+
+    await check('rejects a username that matches an existing one ignoring case', async () => {
+      const res = await jsonPost(`${baseUrl}/signup`, { username: 'ALICE', password: 'Collide!123' });
+      assert.strictEqual(res.status, 409);
+    });
+
+    await check('keeps libraries outside the per-user project namespace', async () => {
+      const put = await fetch(`${baseUrl}/api/v1/library`, {
+        method: 'PUT',
+        headers: sessionHeaders(alice),
+        body: JSON.stringify({ data: SAMPLE_LIBRARY })
+      });
+      assert.strictEqual(put.status, 200);
+      const save = await fetch(`${baseUrl}/projects/plant`, {
+        method: 'POST',
+        headers: sessionHeaders(alice),
+        body: JSON.stringify({ data: { secret: 'alice-project' } })
+      });
+      assert.strictEqual(save.status, 200);
+      const libFiles = await fs.readdir(path.join(tmpDir, 'cloud-libraries.d', 'alice'));
+      assert.strictEqual(libFiles.length, 1);
+      await assert.rejects(fs.access(path.join(tmpDir, 'libraries')), { code: 'ENOENT' });
+    });
+
+    const bob = await signupAndLogin(baseUrl, 'bob', 'BobPass!1234');
+
+    await check("one user's project route cannot reach another user's library or project", async () => {
+      const headers = { Authorization: `Bearer ${bob.token}` };
+      assert.strictEqual((await fetch(`${baseUrl}/projects/alice`, { headers })).status, 404);
+      assert.strictEqual((await fetch(`${baseUrl}/projects/plant`, { headers })).status, 404);
+      assert.strictEqual((await fetch(`${baseUrl}/api/v1/library`, { headers })).status, 404);
+      const aliceLib = await fetch(`${baseUrl}/api/v1/library`, { headers: { Authorization: `Bearer ${alice.token}` } });
+      assert.strictEqual(aliceLib.status, 200);
+      assert.deepStrictEqual((await aliceLib.json()).data, SAMPLE_LIBRARY);
+    });
+
+    const admin = (await (await jsonPost(`${baseUrl}/login`, { username: 'store_admin', password: adminPassword })).json());
+
+    await check('admin role change cannot target __proto__ or constructor', async () => {
+      for (const target of ['__proto__', 'constructor']) {
+        const res = await fetch(`${baseUrl}/api/v1/admin/users/${target}/role`, {
+          method: 'PATCH',
+          headers: sessionHeaders(admin),
+          body: JSON.stringify({ role: 'admin' })
+        });
+        assert.strictEqual(res.status, 404, `PATCH ${target}`);
+      }
+      assert.strictEqual(({}).role, undefined, 'Object.prototype was not polluted');
+      const relogin = await (await jsonPost(`${baseUrl}/login`, { username: 'bob', password: 'BobPass!1234' })).json();
+      assert.strictEqual(relogin.role, 'engineer');
+    });
+
+    await check('login with __proto__ as the username is rejected', async () => {
+      const res = await jsonPost(`${baseUrl}/login`, { username: '__proto__', password: 'anything-at-all' });
+      assert.strictEqual(res.status, 401);
+    });
+  } finally {
+    await closeServer(server);
+  }
+}
+
+async function legacyLibraryMigrationScenario() {
+  console.log('server security - legacy cloud library migration');
+  const libraryFile = `${JSON.stringify(SAMPLE_LIBRARY, null, 2)}\n`;
+
+  {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-libmigrate-'));
+    const password = 'Migrate!1234';
+    await fs.writeFile(path.join(tmpDir, 'users.json'), JSON.stringify({
+      carol: { password: await hashForTest(password), createdAt: new Date().toISOString() }
+    }));
+    await fs.mkdir(path.join(tmpDir, 'libraries', 'carol'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'libraries', 'carol', '1700000000000.json'), libraryFile);
+    await fs.mkdir(path.join(tmpDir, 'libraries', 'ghost'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'libraries', 'ghost', '1700000000000.json'), libraryFile);
+
+    const { server, port } = await startServer({ dataDir: tmpDir, rateLimit: { windowMs: 60000, max: 100 }, enforceHttps: false });
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      await check('moves libraries of existing accounts to the new store', async () => {
+        const login = await (await jsonPost(`${baseUrl}/login`, { username: 'carol', password })).json();
+        const res = await fetch(`${baseUrl}/api/v1/library`, { headers: { Authorization: `Bearer ${login.token}` } });
+        assert.strictEqual(res.status, 200);
+        assert.strictEqual((await res.json()).version, '1700000000000');
+        await assert.rejects(fs.access(path.join(tmpDir, 'libraries', 'carol')), { code: 'ENOENT' });
+      });
+      await check('leaves folders that belong to no account in place', async () => {
+        await fs.access(path.join(tmpDir, 'libraries', 'ghost', '1700000000000.json'));
+        await assert.rejects(fs.access(path.join(tmpDir, 'cloud-libraries.d', 'ghost')), { code: 'ENOENT' });
+      });
+    } finally {
+      await closeServer(server);
+    }
+  }
+
+  {
+    // An account named "libraries" from before names were reserved could
+    // have written anything under dataDir/libraries, so nothing is moved and
+    // that account cannot use those folders as projects.
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-libmigrate-conflict-'));
+    const password = 'Conflict!1234';
+    await fs.writeFile(path.join(tmpDir, 'users.json'), JSON.stringify({
+      dana: { password: await hashForTest(password), createdAt: new Date().toISOString() },
+      libraries: { password: await hashForTest(password), createdAt: new Date().toISOString() }
+    }));
+    await fs.mkdir(path.join(tmpDir, 'libraries', 'dana'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'libraries', 'dana', '1700000000000.json'), libraryFile);
+
+    const originalWarn = console.warn;
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args.join(' '));
+    let started;
+    try {
+      started = await startServer({ dataDir: tmpDir, rateLimit: { windowMs: 60000, max: 100 }, enforceHttps: false });
+    } finally {
+      console.warn = originalWarn;
+    }
+    const baseUrl = `http://127.0.0.1:${started.port}`;
+    try {
+      await check('does not migrate when an account named "libraries" exists', async () => {
+        await fs.access(path.join(tmpDir, 'libraries', 'dana', '1700000000000.json'));
+        await assert.rejects(fs.access(path.join(tmpDir, 'cloud-libraries.d', 'dana')), { code: 'ENOENT' });
+        assert(warnings.some(line => line.includes('Not migrating')), 'operator is warned');
+      });
+      await check('a legacy "libraries" account cannot read other users\' libraries as projects', async () => {
+        const login = await (await jsonPost(`${baseUrl}/login`, { username: 'libraries', password })).json();
+        const headers = { Authorization: `Bearer ${login.token}` };
+        const res = await fetch(`${baseUrl}/projects/dana`, { headers });
+        assert.strictEqual(res.status, 400);
+        const write = await fetch(`${baseUrl}/projects/dana`, {
+          method: 'POST',
+          headers: sessionHeaders(login),
+          body: JSON.stringify({ data: { planted: true } })
+        });
+        assert.strictEqual(write.status, 400);
+        const stored = JSON.parse(await fs.readFile(path.join(tmpDir, 'libraries', 'dana', '1700000000000.json'), 'utf-8'));
+        assert.deepStrictEqual(stored, SAMPLE_LIBRARY);
+      });
+    } finally {
+      await closeServer(started.server);
+    }
+  }
+}
+
+async function forwardedForScenario() {
+  console.log('server security - rate limits ignore spoofed X-Forwarded-For');
+  {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-xff-'));
+    const { server, port } = await startServer({
+      dataDir: tmpDir,
+      rateLimit: { windowMs: 60000, max: 100 },
+      enforceHttps: false
+    });
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      await check('default settings key the auth limiter on the socket address', async () => {
+        const statuses = [];
+        for (let i = 0; i < 22; i += 1) {
+          // A fresh username each time keeps the per-account lockout out of it.
+          const res = await jsonPost(`${baseUrl}/login`, { username: `probe${i}`, password: 'wrong-password' }, {
+            'X-Forwarded-For': `198.51.100.${i + 1}`
+          });
+          statuses.push(res.status);
+        }
+        assert.deepStrictEqual(statuses.slice(0, 20), Array(20).fill(401));
+        assert.deepStrictEqual(statuses.slice(20), [429, 429]);
+      });
+    } finally {
+      await closeServer(server);
+    }
+  }
+
+  {
+    // With enforceHttps and no TRUST_PROXY, exactly one proxy hop is trusted:
+    // the address that proxy appends (rightmost) is the key, and whatever the
+    // client put in front of it is ignored.
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-xff-https-'));
+    const { server, port } = await startServer({
+      dataDir: tmpDir,
+      rateLimit: { windowMs: 60000, max: 100 },
+      enforceHttps: true,
+      httpsRedirectHost: 'app.example.test'
+    });
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      await check('enforceHttps trusts one proxy hop, not the whole header', async () => {
+        const statuses = [];
+        for (let i = 0; i < 22; i += 1) {
+          const res = await jsonPost(`${baseUrl}/login`, { username: `hop${i}`, password: 'wrong-password' }, {
+            'X-Forwarded-For': `198.51.100.${i + 1}, 203.0.113.9`,
+            'X-Forwarded-Proto': 'https'
+          });
+          statuses.push(res.status);
+        }
+        assert.deepStrictEqual(statuses.slice(0, 20), Array(20).fill(401));
+        assert.deepStrictEqual(statuses.slice(20), [429, 429]);
+      });
+    } finally {
+      await closeServer(server);
+    }
+  }
+}
+
+async function loginLockoutScenario() {
+  console.log('server security - per-account login lockout');
+  const password = 'Lockout!1234';
+  // The per-IP auth limiter allows 20 requests per window, so the checks are
+  // split across two servers to stay under it.
+  async function withServer(fn) {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-lockout-'));
+    const { server, port } = await startServer({
+      dataDir: tmpDir,
+      rateLimit: { windowMs: 60000, max: 100 },
+      loginLockout: { maxFailures: 3, windowMs: 800 },
+      enforceHttps: false
+    });
+    try {
+      await fn(`http://127.0.0.1:${port}`);
+    } finally {
+      await closeServer(server);
+    }
+  }
+
+  await withServer(async baseUrl => {
+    await jsonPost(`${baseUrl}/signup`, { username: 'erin', password });
+
+    await check('locks an account after repeated failures, even for the right password', async () => {
+      for (let i = 0; i < 3; i += 1) {
+        const res = await jsonPost(`${baseUrl}/login`, { username: 'erin', password: 'wrong-password' });
+        assert.strictEqual(res.status, 401);
+      }
+      const locked = await jsonPost(`${baseUrl}/login`, { username: 'erin', password });
+      assert.strictEqual(locked.status, 429);
+      assert(Number(locked.headers.get('retry-after')) >= 1);
+      const variant = await jsonPost(`${baseUrl}/login`, { username: 'ERIN', password });
+      assert.strictEqual(variant.status, 429, 'case variants share the counter');
+    });
+
+    await check('unknown usernames lock the same way (no account enumeration)', async () => {
+      const statuses = [];
+      for (let i = 0; i < 4; i += 1) {
+        statuses.push((await jsonPost(`${baseUrl}/login`, { username: 'nobody', password: 'wrong-password' })).status);
+      }
+      assert.deepStrictEqual(statuses, [401, 401, 401, 429]);
+    });
+
+    await check('the lockout ends when its window passes', async () => {
+      await new Promise(resolve => setTimeout(resolve, 900));
+      const res = await jsonPost(`${baseUrl}/login`, { username: 'erin', password });
+      assert.strictEqual(res.status, 200);
+    });
+  });
+
+  await withServer(async baseUrl => {
+    await jsonPost(`${baseUrl}/signup`, { username: 'frank', password });
+
+    await check('parallel attempts cannot exceed the per-account limit', async () => {
+      const results = await Promise.all(Array.from({ length: 8 }, () =>
+        jsonPost(`${baseUrl}/login`, { username: 'racer', password: 'wrong-password' })));
+      const statuses = results.map(res => res.status).sort();
+      assert.deepStrictEqual(statuses, [401, 401, 401, 429, 429, 429, 429, 429]);
+    });
+
+    await check('a successful login resets the failure count', async () => {
+      for (let round = 0; round < 2; round += 1) {
+        for (let i = 0; i < 2; i += 1) {
+          assert.strictEqual((await jsonPost(`${baseUrl}/login`, { username: 'frank', password: 'nope-nope' })).status, 401);
+        }
+        assert.strictEqual((await jsonPost(`${baseUrl}/login`, { username: 'frank', password })).status, 200);
+      }
+    });
+  });
+}
+
 (async () => {
   await authScenario();
   await rateLimitScenario();
@@ -1024,4 +1361,8 @@ async function wsTicketScenario() {
   await httpsRedirectScenario();
   await cookieAuthScenario();
   await wsTicketScenario();
+  await storeIsolationScenario();
+  await legacyLibraryMigrationScenario();
+  await forwardedForScenario();
+  await loginLockoutScenario();
 })();
