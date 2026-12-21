@@ -31,7 +31,7 @@ export const BUNDLE_BUDGETS = Object.freeze({
   'loadFlow.js': 372_000, // was 365_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
   'motorStart.js': 244_000, // was 236_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 225_000 (IndexedDB storage)
   'contingency.js': 367_000, // was 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
-  'transientstability.js': 401_000, // was 390_000 (IndexedDB storage)
+  'transientstability.js': 405_000, // was 401_000; Dec 21 2026 deep-review fixes (#1951-#1974); earlier 390_000 (IndexedDB storage)
   'equipmentevaluation.js': 371_000, // was 360_000 (IndexedDB storage)
 });
 
