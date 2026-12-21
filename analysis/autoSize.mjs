@@ -761,8 +761,10 @@ export function sizeFeeder(params) {
  *   - Branch circuit conductor: 125% of motor FLC (NEC 430.22)
  *   - Branch circuit OCPD (inverse time breaker): 250% of FLC, next standard size
  *     (NEC 430.52, Table 430.52 — standard AC squirrel cage motor)
- *   - Overload relay (thermal protection): 115% of FLC for motors > 1.15 service factor
- *     or 125% otherwise (NEC 430.32(A))
+ *   - Overload relay (thermal protection): 125% of the nameplate full-load current for
+ *     motors marked with a service factor of 1.15 or more or a temperature rise of 40 C or
+ *     less, 115% for all other motors (NEC 430.32(A)(1)). NEC 430.6(A)(2) sizes overloads
+ *     from the nameplate current; table FLC is used only when no nameplate value is given.
  *   - Ambient temperature and bundling correction factors applied when provided
  *     (NEC 310.15(B)(1)(a) and 310.15(C)(1))
  *
@@ -771,7 +773,8 @@ export function sizeFeeder(params) {
  * @param {number} params.voltage                System voltage (V)
  * @param {'3ph'|'1ph'} [params.phase]           Motor phase. Default '3ph'
  * @param {'copper'|'aluminum'} [params.material]  Default 'copper'
- * @param {boolean} [params.highSF]              True if service factor ≥ 1.15. Default: true
+ * @param {boolean} [params.highSF]              True if service factor ≥ 1.15 or rise ≤ 40 C. Default: true
+ * @param {number|null} [params.nameplateFla]    Motor nameplate full-load amps for the overload (NEC 430.6(A)(2))
  * @param {number} [params.ambientTempC]         Ambient temperature in °C. Default: 30
  * @param {number} [params.bundledConductors]    Number of current-carrying conductors in raceway. Default: 1
  * @param {'conduit'|'tray_spaced'|'tray_touching'} [params.installationType]  Default: 'conduit'
@@ -786,6 +789,7 @@ export function sizeMotorBranch(params) {
     phase = '3ph',
     material = 'copper',
     highSF = true,
+    nameplateFla = null,
     ambientTempC = 30,
     bundledConductors = 1,
     installationType = 'conduit',
@@ -819,9 +823,15 @@ export function sizeMotorBranch(params) {
     terminalTempRating: appliedTerminalTempRating,
   });
 
-  // Overload relay: 115% if high service factor, else 125% (NEC 430.32(A)(1))
-  const overloadPercent = highSF ? 1.15 : 1.25;
-  const overloadSetpoint = flc * overloadPercent;
+  // Overload relay (NEC 430.32(A)(1)): 125% for a service factor of 1.15 or more or a
+  // marked rise of 40 C or less, 115% for every other motor. NEC 430.6(A)(2) bases the
+  // overload on the nameplate current, so table FLC is only the fallback.
+  const overloadPercent = highSF ? 1.25 : 1.15;
+  const nameplate = Number(nameplateFla);
+  const hasNameplate = nameplateFla !== null && Number.isFinite(nameplate) && nameplate > 0;
+  const overloadBasisAmps = hasNameplate ? nameplate : flc;
+  const overloadBasis = hasNameplate ? 'nameplate' : 'table';
+  const overloadSetpoint = overloadBasisAmps * overloadPercent;
 
   const derating = conductor ? conductor.deratingFactor : 1;
 
@@ -851,6 +861,8 @@ export function sizeMotorBranch(params) {
     // Overload relay
     overloadSetpoint: Math.round(overloadSetpoint * 10) / 10,
     overloadPercent: Math.round(overloadPercent * 100),
+    overloadBasisAmps: Math.round(overloadBasisAmps * 10) / 10,
+    overloadBasis,
     nec: {
       flcSource: phase === '1ph' ? 'NEC Table 430.248' : 'NEC Table 430.250',
       conductorRule: `NEC 430.22 — 125% of motor FLC; NEC 110.14(C) ${appliedTerminalTempRating}C terminal cap`,
@@ -859,7 +871,9 @@ export function sizeMotorBranch(params) {
       bundlingRule: bundledConductors > 3 ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
       trayRule: installationType === 'tray_touching' ? 'NEC 392.80(A)(1)(b) — cable tray, cables touching: 0.65× derating factor' : null,
       ocpdRule: 'NEC 430.52, Table 430.52 — 250% FLC (inverse time breaker)',
-      overloadRule: `NEC 430.32(A)(1) — ${overloadPercent * 100}% of FLC`,
+      overloadRule: overloadBasis === 'nameplate'
+        ? `NEC 430.32(A)(1) — ${Math.round(overloadPercent * 100)}% of nameplate FLA (NEC 430.6(A)(2))`
+        : `NEC 430.32(A)(1) — ${Math.round(overloadPercent * 100)}% of table FLC; enter the nameplate FLA per NEC 430.6(A)(2)`,
     }
   };
 }
