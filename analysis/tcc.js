@@ -17,7 +17,7 @@ import { runShortCircuit } from './shortCircuit.mjs';
 import { joinOneLineSheetLinks } from './sheetLinkJoin.mjs';
 import { saveProjectOnChange } from '../src/projectSaveState.js';
 import { scaleCurve, checkDuty, sanitizeCurve } from './tccUtils.js';
-import { checkCoordination, greedyCoordinate, greedyCoordinateGFP, generateFaultCurrents, interpolateTime } from './tccAutoCoord.mjs';
+import { checkCoordination, dialOverrideKey, greedyCoordinate, greedyCoordinateGFP, generateFaultCurrents, interpolateTime } from './tccAutoCoord.mjs';
 import {
   createDirectedConnectionMap,
   addDirectedConnection,
@@ -4092,7 +4092,7 @@ function autoCoordinate() {
       const baseSettings = baseDevice?.settings || {};
       const phaseDialKey = (baseSettings.longTimePickup !== undefined || baseSettings.longTimeDelay !== undefined)
         ? 'longTimeDelay'
-        : (baseDevice?.iec60255 === true ? 'tms' : 'time');
+        : (baseDevice?.iec60255 === true ? 'tms' : (baseDevice?.ieeeC37112 === true ? 'td' : 'time'));
       entry.overrides = { ...entry.overrides, [phaseDialKey]: r.timeDial };
       if (activeDeviceInputsUpdater) activeDeviceInputsUpdater(entry);
     });
@@ -4108,7 +4108,7 @@ function autoCoordinate() {
       if (i === 0) return;
       const entry = gfpOrderedEntries[i];
       if (!entry || !r.found) return;
-      entry.overrides = { ...entry.overrides, tms: r.timeDial };
+      entry.overrides = { ...entry.overrides, [dialOverrideKey(entry.selection?.baseDevice)]: r.timeDial };
       if (activeDeviceInputsUpdater) activeDeviceInputsUpdater(entry);
     });
     if (!gfpResult.allCoordinated) result.allCoordinated = false;
