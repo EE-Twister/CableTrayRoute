@@ -5,7 +5,7 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, loadProject, saveProject } from './dataStore.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject } from './dataStore.mjs';
 import { buildStudyProvenance, fingerprintStudyValue, normalizeStudySourceSnapshot } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview, synchronizeCanonicalSchedules } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
@@ -373,7 +373,7 @@ if (typeof window !== 'undefined') {
   window.currentProjectId = projectId || 'default';
 }
 if (projectId) {
-  loadProject(projectId);
+  openProject(projectId);
   [STORAGE_KEYS.oneLine, STORAGE_KEYS.equipment, STORAGE_KEYS.panels, STORAGE_KEYS.loads, STORAGE_KEYS.cables, STORAGE_KEYS.trays, STORAGE_KEYS.conduits, STORAGE_KEYS.ductbanks].forEach(k => {
     on(k, () => {
       const targetId = (typeof window !== 'undefined' && window.currentProjectId) ? window.currentProjectId : projectId;

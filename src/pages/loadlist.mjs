@@ -104,7 +104,7 @@ export function aggregateLoadsBySource(loads) {
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
     const projectId = window.currentProjectId;
-    dataStore.loadProject(projectId);
+    dataStore.openProject(projectId);
     dataStore.on(dataStore.STORAGE_KEYS.loads, () => dataStore.saveProject(projectId));
     dataStore.on(dataStore.STORAGE_KEYS.equipment, () => refreshSourceOptions());
     initSettings();
