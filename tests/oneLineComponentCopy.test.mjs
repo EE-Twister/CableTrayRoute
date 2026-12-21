@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cloneComponentForCopy } from '../src/one-line/componentCopy.mjs';
+import { cloneComponentForCopy, copyComponentsWithWires } from '../src/one-line/componentCopy.mjs';
+import { createEntityIdFactory } from '../src/one-line/entityIds.mjs';
 
 const linked = () => ({
   id: 'nA', type: 'equipment', subtype: 'switchboard', label: 'SWBD-1', x: 100, y: 120, rating: 800, description: 'Main switchboard',
@@ -49,5 +50,35 @@ describe('cloneComponentForCopy', () => {
   it('copes with a component that has no connections or props', () => {
     const copy = cloneComponentForCopy({ id: 'x', x: 0, y: 0 }, { id: 'y', offset: 10 });
     assert.deepEqual(copy, { id: 'y', x: 10, y: 10, connections: [] });
+  });
+});
+
+describe('copyComponentsWithWires', () => {
+  const wired = () => [
+    { id: 'a', label: 'A', x: 0, y: 0, connections: [{ target: 'b', sourcePort: 0 }, { target: 'outside' }] },
+    { id: 'b', label: 'B', x: 10, y: 0, connections: [] }
+  ];
+
+  it('gives every copy its own id even when the clock does not move', () => {
+    const makeId = createEntityIdFactory({ now: () => 1700000000000 });
+    const first = copyComponentsWithWires(wired(), { makeId, offset: 20 });
+    const second = copyComponentsWithWires(wired(), { makeId, offset: 20 });
+    const ids = [...first, ...second].map(copy => copy.id);
+    assert.equal(new Set(ids).size, 4, ids.join(', '));
+  });
+
+  it('skips ids the diagram already holds', () => {
+    const taken = new Set();
+    const probe = createEntityIdFactory({ now: () => 5 });
+    taken.add(probe('n'));
+    const makeId = createEntityIdFactory({ now: () => 5, hasId: id => taken.has(id) });
+    assert.equal(taken.has(makeId('n')), false);
+  });
+
+  it('moves wires between the copies to the copies and drops wires to anything left behind', () => {
+    let next = 0;
+    const copies = copyComponentsWithWires(wired(), { makeId: () => `c${++next}`, offset: 20, label: copy => { copy.label += '-COPY'; } });
+    assert.deepEqual(copies.map(copy => [copy.id, copy.label, copy.x]), [['c1', 'A-COPY', 20], ['c2', 'B-COPY', 30]]);
+    assert.deepEqual(copies[0].connections, [{ target: 'c2', sourcePort: 0 }]);
   });
 });
