@@ -1456,8 +1456,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - app.mjs:2127 getCables()
-  - app.mjs:2802 getCables()
-  - app.mjs:2933 getCables()
+  - app.mjs:2806 getCables()
+  - app.mjs:2937 getCables()
   - app.mjs:890 getCables()
   - src/routing/canonicalCableRouteMerge.mjs:58 getCables()
 - `conduitSchedule`
@@ -1475,7 +1475,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Writes**
 - `cableSchedule`
   - app.mjs:2127 setCables()
-  - app.mjs:2933 setCables()
+  - app.mjs:2937 setCables()
   - src/routing/canonicalCableRouteMerge.mjs:58 setCables()
 - `conduitSchedule`
   - src/page-scripts/optimalRouteCadButtons.js:7 importFromCad()
@@ -1491,7 +1491,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - app.mjs:258 setItem(latestRouteResults)
 - `settings.trayFillData`
   - app.mjs:1386 setItem(trayFillData)
-  - app.mjs:2540 setItem(trayFillData)
+  - app.mjs:2544 setItem(trayFillData)
 - `traySchedule`
   - src/page-scripts/optimalRouteCadButtons.js:7 importFromCad()
 

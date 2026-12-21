@@ -2420,8 +2420,12 @@ const renderBatchResults = async (results) => {
         // Build per-tray cable weight map from route results for support span calculation
         const trayWeights = {};
         state.latestRouteData.forEach(res => {
+            // A cable loads each tray once, however many segments it has there.
+            const loadedTrays = new Set();
             createRouteBreakdown(res, formatPoint, getSegmentType).forEach(seg => {
-                if (!seg.tray_id) return;
+                if (!seg.tray_id || seg.tray_id === 'Field Route' || seg.tray_id === 'N/A') return;
+                if (loadedTrays.has(seg.tray_id)) return;
+                loadedTrays.add(seg.tray_id);
                 const cable = state.cableList.find(c => (c.tag || c.cable_tag || c.name) === res.cable);
                 const w = cable
                     ? parseFloat(cable.weight_lb_ft != null ? cable.weight_lb_ft : cable.weight) || 0
