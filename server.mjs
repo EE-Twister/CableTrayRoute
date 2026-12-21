@@ -29,6 +29,12 @@ const DEFAULT_RATE_LIMIT_WINDOW_MS = Number.parseInt(
   10
 );
 const DEFAULT_RATE_LIMIT_MAX = Number.parseInt(process.env.PROJECT_RATE_LIMIT_MAX || '100', 10);
+// Failed logins allowed per account (any source address) within the window.
+const DEFAULT_LOGIN_FAILURE_MAX = Number.parseInt(process.env.LOGIN_FAILURE_MAX || '10', 10);
+const DEFAULT_LOGIN_FAILURE_WINDOW_MS = Number.parseInt(
+  process.env.LOGIN_FAILURE_WINDOW_MS || '900000',
+  10
+);
 const PASSWORD_ALGORITHM = 'scrypt';
 const PASSWORD_KEYLEN = 64;
 const FINGERPRINTED_ASSET_PATTERN = /\.[0-9a-f]{8,}\.[^.]+$/i;
@@ -42,6 +48,41 @@ function formatDurationMs(startNs, endNs = process.hrtime.bigint()) {
 const VALID_NAME_RE = /^[a-zA-Z0-9_-]{1,100}$/;
 function isValidName(name) {
   return typeof name === 'string' && VALID_NAME_RE.test(name);
+}
+
+// Per-user cloud libraries live under this folder. The dot keeps it outside
+// the username namespace: VALID_NAME_RE never matches a name with a dot, so a
+// user's project folder (dataDir/<username>) can never be this folder.
+const CLOUD_LIBRARY_DIRNAME = 'cloud-libraries.d';
+// Before that, libraries lived at dataDir/libraries/<username>, which a user
+// named "libraries" could read and write as their own project folder.
+const LEGACY_CLOUD_LIBRARY_DIRNAME = 'libraries';
+
+// Usernames that may not be created, compared case-insensitively because the
+// data folder may sit on a case-insensitive filesystem (macOS, Windows).
+// Projects are stored at dataDir/<username>, so any top-level folder the
+// server writes into dataDir with a name VALID_NAME_RE accepts must be listed
+// here. (users.json, sessions.json and the other dotted files cannot collide.)
+const RESERVED_USERNAMES = new Set([
+  LEGACY_CLOUD_LIBRARY_DIRNAME,
+  'team-library-releases',
+]);
+
+function isReservedUsername(name) {
+  if (typeof name !== 'string') return false;
+  // Names that resolve through Object.prototype ("__proto__", "constructor",
+  // "toString", ...) must never become keys of the users map.
+  if (name in Object.prototype) return true;
+  return RESERVED_USERNAMES.has(name.toLowerCase());
+}
+
+/** A syntactically valid username that may own projects and libraries. */
+function isValidUsername(name) {
+  return isValidName(name) && !isReservedUsername(name);
+}
+
+function hasOwn(object, key) {
+  return Object.prototype.hasOwnProperty.call(object, key);
 }
 
 function appendServerTiming(res, metricName, durationMs) {
@@ -140,6 +181,14 @@ class ProjectStore {
   }
 
   #projectDir(username, project) {
+    // Defense in depth: a reserved name (for example an account named
+    // "libraries" created before names were reserved) would map onto a
+    // server-owned folder, so it never gets a project folder.
+    if (!isValidUsername(username) || !isValidName(project)) {
+      const err = new Error('not-found');
+      err.code = 'ENOENT';
+      throw err;
+    }
     return path.join(this.dataDir, username, project);
   }
 
@@ -294,7 +343,12 @@ class CloudLibraryStore {
   }
 
   #libraryDir(username) {
-    return path.join(this.dataDir, 'libraries', username);
+    if (!isValidUsername(username)) {
+      const err = new Error('not-found');
+      err.code = 'ENOENT';
+      throw err;
+    }
+    return path.join(this.dataDir, CLOUD_LIBRARY_DIRNAME, username);
   }
 
   async loadLatest(username) {
@@ -411,6 +465,87 @@ class CloudLibraryStore {
     this.cache.set(username, { version, data: nextData, json: compactJson });
     return { version, data: nextData, metrics };
   }
+}
+
+const VERSION_FILE_RE = /^\d+\.json$/;
+
+/**
+ * One-time move of per-user cloud libraries from the legacy
+ * dataDir/libraries/<username> layout to dataDir/cloud-libraries.d/<username>.
+ *
+ * The legacy folder doubled as the project folder of any account named
+ * "libraries", and a library folder looks exactly like a project folder (a
+ * set of <version>.json files). So the move only runs when it is unambiguous:
+ *   - no account whose name matches "libraries" in any case exists (if one
+ *     does, its owner could have written any of these folders, so nothing is
+ *     moved and the operator is told to review the folder by hand);
+ *   - each moved entry is a real directory (not a symlink) named after an
+ *     existing account, holding only <version>.json files;
+ *   - the account has no library at the new location yet.
+ * Anything else stays where it is and is reported. Runs at startup, before
+ * the server accepts requests, so no request can race it.
+ */
+async function migrateLegacyCloudLibraries(dataDir, users, log = console) {
+  const legacyRoot = path.join(dataDir, LEGACY_CLOUD_LIBRARY_DIRNAME);
+  let rootStat;
+  try {
+    rootStat = await fs.lstat(legacyRoot);
+  } catch (err) {
+    if (err.code === 'ENOENT') return { moved: [], skipped: [] };
+    throw err;
+  }
+  if (!rootStat.isDirectory()) return { moved: [], skipped: [] };
+
+  const conflictingAccount = Object.keys(users).find(
+    name => name.toLowerCase() === LEGACY_CLOUD_LIBRARY_DIRNAME
+  );
+  if (conflictingAccount) {
+    log.warn?.(
+      `[cloud-library] Not migrating ${legacyRoot}: account "${conflictingAccount}" ` +
+      'could have written into it. Review the folder and move genuine libraries to ' +
+      `${path.join(dataDir, CLOUD_LIBRARY_DIRNAME)} by hand.`
+    );
+    return { moved: [], skipped: ['*'] };
+  }
+
+  const newRoot = path.join(dataDir, CLOUD_LIBRARY_DIRNAME);
+  const moved = [];
+  const skipped = [];
+  for (const entry of await fs.readdir(legacyRoot, { withFileTypes: true })) {
+    const name = entry.name;
+    const source = path.join(legacyRoot, name);
+    const target = path.join(newRoot, name);
+    if (!entry.isDirectory() || !isValidUsername(name) || !hasOwn(users, name)) {
+      skipped.push(name);
+      continue;
+    }
+    const files = await fs.readdir(source, { withFileTypes: true });
+    if (!files.every(file => file.isFile() && VERSION_FILE_RE.test(file.name))) {
+      skipped.push(name);
+      continue;
+    }
+    try {
+      await fs.access(target);
+      skipped.push(name); // a library already exists at the new location
+      continue;
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    await fs.mkdir(newRoot, { recursive: true });
+    await fs.rename(source, target);
+    moved.push(name);
+  }
+
+  if (skipped.length) {
+    log.warn?.(
+      `[cloud-library] Left ${skipped.length} unrecognized entr${skipped.length === 1 ? 'y' : 'ies'} in ` +
+      `${legacyRoot}; they are no longer served.`
+    );
+  } else {
+    // Nothing left: remove the empty legacy folder.
+    await fs.rmdir(legacyRoot).catch(() => {});
+  }
+  return { moved, skipped };
 }
 
 /**
@@ -724,21 +859,62 @@ class SnapshotStore {
   }
 }
 
+/**
+ * Fixed-window counters keyed by string, with expired entries swept so the
+ * map cannot grow without bound. The sweep runs on access, at most once per
+ * window (and at least once a minute), so it needs no timer.
+ */
+function createWindowCounter(windowMs) {
+  const window = Math.max(1, windowMs);
+  const sweepEveryMs = Math.min(window, 60_000);
+  const entries = new Map();
+  let nextSweepAt = 0;
+
+  function sweep(now) {
+    if (now < nextSweepAt) return;
+    nextSweepAt = now + sweepEveryMs;
+    for (const [key, entry] of entries) {
+      if (entry.resetTime <= now) entries.delete(key);
+    }
+  }
+
+  return {
+    entries,
+    /** Current, unexpired entry for key, or null. */
+    peek(key, now = Date.now()) {
+      sweep(now);
+      const entry = entries.get(key);
+      if (!entry || entry.resetTime <= now) return null;
+      return entry;
+    },
+    /** Count one hit for key and return its entry. */
+    hit(key, now = Date.now()) {
+      sweep(now);
+      let entry = entries.get(key);
+      if (!entry || entry.resetTime <= now) {
+        entry = { count: 0, resetTime: now + window };
+        entries.set(key, entry);
+      }
+      entry.count += 1;
+      return entry;
+    },
+    clear(key) {
+      entries.delete(key);
+    },
+  };
+}
+
+// Keyed on req.ip, which honors the app's 'trust proxy' setting: with the
+// default (no proxy trusted, or one hop when enforceHttps is on) a client
+// cannot pick its own key by sending X-Forwarded-For.
 function createRateLimiter({ windowMs, max }) {
-  const hits = new Map();
+  const counter = createWindowCounter(windowMs);
 
   return (req, res, next) => {
     const now = Date.now();
-    const key = req.ip || req.connection?.remoteAddress || 'unknown';
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
     const limit = Math.max(1, max);
-    const window = Math.max(1, windowMs);
-    let entry = hits.get(key);
-    if (!entry || entry.resetTime <= now) {
-      entry = { count: 0, resetTime: now + window };
-    }
-    entry.count += 1;
-    hits.set(key, entry);
-
+    const entry = counter.hit(key, now);
     const remaining = Math.max(0, limit - entry.count);
     res.setHeader('X-RateLimit-Limit', String(limit));
     res.setHeader('X-RateLimit-Remaining', String(Math.max(0, remaining)));
@@ -957,17 +1133,50 @@ const asyncHandler = fn => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
 };
 
+/**
+ * Parse a 'trust proxy' setting from the trustProxy option or the TRUST_PROXY
+ * environment variable. Accepts a hop count ("1"), "true"/"false", or a
+ * comma-separated list of addresses, subnets or Express names ("loopback",
+ * "10.0.0.0/8, 172.16.0.0/12"). Returns undefined when nothing is set.
+ */
+function parseTrustProxy(value) {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'boolean' || typeof value === 'function' || Array.isArray(value)) return value;
+  if (typeof value === 'number') return Math.max(0, Math.floor(value));
+  const text = String(value).trim();
+  if (!text) return undefined;
+  if (/^(true|false)$/i.test(text)) return text.toLowerCase() === 'true';
+  if (/^\d+$/.test(text)) return Number(text);
+  return text.split(',').map(part => part.trim()).filter(Boolean);
+}
+
 function resolveOptions(options = {}) {
   const {
     dataDir = DEFAULT_DATA_DIR,
     staticRoot = process.cwd(),
     tokenTtlMs = DEFAULT_TOKEN_TTL_MS,
     rateLimit = {},
+    loginLockout = {},
     enforceHttps = process.env.NODE_ENV === 'production',
-    httpsRedirectHost = process.env.HTTPS_REDIRECT_HOST || ''
+    httpsRedirectHost = process.env.HTTPS_REDIRECT_HOST || '',
+    trustProxy = process.env.TRUST_PROXY
   } = options;
 
   const { windowMs = DEFAULT_RATE_LIMIT_WINDOW_MS, max = DEFAULT_RATE_LIMIT_MAX } = rateLimit;
+  const {
+    maxFailures = DEFAULT_LOGIN_FAILURE_MAX,
+    windowMs: lockoutWindowMs = DEFAULT_LOGIN_FAILURE_WINDOW_MS
+  } = loginLockout;
+
+  // req.ip (and so every rate limiter) only reads X-Forwarded-For from hops
+  // this setting trusts. Trusting every hop (`true`) would let any client set
+  // its own rate-limit key, so when HTTPS is enforced and nothing is
+  // configured, trust exactly one hop: the TLS-terminating proxy in front of
+  // the app. Without enforceHttps no proxy is trusted unless configured.
+  const parsedTrustProxy = parseTrustProxy(trustProxy);
+  const resolvedTrustProxy = parsedTrustProxy !== undefined
+    ? parsedTrustProxy
+    : (enforceHttps ? 1 : false);
 
   return {
     dataDir: path.resolve(dataDir),
@@ -975,8 +1184,11 @@ function resolveOptions(options = {}) {
     tokenTtlMs: Number(tokenTtlMs) || DEFAULT_TOKEN_TTL_MS,
     rateLimitWindowMs: Number(windowMs) || DEFAULT_RATE_LIMIT_WINDOW_MS,
     rateLimitMax: Number(max) || DEFAULT_RATE_LIMIT_MAX,
+    loginFailureMax: Number(maxFailures) || DEFAULT_LOGIN_FAILURE_MAX,
+    loginFailureWindowMs: Number(lockoutWindowMs) || DEFAULT_LOGIN_FAILURE_WINDOW_MS,
     enforceHttps: Boolean(enforceHttps),
-    httpsRedirectHost: String(httpsRedirectHost || '').trim()
+    httpsRedirectHost: String(httpsRedirectHost || '').trim(),
+    trustProxy: resolvedTrustProxy
   };
 }
 
@@ -992,8 +1204,11 @@ export async function createApp(options = {}) {
     tokenTtlMs,
     rateLimitWindowMs,
     rateLimitMax,
+    loginFailureMax,
+    loginFailureWindowMs,
     enforceHttps,
-    httpsRedirectHost
+    httpsRedirectHost,
+    trustProxy
   } = resolveOptions(options);
   const dataDirWithinStaticRoot = isSubPath(staticRoot, dataDir);
 
@@ -1040,13 +1255,36 @@ export async function createApp(options = {}) {
     }
   }
 
-  let users = {};
+  // Null prototype: a lookup such as users['__proto__'] or users.constructor
+  // finds nothing instead of an Object.prototype member, and assigning to a
+  // key can never change the prototype. Lookups also use getUser()/hasOwn().
+  let users = Object.create(null);
   try {
-    users = JSON.parse(await fs.readFile(usersFile, 'utf-8'));
+    const stored = JSON.parse(await fs.readFile(usersFile, 'utf-8'));
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+      for (const [name, record] of Object.entries(stored)) users[name] = record;
+    }
   } catch (err) {
     if (err.code !== 'ENOENT') throw err;
-    users = {};
   }
+
+  /** The account record for name, or undefined. Never an inherited member. */
+  function getUser(name) {
+    return typeof name === 'string' && hasOwn(users, name) ? users[name] : undefined;
+  }
+
+  /**
+   * True when name may not be given to a new account: it is reserved, or it
+   * matches an existing account ignoring case (those would share one project
+   * folder on a case-insensitive filesystem).
+   */
+  function isUsernameUnavailable(name) {
+    if (isReservedUsername(name)) return true;
+    const lower = name.toLowerCase();
+    return Object.keys(users).some(existing => existing.toLowerCase() === lower);
+  }
+
+  await migrateLegacyCloudLibraries(dataDir, users);
 
   const sessionStore = new FileSessionStore(sessionsFile, tokenTtlMs);
   await sessionStore.init();
@@ -1080,8 +1318,13 @@ export async function createApp(options = {}) {
 
   const app = express();
 
+  // See resolveOptions: a hop count or address list, never a blanket `true`
+  // unless an operator configures it explicitly.
+  if (trustProxy !== false) {
+    app.set('trust proxy', trustProxy);
+  }
+
   if (enforceHttps) {
-    app.enable('trust proxy');
     app.use((req, res, next) => {
       if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
         next();
@@ -1300,6 +1543,13 @@ export async function createApp(options = {}) {
     }));
   }
 
+  // Failed sign-ins per account (lower-cased username), across all addresses.
+  const loginFailures = createWindowCounter(loginFailureWindowMs);
+  function loginLockedUntil(key) {
+    const entry = loginFailures.peek(key);
+    return entry && entry.count >= loginFailureMax ? entry.resetTime : 0;
+  }
+
   app.use('/login', authRateLimiter);
   app.use('/signup', authRateLimiter);
   app.use('/session/refresh', authRateLimiter);
@@ -1320,7 +1570,8 @@ export async function createApp(options = {}) {
         res.status(400).json({ error: 'Missing credentials' });
         return;
       }
-      if (!isValidName(trimmedUser)) {
+      // Reserved names map onto folders the server itself writes in dataDir.
+      if (!isValidUsername(trimmedUser)) {
         res.status(400).json({ error: 'Invalid username' });
         return;
       }
@@ -1332,7 +1583,7 @@ export async function createApp(options = {}) {
         res.status(400).json({ error: 'Password too long' });
         return;
       }
-      if (users[trimmedUser]) {
+      if (isUsernameUnavailable(trimmedUser)) {
         res.status(409).json({ error: 'User exists' });
         return;
       }
@@ -1356,16 +1607,29 @@ export async function createApp(options = {}) {
         res.status(401).json({ error: 'Invalid credentials' });
         return;
       }
-      const record = users[trimmedUser];
-      if (!record) {
-        res.status(401).json({ error: 'Invalid credentials' });
+      // Per-account lockout, independent of the source address. Unknown
+      // usernames are counted the same way so a 429 never reveals whether an
+      // account exists. Checked before the password so a locked account
+      // gives no signal about a correct guess.
+      const failureKey = trimmedUser.toLowerCase();
+      const lockedUntil = loginLockedUntil(failureKey);
+      if (lockedUntil) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000))));
+        res.status(429).json({ error: 'Too many failed sign-in attempts. Try again later.' });
         return;
       }
-      const verification = await verifyPassword(password, record.password);
+      // Count the attempt before the (async) password check so parallel
+      // requests cannot all slip past the limit; a success clears it.
+      loginFailures.hit(failureKey);
+      const record = getUser(trimmedUser);
+      const verification = record
+        ? await verifyPassword(password, record.password)
+        : { valid: false, needsUpgrade: false };
       if (!verification.valid) {
         res.status(401).json({ error: 'Invalid credentials' });
         return;
       }
+      loginFailures.clear(failureKey);
       if (verification.needsUpgrade) {
         users[trimmedUser].password = await hashPassword(password);
         await saveUsers();
@@ -1443,7 +1707,7 @@ export async function createApp(options = {}) {
   const ROLE_LEVELS = { 'read-only': 0, reviewer: 1, engineer: 2, admin: 3 };
 
   function getUserRole(username) {
-    const record = users[username];
+    const record = getUser(username);
     const raw = record?.role;
     return ROLE_LEVELS[raw] !== undefined ? raw : 'engineer';
   }
@@ -1538,7 +1802,7 @@ export async function createApp(options = {}) {
         return;
       }
       const trimmedUser = username.trim();
-      if (!users[trimmedUser]) {
+      if (!getUser(trimmedUser)) {
         res.json({ message: 'If that account exists, a reset token has been generated.' });
         return;
       }
@@ -1569,7 +1833,7 @@ export async function createApp(options = {}) {
         res.status(400).json({ error: 'Invalid or expired reset token' });
         return;
       }
-      if (!users[username]) {
+      if (!getUser(username)) {
         res.status(400).json({ error: 'Invalid or expired reset token' });
         return;
       }
@@ -1599,7 +1863,7 @@ export async function createApp(options = {}) {
         res.status(400).json({ error: 'Password too long' });
         return;
       }
-      const record = users[req.username];
+      const record = getUser(req.username);
       if (!record) {
         res.status(401).json({ error: 'Unauthorized' });
         return;
@@ -1651,7 +1915,7 @@ export async function createApp(options = {}) {
       const request = {
         ...existing,
         username: req.username,
-        email: users[req.username]?.email || null,
+        email: getUser(req.username)?.email || null,
         status: existing.status && existing.status !== 'completed' ? existing.status : 'requested',
         requestedAt: existing.requestedAt || now,
         updatedAt: now
@@ -1719,7 +1983,7 @@ export async function createApp(options = {}) {
     asyncHandler(async (req, res) => {
       const project = req.params.project;
       const username = req.username;
-      if (!isValidName(project) || !isValidName(username)) {
+      if (!isValidName(project) || !isValidUsername(username)) {
         res.status(400).json({ error: 'Invalid project name' });
         return;
       }
@@ -1767,7 +2031,7 @@ export async function createApp(options = {}) {
     asyncHandler(async (req, res) => {
       const project = req.params.project;
       const username = req.username;
-      if (!isValidName(project) || !isValidName(username)) {
+      if (!isValidName(project) || !isValidUsername(username)) {
         res.status(400).json({ error: 'Invalid project name' });
         return;
       }
@@ -1788,7 +2052,7 @@ export async function createApp(options = {}) {
   app.get(
     '/projects/:project/snapshots',
     asyncHandler(async (req, res) => {
-      if (!isValidName(req.params.project) || !isValidName(req.username)) {
+      if (!isValidName(req.params.project) || !isValidUsername(req.username)) {
         res.status(400).json({ error: 'Invalid project name' });
         return;
       }
@@ -1801,7 +2065,7 @@ export async function createApp(options = {}) {
     '/projects/:project/snapshots',
     asyncHandler(async (req, res) => {
       const project = req.params.project;
-      if (!isValidName(project) || !isValidName(req.username)) {
+      if (!isValidName(project) || !isValidUsername(req.username)) {
         res.status(400).json({ error: 'Invalid project name' });
         return;
       }
@@ -1840,7 +2104,7 @@ export async function createApp(options = {}) {
   app.delete(
     '/projects/:project/snapshots/:snapshotId',
     asyncHandler(async (req, res) => {
-      if (!isValidName(req.params.project) || !isValidName(req.username)) {
+      if (!isValidName(req.params.project) || !isValidUsername(req.username)) {
         res.status(400).json({ error: 'Invalid project name' });
         return;
       }
@@ -1941,7 +2205,7 @@ When answering queries:
   async function loadProjectData(req, res) {
     const project = req.params.project;
     const username = req.username;
-    if (!isValidName(project) || !isValidName(username)) {
+    if (!isValidName(project) || !isValidUsername(username)) {
       res.status(400).json({ error: 'Invalid project name' });
       return null;
     }
@@ -2281,7 +2545,7 @@ When answering queries:
       }
       const target = req.params.username;
       const requests = await readAccountDeletionRequests();
-      const existing = requests[target];
+      const existing = hasOwn(requests, target) ? requests[target] : undefined;
       if (!existing) {
         res.status(404).json({ error: 'Deletion request not found' });
         return;
@@ -2318,7 +2582,8 @@ When answering queries:
         return;
       }
       const target = req.params.username;
-      if (!users[target]) {
+      // getUser: '__proto__' and friends must not reach Object.prototype.
+      if (!getUser(target)) {
         res.status(404).json({ error: 'User not found' });
         return;
       }
@@ -2533,7 +2798,9 @@ When answering queries:
           .slice(0, 80) || 'oidcuser';
         username = base;
         let suffix = 2;
-        while (users[username]) { username = `${base}_${suffix++}`; }
+        // Skip reserved names and case-insensitive matches of existing
+        // accounts, as signup does.
+        while (isUsernameUnavailable(username)) { username = `${base}_${suffix++}`; }
         users[username] = {
           oidcSub: sub,
           email,
@@ -2593,7 +2860,7 @@ When answering queries:
       username,
       async authorize() {
         const current = await sessionStore.get(sessionToken);
-        if (!current || current.username !== username || !users[username]) return null;
+        if (!current || current.username !== username || !getUser(username)) return null;
         const role = getUserRole(username);
         return { canWrite: role === 'engineer' || role === 'admin' };
       },
