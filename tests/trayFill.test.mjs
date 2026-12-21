@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 
 import {
+  cableVoltageRatingV,
+  channelTrayAllowableArea,
   evaluateTrayFill,
   evaluateTrayFillWithCompartments,
   isFourOOrLarger,
+  normalizeTrayConstruction,
   resolveCableCompartment,
   table39222AllowableArea,
+  trayFillTableReference,
 } from '../analysis/trayFill.mjs';
 
 function describe(name, fn) { console.log(name); fn(); }
@@ -204,3 +208,149 @@ describe('Compartment-aware tray fill (barrier-separated trays)', () => {
   });
 });
 
+
+describe('Channel trays, NEC 2023 392.22(A)(5) and (A)(6)', () => {
+  function cables(count, overrides = {}) {
+    return Array.from({ length: count }, (_, index) => cable({ tag: `CH-${index + 1}`, cable_area: undefined, od: 0.6, ...overrides }));
+  }
+
+  it('classifies channel trays before ventilated or solid trays', () => {
+    assert.equal(normalizeTrayConstruction('Ventilated Channel'), 'ventilated-channel');
+    assert.equal(normalizeTrayConstruction('solid_channel'), 'solid-channel');
+    assert.equal(normalizeTrayConstruction('Ventilated Trough'), 'ladder');
+    assert.equal(normalizeTrayConstruction('Solid Bottom (40 % fill)'), 'solid');
+    assert.equal(normalizeTrayConstruction('Ventilated Trough / Channel Tray'), '', 'trough-or-channel label is ambiguous');
+    assert.equal(normalizeTrayConstruction('Channel'), '', 'channel without ventilated/solid is ambiguous');
+  });
+
+  it('retains the Table 392.22(A)(5) and (A)(6) values for one cable and more than one', () => {
+    assert.equal(channelTrayAllowableArea(3, 'Ventilated Channel', 1), 2.3);
+    assert.equal(channelTrayAllowableArea(4, 'Ventilated Channel', 2), 2.5);
+    assert.equal(channelTrayAllowableArea(6, 'Ventilated Channel', 1), 7.0);
+    assert.equal(channelTrayAllowableArea(6, 'Ventilated Channel', 20), 3.8);
+    assert.equal(channelTrayAllowableArea(2, 'Solid Channel', 1), 1.3);
+    assert.equal(channelTrayAllowableArea(3, 'Solid Channel', 2), 1.1);
+    assert.equal(channelTrayAllowableArea(4, 'Solid Channel', 1), 3.7);
+    assert.equal(channelTrayAllowableArea(6, 'Solid Channel', 3), 3.2);
+    assert.equal(channelTrayAllowableArea(2, 'Ventilated Channel', 1), null, '2 in is not a ventilated channel width');
+    assert.equal(table39222AllowableArea(6, 'Ventilated Channel'), null, 'channel never reads Table 392.22(A)(1)');
+  });
+
+  it('fails 20 cables of 0.6 in OD in a 6 in ventilated channel against Column 2 (3.8 in²)', () => {
+    const result = evaluateTrayFill({ tray_id: 'CH-6', tray_type: 'Ventilated Channel', inside_width: 6 }, cables(20));
+    assert.equal(result.status, 'fail');
+    assert.equal(result.construction, 'ventilated-channel');
+    assert.equal(result.clause, '392.22(A)(5)(b)');
+    assert.equal(result.tableColumn, 2);
+    assert.equal(trayFillTableReference(result), 'Table 392.22(A)(5) Column 2');
+    assert.equal(result.allowable.cableAreaIn2, 3.8);
+    assert.ok(Math.abs(result.used.cableAreaIn2 - 20 * Math.PI * 0.09) < 1e-9);
+    assert.ok(Math.abs(result.utilizationPercent - 148.8) < 0.05);
+  });
+
+  it('checks a single cable in a ventilated channel against Column 1', () => {
+    const tray = { tray_id: 'CH-4', tray_type: 'Ventilated Channel', inside_width: 4 };
+    const atLimit = evaluateTrayFill(tray, [cable({ tag: 'ONE', cable_area: 4.5, conductor_size: '' })]);
+    const twoSmall = evaluateTrayFill(tray, [cable({ tag: 'A', cable_area: 1.3 }), cable({ tag: 'B', cable_area: 1.3 })]);
+    assert.equal(atLimit.status, 'pass', 'conductor size is not needed for a channel table');
+    assert.equal(atLimit.clause, '392.22(A)(5)(a)');
+    assert.equal(atLimit.tableColumn, 1);
+    assert.equal(atLimit.utilizationPercent, 100);
+    assert.equal(twoSmall.status, 'fail', '2.6 in² of two cables exceeds the 2.5 in² Column 2 area');
+    assert.equal(twoSmall.tableColumn, 2);
+  });
+
+  it('uses the solid channel table, counting physical cables for one versus more than one', () => {
+    const tray = { tray_id: 'SCH-3', tray_type: 'Solid Channel', inside_width: 3 };
+    const one = evaluateTrayFill(tray, [cable({ cable_area: 1.9 })]);
+    const pair = evaluateTrayFill(tray, [cable({ cable_area: 0.6, quantity: 2 })]);
+    assert.equal(one.status, 'pass');
+    assert.equal(one.clause, '392.22(A)(6)(a)');
+    assert.equal(one.allowable.cableAreaIn2, 2.0);
+    assert.equal(pair.status, 'fail', '1.2 in² of two cables exceeds the 1.1 in² Column 2 area');
+    assert.equal(pair.clause, '392.22(A)(6)(b)');
+    assert.equal(trayFillTableReference(pair), 'Table 392.22(A)(6) Column 2');
+  });
+
+  it('applies the channel table to control/signal cables and reports unlisted channel widths', () => {
+    const control = evaluateTrayFill(
+      { tray_id: 'CH-CTRL', tray_type: 'Ventilated Channel', inside_width: 6, tray_depth: 3 },
+      [cable({ cable_type: 'Control', cable_area: 2 }), cable({ tag: 'CBL-2', cable_type: 'Control', cable_area: 2 })]
+    );
+    const unlisted = evaluateTrayFill({ tray_type: 'Solid Channel', inside_width: 5 }, [cable()]);
+    assert.equal(control.status, 'fail');
+    assert.equal(control.clause, '392.22(A)(5)(b)');
+    assert.equal(unlisted.status, 'incomplete');
+    assert.match(unlisted.issues[0].message, /Table 392\.22\(A\)\(6\) channel width/);
+  });
+});
+
+describe('Cables rated over 2000 V, NEC 2023 392.22(C)', () => {
+  function mv(count, overrides = {}) {
+    return Array.from({ length: count }, (_, index) => cable({
+      tag: `MV-${index + 1}`, cable_area: undefined, od: 1.0, conductor_size: '#2 AWG', voltage_rating: '15kV', ...overrides,
+    }));
+  }
+
+  it('reads the cable voltage rating from cable_rating or voltage_rating text', () => {
+    assert.equal(cableVoltageRatingV({ voltage_rating: '15kV' }), 15000);
+    assert.equal(cableVoltageRatingV({ voltage_rating: '0.6/1kV' }), 1000);
+    assert.equal(cableVoltageRatingV({ cable_rating: 600 }), 600);
+    assert.equal(cableVoltageRatingV({ cable_rating: '5 kV' }), 5000);
+    assert.equal(cableVoltageRatingV({ voltage_rating: '600V' }), 600);
+    assert.equal(cableVoltageRatingV({}), null);
+  });
+
+  it('fails 14 cables of 1.0 in OD at 15 kV in a 12 in ladder tray (sum of diameters 14 in > 12 in), not the 78.5 % area result', () => {
+    const result = evaluateTrayFill({ tray_id: 'TR-MV', tray_type: 'Ladder', inside_width: 12, tray_depth: 4 }, mv(14));
+    assert.equal(result.status, 'fail');
+    assert.equal(result.clause, '392.22(C)');
+    assert.equal(result.arrangement, 'over-2000V-single-layer');
+    assert.equal(result.tableColumn, null);
+    assert.equal(result.used.cableDiameterIn, 14);
+    assert.equal(result.allowable.cableDiameterIn, 12);
+    assert.ok(Math.abs(result.utilizationPercent - 116.667) < 0.001);
+    assert.ok(result.issues.some(issue => issue.code === 'TRAY-FILL-MV-SINGLE-LAYER'));
+  });
+
+  it('passes at the tray width and includes single conductors and quantities in the sum', () => {
+    const result = evaluateTrayFill(
+      { tray_id: 'TR-MV-S', tray_type: 'Solid Bottom', inside_width: 12 },
+      [...mv(6, { conductor_size: '' }), cable({ tag: 'SC', conductors: 1, od: 1.0, cable_area: undefined, cable_rating: 5000, quantity: 6 })]
+    );
+    assert.equal(result.status, 'pass');
+    assert.equal(result.clause, '392.22(C)');
+    assert.equal(result.used.cableDiameterIn, 12);
+    assert.equal(result.utilizationPercent, 100);
+  });
+
+  it('withholds a pass when cables over 2000 V share the section with lower-rated or unrated cables', () => {
+    const result = evaluateTrayFill(
+      { tray_id: 'TR-MIX-V', tray_type: 'Ladder', inside_width: 24, tray_depth: 4 },
+      [...mv(2), cable({ tag: 'LV', voltage_rating: '600V' })]
+    );
+    assert.equal(result.status, 'screening');
+    assert.equal(result.evaluable, false);
+    assert.equal(result.clause, '392.20(B)');
+    assert.match(result.issues[0].message, /LV/);
+  });
+
+  it('withholds a pass for cables over 2000 V in a channel tray', () => {
+    const result = evaluateTrayFill({ tray_type: 'Ventilated Channel', inside_width: 6 }, mv(1, { od: 0.8 }));
+    assert.equal(result.status, 'screening');
+    assert.equal(result.arrangement, 'over-2000V-channel');
+  });
+
+  it('leaves cables rated 2000 V or less, or unrated, on the Table 392.22(A)(1) area rule', () => {
+    const tray = { tray_id: 'TR-LV', tray_type: 'Ladder', inside_width: 12, tray_depth: 4 };
+    const rated = evaluateTrayFill(tray, [cable({ cable_area: 7, voltage_rating: '2000V' }), cable({ tag: 'B', cable_area: 7, cable_rating: 600 })]);
+    const unrated = evaluateTrayFill(tray, [cable({ cable_area: 7 }), cable({ tag: 'B', cable_area: 7 })]);
+    for (const result of [rated, unrated]) {
+      assert.equal(result.status, 'pass');
+      assert.equal(result.clause, '392.22(A)(1)(b)');
+      assert.equal(result.tableColumn, 1);
+      assert.equal(trayFillTableReference(result), 'Table 392.22(A)(1) Column 1');
+      assert.equal(result.utilizationPercent, 100);
+    }
+  });
+});

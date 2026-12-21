@@ -332,10 +332,178 @@ export function currentAtDeviceKA(arcKA, equipmentKV, deviceKV) {
   return arcKA * (equipmentKV / deviceKV);
 }
 
+// Total clearing time rule (IEEE 1584-2018 §6.9 and Table 1):
+// - Fuses, reclosers and other devices whose library curve is a total-clearing
+//   curve (fuses use their 'clearing' profile) use the curve time as is.
+// - Low-voltage breakers with integral trip units: the manufacturer curve is
+//   already total clearing, so nothing is added. In the instantaneous region the
+//   library only holds an instantaneous delay setting (10 ms by default in
+//   tccUtils.js), which is not a clearing time, so the time is raised to at least
+//   the Table 1 breaker time: 1.5 cycles for molded case, 3 cycles for
+//   insulated-case and power breakers, or the device's openingTime when recorded.
+// - Relays, and medium/high-voltage breaker records (which have no integral trip
+//   and represent the relay characteristic), have curves that are relay operate
+//   time only. The breaker opening time is added in every region: the device's
+//   openingTime when recorded (a component `opening_time` overrides the library
+//   record), otherwise Table 1 by device voltage — 3 cycles below 1 kV, 5 cycles
+//   for 1–35 kV or unknown voltage, 8 cycles above 35 kV. A relay instantaneous
+//   element operates in no less than 1 cycle, and a recorded relay output-contact
+//   time is added too.
+// Cycles are converted at the system frequency (study option, component
+// `frequency_hz`, else 60 Hz).
+const BREAKER_OPENING_CYCLES = Object.freeze({
+  lowVoltageMoldedCase: 1.5,
+  lowVoltagePower: 3,
+  mediumVoltage: 5,
+  highVoltage: 8,
+});
+const RELAY_INSTANTANEOUS_OPERATE_CYCLES = 1;
+const DEFAULT_FREQUENCY_HZ = 60;
+// Used only to decide whether the arcing current is in the instantaneous region:
+// a current between the nominal pickup and pickup × (1 + tolerance) may not trip
+// instantaneously, so it is cleared on the time-delay curve instead.
+const DEFAULT_INSTANTANEOUS_PICKUP_TOLERANCE = 0.1;
+// When the arcing current is below the device curve the device may never clear
+// the arc. IEEE 1584-2018 practice caps the arc duration at 2 s (the time a
+// worker is expected to move away), so the energy uses that cap.
+const MAX_ARC_DURATION_S = 2;
+const BREAKER_OPENING_KEYS = [
+  'breakerOpeningSeconds',
+  'breakerOpeningCycles',
+  'interruptingTimeSeconds',
+  'interruptingTimeCycles',
+  'totalSeconds',
+  'totalCycles',
+  'seconds',
+  'cycles',
+];
+const RELAY_OUTPUT_KEYS = ['relayOutputPickupSecondsMax', 'relayOutputSeconds', 'relayOutputCycles'];
+
+function positiveFrequency(value) {
+  const parsed = parseNumeric(value);
+  return parsed !== null && parsed > 0 ? parsed : null;
+}
+
+function resolveStudyFrequencyHz(options, scOptions, comps) {
+  const explicit = positiveFrequency(options?.frequencyHz) ?? positiveFrequency(scOptions?.frequencyHz);
+  if (explicit !== null) return explicit;
+  for (const comp of comps) {
+    const value = positiveFrequency(pickValue(comp, 'frequency_hz', 'frequencyHz'));
+    if (value !== null) return value;
+  }
+  return DEFAULT_FREQUENCY_HZ;
+}
+
+/**
+ * Read one time component from an openingTime record. Keys ending in "Cycles"
+ * are cycles; others are seconds. A value may be a number or { max, typical }.
+ */
+function readOpeningTimeField(source, keys, frequencyHz) {
+  if (!source || typeof source !== 'object') return null;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+    const raw = source[key];
+    const value = raw && typeof raw === 'object'
+      ? firstParsedNumeric(raw.max, raw.typical, raw.value)
+      : parseNumeric(raw);
+    if (value === null || !(value > 0)) continue;
+    return /cycles/i.test(key) ? value / frequencyHz : value;
+  }
+  return null;
+}
+
+function normalizeOpeningTime(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'object') return raw;
+  const seconds = parseNumeric(raw);
+  return seconds !== null && seconds > 0 ? { breakerOpeningSeconds: seconds } : null;
+}
+
+function classifyClearingDevice(dev, deviceComp, deviceKV) {
+  const type = String(dev?.type || deviceComp?.subtype || deviceComp?.type || '').toLowerCase();
+  if (type === 'relay' || type === 'relay_87') return 'relay';
+  if (type !== 'breaker') return 'total-clearing-device';
+  const voltageClass = String(dev?.voltageClass || '').toUpperCase();
+  if (voltageClass === 'MV' || voltageClass === 'HV' || (!voltageClass && deviceKV >= 1)) {
+    return 'relay-operated-breaker';
+  }
+  const subtype = String(dev?.subtype || '').toLowerCase();
+  return /air|power|insulated/.test(subtype) ? 'lv-power-breaker' : 'lv-molded-case-breaker';
+}
+
+function defaultBreakerOpeningCycles(kind, deviceKV) {
+  if (kind === 'lv-molded-case-breaker') return BREAKER_OPENING_CYCLES.lowVoltageMoldedCase;
+  if (kind === 'lv-power-breaker') return BREAKER_OPENING_CYCLES.lowVoltagePower;
+  if (deviceKV > 35) return BREAKER_OPENING_CYCLES.highVoltage;
+  if (deviceKV > 0 && deviceKV < 1) return BREAKER_OPENING_CYCLES.lowVoltagePower;
+  return BREAKER_OPENING_CYCLES.mediumVoltage;
+}
+
+/**
+ * Turn a device trip/operate time into the total clearing time used for the arc
+ * duration, following the rule documented above BREAKER_OPENING_CYCLES.
+ * @param {number} tripSeconds time read from the device setting or curve
+ * @param {'instantaneous' | 'curve'} region
+ * @param {{ kind: string, frequencyHz: number, deviceKV: number, openingTime: Record<string, any> | null }} ctx
+ */
+function totalClearingTime(tripSeconds, region, ctx) {
+  const { kind, frequencyHz, deviceKV, openingTime } = ctx;
+  const recordedOpening = readOpeningTimeField(openingTime, BREAKER_OPENING_KEYS, frequencyHz);
+  const openingSeconds = recordedOpening ?? defaultBreakerOpeningCycles(kind, deviceKV) / frequencyHz;
+  const openingSource = recordedOpening !== null ? 'device-opening-time' : 'ieee-1584-table-1-default';
+  if (kind === 'relay' || kind === 'relay-operated-breaker') {
+    const relaySeconds = region === 'instantaneous'
+      ? Math.max(tripSeconds, RELAY_INSTANTANEOUS_OPERATE_CYCLES / frequencyHz)
+      : tripSeconds;
+    const outputSeconds = readOpeningTimeField(openingTime, RELAY_OUTPUT_KEYS, frequencyHz) ?? 0;
+    return {
+      time: relaySeconds + outputSeconds + openingSeconds,
+      components: {
+        rule: 'relay-operate-plus-breaker-opening',
+        tripSeconds: relaySeconds,
+        relayOutputSeconds: outputSeconds,
+        breakerOpeningSeconds: openingSeconds,
+        breakerOpeningSource: openingSource,
+        frequencyHz,
+      },
+    };
+  }
+  if (region === 'instantaneous' && (kind === 'lv-molded-case-breaker' || kind === 'lv-power-breaker')) {
+    return {
+      time: Math.max(tripSeconds, openingSeconds),
+      components: {
+        rule: 'integral-trip-instantaneous-minimum',
+        tripSeconds,
+        minimumClearingSeconds: openingSeconds,
+        minimumClearingSource: openingSource,
+        frequencyHz,
+      },
+    };
+  }
+  return {
+    time: tripSeconds,
+    components: { rule: 'total-clearing-curve', tripSeconds, frequencyHz },
+  };
+}
+
+function instantaneousPickupTolerance(dev, overrides) {
+  const raw = firstParsedNumeric(
+    overrides?.instantaneousTolerance,
+    overrides?.instantaneousPickupTolerance,
+    dev?.settings?.instantaneousTolerance,
+    dev?.settings?.instantaneousPickupTolerance,
+    dev?.instantaneousTolerance,
+    dev?.instantaneousPickupTolerance,
+  );
+  if (raw === null || raw < 0) return DEFAULT_INSTANTANEOUS_PICKUP_TOLERANCE;
+  // Accept a fraction (0.2) or a percentage (20).
+  return raw > 1 ? raw / 100 : raw;
+}
+
 // Determine the protective device clearing time. Per IEEE 1584-2018 the device
 // is evaluated at the ARCING current (evalKA), not the bolted fault current —
 // the arc current is lower, so it generally clears more slowly.
-function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protectiveDevice) {
+function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protectiveDevice, studyFrequencyHz = DEFAULT_FREQUENCY_HZ) {
   const compClearing = parseNumeric(pickValue(comp, 'clearing_time'));
   if (compClearing !== null) {
     return { time: compClearing, source: 'equipment-explicit', curveStatus: null, issue: null, domain: null };
@@ -398,38 +566,85 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
     : deviceKA > 0
       ? deviceKA
       : 0.001;
-  if (settings.instantaneous && effectiveKA * 1000 >= settings.instantaneous) {
+  const currentA = effectiveKA * 1000;
+  const deviceVoltageKV = Number.isFinite(deviceKV) && deviceKV > 0
+    ? deviceKV
+    : (resolveVoltage(deviceComp) ?? 0) / 1000;
+  const openingTime = {
+    ...(normalizeOpeningTime(dev.openingTime) || {}),
+    ...(normalizeOpeningTime(pickValue(deviceComp, 'opening_time', 'breaker_opening_time', 'openingTime')) || {}),
+  };
+  const ctx = {
+    kind: classifyClearingDevice(dev, deviceComp, deviceVoltageKV),
+    frequencyHz: positiveFrequency(pickValue(deviceComp, 'frequency_hz', 'frequencyHz')) ?? studyFrequencyHz,
+    deviceKV: deviceVoltageKV,
+    openingTime: Object.keys(openingTime).length ? openingTime : null,
+  };
+  const nominalPickup = Number(settings.instantaneous) > 0 ? Number(settings.instantaneous) : 0;
+  const pickupTolerance = instantaneousPickupTolerance(dev, overrides);
+  const upperPickup = nominalPickup * (1 + pickupTolerance);
+  if (nominalPickup && currentA >= upperPickup) {
+    const total = totalClearingTime(Math.max(settings.instantaneousDelay || 0.01, 0.005), 'instantaneous', ctx);
     return {
-      time: Math.max(settings.instantaneousDelay || 0.01, 0.005),
+      time: total.time,
       source: 'protective-device-instantaneous-setting',
       curveStatus: 'instantaneous',
       issue: readinessIssue,
       domain: null,
+      components: total.components,
     };
   }
-  const clearingCurve = Array.isArray(scaled.maxCurve) && scaled.maxCurve.length
-    ? scaled.maxCurve
-    : scaled.curve || [];
-  const evaluation = evaluateTimeCurrentCurve(clearingCurve, effectiveKA * 1000, {
+  // Between the nominal instantaneous pickup and its upper tolerance the device
+  // may not trip instantaneously, so use the time-delay characteristic alone.
+  const inToleranceBand = nominalPickup > 0 && currentA >= nominalPickup;
+  const curveSource = inToleranceBand
+    ? scaleCurve(dev, { ...overrides, instantaneous: 0, instantaneousPickup: 0 })
+    : scaled;
+  const clearingCurve = Array.isArray(curveSource.maxCurve) && curveSource.maxCurve.length
+    ? curveSource.maxCurve
+    : curveSource.curve || [];
+  let evaluation = evaluateTimeCurrentCurve(clearingCurve, currentA, {
     boundary: 'upper',
     outOfRange: 'reject',
   });
+  if (inToleranceBand && evaluation.status === 'above-domain') {
+    // The time-delay curve ends below the arcing current. An inverse curve only
+    // gets faster with current, so its last point's time is a safe upper bound.
+    evaluation = evaluateTimeCurrentCurve(clearingCurve, currentA, { boundary: 'upper', outOfRange: 'clamp' });
+  }
+  if (evaluation.status === 'below-domain') {
+    return {
+      time: MAX_ARC_DURATION_S,
+      source: 'maximum-arc-duration-assumption',
+      curveStatus: evaluation.status,
+      issue: `Arcing current ${currentA.toFixed(1)} A is below the protective-device curve (lowest current ${Number(evaluation.domain?.minimumCurrent).toFixed(1)} A), so the device may not clear this arc; incident energy uses the ${MAX_ARC_DURATION_S} s maximum arc duration.`,
+      readinessIssue,
+      domain: evaluation.domain,
+      components: null,
+    };
+  }
   if (!Number.isFinite(evaluation.time) || evaluation.time <= 0) {
     return {
       time: 0.2,
       source: 'default-assumption',
       curveStatus: evaluation.status,
-      issue: `Arcing current ${(effectiveKA * 1000).toFixed(1)} A is outside the usable protective-device curve domain; 0.2 s is only a screening assumption.`,
+      issue: `Arcing current ${currentA.toFixed(1)} A is outside the usable protective-device curve domain; 0.2 s is only a screening assumption.`,
       readinessIssue,
       domain: evaluation.domain,
+      components: null,
     };
   }
+  const total = totalClearingTime(evaluation.time, 'curve', ctx);
   return {
-    time: evaluation.time,
+    time: total.time,
     source: 'protective-device-total-clearing-curve',
-    curveStatus: evaluation.status,
+    curveStatus: inToleranceBand ? 'instantaneous-tolerance-band' : evaluation.status,
     issue: readinessIssue,
+    note: inToleranceBand
+      ? `Arcing current ${currentA.toFixed(1)} A is within the +${Math.round(pickupTolerance * 100)}% tolerance of the ${nominalPickup.toFixed(1)} A instantaneous pickup, so the time-delay curve was used.`
+      : null,
     domain: evaluation.domain,
+    components: total.components,
   };
 }
 
@@ -451,7 +666,14 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
  *   - enclosure size:          508 mm cube when dimensions are not provided
  *   - system voltage:          0.48 kV when not provided
  *   - clearing time:           0.2 s screening assumption when no usable,
- *                              reviewed curve or explicit input is available
+ *                              reviewed curve or explicit input is available;
+ *                              the 2 s maximum arc duration when the arcing
+ *                              current is below the device curve
+ *   - breaker opening time:    added to relay operate times (IEEE 1584-2018
+ *                              Table 1 by voltage when the device has no
+ *                              openingTime); see BREAKER_OPENING_CYCLES
+ *   - system frequency:        60 Hz unless options.frequencyHz or a
+ *                              component frequency_hz says otherwise
  *
  * Returns a map id -> { incidentEnergy, boundary, minimumArcRatingCalCm2,
  * calculationStatus, clearingTime }
@@ -485,6 +707,7 @@ export async function runArcFlash(options = {}) {
   const devices = await loadDevices(deviceIds, providedDevices);
   const sc = runShortCircuit({ ...scOptions, deviceCatalog: devices });
   const protection = createProtectiveResolver(comps);
+  const studyFrequencyHz = resolveStudyFrequencyHz(options, scOptions, comps);
   const results = {};
   comps.forEach(comp => {
     const fault = sc[comp.id];
@@ -540,8 +763,8 @@ export async function runArcFlash(options = {}) {
         const ac = arcingCurrents({ ...afParams, height_mm: h, width_mm: w, depth_mm: de });
         modelCF = ac.CF;
         modelEES = ac.EES;
-        fullClearing = clearingTime(comp, ac.full.iArc, devices, protectiveComp, sc, protectiveDevice);
-        reducedClearing = clearingTime(comp, ac.reduced.iArc, devices, protectiveComp, sc, protectiveDevice);
+        fullClearing = clearingTime(comp, ac.full.iArc, devices, protectiveComp, sc, protectiveDevice, studyFrequencyHz);
+        reducedClearing = clearingTime(comp, ac.reduced.iArc, devices, protectiveComp, sc, protectiveDevice, studyFrequencyHz);
         const tFull = fullClearing.time;
         const tReduced = reducedClearing.time;
         const eFull = incidentEnergy(afParams, ac, 'full', tFull);
@@ -572,6 +795,7 @@ export async function runArcFlash(options = {}) {
       if (message && !requiredInputs.includes(message)) requiredInputs.push(message);
     };
     [fullClearing, reducedClearing].filter(evaluation => evaluation != null).forEach(evaluation => {
+      addNote(evaluation.note);
       addNote(evaluation.issue);
       addNote(evaluation.readinessIssue);
       if (evaluation.issue || evaluation.readinessIssue) {
@@ -666,6 +890,7 @@ export async function runArcFlash(options = {}) {
         clearingTimeSource: governingClearing?.source || 'unavailable',
         clearingCurveStatus: governingClearing?.curveStatus || null,
         clearingCurveDomainA: governingClearing?.domain || null,
+        clearingTimeComponents: governingClearing?.components || null,
         protectiveDeviceId: protectiveDevice?.id || protectiveComp?.tccId || null,
         protectiveDeviceLibraryStatus: protectiveDevice
           ? assessProtectiveDeviceLibraryEntry(protectiveDevice).status

@@ -540,7 +540,7 @@ const ALL_TRADE_SIZE_OPTIONS=Array.from(new Set(CONDUIT_TYPES.flatMap(type=>trad
 
 const TRAY_WIDTH_OPTIONS=['2','3','4','6','8','9','12','16','18','20','24','30','36'];
 const TRAY_DEPTH_OPTIONS=['2','3','4','5','6','7','8','9','10','11','12'];
-const TRAY_TYPE_OPTIONS=['Ladder (50 % fill)','Solid Bottom (40 % fill)'];
+const TRAY_TYPE_OPTIONS=['Ladder (50 % fill)','Solid Bottom (40 % fill)','Ventilated Channel','Solid Channel'];
 const TRAY_COVER_OPTIONS=['No Cover','Ventilated Cover','Solid Cover'];
 const TRAY_MATERIAL_OPTIONS=['Steel','Aluminum','Stainless Steel','Fiberglass'];
 const CONDUIT_MATERIAL_OPTIONS=['Steel','Aluminum','PVC','Stainless Steel','Fiberglass'];

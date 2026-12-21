@@ -50,7 +50,12 @@ test('One-Line Short Circuit (worker) and Arc Flash basis include Cable Schedule
   // The Arc Flash button exports CSV, PDF and SVG files that this test does not
   // inspect. Cancel them as they start: closing the context with downloads
   // still pending crashes headless Edge (exit 0xC0000005) and breaks the next test.
-  page.on('download', download => { download.cancel().catch(() => {}); });
+  const downloadNames = [];
+  const cancellations = [];
+  page.on('download', download => {
+    downloadNames.push(download.suggestedFilename());
+    cancellations.push(download.cancel().catch(() => {}));
+  });
   await page.goto(pageUrl('oneline.html?e2e=1'));
   await page.waitForSelector('[data-oneline-ready="1"]');
   await openToolbarMenu(page, 'Review');
@@ -72,6 +77,12 @@ test('One-Line Short Circuit (worker) and Arc Flash basis include Cable Schedule
   await page.waitForFunction(() => window.dataStore.getStudies().shortCircuit?.load_bus);
   const arcFlashBasis = await page.evaluate(() => window.dataStore.getStudies().shortCircuit);
   expect(arcFlashBasis.load_bus.threePhaseKA).toBe(standalone.load_bus.threePhaseKA);
+  // The study is saved before the report is exported, and the PDF is the last
+  // export: it starts only after jsPDF loads. Ending the test before then lets
+  // the PDF download start while the context closes, so wait for it to start
+  // and for every cancellation to settle.
+  await expect.poll(() => downloadNames).toContain('arcflash.pdf');
+  await Promise.all(cancellations);
 });
 
 test('IEC 60909 page includes Cable Schedule impedance', async ({ page }) => {
