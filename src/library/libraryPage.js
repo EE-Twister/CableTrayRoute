@@ -10,6 +10,7 @@ import {
   summarizeProtectiveDeviceLibrary,
 } from '../../analysis/protectiveDeviceLibrary.mjs';
 import { createProtectiveDeviceCatalogLoader } from '../protectiveDevices/catalogLoader.mjs';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 const protectiveDeviceCatalog = createProtectiveDeviceCatalogLoader();
 const PROTECTIVE_DEVICE_RENDER_LIMIT = 200;
@@ -312,15 +313,6 @@ function parseJsonSafe(value, fallback) {
 
 function cloneJsonValue(value) {
   return parseJsonSafe(JSON.stringify(value), null);
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 function syncTextareasFromStructured() {

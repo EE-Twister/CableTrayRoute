@@ -1,3 +1,5 @@
+import { escapeHtml } from './htmlSafety.mjs';
+
 const DEFAULT_VIEW = {
   width: 1200,
   height: 640
@@ -96,15 +98,6 @@ function toNumber(value, fallback) {
 
 function clonePoints(points = []) {
   return points.map((point) => ({ ...point }));
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
 
 function sanitizeLabel(value, fallback = '') {

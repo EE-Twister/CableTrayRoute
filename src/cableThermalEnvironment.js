@@ -15,6 +15,7 @@ import { getStudies, captureStudyRunContext, saveStudyResult } from '../dataStor
 import { showAlertModal } from './components/modal.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
+import { escapeHtml } from './htmlSafety.mjs';
 
 const STUDY_KEY = 'cableThermalEnvironment';
 
@@ -387,8 +388,4 @@ function formatNumber(value, digits = null) {
   const n = safeNumber(value);
   if (n == null) return '—';
   return digits == null ? String(n) : n.toFixed(digits);
-}
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

@@ -5,15 +5,6 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-function escapeHtml(value) {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, loadProject, saveProject } from './dataStore.mjs';
 import { buildStudyProvenance, fingerprintStudyValue, normalizeStudySourceSnapshot } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview, synchronizeCanonicalSchedules } from './analysis/scheduleReconcile.mjs';
@@ -342,6 +333,7 @@ import {
 } from './utils/transformerProperties.js';
 import './site.js';
 import { getAuthRole, getProjectState, readAppSetting, writeAppSetting } from './projectStorage.js';
+import { escapeHtml } from './src/htmlSafety.mjs';
 const ONE_LINE_READINESS_COPY = getContractReadinessCopy('oneline.html');
 let componentMeta = {};
 let componentMetaTypeIndex = null;

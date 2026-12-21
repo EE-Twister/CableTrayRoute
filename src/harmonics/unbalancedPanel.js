@@ -3,6 +3,7 @@
 // into dist/harmonics.js by src/harmonics.js.
 import { getOneLine, getStudies, setStudies } from '../../dataStore.mjs';
 import { runHarmonicsUnbalanced } from '../../analysis/harmonics.js';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 const toggle = document.getElementById('unbalanced-mode-toggle');
 const inputsDiv = document.getElementById('unbalanced-inputs');
@@ -12,16 +13,6 @@ const resultsDiv = document.getElementById('unbalanced-results');
 const resultsTbody = document.getElementById('unbalanced-results-tbody');
 const overloadBanner = document.getElementById('neutral-overload-banner');
 const imbalanceBanner = document.getElementById('phase-imbalance-banner');
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[ch]));
-}
 
 // Restore saved per-phase inputs from studies store
 function savedInputs() {

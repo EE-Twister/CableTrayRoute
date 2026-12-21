@@ -1,6 +1,7 @@
 const d3 = globalThis.d3;
 import { getOneLine, getStudies, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 const loadNetworkHarmonics = () => import('../src/harmonicNetwork.lazy.js');
 
@@ -546,16 +547,6 @@ async function ensureHarmonicResults() {
   saveStudyResult('harmonics', res, sourceRunContext);
   saveStudyResult('harmonicNetwork', network, networkRunContext);
   return { sourceResults: res, network, runNetworkHarmonics };
-}
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, character => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[character]));
 }
 
 function formatNetworkMetric(value, digits = 2, suffix = '') {

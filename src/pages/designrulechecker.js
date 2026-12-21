@@ -11,6 +11,7 @@ import { getTrays, getConduits, getCables, getItem, getDrcAcceptedFindings, setD
 import { openModal } from '../components/modal.js';
 import { buildOneLineProbeUrl } from '../crossProbe.js';
 import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -309,13 +310,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
   runAndRender();
 });
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}

@@ -32,6 +32,7 @@ import {
   supabaseRefreshSession,
   supabaseSaveProject
 } from './supabaseBackend.js';
+import { escapeHtml } from './htmlSafety.mjs';
 
 // Server revisions live beside the local snapshot they describe. Keeping the
 // account with the token prevents a token from one signed-in user being reused
@@ -842,14 +843,6 @@ function renderProjectEmptyState(container) {
       </dl>
     </div>
   `;
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function renderProjectRows(container, summaries) {

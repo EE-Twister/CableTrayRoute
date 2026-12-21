@@ -1,5 +1,6 @@
 import { captureStudyRunContext, getStudies, saveStudyResult } from '../../dataStore.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 export function initFrequencyScanPanel() {
     const d3 = globalThis.d3;
@@ -18,16 +19,6 @@ export function initFrequencyScanPanel() {
     runBtn.parentElement.insertBefore(inputError, runBtn);
     const savedStudies = getStudies();
     const saved = savedStudies?.frequencyScan || savedStudies?.freqScan;
-
-    function escapeHtml(value) {
-      return String(value ?? '').replace(/[&<>"']/g, ch => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      }[ch]));
-    }
 
     let rowCount = 0;
 
