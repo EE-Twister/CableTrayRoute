@@ -4,7 +4,12 @@ import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import { promisify } from 'util';
-import { createApp } from '../server.mjs';
+import { WebSocketServer } from 'ws';
+import {
+  COLLAB_MAX_MESSAGE_BYTES,
+  createApp,
+  createCollaborationWebSocketServer
+} from '../server.mjs';
 
 const scrypt = promisify(crypto.scrypt);
 
@@ -1352,6 +1357,281 @@ async function loginLockoutScenario() {
   });
 }
 
+async function withTestServer(options, fn) {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-harden-'));
+  const { server, port } = await startServer({
+    dataDir: tmpDir,
+    rateLimit: { windowMs: 60000, max: 100 },
+    enforceHttps: false,
+    ...options
+  });
+  try {
+    await fn(`http://127.0.0.1:${port}`, tmpDir);
+  } finally {
+    await closeServer(server);
+  }
+}
+
+async function apiV1CsrfScenario() {
+  console.log('server security - /api/v1 CSRF for cookie sessions');
+  await withTestServer({}, async baseUrl => {
+    const session = await signupAndLogin(baseUrl, 'apiuser', 'ApiUser!1234');
+    const cookie = `ctr_auth=${session.token}`;
+    const studyUrl = `${baseUrl}/api/v1/projects/nope/studies/short-circuit`;
+
+    await check('cookie-only POST to /api/v1 without x-csrf-token is rejected', async () => {
+      const res = await fetch(studyUrl, { method: 'POST', headers: { Cookie: cookie } });
+      assert.strictEqual(res.status, 403);
+    });
+
+    await check('cookie POST to /api/v1 with the session CSRF token passes the check', async () => {
+      const res = await fetch(studyUrl, {
+        method: 'POST',
+        headers: { Cookie: cookie, 'X-CSRF-Token': session.csrfToken }
+      });
+      assert.strictEqual(res.status, 404, 'reaches the route (project does not exist)');
+    });
+
+    await check('Bearer-only POST to /api/v1 stays exempt for scripts', async () => {
+      const res = await fetch(studyUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.token}` }
+      });
+      assert.strictEqual(res.status, 404);
+    });
+
+    await check('cookie GET on /api/v1 needs no CSRF token', async () => {
+      const res = await fetch(`${baseUrl}/api/v1/projects/nope/cables`, { headers: { Cookie: cookie } });
+      assert.strictEqual(res.status, 404);
+    });
+
+    await check('a cookie takes precedence, so adding a Bearer header does not skip CSRF', async () => {
+      const res = await fetch(studyUrl, {
+        method: 'POST',
+        headers: { Cookie: cookie, Authorization: `Bearer ${session.token}` }
+      });
+      assert.strictEqual(res.status, 403);
+    });
+  });
+}
+
+async function copilotLimitScenario() {
+  console.log('server security - AI Copilot per-user and daily limits');
+  const savedKey = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    await withTestServer({ copilot: { userLimitPerHour: 2, dailyLimit: 3 } }, async baseUrl => {
+      const first = await signupAndLogin(baseUrl, 'copilot_one', 'Copilot!1234');
+      const second = await signupAndLogin(baseUrl, 'copilot_two', 'Copilot!5678');
+      const ask = (session, body = { query: 'How many trays?' }) =>
+        jsonPost(`${baseUrl}/api/copilot`, body, sessionHeaders(session));
+
+      await check('requests within the limits reach the handler', async () => {
+        assert.strictEqual((await ask(first)).status, 503, 'no API key configured');
+        assert.strictEqual((await ask(first)).status, 503);
+      });
+
+      await check('an account over its hourly limit gets 429', async () => {
+        const res = await ask(first);
+        assert.strictEqual(res.status, 429);
+        assert(res.headers.get('retry-after'));
+      });
+
+      await check('malformed queries are rejected before counting', async () => {
+        assert.strictEqual((await ask(second, { query: '' })).status, 400);
+      });
+
+      await check('the server-wide daily cap applies across accounts', async () => {
+        assert.strictEqual((await ask(second)).status, 503, 'third counted request is allowed');
+        const res = await ask(second);
+        assert.strictEqual(res.status, 429);
+        assert.match((await res.json()).error, /daily limit/);
+      });
+    });
+  } finally {
+    if (savedKey !== undefined) process.env.ANTHROPIC_API_KEY = savedKey;
+  }
+}
+
+async function versionPruningScenario() {
+  console.log('server security - saved version pruning');
+  await withTestServer({ maxSavedVersions: 3 }, async (baseUrl, tmpDir) => {
+    const session = await signupAndLogin(baseUrl, 'pruner', 'Pruner!12345');
+
+    await check('keeps only the newest N project versions and still loads the latest', async () => {
+      let baseVersion;
+      const written = [];
+      for (let i = 1; i <= 5; i += 1) {
+        const res = await jsonPost(`${baseUrl}/projects/pruned`, { data: { rev: i }, baseVersion }, sessionHeaders(session));
+        assert.strictEqual(res.status, 200);
+        baseVersion = (await res.json()).version;
+        written.push(`${baseVersion}.json`);
+      }
+      const files = (await fs.readdir(path.join(tmpDir, 'pruner', 'pruned'))).sort();
+      assert.deepStrictEqual(files, written.slice(-3).sort());
+      const res = await fetch(`${baseUrl}/projects/pruned`, { headers: sessionHeaders(session) });
+      const body = await res.json();
+      assert.strictEqual(body.version, baseVersion);
+      assert.deepStrictEqual(body.data, { rev: 5 });
+    });
+
+    await check('keeps only the newest N cloud library versions', async () => {
+      for (let i = 1; i <= 5; i += 1) {
+        const data = {
+          ...SAMPLE_LIBRARY,
+          components: [{ ...SAMPLE_LIBRARY.components[0], label: `Bus ${i}` }]
+        };
+        const res = await fetch(`${baseUrl}/api/v1/library`, {
+          method: 'PUT',
+          headers: sessionHeaders(session),
+          body: JSON.stringify({ data })
+        });
+        assert.strictEqual(res.status, 200);
+      }
+      const libDir = path.join(tmpDir, 'cloud-libraries.d', 'pruner');
+      assert.strictEqual((await fs.readdir(libDir)).length, 3);
+      const res = await fetch(`${baseUrl}/api/v1/library`, { headers: sessionHeaders(session) });
+      const body = await res.json();
+      assert.strictEqual(body.data.components[0].label, 'Bus 5');
+    });
+  });
+}
+
+async function webSocketPayloadScenario() {
+  console.log('server security - collaboration WebSocket payload limit');
+  await check('the collaboration WebSocketServer sets maxPayload to the message limit', async () => {
+    const wss = createCollaborationWebSocketServer(WebSocketServer);
+    try {
+      assert.strictEqual(COLLAB_MAX_MESSAGE_BYTES, 64 * 1024);
+      assert.strictEqual(wss.options.maxPayload, COLLAB_MAX_MESSAGE_BYTES);
+    } finally {
+      wss.close();
+    }
+  });
+}
+
+async function localSignupScenario() {
+  console.log('server security - local sign-up beside SSO');
+  const saved = { issuer: process.env.OIDC_ISSUER, clientId: process.env.OIDC_CLIENT_ID, allow: process.env.ALLOW_LOCAL_SIGNUP };
+  delete process.env.ALLOW_LOCAL_SIGNUP;
+  try {
+    process.env.OIDC_ISSUER = 'https://idp.invalid';
+    process.env.OIDC_CLIENT_ID = 'ctr-test';
+
+    await withTestServer({}, async baseUrl => {
+      await check('local sign-up is closed by default when SSO is configured', async () => {
+        const res = await jsonPost(`${baseUrl}/signup`, { username: 'walkin', password: 'WalkIn!12345' });
+        assert.strictEqual(res.status, 403);
+        const status = await (await fetch(`${baseUrl}/auth/oidc/status`)).json();
+        assert.deepStrictEqual(status, { configured: true, localSignup: false });
+      });
+    });
+
+    await withTestServer({ allowLocalSignup: true }, async (baseUrl, tmpDir) => {
+      await check('when re-opened beside SSO, local sign-up gets the SSO role', async () => {
+        const session = await signupAndLogin(baseUrl, 'walkin', 'WalkIn!12345');
+        assert.strictEqual(session.role, 'reviewer');
+        const users = JSON.parse(await fs.readFile(path.join(tmpDir, 'users.json'), 'utf-8'));
+        assert.strictEqual(users.walkin.role, 'reviewer');
+      });
+    });
+
+    delete process.env.OIDC_ISSUER;
+    delete process.env.OIDC_CLIENT_ID;
+    await withTestServer({}, async baseUrl => {
+      await check('without SSO, local sign-up stays open with the engineer role', async () => {
+        const session = await signupAndLogin(baseUrl, 'local', 'LocalUser!123');
+        assert.strictEqual(session.role, 'engineer');
+      });
+    });
+
+    process.env.ALLOW_LOCAL_SIGNUP = 'false';
+    await withTestServer({}, async baseUrl => {
+      await check('ALLOW_LOCAL_SIGNUP=false closes local sign-up', async () => {
+        const res = await jsonPost(`${baseUrl}/signup`, { username: 'closed', password: 'Closed!12345' });
+        assert.strictEqual(res.status, 403);
+      });
+    });
+  } finally {
+    for (const [key, value] of [['OIDC_ISSUER', saved.issuer], ['OIDC_CLIENT_ID', saved.clientId], ['ALLOW_LOCAL_SIGNUP', saved.allow]]) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+async function authHardeningScenario() {
+  console.log('server security - login timing, legacy passwords, reset and SSO redirect');
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ctr-authhard-'));
+  await fs.writeFile(path.join(tmpDir, 'users.json'), JSON.stringify({
+    legacy: { password: 'PlainText!123', createdAt: new Date().toISOString() },
+    hashed: { password: await hashForTest('Hashed!12345'), createdAt: new Date().toISOString() }
+  }));
+  const { server, port } = await startServer({
+    dataDir: tmpDir,
+    rateLimit: { windowMs: 60000, max: 100 },
+    enforceHttps: false
+  });
+  const baseUrl = `http://127.0.0.1:${port}`;
+  try {
+    await check('legacy plaintext records still sign in and are upgraded to scrypt', async () => {
+      assert.strictEqual((await jsonPost(`${baseUrl}/login`, { username: 'legacy', password: 'PlainText!12' })).status, 401);
+      assert.strictEqual((await jsonPost(`${baseUrl}/login`, { username: 'legacy', password: 'PlainText!123' })).status, 200);
+      const users = JSON.parse(await fs.readFile(path.join(tmpDir, 'users.json'), 'utf-8'));
+      assert(users.legacy.password.startsWith('scrypt:'));
+    });
+
+    await check('a sign-in for an unknown account still runs a password hash', async () => {
+      async function timed(username) {
+        const startedAt = process.hrtime.bigint();
+        const res = await jsonPost(`${baseUrl}/login`, { username, password: 'wrong-password' });
+        assert.strictEqual(res.status, 401);
+        return Number(process.hrtime.bigint() - startedAt) / 1e6;
+      }
+      await timed('ghost_warmup');
+      const known = [];
+      const unknown = [];
+      for (let i = 0; i < 3; i += 1) {
+        known.push(await timed('hashed'));
+        unknown.push(await timed(`ghost_${i}`));
+      }
+      const median = values => values.sort((a, b) => a - b)[1];
+      assert(median(unknown) >= median(known) * 0.4,
+        `unknown ${median(unknown).toFixed(1)} ms vs known ${median(known).toFixed(1)} ms`);
+    });
+
+    await check('forgot-password gives the same honest reply whether or not the account exists', async () => {
+      const known = await (await jsonPost(`${baseUrl}/forgot-password`, { username: 'hashed' })).json();
+      const unknown = await (await jsonPost(`${baseUrl}/forgot-password`, { username: 'nobody' })).json();
+      assert.deepStrictEqual(known, unknown);
+      assert.match(known.message, /does not send reset tokens/);
+    });
+  } finally {
+    await closeServer(server);
+  }
+
+  const saved = { issuer: process.env.OIDC_ISSUER, clientId: process.env.OIDC_CLIENT_ID, redirect: process.env.OIDC_REDIRECT_URI };
+  process.env.OIDC_ISSUER = 'https://idp.invalid';
+  process.env.OIDC_CLIENT_ID = 'ctr-test';
+  delete process.env.OIDC_REDIRECT_URI;
+  try {
+    await withTestServer({ enforceHttps: true }, async baseUrl => {
+      await check('SSO will not build redirect_uri from the Host header under HTTPS enforcement', async () => {
+        const res = await fetch(`${baseUrl}/auth/oidc/login`, {
+          headers: { 'X-Forwarded-Proto': 'https', Host: 'attacker.example' },
+          redirect: 'manual'
+        });
+        assert.strictEqual(res.status, 503);
+      });
+    });
+  } finally {
+    for (const [key, value] of [['OIDC_ISSUER', saved.issuer], ['OIDC_CLIENT_ID', saved.clientId], ['OIDC_REDIRECT_URI', saved.redirect]]) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
 (async () => {
   await authScenario();
   await rateLimitScenario();
@@ -1365,4 +1645,10 @@ async function loginLockoutScenario() {
   await legacyLibraryMigrationScenario();
   await forwardedForScenario();
   await loginLockoutScenario();
+  await apiV1CsrfScenario();
+  await copilotLimitScenario();
+  await versionPruningScenario();
+  await webSocketPayloadScenario();
+  await localSignupScenario();
+  await authHardeningScenario();
 })();

@@ -35,10 +35,26 @@ const DEFAULT_LOGIN_FAILURE_WINDOW_MS = Number.parseInt(
   process.env.LOGIN_FAILURE_WINDOW_MS || '900000',
   10
 );
+// Versioned saves kept per project and per cloud library; older versions
+// are deleted after each successful write. 0 keeps every version.
+const DEFAULT_MAX_SAVED_VERSIONS = parseNonNegativeInt(process.env.MAX_SAVED_VERSIONS, 50);
+// AI Copilot spends the server's Anthropic key, so it is limited per account
+// per hour and, optionally, across all accounts per 24 hours (0 = no cap).
+const DEFAULT_COPILOT_USER_LIMIT_PER_HOUR = parseNonNegativeInt(process.env.COPILOT_USER_LIMIT_PER_HOUR, 20);
+const DEFAULT_COPILOT_DAILY_LIMIT = parseNonNegativeInt(process.env.COPILOT_DAILY_LIMIT, 500);
+// Largest collaboration WebSocket frame accepted, enforced both by the ws
+// library (maxPayload) and by the collaboration server itself.
+export const COLLAB_MAX_MESSAGE_BYTES = 64 * 1024;
 const PASSWORD_ALGORITHM = 'scrypt';
 const PASSWORD_KEYLEN = 64;
 const FINGERPRINTED_ASSET_PATTERN = /\.[0-9a-f]{8,}\.[^.]+$/i;
 const DIST_FINGERPRINTED_ASSET_PATTERN = /^\/dist\/(.+)\.[0-9a-f]{8,}(\.[^./]+)$/i;
+
+function parseNonNegativeInt(value, fallback) {
+  if (value === undefined || value === null || String(value).trim() === '') return fallback;
+  const parsed = Number.parseInt(String(value), 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
 
 function formatDurationMs(startNs, endNs = process.hrtime.bigint()) {
   return Number(endNs - startNs) / 1e6;
@@ -160,8 +176,9 @@ const PROJECT_CACHE_MAX = 200;
 const LIBRARY_SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 class ProjectStore {
-  constructor(dataDir) {
+  constructor(dataDir, { maxVersions = DEFAULT_MAX_SAVED_VERSIONS } = {}) {
     this.dataDir = dataDir;
+    this.maxVersions = maxVersions;
     this.cache = new Map();
     // A project save is a read/validate/merge/write transaction. Serialize
     // transactions per project so concurrent tabs cannot all validate the
@@ -322,6 +339,7 @@ class ProjectStore {
     await fs.writeFile(path.join(userDir, `${version}.json`), prettyJson);
     const writeDoneAt = process.hrtime.bigint();
     metrics.writeMs = formatDurationMs(writeStartedAt, writeDoneAt);
+    await pruneOldVersions(userDir, this.maxVersions);
 
     this.#evictIfNeeded();
     this.cache.set(cacheKey, { version, data: nextData, json: compactJson });
@@ -330,8 +348,9 @@ class ProjectStore {
 }
 
 class CloudLibraryStore {
-  constructor(dataDir) {
+  constructor(dataDir, { maxVersions = DEFAULT_MAX_SAVED_VERSIONS } = {}) {
     this.dataDir = dataDir;
+    this.maxVersions = maxVersions;
     this.cache = new Map();
     this.saveQueues = new Map();
   }
@@ -460,6 +479,7 @@ class CloudLibraryStore {
     await fs.writeFile(path.join(libDir, `${version}.json`), prettyJson);
     const writeDoneAt = process.hrtime.bigint();
     metrics.writeMs = formatDurationMs(writeStartedAt, writeDoneAt);
+    await pruneOldVersions(libDir, this.maxVersions);
 
     this.#evictIfNeeded();
     this.cache.set(username, { version, data: nextData, json: compactJson });
@@ -468,6 +488,31 @@ class CloudLibraryStore {
 }
 
 const VERSION_FILE_RE = /^\d+\.json$/;
+
+/**
+ * Delete all but the newest `keep` <version>.json files in dir. Only the
+ * latest version is ever read back (loadLatest), so older files are history
+ * that would otherwise grow without bound. Runs inside the store's per-key
+ * save queue after a successful write; a failure is logged and never fails
+ * the save. keep <= 0 disables pruning.
+ */
+async function pruneOldVersions(dir, keep) {
+  if (!Number.isInteger(keep) || keep <= 0) return;
+  try {
+    const versions = (await fs.readdir(dir))
+      .filter(name => VERSION_FILE_RE.test(name))
+      .sort((a, b) => {
+        const diff = Number.parseInt(a, 10) - Number.parseInt(b, 10);
+        return diff || a.localeCompare(b);
+      });
+    const excess = versions.slice(0, Math.max(0, versions.length - keep));
+    for (const name of excess) {
+      await fs.rm(path.join(dir, name), { force: true });
+    }
+  } catch (err) {
+    console.warn(`[storage] Could not prune old versions in ${dir}: ${err.message}`);
+  }
+}
 
 /**
  * One-time move of per-user cloud libraries from the legacy
@@ -907,12 +952,13 @@ function createWindowCounter(windowMs) {
 // Keyed on req.ip, which honors the app's 'trust proxy' setting: with the
 // default (no proxy trusted, or one hop when enforceHttps is on) a client
 // cannot pick its own key by sending X-Forwarded-For.
-function createRateLimiter({ windowMs, max }) {
+// keyGenerator overrides the key, for example to limit per account.
+function createRateLimiter({ windowMs, max, keyGenerator = null }) {
   const counter = createWindowCounter(windowMs);
 
   return (req, res, next) => {
     const now = Date.now();
-    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const key = keyGenerator ? keyGenerator(req) : (req.ip || req.socket?.remoteAddress || 'unknown');
     const limit = Math.max(1, max);
     const entry = counter.hit(key, now);
     const remaining = Math.max(0, limit - entry.count);
@@ -1122,11 +1168,25 @@ async function verifyPassword(password, stored) {
     return { valid, needsUpgrade: false };
   }
 
-  if (stored === password) {
+  // Legacy plaintext record: compare digests so the comparison takes the
+  // same time whatever the length or content of either value.
+  const storedDigest = crypto.createHash('sha256').update(stored).digest();
+  const providedDigest = crypto.createHash('sha256').update(String(password)).digest();
+  if (crypto.timingSafeEqual(storedDigest, providedDigest)) {
     return { valid: true, needsUpgrade: true };
   }
 
   return { valid: false, needsUpgrade: false };
+}
+
+// A well-formed hash of a random password, verified when a sign-in names an
+// unknown account so it takes as long as a wrong password for a real one.
+let dummyPasswordHashPromise = null;
+function getDummyPasswordHash() {
+  if (!dummyPasswordHashPromise) {
+    dummyPasswordHashPromise = hashPassword(crypto.randomBytes(16).toString('hex'));
+  }
+  return dummyPasswordHashPromise;
 }
 
 const asyncHandler = fn => (req, res, next) => {
@@ -1159,10 +1219,17 @@ function resolveOptions(options = {}) {
     loginLockout = {},
     enforceHttps = process.env.NODE_ENV === 'production',
     httpsRedirectHost = process.env.HTTPS_REDIRECT_HOST || '',
-    trustProxy = process.env.TRUST_PROXY
+    trustProxy = process.env.TRUST_PROXY,
+    maxSavedVersions = DEFAULT_MAX_SAVED_VERSIONS,
+    copilot = {},
+    allowLocalSignup = process.env.ALLOW_LOCAL_SIGNUP
   } = options;
 
   const { windowMs = DEFAULT_RATE_LIMIT_WINDOW_MS, max = DEFAULT_RATE_LIMIT_MAX } = rateLimit;
+  const {
+    userLimitPerHour = DEFAULT_COPILOT_USER_LIMIT_PER_HOUR,
+    dailyLimit = DEFAULT_COPILOT_DAILY_LIMIT
+  } = copilot;
   const {
     maxFailures = DEFAULT_LOGIN_FAILURE_MAX,
     windowMs: lockoutWindowMs = DEFAULT_LOGIN_FAILURE_WINDOW_MS
@@ -1188,8 +1255,24 @@ function resolveOptions(options = {}) {
     loginFailureWindowMs: Number(lockoutWindowMs) || DEFAULT_LOGIN_FAILURE_WINDOW_MS,
     enforceHttps: Boolean(enforceHttps),
     httpsRedirectHost: String(httpsRedirectHost || '').trim(),
-    trustProxy: resolvedTrustProxy
+    trustProxy: resolvedTrustProxy,
+    maxSavedVersions: parseNonNegativeInt(maxSavedVersions, DEFAULT_MAX_SAVED_VERSIONS),
+    // At least one request per hour; 0 would otherwise read as "no limit".
+    copilotUserLimitPerHour: Math.max(1, parseNonNegativeInt(userLimitPerHour, DEFAULT_COPILOT_USER_LIMIT_PER_HOUR)),
+    copilotDailyLimit: parseNonNegativeInt(dailyLimit, DEFAULT_COPILOT_DAILY_LIMIT),
+    // undefined = decide per request: open unless SSO (OIDC) is configured.
+    allowLocalSignup: parseBooleanSetting(allowLocalSignup)
   };
+}
+
+/** true/false for a boolean option or env value, undefined when unset or unrecognized. */
+function parseBooleanSetting(value) {
+  if (typeof value === 'boolean') return value;
+  if (value === undefined || value === null) return undefined;
+  const text = String(value).trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(text)) return true;
+  if (['0', 'false', 'no', 'off'].includes(text)) return false;
+  return undefined;
 }
 
 function isSubPath(parentDir, targetPath) {
@@ -1208,7 +1291,11 @@ export async function createApp(options = {}) {
     loginFailureWindowMs,
     enforceHttps,
     httpsRedirectHost,
-    trustProxy
+    trustProxy,
+    maxSavedVersions,
+    copilotUserLimitPerHour,
+    copilotDailyLimit,
+    allowLocalSignup
   } = resolveOptions(options);
   const dataDirWithinStaticRoot = isSubPath(staticRoot, dataDir);
 
@@ -1288,10 +1375,10 @@ export async function createApp(options = {}) {
 
   const sessionStore = new FileSessionStore(sessionsFile, tokenTtlMs);
   await sessionStore.init();
-  const projectStore = new ProjectStore(dataDir);
+  const projectStore = new ProjectStore(dataDir, { maxVersions: maxSavedVersions });
   const snapshotStore = new SnapshotStore(snapshotsFile, tokenTtlMs);
   await snapshotStore.init();
-  const cloudLibraryStore = new CloudLibraryStore(dataDir);
+  const cloudLibraryStore = new CloudLibraryStore(dataDir, { maxVersions: maxSavedVersions });
   const teamLibraryStore = new TeamLibraryStore(dataDir);
   await teamLibraryStore.init();
   const libraryShareStore = new LibraryShareStore(librarySharesFile);
@@ -1557,9 +1644,27 @@ export async function createApp(options = {}) {
   app.use('/reset-password', authRateLimiter);
   app.use('/ws/ticket', wsTicketRateLimiter);
 
+  function isSsoConfigured() {
+    return Boolean(process.env.OIDC_ISSUER && process.env.OIDC_CLIENT_ID);
+  }
+  // Role given to accounts the server creates on its own: SSO's just-in-time
+  // provisioning, and local sign-up while SSO is configured, so that neither
+  // path hands out more access than the other. An admin raises it.
+  const SSO_DEFAULT_ROLE = 'reviewer';
+  // Local sign-up is open unless SSO is configured, where the identity
+  // provider decides who gets an account. ALLOW_LOCAL_SIGNUP (or the
+  // allowLocalSignup option) overrides either way.
+  function isLocalSignupAllowed() {
+    return allowLocalSignup ?? !isSsoConfigured();
+  }
+
   app.post(
     '/signup',
     asyncHandler(async (req, res) => {
+      if (!isLocalSignupAllowed()) {
+        res.status(403).json({ error: 'Local sign-up is disabled on this server. Use single sign-on or ask an administrator.' });
+        return;
+      }
       const { username, password } = req.body || {};
       if (typeof username !== 'string' || typeof password !== 'string') {
         res.status(400).json({ error: 'Missing credentials' });
@@ -1588,7 +1693,11 @@ export async function createApp(options = {}) {
         return;
       }
       const hashed = await hashPassword(password);
-      users[trimmedUser] = { password: hashed, createdAt: new Date().toISOString() };
+      users[trimmedUser] = {
+        password: hashed,
+        createdAt: new Date().toISOString(),
+        ...(isSsoConfigured() ? { role: SSO_DEFAULT_ROLE } : {})
+      };
       await saveUsers();
       res.status(201).json({ message: 'User created' });
     })
@@ -1622,9 +1731,12 @@ export async function createApp(options = {}) {
       // requests cannot all slip past the limit; a success clears it.
       loginFailures.hit(failureKey);
       const record = getUser(trimmedUser);
-      const verification = record
+      // An unknown account (or an SSO-only one, which has no password) still
+      // runs one scrypt verification, so response time does not reveal
+      // whether the username exists.
+      const verification = record && typeof record.password === 'string'
         ? await verifyPassword(password, record.password)
-        : { valid: false, needsUpgrade: false };
+        : await verifyPassword(password, await getDummyPasswordHash()).then(() => ({ valid: false, needsUpgrade: false }));
       if (!verification.valid) {
         res.status(401).json({ error: 'Invalid credentials' });
         return;
@@ -1650,10 +1762,14 @@ export async function createApp(options = {}) {
   // scripted API consumers.
   const auth = asyncHandler(async (req, res, next) => {
     let token = getCookieValue(req, AUTH_COOKIE_NAME);
+    let authVia = 'cookie';
     if (!token) {
       const header = req.headers.authorization || '';
       const [scheme, headerToken] = header.split(' ');
-      if (scheme === 'Bearer' && headerToken) token = headerToken;
+      if (scheme === 'Bearer' && headerToken) {
+        token = headerToken;
+        authVia = 'bearer';
+      }
     }
     if (!token) {
       res.status(401).json({ error: 'Unauthorized' });
@@ -1667,6 +1783,10 @@ export async function createApp(options = {}) {
     req.username = session.username;
     req.session = session;
     req.authToken = token;
+    // Which credential authenticated the request: a browser sends the cookie
+    // on its own (so a cross-site page can ride on it), a Bearer header only
+    // when a script sets it.
+    req.authVia = authVia;
     next();
   });
 
@@ -1792,23 +1912,31 @@ export async function createApp(options = {}) {
     })
   );
 
+  // Same reply whether or not the account exists, so it cannot be used to
+  // find usernames. It says plainly that no token is sent.
+  const FORGOT_PASSWORD_MESSAGE = 'If that account exists, a reset request was recorded. '
+    + 'This server does not send reset tokens; contact your administrator for help signing in.';
+
   app.post(
     '/forgot-password',
     asyncHandler(async (req, res) => {
       const { username } = req.body || {};
       if (typeof username !== 'string' || !isValidName(username.trim())) {
         // Always respond with success to avoid user enumeration
-        res.json({ message: 'If that account exists, a reset token has been generated.' });
+        res.json({ message: FORGOT_PASSWORD_MESSAGE });
         return;
       }
       const trimmedUser = username.trim();
       if (!getUser(trimmedUser)) {
-        res.json({ message: 'If that account exists, a reset token has been generated.' });
+        res.json({ message: FORGOT_PASSWORD_MESSAGE });
         return;
       }
       resetTokenStore.create(trimmedUser);
-      console.error(`[password-reset] Reset requested for "${trimmedUser}".`);
-      res.json({ message: 'If that account exists, a reset token has been generated.' });
+      // The token is kept in memory only: this server has no email or other
+      // delivery channel, and does not log the token. Until one is added, an
+      // administrator resets a forgotten password another way (README.md).
+      console.warn(`[password-reset] Reset requested for "${trimmedUser}", but no reset-token delivery is configured; the token was not sent anywhere.`);
+      res.json({ message: FORGOT_PASSWORD_MESSAGE });
     })
   );
 
@@ -2118,17 +2246,53 @@ export async function createApp(options = {}) {
   );
 
 
+  // Copilot calls Anthropic with the server's key, so three limits apply:
+  // per address (burst), per account per hour, and an optional cap across all
+  // accounts per 24-hour window (COPILOT_DAILY_LIMIT, 0 = none).
   const copilotRateLimiter = createRateLimiter({ windowMs: 60000, max: 10 });
+  const copilotUserRateLimiter = createRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    max: copilotUserLimitPerHour,
+    keyGenerator: req => `user:${String(req.username).toLowerCase()}`
+  });
+  const copilotDailyCounter = createWindowCounter(24 * 60 * 60 * 1000);
+  const copilotDailyCap = (req, res, next) => {
+    if (!copilotDailyLimit) {
+      next();
+      return;
+    }
+    const now = Date.now();
+    const entry = copilotDailyCounter.hit('all', now);
+    if (entry.count > copilotDailyLimit) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((entry.resetTime - now) / 1000))));
+      res.status(429).json({ error: 'AI Copilot has reached its daily limit on this server. Try again later.' });
+      return;
+    }
+    next();
+  };
+  // Reject malformed queries before they count toward the account and
+  // server-wide limits.
+  const validateCopilotQuery = (req, res, next) => {
+    const { query } = req.body || {};
+    if (!query || typeof query !== 'string' || query.length > 2000) {
+      res.status(400).json({ error: 'Invalid query' });
+      return;
+    }
+    next();
+  };
 
   app.post(
     '/api/copilot',
     auth,
     csrfProtection,
     copilotRateLimiter,
+    validateCopilotQuery,
+    copilotUserRateLimiter,
+    copilotDailyCap,
     asyncHandler(async (req, res) => {
       const { query, projectData } = req.body || {};
-      if (!query || typeof query !== 'string' || query.length > 2000) {
-        res.status(400).json({ error: 'Invalid query' });
+      if (!process.env.ANTHROPIC_API_KEY) {
+        res.status(503).json({ error: 'AI Copilot is not configured on this server' });
         return;
       }
 
@@ -2169,10 +2333,13 @@ When answering queries:
   // ---------------------------------------------------------------------------
   // Public REST API v1 — scripting / automation surface
   //
-  // All endpoints require Bearer token auth (same token returned by /login).
-  // CSRF protection is intentionally skipped: these endpoints are designed for
-  // programmatic access from scripts, not browser forms, so there is no CSRF
-  // risk from the same-origin policy.
+  // Endpoints accept the Bearer token returned by /login (scripts) or the
+  // ctr_auth cookie (the browser app). A state-changing request authenticated
+  // by the cookie must carry x-csrf-token, because a browser attaches the
+  // cookie to cross-site requests by itself. A Bearer-only request is exempt
+  // from that blanket check: a cross-site page cannot set the Authorization
+  // header without the token. Routes that add csrfProtection themselves
+  // (library, team library, admin) still require the header from both.
   //
   // Rate limit: shared with /projects (100 req / 15 min per IP by default).
   // ---------------------------------------------------------------------------
@@ -2199,7 +2366,16 @@ When answering queries:
     })
   );
 
-  app.use('/api/v1', apiRateLimiter, auth);
+  // CSRF for state-changing /api/v1 requests that the cookie authenticated.
+  const cookieCsrfProtection = (req, res, next) => {
+    if (req.authVia === 'bearer') {
+      next();
+      return;
+    }
+    csrfProtection(req, res, next);
+  };
+
+  app.use('/api/v1', apiRateLimiter, auth, cookieCsrfProtection);
 
   /** Load project data or send 404. */
   async function loadProjectData(req, res) {
@@ -2636,12 +2812,25 @@ When answering queries:
     return oidcDiscoveryCache;
   }
 
+  // The redirect_uri sent to the identity provider. Built from the request's
+  // Host header only for local development: behind HTTPS enforcement
+  // (production) OIDC_REDIRECT_URI must be set, so a forged Host header can
+  // never choose where the provider sends the authorization code.
+  function getOidcRedirectUri(req) {
+    const configured = (process.env.OIDC_REDIRECT_URI || '').trim();
+    if (configured) return configured;
+    if (enforceHttps) return null;
+    const protocol = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+    return `${protocol}://${req.get('host')}/auth/oidc/callback`;
+  }
+
   const authRateLimiterOidc = createRateLimiter({ windowMs: rateLimitWindowMs, max: 20 });
   app.use('/auth/oidc', authRateLimiterOidc);
 
   app.get('/auth/oidc/status', (req, res) => {
     res.json({
-      configured: Boolean(process.env.OIDC_ISSUER && process.env.OIDC_CLIENT_ID)
+      configured: isSsoConfigured(),
+      localSignup: isLocalSignupAllowed()
     });
   });
 
@@ -2651,6 +2840,12 @@ When answering queries:
       const issuer = process.env.OIDC_ISSUER;
       const clientId = process.env.OIDC_CLIENT_ID;
       if (!issuer || !clientId) {
+        res.status(503).json({ error: 'OIDC not configured on this server' });
+        return;
+      }
+      const redirectUri = getOidcRedirectUri(req);
+      if (!redirectUri) {
+        console.warn('[oidc] OIDC_REDIRECT_URI must be set when HTTPS is enforced; SSO sign-in is disabled until it is.');
         res.status(503).json({ error: 'OIDC not configured on this server' });
         return;
       }
@@ -2674,9 +2869,6 @@ When answering queries:
         sameSite: 'Lax',
         secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
       }));
-
-      const redirectUri = process.env.OIDC_REDIRECT_URI ||
-        `${req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.get('host')}/auth/oidc/callback`;
 
       const params = new URLSearchParams({
         response_type: 'code',
@@ -2737,8 +2929,11 @@ When answering queries:
       const issuer = process.env.OIDC_ISSUER;
       const clientId = process.env.OIDC_CLIENT_ID;
       const clientSecret = process.env.OIDC_CLIENT_SECRET || '';
-      const redirectUri = process.env.OIDC_REDIRECT_URI ||
-        `${req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.get('host')}/auth/oidc/callback`;
+      const redirectUri = getOidcRedirectUri(req);
+      if (!issuer || !clientId || !redirectUri) {
+        res.redirect('/login.html?error=oidc_discovery_failed');
+        return;
+      }
 
       let discovery;
       try {
@@ -2804,7 +2999,7 @@ When answering queries:
         users[username] = {
           oidcSub: sub,
           email,
-          role: 'reviewer',
+          role: SSO_DEFAULT_ROLE,
           createdAt: new Date().toISOString(),
           lastLogin: new Date().toISOString(),
         };
@@ -2935,6 +3130,15 @@ When answering queries:
   return app;
 }
 
+/**
+ * The collaboration WebSocket server. maxPayload makes the ws library reject
+ * an oversized frame while reading it, before it is buffered whole; the
+ * collaboration server's own maxMessageBytes check stays as a second guard.
+ */
+export function createCollaborationWebSocketServer(WebSocketServer) {
+  return new WebSocketServer({ noServer: true, maxPayload: COLLAB_MAX_MESSAGE_BYTES });
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const app = await createApp();
   const port = Number(process.env.PORT) || 3000;
@@ -2947,9 +3151,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   // Real-time collaboration via WebSocket
   try {
     const { WebSocketServer } = await import('ws');
-    attachCollaborationServer(server, new WebSocketServer({ noServer: true }), {
+    attachCollaborationServer(server, createCollaborationWebSocketServer(WebSocketServer), {
       validateUpgrade: app.get('collabUpgradeValidator'),
-      maxMessageBytes: 64 * 1024,
+      maxMessageBytes: COLLAB_MAX_MESSAGE_BYTES,
     });
   } catch {
     // ws not installed — collaboration disabled; app still works fine

@@ -182,6 +182,12 @@ Cloudflare Pages rejects any single file over 25 MiB and this project deploys fr
 
 Generated build output under `dist/` is ignored by Git. Cloudflare Pages runs the build command during deployment, so feature work should not commit generated `dist` artifacts. Use `npm run check:dist-review` before opening review if you want to verify the working tree is free of generated build noise.
 
+### Security headers
+
+The root `_headers` file gives every Pages response the same security headers as the Express server: the Content Security Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and HSTS. The output directory is `/`, so Pages picks the file up with no build step. The CSP's `connect-src` adds `https://*.supabase.co` for Supabase; if your project uses a Supabase custom domain, add it there. As on the Express server, the CSP blocks browser connections to other hosts, such as a live-telemetry gateway or a cross-origin Copilot endpoint, unless you add them. GitHub Pages ignores `_headers`.
+
+The browser reads the Supabase URL and key from `supabase-config.json` (or a page-level `CTR_SUPABASE_CONFIG`). Values in `localStorage` (`CTR_SUPABASE_URL`, `CTR_SUPABASE_ANON_KEY`) are a development override, used only when the deployment configures no Supabase project.
+
 ### Browser error reports
 
 Every page reports uncaught errors and unhandled promise rejections to `POST /api/errors`. A page sends at most 20 reports, and each distinct error only once. On Cloudflare Pages that route is served by the Pages Function in `functions/api/errors.js`, which Pages deploys automatically from the repository root. Every other path is still a static asset.
