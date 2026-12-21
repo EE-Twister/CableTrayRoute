@@ -1,6 +1,30 @@
-import { listScenarios, getCurrentScenario, switchScenario, cloneScenario, getOneLine, getRevisions, restoreRevision, getCablesForScenario } from '../dataStore.mjs';
-import { isValidScenarioName } from '../projectStorage.js';
+import { listScenarios, getCurrentScenario, switchScenario, cloneScenario, getOneLine, getRevisions, restoreRevision, getCablesForScenario, saveProject } from '../dataStore.mjs';
+import { getProjectState, isValidScenarioName, listSavedProjects } from '../projectStorage.js';
 import { showAlertModal, openModal } from './components/modal.js';
+import { resolveActiveProjectName } from './projectContext.js';
+
+const SAVE_FAILED_MESSAGE = 'The project could not be saved in this browser, so the scenario change was not kept.';
+
+/**
+ * Loading a named project page restores its saved version, scenario included.
+ * Before the reload that follows a scenario change, save the open project so
+ * the saved version carries the scenario now active, the scenario list, and
+ * the edits made since the last save. Without this the reload went back to
+ * the saved scenario and dropped those edits.
+ * @returns {boolean} false only when an open, saved project could not be saved.
+ */
+function saveOpenProjectBeforeReload() {
+  let storedName = '';
+  try {
+    storedName = getProjectState()?.name || '';
+  } catch {
+    storedName = '';
+  }
+  const name = resolveActiveProjectName(typeof window !== 'undefined' ? window.currentProjectId : '', storedName);
+  // A project with no saved version is not restored on reload; nothing to keep.
+  if (!name || !listSavedProjects().includes(name)) return true;
+  return saveProject(name);
+}
 
 function ensureDefaults() {
   const defaults = ['base', 'future', 'emergency'];
@@ -170,7 +194,14 @@ function initScenarioUI() {
   if (!select) return;
   populateSelect(select);
   select.addEventListener('change', e => {
+    const previous = getCurrentScenario();
     switchScenario(e.target.value);
+    if (!saveOpenProjectBeforeReload()) {
+      switchScenario(previous);
+      select.value = previous;
+      showAlertModal('Scenario Not Changed', SAVE_FAILED_MESSAGE);
+      return;
+    }
     location.reload();
   });
 
@@ -182,10 +213,17 @@ function initScenarioUI() {
         showAlertModal('Invalid Scenario Name', 'Use 1-64 characters: letters, numbers, hyphen (-), or underscore (_).');
         return;
       }
+      const previous = getCurrentScenario();
       cloneScenario(name);
       populateSelect(select);
       select.value = name;
       switchScenario(name);
+      if (!saveOpenProjectBeforeReload()) {
+        switchScenario(previous);
+        select.value = previous;
+        showAlertModal('Scenario Not Changed', SAVE_FAILED_MESSAGE);
+        return;
+      }
       location.reload();
     }
   });
@@ -235,9 +273,15 @@ function initScenarioUI() {
     if (!revs.length) { showAlertModal('Notice', 'No revisions available.'); return; }
     const msg = revs.map((r,i) => `${i}: ${new Date(r.time).toLocaleString()}`).join('\n');
     const choice = prompt(`Restore which revision?\n${msg}`);
-    const idx = Number(choice);
-    if (!Number.isNaN(idx)) {
+    // A cancelled or blank prompt is Number(null) === Number('') === 0, which
+    // restored (and now saved) revision 0; only restore a listed revision.
+    const idx = choice === null || !String(choice).trim() ? NaN : Number(choice);
+    if (Number.isInteger(idx) && idx >= 0 && idx < revs.length) {
       restoreRevision(idx);
+      if (!saveOpenProjectBeforeReload()) {
+        showAlertModal('Revision Not Kept', 'The project could not be saved in this browser, so the restored revision will not survive a reload.');
+        return;
+      }
       location.reload();
     }
   });

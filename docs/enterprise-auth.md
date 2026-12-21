@@ -142,6 +142,18 @@ shared server process. Frames larger than 64 KB are refused: the WebSocket
 server's `maxPayload` closes the connection while the frame is still being read,
 so an oversized frame is never buffered whole.
 
+Each `patch` is a whole-project snapshot. A patch that carries `baseSeq` is
+relayed only when `baseSeq` equals the room's current sequence; otherwise the
+sender receives `{ type: 'conflict', projectId, seq, baseSeq }` and nothing is
+relayed, so two saves made from the same sequence cannot each replace the other
+on the other user's screen. A non-integer `baseSeq` is an error. Patches without
+`baseSeq` (older clients) are relayed as before. The browser client sends one
+save at a time (later saves wait for the `ack` and only the newest is sent), and
+when another user's save arrives while its own is unacknowledged it applies
+neither: the user chooses **Keep mine** (share their version on the new
+sequence) or **Use theirs**. A received snapshot keeps the receiving user on
+their own scenario; every scenario's data is still updated from the sender.
+
 ---
 
 ## API endpoints

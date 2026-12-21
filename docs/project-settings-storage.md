@@ -10,6 +10,8 @@ The existing project APIs still support collection aliases such as `cableSchedul
 
 Browser storage holds the project record (`CTR_PROJECT_V1`) and one copy per scenario (`base:cableSchedule`, `base:equipment`, and so on); `dataStore.mjs` reads the scenario copy. Earlier versions also kept a third copy of every collection and setting under its bare name (`cableSchedule`, `equipment`), which roughly doubled the space a large project used ([project-storage-size.md](project-storage-size.md)). Those bare copies are no longer written, and copies left by an earlier version are removed the first time the project record loads cleanly. Only `ctrSession`, `collapsedGroups`, `theme` and `units` are still kept under their bare name; they are small and are read that way.
 
+Each browser tab has its own active scenario. A tab keeps it in memory and in `sessionStorage` (`ctr_tab_scenario_v1`), so a reload keeps it, and writes go to that scenario's copy. Switching scenarios in one tab does not move other open tabs; `ctr_current_scenario_v1` in `localStorage` only sets the scenario a newly opened tab starts on.
+
 Storage from before the project record existed is still read from the bare keys and migrated. If the project record cannot be parsed, the schedules are recovered from the active scenario's copy. A project record from a newer version of the app is refused and nothing is removed.
 
 ## Failed save rollback

@@ -51,7 +51,8 @@ For the Cloudflare Pages + Supabase path, see [docs/supabase-cloudflare.md](docs
 The bundled Express server persists credentials and sessions securely:
 
 - Passwords supplied during `/signup` are salted and hashed with Node's `crypto.scrypt` algorithm before being written to `server_data/users.json`.
-- `/login` verifies hashes, rotates any existing sessions for the account, and stores bearer tokens with CSRF secrets and expiry timestamps in `server_data/sessions.json`.
+- `/login` verifies hashes, rotates any existing sessions for the account, and stores each session with its CSRF secret and expiry timestamps in `server_data/sessions.json`, keyed by the SHA-256 digest of the bearer token rather than the token itself, so a copy of the file cannot be used to sign in. Files written by older versions are converted on startup.
+- The server also serves the repository folder as static files, and the default data folder (`<repo>/server_data`) sits inside it. Requests that reach the data folder are refused under any spelling, including symlinks, other letter case on case-insensitive filesystems (macOS, Windows), trailing dots or spaces and Windows short names, and the server logs a warning at startup. Set `SERVER_DATA_DIR` to a folder outside the repository for any shared deployment.
 - Browser clients use the HttpOnly `ctr_auth` cookie plus the matching `X-CSRF-Token` header for state-changing calls. The legacy `Authorization: Bearer <token>` header remains available for API clients during the deprecation window.
 - `/projects` endpoints are guarded by a lightweight rate limiter and will return HTTP `429` if the per-IP ceiling defined by `PROJECT_RATE_LIMIT_MAX` within `PROJECT_RATE_LIMIT_WINDOW_MS` is exceeded.
 - `POST /projects/:project` supports full saves (`{ data }`) and incremental merge-patch updates (`{ patch, baseVersion }`). Matching payloads are de-duplicated server-side to avoid unnecessary version writes.
@@ -60,7 +61,9 @@ The bundled Express server persists credentials and sessions securely:
 - Rate limits are keyed on the client address Express derives through its `trust proxy` setting. With HTTPS enforced and `TRUST_PROXY` unset, the server trusts exactly **one** proxy hop, so the address that proxy appends to `X-Forwarded-For` is used and anything a client adds in front of it is ignored. Set `TRUST_PROXY` to match your deployment: a hop count (`2` for a CDN in front of a load balancer), or a comma-separated list of proxy addresses or subnets (`loopback`, `10.0.0.0/8`). Do not set `true` unless every request reaches the app through proxies you control, since that lets any client choose its own rate-limit key. Without HTTPS enforcement no proxy is trusted unless `TRUST_PROXY` is set.
 - `/login` also limits failed attempts per account, from any address: after `LOGIN_FAILURE_MAX` failures within `LOGIN_FAILURE_WINDOW_MS` the account's sign-ins return HTTP `429` until the window ends. Unknown usernames are counted the same way, so the response does not reveal whether an account exists.
 - Usernames are unique ignoring case, and names that match server folders (`libraries`, `team-library-releases`) or JavaScript object members (`__proto__`, `constructor`, …) are rejected at signup and skipped during SSO provisioning.
-- Each project save and cloud-library save writes a new `<version>.json` file. After a successful write the server keeps the newest `MAX_SAVED_VERSIONS` files for that project or library and deletes older ones; only the latest version is ever read back.
+- Each project save and cloud-library save writes a new `<version>.json` file. After a successful write the server keeps the newest `MAX_SAVED_VERSIONS` files for that project or library and deletes older ones; only the latest readable version is read back. If the newest file cannot be parsed (for example after a crash or a full disk), the server logs a warning and uses the version before it.
+- Every file in `server_data` is written to a temporary file, flushed and renamed into place, so a crash never leaves one half written; rewrites of the same file are queued so they never overlap. New files are readable by the server's user only (`0600`). At startup an unreadable `sessions.json`, `snapshots.json` or `library-shares.json` is moved aside as `<name>.corrupt-<time>` and the server starts without those sessions or links, logging a warning. An unreadable `users.json` stops the server with an error instead, because starting with no accounts would lock every user out and let their names be signed up again: restore it from a backup.
+- A snapshot or library share link's last-opened time is written to disk at most once a minute per link; the account pages always show the current time.
 - Local `/signup` is open unless SSO (OIDC) is configured. With `OIDC_ISSUER` and `OIDC_CLIENT_ID` set it returns `403` by default, so the identity provider decides who gets an account; set `ALLOW_LOCAL_SIGNUP=true` to keep it open. Accounts created by local sign-up while SSO is configured get the same `reviewer` role as SSO's just-in-time accounts (an admin raises it); without SSO they get `engineer`, as before.
 - `POST /forgot-password` records a reset request, but the server has no email or other delivery channel and does not log the token, so no token reaches the user. The reply says so, and the server logs a warning. An administrator has to help a user who has forgotten their password.
 - The AI Copilot (`POST /api/copilot`, needs `ANTHROPIC_API_KEY`) is limited per address (10 a minute), per account (`COPILOT_USER_LIMIT_PER_HOUR`) and across all accounts (`COPILOT_DAILY_LIMIT` per 24 hours), and returns `429` past any of them. Without `ANTHROPIC_API_KEY` it returns `503`.
@@ -154,9 +157,13 @@ REST API: `GET/PUT /api/v1/library`, share management via `POST/DELETE /api/v1/l
 
 After running the standard routing process, click **Rebalance Tray Fill** to
 automatically reroute cables in trays that exceed the allowed fill percentage.
-The script tries alternative paths for those cables until each tray is back
-under its limit. A progress bar now displays the rerouting progress so you can
-see the operation working.
+It starts from the fill the routing run left in each tray (schedule fill plus
+routed cables), checks every compartment against its own limit, and tries
+alternative paths for the cables on overfilled trays using the same routing
+engine as **Run Routing**. Locked cables and cables with a manual path or
+raceway assignment keep their routes. A cable that finds no other path stays
+where it was. A progress bar displays the rerouting progress, and a message
+names any tray that is still overfilled, or that has no movable cables.
 
 ## New Feature: Cable Tag Input
 
@@ -178,7 +185,7 @@ Supplying specific **Raceway IDs** on a cable requests those tray segments in or
 
 ## New Feature: Conduit Exclusion Diagnostics
 
-When routing, any raceway that cannot be used—because it is over capacity, belongs to a different cable group, or sits beyond the start/end proximity threshold—is recorded with a reason. The Route Breakdown now lists these exclusions so you can see why particular conduits were skipped.
+When routing, any raceway that cannot be used—because it is over capacity or belongs to a different cable group—is recorded with a reason. When no raceway is within the start/end proximity threshold, the nearest one is recorded once with its distance. The Route Breakdown now lists these exclusions so you can see why particular conduits were skipped.
 
 ## New Feature: Conduit Import Count
 

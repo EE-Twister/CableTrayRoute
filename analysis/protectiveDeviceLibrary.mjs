@@ -19,7 +19,7 @@ const STATUS_DETAILS = Object.freeze({
   [STATUS.STANDARDS_REFERENCE]: {
     label: 'Standards reference',
     shortLabel: 'Standard',
-    summary: 'Uses the published IEC 60255 inverse-time equation family; verify the applied settings and associated interrupting device.'
+    summary: 'Uses a published inverse-time equation family (IEC 60255-151 or IEEE C37.112); verify the applied settings and associated interrupting device.'
   },
   [STATUS.SCREENING]: {
     label: 'Screening only',
@@ -239,7 +239,7 @@ export function assessProtectiveDeviceLibraryEntry(device) {
     };
   }
 
-  if (device.iec60255 === true) {
+  if (device.iec60255 === true || device.ieeeC37112 === true) {
     return {
       status: STATUS.STANDARDS_REFERENCE,
       ...STATUS_DETAILS[STATUS.STANDARDS_REFERENCE],

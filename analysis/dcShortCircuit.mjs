@@ -177,13 +177,39 @@ export function calcDcFaultCurrent({
 }
 
 /**
+ * Stokes–Oppenlander arc voltage as used by Ammerman et al. (NFPA 70E Annex D):
+ * R_arc = (20 + 0.534·G) / I_arc^0.88, so V_arc = I_arc·R_arc = (20 + 0.534·G)·I_arc^0.12.
+ *
+ * @param {number} arcCurrentA — arcing current (A)
+ * @param {number} gapMm       — electrode gap G (mm)
+ * @returns {number} arc voltage (V)
+ */
+export function dcArcVoltage(arcCurrentA, gapMm) {
+  const I = Math.max(Number(arcCurrentA) || 0, 0);
+  return (20 + 0.534 * gapMm) * Math.pow(I, 0.12);
+}
+
+/**
+ * Stokes–Oppenlander transition current I_t = 10 + 0.2·G (A, G in mm). The arc V–I
+ * characteristic above applies only at currents above it.
+ *
+ * @param {number} gapMm
+ * @returns {number}
+ */
+export function dcArcTransitionCurrent(gapMm) {
+  return 10 + 0.2 * gapMm;
+}
+
+/**
  * Compute DC arcing current using the Stokes–Oppenlander arc voltage model.
  *
- * The arc voltage is: V_arc = 20 + 0.534 × g × I_arc^0.12  (g in mm)
- * The circuit equation is: I_arc = (V_oc − V_arc) / R_total
+ * The arc voltage is: V_arc = (20 + 0.534 × G) × I_arc^0.12  (G in mm)
+ * The circuit equation is: V_oc = I_arc × R_total + V_arc(I_arc)
  *
- * These two equations are solved iteratively (15 Newton–Raphson steps)
- * starting from I_arc₀ = 0.85 × I_bf.
+ * I × R_total + V_arc(I) rises monotonically from 0 at I = 0 to above V_oc at
+ * I = V_oc / R_total, so the operating point is unique and is found by bisection.
+ * When it falls below the transition current I_t = 10 + 0.2·G the model does not
+ * apply and no sustained arc is predicted (arcSustained false, current and voltage 0).
  *
  * Reference: Stokes & Oppenlander, "Electric Arcs in Open Air,"
  *            J. Phys. D: Appl. Phys. 24 (1991) 26–35.
@@ -192,36 +218,39 @@ export function calcDcFaultCurrent({
  *
  * @param {number} V_oc         — open-circuit voltage (V)
  * @param {number} R_total      — total circuit resistance (Ω)
- * @param {number} I_bf         — bolted fault current (A) — starting estimate
+ * @param {number} I_bf         — bolted fault current (A); the arc current never exceeds it
  * @param {number} gapMm        — electrode gap (mm)
- * @returns {{ arcCurrentA: number, arcVoltageV: number }}
+ * @returns {{ arcCurrentA: number, arcVoltageV: number, arcSustained: boolean, transitionCurrentA: number }}
  */
 export function calcDcArcingCurrent(V_oc, R_total, I_bf, gapMm) {
   const g = Math.max(Number(gapMm) || 25, 1);
-  let I_arc = 0.85 * I_bf;
+  const transitionCurrentA = dcArcTransitionCurrent(g);
+  const V = Number(V_oc);
+  const R = Number(R_total);
+  const boltedA = Number.isFinite(Number(I_bf)) && Number(I_bf) > 0 ? Number(I_bf) : V / R;
+  const notSustained = { arcCurrentA: 0, arcVoltageV: 0, arcSustained: false, transitionCurrentA: Number(transitionCurrentA.toFixed(1)) };
+  if (!(V > 0) || !(R > 0) || !(boltedA > 0)) return notSustained;
 
-  for (let i = 0; i < 25; i++) {
-    I_arc = Math.max(I_arc, 1);
-    const V_arc = 20 + 0.534 * g * Math.pow(I_arc, 0.12);
-    const I_new = (V_oc - V_arc) / R_total;
-    if (I_new <= 0) {
-      // Arc cannot sustain — minimum arc current equals minimum sustaining current
-      I_arc = Math.max(0, I_new);
-      break;
+  const excess = I => I * R + dcArcVoltage(I, g) - V;
+  let lo = 0;
+  let hi = Math.min(boltedA, V / R);
+  if (excess(hi) <= 0) {
+    lo = hi;
+  } else {
+    for (let i = 0; i < 200 && hi - lo > 1e-9 * hi; i++) {
+      const mid = 0.5 * (lo + hi);
+      if (excess(mid) > 0) hi = mid;
+      else lo = mid;
     }
-    if (Math.abs(I_new - I_arc) / I_arc < 1e-7) {
-      I_arc = I_new;
-      break;
-    }
-    I_arc = I_new;
   }
-
-  I_arc = Math.max(0, Math.min(I_arc, I_bf));
-  const V_arc = I_arc > 0 ? 20 + 0.534 * g * Math.pow(Math.max(I_arc, 1), 0.12) : 0;
+  const I_arc = 0.5 * (lo + hi);
+  if (!(I_arc >= transitionCurrentA)) return notSustained;
 
   return {
     arcCurrentA: Number(I_arc.toFixed(1)),
-    arcVoltageV: Number(V_arc.toFixed(2)),
+    arcVoltageV: Number(dcArcVoltage(I_arc, g).toFixed(2)),
+    arcSustained: true,
+    transitionCurrentA: Number(transitionCurrentA.toFixed(1)),
   };
 }
 
@@ -280,7 +309,7 @@ export function calcDcArcFlash({
   const R_total = totalCircuitResistance({ batteryInternalResistanceOhm, cableResistanceOhm, busbarResistanceOhm, parallelStrings });
   const I_bf = V_oc / R_total;
 
-  const { arcCurrentA, arcVoltageV } = calcDcArcingCurrent(V_oc, R_total, I_bf, gap);
+  const { arcCurrentA, arcVoltageV, arcSustained, transitionCurrentA } = calcDcArcingCurrent(V_oc, R_total, I_bf, gap);
 
   // Arc flash power (W)
   const P_arc = arcCurrentA * arcVoltageV;
@@ -315,8 +344,8 @@ export function calcDcArcFlash({
   if (incidentEnergyCalCm2 > 40) {
     notes.push('Incident energy exceeds 40 cal/cm²; verify protection clearing time and consider arc flash mitigation measures.');
   }
-  if (arcCurrentA <= 0) {
-    notes.push('Arc cannot be sustained at this voltage and gap; arc flash hazard is minimal but verify protection.');
+  if (!arcSustained) {
+    notes.push(`No sustained arc is predicted: the Stokes–Oppenlander operating point is below the ${transitionCurrentA} A transition current (10 + 0.2 × gap) for this voltage, resistance and gap, so the arc model does not apply and incident energy is reported as 0. Verify protection and the gap.`);
   }
   if (t_s > 2.0) {
     notes.push('Arc duration exceeds 2 s; confirm the upstream fuse/breaker clearing time.');
@@ -326,6 +355,8 @@ export function calcDcArcFlash({
     boltedFaultCurrentA: Number(I_bf.toFixed(1)),
     arcCurrentA,
     arcVoltageV,
+    arcSustained,
+    transitionCurrentA,
     arcPowerW: Number(P_arc.toFixed(0)),
     incidentEnergyCalCm2: Number(incidentEnergyCalCm2.toFixed(2)),
     arcFlashBoundaryMm: Number(arcFlashBoundaryMm.toFixed(0)),

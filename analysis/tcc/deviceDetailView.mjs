@@ -196,7 +196,7 @@ export function renderDeviceDetailsView(entry, container, doc, options = {}) {
         const label = docRef.createElement('div');
         label.className = 'device-setting-control';
         const title = docRef.createElement('span');
-        title.textContent = formatSettingLabel(field);
+        title.textContent = formatSettingLabel(field, base);
         label.appendChild(title);
         const options = Array.isArray(base.settingOptions?.[field]) ? base.settingOptions[field] : null;
         const normalizedOptions = normalizeSettingOptions(options);

@@ -29,6 +29,7 @@ import {
 } from '../cable-schedule/io.js';
 import { renderCablePrintReport as renderCablePrintReportTo } from '../cable-schedule/printReport.js';
 import { applyCableSizingHighlight } from '../cable-schedule/sizingHighlight.js';
+import { bindScheduleEditFlushTriggers, createScheduleEditCommitter, mergeScheduleRows } from '../cable-schedule/scheduleEditCommit.mjs';
 import { initToolbarMenus } from '../cable-schedule/toolbarMenus.js';
 import { collectPanelOptions, collectRacewayOptions } from '../cable-schedule/optionModel.js';
 import { ensureImportedOption } from '../components/importedOption.js';
@@ -84,7 +85,7 @@ const CABLE_TOUR_STEPS = [
 
 async function initCableSchedule() {
   const projectId = window.currentProjectId;
-  dataStore.loadProject(projectId);
+  dataStore.openProject(projectId);
   initSettings();
   initDarkMode();
   initCompactMode();
@@ -1876,8 +1877,8 @@ async function initCableSchedule() {
   const DEFAULT_VD_LIMIT = 3;
   const getVoltageDropLimit = () => DEFAULT_VD_LIMIT;
 
-  function applySizingHighlight() {
-    applyCableSizingHighlight({ tbody: table.tbody, table, tableData, limit: getVoltageDropLimit() });
+  function applySizingHighlight(rows = null) {
+    applyCableSizingHighlight({ tbody: table.tbody, table, tableData, limit: getVoltageDropLimit(), rows });
   }
 
   function applyReviewStatusHighlight(){
@@ -2142,6 +2143,65 @@ async function initCableSchedule() {
     return at;
   }
 
+  // Rows typed in since the last commit (their sizing is refreshed as they are typed in).
+  const rowsTypedSinceCommit = new Set();
+
+  // Merge the table into the stored cables, persist them and add an undo step.
+  // Typing commits once per burst of keystrokes; row actions commit at once.
+  function commitScheduleEdit({ burst = false } = {}) {
+    const typedRows = Array.from(rowsTypedSinceCommit).filter(tr => tr.parentElement === table.tbody);
+    rowsTypedSinceCommit.clear();
+    const before = tableData ? [...tableData] : [];
+    markUnsaved();
+    // After a typing burst only the typed rows changed; anything else re-sizes every row.
+    applySizingHighlight(burst ? typedRows : null);
+    applyReviewStatusHighlight();
+    validateAllRows();
+    updateBatchTypicalControls();
+
+    const data = mergeScheduleRows(table.getData(), tableData);
+    suppressCablesUpdate = true;
+    dataStore.setCables(data); // auto-persist edits after recalculating derived fields
+    suppressCablesUpdate = false;
+    tableData = data;
+
+    // Register undo/redo entry (skip during undo/redo restoration)
+    if (!window.__isUndoRedoOp && window.__undoManager) {
+      const after = [...data];
+      window.__undoManager.push(() => restoreCablesStep(before), () => restoreCablesStep(after), 'Edit cable schedule');
+    }
+  }
+
+  // Undo/redo: put a step's cables back without recording a new step.
+  function restoreCablesStep(rows) {
+    scheduleEdits.cancel();
+    window.__isUndoRedoOp = true;
+    table.setData(rows);
+    suppressCablesUpdate = true;
+    dataStore.setCables(rows);
+    suppressCablesUpdate = false;
+    tableData = [...rows];
+    markUnsaved();
+    applySizingHighlight();
+    applyReviewStatusHighlight();
+    validateAllRows();
+    updateBatchTypicalControls();
+    window.__isUndoRedoOp = false;
+  }
+  const scheduleEdits = createScheduleEditCommitter({ commit: commitScheduleEdit });
+
+  // Per keystroke: mark the schedule unsaved and refresh the edited row's
+  // sizing and required-field state; the full pass runs on commit.
+  function previewRowEdit(tr) {
+    markUnsaved();
+    if (tr) {
+      rowsTypedSinceCommit.add(tr);
+      applySizingHighlight([tr]);
+      validateRow(tr, { showAll: validationActive });
+    }
+    scheduleEdits.schedule();
+  }
+
   const table = createTable({
     tableId:'cableScheduleTable',
     storageKey:STORAGE_KEYS.cableSchedule,
@@ -2182,75 +2242,11 @@ async function initCableSchedule() {
       clone.last_modified = new Date().toISOString();
       return clone;
     },
-    onChange:() => {
-      const before = tableData ? [...tableData] : [];
-      markUnsaved();
-      applySizingHighlight();
-      applyReviewStatusHighlight();
-      validateAllRows();
-      updateBatchTypicalControls();
-
-      const visibleData = table.getData();
-      const data = visibleData.map((row, index) => {
-        const storedRow = tableData?.find(entry => entry?.id && row.id && entry.id === row.id) || tableData?.find(entry => entry?.tag && entry.tag === row.tag) || tableData?.[index] || {};
-        const next = { ...storedRow, ...row };
-        if (row.impedance !== undefined) {
-          if (row.impedance === '' || row.impedance == null) delete next.impedance_per_1000ft;
-          else next.impedance_per_1000ft = row.impedance;
-        }
-        if (row.parallel_count !== undefined) {
-          if (row.parallel_count === '' || row.parallel_count == null) {
-            delete next.parallel_runs;
-            delete next.parallel;
-          } else {
-            next.parallel_runs = row.parallel_count;
-            next.parallel = row.parallel_count;
-          }
-        }
-        return next;
-      });
-      suppressCablesUpdate = true;
-      dataStore.setCables(data); // auto-persist edits after recalculating derived fields
-      suppressCablesUpdate = false;
-      tableData = data;
-
-      // Register undo/redo entry (skip during undo/redo restoration)
-      if (!window.__isUndoRedoOp && window.__undoManager) {
-        const after = [...data];
-        window.__undoManager.push(
-          () => {
-            window.__isUndoRedoOp = true;
-            table.setData(before);
-            suppressCablesUpdate = true;
-            dataStore.setCables(before);
-            suppressCablesUpdate = false;
-            tableData = [...before];
-            markUnsaved();
-            applySizingHighlight();
-            applyReviewStatusHighlight();
-            validateAllRows();
-            updateBatchTypicalControls();
-            window.__isUndoRedoOp = false;
-          },
-          () => {
-            window.__isUndoRedoOp = true;
-            table.setData(after);
-            suppressCablesUpdate = true;
-            dataStore.setCables(after);
-            suppressCablesUpdate = false;
-            tableData = [...after];
-            markUnsaved();
-            applySizingHighlight();
-            applyReviewStatusHighlight();
-            validateAllRows();
-            updateBatchTypicalControls();
-            window.__isUndoRedoOp = false;
-          },
-          'Edit cable schedule'
-        );
-      }
-    },
+    onChange:() => scheduleEdits.commitNow(),
+    // A keystroke previews its own row and commits the burst later (see scheduleEditCommit.mjs).
+    onInput:tr => previewRowEdit(tr),
     onSave:() => {
+      scheduleEdits.flush();
       validationActive = true;
       if (!validateAllRows({ showAll: true })) {
         showAlertModal('Schedule Fields Missing', 'Complete Tag, From Tag, To Tag, Conductor Size, and Length before saving. Power cables also need an EGC Size and OCPD Rating. Raceway assignments can be completed later for routing.');
@@ -2267,6 +2263,8 @@ async function initCableSchedule() {
     }
   });
   tableInstance = table;
+  // Commit a typing burst before anything else can read or replace the cables.
+  bindScheduleEditFlushTriggers({ committer: scheduleEdits, documentRef: document, windowRef: window, tbody: table.tbody });
   decorateCableCrossProbeActions(table);
   window.cableScheduleTable = table;
   initTableSearch();
@@ -2853,6 +2851,8 @@ async function initCableSchedule() {
   // Update the table whenever cables are modified elsewhere (e.g. One-Line).
   dataStore.on(dataStore.STORAGE_KEYS.cables, cables => {
     if (suppressCablesUpdate) return;
+    // The table is replaced by the newer cables; a late commit would overwrite them.
+    scheduleEdits.cancel();
     table.setData(cables || []);
     tableData = cables || [];
     applySizingHighlight();

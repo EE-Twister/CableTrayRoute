@@ -1,3 +1,6 @@
+// Cell size (ft) of the shared field segment index; see _indexSharedSegment.
+const SHARED_SEGMENT_CELL = 1;
+
 export class MinHeap {
     constructor() {
         this.heap = [];
@@ -59,6 +62,9 @@ export class CableRoutingSystem {
         // Optionally include ductbank outline segments lacking conduit IDs
         this.includeDuctbankOutlines = options.includeDuctbankOutlines || false;
         this.sharedFieldSegments = [];
+        this.sharedSegmentIndex = new Map();
+        this.sharedSegmentsByAxis = [[], [], []];
+        this.sharedSegmentsUnindexed = [[], [], []];
         this.trays = new Map();
     }
 
@@ -191,9 +197,24 @@ export class CableRoutingSystem {
         return selected;
     }
 
+    /**
+     * Raceway ids a route occupies, for fill bookkeeping. Field legs carry the
+     * id of the tray they join but run outside it, so only 'tray' segments
+     * count, and each raceway counts once per cable.
+     */
+    static trayIdsFromRouteSegments(segments) {
+        if (!Array.isArray(segments)) return [];
+        const ids = new Set();
+        segments.forEach(seg => {
+            if (seg && seg.type === 'tray' && seg.tray_id != null && seg.tray_id !== '') ids.add(seg.tray_id);
+        });
+        return Array.from(ids);
+    }
+
     updateTrayFill(trayIds, cableArea, cableGroup = '') {
          if (!Array.isArray(trayIds)) return;
-         trayIds.forEach(trayId => {
+         // A cable occupies a raceway once, even if a manual path lists it twice.
+         new Set(trayIds).forEach(trayId => {
             if (!this.trays.has(trayId)) return;
             const tray = this.trays.get(trayId);
             const slot = this._findSlotForCable(tray, cableGroup);
@@ -349,9 +370,48 @@ export class CableRoutingSystem {
         });
     }
 
+    // Shared field segments are indexed by orientation axis and by 1 ft cells
+    // of their two constant coordinates, so _isSharedSegment checks only the
+    // segments that could lie within tolerance instead of every one recorded.
+    _indexSharedSegment(seg) {
+        const o = this._segmentOrientation(seg);
+        this.sharedSegmentsByAxis[o.axis].push(seg);
+        const c1 = seg.start[o.const1];
+        const c2 = seg.start[o.const2];
+        if (typeof c1 !== 'number' || typeof c2 !== 'number' || !Number.isFinite(c1) || !Number.isFinite(c2)) {
+            // NaN/Infinity compare as "within tolerance" in _segmentsOverlap; always check these.
+            this.sharedSegmentsUnindexed[o.axis].push(seg);
+            return;
+        }
+        const key = `${o.axis}|${Math.floor(c1 / SHARED_SEGMENT_CELL)}|${Math.floor(c2 / SHARED_SEGMENT_CELL)}`;
+        const bucket = this.sharedSegmentIndex.get(key);
+        if (bucket) bucket.push(seg);
+        else this.sharedSegmentIndex.set(key, [seg]);
+    }
+
     _isSharedSegment(seg, tol = 0.1) {
-        for (const existing of this.sharedFieldSegments) {
-            if (this._segmentsOverlap(seg, existing, tol)) return true;
+        const o = this._segmentOrientation(seg);
+        const overlaps = list => list.some(existing => this._segmentsOverlap(seg, existing, tol));
+        if (overlaps(this.sharedSegmentsUnindexed[o.axis])) return true;
+        const q1 = seg.start[o.const1];
+        const q2 = seg.start[o.const2];
+        if (typeof q1 !== 'number' || typeof q2 !== 'number' || !Number.isFinite(q1) || !Number.isFinite(q2)
+            || typeof tol !== 'number' || !Number.isFinite(tol) || tol < 0) {
+            return overlaps(this.sharedSegmentsByAxis[o.axis]);
+        }
+        // Search a margin wider than tol so float rounding can never skip a match.
+        const cellRange = q => {
+            const margin = 2 * tol + 1e-9 * Math.max(1, Math.abs(q));
+            return [Math.floor((q - margin) / SHARED_SEGMENT_CELL), Math.floor((q + margin) / SHARED_SEGMENT_CELL)];
+        };
+        const [i1, i2] = cellRange(q1);
+        const [j1, j2] = cellRange(q2);
+        if ((i2 - i1 + 1) * (j2 - j1 + 1) > 64) return overlaps(this.sharedSegmentsByAxis[o.axis]);
+        for (let i = i1; i <= i2; i++) {
+            for (let j = j1; j <= j2; j++) {
+                const bucket = this.sharedSegmentIndex.get(`${o.axis}|${i}|${j}`);
+                if (bucket && overlaps(bucket)) return true;
+            }
         }
         return false;
     }
@@ -642,7 +702,9 @@ export class CableRoutingSystem {
     recordSharedFieldSegments(segments) {
         segments.forEach(s => {
             if (s.type === 'field') {
-                this.sharedFieldSegments.push({ start: s.start.slice(), end: s.end.slice() });
+                const stored = { start: s.start.slice(), end: s.end.slice() };
+                this.sharedFieldSegments.push(stored);
+                this._indexSharedSegment(stored);
             }
         });
     }

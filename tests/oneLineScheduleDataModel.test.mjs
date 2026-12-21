@@ -122,4 +122,43 @@ describe('One-Line cable spec', () => {
     assert.equal(spec.length, '250.00');
     assert.equal(spec.manual_length, true);
   });
+
+  const loadedDiagram = cable => [
+    { id: 'swbd', type: 'equipment', tag: 'SWBD-1', voltage: 480, connections: [{ target: 'cbl' }] },
+    { id: 'cbl', type: 'cable', label: 'C-102', cable: { conductors: 3, ...cable }, connections: [{ target: 'mtr', length: 100, phases: 'A,B,C' }] },
+    { id: 'mtr', type: 'load', tag: 'M-2', current: 100, voltage: 480, connections: [] },
+  ];
+
+  it('reports the installed conductor, not the recommendation, and warns when it is undersized', () => {
+    const comps = loadedDiagram({ conductor_size: '#12 AWG' });
+    const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
+    // #12 Cu 90 C is 30 A; the 125 A requirement needs #1 AWG (130 A at 75 C).
+    assert.equal(spec.calc_ampacity, '30.00');
+    assert.ok(Number(spec.voltage_drop_pct) > 6, `installed #12 drop ${spec.voltage_drop_pct}% is the #12 value`);
+    assert.match(spec.sizing_warning, /^Requires #1 AWG/);
+    assert.match(spec.sizing_warning, /voltage drop .* exceeds 3%/);
+    assert.equal(comps[1].cable.calc_ampacity, '30.00', 'the TCC overlay reads the installed ampacity');
+    assert.equal(comps[1].cable.sizing_warning, spec.sizing_warning);
+  });
+
+  it('leaves no warning on an adequately sized installed conductor', () => {
+    const comps = loadedDiagram({ conductor_size: '#1 AWG', sizing_warning: 'Requires #1 AWG' });
+    const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
+    assert.equal(spec.calc_ampacity, '145.00', '#1 Cu in the 90 C insulation column');
+    assert.equal(spec.sizing_warning, '', 'a warning from an earlier, smaller size is cleared');
+  });
+
+  it('sizes parallel sets with their parallel count', () => {
+    const comps = loadedDiagram({ conductor_size: '1/0 AWG', parallel_count: 2 });
+    const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
+    assert.equal(spec.calc_ampacity, '170.00');
+    assert.equal(spec.sizing_warning, '');
+  });
+
+  it('keeps the recommendation values for a cable with no size yet', () => {
+    const comps = loadedDiagram({});
+    const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
+    assert.equal(spec.calc_ampacity, '130.00');
+    assert.equal(spec.sizing_warning, '');
+  });
 });

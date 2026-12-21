@@ -39,6 +39,7 @@ The largest browser entry points are orchestration layers. New domain, state, an
 | `src/pages/cableschedule.js` | Spreadsheet I/O and print rendering | `src/cable-schedule/io.js`, `src/cable-schedule/printReport.js` |
 | `src/pages/cableschedule.js` | Raceway and panel selector option model | `src/cable-schedule/optionModel.js` |
 | `src/pages/cableschedule.js` | Template normalization, tag parsing, and schedule configuration | `src/cable-schedule/templateModel.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/scheduleConfig.js` |
+| `src/pages/cableschedule.js` | Typing bursts: one save and one undo step per burst of keystrokes, the indexed row merge, and the inputs, collaborator patches and page-hide events that commit a burst first | `src/cable-schedule/scheduleEditCommit.mjs` |
 | `src/pages/cathodicprotection.js` | Distribution, criteria, interference, and coating models | `src/studies/cp/*.js` |
 | `src/pages/cathodicprotection.js` | Sizing formulas, validation, profile construction, and sensitivity engine | `src/studies/cp/analysisEngine.js` |
 | `src/panelSchedule.js` | Panel identity, cloning, and selector model | `src/panel-schedule/panelModel.js` |

@@ -14,6 +14,9 @@
  *   t    = Operating time in seconds
  *   k, α = Curve family constants (see IEC_CURVE_FAMILIES below)
  *
+ * North American IEEE C37.112 curves (and SEL U1–U5) use a different form
+ * and time-dial meaning; see ieeeRelayCurves.mjs.
+ *
  * The formula is only valid for I > Is.  At I = Is the formula diverges
  * (relay does not operate); at I >> Is the operating time approaches a
  * minimum hardware floor (MIN_OPERATE_TIME_S).
@@ -93,6 +96,20 @@ export function computeIecCurvePoints(familyKey, tms, pickupAmps) {
   if (!Number.isFinite(pickupAmps) || pickupAmps <= 0) return [];
 
   const { k, alpha } = family;
+  return sampleRelayCurvePoints(multiple => computeIecTime(k, alpha, tms, multiple), pickupAmps);
+}
+
+/**
+ * Sample an inverse-time relay characteristic at POINT_COUNT log-spaced
+ * multiples of pickup from MIN_MULTIPLE to MAX_MULTIPLE, dropping points whose
+ * time is not finite. Shared by the IEC 60255-151 and IEEE C37.112 engines so
+ * both families plot over the same current span.
+ *
+ * @param {(multiple: number) => number} timeAtMultiple  Operating time at I/Is
+ * @param {number} pickupAmps  Pickup current (A, > 0)
+ * @returns {{current: number, time: number}[]}
+ */
+export function sampleRelayCurvePoints(timeAtMultiple, pickupAmps) {
   const logMin = Math.log(MIN_MULTIPLE);
   const logMax = Math.log(MAX_MULTIPLE);
   const points = [];
@@ -101,7 +118,7 @@ export function computeIecCurvePoints(familyKey, tms, pickupAmps) {
     const fraction = i / (POINT_COUNT - 1);
     const multiple = Math.exp(logMin + fraction * (logMax - logMin));
     const current = multiple * pickupAmps;
-    const time = computeIecTime(k, alpha, tms, multiple);
+    const time = timeAtMultiple(multiple);
     if (Number.isFinite(time)) {
       points.push({ current, time });
     }

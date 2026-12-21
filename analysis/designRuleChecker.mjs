@@ -65,17 +65,10 @@ const AMPACITY_REFERENCE = 'NEC 392.80(A)(1)(a); Table 310.15(C)(1)';
 // "Est Load (A)" column; `load_amps` is written by workflow automation.
 const DESIGN_CURRENT_FIELDS = ['design_current', 'load_amps', 'est_load'];
 
-// ---------------------------------------------------------------------------
-// NEC Table 310.16 baseline ampacity (formerly 310.15(B)(16)) — 75 °C copper, used as default
-// when cable record lacks explicit ampacity data.
-// ---------------------------------------------------------------------------
-const BASELINE_AMPACITY = {
-  '#14 AWG': 20,  '#12 AWG': 25,  '#10 AWG': 35,   '#8 AWG':  50,
-  '#6 AWG':  65,  '#4 AWG':  85,  '#3 AWG': 100,   '#2 AWG': 115,
-  '#1 AWG': 130, '1/0 AWG': 150, '2/0 AWG': 175,  '3/0 AWG': 200,
-  '4/0 AWG': 230, '250 kcmil': 255, '350 kcmil': 310,
-  '500 kcmil': 380, '750 kcmil': 475, '1000 kcmil': 545,
-};
+// DRC-03 baseline: the shared NEC Table 310.16 75 °C column (tableAmpacity in
+// autoSize.mjs) for the cable's conductor material, used when the cable
+// record has no explicit ampacity.
+const BASELINE_AMPACITY_TEMP_C = 75;
 
 // ---------------------------------------------------------------------------
 // Selected NEC 250.122 copper equipment grounding conductor minimums.
@@ -298,15 +291,16 @@ function cableDesignCurrent(cable) {
 }
 
 /**
- * Look up the baseline 75 °C ampacity for a conductor size string.
- * Returns null if unrecognised.
- * @param {string} size
+ * Baseline NEC Table 310.16 75 °C ampacity for the cable's conductor size and
+ * material. Returns null when the size is missing or not a Table 310.16 size,
+ * or the table has no value for that material (e.g. #14 AWG aluminum).
+ * @param {object} cable
  * @returns {number|null}
  */
-function baselineAmpacity(size) {
+function baselineAmpacity(cable) {
+  const size = normalizeConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
   if (!size) return null;
-  const key = size.trim();
-  return BASELINE_AMPACITY[key] ?? null;
+  return tableAmpacity(size, cableConductorMaterial(cable), BASELINE_AMPACITY_TEMP_C);
 }
 
 function firstDefinedText(record, fields) {
@@ -353,10 +347,13 @@ function normalizeEgcSize(value) {
 function normalizeConductorSize(value) {
   const text = String(value ?? '').trim();
   if (!text) return null;
-  const normalized = text.replace(/\s+/g, ' ').toUpperCase();
+  // A trailing material word ("4/0 AWG AL", "#2 CU") is read separately by
+  // cableConductorMaterial().
+  const normalized = text.replace(/\s+/g, ' ').toUpperCase()
+    .replace(/\s+(CU|COPPER|AL|ALUM|ALUMINUM)$/, '');
   const awg = normalized.match(/^#?\s*(14|12|10|8|6|4|3|2|1)\s*(AWG)?$/);
   if (awg) return `#${awg[1]} AWG`;
-  const zeroAwg = normalized.match(/^(1\/0|2\/0|3\/0|4\/0)\s*(AWG)?$/);
+  const zeroAwg = normalized.match(/^#?\s*(1\/0|2\/0|3\/0|4\/0)\s*(AWG)?$/);
   if (zeroAwg) return `${zeroAwg[1]} AWG`;
   const kcmil = normalized.match(/^(250|300|350|400|500|600|750|1000)\s*(KCMIL|MCM)?$/);
   if (kcmil) return `${kcmil[1]} kcmil`;
@@ -656,10 +653,33 @@ function checkAmpacity(cables, trayCableMap) {
 
     const ratedAmpacity =
       parseFloat(cable.ampacity) ||
-      baselineAmpacity(cable.conductor_size ?? cable.conductor) ||
+      baselineAmpacity(cable) ||
       null;
 
-    if (ratedAmpacity === null) continue;
+    if (ratedAmpacity === null) {
+      // Say so instead of passing silently when there is nothing to check.
+      const sizeText = firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS);
+      const normalizedSize = normalizeConductorSize(sizeText);
+      const reason = !sizeText
+        ? 'no conductor size or ampacity is entered'
+        : normalizedSize
+          ? `NEC Table 310.16 has no 75 °C ${cableConductorMaterial(cable)} value for ${normalizedSize} and no ampacity is entered`
+          : `conductor size "${sizeText}" is not a recognised NEC Table 310.16 size and no ampacity is entered`;
+      for (const trayId of cableTrayMap.get(name) ?? []) {
+        findings.push({
+          ruleId: 'DRC-03',
+          severity: DRC_SEVERITY.INFO,
+          location: `${name} @ ${trayId}`,
+          message: `Ampacity of cable "${name}" not evaluated: ${reason}.`,
+          detail: `Cable routed in tray "${trayId}".`,
+          reference: AMPACITY_REFERENCE,
+          remediation:
+            'Enter the conductor size as AWG (for example "#4 AWG" or "4/0") or kcmil (for example "300 kcmil"), ' +
+            'or enter the cable ampacity.',
+        });
+      }
+      continue;
+    }
 
     // Parallel sets multiply the effective ampacity (NEC 310.10(H)). Each
     // parallel cable is its own cable, so the per-cable CCC count is unchanged.
