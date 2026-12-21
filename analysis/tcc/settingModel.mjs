@@ -1,14 +1,14 @@
-export function formatSettingLabel(field = '') {
+export function formatSettingLabel(field = '', device = null) {
   const known = {
     pickup: 'Pickup (A)',
     time: 'Delay',
     delay: 'Delay',
-    tms: 'TMS (Time Multiplier)',
+    tms: 'TMS (Time Multiplier)', td: 'Time dial (TD)',
     instantaneous: 'Instantaneous Pickup',
     instantaneousDelay: 'Instantaneous Delay',
     instantaneousMax: 'Instantaneous Max',
     instantaneousPickup: 'Instantaneous Pickup',
-    curveFamily: 'Curve Family (IEC 60255-151)',
+    curveFamily: device?.ieeeC37112 === true ? 'Curve Family (IEEE C37.112 / SEL U.S.)' : 'Curve Family (IEC 60255-151)',
     curveProfile: 'Curve Profile',
     longTimePickup: 'Long Time Pickup',
     longTimeDelay: 'Long Time Delay',

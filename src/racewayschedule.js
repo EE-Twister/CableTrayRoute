@@ -738,8 +738,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
   resetTableLoadState();
   const projectId = window.currentProjectId;
-  dataStore.loadProject(projectId);
-  const save = () => dataStore.saveProject(projectId);
+  dataStore.openProject(projectId);
+  // Save only this tab's own edits: another tab's change may belong to a
+  // different project now held in the shared working copy.
+  const save = (_value, meta) => {
+    if (!dataStore.isRemoteChange(meta)) dataStore.saveProject(projectId);
+  };
   [dataStore.STORAGE_KEYS.ductbanks, dataStore.STORAGE_KEYS.trays, dataStore.STORAGE_KEYS.conduits].forEach(k => dataStore.on(k, save));
   initSettings();
   initDarkMode();

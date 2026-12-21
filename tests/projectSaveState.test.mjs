@@ -1,7 +1,7 @@
 /**
  * The header save badge reports whether the working copy matches the active
- * project's last saved version — the version that reloading or opening a
- * project link restores.
+ * project's last saved version — the version that opening the project from
+ * another project restores.
  */
 import assert from 'node:assert/strict';
 
@@ -75,7 +75,7 @@ await check('reverting an edit to the saved content reports saved again', () => 
   assert.equal(dataStore.getProjectSaveState().state, 'saved');
 });
 
-await check('loading the saved version (what a project link does) reports saved', () => {
+await check('loading the saved version (what opening the project does) reports saved', () => {
   dataStore.setCables([]);
   assert.equal(dataStore.getProjectSaveState().state, 'unsaved');
   assert.equal(dataStore.loadProject('Plant A'), true);
@@ -86,7 +86,7 @@ await check('loading the saved version (what a project link does) reports saved'
 await check('describes each state for the badge', () => {
   assert.equal(describeProjectSaveState({ state: 'saved' }).label, 'Saved');
   assert.equal(describeProjectSaveState({ state: 'unsaved', hasSavedVersion: true }).label, 'Unsaved changes');
-  assert.match(describeProjectSaveState({ state: 'unsaved', hasSavedVersion: true }).detail, /restores the last saved version/);
+  assert.match(describeProjectSaveState({ state: 'unsaved', hasSavedVersion: true }).detail, /opening another project replaces them/);
   assert.equal(describeProjectSaveState({ state: 'unsaved', hasSavedVersion: false }).label, 'Not saved yet');
   assert.equal(describeProjectSaveState({ state: 'unnamed' }).label, 'No project');
 });

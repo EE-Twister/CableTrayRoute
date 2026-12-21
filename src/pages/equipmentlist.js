@@ -20,7 +20,7 @@ import { escapeHtml } from '../htmlSafety.mjs';
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
     const projectId = window.currentProjectId;
-    dataStore.loadProject(projectId);
+    dataStore.openProject(projectId);
     initSettings();
     initDarkMode();
     initCompactMode();

@@ -265,9 +265,24 @@ class CableRoutingSystem {
         return selected;
     }
 
+    /**
+     * Raceway ids a route occupies, for fill bookkeeping. Field legs carry the
+     * id of the tray they join but run outside it, so only 'tray' segments
+     * count, and each raceway counts once per cable.
+     */
+    static trayIdsFromRouteSegments(segments) {
+        if (!Array.isArray(segments)) return [];
+        const ids = new Set();
+        segments.forEach(seg => {
+            if (seg && seg.type === 'tray' && seg.tray_id != null && seg.tray_id !== '') ids.add(seg.tray_id);
+        });
+        return Array.from(ids);
+    }
+
     updateTrayFill(trayIds, cableArea, cableGroup = '') {
          if (!Array.isArray(trayIds)) return;
-         trayIds.forEach(trayId => {
+         // A cable occupies a raceway once, even if a manual path lists it twice.
+         new Set(trayIds).forEach(trayId => {
             if (!this.trays.has(trayId)) return;
             const tray = this.trays.get(trayId);
             const slot = this._findSlotForCable(tray, cableGroup);
