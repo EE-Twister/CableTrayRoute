@@ -221,7 +221,14 @@ The static Supabase path supports:
   confirmation-email resend, active-session display, account deletion request
   tracking, and sign-out controls for the active account.
 - Cloud project save/load through Supabase Postgres, with My Projects summary
-  cards on Home and the Project Dashboard.
+  cards on Home and the Project Dashboard. Saves are conditional on the
+  row's `updated_at`: an existing project is updated with
+  `PATCH /projects?updated_at=eq.<last seen>`, and a new name is inserted, so a
+  save from another device is reported as a conflict instead of being
+  overwritten. Opening a cloud project asks before it replaces a local copy
+  that has changes the cloud copy does not (for example after "Server sync
+  failed"); keeping the local copy makes the next Save replace the cloud copy
+  that was shown.
 - Local browser storage fallback when logged out.
 
 These Express-only features are not migrated yet:

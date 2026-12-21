@@ -15,6 +15,10 @@ import {
   readProjectSessionValue,
   writeProjectSessionValue,
   removeProjectSessionValue,
+  readAppSetting,
+  writeAppSetting,
+  readProjectSaveStatus,
+  parseAppSettingObject,
   writeProjectSaveStatus,
   getProjectSaveStatusPresentation,
   getProjectNameFromOtherTab
@@ -29,7 +33,7 @@ import {
   supabaseDeleteProject,
   supabaseListProjects,
   supabaseListProjectSummaries,
-  supabaseLoadProject,
+  supabaseLoadProjectRecord,
   supabaseRefreshSession,
   supabaseSaveProject
 } from './supabaseBackend.js';
@@ -40,6 +44,7 @@ import { escapeHtml } from './htmlSafety.mjs';
 // after an account switch or by a different local project snapshot.
 const SERVER_SYNC_METADATA_KEY = '__serverSync';
 const SERVER_REVISION_SESSION_PREFIX = 'ctrServerRevision:';
+const SERVER_REVISION_DEVICE_PREFIX = 'ctrServerRevisionDevice:';
 
 function authAccountKey(auth) {
   return String(auth?.userId || auth?.user || auth?.email || '').trim();
@@ -50,25 +55,40 @@ function serverRevisionSessionKey(name, auth) {
   return `${SERVER_REVISION_SESSION_PREFIX}${encodeURIComponent(account)}:${encodeURIComponent(name)}`;
 }
 
+function serverRevisionDeviceKey(name, auth) {
+  const account = authAccountKey(auth);
+  return `${SERVER_REVISION_DEVICE_PREFIX}${encodeURIComponent(account)}:${encodeURIComponent(name)}`;
+}
+
 function readServerRevision(name, auth) {
   const account = authAccountKey(auth);
   if (!account) return '';
-  const sync = readProjectSessionValue(serverRevisionSessionKey(name, auth), null);
-  return sync?.account === account && sync?.project === name && typeof sync.version === 'string'
-    ? sync.version : '';
+  const key = serverRevisionSessionKey(name, auth);
+  const matches = sync => sync?.account === account && sync?.project === name
+    && typeof sync.version === 'string' && sync.version;
+  const sync = readProjectSessionValue(key, null);
+  if (matches(sync)) return sync.version;
+  // The tab's copy is gone after a browser restart. The device copy keeps the
+  // revision this device last synced, so a save after a restart is still
+  // conditional instead of being refused as an unknown base.
+  let stored = null;
+  try { stored = parseAppSettingObject(readAppSetting(serverRevisionDeviceKey(name, auth))); } catch { stored = null; }
+  return matches(stored) ? stored.version : '';
 }
 
 function persistServerRevision(name, auth, version) {
   const account = authAccountKey(auth);
+  const key = serverRevisionSessionKey(name, auth);
   if (!account || typeof version !== 'string' || !version) {
-    removeProjectSessionValue(serverRevisionSessionKey(name, auth));
+    removeProjectSessionValue(key);
+    if (account) {
+      try { writeAppSetting(serverRevisionDeviceKey(name, auth), null); } catch (e) { console.warn('Server revision clear failed', e); }
+    }
     return;
   }
-  writeProjectSessionValue(serverRevisionSessionKey(name, auth), {
-    account,
-    project: name,
-    version
-  });
+  const sync = { account, project: name, version };
+  writeProjectSessionValue(key, sync);
+  try { writeAppSetting(serverRevisionDeviceKey(name, auth), JSON.stringify(sync)); } catch (e) { console.warn('Server revision save failed', e); }
   const record = readSavedProject(name);
   if (!record) return;
   writeSavedProject(name, {
@@ -511,8 +531,17 @@ async function serverSaveProject(name, { baseVersion = '' } = {}) {
     return { attempted: false, ok: false };
   }
   if (isSupabaseAuthContext(auth)) {
-    await supabaseSaveProject(auth, name, exportProject());
-    return { attempted: true, ok: true };
+    const result = await supabaseSaveProject(auth, name, exportProject(), { baseUpdatedAt: baseVersion });
+    if (result?.conflict) {
+      return {
+        attempted: true,
+        ok: false,
+        conflict: true,
+        currentVersion: result.currentUpdatedAt || null,
+      };
+    }
+    persistServerRevision(name, auth, result?.updatedAt || '');
+    return { attempted: true, ok: true, conflict: false };
   }
   const payload = {
     data: exportProject(),
@@ -543,37 +572,181 @@ async function serverSaveProject(name, { baseVersion = '' } = {}) {
   return { attempted: true, ok: res.ok, conflict: false };
 }
 
-async function serverLoadProject(name) {
+function captureActiveProject() {
+  let stateName = '';
+  try { stateName = getProjectState()?.name || ''; } catch (e) { console.warn('Failed to read active project name', e); }
+  return {
+    hash: typeof location !== 'undefined' ? location.hash : '',
+    stateName,
+    currentProjectId: typeof window !== 'undefined' ? window.currentProjectId : undefined
+  };
+}
+
+/**
+ * Put back the project name, id and (optionally) URL hash an open changed
+ * before its import failed, so the next Save does not write the still-loaded
+ * project under the name that failed to open.
+ */
+function restoreActiveProject(previous, { hash = true } = {}) {
+  if (!previous) return;
+  try {
+    const state = getProjectState();
+    if ((state.name || '') !== previous.stateName) {
+      state.name = previous.stateName;
+      setProjectState(state);
+    }
+  } catch (e) {
+    console.warn('Project state restore failed', e);
+  }
+  if (typeof window !== 'undefined') window.currentProjectId = previous.currentProjectId;
+  if (hash && typeof location !== 'undefined' && location.hash !== previous.hash) {
+    location.hash = previous.hash;
+    globalThis.applyProjectHash?.();
+  }
+}
+
+function latestTime(...values) {
+  const times = values
+    .map(value => (typeof value === 'string' && value ? Date.parse(value) : Number.NaN))
+    .filter(Number.isFinite);
+  return times.length ? Math.max(...times) : Number.NaN;
+}
+
+/**
+ * A short fingerprint of a saved project record's contents, leaving out its
+ * save and sync metadata (the `__`-prefixed keys), so a copy that was saved again without changes (for example
+ * by a page saving on load) still matches the copy that was last synced.
+ * @param {string} name
+ * @returns {string}
+ */
+function savedRecordFingerprint(name) {
+  let record = null;
+  try { record = readSavedProject(name); } catch { record = null; }
+  if (!record || typeof record !== 'object') return '';
+  const contents = Object.fromEntries(Object.entries(record).filter(([key]) => !key.startsWith('__')));
+  const text = stableStringify(contents);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `${text.length}:${hash.toString(16)}`;
+}
+
+/** @param {unknown} value */
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(/** @type {any} */ (value)[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * Report whether this device's saved copy of `name` holds changes the cloud
+ * or server copy does not have: it was saved locally after its last sync
+ * (for example "saved locally, server sync failed"), or, with no sync
+ * recorded, it is newer than the cloud copy. Returns null when opening the
+ * cloud copy loses nothing.
+ * @param {string} name
+ * @param {string} [cloudUpdatedAt]
+ * @returns {{ localSavedAt: string } | null}
+ */
+function describeUnsyncedLocalCopy(name, cloudUpdatedAt = '') {
+  let record = null;
+  try { record = readSavedProject(name); } catch { record = null; }
+  if (!record) return null;
+  const status = readProjectSaveStatus(name);
+  // The saved copy is exactly what was last synced: opening the cloud copy
+  // loses nothing, however often the copy was re-saved since.
+  if (status.cloudFingerprint && status.cloudFingerprint === savedRecordFingerprint(name)) return null;
+  const localTime = latestTime(status.localSavedAt, record.__meta?.updatedAt);
+  const localSavedAt = Number.isFinite(localTime) ? new Date(localTime).toISOString() : '';
+  const syncedTime = latestTime(status.cloudSavedAt);
+  if (Number.isFinite(syncedTime)) {
+    return Number.isFinite(localTime) && localTime > syncedTime ? { localSavedAt } : null;
+  }
+  const cloudTime = latestTime(cloudUpdatedAt);
+  if (Number.isFinite(cloudTime) && Number.isFinite(localTime) && localTime <= cloudTime) return null;
+  return { localSavedAt };
+}
+
+async function confirmReplaceLocalCopy({ name, localSavedAt, cloudUpdatedAt, source }) {
+  const cloudLabel = cloudUpdatedAt ? ` (saved ${formatProjectDate(cloudUpdatedAt)})` : '';
+  const result = await openModal({
+    title: `Replace this device's copy of "${name}"?`,
+    message: `This device has changes to "${name}" saved ${formatProjectDate(localSavedAt)} that are not in the ${source} copy${cloudLabel}. `
+      + `Use the ${source} copy and discard this device's changes, or keep this device's copy. `
+      + `If you keep it, your next Save replaces the ${source} copy.`,
+    primaryText: `Use ${source} copy`,
+    secondaryText: "Keep this device's copy",
+    onSubmit: () => true
+  });
+  return result === true;
+}
+
+/**
+ * Open a project from the signed-in account's cloud (Supabase) or server.
+ * Asks before the cloud copy replaces a local copy with unsynced changes.
+ * @returns {Promise<boolean|undefined>} true once a copy is open.
+ */
+async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLocalCopy } = {}) {
   const auth = getAuthContext();
   if (!auth) return false;
+  let data;
+  let version = '';
+  let cloudUpdatedAt = '';
+  let source = 'server';
   if (isSupabaseAuthContext(auth)) {
-    const data = await supabaseLoadProject(auth, name);
-    if (!data) return false;
-    applyProjectStateName(name);
-    if (typeof window !== 'undefined') window.currentProjectId = name;
-    const imported = importProject(data);
-    if (imported) {
-      dsSaveProject(name);
-      persistServerRevision(name, auth, '');
+    const record = await supabaseLoadProjectRecord(auth, name);
+    if (!record) return false;
+    ({ data } = record);
+    version = record.updatedAt || '';
+    cloudUpdatedAt = version;
+    source = 'cloud';
+  } else {
+    const res = await fetch(`/projects/${encodeURIComponent(name)}`, {
+      headers: {
+        'X-CSRF-Token': auth.csrfToken
+      }
+    });
+    if (res.status === 401 || res.status === 403) {
+      clearAuthContext();
+      return false;
     }
-    return imported;
+    if (!res.ok) return false;
+    const payload = await res.json();
+    ({ data } = payload);
+    version = typeof payload.version === 'string' ? payload.version : '';
+    cloudUpdatedAt = typeof payload.updatedAt === 'string' ? payload.updatedAt : '';
   }
-  const res = await fetch(`/projects/${encodeURIComponent(name)}`, {
-    headers: {
-      'X-CSRF-Token': auth.csrfToken
+  const unsynced = describeUnsyncedLocalCopy(name, cloudUpdatedAt);
+  if (unsynced) {
+    // When the cloud copy is still the version this device last synced, the
+    // local copy is that version plus this device's changes: keeping it loses
+    // nothing on either side, so there is nothing to ask.
+    const base = readServerRevision(name, auth);
+    const cloudUnchanged = Boolean(base && version && base === version);
+    const useCloud = cloudUnchanged ? false : await confirmReplaceLocal({ name, source, cloudUpdatedAt, ...unsynced });
+    if (!useCloud) {
+      // Keep this device's copy. Its base becomes the cloud version the user
+      // was shown, so the next Save replaces exactly that version and still
+      // reports a conflict if the cloud copy changes again.
+      const keptLocal = dsLoadProject(name) || loadLocalProjectWithoutEnvelopeMetadata(name);
+      if (keptLocal) persistServerRevision(name, auth, version);
+      return keptLocal;
     }
-  });
-  if (res.status === 401 || res.status === 403) {
-    clearAuthContext();
-    return false;
   }
-  if (!res.ok) return false;
-  const payload = await res.json();
-  const { data, version } = payload;
+  // importProject needs the target project named first; put the previous
+  // name back if the import is refused (for example a newer schema).
+  const previous = captureActiveProject();
   applyProjectStateName(name);
   if (typeof window !== 'undefined') window.currentProjectId = name;
   const imported = importProject(data);
-  if (!imported) return false;
+  if (!imported) {
+    restoreActiveProject(previous, { hash: false });
+    return false;
+  }
   // The local snapshot and its revision are committed together so a reload
   // or navigation retains the optimistic-concurrency base.
   const localSaved = dsSaveProject(name);
@@ -583,9 +756,9 @@ async function serverLoadProject(name) {
     await showAlertModal('Save Failed', message);
     return;
   }
-  if (version) {
-    persistServerRevision(name, auth, version);
-  }
+  persistServerRevision(name, auth, version);
+  const syncedAt = new Date().toISOString();
+  writeProjectSaveStatus(name, { localSavedAt: syncedAt, cloudSavedAt: syncedAt, cloudFingerprint: savedRecordFingerprint(name) });
   return true;
 }
 
@@ -666,7 +839,8 @@ async function saveProject(options = {}) {
   let message;
   if (conflict) {
     writeProjectSaveStatus(name, { localSavedAt: new Date().toISOString() });
-    message = `Project "${name}" was saved locally, but the server has newer changes. Reload the server copy before trying to sync this local version.`;
+    const syncTarget = isSupabaseAuthContext(auth) ? 'cloud' : 'server';
+    message = `Project "${name}" was saved locally, but the ${syncTarget} copy was changed elsewhere and was not overwritten. Open the project again to choose which copy to keep.`;
     dispatchProjectSyncStatus({
       ...getProjectSaveStatusPresentation(name),
       state: 'error',
@@ -695,7 +869,7 @@ async function saveProject(options = {}) {
   } else {
     message = `Project "${name}" successfully saved.`;
     const savedAt = new Date().toISOString();
-    writeProjectSaveStatus(name, { localSavedAt: savedAt, cloudSavedAt: savedAt });
+    writeProjectSaveStatus(name, { localSavedAt: savedAt, cloudSavedAt: savedAt, cloudFingerprint: savedRecordFingerprint(name) });
     // The cloud chip reports server sync on its own; the local chip carries
     // the saved-at time.
     dispatchProjectSyncStatus({
@@ -717,6 +891,7 @@ async function loadProject() {
   }
   const name = await promptLoadProject(projects);
   if (!name) return;
+  const previous = captureActiveProject();
   setProjectHash(name);
   let loaded = false;
   try { loaded = await serverLoadProject(name); } catch (e) { console.error(e); }
@@ -730,12 +905,14 @@ async function loadProject() {
     const postLoadError = getSavedProjectsError();
     if (postLoadError) {
       const message = postLoadError.message || 'Saved projects could not be read. Clear saved data in Settings and try again.';
+      restoreActiveProject(previous);
       await showAlertModal('Saved Project Migration Failed', message);
       return;
     }
     loaded = stored;
   }
   if (!loaded) {
+    restoreActiveProject(previous);
     await showAlertModal('Project Not Found', `Project "${name}" could not be loaded from local storage.`);
     return;
   }
@@ -746,6 +923,7 @@ async function loadProject() {
 async function openProjectByName(name) {
   const trimmed = normalizeProjectName(name);
   if (!trimmed) return false;
+  const previous = captureActiveProject();
   setProjectHash(trimmed);
   let loaded = false;
   try { loaded = await serverLoadProject(trimmed); } catch (e) { console.error(e); }
@@ -755,6 +933,7 @@ async function openProjectByName(name) {
     if (!loaded) loaded = loadLocalProjectWithoutEnvelopeMetadata(trimmed);
   }
   if (!loaded) {
+    restoreActiveProject(previous);
     await showAlertModal('Project Not Found', `Project "${trimmed}" could not be loaded from your saved projects.`);
     return false;
   }
@@ -1265,3 +1444,6 @@ if (typeof window !== 'undefined') {
     initProjectManagerControls();
   }
 }
+
+// Exposed for unit tests of the cloud open/save conflict handling.
+export { serverLoadProject, saveProject, openProjectByName };

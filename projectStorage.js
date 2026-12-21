@@ -1586,6 +1586,20 @@ export function getAuthRole() {
   return readRawStorage(AUTH_ROLE_KEY) || null;
 }
 
+/**
+ * Read an app setting that holds a JSON object. Accepts the parsed object
+ * (still in this page's memory) or its JSON text (read back from storage).
+ * @param {unknown} value
+ * @returns {Record<string, any> | null}
+ */
+export function parseAppSettingObject(value) {
+  let parsed = value;
+  if (typeof value === 'string') {
+    try { parsed = JSON.parse(value); } catch { return null; }
+  }
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? /** @type {Record<string, any>} */ (parsed) : null;
+}
+
 export function readAppSetting(key) {
   return readRawStorage(key);
 }
@@ -1599,20 +1613,22 @@ const PROJECT_SAVE_STATUS_PREFIX = 'ctrProjectSaveStatus:';
 export function readProjectSaveStatus(projectId) {
   const name = typeof projectId === 'string' ? projectId.trim() : '';
   if (!name) return {};
-  const value = readAppSetting(`${PROJECT_SAVE_STATUS_PREFIX}${encodeURIComponent(name)}`);
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  // Stored as JSON: localStorage keeps strings only, so an object written
+  // directly reads back as "[object Object]" on the next page.
+  const value = parseAppSettingObject(readAppSetting(`${PROJECT_SAVE_STATUS_PREFIX}${encodeURIComponent(name)}`));
+  return value || {};
 }
 
 export function writeProjectSaveStatus(projectId, status = {}) {
   const name = typeof projectId === 'string' ? projectId.trim() : '';
   if (!name) return;
   const previous = readProjectSaveStatus(name);
-  writeAppSetting(`${PROJECT_SAVE_STATUS_PREFIX}${encodeURIComponent(name)}`, {
+  writeAppSetting(`${PROJECT_SAVE_STATUS_PREFIX}${encodeURIComponent(name)}`, JSON.stringify({
     ...previous,
     ...status,
     localSavedAt: status.localSavedAt ?? previous.localSavedAt ?? null,
     cloudSavedAt: status.cloudSavedAt ?? previous.cloudSavedAt ?? null,
-  });
+  }));
 }
 
 export function getProjectSaveStatusPresentation(projectId, fallbackLocalAt = '') {
