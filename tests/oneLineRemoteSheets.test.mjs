@@ -99,4 +99,11 @@ describe('resolveSelectionAfterRemote', () => {
     assert.equal(resolveSelectedConnection({ component: oldA, index: 0 }, []), null, 'the component was removed');
     assert.equal(resolveSelectedConnection(null, moved), null);
   });
+
+  it('keeps a wire the collaborator retargeted in place selected', () => {
+    const retargeted = [{ id: 'a', connections: [wire('b'), wire('other', 1)] }];
+    assert.deepEqual(resolveSelectedConnection({ component: oldA, index: 1 }, retargeted), { component: retargeted[0], index: 1 });
+    const swapped = [{ id: 'a', connections: [wire('c', 1), wire('b')] }];
+    assert.deepEqual(resolveSelectedConnection({ component: oldA, index: 1 }, swapped), { component: swapped[0], index: 0 }, 'a reordered wire is still followed');
+  });
 });
