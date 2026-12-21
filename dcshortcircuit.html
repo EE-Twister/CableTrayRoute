@@ -105,8 +105,10 @@
         only when it is known from the equipment data sheets.</p>
 
         <p><strong>DC arcing current (Stokes–Oppenlander arc voltage model):</strong></p>
-        <pre>V<sub>arc</sub> = 20 + 0.534 &times; g (mm) &times; I<sub>arc</sub><sup>0.12</sup>
-I<sub>arc</sub> = (V<sub>oc</sub> &minus; V<sub>arc</sub>) / R<sub>total</sub>   [solved iteratively]</pre>
+        <pre>R<sub>arc</sub> = (20 + 0.534 &times; G (mm)) / I<sub>arc</sub><sup>0.88</sup>,  so  V<sub>arc</sub> = (20 + 0.534 &times; G) &times; I<sub>arc</sub><sup>0.12</sup>
+V<sub>oc</sub> = I<sub>arc</sub> &times; R<sub>total</sub> + V<sub>arc</sub>   [unique root, solved by bisection]</pre>
+        <p>The model applies above the transition current I<sub>t</sub> = 10 + 0.2 &times; G (A). When the solved
+        arcing current is below it, no sustained arc is predicted and the result says so.</p>
         <p>Reference: Stokes &amp; Oppenlander, "Electric Arcs in Open Air,"
         <em>J. Phys. D: Appl. Phys.</em> 24 (1991) 26–35; Ammerman et al.,
         "DC Arc Models and Incident Energy Calculations,"
