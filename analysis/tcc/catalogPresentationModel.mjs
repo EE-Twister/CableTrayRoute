@@ -149,7 +149,7 @@ export function describeEntryAttributes(entry) {
   if (entry.kind === 'library' || entry.kind === 'component') {
     const base = entry.baseDevice || {};
     const baseRows = Object.keys(base.settings || {}).map(field => ({
-      label: formatSettingLabel(field),
+      label: formatSettingLabel(field, base),
       value: formatSettingValue(base.settings?.[field]),
       range: describeSettingRange(base, field)
     }));

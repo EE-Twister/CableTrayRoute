@@ -8,7 +8,7 @@
  *   Client → Server:
  *     { type:'join',    projectId, username }
  *     { type:'leave',   projectId, username }
- *     { type:'patch',   projectId, username, patch }   // JSON Merge Patch
+ *     { type:'patch',   projectId, username, patch, baseSeq? }   // JSON Merge Patch
  *     { type:'ping' }
  *
  *   Server → Client(s):
@@ -18,6 +18,14 @@
  *     { type:'error',    message }
  *     { type:'sync',     seq }                         // sent to joining client
  *     { type:'ack',      seq }                         // sent to patch sender
+ *     { type:'conflict', projectId, seq, baseSeq }      // patch refused: stale base
+ *
+ *   A patch that carries `baseSeq` is accepted only when it equals the room's
+ *   current sequence, i.e. the sender has seen every patch accepted before
+ *   it. Otherwise it is not relayed and the sender gets `conflict` with the
+ *   current sequence, so two concurrent whole-project saves cannot each
+ *   overwrite the other on the other's screen. A patch without `baseSeq`
+ *   (older clients) is relayed as before.
  *
  * @param {import('http').Server} httpServer
  * @param {object} wss - WebSocketServer instance
@@ -197,8 +205,19 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
           sendMessage({ type: 'error', message: 'Join a project first' });
           return;
         }
+        const currentSeq = seqCounters.get(currentRoomKey) || 0;
+        if (msg.baseSeq !== undefined) {
+          if (!Number.isInteger(msg.baseSeq) || msg.baseSeq < 0) {
+            sendMessage({ type: 'error', message: 'Invalid baseSeq' });
+            return;
+          }
+          if (msg.baseSeq !== currentSeq) {
+            sendMessage({ type: 'conflict', projectId: currentProjectId, seq: currentSeq, baseSeq: msg.baseSeq });
+            return;
+          }
+        }
         // Assign the next sequence number to this patch
-        const seq = (seqCounters.get(currentRoomKey) || 0) + 1;
+        const seq = currentSeq + 1;
         seqCounters.set(currentRoomKey, seq);
         // Relay the patch with its sequence number to all other clients in the room
         broadcast(currentRoomKey, ws, {

@@ -278,7 +278,7 @@ describe('sizeMotorBranch — NEC 430', () => {
     // FLC = 14A (NEC Table 430.250)
     // Conductor: 125% × 14 = 17.5A → #14 AWG (20A at 75°C) ✓
     // OCPD: 250% × 14 = 35A → 35A standard ✓
-    // Overload: 115% × 14 = 16.1A
+    // Overload: SF 1.15 (the default) → 125% × 14 = 17.5A (NEC 430.32(A)(1))
     const r = sizeMotorBranch({ hp: 10, voltage: 460, phase: '3ph' });
     assert.strictEqual(r.flc, 14);
     assert.strictEqual(r.conductorRequired, 17.5);
@@ -286,7 +286,26 @@ describe('sizeMotorBranch — NEC 430', () => {
     assert.strictEqual(r.terminalTempRating, 60);
     assert.strictEqual(r.ocpdRequired, 35);
     assert.strictEqual(r.ocpdRating, 35);
-    assert.ok(Math.abs(r.overloadSetpoint - 16.1) < 0.1);
+    assert.strictEqual(r.overloadPercent, 125);
+    assert.ok(Math.abs(r.overloadSetpoint - 17.5) < 0.1);
+    assert.strictEqual(r.overloadBasis, 'table');
+  });
+
+  it('sets the overload at 115% for a motor without a 1.15 service factor (NEC 430.32(A)(1))', () => {
+    // 25 HP, 460 V: FLC 34 A. No SF or 40 C rise marking → 115% × 34 = 39.1 A.
+    const r = sizeMotorBranch({ hp: 25, voltage: 460, phase: '3ph', highSF: false });
+    assert.strictEqual(r.flc, 34);
+    assert.strictEqual(r.overloadPercent, 115);
+    assert.ok(Math.abs(r.overloadSetpoint - 39.1) < 0.1);
+  });
+
+  it('bases the overload on the nameplate current when given (NEC 430.6(A)(2))', () => {
+    const r = sizeMotorBranch({ hp: 25, voltage: 460, phase: '3ph', highSF: true, nameplateFla: 31 });
+    assert.strictEqual(r.overloadBasis, 'nameplate');
+    assert.strictEqual(r.overloadBasisAmps, 31);
+    assert.ok(Math.abs(r.overloadSetpoint - 38.75) < 0.1);
+    // Conductor and OCPD stay on the table FLC (NEC 430.6(A)(1)).
+    assert.strictEqual(r.conductorRequired, 42.5);
   });
 
   it('sizes a 50 HP, 460V, 3-phase motor', () => {
