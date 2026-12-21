@@ -87,10 +87,14 @@ async function authScenario() {
       assert(payload.token);
       assert(payload.csrfToken);
       assert(payload.expiresAt > Date.now());
-      const sessions = JSON.parse(await fs.readFile(path.join(tmpDir, 'sessions.json'), 'utf-8'));
-      assert(sessions[payload.token]);
-      assert.strictEqual(sessions[payload.token].username, username);
-      assert(sessions[payload.token].expiresAt > Date.now());
+      const raw = await fs.readFile(path.join(tmpDir, 'sessions.json'), 'utf-8');
+      // The file is keyed by the token's SHA-256, never the token itself.
+      assert(!raw.includes(payload.token));
+      const sessions = JSON.parse(raw);
+      const key = `sha256:${crypto.createHash('sha256').update(payload.token).digest('hex')}`;
+      assert(sessions[key]);
+      assert.strictEqual(sessions[key].username, username);
+      assert(sessions[key].expiresAt > Date.now());
       return payload;
     });
 
