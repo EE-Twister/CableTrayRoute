@@ -15,6 +15,10 @@ import {
 const PROJECT_KEY = 'CTR_PROJECT_V1';
 const SCENARIOS_KEY = 'ctr_scenarios_v1';
 const CURRENT_SCENARIO_KEY = 'ctr_current_scenario_v1';
+// The active scenario is per tab: each tab keeps its own in memory and in
+// sessionStorage (so a reload keeps it). CURRENT_SCENARIO_KEY in localStorage
+// only says which scenario a newly opened tab starts on.
+const TAB_SCENARIO_KEY = 'ctr_tab_scenario_v1';
 const SAVED_PROJECTS_KEY = 'CTR_SAVED_PROJECTS_V1';
 const CONDUIT_CACHE_KEY = 'CTR_CONDUITS';
 const AUTH_TOKEN_KEY = 'authToken';
@@ -682,23 +686,53 @@ function ensureScenarioList(list) {
   return [...new Set(normalized)];
 }
 
-function persistScenarioState() {
+let rememberedTabScenario = '';
+
+function rememberTabScenario() {
+  if (rememberedTabScenario === currentScenarioName) return;
+  const session = getSessionStorage();
+  if (!session) return;
+  try {
+    session.setItem(TAB_SCENARIO_KEY, currentScenarioName);
+    rememberedTabScenario = currentScenarioName;
+  } catch { /* the tab falls back to the shared default on reload */ }
+  // Keep the read-through cache's scan valid after this sessionStorage write.
+  updateStorageScanLengths();
+}
+
+function persistScenarioState({ shareCurrent = true } = {}) {
   scenarioListCache = ensureScenarioList(scenarioListCache);
   if (!scenarioListCache.includes(currentScenarioName)) {
     scenarioListCache.push(currentScenarioName);
   }
   writeRawStorage(SCENARIOS_KEY, JSON.stringify(scenarioListCache));
-  writeRawStorage(CURRENT_SCENARIO_KEY, currentScenarioName);
+  if (shareCurrent) writeRawStorage(CURRENT_SCENARIO_KEY, currentScenarioName);
+  rememberTabScenario();
+}
+
+/** This tab's scenario from before a reload, if any. */
+function readTabScenario() {
+  const session = getSessionStorage();
+  const stored = session ? safeGet(session, TAB_SCENARIO_KEY) : null;
+  const name = sanitizeScenarioName(typeof stored === 'string' ? stored : '');
+  if (name && name === stored) rememberedTabScenario = name;
+  return name;
+}
+
+/** The scenario a newly opened tab starts on. */
+function readSharedScenario() {
+  const stored = readRawStorage(CURRENT_SCENARIO_KEY);
+  return sanitizeScenarioName(typeof stored === 'string' ? stored : '');
 }
 
 function loadScenarioState() {
   const storedList = safeParse(readRawStorage(SCENARIOS_KEY), ['base']);
   scenarioListCache = ensureScenarioList(storedList);
-  const storedCurrent = readRawStorage(CURRENT_SCENARIO_KEY);
-  const nextCurrent = sanitizeScenarioName(typeof storedCurrent === 'string' ? storedCurrent : '');
-  currentScenarioName = nextCurrent || scenarioListCache[0] || 'base';
+  const tabCurrent = readTabScenario();
+  currentScenarioName = tabCurrent || readSharedScenario() || scenarioListCache[0] || 'base';
   if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
-  persistScenarioState();
+  // Reloading a tab keeps its scenario without changing other tabs' default.
+  persistScenarioState({ shareCurrent: !tabCurrent });
 }
 
 function scenarioStorageKey(scenario, key) {
@@ -1862,7 +1896,7 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
 function loadLegacyProject() {
   // Storage from before PROJECT_KEY keeps collections under bare keys. Newer storage keeps them only in
   // PROJECT_KEY and the scenario copies, so an unreadable PROJECT_KEY recovers them from the scenario copy.
-  const scenario = sanitizeScenarioName(readRawStorage(CURRENT_SCENARIO_KEY) || '') || 'base';
+  const scenario = readTabScenario() || readSharedScenario() || 'base';
   const collection = key => safeParse(readRawStorage(key) ?? readScenarioRaw(scenario, key), []);
   return {
     cables: collection('cableSchedule'),
@@ -2037,12 +2071,9 @@ export async function initializeProjectStorage() {
         if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
         return;
       }
-      if (event.key === CURRENT_SCENARIO_KEY) {
-        const next = sanitizeScenarioName(event.newValue || '');
-        currentScenarioName = next || scenarioListCache[0] || 'base';
-        if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
-        return;
-      }
+      // Another tab switching scenarios changes only the default for new
+      // tabs; this tab keeps writing to the scenario it shows.
+      if (event.key === CURRENT_SCENARIO_KEY) return;
       if (event.key === CONDUIT_CACHE_KEY) {
         conduitCacheState = null;
         if (event.newValue) {
@@ -2519,6 +2550,7 @@ export function restoreProjectTransactionSnapshot(snapshot) {
   trackedSettingsKeys.delete('collapsedGroups');
   scenarioListCache = ensureScenarioList(snapshot.scenarioList);
   currentScenarioName = sanitizeScenarioName(snapshot.currentScenarioName) || scenarioListCache[0] || 'base';
+  rememberTabScenario();
   conduitCacheState = snapshot.conduitCacheState ? cloneSavedProjectValue(snapshot.conduitCacheState) : null;
   savedProjectsCache = cloneSavedProjectValue(snapshot.savedProjectsCache || {});
   savedProjectsLoaded = Boolean(snapshot.savedProjectsLoaded);
