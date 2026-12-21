@@ -110,7 +110,7 @@ global.localStorage = {
       assert(!bus.warnings, 'bus should not have impedance warnings');
     });
 
-    it('limits downstream fault current using protective device let-through data', () => {
+    it('reports protective device let-through without lowering the available fault current', () => {
       const buildModel = withTcc => {
         const fuse = {
           id: 'fuse1',
@@ -160,11 +160,10 @@ global.localStorage = {
       assert(bus.protectionLimit, 'protection limit metadata should be present');
       assert.strictEqual(bus.protectionLimit.deviceId, 'mersen_trs200r');
       assert.strictEqual(bus.protectionLimit.basis, 'i2t');
-      assert(bus.threePhaseKA < base.threePhaseKA, 'limited current should be lower than baseline');
-      assert(Math.abs(bus.threePhaseKA - bus.protectionLimit.limitKA) < 0.05, 'reported current should match limit');
-      const ratioBase = base.lineToGroundKA / base.threePhaseKA;
-      const ratioLimited = bus.lineToGroundKA / bus.threePhaseKA;
-      assert(Math.abs(ratioBase - ratioLimited) < 0.05, 'fault components should scale consistently');
+      assert(Math.abs(bus.threePhaseKA - base.threePhaseKA) < 0.05, 'available fault current must not be capped by the let-through');
+      assert(Math.abs(bus.lineToGroundKA - base.lineToGroundKA) < 0.05, 'available line-to-ground current must not be capped');
+      assert(bus.letThroughKA < base.threePhaseKA, 'let-through should be lower than the available current');
+      assert(Math.abs(bus.letThroughKA - bus.protectionLimit.limitKA) < 0.05, 'let-through field should match the device limit');
     });
 
 

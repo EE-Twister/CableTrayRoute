@@ -158,10 +158,9 @@ Neither milestone clears the motor Apply gate. Consequently the current
 motor-containing equipment-to-project journey remains incomplete, even when
 all its numerical screening criteria pass.
 
-Named-project navigation also reloads the saved snapshot. Save changed scenarios
-and completed studies before navigating; automatic preservation of unsaved work
-across this boundary remains a workflow gap. Design Synthesis Apply explicitly
-saves its proposal before navigating.
+Named-project navigation keeps the open project's working copy, so unsaved
+work survives moving between pages; only opening another project replaces it.
+Design Synthesis Apply explicitly saves its proposal before navigating.
 
 The [automatic operating-study revision milestone](design-synthesis-study-revision.md)
 connects balanced load flow to proposal revision, including voltage, duty-adjusted

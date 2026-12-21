@@ -84,7 +84,7 @@ const CABLE_TOUR_STEPS = [
 
 async function initCableSchedule() {
   const projectId = window.currentProjectId;
-  dataStore.loadProject(projectId);
+  dataStore.openProject(projectId);
   initSettings();
   initDarkMode();
   initCompactMode();

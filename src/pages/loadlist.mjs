@@ -104,8 +104,12 @@ export function aggregateLoadsBySource(loads) {
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
     const projectId = window.currentProjectId;
-    dataStore.loadProject(projectId);
-    dataStore.on(dataStore.STORAGE_KEYS.loads, () => dataStore.saveProject(projectId));
+    dataStore.openProject(projectId);
+    // Save only this tab's own edits: another tab's change may belong to a
+    // different project now held in the shared working copy.
+    dataStore.on(dataStore.STORAGE_KEYS.loads, (_loads, meta) => {
+      if (!dataStore.isRemoteChange(meta)) dataStore.saveProject(projectId);
+    });
     dataStore.on(dataStore.STORAGE_KEYS.equipment, () => refreshSourceOptions());
     initSettings();
     initDarkMode();

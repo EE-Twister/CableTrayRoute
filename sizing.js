@@ -5,6 +5,12 @@ import iec from './codes/iecTables.js';
 import { phaseConductorLabels } from './utils/cablePhases.js';
 import { createCalculationResult } from './analysis/resultContract.mjs';
 import conductorPropertiesTable from './data/conductor_properties.js';
+import {
+  meetsParallelRequirement,
+  nextStandardOcpd,
+  normalizeConductorMaterial,
+  smallConductorMaxOcpd
+} from './analysis/autoSize.mjs';
 
 // Imported statically, not fetched at top level: a top-level await here held
 // back every module after it in a bundle until DOMContentLoaded had passed,
@@ -59,6 +65,20 @@ function terminalRating(code, circuitAmps, insulationRating, stated) {
   const parsed = Number.parseInt(String(stated ?? ''), 10);
   const rating = [60, 75, 90].includes(parsed) ? parsed : (circuitAmps <= 100 ? 60 : 75);
   return Math.min(rating, Number(insulationRating) || 90);
+}
+
+// NEC 240.4: is a conductor set of this total ampacity protected by the OCPD?
+// 240.4(D) caps small conductors; up to 800 A, 240.4(B) allows the next
+// standard rating above a non-standard ampacity; above 800 A, 240.4(C)
+// requires the ampacity to be at least the device rating.
+function ocpdProtectionFailure(size, material, totalAmpacity, ocpd) {
+  const maxSmallOcpd = smallConductorMaxOcpd(size, normalizeConductorMaterial(material));
+  if (maxSmallOcpd != null && ocpd > maxSmallOcpd) return 'NEC 240.4(D)';
+  if (ocpd <= 800) {
+    const allowed = nextStandardOcpd(totalAmpacity);
+    return allowed == null || allowed >= ocpd ? null : 'NEC 240.4(B)';
+  }
+  return totalAmpacity >= ocpd ? null : 'NEC 240.4(C)';
 }
 
 function adjustmentFactor(code, conductors) {
@@ -134,11 +154,19 @@ export function sizeConductor(load = {}, params = {}) {
   const insulationRating = params.insulation_rating || 90;
   // The equipment (OCPD) rating sets the 110.14(C)(1) column when known;
   // otherwise the 125% load current stands in for it.
-  const ocpdRating = Number(params.ocpd_rating ?? load.ocpd_rating);
-  const circuitAmps = Number.isFinite(ocpdRating) && ocpdRating > 0 ? ocpdRating : current * 1.25;
+  const ocpdRating = Number.parseFloat(String(params.ocpd_rating ?? load.ocpd_rating ?? ''));
+  const statedOcpd = Number.isFinite(ocpdRating) && ocpdRating > 0;
+  const circuitAmps = statedOcpd ? ocpdRating : current * 1.25;
   const termRating = terminalRating(code, circuitAmps, insulationRating,
     params.terminal_rating ?? params.terminalTempRating ?? load.terminal_rating ?? load.terminal_temp_rating);
+  // NEC 240.4 conductor protection is checked against the stated OCPD or,
+  // without one, the smallest standard device that carries 125% of the load.
+  const protectionOcpd = code !== 'NEC' ? null : (statedOcpd ? ocpdRating : nextStandardOcpd(current * 1.25));
+  const ocpdSource = protectionOcpd == null ? null : (statedOcpd ? 'stated' : 'implied');
   let report = null;
+  // The check that rejected the last evaluated size: the rule that governs
+  // the returned size when it is not the smallest one in the table.
+  let lastRejection = null;
   for (const sz of sizes) {
     const base = lookupAmpacity(code, params.material || 'cu', sz, params.insulation_rating || 90);
     if (!base) continue;
@@ -166,9 +194,21 @@ export function sizeConductor(load = {}, params = {}) {
       available,
       requiredPerRun: required,
       parallelCount,
+      ocpdRating: protectionOcpd,
+      ocpdSource,
+      governingRule: lastRejection,
       codeRef: code
     };
-    if (available < required) continue;
+    if (available < required) { lastRejection = 'ampacity'; continue; }
+    // NEC 310.10(G)(1): parallel conductors must be 1/0 AWG or larger.
+    if (code === 'NEC' && parallelCount > 1 && !meetsParallelRequirement(sz)) {
+      lastRejection = 'NEC 310.10(G)(1)';
+      continue;
+    }
+    if (protectionOcpd != null) {
+      const failure = ocpdProtectionFailure(sz, params.material || 'cu', available * parallelCount, protectionOcpd);
+      if (failure) { lastRejection = failure; continue; }
+    }
     const cable = {
       conductor_size: sz,
       conductor_material: params.material || 'cu',
@@ -185,10 +225,12 @@ export function sizeConductor(load = {}, params = {}) {
     const vd = calculateVoltageDrop(cable, params.length || 0, phases);
     if (Number.isFinite(Number(params.maxVoltageDrop)) && Number(params.maxVoltageDrop) > 0 && !Number.isFinite(vd)) {
       report.voltageDrop = null;
+      lastRejection = 'voltage drop';
       continue;
     }
     if (Number.isFinite(Number(params.maxVoltageDrop)) && Number(params.maxVoltageDrop) > 0 && vd > Number(params.maxVoltageDrop)) {
       report.voltageDrop = vd;
+      lastRejection = 'voltage drop';
       continue;
     }
     return sizingContract({ size: sz, ampacity: available, voltageDrop: vd, codeRef: code, report, violation: null }, { ...load, ...params, phases });
@@ -198,8 +240,10 @@ export function sizeConductor(load = {}, params = {}) {
     ampacity: null,
     voltageDrop: null,
     codeRef: code,
-    report,
-    violation: `${code} violation: required ${required.toFixed(1)}A exceeds available conductor sizes`
+    report: report ? { ...report, governingRule: lastRejection } : report,
+    violation: lastRejection && lastRejection.startsWith('NEC 240.4')
+      ? `${lastRejection} violation: no conductor size is protected by a ${protectionOcpd} A OCPD`
+      : `${code} violation: required ${required.toFixed(1)}A exceeds available conductor sizes`
   }, { ...load, ...params, phases });
 }
 

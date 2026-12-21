@@ -15,6 +15,10 @@ import {
 const PROJECT_KEY = 'CTR_PROJECT_V1';
 const SCENARIOS_KEY = 'ctr_scenarios_v1';
 const CURRENT_SCENARIO_KEY = 'ctr_current_scenario_v1';
+// The active scenario is per tab: each tab keeps its own in memory and in
+// sessionStorage (so a reload keeps it). CURRENT_SCENARIO_KEY in localStorage
+// only says which scenario a newly opened tab starts on.
+const TAB_SCENARIO_KEY = 'ctr_tab_scenario_v1';
 const SAVED_PROJECTS_KEY = 'CTR_SAVED_PROJECTS_V1';
 const CONDUIT_CACHE_KEY = 'CTR_CONDUITS';
 const AUTH_TOKEN_KEY = 'authToken';
@@ -364,6 +368,10 @@ globalThis[MISSING_STORAGE_CACHE_SYMBOL] = missingStorageKeys;
 globalThis[STORAGE_SCAN_STATE_SYMBOL] = storageScanState;
 let storageWriteBlocked = false;
 let projectSchemaLoadError = null;
+// Name of the project another tab put into the shared working copy, or null
+// while the working copy's project is the one this tab loaded or named.
+/** @type {string|null} */
+let projectNameFromOtherTab = null;
 let quotaWarningShown = false;
 const sessionOnlyProjectKeys = new Set();
 const MAX_SCENARIO_ENTRY_SIZE = 2.5 * 1024 * 1024;
@@ -372,6 +380,10 @@ let scenarioListCache = ['base'];
 let currentScenarioName = 'base';
 let conduitCacheState = null;
 let savedProjectsCache = {};
+// The stored CTR_SAVED_PROJECTS_V1 text savedProjectsCache was read from or
+// last written as; another tab's write makes the stored text differ.
+/** @type {string|null} */
+let savedProjectsCacheRaw = null;
 let savedProjectsLoaded = false;
 let savedProjectsError = null;
 const migratedSavedProjects = new Set();
@@ -682,23 +694,53 @@ function ensureScenarioList(list) {
   return [...new Set(normalized)];
 }
 
-function persistScenarioState() {
+let rememberedTabScenario = '';
+
+function rememberTabScenario() {
+  if (rememberedTabScenario === currentScenarioName) return;
+  const session = getSessionStorage();
+  if (!session) return;
+  try {
+    session.setItem(TAB_SCENARIO_KEY, currentScenarioName);
+    rememberedTabScenario = currentScenarioName;
+  } catch { /* the tab falls back to the shared default on reload */ }
+  // Keep the read-through cache's scan valid after this sessionStorage write.
+  updateStorageScanLengths();
+}
+
+function persistScenarioState({ shareCurrent = true } = {}) {
   scenarioListCache = ensureScenarioList(scenarioListCache);
   if (!scenarioListCache.includes(currentScenarioName)) {
     scenarioListCache.push(currentScenarioName);
   }
   writeRawStorage(SCENARIOS_KEY, JSON.stringify(scenarioListCache));
-  writeRawStorage(CURRENT_SCENARIO_KEY, currentScenarioName);
+  if (shareCurrent) writeRawStorage(CURRENT_SCENARIO_KEY, currentScenarioName);
+  rememberTabScenario();
+}
+
+/** This tab's scenario from before a reload, if any. */
+function readTabScenario() {
+  const session = getSessionStorage();
+  const stored = session ? safeGet(session, TAB_SCENARIO_KEY) : null;
+  const name = sanitizeScenarioName(typeof stored === 'string' ? stored : '');
+  if (name && name === stored) rememberedTabScenario = name;
+  return name;
+}
+
+/** The scenario a newly opened tab starts on. */
+function readSharedScenario() {
+  const stored = readRawStorage(CURRENT_SCENARIO_KEY);
+  return sanitizeScenarioName(typeof stored === 'string' ? stored : '');
 }
 
 function loadScenarioState() {
   const storedList = safeParse(readRawStorage(SCENARIOS_KEY), ['base']);
   scenarioListCache = ensureScenarioList(storedList);
-  const storedCurrent = readRawStorage(CURRENT_SCENARIO_KEY);
-  const nextCurrent = sanitizeScenarioName(typeof storedCurrent === 'string' ? storedCurrent : '');
-  currentScenarioName = nextCurrent || scenarioListCache[0] || 'base';
+  const tabCurrent = readTabScenario();
+  currentScenarioName = tabCurrent || readSharedScenario() || scenarioListCache[0] || 'base';
   if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
-  persistScenarioState();
+  // Reloading a tab keeps its scenario without changing other tabs' default.
+  persistScenarioState({ shareCurrent: !tabCurrent });
 }
 
 function scenarioStorageKey(scenario, key) {
@@ -1000,6 +1042,12 @@ function cloneSavedProjectRecord(record) {
 
 function loadSavedProjectsBlob() {
   const raw = readRawStorage(SAVED_PROJECTS_KEY);
+  const parsed = parseSavedProjectsBlob(raw);
+  savedProjectsCacheRaw = raw ?? null;
+  return parsed;
+}
+
+function parseSavedProjectsBlob(raw) {
   if (raw === null || raw === undefined) return {};
   let parsed;
   try {
@@ -1065,12 +1113,15 @@ function persistSavedProjects() {
     if (!writeRawStorage(SAVED_PROJECTS_KEY, null)) {
       throw new SavedProjectMigrationError('Saved projects could not be written to storage.');
     }
+    savedProjectsCacheRaw = null;
     return;
   }
   try {
-    if (!writeRawStorage(SAVED_PROJECTS_KEY, JSON.stringify(savedProjectsCache))) {
+    const serialized = JSON.stringify(savedProjectsCache);
+    if (!writeRawStorage(SAVED_PROJECTS_KEY, serialized)) {
       throw new Error('Persistent storage rejected the saved project write.');
     }
+    savedProjectsCacheRaw = serialized;
   } catch (e) {
     const error = e instanceof Error ? e : new Error(String(e));
     const wrapped = error instanceof SavedProjectMigrationError
@@ -1128,6 +1179,41 @@ function ensureSavedProjectsCache() {
   }
 }
 
+/**
+ * Every write stores the whole saved-projects record, and other tabs write it
+ * too. Before applying one project's change, re-read the stored record so a
+ * project another tab saved, renamed or removed since this tab read it is not
+ * undone by writing this tab's older copy back.
+ */
+function reloadSavedProjectsBeforeWrite() {
+  const storage = getStorage();
+  const stored = storage ? safeGet(storage, SAVED_PROJECTS_KEY) : null;
+  const raw = stored ?? readRawStorage(SAVED_PROJECTS_KEY) ?? null;
+  if (raw === savedProjectsCacheRaw) return;
+  savedProjectsCache = parseSavedProjectsBlob(raw);
+  savedProjectsCacheRaw = raw;
+  if (raw === null) {
+    memoryStorage.delete(SAVED_PROJECTS_KEY);
+    missingStorageKeys.add(SAVED_PROJECTS_KEY);
+  } else {
+    memoryStorage.set(SAVED_PROJECTS_KEY, raw);
+    missingStorageKeys.delete(SAVED_PROJECTS_KEY);
+  }
+}
+
+/** Apply another tab's saved-projects write to this tab's cache. */
+function refreshSavedProjectsFromStorageEvent(raw) {
+  if (!savedProjectsLoaded || savedProjectsError) return;
+  try {
+    savedProjectsCache = parseSavedProjectsBlob(raw ?? null);
+    savedProjectsCacheRaw = raw ?? null;
+  } catch (e) {
+    // Keep this tab's copy; the next write re-reads the stored record and
+    // reports the damage instead of overwriting it.
+    console.warn('Saved projects changed in another tab could not be read', e);
+  }
+}
+
 export function getSavedProjectsError() {
   ensureSavedProjectsCache();
   return savedProjectsError;
@@ -1146,6 +1232,7 @@ export function writeSavedProject(projectId, sections = {}, options = {}) {
   if (savedProjectsError) throw savedProjectsError;
   const entries = sections && typeof sections === 'object' ? Object.entries(sections) : [];
   if (!entries.length) return;
+  reloadSavedProjectsBeforeWrite();
   const previous = isPlainObject(savedProjectsCache[name]) ? savedProjectsCache[name] : {};
   const cacheBefore = cloneSavedProjectValue(savedProjectsCache);
   const rawBefore = readRawStorage(SAVED_PROJECTS_KEY);
@@ -1193,6 +1280,7 @@ export function renameSavedProject(oldProjectId, newProjectId, sections = null) 
   const newName = typeof newProjectId === 'string' ? newProjectId.trim() : '';
   if (!oldName || !newName || oldName === newName) return false;
   ensureSavedProjectsCache();
+  if (!savedProjectsError) reloadSavedProjectsBeforeWrite();
   const original = cloneSavedProjectValue(savedProjectsCache);
   const rawBefore = readRawStorage(SAVED_PROJECTS_KEY);
   const record = sections && typeof sections === 'object' ? sections : savedProjectsCache[oldName];
@@ -1225,6 +1313,7 @@ export function removeSavedProject(projectId) {
   if (!name) return;
   ensureSavedProjectsCache();
   if (savedProjectsError) throw savedProjectsError;
+  reloadSavedProjectsBeforeWrite();
   if (!(name in savedProjectsCache)) return;
   delete savedProjectsCache[name];
   migratedSavedProjects.delete(name);
@@ -1878,7 +1967,7 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
 function loadLegacyProject() {
   // Storage from before PROJECT_KEY keeps collections under bare keys. Newer storage keeps them only in
   // PROJECT_KEY and the scenario copies, so an unreadable PROJECT_KEY recovers them from the scenario copy.
-  const scenario = sanitizeScenarioName(readRawStorage(CURRENT_SCENARIO_KEY) || '') || 'base';
+  const scenario = readTabScenario() || readSharedScenario() || 'base';
   const collection = key => safeParse(readRawStorage(key) ?? readScenarioRaw(scenario, key), []);
   return {
     cables: collection('cableSchedule'),
@@ -2034,7 +2123,9 @@ export async function initializeProjectStorage() {
       if (event.key === PROJECT_KEY) {
         if (!event.newValue) return;
         try {
+          const previousName = project?.name || '';
           project = migrateProject(JSON.parse(event.newValue));
+          if ((project.name || '') !== previousName) projectNameFromOtherTab = project.name || '';
           projectSchemaLoadError = null;
           setTrackedSettings(Object.keys(project.settings || {}));
           if (storage) syncDerivedStorage(storage);
@@ -2047,18 +2138,19 @@ export async function initializeProjectStorage() {
         }
         return;
       }
+      if (event.key === SAVED_PROJECTS_KEY) {
+        refreshSavedProjectsFromStorageEvent(event.newValue);
+        return;
+      }
       if (event.key === SCENARIOS_KEY) {
         const parsed = safeParse(event.newValue, ['base']);
         scenarioListCache = ensureScenarioList(parsed);
         if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
         return;
       }
-      if (event.key === CURRENT_SCENARIO_KEY) {
-        const next = sanitizeScenarioName(event.newValue || '');
-        currentScenarioName = next || scenarioListCache[0] || 'base';
-        if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
-        return;
-      }
+      // Another tab switching scenarios changes only the default for new
+      // tabs; this tab keeps writing to the scenario it shows.
+      if (event.key === CURRENT_SCENARIO_KEY) return;
       if (event.key === CONDUIT_CACHE_KEY) {
         conduitCacheState = null;
         if (event.newValue) {
@@ -2080,6 +2172,16 @@ export function getProjectState() {
   return unpackProjectDeviceEvidence(cloneProject());
 }
 
+/**
+ * The project name another tab gave the shared working copy (by opening or
+ * renaming a project there) since this tab last named it, or null. While it
+ * is set, the working copy no longer holds the project this tab shows.
+ * @returns {string|null}
+ */
+export function getProjectNameFromOtherTab() {
+  return projectNameFromOtherTab;
+}
+
 export function getProjectSchemaLoadError() {
   return projectSchemaLoadError;
 }
@@ -2091,6 +2193,8 @@ export function setProjectState(next, options = {}) {
   }
   const oldProject = cloneProject();
   project = packProjectDeviceEvidence(migrateProject(next || {}));
+  // Naming the working copy here makes it this tab's project again.
+  if ((project.name || '') !== (oldProject.name || '')) projectNameFromOtherTab = null;
   const changeSet = createChangeSet([
     'cables',
     'trays',
@@ -2448,6 +2552,7 @@ export function captureProjectTransactionSnapshot() {
     currentScenarioName,
     conduitCacheState: conduitCacheState ? cloneSavedProjectValue(conduitCacheState) : null,
     savedProjectsCache: cloneSavedProjectValue(savedProjectsCache),
+    savedProjectsCacheRaw,
     savedProjectsLoaded,
     savedProjectsError,
     storageWriteBlocked,
@@ -2535,8 +2640,10 @@ export function restoreProjectTransactionSnapshot(snapshot) {
   trackedSettingsKeys.delete('collapsedGroups');
   scenarioListCache = ensureScenarioList(snapshot.scenarioList);
   currentScenarioName = sanitizeScenarioName(snapshot.currentScenarioName) || scenarioListCache[0] || 'base';
+  rememberTabScenario();
   conduitCacheState = snapshot.conduitCacheState ? cloneSavedProjectValue(snapshot.conduitCacheState) : null;
   savedProjectsCache = cloneSavedProjectValue(snapshot.savedProjectsCache || {});
+  savedProjectsCacheRaw = typeof snapshot.savedProjectsCacheRaw === 'string' ? snapshot.savedProjectsCacheRaw : null;
   savedProjectsLoaded = Boolean(snapshot.savedProjectsLoaded);
   savedProjectsError = snapshot.savedProjectsError || null;
   migratedSavedProjects.clear();
