@@ -2039,8 +2039,40 @@ export function openProject(projectId) {
  * @param {object} snapshot - Full project payload as sent by saveProject()
  * @param {string} [projectId] - Target project ID (defaults to window.currentProjectId)
  */
+/**
+ * Re-centre a whole-project snapshot on `scenario`. A collaborator's save
+ * carries their active scenario at the top level (meta.scenario) and every
+ * other scenario under scenarioData; importing it as-is would switch this
+ * user to the sender's scenario. Swapping the receiver's scenario to the top
+ * level imports the same data for every scenario while keeping the
+ * receiver's scenario active. Returns the snapshot unchanged when it has no
+ * copy of `scenario` (for example a scenario only this user has created).
+ * @param {object} snapshot
+ * @param {string} scenario
+ * @returns {object}
+ */
+function rebaseRemoteSnapshotOnScenario(snapshot, scenario) {
+  const senderScenario = snapshot?.meta?.scenario;
+  const scenarioData = snapshot?.scenarioData;
+  if (!isValidScenarioName(scenario) || !isValidScenarioName(senderScenario) || senderScenario === scenario) return snapshot;
+  if (!scenarioData || typeof scenarioData !== 'object' || Array.isArray(scenarioData)) return snapshot;
+  const receiverEntry = scenarioData[scenario];
+  if (!receiverEntry || typeof receiverEntry !== 'object' || Array.isArray(receiverEntry)) return snapshot;
+  const { scenarioData: _omitted, ...senderEntry } = snapshot;
+  const nextScenarioData = { ...scenarioData, [senderScenario]: senderEntry };
+  delete nextScenarioData[scenario];
+  return {
+    ...receiverEntry,
+    meta: { ...(receiverEntry.meta || {}), ...snapshot.meta, scenario },
+    scenarioData: nextScenarioData,
+  };
+}
+
 export function applyRemoteSnapshot(snapshot, projectId) {
   if (!snapshot || typeof snapshot !== 'object') return;
+  // Stay on this user's scenario; the sender's active scenario is only where
+  // their snapshot's top level came from.
+  snapshot = rebaseRemoteSnapshotOnScenario(snapshot, getCurrentScenarioNameState());
   if (snapshot.schemaVersion !== undefined && Array.isArray(snapshot.cables)
     && Array.isArray(snapshot.ductbanks) && Array.isArray(snapshot.conduits)) {
     if (!importProject(snapshot)) throw new Error(getLastProjectImportError() || 'Remote project snapshot is invalid.');
