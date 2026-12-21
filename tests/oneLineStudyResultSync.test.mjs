@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { applyStoredStudyResults } from '../src/one-line/studyResultSync.mjs';
+import { applyStoredStudyResults, syncStoredStudyResults } from '../src/one-line/studyResultSync.mjs';
+import { createDiagramHistoryController } from '../src/one-line/historyController.mjs';
 
 const editor = () => [{ name: 'S1', components: [
   { id: 'B1', type: 'bus', x: 10, voltage_mag: 0.97, shortCircuit: { threePhaseKA: 9 }, connections: [{ target: 'B2', sourcePort: 0, loading_amps: 50 }] },
@@ -37,5 +38,25 @@ assert.deepEqual((() => { const s = editor(); applyStoredStudyResults(s, stored(
   applyStoredStudyResults(sheets, s);
   sheets[0].components[0].voltage_mag = 5;
   assert.equal(s.sheets[0].components[0].voltage_mag, 0.88, 'editor copy is independent of the store');
+}
+{
+  // A move, then a study run: undoing the move must not put the old results back.
+  const sheets = editor();
+  let components = sheets[0].components;
+  const history = createDiagramHistoryController({
+    captureSnapshot: () => ({ components }),
+    applySnapshot: snapshot => { components = snapshot.components; sheets[0].components = components; }
+  });
+  history.reset();
+  components[1].x = 40;
+  history.push('Moved B2');
+  syncStoredStudyResults(sheets, stored(), history);
+  components[0].x = 30;
+  history.push('Moved B1');
+  history.undo();
+  assert.equal(components[0].voltage_mag, 0.88, 'undo keeps the new run\'s results');
+  assert.equal(components[0].x, 10);
+  assert.equal(components[1].x, 40);
+  syncStoredStudyResults(sheets, stored(), null);
 }
 console.log('oneLineStudyResultSync tests passed');

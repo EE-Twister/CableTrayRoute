@@ -1,6 +1,7 @@
 import { createVirtualNodePropertyRenderer } from './virtualNodePropertyView.mjs';
 import { classifyPropertyTarget, partitionPropertyFields } from './propertySectionModel.mjs';
 import { LABEL_FIELD, setPositiveDimension } from './propertyFieldSetters.mjs';
+import { currentPhaseBasis } from '../../utils/cablePhases.js';
 
 export function createPropertyDetailRenderer(context) {
   const {
@@ -856,7 +857,8 @@ export function createPropertyDetailRenderer(context) {
         const voltageValid = Number.isFinite(voltageVal) && voltageVal > 0 ? voltageVal : null;
         let lineCurrent = null;
         if (Number.isFinite(inputKw) && pfVal !== null && voltageValid !== null) {
-          const isSinglePhase = phasesVal <= 1.5;
+          // Two phases is single phase line to line: I = P / (V · pf), Z = V / I.
+          const isSinglePhase = currentPhaseBasis(phasesVal) === '1ph';
           const denom = isSinglePhase ? voltageValid * pfVal : Math.sqrt(3) * voltageValid * pfVal;
           if (denom > 0) {
             lineCurrent = (inputKw * 1000) / denom;

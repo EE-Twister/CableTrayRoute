@@ -34,3 +34,17 @@ export function applyStoredStudyResults(editorSheets, stored) {
     });
   });
 }
+
+/**
+ * Take the stored results into the editor and into the undo step it is on.
+ * The current history snapshot still holds the previous run's results, so
+ * without this the next Ctrl+Z would restore them and save them back.
+ *
+ * @param {any[]} editorSheets
+ * @param {any} stored
+ * @param {{ replaceCurrent: () => boolean } | null | undefined} history
+ */
+export function syncStoredStudyResults(editorSheets, stored, history) {
+  applyStoredStudyResults(editorSheets, stored);
+  if (history && typeof history.replaceCurrent === 'function') history.replaceCurrent();
+}

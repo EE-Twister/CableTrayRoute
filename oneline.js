@@ -1,4 +1,5 @@
-import { sheetsFromRemote } from './src/one-line/remoteSheets.mjs';
+import { applyRemoteDiagramEdit } from './src/one-line/remoteEditSync.mjs';
+import { createEntityIdFactory } from './src/one-line/entityIds.mjs';
 import { bootstrapPage } from './src/lifecycle/pageBootstrap.js';
 import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
@@ -307,7 +308,7 @@ import { createDiagramFileController } from './src/one-line/diagramFileControlle
 import { renderComponentNodes } from './src/one-line/componentNodeRenderController.mjs';
 import { createPropertyDetailRenderer } from './src/one-line/propertyDetailView.mjs';
 import { createStudyExecutionController } from './src/one-line/studyExecutionController.mjs';
-import { applyStoredStudyResults } from './src/one-line/studyResultSync.mjs';
+import { syncStoredStudyResults } from './src/one-line/studyResultSync.mjs';
 import { createEventStateAdapter, initializeOneLineEvents } from './src/one-line/eventBindingController.mjs';
 import {
   applyPropertyClipboardToComponent,
@@ -1652,7 +1653,6 @@ let sheets = [];
 let activeSheet = 0;
 let components = [];
 let connections = [];
-let diagramEntityIdCounter = 0;
 let selection = [];
 let selected = null;
 let dragOffset = null;
@@ -1677,20 +1677,13 @@ const ONE_LINE_SHORTCUT_DEFINITIONS = [
 
 const ONE_LINE_SHORTCUTS_SETTING_KEY = 'keyboardShortcuts';
 
-function createDiagramEntityId(prefix = 'n') {
-  const safePrefix = String(prefix || 'n').replace(/[^a-zA-Z0-9_-]/g, '') || 'n';
-  const hasId = id => {
+const createDiagramEntityId = createEntityIdFactory({
+  hasId: id => {
     if (!id) return false;
     if ((components || []).some(comp => comp?.id === id)) return true;
     return (sheets || []).some(sheet => (sheet?.components || []).some(comp => comp?.id === id));
-  };
-  let id = '';
-  do {
-    diagramEntityIdCounter += 1;
-    id = `${safePrefix}${Date.now().toString(36)}${diagramEntityIdCounter.toString(36)}`;
-  } while (hasId(id));
-  return id;
-}
+  }
+});
 
 let contextTarget = null;
 let contextCanvasPoint = null;
@@ -1699,6 +1692,7 @@ let connectSource = null;
 let tempConnection = null;
 let hoverPort = null;
 let selectedConnection = null;
+let closePropertyEditorUnapplied = null; // closes the open property dialog without applying it; returns its component id
 let rightRailActiveTab = 'properties';
 let rightRailPropertiesView = null;
 let diagramFilterMode = getOneLineViewSetting('oneLineDiagramFilterMode', 'all');
@@ -3245,7 +3239,7 @@ const studyExecutionController = createStudyExecutionController({
   markScheduleReconcilePending,
   renderStudyResults,
   renderLoadFlowResults,
-  render: () => { applyStoredStudyResults(sheets, getOneLine()); render(); },
+  render: () => { syncStoredStudyResults(sheets, getOneLine(), historyController); render(); },
   generateArcFlashReport,
   openLabelPrintWindow,
   highlightSPF,
@@ -6793,6 +6787,7 @@ async function selectComponent(compOrId) {
       selectedConnection = null;
     }
   });
+  closePropertyEditorUnapplied = () => { if (!modal.classList.contains('show')) return null; const id = activeComponent?.id || null; propertyEditor.close(); return id; };
   const { propertyContainer, propertyHeading } = propertyEditor;
   const closeModal = options => propertyEditor.close(options);
   const setActiveComponent = target => propertyEditor.setActiveComponent(target);
@@ -7070,6 +7065,7 @@ async function init() {
     componentBounds,
     computeDragConnections,
     createConnectionPreviewLine,
+    createDiagramEntityId,
     createLayer,
     createPropertyClipboardFromComponent,
     createProtectionZone,
@@ -7653,18 +7649,18 @@ async function __oneline_init() {
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
   document.addEventListener('ctr:remote-applied', () => {
-    ({ sheets, activeSheet } = sheetsFromRemote(getOneLine(), normalizeComponent));
-    components = sheets[activeSheet].components;
-    connections = sheets[activeSheet].connections;
-    layers = Array.isArray(sheets[activeSheet].layers) ? sheets[activeSheet].layers : [];
-    activeLayerId = activeZoneId = null;
-    selection = selection.map(item => components.find(comp => comp.id === item.id)).filter(Boolean);
-    selected = components.find(comp => comp.id === selected?.id) || null;
-    renderSheetTabs();
-    renderLayerPanel();
-    renderBgPanel();
-    renderProtectionZonesPanel();
-    render();
+    const remote = applyRemoteDiagramEdit(oneLineEventState, {
+      stored: getOneLine(),
+      normalizeComponent,
+      history: historyController,
+      closePropertyEditor: () => closePropertyEditorUnapplied?.() ?? null,
+      reopenPropertyEditor: id => { const found = [...components, ...buildVirtualNodeEntries(components, connections)].some(item => item.id === id); if (found) selectComponent(id); return found; },
+      recordHistoryEvent,
+      showToast,
+      documentRef: document
+    });
+    renderSheetTabs(); renderLayerPanel(); renderBgPanel(); renderProtectionZonesPanel(); render();
+    remote.finish();
   });
 }
 

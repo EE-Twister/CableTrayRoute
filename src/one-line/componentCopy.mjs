@@ -36,3 +36,29 @@ export function cloneComponentForCopy(source, { id, offset }) {
   });
   return clone;
 }
+
+/**
+ * Copy components for Paste or Duplicate. Each copy gets its own id from
+ * `makeId` and a fresh label; wires between the copied components follow the
+ * copies, and wires to anything left behind are dropped.
+ *
+ * @param {Record<string, any>[]} sources
+ * @param {{ makeId: () => string, offset: number, label?: (copy: Record<string, any>) => void }} options
+ * @returns {Record<string, any>[]}
+ */
+export function copyComponentsWithWires(sources, { makeId, offset, label = () => {} }) {
+  /** @type {Record<string, string>} */
+  const idMap = {};
+  const copies = (sources || []).map(source => {
+    const copy = cloneComponentForCopy(source, { id: makeId(), offset });
+    idMap[source.id] = copy.id;
+    label(copy);
+    return copy;
+  });
+  copies.forEach(copy => {
+    copy.connections = copy.connections
+      .filter(conn => idMap[conn.target])
+      .map(conn => ({ ...conn, target: idMap[conn.target] }));
+  });
+  return copies;
+}
