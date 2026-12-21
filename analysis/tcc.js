@@ -128,6 +128,7 @@ import {
 import { openTccViewOptionsModal } from './tcc/viewOptionsModal.mjs';
 import { openCustomCurveBuilderView } from './tcc/customCurveBuilderView.mjs';
 import { renderTccChart } from './tcc/chartRenderer.mjs';
+import { buildTccPlotVoltageReferral, plottedAtMetricRows } from './tcc/voltageReferralModel.mjs';
 import { openDeviceSelectionModalView } from './tcc/deviceSelectionModal.mjs';
 import { openComponentBrowserModalView } from './tcc/componentBrowserModal.mjs';
 import { renderCoordinationOrderView } from './tcc/coordinationOrderView.mjs';
@@ -427,6 +428,7 @@ let activeDeviceInputsUpdater = null;
 let activeCoordMarkerDrawer = null;
 let activeEquipmentOverlays = [];
 let activeEquipmentConstraintChecks = [];
+let activePlotVoltageReferral = null; // Auto-Coordinate compares at the last plot's reference voltage
 let coordOrderIds = [];
 
 // Last completed auto-coordination result; enables CTI report export
@@ -1272,6 +1274,16 @@ function setButtonAvailability(button, available, disabledTitle, readyTitle = ''
   } else if (disabledTitle) {
     button.setAttribute('title', disabledTitle);
   }
+}
+
+function resolvePlotVoltageReferral(selections) {
+  activePlotVoltageReferral = buildTccPlotVoltageReferral(selections, {
+    contextId: getActiveComponentId(),
+    componentFor: id => componentLookup.get(id)?.component || null,
+    shortCircuit: getStudies().shortCircuit,
+    readComponentVoltage: inferVoltage
+  });
+  return activePlotVoltageReferral;
 }
 
 function getTccWorkflowContext() {
@@ -3753,10 +3765,11 @@ function equipmentMetricRows(entry) {
       { label: 'Data Quality', value: quality },
       { label: 'FLA', value: formatMetricValue(entry.fla, 'A') },
       { label: 'Multiple', value: entry.inrushMultiple ? `${formatSettingValue(entry.inrushMultiple)}x${entry.multipleEstimated ? ' assumed' : ''}` : '' },
-      { label: 'Current', value: formatMetricValue(entry.current, 'A') },
+      { label: 'Current', value: formatMetricValue(entry.windingCurrent ?? entry.current, 'A') },
       { label: 'Duration', value: `${formatMetricValue(duration, 's')}${entry.durationEstimated ? ' assumed' : ''}` },
       { label: 'Voltage', value: formatMetricValue(entry.operatingVoltage, 'V') },
-      { label: 'Side', value: entry.operatingSide || '' }
+      { label: 'Side', value: entry.operatingSide || '' },
+      ...plottedAtMetricRows(entry)
     ];
   }
   if (entry.kind === 'transformerDamage') {
@@ -3765,7 +3778,8 @@ function equipmentMetricRows(entry) {
       { label: 'FLA', value: formatMetricValue(entry.fla, 'A') },
       { label: 'Voltage', value: formatMetricValue(entry.operatingVoltage, 'V') },
       { label: 'Side', value: entry.operatingSide || '' },
-      { label: 'Points', value: Array.isArray(entry.curve) ? String(entry.curve.length) : '' }
+      { label: 'Points', value: Array.isArray(entry.curve) ? String(entry.curve.length) : '' },
+      ...plottedAtMetricRows(entry)
     ];
   }
   if (entry.kind === 'cable') {
@@ -3964,6 +3978,7 @@ async function plot() {
       renderEquipmentMetrics,
       renderOneLinePreview,
       resolvePlotDomains,
+      resolvePlotVoltageReferral,
       saved,
       scaleCurve,
       selectedDeviceIds,
@@ -4042,10 +4057,16 @@ function autoCoordinate() {
     return;
   }
 
+  // Compare in the plot's amps: every curve referred to the plot reference voltage.
+  const voltageReferral = activePlotVoltageReferral;
+  if (voltageReferral?.ambiguous) return showCoordResults(null, false, voltageReferral.message);
+  const referenceVoltageV = voltageReferral?.usable ? voltageReferral.referenceVoltageV : null;
+
   const deviceEntries = orderedEntries.map(entry => ({
     id: entry.selection.name || entry.selection.baseDevice?.name || entry.selection.uid,
     device: entry.selection.baseDevice,
-    overrides: { ...entry.overrides }
+    overrides: { ...entry.overrides },
+    voltageV: referenceVoltageV === null ? null : (voltageReferral?.voltageFor(entry.selection.uid) ?? null)
   }));
 
   const margin = parseFloat(coordMarginInput?.value) || 0.3;
@@ -4060,7 +4081,8 @@ function autoCoordinate() {
   let gfpResult = null;
 
   if (phaseDeviceEntries.length >= 2) {
-    result = greedyCoordinate(phaseDeviceEntries, maxFaultA, { margin, sampleCount: 50 });
+    result = greedyCoordinate(phaseDeviceEntries, maxFaultA, { margin, sampleCount: 50, referenceVoltageV });
+    if (result.error) return showCoordResults(null, false, result.error);
     // Apply suggested time dials back to phase devices
     result.results.forEach((r, i) => {
       if (i === 0) return;
@@ -4075,11 +4097,12 @@ function autoCoordinate() {
       if (activeDeviceInputsUpdater) activeDeviceInputsUpdater(entry);
     });
   } else if (phaseDeviceEntries.length === 1) {
-    result = greedyCoordinate(phaseDeviceEntries, maxFaultA, { margin, sampleCount: 50 });
+    result = greedyCoordinate(phaseDeviceEntries, maxFaultA, { margin, sampleCount: 50, referenceVoltageV });
   }
 
   if (gfpDeviceEntries.length >= 2) {
-    gfpResult = greedyCoordinateGFP(gfpDeviceEntries, maxFaultA, { margin, sampleCount: 50 });
+    gfpResult = greedyCoordinateGFP(gfpDeviceEntries, maxFaultA, { margin, sampleCount: 50, referenceVoltageV });
+    if (gfpResult.error) return showCoordResults(null, false, gfpResult.error);
     // Apply suggested time dials back to GFP devices
     gfpResult.results.forEach((r, i) => {
       if (i === 0) return;

@@ -15,6 +15,7 @@
 
 import { scaleCurve } from './tccUtils.js';
 import { evaluateTimeCurrentCurve, normalizeTimeCurrentCurve } from './timeCurrentCurve.mjs';
+import { referScaledCurve, resolveVoltageReferral } from './tcc/voltageReferralModel.mjs';
 
 const MIN_TIME = 1e-4;
 const TIME_DIAL_MIN = 0.05;
@@ -145,16 +146,29 @@ export function evaluateOperatingTime(curve, current, { boundary = 'lower', inst
 /**
  * Current at which scaleCurve() cut a device's instantaneous plateau, or null
  * when the device has no instantaneous element. Shared by checkCoordination()
- * and the CTI report so both hold the plateau the same way.
+ * and the CTI report so both hold the plateau the same way. Settings stay in
+ * the device's own amps, so for a curve referred to another voltage (see
+ * referScaledCurve()) the setting is referred by the same ratio as the curve.
  *
- * @param {object} scaled - Return value of scaleCurve()
+ * @param {object} scaled - Return value of scaleCurve(), possibly referred
  * @returns {number|null}
  */
 export function instantaneousCeiling(scaled) {
   const settings = scaled?.settings ?? {};
-  return Number(settings.instantaneous) > 0 && Number(settings.instantaneousMax) > 0
-    ? Number(settings.instantaneousMax)
-    : null;
+  if (!(Number(settings.instantaneous) > 0 && Number(settings.instantaneousMax) > 0)) return null;
+  const ratio = Number(scaled?.voltageReferral?.ratio);
+  return Number(settings.instantaneousMax) * (Number.isFinite(ratio) && ratio > 0 ? ratio : 1);
+}
+
+/**
+ * Voltage facts of a scaled device for resolveVoltageReferral(): its system
+ * voltage (`voltageV`, attached by the caller), its library voltage class and
+ * its name for messages.
+ *
+ * @param {any} scaled
+ */
+function voltageItem(scaled) {
+  return { voltageV: scaled?.voltageV, voltageClass: scaled?.voltageClass, label: scaled?.name };
 }
 
 /**
@@ -186,18 +200,40 @@ export function generateFaultCurrents(start, end, n = LOG_SPACE_POINTS) {
  *   upstream.minCurve(I) >= downstream.maxCurve(I) + margin
  * at every test current.
  *
+ * Devices at different voltages are compared in amps at one reference
+ * voltage. When a scaled device carries its system voltage in `voltageV`,
+ * its curves are referred by V_device / V_ref (see referScaledCurve()); the
+ * reference is `options.referenceVoltageV`, or the lower of the two device
+ * voltages. Test currents must be in amps at that reference. When the pair
+ * spans two voltages but a device voltage is unknown, nothing is compared:
+ * the result is not coordinated and carries `voltageWarning`.
+ *
  * @param {object} upstreamScaled - Return value of scaleCurve() for the upstream device
  * @param {object} downstreamScaled - Return value of scaleCurve() for the downstream device
- * @param {number[]} testCurrents - Array of fault current levels to test [A]
+ * @param {number[]} testCurrents - Array of fault current levels to test [A at the reference voltage]
  * @param {number} [margin=0.3] - Required time separation [s]
- * @returns {{ coordinated: boolean, violations: Array<{current, upstreamMinTime, downstreamMaxTime, gap}>, unevaluated: Array, comparisonCount: number }}
+ * @param {{ referenceVoltageV?: number|null }} [options]
+ * @returns {{ coordinated: boolean, violations: Array<{current, upstreamMinTime, downstreamMaxTime, gap}>, unevaluated: Array, comparisonCount: number, voltageWarning?: string }}
  */
-export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents, margin = DEFAULT_MARGIN) {
-  const upMin = upstreamScaled?.minCurve ?? upstreamScaled?.curve ?? [];
-  const downMax = downstreamScaled?.maxCurve ?? downstreamScaled?.curve ?? [];
+export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents, margin = DEFAULT_MARGIN, options = {}) {
+  // A curve that is already referred keeps its reference unless one is given.
+  const referredTo = upstreamScaled?.voltageReferral?.referenceVoltageV
+    ?? downstreamScaled?.voltageReferral?.referenceVoltageV
+    ?? null;
+  const referral = resolveVoltageReferral(
+    [voltageItem(upstreamScaled), voltageItem(downstreamScaled)],
+    { referenceVoltageV: options?.referenceVoltageV ?? referredTo }
+  );
+  if (referral.ambiguous) {
+    return { coordinated: false, violations: [], unevaluated: [], comparisonCount: 0, voltageWarning: referral.message };
+  }
+  const upstream = referScaledCurve(upstreamScaled, referral.referenceVoltageV);
+  const downstream = referScaledCurve(downstreamScaled, referral.referenceVoltageV);
+  const upMin = upstream?.minCurve ?? upstream?.curve ?? [];
+  const downMax = downstream?.maxCurve ?? downstream?.curve ?? [];
   const safeMargin = Number.isFinite(margin) ? margin : DEFAULT_MARGIN;
-  const upCeiling = instantaneousCeiling(upstreamScaled);
-  const downCeiling = instantaneousCeiling(downstreamScaled);
+  const upCeiling = instantaneousCeiling(upstream);
+  const downCeiling = instantaneousCeiling(downstream);
 
   if (!Array.isArray(testCurrents) || !testCurrents.length) {
     return { coordinated: false, violations: [], unevaluated: [], comparisonCount: 0 };
@@ -255,24 +291,47 @@ export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents
 }
 
 /**
+ * Scale a device and refer its curves to the reference voltage.
+ *
+ * @param {object} device
+ * @param {object} overrides
+ * @param {number|null} voltageV - Device system voltage [V], or null when unknown
+ * @param {number|null} referenceVoltageV - Plot reference voltage [V]
+ */
+function scaleAtReference(device, overrides, voltageV, referenceVoltageV) {
+  const scaled = scaleCurve(device, overrides);
+  if (!(Number(voltageV) > 0)) return scaled;
+  return referScaledCurve({ ...scaled, voltageV: Number(voltageV) }, referenceVoltageV);
+}
+
+/**
  * Find the minimum time-dial multiplier for a device that achieves coordination
  * with a given downstream device, using binary search.
  *
  * @param {object} device - Raw device object (input to scaleCurve)
  * @param {object} currentOverrides - Current override settings (pickup, instantaneous, etc.)
  * @param {object} downstreamScaled - Already-scaled downstream device
- * @param {number[]} testCurrents - Current levels to test [A]
+ * @param {number[]} testCurrents - Current levels to test [A at the reference voltage]
  * @param {number} [margin=0.3] - Required time margin [s]
- * @returns {{ found: boolean, timeDial: number, scaledResult: object, violations: Array, unevaluated?: Array }}
+ * @param {{ voltageV?: number|null, referenceVoltageV?: number|null }} [options]
+ *   The device's system voltage and the reference voltage; the device's curves
+ *   are referred to it before they are compared (see checkCoordination()).
+ * @returns {{ found: boolean, timeDial: number, scaledResult: object, violations: Array, unevaluated?: Array, voltageWarning?: string }}
  *   found=false + timeDial=TIME_DIAL_MAX if coordination is not achievable in range
  */
-export function findCoordinatingTimeDial(device, currentOverrides, downstreamScaled, testCurrents, margin = DEFAULT_MARGIN) {
+export function findCoordinatingTimeDial(device, currentOverrides, downstreamScaled, testCurrents, margin = DEFAULT_MARGIN, options = {}) {
   const overrides = currentOverrides && typeof currentOverrides === 'object' ? currentOverrides : {};
   const dialKey = dialOverrideKey(device);
+  const voltageV = options?.voltageV ?? null;
+  const referenceVoltageV = options?.referenceVoltageV
+    ?? downstreamScaled?.voltageReferral?.referenceVoltageV
+    ?? null;
+  const scaleAt = dial => scaleAtReference(device, { ...overrides, [dialKey]: dial }, voltageV, referenceVoltageV);
+  const check = scaled => checkCoordination(scaled, downstreamScaled, testCurrents, margin, { referenceVoltageV });
 
   // Quick check: does the maximum dial coordinate?
-  const scaledHi = scaleCurve(device, { ...overrides, [dialKey]: TIME_DIAL_MAX });
-  const checkHi = checkCoordination(scaledHi, downstreamScaled, testCurrents, margin);
+  const scaledHi = scaleAt(TIME_DIAL_MAX);
+  const checkHi = check(scaledHi);
   if (!checkHi.coordinated) {
     return {
       found: false,
@@ -280,12 +339,13 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
       scaledResult: scaledHi,
       violations: checkHi.violations,
       unevaluated: checkHi.unevaluated,
+      ...(checkHi.voltageWarning ? { voltageWarning: checkHi.voltageWarning } : {}),
     };
   }
 
   // Quick check: is the minimum dial already coordinated?
-  const scaledLo = scaleCurve(device, { ...overrides, [dialKey]: TIME_DIAL_MIN });
-  const checkLo = checkCoordination(scaledLo, downstreamScaled, testCurrents, margin);
+  const scaledLo = scaleAt(TIME_DIAL_MIN);
+  const checkLo = check(scaledLo);
   if (checkLo.coordinated) {
     return { found: true, timeDial: TIME_DIAL_MIN, scaledResult: scaledLo, violations: [] };
   }
@@ -298,8 +358,8 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
 
   for (let iter = 0; iter < BINARY_SEARCH_ITERATIONS; iter += 1) {
     const mid = (lo + hi) / 2;
-    const scaled = scaleCurve(device, { ...overrides, [dialKey]: mid });
-    if (checkCoordination(scaled, downstreamScaled, testCurrents, margin).coordinated) {
+    const scaled = scaleAt(mid);
+    if (check(scaled).coordinated) {
       bestDial = mid;
       bestScaled = scaled;
       hi = mid;
@@ -318,13 +378,22 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
  * upstream device, finds the minimum time-dial that achieves coordination
  * with the device immediately downstream of it.
  *
- * @param {Array<{id: string, device: object, overrides?: object}>} deviceEntries
+ * Devices at different voltages are compared in amps at one reference
+ * voltage: each entry's `voltageV` (its system voltage) refers its curves by
+ * V_device / V_ref. The reference is `options.referenceVoltageV` (the voltage
+ * of `faultCurrentA`) or else the lowest entry voltage, and every
+ * scaledResult is referred to it. When the chain spans more than one voltage
+ * and an entry's voltage is unknown, nothing is coordinated: the result has
+ * no results, allCoordinated false and an `error` message.
+ *
+ * @param {Array<{id: string, device: object, overrides?: object, voltageV?: number|null}>} deviceEntries
  *   Ordered **load → source** (index 0 = most downstream).
- * @param {number} faultCurrentA - Maximum fault current [A]
+ * @param {number} faultCurrentA - Maximum fault current [A at the reference voltage]
  * @param {object} [options={}]
  * @param {number} [options.margin=0.3] - Required time separation [s]
  * @param {number} [options.sampleCount=50] - Number of log-spaced test points
- * @returns {{ results: Array<{id, found, timeDial, scaledResult, violations}>, allCoordinated: boolean }}
+ * @param {number|null} [options.referenceVoltageV] - Plot reference voltage [V]
+ * @returns {{ results: Array<{id, found, timeDial, scaledResult, violations}>, allCoordinated: boolean, referenceVoltageV?: number|null, error?: string }}
  *   results[0] corresponds to deviceEntries[0] (fixed reference), subsequent entries are suggestions.
  */
 export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
@@ -345,9 +414,22 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
   const margin = typeof options.margin === 'number' && options.margin > 0 ? options.margin : DEFAULT_MARGIN;
   const sampleCount = typeof options.sampleCount === 'number' ? Math.max(10, options.sampleCount) : LOG_SPACE_POINTS;
 
+  const referral = resolveVoltageReferral(
+    deviceEntries.map(e => ({
+      voltageV: e?.voltageV,
+      voltageClass: e?.device?.voltageClass,
+      label: e?.id ?? e?.device?.name,
+    })),
+    { referenceVoltageV: options.referenceVoltageV ?? null }
+  );
+  if (referral.ambiguous) {
+    return { results: [], allCoordinated: false, referenceVoltageV: null, error: referral.message };
+  }
+  const referenceVoltageV = referral.referenceVoltageV;
+
   // Scale the downstream reference device
   const entry0 = deviceEntries[0];
-  const scaled0 = scaleCurve(entry0.device, entry0.overrides ?? {});
+  const scaled0 = scaleAtReference(entry0.device, entry0.overrides ?? {}, entry0.voltageV ?? null, referenceVoltageV);
   const timeDial0 = scaled0.settings?.tms ?? scaled0.settings?.time ?? scaled0.settings?.longTimeDelay ?? 1;
   const minTestCurrent = scaled0.curve?.[0]?.current ?? 1;
   const maxTestCurrent = Math.max(faultCurrentA, minTestCurrent * 10);
@@ -362,13 +444,16 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
 
   for (let i = 1; i < deviceEntries.length; i += 1) {
     const entry = deviceEntries[i];
-    const r = findCoordinatingTimeDial(entry.device, entry.overrides ?? {}, downstreamScaled, testCurrents, margin);
+    const r = findCoordinatingTimeDial(entry.device, entry.overrides ?? {}, downstreamScaled, testCurrents, margin, {
+      voltageV: entry.voltageV ?? null,
+      referenceVoltageV,
+    });
     results.push({ id: entry.id, ...r });
     if (!r.found) allCoordinated = false;
     downstreamScaled = r.scaledResult;
   }
 
-  return { results, allCoordinated };
+  return { results, allCoordinated, referenceVoltageV };
 }
 
 /**
