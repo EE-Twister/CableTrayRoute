@@ -60,6 +60,128 @@ function formatDurationMs(startNs, endNs = process.hrtime.bigint()) {
   return Number(endNs - startNs) / 1e6;
 }
 
+const ATOMIC_RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/**
+ * Replace filePath with data so that a reader, a crash or a full disk never
+ * leaves it half written: the data goes to a temporary file in the same
+ * folder, is flushed to disk, and is then renamed over the target, which
+ * the filesystem does in one step. A new file gets mode 0o600 (owner only);
+ * an existing file keeps its mode. Temporary names start with "." and end in
+ * ".tmp", so nothing that lists "*.json" files ever reads one.
+ */
+async function writeFileAtomic(filePath, data, { mode = 0o600 } = {}) {
+  const dir = path.dirname(filePath);
+  let fileMode = mode;
+  try {
+    fileMode = (await fs.stat(filePath)).mode & 0o777;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  const tempPath = path.join(
+    dir,
+    `.${path.basename(filePath)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`
+  );
+  let handle = null;
+  try {
+    handle = await fs.open(tempPath, 'wx', fileMode);
+    await handle.writeFile(data);
+    await handle.sync();
+    await handle.close();
+    handle = null;
+    // Windows refuses the rename while another process (a virus scanner, a
+    // backup tool) briefly holds the target open; try a few more times.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await fs.rename(tempPath, filePath);
+        break;
+      } catch (err) {
+        if (process.platform !== 'win32' || attempt >= 5 || !ATOMIC_RENAME_RETRY_CODES.has(err.code)) throw err;
+        await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
+      }
+    }
+  } catch (err) {
+    if (handle) await handle.close().catch(() => {});
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * A persist function for a file rewritten whole from in-memory state.
+ * Writes never overlap, and serialize() runs when a write starts, so the
+ * last write always holds the newest state. Calls made while a write is
+ * still waiting to start share that write instead of queueing another.
+ */
+function createSerializedFileWriter(filePath, serialize) {
+  let tail = Promise.resolve();
+  let waiting = null;
+  return function persist() {
+    if (waiting) return waiting;
+    const run = tail.catch(() => {}).then(() => {
+      waiting = null;
+      return writeFileAtomic(filePath, serialize());
+    });
+    waiting = run;
+    tail = run;
+    return run;
+  };
+}
+
+/**
+ * Parsed contents of a store file written by this server, or null when it
+ * does not exist. A file that is not valid JSON is moved aside to
+ * "<name>.corrupt-<time>" (so it can be inspected) and read as null, with a
+ * warning: losing these links or sessions beats a server that cannot start.
+ */
+async function readStoreFileOrQuarantine(filePath, label) {
+  let text;
+  try {
+    text = await fs.readFile(filePath, 'utf-8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    const quarantinePath = `${filePath}.corrupt-${Date.now()}`;
+    await fs.rename(filePath, quarantinePath).catch(() => {});
+    console.warn(
+      `[storage] ${filePath} is not valid JSON (${err.message}); starting with no ${label}. ` +
+      `The unreadable file was moved to ${quarantinePath}.`
+    );
+    return null;
+  }
+}
+
+/**
+ * The newest <version>.json in dir that can be read, as { name, data }.
+ * A newest file left truncated by a crash or a full disk is skipped, with a
+ * warning, in favour of the version before it; throws not-found when no
+ * version is readable. Other read errors (permissions, too many open files)
+ * are passed on rather than silently serving older data.
+ */
+async function readNewestVersionFile(dir) {
+  const versions = (await fs.readdir(dir)).filter(f => f.endsWith('.json')).sort();
+  for (let i = versions.length - 1; i >= 0; i -= 1) {
+    const filePath = path.join(dir, versions[i]);
+    let text;
+    try {
+      text = await fs.readFile(filePath, 'utf-8');
+    } catch (err) {
+      if (err.code === 'ENOENT') continue; // pruned since readdir
+      throw err;
+    }
+    try {
+      return { name: versions[i], data: JSON.parse(text) };
+    } catch (err) {
+      console.warn(`[storage] Skipping unreadable version ${filePath}: ${err.message}`);
+    }
+  }
+  throw new Error('not-found');
+}
+
 // Only allow alphanumeric, dashes, and underscores to prevent path traversal.
 const VALID_NAME_RE = /^[a-zA-Z0-9_-]{1,100}$/;
 function isValidName(name) {
@@ -226,17 +348,9 @@ class ProjectStore {
     }
 
     const projDir = this.#projectDir(username, project);
-    const files = await fs.readdir(projDir);
-    const versions = files.filter(f => f.endsWith('.json')).sort();
-    if (!versions.length) {
-      throw new Error('not-found');
-    }
-
-    const latest = versions[versions.length - 1];
+    const { name: latest, data: parsed } = await readNewestVersionFile(projDir);
     const readDoneAt = process.hrtime.bigint();
-    const text = await fs.readFile(path.join(projDir, latest), 'utf-8');
-    const parsed = JSON.parse(text);
-    const parseDoneAt = process.hrtime.bigint();
+    const parseDoneAt = readDoneAt;
     const entry = {
       version: latest.replace('.json', ''),
       data: parsed,
@@ -336,7 +450,7 @@ class ProjectStore {
     // Date.now() alone can collide when rapid writes are serialized in the
     // same millisecond. The current version is a monotonic lower bound.
     const version = Math.max(Date.now(), Number(current.version) + 1 || 0).toString();
-    await fs.writeFile(path.join(userDir, `${version}.json`), prettyJson);
+    await writeFileAtomic(path.join(userDir, `${version}.json`), prettyJson);
     const writeDoneAt = process.hrtime.bigint();
     metrics.writeMs = formatDurationMs(writeStartedAt, writeDoneAt);
     await pruneOldVersions(userDir, this.maxVersions);
@@ -384,17 +498,9 @@ class CloudLibraryStore {
     }
 
     const libDir = this.#libraryDir(username);
-    const files = await fs.readdir(libDir);
-    const versions = files.filter(f => f.endsWith('.json')).sort();
-    if (!versions.length) {
-      throw new Error('not-found');
-    }
-
-    const latest = versions[versions.length - 1];
+    const { name: latest, data: parsed } = await readNewestVersionFile(libDir);
     const readDoneAt = process.hrtime.bigint();
-    const text = await fs.readFile(path.join(libDir, latest), 'utf-8');
-    const parsed = JSON.parse(text);
-    const parseDoneAt = process.hrtime.bigint();
+    const parseDoneAt = readDoneAt;
     const entry = {
       version: latest.replace('.json', ''),
       data: parsed,
@@ -476,7 +582,7 @@ class CloudLibraryStore {
     await fs.mkdir(libDir, { recursive: true });
     const writeStartedAt = process.hrtime.bigint();
     const version = Math.max(Date.now(), Number(current.version) + 1 || 0).toString();
-    await fs.writeFile(path.join(libDir, `${version}.json`), prettyJson);
+    await writeFileAtomic(path.join(libDir, `${version}.json`), prettyJson);
     const writeDoneAt = process.hrtime.bigint();
     metrics.writeMs = formatDurationMs(writeStartedAt, writeDoneAt);
     await pruneOldVersions(libDir, this.maxVersions);
@@ -676,30 +782,35 @@ class TeamLibraryStore {
       publishedBy: username,
       releaseNotes: String(releaseNotes || '').trim(),
     };
-    await fs.writeFile(this.#releasePath(version), `${JSON.stringify(record, null, 2)}\n`);
+    await writeFileAtomic(this.#releasePath(version), `${JSON.stringify(record, null, 2)}\n`);
     return { ...record, unchanged: false };
   }
 }
 
+// A share or snapshot link's lastAccessAt is written to disk at most this often.
+const LAST_ACCESS_PERSIST_INTERVAL_MS = 60 * 1000;
+
 class LibraryShareStore {
+  #write;
+  #accessPersistedAt;
+
   constructor(filePath) {
     this.filePath = filePath;
     this.shares = new Map();
     this.ready = false;
+    this.#write = createSerializedFileWriter(filePath, () => this.#serialize());
+    // id -> when lastAccessAt was last written to disk (see touch).
+    this.#accessPersistedAt = new Map();
   }
 
   async init() {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    try {
-      const data = JSON.parse(await fs.readFile(this.filePath, 'utf-8'));
-      if (Array.isArray(data)) {
-        data.forEach(item => {
-          if (!item || typeof item !== 'object' || !item.id) return;
-          this.shares.set(item.id, item);
-        });
-      }
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+    const data = await readStoreFileOrQuarantine(this.filePath, 'library share links');
+    if (Array.isArray(data)) {
+      data.forEach(item => {
+        if (!item || typeof item !== 'object' || !item.id) return;
+        this.shares.set(item.id, item);
+      });
     }
     this.ready = true;
     await this.#persist();
@@ -707,12 +818,16 @@ class LibraryShareStore {
 
   async #persist() {
     if (!this.ready) return;
+    await this.#write();
+  }
+
+  #serialize() {
     const payload = Array.from(this.shares.values()).sort((a, b) => {
       if (a.createdAt < b.createdAt) return 1;
       if (a.createdAt > b.createdAt) return -1;
       return 0;
     });
-    await fs.writeFile(this.filePath, JSON.stringify(payload, null, 2));
+    return JSON.stringify(payload, null, 2);
   }
 
   #isExpired(entry, now = Date.now()) {
@@ -783,32 +898,41 @@ class LibraryShareStore {
   async touch(shareId) {
     const entry = this.shares.get(shareId);
     if (!entry) return;
-    entry.lastAccessAt = Date.now();
+    const now = Date.now();
+    entry.lastAccessAt = now;
     this.shares.set(shareId, entry);
+    // Every open of a link lands here; rewriting the whole file each time
+    // multiplies writes. The in-memory time is always current (and listed);
+    // the file catches up at most once per interval, or with the next change.
+    const persistedAt = this.#accessPersistedAt.get(shareId) || 0;
+    if (now - persistedAt < LAST_ACCESS_PERSIST_INTERVAL_MS) return;
+    this.#accessPersistedAt.set(shareId, now);
     await this.#persist();
   }
 }
 
 class SnapshotStore {
+  #write;
+  #accessPersistedAt;
+
   constructor(filePath, ttlMs) {
     this.filePath = filePath;
     this.ttlMs = ttlMs;
     this.snapshots = new Map();
     this.ready = false;
+    this.#write = createSerializedFileWriter(filePath, () => this.#serialize());
+    // id -> when lastAccessAt was last written to disk (see touch).
+    this.#accessPersistedAt = new Map();
   }
 
   async init() {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    try {
-      const data = JSON.parse(await fs.readFile(this.filePath, 'utf-8'));
-      if (Array.isArray(data)) {
-        data.forEach(item => {
-          if (!item || typeof item !== 'object' || !item.id) return;
-          this.snapshots.set(item.id, item);
-        });
-      }
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+    const data = await readStoreFileOrQuarantine(this.filePath, 'snapshot links');
+    if (Array.isArray(data)) {
+      data.forEach(item => {
+        if (!item || typeof item !== 'object' || !item.id) return;
+        this.snapshots.set(item.id, item);
+      });
     }
     this.ready = true;
     await this.#persist();
@@ -816,12 +940,16 @@ class SnapshotStore {
 
   async #persist() {
     if (!this.ready) return;
+    await this.#write();
+  }
+
+  #serialize() {
     const payload = Array.from(this.snapshots.values()).sort((a, b) => {
       if (a.createdAt < b.createdAt) return 1;
       if (a.createdAt > b.createdAt) return -1;
       return 0;
     });
-    await fs.writeFile(this.filePath, JSON.stringify(payload, null, 2));
+    return JSON.stringify(payload, null, 2);
   }
 
   #isExpired(entry, now = Date.now()) {
@@ -898,8 +1026,15 @@ class SnapshotStore {
   async touch(snapshotId) {
     const entry = this.snapshots.get(snapshotId);
     if (!entry) return;
-    entry.lastAccessAt = Date.now();
+    const now = Date.now();
+    entry.lastAccessAt = now;
     this.snapshots.set(snapshotId, entry);
+    // Every open of a link lands here; rewriting the whole file each time
+    // multiplies writes. The in-memory time is always current (and listed);
+    // the file catches up at most once per interval, or with the next change.
+    const persistedAt = this.#accessPersistedAt.get(snapshotId) || 0;
+    if (now - persistedAt < LAST_ACCESS_PERSIST_INTERVAL_MS) return;
+    this.#accessPersistedAt.set(snapshotId, now);
     await this.#persist();
   }
 }
@@ -978,30 +1113,33 @@ function createRateLimiter({ windowMs, max, keyGenerator = null }) {
 }
 
 class FileSessionStore {
+  #write;
+
   constructor(filePath, ttlMs, maxLifetimeMs = DEFAULT_SESSION_MAX_LIFETIME_MS) {
     this.filePath = filePath;
     this.ttlMs = ttlMs;
     this.maxLifetimeMs = maxLifetimeMs;
     this.sessions = new Map();
     this.ready = false;
+    this.#write = createSerializedFileWriter(
+      filePath,
+      () => JSON.stringify(Object.fromEntries(this.sessions.entries()), null, 2)
+    );
   }
 
   async init() {
     await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    try {
-      const data = JSON.parse(await fs.readFile(this.filePath, 'utf-8'));
-      if (data && typeof data === 'object') {
-        const now = Date.now();
-        Object.entries(data).forEach(([token, session]) => {
-          if (session && session.expiresAt && session.expiresAt > now) {
-            const issuedAt = Number(session.issuedAt) || (Number(session.expiresAt) - this.ttlMs);
-            const absoluteExpiresAt = Number(session.absoluteExpiresAt) || (issuedAt + this.maxLifetimeMs);
-            this.sessions.set(token, { ...session, issuedAt, absoluteExpiresAt });
-          }
-        });
-      }
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+    // A corrupt file only signs everyone out; it must not stop the server.
+    const data = await readStoreFileOrQuarantine(this.filePath, 'sessions');
+    if (data && typeof data === 'object') {
+      const now = Date.now();
+      Object.entries(data).forEach(([token, session]) => {
+        if (session && session.expiresAt && session.expiresAt > now) {
+          const issuedAt = Number(session.issuedAt) || (Number(session.expiresAt) - this.ttlMs);
+          const absoluteExpiresAt = Number(session.absoluteExpiresAt) || (issuedAt + this.maxLifetimeMs);
+          this.sessions.set(token, { ...session, issuedAt, absoluteExpiresAt });
+        }
+      });
     }
     this.ready = true;
     await this.#persist();
@@ -1009,8 +1147,7 @@ class FileSessionStore {
 
   async #persist() {
     if (!this.ready) return;
-    const payload = Object.fromEntries(this.sessions.entries());
-    await fs.writeFile(this.filePath, JSON.stringify(payload, null, 2));
+    await this.#write();
   }
 
   async #pruneExpired() {
@@ -1346,13 +1483,29 @@ export async function createApp(options = {}) {
   // finds nothing instead of an Object.prototype member, and assigning to a
   // key can never change the prototype. Lookups also use getUser()/hasOwn().
   let users = Object.create(null);
+  let usersText = null;
   try {
-    const stored = JSON.parse(await fs.readFile(usersFile, 'utf-8'));
+    usersText = await fs.readFile(usersFile, 'utf-8');
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  if (usersText !== null) {
+    let stored;
+    try {
+      stored = JSON.parse(usersText);
+    } catch (err) {
+      // Unlike sessions or links, starting with no accounts is not safe:
+      // every user would be locked out and anyone could sign up again under
+      // their names (and take over their project folders). Stop instead.
+      throw new Error(
+        `${usersFile} is not valid JSON (${err.message}). The server will not start without its ` +
+        'accounts: restore the file from a backup or repair it by hand.',
+        { cause: err }
+      );
+    }
     if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
       for (const [name, record] of Object.entries(stored)) users[name] = record;
     }
-  } catch (err) {
-    if (err.code !== 'ENOENT') throw err;
   }
 
   /** The account record for name, or undefined. Never an inherited member. */
@@ -1385,9 +1538,9 @@ export async function createApp(options = {}) {
   await libraryShareStore.init();
   const resetTokenStore = new ResetTokenStore();
 
-  async function saveUsers() {
-    await fs.writeFile(usersFile, JSON.stringify(users, null, 2));
-  }
+  // Every change to users is made in memory first; the writer serializes the
+  // map when its write starts, so overlapping saves cannot interleave.
+  const saveUsers = createSerializedFileWriter(usersFile, () => JSON.stringify(users, null, 2));
 
   async function readAccountDeletionRequests() {
     try {
@@ -1399,8 +1552,21 @@ export async function createApp(options = {}) {
     }
   }
 
-  async function saveAccountDeletionRequests(requests) {
-    await fs.writeFile(accountDeletionRequestsFile, JSON.stringify(requests, null, 2));
+  // Deletion requests are read, changed and written back. Run those steps
+  // one at a time so two requests cannot both read the old file and the
+  // second write drop the first one's change.
+  let accountDeletionRequestsQueue = Promise.resolve();
+  function updateAccountDeletionRequests(update) {
+    const run = accountDeletionRequestsQueue.catch(() => {}).then(async () => {
+      const requests = await readAccountDeletionRequests();
+      const result = update(requests);
+      if (result !== undefined) {
+        await writeFileAtomic(accountDeletionRequestsFile, JSON.stringify(requests, null, 2));
+      }
+      return result;
+    });
+    accountDeletionRequestsQueue = run;
+    return run;
   }
 
   const app = express();
@@ -2037,19 +2203,20 @@ export async function createApp(options = {}) {
         res.status(400).json({ error: 'Deletion confirmation is required' });
         return;
       }
-      const now = new Date().toISOString();
-      const requests = await readAccountDeletionRequests();
-      const existing = requests[req.username] || {};
-      const request = {
-        ...existing,
-        username: req.username,
-        email: getUser(req.username)?.email || null,
-        status: existing.status && existing.status !== 'completed' ? existing.status : 'requested',
-        requestedAt: existing.requestedAt || now,
-        updatedAt: now
-      };
-      requests[req.username] = request;
-      await saveAccountDeletionRequests(requests);
+      const request = await updateAccountDeletionRequests(requests => {
+        const now = new Date().toISOString();
+        const existing = requests[req.username] || {};
+        const next = {
+          ...existing,
+          username: req.username,
+          email: getUser(req.username)?.email || null,
+          status: existing.status && existing.status !== 'completed' ? existing.status : 'requested',
+          requestedAt: existing.requestedAt || now,
+          updatedAt: now
+        };
+        requests[req.username] = next;
+        return next;
+      });
       appendAuditEntry(auditLogFile, { actor: req.username, action: 'CREATE', entityType: 'account_deletion_request', entityId: req.username }).catch(() => {});
       res.status(201).json({ request });
     })
@@ -2720,20 +2887,23 @@ When answering queries:
         return;
       }
       const target = req.params.username;
-      const requests = await readAccountDeletionRequests();
-      const existing = hasOwn(requests, target) ? requests[target] : undefined;
-      if (!existing) {
+      let previousStatus = 'requested';
+      const request = await updateAccountDeletionRequests(requests => {
+        const existing = hasOwn(requests, target) ? requests[target] : undefined;
+        if (!existing) return undefined;
+        previousStatus = existing.status || 'requested';
+        const next = {
+          ...existing,
+          status,
+          updatedAt: new Date().toISOString()
+        };
+        requests[target] = next;
+        return next;
+      });
+      if (!request) {
         res.status(404).json({ error: 'Deletion request not found' });
         return;
       }
-      const previousStatus = existing.status || 'requested';
-      const request = {
-        ...existing,
-        status,
-        updatedAt: new Date().toISOString()
-      };
-      requests[target] = request;
-      await saveAccountDeletionRequests(requests);
       appendAuditEntry(auditLogFile, {
         actor: req.username,
         action: 'UPDATE',
