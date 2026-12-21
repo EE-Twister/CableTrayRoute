@@ -45,7 +45,9 @@ export function createSheetPersistenceController({
   getProtectionZones,
   promptDialog,
   confirmDialog,
-  showToast
+  showToast,
+  // Runs first on every save, so a pending deferred save (a nudge burst) can stand down.
+  beforeSave = () => {}
 }) {
   const renderTabs = () => {
     const tabs = documentRef.getElementById('sheet-tabs');
@@ -65,6 +67,7 @@ export function createSheetPersistenceController({
   };
 
   const save = (notify = true) => {
+    beforeSave();
     const state = getState();
     const persistedSheets = buildPersistedSheets({
       ...state,

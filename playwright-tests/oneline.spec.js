@@ -1932,6 +1932,7 @@ test('the next edit after a load flow run keeps the new voltages', async ({ page
 
   await page.keyboard.press('Control+a');
   await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(300);
+  // Nudges save once the burst ends; wait for that save before checking it kept the voltages.
+  await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components[0].x)).not.toBe(100);
   expect(await voltages()).toEqual([1, 1]);
 });
