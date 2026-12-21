@@ -170,6 +170,9 @@ class TableManager {
     }
     this.storageKey = opts.storageKey || opts.tableId;
     this.onChange = opts.onChange || null;
+    // Optional: called instead of onChange for `input` events (each keystroke)
+    // so a page can preview the edited row and commit the edit later.
+    this.onInput = opts.onInput || null;
     this.onSave = opts.onSave || null;
     this.onView = opts.onView || null;
     this.onDuplicateRowData = opts.onDuplicateRowData || null;
@@ -186,6 +189,9 @@ class TableManager {
     this.contextMenuViewLabel = opts.contextMenuViewLabel || 'View / Edit Row';
     this.customFilters = new Map();
     this.rowRecords = new Map();
+    // While > 0, addRow skips the per-row row count, select-all state and
+    // sort; addRows runs them once when the batch ends.
+    this.rowBatchDepth = 0;
     this.sortColumnIndex = null;
     this.sortDirection = 'asc';
     this.sortButtons = [];
@@ -1005,7 +1011,7 @@ class TableManager {
     this.buildHeader();
     this.tbody.innerHTML = '';
     this.rowRecords.clear();
-    data.forEach(row => this.addRow(row));
+    this.addRows(data);
     this.save();
   }
 
@@ -1016,7 +1022,7 @@ class TableManager {
     this.buildHeader();
     this.tbody.innerHTML = '';
     this.rowRecords.clear();
-    data.forEach(row => this.addRow(row));
+    this.addRows(data);
     this.save();
     this.updateRowCount();
     if (this.onChange) this.onChange();
@@ -1032,7 +1038,7 @@ class TableManager {
     this.buildHeader();
     this.tbody.innerHTML = '';
     this.rowRecords.clear();
-    data.forEach(row => this.addRow(row));
+    this.addRows(data);
     this.save();
     this.updateRowCount();
     if (this.onChange) this.onChange();
@@ -1391,9 +1397,10 @@ class TableManager {
         td.style.width = this.headerRow.cells[idx + this.colOffset].style.width;
       }
       td.appendChild(el);
-      const handleValueChange = () => {
+      const handleValueChange = e => {
         delete tr.dataset.generatedPlaceholder;
-        if (this.onChange) this.onChange();
+        if (e && e.type === 'input' && this.onInput) this.onInput(tr, el);
+        else if (this.onChange) this.onChange();
         if (this.sortColumnIndex !== null) this.applySort();
       };
       let summaryEl, updateSummary;
@@ -1610,11 +1617,30 @@ class TableManager {
     } else {
       delete tr.dataset.typicalId;
     }
+    if (!this.rowBatchDepth) this.finishRowChanges();
+    return tr;
+  }
+
+  // Row count, select-all state, sticky columns and sort after rows were added.
+  finishRowChanges() {
     this.updateRowCount();
     this.updateSelectAllState();
     this.queueStickyColumnUpdate();
     if (this.sortColumnIndex !== null) this.applySort();
-    return tr;
+  }
+
+  // Add many rows at once: the per-row bookkeeping in addRow (row count,
+  // select-all state, sort) scans every row, so it runs once at the end
+  // instead of after each row.
+  addRows(rows = []) {
+    const list = Array.isArray(rows) ? rows : [];
+    this.rowBatchDepth += 1;
+    try {
+      list.forEach(row => this.addRow(row));
+    } finally {
+      this.rowBatchDepth -= 1;
+    }
+    if (!this.rowBatchDepth) this.finishRowChanges();
   }
 
   getRowData(tr) {
@@ -1698,18 +1724,16 @@ class TableManager {
   load() {
     let data = [];
     try { data = getItem(this.storageKey, []); } catch(e) { console.warn('Failed to load table data from storage', e); }
-    data.forEach(row => this.addRow(row));
-    this.updateRowCount();
+    this.addRows(data);
   }
 
   setData(data = []) {
     this.tbody.innerHTML = '';
     this.rowRecords.clear();
-    (Array.isArray(data) ? data : []).forEach(row => this.addRow(row));
+    // addRows updates the row count, sticky columns and sort once;
+    // applyFilters then refreshes the select-all state for the visible rows.
+    this.addRows(data);
     this.applyFilters();
-    this.updateRowCount();
-    this.updateSelectAllState();
-    this.queueStickyColumnUpdate();
   }
 
   clearFilters() {
@@ -2069,11 +2093,11 @@ class TableManager {
       const json = XLSX.utils.sheet_to_json(sheet, {defval:''});
       this.tbody.innerHTML='';
       this.rowRecords.clear();
-      json.forEach(obj => {
+      this.addRows(json.map(obj => {
         const row = {};
         this.columns.forEach(col => row[col.key] = tableImportCell(obj[col.label]));
-        this.addRow(row);
-      });
+        return row;
+      }));
       this.applyFilters();
       this.save();
       if (this.onChange) this.onChange();

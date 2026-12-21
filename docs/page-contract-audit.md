@@ -567,7 +567,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Cable
-- Source files: `ampacity.mjs`, `analysis/cableLibrary.mjs`, `analysis/conduitFill.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/resultContract.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/trayFill.mjs`, `codes/iecTables.js`, `codes/necTables.js`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `sizing.js`, `src/cable-schedule/io.js`, `src/cable-schedule/optionModel.js`, `src/cable-schedule/printReport.js`, `src/cable-schedule/scheduleConfig.js`, `src/cable-schedule/sizingHighlight.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/templateModel.js`, `src/cable-schedule/toolbarMenus.js`, `src/cableschedule.js`, `src/components/cableScheduleLinksBoot.js`, `src/components/crossHighlight.mjs`, `src/components/crossHighlightMount.js`, `src/components/importedOption.js`, `src/components/projectDeletionReview.js`, `src/components/resultViz.mjs`, `src/components/scheduleSummary.mjs`, `src/components/scheduleSummaryMount.js`, `src/crossProbe.js`, `src/design-synthesis/preliminaryProjectNotice.mjs`, `src/lifecycle/pageBootstrap.js`, `src/necTable9.mjs`, `src/page-scripts/cableScheduleInitCheck.js`, `src/pages/cableschedule.js`, `src/performance/performanceMetrics.js`, `src/projectManagerEntry.js`, `src/voltageDrop.js`, `tableUtils.mjs`, `tour.js`, `utils/cablePhases.js`
+- Source files: `ampacity.mjs`, `analysis/cableLibrary.mjs`, `analysis/conduitFill.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/resultContract.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/trayFill.mjs`, `codes/iecTables.js`, `codes/necTables.js`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `sizing.js`, `src/cable-schedule/io.js`, `src/cable-schedule/optionModel.js`, `src/cable-schedule/printReport.js`, `src/cable-schedule/scheduleConfig.js`, `src/cable-schedule/scheduleEditCommit.mjs`, `src/cable-schedule/sizingHighlight.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/templateModel.js`, `src/cable-schedule/toolbarMenus.js`, `src/cableschedule.js`, `src/components/cableScheduleLinksBoot.js`, `src/components/crossHighlight.mjs`, `src/components/crossHighlightMount.js`, `src/components/importedOption.js`, `src/components/projectDeletionReview.js`, `src/components/resultViz.mjs`, `src/components/scheduleSummary.mjs`, `src/components/scheduleSummaryMount.js`, `src/crossProbe.js`, `src/design-synthesis/preliminaryProjectNotice.mjs`, `src/lifecycle/pageBootstrap.js`, `src/necTable9.mjs`, `src/page-scripts/cableScheduleInitCheck.js`, `src/pages/cableschedule.js`, `src/performance/performanceMetrics.js`, `src/projectManagerEntry.js`, `src/voltageDrop.js`, `tableUtils.mjs`, `tour.js`, `utils/cablePhases.js`
 
 **Undocumented Reads**
 - None
@@ -592,66 +592,65 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/scheduleSummaryMount.js:16 getCables()
   - src/components/scheduleSummaryMount.js:21 getCables()
   - src/design-synthesis/preliminaryProjectNotice.mjs:12 getCables()
-  - src/pages/cableschedule.js:1875 getCables()
+  - src/pages/cableschedule.js:1876 getCables()
 - `conduitSchedule`
   - src/components/scheduleSummaryMount.js:19 getConduits()
-  - src/pages/cableschedule.js:109 getConduits()
+  - src/pages/cableschedule.js:110 getConduits()
 - `ductbankSchedule`
   - src/components/scheduleSummaryMount.js:20 getDuctbanks()
-  - src/pages/cableschedule.js:110 getDuctbanks()
+  - src/pages/cableschedule.js:111 getDuctbanks()
 - `equipment`
   - src/design-synthesis/preliminaryProjectNotice.mjs:10 getEquipment()
-  - src/pages/cableschedule.js:128 getEquipment()
+  - src/pages/cableschedule.js:129 getEquipment()
 - `loadList`
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
-  - src/pages/cableschedule.js:131 getLoads()
+  - src/pages/cableschedule.js:132 getLoads()
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
   - src/design-synthesis/preliminaryProjectNotice.mjs:13 getOneLine()
 - `panelSchedule`
-  - src/pages/cableschedule.js:119 getPanels()
-  - src/pages/cableschedule.js:134 getPanels()
+  - src/pages/cableschedule.js:120 getPanels()
+  - src/pages/cableschedule.js:135 getPanels()
 - `settings.cableChangeLog`
-  - src/pages/cableschedule.js:425 getCableChangeLog()
-  - src/pages/cableschedule.js:426 getItem(settings.cableChangeLog)
+  - src/pages/cableschedule.js:426 getCableChangeLog()
+  - src/pages/cableschedule.js:427 getItem(settings.cableChangeLog)
 - `settings.cableTagSettings`
-  - src/pages/cableschedule.js:389 getCableTagSettings()
-  - src/pages/cableschedule.js:390 getItem(settings.cableTagSettings)
+  - src/pages/cableschedule.js:390 getCableTagSettings()
+  - src/pages/cableschedule.js:391 getItem(settings.cableTagSettings)
 - `settings.cableTemplates`
-  - src/pages/cableschedule.js:1170 getCableTemplates()
-  - src/pages/cableschedule.js:1451 getCableTemplates()
-  - src/pages/cableschedule.js:382 getCableTemplates()
+  - src/pages/cableschedule.js:1171 getCableTemplates()
+  - src/pages/cableschedule.js:1452 getCableTemplates()
+  - src/pages/cableschedule.js:383 getCableTemplates()
 - `settings.designSynthesisReviewDraft`
   - src/design-synthesis/preliminaryProjectNotice.mjs:8 getItem(designSynthesisReviewDraft)
 - `settings.latestRouteResults`
   - src/components/crossHighlightMount.js:38 getItem(latestRouteResults)
   - src/components/scheduleSummaryMount.js:22 getItem(latestRouteResults)
 - `settings.trayHardwareCatalogCustomProducts`
-  - src/pages/cableschedule.js:1206 getTrayHardwareCatalogCustomProducts()
+  - src/pages/cableschedule.js:1207 getTrayHardwareCatalogCustomProducts()
 - `traySchedule`
   - src/components/scheduleSummaryMount.js:18 getTrays()
-  - src/pages/cableschedule.js:108 getTrays()
+  - src/pages/cableschedule.js:109 getTrays()
 
 **Detected Writes**
 - `cableSchedule`
-  - src/pages/cableschedule.js:2213 setCables()
-  - src/pages/cableschedule.js:2225 setCables()
-  - src/pages/cableschedule.js:2239 setCables()
-  - src/pages/cableschedule.js:2262 setCables()
+  - src/pages/cableschedule.js:2164 setCables()
+  - src/pages/cableschedule.js:2181 setCables()
+  - src/pages/cableschedule.js:2258 setCables()
 - `settings.cableChangeLog`
-  - src/pages/cableschedule.js:432 setCableChangeLog()
-  - src/pages/cableschedule.js:434 setItem(settings.cableChangeLog)
+  - src/pages/cableschedule.js:433 setCableChangeLog()
+  - src/pages/cableschedule.js:435 setItem(settings.cableChangeLog)
 - `settings.cableTagSettings`
-  - src/pages/cableschedule.js:396 setCableTagSettings()
-  - src/pages/cableschedule.js:398 setItem(settings.cableTagSettings)
+  - src/pages/cableschedule.js:397 setCableTagSettings()
+  - src/pages/cableschedule.js:399 setItem(settings.cableTagSettings)
 - `settings.cableTemplates`
-  - src/pages/cableschedule.js:1180 setCableTemplates()
-  - src/pages/cableschedule.js:1199 setCableTemplates()
-  - src/pages/cableschedule.js:1233 setCableTemplates()
-  - src/pages/cableschedule.js:1408 setCableTemplates()
-  - src/pages/cableschedule.js:1734 setCableTemplates()
+  - src/pages/cableschedule.js:1181 setCableTemplates()
+  - src/pages/cableschedule.js:1200 setCableTemplates()
+  - src/pages/cableschedule.js:1234 setCableTemplates()
+  - src/pages/cableschedule.js:1409 setCableTemplates()
+  - src/pages/cableschedule.js:1735 setCableTemplates()
   - ... 5 more
 
 ### Panel Schedule (`panelschedule.html`)
