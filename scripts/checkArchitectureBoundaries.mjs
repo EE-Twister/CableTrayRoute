@@ -177,7 +177,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/componentDefinitionModel.mjs': 167,
   'src/one-line/scheduleReconcileModel.mjs': 147,
   'src/one-line/scheduleReconcileView.mjs': 137,
-  'src/one-line/scheduleDataModel.mjs': 272,
+  'src/one-line/scheduleDataModel.mjs': 300,
   'analysis/dissimilarMetalsModel.mjs': 833,
   'src/one-line/protectionZones.mjs': 122,
   'src/one-line/protectionZonePanel.mjs': 110,

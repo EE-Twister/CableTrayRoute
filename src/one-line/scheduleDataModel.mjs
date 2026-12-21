@@ -1,5 +1,9 @@
 import { formatCablePhases } from '../../utils/cablePhases.js';
-import { sizeConductor } from '../../sizing.js';
+import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
+import { calculateVoltageDropResult } from '../voltageDrop.js';
+import ampacityHelpers from '../../ampacity.mjs';
+
+const { sizeToArea } = ampacityHelpers;
 
 /**
  * Derive the equipment, panel, load, and cable schedule rows implied by the
@@ -244,16 +248,40 @@ export function buildCableSpecFromComponent(comp, allComps, {
   const params = {
     length: finalLen,
     material: spec.conductor_material || 'cu',
-    insulation_rating: parseFloat(target?.insulation_rating) || 90,
+    insulation_rating: parseFloat(spec.insulation_rating) || parseFloat(target?.insulation_rating) || 90,
     ambient: parseFloat(spec.ambient_temp) || parseFloat(upstream?.ambient) || 30,
     conductors: parseInt(spec.conductors) || 1,
     maxVoltageDrop: parseFloat(target?.maxVoltageDrop) || 3,
-    code: target?.code || 'NEC'
+    code: target?.code || 'NEC',
+    power_factor: spec.power_factor,
+    parallel_count: spec.parallel_count,
+    conduit_material: spec.conduit_material,
+    terminal_rating: spec.terminal_temp_rating,
+    ocpd_rating: spec.ocpd_rating
   };
   const result = sizeConductor(load, params);
-  spec.calc_ampacity = result.ampacity ? result.ampacity.toFixed(2) : spec.calc_ampacity || '';
-  spec.voltage_drop_pct = result.voltageDrop ? result.voltageDrop.toFixed(2) : spec.voltage_drop_pct || '';
-  spec.sizing_warning = result.violation || spec.sizing_warning || '';
+  const installedSize = String(spec.conductor_size ?? '').trim();
+  if (installedSize) {
+    // The cable has a size: its ampacity and voltage drop are the installed
+    // conductor's, as in the Cable Schedule; the recommendation only warns.
+    const installed = { ...spec, conductor_size: installedSize, conductor_material: params.material };
+    const installedAmpacity = calculateAmpacityResult({ ...installed, insulation_rating: params.insulation_rating },
+      { ambient: params.ambient, conductors: params.conductors, code: params.code }).value;
+    const installedVoltageDrop = calculateVoltageDropResult({ ...installed, est_load: load.current,
+      operating_voltage: load.voltage }, finalLen, load.phases).value;
+    spec.calc_ampacity = Number.isFinite(installedAmpacity) ? installedAmpacity.toFixed(2) : '';
+    spec.voltage_drop_pct = Number.isFinite(installedVoltageDrop) ? installedVoltageDrop.toFixed(2) : '';
+    const undersized = result.size && sizeToArea(installedSize) < sizeToArea(result.size);
+    const sizingWarning = result.violation || (undersized ? `Requires ${result.size}` : '');
+    const dropWarning = Number.isFinite(installedVoltageDrop) && installedVoltageDrop > params.maxVoltageDrop
+      ? `selected cable voltage drop ${installedVoltageDrop.toFixed(2)}% exceeds ${params.maxVoltageDrop}%`
+      : '';
+    spec.sizing_warning = [sizingWarning, dropWarning].filter(Boolean).join('; ');
+  } else {
+    spec.calc_ampacity = result.ampacity ? result.ampacity.toFixed(2) : spec.calc_ampacity || '';
+    spec.voltage_drop_pct = result.voltageDrop ? result.voltageDrop.toFixed(2) : spec.voltage_drop_pct || '';
+    spec.sizing_warning = result.violation || spec.sizing_warning || '';
+  }
   spec.code_reference = result.codeRef || spec.code_reference || '';
   spec.sizing_report = JSON.stringify(result.report || {});
   spec.load_flow_current = formatLoadFlowCurrentValue(outbound?.loading_amps);
