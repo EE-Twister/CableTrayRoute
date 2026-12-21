@@ -1,13 +1,5 @@
 import { barChartHtml, loadFlowVoltageRows, statusLegendHtml } from '../src/components/resultViz.mjs';
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 function formatNumber(value, digits, fallback = '') {
   return Number.isFinite(value) ? Number(value).toFixed(digits) : fallback;

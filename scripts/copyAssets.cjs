@@ -4,7 +4,6 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist');
-const docs = path.join(root, 'docs');
 const FINGERPRINT_REGEX = /\.[0-9a-f]{8,}\.[^.]+$/;
 
 function copy(src, dest) {
@@ -72,38 +71,23 @@ copy(path.join(root, 'assets'), path.join(dist, 'assets'));
 copy(path.join(root, 'data'), path.join(dist, 'data'));
 ['design-synthesis-industrial.json', 'design-synthesis-voltage-revision.json', 'design-synthesis-tray-congestion.json', 'design-synthesis-existing-tray.json'].forEach(file => {
   copy(path.join(root, 'samples', file), path.join(dist, 'samples', file));
-  copy(path.join(root, 'samples', file), path.join(docs, 'samples', file));
 });
 copy(path.join(root, 'examples', 'sample_oneline.json'), path.join(dist, 'examples', 'sample_oneline.json'));
-copy(path.join(root, 'icons'), path.join(docs, 'icons'));
-copy(path.join(root, 'assets'), path.join(docs, 'assets'));
 copy(path.join(root, 'reports', 'templates'), path.join(dist, 'templates'));
-copy(path.join(root, 'reports', 'templates'), path.join(docs, 'templates'));
 copy(path.join(root, 'node_modules', 'plotly.js-dist-min', 'plotly.min.js'), path.join(dist, 'vendor', 'plotly.min.js'));
 copy(path.join(root, 'node_modules', 'papaparse', 'papaparse.min.js'), path.join(dist, 'vendor', 'papaparse.min.js'));
-copy(path.join(dist, 'vendor'), path.join(docs, 'dist', 'vendor'));
 ['componentLibrary.json', 'manufacturerLibrary.json'].forEach(file => {
   const src = path.join(root, file);
   fs.copyFileSync(src, path.join(dist, file));
-  fs.copyFileSync(src, path.join(docs, file));
 });
-
-copy(path.join(root, 'examples', 'sample_oneline.json'), path.join(docs, 'examples', 'sample_oneline.json'));
 
 ['style.css'].forEach(file => {
   const src = path.join(root, file);
   if (!fs.existsSync(src)) return;
   fs.copyFileSync(src, path.join(dist, file));
-  fs.copyFileSync(src, path.join(docs, file));
 });
 
 const distRootCandidates = listFingerprintCandidates(dist);
 const distVendorCandidates = listFingerprintCandidates(path.join(dist, 'vendor')).map(name => path.posix.join('vendor', name));
 const distManifest = createFingerprints(dist, [...distRootCandidates, ...distVendorCandidates]);
 fs.writeFileSync(path.join(dist, 'asset-manifest.json'), `${JSON.stringify(distManifest, null, 2)}\n`);
-
-const docsDistCandidates = listFingerprintCandidates(path.join(docs, 'dist')).map(name => path.posix.join('dist', name));
-const docsVendorCandidates = listFingerprintCandidates(path.join(docs, 'dist', 'vendor')).map(name => path.posix.join('dist', 'vendor', name));
-const docsRootCandidates = listFingerprintCandidates(docs);
-const docsManifest = createFingerprints(docs, [...docsRootCandidates, ...docsDistCandidates, ...docsVendorCandidates]);
-fs.writeFileSync(path.join(docs, 'asset-manifest.json'), `${JSON.stringify(docsManifest, null, 2)}\n`);

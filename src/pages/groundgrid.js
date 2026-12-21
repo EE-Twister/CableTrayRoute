@@ -26,6 +26,7 @@ import {
   assessStudyResult,
   buildStudyProvenance,
 } from '../../analysis/studyLifecycle.mjs';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initStudyBasisPanel('groundGrid', {
@@ -190,16 +191,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function formatDim(value, unit) {
     return `${value.toFixed(value < 10 ? 2 : 1)} ${unit}`;
-  }
-
-  function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, ch => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    }[ch]));
   }
 
   function formatVolts(value) {

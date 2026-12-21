@@ -4,18 +4,9 @@ import { createFillGauge } from '../components/fillGauge.js';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
 import { CONDUIT_INTERNAL_AREA_IN2 } from '../../analysis/conduitFill.mjs';
 import { buildProjectConduitFillContext, listProjectConduits } from '../conduitFillProjectAdapter.mjs';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway Schedule'}]);
-
-    function escapeHtml(value) {
-      return String(value ?? '').replace(/[&<>"']/g, ch => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      }[ch]));
-    }
 
     function readStoredList(reader) {
       try {

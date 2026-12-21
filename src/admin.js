@@ -5,6 +5,7 @@ import {
   supabaseAdminListAccountDeletionRequests,
   supabaseAdminUpdateAccountDeletionRequest
 } from './supabaseBackend.js';
+import { escapeHtml } from './htmlSafety.mjs';
 
 const ROLE_OPTIONS = ['read-only', 'reviewer', 'engineer', 'admin'];
 const DELETION_STATUS_OPTIONS = ['requested', 'reviewing', 'completed', 'denied'];
@@ -345,15 +346,6 @@ function showModal(title, message) {
 function showError(message) {
   // Reuse the modal as a simple alert
   showModal('Error', message).catch(() => {});
-}
-
-function escapeHtml(str) {
-  if (str == null) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 // ── Bootstrap ──────────────────────────────────────────────────────────────

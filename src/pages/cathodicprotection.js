@@ -44,6 +44,7 @@ import {
 } from '../workers/cathodicProtectionClient.js';
 import { initCpLayoutCanvas } from '../cpLayoutCanvas.js';
 import { initCpProfiles } from '../cpProfiles.js';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 export {
   CP_STANDARD_BASIS,
@@ -2570,10 +2571,6 @@ function calculatePipeSurfaceAreaFromInputs(isMetric, outsideDiameterInput, leng
   const outsideDiameterM = isMetric ? outsideDiameterInput * MM_TO_M : outsideDiameterInput * IN_TO_M;
   const lengthM = isMetric ? lengthInput : lengthInput * FT_TO_M;
   return Math.PI * outsideDiameterM * lengthM;
-}
-
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 }
 
 function renderCalculationBasis(root, basis) {

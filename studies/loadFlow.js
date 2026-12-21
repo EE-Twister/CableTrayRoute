@@ -5,6 +5,7 @@ import { getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captur
 import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 export function buildModel() {
   return buildLoadFlowModel(getOneLine());
@@ -172,11 +173,6 @@ if (typeof document !== 'undefined') {
   const readiness = document.getElementById('loadflow-readiness');
   const exportBtn = document.getElementById('export-loadflow-btn');
   let lastValidResult = null;
-
-  const escapeHtml = value => String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 
   const renderReadiness = status => {
     if (!readiness) return;

@@ -8,6 +8,7 @@ import {
 } from '../analysis/studyResultReadiness.mjs';
 import { getOneLine, getStudies, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyAssessment } from '../dataStore.mjs';
 import { studyLifecycleMetadataLines } from '../analysis/studyExportMetadata.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 /**
  * Run N-1 contingency analysis and store results.
@@ -80,11 +81,6 @@ if (typeof document !== 'undefined') {
     if (warnings.length) html += `<ul>${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>`;
     readinessEl.innerHTML = `${html}</div>`;
   };
-
-  const escapeHtml = value => String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 
   const initialModel = buildLoadFlowModel(getOneLine());
   const initialReadiness = validatePowerFlowStudyModel(initialModel);

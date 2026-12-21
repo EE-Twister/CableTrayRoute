@@ -4,6 +4,7 @@ import { generateArcFlashLabel } from './labels.mjs';
 import { isArcFlashLabelEligible } from '../studies/arcFlashReadiness.mjs';
 import { assessArcFlashResultPlausibility } from '../analysis/arcFlashResultUnits.mjs';
 import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 export { isArcFlashLabelEligible as isArcFlashLabelReady } from '../studies/arcFlashReadiness.mjs';
 
@@ -94,15 +95,6 @@ function safeEntries(results = {}) {
   return Object.entries(results).filter(([key, value]) => {
     return key && typeof value === 'object' && value !== null && !key.startsWith('_');
   });
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function sanitizeFileName(value, fallback = 'equipment') {

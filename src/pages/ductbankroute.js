@@ -1,16 +1,6 @@
 // ---- Inline E2E helpers (no external import) ----
 const E2E = new URLSearchParams(location.search).has('e2e');
 
-function escapeHtml(value) {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function markReady(flagName) {
   try {
     document.documentElement.setAttribute(flagName, '1');
@@ -69,6 +59,7 @@ import {
   normalizeDuctbankId,
   rowMatchesDuctbankFilter
 } from '../ductbank-route/issueModel.js';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 function projectDuctbankId(ductbank={}){
  return String(ductbank.ductbank_id||ductbank.id||ductbank.tag||'').trim();

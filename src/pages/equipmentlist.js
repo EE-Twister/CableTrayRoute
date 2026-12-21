@@ -15,6 +15,7 @@ import {
 import { openOneLineProbe } from '../crossProbe.js';
 import { openMotorReferencePicker } from '../equipment-list/motorReferencePicker.js';
 import { openMotorDesignCurrentPicker } from '../equipment-list/motorDesignCurrentPicker.js';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
@@ -185,13 +186,6 @@ if (typeof window !== 'undefined') {
       return cell && cell.firstChild ? cell.firstChild : null;
     };
     const getVisibleRowCount = () => Array.from(table.tbody.rows).filter(row => row.style.display !== 'none').length;
-    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[ch]);
 
     const renderEquipmentSummary = () => {
       if (!summaryCards) return;

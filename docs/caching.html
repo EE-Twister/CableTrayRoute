@@ -10,7 +10,7 @@
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <nav class="top-nav">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
-      <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="../icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
     <div id="nav-links" class="nav-links">
       <a href="../index.html">Home</a>
@@ -29,9 +29,9 @@
 
     <h2>Build fingerprint strategy</h2>
     <p>
-      During <code>npm run build</code>, <code>scripts/copyAssets.js</code> now fingerprints distributable CSS/JS/MJS files by
+      During <code>npm run build</code>, <code>scripts/copyAssets.cjs</code> now fingerprints distributable CSS/JS/MJS files by
       appending a SHA-256 hash fragment to each filename (for example, <code>index.1a2b3c4d5e6f.js</code>). The script also
-      writes <code>asset-manifest.json</code> files in both <code>dist/</code> and <code>docs/</code> so deployments can map logical
+      writes <code>dist/asset-manifest.json</code> so deployments can map logical
       asset names to immutable fingerprinted files.
     </p>
 

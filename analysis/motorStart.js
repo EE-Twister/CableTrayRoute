@@ -21,6 +21,7 @@ import {
   runMotorStart,
   validateMotorStartInput
 } from './motorStartCalc.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 export {
   calculateMotorStartCase,
@@ -38,15 +39,6 @@ const STARTER_OPTIONS = [
   ['wye_delta', 'Wye-delta'],
   ['autotransformer', 'Autotransformer']
 ];
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function getProjectInputModel() {
   return buildMotorStartProjectInputs({

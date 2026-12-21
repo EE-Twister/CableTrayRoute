@@ -1,4 +1,6 @@
 // @ts-check
+import { escapeHtml } from '../htmlSafety.mjs';
+
 // A review package: one self-contained HTML file holding the diagram, the study alerts with the
 // calculation behind each, a summary of the studies behind them, and a content hash. A reviewer
 // opens it offline, sees whether the contents still match the hash, and records a decision that
@@ -126,11 +128,6 @@ export async function buildReviewPackage({ projectName = '', sheetName = '', svg
 export async function verifyReviewPackage(pkg) {
   const { contentHash, ...content } = pkg;
   return (await sha256Hex(canonicalJson(content))) === contentHash;
-}
-
-/** @param {unknown} value */
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
 }
 
 /** JSON that is safe inside a script element: `<` and the two line-separator characters are written as escapes. */

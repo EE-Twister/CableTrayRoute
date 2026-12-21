@@ -11,6 +11,7 @@ import {
   CONDUCTOR_SIZES,
   DEFAULT_SPACINGS_MM,
 } from '../analysis/directBurial.mjs';
+import { escapeHtml } from './htmlSafety.mjs';
 
 const MM_PER_IN = 25.4;
 
@@ -174,8 +175,4 @@ function round1(v) {
 
 function inchesFromMm(mm) {
   return round1(mm / MM_PER_IN);
-}
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

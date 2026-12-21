@@ -7,6 +7,7 @@ import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calcul
 import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { buildShortCircuitExportTable, shortCircuitInputQuality as inputQuality } from './shortCircuitExportTable.mjs';
+import { escapeHtml } from '../src/htmlSafety.mjs';
 
 function projectComponents() {
   const sheets = getOneLine()?.sheets;
@@ -131,15 +132,6 @@ function finiteNullableNumber(value) {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 export async function runShortCircuitStudy(opts = {}) {

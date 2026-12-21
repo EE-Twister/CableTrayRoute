@@ -7,6 +7,7 @@ import { getCableAssignedRacewayIds, summarizeCableWorkflow } from '../../analys
 import { evaluateTrayFill, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
 import { buildTrayFillAnalysisRows, TRAY_FILL_ANALYSIS_SHEET } from '../tray-fill/fillAnalysisSheet.mjs';
 import { BLANK_TRAY_PARAM, findTrayById, selectInitialTray, trayIdentity } from '../tray-fill/initialTraySelection.mjs';
+import { escapeHtml } from '../htmlSafety.mjs';
 
 const TRAYFILL_TOUR_STEPS = [
   { selector: '#trayParameters',       message: 'Select the tray you want to analyze: choose width, depth, and tray type. These parameters are used to calculate a selected NEC-informed fill percentage.' },
@@ -15,16 +16,6 @@ const TRAYFILL_TOUR_STEPS = [
   { selector: '#drawBtn',              message: 'Click Draw Tray to render the cross-section visualization with each cable shown to scale.' },
   { selector: '#exportExcelBtn',       message: 'Export the fill analysis to Excel for design documentation or submittal packages.' }
 ];
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[ch]));
-}
 
 function normalizeTrayCableType(value) {
   const normalized = String(value || '').trim().toLowerCase();
