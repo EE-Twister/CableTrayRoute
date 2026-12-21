@@ -88,7 +88,7 @@ self.onmessage = function(e) {
         cables.forEach((c, idx) => {
             if (c.locked && Array.isArray(c.route_segments) && c.route_segments.length) {
                 const area = Math.PI * (c.diameter / 2) ** 2 * getParallelCount(c.parallel_count);
-                const traySegs = c.route_segments.filter(seg => seg.tray_id).map(seg => seg.tray_id);
+                const traySegs = CableRoutingSystem.trayIdsFromRouteSegments(c.route_segments);
                 system.updateTrayFill(traySegs, area, c.allowed_cable_group);
                 system.recordSharedFieldSegments(c.route_segments);
                 const total = c.route_segments.reduce((s, seg) => s + (seg.length || 0), 0);
