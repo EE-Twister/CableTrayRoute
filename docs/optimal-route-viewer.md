@@ -42,7 +42,7 @@ Large route results are compacted before browser persistence. Batches above 100 
 
 ## Understanding candidates not used
 
-The Route List column **Candidates not used** reports raceway segments that the routing search considered but removed before selecting the continuous path. It is not a count of defects in the selected route. Select the count to open a grouped explanation of capacity limits, cable-class mismatches, endpoint proximity limits, missing raceway records, and any other screening rules, followed by the affected raceway IDs. Duplicate mismatch records are consolidated so each candidate and reason is counted once.
+The Route List column **Candidates not used** reports raceway segments that the routing search considered but removed before selecting the continuous path. It is not a count of defects in the selected route. Select the count to open a grouped explanation of capacity limits, cable-class mismatches, endpoint proximity limits, missing raceway records, and any other screening rules, followed by the affected raceway IDs. Raceways that are simply out of reach of a cable's start or end are not listed one by one; when no raceway is within the proximity threshold of an end, the nearest one is listed once with its distance. Duplicate mismatch records are consolidated so each candidate and reason is counted once.
 
 ## Optional cable pull planning
 

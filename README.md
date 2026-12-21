@@ -182,7 +182,7 @@ Supplying specific **Raceway IDs** on a cable requests those tray segments in or
 
 ## New Feature: Conduit Exclusion Diagnostics
 
-When routing, any raceway that cannot be used—because it is over capacity, belongs to a different cable group, or sits beyond the start/end proximity threshold—is recorded with a reason. The Route Breakdown now lists these exclusions so you can see why particular conduits were skipped.
+When routing, any raceway that cannot be used—because it is over capacity or belongs to a different cable group—is recorded with a reason. When no raceway is within the start/end proximity threshold, the nearest one is recorded once with its distance. The Route Breakdown now lists these exclusions so you can see why particular conduits were skipped.
 
 ## New Feature: Conduit Import Count
 

@@ -70,6 +70,9 @@ const calcPullTension = globalThis.calcPullTension || function(routeSegments = [
         staticFrictionApplied: staticApplied,
     };
 };
+// Cell size (ft) of the shared field segment index; see _indexSharedSegment.
+const SHARED_SEGMENT_CELL = 1;
+
 class MinHeap {
     constructor() {
         this.heap = [];
@@ -127,6 +130,9 @@ class CableRoutingSystem {
         // Optionally include ductbank outline segments lacking conduit IDs
         this.includeDuctbankOutlines = options.includeDuctbankOutlines || false;
         this.sharedFieldSegments = [];
+        this.sharedSegmentIndex = new Map();
+        this.sharedSegmentsByAxis = [[], [], []];
+        this.sharedSegmentsUnindexed = [[], [], []];
         this.sharedFieldSegmentKeys = new Set();
         this.trays = new Map();
         this.mismatchedRecords = [];
@@ -448,9 +454,48 @@ class CableRoutingSystem {
         });
     }
 
+    // Shared field segments are indexed by orientation axis and by 1 ft cells
+    // of their two constant coordinates, so _isSharedSegment checks only the
+    // segments that could lie within tolerance instead of every one recorded.
+    _indexSharedSegment(seg) {
+        const o = this._segmentOrientation(seg);
+        this.sharedSegmentsByAxis[o.axis].push(seg);
+        const c1 = seg.start[o.const1];
+        const c2 = seg.start[o.const2];
+        if (typeof c1 !== 'number' || typeof c2 !== 'number' || !Number.isFinite(c1) || !Number.isFinite(c2)) {
+            // NaN/Infinity compare as "within tolerance" in _segmentsOverlap; always check these.
+            this.sharedSegmentsUnindexed[o.axis].push(seg);
+            return;
+        }
+        const key = `${o.axis}|${Math.floor(c1 / SHARED_SEGMENT_CELL)}|${Math.floor(c2 / SHARED_SEGMENT_CELL)}`;
+        const bucket = this.sharedSegmentIndex.get(key);
+        if (bucket) bucket.push(seg);
+        else this.sharedSegmentIndex.set(key, [seg]);
+    }
+
     _isSharedSegment(seg, tol = 0.1) {
-        for (const existing of this.sharedFieldSegments) {
-            if (this._segmentsOverlap(seg, existing, tol)) return true;
+        const o = this._segmentOrientation(seg);
+        const overlaps = list => list.some(existing => this._segmentsOverlap(seg, existing, tol));
+        if (overlaps(this.sharedSegmentsUnindexed[o.axis])) return true;
+        const q1 = seg.start[o.const1];
+        const q2 = seg.start[o.const2];
+        if (typeof q1 !== 'number' || typeof q2 !== 'number' || !Number.isFinite(q1) || !Number.isFinite(q2)
+            || typeof tol !== 'number' || !Number.isFinite(tol) || tol < 0) {
+            return overlaps(this.sharedSegmentsByAxis[o.axis]);
+        }
+        // Search a margin wider than tol so float rounding can never skip a match.
+        const cellRange = q => {
+            const margin = 2 * tol + 1e-9 * Math.max(1, Math.abs(q));
+            return [Math.floor((q - margin) / SHARED_SEGMENT_CELL), Math.floor((q + margin) / SHARED_SEGMENT_CELL)];
+        };
+        const [i1, i2] = cellRange(q1);
+        const [j1, j2] = cellRange(q2);
+        if ((i2 - i1 + 1) * (j2 - j1 + 1) > 64) return overlaps(this.sharedSegmentsByAxis[o.axis]);
+        for (let i = i1; i <= i2; i++) {
+            for (let j = j1; j <= j2; j++) {
+                const bucket = this.sharedSegmentIndex.get(`${o.axis}|${i}|${j}`);
+                if (bucket && overlaps(bucket)) return true;
+            }
         }
         return false;
     }
@@ -638,7 +683,9 @@ class CableRoutingSystem {
                 ].map(value => Number(value).toFixed(6)).join('|');
                 if (this.sharedFieldSegmentKeys.has(key)) return;
                 this.sharedFieldSegmentKeys.add(key);
-                this.sharedFieldSegments.push({ start: s.start.slice(), end: s.end.slice() });
+                const stored = { start: s.start.slice(), end: s.end.slice() };
+                this.sharedFieldSegments.push(stored);
+                this._indexSharedSegment(stored);
             }
         });
     }
@@ -934,7 +981,14 @@ class CableRoutingSystem {
         const penSE = this._isSharedSegment(segSE) ? this.fieldPenalty * this.sharedPenalty : this.fieldPenalty;
         addEdge('start', 'end', this.manhattanDistance(startPoint, endPoint) * penSE, 'field');
         
-        // Add projection nodes for start/end points onto trays
+        // Add projection nodes for start/end points onto trays. A tray out of an
+        // endpoint's reach is not a real candidate, so it is not recorded per tray;
+        // the nearest one is reported only when no raceway is within reach.
+        const nearestBeyond = { start: null, end: null };
+        const inReach = { start: false, end: false };
+        const noteBeyond = (end, tray, dist) => {
+            if (!nearestBeyond[end] || dist < nearestBeyond[end].dist) nearestBeyond[end] = { tray, dist };
+        };
         this.trays.forEach(tray => {
             const startId = `${tray.tray_id}_start`;
             if (!graph.nodes[startId]) return; // Skip if tray was full
@@ -946,6 +1000,7 @@ class CableRoutingSystem {
             const projStart = this.projectPointOnSegment(startPoint, a, b);
             const distToProjStart = this.manhattanDistance(startPoint, projStart);
             if (distToProjStart <= this.proximityThreshold) {
+                inReach.start = true;
                 const projId = `proj_start_on_${tray.tray_id}`;
                 addNode(projId, projStart, 'projection', tray.tray_id);
                 const penStart = this._isSharedSegment({ start: startPoint, end: projStart }) ? this.fieldPenalty * this.sharedPenalty : this.fieldPenalty;
@@ -953,13 +1008,14 @@ class CableRoutingSystem {
                 addEdge(projId, startId, this.distance(projStart, a), 'tray', tray.tray_id);
                 addEdge(projId, `${tray.tray_id}_end`, this.distance(projStart, b), 'tray', tray.tray_id);
             } else {
-                exclusions.push({ tray_id: tray.tray_id, reason: 'start_beyond_proximity', message: `Rejected ${tray.tray_id}: start ${formatDist(distToProjStart)} > Max ${formatDist(this.proximityThreshold)}` });
+                noteBeyond('start', tray, distToProjStart);
             }
 
             // Project cable's end point
             const projEnd = this.projectPointOnSegment(endPoint, a, b);
             const distToProjEnd = this.manhattanDistance(endPoint, projEnd);
             if (distToProjEnd <= this.proximityThreshold) {
+                inReach.end = true;
                 const projId = `proj_end_on_${tray.tray_id}`;
                 addNode(projId, projEnd, 'projection', tray.tray_id);
                 const penEnd = this._isSharedSegment({ start: endPoint, end: projEnd }) ? this.fieldPenalty * this.sharedPenalty : this.fieldPenalty;
@@ -967,10 +1023,21 @@ class CableRoutingSystem {
                 addEdge(projId, startId, this.distance(projEnd, a), 'tray', tray.tray_id);
                 addEdge(projId, `${tray.tray_id}_end`, this.distance(projEnd, b), 'tray', tray.tray_id);
             } else {
-                exclusions.push({ tray_id: tray.tray_id, reason: 'end_beyond_proximity', message: `Rejected ${tray.tray_id}: end ${formatDist(distToProjEnd)} > Max ${formatDist(this.proximityThreshold)}` });
+                noteBeyond('end', tray, distToProjEnd);
             }
         });
         
+        ['start', 'end'].forEach(end => {
+            const nearest = nearestBeyond[end];
+            if (inReach[end] || !nearest) return;
+            const trayId = nearest.tray.tray_id;
+            exclusions.push({
+                tray_id: trayId,
+                reason: `${end}_beyond_proximity`,
+                message: `Rejected ${trayId}: ${end} ${formatDist(nearest.dist)} > Max ${formatDist(this.proximityThreshold)} (nearest raceway; none within range)`
+            });
+        });
+
         // 2. Dijkstra Search Algorithm
         const distances = {};
         const prev = {};
