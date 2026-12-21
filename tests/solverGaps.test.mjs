@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { governingFault } from '../analysis/governingFault.mjs';
 import { explainFaultCurrent } from '../analysis/faultCalculationExplanation.mjs';
+import { evaluateEquipment } from '../analysis/equipmentEvaluation.mjs';
 
 const TCC = { devices: [], settings: {}, componentOverrides: {} };
 const run = (comps, opts = {}) => runShortCircuit(structuredClone(comps), { tccSettings: TCC, ...opts });
@@ -67,16 +68,20 @@ describe('Let-through with motors', () => {
     bus('B', [{ target: 'M1' }]),
     motor(extra)
   ];
+  const unfused = (extra = {}) => fused(extra).map(item => (item.id === 'F' ? { ...item, tccId: undefined } : item));
 
-  it('limits only the current that passes the device; the motor on the fault side is added back', () => {
+  it('keeps the available current and reports the let-through separately; the fault-side motor is added back', () => {
     const withoutMotor = run(fused({ vfd: true })).B;
     assert.ok(withoutMotor.protectionLimit, 'the fuse limits the source current');
+    assert.equal(withoutMotor.threePhaseKA, run(unfused({ vfd: true })).B.threePhaseKA, 'available current is not capped');
     const limit = withoutMotor.protectionLimit.limitKA;
+    close(withoutMotor.letThroughKA, limit, 0.011, 'let-through without a motor');
     const withMotor = run(fused()).B;
+    assert.equal(withMotor.threePhaseKA, run(unfused()).B.threePhaseKA, 'available current with the motor is not capped');
     const p = withMotor.impedanceProvenance;
-    assert.ok(p.throughDeviceKA < p.uncappedKA, 'the motor current does not pass the fuse');
-    close(withMotor.threePhaseKA, limit + (p.uncappedKA - p.throughDeviceKA), 0.011, 'capped total');
-    assert.ok(withMotor.threePhaseKA > withoutMotor.threePhaseKA, 'the motor adds to the limited source current');
+    assert.ok(p.throughDeviceKA < withMotor.threePhaseKA, 'the motor current does not pass the fuse');
+    close(withMotor.letThroughKA, limit + (withMotor.threePhaseKA - p.throughDeviceKA), 0.011, 'let-through total');
+    assert.ok(withMotor.letThroughKA > withoutMotor.letThroughKA, 'the motor adds to the limited source current');
   });
 
   it('caps the motor too when it is on the source side of the device', () => {
@@ -87,9 +92,44 @@ describe('Let-through with motors', () => {
       bus('B'),
       motor()
     ];
-    comps[1].id = 'P';
     const result = run(comps).B;
-    close(result.threePhaseKA, result.protectionLimit.limitKA, 0.011, 'the whole current passes the fuse');
+    close(result.letThroughKA, result.protectionLimit.limitKA, 0.011, 'the whole current passes the fuse');
+    assert.ok(result.threePhaseKA > result.letThroughKA, 'the available current stays above the let-through');
+  });
+});
+
+describe('A downstream fuse does not lower the available fault current (NEC 110.10, IEEE 1584 Ibf)', () => {
+  // 480 V, 40 MVA, X/R 6 source -> switchboard -> Mersen TRS200R (I2t 120 000 A2s) -> panel.
+  const model = tccId => [
+    utility('U', 'SWBD', { thevenin_mva: 40, xr_ratio: 6 }),
+    bus('SWBD', [{ target: 'F1' }]),
+    { id: 'F1', type: 'fuse', ...(tccId ? { tccId } : {}), connections: [{ target: 'PNL' }] },
+    bus('PNL')
+  ];
+
+  it('reports the switchboard current at the panel and the fuse let-through as a separate field', () => {
+    const plain = run(model(null));
+    const fused = run(model('mersen_trs200r'));
+    const available = 40 / (Math.sqrt(3) * 0.48) * 1.05; // kA, 1.05 ANSI voltage factor
+    close(plain.PNL.threePhaseKA, available, 0.05, 'hand-calculated available current');
+    for (const key of ['threePhaseKA', 'lineToGroundKA', 'lineToLineKA', 'doubleLineGroundKA', 'asymKA']) {
+      assert.equal(fused.PNL[key], plain.PNL[key], `${key} is the available current`);
+    }
+    close(fused.PNL.threePhaseKA, 50.52, 0.011, 'panel available current');
+    // sqrt(120000 A2s / 0.008 s) = 3873 A
+    close(fused.PNL.letThroughKA, Math.sqrt(120000 / 0.008) / 1000, 0.011, 'let-through');
+    assert.equal(fused.PNL.protectionLimit.basis, 'i2t');
+    assert.equal(fused.PNL.protectionLimit.availableKA, fused.PNL.threePhaseKA);
+    const text = explainFaultCurrent(fused.PNL).join('\n');
+    assert.match(text, /let through about 3\.87 kA .* information only/);
+  });
+
+  it('fails a 10 kA panel on the 50.5 kA available current, not on the 3.87 kA let-through', () => {
+    const shortCircuit = run(model('mersen_trs200r'));
+    const panel = { id: 'PNL', type: 'panel', props: { main_interrupting_ka: 10 } };
+    const [result] = evaluateEquipment([panel], [], { shortCircuit });
+    assert.equal(result.faultKA, shortCircuit.PNL.threePhaseKA);
+    assert.equal(result.checks.aic.status, 'fail');
   });
 });
 

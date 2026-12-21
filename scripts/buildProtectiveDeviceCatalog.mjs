@@ -42,6 +42,7 @@ const CALCULATION_FIELDS = [
   'curveProfiles',
   'curveFamily',
   'iec60255',
+  'ieeeC37112',
   'tolerance',
   'instantaneousMax',
   'letThrough',
