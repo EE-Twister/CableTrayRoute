@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { sheetsFromRemote } from '../src/one-line/remoteSheets.mjs';
+import { resolveSelectedConnection, resolveSelectionAfterRemote, sheetsFromRemote } from '../src/one-line/remoteSheets.mjs';
 
 const normalize = component => ({ ...component, normalized: true });
 
@@ -40,12 +40,63 @@ describe('sheetsFromRemote', () => {
     assert.equal(sheetsFromRemote({ sheets: [{ name: 'A' }], activeSheet: 5 }, normalize).activeSheet, 0);
     assert.equal(sheetsFromRemote({ sheets: [{ name: 'A' }], activeSheet: -2 }, normalize).activeSheet, 0);
     assert.equal(sheetsFromRemote({ sheets: [{ name: 'A' }], activeSheet: 'x' }, normalize).activeSheet, 0);
-    assert.deepEqual(sheetsFromRemote({}, normalize), { sheets: [{ name: 'Sheet 1', components: [], connections: [] }], activeSheet: 0 });
+    assert.deepEqual(sheetsFromRemote({}, normalize), { sheets: [{ name: 'Sheet 1', components: [], connections: [] }], activeSheet: 0, localSheetFound: true });
   });
 
   it('does not change what it was given', () => {
     const before = JSON.parse(JSON.stringify(stored));
     sheetsFromRemote(stored, normalize);
     assert.deepEqual(stored, before);
+  });
+
+  it('stays on the sheet shown here rather than the collaborator\'s active sheet', () => {
+    const result = sheetsFromRemote(stored, normalize, { keep: { index: 0, name: 'Main' } });
+    assert.equal(result.activeSheet, 0);
+    assert.equal(result.localSheetFound, true);
+  });
+
+  it('follows the sheet by name when sheets before it were added or removed', () => {
+    const shifted = { activeSheet: 0, sheets: [{ name: 'New' }, { name: 'Main' }, { name: 'MCC' }] };
+    assert.deepEqual(sheetsFromRemote(shifted, normalize, { keep: { index: 1, name: 'MCC' } }).activeSheet, 2);
+    const renamed = { activeSheet: 0, sheets: [{ name: 'Main' }, { name: 'MCC-1' }] };
+    assert.equal(sheetsFromRemote(renamed, normalize, { keep: { index: 1, name: 'MCC' } }).activeSheet, 1, 'a renamed sheet keeps its place');
+  });
+
+  it('falls back to the nearest sheet when the one shown here was deleted', () => {
+    const result = sheetsFromRemote({ activeSheet: 0, sheets: [{ name: 'Main' }] }, normalize, { keep: { index: 1, name: 'MCC' } });
+    assert.equal(result.activeSheet, 0);
+    assert.equal(result.localSheetFound, false);
+  });
+});
+
+describe('resolveSelectionAfterRemote', () => {
+  const wire = (target, sourcePort = 0) => ({ target, sourcePort, targetPort: 0 });
+  const oldA = { id: 'a', connections: [wire('b'), wire('c', 1)] };
+  const oldB = { id: 'b', connections: [] };
+
+  it('re-selects the same components by id and drops the ones a collaborator removed', () => {
+    const fresh = [{ id: 'a', connections: [wire('b'), wire('c', 1)] }];
+    const result = resolveSelectionAfterRemote({ selection: [oldA, oldB], selected: oldB, selectedConnection: null }, fresh);
+    assert.deepEqual(result.selection, [fresh[0]]);
+    assert.equal(result.selection[0], fresh[0]);
+    assert.equal(result.selected, null);
+  });
+
+  it('points a selected wire at the rebuilt component, so Delete removes it from the diagram', () => {
+    const fresh = [{ id: 'a', connections: [wire('b'), wire('c', 1)] }];
+    const resolved = resolveSelectedConnection({ component: oldA, index: 1 }, fresh);
+    assert.equal(resolved.component, fresh[0]);
+    assert.equal(resolved.index, 1);
+    // What the Delete key does with it:
+    resolved.component.connections.splice(resolved.index, 1);
+    assert.deepEqual(fresh[0].connections, [wire('b')]);
+  });
+
+  it('follows a wire whose index moved and drops one that is gone', () => {
+    const moved = [{ id: 'a', connections: [wire('c', 1)] }];
+    assert.deepEqual(resolveSelectedConnection({ component: oldA, index: 1 }, moved), { component: moved[0], index: 0 });
+    assert.equal(resolveSelectedConnection({ component: oldA, index: 0 }, moved), null, 'the wire to b was removed');
+    assert.equal(resolveSelectedConnection({ component: oldA, index: 0 }, []), null, 'the component was removed');
+    assert.equal(resolveSelectedConnection(null, moved), null);
   });
 });
