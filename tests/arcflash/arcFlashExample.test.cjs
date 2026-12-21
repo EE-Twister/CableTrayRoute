@@ -39,15 +39,17 @@ global.localStorage = {
       ] }] });
       const res = await runArcFlash();
       const af = res.BUS1;
-      // IEEE 1584-2018 model: 480 V, 20.4 kA bolted / 15.2 kA arcing, 10 ms
-      // Instantaneous clearing produces very low incident energy. The incident-
-      // energy method does not assign a task-based PPE category.
-      assert(Math.abs(af.incidentEnergy - 0.39) < 0.05, `incidentEnergy=${af.incidentEnergy}`);
-      assert(Math.abs(af.boundary - 224.8) < 2, `boundary=${af.boundary}`);
+      // IEEE 1584-2018 model: 480 V, 20.4 kA bolted / 15.2 kA arcing. The 10 ms
+      // instantaneous delay setting is not a clearing time, so a molded-case
+      // breaker clears in no less than IEEE 1584 Table 1's 1.5 cycles (25 ms at
+      // 60 Hz). The incident-energy method does not assign a task-based PPE category.
+      assert(Math.abs(af.incidentEnergy - 0.97) < 0.05, `incidentEnergy=${af.incidentEnergy}`);
+      assert(Math.abs(af.boundary - 398.9) < 2, `boundary=${af.boundary}`);
       assert.strictEqual(af.ppeCategory, null);
       assert.strictEqual(af.ppeSelectionMethod, 'incident-energy');
       assert.strictEqual(af.minimumArcRatingCalCm2, 0);
-      assert(Math.abs(af.clearingTime - 0.01) < 0.001);
+      assert(Math.abs(af.clearingTime - 0.025) < 0.001, `clearingTime=${af.clearingTime}`);
+      assert.strictEqual(af.calculationInputs.clearingTimeComponents.rule, 'integral-trip-instantaneous-minimum');
       assert.strictEqual(af.calculationInputs.model, 'IEEE 1584-2018');
       assert.strictEqual(af.calculationStatus, 'incomplete');
       assert.strictEqual(af.calculationInputs.clearingTimeSource, 'protective-device-instantaneous-setting');
