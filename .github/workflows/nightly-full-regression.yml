@@ -35,7 +35,19 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps msedge firefox
 
+      # Same retry policy as the ci.yml E2E shards: one retry, and a test that
+      # passes on it is listed as flaky in the summary and the HTML report.
+      # The build step above already generates data/protectiveDeviceCatalog/,
+      # which ci.yml rebuilds only because its E2E jobs download dist/.
       - name: Full Playwright lane
-        run: npm run e2e
+        run: npm run e2e:full -- --retries=1
         env:
           CI: true
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-playwright-report
+          path: playwright-report/
+          retention-days: 14
