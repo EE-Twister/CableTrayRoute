@@ -1,6 +1,7 @@
 import { openTransferStudy } from './transferStudyController.mjs';
 import { copyComponentsWithWires } from './componentCopy.mjs';
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { bindEditBurstFlushTriggers } from './editBurstCoalescer.mjs';
 export function createEventStateAdapter(descriptors) {
   const state = {};
   Object.defineProperties(state, Object.fromEntries(Object.entries(descriptors).map(([name, descriptor]) => [
@@ -64,6 +65,7 @@ export async function initializeOneLineEvents(context, state) {
     defaultLabelAnchor,
     deleteSheet,
     distributeSelection,
+    editBurst,
     editCableComponent,
     editManufacturerDefaults,
     editPrefixes,
@@ -677,6 +679,8 @@ export async function initializeOneLineEvents(context, state) {
   bindPan(panLeftBtn, 'left');
   bindPan(panRightBtn, 'right');
 
+  // Nudges save once a burst of them ends; any other input saves the burst first.
+  bindEditBurstFlushTriggers({ coalescer: editBurst, documentRef: document, windowRef: window });
   document.addEventListener('keydown', e => {
     if (!canvasScroll) return;
     if (e.defaultPrevented) return;
@@ -704,9 +708,8 @@ export async function initializeOneLineEvents(context, state) {
         moved = true;
       });
       if (moved) {
-        pushHistory();
+        editBurst.record('nudge');
         render();
-        save();
       }
     } else {
       const dir = e.key === 'ArrowUp' ? 'up' : e.key === 'ArrowDown' ? 'down' : e.key === 'ArrowLeft' ? 'left' : 'right';

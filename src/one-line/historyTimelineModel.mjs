@@ -76,6 +76,21 @@ export function pruneCheckpoints(checkpoints, historyLength) {
 }
 
 /**
+ * The checkpoints after the oldest `dropped` undo/redo steps were discarded:
+ * each points `dropped` steps lower, and those whose step is gone are removed.
+ *
+ * @param {readonly (Checkpoint | null | undefined)[]} checkpoints
+ * @param {number} dropped
+ * @returns {Checkpoint[]}
+ */
+export function shiftCheckpoints(checkpoints, dropped) {
+  const shift = Number.isInteger(dropped) && dropped > 0 ? dropped : 0;
+  return /** @type {Checkpoint[]} */ (checkpoints)
+    .filter(point => point && Number.isInteger(point.historyIndex) && point.historyIndex >= shift)
+    .map(point => (shift ? { ...point, historyIndex: point.historyIndex - shift } : point));
+}
+
+/**
  * @param {{ name: string, historyIndex: number }} input
  * @param {Clock} [clock]
  * @returns {Checkpoint}

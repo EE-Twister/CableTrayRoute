@@ -12,6 +12,7 @@ The largest browser entry points are orchestration layers. New domain, state, an
 | `oneline.js` | Diagram data, attributes, geometry, property metadata, datablocks, harmonics, sheet links, and study inputs | `src/one-line/*Model.mjs`, `src/one-line/componentAttributes.mjs`, `src/one-line/componentGeometry.mjs`, `src/one-line/datablockLayout.mjs`, `src/one-line/harmonicProfiles.mjs`, `src/one-line/sheetLinks.mjs` |
 | `oneline.js` | Connection routing and SVG rendering | `src/one-line/connectionRouting.mjs`, `src/one-line/connectionRenderController.mjs`, `src/one-line/componentNodeRenderController.mjs` |
 | `oneline.js` | Property, palette, telemetry, study, sheet, file, event, and history orchestration | `src/one-line/*Controller.mjs`, `src/one-line/propertyDetailView.mjs` |
+| `oneline.js` | Arrow-key nudge bursts: one undo step and one deferred save per burst, and the inputs, history steps, collaborator patches and page-hide events that flush it first | `src/one-line/editBurstCoalescer.mjs` |
 | `oneline.js` | Compact protective-device catalog loading | `src/protectiveDevices/catalogLoader.mjs` |
 | `oneline.js` | Component property copy/paste clipboard model | `src/one-line/propertyClipboardModel.mjs` |
 | `oneline.js` | Transformer port roles, winding and nominal/operating voltage resolution, and voltage formatting | `src/one-line/voltageModel.mjs` |

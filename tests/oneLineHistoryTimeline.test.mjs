@@ -13,7 +13,8 @@ import {
   historyItemTime,
   isHistoryIndexAvailable,
   newestFirst,
-  pruneCheckpoints
+  pruneCheckpoints,
+  shiftCheckpoints
 } from '../src/one-line/historyTimelineModel.mjs';
 import { promptCheckpointName, renderHistoryTimeline } from '../src/one-line/historyTimelineView.mjs';
 
@@ -148,5 +149,16 @@ describe('One-Line history timeline view', () => {
     assert.deepEqual(submitted, [false]);
     assert.deepEqual(errors, ['Checkpoint name is required.', '']);
     assert.equal(await promptCheckpointName('x', { documentRef, openModal: async () => null, ensureFieldAssistiveText }), '');
+  });
+
+  it('moves checkpoints down when the oldest undo steps are dropped', () => {
+    const points = [
+      { id: 'a', name: 'A', historyIndex: 0, createdAt: 1 },
+      { id: 'b', name: 'B', historyIndex: 2, createdAt: 2 },
+      { id: 'c', name: 'C', historyIndex: 5, createdAt: 3 }
+    ];
+    assert.deepEqual(shiftCheckpoints(points, 2).map(point => [point.id, point.historyIndex]), [['b', 0], ['c', 3]]);
+    assert.equal(points[1].historyIndex, 2, 'the input is not changed');
+    assert.deepEqual(shiftCheckpoints(points, 0), points);
   });
 });

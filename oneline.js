@@ -223,7 +223,7 @@ import {
   createHistoryEvent,
   defaultCheckpointName,
   isHistoryIndexAvailable,
-  pruneCheckpoints as keepReachableCheckpoints
+  pruneCheckpoints as keepReachableCheckpoints, shiftCheckpoints
 } from './src/one-line/historyTimelineModel.mjs';
 import { promptCheckpointName as askCheckpointName, renderHistoryTimeline } from './src/one-line/historyTimelineView.mjs';
 import { autoBuildHasChanges } from './src/one-line/commandSurfaceModel.mjs';
@@ -280,6 +280,7 @@ import {
   routeConnection as buildConnectionRoute
 } from './src/one-line/connectionRouting.mjs';
 import { createDiagramHistoryController } from './src/one-line/historyController.mjs';
+import { createEditBurstCoalescer } from './src/one-line/editBurstCoalescer.mjs';
 import { createPaletteController } from './src/one-line/paletteController.mjs';
 import {
   applyPropertyFieldFromForm,
@@ -1941,7 +1942,10 @@ const historyController = createDiagramHistoryController({
     selection = [];
     selectedConnection = null;
   },
-  onPush: ({ reason }) => {
+  // A pending nudge save goes out before another step; a replaced diagram drops it.
+  beforeChange: action => (action === 'reset' ? editBurst.cancel() : editBurst.flush()),
+  onPush: ({ reason, dropped }) => {
+    if (dropped) checkpoints = shiftCheckpoints(checkpoints, dropped);
     pruneCheckpoints();
     recordHistoryEvent('change', reason);
   },
@@ -1952,6 +1956,12 @@ const historyController = createDiagramHistoryController({
     save();
     recordHistoryEvent(action, reason, metadata);
   }
+});
+// Arrow-key nudges: one undo step and one save per burst (see editBurstCoalescer.mjs).
+const editBurst = createEditBurstCoalescer({
+  startBurst: () => pushHistory(),
+  continueBurst: () => historyController.replaceCurrent(),
+  persist: () => save()
 });
 const SCHEDULE_RECONCILE_PENDING_KEY = 'oneLineScheduleReconcilePending';
 let lintPanel = null;
@@ -3536,8 +3546,6 @@ function hideTooltip() {
   tooltip.style.display = 'none';
 }
 
-
-
 function recordHistoryEvent(type, description, extra = {}) {
   historyEvents = appendHistoryEvent(historyEvents, createHistoryEvent({
     type,
@@ -3587,12 +3595,7 @@ function computeOneLineReadiness() {
   });
 }
 
-
-
-
-
 const connectionProtectionController = createConnectionProtectionController({ documentRef: document, on, cableEvent: STORAGE_KEYS.cables, getCables, getEvidence: () => getItem('designSynthesisDeviceEvidence', {}), getContext: selectedConnectionContext, toggle: document.getElementById('toggle-device-candidates'), render });
-
 
 function renderRightRailProperties() {
   if (!rightRailPropertiesView) {
@@ -3671,7 +3674,6 @@ function renderRightRailProperties() {
   rightRailPropertiesView(document.getElementById('right-rail-properties'));
 }
 
-
 function assignVoltageFromNeighbor(componentId) {
   const comp = components.find(item => item.id === componentId);
   if (!comp) return false;
@@ -3734,7 +3736,6 @@ function renderRightRailValidation() {
     onQuickFix: applyValidationQuickFix
   });
 }
-
 
 async function renderRightRailSequence() {
   const token = ++sequenceRenderToken;
@@ -6230,7 +6231,8 @@ function getSheetPersistenceController() {
       getProtectionZones,
       promptDialog,
       confirmDialog,
-      showToast
+      showToast,
+      beforeSave: () => editBurst.cancel()
     });
   }
   return sheetPersistenceController;
@@ -7073,6 +7075,7 @@ async function init() {
     defaultLabelAnchor,
     deleteSheet,
     distributeSelection,
+    editBurst,
     editCableComponent,
     editManufacturerDefaults,
     editPrefixes,
