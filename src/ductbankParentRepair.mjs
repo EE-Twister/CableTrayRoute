@@ -41,8 +41,9 @@ export function inferDuctbankParentTag(db, index, isDuctbankSample) {
  * @param {any[]} rows
  * @param {{ ductbankSample?: boolean }} [options]
  * @returns {{ changed: boolean, tagsChanged: boolean }} `tagsChanged` is true
- *   when a parent tag or a conduit's ductbank tag was rewritten, which other
- *   pages need to find the ductbank.
+ *   when a parent tag, or a conduit's wrong ductbank tag, was rewritten, which
+ *   other pages need to find the ductbank. Filling a conduit's missing tag is
+ *   display-only.
  */
 export function repairDuctbankParentRows(rows, { ductbankSample = false } = {}) {
   let changed = false;
@@ -78,9 +79,11 @@ export function repairDuctbankParentRows(rows, { ductbankSample = false } = {}) 
     }
     (db.conduits || []).forEach(/** @param {any} conduit */ conduit => {
       if (tag && conduit && conduit.ductbankTag !== tag) {
+        // A nested conduit with no ductbank tag belongs to its parent row
+        // already; only a wrong tag needs storing.
+        if (String(conduit.ductbankTag || '').trim()) tagsChanged = true;
         conduit.ductbankTag = tag;
         changed = true;
-        tagsChanged = true;
       }
     });
   });

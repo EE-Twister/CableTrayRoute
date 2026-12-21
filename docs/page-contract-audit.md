@@ -767,11 +767,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `ductbankSchedule`
   - ductbankTable.js:1026 getDuctbanks()
   - src/components/scheduleSummaryMount.js:20 getDuctbanks()
-  - src/ductbankParentRepair.mjs:101 getDuctbanks()
+  - src/ductbankParentRepair.mjs:104 getDuctbanks()
   - src/racewayschedule.js:1218 getDuctbanks()
   - src/racewayschedule.js:2447 getDuctbanks()
 - `settings.activeSampleWorkflow`
-  - src/ductbankParentRepair.mjs:104 getItem(activeSampleWorkflow)
+  - src/ductbankParentRepair.mjs:107 getItem(activeSampleWorkflow)
 - `settings.bimCoordinationIssues`
   - src/racewayschedule.js:105 getItem(bimCoordinationIssues)
 - `settings.bimCoordinationSnapshot`
@@ -800,7 +800,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/racewayschedule.js:956 importFromCad()
 - `ductbankSchedule`
   - ductbankTable.js:633 setDuctbanks()
-  - src/ductbankParentRepair.mjs:106 setDuctbanks()
+  - src/ductbankParentRepair.mjs:109 setDuctbanks()
   - src/racewayschedule.js:1170 setDuctbanks()
   - src/racewayschedule.js:698 setDuctbanks()
   - src/racewayschedule.js:976 setDuctbanks()

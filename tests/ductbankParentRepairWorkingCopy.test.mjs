@@ -76,6 +76,16 @@ describe('ductbank parent rows repaired by the Raceway Schedule', () => {
     assert.deepEqual(dataStore.getDuctbanks(), [{ tag: 'DB-A', conduits: [{ conduit_id: 'A-1', ductbankTag: 'DB-A' }] }]);
   });
 
+  it('does not store a ductbank tag on nested conduits that never had one', () => {
+    // The sample project's conduits sit inside their ductbank row with no
+    // ductbankTag of their own; opening the Raceway Schedule must not add one.
+    const rows = [{ tag: 'DB-101', conduits: [{ conduit_id: 'CND-PMP-101' }, { conduit_id: 'CND-DB101-SPARE-1', spare: true }] }];
+    dataStore.setDuctbanks(JSON.parse(JSON.stringify(rows)));
+    const shown = readRepairedDuctbanks(dataStore);
+    assert.deepEqual(shown[0].conduits.map(conduit => conduit.ductbankTag), ['DB-101', 'DB-101']);
+    assert.deepEqual(dataStore.getDuctbanks(), rows);
+  });
+
   it('infers a tag from a DB conduit id and leaves a row with nothing to go on blank', () => {
     const rows = [{ conduits: [{ conduit_id: 'DB3-COND-1' }] }, { conduits: [] }, { tag: '' }];
     assert.deepEqual(repairDuctbankParentRows(rows), { changed: true, tagsChanged: true });
