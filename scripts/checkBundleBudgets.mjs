@@ -11,26 +11,26 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // off-page links, and the subsystem editor to the one-line bundle. The comment on each raised entry
 // gives the value before.
 export const BUNDLE_BUDGETS = Object.freeze({
-  'workflowdashboard.js': 660_000,
-  'shortCircuit.js': 511_000, // was 495_000 (IndexedDB storage, subsystems)
-  'iec60909.js': 506_000, // was 490_000 (IndexedDB storage, subsystems)
-  'arcFlash.js': 506_000, // was 490_000 (IndexedDB storage, subsystems)
+  'workflowdashboard.js': 672_000, // was 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
+  'shortCircuit.js': 524_000, // was 511_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 495_000 (IndexedDB storage, subsystems)
+  'iec60909.js': 517_000, // was 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
+  'arcFlash.js': 516_000, // was 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
   // Raised from 835_000 for the off-page link join (analysis/sheetLinkJoin.mjs, about 5 kB minified),
   // which the short-circuit study and the TCC device context both use.
-  'tcc.js': 857_000, // was 840_000 (IndexedDB storage, subsystems)
+  'tcc.js': 876_000, // was 857_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 840_000 (IndexedDB storage, subsystems)
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
   // Raised from 1_230_000 for the alert calculation and fix, review package, DXF and PDF import modules.
-  'oneline.js': 1_342_000, // was 1_334_000 (two-phase helper, remote-edit sync, phase labels, shared escapeHtml, nudge coalescing; Dec 2026 review PRs); 1_310_000 before the split's dependency objects, IndexedDB storage, subsystems
+  'oneline.js': 1_365_000, // was 1_342_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 1_334_000 (two-phase helper, remote-edit sync, phase labels, shared escapeHtml, nudge coalescing; Dec 2026 review PRs); 1_310_000 before the split's dependency objects, IndexedDB storage, subsystems
   // The Library Manager page code moved here from a 1,456-line inline module
   // (library.html dropped from 74 KB to 12 KB), so the CSP needs no 'unsafe-inline'.
   'library.js': 171_000, // was 160_000 (IndexedDB storage)
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
   'harmonics.js': 233_000, // was 222_000 (IndexedDB storage)
-  'loadFlow.js': 365_000, // was 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
-  'motorStart.js': 236_000, // was 225_000 (IndexedDB storage)
-  'contingency.js': 360_000, // was 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
+  'loadFlow.js': 372_000, // was 365_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
+  'motorStart.js': 244_000, // was 236_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 225_000 (IndexedDB storage)
+  'contingency.js': 367_000, // was 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
   'transientstability.js': 401_000, // was 390_000 (IndexedDB storage)
   'equipmentevaluation.js': 371_000, // was 360_000 (IndexedDB storage)
 });
