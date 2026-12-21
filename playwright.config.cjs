@@ -13,12 +13,17 @@ const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR
 module.exports = defineConfig({
   testDir: path.join(__dirname, 'playwright-tests'),
   ...(outputDir ? { outputDir } : {}),
-  // Visual baselines are rendered on Windows and run by playwright.visual.config.cjs.
-  testIgnore: 'visual-regression.spec.js',
   use: {
     baseURL: 'file://' + __dirname + '/',
     headless: true,
+    // CI lanes that pass --retries record a trace of the retried attempt, so a
+    // flaky test leaves evidence in the HTML report.
+    trace: 'on-first-retry',
   },
+  // On CI, list every test with its duration and name flaky ones in the
+  // summary, and write the HTML report that the workflows upload on failure
+  // (the default CI reporter writes no playwright-report/ folder).
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // Visual snapshots run in the dedicated visual config so the functional
   // Firefox/Edge lane cannot silently use a different snapshot root.
   testIgnore: '**/visual-regression.spec.js',

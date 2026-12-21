@@ -57,6 +57,10 @@ The bundled Express server persists credentials and sessions securely:
 - `POST /projects/:project` supports full saves (`{ data }`) and incremental merge-patch updates (`{ patch, baseVersion }`). Matching payloads are de-duplicated server-side to avoid unnecessary version writes.
 - Persistence routes emit `Server-Timing` metrics (`project.read`, `project.parse`, `project.merge`, `project.write`, and `project.total`) for backend observability.
 - When `NODE_ENV=production`, the server assumes it is behind a TLS terminator and redirects HTTP requests to HTTPS. For self-hosted deployments, terminate TLS at a reverse proxy or run the app behind an HTTPS-capable load balancer.
+- Rate limits are keyed on the client address Express derives through its `trust proxy` setting. With HTTPS enforced and `TRUST_PROXY` unset, the server trusts exactly **one** proxy hop, so the address that proxy appends to `X-Forwarded-For` is used and anything a client adds in front of it is ignored. Set `TRUST_PROXY` to match your deployment: a hop count (`2` for a CDN in front of a load balancer), or a comma-separated list of proxy addresses or subnets (`loopback`, `10.0.0.0/8`). Do not set `true` unless every request reaches the app through proxies you control, since that lets any client choose its own rate-limit key. Without HTTPS enforcement no proxy is trusted unless `TRUST_PROXY` is set.
+- `/login` also limits failed attempts per account, from any address: after `LOGIN_FAILURE_MAX` failures within `LOGIN_FAILURE_WINDOW_MS` the account's sign-ins return HTTP `429` until the window ends. Unknown usernames are counted the same way, so the response does not reveal whether an account exists.
+- Usernames are unique ignoring case, and names that match server folders (`libraries`, `team-library-releases`) or JavaScript object members (`__proto__`, `constructor`, …) are rejected at signup and skipped during SSO provisioning.
+- Personal cloud libraries are stored in `server_data/cloud-libraries.d/<username>`. On startup, libraries in the old `server_data/libraries/<username>` layout are moved there when the folder belongs to an existing account and holds only library versions. If an account named `libraries` exists, nothing is moved and a warning is logged: review that folder by hand, because such an account could write into it.
 
 Environment variables let you tune behaviour without code changes:
 
@@ -66,6 +70,9 @@ Environment variables let you tune behaviour without code changes:
 | `AUTH_TOKEN_TTL_MS` | Lifetime of issued bearer tokens | `3600000` (1 hour) |
 | `PROJECT_RATE_LIMIT_WINDOW_MS` | Rate limit window size | `900000` (15 minutes) |
 | `PROJECT_RATE_LIMIT_MAX` | Maximum requests per window | `100` |
+| `TRUST_PROXY` | Express `trust proxy` value: hop count, `true`/`false`, or comma-separated addresses/subnets | `1` when HTTPS is enforced, otherwise `false` |
+| `LOGIN_FAILURE_MAX` | Failed sign-ins per account before `/login` returns `429` | `10` |
+| `LOGIN_FAILURE_WINDOW_MS` | Window for counting failed sign-ins per account | `900000` (15 minutes) |
 
 Existing installs that contain plaintext passwords will be migrated automatically: the first successful login rehashes the credential using the secure format.
 

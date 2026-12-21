@@ -11,6 +11,7 @@ data/protectiveDeviceCatalog/
 *.log
 tmp/
 test-results/
+playwright-report/
 .playwright-mcp/
 .playwright-cli/
 output/

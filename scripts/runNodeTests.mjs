@@ -33,23 +33,47 @@ export function discoverNodeTestFiles({ cwd = ROOT, roots = DEFAULT_TEST_ROOTS }
   return [...new Set(files)].sort();
 }
 
-export function runNodeTests(files, { cwd = ROOT } = {}) {
-  console.log(`[tests] Running ${files.length} Node test files`);
+/**
+ * Run every file, even after one fails, so a single run reports all broken
+ * files. Returns a non-zero exit code when any file failed.
+ * @param {string[]} files
+ * @param {{ cwd?: string, spawn?: typeof spawnSync, log?: (line: string) => void, logError?: (line: string) => void }} [options]
+ */
+export function runNodeTests(files, {
+  cwd = ROOT,
+  spawn = spawnSync,
+  log = console.log,
+  logError = console.error,
+} = {}) {
+  log(`[tests] Running ${files.length} Node test files`);
 
+  const failures = [];
   for (const file of files) {
-    console.log(`\n[tests] ${file}`);
-    const result = spawnSync(process.execPath, [file], {
+    log(`\n[tests] ${file}`);
+    const result = spawn(process.execPath, [file], {
       cwd,
       stdio: 'inherit',
       env: process.env,
     });
 
     if (result.status !== 0) {
-      return result.status ?? 1;
+      const reason = result.error
+        ? result.error.message
+        : result.signal ? `signal ${result.signal}` : `exit code ${result.status}`;
+      failures.push({ file, reason });
     }
   }
 
-  return 0;
+  if (failures.length === 0) {
+    log(`\n[tests] All ${files.length} Node test files passed`);
+    return 0;
+  }
+
+  logError(`\n[tests] ${failures.length} of ${files.length} Node test files failed:`);
+  for (const failure of failures) {
+    logError(`[tests]   ${failure.file} (${failure.reason})`);
+  }
+  return 1;
 }
 
 function main() {

@@ -4,10 +4,25 @@ import { showAlertModal, openModal } from '../components/modal.js';
 import { createFillGauge } from '../components/fillGauge.js';
 import { start as startTour } from '../../tour.js';
 import { getCableAssignedRacewayIds, summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
-import { evaluateTrayFill, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
+import { evaluateTrayFill, normalizeTrayConstruction, summarizeTrayFillResult, trayFillTableReference } from '../../analysis/trayFill.mjs';
 import { buildTrayFillAnalysisRows, TRAY_FILL_ANALYSIS_SHEET } from '../tray-fill/fillAnalysisSheet.mjs';
 import { BLANK_TRAY_PARAM, findTrayById, selectInitialTray, trayIdentity } from '../tray-fill/initialTraySelection.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+
+// Values of the #trayType select, which evaluateTrayFill() reads as tray_type.
+const TRAY_TYPE_LABELS = {
+  ladder: 'Ladder / ventilated family',
+  solid: 'Solid Bottom',
+  'ventilated-channel': 'Ventilated Channel',
+  'solid-channel': 'Solid Channel',
+};
+
+// Map a schedule tray type ("Solid Bottom (40 % fill)", "Ventilated Channel")
+// to a #trayType option; unrecognized types keep the ladder default.
+function trayTypeSelectValue(trayType) {
+  const construction = normalizeTrayConstruction(trayType);
+  return construction && TRAY_TYPE_LABELS[construction] ? construction : 'ladder';
+}
 
 const TRAYFILL_TOUR_STEPS = [
   { selector: '#trayParameters',       message: 'Select the tray you want to analyze: choose width, depth, and tray type. These parameters are used to calculate a selected NEC-informed fill percentage.' },
@@ -954,6 +969,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
             count: countVal,
             size: sizeVal,
             rating: ratingVal,
+            cable_rating: ratingVal,
             voltage: voltVal,
             cable_size: selSize ? selSize.value : "",
             OD: odVal,
@@ -1172,7 +1188,8 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
             : result.status === 'fail'
               ? 'Selected-rule exceedance'
               : 'Evidence incomplete';
-          const reference = `NFPA 70 (NEC) 2023 ${result.clause}${result.tableColumn ? `, Table 392.22(A)(1) Column ${result.tableColumn}` : ''}`;
+          const tableReference = trayFillTableReference(result);
+          const reference = `NFPA 70 (NEC) 2023 ${result.clause}${tableReference ? `, ${tableReference}` : ''}`;
           return `<li class="${result.status === 'fail' ? 'nfpaWarn' : result.status === 'pass' ? '' : 'warning'}">
             <strong>${escapeHtml(label)} — ${escapeHtml(status)}:</strong>
             ${escapeHtml(summarizeTrayFillResult(result))}
@@ -1181,7 +1198,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
         }).join('');
         const nfpaWarning = `<section class="tray-fill-basis" aria-label="Selected Article 392 results">
           <h3>Selected NEC 2023 Article 392 Evaluation</h3>
-          <p class="field-hint">Geometric packing density is shown separately. Single-conductor, channel-tray, MV, ampacity-spacing, manufacturer, and AHJ-specific requirements do not receive an automatic pass.</p>
+          <p class="field-hint">Geometric packing density is shown separately. Channel trays use Tables 392.22(A)(5)/(A)(6); cables rated over 2000 V (Cable Rating) use the 392.22(C) sum-of-diameters rule. Single-conductor cables rated 2000 V or less, cables over 2000 V in channel trays or mixed with lower-rated cables, ampacity-spacing, manufacturer, and AHJ-specific requirements do not receive an automatic pass.</p>
           <ul>${articleRows}</ul>
         </section>`;
 
@@ -1231,7 +1248,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
 
         let resultsHTML = `${violationsHTML}${worstHTML}
           <p>
-            <strong>Tray Type:</strong> ${trayType === "ladder" ? "Ladder / ventilated family" : "Solid Bottom"}<br>
+            <strong>Tray Type:</strong> ${TRAY_TYPE_LABELS[trayType] || "Solid Bottom"}<br>
             <strong>Compartments:</strong> ${compartments.length}
           </p>
           <p>
@@ -1639,6 +1656,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
             count:parseInt(count),
             size,
             rating:parseFloat(rating),
+            cable_rating:parseFloat(rating),
             voltage:parseFloat(voltage),
             cable_size:selSize?selSize.value:'',
             OD:parseFloat(od),
@@ -2091,7 +2109,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
         setSelectValue(document.getElementById('trayWidth'), tray.width);
         document.getElementById('trayDepth').value = tray.height;
         document.getElementById('trayName').value = tray.tray_id;
-        setSelectValue(document.getElementById('trayType'), String(tray.tray_type || '').toLowerCase().includes('solid') ? 'solid' : 'ladder');
+        setSelectValue(document.getElementById('trayType'), trayTypeSelectValue(tray.tray_type));
 
         const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
         if (numSlots > 1) {
