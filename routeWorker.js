@@ -548,26 +548,7 @@ class CableRoutingSystem {
         });
 
         const nodeIds = Object.keys(graph.nodes);
-        const candidates = {};
-        nodeIds.forEach(id => candidates[id] = []);
-
-        for (let i = 0; i < nodeIds.length; i++) {
-            for (let j = i + 1; j < nodeIds.length; j++) {
-                const id1 = nodeIds[i];
-                const id2 = nodeIds[j];
-                const p1 = graph.nodes[id1].point;
-                const p2 = graph.nodes[id2].point;
-
-                const owner1 = graph.nodes[id1].owner;
-                const isSameTray = owner1 != null && owner1 === graph.nodes[id2].owner;
-                if (graph.edges[id1][id2] || isSameTray) continue;
-
-                const dist = this.manhattanDistance(p1, p2);
-                if (dist > this.maxFieldEdge) continue;
-                candidates[id1].push({ id: id2, dist });
-                candidates[id2].push({ id: id1, dist });
-            }
-        }
+        const candidates = this._fieldEdgeCandidates(graph, nodeIds);
 
         nodeIds.forEach(id1 => {
             candidates[id1].sort((a,b) => a.dist - b.dist);
@@ -591,6 +572,160 @@ class CableRoutingSystem {
             const formatted = this._formatMismatchedRecords();
             console.warn('Mismatched raceway segments:', formatted);
         }
+    }
+
+    // Field-edge candidates of every node, keyed by node id: the nodes within
+    // maxFieldEdge (Manhattan), leaving out nodes of the same tray and nodes
+    // already joined by an edge, in order of distance and then of position in
+    // nodeIds. prepareBaseGraph keeps the first maxFieldNeighbors of each list.
+    // A uniform grid finds those nearest nodes without comparing every pair, so
+    // each list holds only them; they are the same nodes, in the same order, as
+    // the all-pairs scan's stable sort by distance gives (ties are common:
+    // co-located endpoints, and every node of a regular tray grid). Inputs the
+    // grid cannot bound exactly (non-finite coordinates or options) use the
+    // all-pairs scan.
+    _fieldEdgeCandidates(graph, nodeIds) {
+        const n = nodeIds.length;
+        const maxDist = this.maxFieldEdge;
+        const maxCount = this.maxFieldNeighbors;
+        if (typeof maxDist !== 'number' || !Number.isFinite(maxDist) || !(maxDist > 0) ||
+            typeof maxCount !== 'number' || !Number.isFinite(maxCount) || !(maxCount >= 0)) {
+            return this._fieldEdgeCandidatesAllPairs(graph, nodeIds);
+        }
+        const keep = Math.floor(maxCount);
+        const points = nodeIds.map(id => graph.nodes[id].point);
+        const coords = new Float64Array(n * 3);
+        const low = [Infinity, Infinity, Infinity];
+        const high = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < n; i++) {
+            for (let d = 0; d < 3; d++) {
+                const raw = points[i]?.[d];
+                const kind = typeof raw;
+                // Same coercion as the subtraction in manhattanDistance; anything
+                // else (NaN, Infinity, objects) keeps the all-pairs behaviour.
+                if ((kind !== 'number' && kind !== 'string' && kind !== 'boolean' && raw !== null) ||
+                    !Array.isArray(points[i])) {
+                    return this._fieldEdgeCandidatesAllPairs(graph, nodeIds);
+                }
+                const v = Number(raw);
+                if (!Number.isFinite(v) || Math.abs(v) > 1e100) {
+                    return this._fieldEdgeCandidatesAllPairs(graph, nodeIds);
+                }
+                coords[i * 3 + d] = v;
+                if (v < low[d]) low[d] = v;
+                if (v > high[d]) high[d] = v;
+            }
+        }
+        const candidates = {};
+        nodeIds.forEach(id => candidates[id] = []);
+        if (!n || keep === 0) return candidates;
+
+        // Cell size: about two nodes per cell along the spread the nodes really
+        // use (a line, a plane or a volume), capped at 2^17 cells per axis.
+        const spans = [high[0] - low[0], high[1] - low[1], high[2] - low[2]].sort((a, b) => b - a);
+        const MAX_CELLS = 131072;
+        let cell = 2 * Math.max(spans[0] / n, Math.sqrt(spans[0] * spans[1] / n),
+            Math.cbrt(spans[0] * spans[1] * spans[2] / n));
+        cell = Math.max(cell, spans[0] / MAX_CELLS, 1e-9);
+        const STRIDE = MAX_CELLS + 4;
+        const cellOf = new Int32Array(n * 3);
+        const maxCell = [0, 0, 0];
+        const buckets = new Map();
+        for (let i = 0; i < n; i++) {
+            for (let d = 0; d < 3; d++) {
+                const c = Math.floor((coords[i * 3 + d] - low[d]) / cell);
+                cellOf[i * 3 + d] = c;
+                if (c > maxCell[d]) maxCell[d] = c;
+            }
+            const key = (cellOf[i * 3] * STRIDE + cellOf[i * 3 + 1]) * STRIDE + cellOf[i * 3 + 2];
+            const bucket = buckets.get(key);
+            if (bucket) bucket.push(i); else buckets.set(key, [i]);
+        }
+
+        const byDistanceThenOrder = (a, b) => a.dist - b.dist || a.index - b.index;
+        // Cells to look at for one node before scanning every node instead.
+        const cellBudget = Math.max(512, n);
+        for (let i = 0; i < n; i++) {
+            const found = [];
+            const consider = j => {
+                if (j === i) return;
+                // Same operand order as the all-pairs scan (lower index first).
+                const lo = i < j ? i : j;
+                const hi = i < j ? j : i;
+                const id1 = nodeIds[lo];
+                const id2 = nodeIds[hi];
+                const owner1 = graph.nodes[id1].owner;
+                const isSameTray = owner1 != null && owner1 === graph.nodes[id2].owner;
+                if (graph.edges[id1][id2] || isSameTray) return;
+                const dist = this.manhattanDistance(points[lo], points[hi]);
+                if (dist > maxDist) return;
+                found.push({ id: nodeIds[j], dist, index: j });
+            };
+            const cx = cellOf[i * 3];
+            const cy = cellOf[i * 3 + 1];
+            const cz = cellOf[i * 3 + 2];
+            let looked = 0;
+            for (let r = 0; ; r++) {
+                const x0 = Math.max(cx - r, 0), x1 = Math.min(cx + r, maxCell[0]);
+                const y0 = Math.max(cy - r, 0), y1 = Math.min(cy + r, maxCell[1]);
+                const z0 = Math.max(cz - r, 0), z1 = Math.min(cz + r, maxCell[2]);
+                looked += (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1);
+                if (looked > cellBudget) {
+                    found.length = 0;
+                    for (let j = 0; j < n; j++) consider(j);
+                    break;
+                }
+                for (let gx = x0; gx <= x1; gx++) {
+                    for (let gy = y0; gy <= y1; gy++) {
+                        for (let gz = z0; gz <= z1; gz++) {
+                            if (Math.max(Math.abs(gx - cx), Math.abs(gy - cy), Math.abs(gz - cz)) !== r) continue;
+                            const bucket = buckets.get((gx * STRIDE + gy) * STRIDE + gz);
+                            if (bucket) bucket.forEach(consider);
+                        }
+                    }
+                }
+                if (x0 === 0 && y0 === 0 && z0 === 0 &&
+                    x1 === maxCell[0] && y1 === maxCell[1] && z1 === maxCell[2]) break;
+                // A node outside rings 0..r differs from node i by more than r
+                // cells on some axis, so its distance exceeds (r - 1e-6) cells
+                // (the margin covers rounding in the cell indices).
+                const reach = (r - 1e-6) * cell;
+                if (reach >= maxDist) break;
+                if (found.length >= keep) {
+                    found.sort(byDistanceThenOrder);
+                    if (found[keep - 1].dist <= reach) break;
+                }
+            }
+            found.sort(byDistanceThenOrder);
+            if (found.length > keep) found.length = keep;
+            candidates[nodeIds[i]] = found;
+        }
+        return candidates;
+    }
+
+    // The all-pairs scan: every candidate of every node, in nodeIds order.
+    _fieldEdgeCandidatesAllPairs(graph, nodeIds) {
+        const candidates = {};
+        nodeIds.forEach(id => candidates[id] = []);
+
+        for (let i = 0; i < nodeIds.length; i++) {
+            for (let j = i + 1; j < nodeIds.length; j++) {
+                const id1 = nodeIds[i];
+                const id2 = nodeIds[j];
+                const p1 = graph.nodes[id1].point;
+                const p2 = graph.nodes[id2].point;
+
+                const owner1 = graph.nodes[id1].owner;
+                const isSameTray = owner1 != null && owner1 === graph.nodes[id2].owner;
+                if (graph.edges[id1][id2] || isSameTray) continue;
+
+                const dist = this.manhattanDistance(p1, p2);
+                if (dist > this.maxFieldEdge) continue;
+                candidates[id1].push({ id: id2, dist });
+                candidates[id2].push({ id: id1, dist });
+            }
+        }
+        return candidates;
     }
 
     _indexBaseGraphTrayNodes() {
