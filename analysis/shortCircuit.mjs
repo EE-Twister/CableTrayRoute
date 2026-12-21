@@ -1014,44 +1014,37 @@ function computeLetThroughLimitKA(baseDevice, scaledDevice, faultKA) {
   return null;
 }
 
-function limitFaultByProtection(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap, throughKA = /** @type {number | null} */ (null)) {
+/**
+ * Records what the nearest upstream current-limiting device would let through to this bus, without
+ * changing the available fault current. Equipment duty and SCCR (NEC 110.9/110.10) and the IEEE
+ * 1584-2018 bolted fault current Ibf need the available (prospective) current; a downstream rating may
+ * lean on an upstream device's limitation only as a tested series-rated combination, which this study
+ * does not model. The let-through is therefore kept in separate fields for display only.
+ */
+function recordProtectionLetThrough(entry, comp, comps, compMap, protectiveCache, scaledCache, tccSettings, protectiveDeviceMap, throughKA = /** @type {number | null} */ (null)) {
   if (!comp?.id || !entry || !isFiniteNumber(entry.threePhaseKA) || entry.threePhaseKA <= 0) return;
   const protectiveComp = findNearestProtectiveComponent(comp, comps, compMap, protectiveCache);
   if (!protectiveComp) return;
   const resolved = getScaledDeviceForComponent(protectiveComp, tccSettings, scaledCache, protectiveDeviceMap);
   if (!resolved?.base || !resolved?.scaled) return;
   // Only the current that passes the device is limited. Motors and converters on the fault side of it
-  // feed the fault without passing through it, so they are added back after the cap.
-  const through = isFiniteNumber(throughKA) && throughKA > 0 && throughKA < entry.threePhaseKA ? throughKA : entry.threePhaseKA;
+  // feed the fault without passing through it, so they are added back to the let-through.
+  const available = entry.threePhaseKA;
+  const through = isFiniteNumber(throughKA) && throughKA > 0 && throughKA < available ? throughKA : available;
   const limitKA = computeLetThroughLimitKA(resolved.base, resolved.scaled, through);
   if (!isFiniteNumber(limitKA) || limitKA <= 0 || limitKA >= through - 1e-6) return;
-  const original = {
-    threePhaseKA: entry.threePhaseKA,
-    lineToGroundKA: entry.lineToGroundKA,
-    lineToLineKA: entry.lineToLineKA,
-    doubleLineGroundKA: entry.doubleLineGroundKA,
-    asymKA: entry.asymKA
-  };
-  const capped = limitKA + (original.threePhaseKA - through);
-  const ratio = original.threePhaseKA > 0 ? capped / original.threePhaseKA : 0;
-  entry.threePhaseKA = Number(capped.toFixed(2));
-  const scaleField = key => {
-    if (!isFiniteNumber(original[key]) || !isFiniteNumber(ratio)) return;
-    entry[key] = Number((original[key] * ratio).toFixed(2));
-  };
-  scaleField('lineToGroundKA');
-  scaleField('lineToLineKA');
-  scaleField('doubleLineGroundKA');
-  scaleField('asymKA');
-  if (entry.impedanceProvenance) {
-    entry.impedanceProvenance.uncappedKA = original.threePhaseKA;
-    if (through < original.threePhaseKA) entry.impedanceProvenance.throughDeviceKA = Number(through.toFixed(3));
+  const letThrough = limitKA + (available - through);
+  entry.letThroughKA = Number(letThrough.toFixed(2));
+  if (entry.impedanceProvenance && through < available) {
+    entry.impedanceProvenance.throughDeviceKA = Number(through.toFixed(3));
   }
   entry.protectionLimit = {
     deviceId: resolved.base.id,
     componentId: protectiveComp.id,
     name: resolved.base.name || protectiveComp.tccId || resolved.base.id,
     limitKA: Number(limitKA.toFixed(2)),
+    letThroughKA: entry.letThroughKA,
+    availableKA: available,
     basis: resolved.base.letThrough?.i2t
       ? 'i2t'
       : Array.isArray(resolved.scaled.peakCurve) && resolved.scaled.peakCurve.length
@@ -2243,7 +2236,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     if (!entry.warnings?.length) delete entry.warnings;
     if (!entry.requiredInputs?.length) delete entry.requiredInputs;
 
-    limitFaultByProtection(
+    recordProtectionLetThrough(
       entry,
       comp,
       comps,

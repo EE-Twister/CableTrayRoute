@@ -63,8 +63,9 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
     lines.push(`Motor contribution was not included: ${provenance.motorContribution.reason}`);
   }
 
-  // The reported current can include converter current, an EMF-angle effect and a let-through cap on
-  // top of the impedance calculation, so each is taken out before the voltage factor is worked out.
+  // The reported current can include converter current and an EMF-angle effect on top of the impedance
+  // calculation, so each is taken out before the voltage factor is worked out. uncappedKA is only on
+  // results saved before the let-through stopped replacing the available current.
   const network = provenance.network;
   const uncapped = Number(provenance.uncappedKA);
   const beforeCap = Number.isFinite(uncapped) && uncapped > 0 ? uncapped : reportedKA;
@@ -85,6 +86,13 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
   if (beforeCap !== reportedKA) {
     const through = Number(provenance.throughDeviceKA);
     lines.push(`A protective device limits the ${Number.isFinite(through) ? sig(through) : sig(beforeCap)} kA that passes through it, so the reported current is ${sig(reportedKA)} kA (motors and converters on the fault side of it are not limited).`);
+  }
+  const limit = shortCircuit?.protectionLimit;
+  const letThroughKA = Number(shortCircuit?.letThroughKA ?? limit?.letThroughKA);
+  if (limit && letThroughKA > 0 && beforeCap === reportedKA) {
+    const through = Number(provenance.throughDeviceKA);
+    const passing = Number.isFinite(through) ? sig(through) : sig(reportedKA);
+    lines.push(`${limit.name || 'The upstream protective device'} would let through about ${sig(Number(limit.limitKA))} kA of the ${passing} kA that passes it (${sig(letThroughKA)} kA at this bus with fault-side motors and converters). This is shown for information only: equipment duty and arc flash use the available ${sig(reportedKA)} kA, because a lower downstream rating may rely on the upstream device only as a tested series-rated combination.`);
   }
 
   const zeroSequence = provenance.zeroSequence;

@@ -364,7 +364,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1738 getCables()
+  - analysis/shortCircuit.mjs:1731 getCables()
   - oneline.js:2802 getCables()
   - oneline.js:7453 getCables()
   - oneline.js:7471 getCables()
@@ -1983,11 +1983,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1738 getCables()
+  - analysis/shortCircuit.mjs:1731 getCables()
   - analysis/tcc.js:3004 getCables()
 - `oneLineDiagram`
   - analysis/arcFlash.mjs:693 getOneLine()
-  - analysis/shortCircuit.mjs:1732 getOneLine()
+  - analysis/shortCircuit.mjs:1725 getOneLine()
   - analysis/tcc.js:2113 getOneLine()
   - analysis/tcc.js:2227 getOneLine()
   - analysis/tcc.js:3528 getOneLine()
@@ -2792,10 +2792,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1738 getCables()
+  - analysis/shortCircuit.mjs:1731 getCables()
   - studies/shortCircuit.js:18 getCables()
 - `oneLineDiagram`
-  - analysis/shortCircuit.mjs:1732 getOneLine()
+  - analysis/shortCircuit.mjs:1725 getOneLine()
   - studies/shortCircuit.js:13 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
@@ -2854,10 +2854,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1738 getCables()
+  - analysis/shortCircuit.mjs:1731 getCables()
   - src/iec60909Page.js:83 getCables()
 - `oneLineDiagram`
-  - analysis/shortCircuit.mjs:1732 getOneLine()
+  - analysis/shortCircuit.mjs:1725 getOneLine()
   - src/iec60909Page.js:75 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
@@ -2907,10 +2907,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1738 getCables()
+  - analysis/shortCircuit.mjs:1731 getCables()
 - `oneLineDiagram`
   - analysis/arcFlash.mjs:693 getOneLine()
-  - analysis/shortCircuit.mjs:1732 getOneLine()
+  - analysis/shortCircuit.mjs:1725 getOneLine()
   - studies/arcFlash.js:17 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
