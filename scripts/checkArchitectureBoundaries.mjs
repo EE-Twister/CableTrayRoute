@@ -332,6 +332,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'analysis/tcc/plotDomainModel.mjs',
   'analysis/tcc/settingModel.mjs',
   'analysis/tcc/viewModel.mjs',
+  'analysis/tcc/voltageReferralModel.mjs',
   'src/autoSaveScheduler.js',
   'src/studies/cp/analysisEngine.js',
   'src/studies/cp/coatingModel.js',
