@@ -64,7 +64,20 @@ describe('bendGeometry() — 90° stub-up', () => {
   it('uses correct take-up for 1" EMT', () => {
     const g = bendGeometry('90', 10, { tradeSize: 1 });
     assert.strictEqual(g.takeUp ?? g.shrink, 8, '1" EMT take-up should be 8"');
-    assert.strictEqual(g.markSpacing, 8);
+    assert.strictEqual(g.markSpacing, 2, '10" stub less 8" take-up');
+  });
+
+  it('marks the stub at its height less the take-up', () => {
+    // 12" stub in 1/2" EMT: take-up 5", so the mark is 12 - 5 = 7" from the end (it showed 5").
+    const g = bendGeometry('90', 12, { tradeSize: 0.5 });
+    assert.strictEqual(g.markSpacing, 7);
+    assert.ok(g.note.includes('mark 7"'), g.note);
+  });
+
+  it('says so when the stub is shorter than the take-up', () => {
+    const g = bendGeometry('90', 6, { tradeSize: 1 });
+    assert.strictEqual(g.markSpacing, 0);
+    assert.match(g.note, /too short/);
   });
 
   it('uses correct take-up for 2" EMT', () => {
