@@ -103,6 +103,19 @@ describe('Two loads with one label', () => {
     assert.deepEqual(rows(), [['M-1', 100]]);
   });
 
+  it('a row deleted in another tab does not come back from a One-Line left open', () => {
+    draw(motor('n1', 'M-1', 100), motor('n2', 'M-2', 25));
+    const page = openOneLine();
+    page.save();
+    store.setLoads(store.getLoads().filter(load => load.tag !== 'M-1'));
+    page.save();
+    page.save();
+    assert.deepEqual(rows(), [['M-2', 25]]);
+    page.find('n1').hp = 125; // editing the symbol asks for the row again
+    page.save();
+    assert.deepEqual(rows(), [['M-2', 25], ['M-1', 125]]);
+  });
+
   it('are two new rows in the review dialog as well', () => {
     const records = buildScheduleDataFromComponents([motor('n1', 'M-1', 100), motor('n2', 'M-1', 25)], helpers);
     const preview = previewScheduleReconcile({ loads: [] }, records);

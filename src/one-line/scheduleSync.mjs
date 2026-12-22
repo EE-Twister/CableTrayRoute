@@ -47,7 +47,7 @@ export function createScheduleSync({ getSheets, buildFromDiagram, readSchedules,
 
   const accept = (incoming, schedules, options) => {
     orphans.update(incoming, schedules, options);
-    baseline = captureScheduleBaseline(incoming, schedules);
+    baseline = captureScheduleBaseline(incoming, schedules, options?.restart ? null : baseline);
     scenario = getScenario();
     linkCables(schedules.cables);
     duplicates = Object.entries(SYMBOL_COLLECTIONS).flatMap(([collection, name]) => {

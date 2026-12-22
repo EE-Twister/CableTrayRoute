@@ -248,9 +248,10 @@ function baselineIndex(entries) {
  * What the diagram showed when it last agreed with the schedules, for
  * `synchronizeCanonicalSchedules`: a later save writes only what differs from
  * it. Fields the schedule row does not have yet are listed as unshared, so they
- * are still filled in; a record the schedule has never held is left out.
+ * are still filled in; a record the schedule has never held is left out. With
+ * the `previous` baseline, a row deleted while the diagram was open stays known.
  */
-export function captureScheduleBaseline(incoming = {}, current = {}) {
+export function captureScheduleBaseline(incoming = {}, current = {}, previous = null) {
   return Object.fromEntries(Object.keys(COLLECTION_IDENTITY_FIELDS).map(collection => {
     const identityFields = COLLECTION_IDENTITY_FIELDS[collection];
     const linkField = collection === 'cables' ? 'circuitId' : 'entityId';
@@ -262,7 +263,8 @@ export function captureScheduleBaseline(incoming = {}, current = {}) {
       const linked = rows.get(normalizedIdentity(record[linkField]));
       const row = assigned ? (current[collection] || [])[assigned[index]] : linked || identityValues(record, identityFields).map(id => rows.get(id)).find(Boolean);
       // A link without a row: the row was deleted in the schedule. A link to another symbol's row only shared its label.
-      if (!row) return record[linkField] && !linked ? [{ record: cloneRecord(record), unshared: new Set() }] : [];
+      const wasKnown = assigned && (previous?.[collection] || []).some(entry => diagramKeyOf(entry.record) && diagramKeyOf(entry.record) === diagramKeyOf(record));
+      if (!row) return (record[linkField] && !linked) || wasKnown ? [{ record: cloneRecord(record), unshared: new Set() }] : [];
       const unshared = new Set(Object.keys(record).filter(field => !(field in row)));
       unshared.delete('manual_length'); // set on the diagram when the length came from the schedule
       // The Cable Schedule cannot show a total impedance and saves it as blank.
