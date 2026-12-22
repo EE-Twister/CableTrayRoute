@@ -11,7 +11,7 @@ import {
   getGroundGridSafetyMetrics,
 } from '../groundgridSafetyPresentation.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
-import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
+import { studyExportMetadata, unsavedRunAssessment } from '../../analysis/studyExportMetadata.mjs';
 import {
   wennerApparentResistivity,
   fitTwoLayerSoil,
@@ -1707,18 +1707,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     lines.push('# Lifecycle,Value');
     const assessedRun = getGroundLifecycleAssessment();
-    const assessment = assessedRun ? {
-      ...assessedRun,
-      label: assessedRun.eligible
-        ? 'Current in-memory run'
-        : `In-memory run withheld (${assessedRun.reasons.join(', ') || 'freshness not verified'})`,
-    } : {
-      validity: { state: 'unevaluated' },
-      freshness: 'unknown',
-      eligible: false,
-      label: 'In-memory run withheld (missing run context)',
-      reasons: ['missing_run_context'],
-    };
+    const assessment = unsavedRunAssessment(assessedRun);
     lines.push(...Object.entries(studyExportMetadata(latestAnalysisResult || {}, { assessment }))
       .map(([key, value]) => `${key},"${String(value ?? '').replace(/"/g, '""')}"`));
     const blob = new Blob([lines.join('\n')], { type: 'text/csv' });

@@ -13,6 +13,7 @@ import {
   createStudyRunMetadata,
   fingerprintStudySource,
   isStudyResultStale,
+  staleResultWords,
 } from './analysis/studyResultReadiness.mjs';
 import { downloadCSV } from './reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
@@ -346,13 +347,14 @@ document.addEventListener('DOMContentLoaded', () => {
     exportBtn.disabled = !resultUsable();
   }
 
-  function renderSavedOrRunResult(result, stale = false) {
+  /** @param {{ headline: string, why: string } | null} [stale] why a saved result can't be used */
+  function renderSavedOrRunResult(result, stale = null) {
     lastResult = result;
-    lastResultStale = stale;
+    lastResultStale = Boolean(stale);
     renderResults(result);
     renderChart(result);
     if (stale) {
-      setReadiness('warn', 'Saved reliability result is stale', 'One-Line, Load List, or governed reliability inputs changed after the saved run.', 'Rerun before export or report use.');
+      setReadiness('warn', stale.headline, stale.why, 'Run the study again before you export or issue it.');
     } else if (result.runMetadata?.valid === true) {
       setReadiness('ok', 'Complete governed result', `${result.analyzedCount} components and ${result.servicePoints?.length || 0} service points were evaluated.`, 'Result saved to this project.');
     } else if (!result.ready) {
@@ -462,7 +464,12 @@ document.addEventListener('DOMContentLoaded', () => {
   loadedComponents = getDiagramComponents();
   if (loadedComponents.length) buildOverrideTable(loadedComponents);
   if (saved?.componentStats) {
-    renderSavedOrRunResult(saved, isStudyResultStale(saved, currentSourceFingerprint()));
+    // The values typed here are kept apart from the project, so they are compared too.
+    const typedAgain = saved.inputs && fingerprintStudySource(normalizeInputs(saved.inputs)) !== fingerprintStudySource(inputState);
+    const assessment = getStudyAssessments().reliability;
+    const stale = isStudyResultStale(saved, currentSourceFingerprint(), assessment);
+    renderSavedOrRunResult(saved, stale ? staleResultWords(assessment)
+      : typedAgain ? { headline: 'Out of date', why: 'A failure rate, repair time or source on this page changed after the run.' } : null);
   } else {
     setReadiness('info', 'Ready to load project data', 'Complete MTBF/MTTR values and source evidence, then run the reliability study.');
   }

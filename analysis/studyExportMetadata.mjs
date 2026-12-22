@@ -4,6 +4,9 @@
  * calculator's native result rows, while these fields make validity, source,
  * options, and the calculation run auditable after the file leaves the app.
  */
+
+import { describeStudyChanges } from './studyChanges.mjs';
+
 function jsonText(value) {
   if (value == null || value === '') return '';
   if (typeof value === 'string') return value;
@@ -39,6 +42,22 @@ function csvCell(value) {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
+/**
+ * The assessment of a run that a page holds without saving it, for its export. The status says so, and what changed
+ * since the run when it is out of date.
+ * @param {any} assessment of that run, or null when the page kept no record of it
+ */
+export function unsavedRunAssessment(assessment) {
+  if (!assessment) {
+    return {
+      validity: { state: 'unevaluated' }, freshness: 'unknown', eligible: false, reasons: ['missing_run_context'],
+      label: 'Not confirmed (this run is not saved)', statusReason: 'Not confirmed. The page has no record of this run. Run it again.',
+    };
+  }
+  const { headline } = describeStudyChanges(assessment);
+  return { ...assessment, label: `${headline} (this run is not saved)` };
+}
+
 export function studyExportMetadata(result = {}, options = {}) {
   const assessment = options.assessment || {};
   const provenance = assessment.provenance || {};
@@ -55,15 +74,19 @@ export function studyExportMetadata(result = {}, options = {}) {
   const resultEligibility = typeof assessment.eligible === 'boolean'
     ? (assessment.eligible ? 'eligible' : 'withheld')
     : firstValue(result.resultEligibility, fallbackEligibility);
-  const resultStatus = typeof assessment.eligible === 'boolean' && !assessment.eligible
-    ? firstValue(assessment.label, 'Saved result withheld')
-    : firstValue(result.resultStatus, assessment.label,
-      validity === 'evaluated' && freshness === 'current' ? 'Current saved result' : 'Saved result withheld');
+  const assessed = typeof assessment.eligible === 'boolean';
+  const words = describeStudyChanges({ ...assessment, present: true, freshness, eligible: resultEligibility === 'eligible' });
+  const resultStatus = assessed && !assessment.eligible
+    ? firstValue(assessment.label, words.headline)
+    : firstValue(result.resultStatus, assessment.label, words.headline);
+  // Only an assessment knows what changed. Without one there is nothing to explain.
+  const reason = assessed && words.state !== 'current' ? words.text : '';
   return {
     resultValidity: validity,
     freshness,
     resultEligibility,
     resultStatus,
+    resultStatusReason: firstValue(assessment.statusReason, result.resultStatusReason, reason),
     sourceFingerprint: savedFingerprint,
     currentInputFingerprint: currentFingerprint,
     calculationVersion: firstValue(assessment.calculationVersion, result.calculationVersion, result.modelVersion,

@@ -119,7 +119,7 @@ assert.equal(legacy.rows[0].dropPct, '—');
 assert.equal(legacy.rows[0].resultValidity, 'unknown');
 assert.equal(legacy.rows[0].freshness, 'unknown');
 assert.equal(legacy.rows[0].historicalValues.dropPct, 1);
-assert.equal(legacy.summary['Result summary'], 'Freshness unknown');
+assert.equal(legacy.summary['Result summary'], 'Not confirmed');
 
 const packageSnapshot = snapshotPackage(buildReportPackage(
   { sections: ['cover'], studyContextIndex: index, currentInputFingerprint: 'current' },

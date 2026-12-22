@@ -5,7 +5,7 @@ import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
 import { buildVoltageStabilityProjectInputs } from './analysis/advancedStudyProjectInputs.mjs';
-import { createStudyRunMetadata, isStudyResultStale } from './analysis/studyResultReadiness.mjs';
+import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from './analysis/studyResultReadiness.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -56,12 +56,12 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreForm(saved.inputs);
     renderResults(saved);
     const stale = saved.runMetadata?.sourceFingerprint
-      ? isStudyResultStale(saved, buildVoltageStabilityProjectInputs(getOneLine(), { cables: getCables() }).sourceFingerprint)
+      ? isStudyResultStale(saved, buildVoltageStabilityProjectInputs(getOneLine(), { cables: getCables() }).sourceFingerprint, getStudyAssessments().voltageStability)
       : false;
     exportBtn.hidden = saved.runMetadata?.valid !== true || stale;
     sourceDiv.className = stale ? 'result-warn' : 'field-hint';
     sourceDiv.textContent = stale
-      ? 'Saved result is stale because the project One-Line has changed. Import and rerun before export.'
+      ? `${staleResultWords(getStudyAssessments().voltageStability).text} Import from the project and run again.`
       : (saved.runMetadata?.source === 'project-one-line' ? 'Saved inputs were imported from the project One-Line.' : 'Saved manual inputs restored.');
   } else {
     addDefaultSystem();

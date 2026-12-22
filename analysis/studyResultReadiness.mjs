@@ -1,3 +1,5 @@
+import { describeStudyChanges } from './studyChanges.mjs';
+
 function finite(value) {
   return Number.isFinite(Number(value));
 }
@@ -130,7 +132,27 @@ export function createStudyRunMetadata(studyKey, readiness, coverage, extra = {}
   };
 }
 
-export function isStudyResultStale(result, currentSourceFingerprint) {
+/**
+ * Whether a saved result no longer matches the project. The study's assessment decides when its run kept a record of
+ * what it read: a moved symbol then changes nothing. An older result has only the fingerprint of its whole source.
+ * @param {any} result @param {string | null | undefined} currentSourceFingerprint
+ * @param {any} [assessment] from getStudyAssessment()
+ */
+export function isStudyResultStale(result, currentSourceFingerprint, assessment = null) {
+  if (assessment?.present && assessment.provenance?.inputRecord) return assessment.freshness !== 'current';
   const savedFingerprint = result?.runMetadata?.sourceFingerprint;
   return Boolean(savedFingerprint && currentSourceFingerprint && savedFingerprint !== currentSourceFingerprint);
+}
+
+/**
+ * What to say beside the inputs of a page whose saved result is no longer usable, in the words of every other page.
+ * @param {any} assessment from getStudyAssessment()
+ * @returns {{ headline: string, why: string, text: string }}
+ */
+export function staleResultWords(assessment) {
+  const words = describeStudyChanges(assessment || { present: true });
+  const named = ['stale', 'unknown', 'incomplete'].includes(words.state);
+  const headline = named ? words.headline : 'Out of date';
+  const why = named ? [...words.first, words.moreText].filter(Boolean).join(' ') : 'The project data changed after this result was saved.';
+  return { headline, why, text: `${headline}. ${why}` };
 }

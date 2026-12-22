@@ -419,7 +419,7 @@ console.log('✓ project workflow core');
   assert.equal(saved({ eligible: false, freshness: 'current' }).status, 'warn');
   assert.equal(saved(null).status, 'warn', 'without an assessment the app cannot say it is current');
   const runItem = item({ ...base, studies, studyAssessments: { arcFlash: { eligible: false, freshness: 'stale' } } }, 'studies-run');
-  assert.deepEqual([runItem.status, /out of date.*arcFlash/.test(runItem.detail)], ['warn', true]);
+  assert.deepEqual([runItem.status, /out of date.*Arc Flash/.test(runItem.detail)], ['warn', true]);
   assert.equal(item({ ...base, tccSettings: { devices: ['d1'] } }, 'protective-settings').status, 'pass');
 
   // The review gates decide as before: open is blocking, cleared is not, and neither turns into a result.
@@ -451,6 +451,6 @@ console.log('✓ nothing to check is not ready');
   }).steps.find(entry => entry.id === 'studies');
   assert.equal(step('current').status, 'pass');
   assert.equal(step('stale').status, 'warn');
-  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: loadFlow/);
+  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: Load Flow/);
 }
 console.log('✓ out-of-date studies in the guided workflow');

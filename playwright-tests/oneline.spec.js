@@ -1735,7 +1735,7 @@ test('an alert from a run the diagram has since changed says so and offers no fi
   await page.reload();
   await page.waitForSelector('[data-oneline-ready="1"]');
   await page.locator('#right-rail-alerts-tab').click();
-  await expect(alert).toContainText('stale result, rerun the study');
+  await expect(alert).toContainText('out of date, run the study again');
   await expect(page.locator('#right-rail-alerts .study-alert-fix')).toHaveCount(0);
 });
 

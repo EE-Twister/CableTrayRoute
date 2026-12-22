@@ -11,7 +11,7 @@ import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
 import { buildOpfProjectInputs } from './analysis/advancedStudyProjectInputs.mjs';
-import { createStudyRunMetadata, isStudyResultStale } from './analysis/studyResultReadiness.mjs';
+import { createStudyRunMetadata, isStudyResultStale, staleResultWords } from './analysis/studyResultReadiness.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -170,12 +170,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResults(saved);
     const currentFingerprint = buildOpfProjectInputs(getOneLine()).sourceFingerprint;
     const stale = saved.runMetadata?.sourceFingerprint
-      ? isStudyResultStale(saved, currentFingerprint)
+      ? isStudyResultStale(saved, currentFingerprint, getStudyAssessments().optimalPowerFlow)
       : false;
     exportBtn.hidden = saved.runMetadata?.valid !== true || stale;
     sourceDiv.className = stale ? 'result-warn' : 'field-hint';
     sourceDiv.textContent = stale
-      ? 'Saved dispatch is stale because project generation or load data changed. Import and rerun before export.'
+      ? `${staleResultWords(getStudyAssessments().optimalPowerFlow).text} Import from the project and run again.`
       : (saved.runMetadata?.source === 'project-one-line' ? 'Saved inputs were imported from project generators and connected load.' : 'Saved manual inputs restored.');
   } else {
     setFleet(DEFAULT_FLEET);

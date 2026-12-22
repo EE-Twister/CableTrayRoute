@@ -580,14 +580,14 @@ function constructionSectionData(projectData) {
 function costEstimateFreshness(estimate, currentInputFingerprint) {
   if (!estimate || typeof estimate !== 'object') return 'Not generated';
   if (estimate.routeCostAssurance?.calculationRevision !== COST_ESTIMATE_CALCULATION_REVISION) {
-    return 'Stale — made before parallel runs were counted; regenerate before issue';
+    return 'Out of date. It was made before parallel runs were counted. Run the estimate again before you issue it.';
   }
   const saved = String(estimate.inputFingerprint || estimate.routeCostAssurance?.inputFingerprint || '').trim();
   const current = String(currentInputFingerprint || '').trim();
-  if (!saved || !current) return 'Not recorded — regenerate the estimate to confirm it matches current inputs';
+  if (!saved || !current) return 'Not confirmed. Run the estimate again, so that it is known to match the project.';
   return saved === current
-    ? 'Current'
-    : 'Stale — totals reflect earlier cable/raceway inputs; regenerate before issue';
+    ? 'Up to date'
+    : 'Out of date. The project changed after the estimate was made. Run the estimate again before you issue it.';
 }
 
 const ROUTING_PRINT_HEADERS = [
@@ -790,14 +790,14 @@ function exportXLSX(pkg, baseReport) {
   const studyIndex = Object.values(pkg.studyContextIndex || {});
   if (studyIndex.length) {
     const headers = [
-      'studyKey', 'present', 'validity', 'freshness', 'eligible', 'resultStatus',
+      'studyKey', 'present', 'validity', 'freshness', 'eligible', 'resultStatus', 'resultStatusReason',
       'calculationVersion', 'calculationVersionStatus', 'sourceFingerprint',
       'currentInputFingerprint', 'calculatedAt', 'inputSources', 'source', 'inputSource',
       'assumptions', 'modelLimits', 'limitations', 'units', 'evidenceClass',
       'independentDerivation', 'warnings', 'studyOptions', 'provenance',
     ];
     const aoa = [headers, ...studyIndex.map(row => headers.map(header => xlsxCell(
-      header === 'eligible' ? (row.eligible ? 'eligible' : 'withheld') : row[header],
+      ({ eligible: row.eligible ? 'eligible' : 'withheld', resultStatus: row.label, resultStatusReason: row.statusReason, calculatedAt: row.runAt })[header] ?? row[header],
     )))];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'StudyIndex');
   }

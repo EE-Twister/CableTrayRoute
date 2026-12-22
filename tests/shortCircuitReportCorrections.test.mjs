@@ -61,7 +61,14 @@ assert.equal(incomplete.validity, 'unevaluated');
 assert.equal(incomplete.calculationStatus, 'incomplete');
 assert.equal(incomplete.inputFingerprint, 'sc-fingerprint');
 assert.equal(incomplete.currentInputFingerprint, 'current-project');
-assert.equal(incomplete.freshness, 'stale');
+// The run kept a record of what it read, and that still matches, so another part of the project changed.
+assert.equal(incomplete.freshness, 'current');
+const olderRun = buildShortCircuitSection({ shortCircuit }, {}, {
+  currentInputFingerprint: 'current-project',
+  studyProvenance: { shortCircuit: { ...studyProvenance.shortCircuit, inputRecord: null } },
+  currentStudyContexts,
+});
+assert.equal(olderRun.rows[0].freshness, 'stale', 'an older run has only the fingerprint of the whole project');
 assert.equal(iec.method, 'IEC');
 assert.equal(iec.iDLGPhaseB_kA, 34.76);
 assert.equal(iec.iDLGEarth_kA, 34.76);
@@ -84,5 +91,5 @@ assert.match(html, /Freshness/);
 assert.doesNotMatch(html, /<th>Required inputs<\/th>/);
 const snapshot = snapshotPackage(pkg);
 assert.equal(snapshot.sections.shortCircuit.rows.find(row => row.id === 'BUS-IEC').freshness, 'current');
-assert.equal(snapshot.sections.shortCircuit.rows.find(row => row.id === 'BUS-INCOMPLETE').freshness, 'stale');
+assert.equal(snapshot.sections.shortCircuit.rows.find(row => row.id === 'BUS-INCOMPLETE').freshness, 'current');
 console.log('short-circuit report contract checks passed');

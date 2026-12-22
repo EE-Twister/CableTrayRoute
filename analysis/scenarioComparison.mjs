@@ -1,5 +1,6 @@
 import { assessStudyResult as assessReportStudyResult } from './studyResultContext.mjs';
 import { STUDY_LABELS } from './studyNames.mjs';
+import { describeStudyChanges } from './studyChanges.mjs';
 
 const VOLATILE_KEYS = new Set([
   'generatedAt',
@@ -234,6 +235,7 @@ export function summarizeStudyResult(studyKey, value, provenance = {}, currentCo
       freshness: 'unknown',
       eligibility: 'withheld',
       resultStatus: 'No saved result',
+      resultStatusReason: '',
       runAt: null,
       sourceFingerprint: null,
       metrics: [],
@@ -254,6 +256,8 @@ export function summarizeStudyResult(studyKey, value, provenance = {}, currentCo
     freshness: assessment.freshness,
     eligibility: assessment.eligible ? 'eligible' : 'withheld',
     resultStatus: assessment.label,
+    // The caller's own assessment of this study holds the list of changes.
+    resultStatusReason: describeStudyChanges({ ...dependencyAssessments[studyKey], ...assessment }).text,
     reasons: assessment.reasons || [],
     runAt: assessment.runAt || value?.runMetadata?.runAt || value?.generatedAt || value?.updatedAt || provenance?.capturedAt || null,
     sourceFingerprint: assessment.sourceFingerprint || value?.runMetadata?.sourceFingerprint || provenance?.inputHash || null,
