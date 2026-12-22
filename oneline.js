@@ -43,6 +43,8 @@ import {
 } from './src/one-line/canvasOverlayView.mjs';
 import { explicitScheduleLinks } from './analysis/scheduleRowOwners.mjs';
 import { renderOrphanRowsNotice } from './src/one-line/orphanScheduleRowsView.mjs';
+import { shareDiagram as openShareDialog } from './src/one-line/shareDiagram.mjs';
+import { copyShareLink } from './src/projectShareLink.js';
 import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
 import { DEFAULT_DIAGRAM_SCALE, normalizeDiagramScale } from './src/one-line/diagramScale.mjs';
 import { reviewStoredCableLengths } from './src/one-line/pixelCableLengths.mjs';
@@ -7543,45 +7545,14 @@ function exportOneLineDiagnostics() {
   getDiagramFileController().exportDiagnostics();
 }
 async function shareDiagram() {
-  let storedToken = readAppSetting('gistToken') || '';
-  try { storedToken = JSON.parse(storedToken); } catch { /* Older app values may already be plain strings. */ }
-  if (typeof storedToken !== 'string') storedToken = '';
-  const token = await promptDialog(
-    'Share Diagram',
-    'GitHub personal access token (gist scope)',
-    storedToken,
-    { helperText: 'Create a classic token at github.com/settings/tokens with the gist scope. Stored locally.' }
-  );
-  if (!token) return;
-  writeAppSetting('gistToken', token);
-  const body = {
-    public: true,
-    files: {
-      'oneline.json': {
-        content: JSON.stringify(serializeState(), null, 2)
-      }
-    }
-  };
-  try {
-    const res = await fetch('https://api.github.com/gists', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `token ${token}`
-      },
-      body: JSON.stringify(body)
-    });
-    if (res.ok) {
-      const data = await res.json();
-      await navigator.clipboard.writeText(data.html_url);
-      showToast('Share link copied to clipboard');
-    } else {
-      showToast('Failed to share diagram');
-    }
-  } catch (err) {
-    console.error('Share failed', err);
-    showToast('Share failed');
-  }
+  await openShareDialog({
+    doc: document,
+    openModal,
+    showAlert: showAlertModal,
+    getDiagram: serializeState,
+    exportFile: exportDiagram,
+    copyProjectLink: copyShareLink
+  });
 }
 
 function serializeDiagram() {

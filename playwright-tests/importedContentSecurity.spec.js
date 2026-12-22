@@ -145,7 +145,7 @@ test('reopened DC results escape every imported numeric-display string', async (
   expect(await page.evaluate(() => window.__importExecuted)).toBeUndefined();
 });
 
-test('gist sharing restores legacy application credentials and persists a replacement', async ({ page }) => {
+test('gist sharing asks first, posts a secret gist and never stores the token', async ({ page }) => {
   await page.goto(site.url('404.html'));
   await page.evaluate(() => {
     localStorage.setItem('gistToken', JSON.stringify('existing-gist-test-token'));
@@ -158,24 +158,25 @@ test('gist sharing restores legacy application credentials and persists a replac
   });
   await page.goto(site.url('oneline.html?e2e=1'));
   await page.locator('body[data-oneline-ready="1"]').waitFor();
+  expect(await page.evaluate(() => localStorage.getItem('gistToken'))).toBeNull();
   await page.locator('summary.command-menu-trigger', { hasText: /^File/ }).click();
   await page.click('#diagram-share-btn');
-  const input = page.locator('input[name="promptDialogValue"]');
-  await expect(input).toHaveValue('existing-gist-test-token');
-  await input.fill('replacement-gist-test-token');
-  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await page.locator('input[name="shareChoice"][value="gist"]').check();
+  const input = page.locator('input[name="gistToken"]');
+  await expect(input).toHaveValue('');
+  await input.fill('gist-test-token');
+  const post = page.getByRole('button', { name: 'Post to GitHub', exact: true });
+  await post.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Confirm that anyone with the link may read the diagram.' })).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await page.locator('input[name="gistAgree"]').check();
+  await post.click();
   await expect.poll(() => requests.length).toBe(1);
-  expect(requests[0].authorization).toBe('token replacement-gist-test-token');
-  expect(requests[0].body.public).toBe(true);
+  expect(requests[0].authorization).toBe('Bearer gist-test-token');
+  expect(requests[0].body.public).toBe(false);
   expect(typeof requests[0].body.files['oneline.json'].content).toBe('string');
-  expect(await page.evaluate(() => localStorage.getItem('gistToken'))).toBe('replacement-gist-test-token');
-  await page.reload();
-  await page.locator('body[data-oneline-ready="1"]').waitFor();
-  await page.locator('summary.command-menu-trigger', { hasText: /^File/ }).click();
-  await page.click('#diagram-share-btn');
-  await expect(page.locator('input[name="promptDialogValue"]')).toHaveValue('replacement-gist-test-token');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  expect(requests).toHaveLength(1);
+  await expect(page.getByLabel('Link', { exact: true })).toHaveValue('https://gist.github.com/test/mock-gist');
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain('gist-test-token');
 });
 
 test('workbook schema names cannot mutate inherited objects before validation', async ({ page }) => {
