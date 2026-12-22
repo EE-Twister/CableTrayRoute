@@ -88,11 +88,11 @@ describe('opening a project', () => {
   it('copies a scenario over values an earlier version left under its name', () => {
     assert.equal(dataStore.loadProject('ClientB'), true);
     // Unlisted leftovers, as storage written before this fix can hold.
-    localStorage.setItem('future:drcAcceptedFindings', JSON.stringify([{ id: 'f1', note: 'Accepted for Acme' }]));
-    localStorage.setItem('future:cableSchedule', JSON.stringify([{ tag: 'A-SECRET' }]));
+    globalThis.localStorage.setItem('future:drcAcceptedFindings', JSON.stringify([{ id: 'f1', note: 'Accepted for Acme' }]));
+    globalThis.localStorage.setItem('future:cableSchedule', JSON.stringify([{ tag: 'A-SECRET' }]));
     dataStore.cloneScenario('future');
     assert.equal(dataStore.getItem('drcAcceptedFindings', null, 'future'), null);
-    assert.equal(localStorage.getItem('future:drcAcceptedFindings'), null);
+    assert.equal(globalThis.localStorage.getItem('future:drcAcceptedFindings'), null);
     assert.deepEqual(tags(dataStore.getCablesForScenario('future')), ['B-1']);
   });
 
@@ -142,9 +142,9 @@ describe('opening a project', () => {
       ductbanks: [], conduits: [], trays: [{ tray_id: 'T-9' }], cables: [], settings: {}
     }, { replace: true });
     // Storage refuses one of the opened project's writes.
-    const original = localStorage.setItem;
+    const original = globalThis.localStorage.setItem;
     let refused = false;
-    localStorage.setItem = function setItem(key, value) {
+    globalThis.localStorage.setItem = function setItem(key, value) {
       if (!refused && key === 'base:traySchedule') {
         refused = true;
         throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' });
@@ -152,7 +152,7 @@ describe('opening a project', () => {
       return original.call(this, key, value);
     };
     const opened = dataStore.loadProject('Broken');
-    localStorage.setItem = original;
+    globalThis.localStorage.setItem = original;
     assert.equal(refused, true);
     assert.equal(opened, false);
     assert.equal(projectStorage.getProjectState().name, 'ClientA');
@@ -164,13 +164,13 @@ describe('opening a project', () => {
 
 describe('clearing a scenario', () => {
   it('leaves an older-format saved project that shares its name', () => {
-    localStorage.setItem('Plant:cables', JSON.stringify([{ tag: 'PLANT-SAVED' }]));
-    localStorage.setItem('Plant:equipment', JSON.stringify([{ tag: 'PLANT-EQ' }]));
-    localStorage.setItem('Plant:cableSchedule', JSON.stringify([{ tag: 'SCENARIO' }]));
+    globalThis.localStorage.setItem('Plant:cables', JSON.stringify([{ tag: 'PLANT-SAVED' }]));
+    globalThis.localStorage.setItem('Plant:equipment', JSON.stringify([{ tag: 'PLANT-EQ' }]));
+    globalThis.localStorage.setItem('Plant:cableSchedule', JSON.stringify([{ tag: 'SCENARIO' }]));
     projectStorage.clearScenarioStorage('Plant');
-    assert.deepEqual(JSON.parse(localStorage.getItem('Plant:cables')), [{ tag: 'PLANT-SAVED' }]);
-    assert.deepEqual(JSON.parse(localStorage.getItem('Plant:equipment')), [{ tag: 'PLANT-EQ' }]);
-    assert.equal(localStorage.getItem('Plant:cableSchedule'), null);
+    assert.deepEqual(JSON.parse(globalThis.localStorage.getItem('Plant:cables')), [{ tag: 'PLANT-SAVED' }]);
+    assert.deepEqual(JSON.parse(globalThis.localStorage.getItem('Plant:equipment')), [{ tag: 'PLANT-EQ' }]);
+    assert.equal(globalThis.localStorage.getItem('Plant:cableSchedule'), null);
   });
 });
 
