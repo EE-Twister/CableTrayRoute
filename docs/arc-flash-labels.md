@@ -49,7 +49,7 @@ calculation.
 
 ### Step 2 – Export Draft Labels for Review
 
-After the arc flash study completes, label export is available only for results with no unresolved `requiredInputs` and with complete voltage, working-distance, clearing-time, boundary, and upstream-device data. A protective-device curve below `calculation_ready`, or an arcing current outside the recorded total-clearing curve domain, leaves a required input unresolved and withholds that location from label export. A 0.2 s fallback remains a screening assumption, not an issue-ready clearing time. When the arcing current is below the lowest current on the device curve, the device may never clear the arc: the study uses the 2 s maximum arc duration (IEEE 1584-2018 practice), says the device may not clear the arc in the notes, and withholds the label. How the clearing time is built from relay, breaker, and fuse data is described in the [calculation accuracy review](calculation-accuracy-review.md#arc-flash-clearing-time).
+After the arc flash study completes, label export is available only for results with no unresolved `requiredInputs` and with complete voltage, working-distance, clearing-time, boundary, and upstream-device data. A protective-device curve below `calculation_ready`, or an arcing current outside the recorded total-clearing curve domain, leaves a required input unresolved and withholds that location from label export. A 0.2 s fallback remains a screening assumption, not an issue-ready clearing time. When the arcing current is below the lowest current on the device curve, the device may never clear the arc: the study uses the maximum arc duration, says the device may not clear the arc in the notes, and withholds the label. The same maximum limits a device that does trip but takes longer. It is 2 s (IEEE 1584-2018 practice where a person can move away) unless **Maximum arc duration** on the Arc Flash page says otherwise. For equipment with its main inside, set **Arc Flash Location** on the One-Line to "Line side of main" to take the main out of the clearing time. How the clearing time is built from relay, breaker, and fuse data is described in the [calculation accuracy review](calculation-accuracy-review.md#arc-flash-clearing-time).
 
 Saved arc-flash results store `boundary` and `workingDistance` in millimetres. When a project, sample, or saved result records `boundaryUnit` as inches, feet, centimetres, or metres, or records `workingDistanceIn`, CableTrayRoute converts the values to millimetres when the project is migrated or imported. A result is marked **Invalid result** and withheld from label export when its incident energy exceeds 1.2 cal/cm² but its arc-flash boundary is more than 10% shorter than the working distance (455 mm when none is recorded), because the boundary is by definition farther away than any point that receives more than 1.2 cal/cm². The 10% allowance covers IEEE 1584-2018's separate interpolation of energy and boundary for 0.6–15 kV equipment, which can leave a correct boundary a few percent inside the working distance just above 1.2 cal/cm²; a boundary recorded in inches but read as millimetres is about 25 times too short. The same status applies to a boundary still tagged with a non-millimetre unit. The Arc Flash page shows these locations as invalid with the reason "check boundary units" instead of a boundary distance, one-line overlay badges show "AFB: invalid, check units", and the CSV report lists the reason in the location's notes.
 
@@ -145,8 +145,16 @@ Limited and restricted approach boundaries come from NFPA 70E-2024 Table 130.4(E
 | 15.1–36 kV | 6 ft 0 in (1829 mm) | 2 ft 7 in (787 mm) |
 | 36.1–46 kV | 8 ft 0 in (2438 mm) | 2 ft 10 in (864 mm) |
 | 46.1–72.5 kV | 8 ft 0 in (2438 mm) | 3 ft 4 in (1016 mm) |
+| 72.6–121 kV | 8 ft 0 in (2438 mm) | 3 ft 9 in (1143 mm) |
+| 121.1–145 kV | 10 ft 0 in (3048 mm) | 4 ft 4 in (1321 mm) |
+| 145.1–169 kV | 11 ft 8 in (3556 mm) | 4 ft 10 in (1473 mm) |
+| 169.1–242 kV | 13 ft 0 in (3962 mm) | 6 ft 8 in (2032 mm) |
+| 242.1–362 kV | 15 ft 4 in (4674 mm) | 11 ft 2 in (3410 mm) |
+| 362.1–420 kV | 19 ft 0 in (5791 mm) | 14 ft 0 in (4267 mm) |
+| 420.1–550 kV | 19 ft 0 in (5791 mm) | 16 ft 8 in (5080 mm) |
+| 550.1–800 kV | 23 ft 9 in (7239 mm) | 22 ft 7 in (6883 mm) |
 
-The restricted approach boundary includes the inadvertent-movement adder and assumes an elevation not exceeding 900 m (3000 ft). Above 72.5 kV, no approach distance is assigned.
+The restricted approach boundary includes the inadvertent-movement adder and assumes an elevation not exceeding 900 m (3000 ft). Above 800 kV, no approach distance is assigned and the label says so.
 
 Label and report formatting:
 
