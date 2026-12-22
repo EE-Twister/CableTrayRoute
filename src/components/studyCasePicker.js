@@ -254,7 +254,7 @@ function nameAndNote(body, controls, { name, note }) {
   nameInput.maxLength = 60;
   field(form, 'Name', nameInput, isCondition() ? 'For example: Tie closed, or On generator.' : 'For example: GEN-1, or Two 500 kW sets.');
   const noteInput = element('textarea');
-  noteInput.rows = 3;
+  noteInput.setAttribute('rows', '3');
   noteInput.value = note;
   field(form, 'Note', noteInput, 'Optional. It is shown under the cases and in the report.');
   const error = element('p', 'form-field-error');
@@ -384,17 +384,36 @@ function compare() {
 
 /* ---------- opening the page ---------- */
 
-/** Put back what was typed in the shown case. The page's own script has restored its result first. */
-function restoreInputs() {
+const activeInputs = () => {
   const set = getCaseSet(definition);
-  const inputs = set.cases.find(entry => entry.id === set.active)?.inputs;
-  if (!Array.isArray(inputs?.fields)) return;
+  const { inputs } = set.cases.find(entry => entry.id === set.active);
+  return Array.isArray(inputs?.fields) ? inputs : null;
+};
+
+/** The page is drawn and shows the inputs of its case, so from now on a run is the user's. */
+let restored = false;
+
+/**
+ * Put back what was typed in the shown case. The page's own script has restored
+ * its result first. Some pages work the result out again as they open, which
+ * saves it and drops what the case held, so `inputs` was read before that.
+ */
+function restoreInputs(inputs) {
+  if (!inputs) {
+    restored = true;
+    return;
+  }
   withoutInputTracking(() => writePageInputs(main(), inputs.fields));
-  if (!inputs.changedStudies?.length) return;
-  // The result belongs to earlier inputs. The page starts to listen for changes once it has loaded.
-  const mark = () => setTimeout(() => markStudyInputsChanged(inputs.changedStudies), 0);
-  if (document.readyState === 'complete') mark();
-  else window.addEventListener('load', mark, { once: true });
+  // The page starts to listen for changes once it has loaded.
+  const finish = () => setTimeout(() => {
+    // The result belongs to earlier inputs.
+    if (inputs.changedStudies?.length) markStudyInputsChanged(inputs.changedStudies);
+    restored = true;
+    if (!leaving && !activeInputs()) keepActiveInputs(definition, inputs);
+    render();
+  }, 0);
+  if (document.readyState === 'complete') finish();
+  else window.addEventListener('load', finish, { once: true });
 }
 
 function showNotice() {
@@ -423,7 +442,7 @@ function stopWhenCaseChanged() {
 }
 
 function afterRun(detail, meta) {
-  if (isRemoteChange(meta) || leaving || !keepsCases(definition)) return;
+  if (isRemoteChange(meta) || leaving || !restored || !keepsCases(definition)) return;
   setTimeout(() => { if (!leaving && getCaseSet(definition).active === getShownCase(definition.id)) keepActiveInputs(definition, readInputs()); }, 0);
 }
 
@@ -439,6 +458,7 @@ export function initStudyCasePicker() {
     document.head.append(style);
   }
   setShownCase(definition.id, getCaseSet(definition).active);
+  const inputs = activeInputs();
   render();
   assessLater();
   on(STORAGE_KEYS.studyCases, () => { if (!stopWhenCaseChanged()) { render(); assessLater(); } });
@@ -453,5 +473,5 @@ export function initStudyCasePicker() {
   ['input', 'change', 'reset'].forEach(type => document.addEventListener(type, () => setTimeout(render, 0)));
   document.addEventListener(RESULT_FRESHNESS_EVENT, render);
   // The page's own script restores its saved result and its rows first.
-  setTimeout(() => { restoreInputs(); showNotice(); render(); }, 0);
+  setTimeout(() => { restoreInputs(inputs); showNotice(); render(); }, 0);
 }

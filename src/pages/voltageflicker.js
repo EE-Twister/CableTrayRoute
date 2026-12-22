@@ -234,7 +234,8 @@ document.addEventListener('DOMContentLoaded', () => {
       set('pst-series', inputs.pstSeriesForPlt.join(', '));
     }
     document.getElementById('load-steps-list').innerHTML = '';
-    (inputs.loadSteps || []).forEach(s => addLoadStepRow(s.label, s.loadKw, s.repetitionsPerHour, s.type || 'Other'));
+    // A step without a name is run as "Load Step"; the field was empty.
+    (inputs.loadSteps || []).forEach(s => addLoadStepRow(s.label === 'Load Step' ? '' : s.label, s.loadKw, s.repetitionsPerHour, s.type || 'Other'));
   }
 
   // -----------------------------------------------------------------------
