@@ -2,7 +2,7 @@
 
 **Module:** `analysis/derInterconnect.mjs`  
 **UI page:** `derinterconnect.html`  
-**Tests:** `tests/derInterconnect.test.mjs` (47 assertions)
+**Tests:** `tests/derInterconnect.test.mjs`
 
 ---
 
@@ -10,7 +10,7 @@
 
 This tool evaluates the six mandatory screening criteria defined by **IEEE 1547-2018** (Standard for Interconnection and Interoperability of Distributed Energy Resources with Associated Electric Power Systems Interfaces, as amended by **IEEE 1547a-2020**) for US utility distribution interconnection of distributed energy resources (DER) including solar PV, battery energy storage systems (BESS), and wind turbines.
 
-US utilities require all six criteria to be satisfied before issuing an interconnection agreement. The study integrates with the IBR Modeling tool (Gap #61) — ride-through settings can be imported directly.
+US utilities require all six criteria to be satisfied before issuing an interconnection agreement. The study integrates with the IBR Modeling tool (Gap #61) — inverter ratings can be imported directly.
 
 ---
 
@@ -64,49 +64,43 @@ I_total = I_existing + I_IBR_fault
 
 DER must detect unintentional islanding (the DER continuing to energize a portion of the grid after utility disconnection) and cease energizing the area EPS within the time limits.
 
-**Trip time limits:**
-| Category | Maximum Trip Time |
-|----------|------------------|
-| A | 2.0 s |
-| B | 1.0 s |
-| C | 0.16 s |
+**Limit:** 2 s for every unit, to detect the island, stop energizing it and trip. The utility and the DER operator can agree on a longer time, up to 5 s. Enter it under **Clearing time limit** only if the interconnection agreement states it.
+
+Categories A and B describe voltage regulation. They don't change this limit, and there is no Category C. Until December 2026 this page allowed 1 s for Category B and 0.16 s for a "Category C", so it rejected units that comply. Run those studies again.
 
 **Monitoring methods:**
 - **Active** — frequency shift, impedance measurement, slip-mode: eliminates the non-detection zone (NDZ)
 - **Passive** — under/over voltage/frequency relay: acceptable but may have NDZ
 - **None** — non-compliant per IEEE 1547-2018 §8.1
 
-**Pass criterion:** `trip_time ≤ category_limit` AND monitoring method is not "none".
+**Pass criterion:** `trip_time ≤ limit` AND monitoring method is not "none".
 
 ---
 
-### 4. Voltage / Frequency Ride-Through (IEEE 1547-2018 Tables 3 & 5)
+### 4. Voltage / Frequency Ride-Through (IEEE 1547-2018 Tables 14 to 16 and 19)
 
-DER must remain connected and support the grid during voltage and frequency disturbances within the defined continuous operating zone. The DER's configured trip thresholds must be at least as wide as the IEEE 1547 requirements for the declared category.
+DER must stay connected during voltage and frequency disturbances within the window below. Enter the widest voltage and frequency the DER is set to stay on through, not its slow trip settings. That window must be at least as wide as the IEEE 1547 requirements for the declared category.
 
-**Voltage ride-through (Table 3):**
+**Voltage ride-through (Tables 14 to 16):**
 | Category | Min V (pu) | Max V (pu) |
 |----------|-----------|-----------|
 | I | 0.70 | 1.10 |
 | II | 0.65 | 1.10 |
 | III | 0.50 | 1.20 |
 
-**Frequency ride-through (Table 5, 60 Hz system):**
-| Category | Min f (Hz) | Max f (Hz) |
-|----------|-----------|-----------|
-| I | 58.5 | 61.5 |
-| II | 57.0 | 62.0 |
-| III | 56.5 | 63.0 |
+**Frequency ride-through (Table 19, 60 Hz system):** 57.0 to 61.8 Hz for all three categories. Operation is continuous from 58.8 to 61.2 Hz and must last at least 299 s outside it. This page checks the window, not the time.
+
+Until December 2026 the page asked for 58.5 to 61.5 Hz in Category I, 57.0 to 62.0 Hz in II and 56.5 to 63.0 Hz in III. Category I could pass with a window that is too narrow, and Categories II and III could fail with one that complies.
 
 For 50 Hz systems, limits are scaled proportionally.
 
-**Pass criterion:** Configured trip thresholds ≤ minimum required and ≥ maximum required for each category.
+**Pass criterion:** The configured window reaches at least as low and as high as the required one.
 
 ---
 
-### 5. Harmonic Current Compliance (IEEE 1547-2018 Table 2)
+### 5. Harmonic Current Compliance (IEEE 1547-2018 §7.3)
 
-DER harmonic current injection at the PCC must not exceed the limits in IEEE 1547-2018 Table 2, expressed as a percentage of the DER rated fundamental current.
+DER harmonic current injection at the PCC must not exceed the limits in IEEE 1547-2018 Tables 26 and 27, expressed as a percentage of the DER rated fundamental current.
 
 **Limits (odd harmonics, % of rated current capability):**
 | Harmonic order h | Limit |
@@ -165,21 +159,21 @@ Returns: `{ ibr_rated_A, ibr_fault_A, total_fault_kA, interrupting_margin_pct, p
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `category` | string | `'A'`, `'B'`, or `'C'` |
-| `trip_time_s` | number | Configured island detection trip time (s) |
+| `trip_time_s` | number | Configured island clearing time (s) |
+| `agreed_limit_s` | number | Limit agreed with the utility (s), 2 to 5, default 2 |
 | `monitoring_type` | string | `'active'`, `'passive'`, or `'none'` |
 
-Returns: `{ category, limit_s, trip_time_s, trip_time_compliant, monitoring_method_valid, pass }`
+Returns: `{ limit_s, extended, trip_time_s, trip_time_compliant, monitoring_method_valid, pass }`
 
 ### `checkRideThrough(params)`
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `category` | string | `'I'`, `'II'`, or `'III'` |
-| `v_rt_lo_pu` | number | Configured low-voltage trip threshold (pu) |
-| `v_rt_hi_pu` | number | Configured high-voltage trip threshold (pu) |
-| `f_rt_lo_hz` | number | Configured low-frequency trip threshold (Hz) |
-| `f_rt_hi_hz` | number | Configured high-frequency trip threshold (Hz) |
+| `v_rt_lo_pu` | number | Configured low-voltage ride-through limit (pu) |
+| `v_rt_hi_pu` | number | Configured high-voltage ride-through limit (pu) |
+| `f_rt_lo_hz` | number | Configured low-frequency ride-through limit (Hz) |
+| `f_rt_hi_hz` | number | Configured high-frequency ride-through limit (Hz) |
 | `frequency_hz` | number | Nominal system frequency (Hz), default 60 |
 
 Returns: `{ category, voltage_rt_pass, freq_rt_pass, v_requirement, f_requirement, pass }`
@@ -217,7 +211,7 @@ See [IBR Modeling Guide](ibr-modeling.md) for the IBR study workflow.
 - DER output is modeled at rated conditions (nameplate power).
 - PCC voltage rise uses the linearized Thevenin approximation — accurate for X/R ≥ 3 and DER penetration ≤ 20% of SC MVA.
 - Fault current contribution uses the IEEE 1547-2018 §6.4 single-multiplier model; IEEE 2800-2022 grid-forming inverter models (up to 1.5×) are not included.
-- Ride-through compliance checks the outer continuous operating zone only; momentary cessation and must-trip sub-zones are not modeled.
+- Ride-through compliance checks the outer window only. The minimum time in each step, momentary cessation, rate of change of frequency and must-trip zones are not checked.
 - Harmonic limits apply at rated output; de-rated conditions may have different harmonic profiles.
 
 ---
@@ -230,4 +224,18 @@ See [IBR Modeling Guide](ibr-modeling.md) for the IBR study workflow.
 | k_limit (distribution IBR) | 1.05–1.2 |
 | PCC voltage range | 0.97–1.03 pu |
 | THD (modern grid-tied inverter) | 1–4% |
-| Trip time (Category B) | 0.1–1.0 s |
+| Island clearing time | up to 2 s |
+
+---
+
+## Published sources
+
+The limits were read in summaries of the standard, not in the paid standard itself.
+
+| Value | Source |
+|-------|--------|
+| Islanding, 2 s and the extension to 5 s | [NREL](https://www.nrel.gov/docs/fy20osti/75184.pdf), [NRECA guide](https://www.cooperative.com/programs-services/bts/Documents/Reports/NRECA-Guide-to-IEEE-1547-2018-March-2019.pdf) (2 s), [IEEE Nashville section](https://ewh.ieee.org/r3/nashville/events/2022/IEEEChapter%20Presentation%20Tennessee%20Chapter%20100422%20Final%20Rev.pptx.pdf) |
+| Voltage windows by category | [EGSA](https://egsa.org/Portals/0/IEEE%20US%20Grid%20Code.pdf) |
+| Frequency window, 57.0 to 61.8 Hz | [EGSA](https://egsa.org/Portals/0/IEEE%20US%20Grid%20Code.pdf), [PJM](https://ftp.pjm.com/-/media/planning/plan-standards/pjm-guideline-for-ride-through-performance.ashx), [NRECA guide](https://www.cooperative.com/programs-services/bts/Documents/Reports/NRECA-Guide-to-IEEE-1547-2018-March-2019.pdf) (the same for all categories) |
+| Total harmonic limit, 5% | [NREL](https://www.nrel.gov/docs/fy22osti/78751.pdf) |
+| Limits for single harmonics | Not confirmed in an open source |
