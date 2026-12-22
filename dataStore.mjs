@@ -818,12 +818,12 @@ export const getPanels = () => read(KEYS.panels, []);
  * This avoids re-reading equipment and loads through dependent getters for
  * every render while preserving the individual getter APIs elsewhere.
  */
-export function getOneLineScheduleCollections() {
+export function getOneLineScheduleCollections(scenario = getCurrentScenarioNameState()) {
   return normalizeOneLineScheduleCollections({
-    equipment: read(KEYS.equipment, []),
-    panels: read(KEYS.panels, []),
-    loads: read(KEYS.loads, []),
-    cables: read(KEYS.cables, []),
+    equipment: read(KEYS.equipment, [], scenario),
+    panels: read(KEYS.panels, [], scenario),
+    loads: read(KEYS.loads, [], scenario),
+    cables: read(KEYS.cables, [], scenario),
   });
 }
 
@@ -1018,7 +1018,8 @@ export const getOneLine = (scenario = getCurrentScenarioNameState()) => {
   }
   const view = buildOneLineView(
     read(KEYS.oneLine, {}, scenario),
-    () => oneLineReferencesFromSchedules(getOneLineScheduleCollections())
+    // The scenario's own schedules: its diagram shows their cable sizes and lengths.
+    () => oneLineReferencesFromSchedules(getOneLineScheduleCollections(scenario))
   );
   oneLineProjectViewCache.set(scenario, cloneView(view));
   return view;

@@ -125,6 +125,35 @@ function detachDeletedComponent(component, collection, deletion) {
   return true;
 }
 
+/**
+ * Follow a cable's new tag, or mark its deletion, on the drawing itself: a
+ * cable symbol or the cable on a component's wire. The per-sheet connection
+ * list is rebuilt from these on every One-Line save.
+ */
+function updateDrawnCable(holder, tagFields, changes) {
+  // By the tag shown, not the id: after an exchange one row's id is another row's tag.
+  const matches = change => (holder.circuitId
+    ? token(holder.circuitId) === token(change.id)
+    : tagFields.some(([owner, field]) => sameToken(owner?.[field], recordTokens(change.previous, { includeId: false }))));
+  // At most one change applies, so exchanged tags do not run into each other.
+  const rename = changes.renames.find(matches);
+  if (rename) {
+    let changed = false;
+    tagFields.forEach(([owner, field]) => {
+      if (!sameToken(owner?.[field], rename.oldDisplayTokens)) return;
+      owner[field] = rename.replacement;
+      changed = true;
+    });
+    return changed;
+  }
+  const deletion = changes.deletions.find(matches);
+  if (!deletion) return false;
+  delete holder.circuitId;
+  holder.referenceStatus = 'orphaned';
+  holder.orphanedCircuitId = deletion.id;
+  return true;
+}
+
 function updateOneLine(oneLine, collection, changes) {
   const next = clone(oneLine && typeof oneLine === 'object' ? oneLine : { activeSheet: 0, sheets: [] });
   let changed = false;
@@ -138,6 +167,17 @@ function updateOneLine(oneLine, collection, changes) {
       });
     });
     if (collection !== 'cables') return;
+    (Array.isArray(sheet.components) ? sheet.components : []).forEach(component => {
+      if (component?.type === 'cable') {
+        // An untagged symbol is known in the schedule by its label.
+        const fields = component.cable?.tag ? [[component.cable, 'tag'], [component, 'label']] : [[component, 'label']];
+        if (updateDrawnCable(component, fields, changes)) changed = true;
+      }
+      (Array.isArray(component?.connections) ? component.connections : []).forEach(wire => {
+        if (!wire?.cable?.tag && !wire?.circuitId) return;
+        if (updateDrawnCable(wire, [[wire.cable, 'tag'], [wire, 'cable_tag'], [wire, 'cableRef']], changes)) changed = true;
+      });
+    });
     (Array.isArray(sheet.connections) ? sheet.connections : []).forEach(connection => {
       changes.renames.forEach(rename => {
         const linked = token(connection.circuitId) === token(rename.id)
