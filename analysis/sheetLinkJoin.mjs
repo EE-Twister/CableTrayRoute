@@ -141,6 +141,19 @@ function circuitData(conn) {
 }
 
 /**
+ * The One-Line writes the voltage it works out for a circuit onto each wire (`voltage`, and `voltage` and
+ * `volts` in `props`). A wire on another sheet can hold an older label, which is no reason to part them.
+ *
+ * @param {string} key
+ * @param {unknown} value
+ */
+function withoutVoltageLabel(key, value) {
+  if (key !== 'props' || !value || typeof value !== 'object') return value;
+  const { voltage, volts, ...rest } = /** @type {Record<string, unknown>} */ (value);
+  return rest;
+}
+
+/**
  * Pair the Out and In halves by link id.
  *
  * @param {readonly (StudyComponent | null | undefined)[]} components
@@ -289,7 +302,8 @@ function joinLinkPairs(components, records, labels = new Map(), only = null) {
     const [inWire] = inWires;
     const outData = circuitData(outWire.conn);
     const inData = circuitData(inWire.conn);
-    const conflicts = Object.keys(inData).filter(key => key in outData && !sameValue(outData[key], inData[key]));
+    const conflicts = Object.keys(inData).filter(key => key !== 'voltage' && key in outData
+      && !sameValue(withoutVoltageLabel(key, outData[key]), withoutVoltageLabel(key, inData[key])));
     if (conflicts.length) {
       refuse(pair, `has different ${conflicts.join(', ')} on the wires either side; keep that data on one side only`);
       continue;

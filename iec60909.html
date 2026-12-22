@@ -126,16 +126,17 @@
             <span id="c-mode-hint" class="field-hint">
               c_max gives the highest fault current for checking equipment interrupt ratings.
               c_min gives the lowest fault current for verifying protection device sensitivity.
+              Minimum mode leaves out running motors and, where another source feeds the bus, inverters.
             </span>
 
             <label for="lv-tolerance">LV System Voltage Tolerance
               <select id="lv-tolerance" name="lvTolerancePct" aria-describedby="lv-tol-hint">
-                <option value="10" selected>&#x2265; 6 % (c_max = 1.10) — most IEC LV systems</option>
-                <option value="4">&lt; 6 % (c_max = 1.05) — tightly regulated LV</option>
+                <option value="10" selected>+10 % (c_max = 1.10, c_min = 0.90) — most IEC LV systems</option>
+                <option value="6">Up to +6 % (c_max = 1.05, c_min = 0.95) — tightly regulated LV</option>
               </select>
             </label>
             <span id="lv-tol-hint" class="field-hint">
-              Applies only to LV buses (&le; 1 kV). MV/HV buses always use c_max = 1.10.
+              Applies only to LV buses (&le; 1 kV). MV/HV buses always use c_max = 1.10 and c_min = 1.00.
               Per IEC 60909-0:2016 Table 1.
             </span>
           </fieldset>
@@ -158,7 +159,7 @@
               </select>
             </label>
             <span id="freq-hint" class="field-hint">
-              IEC 60909 is defined for 50 Hz systems. 60 Hz is supported for international projects.
+              Starts at the frequency entered on the One-Line, or 50 Hz when none is entered.
             </span>
           </fieldset>
 
@@ -252,13 +253,13 @@
             </thead>
             <tbody>
               <tr>
-                <td>LV 100 V – 1000 V (tolerance &ge; 6 %)</td>
+                <td>LV 100 V – 1000 V (tolerance +10 %)</td>
                 <td>1.10</td>
-                <td>0.95</td>
+                <td>0.90</td>
                 <td>Most 230/400 V IEC systems</td>
               </tr>
               <tr>
-                <td>LV 100 V – 1000 V (tolerance &lt; 6 %)</td>
+                <td>LV 100 V – 1000 V (tolerance +6 %)</td>
                 <td>1.05</td>
                 <td>0.95</td>
                 <td>Tightly regulated distribution</td>

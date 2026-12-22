@@ -466,6 +466,10 @@ describe('motor-start sizing follows the dip limit and X\'d inputs', () => {
     assert.ok(runGeneratorSizingAnalysis({ ...start, voltageDipLimitPct: 20 }).selectedSizeKw > base);
     assert.ok(runGeneratorSizingAnalysis({ ...start, xdPrimePct: 40 }).selectedSizeKw > base);
   });
+  it('the result keeps the motor-start inputs, so a saved study reopens with them', () => {
+    const r = runGeneratorSizingAnalysis({ ...start, xdPrimePct: 15 });
+    assert.deepStrictEqual([r.motorHp, r.motorPf, r.motorEff, r.lrcMultiplier, r.xdPrimePct], [100, 0.85, 0.92, 6, 15]);
+  });
   it('the full-starting-kVA figure is still reported for comparison', () => {
     assert.strictEqual(runGeneratorSizingAnalysis(start).stepLoad.recommendedGenKw, 458);
   });

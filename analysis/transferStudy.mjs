@@ -34,7 +34,7 @@ import { joinSheetLinks } from './sheetLinkJoin.mjs';
  */
 
 const SWITCH_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
-const SOURCE_TYPES = new Set(['utility_source', 'generator', 'pv_inverter', 'ups', 'solar', 'pv', 'bess', 'ibr']);
+const SOURCE_TYPES = new Set(['utility_source', 'generator', 'pv_inverter', 'ups', 'solar', 'pv', 'bess', 'bess_inverter', 'ibr']);
 const RATING_FIELDS = ['interrupting_rating_ka', 'interrupt_rating_ka', 'short_circuit_rating_ka'];
 
 /** @param {any} comp */

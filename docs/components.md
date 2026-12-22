@@ -19,6 +19,12 @@ For Phase 1 palette rollout and regression tracking, use the shared checklist in
 - Transformer impedance (R and X in ohms) is now displayed as a calculated, read-only field in the oneline property drawer. The values update immediately when `kVA`, `%Z`, or `X/R` inputs change so users can verify the derived impedance before applying changes.
 - The `baseKV`, `kV`, and `prefault_voltage` entries auto-populate from the active winding voltage. When the derived default differs from a user-entered value, the input shows a **Custom** badge and retains the override across subsequent edits.
 
+## Bus X/R and battery mode
+
+- A bus shows an empty X/R field until somebody types a value. Left empty, the studies use the X/R solved from the drawing. The 10 that older versions stored on every new bus is shown as empty and is not used.
+- A bus keeps the voltage of its circuit when the circuit continues on another sheet through an off-page link or a subsystem port.
+- `bess_inverter` has a **Battery Mode** (`bess_mode`): discharge, charge or standby. Load flow supplies, draws or leaves out the rated kW to match. A battery inverter with no mode is taken as discharging, and load flow says so.
+
 ## Source calculated fields
 
 - Utility, generator, and inverter sources show the `thevenin_mva` field as calculated output. The value derives from the short-circuit capacity and present base voltage. Entries such as `25 kA` are normalized to MVA using the current voltage base, while raw MVA inputs are passed through directly.
