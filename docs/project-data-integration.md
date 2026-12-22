@@ -60,6 +60,8 @@ The data store assigns stable IDs when schedule records do not already have them
 - cables receive an `id`, `circuitId`, `sourceEquipmentId`, and `targetEquipmentId`; and
 - one-line components and connections receive `entityId` and `circuitId` references.
 
+Changing a tag in a schedule updates the cables, loads and one-line symbols that refer to it. All tags changed in one save are applied together from the tags as they were before the save, so two tags can be swapped or a lineup renumbered at once. Opening, reloading or importing a project never counts as a rename: its From and To tags are loaded as they were saved.
+
 Legacy tag, endpoint, and embedded cable fields remain readable during migration. New integrations should use stable IDs as the relationship and treat legacy aliases as compatibility data.
 
 Equipment List rows represent physical assets. Cable termination tags are resolved against equipment, loads, panels, MCC lineups, and linked One-Line components when those records exist, without creating placeholder equipment. Free-form termination tags remain valid Cable Schedule data; unlinked values are reported as warnings and stay editable in the Cable Schedule.

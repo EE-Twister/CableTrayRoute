@@ -1,9 +1,8 @@
 const ENTITY_COLLECTIONS = new Set(['equipment', 'panels', 'loads']);
 const LOAD_REFERENCE_FIELDS = ['source', 'panelId', 'equipmentRef'];
-const CABLE_REFERENCE_FIELDS = [
-  'from', 'from_tag', 'fromTag', 'source', 'source_tag', 'sourceTag',
-  'to', 'to_tag', 'toTag', 'target', 'destination', 'load', 'load_tag', 'loadTag'
-];
+const CABLE_SOURCE_FIELDS = ['from', 'from_tag', 'fromTag', 'source', 'source_tag', 'sourceTag'];
+const CABLE_TARGET_FIELDS = ['to', 'to_tag', 'toTag', 'target', 'destination', 'load', 'load_tag', 'loadTag'];
+const CABLE_REFERENCE_FIELDS = [...CABLE_SOURCE_FIELDS, ...CABLE_TARGET_FIELDS];
 const COMPONENT_LINK_KEYS = {
   equipment: { scheduleKey: 'equipment', directKey: 'equipmentRef' },
   panels: { scheduleKey: 'panel', directKey: 'panelRef' },
@@ -41,11 +40,49 @@ function sameToken(value, tokens) {
   return Boolean(normalized && tokens.has(normalized));
 }
 
-function replaceMatchingFields(record, fields, oldTokens, replacement) {
+/**
+ * Build a lookup from an old tag to the rename it should follow. One save can
+ * rename several records, and a new tag can be another record's old one (MCC-1
+ * and MCC-2 swapped, or a whole lineup renumbered), so every reference is
+ * matched once against the tags as they were before the save, never against an
+ * already renamed value.
+ *
+ * A record's id or secondary name does not match while another record shows it
+ * as its tag: that reference belongs to the other record. When several records
+ * show the same tag, `linkedId` (the reference's stable link) decides.
+ * @returns {(value: unknown, linkedId?: unknown) => object|undefined}
+ */
+function renameFinder(previousRecords, renames) {
+  const shownBy = new Map();
+  (Array.isArray(previousRecords) ? previousRecords : []).forEach(record => {
+    const shown = token(displayIdentity(record));
+    if (!shown) return;
+    if (!shownBy.has(shown)) shownBy.set(shown, new Set());
+    shownBy.get(shown).add(token(stableId(record)));
+  });
+  const candidates = new Map();
+  renames.forEach(rename => rename.oldTokens.forEach(oldToken => {
+    const owners = shownBy.get(oldToken);
+    if (owners && !owners.has(token(rename.id))) return;
+    if (!candidates.has(oldToken)) candidates.set(oldToken, []);
+    candidates.get(oldToken).push(rename);
+  }));
+  return (value, linkedId) => {
+    const oldToken = token(value);
+    const matches = candidates.get(oldToken);
+    if (!matches) return undefined;
+    const link = token(linkedId);
+    if (link && shownBy.get(oldToken)?.size > 1) return matches.find(rename => token(rename.id) === link);
+    return matches[0];
+  };
+}
+
+function renameMatchingFields(record, fields, findRename, linkedId) {
   let changed = false;
   fields.forEach(field => {
-    if (!sameToken(record?.[field], oldTokens)) return;
-    record[field] = replacement;
+    const rename = findRename(record?.[field], linkedId);
+    if (!rename) return;
+    record[field] = rename.replacement;
     changed = true;
   });
   return changed;
@@ -82,13 +119,13 @@ function collectionChanges(previousRecords = [], nextRecords = []) {
   return { renames, deletions };
 }
 
-function updateComponentForRename(component, collection, rename) {
+function updateComponentForRename(component, collection, renamesById, findRename) {
   const link = COMPONENT_LINK_KEYS[collection];
   if (!link) return false;
-  const linkedById = token(component?.entityId) === token(rename.id);
-  const linkedByValue = sameToken(component?.scheduleLinks?.[link.scheduleKey], rename.oldTokens)
-    || sameToken(component?.[link.directKey], rename.oldTokens);
-  if (!linkedById && !linkedByValue) return false;
+  const rename = renamesById.get(token(component?.entityId))
+    || findRename(component?.scheduleLinks?.[link.scheduleKey], component?.entityId)
+    || findRename(component?.[link.directKey], component?.entityId);
+  if (!rename) return false;
   let changed = false;
   if (component.scheduleLinks?.[link.scheduleKey]
     && token(component.scheduleLinks[link.scheduleKey]) !== token(rename.id)
@@ -125,34 +162,22 @@ function detachDeletedComponent(component, collection, deletion) {
   return true;
 }
 
-function updateOneLine(oneLine, collection, changes) {
+function updateOneLine(oneLine, collection, changes, findRename) {
+  const renamesById = new Map(changes.renames.map(rename => [token(rename.id), rename]));
   const next = clone(oneLine && typeof oneLine === 'object' ? oneLine : { activeSheet: 0, sheets: [] });
   let changed = false;
   (Array.isArray(next.sheets) ? next.sheets : []).forEach(sheet => {
     (Array.isArray(sheet.components) ? sheet.components : []).forEach(component => {
-      changes.renames.forEach(rename => {
-        if (updateComponentForRename(component, collection, rename)) changed = true;
-      });
+      // Deletions go first: a renamed record can take a deleted record's tag.
+      let detached = false;
       changes.deletions.forEach(deletion => {
-        if (detachDeletedComponent(component, collection, deletion)) changed = true;
+        if (detachDeletedComponent(component, collection, deletion)) detached = true;
       });
+      if (detached || updateComponentForRename(component, collection, renamesById, findRename)) changed = true;
     });
     if (collection !== 'cables') return;
     (Array.isArray(sheet.connections) ? sheet.connections : []).forEach(connection => {
-      changes.renames.forEach(rename => {
-        const linked = token(connection.circuitId) === token(rename.id)
-          || sameToken(connection.cable?.tag, rename.oldTokens)
-          || sameToken(connection.cable_tag, rename.oldTokens);
-        if (!linked) return;
-        if (connection.cable?.tag && sameToken(connection.cable.tag, rename.oldDisplayTokens)) {
-          connection.cable.tag = rename.replacement;
-          changed = true;
-        }
-        if (sameToken(connection.cable_tag, rename.oldDisplayTokens)) {
-          connection.cable_tag = rename.replacement;
-          changed = true;
-        }
-      });
+      let detached = false;
       changes.deletions.forEach(deletion => {
         const linked = token(connection.circuitId) === token(deletion.id)
           || sameToken(connection.cable?.tag, deletion.oldTokens)
@@ -161,8 +186,24 @@ function updateOneLine(oneLine, collection, changes) {
         delete connection.circuitId;
         connection.referenceStatus = 'orphaned';
         connection.orphanedCircuitId = deletion.id;
-        changed = true;
+        detached = true;
       });
+      if (detached) {
+        changed = true;
+        return;
+      }
+      const rename = renamesById.get(token(connection.circuitId))
+        || findRename(connection.cable?.tag, connection.circuitId)
+        || findRename(connection.cable_tag, connection.circuitId);
+      if (!rename) return;
+      if (connection.cable?.tag && sameToken(connection.cable.tag, rename.oldDisplayTokens)) {
+        connection.cable.tag = rename.replacement;
+        changed = true;
+      }
+      if (sameToken(connection.cable_tag, rename.oldDisplayTokens)) {
+        connection.cable_tag = rename.replacement;
+        changed = true;
+      }
     });
   });
   return { changed, value: next };
@@ -177,26 +218,24 @@ export function propagateProjectEntityLifecycle({
   oneLine = { activeSheet: 0, sheets: [] }
 } = {}) {
   const changes = collectionChanges(previousRecords, nextRecords);
+  const findRename = renameFinder(previousRecords, changes.renames);
   const nextLoads = clone(Array.isArray(loads) ? loads : []);
   const nextCables = clone(Array.isArray(cables) ? cables : []);
   let loadsChanged = false;
   let cablesChanged = false;
 
   if (collection === 'equipment' || collection === 'panels') {
-    changes.renames.forEach(rename => {
-      nextLoads.forEach(load => {
-        if (replaceMatchingFields(load, LOAD_REFERENCE_FIELDS, rename.oldTokens, rename.replacement)) loadsChanged = true;
-      });
+    nextLoads.forEach(load => {
+      if (renameMatchingFields(load, LOAD_REFERENCE_FIELDS, findRename)) loadsChanged = true;
     });
   }
   if (ENTITY_COLLECTIONS.has(collection)) {
-    changes.renames.forEach(rename => {
-      nextCables.forEach(cable => {
-        if (replaceMatchingFields(cable, CABLE_REFERENCE_FIELDS, rename.oldTokens, rename.replacement)) cablesChanged = true;
-      });
+    nextCables.forEach(cable => {
+      if (renameMatchingFields(cable, CABLE_SOURCE_FIELDS, findRename, cable?.sourceEquipmentId)) cablesChanged = true;
+      if (renameMatchingFields(cable, CABLE_TARGET_FIELDS, findRename, cable?.targetEquipmentId)) cablesChanged = true;
     });
   }
-  const diagram = updateOneLine(oneLine, collection, changes);
+  const diagram = updateOneLine(oneLine, collection, changes, findRename);
   return {
     changes,
     loads: { changed: loadsChanged, value: nextLoads },

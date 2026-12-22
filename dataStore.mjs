@@ -485,7 +485,12 @@ function write(key, value, scenario = getCurrentScenarioNameState(), options = {
   }
 }
 
+// Opening a project replaces the records of the one that was open. A record
+// with the same id is not that record renamed, so nothing is carried over.
+const REPLACES_PROJECT = Object.freeze({ replacesProject: true });
+
 function writeCanonicalCollection(collection, key, previousRecords, nextRecords, scenario, options = {}) {
+  if (options.replacesProject === true) return write(key, nextRecords, scenario, options);
   const lifecycle = propagateProjectEntityLifecycle({
     collection,
     previousRecords,
@@ -1957,10 +1962,10 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
         clearWorkingCopyForUnversionedProject();
         scenario = getCurrentScenarioNameState();
       }
-      if (Array.isArray(equipment)) setEquipment(equipment); else setEquipment([]);
-      if (Array.isArray(panels)) setPanels(panels); else setPanels([]);
-      if (Array.isArray(loads)) setLoads(loads, { preserveShape: true });
-      if (Array.isArray(cables)) setCables(normalizeCableOperatingVoltage(cables)); else setCables([]);
+      setEquipment(Array.isArray(equipment) ? equipment : [], REPLACES_PROJECT);
+      setPanels(Array.isArray(panels) ? panels : [], REPLACES_PROJECT);
+      if (Array.isArray(loads)) setLoads(loads, { ...REPLACES_PROJECT, preserveShape: true });
+      setCables(Array.isArray(cables) ? normalizeCableOperatingVoltage(cables) : [], REPLACES_PROJECT);
       if (Array.isArray(cableTypicals)) setCableTypicals(cableTypicals); else setCableTypicals([]);
       if (Array.isArray(cableTemplates)) setCableTemplates(cableTemplates); else setCableTemplates([]);
       if (cableTagSettings && typeof cableTagSettings === 'object' && !Array.isArray(cableTagSettings)) setCableTagSettings(cableTagSettings); else setCableTagSettings({});
@@ -2380,13 +2385,15 @@ export function importProject(obj, options = {}) {
     setConduits(data.conduits);
     clearConduitCache();
     setTrays(data.trays);
+    setCableTypicals(Array.isArray(data.cableTypicals) ? data.cableTypicals : []);
+    setPanels(Array.isArray(data.panels) ? data.panels : [], REPLACES_PROJECT);
+    // Loads and cables without a link are matched to the stored equipment by
+    // tag, so this project's equipment has to be stored before them.
+    setEquipment(Array.isArray(data.equipment) ? data.equipment : [], REPLACES_PROJECT);
+    setLoads(Array.isArray(data.loads) ? data.loads : [], { ...REPLACES_PROJECT, preserveShape: true });
     // Cables reach scenario storage through setCables, not migrateProject, so
     // imports fill a blank operating_voltage from the row's `voltage` here.
-    setCables(normalizeCableOperatingVoltage(data.cables));
-    setCableTypicals(Array.isArray(data.cableTypicals) ? data.cableTypicals : []);
-    setPanels(Array.isArray(data.panels) ? data.panels : []);
-    setEquipment(Array.isArray(data.equipment) ? data.equipment : []);
-    setLoads(Array.isArray(data.loads) ? data.loads : [], { preserveShape: true });
+    setCables(normalizeCableOperatingVoltage(data.cables), REPLACES_PROJECT);
     setMccLineups(Array.isArray(data.mccLineups) ? data.mccLineups : []);
     if (Array.isArray(data.oneLine)) {
       setOneLine({ activeSheet: 0, sheets: data.oneLine }, getCurrentScenarioNameState(), { captureRevision: false });
