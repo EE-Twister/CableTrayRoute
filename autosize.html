@@ -146,6 +146,14 @@
         </details>
 
         <form id="feeder-form" novalidate>
+          <div class="field-row" id="feeder-project" hidden>
+            <label for="feeder-project-item">Fill from the project</label>
+            <select id="feeder-project-item" aria-describedby="feeder-project-hint">
+              <option value="">Nothing picked, type the values</option>
+            </select>
+            <p id="feeder-project-hint" class="field-hint">Pick a circuit or a load and its values go into the form below. Each field then says where its value comes from.</p>
+          </div>
+
           <fieldset>
             <legend><strong>Input Mode</strong></legend>
             <label>
@@ -280,6 +288,14 @@
         </details>
 
         <form id="motor-form" novalidate>
+          <div class="field-row" id="motor-project" hidden>
+            <label for="motor-project-item">Fill from the project</label>
+            <select id="motor-project-item" aria-describedby="motor-project-hint">
+              <option value="">Nothing picked, type the values</option>
+            </select>
+            <p id="motor-project-hint" class="field-hint">Pick a motor from the Load List and its values go into the form below. Each field then says where its value comes from.</p>
+          </div>
+
           <fieldset>
             <legend><strong>Motor Parameters</strong></legend>
 
@@ -452,6 +468,9 @@
       <h2 id="help-title">Auto-Size Equipment Help</h2>
       <p>This tool applies selected NEC 2023 sizing checks to help size conductors, overcurrent
       protection devices (OCPD), and transformers. Final designs still require engineer/AHJ review.</p>
+      <h3>Values from the project</h3>
+      <p>With a project open, pick a circuit, load or motor to fill the form. After sizing you can send the size,
+      breaker and ground conductor to the cable. You see the old and new values first, and only what you tick is written.</p>
       <h3>Feeder / Branch Circuit</h3>
       <p>Enter the load current (or kW/PF), check if the load is continuous, and select
       conductor material and temperature rating. The tool selects the smallest conductor from

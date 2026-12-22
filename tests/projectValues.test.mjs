@@ -33,6 +33,14 @@ assert.deepEqual(seen(pump.conductorSize), ['#4 AWG', '', 'project', 'Cable Sche
 assert.deepEqual(seen(values.load('PMP-101').inputKw).slice(1), ['kW', 'project', 'Load List']);
 near(values.load('PMP-101').inputKw.value, 20.217, 0.001, 'pump input');
 
+// What a sizing page needs beside the load: 18.6 kW is a 25 hp motor, and the pump cable is alone in its conduit.
+const motor = values.load('PMP-101');
+assert.deepEqual([motor.motorHp.value, motor.cableTag, motor.continuous.value, motor.continuous.source], [25, 'CBL-MCC-PMP-101', true, 'Load List']);
+assert.deepEqual([pump.installation.value, pump.installation.source], ['conduit', 'Raceway Schedule']);
+assert.deepEqual([pump.currentCarryingConductors.value, pump.currentCarryingConductors.detail], [3, '1 power cable in CND-PMP-101, 3 conductors each.']);
+assert.equal(values.cable('CBL-SWBD-MCC-101').installation.value, 'tray');
+assert.equal(pump.insulationRatingC.source, 'Design basis', 'the row has no rating of its own');
+
 // The cable is braced for the fault at the end it is fed from, not the lower one at the pump.
 const saved = store.getStudies().shortCircuit;
 assert.equal(pump.faultKA.value, saved['comp-mcc-101'].threePhaseKA);

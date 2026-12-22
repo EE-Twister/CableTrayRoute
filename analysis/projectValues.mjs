@@ -11,9 +11,11 @@
  */
 import { buildBatteryRackLayoutModel } from './batteryRackLayout.mjs';
 import { clearingFor, createCableFaultEnds } from './cableFaultEnds.mjs';
+import { powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableTo } from './cableScheduleFields.mjs';
 import { designLimits } from './designLimits.mjs';
-import { loadCurrent, loadPower, PLANT_LOAD_MEASURES, plantLoad } from './loadPower.mjs';
+import { KW_PER_HP, loadCurrent, loadPower, PLANT_LOAD_MEASURES, plantLoad } from './loadPower.mjs';
+import { motorLoadType } from './motorCircuit.mjs';
 import { buildProjectScopeOptions, normalizeProjectEntities, resolveProjectScope } from './projectIntegration.mjs';
 import { cableTag } from './racewayAssignments.mjs';
 import { savedFaultAt, savedLoadFlow, savedStudyResult } from './savedStudyValues.mjs';
@@ -44,7 +46,7 @@ const tagOf = comp => String(comp?.props?.tag || comp?.tag || comp?.label || com
 
 /** @param {ValueProject} project */
 export function createProjectValues(project = {}) {
-  const { cables = [], trays = [], loads = [], equipment = [], components = [], studies = {}, studyAssessments = {}, designBasis = null, allowUnassessedStudies = false } = project;
+  const { cables = [], trays = [], conduits = [], ductbanks = [], loads = [], equipment = [], components = [], studies = {}, studyAssessments = {}, designBasis = null, allowUnassessedStudies = false } = project;
   /** @type {any} */
   const records = { equipment, loads, cables };
   const normalized = normalizeProjectEntities(records);
@@ -107,7 +109,26 @@ export function createProjectValues(project = {}) {
       powerFactor: pf,
       currentA: projectValue(positive(scope.currentA), 'A', sources.current || where, sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.`),
       loadKw: projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load ? 'Load List' : where, 'Electrical input at full load.'),
+      continuous: continuousRecord(scope.load),
     };
+  }
+
+  /** Whether the load runs for three hours or more, as its duty says, or as the design basis has it. @param {any} row */
+  function continuousRecord(row) {
+    const duty = String(row?.duty ?? '').trim();
+    if (duty) return projectValue(/^continuous/i.test(duty), '', 'Load List', `Its duty is ${duty.toLowerCase()}.`);
+    const policy = limits.continuousLoadPolicy;
+    if (policy.value === 'require-duty-field') return missingValue('', 'The design basis asks for a duty on each load. Enter it in the Load List.', 'Load List');
+    return { ...policy, value: policy.value !== 'assume-noncontinuous', detail: `No duty is entered. ${policy.detail}` };
+  }
+
+  /** Where a cable lies: 'tray', 'conduit' or 'direct-buried'. @param {string[]} raceways */
+  function installationRecord(raceways) {
+    /** @param {any[]} rows */
+    const has = rows => rows.some(row => raceways.some(id => isNamed(row, id) || [row?.ductbank_id, row?.ductbankTag].some(name => key(name) !== '' && key(name) === key(id))));
+    if (has(trays)) return projectValue('tray', '', 'Raceway Schedule', `It lies in ${raceways.join(', ')}.`);
+    if (has(conduits) || has(ductbanks) || has(ductbanks.flatMap(row => row?.conduits ?? []))) return projectValue('conduit', '', 'Raceway Schedule', `It lies in ${raceways.join(', ')}.`);
+    return { ...limits.installationType, detail: `No tray or conduit of the Raceway Schedule is assigned. ${limits.installationType.detail}` };
   }
 
   /** What a cable is and what it carries. @param {any} wanted tag, id or 'circuit:id' */
@@ -124,8 +145,15 @@ export function createProjectValues(project = {}) {
     // The end with the highest fault is the one it is fed from; its device clears both.
     const original = row && (cables.find(entry => isNamed(entry, row.id)) ?? cables.find(entry => String(cableTag(entry)) === named));
     const fedEnd = original ? [...faultEnds().scheduled(original)].sort((a, b) => (b.faultKA ?? 0) - (a.faultKA ?? 0))[0] : null;
+    const installation = installationRecord(facts.raceways);
+    const phaseConductors = scope && scope.phases === 1 ? 2 : 3;
+    const group = row ? powerCablesTogether(row, cables) : null;
+    // A multiconductor cable in a tray is derated for its own conductors only; in a conduit every circuit counts.
+    const together = group && installation.value === 'conduit' ? group.count * phaseConductors : phaseConductors;
     return {
       found: Boolean(row),
+      /** The schedule row itself, or null. */
+      row: original ?? null,
       tag: named,
       from: cableFrom(row),
       to: cableTo(row),
@@ -138,6 +166,11 @@ export function createProjectValues(project = {}) {
       conductorSize: own(facts.size, '', 'conductor size'),
       conductorMaterial: orLimit(facts.material, '', 'conductor material', { ...limits.conductorMaterial, value: /al/i.test(limits.conductorMaterial.value) ? 'Aluminum' : 'Copper' }),
       insulationType: orLimit(facts.insulation, '', 'insulation type', limits.insulationType),
+      insulationRatingC: orLimit(positive(row?.insulation_rating), '°C', 'insulation temperature rating', limits.temperatureRatingC),
+      installation,
+      currentCarryingConductors: group?.raceway
+        ? projectValue(together, '', 'Cable Schedule', installation.value === 'conduit' ? `${group.count} power cable${group.count === 1 ? '' : 's'} in ${group.raceway}, ${phaseConductors} conductors each.` : `The cable's own ${phaseConductors}. The cable lies in a tray.`)
+        : defaultValue(phaseConductors, '', 'No raceway is assigned, so only its own conductors count.', 'Cable Schedule'),
       conductors: own(facts.conductors, '', 'number of conductors'),
       sets: own(row ? facts.sets : null, '', 'number of sets'),
       groundSize: own(String(row?.ground_size ?? '').trim(), '', 'ground conductor size'),
@@ -158,11 +191,17 @@ export function createProjectValues(project = {}) {
     const why = row ? `No kW, kVA or hp is entered for ${scope?.label}.` : 'Pick a load from the Load List.';
     /** @param {number} kw @param {string} meaning */
     const kw = (kw, meaning) => projectValue(positive(rounded(kw)), 'kW', source, kw > 0 ? [meaning, ...power.assumptions].join(' ') : why);
+    const enteredHp = positive(row?.hp);
+    const isMotor = enteredHp !== null || motorLoadType(row?.loadType ?? row?.load_type ?? row?.subCategory) === true;
     const nominal = row ? loadCurrent(row, { volts: scope?.voltageV, phases: scope?.phases }).amps : null;
     return {
       found: Boolean(row),
       tag: String(row?.tag || row?.ref || row?.id || wanted || ''),
       label: scope?.label ?? '',
+      /** The cable that feeds it, '' when none is in the schedule. */
+      cableTag: String(scope?.cable ? cableTag(scope.cable) : ''),
+      motorHp: projectValue(enteredHp ?? (isMotor && power.outputKw > 0 ? standardHp(power.outputKw / KW_PER_HP) : null), 'hp', source,
+        enteredHp ? '' : !row ? why : !isMotor ? `${scope?.label} is not a motor in the ${source}.` : power.outputKw > 0 ? `${rounded(power.outputKw, 2)} kW delivered at 0.746 kW per hp.` : why),
       outputKw: kw(power.outputKw, 'What the load delivers at full load.'),
       inputKw: kw(power.inputKw, 'What the supply delivers at full load.'),
       runningKw: kw(power.runningKw, PLANT_LOAD_MEASURES.running.meaning),
@@ -290,6 +329,10 @@ export function createProjectValues(project = {}) {
       .map(comp => ({ value: comp.id, label: tagOf(comp) })),
   };
 }
+
+const STANDARD_HP = [0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 350, 400, 450, 500];
+/** 18.6 kW is a 25 hp motor, not a 24.9 hp one: a rating within 1.5% of a standard one is that one. @param {number} hp */
+const standardHp = hp => STANDARD_HP.find(size => Math.abs(size / hp - 1) <= 0.015) ?? rounded(hp, 2);
 
 /** @param {string} kind */
 const blankScope = kind => ({ kind, label: kind === 'circuit' ? 'the cable' : 'the load', sources: { voltage: '', current: '', powerFactor: '', length: '' }, voltageV: 0, lineToLineV: null, lineToGroundV: null, phases: null, powerFactor: 0.9, currentA: 0, loadKw: 0, load: null });
