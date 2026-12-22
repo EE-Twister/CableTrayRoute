@@ -10,7 +10,7 @@
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Load Combinations Calculator — CableTrayRoute">
-  <meta property="og:description" content="Compute ASCE 7-22 §2.3.2 LRFD load combinations for cable tray structural support design.">
+  <meta property="og:description" content="Compute ASCE 7-22 §2.3 LRFD load combinations for cable tray structural support design.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
   <meta property="og:url" content="loadcombinations.html">
@@ -90,9 +90,9 @@
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
-        <p>Factored load combinations per <strong>ASCE 7-22 §2.3.2</strong> (LRFD).
+        <p>Factored load combinations per <strong>ASCE 7-22 §2.3</strong> (LRFD).
         For cable tray support structures, live load (L), roof live load (Lr), and rain
-        load (R) are omitted per standard practice, giving four governing combinations:</p>
+        load (R) are omitted per standard practice, giving these combinations:</p>
 
         <table class="result-table" aria-label="Load combination formulas">
           <thead>
@@ -103,8 +103,11 @@
             </tr>
           </thead>
           <tbody>
+            <tr><td>LC-D1</td><td><code>1.4D</code></td><td>Dead load alone</td></tr>
+            <tr><td>LC-G1</td><td><code>1.2D + 1.0S + 0.5W</code></td><td>Snow dominant</td></tr>
             <tr><td>LC-W1</td><td><code>1.2D + 1.6W</code></td><td>Wind dominant</td></tr>
             <tr><td>LC-W2</td><td><code>0.9D + 1.0W</code></td><td>Wind + minimum gravity</td></tr>
+            <tr><td>LC-W3</td><td><code>1.2D + 1.0W + 0.3S</code></td><td>Wind + snow</td></tr>
             <tr><td>LC-S1</td><td><code>1.2D + 1.0E + 0.2S</code></td><td>Seismic + snow</td></tr>
             <tr><td>LC-S2</td><td><code>0.9D + 1.0E</code></td><td>Seismic + minimum gravity</td></tr>
           </tbody>
@@ -116,12 +119,12 @@
           <li><strong>W</strong> = design wind force per linear foot (ASCE 7-22 §29.4)</li>
           <li><strong>E</strong> = seismic force per ASCE 7-22 §13.3.1, resolved into
             lateral (E_lat) and vertical (E_v = ±0.2 × SDS × D) components</li>
-          <li><strong>S</strong> = snow load per linear foot of tray</li>
+          <li><strong>S</strong> = snow load per linear foot of tray, from ASCE 7-22 strength-level ground snow loads</li>
         </ul>
 
         <p>The controlling combination is the one with the highest resultant force
-        √(vertical² + horizontal²). Combinations with zero lateral load (W = 0 or E = 0)
-        are flagged N/A. See also:
+        √(vertical² + horizontal²). Combinations whose snow, wind or seismic load is zero
+        are flagged N/A; 1.4D always applies. See also:
           <a href="seismicBracing.html">Seismic Bracing Calculator</a>,
           <a href="windload.html">Wind Load Calculator</a>,
           <a href="supportspan.html">Support Span Calculator</a>.
@@ -247,7 +250,7 @@
         <legend><strong>Wind Parameters (W)</strong></legend>
         <p class="field-hint">
           Wind forces are computed internally via ASCE 7-22 §26 and §29.
-          Set wind speed to 0 to exclude wind loads (LC-W1 and LC-W2 will be N/A).
+          Set wind speed to 0 to exclude wind loads (LC-W1, LC-W2 and LC-W3 will be N/A).
           See <a href="windload.html">Wind Load Calculator</a> for detailed results.
         </p>
 
@@ -331,8 +334,10 @@
                  value="0" aria-describedby="snowLoadHint">
           <p id="snowLoadHint" class="field-hint">
             For outdoor installations in snowy climates: S = p<sub>g</sub> × tray width (ft)
-            × C<sub>e</sub> × C<sub>t</sub> × C<sub>s</sub> × I<sub>s</sub>
-            (ASCE 7-22 Chapter 7). Use 0 for indoor or warm-climate installations.
+            × C<sub>e</sub> × C<sub>t</sub> × C<sub>s</sub>
+            (ASCE 7-22 Chapter 7). ASCE 7-22 ground snow loads are strength
+            level and use a 1.0 factor. If your ground snow load comes from ASCE 7-16 or
+            earlier, multiply it by 1.6 first. Use 0 for indoor or warm-climate installations.
           </p>
         </div>
       </fieldset>
@@ -355,9 +360,9 @@
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Load Combinations Help</h2>
-      <p>This tool computes ASCE 7-22 §2.3.2 LRFD load combinations for cable tray
+      <p>This tool computes ASCE 7-22 §2.3 LRFD load combinations for cable tray
       structural support design. It combines dead load, seismic, wind, and snow loads
-      into four factored combinations and identifies which governs (controls).</p>
+      into factored combinations and identifies which governs (controls).</p>
       <p><strong>Workflow:</strong></p>
       <ol>
         <li>Enter the dead load D (tray + cable weight per foot).</li>
@@ -369,7 +374,9 @@
         <li>Click <em>Calculate Load Combinations</em>.</li>
       </ol>
       <p>The controlling combination (highest resultant force) is highlighted.
-      Use that resultant to size support members and connection hardware.</p>
+      Use that resultant to size support members and connection hardware, and check
+      them against the envelope vertical and horizontal forces too: a dead or snow
+      combination can control while the sideways force comes from wind or seismic.</p>
       <p>For detailed seismic or wind results, use the dedicated
         <a href="seismicBracing.html">Seismic Bracing</a> and
         <a href="windload.html">Wind Load</a> pages.

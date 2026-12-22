@@ -71,9 +71,25 @@ function num(val) {
   return Number.isFinite(n) ? n : undefined;
 }
 
+// Schedule fields that only this app's own export (Export CAD) has.
+const CATALOG_FIELDS = [
+  "catalog_product", "catalog_identity", "manufacturer", "catalog_number", "approved_part",
+  "catalog_source", "catalog_last_verified", "catalog_datasheet_url", "catalog_approval_status",
+];
+const TRAY_SCHEDULE_FIELDS = ["tray_type", "cover_condition", "num_slots", "slot_groups", "allowed_cable_group", ...CATALOG_FIELDS];
+const CONDUIT_SCHEDULE_FIELDS = ["ductbankTag", "allowed_cable_group", ...CATALOG_FIELDS];
+
+function pickGiven(record, fields) {
+  return Object.fromEntries(fields
+    .filter(field => record[field] !== undefined && record[field] !== null && record[field] !== "")
+    .map(field => [field, record[field]]));
+}
+
 function normalizeTray(t = {}) {
   return {
-    id: t.id || t.tag || t.tray_id || t.TrayID || t.name || t.Tag || "",
+    ...pickGiven(t, TRAY_SCHEDULE_FIELDS),
+    // The tag a person sees comes before `id`, which is often an internal key.
+    id: t.tray_id || t.TrayID || t.tag || t.Tag || t.id || t.name || "",
     bim_guid: t.bim_guid || t.bimGuid || t.globalId || t.GlobalId || t.guid || t.Guid || t._ctr?.bim_guid || "",
     start_x: num(t.start_x ?? t.sx ?? t.x1 ?? t.StartX ?? t.start?.x),
     start_y: num(t.start_y ?? t.sy ?? t.y1 ?? t.StartY ?? t.start?.y),
@@ -81,15 +97,16 @@ function normalizeTray(t = {}) {
     end_x: num(t.end_x ?? t.ex ?? t.x2 ?? t.EndX ?? t.end?.x),
     end_y: num(t.end_y ?? t.ey ?? t.y2 ?? t.EndY ?? t.end?.y),
     end_z: num(t.end_z ?? t.ez ?? t.z2 ?? t.EndZ ?? t.end?.z),
-    width: num(t.width ?? t.w ?? t.Width ?? t.size_x),
-    height: num(t.height ?? t.h ?? t.Height ?? t.size_y),
+    width: num(t.inside_width ?? t.width ?? t.w ?? t.Width ?? t.size_x),
+    height: num(t.tray_depth ?? t.height ?? t.h ?? t.Height ?? t.size_y),
     material: t.material || t.Material || t._ctr?.material || "",
   };
 }
 
 function normalizeConduit(c = {}) {
   return {
-    conduit_id: c.conduit_id || c.id || c.tag || c.ConduitID || "",
+    ...pickGiven(c, CONDUIT_SCHEDULE_FIELDS),
+    conduit_id: c.conduit_id || c.ConduitID || c.tag || c.Tag || c.id || "",
     bim_guid: c.bim_guid || c.bimGuid || c.globalId || c.GlobalId || c.guid || c.Guid || c._ctr?.bim_guid || "",
     type: c.type || c.conduit_type || c.Type || "",
     trade_size: c.trade_size || c.tradeSize || c.size || c.TradeSize || "",

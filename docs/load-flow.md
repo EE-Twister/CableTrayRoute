@@ -14,6 +14,20 @@ including route impedance and cable ampacity metadata through project save and
 reload. See [the handoff verification](design-synthesis-study-handoff.md) for
 the supported model, independent arithmetic, and remaining limitations.
 
+## Impedances taken from the one-line
+
+A transformer's impedance comes from its nameplate %Z, kVA and X/R, referred to the winding on the branch's from bus. The ohms shown in its properties are on the low side and are not used. Each winding pair of a three-winding unit uses its own %Z on the smaller of the two kVA ratings; the pairs are solved as separate branches, so the drop one loaded secondary causes on the other is not included. A transformer with no %Z or kVA uses its entered ohms, with a warning.
+
+A cable, busway or feeder uses the impedance entered on it. When that is zero or blank, it is worked out from the length and the ohms per 1000 ft (or per km), divided by the number of parallel sets. Only a cable with neither is treated as an ideal tie, and the result says so. The conductor size is not converted to ohms: if the size and the ohms per 1000 ft disagree with NEC Table 9 by more than half, the result says so and uses the ohms.
+
+## Open devices and de-energized buses
+
+A breaker, fuse, recloser, switch, contactor or disconnect that is open in the one-line's normal operating state is left out of the network, by the same rule the short-circuit study uses: an explicit state wins, and a device marked normally open with no state counts as open. The result names the open devices. Contingency, probabilistic, quasi-dynamic, voltage stability, optimal power flow demand, network harmonics and the transformer tap review use the same network.
+
+Each connected part needs a source. A bus that no closed path reaches is listed as **De-energized** with no voltage, its load is counted as not served, and it is left out of the voltage profile and of the statistics of the studies that run many load flows. On the one-line, the load-flow colors show it in grey.
+
+A bus marked **Not solved** does have a closed path to a source, but part of that path runs from device to device with no bus between them (for example breaker, transformer, breaker). Load flow models branches between buses, so draw a bus between those devices. A part fed only by its own generator is held at 1.0 pu by it. A part fed only by an inverter is solved the same way with a warning, because a grid-following inverter shuts down without the grid. A drawing with no source at all takes its first bus as the source.
+
 ## Solver selection for large systems
 
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
@@ -32,6 +46,8 @@ The results summary and the **Total Losses** line print a negative real-power lo
 
 Each branch result carries `loadingPct` when its rating is known in a unit the study can use: a cable is loaded as its larger terminal current over its ampacity (amps), and a transformer as its larger terminal apparent power over its nameplate kVA (the first winding rating found). A branch with no rating, or only a rating whose unit is unknown, has no `loadingPct` and is not checked. The N-1 Contingency study uses this value: an outage that leaves a surviving branch above 100 % loading (or more than 5 percentage points heavier than it already was) is reported as an overload, so losing one of two parallel cables or transformers is now flagged when the survivor cannot carry the load. Protection-device and switchgear ratings are not yet part of this check.
 
+An outage that leaves a loaded bus with no closed path to a source is critical. It is listed as **interrupted load** with the bus and the kW lost, so a radial transformer or feeder is a critical contingency. An outage that only de-energizes buses with no load is not critical, and the buses are named. Load that is already de-energized in the base case is reported with the base case, not against each outage. A device that is open in the one-line is not an outage case.
+
 ## Balanced three-phase study
 
 **Balanced three-phase** is selected by default. The solver uses the total kW and kvar on each connected bus as a single three-phase load.
@@ -46,6 +62,8 @@ Clear **Balanced three-phase** to solve each phase independently. For every load
 - Imported or programmatic load payloads may also use explicit per-phase records, such as `load.phases.A = { kw, kvar }`. Missing phase records are treated as zero, not as a duplicated balanced load.
 
 This keeps a 90 kW / 30 kvar unassigned load at 30 kW / 10 kvar on each phase in an A/B/C study, rather than incorrectly applying 90 kW / 30 kvar to every phase.
+
+Each phase is solved on one third of the base MVA with line-to-neutral voltage, so a phase's current is its kVA over its line-to-neutral voltage, and a balanced load gives the same volts, amps and losses as the balanced study. A transformer's `loadingPct` on one phase is measured against a third of its nameplate kVA. The voltage shown for a phase is the line-to-line voltage that corresponds to its per-unit value. Coupling between phases and neutral current are not modeled. The Voltage Drop study reads an A/B/C result by its heaviest phase for a three-phase cable, and by the bus total for a one- or two-phase cable.
 
 ## Transformer tap review
 

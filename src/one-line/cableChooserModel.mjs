@@ -9,6 +9,7 @@ import {
   computeImpedanceFromPerKm,
   getImpedancePart,
   hasImpedance,
+  isCalculatedCableImpedance,
   setImpedancePart
 } from '../../utils/cableImpedance.js';
 
@@ -63,8 +64,8 @@ export const CABLE_CHOOSER_FIELDS = Object.freeze([
   { name: 'resistance_temp_correction_coeff', metaKey: 'resistance_temp_correction_coeff', fallback: 'Resistance Temp Correction Coeff', inputType: 'number', step: 'any', fill: 'nullish', fromTemplate: true, clearedWithoutTemplate: true },
   { name: 'core_configuration', metaKey: 'core_configuration', fallback: 'Core Configuration (1C,3C)', fill: 'or', fromTemplate: true, clearedWithoutTemplate: true },
   { name: 'ground_return_path_resistance', metaKey: 'ground_return_path_resistance', fallback: 'Ground Return Path Resistance', inputType: 'number', step: 'any', fill: 'nullish', fromTemplate: true, clearedWithoutTemplate: true },
-  { name: 'impedance_r', label: 'Impedance R (Ω)', inputType: 'number', step: 'any', fill: 'impedance', impedancePart: 'r', fromTemplate: true },
-  { name: 'impedance_x', label: 'Impedance X (Ω)', inputType: 'number', step: 'any', fill: 'impedance', impedancePart: 'x', fromTemplate: true },
+  { name: 'impedance_r', label: 'Impedance R (Ω)', inputType: 'number', step: 'any', placeholder: 'Blank: from Ω/km × length', fill: 'impedance', impedancePart: 'r', fromTemplate: true },
+  { name: 'impedance_x', label: 'Impedance X (Ω)', inputType: 'number', step: 'any', placeholder: 'Blank: from Ω/km × length', fill: 'impedance', impedancePart: 'x', fromTemplate: true },
   { name: 'color', label: 'Color', inputType: 'color', fill: 'color' }
 ]);
 
@@ -92,7 +93,12 @@ export function emptySizingState() {
  * @returns {any}
  */
 export function cableFieldValue(field, record) {
-  if (field.fill === 'impedance') return getImpedancePart(record, field.impedancePart || 'r') || '';
+  if (field.fill === 'impedance') {
+    // A calculated value stays out of the form: a filled field counts as typed
+    // and would keep the old value when the length changes.
+    if (isCalculatedCableImpedance(record)) return '';
+    return getImpedancePart(record, field.impedancePart || 'r') || '';
+  }
   if (field.fill === 'color') return record.color || DEFAULT_CABLE_COLOR;
   const value = record[field.name];
   return field.fill === 'nullish' ? (value ?? '') : (value || '');
@@ -351,6 +357,7 @@ export function buildCableResult(values, sizing, { source, target, existingConn,
     cable.operating_voltage = existingConn.cable.operating_voltage;
   }
   let resolvedLength = null;
+  let lengthUnit = 'ft';
   if (manualLen) {
     const manualValue = parseCableNumber(values.length);
     cable.length = manualValue;
@@ -364,6 +371,8 @@ export function buildCableResult(values, sizing, { source, target, existingConn,
     if (Number.isFinite(connLength) && connLength > 0) {
       const scaleFactor = Number.isFinite(unitPerPx) && unitPerPx > 0 ? unitPerPx : 1;
       resolvedLength = connLength * scaleFactor;
+      // 'in' is only the drawing scale's default label; the Cable Schedule takes this same number as feet.
+      if (diagramScale?.unit && diagramScale.unit !== 'in') lengthUnit = diagramScale.unit;
     }
   }
   if (!manualImpedanceProvided && !hasImpedance(cable) && resolvedLength !== null) {
@@ -371,7 +380,7 @@ export function buildCableResult(values, sizing, { source, target, existingConn,
       resistancePerKm: cable.resistance_per_km,
       reactancePerKm: cable.reactance_per_km,
       length: resolvedLength,
-      unit: diagramScale?.unit
+      unit: lengthUnit
     });
     if (derivedImpedance) cable.impedance = derivedImpedance;
   }

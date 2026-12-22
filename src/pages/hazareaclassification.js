@@ -550,7 +550,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function statusBadge(status) {
-    const cls = status === 'PASS' ? 'drc-pass' : status === 'FAIL' ? 'drc-error' : status === 'WARN' ? 'drc-warning' : 'haz-status-info';
+    const cls = status === 'PASS' ? 'drc-pass' : status === 'FAIL' ? 'drc-error' : status === 'WARN' || status === 'INCOMPLETE' ? 'drc-warning' : 'haz-status-info';
     return `<span class="${cls}">${escapeHtml(status)}</span>`;
   }
 
@@ -578,7 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.hidden = false;
     el.innerHTML = `
       <h2>Classification Summary</h2>
-      <p>Overall status: ${statusBadge(summary.status)} - ${summary.totalAreas} areas, ${summary.totalEquipment} equipment items checked (${summary.passCount} pass, ${summary.failCount} fail, ${summary.warnCount} warnings)</p>
+      <p>Overall status: ${statusBadge(summary.status)} - ${summary.totalAreas} areas, ${summary.totalEquipment} equipment items checked (${summary.passCount} pass, ${summary.failCount} fail, ${summary.incompleteCount || 0} incomplete, ${summary.warnCount} with warnings)</p>
       <table class="results-table" aria-label="Classified area summary">
         <thead>
           <tr>
@@ -597,7 +597,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const rows = result.equipment.map(r => {
       const mapped = mapEquipment.get(r.equipId);
-      const status = mapped ? mapped.status : r.pass === null ? 'WARN' : r.pass ? 'PASS' : 'FAIL';
+      const status = mapped ? mapped.status : r.incomplete ? 'INCOMPLETE' : r.pass === null ? 'WARN' : r.pass ? 'PASS' : 'FAIL';
       const issues = [
         ...(r.failures || []),
         ...(r.warnings || []),
@@ -640,6 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ${summaryChip('Areas', summary.areas)}
       ${summaryChip('Equipment', summary.equipment)}
       ${summaryChip('Failures', summary.fail, summary.fail ? 'FAIL' : 'INFO')}
+      ${summaryChip('Incomplete', summary.incomplete || 0, summary.incomplete ? 'WARN' : 'INFO')}
       ${summaryChip('Warnings', summary.warn, summary.warn ? 'WARN' : 'INFO')}`;
   }
 
@@ -662,7 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function ensureSelectedMapObject(model) {
     if (findSelectedMapItem(model)) return;
-    const priorityEquipment = model.equipment.find(item => item.status === 'FAIL' || item.status === 'WARN') || model.equipment[0];
+    const priorityEquipment = model.equipment.find(item => ['FAIL', 'INCOMPLETE', 'WARN'].includes(item.status)) || model.equipment[0];
     if (priorityEquipment) {
       selectedMapObject = { type: 'equipment', id: priorityEquipment.id };
     } else if (model.areas[0]) {
@@ -1316,7 +1317,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ...(saved.equipment || []).map((row) => {
         const mapped = mapEquipment.get(row.equipId);
         const inputItem = inputEquipment.get(row.equipId) || {};
-        const status = mapped ? mapped.status : row.pass === null ? 'WARN' : row.pass ? 'PASS' : 'FAIL';
+        const status = mapped ? mapped.status : row.incomplete ? 'INCOMPLETE' : row.pass === null ? 'WARN' : row.pass ? 'PASS' : 'FAIL';
         const issues = [
           ...(row.failures || []),
           ...(row.warnings || []),

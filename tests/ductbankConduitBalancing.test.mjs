@@ -5,7 +5,7 @@ import { buildLargeFacilityRoutingSample } from '../analysis/largeFacilityRoutin
 
 const code = readFileSync(new URL('../routeWorker.js', import.meta.url), 'utf8');
 const appCode = readFileSync(new URL('../app.mjs', import.meta.url), 'utf8');
-assert.match(appCode, /routingAlgorithmVersion:\s*'ductbank-balanced-v1'/, 'routing cache key must change with the balanced ductbank algorithm');
+assert.match(appCode, /routingAlgorithmVersion:\s*'mid-tray-taps-v2'/, 'routing cache key must change with the routing algorithm');
 const quietConsole = { ...console, warn() {} };
 const sandbox = { console: quietConsole, self: { postMessage() {} }, globalThis };
 createContext(sandbox);

@@ -28,6 +28,12 @@ import {
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
 import { showAlertModal } from '../components/modal.js';
 
+const GROUPING_METHOD_LABELS = {
+  'image-method': 'Mutual heating from the cable positions (image method)',
+  'shared-conduit': 'Cables sharing one conduit and its soil path',
+  table: 'Screening factor table for cables in air',
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
   initDarkMode();
@@ -328,9 +334,19 @@ document.addEventListener('DOMContentLoaded', () => {
       'air': 'Free air',
     };
 
-    const warningsHtml = r.warnings && r.warnings.length
+    // Results saved before buried groups were rated by position used the table
+    // for air, which rates them 12 to 29 % too high.
+    const savedWithOldFactor = r.nCables > 1 && !r.groupingMethod
+      && (r.installMethod === 'direct-burial' || r.installMethod === 'conduit');
+    const warnings = [
+      ...(savedWithOldFactor
+        ? ['This saved result used an older grouping factor that rates buried groups too high. Calculate again before using it.']
+        : []),
+      ...(r.warnings || []),
+    ];
+    const warningsHtml = warnings.length
       ? `<ul class="drc-findings">
-           ${r.warnings.map(w =>
+           ${warnings.map(w =>
              `<li class="drc-finding drc-warn"><span class="drc-msg">${escHtml(w)}</span></li>`
            ).join('')}
          </ul>`
@@ -345,6 +361,10 @@ document.addEventListener('DOMContentLoaded', () => {
            <span class="result-label">Grouping derating factor</span>
            <span class="result-value">${r.f_group}</span>
          </div>
+         ${GROUPING_METHOD_LABELS[r.groupingMethod] ? `<div class="result-row">
+           <span class="result-label">Grouping method</span>
+           <span class="result-value">${GROUPING_METHOD_LABELS[r.groupingMethod]}</span>
+         </div>` : ''}
          <div class="result-row">
            <span class="result-label">Ungrouped rating (single cable)</span>
            <span class="result-value">${r.I_base} A</span>

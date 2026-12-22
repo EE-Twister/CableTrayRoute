@@ -59,6 +59,13 @@ import {
   normalizeDuctbankId,
   rowMatchesDuctbankFilter
 } from '../ductbank-route/issueModel.js';
+import {
+  buildDuctbankCsv,
+  DUCTBANK_CABLE_CHOICES,
+  DUCTBANK_CABLE_CSV,
+  DUCTBANK_CONDUIT_CSV,
+  importDuctbankCsv
+} from '../ductbank-route/csvModel.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 function projectDuctbankId(ductbank={}){
@@ -326,12 +333,6 @@ const DEFAULT_CABLE_ENTRY = Object.freeze({
   shielding_jacket: ''
 });
 
-const DUCTBANK_CONDUIT_TEMPLATE_HEADERS = ['conduit_id','conduit_type','trade_size','x','y'];
-const DUCTBANK_CABLE_TEMPLATE_HEADERS = [
-  'tag','cable_type','diameter','conductors','conductor_size','insulation_thickness',
-  'weight','est_load','conduit_id','conductor_material','insulation_type',
-  'insulation_rating','voltage_rating','shielding_jacket'
-];
 const DUCTBANK_DECIMAL_CABLE_FIELDS = new Set([
   'diameter',
   'insulation_thickness',
@@ -527,13 +528,7 @@ function addConduitRow(data={}){
 function addCableRow(data={}, opts={}){
   const tr=document.createElement('tr');
  const cols=['tag','cable_type','diameter','conductors','conductor_size','insulation_thickness','weight','est_load','conduit_id','conductor_material','insulation_type','insulation_rating','voltage_rating','shielding_jacket'];
- const selectOptions={
-  cable_type:['Power','Control','Signal'],
-  conductor_material:['Copper','Aluminum'],
-  insulation_type:Object.keys(INSULATION_TEMP_LIMIT),
-  insulation_rating:['60','75','90'],
-  shielding_jacket:['','Lead','Copper Tape']
-};
+ const selectOptions=DUCTBANK_CABLE_CHOICES;
  cols.forEach(c=>{
   const td=document.createElement('td');
   let inp;
@@ -3182,12 +3177,6 @@ octx.clearRect(0,0,width,height);
 });
 }
 
-function importCSV(file,callback){
- const reader=new FileReader();
- reader.onload=e=>{const rows=e.target.result.trim().split(/\r?\n/).map(r=>r.split(','));const headers=rows.shift();const objs=rows.map(r=>{const o={};headers.forEach((h,i)=>o[h.trim()]=r[i]);return o;});callback(objs);};
- reader.readAsText(file);
-}
-
 let activeDuctbankFilter = 'all';
 let ductbankExperienceRaf = 0;
 let selectedDuctbankCableTag = '';
@@ -4230,8 +4219,26 @@ document.addEventListener('click',event=>{
  if(action==='complete-example') loadCompleteDuctbankExample();
 });
 
-document.getElementById('importConduits').addEventListener('change',e=>{const f=e.target.files[0];if(f)importCSV(f,data=>{document.querySelector('#conduitTable tbody').innerHTML='';data.forEach(addConduitRow);drawGrid();updateAmpacityReport();saveDuctbankSession();});});
-document.getElementById('importCables').addEventListener('change',e=>{const f=e.target.files[0];if(f)importCSV(f,data=>{document.querySelector('#cableTable tbody').innerHTML='';data.forEach(d=>addCableRow(d,{defer:true}));updateInsulationOptions();drawGrid();updateAmpacityReport();saveDuctbankSession();});});
+function wireDuctbankCsvImport(inputId,table,replaceRows){
+ document.getElementById(inputId).addEventListener('change',async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if(!file) return;
+  await importDuctbankCsv(file,table,{
+   replaceRows:rows=>{replaceRows(rows);drawGrid();updateAmpacityReport();saveDuctbankSession();},
+   report:message=>showAlertModal('Import CSV',message)
+  });
+ });
+}
+wireDuctbankCsvImport('importConduits',DUCTBANK_CONDUIT_CSV,rows=>{
+ document.querySelector('#conduitTable tbody').innerHTML='';
+ rows.forEach(row=>addConduitRow(row));
+});
+wireDuctbankCsvImport('importCables',DUCTBANK_CABLE_CSV,rows=>{
+ document.querySelector('#cableTable tbody').innerHTML='';
+ rows.forEach(row=>addCableRow(row,{defer:true}));
+ updateInsulationOptions();
+});
 
 document.getElementById('calc').addEventListener('click',()=>{
   drawGrid();
@@ -4262,24 +4269,20 @@ document.getElementById('exportBtn').addEventListener('click',()=>{
 });
 
 function exportCSV(filename,headers,rows,meta={}){
- const csv=[];
- Object.keys(meta).forEach(k=>{csv.push(`# ${k}: ${meta[k]}`);});
- csv.push(headers.join(','));
- rows.forEach(r=>{csv.push(headers.map(h=>r[h]!==undefined?r[h]:'').join(','));});
- const blob=new Blob([csv.join('\n')],{type:'text/csv;charset=utf-8;'});
+ const blob=new Blob([buildDuctbankCsv(headers,rows,meta)],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
 }
 
 function downloadDuctbankTemplate(type){
  if(type==='conduits'){
-   exportCSV('ductbank_conduits_template.csv',DUCTBANK_CONDUIT_TEMPLATE_HEADERS,[
+   exportCSV('ductbank_conduits_template.csv',DUCTBANK_CONDUIT_CSV.headers,[
      {conduit_id:'C1',conduit_type:'PVC Sch 40',trade_size:'4',x:'0',y:'0'}
    ],{version:CTR_VERSION,type:'ductbank conduits template'});
    showToast('Downloaded conduit template');
    return;
  }
- exportCSV('ductbank_cables_template.csv',DUCTBANK_CABLE_TEMPLATE_HEADERS,[
+ exportCSV('ductbank_cables_template.csv',DUCTBANK_CABLE_CSV.headers,[
    {
      tag:'CBL01',
      cable_type:'Power',
@@ -4337,14 +4340,14 @@ function autoAssignUnassignedCables(){
 
 function exportConduits(){
  const rows=getAllConduits();
- const headers=['conduit_id','conduit_type','trade_size','x','y'];
+ const {headers}=DUCTBANK_CONDUIT_CSV;
  const meta={version:CTR_VERSION,timestamp:new Date().toISOString()};
  exportCSV('ductbank_conduits.csv',headers,rows,meta);
 }
 
 function exportCables(){
  const rows=getAllCables();
- const headers=DUCTBANK_CABLE_TEMPLATE_HEADERS;
+ const {headers}=DUCTBANK_CABLE_CSV;
  const meta={version:CTR_VERSION,timestamp:new Date().toISOString()};
  exportCSV('ductbank_cables.csv',headers,rows,meta);
 }

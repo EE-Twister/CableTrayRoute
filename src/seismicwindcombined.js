@@ -1,7 +1,8 @@
 import { calcSeismicWindCombined, evaluateTraysCombined } from '../analysis/seismicWindCombined.mjs';
 import { calcSeismicDesignCategory, maxBraceSpacing } from '../analysis/seismicBracing.mjs';
 import { getTrays, getCables } from '../dataStore.mjs';
-import { CABLE_WEIGHT_LB_FT } from '../analysis/supportSpan.mjs';
+import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../analysis/supportSpan.mjs';
+import { cablesAssignedToTray } from '../analysis/trayFill.mjs';
 import { initSettings, initDarkMode, initCompactMode, initHelpModal, initNavToggle } from '../site.js';
 import { showAlertModal } from './components/modal.js';
 
@@ -161,8 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const w = r.windDetail;
     const governingId = r.envelope?.controllingId ?? null;
 
-    const comboRows = [r.combinations.LC_W1, r.combinations.LC_W2,
-                       r.combinations.LC_S1, r.combinations.LC_S2].map(lc => {
+    const comboRows = Object.values(r.combinations).map(lc => {
       const cls      = lcRowClass(lc, governingId);
       const na       = !lc.applicable;
       const govMark  = lc.id === governingId ? ' ★' : '';
@@ -194,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>` : '<p>No applicable load combinations (all loads are zero).</p>';
 
     const windNote = params.windSpeed_mph === 0
-      ? '<p class="field-hint">Wind speed = 0: LC-W1 and LC-W2 are not applicable (sheltered/indoor).</p>'
+      ? '<p class="field-hint">Wind speed = 0: LC-W1, LC-W2 and LC-W3 are not applicable (sheltered/indoor).</p>'
       : '';
 
     const seismicNote = !s.bracingRequired
@@ -235,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </section>
 
       <section aria-label="LRFD load combinations">
-        <h3>ASCE 7-22 §2.3.2 LRFD Load Combinations</h3>
+        <h3>ASCE 7-22 §2.3 LRFD Load Combinations</h3>
         <table class="result-table" aria-label="LRFD load combinations">
           <thead>
             <tr>
@@ -249,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>${comboRows}</tbody>
         </table>
         <p class="field-hint">★ = governing combination. N/A = combination not applicable
-        (lateral load is zero).</p>
+        (its snow, wind or seismic load is zero).</p>
       </section>
 
       ${envCard}
@@ -268,8 +268,10 @@ E_v   = ±${s.verticalForce.toFixed(2)} lbs/ft</pre>
     = 0.00256 × ${w.Kz.toFixed(3)} × ${params.K_zt.toFixed(2)} × ${params.windSpeed_mph}²
     = ${w.q_z_psf.toFixed(3)} lbs/ft²
 W   = q_z × G × Cf × width = ${w.windForce_per_ft.toFixed(2)} lbs/ft</pre>
-        <p><strong>LRFD combinations (ASCE 7-22 §2.3.2):</strong></p>
-        <pre>LC-W1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_W1.vertical_lbs_ft.toFixed(2)} lbs/ft
+        <p><strong>LRFD combinations (ASCE 7-22 §2.3):</strong></p>
+        <pre>LC-D1 vertical   = 1.4 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_D1.vertical_lbs_ft.toFixed(2)} lbs/ft
+LC-G1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + 1.0 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_G1.vertical_lbs_ft.toFixed(2)} lbs/ft
+LC-W1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_W1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-W1 horizontal = 1.6 × ${w.windForce_per_ft.toFixed(2)} = ${r.combinations.LC_W1.horizontal_lbs_ft.toFixed(2)} lbs/ft
 LC-S1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + ${s.verticalForce.toFixed(2)} + 0.2 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_S1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.horizontal_lbs_ft.toFixed(2)} lbs/ft</pre>
@@ -302,27 +304,9 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
       return;
     }
 
-    // Compute cable weight per tray
-    const trayWeightMap = {};
-    trays.forEach(t => { trayWeightMap[t.tray_id] = 0; });
-    cables.forEach(cable => {
-      const trayId = cable.route_preference;
-      if (trayId && trayWeightMap[trayId] !== undefined) {
-        let w = 0;
-        if (cable.weight_lb_ft != null) {
-          w = parseFloat(cable.weight_lb_ft) || 0;
-        } else {
-          const conductors = cable.conductors != null ? String(cable.conductors) : '3';
-          const size = cable.conductor_size || cable.size || '';
-          w = CABLE_WEIGHT_LB_FT[`${conductors}C-${size}`] || 0;
-        }
-        trayWeightMap[trayId] += w;
-      }
-    });
-
-    const trayEntries = trays.map(tray => {
-      const selfWeight = 2 + (parseFloat(tray.inside_width) || 12) * 0.05;
-      const wp_per_ft  = (trayWeightMap[tray.tray_id] || 0) + selfWeight;
+    const loads = trays.map(tray => trayCableLoad(cablesAssignedToTray(tray, cables)));
+    const trayEntries = trays.map((tray, index) => {
+      const wp_per_ft  = loads[index].loadPerFt + estimateTraySelfWeight(tray);
       const trayWidth_in = parseFloat(tray.inside_width) || siteParams.trayWidth_in;
       return { tray_id: tray.tray_id, wp_per_ft, trayWidth_in };
     });
@@ -335,7 +319,7 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
       return;
     }
 
-    renderScheduleResults(rows);
+    renderScheduleResults(rows.map((row, index) => ({ ...row, load: loads[index] })));
   });
 
   function renderScheduleResults(rows) {
@@ -344,22 +328,27 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
       return;
     }
 
-    const tableRows = rows.map(({ tray_id, result: r }) => {
+    const tableRows = rows.map(({ tray_id, result: r, load }) => {
       const s   = r.seismicDetail;
       const env = r.envelope;
       const rowClass = env
         ? (env.controllingId.startsWith('LC-S') ? 'result-fail' : '')
         : '';
+      // Weight-driven values are too low while a cable weight is missing.
+      const incomplete = load.missing.length ? 'over ' : '';
       return `<tr class="${rowClass}">
         <td>${esc(tray_id)}</td>
-        <td>${r.wp_lbs_ft.toFixed(2)}</td>
+        <td>${incomplete}${r.wp_lbs_ft.toFixed(2)}</td>
         <td>${esc(s.sdc)}${s.bracingRequired ? '' : ' (no bracing req.)'}</td>
         <td>${r.windDetail.windForce_per_ft.toFixed(2)}</td>
-        <td>${s.lateralForce.toFixed(2)}</td>
+        <td>${incomplete}${s.lateralForce.toFixed(2)}</td>
         <td>${env ? esc(env.controllingId) : '—'}</td>
-        <td>${env ? env.maxResultant_lbs_ft.toFixed(2) : '—'}</td>
+        <td>${env ? incomplete + env.maxResultant_lbs_ft.toFixed(2) : '—'}</td>
       </tr>`;
     }).join('');
+
+    const missingWeights = rows.filter(row => row.load.missing.length)
+      .map(row => `<li>${esc(row.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
     schedResultsDiv.innerHTML = `
       <table class="result-table" aria-label="Schedule combined load results">
@@ -376,6 +365,9 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="field-hint">Rows highlighted where the seismic combination (LC-S1/S2) governs.</p>`;
+      <p class="field-hint">Rows highlighted where the seismic combination (LC-S1/S2) governs.
+      W<sub>p</sub> includes an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are
+      the entered weights, or published 600 V copper cable weights by conductor count and size.</p>
+      ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }
 });

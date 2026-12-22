@@ -401,6 +401,41 @@ describe('Buried cases respond to their geometry', () => {
   });
 });
 
+describe('Conduit case with several cables', () => {
+  const run = (nCables, nCores, extra = {}) => runThermalEnvironment({
+    cable: { sizeAwg: '500', material: 'Cu', insulation: 'XLPE', nCores },
+    ambient: { tempC: 30, soilTempC: 20 },
+    grouping: { nCables, arrangement: 'trefoil' },
+    ...extra,
+  }).cases;
+  it('cables sharing a conduit rate below the same cables directly buried', () => {
+    // The group table gave 516 A for three and 451 A for six, above 435 A buried.
+    for (const [n, oldRating] of [[3, 516], [6, 451]]) {
+      const cases = run(n, 1);
+      const conduit = cases.find(c => c.installation === 'conduit');
+      const direct = cases.find(c => c.installation === 'direct-burial');
+      assert.strictEqual(conduit.iec60287Raw.groupingMethod, 'shared-conduit');
+      assert.ok(conduit.deratedAmpacity_A < direct.deratedAmpacity_A, `${n}: conduit ${conduit.deratedAmpacity_A} vs direct ${direct.deratedAmpacity_A}`);
+      assert.ok(conduit.deratedAmpacity_A < oldRating * 0.9);
+      assert.strictEqual(conduit.maxConductorTempC, 90);
+    }
+  });
+  it('says when the cables need a conduit each', () => {
+    const conduit = run(3, 3).find(c => c.installation === 'conduit');
+    assert.match(conduit.waterfall.steps[2].source, /don't fit in one conduit/);
+  });
+  it('a buried group held at its rated current settles at the temperature limit', () => {
+    // T4 already holds the neighbours' heat; adding it twice gave 141.8 °C.
+    const study = runThermalEnvironment({
+      cable: { sizeMm2: 240, nCores: 3 },
+      grouping: { nCables: 6, arrangement: 'flat-touching' },
+      installations: { tray: { included: false }, conduit: { included: false }, 'duct-bank': { included: false } },
+      loadProfile: { hourly: Array.from({ length: 24 }, () => 1), basis: 'per-unit' },
+    });
+    within(study.loadProfile.maxTempC, 90, 1, 'steady-state temperature: ');
+  });
+});
+
 describe('Load-profile thermal model', () => {
   it('has a realistic conductor time constant (not the 60 s floor)', () => {
     const inputs = baseInputs();

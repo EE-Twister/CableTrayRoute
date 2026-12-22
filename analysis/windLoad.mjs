@@ -378,6 +378,7 @@ export const NEMA_LOAD_CLASSES = {
  *   lateralLoad_lbs_ft:      number,
  *   verticalUtilization:     number,  // 0..1+ (>1 = over capacity)
  *   overCapacity:            boolean,
+ *   beyondRatedSpan:         boolean, // span is longer than the class is rated for
  *   note:                    string,
  * }}
  */
@@ -391,14 +392,18 @@ export function checkNemaCapacity(params) {
       lateralLoad_lbs_ft: windForce_per_ft,
       verticalUtilization: null,
       overCapacity: false,
+      beyondRatedSpan: false,
       note: `Unknown NEMA class '${nemaClass}'. Verify capacity with manufacturer data.`,
     };
   }
 
-  // With the L/100 deflection limit, wL³ is constant. Normalize the class
-  // working load from its reference span to the entered span.
+  // The class is a strength rating (collapse load / 1.5), so on a shorter span
+  // wL² is constant, as in the makers' load tables. On a longer span the class
+  // doesn't apply; the L/100 deflection figure (wL³ constant) is shown for
+  // comparison only and never as a pass.
   const spanRatio = cls.referenceSpan_ft / spanLength_ft;
-  const scaledCapacity = cls.designLoad_lbs_ft * Math.pow(spanRatio, 3);
+  const beyondRatedSpan = spanRatio < 1 - 1e-9;
+  const scaledCapacity = cls.designLoad_lbs_ft * Math.pow(spanRatio, beyondRatedSpan ? 3 : 2);
   const utilization = cableWeight_lbs_ft / scaledCapacity;
 
   return {
@@ -407,9 +412,13 @@ export function checkNemaCapacity(params) {
     lateralLoad_lbs_ft:      Math.round(windForce_per_ft * 10) / 10,
     verticalUtilization:     Math.round(utilization * 1000) / 1000,
     overCapacity:            utilization > 1.0,
+    beyondRatedSpan,
     note: utilization > 1.0
       ? `Vertical load exceeds NEMA ${nemaClass} capacity at ${spanLength_ft} ft span. ` +
         `Reduce span or upgrade tray class.`
+      : beyondRatedSpan
+      ? `NEMA ${nemaClass} is rated for spans up to ${cls.referenceSpan_ft} ft, not ${spanLength_ft} ft. ` +
+        `Reduce the span, or use the manufacturer's load table for this span.`
       : `Vertical load is within NEMA ${nemaClass} capacity (${(utilization * 100).toFixed(1)}% utilized).`,
   };
 }

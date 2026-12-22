@@ -67,6 +67,77 @@ export function computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, len
 }
 
 /**
+ * A cable's Ω/km values times its own length. Every page treats `length` on a
+ * cable record as feet.
+ * @param {any} cable
+ * @param {string} [unit]
+ * @returns {{ r?: number, x?: number } | null}
+ */
+export function cablePerKmImpedance(cable, unit = 'ft') {
+  return computeImpedanceFromPerKm({
+    resistancePerKm: cable?.resistance_per_km,
+    reactancePerKm: cable?.reactance_per_km,
+    length: cable?.length,
+    unit
+  });
+}
+
+/** True when `impedance` is what the cable's Ω/km values give for its length in `unit`. */
+function matchesPerKm(cable, impedance, unit) {
+  const expected = cablePerKmImpedance(cable, unit);
+  if (!expected || !impedance || typeof impedance !== 'object') return false;
+  // A drawn cable's length is stored to 0.01 ft, so allow for that rounding and no more.
+  const tolerance = 1e-9 + 0.005 / Number(cable.length);
+  return ['r', 'x'].every(key => {
+    const stored = toFiniteNumber(impedance[key]);
+    if (stored === null || expected[key] === undefined) return stored === null && expected[key] === undefined;
+    return Math.abs(stored - expected[key]) <= tolerance * Math.abs(expected[key]);
+  });
+}
+
+/**
+ * True when a stored impedance was calculated from the cable's Ω/km values and
+ * length, not typed. Earlier versions read that length as inches, so a value
+ * twelve times too low counts as calculated too.
+ * @param {any} cable
+ * @param {any} [impedance]
+ * @returns {boolean}
+ */
+export function isCalculatedCableImpedance(cable, impedance = cable?.impedance) {
+  return matchesPerKm(cable, impedance, 'ft') || matchesPerKm(cable, impedance, 'in');
+}
+
+/**
+ * The impedance to keep after a cable's length or Ω/km values change from
+ * `before` to `after`: recalculated when it was calculated, unchanged when it
+ * was typed. With one record it only corrects a value calculated in inches.
+ * @param {any} impedance
+ * @param {any} before
+ * @param {any} [after]
+ * @returns {any}
+ */
+export function refreshCalculatedImpedance(impedance, before, after = before) {
+  if (!isCalculatedCableImpedance(before, impedance)) return impedance;
+  if (matchesPerKm(after, impedance, 'ft')) return impedance;
+  return cablePerKmImpedance(after) || undefined;
+}
+
+/**
+ * `refreshCalculatedImpedance` on each holder (cable, wire) that has one.
+ * @param {any[]} holders
+ * @param {any} before
+ * @param {any} after
+ */
+export function refreshCalculatedImpedances(holders, before, after) {
+  const cable = { ...before }; // a holder can be the cable itself
+  holders.filter(hasImpedance).forEach(holder => {
+    const impedance = refreshCalculatedImpedance(holder.impedance, cable, after);
+    if (impedance) holder.impedance = impedance;
+    else delete holder.impedance;
+  });
+}
+
+/**
  * True when a record (cable, connection, component) carries an impedance object.
  * @param {any} holder
  * @returns {boolean}

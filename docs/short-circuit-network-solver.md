@@ -33,6 +33,66 @@ Where the network cannot be built, the bus is solved radially and a warning says
 voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
 than 700 nodes, or a singular network.
 
+## What each component adds in series
+
+A component's own `impedance` is a series element between its two sides, with these exceptions, because
+the One-Line uses the same field to store a value it worked out:
+
+- **Transformer.** The winding impedance comes from %Z, kVA, X/R and the winding voltage. The One-Line also
+  writes that result into `impedance`, in ohms at the secondary voltage; the study does not add it again.
+  Only when %Z or kVA is missing is the stored value used, once, referred to the winding in question.
+- **Motor, starter, soft starter, drive.** The property dialog fills `impedance` with the full-load running
+  impedance. That is what the motor draws, not something between it and the bus, so it is never in the
+  path. The motor feeds a fault through its subtransient impedance (below).
+
+- **Cable, busway, feeder.** See the next section; one resolver works out their impedance.
+
+## Drawn cables
+
+`createCableScheduleResolver` in `analysis/shortCircuit.mjs` gives a drawn cable one impedance, in this order:
+
+1. The Cable Schedule row picked under **Cable Record**. If that row is missing, or has no size, material or
+   length, every current past the cable is withheld and the result names what to enter.
+2. The row that has the cable's own tag or label (the One-Line keeps one for each drawn cable). Gaps in the
+   row are filled from the drawing. The length of the line on the drawing is not taken as a cable length
+   where the symbol has `length_ft`.
+3. What is entered on the drawn cable itself.
+
+From that record the study uses an R and X entered as totals, else ohms per km or per 1000 ft times length,
+else NEC Table 9 by conductor size, material and raceway times length. Per-length and Table 9 values are for
+one set, so parallel sets divide them; an entered total is taken as the total for all sets, and the result
+says so. The library puts 0.0216 + j0.015 ohm per 1000 ft on a new cable symbol and does not change it with
+the size, so while the symbol still has those values the size decides. A stored total that is only the
+per-length values times some length (the cable chooser saves one) is worked out again from the current
+length. A size that is not in Table 9, such as a mm² size, needs its ohms entered.
+
+The cable chooser also writes a drawn cable's data onto its outgoing connection; that copy is not added again.
+
+## Transformer sides
+
+A transformer has a fault level at each winding. Every transformer result carries `windings`: one entry per
+side with `side` (primary, secondary, tertiary), `port`, that winding's `prefaultKV` and the currents there,
+taken at the terminals ahead of any cable. They are solved by putting a bus at each winding terminal
+(`analysis/transformerFaultSides.mjs`), so they equal the result of a bus wired straight to that winding. The
+result's own fields are the side away from the source, named in `reportedSide`, so its voltage and current
+always belong together. The Short Circuit table and PDF, the IEC 60909 page, CSV and PDF, and the project
+report list one row per side. A winding whose voltage was not entered is listed as not evaluated and says so.
+
+Arc flash works out the incident energy at each winding, with its own fault current and voltage, and reports
+the higher one. `transformerSide` names it and the notes give every side's figure. If a side could not be
+evaluated, the result is incomplete.
+
+## Generator rating
+
+A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,
+`rated_kva`, `kva` or `mva` and the reactance from `xdpp_pu`, `xd_double_prime_pu` or `reactance_pu`
+(`utils/generatorRating.mjs`). The library fills all of them, so in a project where only one was edited, a
+field still at its library value is ignored beside one that is not. If two edited values disagree, the one
+that gives more fault current is used and the result carries a warning. With no X″d the current is withheld
+and the result asks for it. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
+read only when no rating was entered. In the property dialog, editing one name of the rating or of X″d updates
+the others.
+
 ## Motor contribution
 
 Running motors feed a fault. Each `motor_load` is a Thevenin shunt in the positive-sequence network
@@ -223,6 +283,9 @@ one exists:
   interrupting rating with the larger of the three-phase, line-to-ground and double-line-to-ground currents
   (`analysis/governingFault.mjs`) and say which governs, including double-line-to-ground. Arc flash still
   uses the three-phase current, and the closed-tie estimate adds three-phase currents only.
+- Arc flash also asks for the current through each protective device (`splitCurrentAt`, solved in
+  `analysis/faultCurrentSplit.mjs`), so a device is timed on its own share. The short-circuit results do
+  not change. See "Several sources feeding one arc" in `docs/calculation-accuracy-review.md`.
 - Prefault load flow is not modelled. Motor decay is IEC-only and needs a pole count; the ANSI result
   is the undecayed first-cycle value, which is conservative for interrupting duty. A UPS contributes
   as a Thevenin source because it has no fault-current rating.

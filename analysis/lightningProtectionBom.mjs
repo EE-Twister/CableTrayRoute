@@ -53,10 +53,14 @@ function resolveAssumptions(options = {}) {
 
 function conductorSpecification(result) {
   const material = MATERIAL_LABELS[result.downConductorMaterial] || 'Copper';
+  const minimum = result.downConductorMinAreaMm2 == null
+    ? result.downConductorSizeNote
+    : [`minimum ${result.downConductorMinAreaMm2} mm2 (${result.downConductorSizeBasis})`, result.downConductorSizeNote]
+      .filter(Boolean).join('; ').replaceAll('mm²', 'mm2');
   if (result.designCompliance?.standard?.startsWith('NFPA')) {
-    return `UL 96 Listed ${result.designCompliance.componentClass || 'Class I'} ${material.toLowerCase()} main lightning conductor; final catalog selection required`;
+    return `UL 96 Listed ${result.designCompliance.componentClass || 'Class I'} ${material.toLowerCase()} main lightning conductor, ${minimum} Final catalog selection required`;
   }
-  return `${material} lightning-protection conductor, minimum ${result.downConductorMinAreaMm2} mm2`;
+  return `${material} lightning-protection conductor, ${minimum}`;
 }
 
 function terminalSegments(terminals = []) {

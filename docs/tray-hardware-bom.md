@@ -22,6 +22,9 @@ ends are not within 0.5 ft of any other tray produce no fitting.
 
 ## Supports and sections
 
-Supports are placed at each end plus intermediate supports so no span exceeds the NEMA VE 1
-maximum span for the selected load class (reduced when a cable weight per foot is supplied).
+Supports are placed at each end plus intermediate supports so no span exceeds the rated span of
+the selected NEMA VE 1 load class. A cable load above the class rating shortens the span and adds a
+load note to that tray; a lighter load never lengthens it. The Optimal Route BOM export works out each
+tray's load from its routed cables and also notes cables whose weight is missing. See
+[Support Span and Cable Weights](support-span.md).
 Straight and cover sections are counted in standard lengths (12 ft by default).

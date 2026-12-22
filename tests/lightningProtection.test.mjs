@@ -40,7 +40,8 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
   assert.equal(LPL_TABLE.I.radius, 20);
   assert.equal(LPL_TABLE.IV.radius, 60);
   assert.ok(LPL_TABLE.I.iMin < LPL_TABLE.IV.iMin, 'lower LPL captures lower currents');
-  assert.equal(DOWN_CONDUCTOR_MIN_MM2.copper, 16);
+  // IEC 62305-3 Table 6; 16 and 25 mm² are its bonding-conductor sizes.
+  assert.deepEqual(DOWN_CONDUCTOR_MIN_MM2, { copper: 50, aluminum: 50, steel: 50 });
   assert.equal(LOCATION_FACTORS.isolated, 1.0);
   assert.ok(STANDARD_ARRESTER_KV.length > 10 && STANDARD_ARRESTER_KV.every((v, i, a) => i === 0 || v > a[i - 1]),
     'arrester table is sorted ascending');
@@ -338,7 +339,7 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
   assert.equal(r.inputs.airTerminalHeight, 30, 'air-terminal height is preserved');
   assert.equal(r.perimeterM, 2 * (60 + 40), 'perimeter = 2(L+W)');
   assert.ok(r.downConductorCount >= 2, 'at least two down-conductors');
-  assert.equal(r.downConductorMinAreaMm2, 16, 'copper min 16 mm²');
+  assert.equal(r.downConductorMinAreaMm2, 50, 'copper min 50 mm² (IEC 62305-3 Table 6)');
   assert.ok(r.arrester && r.arrester.ratedStandard > 0, 'arrester recommended');
   assert.ok(Array.isArray(r.warnings));
 
@@ -381,6 +382,45 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
     'BOM carries the bend-radius installation reference');
   assert.ok(roofArray.warnings.some(warning => /regular 3 × 2 terminal grid/i.test(warning)),
     'array coordination limitation is visible');
+})();
+
+// ---------------------------------------------------------------------------
+// Down-conductor size by design standard
+// ---------------------------------------------------------------------------
+(function testDownConductorSizeByStandard() {
+  const run = (over) => runLightningProtection({
+    groundFlashDensity: 4, structureShape: 'rectangle', length: 40, width: 20, height: 10,
+    airTerminalHeight: 15, protectedHeight: 3, protectionMethod: 'roof-array',
+    terminalRows: 2, terminalColumns: 3, terminalEdgeSetback: 2, ...over,
+  });
+  const conductorRows = r => r.bom.rows.filter(row => /conductor, /i.test(row.specification));
+
+  // IEC 62305-3 Table 6: 50 mm², and 70 mm² for solid aluminum tape
+  const iecAluminum = run({ downConductorMaterial: 'aluminum' });
+  assert.equal(iecAluminum.downConductorMinAreaMm2, 50, 'was 25 mm²');
+  assert.match(iecAluminum.downConductorSizeNote, /tape needs 70 mm²/);
+  assert.ok(conductorRows(iecAluminum).length > 0);
+  conductorRows(iecAluminum).forEach(row => assert.match(row.specification, /minimum 50 mm2 \(IEC 62305-3 Table 6\); Solid aluminum tape needs 70 mm2/));
+  assert.equal(run({ downConductorMaterial: 'copper' }).downConductorMinAreaMm2, 50);
+  assert.equal(run({ downConductorMaterial: 'steel' }).downConductorMinAreaMm2, 50);
+
+  // NFPA 780 Table 4.1.1.1.1 (Class I, up to 75 ft) and 4.1.1.1.2 (Class II).
+  // 57,400 circular mils x 0.0005067 mm² = 29.1 mm²; 115,000 -> 58.3; 98,600 -> 50.0; 192,000 -> 97.3
+  const nfpa = { designStandard: 'nfpa-ul', autoTerminalLayout: true };
+  const tall = { height: 25, airTerminalHeight: 30 };
+  assert.equal(run({ ...nfpa, downConductorMaterial: 'copper' }).downConductorMinAreaMm2, 29);
+  assert.equal(run({ ...nfpa, downConductorMaterial: 'aluminum' }).downConductorMinAreaMm2, 50);
+  const classTwo = run({ ...nfpa, ...tall, downConductorMaterial: 'copper' });
+  assert.equal(classTwo.designCompliance.componentClass, 'Class II');
+  assert.equal(classTwo.downConductorMinAreaMm2, 58);
+  conductorRows(classTwo).forEach(row => assert.match(row.specification, /Class II copper.*minimum 58 mm2.*115,000 circular mils/));
+  assert.equal(run({ ...nfpa, ...tall, downConductorMaterial: 'aluminum' }).downConductorMinAreaMm2, 97);
+
+  const steel = run({ ...nfpa, downConductorMaterial: 'steel' });
+  assert.equal(steel.downConductorMinAreaMm2, null, 'NFPA 780 lists no steel main conductor');
+  assert.equal(steel.designCompliance.criteria.find(item => item.id === 'conductor-material').pass, false);
+  assert.equal(steel.designCompliance.designReady, false);
+  conductorRows(steel).forEach(row => assert.doesNotMatch(row.specification, /null|undefined/));
 })();
 
 // ---------------------------------------------------------------------------

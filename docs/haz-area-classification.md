@@ -155,11 +155,15 @@ The Ex protection type must be rated for the area's zone (e.g., Zone 0 requires 
 
 ### 2. Equipment Group vs. Gas/Dust Group
 
-The device's equipment group must cover the area's gas or dust group. For IEC groups, the check compares hazard rank: IIC > IIB > IIA. For NEC groups, the tool maps Group A→IIC, B→IIC, C→IIB, D→IIA before comparison.
+The device's equipment group must cover the area's gas or dust group. For IEC groups, the check compares hazard rank: IIC > IIB > IIA. For NEC groups, the tool maps Group A→IIC, B→IIC, C→IIB, D→IIA before comparison. NEC dust groups map E→IIIC, F→IIIB and G→IIIB; IIIA equipment covers flyings only, so it is not accepted for grain dust.
 
 ### 3. T-Rating
 
 The device's declared T-rating (maximum surface temperature) must be ≤ the area's minimum T-rating requirement. A device rated T2 (300 °C max) fails in a T4 (135 °C) area because its surface can exceed the ignition temperature.
+
+### Missing data
+
+A check that could not be made is not a pass. If the equipment or the area has no gas/dust group or no T-rating, the device, its area and the overall status read **INCOMPLETE**, and the issue list names what to enter. A failure found from the data that is there still reads **FAIL**. NEC Class III areas have no group letters, so only the equipment group is needed there.
 
 ---
 

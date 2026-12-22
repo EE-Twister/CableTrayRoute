@@ -18,6 +18,18 @@ const REASON_DETAILS = {
   not_found: {
     label: 'Raceway not found',
     description: 'A referenced raceway could not be found in the available routing network.'
+  },
+  raceway_unused: {
+    label: 'Assigned raceway not used',
+    description: 'The raceway is assigned to the cable but is not on the way between its ends.'
+  },
+  raceway_gap: {
+    label: 'Assigned raceways do not meet',
+    description: 'The cable is field-routed between two of its assigned raceways.'
+  },
+  coordinates_missing: {
+    label: 'Cable coordinates missing',
+    description: 'The length covers the assigned raceways only.'
   }
 };
 

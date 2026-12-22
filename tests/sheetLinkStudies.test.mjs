@@ -231,7 +231,7 @@ describe('studies across an off-page link match the same drawing on one sheet', 
   }
 
   it('a second run, after the results are written onto the drawing, still joins the pair', () => {
-    // Both wires drawn out from the connectors, so after a run each carries the fault current of a different component.
+    // Both wires drawn out from the connectors, so each carries the saved fault current of a different component.
     const direct = transformerEdge.direct;
     const split = twoSheets(
       [utility('U', 4160, 'B0'), bus('B0', 4160, [wire('XF')]), transformer('XF', []), out('LO', 'L1', [wire('XF', 0, 1)])],
@@ -241,6 +241,9 @@ describe('studies across an off-page link match the same drawing on one sheet', 
       const drawn = editorSaved(oneLine);
       const first = runShortCircuit({ oneLine: drawn, cables: [] });
       applyShortCircuitResultsToDiagram(drawn, first);
+      // Both wires meet the same 480 V point, so a new run gives them the same current. A project saved before the
+      // transformer was reported per side holds another value on the wire that lands on its secondary.
+      flat(drawn).filter(comp => comp.id === 'LO').forEach(comp => { comp.connections[0].faultKA = 0.8; });
       const model = buildLoadFlowModel(drawn);
       applyLoadFlowResultsToDiagram(drawn, runLoadFlow(model, { baseMVA: 1, balanced: true }));
       return { drawn, first, second: runShortCircuit({ oneLine: drawn, cables: [] }), branches: buildLoadFlowModel(drawn).branches };

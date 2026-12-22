@@ -345,6 +345,7 @@ export function buildTccSettingsSection(studies = {}, approvals = {}, options = 
 function hazEquipmentStatus(check, mapped) {
   if (text(mapped?.status)) return mapped.status;
   if (check.pass === false) return 'FAIL';
+  if (check.incomplete) return 'INCOMPLETE';
   if (check.pass === null) return 'WARN';
   if (list(check.warnings).length) return 'WARN';
   if (check.pass === true) return 'PASS';
@@ -420,6 +421,7 @@ export function buildHazAreaClassSection(studies = {}, approvals = {}, options =
     'Equipment items checked': totalEquipment,
     'Equipment passing': num(studySummary.passCount),
     'Equipment failing': num(studySummary.failCount),
+    'Equipment incomplete': num(studySummary.incompleteCount),
     'Equipment with warnings': num(studySummary.warnCount),
   };
 

@@ -72,8 +72,11 @@ const canonicalFromProjection = route => {
         end: _end,
         start_tag: _startTag,
         end_tag: _endTag,
+        diameter_estimate: estimate,
         ...engineeringFields
     } = route;
+    // An estimated OD must not come back from the schedule as an entered one.
+    if (estimate && Number(engineeringFields.diameter) === estimate.value) delete engineeringFields.diameter;
     const start = Array.isArray(route.start) ? route.start : [];
     const end = Array.isArray(route.end) ? route.end : [];
     const tag = route.tag ?? route.cable_tag ?? route.name ?? route.cable ?? route.id;
