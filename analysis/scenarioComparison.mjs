@@ -1,4 +1,5 @@
 import { assessStudyResult as assessReportStudyResult } from './studyResultContext.mjs';
+import { STUDY_LABELS } from './studyNames.mjs';
 
 const VOLATILE_KEYS = new Set([
   'generatedAt',
@@ -18,51 +19,7 @@ const DOMAIN_DEFINITIONS = [
   { key: 'ductbanks', label: 'Ductbanks', identity: ['id', 'ductbank_id', 'tag'] },
 ];
 
-export const STUDY_LABELS = {
-  arcFlash: 'Arc Flash',
-  batterySizing: 'Battery / UPS Sizing',
-  bessHazard: 'BESS Hazard / Thermal Runaway',
-  busDuctSizing: 'Bus Duct Sizing',
-  cableThermalEnvironment: 'Cable Thermal Environment',
-  capacitorBank: 'Capacitor Bank Sizing',
-  cathodicProtection: 'Cathodic Protection',
-  contingency: 'N-1 Contingency',
-  dcShortCircuit: 'DC Short-Circuit & Arc Flash',
-  demandSchedule: 'Demand Schedule',
-  derInterconnect: 'DER Interconnection',
-  differentialProtection: 'Differential Protection (87)',
-  dissimilarMetals: 'Dissimilar Metals',
-  duty: 'Equipment Evaluation',
-  frequencyScan: 'Frequency Scan',
-  generatorSizing: 'Generator Sizing',
-  groundGrid: 'Ground Grid',
-  harmonics: 'Harmonics',
-  harmonicScan: 'Harmonics Resonance Scan',
-  hazAreaClassification: 'Hazardous Area Classification',
-  heatTraceSizing: 'Heat Trace Sizing',
-  iec60287: 'IEC 60287 Ampacity',
-  iec60909: 'IEC 60909 Short-Circuit',
-  ibr: 'Inverter-Based Resources (PV / BESS)',
-  insulationCoordination: 'Insulation Coordination',
-  lighting: 'Egress Lighting',
-  lightningProtection: 'Lightning & Surge Protection',
-  loadFlow: 'Load Flow',
-  motorStart: 'Motor Starting',
-  optimalPowerFlow: 'Optimal Power Flow',
-  probabilisticLoadFlow: 'Probabilistic Load Flow',
-  quasiDynamic: 'Quasi-Dynamic Load Flow',
-  reliability: 'Reliability',
-  sagTension: 'Conductor Sag-Tension',
-  shortCircuit: 'Short Circuit',
-  substationLayout: 'Substation Layout',
-  sustainabilityFootprint: 'Sustainability Footprint',
-  tcc: 'Time-Current Curves (TCC)',
-  transientStability: 'Transient Stability',
-  voltageDropStudy: 'Voltage Drop',
-  voltageFlicker: 'Voltage Flicker',
-  voltageStability: 'Voltage Stability',
-  windLoad: 'Wind Load',
-};
+export { STUDY_LABELS };
 
 const STUDY_IMPACT_RULES = {
   equipment: {

@@ -897,7 +897,7 @@ test('study overlays separate result types and disclose stale provenance', async
     );
     const loadFlowContext = contextFor('loadFlow');
     const currentLoadFlow = buildStudyProvenance('loadFlow', studies.loadFlow, loadFlowContext);
-    const stale = value => ({ ...value, projectSnapshotHash: 'stale-project-snapshot' });
+    const stale = value => ({ ...value, projectSnapshotHash: 'stale-project-snapshot', inputRecord: null });
     return {
       current: {
         loadFlow: currentLoadFlow,

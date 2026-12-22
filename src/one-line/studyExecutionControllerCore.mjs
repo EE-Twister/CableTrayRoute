@@ -7,8 +7,8 @@ import { isFailedRunOverSavedResult } from '../../analysis/studyLifecycle.mjs';
 
 export function createStudyExecutionController({
   buttons, getOneLine, setOneLine, getStudies, setStudies, captureStudyRunContext,
-  saveStudyResult, getStudyAssessment, getStudySourceSnapshot, fingerprintStudyValue,
-  normalizeStudySourceSnapshot, getStudyProjectIdentity, getCurrentScenario, buildStudyProvenance,
+  saveStudyResult, getStudyAssessment, haveRunInputsChanged, rebaseStudyRunContext, fingerprintStudyValue,
+  getStudyProjectIdentity, getCurrentScenario, buildStudyProvenance,
   getStudySettings, getActiveSheet, getProtectiveDeviceCatalog, loadReferencedProtectiveDevices,
   getCables, getTccSettings, runLoadFlow, runShortCircuitOffMain, runShortCircuit, runArcFlash, runHarmonics,
   runNetworkHarmonics, runMotorStart, runReliability, assertSheetsUnchanged,
@@ -35,7 +35,7 @@ export function createStudyExecutionController({
     return null;
   };
   const assertRunContextUnchanged = (studyKey, context) => {
-    if (!context || !getStudySourceSnapshot || !fingerprintStudyValue) return;
+    if (!context || !haveRunInputsChanged) return;
     const currentIdentity = getStudyProjectIdentity?.();
     if (context.projectIdentity && currentIdentity
         && ((context.projectIdentity.projectId && context.projectIdentity.projectId !== currentIdentity.projectId)
@@ -45,14 +45,12 @@ export function createStudyExecutionController({
     if (context.scenario && getCurrentScenario && context.scenario !== getCurrentScenario()) {
       throw new Error(`${studyKey} scenario changed while the study was running.`);
     }
-    const source = getStudySourceSnapshot(studyKey);
-    const normalizedSource = normalizeStudySourceSnapshot ? normalizeStudySourceSnapshot(source) : source;
-    if (context.projectSnapshotHash !== fingerprintStudyValue(normalizedSource)) {
+    if (haveRunInputsChanged(context)) {
       throw new Error(`${studyKey} inputs changed while the study was running.`);
     }
   };
-  const contextAfterOverlay = (studyKey, context) => context && getStudySourceSnapshot && fingerprintStudyValue
-    ? { ...context, projectSnapshotHash: fingerprintStudyValue(normalizeStudySourceSnapshot ? normalizeStudySourceSnapshot(getStudySourceSnapshot(studyKey)) : getStudySourceSnapshot(studyKey)) } : context;
+  /** The results of this run are drawn on the One-Line now, so the drawing they were worked out from is this one. */
+  const contextAfterOverlay = context => (context && rebaseStudyRunContext ? rebaseStudyRunContext(context) : context);
 
   const runLoadFlowStudy = async () => {
     const oneLine = getOneLine();
@@ -74,7 +72,7 @@ export function createStudyExecutionController({
     const applied = applyLoadFlowResultsToDiagram(oneLine, result);
     updateCableOperatingVoltages(applied.diagram);
     setOneLine({ activeSheet: current.activeSheet, sheets: applied.sheets });
-    commitStudy('loadFlow', result, contextAfterOverlay('loadFlow', runContext));
+    commitStudy('loadFlow', result, contextAfterOverlay(runContext));
     markScheduleReconcilePending();
     renderStudyResults(); renderLoadFlowResults(result); render();
     return result;
@@ -102,7 +100,7 @@ export function createStudyExecutionController({
     if (keepsSavedStudy('shortCircuit', 'Short Circuit', result)) return result;
     const applied = applyShortCircuitResultsToDiagram(oneLine, result);
     setOneLine({ activeSheet: current.activeSheet, sheets: applied.sheets });
-    commitStudy('shortCircuit', result, contextAfterOverlay('shortCircuit', runContext));
+    commitStudy('shortCircuit', result, contextAfterOverlay(runContext));
     renderStudyResults(); render();
     return result;
   };
@@ -116,7 +114,7 @@ export function createStudyExecutionController({
     const options = await buildShortCircuitOptions(solverInput, settings);
     const { deviceCatalog } = options;
     const shortCircuit = runShortCircuit(options);
-    const shortCircuitContextForSave = contextAfterOverlay('shortCircuit', shortCircuitContext);
+    const shortCircuitContextForSave = contextAfterOverlay(shortCircuitContext);
     const shortCircuitProvenance = buildStudyProvenance?.('shortCircuit', shortCircuit, shortCircuitContextForSave);
     // The run context records the study options; the cable schedule and TCC
     // settings are already covered by the project input fingerprint.
@@ -142,7 +140,7 @@ export function createStudyExecutionController({
     // Flash to that actual same-run dependency rather than the pre-overlay
     // prediction. Async edit/project guards above still reject intervening
     // changes before this controlled commit.
-    const shortCircuitSaveContext = contextAfterOverlay('shortCircuit', shortCircuitContext);
+    const shortCircuitSaveContext = contextAfterOverlay(shortCircuitContext);
     const actualShortCircuitProvenance = buildStudyProvenance?.(
       'shortCircuit', shortCircuit, shortCircuitSaveContext,
     );
@@ -153,7 +151,7 @@ export function createStudyExecutionController({
       status: null,
     }] : arcFlashContext?.dependencies;
     const arcFlashSaveContext = {
-      ...contextAfterOverlay('arcFlash', arcFlashContext),
+      ...contextAfterOverlay(arcFlashContext),
       dependencies: arcFlashDependencies,
       ...(fingerprintStudyValue ? { dependencyFingerprint: fingerprintStudyValue(arcFlashDependencies) } : {}),
     };

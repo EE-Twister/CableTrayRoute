@@ -98,7 +98,7 @@ const selectedIndex = buildStudyContextIndex(
 assert.equal(selectedIndex.iec60909.freshness, 'current', 'recorded IEC dependency must be assessed directly');
 assert.equal(selectedIndex.frequencyScan.freshness, 'current');
 const changedIecContext = captureStudyRunContext('iec60909', {
-  projectSnapshot: { ...projectSnapshot, loads: [{ id: 'L-1', kw: 99 }] },
+  projectSnapshot: { ...projectSnapshot, cables: [{ id: 'C-9', tag: 'C-9', length: 99 }] },
   inputs: iecInputs,
   options: { method: 'IEC' },
   scenario: 'Base',
