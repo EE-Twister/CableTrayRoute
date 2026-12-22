@@ -1,5 +1,5 @@
 const d3 = globalThis.d3;
-import { getOneLine, getStudies, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult } from '../dataStore.mjs';
+import { getOneLine, getStudies, captureStudyRunContext, assertStudyRunContextCurrent, keepSavedState, saveStudyResult } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 
@@ -560,8 +560,11 @@ async function ensureHarmonicResults() {
   const network = runNetworkHarmonics();
   assertStudyRunContextCurrent(sourceRunContext);
   assertStudyRunContextCurrent(networkRunContext);
-  saveStudyResult('harmonics', res, sourceRunContext);
-  saveStudyResult('harmonicNetwork', network, networkRunContext);
+  // The page runs these itself each time it opens, so they are not an edit.
+  keepSavedState(() => {
+    saveStudyResult('harmonics', res, sourceRunContext);
+    saveStudyResult('harmonicNetwork', network, networkRunContext);
+  });
   return { sourceResults: res, network, runNetworkHarmonics };
 }
 

@@ -254,6 +254,23 @@ function migrateOneLineDiagram(data) {
   return normalized;
 }
 
+// Settings every stored project has. Without one of them the project is
+// refused when the page is next opened, so removing one puts its default back.
+const REQUIRED_SETTING_DEFAULTS = {
+  session: () => ({}),
+  collapsedGroups: () => ({}),
+  units: () => 'imperial',
+  theme: () => 'system'
+};
+
+function withRequiredSettings(settings) {
+  const next = { ...settings };
+  Object.entries(REQUIRED_SETTING_DEFAULTS).forEach(([key, defaultValue]) => {
+    if (next[key] === undefined) next[key] = defaultValue();
+  });
+  return next;
+}
+
 function migrateSettingsPayload(settings = {}) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return settings;
   const next = sanitizeProjectSettings(settings);
@@ -341,7 +358,9 @@ function migrateProject(old = {}) {
   if (projectDocument.settings && typeof projectDocument.settings === 'object' && !Array.isArray(projectDocument.settings)) {
     projectDocument = {
       ...projectDocument,
-      settings: migrateSettingsPayload(projectDocument.settings),
+      // Opening another project used to remove `session`, which left a store
+      // that no page could open again. Such a store is made whole here.
+      settings: withRequiredSettings(migrateSettingsPayload(projectDocument.settings)),
     };
   }
   return assertValidStoredProject(projectDocument);
@@ -2891,9 +2910,11 @@ export function removeProjectKey(key, options = {}) {
   } else if (key === 'cableTypicals') {
     project.cableTypicals = [];
   } else if (key === 'collapsedGroups') {
-    if (project.settings) delete project.settings.collapsedGroups;
+    if (project.settings) project.settings.collapsedGroups = {};
   } else if (key === 'ctrSession') {
-    if (project.settings) delete project.settings.session;
+    if (project.settings) project.settings.session = {};
+  } else if (project.settings && Object.hasOwn(REQUIRED_SETTING_DEFAULTS, key)) {
+    project.settings[key] = REQUIRED_SETTING_DEFAULTS[key]();
   } else {
     if (project.settings) delete project.settings[key];
   }

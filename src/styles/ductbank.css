@@ -300,7 +300,6 @@ body.dark-mode .group-toggle:focus {
     z-index: 1000;
 }
 
-th { position: relative; }
 .col-resizer {
     position: absolute;
     top: 0;

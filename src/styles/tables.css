@@ -697,10 +697,12 @@ body.dark-mode .table-row-focusable:focus-within::after {
     z-index: 6;
 }
 
-.load-list-table th.load-sticky-select,
-.load-list-table th.load-sticky-source,
-.load-list-table th.load-sticky-tag,
-.load-list-table th.load-sticky-description {
+/* Above the other headings, which .sticky-table puts at 7 by row. */
+.load-list-table thead tr:first-child th.load-sticky-select,
+.load-list-table thead tr:first-child th.load-sticky-source,
+.load-list-table thead tr:first-child th.load-sticky-tag,
+.load-list-table thead tr:first-child th.load-sticky-description,
+.load-list-table thead tr:first-child th.load-sticky-actions {
     z-index: 8;
 }
 
@@ -729,21 +731,24 @@ body.dark-mode .table-row-focusable:focus-within::after {
     box-shadow: -1px 0 0 var(--color-border);
 }
 
-.load-list-table th.load-sticky-actions {
-    z-index: 8;
-}
-
 .load-list-table input,
 .load-list-table select,
 .load-list-table textarea {
     min-width: 100%;
 }
 
+/* Stays a table cell: Firefox does not pin a cell that is laid out as a flex box. */
 .load-list-table .row-actions {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
+    text-align: center;
+    white-space: nowrap;
+}
+
+.load-list-table .row-actions > * {
+    vertical-align: middle;
+}
+
+.load-list-table .row-actions > * + * {
+    margin-inline-start: var(--space-1);
 }
 
 .row-icon-btn {
@@ -1377,6 +1382,12 @@ body.dark-mode .row-icon-btn .control-icon {
         padding: 0.42rem 0.55rem;
         border-right: 0;
         border-bottom: 1px solid var(--color-border);
+    }
+
+    .load-list-table .row-actions {
+        display: flex;
+        justify-content: center;
+        white-space: normal;
     }
 
     .load-list-table td[hidden] {

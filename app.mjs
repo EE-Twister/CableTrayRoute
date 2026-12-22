@@ -776,7 +776,6 @@ async function initializeApp() {
             const data = {
                 manualTrays: state.manualTrays,
                 cableList: state.cableList,
-                darkMode: document.body.classList.contains('dark-mode'),
                 conduitType: elements.conduitType ? elements.conduitType.value : 'EMT',
                 routePreset: elements.routePreset ? elements.routePreset.value : 'conservative',
                 fillLimit: parseFloat(elements.fillLimitIn?.value) || 40,
@@ -815,7 +814,6 @@ async function initializeApp() {
                 state.sampleDataMode = Boolean(data.sampleDataMode);
                 state.largeFacilityTestMode = Boolean(data.largeFacilityTestMode);
                 state.cableList.forEach(syncManualPath);
-                if (data.darkMode) document.body.classList.add('dark-mode');
                 if (data.conduitType && elements.conduitType) {
                     elements.conduitType.value = data.conduitType;
                 }
