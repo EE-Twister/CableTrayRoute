@@ -15,8 +15,10 @@ class MemoryStorage {
   removeItem(key) { this.values.delete(key); }
   clear() { this.values.clear(); }
 }
-globalThis.localStorage = new MemoryStorage();
-globalThis.sessionStorage = new MemoryStorage();
+const browserStorage = new MemoryStorage();
+const tabStorage = new MemoryStorage();
+globalThis.localStorage = browserStorage;
+globalThis.sessionStorage = tabStorage;
 
 // An ordinary browser page, so the store takes the real no-project path.
 const events = [];
@@ -56,7 +58,7 @@ beforeEach(() => {
   closeProject();
   storage.listSavedProjects().forEach(name => storage.removeSavedProject(name));
   discardUnsavedStudies();
-  sessionStorage.clear();
+  tabStorage.clear();
   store.switchScenario('base');
   events.length = 0;
   reloads = 0;
@@ -82,10 +84,10 @@ describe('a study run with no project open', () => {
   });
 
   it('writes nothing to storage, exports or saved projects', () => {
-    const before = JSON.stringify([...localStorage.values, ...sessionStorage.values]);
+    const before = JSON.stringify([...browserStorage.values, ...tabStorage.values]);
     run();
     store.setStudies({ ...store.getStudies(), lighting: { averageLux: 12 } });
-    assert.equal(JSON.stringify([...localStorage.values, ...sessionStorage.values]), before);
+    assert.equal(JSON.stringify([...browserStorage.values, ...tabStorage.values]), before);
     assert.equal(JSON.stringify(store.exportProject()).includes('552.2'), false);
     assert.equal(JSON.stringify(store.getScenarioSnapshot('base').studies).includes('552.2'), false);
     assert.deepEqual(storage.listSavedProjects(), []);
@@ -172,7 +174,7 @@ describe('Save to a project', () => {
     assert.equal(JSON.stringify(storage.readSavedProject('Plant')), before);
     assert.equal(store.hasNamedProjectContext(), false);
     assert.equal(store.getStudies()[KEY].rulingSpan, 552.2, 'the result is still on the page');
-    assert.equal(sessionStorage.length, 0);
+    assert.equal(tabStorage.length, 0);
     assert.equal(reloads, 0);
 
     assert.equal(await saveUnsavedStudies(typed, answer(true)), true);
@@ -213,7 +215,7 @@ describe('Save to a project', () => {
     assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
     assert.deepEqual(namesOf('ctr:study-unsaved').at(-1).detail.studyKeys, [KEY], 'the line comes back');
     assert.equal(reloads, 0);
-    assert.equal(sessionStorage.length, 0);
+    assert.equal(tabStorage.length, 0);
   });
 
   it('keeps the result on the page when the choice is cancelled or the project cannot be opened', async () => {
@@ -224,7 +226,7 @@ describe('Save to a project', () => {
     globalThis.document = page;
     assert.equal(store.hasNamedProjectContext(), false);
     assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
-    assert.equal(sessionStorage.length, 0);
+    assert.equal(tabStorage.length, 0);
     assert.equal(reloads, 0);
   });
 });
@@ -236,7 +238,7 @@ describe('typed inputs carried over the reload', () => {
   it('are dropped when old, or for another page or project', () => {
     stashPageInputs(carried, 1000);
     assert.equal(takePageInputs(where, 1000 + CARRY_MAX_AGE_MS + 1), null);
-    assert.equal(sessionStorage.length, 0, 'and not kept for later');
+    assert.equal(tabStorage.length, 0, 'and not kept for later');
     stashPageInputs(carried, 1000);
     assert.equal(takePageInputs({ ...where, project: 'Other' }, 2000), null);
     stashPageInputs(carried, 1000);
