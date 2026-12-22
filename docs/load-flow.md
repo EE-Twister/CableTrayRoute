@@ -22,11 +22,22 @@ A drawn cable, busway or feeder gets its ohms from the same resolver as short ci
 
 A new cable symbol carries 0.0216 + j0.015 ohm per 1000 ft from the library. While it still has those values, the size decides: a 500 kcmil copper cable is 0.027 + j0.039 ohm per 1000 ft. Ohms someone typed are used as typed, and the result says so when they are more than half away from what Table 9 gives for the size.
 
-A cable set on a wire, with no cable symbol, counts the same way: between two buses, and in series with a breaker, fuse, switch or transformer that sits between two buses. A cable on a transformer's far side is referred across the voltage ratio. Of a three-winding transformer, the primary cable is counted in each winding pair.
+A cable set on a wire, with no cable symbol, counts the same way: between two buses, to a load or a source, and in series with a breaker, fuse, switch or transformer. A cable on a transformer's far side is referred across the voltage ratio. Of a three-winding transformer, the primary cable is counted in each winding pair.
 
-A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or text such as `3-#1/0 CU`), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so. The cable between the last bus and a load is not a branch, so its drop is not in this study; draw a bus at the load, or use the Voltage Drop study.
+A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or text such as `3-#1/0 CU`), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
 
-Contingency, probabilistic, quasi-dynamic, voltage stability, network harmonics and the transformer tap review use the same cable ohms. Results saved before load flow read the size are marked out of date; import the One-Line again on the Voltage Stability page.
+## Loads behind a cable, and devices in series
+
+A bus isn't needed between every two devices. `analysis/loadFlowSeriesPaths.mjs` gives each point between two devices that have an impedance a node of its own, and the results list it with the buses:
+
+- **"MTR-1 terminals"** is the end of the cable (or transformer) that feeds MTR-1. Its voltage is the voltage at the load, the cable's loss is in the total losses, and the One-Line shows the per-unit value on the load. A source behind a cable or transformer gets such a row too, and is held at 1.0 pu there.
+- **"T1 to C-101 connection"** is a point between two devices with no bus drawn.
+
+Closed breakers, switches, starters and meters have no impedance, so they join the point they are on and add no row. A load wired to a bus with no cable stays on the bus. A cable or transformer that ends at nothing is left out, because no current flows in it. Example: 75 kW and 36.3 kvar at the end of 500 ft of #2 copper from a 480 V bus is 462.8 V at the load, with 3.08 kW lost in the cable.
+
+The voltage level of an added node comes from the nearest bus, across the ratio of any transformer on the way, not from the nameplate voltage of the load.
+
+Contingency, probabilistic, quasi-dynamic, voltage stability, network harmonics and the transformer tap review use the same cable ohms and the same nodes. Network harmonics and the frequency scan start at the first drawn bus after the source, because the source impedance they ask for is at that bus. Results saved before load flow read the size are marked out of date; import the One-Line again on the Voltage Stability page.
 
 ## Open devices and de-energized buses
 
@@ -34,17 +45,17 @@ A breaker, fuse, recloser, switch, contactor or disconnect that is open in the o
 
 Each connected part needs a source. A bus that no closed path reaches is listed as **De-energized** with no voltage, its load is counted as not served, and it is left out of the voltage profile and of the statistics of the studies that run many load flows. On the one-line, the load-flow colors show it in grey.
 
-A bus marked **Not solved** does have a closed path to a source, but part of that path runs from device to device with no bus between them (for example breaker, transformer, breaker). Load flow models branches between buses, so draw a bus between those devices. A part fed only by its own generator is held at 1.0 pu by it. A part fed only by an inverter is solved the same way with a warning, because a grid-following inverter shuts down without the grid. A drawing with no source at all takes its first bus as the source.
+A bus marked **Not solved** does have a closed path to a source that the model has no branch for. Breakers, transformers and cables in a row are solved without a bus between them, so this is now rare. A part fed only by its own generator is held at 1.0 pu by it. A part fed only by an inverter is solved the same way with a warning, because a grid-following inverter shuts down without the grid. A drawing with no source at all takes its first bus as the source.
 
-In a drawing with no bus, the One-Line's load flow lets every device except a cable stand in for a bus. The Load Flow page asks for buses instead.
+In a drawing with no bus, the sources, panels, loads and other equipment stand in for buses, and the cables, transformers and switching devices between them stay branches, with the transformer's %Z.
 
 ## Solver selection for large systems
 
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
 
-After supported cable-tie contraction, the study automatically uses a backward/forward-sweep solver when a balanced network has at least 250 buses and is a supported radial tree: one slack bus, PQ buses, a common voltage base, non-zero series impedances, and no taps, shunts, PV buses, or active IBR Volt-VAR controls. This path scales linearly with the radial branches and is intended for large utility-fed distribution systems.
+After supported cable-tie contraction, the study automatically uses a backward/forward-sweep solver when a balanced network has at least 250 buses, or at least 25 points where loads behind cables have nodes of their own, and is a supported radial tree: one slack bus, PQ buses, non-zero series impedances, and no taps, shunts, PV buses, or active IBR Volt-VAR controls. This path scales linearly with the radial branches and is intended for large utility-fed distribution systems.
 
-Newton-Raphson remains the default for smaller cases and is retained for meshed networks, PV buses, multiple voltage bases, transformer taps, shunts, and active IBR controls. Results expose the selected method as `solver`; reports and downstream consumers otherwise receive the same bus, branch-flow, loss, source, warning, and convergence fields.
+Newton-Raphson remains the default for smaller cases, takes over where the sweep does not converge on a network under 250 points, and is retained for meshed networks, PV buses, transformer taps, shunts, and active IBR controls. Results expose the selected method as `solver`; reports and downstream consumers otherwise receive the same bus, branch-flow, loss, source, warning, and convergence fields.
 
 The enforced large-project contract converts and solves one common utility bus, 1,000 downstream buses, and 2,000 attached devices in less than 2 seconds. A numerical regression runs the same supported network through both solvers and compares every bus voltage magnitude and angle plus real and reactive losses.
 
@@ -56,7 +67,7 @@ The results summary and the **Total Losses** line print a negative real-power lo
 
 Each branch result carries `loadingPct` when its rating is known in a unit the study can use: a cable is loaded as its larger terminal current over its ampacity (amps), and a transformer as its larger terminal apparent power over its nameplate kVA (the first winding rating found). A branch with no rating, or only a rating whose unit is unknown, has no `loadingPct` and is not checked. The N-1 Contingency study uses this value: an outage that leaves a surviving branch above 100 % loading (or more than 5 percentage points heavier than it already was) is reported as an overload, so losing one of two parallel cables or transformers is now flagged when the survivor cannot carry the load. Protection-device and switchgear ratings are not yet part of this check.
 
-An outage that leaves a loaded bus with no closed path to a source is critical. It is listed as **interrupted load** with the bus and the kW lost, so a radial transformer or feeder is a critical contingency. An outage that only de-energizes buses with no load is not critical, and the buses are named. Load that is already de-energized in the base case is reported with the base case, not against each outage. A device that is open in the one-line is not an outage case.
+An outage that leaves a loaded bus with no closed path to a source is critical. It is listed as **interrupted load** with the bus and the kW lost, so a radial transformer or feeder is a critical contingency. An outage that only de-energizes buses with no load is not critical, and the buses are named. Load that is already de-energized in the base case is reported with the base case, not against each outage. A device that is open in the one-line is not an outage case. Nor is the cable that ends at a single load or source, because losing it takes that equipment off and says nothing about the network. Devices in series with no bus between them are one outage, listed under the one that has the impedance.
 
 ## Balanced three-phase study
 

@@ -12,7 +12,7 @@ global.localStorage = {
   removeItem: key => { delete store[key]; }
 };
 
-const { calculateMotorStartCase, runMotorStart } = await import('../analysis/motorStartCalc.mjs');
+const { calculateMotorStartCase, normalizeMotorStartInput, runMotorStart } = await import('../analysis/motorStartCalc.mjs');
 const { setOneLine } = await import('../dataStore.mjs');
 
 function it(name, fn) { fn(); console.log('  ✓', name); }
@@ -44,8 +44,19 @@ it('starter methods reduce the line current as expected', () => {
   const near = (a, b) => Math.abs(a - b) < 0.002;
   assert(near(calculateMotorStartCase({ ...base, type: 'wye_delta' }).inrushKA, dol / 3));
   assert(near(calculateMotorStartCase({ ...base, type: 'autotransformer' }).inrushKA, dol * 0.65 * 0.65));
-  assert(near(calculateMotorStartCase({ ...base, type: 'soft_starter' }).inrushKA, dol * 0.3));
   assert(near(calculateMotorStartCase({ ...base, type: 'vfd' }).inrushKA, fla * 1.1 / 1000));
+});
+
+it('a soft starter is checked at its current limit, not at its initial voltage', () => {
+  // The ramp goes from 0.3 to full voltage. A limit of 3.5 x FLA is what caps the current: 3.5 x 108.5 A = 380 A.
+  const sag = input => calculateMotorStartCase({ ...base, type: 'soft_starter', ...input });
+  const limited = sag({ softStartCurrentLimitPu: 3.5 });
+  assert(Math.abs(limited.inrushKA - 3.5 * fla / 1000) < 0.002, `${limited.inrushKA}`);
+  assert(Math.abs(limited.voltageSagPct - 3.5 * fla / iscA * 100) < 0.02);
+  assert.strictEqual(sag({ softStartCurrentLimitPu: 8 }).inrushKA, calculateMotorStartCase(base).inrushKA, 'not above locked rotor');
+  assert.strictEqual(sag({}).inrushKA, calculateMotorStartCase(base).inrushKA, 'no limit entered');
+  assert.strictEqual(normalizeMotorStartInput({ id: 'S', type: 'motor_controller', props: { starter_type: 'soft_starter', current_limit_pu: 3.5 } }).softStartCurrentLimitPu, 3.5);
+  assert.strictEqual(normalizeMotorStartInput({ id: 'S', current_limit_pu: '' }).softStartCurrentLimitPu, null);
 });
 
 it('sag scales with the source impedance', () => {

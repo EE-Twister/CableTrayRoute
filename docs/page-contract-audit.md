@@ -342,7 +342,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `ampacity.mjs`, `analysis/alertFixProposals.mjs`, `analysis/arcFlash.mjs`, `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/closedTieDuty.mjs`, `analysis/closedTieNetwork.mjs`, `analysis/conductorData.mjs`, `analysis/ctMetadata.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/drawnCableSchedule.mjs`, `analysis/equipmentRatings.mjs`, `analysis/faultCalculationExplanation.mjs`, `analysis/faultCurrentSplit.mjs`, `analysis/governingFault.mjs`, `analysis/harmonicNetwork.mjs`, `analysis/harmonics.js`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/iec60909.mjs`, `analysis/iecRelayCurves.mjs`, `analysis/ieee1584.mjs`, `analysis/ieeeRelayCurves.mjs`, `analysis/interruptingDuty.mjs`, `analysis/liveTagAdapter.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowResultsRenderer.js`, `analysis/motorCircuit.mjs`, `analysis/motorStart.js`, `analysis/motorStartCalc.mjs`, `analysis/motorStartProjectInputs.mjs`, `analysis/protectiveDeviceLibrary.mjs`, `analysis/ptVtMetadata.mjs`, `analysis/reliability.js`, `analysis/resultContract.mjs`, `analysis/scheduleReconcile.mjs`, `analysis/sequenceOfOperation.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/shortCircuit.mjs`, `analysis/shortCircuitNetwork.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `analysis/systemFrequency.mjs`, `analysis/tcc/voltageReferralModel.mjs`, `analysis/tccUtils.js`, `analysis/timeCurrentCurve.mjs`, `analysis/transferStudy.mjs`, `analysis/transformerFaultSides.mjs`, `analysis/transformerTapOptimization.mjs`, `analysis/windingConnection.mjs`, `analysis/zeroSequenceNetwork.mjs`, `codes/iecTables.js`, `codes/necTables.js`, `componentLibrary.json`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `exporters/dxf.js`, `exporters/image.js`, `exporters/pdf.js`, `exporters/simpleDxf.js`, `oneline.js`, `reports/arcFlashReport.mjs`, `reports/exportAll.mjs`, `reports/labels.mjs`, `reports/reporting.mjs`, `sizing.js`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/crossProbe.js`, `src/design-synthesis/deviceEvidence.mjs`, `src/design-synthesis/preliminaryProjectNotice.mjs`, `src/harmonicNetwork.lazy.js`, `src/htmlSafety.mjs`, `src/lifecycle/pageBootstrap.js`, `src/necTable9.mjs`, `src/one-line/alignmentGuideModel.mjs`, `src/one-line/arcFlashBadgeModel.mjs`, `src/one-line/arcFlashBadgeView.mjs`, `src/one-line/attributeCatalogModel.mjs`, `src/one-line/autoBuildModel.mjs`, `src/one-line/autoBuildView.mjs`, `src/one-line/autoLayoutModel.mjs`, `src/one-line/builtInComponentCatalog.mjs`, `src/one-line/cableChooserModel.mjs`, `src/one-line/cableChooserView.mjs`, `src/one-line/canvasOverlayModel.mjs`, `src/one-line/canvasOverlayView.mjs`, `src/one-line/canvasRenderModel.mjs`, `src/one-line/canvasRenderView.mjs`, `src/one-line/capacitorBankFields.mjs`, `src/one-line/commandSurfaceModel.mjs`, `src/one-line/commandSurfaceView.mjs`, `src/one-line/componentAttributes.mjs`, `src/one-line/componentBaselineFields.mjs`, `src/one-line/componentCopy.mjs`, `src/one-line/componentDefinitionModel.mjs`, `src/one-line/componentElectricalSchema.mjs`, `src/one-line/componentGeometry.mjs`, `src/one-line/componentNodeRenderController.mjs`, `src/one-line/componentPropertyModel.mjs`, `src/one-line/connectionBuilderModel.mjs`, `src/one-line/connectionLabelLayout.mjs`, `src/one-line/connectionProtection.mjs`, `src/one-line/connectionRenderController.mjs`, `src/one-line/connectionRouting.mjs`, `src/one-line/dataStateOverlayModel.mjs`, `src/one-line/datablockLayout.mjs`, `src/one-line/deferredStartup.js`, `src/one-line/diagramFileController.mjs`, `src/one-line/diagramModel.mjs`, `src/one-line/diagramSerialization.mjs`, `src/one-line/ductbankSampleLayoutModel.mjs`, `src/one-line/dxfImportModel.mjs`, `src/one-line/editBurstCoalescer.mjs`, `src/one-line/entityIds.mjs`, `src/one-line/eventBindingController.mjs`, `src/one-line/generatorRatingFields.mjs`, `src/one-line/harmonicProfiles.mjs`, `src/one-line/historyController.mjs`, `src/one-line/historyTimelineModel.mjs`, `src/one-line/historyTimelineView.mjs`, `src/one-line/imageExportModel.mjs`, `src/one-line/labelPrefixesModel.mjs`, `src/one-line/labelPrefixesView.mjs`, `src/one-line/layerPanelModel.mjs`, `src/one-line/layerPanelView.mjs`, `src/one-line/liveTelemetrySettingsModel.mjs`, `src/one-line/liveTelemetrySettingsView.mjs`, `src/one-line/liveTelemetryViewController.mjs`, `src/one-line/loadPdfJs.mjs`, `src/one-line/onboardingTourModel.mjs`, `src/one-line/onboardingTourView.mjs`, `src/one-line/paletteController.mjs`, `src/one-line/pdfImportModel.mjs`, `src/one-line/persistedComponentIdentity.mjs`, `src/one-line/propertyClipboardModel.mjs`, `src/one-line/propertyDetailView.mjs`, `src/one-line/propertyEditorController.mjs`, `src/one-line/propertyEditorModel.mjs`, `src/one-line/propertyFieldSetters.mjs`, `src/one-line/propertySectionModel.mjs`, `src/one-line/protectionZonePanel.mjs`, `src/one-line/protectionZones.mjs`, `src/one-line/protectiveDeviceCompatibility.mjs`, `src/one-line/remoteEditSync.mjs`, `src/one-line/remoteSheets.mjs`, `src/one-line/renderPerformance.js`, `src/one-line/reviewPackageModel.mjs`, `src/one-line/rightRailPropertiesModel.mjs`, `src/one-line/rightRailPropertiesView.mjs`, `src/one-line/scheduleCollectionCache.js`, `src/one-line/scheduleDataModel.mjs`, `src/one-line/scheduleReconcileModel.mjs`, `src/one-line/scheduleReconcileView.mjs`, `src/one-line/scheduleSync.mjs`, `src/one-line/sequenceOfOperationView.mjs`, `src/one-line/shapeDefaults.mjs`, `src/one-line/shapeDialogView.mjs`, `src/one-line/sheetLinks.mjs`, `src/one-line/sheetPersistenceController.mjs`, `src/one-line/shortcutSettingsModel.mjs`, `src/one-line/shortcutSettingsView.mjs`, `src/one-line/studyAlertsModel.mjs`, `src/one-line/studyAlertsView.mjs`, `src/one-line/studyExecutionController.mjs`, `src/one-line/studyInputModel.mjs`, `src/one-line/studyPanelController.mjs`, `src/one-line/studyResultSync.mjs`, `src/one-line/subsystemCommands.mjs`, `src/one-line/subsystemModel.mjs`, `src/one-line/transferStudyController.mjs`, `src/one-line/transferStudyModel.mjs`, `src/one-line/transferStudyView.mjs`, `src/one-line/transformerTapReviewGuard.mjs`, `src/one-line/transformerTapReviewModel.mjs`, `src/one-line/transformerTapReviewView.mjs`, `src/one-line/treeLayoutModel.mjs`, `src/one-line/validation.js`, `src/one-line/validationIssueModel.mjs`, `src/one-line/validationIssueView.mjs`, `src/one-line/viewAttributesView.mjs`, `src/one-line/viewSettingsModel.mjs`, `src/one-line/virtualNodeModel.mjs`, `src/one-line/virtualNodePropertyView.mjs`, `src/one-line/voltageModel.mjs`, `src/one-line/voltagePropagation.mjs`, `src/onelinePage.js`, `src/performance/performanceMetrics.js`, `src/projectContext.js`, `src/projectManagerEntry.js`, `src/protectiveDevices/calculationCatalog.mjs`, `src/protectiveDevices/catalogLoader.mjs`, `src/sharedProjectLink.js`, `src/voltageDrop.js`, `src/workers/createWorkerClient.js`, `src/workers/oneLineNormalization.mjs`, `src/workers/onelineClient.js`, `studies/arcFlashReadiness.mjs`, `utils/busXR.mjs`, `utils/cableImpedance.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/designSynthesisDeviceEvidenceCodec.mjs`, `utils/evidenceBinaryCodec.mjs`, `utils/finiteNumber.mjs`, `utils/generatorRating.mjs`, `utils/transformerImpedance.js`, `utils/transformerProperties.js`, `utils/voltage.js`, `validation/rules.js`
+- Source files: `ampacity.mjs`, `analysis/alertFixProposals.mjs`, `analysis/arcFlash.mjs`, `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/closedTieDuty.mjs`, `analysis/closedTieNetwork.mjs`, `analysis/conductorData.mjs`, `analysis/ctMetadata.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/drawnCableSchedule.mjs`, `analysis/equipmentRatings.mjs`, `analysis/faultCalculationExplanation.mjs`, `analysis/faultCurrentSplit.mjs`, `analysis/governingFault.mjs`, `analysis/harmonicNetwork.mjs`, `analysis/harmonics.js`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/iec60909.mjs`, `analysis/iecRelayCurves.mjs`, `analysis/ieee1584.mjs`, `analysis/ieeeRelayCurves.mjs`, `analysis/interruptingDuty.mjs`, `analysis/liveTagAdapter.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowResultsRenderer.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/motorCircuit.mjs`, `analysis/motorStart.js`, `analysis/motorStartCalc.mjs`, `analysis/motorStartProjectInputs.mjs`, `analysis/protectiveDeviceLibrary.mjs`, `analysis/ptVtMetadata.mjs`, `analysis/reliability.js`, `analysis/resultContract.mjs`, `analysis/scheduleReconcile.mjs`, `analysis/sequenceOfOperation.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/shortCircuit.mjs`, `analysis/shortCircuitNetwork.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `analysis/systemFrequency.mjs`, `analysis/tcc/voltageReferralModel.mjs`, `analysis/tccUtils.js`, `analysis/timeCurrentCurve.mjs`, `analysis/transferStudy.mjs`, `analysis/transformerFaultSides.mjs`, `analysis/transformerTapOptimization.mjs`, `analysis/windingConnection.mjs`, `analysis/zeroSequenceNetwork.mjs`, `codes/iecTables.js`, `codes/necTables.js`, `componentLibrary.json`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `exporters/dxf.js`, `exporters/image.js`, `exporters/pdf.js`, `exporters/simpleDxf.js`, `oneline.js`, `reports/arcFlashReport.mjs`, `reports/exportAll.mjs`, `reports/labels.mjs`, `reports/reporting.mjs`, `sizing.js`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/crossProbe.js`, `src/design-synthesis/deviceEvidence.mjs`, `src/design-synthesis/preliminaryProjectNotice.mjs`, `src/harmonicNetwork.lazy.js`, `src/htmlSafety.mjs`, `src/lifecycle/pageBootstrap.js`, `src/necTable9.mjs`, `src/one-line/alignmentGuideModel.mjs`, `src/one-line/arcFlashBadgeModel.mjs`, `src/one-line/arcFlashBadgeView.mjs`, `src/one-line/attributeCatalogModel.mjs`, `src/one-line/autoBuildModel.mjs`, `src/one-line/autoBuildView.mjs`, `src/one-line/autoLayoutModel.mjs`, `src/one-line/builtInComponentCatalog.mjs`, `src/one-line/cableChooserModel.mjs`, `src/one-line/cableChooserView.mjs`, `src/one-line/canvasOverlayModel.mjs`, `src/one-line/canvasOverlayView.mjs`, `src/one-line/canvasRenderModel.mjs`, `src/one-line/canvasRenderView.mjs`, `src/one-line/capacitorBankFields.mjs`, `src/one-line/commandSurfaceModel.mjs`, `src/one-line/commandSurfaceView.mjs`, `src/one-line/componentAttributes.mjs`, `src/one-line/componentBaselineFields.mjs`, `src/one-line/componentCopy.mjs`, `src/one-line/componentDefinitionModel.mjs`, `src/one-line/componentElectricalSchema.mjs`, `src/one-line/componentGeometry.mjs`, `src/one-line/componentNodeRenderController.mjs`, `src/one-line/componentPropertyModel.mjs`, `src/one-line/connectionBuilderModel.mjs`, `src/one-line/connectionLabelLayout.mjs`, `src/one-line/connectionProtection.mjs`, `src/one-line/connectionRenderController.mjs`, `src/one-line/connectionRouting.mjs`, `src/one-line/dataStateOverlayModel.mjs`, `src/one-line/datablockLayout.mjs`, `src/one-line/deferredStartup.js`, `src/one-line/diagramFileController.mjs`, `src/one-line/diagramModel.mjs`, `src/one-line/diagramSerialization.mjs`, `src/one-line/ductbankSampleLayoutModel.mjs`, `src/one-line/dxfImportModel.mjs`, `src/one-line/editBurstCoalescer.mjs`, `src/one-line/entityIds.mjs`, `src/one-line/eventBindingController.mjs`, `src/one-line/generatorRatingFields.mjs`, `src/one-line/harmonicProfiles.mjs`, `src/one-line/historyController.mjs`, `src/one-line/historyTimelineModel.mjs`, `src/one-line/historyTimelineView.mjs`, `src/one-line/imageExportModel.mjs`, `src/one-line/labelPrefixesModel.mjs`, `src/one-line/labelPrefixesView.mjs`, `src/one-line/layerPanelModel.mjs`, `src/one-line/layerPanelView.mjs`, `src/one-line/liveTelemetrySettingsModel.mjs`, `src/one-line/liveTelemetrySettingsView.mjs`, `src/one-line/liveTelemetryViewController.mjs`, `src/one-line/loadPdfJs.mjs`, `src/one-line/onboardingTourModel.mjs`, `src/one-line/onboardingTourView.mjs`, `src/one-line/paletteController.mjs`, `src/one-line/pdfImportModel.mjs`, `src/one-line/persistedComponentIdentity.mjs`, `src/one-line/propertyClipboardModel.mjs`, `src/one-line/propertyDetailView.mjs`, `src/one-line/propertyEditorController.mjs`, `src/one-line/propertyEditorModel.mjs`, `src/one-line/propertyFieldSetters.mjs`, `src/one-line/propertySectionModel.mjs`, `src/one-line/protectionZonePanel.mjs`, `src/one-line/protectionZones.mjs`, `src/one-line/protectiveDeviceCompatibility.mjs`, `src/one-line/remoteEditSync.mjs`, `src/one-line/remoteSheets.mjs`, `src/one-line/renderPerformance.js`, `src/one-line/reviewPackageModel.mjs`, `src/one-line/rightRailPropertiesModel.mjs`, `src/one-line/rightRailPropertiesView.mjs`, `src/one-line/scheduleCollectionCache.js`, `src/one-line/scheduleDataModel.mjs`, `src/one-line/scheduleReconcileModel.mjs`, `src/one-line/scheduleReconcileView.mjs`, `src/one-line/scheduleSync.mjs`, `src/one-line/sequenceOfOperationView.mjs`, `src/one-line/shapeDefaults.mjs`, `src/one-line/shapeDialogView.mjs`, `src/one-line/sheetLinks.mjs`, `src/one-line/sheetPersistenceController.mjs`, `src/one-line/shortcutSettingsModel.mjs`, `src/one-line/shortcutSettingsView.mjs`, `src/one-line/studyAlertsModel.mjs`, `src/one-line/studyAlertsView.mjs`, `src/one-line/studyExecutionController.mjs`, `src/one-line/studyInputModel.mjs`, `src/one-line/studyPanelController.mjs`, `src/one-line/studyResultSync.mjs`, `src/one-line/subsystemCommands.mjs`, `src/one-line/subsystemModel.mjs`, `src/one-line/transferStudyController.mjs`, `src/one-line/transferStudyModel.mjs`, `src/one-line/transferStudyView.mjs`, `src/one-line/transformerTapReviewGuard.mjs`, `src/one-line/transformerTapReviewModel.mjs`, `src/one-line/transformerTapReviewView.mjs`, `src/one-line/treeLayoutModel.mjs`, `src/one-line/validation.js`, `src/one-line/validationIssueModel.mjs`, `src/one-line/validationIssueView.mjs`, `src/one-line/viewAttributesView.mjs`, `src/one-line/viewSettingsModel.mjs`, `src/one-line/virtualNodeModel.mjs`, `src/one-line/virtualNodePropertyView.mjs`, `src/one-line/voltageModel.mjs`, `src/one-line/voltagePropagation.mjs`, `src/onelinePage.js`, `src/performance/performanceMetrics.js`, `src/projectContext.js`, `src/projectManagerEntry.js`, `src/protectiveDevices/calculationCatalog.mjs`, `src/protectiveDevices/catalogLoader.mjs`, `src/sharedProjectLink.js`, `src/voltageDrop.js`, `src/workers/createWorkerClient.js`, `src/workers/oneLineNormalization.mjs`, `src/workers/onelineClient.js`, `studies/arcFlashReadiness.mjs`, `utils/busXR.mjs`, `utils/cableImpedance.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/designSynthesisDeviceEvidenceCodec.mjs`, `utils/evidenceBinaryCodec.mjs`, `utils/finiteNumber.mjs`, `utils/generatorRating.mjs`, `utils/transformerImpedance.js`, `utils/transformerProperties.js`, `utils/voltage.js`, `validation/rules.js`
 
 **Undocumented Reads**
 - None
@@ -365,7 +365,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/harmonicNetwork.mjs:269 getCables()
-  - analysis/loadFlow.js:1510 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - analysis/shortCircuit.mjs:1529 getCables()
   - oneline.js:2799 getCables()
   - oneline.js:3354 getCables()
@@ -387,9 +387,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `oneLineDiagram`
   - analysis/arcFlash.mjs:954 getOneLine()
   - analysis/harmonicNetwork.mjs:266 getOneLine()
-  - analysis/harmonics.js:227 getOneLine()
-  - analysis/harmonics.js:301 getOneLine()
-  - analysis/harmonics.js:533 getOneLine()
+  - analysis/harmonics.js:250 getOneLine()
+  - analysis/harmonics.js:324 getOneLine()
+  - analysis/harmonics.js:549 getOneLine()
   - ... 21 more
 - `panelSchedule`
   - oneline.js:7452 getPanels()
@@ -422,11 +422,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.onelineTemplates`
   - oneline.js:3906 migrateLegacyItem(..., onelineTemplates)
 - `settings.studyProvenance`
-  - analysis/harmonics.js:532 captureStudyRunContext()
-  - analysis/harmonics.js:537 captureStudyRunContext()
-  - analysis/harmonics.js:570 captureStudyRunContext()
-  - analysis/motorStart.js:242 captureStudyRunContext()
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/harmonics.js:548 captureStudyRunContext()
+  - analysis/harmonics.js:553 captureStudyRunContext()
+  - analysis/harmonics.js:586 captureStudyRunContext()
+  - analysis/motorStart.js:244 captureStudyRunContext()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - ... 20 more
 - `settings.studySettings`
   - analysis/arcFlash.mjs:877 getItem(studySettings)
@@ -438,7 +438,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.transferStudySteps`
   - src/one-line/transferStudyController.mjs:23 getTransferStudySteps()
 - `studyResults`
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - analysis/motorStart.js:48 getStudies()
   - exporters/image.js:123 getStudies()
   - oneline.js:1973 getStudies()
@@ -506,20 +506,20 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.scenarios`
   - src/one-line/diagramFileController.mjs:154 switchScenario()
 - `settings.studyProvenance`
-  - analysis/harmonics.js:547 saveStudyResult()
-  - analysis/harmonics.js:548 saveStudyResult()
-  - analysis/harmonics.js:570 saveStudyResult()
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/harmonics.js:563 saveStudyResult()
+  - analysis/harmonics.js:564 saveStudyResult()
+  - analysis/harmonics.js:586 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
   - oneline.js:3362 saveStudyResult()
 - `settings.studySettings`
   - oneline.js:2031 setItem(studySettings)
 - `settings.transferStudySteps`
   - src/one-line/transferStudyController.mjs:29 setTransferStudySteps()
 - `studyResults`
-  - analysis/harmonics.js:547 saveStudyResult()
-  - analysis/harmonics.js:548 saveStudyResult()
-  - analysis/harmonics.js:570 saveStudyResult()
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/harmonics.js:563 saveStudyResult()
+  - analysis/harmonics.js:564 saveStudyResult()
+  - analysis/harmonics.js:586 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
   - oneline.js:3332 setStudies()
   - ... 1 more
 - `studyResults.duty`
@@ -2077,17 +2077,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `oneLineDiagram`
-  - analysis/harmonics.js:227 getOneLine()
-  - analysis/harmonics.js:301 getOneLine()
-  - analysis/harmonics.js:533 getOneLine()
-  - analysis/harmonics.js:538 getOneLine()
+  - analysis/harmonics.js:250 getOneLine()
+  - analysis/harmonics.js:324 getOneLine()
+  - analysis/harmonics.js:549 getOneLine()
+  - analysis/harmonics.js:554 getOneLine()
   - src/harmonics/unbalancedPanel.js:30 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/harmonics.js:532 captureStudyRunContext()
-  - analysis/harmonics.js:537 captureStudyRunContext()
-  - analysis/harmonics.js:570 captureStudyRunContext()
+  - analysis/harmonics.js:548 captureStudyRunContext()
+  - analysis/harmonics.js:553 captureStudyRunContext()
+  - analysis/harmonics.js:586 captureStudyRunContext()
   - src/components/frequencyScanPanel.js:254 captureStudyRunContext()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - ... 3 more
@@ -2105,14 +2105,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - analysis/harmonics.js:547 saveStudyResult()
-  - analysis/harmonics.js:548 saveStudyResult()
-  - analysis/harmonics.js:570 saveStudyResult()
+  - analysis/harmonics.js:563 saveStudyResult()
+  - analysis/harmonics.js:564 saveStudyResult()
+  - analysis/harmonics.js:586 saveStudyResult()
   - src/components/frequencyScanPanel.js:234 saveStudyResult()
 - `studyResults`
-  - analysis/harmonics.js:547 saveStudyResult()
-  - analysis/harmonics.js:548 saveStudyResult()
-  - analysis/harmonics.js:570 saveStudyResult()
+  - analysis/harmonics.js:563 saveStudyResult()
+  - analysis/harmonics.js:564 saveStudyResult()
+  - analysis/harmonics.js:586 saveStudyResult()
   - src/components/frequencyScanPanel.js:234 saveStudyResult()
   - src/harmonics/unbalancedPanel.js:25 setStudies()
 - `studyResults.harmonicsPhaseInputs`
@@ -2165,7 +2165,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power Quality
-- Source files: `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/frequencyScan.mjs`, `analysis/frequencyScanProjectInputs.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlowModel.js`, `analysis/sheetLinkJoin.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/studyApproval.js`, `src/frequencyscan.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/pages/frequencyscan.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
+- Source files: `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/frequencyScan.mjs`, `analysis/frequencyScanProjectInputs.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/studyApproval.js`, `src/frequencyscan.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/pages/frequencyscan.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
 
 **Undocumented Reads**
 - None
@@ -2542,18 +2542,18 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/motorStart.js:47 getLoads()
 - `oneLineDiagram`
   - analysis/motorStart.js:45 getOneLine()
-  - analysis/motorStartCalc.mjs:259 getOneLine()
+  - analysis/motorStartCalc.mjs:298 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/motorStart.js:242 captureStudyRunContext()
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:244 captureStudyRunContext()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:350 getStudyProvenance()
   - src/components/studyLifecycle.js:406 getStudyProvenance()
   - ... 1 more
 - `studyResults`
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - analysis/motorStart.js:48 getStudies()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:63 getStudyAssessment()
@@ -2565,15 +2565,15 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
 - `studyResults`
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
 
 ### Load Flow (`loadFlow.html`)
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowResultsRenderer.js`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `reports/reporting.mjs`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/htmlSafety.mjs`, `src/loadFlow.js`, `src/necTable9.mjs`, `studies/loadFlow.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
+- Source files: `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowResultsRenderer.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `reports/reporting.mjs`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/htmlSafety.mjs`, `src/loadFlow.js`, `src/necTable9.mjs`, `studies/loadFlow.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
 
 **Undocumented Reads**
 - None
@@ -2596,10 +2596,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1510 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - studies/loadFlow.js:12 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1510 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - studies/loadFlow.js:12 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
@@ -2635,7 +2635,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/conductorData.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/quasiDynamic.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `quasidynamic.js`, `src/components/studyApproval.js`, `src/components/studyBasis.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/quasiDynamic.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
+- Source files: `analysis/conductorData.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/quasiDynamic.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `quasidynamic.js`, `src/components/studyApproval.js`, `src/components/studyBasis.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/quasiDynamic.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
 
 **Undocumented Reads**
 - None
@@ -2657,11 +2657,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1510 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - analysis/quasiDynamic.mjs:208 getCables()
   - quasidynamic.js:65 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1510 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - analysis/quasiDynamic.mjs:208 getOneLine()
   - quasidynamic.js:65 getOneLine()
 - `settings.designBasis`
@@ -2692,7 +2692,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/conductorData.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/probabilisticLoadFlow.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `probabilisticloadflow.js`, `src/components/studyApproval.js`, `src/components/studyBasis.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/probabilisticLoadFlow.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
+- Source files: `analysis/conductorData.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/probabilisticLoadFlow.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `probabilisticloadflow.js`, `src/components/studyApproval.js`, `src/components/studyBasis.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/probabilisticLoadFlow.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
 
 **Undocumented Reads**
 - None
@@ -2714,11 +2714,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1510 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - analysis/probabilisticLoadFlow.mjs:311 getCables()
   - probabilisticloadflow.js:62 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1510 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - analysis/probabilisticLoadFlow.mjs:311 getOneLine()
   - probabilisticloadflow.js:62 getOneLine()
 - `settings.designBasis`
@@ -2749,7 +2749,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/advancedStudyProjectInputs.mjs`, `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlowModel.js`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `analysis/voltageStability.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/studyApproval.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/voltageStability.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`, `voltagestability.js`
+- Source files: `analysis/advancedStudyProjectInputs.mjs`, `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `analysis/voltageStability.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/studyApproval.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/voltageStability.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`, `voltagestability.js`
 
 **Undocumented Reads**
 - None
@@ -3736,7 +3736,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/conductorData.mjs`, `analysis/contingency.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `analysis/transientStability.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/studyApproval.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/contingency.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `studies/contingency.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
+- Source files: `analysis/conductorData.mjs`, `analysis/contingency.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ibrModeling.mjs`, `analysis/idealCableTieContraction.mjs`, `analysis/iec60228.mjs`, `analysis/loadFlow.js`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadFlowModel.js`, `analysis/loadFlowSeriesPaths.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/switchState.mjs`, `analysis/transientStability.mjs`, `componentLibrary.json`, `data/conductor_properties.js`, `src/components/studyApproval.js`, `src/components/studyLifecycle.js`, `src/components/studyLifecycleMetadata.js`, `src/components/studyLifecycleRegistry.js`, `src/contingency.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `studies/contingency.js`, `utils/cableImpedance.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`, `utils/transformerImpedance.js`, `utils/voltage.js`
 
 **Undocumented Reads**
 - None
@@ -3758,14 +3758,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/contingency.mjs:296 getCables()
-  - analysis/loadFlow.js:1510 getCables()
+  - analysis/contingency.mjs:299 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - studies/contingency.js:152 getCables()
   - studies/contingency.js:23 getCables()
   - studies/contingency.js:85 getCables()
 - `oneLineDiagram`
-  - analysis/contingency.mjs:295 getOneLine()
-  - analysis/loadFlow.js:1510 getOneLine()
+  - analysis/contingency.mjs:298 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - studies/contingency.js:152 getOneLine()
   - studies/contingency.js:23 getOneLine()
   - studies/contingency.js:85 getOneLine()

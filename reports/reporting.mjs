@@ -198,7 +198,7 @@ export function buildMotorStartRows(result = {}) {
     id,
     inrushKA: entry.inrushKA,
     voltageSagPct: entry.voltageSagPct,
-    accelTime: entry.accelTime
+    accelTime: entry.reachedSpeed === false ? 'Did not reach speed' : entry.accelTime
   }));
 }
 

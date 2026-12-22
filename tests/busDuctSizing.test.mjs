@@ -230,6 +230,17 @@ describe('voltageDropBusDuct()', () => {
     assert.ok(Math.abs(r.vdPercent - (expected / baseParams.systemVoltageV) * 100) < 0.001);
   });
 
+  it('does not round the run ohms before working out the drop', () => {
+    // 5000 A copper duct, 0.004 + j0.00632 mohm/ft, 110 ft: R = 0.00044, X = 0.0006952 ohm, sin(phi) = 0.526783.
+    // I x (R x 0.85 + X x sin) = 5000 x (0.000374 + 0.00036622) = 3.70110 V, x sqrt(3) = 6.41049 V, 3.0820 % of 208 V.
+    // Ohms rounded to 0.0004 and 0.0007 first gave 2.951 % and a pass.
+    const r = voltageDropBusDuct({ currentA: 5000, rMohmPerFt: 0.004, xMohmPerFt: 0.00632, lengthFt: 110, pf: 0.85, phases: 3, systemVoltageV: 208 });
+    assert.ok(Math.abs(r.vdPercent - 3.0820) < 0.0002, `vd ${r.vdPercent}%`);
+    assert.strictEqual(r.passNec, false);
+    assert.strictEqual(r.rOhmTotal, 0.00044);
+    assert.strictEqual(r.xOhmTotal, 0.0006952);
+  });
+
   it('VD scales linearly with length', () => {
     const r100 = voltageDropBusDuct({ ...baseParams, lengthFt: 100 });
     const r200 = voltageDropBusDuct({ ...baseParams, lengthFt: 200 });

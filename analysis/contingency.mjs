@@ -34,15 +34,18 @@ const DEFAULT_OPTS = {
 };
 
 /**
- * Collect all branches from the load-flow model.
+ * Collect the branches to take out, one at a time, from the load-flow model.
  * @param {object} model - load-flow model with .branches array
  * @returns {Array<{id:string, name:string, type:string}>}
  */
 function collectBranches(model) {
   const branches = [];
+  const terminals = new Set((model.buses || []).filter(bus => bus?.terminalOf).map(bus => bus.id));
   if (Array.isArray(model.branches)) {
     for (const b of model.branches) {
       if (!b || !b.id) continue;
+      // Losing the cable that ends at one load or source takes that equipment off and says nothing of the network.
+      if (b.type === 'cable' && (terminals.has(b.from) || terminals.has(b.to))) continue;
       branches.push({ id: b.id, name: b.name || b.label || b.id, type: b.type || 'branch' });
     }
   }
@@ -210,7 +213,7 @@ function extractViolations(result, opts) {
         element: bus.displayLabel || bus.id,
         value: deEnergized
           ? `${(bus.unservedKW || 0).toFixed(1)} kW, no path to a source`
-          : 'no bus between the devices that feed it',
+          : 'path from the source could not be followed',
         magnitude: bus.unservedKW || 0,
       });
       continue;

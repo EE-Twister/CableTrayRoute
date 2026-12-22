@@ -19,7 +19,7 @@ The automatically selected slack/utility bus is the PCC. It requires either posi
 
 ## Screening model
 
-The current network solver applies to connected balanced radial systems with one common voltage base and branches without transformer taps. For each harmonic order it:
+The current network solver applies to connected balanced radial systems with one common voltage base and branches without transformer taps. It starts at the first drawn bus after the source, and a harmonic source behind a cable injects at the cable's end, listed as "(tag) terminals". For each harmonic order it:
 
 1. converts each source spectrum into a current phasor;
 2. sums downstream phasors in a backward tree pass;

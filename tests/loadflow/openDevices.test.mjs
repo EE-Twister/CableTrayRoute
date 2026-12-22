@@ -118,13 +118,13 @@ describe('open devices in load flow', () => {
     assert.ok(result.warnings.some(text => /no bus on their side of an open device: L1/.test(text)));
   });
 
-  it('says a bus is not solved, rather than de-energized, when its closed feed has no bus between devices', () => {
-    const { result, byId } = solve(drawing([
-      { id: 'U', type: 'utility_source', connections: [wire('MV')] }, bus('MV', 13.8, [wire('CB')]),
-      breaker('CB', 'T1'), transformer('T1', 'LV'), bus('LV', 0.48, [wire('L')]), load('L', 100, 0)
-    ]));
-    assert.equal(byId.LV.status, 'not-solved');
-    assert.ok(result.warnings.some(text => /Not solved: LV .*Draw a bus between those devices/.test(text)));
+  it('says a bus is not solved, rather than de-energized, when the model has no branch for its closed feed', () => {
+    const result = runLoadFlow({
+      buses: [{ id: 'A', busType: 'slack', baseKV: 0.48, connections: [] }, { id: 'LV', baseKV: 0.48, load: { kw: 100, kvar: 0 }, feedNotModelled: true, connections: [] }],
+      branches: []
+    }, { baseMVA: 10 });
+    assert.equal(result.buses.find(row => row.id === 'LV').status, 'not-solved');
+    assert.ok(result.warnings.some(text => /Not solved: LV .*could not follow the path/.test(text)));
   });
 
   it('warns when an inverter is all that is left on a switched-off part', () => {

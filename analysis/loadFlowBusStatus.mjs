@@ -2,7 +2,7 @@
 // A load-flow bus row normally carries a solved voltage. A bus the study could not solve carries a
 // `status` instead and no `Vm`, `Va` or voltage, so nothing downstream can read it as a live bus:
 //   'de-energized'  no closed path reaches it from a source
-//   'not-solved'    it is wired to a source, but through devices the study cannot model
+//   'not-solved'    it is wired to a source, but by a path the study has no branch for
 // Its load is in `unservedKW` and `unservedKVAR`; `Pd` and `Qd` are what the study served, zero.
 
 /** @type {Readonly<Record<string, string>>} */
