@@ -857,6 +857,14 @@ document.addEventListener('DOMContentLoaded', () => {
     status.textContent = `${getStatusLabel(metrics.designStatus)}: ${getStatusDetail(metrics.designStatus)}`;
     section.appendChild(status);
 
+    if (r.surfaceLayerWarning) {
+      const surfaceWarning = document.createElement('p');
+      surfaceWarning.className = 'alert-warning';
+      surfaceWarning.setAttribute('role', 'alert');
+      surfaceWarning.textContent = r.surfaceLayerWarning;
+      section.appendChild(surfaceWarning);
+    }
+
     // Safety badges
     section.appendChild(renderBadge('Touch Voltage', r.touchSafe));
     section.appendChild(renderBadge('Step Voltage', r.stepSafe));
