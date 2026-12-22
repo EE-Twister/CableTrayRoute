@@ -43,6 +43,7 @@ import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
+import { createRuleCoverage, DRC_RULE_STATUS_TEXT, overallCoverage, summarizeRuleCoverage } from './designRuleCoverage.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
 
 // ---------------------------------------------------------------------------
@@ -417,6 +418,7 @@ function article392Finding(tray, result, location = tray.tray_id) {
   }
   if (result.status === 'pass' && result.utilizationPercent > 90) {
     return {
+      nearLimit: true,
       ruleId: 'DRC-01',
       severity: DRC_SEVERITY.WARNING,
       location,
@@ -441,11 +443,16 @@ function article392Finding(tray, result, location = tray.tray_id) {
   return null;
 }
 
+function trackTrayFill(track, location, result) {
+  if (result.status === 'pass' || result.status === 'fail') track.check('DRC-01', location);
+  else track.miss('DRC-01', location, 'cable or tray data is missing, or this arrangement is not covered');
+}
+
 /**
  * DRC-01 — selected NEC 2023 Article 392 check when cable inputs exist;
  * otherwise retain only a clearly labeled aggregate project-capacity screen.
  */
-function checkTrayFill(trays, trayCableMap, options = {}) {
+function checkTrayFill(trays, trayCableMap, options, track) {
   const limit = options.fillLimit ?? DEFAULT_TRAY_CAPACITY_SCREENING_LIMIT;
   /** @type {DrcFinding[]} */
   const findings = [];
@@ -458,6 +465,7 @@ function checkTrayFill(trays, trayCableMap, options = {}) {
         // surface resolves compartments (slot index, slot-group label, zone) the same way.
         const compartmented = evaluateTrayFillWithCompartments(tray, assignedCables);
         if (compartmented.unresolvedCables?.length) {
+          track.miss('DRC-01', trayId, 'some cables have no compartment');
           findings.push({
             notEvaluated: true,
             ruleId: 'DRC-01',
@@ -471,17 +479,23 @@ function checkTrayFill(trays, trayCableMap, options = {}) {
           continue;
         }
         for (const compartment of compartmented.compartments || []) {
-          const finding = article392Finding(tray, compartment.result, `${trayId} (${compartment.label})`);
+          const location = `${trayId} (${compartment.label})`;
+          trackTrayFill(track, location, compartment.result);
+          const finding = article392Finding(tray, compartment.result, location);
           if (finding) findings.push(finding);
         }
         continue;
       }
 
-      const finding = article392Finding(tray, evaluateTrayFill(tray, assignedCables), trayId);
+      const result = evaluateTrayFill(tray, assignedCables);
+      trackTrayFill(track, trayId, result);
+      const finding = article392Finding(tray, result, trayId);
       if (finding) findings.push(finding);
       continue;
     }
 
+    // A typed fill area is only a capacity screen; NEC 392.22 needs the cables.
+    if (hasEnteredFill(tray)) track.miss('DRC-01', trayId || '(no ID)', 'only a fill area is entered, not the cables');
     if (Array.isArray(tray.slotFills) && tray.slotFills.length > 1) {
       const numSlots = tray.slotFills.length;
       for (let index = 0; index < numSlots; index += 1) {
@@ -521,9 +535,10 @@ function checkTrayFill(trays, trayCableMap, options = {}) {
  *
  * @param {object[]}                trays          Raceway schedule rows.
  * @param {Map<string, object[]>}   trayCableMap   Map of tray_id → cable objects.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkSegregation(trays, trayCableMap) {
+function checkSegregation(trays, trayCableMap, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
   for (const tray of trays) {
@@ -537,6 +552,11 @@ function checkSegregation(trays, trayCableMap) {
       if (name && !groupNames.has(cableGroupKey(name))) groupNames.set(cableGroupKey(name), name);
     });
     const groups = new Set(groupNames.keys());
+    if (groups.size < 2 && cables.some(c => !cableGroupKey(c.allowed_cable_group ?? c.cable_group))) {
+      track.miss('DRC-02', String(tray.tray_id), 'some cables have no cable group');
+    } else {
+      track.check('DRC-02', String(tray.tray_id));
+    }
 
     if (groups.size > 1) {
       const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
@@ -587,9 +607,10 @@ function checkSegregation(trays, trayCableMap) {
  *
  * @param {object[]}                cables        Cable schedule rows.
  * @param {Map<string, object[]>}   trayCableMap  Map of tray_id → cable objects.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkAmpacity(cables, trayCableMap) {
+function checkAmpacity(cables, trayCableMap, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
 
@@ -626,6 +647,7 @@ function checkAmpacity(cables, trayCableMap) {
           ? `NEC Table 310.16 has no 75 °C ${cableConductorMaterial(cable)} value for ${normalizedSize} and no ampacity is entered`
           : `conductor size "${sizeText}" is not a recognised NEC Table 310.16 size and no ampacity is entered`;
       for (const trayId of cableTrayMap.get(name) ?? []) {
+        track.miss('DRC-03', `${name} @ ${trayId}`, 'no usable conductor size or ampacity');
         findings.push({
           notEvaluated: true,
           ruleId: 'DRC-03',
@@ -656,6 +678,8 @@ function checkAmpacity(cables, trayCableMap) {
 
     const trayIds = cableTrayMap.get(name) ?? [];
     for (const trayId of trayIds) {
+      if (designCurrent === null) track.miss('DRC-03', `${name} @ ${trayId}`, 'no load current is entered');
+      else track.check('DRC-03', `${name} @ ${trayId}`);
       if (designCurrent !== null && designCurrent > adjustedAmpacity) {
         findings.push({
           ruleId: 'DRC-03',
@@ -711,9 +735,10 @@ function checkAmpacity(cables, trayCableMap) {
  *   (b) A cable length is recorded so equal-length compliance can be verified.
  *
  * @param {object[]} cables  Cable schedule rows.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkParallelConductors(cables) {
+function checkParallelConductors(cables, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
   for (const cable of cables) {
@@ -723,6 +748,8 @@ function checkParallelConductors(cables) {
     if (parallelCount <= 1) continue;
 
     const size = conductorSizeLabel(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
+    if (size) track.check('DRC-07', name);
+    else track.miss('DRC-07', name, 'no usable conductor size');
 
     // (a) Minimum size check — AWG sizes below 1/0 AWG are not permitted
     if (size && conductorCircularMils(size) < conductorCircularMils('1/0 AWG')) {
@@ -774,20 +801,25 @@ function checkParallelConductors(cables) {
  * the circuit needs.
  *
  * @param {object[]} cables  Cable schedule rows.
- * @param {Set<string>} [motorTags]  Tags of the project's motors.
+ * @param {Set<string>|undefined} motorTags  Tags of the project's motors.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkGrounding(cables, motorTags) {
+function checkGrounding(cables, motorTags, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
-  for (const cable of cables) {
+  for (const [index, cable] of cables.entries()) {
     const name = cable.name ?? cable.tag;
-    if (!name) continue;
     if (!isPowerCable(cable)) continue;
+    if (!name) {
+      track.miss('DRC-04', `row ${index + 1}`, 'the cable has no tag');
+      continue;
+    }
 
     const egcRaw = firstDefinedText(cable, EGC_SIZE_FIELDS);
     const egcSize = conductorSizeLabel(egcRaw);
     if (egcRaw && !egcSize && !/^(?:yes|true|y|included|integral|sheath|armou?r|conduit|raceway|none|no|n\/?a|-)$/i.test(egcRaw)) {
+      track.miss('DRC-04', name, 'the EGC size could not be read');
       findings.push({
         notEvaluated: true,
         ruleId: 'DRC-04',
@@ -805,6 +837,7 @@ function checkGrounding(cables, motorTags) {
       String(cable.includes_ground ?? '').toLowerCase() === 'true';
 
     if (!hasGround) {
+      track.check('DRC-04', name);
       findings.push({
         ruleId: 'DRC-04',
         severity: DRC_SEVERITY.WARNING,
@@ -821,6 +854,7 @@ function checkGrounding(cables, motorTags) {
     const ocpdRating = cableOcpdRating(cable);
     const egcMaterial = cableEgcMaterial(cable);
     if (ocpdRating && egcMaterial !== 'copper' && egcMaterial !== 'aluminum') {
+      track.miss('DRC-04', name, 'the EGC is not copper or aluminum');
       findings.push({
         notEvaluated: true,
         ruleId: 'DRC-04',
@@ -838,8 +872,12 @@ function checkGrounding(cables, motorTags) {
     }
 
     const tableSize = requiredEgcSize(ocpdRating, egcMaterial === 'aluminum' ? 'aluminum' : 'copper');
-    if (!egcSize || !ocpdRating) continue;
+    if (!egcSize || !ocpdRating) {
+      track.miss('DRC-04', name, egcSize ? 'no breaker or fuse rating is entered' : 'no EGC size is entered');
+      continue;
+    }
     if (!tableSize) {
+      track.miss('DRC-04', name, 'the breaker or fuse is above NEC Table 250.122');
       findings.push({
         notEvaluated: true,
         ruleId: 'DRC-04',
@@ -851,6 +889,7 @@ function checkGrounding(cables, motorTags) {
       });
       continue;
     }
+    track.check('DRC-04', name);
     // NEC 250.122(A): never required to be larger than the circuit conductors.
     const phaseSize = normalizeConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
     const requiredSize = phaseSize && conductorCircularMils(phaseSize) < conductorCircularMils(tableSize)
@@ -965,23 +1004,31 @@ function motorConductorFindings(cable, name, conductorSize, load, ocpdRating) {
  * next-size, motor, tap, and equipment-specific rules that still require review.
  *
  * @param {object[]} cables  Cable schedule rows.
- * @param {Set<string>} [motorTags]  Tags of the project's motors.
+ * @param {Set<string>|undefined} motorTags  Tags of the project's motors.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkOcpdProtection(cables, motorTags) {
+function checkOcpdProtection(cables, motorTags, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
-  for (const cable of cables) {
+  for (const [index, cable] of cables.entries()) {
     const name = cable.name ?? cable.tag;
-    if (!name) continue;
     if (!isPowerCable(cable)) continue;
+    if (!name) {
+      track.miss('DRC-09', `row ${index + 1}`, 'the cable has no tag');
+      continue;
+    }
 
     const ocpdRating = cableOcpdRating(cable);
-    if (!ocpdRating) continue;
+    if (!ocpdRating) {
+      track.miss('DRC-09', name, 'no breaker or fuse rating is entered');
+      continue;
+    }
 
     const sizeText = firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS);
     const conductorSize = normalizeConductorSize(sizeText);
     if (!conductorSize) {
+      track.miss('DRC-09', name, 'no usable conductor size');
       const problem = sizeText ? awgSizeProblem(sizeText) || `NEC Table 310.16 has no row for ${conductorSizeLabel(sizeText)}` : 'no conductor size is entered';
       findings.push({
         notEvaluated: true,
@@ -995,6 +1042,7 @@ function checkOcpdProtection(cables, motorTags) {
       continue;
     }
 
+    track.check('DRC-09', name);
     const standardOcpd = nextStandardOcpd(ocpdRating);
     if (standardOcpd !== ocpdRating) {
       findings.push({
@@ -1016,7 +1064,11 @@ function checkOcpdProtection(cables, motorTags) {
     // NEC 240.4(G): a motor circuit's breaker is sized by 430.52, not by the conductor.
     if (isMotorCircuitCable(cable, motorTags)) {
       const load = cableDesignCurrent(cable);
-      findings.push(...motorConductorFindings(cable, name, conductorSize, load, ocpdRating));
+      const motorFindings = motorConductorFindings(cable, name, conductorSize, load, ocpdRating);
+      if (motorFindings.some(finding => finding.notEvaluated)) {
+        track.miss('DRC-09', name, load ? 'no ampacity for this conductor size' : 'no motor current is entered');
+      }
+      findings.push(...motorFindings);
       const limit = load ? nextStandardOcpd(load * 2.5) : null;
       if (limit !== null && ocpdRating > limit) {
         findings.push({
@@ -1040,6 +1092,7 @@ function checkOcpdProtection(cables, motorTags) {
     const ampacityPerSet = tableAmpacity(conductorSize, material, terminalTempRating);
     const terminalAmpacity = ampacityPerSet === null ? null : ampacityPerSet * sets;
     const smallConductorMax = smallConductorMaxOcpd(conductorSize, material);
+    if (terminalAmpacity === null) track.miss('DRC-09', name, 'no ampacity for this conductor size');
 
     if (smallConductorMax !== null && ocpdRating > smallConductorMax) {
       const hasAllowanceCue = hasCircuitSpecificOcpdAllowance(cable);
@@ -1102,11 +1155,17 @@ function checkOcpdProtection(cables, motorTags) {
  *
  * @param {object[]}               conduits         Raceway schedule conduit rows.
  * @param {Map<string, object[]>}  conduitCableMap  Conduit -> cables map.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkConduitFill(conduits, conduitCableMap) {
+function checkConduitFill(conduits, conduitCableMap, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
+  const isEmpty = conduit => !(conduitCableMap.get(recordId(conduit)) ?? []).length;
+  // As with trays, a spare conduit beside filled ones needs no check.
+  if (conduits.every(isEmpty)) {
+    conduits.forEach(conduit => track.miss('DRC-10', recordId(conduit) || '(no ID)', 'no cable is assigned to it'));
+  }
 
   for (const conduit of conduits) {
     const conduitId = recordId(conduit);
@@ -1121,6 +1180,7 @@ function checkConduitFill(conduits, conduitCableMap) {
       : `${assignedCables.length} assigned cable${assignedCables.length !== 1 ? 's' : ''}`;
 
     if (!evaluation.internalAreaIn2) {
+      track.miss('DRC-10', label, 'no listed conduit type and trade size');
       findings.push({
         notEvaluated: true,
         ruleId: 'DRC-10',
@@ -1138,6 +1198,7 @@ function checkConduitFill(conduits, conduitCableMap) {
     }
 
     if (evaluation.missingAreaCables.length > 0) {
+      track.miss('DRC-10', label, 'some cables have no outside diameter');
       findings.push({
         notEvaluated: true,
         ruleId: 'DRC-10',
@@ -1155,6 +1216,7 @@ function checkConduitFill(conduits, conduitCableMap) {
     }
 
     if (!evaluation.fillLimit || evaluation.fillPercent === null) continue;
+    track.check('DRC-10', label);
 
     const fillFraction = evaluation.fillPercent / 100;
     if (fillFraction > evaluation.fillLimit) {
@@ -1175,6 +1237,7 @@ function checkConduitFill(conduits, conduitCableMap) {
       });
     } else if (fillFraction > evaluation.fillLimit * 0.9) {
       findings.push({
+        nearLimit: true,
         ruleId: 'DRC-10',
         severity: DRC_SEVERITY.WARNING,
         location: label,
@@ -1194,7 +1257,7 @@ function checkConduitFill(conduits, conduitCableMap) {
   return findings;
 }
 
-function checkUnroutedCables(cables, trayCableMap, routedNames = new Set()) {
+function checkUnroutedCables(cables, trayCableMap, routedNames, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
 
@@ -1207,7 +1270,9 @@ function checkUnroutedCables(cables, trayCableMap, routedNames = new Set()) {
   for (const cable of cables) {
     const name = cable.name ?? cable.tag;
     if (!name) continue;
-    if (!inTray.has(name)) {
+    if (inTray.has(name)) track.check('DRC-05', name);
+    else {
+      track.miss('DRC-05', name, 'no route, so the tray and conduit checks leave it out');
       findings.push({
         ruleId: 'DRC-05',
         severity: DRC_SEVERITY.INFO,
@@ -1229,13 +1294,15 @@ function checkUnroutedCables(cables, trayCableMap, routedNames = new Set()) {
  * physical separation; NEC Article 800 governs communications cables near power.
  *
  * @param {Map<string, object[]>} trayCableMap  Map of tray_id → cable objects.
+ * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkDataCableSegregation(trayCableMap) {
+function checkDataCableSegregation(trayCableMap, track) {
   /** @type {DrcFinding[]} */
   const findings = [];
   for (const [trayId, cables] of trayCableMap) {
     if (cables.length < 2) continue;
+    track.check('DRC-06', trayId);
     const hasPower = cables.some(c => isPowerCable(c));
     const hasStructured = cables.some(c => {
       const t = normalizedCableType(c);
@@ -1293,7 +1360,7 @@ function checkDataCableSegregation(trayCableMap) {
  * @param {boolean}  [options.skipOcpdProtection] Skip DRC-09 conductor/OCPD checks.
  * @param {boolean}  [options.skipConduitFill] Skip DRC-10 conduit fill checks.
  *
- * @returns {{ findings: DrcFinding[], summary: DrcSummary }}
+ * @returns {{ findings: DrcFinding[], summary: DrcSummary, coverage: import('./designRuleCoverage.mjs').RuleCoverage[] }}
  *
  * @typedef {{
  *   ruleId:       string,
@@ -1304,6 +1371,8 @@ function checkDataCableSegregation(trayCableMap) {
  *   reference:    string|null,
  *   remediation?: string,
  *   notEvaluated?: boolean,
+ *   nearLimit?:   boolean,
+ *   items?:       string[],
  *   acceptedKey?:       string,
  *   acceptedSignature?: string,
  *   isAccepted?:        boolean,
@@ -1318,8 +1387,9 @@ function checkDataCableSegregation(trayCableMap) {
  *   info:     number,
  *   total:    number,
  *   passed:   boolean,
- *   status:   'passed'|'failed'|'incomplete',
+ *   status:   'passed'|'failed'|'incomplete'|'not-checked',
  *   notEvaluated: number,
+ *   rules:    { passed: number, failed: number, review: number, notChecked: number, nothingToCheck: number },
  *   accepted?: number,
  * }} DrcSummary
  */
@@ -1381,7 +1451,9 @@ function acceptanceSignatureForFinding(finding) {
 }
 
 /** What the Design Rule Checker shows for each summary status. */
-export const DRC_STATUS_TEXT = Object.freeze({ passed: 'PASSED', failed: 'FAILED', incomplete: 'NOT FULLY CHECKED' });
+export const DRC_STATUS_TEXT = Object.freeze({
+  passed: 'PASSED', failed: 'FAILED', incomplete: 'NOT FULLY CHECKED', 'not-checked': 'NOT CHECKED',
+});
 
 const trayIdOf = tray => String(tray?.tray_id ?? tray?.id ?? tray?.tag ?? '').trim();
 
@@ -1403,11 +1475,15 @@ function addScheduleAssignments(trayMap, trays, cables, routedCableNames) {
   });
 }
 
+/** Whether a fill area was typed for the tray itself, without its cables. */
+function hasEnteredFill(tray) {
+  return (Array.isArray(tray.slotFills) && tray.slotFills.length > 1) || Number.parseFloat(tray.current_fill) > 0;
+}
+
 /** Ids of trays with neither cables nor an entered fill, so no tray rule could look at them. */
 function traysWithoutCables(trays, trayMap) {
   return trays
-    .filter(tray => !(trayMap.get(trayIdOf(tray)) ?? []).length
-      && !(Array.isArray(tray.slotFills) && tray.slotFills.length > 1) && !(Number.parseFloat(tray.current_fill) > 0))
+    .filter(tray => !(trayMap.get(trayIdOf(tray)) ?? []).length && !hasEnteredFill(tray))
     .map(trayIdOf);
 }
 
@@ -1419,6 +1495,7 @@ function uncheckedTrayFinding(unchecked, total) {
     notEvaluated: true,
     ruleId: 'DRC-01',
     severity: DRC_SEVERITY.INFO,
+    items: unchecked.map(id => id || '(no ID)'),
     location: unchecked.length === 1 ? unchecked[0] || '(no ID)' : `${unchecked.length} trays`,
     message: `${unchecked.length} of ${total} trays were not checked because no cable is assigned to them: ${listed}${unchecked.length > 10 ? ', …' : ''}.`,
     reference: null,
@@ -1450,21 +1527,34 @@ export function runDRC(input, options = {}) {
   }
 
   const uncheckedTrays = traysWithoutCables(trays, trayMap);
+  const track = createRuleCoverage();
+  // An empty tray beside filled ones needs no check; when all are empty nothing was checked.
+  if (uncheckedTrays.length === trays.length) {
+    uncheckedTrays.forEach(id => track.miss('DRC-01', id || '(no ID)', 'no cable is assigned to it'));
+  }
+  // A rule that is switched off still says what it would have looked at, so it is not taken for a pass.
+  const skipped = [];
+  const unless = (skip, ruleId, found) => {
+    if (!skip) return found;
+    skipped.push(ruleId);
+    return [];
+  };
   const findings = [
     ...uncheckedTrayFinding(uncheckedTrays, trays.length),
-    ...checkTrayFill(trays, trayMap, options),
-    ...checkSegregation(trays, trayMap),
-    ...(options.skipAmpacity ? [] : checkAmpacity(cables, trayMap)),
-    ...(options.skipGrounding ? [] : checkGrounding(cables, motorTags)),
-    ...(options.skipOcpdProtection ? [] : checkOcpdProtection(cables, motorTags)),
-    ...(options.skipConduitFill ? [] : checkConduitFill(conduits, conduitMap)),
-    ...checkUnroutedCables(cables, trayMap, routedNames),
-    ...checkDataCableSegregation(trayMap),
-    ...(options.skipParallelCheck ? [] : checkParallelConductors(cables)),
+    ...checkTrayFill(trays, trayMap, options, track),
+    ...checkSegregation(trays, trayMap, track),
+    ...unless(options.skipAmpacity, 'DRC-03', checkAmpacity(cables, trayMap, track)),
+    ...unless(options.skipGrounding, 'DRC-04', checkGrounding(cables, motorTags, track)),
+    ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, track)),
+    ...unless(options.skipConduitFill, 'DRC-10', checkConduitFill(conduits, conduitMap, track)),
+    ...checkUnroutedCables(cables, trayMap, routedNames, track),
+    ...checkDataCableSegregation(trayMap, track),
+    ...unless(options.skipParallelCheck, 'DRC-07', checkParallelConductors(cables, track)),
     ...(options.hazAreaCheckResult ? checkHazAreaCompatibility(
         options.hazAreaEquipment || [], options.hazAreas || [], options.hazAreaCheckResult
       ) : []),
   ];
+  for (const result of options.hazAreaCheckResult?.results ?? []) track.check('DRC-08', result.label || result.equipId);
 
   // Mark each finding with its unique accept-risk key and any matching acceptance.
   const acceptedList = Array.isArray(options.acceptedFindings) ? options.acceptedFindings : [];
@@ -1491,11 +1581,12 @@ export function runDRC(input, options = {}) {
   // A rule that had nothing to work with is not a pass. An empty tray beside filled ones is only information.
   const notEvaluated = findings.filter(f => f.notEvaluated && !f.isAccepted
     && (f.severity !== DRC_SEVERITY.INFO || f.ruleId !== 'DRC-01' || (cables.length && uncheckedTrays.length === trays.length))).length;
-  /** @type {'passed'|'failed'|'incomplete'} */
-  const status = errors ? 'failed' : (notEvaluated ? 'incomplete' : 'passed');
+  const coverage = summarizeRuleCoverage(track, findings, { skipped });
+  const { status, rules } = overallCoverage(coverage, notEvaluated);
 
   return {
     findings,
+    coverage,
     summary: {
       errors,
       warnings,
@@ -1504,24 +1595,39 @@ export function runDRC(input, options = {}) {
       total: findings.length,
       notEvaluated,
       status,
+      rules,
       passed: status === 'passed',
     },
   };
 }
 
+/** One line per rule: what was checked, what was not, and why. */
+function coverageLines(coverage = []) {
+  return coverage.map(rule => {
+    const counts = [
+      rule.checked ? `${rule.checked} checked` : '',
+      rule.errors ? `${rule.errors} error${rule.errors === 1 ? '' : 's'}` : '',
+      rule.notChecked ? `${rule.notChecked} not checked` : '',
+    ].filter(Boolean).join(', ');
+    return `  ${rule.ruleId}  ${rule.title}: ${DRC_RULE_STATUS_TEXT[rule.status]}${counts ? ` (${counts})` : ''}.${rule.note ? ` ${rule.note}` : ''}`;
+  });
+}
+
 /**
  * Format DRC results as a plain-text report suitable for console output or PDF.
- * @param {{ findings: DrcFinding[], summary: DrcSummary }} result
+ * @param {{ findings: DrcFinding[], summary: DrcSummary, coverage?: import('./designRuleCoverage.mjs').RuleCoverage[] }} result
  * @returns {string}
  */
 export function formatDrcReport(result) {
-  const { findings, summary } = result;
+  const { findings, summary, coverage = [] } = result;
   const accepted = summary.accepted ?? 0;
   const lines = [
     '=== Design Rule Check Report ===',
     `Status: ${DRC_STATUS_TEXT[summary.status]}`,
     `Errors: ${summary.errors}  Warnings: ${summary.warnings}  Info: ${summary.info}` +
       (accepted > 0 ? `  Accepted Risk: ${accepted}` : ''),
+    ...(summary.rules ? [`Rules passed: ${summary.rules.passed}  Rules failed: ${summary.rules.failed}  Not checked or partly checked: ${summary.rules.notChecked}`] : []),
+    ...(coverage.length ? ['', '--- What was checked ---', ...coverageLines(coverage)] : []),
     '',
   ];
 
@@ -1529,7 +1635,10 @@ export function formatDrcReport(result) {
   const acceptedFindings = findings.filter(f => f.isAccepted);
 
   if (activeFindings.length === 0 && acceptedFindings.length === 0) {
-    lines.push('No findings. All checks passed.');
+    lines.push({
+      passed: 'No findings.',
+      'not-checked': 'Nothing was checked. Add cables and raceways first.',
+    }[summary.status] ?? 'No findings, but not everything was checked. See the list above.');
     return lines.join('\n');
   }
 
