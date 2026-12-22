@@ -70,7 +70,7 @@ async function cloudPut(data, baseVersion) {
       };
     }
     const details = await res.json().catch(() => ({}));
-    // Only the storage limits carry a code; their message says what to do.
+    // An error with a code (a limit, a role) has a message that says what to do.
     return { saveError: details?.code ? details.error : '' };
   }
   return res.json();
@@ -232,7 +232,10 @@ async function cloudShare() {
     },
     body: '{}',
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    const details = await res.json().catch(() => ({}));
+    return { shareError: details?.code ? details.error : '' };
+  }
   return res.json();
 }
 
@@ -1025,8 +1028,8 @@ async function handleCloudShare() {
   }
   try {
     const share = await cloudShare();
-    if (!share) {
-      await showAlertModal('Share Failed', 'Could not create a share link. Make sure your library is saved to the cloud first.');
+    if (!share?.token) {
+      await showAlertModal('Share Failed', share?.shareError || 'Could not create a share link. Make sure your library is saved to the cloud first.');
       return;
     }
     const url = `${location.origin}/library.html?share=${encodeURIComponent(share.token)}`;
@@ -1064,8 +1067,8 @@ async function handleCloudImport() {
     }
     populateFromData(result.data);
     _cloudVersion = null; // read-only; do not overwrite the sharer's version
-    setStatus('local', `Shared by ${result.owner}`);
-    await showAlertModal('Library Loaded', `Loaded library shared by ${result.owner}. Use "Save to Cloud" or "Save" to keep it.`);
+    setStatus('local', 'Shared library');
+    await showAlertModal('Library Loaded', 'Loaded the shared library. Use "Save to Cloud" or "Save" to keep it.');
   } catch {
     setStatus('offline', '⚠ Offline');
     await showAlertModal('Load Failed', 'Could not load the shared library. Check your connection.');
@@ -1188,7 +1191,7 @@ async function maybeLoadShareFromUrl() {
     }
     populateFromData(result.data);
     _cloudVersion = null;
-    setStatus('local', `Shared by ${result.owner}`);
+    setStatus('local', 'Shared library');
     return true;
   } catch {
     setStatus('offline', '⚠ Offline');

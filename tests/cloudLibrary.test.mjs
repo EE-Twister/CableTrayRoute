@@ -229,7 +229,7 @@ async function runTests() {
       const body = await res.json();
       assert.ok(body.data, 'Should return library data');
       assert.ok(body.version, 'Should return version');
-      assert.ok(body.owner, 'Should return owner username');
+      assert.strictEqual(body.owner, undefined, 'the public endpoint must not name the account');
     });
 
     await check('GET /api/v1/library/shared/:token with invalid token returns 404', async () => {

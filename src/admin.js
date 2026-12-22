@@ -292,7 +292,7 @@ function renderAuditTable(entries) {
       <td>${escapeHtml(e.actor ?? '—')}</td>
       <td><span class="badge badge-action">${escapeHtml(e.action ?? '—')}</span></td>
       <td>${escapeHtml(e.entityType ?? '—')}</td>
-      <td>${escapeHtml(e.entityId ?? '—')}</td>
+      <td title="${escapeHtml(e.metadata ? JSON.stringify(e.metadata) : '')}">${escapeHtml(e.entityId ?? '—')}</td>
       <td>${escapeHtml(e.projectId ?? '—')}</td>
       <td class="hash-cell" title="${escapeHtml(e.reqHash ?? '')}">${escapeHtml(shortHash(e.reqHash))}</td>
     `;
@@ -305,10 +305,9 @@ function exportAuditCsv() {
     showError('Load audit log entries first.');
     return;
   }
-  const headers = ['id', 'ts', 'actor', 'action', 'entityType', 'entityId', 'projectId', 'reqHash'];
-  const rows = lastAuditEntries.map(e =>
-    headers.map(h => JSON.stringify(e[h] ?? '')).join(',')
-  );
+  const headers = ['id', 'ts', 'actor', 'action', 'entityType', 'entityId', 'projectId', 'metadata', 'reqHash', 'entryHash'];
+  const csvCell = value => `"${(value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')).replace(/"/g, '""')}"`;
+  const rows = lastAuditEntries.map(e => headers.map(h => csvCell(e[h])).join(','));
   const csv = [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);

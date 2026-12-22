@@ -47,6 +47,22 @@ body.dark-mode .session-expiry-banner__btn {
     color: #1c1917;
 }
 
+/* --- Project opened from an edit link --- */
+.shared-project-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem 1rem;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--warning-text);
+    border-radius: 4px;
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: 0.875rem;
+}
+
 /* --- Messages --- */
 .message {
     padding: var(--space-4);

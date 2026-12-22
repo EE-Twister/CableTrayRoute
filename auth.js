@@ -271,6 +271,8 @@ if (urlError) {
     oidc_state_invalid: 'SSO session expired. Please try again.',
     oidc_token_failed: 'SSO token exchange failed. Contact your administrator.',
     oidc_userinfo_failed: 'Could not retrieve SSO identity. Contact your administrator.',
+    oidc_no_user_id: 'Your organization\'s sign-in service did not say who you are, so you were not signed in. Contact your administrator.',
+    oidc_relay_invalid: 'SSO sign-in could not be completed. Please try again.',
     oidc_discovery_failed: 'SSO configuration error. Contact your administrator.',
   };
   const loginForm = document.getElementById('login-form');

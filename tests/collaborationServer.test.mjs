@@ -101,7 +101,7 @@ function it(name, fn) {
 function setupServer() {
   const httpServer = new MockHttpServer();
   const wss = new MockWss();
-  attachCollaborationServer(httpServer, wss);
+  attachCollaborationServer(httpServer, wss, { allowUnauthenticated: true });
   return { httpServer, wss };
 }
 
@@ -267,21 +267,54 @@ describe('attachCollaborationServer — leave', () => {
 });
 
 
-  it('resets sync sequence after the last member leaves a project', () => {
+describe('attachCollaborationServer — sequence of an empty room', () => {
+  it('is kept for a while, so a member who comes back can see what they missed', () => {
     const { httpServer, wss } = setupServer();
     const alice = joinClient(httpServer, wss, 'proj1', 'alice');
-
-    alice._receive({ type: 'patch', projectId: 'proj1', username: 'alice', patch: { n: 1 } });
-    const acks = alice.sentOfType('ack');
-    assert.strictEqual(acks[acks.length - 1].seq, 1, 'first patch should advance seq to 1');
-
+    const [first] = alice.sentOfType('sync');
+    assert.strictEqual(first.lastPatchId, null);
+    assert.ok(first.epoch, 'the run of the room has a name');
+    alice._receive({ type: 'patch', projectId: 'proj1', username: 'alice', patch: { n: 1 }, patchId: 'save-1' });
     alice.close();
 
-    const bob = joinClient(httpServer, wss, 'proj1', 'bob');
-    const sync = bob.sentOfType('sync');
-    assert.ok(sync.length >= 1, 'rejoin should receive sync');
-    assert.strictEqual(sync[sync.length - 1].seq, 0, 'seq should reset after room cleanup');
+    const [again] = joinClient(httpServer, wss, 'proj1', 'bob').sentOfType('sync');
+    assert.strictEqual(again.seq, 1);
+    assert.strictEqual(again.epoch, first.epoch);
+    assert.strictEqual(again.lastPatchId, 'save-1');
+    const [other] = joinClient(httpServer, wss, 'proj2', 'bob').sentOfType('sync');
+    assert.notStrictEqual(other.epoch, first.epoch);
   });
+
+  it('is dropped after an hour, and only the last 1000 empty rooms are kept', () => {
+    const { httpServer, wss } = setupServer();
+    const visit = project => {
+      const ws = joinClient(httpServer, wss, project, 'alice');
+      const [sync] = ws.sentOfType('sync');
+      ws.close();
+      return sync.epoch;
+    };
+    const epoch = visit('proj1');
+    assert.strictEqual(visit('proj1'), epoch);
+    const realNow = Date.now;
+    try {
+      Date.now = () => realNow() + 61 * 60 * 1000;
+      const later = visit('proj1');
+      assert.notStrictEqual(later, epoch);
+      for (let i = 0; i < 999; i += 1) visit(`other-${i}`);
+      assert.strictEqual(visit('proj1'), later);
+      for (let i = 0; i < 1001; i += 1) visit(`more-${i}`);
+      assert.notStrictEqual(visit('proj1'), later);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+});
+
+describe('attachCollaborationServer — without a validator (LR-SERVER-11)', () => {
+  it('refuses to start instead of letting anyone in', () => {
+    assert.throws(() => attachCollaborationServer(new MockHttpServer(), new MockWss()), /validateUpgrade/);
+  });
+});
 
 describe('attachCollaborationServer — close event', () => {
   it('removes client from room on ws close', () => {
@@ -302,7 +335,7 @@ describe('attachCollaborationServer — message size cap', () => {
   it('rejects frames larger than maxMessageBytes without broadcasting', () => {
     const httpServer = new MockHttpServer();
     const wss = new MockWss();
-    attachCollaborationServer(httpServer, wss, { maxMessageBytes: 50 });
+    attachCollaborationServer(httpServer, wss, { allowUnauthenticated: true, maxMessageBytes: 50 });
 
     const alice = connectClient(httpServer, wss);
     alice._receive({ type: 'join', projectId: 'proj1', username: 'alice' });
@@ -324,7 +357,7 @@ describe('attachCollaborationServer — message size cap', () => {
   it('allows frames within maxMessageBytes', () => {
     const httpServer = new MockHttpServer();
     const wss = new MockWss();
-    attachCollaborationServer(httpServer, wss, { maxMessageBytes: 64 * 1024 });
+    attachCollaborationServer(httpServer, wss, { allowUnauthenticated: true, maxMessageBytes: 64 * 1024 });
     const ws = connectClient(httpServer, wss);
     ws._receive({ type: 'ping' });
     assert.deepStrictEqual(ws.lastSent(), { type: 'pong' });

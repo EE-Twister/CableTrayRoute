@@ -86,6 +86,12 @@
   background: var(--color-surface-2, #2a2a3e);
   color: var(--color-text, #e0e0e0);
 }
+.copilot-msg--note {
+  align-self: flex-start;
+  background: none;
+  color: var(--color-text, #e0e0e0);
+  font-size: 0.75rem;
+}
 .copilot-msg--error {
   align-self: flex-start;
   background: #4a1a1a;

@@ -11,7 +11,7 @@ Authenticated `/api/v1` endpoints accept the preferred HttpOnly `ctr_auth` cooki
 curl -s -X POST http://localhost:3000/login \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"MySecret123!"}' \
-  | jq '{token, csrfToken}'
+  | jq '{token, csrfToken}'   # a browser page gets no token here, only the cookie
 # → {"token":"e3f4a1b2c9d0...","csrfToken":"..."}
 
 # 2. Use the token in subsequent requests
@@ -19,7 +19,9 @@ export TOKEN="e3f4a1b2c9d0..."
 export CSRF="returned-csrf-token..."
 ```
 
-Tokens expire after the configured TTL (default: 1 hour). Refresh via `POST /session/refresh`.
+Tokens expire after the configured TTL (default: 1 hour). Refresh via `POST /session/refresh`, up to 8 hours after sign-in (`AUTH_SESSION_MAX_LIFETIME_MS`). `GET /session` returns the signed-in `user`, `role`, `csrfToken` and `expiresAt`.
+
+Errors are JSON: `{ "error": "<message for people>", "code": "<CODE>" }`. A `403` has the code `CSRF_INVALID` (sign in again) or `ROLE_NOT_ALLOWED` (the account's role cannot do this; `role` and `requiredRole` say which). No response of the API may be cached.
 
 ---
 
@@ -27,9 +29,9 @@ Tokens expire after the configured TTL (default: 1 hour). Refresh via `POST /ses
 
 All authenticated `/api/v1` routes use the API rate limiter. Authenticated `/api/v1/library` routes also use the project limiter. The public shared-library route uses the project limiter before the authentication middleware. Each limiter defaults to **100 requests per 15 minutes per IP**, configured through `PROJECT_RATE_LIMIT_MAX` and `PROJECT_RATE_LIMIT_WINDOW_MS`.
 
-The client IP is taken from Express's `trust proxy` setting (`TRUST_PROXY`), which defaults to one trusted proxy hop when HTTPS is enforced and to none otherwise, so a client cannot change its rate-limit key by sending its own `X-Forwarded-For` header. `/login` additionally returns `429` after `LOGIN_FAILURE_MAX` (default 10) failed attempts for one username within `LOGIN_FAILURE_WINDOW_MS` (default 15 minutes), whatever address they come from.
+The client IP is taken from Express's `trust proxy` setting (`TRUST_PROXY`), which defaults to one trusted proxy hop when HTTPS is enforced and to none otherwise, so a client cannot change its rate-limit key by sending its own `X-Forwarded-For` header. `/login` additionally returns `429` after `LOGIN_FAILURE_MAX` (default 10) failed attempts for one username from one address within `LOGIN_FAILURE_WINDOW_MS` (default 15 minutes), and after ten times as many from all addresses together, except for an address that recently signed in to that account.
 
-`POST /api/copilot` (outside `/api/v1`) is limited to 10 requests a minute per IP, `COPILOT_USER_LIMIT_PER_HOUR` (default 20) per account per hour, and `COPILOT_DAILY_LIMIT` (default 500, `0` for none) across all accounts per 24-hour window; each returns `429` with `Retry-After`.
+`POST /api/copilot` (outside `/api/v1`) is limited to 10 requests a minute per IP, `COPILOT_USER_LIMIT_PER_HOUR` (default 20) per account per hour, and `COPILOT_DAILY_LIMIT` (default 500, `0` for none) across all accounts per 24-hour window; each returns `429` with `Retry-After`. The body is `{ query, projectData: { cables, trays, violations, totals } }`; the reply is `{ answer, context }`, where `context.cables` is `{ sent, total }`. The server puts up to 48,000 characters of the schedules' main fields into the prompt; when rows are left out, the assistant is told so.
 
 ## Stored versions
 
@@ -41,12 +43,12 @@ A save (including one through an edit link, `POST /shared/:token`) is refused, a
 
 | Status | `code` | Limit | Default |
 |--------|--------|-------|---------|
-| 413 | `REQUEST_TOO_LARGE` | Size of one request body | 1 MB (fixed) |
+| 413 | `REQUEST_TOO_LARGE` | Size of one save request | `MAX_PROJECT_BYTES` + 64 KB (100 MB when that is `0`) |
 | 413 | `SAVE_TOO_LARGE` | Stored size of one project or library, `MAX_PROJECT_BYTES` | 10 MB |
 | 400 | `SAVE_TOO_DEEP` | Nesting of objects and arrays, `MAX_PROJECT_DEPTH` | 100 levels |
 | 507 | `ACCOUNT_STORAGE_FULL` | All saved versions of one account, `MAX_ACCOUNT_BYTES` | 1 GB |
 
-Set a variable to `0` to turn that limit off. Projects already stored above a limit can still be read.
+Any other request body may be 1 MB. Set a variable to `0` to turn that limit off. Projects already stored above a limit can still be read.
 
 ---
 
@@ -57,7 +59,7 @@ Set a variable to `0` to turn that limit off. Projects already stored above a li
 Returns the cable schedule for a project.
 
 **Parameters:**
-- `:project` — project name (alphanumeric, dashes, underscores; 1–100 chars)
+- `:project` — project name, URL-encoded (up to 200 characters, without `:` or control characters)
 
 **Response:**
 ```json
@@ -99,6 +101,19 @@ curl -H "Authorization: Bearer $TOKEN" \
 ```
 
 ---
+
+### Studies
+
+The three study endpoints below run in worker threads, at most
+`STUDY_MAX_CONCURRENT` (default 2) at a time; further requests wait, and an
+account's long queue does not hold up another account.
+
+| Status | `code` | Meaning |
+|--------|--------|---------|
+| 422 | `STUDY_TIME_LIMIT` | Stopped after `STUDY_TIMEOUT_MS` (default 2 minutes) |
+| 422 | `STUDY_MEMORY_LIMIT` | Needed more than 1 GB of memory |
+| 422 | `MOTOR_START_WORK_LIMIT`, `MOTOR_START_CURVE_INVALID` | See [motor start limits](motor-start-work-limits.md) |
+| 429 | `STUDY_QUEUE_FULL` | Too many studies waiting (30 per account, 100 in all) |
 
 ### POST /api/v1/projects/:project/studies/short-circuit
 
@@ -367,8 +382,7 @@ Loads a library by share token. **No authentication required** — this endpoint
 ```json
 {
   "version": "1712345679000",
-  "data": { "categories": ["bus"], "components": [], "icons": {} },
-  "owner": "alice"
+  "data": { "categories": ["bus"], "components": [], "icons": {} }
 }
 ```
 
