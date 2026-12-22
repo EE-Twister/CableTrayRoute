@@ -18,7 +18,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // data source, transformer and cable damage curves, and the One-Line row, link and share questions. Budgets
 // are the measured size plus about 3 kB.
 export const BUNDLE_BUDGETS = Object.freeze({
-  'workflowdashboard.js': 743_000, // was 695_000 before the review close-out; earlier 672_000 before the Dec 22 2026 third-review fixes; earlier 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
+  'workflowdashboard.js': 754_000, // was 743_000 before the cable damage check joined off-page links (analysis/sheetLinkJoin.mjs, about 10 kB); earlier 695_000 before the review close-out; earlier 672_000 before the Dec 22 2026 third-review fixes; earlier 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
   'shortCircuit.js': 589_000, // was 556_000 before the review close-out; earlier 524_000 before the Dec 22 2026 third-review fixes; earlier 511_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 495_000 (IndexedDB storage, subsystems)
   'iec60909.js': 582_000, // was 549_000 before the review close-out; earlier 517_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
   'arcFlash.js': 587_000, // was 553_000 before the review close-out; earlier 516_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
@@ -39,7 +39,7 @@ export const BUNDLE_BUDGETS = Object.freeze({
   'motorStart.js': 461_000, // was 281_000 before this page loaded the shared header (site.js, Dec 22 2026); earlier 260_000 before the review close-out; earlier 244_000 before the Dec 22 2026 third-review fixes; earlier 236_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 225_000 (IndexedDB storage)
   'contingency.js': 625_000, // was 441_000 before this page loaded the shared header (site.js, Dec 22 2026); earlier 406_000 before the review close-out; earlier 394_000 before load flow read cable sizes; earlier 367_000 before the Dec 22 2026 third-review fixes; earlier 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
   'transientstability.js': 446_000, // was 422_000 before the review close-out; earlier 405_000 before the Dec 22 2026 third-review fixes; earlier 401_000; Dec 21 2026 deep-review fixes (#1951-#1974); earlier 390_000 (IndexedDB storage)
-  'equipmentevaluation.js': 421_000, // was 391_000 before the review close-out; earlier 371_000 before the Dec 22 2026 third-review fixes; earlier 360_000 (IndexedDB storage)
+  'equipmentevaluation.js': 434_000, // was 421_000 before the cable damage check joined off-page links (analysis/sheetLinkJoin.mjs, about 10 kB); earlier 391_000 before the review close-out; earlier 371_000 before the Dec 22 2026 third-review fixes; earlier 360_000 (IndexedDB storage)
 });
 
 export function evaluateBundleSizes(sizes, budgets = BUNDLE_BUDGETS) {
