@@ -839,8 +839,10 @@ function extractGenerationPQ(comp) {
   if (!total && isGeneratorDevice(comp)) {
     let kw = toNumber(comp?.kw ?? comp?.kW ?? comp?.power_kw ?? comp?.output_kw);
     let kvar = toNumber(comp?.kvar ?? comp?.kVAr ?? comp?.reactive_kw);
+    if (!kw && isIBRDevice(comp)) kw = toNumber(comp?.rated_kw ?? comp?.props?.rated_kw);
     if (!kw) {
-      const kva = toNumber(comp?.kva ?? comp?.kVA) + toNumber(comp?.mva ?? comp?.MVA, 1000);
+      // The kVA and MVA fields hold the same rating twice, so they are not added.
+      const kva = toNumber(comp?.kva ?? comp?.kVA) || toNumber(comp?.mva ?? comp?.MVA, 1000);
       const pf = Number(comp?.pf ?? comp?.power_factor ?? comp?.powerFactor);
       if (kva && Number.isFinite(pf) && pf !== 0) {
         kw = kva * pf;
