@@ -18,6 +18,7 @@
 // directly. Import it with a named import so it works consistently in
 // both the browser and Node test environments.
 import { parseRevit } from './src/importers/revit.mjs';
+import { planCadImport } from './src/importers/cadMerge.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { resolveActiveProjectName } from './src/projectContext.js';
@@ -2196,13 +2197,18 @@ export function getLastProjectImportError() {
 }
 
 /**
- * Import tray and conduit geometry from a CAD export file (Revit JSON or IFC).
- * Updates the current data store schedules.
+ * Import trays and conduits from a CAD export file (Revit JSON, IFC or this
+ * app's own Export CAD file) into the schedules. Rows are matched by ID: a
+ * match takes the values the file gives, the others are added, and rows the
+ * file does not have are kept.
  *
  * @param {File|string} file Input file or raw text
- * @returns {Promise<{trays:any[], conduits:any[]}>}
+ * @param {{confirm?: (plan: object) => boolean|Promise<boolean>}} [options]
+ *   `confirm` is asked before anything is stored. Without it an import that
+ *   would change existing rows is not applied.
+ * @returns {Promise<{trays:any[], conduits:any[], plan:object, confirmed:boolean, applied:boolean}>}
  */
-export async function importFromCad(file) {
+export async function importFromCad(file, { confirm } = {}) {
   let text;
   if (typeof file === 'string') {
     text = file;
@@ -2213,9 +2219,42 @@ export async function importFromCad(file) {
   }
 
   const { trays = [], conduits = [] } = parseRevit(text);
-  if (Array.isArray(trays) && trays.length) setTrays(trays);
-  if (Array.isArray(conduits) && conduits.length) setConduits(conduits);
-  return { trays, conduits };
+  const planImport = () => planCadImport({ trays, conduits }, { trays: getTrays(), conduits: getConduits(), ductbanks: getDuctbanks() });
+  let plan = planImport();
+  const result = { trays, conduits, plan, confirmed: false, applied: false };
+  if (!plan.hasChanges) return result;
+  if (typeof confirm === 'function') {
+    const shown = JSON.stringify(plan);
+    if ((await confirm(plan)) !== true) return result;
+    // The schedules may have changed while the question was open.
+    plan = planImport();
+    if (JSON.stringify(plan) !== shown) throw new Error('The raceways changed while the import was open. Import the file again.');
+  } else if (plan.trays.updated.length || plan.conduits.updated.length) {
+    return result;
+  }
+  result.confirmed = true;
+  const transaction = captureProjectTransactionSnapshot();
+  const changes = part => part.added.length > 0 || part.updated.length > 0;
+  beginEventBatch();
+  beginProjectMutationBatch();
+  try {
+    result.applied = [
+      !changes(plan.trays) || setTrays(plan.trays.rows),
+      !changes(plan.conduits) || setConduits(plan.conduits.rows),
+      // Storing a list that is already the same reports no change.
+      !plan.ductbanks || JSON.stringify(plan.ductbanks) === JSON.stringify(getDuctbanks()) || setDuctbanks(plan.ductbanks)
+    ].every(Boolean);
+  } finally {
+    endProjectMutationBatch();
+    // A full browser storage does not make the writes above fail.
+    if (typeof localStorage !== 'undefined' && !getProjectStorageDiagnostics().persistentStorageAvailable) result.applied = false;
+    if (!result.applied) {
+      restoreProjectTransactionSnapshot(transaction);
+      deferredEvents = null;
+    }
+    flushEventBatch();
+  }
+  return result;
 }
 
 /**
@@ -2235,15 +2274,15 @@ export function exportToCad(fileType = 'json') {
   if (fileType === 'csv') {
     const trayHeader = 'id,start_x,start_y,start_z,end_x,end_y,end_z,width,height,material';
     const trayRows = data.trays.map(t => [
-      t.id ?? t.tray_id,
+      t.tray_id || t.id,
       t.start_x,
       t.start_y,
       t.start_z,
       t.end_x,
       t.end_y,
       t.end_z,
-      t.width ?? t.inside_width,
-      t.height ?? t.tray_depth,
+      t.inside_width ?? t.width,
+      t.tray_depth ?? t.height,
       t.material
     ].join(','));
     const conduitHeader = 'conduit_id,type,material,trade_size,start_x,start_y,start_z,end_x,end_y,end_z,capacity';
