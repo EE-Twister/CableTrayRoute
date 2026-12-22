@@ -185,7 +185,12 @@ test('direct project-key APIs protect a divergent active scenario envelope', () 
   const before = new Map(values);
   assert.throws(() => project.setProjectKey(key, JSON.stringify({ replacement: true })), /cannot be replaced automatically/);
   assert.throws(() => project.removeProjectKey(key), /cannot be removed automatically/);
-  assert.throws(() => project.setProjectState(project.getProjectState()), /cannot be replaced automatically/);
+  // Opening the scenario loads its record into the project, so only a state without the record would replace it.
+  const opened = project.getProjectState();
+  assert.deepEqual(opened.settings[key], future);
+  const { [key]: _record, ...otherSettings } = opened.settings;
+  assert.throws(() => project.setProjectState({ ...opened, settings: otherSettings }), /cannot be replaced automatically/);
+  assert.throws(() => project.setProjectState({ ...opened, settings: { ...otherSettings, [key]: { replacement: true } } }), /cannot be replaced automatically/);
   const hadUndo = project.canUndo();
   project.undoProjectChange();
   assert.equal(project.canUndo(), hadUndo);
