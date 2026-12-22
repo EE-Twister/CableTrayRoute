@@ -159,7 +159,7 @@ function executeEntry(entry) {
 
 function createPalette() {
   // The project manager bundle carries its own copy of this module.
-  if (!document.body || window.__ctrToolSearchMounted) return;
+  if (!document.body || typeof document.querySelector !== "function" || window.__ctrToolSearchMounted) return;
   window.__ctrToolSearchMounted = true;
 
   const overlay = document.createElement("div");

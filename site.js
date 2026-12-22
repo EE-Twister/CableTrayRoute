@@ -1409,7 +1409,7 @@ function initSettings(){
     // own Export All Reports button.
     const reportBuilderBtn=document.createElement('button');
     reportBuilderBtn.id='open-report-builder-btn';
-    reportBuilderBtn.innerHTML='<img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon"><span>Open Report Builder</span>';
+    reportBuilderBtn.innerHTML='<img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon"><span>Open Project Report</span>';
     settingsMenu.appendChild(reportBuilderBtn);
     reportBuilderBtn.addEventListener('click',()=>{
       window.location.href='projectreport.html';
@@ -1712,7 +1712,7 @@ const SHORTCUT_GROUPS=[
   {
     heading:'Navigation',
     rows:[
-      {keys:['Ctrl','K'],desc:'Open command palette'},
+      {keys:['Ctrl','K'],desc:'Search tools and commands'},
       {keys:['?'],desc:'Show this keyboard shortcuts overlay'},
       {keys:['Escape'],desc:'Close modal / cancel action'},
     ]
