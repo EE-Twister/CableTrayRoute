@@ -1880,7 +1880,7 @@ function solveFaults(comps, cables, opts, only = null) {
       : networkNode?.voltageKV ?? computeFeedKV(comp, comps, compMap) ?? computeNominalFaultKV(comp, comps, compMap);
     const feedRatio = feedKV && feedKV > 0 ? prefaultKV / feedKV : 1;
     const voltageMismatch = feedRatio > BUS_VOLTAGE_MISMATCH || feedRatio < 1 / BUS_VOLTAGE_MISMATCH;
-    if (voltageMismatch && !isBusStudyNode(comp)) {
+    if (feedKV && voltageMismatch && !isBusStudyNode(comp)) {
       // A breaker or fuse is at the voltage of the circuit it is in, whatever rating it was placed with. A library
       // 4.16 kV breaker on a 13.8 kV system would otherwise show less than a third of its fault current.
       voltageNotes.set(comp.id, `${componentIdentity(comp) || comp.id} is set to ${Number(prefaultKV.toPrecision(4))} kV, but its circuit is at ${Number(feedKV.toPrecision(4))} kV, so that was used. Correct the device's voltage.`);
@@ -1907,7 +1907,7 @@ function solveFaults(comps, cables, opts, only = null) {
     const missingInputs = [...new Set([...preflightRequired, ...missingSourceInputs(comp), ...(networkNode?.meshed ? missingConductorInputs(comp) : [])])];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
     if (!isFiniteNumber(prefaultKV) || prefaultKV <= 0) missingInputs.push('A finite, positive prefault line-to-line voltage is required.');
-    if (voltageMismatch && isBusStudyNode(comp)) {
+    if (feedKV && voltageMismatch && isBusStudyNode(comp)) {
       missingInputs.push(`${componentIdentity(comp) || comp.id} is set to ${Number(prefaultKV.toPrecision(4))} kV, but what feeds it is at ${Number(feedKV.toPrecision(4))} kV. Correct the bus voltage or the transformer winding voltage.`);
     }
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
