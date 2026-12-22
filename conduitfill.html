@@ -109,7 +109,7 @@
         <select id="conduitType"></select>
 
         <label for="tradeSize">Trade Size:<button class="helpBtn" data-doc="docs/nec_reference.html#conduit-fill">?</button></label>
-        <select id="tradeSize"></select>
+        <select id="tradeSize" data-size-name="trade"></select>
       </fieldset>
 
       <fieldset>
@@ -124,7 +124,7 @@
           <th scope="col">Cables</th>
           <th scope="col">Conductors per Cable</th>
           <th scope="col">Conductor Size <button class="helpBtn" data-doc="docs/nec_reference.html#ampacity-adjustments">?</button></th>
-          <th scope="col">OD (in) <button class="helpBtn" data-doc="docs/nec_reference.html#derating-factors">?</button></th>
+          <th scope="col" data-base-unit="in">OD (in) <button class="helpBtn" data-doc="docs/nec_reference.html#derating-factors">?</button></th>
           <th scope="col">Duplicate</th>
           <th scope="col">Remove</th>
         </tr>
@@ -167,8 +167,8 @@
         <button id="expandBtn" type="button">Expand Image</button>
       </div>
 
-      <div id="results"></div>
-      <div id="svgContainer"></div>
+      <div id="results" data-units-text="in"></div>
+      <div id="svgContainer" data-units-text="in"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="cabletrayfill.html" class="step-nav-prev">&#8592; Tray Fill</a>
@@ -182,7 +182,7 @@
           <button id="copyPngBtn" type="button">Copy PNG</button>
           <button id="printBtn" type="button">Print SVG</button>
           <button id="copyBtn" type="button">Copy SVG</button>
-          <div id="expandedSVG"></div>
+          <div id="expandedSVG" data-units-text="in"></div>
         </div>
       </div>
 

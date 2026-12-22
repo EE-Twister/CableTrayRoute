@@ -5,6 +5,7 @@ import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
 import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR, conduitFillLimit, cableOutsideDiameterIn, looseConductorCount, physicalCableCount } from '../../analysis/conduitFill.mjs';
 import { buildProjectConduitFillContext, listProjectConduits } from '../conduitFillProjectAdapter.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import '../units/sizeNames.mjs';
 
 checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway Schedule'}]);
 
@@ -322,7 +323,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
         const fillPct = (sumArea / area) * 100;
         const allowed = Math.round(conduitFillLimit(cables.length) * 100);
         conduitGauge.update(fillPct, allowed);
-        let results = `<p><strong>Conduit:</strong> ${escapeHtml(type)} ${escapeHtml(size)}" (ID ${(2*R).toFixed(2)}")</p>`;
+        let results = `<p><strong>Conduit:</strong> ${escapeHtml(type)} <span data-size-name="trade">${escapeHtml(size)}"</span> (ID ${(2*R).toFixed(2)}")</p>`;
         results += `<p><strong>Fill:</strong> ${fillPct.toFixed(1)} % (Allowed ${allowed}% )</p>`;
         results += `<p><strong>Counted:</strong> ${cables.length} cable${cables.length === 1 ? '' : 's'}</p>`;
         results += notes.map(note => `<p>${escapeHtml(note)}</p>`).join('');
@@ -334,7 +335,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
           .sort((a, b) => parseSize(a) - parseSize(b))
           .find(sz => sumArea / CONDUIT_SPECS[type][sz] * 100 <= allowed);
         if(passing){
-          if(fillPct > allowed) results += `<p><strong>Smallest passing size:</strong> ${escapeHtml(type)} ${escapeHtml(passing)}" (${(sumArea / CONDUIT_SPECS[type][passing] * 100).toFixed(1)} % of ${allowed}% allowed)</p>`;
+          if(fillPct > allowed) results += `<p><strong>Smallest passing size:</strong> ${escapeHtml(type)} <span data-size-name="trade">${escapeHtml(passing)}"</span> (${(sumArea / CONDUIT_SPECS[type][passing] * 100).toFixed(1)} % of ${allowed}% allowed)</p>`;
         } else {
           results += `<p class="warning">No ${escapeHtml(type)} size in the table is large enough for this fill; split the cables across multiple conduits.</p>`;
         }

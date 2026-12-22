@@ -34,5 +34,13 @@ export const UNIT_PAGES = {
     // Ruling span = sqrt((500³ + 600³ + 550³) / 1650) = 554.5 ft = 169.0 m
     shows: [/Ruling span ?169\.0 ?m/, /Temp \(°C\)Horiz\. tension \(kN\)Support tension \(kN\)Sag \(m\)/, /District ?Temp \(°C\)Unit load \(N\/m\)/, /Stringing Table.*-10 56\.3/, /at 15\.6 °C is 29\.7% of UTS/],
     neverShows: [/\(ft\)|\(lb\)/]
+  },
+  conduitfill: {
+    press: '#drawBtn',
+    start: page => { page.byId('conduitType').value = 'EMT'; page.byId('tradeSize').value = '2'; },
+    type: { '[name="tag"]': 'C-1', '[name="quantity"]': '3', '[name="od"]': ['0.5', '12.7'] },
+    regions: ['results', 'svgContainer'],
+    // EMT 2 has an inside diameter of 2.067 in = 52.5 mm. Trade size 2 is metric designator 53. Fill is a percentage either way.
+    shows: [/EMT 2" \(metric 53\) \(ID 52\.6 mm\)/, /ID: 52\.6 mm/, /C-1 ?12\.7 mm/, /Fill: 17\.[56] %/]
   }
 };

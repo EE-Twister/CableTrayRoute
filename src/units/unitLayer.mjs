@@ -9,6 +9,7 @@
  *   <p data-units-text="ft psf">...</p>          a sentence: numbers followed by those units
  *   <pre data-units-skip>                        left as written, such as a worked formula
  *   <p data-units-only="metric">                 shown in one system only
+ *   <select data-size-name="conductor">          a size that is a name (see sizeNames.mjs)
  *
  * Why calculations can't see a converted number: a converted field gets its own `value`, `min`, `max`
  * and `valueAsNumber`, which read and take base units. Page scripts, the study lifecycle, saved
@@ -24,7 +25,7 @@ import { convertLabel, convertSpokenLabel, convertText, hasUnitWord, parseUnitLi
 
 export const UNITS_CHANGED_EVENT = 'ctr:units-changed';
 
-const DECLARED = '[data-base-unit],[data-units-text]';
+const DECLARED = '[data-base-unit],[data-units-text],[data-size-name]';
 const FIELDS = 'input,select,textarea';
 const NOT_TEXT = 'button,select,textarea,script,style,.helpBtn,.help-icon,.tooltip,[data-units-skip],[data-units-only]';
 const LIMITS = ['min', 'max'];
@@ -36,6 +37,8 @@ const textStates = new WeakMap();
 const warned = new WeakSet();
 /** Hints and the units of the fields they belong to. @type {WeakMap<object, Set<string>>} */
 const hintUnits = new WeakMap();
+/** What a named size is called in metric, from sizeNames.mjs. @type {Record<string, (text: string) => string>} */
+const sizeNames = {};
 const listeners = new Set();
 let observer = null;
 let shownSystem = '';
@@ -104,6 +107,19 @@ function convertDeclaredText(element, base, other, system) {
 
 function convertSentence(element, list, system) {
   textNodes(element).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
+}
+
+/** A size that is a name keeps it. In metric its other name stands beside it. */
+function nameSizes(element, system) {
+  const inMetric = sizeNames[element.dataset.sizeName];
+  const nodes = element.localName === 'select' ? [...element.options].flatMap(option => textNodes(option)) : textNodes(element);
+  if (inMetric) nodes.forEach(node => showText(node, text => (system === 'metric' && text.trim() ? inMetric(text) : text)));
+}
+
+/** sizeNames.mjs registers itself here, so that only pages with such sizes load it. */
+export function registerSizeNames(names) {
+  Object.assign(sizeNames, names);
+  if (observer) refreshUnits();
 }
 
 // --- Fields -------------------------------------------------------------
@@ -370,7 +386,7 @@ function declaredIn(root) {
 }
 
 /** True when a part has never been converted and shows its own unit now, as every page does in its usual units. */
-const isAsWritten = (element, system) => untouched && [element.dataset.baseUnit, ...(element.dataset.unitsText || '').split(/\s+/)]
+const isAsWritten = (element, system) => untouched && (element.dataset.sizeName === undefined || system === 'imperial') && [element.dataset.baseUnit, ...(element.dataset.unitsText || '').split(/\s+/)]
   .filter(Boolean).map(splitUnit).every(({ base, other }) => isUnit(base) && shownUnit(base, system, other) === base);
 
 const ONLY = '[data-units-only]';
@@ -384,6 +400,7 @@ function showForSystem(root, system) {
 function applyTo(element, system) {
   if (isAsWritten(element, system)) return;
   untouched = false;
+  if (element.dataset.sizeName !== undefined) nameSizes(element, system);
   if (element.dataset.unitsText !== undefined) convertSentence(element, element.dataset.unitsText, system);
   if (element.dataset.baseUnit === undefined) return;
   const { base, other } = splitUnit(element.dataset.baseUnit);
@@ -418,6 +435,7 @@ export function unitsUsedHere(root = document) {
     const list = [element.dataset.baseUnit ? splitUnit(element.dataset.baseUnit).base : '', ...(element.dataset.unitsText || '').split(/\s+/).map(text => splitUnit(text).base)];
     list.filter(isUnit).filter(key => unitOf(key).other !== key).forEach(key => used.add(unitOf(key).quantity));
   });
+  if (root.querySelector('[data-size-name]')) used.add('metric size names');
   // One word for both, because a person reads them as the same thing.
   if (used.delete('temperature differences')) used.add('temperatures');
   return [...used];
