@@ -267,8 +267,8 @@ function labelHosts(field, column) {
   return hosts;
 }
 
-/** A column heading may hold sort and filter buttons. Its own words are in .header-label. */
-const headingOf = th => th.querySelector('.header-label') || th;
+/** A column heading may hold sort and filter buttons. Its own words are in one of these. */
+const headingOf = th => th.querySelector('.header-label,.tray-column-label,[data-unit-heading]') || th;
 
 /** Text of a label that belongs to the field, not a hint or another field inside the label. */
 const labelNodes = host => textNodes(host).filter(node => {
@@ -325,9 +325,12 @@ function convertOptions(select, base, unit, system) {
     if (node.nodeType !== 3) return;
     showText(node, text => {
       if (unit === base) return text;
+      // Only a size and nothing else, or a size with its unit: "24", "24 in". Never the 3 in "3C #12 AWG".
+      const written = hasUnitWord(text, base);
+      if (!written && !/^\s*[\d.]+(?:[- ]?\d+\/\d+)?\s*$/.test(text)) return text;
       const converted = convertText(text, base, system, { bare: true });
       if (converted === text) return text;
-      return hasUnitWord(text, base) ? `${converted} (${text.trim()})` : `${converted} (${text.trim()} ${unitOf(base).label})`;
+      return written ? `${converted} (${text.trim()})` : `${converted} (${text.trim()} ${unitOf(base).label})`;
     });
   }));
 }
@@ -368,7 +371,7 @@ function convertColumn(th, base, other, system) {
     const cell = key ? [...row.children].find(item => item.dataset.columnKey === key) : cellAt(row, column);
     if (!cell || cell.hasAttribute('data-base-unit') || cell.hasAttribute('data-units-skip')) return;
     const fields = cell.querySelectorAll(FIELDS);
-    fields.forEach(field => { if (!field.dataset.baseUnit && !/^(checkbox|radio|button|hidden)$/.test(field.type)) convertField(field, base, other, th, system); });
+    fields.forEach(field => { if (!field.dataset.baseUnit && !field.closest('[data-units-skip]') && !/^(checkbox|radio|button|hidden)$/.test(field.type)) convertField(field, base, other, th, system); });
     if (fields.length) return;
     if (heading || textNodes(cell).some(node => hasUnitWord(baseTextOf(node), base))) convertDeclaredText(cell, base, other, system);
   });

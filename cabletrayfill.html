@@ -111,7 +111,7 @@
     <div class="tray-param-group">
       <div class="tray-param">
         <label for="trayWidth">Inside Width (in):</label>
-        <select id="trayWidth">
+        <select id="trayWidth" data-base-unit="in">
           <option value="2">2</option>
           <option value="3">3</option>
           <option value="4">4</option>
@@ -129,7 +129,7 @@
       </div>
       <div class="tray-param">
         <label for="trayDepth">Load Depth (in):</label>
-        <input type="number" id="trayDepth" min="2" step="1" value="3" />
+        <input type="number" id="trayDepth" data-base-unit="in" min="2" step="1" value="3" />
       </div>
       <div class="tray-param">
         <label for="trayType">Tray Type:</label>
@@ -153,7 +153,7 @@
     <legend><strong>Compartment Configuration</strong> <button class="helpBtn" data-help="Define up to 5 physical tray compartments. Each compartment is evaluated from its own width, depth, cable arrangement, and complete cable inputs; a whole-tray average is not substituted." data-doc="docs/tutorial.html#trayfill">?</button></legend>
     <div id="compartmentRows"></div>
     <button id="addCompartmentBtn" type="button">+ Add Compartment</button>
-    <p id="compartmentWidthWarning" class="warning" hidden></p>
+    <p id="compartmentWidthWarning" data-units-text="in" class="warning" hidden></p>
   </fieldset>
 
   <!-- PROFILE CONTROLS -->
@@ -245,16 +245,16 @@
               <span class="tray-column-actions"><button class="helpBtn" data-help="Actual working voltage on the cable." data-doc="docs/tutorial.html#trayfill">?</button></span>
             </div>
           </th>
-          <th scope="col" data-filter-label="OD">
+          <th scope="col" data-filter-label="OD" data-base-unit="in">
             <div class="tray-table-heading">
               <span class="tray-column-label">OD (in)<span class="required">*</span></span>
-              <span class="tray-column-actions"><button class="helpBtn" data-help="Outer diameter of the cable in inches." data-doc="docs/tutorial.html#trayfill">?</button></span>
+              <span class="tray-column-actions"><button class="helpBtn" data-help="Outer diameter of the cable." data-doc="docs/tutorial.html#trayfill">?</button></span>
             </div>
           </th>
-          <th scope="col" data-filter-label="Weight">
+          <th scope="col" data-filter-label="Weight" data-base-unit="lb/ft">
             <div class="tray-table-heading">
               <span class="tray-column-label">Weight (lbs/ft)<span class="required">*</span></span>
-              <span class="tray-column-actions"><button class="helpBtn" data-help="Cable weight per foot." data-doc="docs/tutorial.html#trayfill">?</button></span>
+              <span class="tray-column-actions"><button class="helpBtn" data-help="Cable weight per length of cable." data-doc="docs/tutorial.html#trayfill">?</button></span>
             </div>
           </th>
           <th scope="col" data-filter-label="Compartment">
@@ -370,8 +370,8 @@
       <input type="file" id="importExcelInput" aria-label="Tray fill file (XLSX)" accept=".xlsx" class="hidden" />
     </div>
 
-    <div id="results"></div>
-    <div id="svgContainer"></div>
+    <div id="results" data-units-text="in in2 lb/ft"></div>
+    <div id="svgContainer" data-units-text="in lb/ft"></div>
   </section>
 
   <nav class="step-nav" aria-label="Workflow navigation">
@@ -387,7 +387,7 @@
         <button id="printBtn" type="button">Print SVG</button>
         <button id="copyBtn" type="button">Copy SVG</button>
         <!-- Expanded SVG will be injected here -->
-        <div id="expandedSVG"></div>
+        <div id="expandedSVG" data-units-text="in lb/ft"></div>
       </div>
     </div>
 

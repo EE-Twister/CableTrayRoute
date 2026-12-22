@@ -33,6 +33,12 @@ async function runInChild(name, system, out) {
       console.warn = text => { if (/^Units:/.test(text)) quiet.push(text); };
       const { default: units } = await import('../units.js');
       units.setUnitSystem(system);
+      // The page's own data files, such as the cable sizes.
+      globalThis.fetch = async path => {
+        const file = new URL(`../${String(path).replace(/^https:\/\/app\.test\//, '').split('?')[0]}`, import.meta.url);
+        const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+        return { ok: text !== null, status: text === null ? 404 : 200, text: async () => text ?? '', json: async () => JSON.parse(text ?? '{}') };
+      };
     }
   });
   const native = Object.getOwnPropertyDescriptor(MiniElement.prototype, 'value');
@@ -64,7 +70,8 @@ async function runInChild(name, system, out) {
   const used = unitsUsedHere();
   chooseUnits('imperial');
   await page.wait(50);
-  out({ shown, base: read(), fields, studies, used, unlabelled: quiet, problems: page.problems, control: page.byId('unit-select').closest('label').hidden });
+  const dialogs = page.document.querySelectorAll('[role="dialog"],[role="alertdialog"],.modal').filter(item => !item.hidden && !item.id).map(item => clean(item.textContent)).join(' | ');
+  out({ shown, dialogs, base: read(), fields, studies, used, unlabelled: quiet, problems: page.problems, control: page.byId('unit-select').closest('label').hidden });
 }
 
 const [, self, childPage, childSystem] = process.argv;
@@ -98,10 +105,12 @@ const queue = [...names];
 await Promise.all([1, 2].map(async () => {
   for (let name = queue.shift(); name; name = queue.shift()) {
     const spec = UNIT_PAGES[name];
+    let dialogs = '';
     try {
       const [us, metric] = await Promise.all([run(name, 'imperial'), run(name, 'metric')]);
+      dialogs = `${us.dialogs}${metric.dialogs}`;
       assert.deepEqual([us.problems, metric.problems], [[], []]);
-      assert.ok(us.base.length > (spec.empty ? -1 : 20), `no result: ${us.base}`);
+      assert.ok(us.base.length > 20, `no result: ${us.base}`);
       assert.equal(us.shown, us.base);
       assert.deepEqual(comparable(metric.fields), comparable(us.fields), 'the script reads the same inputs');
       if (!spec.redraws) assert.equal(metric.base, us.base, 'the same result, shown in US units');
@@ -115,7 +124,7 @@ await Promise.all([1, 2].map(async () => {
       console.log(`  ✓ ${name} gives the same result in both units`);
     } catch (error) {
       failed += 1;
-      console.error(`  ✗ ${name}: ${error.message.slice(0, 3000)} ${error.stderr || ''}`);
+      console.error(`  ✗ ${name}: ${error.message.slice(0, 3000)} ${error.stderr || ''}${dialogs && ` The page says: ${dialogs.slice(0, 500)}`}`);
     }
   }
 }));

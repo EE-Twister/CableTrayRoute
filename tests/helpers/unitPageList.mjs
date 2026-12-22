@@ -49,5 +49,22 @@ export const UNIT_PAGES = {
     regions: ['results', 'pullbox-results', 'conduit-iso-canvas'],
     // A 10 in offset at 45°: marks 10 x 1.414 = 14.14 in = 359 mm apart, shrink 10 x 3/8 = 3.75 in = 95.3 mm.
     shows: [/Dim \(mm\)Degrees ?Mark Spacing \(mm\)Shrink \(mm\)/, /254 mm 90° 359 mm 95\.3 mm/, /marks 359 mm apart, shrink 95\.3 mm/]
+  },
+  cabletrayfill: {
+    press: '#drawBtn',
+    start: page => {
+      if (!page.document.querySelector('#cableTable tbody').children.length) page.byId('addCableBtn').click();
+      const [row] = page.document.querySelector('#cableTable tbody').children;
+      ['tag', 'type', 'count', 'size', 'rating', 'voltage', 'od', 'weight'].forEach((name, index) => {
+        row.children[index].querySelector(name === 'type' ? 'select' : 'input').id = `row-${name}`;
+      });
+      page.byId('trayWidth').value = '24';
+      page.byId('trayWidth').dispatchEvent(new Event('change', { bubbles: true }));
+      page.byId('row-type').value = 'Power';
+    },
+    type: { trayDepth: ['4', '101.6'], 'row-tag': 'C-1', 'row-count': '3', 'row-size': '#3 AWG', 'row-od': ['1.25', '31.75'], 'row-weight': ['1.5', '2.23224591534'] },
+    regions: ['results', 'svgContainer', 'trayFillInfo'],
+    // Area = pi/4 x 1.25² = 1.227 in² = 792 mm². The tray is 24 in x 4 in = 610 x 102 mm. 1.5 lb/ft = 2.23 kg/m.
+    shows: [/Total Cable Weight: 2\.23 kg\/m/, /610 x 102 mm|610 mm x 102 mm/, /Cross-Sectional Area: 792 mm²/, /OD: 31\.8 mm Wt: 2\.23 kg\/m/]
   }
 };

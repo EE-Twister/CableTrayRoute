@@ -18,7 +18,7 @@ const NOT_TRADE = String.raw`(?!\s*-?\s*(?:trade|conduit|EMT|RMC|IMC|ENT|PVC|NPS
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 // "in" is also a word. As a unit it follows a number and is followed by an end, a mark or one of these.
-const AFTER_IN = String.raw`(?=\s*(?:$|[)\],;:.×/–—<]|(?:x|wide|deep|high|thick|long|tall|diameter|dia|od|id|radius|cover|spacing|clear|clearance|ice|inside|outside|of|and|or|to|by|below|above|from|apart|is|are|at|on|per|under|over|with|minus|plus|max|min|maximum|minimum)\b))`;
+const AFTER_IN = String.raw`(?=[^\S\n]*\n|\s*(?:$|[)\],;:.×/–—<]|(?:x|wide|deep|high|thick|long|tall|diameter|dia|od|id|radius|cover|spacing|clear|clearance|ice|inside|outside|of|and|or|to|by|below|above|from|apart|is|are|at|on|per|under|over|with|minus|plus|max|min|maximum|minimum)\b))`;
 
 /** @param {string} alias */
 function aliasPattern(alias) {
