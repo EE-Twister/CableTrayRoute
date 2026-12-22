@@ -222,15 +222,15 @@
     </div>
     <details class="advanced-json">
       <summary>Advanced JSON Editor (Power Users)</summary>
-      <textarea id="component-text" rows="10" cols="80"></textarea><br>
-      <textarea id="icon-text" rows="10" cols="80"></textarea><br>
+      <textarea id="component-text" aria-label="Components and categories (JSON)" rows="10" cols="80"></textarea><br>
+      <textarea id="icon-text" aria-label="Icons (JSON)" rows="10" cols="80"></textarea><br>
     </details>
     <label for="library-import-mode">Import mode</label>
     <select id="library-import-mode">
       <option value="replace">Replace library</option>
       <option value="merge">Merge into existing</option>
     </select><br>
-    <input type="file" id="library-upload" accept=".xlsx,.xls,.csv,.json,application/json,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><br>
+    <input type="file" id="library-upload" aria-label="Component library file" accept=".xlsx,.xls,.csv,.json,application/json,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><br>
     <button id="component-save">Save</button>
     <button id="component-download">Download</button>
     <button id="library-download-template">Download Template</button>
@@ -247,7 +247,7 @@
   <section>
     <h2>Manufacturer Library</h2>
     <p>Legacy defaults for component properties. Use the governed project catalog in the schedules and BOM workflows for approved product selections, source evidence, and commercial data.</p>
-    <textarea id="manufacturer-text" rows="20" cols="80"></textarea><br>
+    <textarea id="manufacturer-text" aria-label="Manufacturer library (JSON)" rows="20" cols="80"></textarea><br>
     <button id="manufacturer-save">Save</button>
     <button id="manufacturer-download">Download</button>
   </section>

@@ -270,15 +270,15 @@
           </div>
           <div id="batch-edit-controls" class="control-modal-group batch-edit-controls">
             <label><input id="batch-set-raceway" type="checkbox"> Raceway(s)</label>
-            <select id="batch-raceway-input" multiple size="5"></select>
+            <select id="batch-raceway-input" aria-label="Raceway(s) for the selected cables" multiple size="5"></select>
             <label><input id="batch-set-cable-type" type="checkbox"> Cable Type</label>
-            <select id="batch-cable-type-input"></select>
+            <select id="batch-cable-type-input" aria-label="Cable type for the selected cables"></select>
             <label><input id="batch-set-voltage" type="checkbox"> Operating Voltage</label>
-            <input id="batch-voltage-input" type="number" min="0" step="any" placeholder="480">
+            <input id="batch-voltage-input" aria-label="Operating voltage (V) for the selected cables" type="number" min="0" step="any" placeholder="480">
             <label><input id="batch-set-from" type="checkbox"> From Tag</label>
-            <input id="batch-from-input" type="text" list="batch-equipment-list">
+            <input id="batch-from-input" aria-label="From tag for the selected cables" type="text" list="batch-equipment-list">
             <label><input id="batch-set-to" type="checkbox"> To Tag</label>
-            <input id="batch-to-input" type="text" list="batch-equipment-list">
+            <input id="batch-to-input" aria-label="To tag for the selected cables" type="text" list="batch-equipment-list">
             <datalist id="batch-equipment-list"></datalist>
             <button id="apply-batch-edit-btn" class="btn primary-btn" type="button" disabled>Apply to Selected</button>
           </div>
@@ -410,7 +410,7 @@
           <button id="cable-library-project-catalog-btn" class="btn" type="button" title="Load governed cable products from the shared project catalog">Load Project Catalog Types</button>
           <button id="cable-library-export-btn" class="btn" type="button" title="Export cable typicals to Excel">Export</button>
           <button id="cable-library-import-btn" class="btn" type="button" title="Import cable typicals from Excel">Import</button>
-          <input id="cable-library-import-input" type="file" accept=".xlsx,application/json" hidden aria-hidden="true">
+          <input id="cable-library-import-input" aria-label="Cable library file" type="file" accept=".xlsx,application/json" hidden aria-hidden="true">
         </div>
         <label class="cable-library-filter-label" for="cable-library-evidence-filter">Evidence
           <select id="cable-library-evidence-filter">

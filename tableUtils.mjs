@@ -1073,6 +1073,7 @@ class TableManager {
       control.type='text';
       control.value=this.filters[index];
     }
+    control.setAttribute('aria-label',`Filter ${col.label || col.key || 'column'}`);
     popup.appendChild(control);
     let debounceTimer;
     const applyFilter=()=>{
@@ -1139,9 +1140,11 @@ class TableManager {
       const search=document.createElement('input');
       search.type='text';
       search.placeholder='Search';
+      search.setAttribute('aria-label',`Search ${title}`);
       wrap.appendChild(search);
       const list=document.createElement('select');
       list.multiple=true;
+      list.setAttribute('aria-label',title);
       list.setAttribute('role','listbox');
       list.setAttribute('aria-multiselectable','true');
       wrap.appendChild(list);

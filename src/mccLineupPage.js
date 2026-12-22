@@ -1,5 +1,6 @@
 import * as dataStore from '../dataStore.mjs';
 import { openModal } from './components/modal.js';
+import { nameTableControls } from './components/tableControlNames.mjs';
 import { renderProjectInputPanel } from './components/projectInputBinding.js';
 import { reconcileMccLineupFromLoads } from './mcc-lineup/loadListSync.mjs';
 import { NEMA_STARTER_HP_TABLE_ROWS } from './mcc-lineup/nemaStarterSizing.mjs';
@@ -645,7 +646,7 @@ function renderSections(lineup) {
               <th title="Enter trip/frame as 100AT/250AF. Bucket estimation requires an explicit amp-frame rating.">Breaker AT / AF</th>
               <th>Starter Type</th>
               <th>Control Scheme</th>
-              <th><span class="mcc-table-header-with-help">Starter Size ${starterSizeChartTooltip()}</span></th>
+              <th data-label="Starter Size"><span class="mcc-table-header-with-help">Starter Size ${starterSizeChartTooltip()}</span></th>
               <th>Motor Htr</th>
               <th>Htr VA</th>
               <th>Notes</th>
@@ -683,6 +684,7 @@ function renderSections(lineup) {
         </table>
       </div>
     `;
+    nameTableControls(panel.querySelector('.mcc-bucket-table'));
     container.appendChild(panel);
   });
 }
