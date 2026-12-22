@@ -33,6 +33,20 @@ assert.equal(equipmentRename.cables.value[0].sourceEquipmentId, 'eq-stable');
 assert.equal(equipmentRename.oneLine.value.sheets[0].components[0].label, 'MCC-201');
 assert.equal(equipmentRename.oneLine.value.sheets[0].components[0].equipmentRef, 'eq-stable');
 
+// A motor stands in the Equipment List and in the Load List. Before, only one of them took the new tag, and pages that
+// match a load to a cable by its tag lost it. A load with a tag of its own keeps it.
+const motorRename = propagateProjectEntityLifecycle({
+  collection: 'equipment',
+  previousRecords: [{ id: 'eq-p', tag: 'PMP-101' }],
+  nextRecords: [{ id: 'eq-p', tag: 'PMP-201' }],
+  loads: [{ id: 'l1', tag: 'PMP-101', equipmentId: 'eq-p' }, { id: 'l2', tag: 'HEATER-1', equipmentId: 'eq-p' }, { id: 'l3', tag: 'PMP-101' }],
+  cables: [{ id: 'c1', tag: 'CBL-1', from: 'MCC-1', to: 'PMP-101', targetEquipmentId: 'eq-p' }],
+  oneLine: { activeSheet: 0, sheets: [{ components: [{ id: 'v', label: 'PMP-101', scheduleLinks: { equipment: 'eq-p', load: 'PMP-101' } }], connections: [] }] }
+});
+assert.deepEqual(motorRename.loads.value.map(load => load.tag), ['PMP-201', 'HEATER-1', 'PMP-101'], 'a load that is not linked stays as it is');
+assert.equal(motorRename.cables.value[0].to, 'PMP-201');
+assert.equal(motorRename.oneLine.value.sheets[0].components[0].scheduleLinks.load, 'PMP-201');
+
 const panelRename = propagateProjectEntityLifecycle({
   collection: 'panels',
   previousRecords: [{ id: 'panel-stable', tag: 'LP-101' }],

@@ -275,6 +275,11 @@ export function propagateProjectEntityLifecycle({
   if (collection === 'equipment' || collection === 'panels') {
     nextLoads.forEach(load => {
       if (renameMatchingFields(load, LOAD_REFERENCE_FIELDS, findRename)) loadsChanged = true;
+      // The load row of the same item, linked by id and shown under the same tag, is that item.
+      const own = collection === 'equipment' && stableId({ id: load?.equipmentId })
+        ? changes.renames.find(rename => token(rename.id) === token(load.equipmentId) && sameToken(load.tag, rename.oldDisplayTokens))
+        : null;
+      if (own) { load.tag = own.replacement; loadsChanged = true; }
     });
   }
   if (ENTITY_COLLECTIONS.has(collection)) {
@@ -283,7 +288,12 @@ export function propagateProjectEntityLifecycle({
       if (renameMatchingFields(cable, CABLE_TARGET_FIELDS, findRename, cable?.targetEquipmentId)) cablesChanged = true;
     });
   }
-  const diagram = updateOneLine(oneLine, collection, changes, findRename);
+  let diagram = updateOneLine(oneLine, collection, changes, findRename);
+  const loadChanges = collection === 'equipment' ? collectionChanges(loads, nextLoads) : null;
+  if (loadChanges?.renames.length) {
+    const followed = updateOneLine(diagram.value, 'loads', loadChanges, renameFinder(loads, loadChanges.renames));
+    diagram = { changed: diagram.changed || followed.changed, value: followed.value };
+  }
   return {
     changes,
     loads: { changed: loadsChanged, value: nextLoads },
