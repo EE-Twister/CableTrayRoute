@@ -1226,6 +1226,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     persistAllConduits();
   };
   showStoredConduits();
+  document.addEventListener('ctr:ductbanks-saved',persistAllConduits);
 
   const racewayNameSync=createRacewayNameSync({
     trayTable,

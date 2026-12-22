@@ -677,7 +677,11 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     }
     ductbanks.forEach(db=>db.conduits.forEach(c=>{c.ductbankTag=db.tag;}));
     try{setDuctbanks(ductbanks);}catch(e){console.warn('setDuctbanks failed', e);}
-    if(rerender) applyFilters();
+    if(!rerender) return;
+    applyFilters();
+    // The project also lists the conduits by themselves. A deleted one came
+    // back from that list when the page was opened again.
+    document.dispatchEvent(new CustomEvent('ctr:ductbanks-saved'));
   }
 
   function loadDuctbanks(){
