@@ -14,7 +14,7 @@ import { runVoltageDropStudy, NEC_LIMITS } from './voltageDropStudy.mjs';
 import { DRC_SEVERITY, trayFillPercent } from './designRuleChecker.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
-import { evaluateEquipment, EVAL_STATUS } from './equipmentEvaluation.mjs';
+import { evaluateEquipment, EVAL_STATUS, uncheckedBuses } from './equipmentEvaluation.mjs';
 import { extractThermalEnvRecs } from './cableThermalEnvironment.mjs';
 
 /**
@@ -527,7 +527,7 @@ function studyGapReason(studies, assessments, key) {
 }
 
 /** @returns {{ area: string, reason: string, href: string }[]} what the recommendations below do not cover */
-function coachGaps({ studies, studyAssessments, usableStudies, cables, voltageDrops, evaluations, designRules }) {
+function coachGaps({ studies, studyAssessments, usableStudies, cables, components, voltageDrops, evaluations, designRules }) {
   const gaps = COACH_STUDIES
     .filter(([key]) => usableStudies[key] == null)
     .map(([key, area, href]) => ({ area, reason: studyGapReason(studies, studyAssessments, key), href }));
@@ -549,6 +549,15 @@ function coachGaps({ studies, studyAssessments, usableStudies, cables, voltageDr
     gaps.push({
       area: 'Equipment ratings',
       reason: `${withCount(incomplete.length, 'item')} of ${evaluations.length} not fully checked, because a rating, a fault current or a clearing time is missing: ${firstFew(incomplete.map(entry => entry.label))}.`,
+      href: 'equipmentevaluation.html',
+    });
+  }
+
+  const buses = uncheckedBuses(components);
+  if (buses.length) {
+    gaps.push({
+      area: 'Buses',
+      reason: `${withCount(buses.length, 'item')} drawn as a plain bus, which has no rating check: ${firstFew(buses)}. Draw a main board as a Switchboard, Panel or MCC with its rating.`,
       href: 'equipmentevaluation.html',
     });
   }
@@ -623,7 +632,7 @@ export function runDesignCoach(projectData = {}) {
   const unique = suppressDuplicates(all);
   const recommendations = sortRecommendations(unique);
 
-  const notChecked = coachGaps({ studies, studyAssessments: studyAssessments || {}, usableStudies, cables, voltageDrops, evaluations, designRules });
+  const notChecked = coachGaps({ studies, studyAssessments: studyAssessments || {}, usableStudies, cables, components, voltageDrops, evaluations, designRules });
 
   const summary = {
     total: recommendations.length,
