@@ -625,7 +625,7 @@ describe('runHazAreaStudy — integration', () => {
     assert.strictEqual(result.summary.status, 'FAIL');
   });
 
-  it('study with no equipment returns PASS status', () => {
+  it('study with no equipment has checked nothing', () => {
     const inputs = {
       areas: [{ id: 'z1', standard: 'IEC', iecZone: '2' }],
       equipment: [],
@@ -633,7 +633,7 @@ describe('runHazAreaStudy — integration', () => {
     const { valid, result } = runHazAreaStudy(inputs);
     assert.ok(valid);
     assert.strictEqual(result.summary.failCount, 0);
-    assert.strictEqual(result.summary.status, 'PASS');
+    assert.strictEqual(result.summary.status, 'NOT CHECKED');
   });
 
   it('NEC study with valid Class I Div 2 + Ex n motor passes', () => {
@@ -740,6 +740,19 @@ describe('missing group or temperature class is incomplete, not a pass', () => {
     const lint = { id: 'l', label: 'Textile room', standard: 'NEC', necClass: 'III', necDivision: '1', tRating: 'T4' };
     const box = { id: 'e', label: 'Box', hazAreaId: 'l', exProtection: 'd', exGroup: 'IIIA', tRating: 'T5', certNumber: 'X' };
     assert.strictEqual(study(lint, box).equipment[0].pass, null);
+  });
+
+  it('Class III Division 1 takes only the dust types made for Zone 20 (NEC 503.6)', () => {
+    const lint = division => ({ id: 'l', label: 'Textile room', standard: 'NEC', necClass: 'III', necDivision: division, tRating: 'T4' });
+    const box = exProtection => ({ id: 'e', label: 'Box', hazAreaId: 'l', exProtection, exGroup: 'IIIA', tRating: 'T5', certNumber: 'X' });
+    const pass = (division, type) => study(lint(division), box(type)).equipment[0].pass;
+    assert.deepEqual(['ta', 'tb', 'tc', 't'].map(type => pass('1', type)), [true, null, null, null]);
+    assert.deepEqual(['ta', 'tb', 'tc', 't'].map(type => pass('2', type)), [true, true, true, true]);
+  });
+
+  it('does not say pass for areas with no equipment in them', () => {
+    const areas = [classifyArea({ id: 'a', label: 'Area', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T4' }).area];
+    assert.strictEqual(classificationReport(areas, [], checkAllEquipment([], areas)).summary.status, 'NOT CHECKED');
   });
 
   it('Class III has no NEC group to enter, but the equipment still needs one', () => {

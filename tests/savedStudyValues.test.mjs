@@ -57,7 +57,29 @@ it('gives Voltage Flicker the strength of the supply without the running motors'
   near(flicker.inputs.systemKva, 10540, 3, 'supply kVA');
   near(flicker.inputs.xrRatio, 2.18, 0.005, 'supply X/R');
   assert.equal(saved['comp-mcc-102'].threePhaseKA, 14.26);
-  assert.equal(flicker.faultNote, 'From the saved Short Circuit study at MCC-102: the supply alone, without the running motors that are part of its 14.26 kA.');
+  assert.equal(flicker.faultNote, 'From the saved Short Circuit study at MCC-102: the supply alone, without the running motors that are part of its 14.26 kA. The supply is weaker at VFD-101, LP-102, so a pass here does not cover the loads there. Run them on their own.');
+});
+
+it('takes the flicker point where one load dips the voltage most, whatever the order of the Load List', () => {
+  const studies = { shortCircuit: {
+    strong: { equipmentTag: 'SWGR', threePhaseKA: 50, prefaultKV: 0.48, asymXR: 8 },
+    weak: { equipmentTag: 'PNL', threePhaseKA: 2, prefaultKV: 0.48, asymXR: 3 },
+  } };
+  const motor = (id, source, kw) => ({ id, tag: id, source, kw, voltage: 480, phases: 3, loadType: 'Motor', description: `${id} motor` });
+  const inputs = buildVoltageFlickerProjectInputs({ loads: [motor('M1', 'SWGR', 100), motor('M2', 'PNL', 20)], studies, allowUnassessedStudies: true });
+  // 100 kW on 1.732 x 0.48 x 50000 = 41,569 kVA dips 0.24%; 20 kW on 1,663 kVA dips 1.2%.
+  near(inputs.inputs.systemKva, 1662.8, 0.1, 'the weak panel');
+  assert.equal(inputs.inputs.xrRatio, 3);
+});
+
+it('sizes a bus duct for the earth fault where that is the higher one', () => {
+  const studies = { shortCircuit: { a: { equipmentTag: 'SWBD', threePhaseKA: 20, lineToGroundKA: 23, doubleLineGroundKA: 22, prefaultKV: 0.48 } } };
+  const cable = { id: 'w', tag: 'W', from_tag: 'SWBD', to_tag: 'P', operating_voltage: 480, length: 50 };
+  const inputs = buildBusDuctProjectInputs(resolveProjectScope('circuit:w', { cables: [cable], studies, allowUnassessedStudies: true }));
+  assert.equal(inputs.inputs.faultCurrentKA, 23);
+  assert.match(inputs.faultNote, /line-to-ground fault, which is higher than the three-phase one/);
+  // The strength of a supply is still its three-phase level.
+  assert.equal(savedFaultAt(studies, ['SWBD'], { allowUnassessed: true }).kA, 20);
 });
 
 it('gives Voltage Drop the feeder currents of Load Flow', () => {
