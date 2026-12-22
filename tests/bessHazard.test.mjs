@@ -20,7 +20,9 @@ import {
   deflagrationVentArea,
   hmaSummary,
   runBessHazardStudy,
+  withCurrentVentArea,
 } from '../analysis/bessHazard.mjs';
+import { buildBessHazardSection } from '../analysis/projectReport.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -50,7 +52,7 @@ describe('CHEMISTRY_PARAMS constant', () => {
   });
 
   it('LFP has lower K_G than NCA', () => {
-    assert.ok(CHEMISTRY_PARAMS.LFP.kG_barMs < CHEMISTRY_PARAMS.NCA.kG_barMs);
+    assert.ok(CHEMISTRY_PARAMS.LFP.propagBase_min > CHEMISTRY_PARAMS.NCA.propagBase_min);
   });
 
   it('LFP has longer propagBase_min than NCA', () => {
@@ -60,8 +62,6 @@ describe('CHEMISTRY_PARAMS constant', () => {
   it('all chemistries have required fields', () => {
     for (const [key, c] of Object.entries(CHEMISTRY_PARAMS)) {
       assert.ok(typeof c.name === 'string', `${key}.name must be string`);
-      assert.ok(c.kG_barMs > 0, `${key}.kG_barMs must be positive`);
-      assert.ok(c.pMax_bar > 0, `${key}.pMax_bar must be positive`);
       assert.ok(c.propagBase_min > 0, `${key}.propagBase_min must be positive`);
     }
   });
@@ -244,60 +244,57 @@ describe('propagationTiming()', () => {
 
 // ---------------------------------------------------------------------------
 describe('deflagrationVentArea()', () => {
-  it('returns ventAreaM2, ventAreaFt2, kG_barMs, pMax_bar, pStat_bar, warnings', () => {
-    const result = deflagrationVentArea({ volumeM3: 50, pstatKpa: 5, chemistry: 'LFP' });
-    assert.ok('ventAreaM2' in result);
-    assert.ok('ventAreaFt2' in result);
-    assert.ok('kG_barMs' in result);
-    assert.ok('pMax_bar' in result);
-    assert.ok('pStat_bar' in result);
-    assert.ok('warnings' in result);
-    assert.strictEqual(result.requiresGasTestData, true);
-    assert.strictEqual(result.basis, 'generic-screening-estimate');
+  const room = { volumeM3: 100, pstatKpa: 5, predKpa: 20, kgBarMs: 100 };
+
+  it('matches a hand calculation with vents that open below 0.1 bar', () => {
+    // 0.1265 x log10(100) - 0.0567 = 0.1963; 0.2^-0.5817 = 2.5503; 100^(2/3) = 21.544
+    // P_stat 0.05 bar is sized as 0.1 bar, so the second term is 0.
+    // 0.1963 x 2.5503 x 21.544 = 10.786 m2 (116.1 ft2)
+    const r = deflagrationVentArea(room);
+    assert.ok(approx(r.ventAreaM2, 10.786, 0.005), String(r.ventAreaM2));
+    assert.ok(approx(r.ventAreaFt2, 116.1, 0.05), String(r.ventAreaFt2));
+    assert.strictEqual(r.pRed_bar, 0.2);
+    assert.strictEqual(r.pStat_bar, 0.05);
+    assert.strictEqual(r.requiresGasTestData, true);
   });
 
-  it('ventAreaM2 is positive for all chemistries', () => {
-    for (const chem of Object.keys(CHEMISTRY_PARAMS)) {
-      const r = deflagrationVentArea({ volumeM3: 30, pstatKpa: 5, chemistry: chem });
-      assert.ok(r.ventAreaM2 > 0, `${chem}: ventAreaM2 should be > 0`);
+  it('adds the opening-pressure term above 0.1 bar', () => {
+    // 0.3^-0.5817 = 2.0145 -> 0.1963 x 2.0145 = 0.39544
+    // 0.1754 x 0.3^-0.5722 (1.9916) x (0.2 - 0.1) = 0.03493
+    // (0.39544 + 0.03493) x 21.544 = 9.272 m2
+    const r = deflagrationVentArea({ ...room, pstatKpa: 20, predKpa: 30 });
+    assert.ok(approx(r.ventAreaM2, 9.272, 0.005), String(r.ventAreaM2));
+  });
+
+  it('a weaker room, a stronger gas or a larger room needs more vent', () => {
+    const base = deflagrationVentArea(room).ventAreaM2;
+    assert.ok(deflagrationVentArea({ ...room, predKpa: 10 }).ventAreaM2 > base);
+    assert.ok(deflagrationVentArea({ ...room, kgBarMs: 200 }).ventAreaM2 > base);
+    assert.ok(deflagrationVentArea({ ...room, volumeM3: 200 }).ventAreaM2 > base);
+  });
+
+  it('is withheld, with the reason, when P_red or K_G is missing', () => {
+    // main returned 0.93 m2 for this LFP room without asking for either
+    const r = deflagrationVentArea({ volumeM3: 100, pstatKpa: 5 });
+    assert.strictEqual(r.ventAreaM2, null);
+    assert.strictEqual(r.ventAreaFt2, null);
+    assert.match(r.warnings[0], /P_red/);
+    assert.match(r.warnings[0], /K_G/);
+    assert.match(r.warnings[0], /qualified NFPA 68 calculation needs/);
+    assert.strictEqual(deflagrationVentArea({ ...room, predKpa: undefined }).ventAreaM2, null);
+    assert.strictEqual(deflagrationVentArea({ ...room, kgBarMs: undefined }).ventAreaM2, null);
+  });
+
+  it('is withheld outside the limits of the correlation', () => {
+    const outside = [
+      [{ kgBarMs: 40 }, /K_G/], [{ kgBarMs: 600 }, /K_G/], [{ volumeM3: 1200 }, /room volume/],
+      [{ pstatKpa: 60, predKpa: 80 }, /P_stat/], [{ predKpa: 250 }, /P_red/], [{ predKpa: 9 }, /at least 5 kPa above/],
+    ];
+    for (const [change, reason] of outside) {
+      const r = deflagrationVentArea({ ...room, ...change });
+      assert.strictEqual(r.ventAreaM2, null, JSON.stringify(change));
+      assert.match(r.warnings[0], reason);
     }
-  });
-
-  it('NCA requires more vent area than LFP (higher K_G)', () => {
-    const lfp = deflagrationVentArea({ volumeM3: 50, pstatKpa: 5, chemistry: 'LFP' });
-    const nca = deflagrationVentArea({ volumeM3: 50, pstatKpa: 5, chemistry: 'NCA' });
-    assert.ok(nca.ventAreaM2 > lfp.ventAreaM2);
-  });
-
-  it('larger room requires more vent area (monotonicity)', () => {
-    const small = deflagrationVentArea({ volumeM3: 20, pstatKpa: 5, chemistry: 'NMC' });
-    const large = deflagrationVentArea({ volumeM3: 100, pstatKpa: 5, chemistry: 'NMC' });
-    assert.ok(large.ventAreaM2 > small.ventAreaM2);
-  });
-
-  it('higher P_stat requires less vent area (stronger panels open at higher pressure)', () => {
-    const low  = deflagrationVentArea({ volumeM3: 50, pstatKpa: 5,  chemistry: 'NMC' });
-    const high = deflagrationVentArea({ volumeM3: 50, pstatKpa: 20, chemistry: 'NMC' });
-    assert.ok(high.ventAreaM2 < low.ventAreaM2);
-  });
-
-  it('warns when P_stat exceeds 10 kPa correlation limit', () => {
-    const result = deflagrationVentArea({ volumeM3: 50, pstatKpa: 15, chemistry: 'LFP' });
-    assert.ok(result.warnings.some(w => /P_stat/i.test(w)));
-  });
-
-  it('ventAreaFt2 is ft² conversion of ventAreaM2', () => {
-    const result = deflagrationVentArea({ volumeM3: 50, pstatKpa: 5, chemistry: 'LFP' });
-    assert.ok(approx(result.ventAreaFt2, result.ventAreaM2 * 10.7639, 0.1));
-  });
-
-  it('pStat_bar is kPa/100 of pstatKpa input', () => {
-    const result = deflagrationVentArea({ volumeM3: 50, pstatKpa: 5, chemistry: 'LFP' });
-    assert.ok(approx(result.pStat_bar, 0.05, 0.001));
-  });
-
-  it('throws for unknown chemistry', () => {
-    assert.throws(() => deflagrationVentArea({ volumeM3: 50, pstatKpa: 5, chemistry: 'unobtainium' }), /Unknown chemistry/);
   });
 });
 
@@ -307,7 +304,7 @@ describe('hmaSummary()', () => {
   const badSep  = [{ label: 'Bldg', type: 'occupied_building', actualDistM: 1, minDistM: 3.0, status: 'screening-alert', margin: -2.0, pass: null, meetsScreeningDistance: false }];
   const goodProp = { cellToCell_min: 20, cellToModule_min: 224, moduleToRack_min: 896, warnings: [] };
   const fastProp = { cellToCell_min: 2,  cellToModule_min: 22,  moduleToRack_min: 20, warnings: [] };
-  const goodVent = { ventAreaM2: 1.0, ventAreaFt2: 10.76, kG_barMs: 50, pMax_bar: 4.0, pStat_bar: 0.05, warnings: [] };
+  const goodVent = { ventAreaM2: 1.0, ventAreaFt2: 10.76, kG_barMs: 50, pRed_bar: 0.2, pStat_bar: 0.05, warnings: [] };
 
   it('requires engineering review even when all screening comparisons are met', () => {
     const result = hmaSummary({
@@ -400,6 +397,48 @@ describe('runBessHazardStudy() integration', () => {
       { label: 'Occupied building', type: 'occupied_building', actualDistM: 5.0 },
     ],
   };
+
+  it('does not compare installed vents until P_red and K_G are entered', () => {
+    const without = runBessHazardStudy(baseInputs);
+    assert.strictEqual(without.valid, true);
+    assert.strictEqual(without.ventArea.ventAreaM2, null);
+    assert.strictEqual(without.summary.meetsScreeningVentArea, null); // was true for these 2 m2 vents
+    assert.ok(without.summary.issues.some(issue => /installed vents were not compared/.test(issue)));
+
+    // 50 m3, K_G 100, P_red 0.2 bar: 0.1963 x 2.5503 x 50^(2/3) (13.572) = 6.79 m2, above the 2 m2 installed
+    const complete = runBessHazardStudy({ ...baseInputs, predKpa: 20, kgBarMs: 100 });
+    assert.ok(approx(complete.ventArea.ventAreaM2, 6.795, 0.01), String(complete.ventArea.ventAreaM2));
+    assert.strictEqual(complete.summary.meetsScreeningVentArea, false);
+    assert.strictEqual(complete.summary.ventOk, null);
+  });
+
+  it('rejects a zero or invalid P_red or K_G', () => {
+    for (const change of [{ predKpa: 0 }, { predKpa: NaN }, { kgBarMs: -1 }]) {
+      assert.strictEqual(runBessHazardStudy({ ...baseInputs, ...change }).valid, false, JSON.stringify(change));
+    }
+  });
+
+  it('a study saved with the old equation no longer shows its area or comparison', () => {
+    const current = runBessHazardStudy(baseInputs);
+    const saved = JSON.parse(JSON.stringify({
+      ...current,
+      ventArea: { ventAreaM2: 0.585, ventAreaFt2: 6.3, kG_barMs: 50, pMax_bar: 4, pStat_bar: 0.05, basis: 'generic-screening-estimate', warnings: [] },
+      summary: { ...current.summary, meetsScreeningVentArea: true },
+    }));
+    const shown = withCurrentVentArea(saved);
+    assert.strictEqual(shown.ventArea.ventAreaM2, null);
+    assert.strictEqual(shown.summary.meetsScreeningVentArea, null);
+    assert.deepStrictEqual(shown.separationChecks, saved.separationChecks);
+    assert.strictEqual(saved.ventArea.ventAreaM2, 0.585, 'the stored record is left alone');
+
+    const section = buildBessHazardSection({ bessHazard: saved });
+    assert.strictEqual(section.summary.screeningVentAreaM2, null);
+    assert.strictEqual(section.summary.meetsScreeningVentArea, null);
+
+    assert.strictEqual(withCurrentVentArea(current), current, 'a current result is returned as is');
+    assert.strictEqual(withCurrentVentArea(null), null);
+    assert.strictEqual(withCurrentVentArea(undefined), undefined);
+  });
 
   it('returns valid result for well-formed inputs', () => {
     const result = runBessHazardStudy(baseInputs);

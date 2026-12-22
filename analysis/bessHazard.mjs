@@ -13,7 +13,7 @@
  * ───────────────
  * 1. separationDistance()   — advisory distance used to flag layouts for review
  * 2. propagationTiming()    — generic sensitivity estimate, not a UL 9540A result
- * 3. deflagrationVentArea() — preliminary equation screening using assumed gas data
+ * 3. deflagrationVentArea() — preliminary equation screening from project gas test data
  * 4. hmaSummary()           — review flags; never a code-compliance determination
  * 5. runBessHazardStudy()   — Unified entry point; validates inputs, returns structured result
  *
@@ -28,21 +28,18 @@
 // ---------------------------------------------------------------------------
 
 /**
- * Battery chemistry parameters for thermal-runaway and deflagration modeling.
+ * Battery chemistry parameters for thermal-runaway modeling. Gas explosion data is
+ * not listed: it depends on the tested cell, so it is a study input.
  *
- * kG_barMs:       Deflagration index K_G [bar·m/s] for typical off-gas composition
- *                 used only as generic screening assumptions.
- * pMax_bar:       Maximum pressure in an unvented enclosure during deflagration [bar]
- *                 used only as generic screening assumptions.
  * propagBase_min: Base cell-to-adjacent-cell thermal runaway propagation time [min]
  *                 at 25°C ambient, used only for sensitivity screening.
  */
 export const CHEMISTRY_PARAMS = Object.freeze({
-  LFP:         { name: 'LiFePO₄ (LFP)',   kG_barMs: 50,  pMax_bar: 4.0, propagBase_min: 20 },
-  NMC:         { name: 'NMC (NiMnCo)',     kG_barMs: 120, pMax_bar: 5.5, propagBase_min: 8  },
-  NCA:         { name: 'NCA (NiCoAl)',     kG_barMs: 200, pMax_bar: 6.5, propagBase_min: 4  },
-  'lead-acid': { name: 'Lead-Acid (VRLA)', kG_barMs: 450, pMax_bar: 6.9, propagBase_min: 30 },
-  NiCd:        { name: 'NiCd',             kG_barMs: 400, pMax_bar: 6.5, propagBase_min: 15 },
+  LFP:         { name: 'LiFePO₄ (LFP)',   propagBase_min: 20 },
+  NMC:         { name: 'NMC (NiMnCo)',     propagBase_min: 8  },
+  NCA:         { name: 'NCA (NiCoAl)',     propagBase_min: 4  },
+  'lead-acid': { name: 'Lead-Acid (VRLA)', propagBase_min: 30 },
+  NiCd:        { name: 'NiCd',             propagBase_min: 15 },
 });
 
 // ---------------------------------------------------------------------------
@@ -213,70 +210,110 @@ export function propagationTiming({ chemistry, cellsPerModule, modulesPerRack, a
 }
 
 // ---------------------------------------------------------------------------
-// 3. Deflagration vent area — NFPA 68 §7.4.3
+// 3. Deflagration vent area
 // ---------------------------------------------------------------------------
 
+/** Marks a vent result made with the correlation below; older saved results lack it. */
+export const VENT_AREA_BASIS = 'bartknecht-kg-correlation';
+
+/** What a qualified NFPA 68 calculation needs beyond this screen. */
+export const NFPA_68_DESIGN_INPUTS =
+  'A qualified NFPA 68 calculation needs the reduced pressure the room can withstand (P_red), project gas test data ' +
+  '(K_G or burning velocity, and P_max), the room length-to-diameter ratio and internal surface area, obstructions, ' +
+  'and the vent panel opening pressure, mass and discharge duct.';
+
 /**
- * Calculate a preliminary deflagration-vent screening area for a BESS room
- * using a Bartknecht-form correlation.
+ * Calculate a preliminary deflagration-vent screening area for a BESS room with
+ * the Bartknecht K_G correlation (as in EN 14994 and earlier NFPA 68 editions):
  *
- * The correlation is derived from experimental data for compact enclosures
- * (length/width ≤ 3) with centrally-located ignition and uniform turbulence.
- * It is applicable when P_stat < 0.1 bar and K_G ≤ 550 bar·m/s.
+ *   A_v = [(0.1265·log10(K_G) − 0.0567)·P_red^−0.5817
+ *          + 0.1754·P_red^−0.5722·(P_stat − 0.1)] · V^(2/3)
  *
- * A_v = (P_stat^(-0.5682) × K_G^0.5922 × V^0.6672 × P_max^0.1723) / 1640
+ * with pressures in bar gauge, K_G in bar·m/s and V in m³. It holds for near-cubic
+ * rooms (L/D ≤ 2), V ≤ 1000 m³, K_G 50–550, 0.1 ≤ P_stat ≤ 0.5, P_red ≤ 2 and
+ * P_red ≥ P_stat + 0.05. Vents that open below 0.1 bar are sized as if P_stat were
+ * 0.1 bar, because the second term would otherwise reduce the area.
  *
- * where the constant 1640 reconciles SI units (bar, m) to produce A_v in m².
+ * The area is withheld (null) when P_red or K_G is missing or the inputs are outside
+ * those limits: both drive the answer by several times, so neither is assumed.
  *
  * @param {{
  *   volumeM3:   number,  — room volume [m³]
  *   pstatKpa:   number,  — vent opening (static activation) pressure [kPa], typically 3–10 kPa
- *   chemistry:  string,  — battery chemistry key (determines K_G and P_max)
+ *   predKpa?:   number,  — reduced pressure the room can withstand [kPa]
+ *   kgBarMs?:   number,  — deflagration index K_G from the project gas test [bar·m/s]
  * }} room
  * @returns {{
- *   ventAreaM2:   number,  — screening vent area [m²]
- *   ventAreaFt2:  number,  — screening vent area [ft²]
- *   kG_barMs:     number,  — deflagration index used
- *   pMax_bar:     number,  — max unvented pressure used
- *   pStat_bar:    number,  — vent opening pressure [bar]
+ *   ventAreaM2:   number|null,  — screening vent area [m²]
+ *   ventAreaFt2:  number|null,  — screening vent area [ft²]
+ *   kG_barMs:     number|null,
+ *   pRed_bar:     number|null,
+ *   pStat_bar:    number,       — vent opening pressure [bar]
  *   warnings:     string[],
  * }}
  */
-export function deflagrationVentArea({ volumeM3, pstatKpa = 5, chemistry = 'LFP' }) {
-  const params = CHEMISTRY_PARAMS[chemistry];
-  if (!params) throw new RangeError(`Unknown chemistry: ${chemistry}`);
-
-  const warnings = [
-    'Chemistry-wide K_G and P_max values are screening assumptions; use project-specific gas test data and a qualified NFPA 68 design for final vent sizing.',
-  ];
+export function deflagrationVentArea({ volumeM3, pstatKpa = 5, predKpa, kgBarMs }) {
   const pStat_bar = pstatKpa / 100;         // kPa → bar
-  const kG = params.kG_barMs;
-  const pMax = params.pMax_bar;
+  const pRed_bar = predKpa > 0 ? predKpa / 100 : null;
+  const kG = kgBarMs > 0 ? kgBarMs : null;
 
-  // Applicability range check for the screening correlation.
-  if (pStat_bar > 0.1) warnings.push(`P_stat (${pstatKpa} kPa) exceeds the 10 kPa Bartknecht correlation applicability limit; result is extrapolated.`);
-  if (kG > 550)        warnings.push(`K_G (${kG} bar·m/s) exceeds the 550 bar·m/s correlation limit.`);
+  const reasons = [];
+  if (pRed_bar === null) reasons.push('enter the reduced pressure the room can withstand (P_red)');
+  if (kG === null) reasons.push('enter the deflagration index K_G from the project gas test data');
+  if (kG !== null && (kG < 50 || kG > 550)) reasons.push(`K_G (${kG} bar·m/s) is outside the 50 to 550 bar·m/s range of the correlation`);
+  if (volumeM3 > 1000) reasons.push(`the room volume (${volumeM3} m³) is above the 1000 m³ limit of the correlation`);
+  if (pStat_bar > 0.5) reasons.push(`P_stat (${pstatKpa} kPa) is above the 50 kPa limit of the correlation`);
+  if (pRed_bar !== null && pRed_bar > 2) reasons.push(`P_red (${predKpa} kPa) is above the 200 kPa limit of the correlation`);
+  if (pRed_bar !== null && predKpa < pstatKpa + 5) reasons.push(`P_red (${predKpa} kPa) must be at least 5 kPa above P_stat (${pstatKpa} kPa)`);
 
-  // Bartknecht-form screening correlation.
-  const ventAreaM2 = (
-    Math.pow(pStat_bar, -0.5682) *
-    Math.pow(kG, 0.5922) *
-    Math.pow(volumeM3, 0.6672) *
-    Math.pow(pMax, 0.1723)
-  ) / 1640;
-
-  const ventAreaFt2 = +(ventAreaM2 * 10.7639).toFixed(2);
-
-  return {
-    ventAreaM2:  +ventAreaM2.toFixed(3),
-    ventAreaFt2,
+  const result = {
+    ventAreaM2:  null,
+    ventAreaFt2: null,
     kG_barMs:    kG,
-    pMax_bar:    pMax,
+    pRed_bar,
     pStat_bar:   +pStat_bar.toFixed(4),
-    basis:       'generic-screening-estimate',
+    basis:       VENT_AREA_BASIS,
     requiresGasTestData: true,
-    warnings,
+    warnings:    [],
   };
+  if (reasons.length) {
+    result.warnings.push(`Vent area not calculated, so the installed vents were not compared: ${reasons.join('; ')}. ${NFPA_68_DESIGN_INPUTS}`);
+    return result;
+  }
+
+  const ventAreaM2 = (
+    (0.1265 * Math.log10(kG) - 0.0567) * Math.pow(pRed_bar, -0.5817) +
+    0.1754 * Math.pow(pRed_bar, -0.5722) * (Math.max(pStat_bar, 0.1) - 0.1)
+  ) * Math.pow(volumeM3, 2 / 3);
+
+  result.ventAreaM2 = +ventAreaM2.toFixed(3);
+  result.ventAreaFt2 = +(ventAreaM2 * 10.7639).toFixed(2);
+  result.warnings.push(
+    'The vent area is a preliminary K_G-correlation estimate for a near-cubic room (length no more than twice the diameter) without ' +
+    `dense obstructions. Longer or congested rooms need more. ${NFPA_68_DESIGN_INPUTS}`
+  );
+  return result;
+}
+
+/**
+ * Bring a saved study up to date for display. Studies saved before P_red was an input
+ * hold a vent area several times too small, so that area and its comparison are redone.
+ *
+ * @param {object|null} saved — stored runBessHazardStudy() result
+ * @returns {object|null}
+ */
+export function withCurrentVentArea(saved) {
+  if (!saved?.valid || !saved.ventArea || saved.ventArea.basis === VENT_AREA_BASIS) return saved;
+  const ventArea = deflagrationVentArea(saved);
+  const summary = hmaSummary({
+    separationChecks: saved.separationChecks || [],
+    propagation: { warnings: [], ...saved.propagation },
+    ventArea,
+    providedVentAreaM2: saved.providedVentAreaM2,
+    ratedKwh: saved.ratedKwh,
+    chemistry: saved.chemistry,
+  });
+  return { ...saved, ventArea, summary };
 }
 
 // ---------------------------------------------------------------------------
@@ -327,7 +364,7 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
   }
 
   // Vent area
-  if (typeof providedVentAreaM2 === 'number' && providedVentAreaM2 >= 0) {
+  if (typeof providedVentAreaM2 === 'number' && providedVentAreaM2 >= 0 && Number.isFinite(ventArea.ventAreaM2)) {
     meetsScreeningVentArea = providedVentAreaM2 >= ventArea.ventAreaM2;
     if (providedVentAreaM2 < ventArea.ventAreaM2) {
       issues.push(
@@ -380,6 +417,8 @@ export function hmaSummary({ separationChecks, propagation, ventArea, providedVe
  *   ambientC:           number,   — ambient temperature (°C)
  *   volumeM3:           number,   — room volume (m³)
  *   pstatKpa:           number,   — vent opening pressure (kPa)
+ *   predKpa:            number,   — reduced pressure the room can withstand (kPa), optional
+ *   kgBarMs:            number,   — K_G from project gas test data (bar·m/s), optional
  *   providedVentAreaM2: number,   — installed vent area (m²); use 0 if unvented
  *   exposures: Array<{label: string, type: string, actualDistM: number}>,
  * }} inputs
@@ -398,6 +437,8 @@ export function runBessHazardStudy(inputs) {
     ambientC = 25,
     volumeM3,
     pstatKpa = 5,
+    predKpa = null,
+    kgBarMs = null,
     providedVentAreaM2 = 0,
     exposures = [],
   } = inputs;
@@ -410,13 +451,15 @@ export function runBessHazardStudy(inputs) {
   if (ambientC < -20 || ambientC > 60) errors.push('Ambient temperature must be between −20°C and 60°C.');
   if (!volumeM3 || volumeM3 <= 0)     errors.push('Room volume must be > 0 m³.');
   if (pstatKpa <= 0)                  errors.push('Vent opening pressure (P_stat) must be > 0 kPa.');
+  if (predKpa !== null && !(predKpa > 0)) errors.push('Reduced pressure (P_red) must be > 0 kPa, or blank.');
+  if (kgBarMs !== null && !(kgBarMs > 0)) errors.push('Deflagration index (K_G) must be > 0 bar·m/s, or blank.');
   if (providedVentAreaM2 < 0)         errors.push('Provided vent area cannot be negative.');
 
   if (errors.length) return { valid: false, errors };
 
   const separationChecks  = checkSeparations(ratedKwh, exposures);
   const propagation       = propagationTiming({ chemistry, cellsPerModule, modulesPerRack, ambientC });
-  const ventArea          = deflagrationVentArea({ volumeM3, pstatKpa, chemistry });
+  const ventArea          = deflagrationVentArea({ volumeM3, pstatKpa, predKpa, kgBarMs });
   const summary           = hmaSummary({ separationChecks, propagation, ventArea, providedVentAreaM2, ratedKwh, chemistry });
 
   return {
@@ -430,6 +473,8 @@ export function runBessHazardStudy(inputs) {
     ambientC,
     volumeM3,
     pstatKpa,
+    predKpa,
+    kgBarMs,
     providedVentAreaM2,
     separationChecks,
     propagation,

@@ -20,12 +20,14 @@ UL 9540A and project-specific gas test data.
 | Input | Unit | Notes |
 |---|---|---|
 | Total rated capacity | kWh | Used only to select a built-in advisory distance reference |
-| Battery chemistry | — | Selects generic screening assumptions for LFP, NMC, NCA, lead-acid, or NiCd |
+| Battery chemistry | — | Selects generic propagation assumptions for LFP, NMC, NCA, lead-acid, or NiCd |
 | Cells per module | — | Used by the generic propagation sensitivity model |
 | Modules per rack | — | Used by the generic propagation sensitivity model |
 | Ambient temperature | °C | Applies a simple temperature sensitivity factor |
 | Room volume | m³ | Input to the preliminary vent equation |
 | Vent opening pressure, P_stat | kPa | Assumed vent activation pressure |
+| Reduced pressure, P_red | kPa | Highest pressure the room may see while venting, set by its strength. Optional; without it no vent area is calculated |
+| Deflagration index, K_G | bar·m/s | From the project gas test. Optional; without it no vent area is calculated |
 | Installed vent area | m² | Used for a diagnostic comparison only |
 | Exposures | m | Property line, occupied building, or ignition-source distances |
 
@@ -66,17 +68,27 @@ propagation resistance, suppression effectiveness, or installation approval.
 
 ### 3. Preliminary deflagration-vent equation
 
-The application evaluates this screening equation:
+When P_red and K_G are entered, the application evaluates the Bartknecht K_G
+correlation, used by EN 14994 and by earlier editions of NFPA 68:
 
 ```text
-A_v = (P_stat^(-0.5682) × K_G^0.5922 × V^0.6672 × P_max^0.1723) / 1640
+A_v = [(0.1265 × log10(K_G) − 0.0567) × P_red^(-0.5817)
+       + 0.1754 × P_red^(-0.5722) × (P_stat − 0.1)] × V^(2/3)
 ```
 
-where `P_stat` is in bar, `K_G` is in bar·m/s, `V` is in m³, and `P_max` is in
-bar. The chemistry-wide `K_G` and `P_max` values are assumptions. They cannot
-replace gas composition, concentration, burning velocity, maximum pressure,
-vent efficiency, duct, geometry, congestion, or other project data required by
-the final NFPA 68 design.
+Pressures are in bar, `K_G` in bar·m/s, `V` in m³ and `A_v` in m². Limits: length no
+more than twice the diameter, `V` ≤ 1000 m³, `K_G` 50 to 550, `P_stat` ≤ 0.5 bar,
+`P_red` ≤ 2 bar and at least 0.05 bar above `P_stat`. Vents that open below 0.1 bar
+are sized as if `P_stat` were 0.1 bar.
+
+There are no built-in `K_G` or `P_red` values, because both change the answer by
+several times. If either is blank, or an input is outside the limits, no area is shown,
+the installed vents are not compared, and the page lists what a qualified NFPA 68
+calculation needs. NFPA 68 (2013 edition) sizes gas vents from burning velocity, so this
+result never replaces that design.
+
+Studies saved before these inputs existed show the vent area as not calculated until
+the two values are entered.
 
 ### 4. Review summary
 
