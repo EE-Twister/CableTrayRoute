@@ -109,8 +109,10 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         <p>L = burial depth to cable centre (m), D_e = cable outer diameter (m),
         ρ_s = soil thermal resistivity (K·m/W).</p>
 
-        <p><strong>Grouping derating (IEC 60287-2-1 Table 1):</strong> applied when multiple cables
-        share the same installation route. Mutual heating reduces individual cable ratings.</p>
+        <p><strong>Grouping:</strong> buried groups are rated from the cable positions with the
+        IEC 60287-2-1 image method, ΔT4 = ρ_s/2π · Σ ln(d′/d), at the hottest cable. Cables in a conduit
+        share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
+        Groups in tray or free air use a screening factor table.</p>
 
         <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Cable Ampacity Guide</a>.
         See also: <a href="autosize.html">Auto-Size (NEC)</a>,
@@ -390,7 +392,8 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
                    aria-describedby="ncables-hint">
             <p id="ncables-hint" class="field-hint">
               Total number of cables sharing the same installation route (e.g. same trench or tray).
-              Grouping factors per IEC 60287-2-1 Table 1 are applied automatically.
+              Buried groups are rated from the cable positions, depth and soil.
+              Cables in a conduit share it when they fit, and otherwise get one conduit each.
             </p>
           </div>
 
