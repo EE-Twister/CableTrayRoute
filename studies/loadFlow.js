@@ -1,7 +1,7 @@
 import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
 import { runLoadFlow } from '../analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from '../analysis/loadFlowResultsRenderer.js';
-import { busStatusLabel, isUsableLoadFlowResult } from '../analysis/loadFlowBusStatus.mjs';
+import { busStatusLabel, isUnsolvedBus, isUsableLoadFlowResult } from '../analysis/loadFlowBusStatus.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
 import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
