@@ -36,6 +36,7 @@ import {
   withUnsavedStudies
 } from './src/unsavedStudies.mjs';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
+import { assertShownCaseIsActive, casesAfterRun } from './src/studyCases.mjs';
 import {
   createImportableProjectSnapshot,
   isVersionedProjectSnapshot,
@@ -319,6 +320,7 @@ const EXTRA_KEYS = {
   drcAcceptedFindings: 'drcAcceptedFindings',
   studyApprovals: 'studyApprovals',
   studyProvenance: 'studyProvenance',
+  studyCases: 'studyCases',
   cathodicProtectionDraft: 'cathodicProtectionDraft',
   reportSnapshots: 'reportSnapshots',
   lifecyclePackages: 'lifecyclePackages',
@@ -1494,6 +1496,8 @@ export const saveStudyResult = (studyKey, result, context) => {
       && context.projectIdentity?.projectName !== currentIdentity.projectName) {
     throw new Error(`Study ${studyKey} completed for a different project.`);
   }
+  const cases = getStudyCases();
+  assertShownCaseIsActive(cases, studyKey);
   const results = getStudies();
   if (isFailedRunOverSavedResult(results?.[studyKey], result)) return null;
   const provenance = getStudyProvenance();
@@ -1524,6 +1528,8 @@ export const saveStudyResult = (studyKey, result, context) => {
       if (resultChanged) write(KEYS.studies, results);
       throw new Error(`Study ${studyKey} provenance could not be stored.`);
     }
+    const nextCases = casesAfterRun(cases, studyKey);
+    if (nextCases) write(EXTRA_KEYS.studyCases, nextCases);
   } finally {
     endProjectMutationBatch();
     if (ownsEventBatch) flushEventBatch();
@@ -1550,13 +1556,51 @@ export function storeUnsavedStudies({ studies, provenance }) {
   return studyKeys.every(studyKey => JSON.stringify(stored[studyKey]) === JSON.stringify(studies[studyKey]));
 }
 
-function getCurrentAssessmentContext(studyKey, options = {}) {
-  const saved = getStudyProvenance()?.[studyKey];
+/** The named cases beside each study's shown result (src/studyCases.mjs). */
+export const getStudyCases = () => read(EXTRA_KEYS.studyCases, {});
+export const setStudyCases = (cases, options = {}) => write(EXTRA_KEYS.studyCases, cases, getCurrentScenarioNameState(), options);
+
+/**
+ * Store a study's cases together with what the active one shows: all of it, or nothing.
+ * @param {{studyCases: any, studies?: Object<string, any>, provenance?: Object<string, any>, approvals?: Object<string, any>, settings?: Object<string, any>}} change
+ *   Whole values, not differences. A setting left undefined or null is removed.
+ * @returns {boolean} Whether this browser has stored it.
+ */
+export function writeStudyCaseState({ studyCases, studies, provenance, approvals, settings = {} }) {
+  if (noProjectForStudies() || refuseOutOfDateWrite()) return false;
+  const transaction = captureProjectTransactionSnapshot();
+  const wanted = [[EXTRA_KEYS.studyCases, studyCases], [KEYS.studies, studies], [EXTRA_KEYS.studyProvenance, provenance],
+    [EXTRA_KEYS.studyApprovals, approvals], ...Object.entries(settings)].filter(([key, value]) => value !== undefined || key in settings);
+  const ownsEventBatch = !deferredEvents;
+  if (ownsEventBatch) beginEventBatch();
+  beginProjectMutationBatch();
+  let stored = false;
+  try {
+    wanted.forEach(([key, value]) => (value === undefined || value === null ? removeItem(key) : write(key, value)));
+  } finally {
+    endProjectMutationBatch();
+    stored = wanted.every(([key, value]) => JSON.stringify(read(key, null)) === JSON.stringify(value ?? null))
+      && (typeof localStorage === 'undefined' || getProjectStorageDiagnostics().persistentStorageAvailable);
+    if (!stored) {
+      restoreProjectTransactionSnapshot(transaction);
+      if (ownsEventBatch) deferredEvents = null;
+    }
+    if (ownsEventBatch) flushEventBatch();
+  }
+  return stored;
+}
+
+/** Whether the result of a case, active or not, still matches the project. */
+export const assessStudyCase = (studyKey, result, provenance) => buildStudyAssessment(
+  studyKey, {}, { ...getStudies(), [studyKey]: result }, { ...getStudyProvenance(), [studyKey]: provenance });
+
+function getCurrentAssessmentContext(studyKey, options, studies, provenance) {
+  const saved = provenance?.[studyKey];
   const savedDependencyKeys = Array.isArray(saved?.dependencies)
     ? saved.dependencies.map(entry => entry?.studyKey).filter(Boolean)
     : null;
   const dependencies = options.dependencies === undefined
-    ? getStudyDependencySnapshots(studyKey, getStudies(), getStudyProvenance(), savedDependencyKeys)
+    ? getStudyDependencySnapshots(studyKey, studies, provenance, savedDependencyKeys)
     : options.dependencies;
   return captureStudyRunContext(studyKey, {
     inputs: options.inputs === undefined ? saved?.inputsSnapshot : options.inputs,
@@ -1575,7 +1619,7 @@ function buildStudyAssessment(studyKey, options, studies, provenance, active = n
   }
   const nextActive = new Set(active);
   nextActive.add(studyKey);
-  const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options);
+  const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options, studies, provenance);
   const dependencies = {};
   const recordedDependencies = provenance?.[studyKey]?.dependencies;
   const dependencyKeys = Array.isArray(recordedDependencies)
@@ -2907,6 +2951,7 @@ if (typeof window !== 'undefined') {
     assertStudyRunContextCurrent,
     saveStudyResult,
     storeUnsavedStudies,
+    getStudyCases,
     getStudyAssessment,
     getStudyAssessments,
     getEligibleStudies,
