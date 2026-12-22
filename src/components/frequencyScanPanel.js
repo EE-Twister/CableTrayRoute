@@ -228,6 +228,33 @@ export function initFrequencyScanPanel() {
       });
     }
 
+    function showScan(sweep, resonances, hMax) {
+      renderFreqChart(sweep, resonances, hMax);
+
+      // Populate results table
+      resultsTbody.innerHTML = '';
+      const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
+      if (!safeResonances.length) {
+        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#666);">
+          No resonance peaks detected in the sweep range.</td></tr>`;
+      } else {
+        safeResonances.forEach(r => {
+          const riskStyle = `color:${riskColor(r.risk)};font-weight:600`;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${r.hOrder.toFixed(1)}</td>
+            <td>${r.zPu.toFixed(3)}</td>
+            <td>${escapeHtml(r.type)}</td>
+            <td style="${riskStyle}">${escapeHtml(r.risk.toUpperCase())}</td>
+            <td style="max-width:30rem;">${r.detuneRecommendation || '—'}</td>`;
+          resultsTbody.appendChild(tr);
+        });
+      }
+
+      dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
+      resultsDiv.hidden = false;
+    }
+
     runBtn.addEventListener('click', () => {
       inputError.hidden = true;
       let params;
@@ -262,30 +289,7 @@ export function initFrequencyScanPanel() {
       }
       inputError.hidden = true;
 
-      renderFreqChart(sweep, resonances, params.hMax);
-
-      // Populate results table
-      resultsTbody.innerHTML = '';
-      const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
-      if (!safeResonances.length) {
-        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#666);">
-          No resonance peaks detected in the sweep range.</td></tr>`;
-      } else {
-        safeResonances.forEach(r => {
-          const riskStyle = `color:${riskColor(r.risk)};font-weight:600`;
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>${r.hOrder.toFixed(1)}</td>
-            <td>${r.zPu.toFixed(3)}</td>
-            <td>${escapeHtml(r.type)}</td>
-            <td style="${riskStyle}">${escapeHtml(r.risk.toUpperCase())}</td>
-            <td style="max-width:30rem;">${r.detuneRecommendation || '—'}</td>`;
-          resultsTbody.appendChild(tr);
-        });
-      }
-
-      dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
-      resultsDiv.hidden = false;
+      showScan(sweep, resonances, params.hMax);
       saveShownStudy('frequencyScan', { params, results: { sweep, resonances }, timestamp: Date.now() }, runContext);
     });
 
@@ -299,7 +303,7 @@ export function initFrequencyScanPanel() {
       });
     }
     if (saved?.results?.sweep?.length) {
-      renderFreqChart(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
+      showScan(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
     }
   
 }

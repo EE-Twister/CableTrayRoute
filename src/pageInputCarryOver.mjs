@@ -10,8 +10,8 @@ const CARRY_KEY = 'ctrCarriedPageInputs';
 export const CARRY_MAX_AGE_MS = 5 * 60 * 1000;
 
 const FIELDS = 'input,select,textarea';
-// The reviewer's note and controls the page marks as display-only are not study inputs.
-const NOT_STUDY_INPUTS = '.study-review-panel,[data-study-lifecycle-ignore],[data-project-records]';
+// The reviewer's note, links to other pages and controls the page marks as display-only are not study inputs.
+const NOT_STUDY_INPUTS = 'nav,.study-review-panel,[data-study-lifecycle-ignore],[data-project-records]';
 // Buttons that say what the fields mean, such as metres or feet. Pressed before the fields are filled.
 const CHOICE_BUTTONS = '[data-carried-choice]';
 const SKIPPED_TYPES = new Set(['file', 'password', 'hidden', 'button', 'submit', 'reset', 'image', 'search']);

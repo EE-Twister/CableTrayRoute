@@ -946,6 +946,9 @@ bootstrapPage({
     onLayoutChange: (nextLayout) => {
       cpLayoutState = nextLayout;
       const studies = getStudies();
+      // The canvas also reports its layout as it opens. Storing the study again
+      // then would lose the record of the run it came from.
+      if (JSON.stringify(studies.cathodicProtection?.cpLayout) === JSON.stringify(nextLayout)) return;
       const existingStudy = normalizeSavedStudy(studies.cathodicProtection);
       if (!existingStudy) {
         return;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { summarizeStudyAssessments } from '../src/components/studyLifecycle.js';
-import { assessStudyValidity, getStudyDefinition } from '../analysis/studyLifecycle.mjs';
+import { assessStudyValidity, captureStudyRunContext, getStudyDefinition } from '../analysis/studyLifecycle.mjs';
 
 const assessment = (studyKey, state, validity = 'evaluated') => ({
   studyKey,
@@ -75,4 +75,14 @@ test('One-Line fault studies capture both solver settings and protective-device 
     ]);
   }
   assert.deepEqual(getStudyDefinition('loadFlow').settings, ['studySettings']);
+});
+
+test('inputs with a field left out still match once they are stored and read back', () => {
+  const inputs = { voltageV: 48, arcDurationMs: undefined, limits: [1, undefined], margin: Number.NaN };
+  const run = captureStudyRunContext('dcShortCircuit', { inputs, options: inputs });
+  const stored = JSON.parse(JSON.stringify(run));
+  const readBack = captureStudyRunContext('dcShortCircuit', { inputs: stored.inputsSnapshot, options: stored.optionsSnapshot });
+  assert.equal(readBack.inputFingerprint, run.inputFingerprint);
+  assert.equal(readBack.optionsFingerprint, run.optionsFingerprint);
+  assert.equal(readBack.manualInputFingerprint, run.manualInputFingerprint);
 });

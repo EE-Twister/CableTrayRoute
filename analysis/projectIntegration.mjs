@@ -677,11 +677,13 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   const systemKva = primary.voltageV > 0 && primary.faultCurrentKA > 0
     ? Math.sqrt(3) * (primary.voltageV / 1000) * primary.faultCurrentKA * 1000
     : 0;
+  const xrRatio = finite(project.studies?.shortCircuit?.xrRatio || project.studies?.shortCircuit?.xOverR, 0);
   return {
+    // Null where the project has no value, so the page keeps the typed one.
     inputs: {
-      nominalVoltageKv: primary.voltageV / 1000,
-      systemKva: Number(systemKva.toFixed(1)),
-      xrRatio: finite(project.studies?.shortCircuit?.xrRatio || project.studies?.shortCircuit?.xOverR, 10),
+      nominalVoltageKv: primary.voltageV > 0 ? primary.voltageV / 1000 : null,
+      systemKva: systemKva > 0 ? Number(systemKva.toFixed(1)) : null,
+      xrRatio: xrRatio > 0 ? xrRatio : null,
       loadSteps: selected.map(scope => ({
         label: scope.label,
         loadKw: scope.loadKw,
@@ -856,7 +858,8 @@ export function buildBessHazardProjectInputs(project = {}) {
   );
   return {
     inputs: {
-      ratedKwh,
+      // Null with no battery in the project, so the page keeps the typed value.
+      ratedKwh: ratedKwh || null,
       chemistry: hasBatterySource ? chemistry : null,
       cellsPerModule: hasBatterySource && Number.isFinite(cellsPerModule) ? Math.max(1, Math.round(cellsPerModule)) : null,
       modulesPerRack: hasBatterySource && Number.isFinite(modulesPerRack) ? Math.max(1, Math.round(modulesPerRack)) : null,

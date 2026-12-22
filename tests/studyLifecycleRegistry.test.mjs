@@ -116,6 +116,6 @@ test('embedded harmonic frequency scans persist through lifecycle context', () =
   const header = fs.readFileSync('site.js', 'utf8');
   assert.equal(header.match(/addEventListener\('DOMContentLoaded', ?initStudyLifecycle\)/g)?.length, 1);
   assert.match(controller, /captureStudyRunContext/);
-  assert.match(controller, /saveStudyResult\('frequencyScan'/);
+  assert.match(controller, /saveShownStudy\('frequencyScan'/);
   assert.doesNotMatch(html, /studies\.frequencyScan\s*=\s*\{\s*params,\s*results/);
 });

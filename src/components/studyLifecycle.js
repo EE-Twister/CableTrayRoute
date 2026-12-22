@@ -2,9 +2,9 @@ import {
   STORAGE_KEYS,
   getStudyAssessment,
   getStudyProvenance,
+  hasNamedProjectContext,
   on as onDataStoreChange,
 } from '../../dataStore.mjs';
-import { hasUnsavedStudies } from '../unsavedStudies.mjs';
 import {
   getStudyLifecycleRoute,
 } from './studyLifecycleRegistry.js';
@@ -83,7 +83,7 @@ function bannerText(state, assessments) {
   const capturedAt = assessments.find(item => item.assessment?.provenance?.capturedAt)?.assessment?.provenance?.capturedAt;
   const when = capturedAt ? new Date(capturedAt).toLocaleString() : '';
   const run = when ? ` (run ${when})` : '';
-  if (hasUnsavedStudies()) return `Result matches the inputs on this page${run}.`;
+  if (!hasNamedProjectContext()) return `Result matches the inputs on this page${run}.`;
   return `Result is current with the linked project inputs${run}.`;
 }
 
@@ -268,7 +268,13 @@ function refreshStudyLifecycle() {
   const aggregate = lifecycleState.route.mode === 'ephemeral'
     ? ephemeralAssessment(lifecycleState.route)
     : aggregateAssessments(lifecycleState.route);
-  renderBanner(lifecycleState.route, aggregate);
+  // With no project open there is no saved result to call unknown: say only
+  // whether the studies run on this page still match its inputs.
+  const shown = lifecycleState.route.mode === 'ephemeral' || hasNamedProjectContext()
+    ? aggregate
+    : summarizeStudyAssessments(aggregate.assessments
+      .filter(({ assessment }) => assessment?.present && assessment.validity.state !== 'unevaluated'));
+  renderBanner(lifecycleState.route, shown);
   setExportEligibility(lifecycleState.route, aggregate.state, aggregate.ephemeralInvalid === true);
   return aggregate;
 }

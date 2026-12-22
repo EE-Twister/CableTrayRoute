@@ -93,6 +93,7 @@ function showUnsavedLine(studyKeys) {
 function showSaveProblem(studyKey, problem) {
   const line = ensureLine();
   placeLine(line, studyKey);
+  delete line.dataset.saved;
   line.querySelector('button')?.remove();
   say(line, `Not saved. ${problem}`);
 }
@@ -105,19 +106,26 @@ function finishSave() {
   if (carried.changedStudyKeys?.length) markStudyInputsChanged(carried.changedStudyKeys);
   const line = ensureLine();
   placeLine(line, carried.studyKeys?.[carried.studyKeys.length - 1]);
+  line.dataset.saved = 'true';
   say(line, `Saved to "${carried.project}".`);
   line.scrollIntoView?.({ block: 'nearest' });
+}
+
+/** The line may instead be saying where a result was saved to, which stays true. */
+function removeNotSaved() {
+  const line = document.getElementById(LINE_ID);
+  if (line && line.dataset.saved !== 'true') line.remove();
 }
 
 export function initUnsavedResultLine() {
   document.addEventListener(UNSAVED_STUDIES_EVENT, event => {
     const studyKeys = event.detail?.studyKeys || [];
     if (studyKeys.length && !hasNamedProjectContext()) showUnsavedLine(studyKeys);
-    else document.getElementById(LINE_ID)?.remove();
+    else removeNotSaved();
   });
   document.addEventListener(STUDY_SAVED_EVENT, event => {
     if (event.detail.problem) showSaveProblem(event.detail.studyKey, event.detail.problem);
-    else if (hasNamedProjectContext()) document.getElementById(LINE_ID)?.remove();
+    else if (hasNamedProjectContext()) removeNotSaved();
   });
   // The page's own script has to restore its saved result and its rows first.
   setTimeout(finishSave, 0);

@@ -22,6 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const errorsDiv = document.getElementById('calc-errors');
   const exportBtn = document.getElementById('export-csv-btn');
   const sourceDiv = document.getElementById('vs-input-source');
+  // Chart size, needed below when a saved result is drawn.
+  const SVG_W = 480, SVG_H = 280, PAD = { t: 20, r: 20, b: 50, l: 55 };
+  const CW = SVG_W - PAD.l - PAD.r;
+  const CH = SVG_H - PAD.t - PAD.b;
   let importedSourceFingerprint = null;
   let busCounter = 0;
   let branchCounter = 0;
@@ -363,10 +367,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---------------------------------------------------------------------------
   // SVG chart helpers
   // ---------------------------------------------------------------------------
-  const SVG_W = 480, SVG_H = 280, PAD = { t: 20, r: 20, b: 50, l: 55 };
-  const CW = SVG_W - PAD.l - PAD.r;
-  const CH = SVG_H - PAD.t - PAD.b;
-
   function mapX(v, min, max) { return PAD.l + ((v - min) / (max - min || 1)) * CW; }
   function mapY(v, min, max) { return PAD.t + CH - ((v - min) / (max - min || 1)) * CH; }
 

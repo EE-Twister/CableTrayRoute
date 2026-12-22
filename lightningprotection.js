@@ -1241,10 +1241,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Saved assessment details</h2>
+        <h2 id="results-heading">Assessment details</h2>
         <div class="lp-saved-banner">
           <span aria-hidden="true">✓</span>
-          <div><strong>Protection concept saved to the project</strong><p>The live preview and these design values now represent the saved study state.</p></div>
+          <div><strong>Protection concept worked out</strong><p>These design values are for the inputs you ran.</p></div>
         </div>
         <div class="result-group">
           <div class="lp-result-grid">

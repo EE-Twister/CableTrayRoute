@@ -1486,17 +1486,14 @@ export const saveStudyResult = (studyKey, result, context) => {
   }
   const results = getStudies();
   const provenance = getStudyProvenance();
+  const kept = asStored(result);
+  const record = buildStudyProvenance(studyKey, kept, context);
   if (noProjectForStudies()) {
-    const kept = asStored(result);
-    const record = buildStudyProvenance(studyKey, kept, context);
     keepStudyStateUnsaved(results, { ...results, [studyKey]: kept }, { ...provenance, [studyKey]: record });
     return record;
   }
-  const nextResults = { ...(results && !Array.isArray(results) ? results : {}), [studyKey]: result };
-  const nextProvenance = {
-    ...provenance,
-    [studyKey]: buildStudyProvenance(studyKey, result, context),
-  };
+  const nextResults = { ...(results && !Array.isArray(results) ? results : {}), [studyKey]: kept };
+  const nextProvenance = { ...provenance, [studyKey]: record };
   const resultChanged = JSON.stringify(results) !== JSON.stringify(nextResults);
   const provenanceChanged = JSON.stringify(provenance) !== JSON.stringify(nextProvenance);
   if (typeof window !== 'undefined'
