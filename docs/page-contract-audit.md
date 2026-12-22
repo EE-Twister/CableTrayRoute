@@ -740,7 +740,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/bimReconciliation.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/projectCatalog.mjs`, `analysis/racewayAssignments.mjs`, `analysis/racewayReferences.mjs`, `analysis/routeResults.mjs`, `analysis/routingCatalog.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/trayFill.mjs`, `ductbankTable.js`, `e2e-helpers.js`, `exporters/revit.mjs`, `racewaySampleData.mjs`, `racewayschedule.js`, `src/cadImport.js`, `src/components/crossHighlight.mjs`, `src/components/crossHighlightMount.js`, `src/components/importMergeOptions.js`, `src/components/projectDeletionReview.js`, `src/components/racewayDeletionReview.js`, `src/components/resultViz.mjs`, `src/components/scheduleSummary.mjs`, `src/components/scheduleSummaryMount.js`, `src/ductbankParentRepair.mjs`, `src/fetchUtils.mjs`, `src/importers/cadMerge.mjs`, `src/importers/conduitListImport.mjs`, `src/importers/revit.mjs`, `src/projectManagerEntry.js`, `src/raceway-schedule/racewayNameSync.mjs`, `src/racewayschedule.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `tableUtils.mjs`, `tour.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/safeEvents.mjs`
+- Source files: `analysis/bimReconciliation.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/projectCatalog.mjs`, `analysis/racewayAssignments.mjs`, `analysis/racewayReferences.mjs`, `analysis/routeResults.mjs`, `analysis/routingCatalog.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/trayFill.mjs`, `ductbankTable.js`, `e2e-helpers.js`, `exporters/revit.mjs`, `racewaySampleData.mjs`, `racewayschedule.js`, `src/cadImport.js`, `src/components/crossHighlight.mjs`, `src/components/crossHighlightMount.js`, `src/components/importMergeOptions.js`, `src/components/projectDeletionReview.js`, `src/components/racewayDeletionReview.js`, `src/components/resultViz.mjs`, `src/components/scheduleSummary.mjs`, `src/components/scheduleSummaryMount.js`, `src/ductbankParentRepair.mjs`, `src/fetchUtils.mjs`, `src/importers/cadMerge.mjs`, `src/importers/conduitListImport.mjs`, `src/importers/ifcPlacement.mjs`, `src/importers/revit.mjs`, `src/projectManagerEntry.js`, `src/raceway-schedule/racewayNameSync.mjs`, `src/racewayschedule.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `tableUtils.mjs`, `tour.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/safeEvents.mjs`
 
 **Undocumented Reads**
 - None
@@ -764,22 +764,23 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - src/components/scheduleSummaryMount.js:16 getCables()
   - src/components/scheduleSummaryMount.js:21 getCables()
-  - src/racewayschedule.js:1494 getCables()
-  - src/racewayschedule.js:2447 getCables()
+  - src/racewayschedule.js:1528 getCables()
+  - src/racewayschedule.js:2481 getCables()
   - src/racewayschedule.js:867 getCables()
 - `conduitSchedule`
   - src/components/scheduleSummaryMount.js:19 getConduits()
   - src/racewayschedule.js:1099 TableUtils.createTable(conduitSchedule)
-  - src/racewayschedule.js:1174 getConduits()
+  - src/racewayschedule.js:1194 getConduits()
   - src/racewayschedule.js:217 getConduits()
-  - src/racewayschedule.js:2446 getConduits()
+  - src/racewayschedule.js:2480 getConduits()
   - ... 1 more
 - `ductbankSchedule`
-  - ductbankTable.js:1055 getDuctbanks()
+  - ductbankTable.js:1076 getDuctbanks()
   - src/components/scheduleSummaryMount.js:20 getDuctbanks()
   - src/ductbankParentRepair.mjs:104 getDuctbanks()
   - src/raceway-schedule/racewayNameSync.mjs:25 getDuctbanks()
-  - src/racewayschedule.js:1266 getDuctbanks()
+  - src/racewayschedule.js:1191 getDuctbanks()
+  - ... 1 more
 - `settings.activeSampleWorkflow`
   - src/ductbankParentRepair.mjs:107 getItem(activeSampleWorkflow)
 - `settings.bimCoordinationIssues`
@@ -795,24 +796,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/scheduleSummaryMount.js:18 getTrays()
   - src/racewayschedule.js:1030 TableUtils.createTable(traySchedule)
   - src/racewayschedule.js:217 getTrays()
-  - src/racewayschedule.js:2445 getTrays()
-  - src/racewayschedule.js:2499 getTrays()
+  - src/racewayschedule.js:2479 getTrays()
+  - src/racewayschedule.js:2533 getTrays()
   - ... 1 more
 
 **Detected Writes**
 - `cableSchedule`
-  - ductbankTable.js:1154 addCable()
+  - ductbankTable.js:1175 addCable()
 - `conduitSchedule`
   - src/cadImport.js:36 importFromCad()
   - src/racewayschedule.js:1099 TableUtils.createTable(conduitSchedule)
-  - src/racewayschedule.js:1190 setConduits()
-  - src/racewayschedule.js:1297 setConduits()
+  - src/racewayschedule.js:1221 setConduits()
+  - src/racewayschedule.js:1331 setConduits()
   - src/racewayschedule.js:706 setConduits()
   - ... 1 more
 - `ductbankSchedule`
-  - ductbankTable.js:662 setDuctbanks()
+  - ductbankTable.js:679 setDuctbanks()
   - src/ductbankParentRepair.mjs:109 setDuctbanks()
-  - src/racewayschedule.js:1187 setDuctbanks()
+  - src/racewayschedule.js:1218 setDuctbanks()
   - src/racewayschedule.js:704 setDuctbanks()
   - src/racewayschedule.js:994 setDuctbanks()
 - `settings.bimCoordinationIssues`
@@ -822,7 +823,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.conduitFillData`
   - src/racewayschedule.js:1123 setItem(conduitFillData)
 - `settings.ductbankSession`
-  - ductbankTable.js:626 setItem(ductbankSession)
+  - ductbankTable.js:643 setItem(ductbankSession)
 - `settings.trayFillData`
   - src/racewayschedule.js:1056 setItem(trayFillData)
 - `traySchedule`
