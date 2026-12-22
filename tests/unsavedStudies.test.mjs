@@ -126,13 +126,15 @@ describe('a study run with no project open', () => {
     assert.deepEqual(namesOf('ctr:study-unsaved').at(-1).detail.studyKeys, []);
   });
 
-  it('still asks for a project when a schedule is edited, but not when one is read', () => {
+  it('is kept in the browser beside schedules typed with no project open', () => {
     store.setTrays([{ tray_id: 'T-1' }]);
-    assert.equal(namesOf('ctr:project-required').length, 1);
-    // A workspace from an older version can hold rows and no name.
-    storage.writeScenarioValue('equipment', [{ tag: 'MCC-1' }]);
-    store.getEquipment();
-    assert.equal(namesOf('ctr:project-required').length, 1);
+    run();
+    assert.equal(storage.readScenarioValue('studyResults', {})[KEY].rulingSpan, 552.2);
+    discardUnsavedStudies(); // as leaving the page does
+    assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current');
+    store.setTrays([{ tray_id: 'T-1' }, { tray_id: 'T-2' }]);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'stale');
   });
 
   it('saves into the open project as before', () => {
