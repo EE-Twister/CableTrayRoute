@@ -89,4 +89,20 @@ it('triplen harmonics add arithmetically in the neutral (3 x 60% = 180% of phase
   assert.strictEqual(n.dominant_order, 3);
 });
 
+it('a tuned filter draws its harmonic by order x Q x kvar / V^2, and resonates with the source below its tuning', () => {
+  // 480 V, 10 MVA source, taken as pure reactance: Xs = 480^2 / 10e6 = 0.02304 ohm, 0.11520 ohm at the 5th.
+  // 300 kvar filter: XC = 480^2 / 300e3 = 0.768 ohm.
+  const run = filters => estimateHarmonicDistortion({
+    lineVoltageV: 480, fundamentalCurrentA: 100, spectrum: '5:20', shortCircuitMva: 10, xrRatio: 1e6, filters
+  }).vthd;
+  const percent = ohm => (20 * ohm) / (480 / Math.sqrt(3)) * 100;
+  const near = (actual, expected, what) => assert(Math.abs(actual - expected) < 0.006, `${what}: ${actual} vs ${expected}`);
+  near(run([]), percent(0.1152), 'no filter'); // 0.83 %
+  // Tuned to the 5th with Q = 2: R = 0.768 / (2 x 5) = 0.0768 ohm beside j0.1152, so |Z| = 0.0768 x 0.1152 / 0.138453 = 0.063901.
+  near(run([{ order: 5, kvar: 300, q: 2 }]), percent(0.063901), 'tuned to the 5th');
+  // Tuned to the 7th it is a capacitor at the 5th: 5 x 0.768 / 49 - 0.768 / 5 = -0.075233 ohm. In parallel with
+  // +0.1152 that is 0.1152 x 0.075233 / 0.039967 = 0.21685 ohm: 1.88 times the distortion of no filter at all.
+  near(run([{ order: 7, kvar: 300, q: 1e6 }]), percent(0.21685), 'tuned to the 7th'); // 1.56 %
+});
+
 console.log('harmonicsHandCheck tests passed');
