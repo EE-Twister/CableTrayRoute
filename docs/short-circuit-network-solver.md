@@ -93,7 +93,7 @@ beside it is taken as that old default and not used, and the explanation of the 
 `prefault_voltage` and `baseKV` are in kV. A number that is a thousand times the voltage the drawing gives for
 the same point is read as volts, with a warning. A bus set to more than twice or less than half the voltage
 of the transformer winding or source that feeds it gets no result; the study names both voltages and asks
-for a correction.
+for a correction. A breaker, fuse, switch, recloser or contactor that far off is studied at the voltage of its circuit, and the result says so.
 
 ## Generator rating
 

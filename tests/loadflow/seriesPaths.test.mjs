@@ -9,6 +9,7 @@ import { runNetworkHarmonics } from '../../analysis/harmonicNetwork.mjs';
 import { buildFrequencyScanProjectInputs } from '../../analysis/frequencyScanProjectInputs.mjs';
 import { buildOpfProjectInputs, buildVoltageStabilityProjectInputs } from '../../analysis/advancedStudyProjectInputs.mjs';
 import { applyLoadFlowResultsToDiagram } from '../../src/one-line/studyResultProjection.mjs';
+import { resolveCableStudyInputs } from '../../analysis/voltageDropStudy.mjs';
 import { validateLoadFlowModel } from '../../studies/loadFlow.js';
 import { place, placeBus, placeTransformer, placeUtility } from '../helpers/oneLinePlacementFixture.mjs';
 
@@ -218,6 +219,11 @@ describe('studies that share the network', () => {
     near(contingencies[0].interruptedLoadKW, 125, 1e-9, 'kW lost');
   });
 
+  it('the N-1 study takes out the cable of the only supply', () => {
+    const { contingencies } = runContingency(buildLoadFlowModel(drawing([placeUtility('U', 0.48, 50, ['F']), cable('F', 'LV', { size_awg_kcmil: '500 kcmil' }), placeBus('LV', 0.48, ['C']), cable('C', 'L'), load('L')])), { baseMVA: 1 });
+    assert.deepEqual(contingencies.map(row => [row.branchId, row.critical, row.interruptedLoadKW]), [['F', true, 75]]);
+  });
+
   it('optimal power flow and voltage stability keep the whole demand', () => {
     near(buildOpfProjectInputs(drawing(plant())).demandMW, 0.125, 1e-12, 'MW');
     const { inputs, ready } = buildVoltageStabilityProjectInputs(drawing(plant()));
@@ -242,5 +248,36 @@ describe('studies that share the network', () => {
     assert.equal(source.voltage_mag, 1);
     assert.equal('voltage_v' in motor, false);
     assert.equal('voltage_mag' in other, false);
+  });
+});
+
+describe('voltage drop fed by a load flow whose loads have their own nodes', () => {
+  // SWBD, 100 ft of 500 kcmil, MCC. On the MCC: 30 kW + 14.5 kvar and 40 kW + 19.4 kvar on their own cables and
+  // 10 kW + 4.8 kvar wired straight to it. The feeder carries all 80 kW: 80 / (1.732 x 0.48 x 0.9) = 107 A.
+  const drawn = [placeUtility('U', 0.48, 50, ['SWBD']), placeBus('SWBD', 0.48, ['F']), cable('F', 'MCC', { length_ft: 100, size_awg_kcmil: '500 kcmil' }),
+    placeBus('MCC', 0.48, ['C1', 'C2', 'L3']), cable('C1', 'L1', { length_ft: 20 }), cable('C2', 'L2', { length_ft: 20 }), load('L1', 30, 14.5), load('L2', 40, 19.4), load('L3', 10, 4.8)];
+  const schedule = [{ tag: 'F', from: 'SWBD', to: 'MCC', conductor_size: '500 kcmil', conductor_material: 'Copper', length: 100, phases: 3 }];
+
+  it('gives the feeder the current of everything behind it', () => {
+    const { result } = solve(drawn);
+    const [feeder] = resolveCableStudyInputs(schedule, [], result);
+    assert.equal(feeder._voltageDropInputSource.current, 'Load Flow');
+    near(feeder.est_load, result.lines.find(line => line.id === 'F').amps, 1, 'amps, as load flow has it');
+    near(feeder.est_load, 107, 1.5, 'amps by hand');
+  });
+
+  it('does not give it to a control cable that ends at the same board', () => {
+    // The EV charging sample has a 4-conductor #18 from its control panel to a board: it read 7,410 A.
+    const [control] = resolveCableStudyInputs([{ ...schedule[0], tag: 'CTL', cable_type: 'Control', conductor_size: '4-#18 CU shielded', voltage: 24 }], [], solve(drawn).result);
+    assert.equal(control._voltageDropInputSource.current, 'missing');
+  });
+
+  it('does the same phase by phase', () => {
+    const { result } = solve(drawn, {}, { balanced: false });
+    near(resolveCableStudyInputs(schedule, [], result)[0].est_load, 107, 1.5, 'amps');
+  });
+
+  it('does not list the terminals of a load as a source', () => {
+    assert.deepEqual(solve(drawn, {}, { baseMVA: 100 }).result.sources.filter(row => /terminals/.test(row.id)), []);
   });
 });

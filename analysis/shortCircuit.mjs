@@ -1717,14 +1717,16 @@ function solveFaults(comps, cables, opts, only = null) {
   const unresolvedConductors = uniqueComps.filter(comp => isConductorSegment(comp) && cableResolver.segment(comp).requiredInputs.length);
   // The network cannot carry a source with no impedance, and the radial walk that stands in for it sees one
   // source only, so a generator with no X"d or a utility with no fault level would be left out without a word.
-  const unratedSources = uniqueComps.filter(comp => ['generator', 'utility_source'].includes(comp?.type)
+  // A one-line made from the schedules has the utility as type `source`, subtype `utility_source`.
+  const isUtility = comp => [comp?.type, comp?.subtype].includes('utility_source');
+  const unratedSources = uniqueComps.filter(comp => (comp?.type === 'generator' || isUtility(comp))
     && !hasImpedance(getSourceImpedance(comp, iecCorrections)) && !hasImpedance(seriesOwnImpedance(comp, cableResolver)));
   const missingSourceInputs = comp => {
     if (!unratedSources.length || comp.z1) return [];
     const reached = connectedTo(comp);
     return unratedSources.filter(source => reached.has(source.id)).map(source => {
       const tag = componentIdentity(source) || source.id;
-      if (source.type === 'utility_source') return `${tag}: enter the utility's short-circuit capacity and voltage.`;
+      if (isUtility(source)) return `${tag}: enter the utility's short-circuit capacity and voltage.`;
       return getGeneratorRating(source).xdppPu ? `${tag}: enter the generator's rating and voltage.` : missingReactanceMessage(tag);
     });
   };
@@ -1873,7 +1875,17 @@ function solveFaults(comps, cables, opts, only = null) {
       z0 = ensureNonZero(z0, comp, fallbackZ);
     }
 
-    const prefaultKV = computePrefaultKV(comp, comps, compMap, voltageCache, new Set(), voltageNotes);
+    let prefaultKV = computePrefaultKV(comp, comps, compMap, voltageCache, new Set(), voltageNotes);
+    const feedKV = comp.z1 || sourceList.length || !(isBusStudyNode(comp) || OPENABLE_TYPES.has(comp?.type)) ? null
+      : networkNode?.voltageKV ?? computeFeedKV(comp, comps, compMap) ?? computeNominalFaultKV(comp, comps, compMap);
+    const feedRatio = feedKV && feedKV > 0 ? prefaultKV / feedKV : 1;
+    const voltageMismatch = feedRatio > BUS_VOLTAGE_MISMATCH || feedRatio < 1 / BUS_VOLTAGE_MISMATCH;
+    if (feedKV && voltageMismatch && !isBusStudyNode(comp)) {
+      // A breaker or fuse is at the voltage of the circuit it is in, whatever rating it was placed with. A library
+      // 4.16 kV breaker on a 13.8 kV system would otherwise show less than a third of its fault current.
+      voltageNotes.set(comp.id, `${componentIdentity(comp) || comp.id} is set to ${Number(prefaultKV.toPrecision(4))} kV, but its circuit is at ${Number(feedKV.toPrecision(4))} kV, so that was used. Correct the device's voltage.`);
+      prefaultKV = feedKV;
+    }
     const xrInput = enteredXR(comp);
     const methodCandidate = comp.method ?? opts.method ?? (prefaultKV > 1 ? 'IEC' : 'ANSI');
     const method = typeof methodCandidate === 'string'
@@ -1895,12 +1907,8 @@ function solveFaults(comps, cables, opts, only = null) {
     const missingInputs = [...new Set([...preflightRequired, ...missingSourceInputs(comp), ...(networkNode?.meshed ? missingConductorInputs(comp) : [])])];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
     if (!isFiniteNumber(prefaultKV) || prefaultKV <= 0) missingInputs.push('A finite, positive prefault line-to-line voltage is required.');
-    if (isBusStudyNode(comp) && !comp.z1 && !sourceList.length) {
-      const feedKV = networkNode?.voltageKV ?? computeFeedKV(comp, comps, compMap) ?? computeNominalFaultKV(comp, comps, compMap);
-      const ratio = feedKV && feedKV > 0 ? prefaultKV / feedKV : 1;
-      if (feedKV && (ratio > BUS_VOLTAGE_MISMATCH || ratio < 1 / BUS_VOLTAGE_MISMATCH)) {
-        missingInputs.push(`${componentIdentity(comp) || comp.id} is set to ${Number(prefaultKV.toPrecision(4))} kV, but what feeds it is at ${Number(feedKV.toPrecision(4))} kV. Correct the bus voltage or the transformer winding voltage.`);
-      }
+    if (feedKV && voltageMismatch && isBusStudyNode(comp)) {
+      missingInputs.push(`${componentIdentity(comp) || comp.id} is set to ${Number(prefaultKV.toPrecision(4))} kV, but what feeds it is at ${Number(feedKV.toPrecision(4))} kV. Correct the bus voltage or the transformer winding voltage.`);
     }
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
       missingInputs.push('Connected cable or busway impedance data is incomplete.');

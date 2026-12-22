@@ -24,7 +24,7 @@ A new cable symbol carries 0.0216 + j0.015 ohm per 1000 ft from the library. Whi
 
 A cable set on a wire, with no cable symbol, counts the same way: between two buses, to a load or a source, and in series with a breaker, fuse, switch or transformer. A cable on a transformer's far side is referred across the voltage ratio. Of a three-winding transformer, the primary cable is counted in each winding pair.
 
-A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or text such as `3-#1/0 CU`), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
+A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or #18), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
 
 ## Loads behind a cable, and devices in series
 
@@ -67,7 +67,7 @@ The results summary and the **Total Losses** line print a negative real-power lo
 
 Each branch result carries `loadingPct` when its rating is known in a unit the study can use: a cable is loaded as its larger terminal current over its ampacity (amps), and a transformer as its larger terminal apparent power over its nameplate kVA (the first winding rating found). A branch with no rating, or only a rating whose unit is unknown, has no `loadingPct` and is not checked. The N-1 Contingency study uses this value: an outage that leaves a surviving branch above 100 % loading (or more than 5 percentage points heavier than it already was) is reported as an overload, so losing one of two parallel cables or transformers is now flagged when the survivor cannot carry the load. Protection-device and switchgear ratings are not yet part of this check.
 
-An outage that leaves a loaded bus with no closed path to a source is critical. It is listed as **interrupted load** with the bus and the kW lost, so a radial transformer or feeder is a critical contingency. An outage that only de-energizes buses with no load is not critical, and the buses are named. Load that is already de-energized in the base case is reported with the base case, not against each outage. A device that is open in the one-line is not an outage case. Nor is the cable that ends at a single load or source, because losing it takes that equipment off and says nothing about the network. Devices in series with no bus between them are one outage, listed under the one that has the impedance.
+An outage that leaves a loaded bus with no closed path to a source is critical. It is listed as **interrupted load** with the bus and the kW lost, so a radial transformer or feeder is a critical contingency. An outage that only de-energizes buses with no load is not critical, and the buses are named. Load that is already de-energized in the base case is reported with the base case, not against each outage. A device that is open in the one-line is not an outage case. Nor is the cable that ends at a single load, because losing it takes that load off and says nothing about the network. The cable of a utility or a generator is one. Devices in series with no bus between them are one outage, listed under the one that has the impedance.
 
 ## Balanced three-phase study
 
