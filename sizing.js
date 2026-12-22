@@ -2,15 +2,17 @@ import ampacity from './ampacity.mjs';
 import { calculateVoltageDrop, calculateVoltageDropResult } from './src/voltageDrop.js';
 import nec from './codes/necTables.js';
 import iec from './codes/iecTables.js';
-import { phaseConductorLabels } from './utils/cablePhases.js';
+import { resolvePhaseCount } from './utils/cablePhases.js';
 import { createCalculationResult } from './analysis/resultContract.mjs';
 import conductorPropertiesTable from './data/conductor_properties.js';
 import {
   meetsParallelRequirement,
   nextStandardOcpd,
   normalizeConductorMaterial,
+  ocpdProtectsAmpacity,
   smallConductorMaxOcpd
 } from './analysis/autoSize.mjs';
+import { isMotorCircuitCable } from './analysis/motorCircuit.mjs';
 
 // Imported statically, not fetched at top level: a top-level await here held
 // back every module after it in a bundle until DOMContentLoaded had passed,
@@ -59,26 +61,37 @@ function temperatureFactor(code, ambient, rating) {
 }
 
 // NEC 110.14(C)(1): with no termination rating stated, circuits of 100 A or
-// less are limited to the 60 °C column and larger circuits to 75 °C.
-function terminalRating(code, circuitAmps, insulationRating, stated) {
+// less are limited to the 60 °C column and larger circuits to 75 °C. When the
+// circuit current is unknown too, the conductor decides: terminals marked for
+// 1 AWG or smaller are 60 °C, larger ones 75 °C.
+function terminalRating(code, circuitAmps, insulationRating, stated, size = '') {
   if (code !== 'NEC') return null;
   const parsed = Number.parseInt(String(stated ?? ''), 10);
-  const rating = [60, 75, 90].includes(parsed) ? parsed : (circuitAmps <= 100 ? 60 : 75);
+  const over100 = circuitAmps == null ? sizeToArea(size) > sizeToArea('#1 AWG') : circuitAmps > 100;
+  const rating = [60, 75, 90].includes(parsed) ? parsed : (over100 ? 75 : 60);
   return Math.min(rating, Number(insulationRating) || 90);
 }
 
+function positiveNumber(value) {
+  const number = Number.parseFloat(String(value ?? ''));
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+// The current that decides the 110.14(C)(1) column: the OCPD rating when known,
+// otherwise 125% of the load. A motor breaker is oversized for starting, so a
+// motor circuit goes by 125% of its load, as Auto-Size does.
+function circuitCurrent(load, ocpd, motor) {
+  const loadAmps = positiveNumber(load);
+  if (!motor && positiveNumber(ocpd)) return positiveNumber(ocpd);
+  return loadAmps ? loadAmps * 1.25 : null;
+}
+
 // NEC 240.4: is a conductor set of this total ampacity protected by the OCPD?
-// 240.4(D) caps small conductors; up to 800 A, 240.4(B) allows the next
-// standard rating above a non-standard ampacity; above 800 A, 240.4(C)
-// requires the ampacity to be at least the device rating.
 function ocpdProtectionFailure(size, material, totalAmpacity, ocpd) {
   const maxSmallOcpd = smallConductorMaxOcpd(size, normalizeConductorMaterial(material));
   if (maxSmallOcpd != null && ocpd > maxSmallOcpd) return 'NEC 240.4(D)';
-  if (ocpd <= 800) {
-    const allowed = nextStandardOcpd(totalAmpacity);
-    return allowed == null || allowed >= ocpd ? null : 'NEC 240.4(B)';
-  }
-  return totalAmpacity >= ocpd ? null : 'NEC 240.4(C)';
+  if (ocpdProtectsAmpacity(totalAmpacity, ocpd)) return null;
+  return ocpd <= 800 ? 'NEC 240.4(B)' : 'NEC 240.4(C)';
 }
 
 function adjustmentFactor(code, conductors) {
@@ -154,15 +167,27 @@ export function sizeConductor(load = {}, params = {}) {
   const insulationRating = params.insulation_rating || 90;
   // The equipment (OCPD) rating sets the 110.14(C)(1) column when known;
   // otherwise the 125% load current stands in for it.
-  const ocpdRating = Number.parseFloat(String(params.ocpd_rating ?? load.ocpd_rating ?? ''));
-  const statedOcpd = Number.isFinite(ocpdRating) && ocpdRating > 0;
-  const circuitAmps = statedOcpd ? ocpdRating : current * 1.25;
+  const ocpdRating = positiveNumber(params.ocpd_rating ?? load.ocpd_rating);
+  const statedOcpd = ocpdRating != null;
+  const motor = params.motor ?? load.motor ?? isMotorCircuitCable({ load_type: params.load_type ?? load.load_type });
+  const circuitAmps = circuitCurrent(current, ocpdRating, motor);
   const termRating = terminalRating(code, circuitAmps, insulationRating,
     params.terminal_rating ?? params.terminalTempRating ?? load.terminal_rating ?? load.terminal_temp_rating);
   // NEC 240.4 conductor protection is checked against the stated OCPD or,
   // without one, the smallest standard device that carries 125% of the load.
-  const protectionOcpd = code !== 'NEC' ? null : (statedOcpd ? ocpdRating : nextStandardOcpd(current * 1.25));
+  // Motor circuits are left out: NEC 240.4(G) sends them to Article 430, where
+  // the breaker may be 250% of the motor current (Table 430.52).
+  const protectionOcpd = code !== 'NEC' || motor ? null : (statedOcpd ? ocpdRating : nextStandardOcpd(current * 1.25));
   const ocpdSource = protectionOcpd == null ? null : (statedOcpd ? 'stated' : 'implied');
+  const motorOcpdLimit = motor && code === 'NEC' ? nextStandardOcpd(current * 2.5) : null;
+  const notes = statedOcpd && motorOcpdLimit != null && ocpdRating > motorOcpdLimit
+    ? [`${ocpdRating} A is above 250% of the motor current (${motorOcpdLimit} A); confirm the NEC 430.52(C)(1) exception or device type`]
+    : [];
+  // NEC 210.19(A)(1) and 215.2(A)(1): the 125% applies before the ambient and
+  // conductor-count factors (the terminal check), the load itself after them.
+  // NEC 430.22 asks for 125% as the motor conductor's ampacity, so it stays on
+  // both sides there, and for IEC sizing, which has no terminal check here.
+  const requiredAfterFactors = code === 'NEC' && !motor ? current / parallelCount : required;
   let report = null;
   // The check that rejected the last evaluated size: the rule that governs
   // the returned size when it is not the smallest one in the table.
@@ -193,13 +218,15 @@ export function sizeConductor(load = {}, params = {}) {
       terminalAmpacity,
       available,
       requiredPerRun: required,
+      requiredAfterFactors,
       parallelCount,
+      motorCircuit: motor,
       ocpdRating: protectionOcpd,
       ocpdSource,
       governingRule: lastRejection,
       codeRef: code
     };
-    if (available < required) { lastRejection = 'ampacity'; continue; }
+    if (derated < requiredAfterFactors - 1e-9 || (terminalAmpacity ?? derated) < required - 1e-9) { lastRejection = 'ampacity'; continue; }
     // NEC 310.10(G)(1): parallel conductors must be 1/0 AWG or larger.
     if (code === 'NEC' && parallelCount > 1 && !meetsParallelRequirement(sz)) {
       lastRejection = 'NEC 310.10(G)(1)';
@@ -233,7 +260,7 @@ export function sizeConductor(load = {}, params = {}) {
       lastRejection = 'voltage drop';
       continue;
     }
-    return sizingContract({ size: sz, ampacity: available, voltageDrop: vd, codeRef: code, report, violation: null }, { ...load, ...params, phases });
+    return sizingContract({ size: sz, ampacity: available, voltageDrop: vd, codeRef: code, report, violation: null }, { ...load, ...params, phases }, notes);
   }
   return sizingContract({
     size: null,
@@ -258,20 +285,44 @@ export function calculateAmpacity(cable, params = {}) {
   return base * tf * af;
 }
 
+/**
+ * The ampacity of the cable as installed: the conductor's corrected ampacity,
+ * capped by the NEC 110.14(C) terminal column, times the parallel sets. This is
+ * the same limit sizeConductor applies to a candidate, for the whole circuit.
+ * @returns {{ total: number, perSet: number, terminalRating: number|null, parallelCount: number }|null}
+ */
+export function calculateInstalledAmpacity(cable, params = {}) {
+  const derated = calculateAmpacity(cable, params);
+  const parallelRaw = cable.parallel_count ?? cable.parallel_runs ?? cable.parallel;
+  const parallelCount = parallelRaw == null || parallelRaw === '' ? 1 : Number(parallelRaw);
+  if (!Number.isFinite(derated) || !Number.isInteger(parallelCount) || parallelCount < 1) return null;
+  const code = (params.code || 'NEC').toUpperCase();
+  const motor = params.motor ?? isMotorCircuitCable(cable);
+  const termRating = terminalRating(code, circuitCurrent(cable.est_load, cable.ocpd_rating, motor),
+    cable.insulation_rating || 90, cable.terminal_temp_rating ?? cable.terminal_rating, cable.conductor_size);
+  const terminalAmpacity = termRating == null
+    ? null
+    : lookupAmpacity(code, cable.conductor_material || 'cu', cable.conductor_size, termRating);
+  const perSet = terminalAmpacity == null ? derated : Math.min(derated, terminalAmpacity);
+  return { total: perSet * parallelCount, perSet, terminalRating: termRating, parallelCount };
+}
+
 export { calculateVoltageDrop };
 
 export function summarizeCable(cable, params = {}) {
-  const normalizedPhases = phaseConductorLabels(cable);
-  const phaseCount = normalizedPhases.length || parseInt(cable.phases, 10) || 0;
+  const phaseCount = resolvePhaseCount(cable).count;
+  // `params.conductors` is the count sharing the conduit, when the caller knows it.
+  const conductors = params.conductors ?? cable.conductors;
   const load = {
     current: cable.est_load,
     voltage: cable.operating_voltage,
     phases: phaseCount,
-    conductors: cable.conductors,
+    conductors,
     power_factor: cable.power_factor,
     parallel_count: cable.parallel_count ?? cable.parallel_runs ?? cable.parallel,
     impedance_per_1000ft: cable.impedance_per_1000ft ?? cable.impedance,
     conduit_material: cable.conduit_material ?? cable.raceway_material ?? cable.conduit_type,
+    load_type: cable.load_type,
     terminal_temp_rating: cable.terminal_temp_rating,
     ocpd_rating: cable.ocpd_rating
   };
@@ -280,7 +331,7 @@ export function summarizeCable(cable, params = {}) {
     material: cable.conductor_material,
     insulation_rating: cable.insulation_rating,
     length: cable.length,
-    conductors: cable.conductors,
+    conductors,
     phases: phaseCount,
     power_factor: cable.power_factor,
     parallel_count: cable.parallel_count ?? cable.parallel_runs ?? cable.parallel,
@@ -299,7 +350,7 @@ export function summarizeCable(cable, params = {}) {
     ...params,
     code: params.code,
     ambient: params.ambient ?? 30,
-    conductors: cable.conductors,
+    conductors,
   });
   return {
     tag: cable.tag,
@@ -333,7 +384,8 @@ export function summarizeCable(cable, params = {}) {
 }
 
 export function calculateAmpacityResult(cable = {}, params = {}) {
-  const value = calculateAmpacity(cable, params);
+  const installed = calculateInstalledAmpacity(cable, params);
+  const value = installed?.total ?? null;
   const code = (params.code || 'NEC').toUpperCase();
   const ambient = params.ambient ?? 30;
   const warnings = [];
@@ -346,7 +398,7 @@ export function calculateAmpacityResult(cable = {}, params = {}) {
       units: 'A',
       validity: Number.isFinite(value) ? 'evaluated' : 'unevaluated',
       inputSources: { conductorTable: code },
-      assumptions: { ambientC: ambient, conductorSize: cable.conductor_size, material: cable.conductor_material, insulationRating: cable.insulation_rating || 90, conductors: params.conductors ?? 1 },
+      assumptions: { ambientC: ambient, conductorSize: cable.conductor_size, material: cable.conductor_material, insulationRating: cable.insulation_rating || 90, conductors: params.conductors ?? 1, terminalRating: installed?.terminalRating ?? null, parallelCount: installed?.parallelCount ?? null },
       modelLimits: { supportedAmbient: 'temperatureCorrection table' },
       warnings,
       inputs: { cable, params },
@@ -354,4 +406,4 @@ export function calculateAmpacityResult(cable = {}, params = {}) {
   };
 }
 
-export default { sizeConductor, calculateAmpacity, calculateAmpacityResult, calculateVoltageDrop, summarizeCable };
+export default { sizeConductor, calculateAmpacity, calculateInstalledAmpacity, calculateAmpacityResult, calculateVoltageDrop, summarizeCable };

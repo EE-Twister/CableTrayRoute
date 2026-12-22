@@ -1,10 +1,18 @@
 import { downloadCSV } from './reporting.mjs';
 import { summarizeCable } from '../sizing.js';
+import { collectMotorTags, isMotorCircuitCable } from '../analysis/motorCircuit.mjs';
+import { createConduitConductorCounter } from '../analysis/conduitConductorCount.mjs';
+import { collectRacewayOptions } from '../src/cable-schedule/optionModel.js';
 import * as dataStore from '../dataStore.mjs';
 
 export function exportSizingSummary(code = 'NEC') {
   const cables = dataStore.getCables();
-  const rows = cables.map(c => summarizeCable(c, { code }));
+  const countConductors = createConduitConductorCounter(cables,
+    collectRacewayOptions({ conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks() }));
+  const motorTags = collectMotorTags([...dataStore.getLoads(), ...dataStore.getEquipment()]);
+  const rows = cables.map(c => summarizeCable(c, {
+    code, conductors: countConductors(c).conductors, motor: isMotorCircuitCable(c, motorTags),
+  }));
   const headers = [
     'tag', 'selectedSize', 'requiredSize', 'availableAmpacity', 'selectedAmpacity',
     'selectedVoltageDrop', 'recommendedVoltageDrop', 'code', 'violation',
