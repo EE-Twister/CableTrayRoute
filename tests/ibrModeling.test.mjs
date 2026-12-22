@@ -296,17 +296,31 @@ describe('freqWattResponse()', () => {
   });
 
   it('curtails at 60.5 Hz (over-frequency) with 5% droop', () => {
-    // excess = 60.5 - 60.02 = 0.48 Hz; curtailFraction = 0.05 × 0.48 = 0.024 → 2.4%
+    // 5 % of 60 Hz is 3 Hz for rated power: (60.5 - 60.036) / 3 = 0.15467
     const r = freqWattResponse({ pMax_kW: 100, freq_Hz: 60.5, droop_pct: 5 });
-    approx(r.curtailFraction, 0.024, 0.001, 'curtailFraction at 60.5 Hz: ');
+    approx(r.curtailFraction, 0.15467, 0.00001, 'curtailFraction at 60.5 Hz: ');
     assert.strictEqual(r.region, 'over-frequency');
   });
 
   it('full curtailment at very high frequency (100% curtailment cap)', () => {
-    // excess = 85 - 60.02 = 24.98; 0.05 × 24.98 = 1.249 → clamped to 1
-    const r = freqWattResponse({ pMax_kW: 100, freq_Hz: 85, droop_pct: 5 });
+    // 3 Hz past the deadband takes the output to zero.
+    assert.ok(freqWattResponse({ pMax_kW: 100, freq_Hz: 63 }).pDispatch_kW > 0);
+    const r = freqWattResponse({ pMax_kW: 100, freq_Hz: 63.04, droop_pct: 5 });
     assert.strictEqual(r.curtailFraction, 1);
     assert.strictEqual(r.pDispatch_kW, 0);
+  });
+
+  it('takes the droop on the nameplate, not on the present output', () => {
+    // 100 kW inverter at 40 kW, 61 Hz: 40 - 100 x (61 - 60.036) / (60 x 0.05) = 40 - 32.133 = 7.867 kW.
+    approx(freqWattResponse({ pMax_kW: 40, pRated_kW: 100, freq_Hz: 61 }).pDispatch_kW, 7.8667, 0.001, '61 Hz: ');
+    const study = runIBRStudy({ resourceType: 'pv', sRated_kVA: 100, vLL_kV: 0.48, Pstc_kW: 40, inverterEff: 1, freq_Hz: 61 });
+    approx(study.freqWatt.pDispatch_kW, 7.8667, 0.001, 'study: ');
+  });
+
+  it('centers the default deadband on the nominal frequency', () => {
+    assert.strictEqual(freqWattResponse({ pMax_kW: 100, freq_Hz: 50.03, nomFreq_Hz: 50 }).region, 'deadband');
+    // 50.5 Hz: (50.5 - 50.036) / 2.5 = 0.1856
+    approx(freqWattResponse({ pMax_kW: 100, freq_Hz: 50.5, nomFreq_Hz: 50 }).curtailFraction, 0.1856, 0.0001, '50 Hz: ');
   });
 
   it('no curtailment under-frequency (under-freq support)', () => {
