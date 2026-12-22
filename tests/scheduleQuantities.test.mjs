@@ -7,7 +7,8 @@ import {
   cableFrom, cableLengthFt, cableRunCount, cableTo, conductorAreaMm2, racewayLengthFt, standardConductorSize,
 } from '../analysis/cableScheduleFields.mjs';
 import {
-  buildCostEstimateWorkbookSheets, estimateCableCosts, estimateConduitCosts, estimateTrayCosts, fallbackPricedItems,
+  buildCostEstimateWorkbookSheets, estimateCableCosts, estimateConduitCosts, estimateTrayCosts, estimateTraySupportCosts,
+  fallbackPriceNote, fallbackPricedItems,
 } from '../analysis/costEstimate.mjs';
 import { buildRouteQuantityLedger } from '../analysis/routeCostAssurance.mjs';
 import { buildProjectBom } from '../analysis/sustainabilityBom.mjs';
@@ -69,6 +70,13 @@ const note = sheets['Line Items'][0].indexOf('Price Note');
 assert.equal(sheets['Line Items'][1][note], '');
 assert.match(sheets['Line Items'][2][note], /general figure/);
 assert.match(sheets.Summary.at(-1)[0], /1 line item/);
+// Tray supports have no general figure: they are counted at $0, and the note must not say otherwise.
+const supports = estimateTraySupportCosts([{ ...tray, support_quantity: 8 }]);
+assert.equal(supports[0].totalCost, 0);
+assert.match(fallbackPriceNote(supports[0]), /counted at \$0/);
+const supportSummary = buildCostEstimateWorkbookSheets({ lineItems: supports })[0].rows;
+assert.match(supportSummary.at(-1)[0], /no price at all and are counted at \$0/);
+assert.ok(!supportSummary.flat().some(cell => /general figure/.test(cell)));
 
 // ── 71: Sustainability reads schedule rows ──
 // #4 AWG copper is the 25 mm² band, 0.640 kg/m. 3 conductors x 500 ft x 0.3048 m/ft x 2 runs x 0.640 = 585.2 kg.

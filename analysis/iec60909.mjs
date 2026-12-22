@@ -73,6 +73,16 @@ function toImpedance(value) {
 // ---------------------------------------------------------------------------
 
 /**
+ * The voltage factors a run used, for the page's summary line. They differ by voltage level, and a bus with no
+ * result has none.
+ * @param {Array<{ cFactor?: number | null }>} results
+ */
+export function usedVoltageFactors(results) {
+  const factors = [...new Set(results.map(result => Number(result.cFactor)).filter(factor => factor > 0))];
+  return factors.sort((a, b) => b - a).join(' / ') || 'not calculated';
+}
+
+/**
  * Returns the IEC 60909-0:2016 voltage factor c per Table 1.
  *
  * @param {number} kV       - Nominal line-to-line voltage (kV)
