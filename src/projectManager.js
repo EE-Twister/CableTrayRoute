@@ -25,7 +25,7 @@ import {
   getOutOfDateTabMessage
 } from '../projectStorage.js';
 import { openModal, showAlertModal, ensureFieldAssistiveText } from './components/modal.js';
-import { resolveActiveProjectName } from './projectContext.js';
+import { projectNameFromHash, resolveActiveProjectName } from './projectContext.js';
 import { createImportableProjectSnapshot, isVersionedProjectSnapshot, resolveEmptyProjectPrompt, summarizeSavedProjectRecord } from './projectSnapshot.js';
 import { mountProfileControl, signOutCurrentUser, updateAuthSessionControls } from './authProfileControl.js';
 import {
@@ -284,7 +284,7 @@ function validateProjectName(name, existingNames, { allowExisting = true, curren
 }
 
 function currentProject() {
-  return decodeURIComponent(location.hash.slice(1)) || '';
+  return projectNameFromHash();
 }
 
 function setProjectHash(name) {

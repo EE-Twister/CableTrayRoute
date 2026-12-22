@@ -1882,7 +1882,8 @@ browserStorage?.onFailure((kind, keys) => {
     : 'Browser storage refused a save. The copy saved before it is kept; changes since are in memory only and will be lost on page reload. Export the project to keep them.');
 });
 
-function showStorageBanner(message) {
+/** Show a notice about what is kept in browser storage at the foot of the page. */
+export function showStorageBanner(message) {
   if (typeof window === 'undefined') return;
   // Show a visible banner if no listener handles it within this tick.
   setTimeout(() => {

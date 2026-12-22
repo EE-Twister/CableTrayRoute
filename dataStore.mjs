@@ -21,7 +21,7 @@ import { parseRevit } from './src/importers/revit.mjs';
 import { planCadImport } from './src/importers/cadMerge.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
-import { resolveActiveProjectName } from './src/projectContext.js';
+import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
 import {
   createImportableProjectSnapshot,
@@ -91,6 +91,7 @@ import {
   getProjectNameFromOtherTab,
   getStoredScenarioNames,
   refuseOutOfDateWrite,
+  showStorageBanner,
   onProjectChange
 } from './projectStorage.js';
 
@@ -1813,12 +1814,17 @@ export function getProjectSaveState(projectId, scenario = getCurrentScenarioName
   } catch {
     baseline = null;
   }
-  const saved = hasSavedVersion && Boolean(baseline)
-    && baseline === hashProjectInputs(projectSaveSnapshot(scenario));
+  let saved = false;
+  if (hasSavedVersion) {
+    // Projects saved before baselines were kept are compared with the record.
+    const reference = baseline || hashProjectInputs(createImportableProjectSnapshot(readSavedProject(projectName)));
+    saved = reference === hashProjectInputs(projectSaveSnapshot(scenario));
+  }
   return { state: saved ? 'saved' : 'unsaved', projectName, hasSavedVersion };
 }
 
-export function saveProject(projectId, scenario = getCurrentScenarioNameState()) {
+export function saveProject(requestedId, scenario = getCurrentScenarioNameState()) {
+  const projectId = projectHeldInsteadOf(requestedId);
   if (!projectId) return false;
   try {
     const activeProjectName = resolveActiveProjectName(projectId);
@@ -1898,18 +1904,35 @@ export function createNewProject(projectId, starter = {}) {
     mccLineups: [],
     settings: {}
   };
+  return createProjectFromSnapshot(projectName, snapshot, { replace: true });
+}
+
+/**
+ * Store `snapshot` as a new saved project named `projectId` and open it. The
+ * project that was open and every other saved project keep their saved copy;
+ * a name already in use is refused unless `replace` is set. Callers ask about
+ * unsaved work first (src/unsavedProjectPrompt.js). getLastProjectImportError()
+ * says why it was not created.
+ * @param {string} projectId
+ * @param {object} snapshot A versioned project, as exportProject() returns.
+ * @param {{replace?: boolean}} [options]
+ * @returns {boolean} Whether it was created; nothing changes when it was not.
+ */
+export function createProjectFromSnapshot(projectId, snapshot, { replace = false } = {}) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName || !isVersionedProjectSnapshot(snapshot)) return false;
   const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
   const transaction = captureProjectTransactionSnapshot();
   const releaseWorkingCopy = claimWorkingCopy();
+  lastProjectImportError = '';
   try {
-    const state = getProjectState();
-    if (state?.name !== projectName) setProjectState({ ...state, name: projectName });
-    if (typeof window !== 'undefined') window.currentProjectId = projectName;
-    writeSavedProject(projectName, snapshot, { replace: true });
+    if (!replace && listSavedProjects().includes(projectName)) throw new Error(`A project named "${projectName}" already exists.`);
+    writeSavedProject(projectName, createImportableProjectSnapshot(snapshot), { replace: true });
     if (!loadProject(projectName)) throw new Error(getLastProjectImportError() || 'The new project could not be opened.');
     return true;
   } catch (e) {
     console.error('Failed to create project', e);
+    if (!lastProjectImportError) lastProjectImportError = e instanceof Error ? e.message : 'The new project could not be stored.';
     restoreProjectTransactionSnapshot(transaction);
     releaseWorkingCopy();
     if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
@@ -2046,6 +2069,49 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
   }
 }
 
+// Page scripts keep the name their address asked for and save under it. When
+// that project could not be opened, the working copy still holds another one,
+// and saving would store that project under the asked-for name: a project just
+// deleted came back holding whatever was open. The page's bundles share this.
+const NOT_OPENED_SYMBOL = Symbol.for('cabletrayroute.projectsNotOpened');
+/** @type {Set<string>} */
+const projectsNotOpened = globalThis[NOT_OPENED_SYMBOL] instanceof Set ? globalThis[NOT_OPENED_SYMBOL] : new Set();
+globalThis[NOT_OPENED_SYMBOL] = projectsNotOpened;
+
+/** The project a page's save under `projectId` is really for. */
+function projectHeldInsteadOf(projectId) {
+  if (!projectsNotOpened.has(resolveActiveProjectName(projectId))) return projectId;
+  const heldName = getProjectNameFromOtherTab() === null ? resolveActiveProjectName(getProjectState()?.name) : '';
+  return heldName || projectId;
+}
+
+function stayOnOpenProject(requestedName, heldName, reason) {
+  projectsNotOpened.add(requestedName);
+  if (typeof window !== 'undefined') window.currentProjectId = heldName;
+  showStorageBanner(`Project "${requestedName}" was not opened: ${reason} "${heldName}" is still open.`);
+  return false;
+}
+
+/**
+ * Opening a project from an address (a bookmark, or reloading a tab after
+ * another one opened a project) replaces the working copy with no chance to
+ * ask. Keep unsaved work as a saved project of its own first.
+ * @returns {boolean} false when it could not be kept.
+ */
+function keepUnsavedWorkingCopy(heldName, nextName) {
+  const { state, hasSavedVersion } = getProjectSaveState(heldName);
+  if (state !== 'unsaved') return true;
+  const copyName = uniqueProjectName(hasSavedVersion ? `${heldName} (unsaved changes)` : heldName, listSavedProjects());
+  try {
+    writeSavedProject(copyName, projectSaveSnapshot(getCurrentScenarioNameState()), { replace: true });
+  } catch (e) {
+    console.warn('Unsaved work could not be kept', e);
+    return false;
+  }
+  showStorageBanner(`"${heldName}" had changes that were not saved when "${nextName}" was opened. They were kept as the project "${copyName}".`);
+  return true;
+}
+
 /**
  * Open a named project for a page that was reached with `#name` (or that
  * names the active project on load). The working copy in this browser is the
@@ -2053,6 +2119,8 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
  * holds another project or none. Restoring the saved version for the project
  * that is already open threw away every edit made since the last save each
  * time the user moved to another page or reloaded.
+ * When the project is not saved here, or unsaved work could not be kept, the
+ * project that is open stays open under its own name.
  * @param {string} projectId
  * @returns {boolean} Whether the working copy now holds that project.
  */
@@ -2065,9 +2133,18 @@ export function openProject(projectId) {
   } catch {
     workingCopyName = '';
   }
+  projectsNotOpened.delete(projectName);
   if (workingCopyName === projectName) {
     if (typeof window !== 'undefined') window.currentProjectId = projectName;
     return true;
+  }
+  if (workingCopyName && getProjectNameFromOtherTab() === null) {
+    if (!listSavedProjects().includes(projectName)) {
+      return stayOnOpenProject(projectName, workingCopyName, 'it is not saved in this browser.');
+    }
+    if (!keepUnsavedWorkingCopy(workingCopyName, projectName)) {
+      return stayOnOpenProject(projectName, workingCopyName, 'the open project has unsaved changes that could not be kept.');
+    }
   }
   return loadProject(projectName);
 }
@@ -2655,6 +2732,7 @@ if (typeof window !== 'undefined') {
     getLastProjectImportError,
     saveProject,
     createNewProject,
+    createProjectFromSnapshot,
     loadProject,
     openProject,
     applyRemoteSnapshot,
