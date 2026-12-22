@@ -816,6 +816,22 @@ function motorStarterReview(proposal) {
   }).join('');
   return `<section id="synthesis-motor-starter-review"><h3>Motor starter assembly research candidates</h3><p>These exact-part combinations are screening research candidates only. Conditional ratings apply only to their listed combinations and conditions; they are not an assembled-panel SCCR or complete fault-duty approval. Candidate relay dial, any sourced nominal trip calibration, proposed instantaneous pickup, and any installed setting are separate values. ${branchBreakerMode ? 'Motor branch-breaker research protection remains unresolved; the candidate does not establish overload, fault-duty, installation, or coordination approval.' : 'No candidate completes motor protection.'} Apply remains disabled.</p>${rows}${evidenceDetails("Complete starter-candidate source records and field provenance", () => (section))}</section>`;
 }
+const rideThroughStatus = item => ({ pass: 'Pass', fail: 'May trip on start' })[item.status] || 'Not established';
+function motorBreakerRideThroughReview(proposal) {
+  const screen = proposal.motorBreakerRideThrough;
+  if (!screen?.cases?.some(item => item.breakerCatalogNumber)) return '';
+  const amps = value => Number.isFinite(value) ? `${displayNumber(value, 1)} A` : '—';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId)}</th><td>${esc(item.breakerCatalogNumber || 'None')}</td><td>${amps(item.instantaneousPickupA)}</td><td>${amps(item.lowestTripCurrentA)}</td><td>${amps(item.calculatedPeakEquivalentA)}</td><td>${amps(item.fullOffsetPeakEquivalentA)}</td><td>${amps(item.smallestPassingSettingA)}</td><td><strong>${esc(rideThroughStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  return `<section id="synthesis-motor-ride-through-review"><h3>Breaker instantaneous trip during motor starting</h3><p>Compares the lowest current at which each proposed instantaneous setting could trip with the motor's first starting peak. Peaks are shown as RMS equivalents (peak ÷ √2). A pass does not complete motor protection, and motor Apply remains blocked.</p><div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Breaker</th><th>Setting</th><th>Lowest trip</th><th>Calculated peak</th><th>Fully offset peak</th><th>Smallest listed setting that passes</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>${evidenceDetails('Starting-peak assumptions, sources and limits', () => screen)}</section>`;
+}
+function motorBreakerRideThroughReport(proposal) {
+  const screen = proposal.motorBreakerRideThrough;
+  if (!screen?.cases?.length) return '';
+  return ['Breaker instantaneous trip during motor starting (RMS-equivalent peaks):',
+    ...screen.cases.map(item => `- ${item.motorId}: ${rideThroughStatus(item)}. ${item.message}`),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
 function invalidate(message = 'Proposal is stale. Generate again after changing inputs.') {
   state.generationToken += 1;
   state.proposal = null; state.oneLinePreview = null; state.signature = ''; state.engineSignature = ''; state.previewContext = null;
@@ -951,6 +967,7 @@ function renderOutput(proposal, preview = null) {
     ${curveSourceReview(proposal)}
     ${motorOverloadReview(proposal)}
     ${motorStarterReview(proposal)}
+    ${motorBreakerRideThroughReview(proposal)}
     ${adoptionSection}${trayAdoptionSection}
     ${motorAccelerationReview(proposal)}
     ${motorProtectionTimingReview(proposal)}
@@ -1630,7 +1647,7 @@ function reportText(proposal) {
       ...sources,
     ];
   }).join('\n');
-  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.'].filter(Boolean).join('\n');
+  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.', motorBreakerRideThroughReport(proposal)].filter(Boolean).join('\n');
   const units = Object.entries(proposal.inputEvidence?.units || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
   const evidence = [...(proposal.inputEvidence?.records?.supply ? [proposal.inputEvidence.records.supply] : []), ...(proposal.inputEvidence?.records?.equipment || [])].map(record => `- ${record.id || 'record'}: ${record.classification}; ${Object.entries(record.values || {}).map(([key, value]) => `${key}=${typeof value.value === 'object' && value.value !== null ? JSON.stringify(value.value) : value.value} (${value.basis}${value.source ? ` from ${value.source}` : ''})`).join(', ')}; references ${(record.sourceDocuments || record.references || []).length ? 'retained as provided' : 'none supplied'}`).join('\n');
   const criteriaReportRows = designCriteriaEntries(suppliedCriteria(proposal)).map(item => `- ${item.key}: ${item.value === null ? 'null' : item.value}${item.unit ? ` ${item.unit}` : ''}`);

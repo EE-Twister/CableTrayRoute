@@ -1,3 +1,4 @@
+import { evaluateMotorBreakerRideThrough } from './designSynthesisMotorBreakerRideThrough.mjs';
 import { NEC_AMPACITY_TABLE, ampacityColumn } from './autoSize.mjs';
 import { selectProtectiveDevice } from './designSynthesisProtection.mjs';
 import bundledDeviceSnapshot from '../data/designSynthesisDevices.json' with { type: 'json' };
@@ -1149,12 +1150,14 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
       ? 'The separate Siemens contactor/overload/3VA51 or 3VA52 breaker routes are research candidates only. Exact branch breaker identity affects conductor ampacity screening; the remaining motor fault, starting withstand, installation and coordination evidence is unresolved.'
       : 'Research alternative to the standalone overload-range candidates; no complete starter is selected for Apply. Complete branch protection, starting withstand, motor fault contributions and coordination remain unresolved.',
   };
-  proposal.checks = proposal.checks.filter(item => !['loadFlow', 'motorStarting', 'sourceFaultConsistency', 'motorStarterAssembly', 'motorProtection'].includes(item.id));
+  proposal.motorBreakerRideThrough = evaluateMotorBreakerRideThrough(proposal);
+  proposal.checks = proposal.checks.filter(item => !['loadFlow', 'motorStarting', 'sourceFaultConsistency', 'motorStarterAssembly', 'motorBreakerRideThrough', 'motorProtection'].includes(item.id));
   proposal.checks.push(
     { id: 'loadFlow', status: study?.status === 'pass' ? 'pass' : 'fail', evidence: study?.final || { status: study?.status || 'unevaluated', issues: study?.issues || [] } },
     { id: 'motorStarting', status: startResult.status === 'pass' ? 'pass' : 'fail', evidence: proposal.motorStartingValidation },
     { id: 'sourceFaultConsistency', status: proposal.sourceFaultConsistency.status === 'pass' ? 'pass' : 'fail', evidence: proposal.sourceFaultConsistency },
     { id: 'motorStarterAssembly', status: 'fail', evidence: { status: 'blocked', candidateCount: starterCases.filter(item => item.candidate).length, motorCount: starterCases.length, method: proposal.motorStarterCandidates.method, limitation: proposal.motorStarterCandidates.limitation } },
+    { id: 'motorBreakerRideThrough', status: proposal.motorBreakerRideThrough.status, evidence: proposal.motorBreakerRideThrough },
     { id: 'motorProtection', status: 'fail', evidence: { status: 'unresolved', motorCount: proposal.loads.filter(load => load.motor).length } },
   );
   const failures = [...validateDesignSynthesisMotorInputs(input).studyIssues, ...(startResult.issues || []), ...(startResult.cases || []).flatMap(item => item.issues || [])];
@@ -1166,6 +1169,10 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
   if (startResult.status !== 'pass' && !failures.length) failures.push(issue('MOTOR_STARTING_LIMIT_FAILED', 'Motor starting voltage has not passed the supplied criterion.', 'blocking', 'motorStarting'));
   if (stopReason && startResult.status !== 'pass') failures.push(issue('MOTOR_STARTING_REVISION_EXHAUSTED', `Motor starting revision stopped: ${stopReason}.`, 'blocking', 'motorStarting'));
   if (study?.status !== 'pass') failures.push(issue('MOTOR_START_REVISION_OPERATING_STUDY_FAILED', 'The selected motor design has no passing operating load-flow study.', 'blocking', 'studyValidation'));
+  for (const item of proposal.motorBreakerRideThrough.cases) if (item.status === 'fail') {
+    // A warning, not a second blocker: motor Apply is already blocked, and a review project must still be able to show this result.
+    failures.push(issue('MOTOR_BREAKER_MAY_TRIP_ON_START', `${item.motorId}: ${item.message}`, 'warning', `motorBreakerRideThrough.${item.motorId}`));
+  }
   failures.push(issue('MOTOR_PROTECTION_UNRESOLVED', 'Motor overload protection, short-circuit/ground-fault coordination, starting withstand and motor fault contributions remain unevaluated.', 'blocking', 'motorProtection'));
   proposal.issues.push(...failures.filter((item, index, all) => all.findIndex(other => other.code === item.code && other.path === item.path) === index));
   proposal.status = 'blocked';

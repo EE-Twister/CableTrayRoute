@@ -105,7 +105,8 @@ designs. Later milestones added [operating-study revision](design-synthesis-stud
 Their current acceptance evidence and limitations are recorded in the linked
 guides and [acceptance log](design-synthesis-acceptance.md).
 
-Complete motor protection, coordinated settings, grounding, assembly SCCR, and
+The [motor Apply requirements](design-synthesis-motor-apply-requirements.md) list the
+remaining motor work. Complete motor protection, coordinated settings, grounding, assembly SCCR, and
 complete physical drawing packages remain open. The detailed direct-burial
 thermal model also needs matching construction data before it can drive the
 generator's cable selections. This historical audit does not declare the full

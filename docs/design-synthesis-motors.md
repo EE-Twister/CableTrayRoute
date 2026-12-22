@@ -3,6 +3,7 @@
 Overall review class: **Screening only**. It does not complete automatic motor protection or the full industrial
 design goal. Motor circuit diagnostics remain blocked from Apply while those
 requirements are unresolved, even when operating and starting voltage pass.
+The [motor Apply requirements](design-synthesis-motor-apply-requirements.md) list what is missing.
 
 ## Current and power bases
 

@@ -149,7 +149,8 @@ initial DOL network screen. Starting-voltage failures can drive bounded conducto
 and transformer trials within the operating-study revision budget. The review and
 text/JSON reports retain results and unresolved requirements. Motor designs remain
 blocked from Apply because overload selection, starting withstand, motor fault
-contributions and coordination are not yet completed.
+contributions and coordination are not yet completed. The
+[motor Apply requirements](design-synthesis-motor-apply-requirements.md) list each gap.
 
 Generation also proposes manufacturer-backed overload relay current ranges from
 44 Siemens 3RU2 catalog records. It uses explicit motor nameplate current for the

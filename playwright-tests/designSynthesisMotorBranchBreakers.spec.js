@@ -47,6 +47,10 @@ test('inverse-time breaker sample keeps an exact screening candidate visible and
   await expect(review).toContainText('proposed instantaneous setting 150 A (not verified installed)');
   await expect(review).toContainText('not an assembled-panel SCCR');
   await expect(review).toContainText('groundingAndCompleteFaultDuty — unevaluated');
+  const rideThrough = page.locator('#synthesis-motor-ride-through-review');
+  await expect(rideThrough).toContainText('May trip on start');
+  await expect(rideThrough).toContainText('smallest listed setting that clears it is 270 A');
+  await rideThrough.screenshot({ path: testInfo.outputPath('motor-ride-through-review.png') });
 
   const proposal = await downloadJson(page, '#synthesis-download-json');
   const cable = proposal.cables.find(row => row.loadId === proposal.loads[0].id);
@@ -66,6 +70,8 @@ test('inverse-time breaker sample keeps an exact screening candidate visible and
   const report = (await downloadText(page, '#synthesis-download-report')).split('Complete JSON payload:')[0];
   for (const text of ['3RT2027-1BB40', '3RU2126-4AB0', '3VA5125-6EC31-0AA0', 'not an assembled-panel SCCR', 'groundingAndCompleteFaultDuty [unevaluated]', 'research protection remains unresolved']) expect(report).toContain(text);
   expect(report).toContain('Conditional rating note: 65 kA at 480 V, Type 1');
+  expect(report).toContain('Breaker instantaneous trip during motor starting');
+  expect(report).toContain('the breaker may trip when the motor starts');
   expect(report).not.toContain('3RV2021');
   expect(report).toContain('3VA5125-6EC31-0AA0');
   expect(report).not.toContain('3RV2021-4AA10');
