@@ -6,13 +6,13 @@ import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 const close = (a, b, tolerance, label) => assert.ok(Math.abs(a - b) <= tolerance, `${label}: ${a} vs ${b}`);
 
 describe('IEC 60909 q factor for asynchronous motors', () => {
-  it('follows q = c + 0.12 ln m at the tabulated delays, limited to 1', () => {
+  it('follows q = c + d ln m at the tabulated delays, limited to 1', () => {
     const m = 0.5;
     close(qFactor(m, 0.02), 1.03 + 0.12 * Math.log(m), 1e-12, '0.02 s');
     close(qFactor(m, 0.05), 0.79 + 0.12 * Math.log(m), 1e-12, '0.05 s');
     close(qFactor(m, 0.1), 0.57 + 0.12 * Math.log(m), 1e-12, '0.10 s');
-    close(qFactor(m, 0.25), 0.26 + 0.12 * Math.log(m), 1e-12, '0.25 s');
-    close(qFactor(m, 0.5), 0.26 + 0.12 * Math.log(m), 1e-12, 'held beyond 0.25 s');
+    close(qFactor(m, 0.25), 0.26 + 0.10 * Math.log(m), 1e-12, '0.25 s');
+    close(qFactor(m, 0.5), 0.26 + 0.10 * Math.log(m), 1e-12, 'held beyond 0.25 s');
     assert.equal(qFactor(2, 0.02), 1, 'limited to 1');
   });
 

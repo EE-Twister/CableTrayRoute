@@ -1,3 +1,4 @@
+import { withBusXRField } from '../../utils/busXR.mjs';
 const RESERVED_TOP_LEVEL_FIELD_NAMES = new Set([
   'id', 'type', 'subtype', 'x', 'y', 'width', 'height', 'rotation', 'rotationManual', 'flipped', 'label',
   'ports', 'connections', 'meta', 'svg', 'icon', 'scheduleLinks', 'props'
@@ -85,8 +86,8 @@ function createGeneralLabelOverrides(getHarmonicProfileOptions) {
     transformer_impedance: { label: 'Transformer Impedance (if substation integrated)', help: 'Defines interface strength. For network modeling.' },
     operating_mode: { label: 'Operating Mode (infinite bus, finite grid)', help: 'Determines model behavior. Impacts fault current.' },
     short_circuit_duration_cycles: { label: 'Short Circuit Duration (cycles)', help: 'For thermal withstand calc. Time-dependent modeling.' },
-    ratio_primary: 'CT Ratio Primary (A)',
-    ratio_secondary: 'CT Ratio Secondary (A)',
+    bess_mode: { label: 'Battery Mode', type: 'select', options: ['discharge', 'charge', 'standby'], help: 'What load flow does with the rated kW: supply it, draw it, or leave it out. Short circuit counts the inverter in every mode.' },
+    ratio_primary: 'CT Ratio Primary (A)', ratio_secondary: 'CT Ratio Secondary (A)',
     accuracy_class: 'CT Accuracy Class',
     burden_va: 'CT Burden (VA)',
     knee_point_v: 'CT Knee-Point Voltage (V)',
@@ -221,7 +222,6 @@ export function normalizePropertySchema({
     }
     return { ...field };
   });
-
   schema = schema.map(field => {
     const next = { ...field };
     if (next.name.startsWith('cable_')) {
@@ -250,5 +250,5 @@ export function normalizePropertySchema({
   if (isMotorStudyComponent) {
     schema = schema.filter(field => !['conductor_type', 'cable_assembly', 'breaker_frame', 'conductor_assembly'].includes(field.name));
   }
-  return schema;
+  return withBusXRField(schema, targetComponent);
 }

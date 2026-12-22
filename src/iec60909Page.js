@@ -4,6 +4,7 @@ import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { getCables, getOneLine, getStudies, captureStudyRunContext, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
 import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
+import { drawnFrequencyHz } from '../analysis/systemFrequency.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 
@@ -13,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clause: '§4 — Short-circuit current calculation',
     formulas: [
       'I″k3 = c × Un / (√3 × Zk) — initial symmetrical fault current',
-      'ip = κ × √2 × I″k3 — peak current; κ = 1.02 + 0.98 e^(−3/(X/R))',
+      'ip = κ × √2 × I″k3 — peak current; κ = 1.02 + 0.98 e^(−3/(X/R)), with X/R by method (c) (equivalent frequency 0.4 f) where more than one path feeds the fault',
       'Ib = μ × I″kG + (I″k − I″kG) — symmetrical breaking current (§8)',
       'μ = a + b e^(−k · I″kG/I_rG) — decay factor, tabulated by t_min (§8.1.5.2)',
       'K_G = (Un/U_rG) · c_max / (1 + x″d · sin φ_rG) — generator correction (§6.6.1)',
@@ -23,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     assumptions: [
       'Equivalent voltage source at fault location (no pre-fault load currents)',
       'Voltage factor c applied to nominal voltage per IEC 60909-0 Table 1',
+      'A minimum calculation leaves out running motors and, where another source feeds the bus, inverters',
       'K_G and K_T correct each element impedance before the cascade; they apply only when the IEC method is selected',
       'μ decays the synchronous-machine share of I″k; other infeed is carried through undecayed',
       'Minimum time delay t_min defaults to 0.05 s and is interpolated between the tabulated μ curves',
@@ -77,11 +79,9 @@ function buildModel() {
   const comps = Array.isArray(sheets[0]?.components)
     ? sheets.flatMap(s => s.components)
     : sheets;
-  let buses = comps.filter(c => c.subtype === 'Bus');
-  if (buses.length === 0) buses = comps;
   // Feeder impedance between buses comes from the Cable Schedule, matching
   // the One-Line short-circuit study and the REST API.
-  return { buses, components: comps, cables: getCables() };
+  return { buses: comps, components: comps, cables: getCables() };
 }
 
 function renderResults(res) {
@@ -176,6 +176,9 @@ form.addEventListener('submit', async ev => {
     });
     const deviceCatalog = await loadReferencedProtectiveDevices(model);
     const res = runShortCircuit(model, { ...opts, deviceCatalog });
+    // Drawings with buses of the older `Bus` subtype list those alone; the study still needs what feeds them.
+    const busIds = new Set(model.components.filter(c => c?.subtype === 'Bus').map(c => c.id));
+    if (busIds.size) Object.keys(res).forEach(id => { if (!busIds.has(id)) delete res[id]; });
     const inputFingerprint = buildInputFingerprint(opts);
     Object.values(res).forEach(result => {
       result.inputFingerprint = inputFingerprint;
@@ -199,13 +202,18 @@ form.addEventListener('submit', async ev => {
 const savedResults = getStudies().iec60909;
 if (savedResults && typeof savedResults === 'object') {
   const savedOptions = Object.values(savedResults).find(isFaultResult)?.studyOptions;
+  const savedValue = key => (key === 'lvTolerancePct' ? (Number(savedOptions[key]) <= 6 ? 6 : 10) : savedOptions[key]);
   const optionKeys = ['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'];
   if (savedOptions) optionKeys.forEach(key => {
     const control = form.elements.namedItem(key);
-    if (control && savedOptions[key] != null) control.value = savedOptions[key];
+    if (control && savedOptions[key] != null) control.value = savedValue(key);
   });
   lastResults = savedResults;
   renderResults(savedResults);
+} else {
+  const { sheets = [] } = getOneLine();
+  const drawnHz = drawnFrequencyHz(Array.isArray(sheets[0]?.components) ? sheets.flatMap(sheet => sheet.components || []) : sheets);
+  if ([50, 60].includes(drawnHz)) form.elements.namedItem('freqHz').value = String(drawnHz);
 }
 
 ['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'].forEach(key => {

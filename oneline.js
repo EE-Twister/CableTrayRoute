@@ -894,7 +894,7 @@ function normalizePortsForCategory(category, ports, type, subtype, width = compW
 const defaultBusProps = {
   volts: 13800,
   thevenin_mva: 500,
-  xr_ratio: 10,
+  xr_ratio: '',
   grounding: 'solid',
   baseKV: 13.8,
   kV: 13.8,

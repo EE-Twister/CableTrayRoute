@@ -78,8 +78,14 @@ function toImpedance(value) {
  * @param {number} kV       - Nominal line-to-line voltage (kV)
  * @param {'max'|'min'} mode - 'max' for maximum fault current (equipment rating);
  *                             'min' for minimum fault current (protection setting)
- * @param {number} lvTolerancePct - LV system voltage tolerance in %; ≥6% → c_max=1.10
- *                                   (default 10, most common for IEC LV systems)
+ * Table 1 gives low voltage two rows: systems with a tolerance of +6 % (c_max 1.05, c_min 0.95) and
+ * systems with a tolerance of +10 % (c_max 1.10, c_min 0.90). The 2001 edition had 0.95 in both rows.
+ * Sources: TÜV SÜD on DIN EN 60909-0 (VDE 0102):2016-12,
+ * https://www.tuvsud.com/de-de/indust-re/elektrotechnik-info/kurzschlussstromberechnung, and
+ * https://docs.adaptricity.com/static-calculations/short-circuit/ (lists both editions).
+ *
+ * @param {number} lvTolerancePct - LV system voltage tolerance in %: up to 6 % uses the +6 % row, above
+ *                                   it the +10 % row (default 10, most common for IEC LV systems)
  * @returns {number} c factor
  */
 export function cFactor(kV, mode = 'max', lvTolerancePct = 10) {
@@ -89,8 +95,9 @@ export function cFactor(kV, mode = 'max', lvTolerancePct = 10) {
   if (!Number.isFinite(tolerancePct) || tolerancePct < 0) return null;
   if (nominalKV <= 1.0) {
     // Low voltage (100 V to 1000 V)
-    if (mode === 'min') return 0.95;
-    return tolerancePct >= 6 ? 1.10 : 1.05;
+    const tightTolerance = tolerancePct <= 6;
+    if (mode === 'min') return tightTolerance ? 0.95 : 0.90;
+    return tightTolerance ? 1.05 : 1.10;
   }
   // Medium voltage (>1 kV to ≤35 kV) and high voltage (>35 kV)
   return mode === 'min' ? 1.00 : 1.10;
@@ -116,6 +123,37 @@ export function kappaIEC(xr) {
   // Guard against zero / very small X/R (purely resistive — κ → 1.02)
   const safeXR = Math.max(ratio, 0.01);
   return 1.02 + 0.98 * Math.exp(-3 / safeXR);
+}
+
+/**
+ * Equivalent frequency of method (c) as a share of the system frequency: 20 Hz at 50 Hz, 24 Hz at 60 Hz.
+ *
+ * Where a fault is fed through more than one path, κ from the R/X of the total impedance is only
+ * method (b)'s starting point. Method (c) solves the network again with every reactance scaled to the
+ * equivalent frequency f_c, and takes R/X = (R_c / X_c) x (f_c / f). On a single path it gives the same
+ * κ as the plain formula. Method (b) multiplies κ by 1.15 and limits it to 1.8 at low voltage and 2.0
+ * above. Sources: https://www.diva-portal.org/smash/get/diva2:714792/FULLTEXT01.pdf (formulas and f_c),
+ * https://www.easypower.com/resources/article/iec-60909-short-circuit-in-easypower,
+ * https://pandapower.readthedocs.io/en/v3.5.2/_sources/shortcircuit/ip.rst.txt (method b limits).
+ */
+export const METHOD_C_FREQUENCY_RATIO = 0.4;
+
+/**
+ * Peak factor κ for a fault, by the method that suits its feed.
+ *
+ * @param {{ xr: number, equivalentZ?: { r: number, x: number } | null, meshed?: boolean, kV: number }} p
+ *   `equivalentZ` is the fault impedance with every reactance at f_c; `meshed` says there are parallel
+ *   paths, which without `equivalentZ` calls for method (b)
+ * @returns {{ kappa: number | null, method: 'single-path' | 'b' | 'c' }}
+ */
+export function peakFactor({ xr, equivalentZ = null, meshed = false, kV }) {
+  if (equivalentZ && Math.hypot(equivalentZ.r, equivalentZ.x) > 0) {
+    // R/X = (Rc/Xc)(fc/f), so X/R = (Xc/Rc) / 0.4
+    return { kappa: kappaIEC(xrFromImpedance(equivalentZ) / METHOD_C_FREQUENCY_RATIO), method: 'c' };
+  }
+  const plain = kappaIEC(xr);
+  if (!meshed || plain === null) return { kappa: plain, method: 'single-path' };
+  return { kappa: Math.min(1.15 * plain, kV <= 1 ? 1.8 : 2.0), method: 'b' };
 }
 
 // ---------------------------------------------------------------------------
@@ -270,16 +308,18 @@ export function muFactor(q, tMinS = 0.05) {
 }
 
 /**
- * q factors for the breaking current of asynchronous motors (IEC 60909-0 §9.1.2). q = c + 0.12 ln m,
- * where m is the rated active power per pole pair in MW and c depends on the minimum time delay:
- * 1.03 (0.02 s), 0.79 (0.05 s), 0.57 (0.10 s), 0.26 (0.25 s or more). Interpolated linearly between
- * the tabulated delays like mu, and limited to 1.
+ * q factors for the breaking current of asynchronous motors (IEC 60909-0 §9.1.2). q = c + d ln m,
+ * where m is the rated active power per pole pair in MW and c and d depend on the minimum time delay:
+ * 1.03 + 0.12 ln m (0.02 s), 0.79 + 0.12 ln m (0.05 s), 0.57 + 0.12 ln m (0.10 s) and
+ * 0.26 + 0.10 ln m (0.25 s or more). Interpolated linearly between the tabulated delays like mu, and
+ * limited to 1. Source: Phase to Phase, Vision help, IEC 60909-0 second edition,
+ * https://www.phasetophase.nl/help/vision/9.8.1/en/iec_60909__algemeen.htm
  */
 const Q_CURVES = [
-  [0.02, 1.03],
-  [0.05, 0.79],
-  [0.10, 0.57],
-  [0.25, 0.26]
+  [0.02, 1.03, 0.12],
+  [0.05, 0.79, 0.12],
+  [0.10, 0.57, 0.12],
+  [0.25, 0.26, 0.10]
 ];
 
 /**
@@ -291,17 +331,15 @@ export function qFactor(powerPerPolePairMW, tMinS = 0.05) {
   const m = Number(powerPerPolePairMW);
   if (!Number.isFinite(m) || m <= 0) return 1;
   const t = Number.isFinite(Number(tMinS)) ? Number(tMinS) : 0.05;
-  let c;
-  if (t <= Q_CURVES[0][0]) c = Q_CURVES[0][1];
-  else if (t >= Q_CURVES[Q_CURVES.length - 1][0]) c = Q_CURVES[Q_CURVES.length - 1][1];
-  else {
-    let upper = 1;
-    while (upper < Q_CURVES.length && Q_CURVES[upper][0] < t) upper += 1;
-    const [t0, c0] = Q_CURVES[upper - 1];
-    const [t1, c1] = Q_CURVES[upper];
-    c = c0 + ((t - t0) / (t1 - t0)) * (c1 - c0);
-  }
-  return Math.min(1, Math.max(0, c + 0.12 * Math.log(m)));
+  const qAt = (/** @type {number[]} */ [, c, d]) => Math.min(1, Math.max(0, c + d * Math.log(m)));
+  const last = Q_CURVES[Q_CURVES.length - 1];
+  if (t <= Q_CURVES[0][0]) return qAt(Q_CURVES[0]);
+  if (t >= last[0]) return qAt(last);
+  let upper = 1;
+  while (upper < Q_CURVES.length && Q_CURVES[upper][0] < t) upper += 1;
+  const low = Q_CURVES[upper - 1];
+  const high = Q_CURVES[upper];
+  return qAt(low) + ((t - low[0]) / (high[0] - low[0])) * (qAt(high) - qAt(low));
 }
 
 /**
@@ -438,6 +476,7 @@ function invalidIECResult(requiredInputs, warnings = [], provenance = {}) {
     modelLimits,
     cFactor: null,
     kappa: null,
+    kappaMethod: null,
     mu: null,
     nearToGenerator: false,
     generatorRatioIkgIrg: null,
@@ -520,6 +559,8 @@ export function computeDoubleLineGroundCurrents({ phaseVoltage, z1, z2, z0 } = {
  * @param {number}              params.faultDurationS - Fault duration Tk (s), for Ith
  * @param {number}              params.freqHz        - System frequency (Hz)
  * @param {number|null}         params.xrOverride    - Override X/R (from comp.xr_ratio)
+ * @param {{r:number,x:number}|null} [params.equivalentZ] - Fault impedance with every reactance at method (c)'s equivalent frequency
+ * @param {boolean}             [params.meshed]       - Parallel paths feed the fault; without equivalentZ, κ is by method (b)
  * @param {number|null}         [params.generatorContributionKA] - Synchronous-machine share of I"k (kA), for the Ib decay
  * @param {number|null}         [params.generatorRatedCurrentKA] - Summed generator rated current I_rG (kA)
  * @param {number}              [params.minTimeDelayS] - Minimum time delay t_min (s)
@@ -537,6 +578,8 @@ export function computeIEC60909Bus(params) {
     faultDurationS = 1.0,
     freqHz = 50,
     xrOverride = null,
+    equivalentZ = null,
+    meshed = false,
     generatorContributionKA = null,
     generatorRatedCurrentKA = null,
     minTimeDelayS = 0.05,
@@ -568,10 +611,11 @@ export function computeIEC60909Bus(params) {
 
   // Determine X/R at fault point from positive-sequence impedance
   const requestedXR = Number(xrOverride);
-  const xr = (xrOverride !== null && Number.isFinite(requestedXR) && requestedXR > 0)
-    ? requestedXR
-    : xrFromImpedance(z1n);
-  const kappa = kappaIEC(xr);
+  const xrEntered = xrOverride !== null && Number.isFinite(requestedXR) && requestedXR > 0;
+  const peak = xrEntered
+    ? { kappa: kappaIEC(requestedXR), method: 'entered' }
+    : peakFactor({ xr: xrFromImpedance(z1n), equivalentZ, meshed, kV: nominalKV });
+  const kappa = peak.kappa;
   if (!Number.isFinite(kappa)) {
     return invalidIECResult(['X/R ratio must be finite and positive.'], [], provenance);
   }
@@ -656,6 +700,7 @@ export function computeIEC60909Bus(params) {
     modelLimits,
     cFactor: c,
     kappa: Number(kappa.toFixed(4)),
+    kappaMethod: peak.method,
     mu: Number(breaking.mu.toFixed(4)),
     nearToGenerator: breaking.nearToGenerator,
     generatorRatioIkgIrg: breaking.ratio === null ? null : Number(breaking.ratio.toFixed(3)),

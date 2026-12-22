@@ -673,13 +673,29 @@ function isUpsDevice(comp) {
   return type === 'ups' || subtype === 'ups';
 }
 
+function isBessDevice(comp) {
+  return [comp?.type, comp?.subtype].some(kind => ['bess', 'bess_inverter'].includes(String(kind || '').toLowerCase()));
+}
+
+/**
+ * What a battery inverter does in the study: it discharges at its rated kW unless `bess_mode` says charge or
+ * standby, or an output kW is entered.
+ */
+function bessOperatingPoint(comp) {
+  const read = key => comp?.[key] ?? comp?.props?.[key];
+  const entered = String(read('bess_mode') ?? '').trim().toLowerCase();
+  const mode = ['charge', 'standby'].includes(entered) ? entered : 'discharge';
+  const kw = toNumber(read('kw') ?? read('output_kw')) || toNumber(read('rated_kw')) || toNumber(read('rated_kva'));
+  return { mode, assumed: !entered, kw: mode === 'standby' ? 0 : kw };
+}
+
 export function isIBRDevice(comp) {
   const type = String(comp?.type || '').toLowerCase();
   const subtype = String(comp?.subtype || '').toLowerCase();
   return (
     type === 'pv_inverter' || subtype === 'pv_inverter' ||
     type === 'solar' || subtype === 'solar' ||
-    type === 'bess' || subtype === 'bess' ||
+    isBessDevice(comp) ||
     type === 'pv' || subtype === 'pv' ||
     type === 'ibr' || subtype === 'ibr'
   );
@@ -704,7 +720,7 @@ export function deriveIBRProfile(comp) {
   const vBus_pu = toNumber(comp?.v_pu ?? comp?.v_setpoint ?? props.v_pu ?? 1.0) || 1.0;
   const voltVarEnabled = comp?.volt_var_enabled ?? props.volt_var_enabled ?? true;
   const voltVarCategory = comp?.volt_var_category ?? props.volt_var_category ?? 'B';
-  const limitFactor = toNumber(comp?.fault_limit_factor ?? props.fault_limit_factor) || 1.1;
+  const limitFactor = get('fault_limit_factor') || get('fault_current_multiple') || 1.1;
   return {
     sRated_kVA,
     pGen_kW: pGen_kW || sRated_kVA,
@@ -750,6 +766,10 @@ function deriveUpsOperatingProfile(comp) {
 function extractLoadPQ(comp) {
   const upsProfile = deriveUpsOperatingProfile(comp);
   if (upsProfile?.load) return upsProfile.load;
+  if (isBessDevice(comp)) {
+    const bess = bessOperatingPoint(comp);
+    if (bess.mode === 'charge' && bess.kw > 0) return { kw: bess.kw, kvar: 0 };
+  }
   const rawSources = [comp?.load, comp?.props?.load, comp?.parameters?.load];
   const seenRefs = new Set();
   const seenValues = new Set();
@@ -806,12 +826,16 @@ function extractLoadPQ(comp) {
 function extractGenerationPQ(comp) {
   const upsProfile = deriveUpsOperatingProfile(comp);
   if (upsProfile?.generation) return upsProfile.generation;
+  const bess = isBessDevice(comp) ? bessOperatingPoint(comp) : null;
+  if (bess && bess.mode !== 'discharge') return null;
   const sources = [comp?.generation, comp?.props?.generation, comp?.parameters?.generation];
   let total = null;
   sources.forEach(src => {
     const pq = extractPQ(src);
     if (pq) total = addPQ(total, pq);
   });
+  // The library battery inverter has only a rated output; with no kW of its own it discharges at that.
+  if (!total && bess?.kw > 0) return { kw: bess.kw, kvar: toNumber(comp?.kvar) };
   if (!total && isGeneratorDevice(comp)) {
     let kw = toNumber(comp?.kw ?? comp?.kW ?? comp?.power_kw ?? comp?.output_kw);
     let kvar = toNumber(comp?.kvar ?? comp?.kVAr ?? comp?.reactive_kw);
@@ -1342,7 +1366,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
   referenceByIsland.forEach(({ bus, rank, source }, island) => {
     bus.busType = 'slack';
     fedIslands.add(island);
-    if (rank === INVERTER_RANK) {
+    if (rank === INVERTER_RANK && String(source.control_mode ?? source.props?.control_mode ?? '').toLowerCase() !== 'grid_forming') {
       warnings.push(`${describeComponent(bus)} has no source but the inverter ${describeComponent(source)}, which is held at 1.0 pu. An inverter that follows the grid shuts down without it, and then this part of the network is de-energized.`);
     }
   });
@@ -1363,6 +1387,9 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     if (load) bus.load = addPhaseAwarePQ(bus.load, attachPhaseAssignment(load, comp));
     const gen = extractGenerationPQ(comp);
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
+    if (gen && isBessDevice(comp) && bessOperatingPoint(comp).assumed) {
+      warnings.push(`${describeComponent(comp)} is taken as discharging at ${Number(gen.kw.toFixed(1))} kW. Set its battery mode to charge or standby to study it another way.`);
+    }
   });
 
   if (cutOffLoads.length) {

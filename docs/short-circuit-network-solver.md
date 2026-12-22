@@ -83,6 +83,18 @@ Arc flash works out the incident energy at each winding, with its own fault curr
 the higher one. `transformerSide` names it and the notes give every side's figure. If a side could not be
 evaluated, the result is incomplete.
 
+## Bus X/R and bus voltage
+
+A bus uses the X/R solved from the drawing for its peak current. A value typed on the bus replaces it. Older
+versions stored X/R 10 on every new bus, which read as typed; a stored 10 with no `xr_ratio_basis: 'entered'`
+beside it is taken as that old default and not used, and the explanation of the result says so
+(`utils/busXR.mjs`). Typing a value in the property dialog sets the mark.
+
+`prefault_voltage` and `baseKV` are in kV. A number that is a thousand times the voltage the drawing gives for
+the same point is read as volts, with a warning. A bus set to more than twice or less than half the voltage
+of the transformer winding or source that feeds it gets no result; the study names both voltages and asks
+for a correction.
+
 ## Generator rating
 
 A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,
@@ -90,7 +102,8 @@ A generator's impedance is kV² / rating × X″d, worked out on every run. The 
 (`utils/generatorRating.mjs`). The library fills all of them, so in a project where only one was edited, a
 field still at its library value is ignored beside one that is not. If two edited values disagree, the one
 that gives more fault current is used and the result carries a warning. With no X″d the current is withheld
-and the result asks for it. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
+and the result asks for it, at every bus the generator reaches through closed devices, also where a utility
+feeds the same bus. A utility with no short-circuit capacity is treated the same way. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
 read only when no rating was entered. In the property dialog, editing one name of the rating or of X″d updates
 the others.
 
@@ -148,10 +161,11 @@ its feeder cable, and through any transformer between the motor and the fault.
 
 ## Inverter-based sources
 
-A PV inverter, battery or other converter (`pv_inverter`, `solar`, `pv`, `bess`, `ibr`) is a
+A PV inverter, battery or other converter (`pv_inverter`, `bess_inverter`, `solar`, `pv`, `bess`, `ibr`) is a
 current-limited source, not a voltage source behind an impedance. In a network that also has a real
-source it is a fixed current injection of `fault_limit_factor` (default 1.1) times its rated current
-(IEEE 1547 §6.4, IEEE 2800 §6.7.1). A converter with `ride_through: false` trips and adds nothing.
+source it is a fixed current injection of `fault_limit_factor`, else the property dialog's
+`fault_current_multiple`, else 1.1, times its rated current (IEEE 1547 §6.4, IEEE 2800 §6.7.1).
+A minimum IEC 60909 fault leaves converters out where another source feeds the bus. A converter with `ride_through: false` trips and adds nothing.
 
 - A current J injected at node s divides into a bolted fault at bus k as J × Z_sk / Z_kk, so a converter
   behind a cable contributes less to a fault past it. The converter's phase is not known, so its current
@@ -172,7 +186,7 @@ source it is a fixed current injection of `fault_limit_factor` (default 1.1) tim
   no Thevenin impedance, so its line-to-ground current is zero, and for the IEC method only the initial
   and breaking currents are reported (peak, thermal and asymmetrical values are left empty).
 - A UPS has no fault-current rating in the library, so it stays a Thevenin source. Enter
-  `fault_limit_factor` on it (and `rated_kva`, a voltage, and optionally `ride_through: false`) and it is
+  `fault_limit_factor` or `fault_current_multiple` on it (and `rated_kva`, a voltage, and optionally `ride_through: false`) and it is
   treated as a current-limited converter like the others. With no factor entered nothing changes.
 
 ## Protective-device let-through with motors and converters

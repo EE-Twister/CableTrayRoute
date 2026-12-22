@@ -51,6 +51,12 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
     lines.push(`${motors.count} running motor${motors.count === 1 ? '' : 's'} supply about ${sig(motors.sharePct)}% of this current (${sig((reportedKA * motors.sharePct) / 100)} kA).`);
     for (const note of Array.isArray(motors.assumptions) ? motors.assumptions : []) lines.push(`Assumed: ${note}`);
   }
+  if (provenance.xrNote) lines.push(provenance.xrNote);
+  if (shortCircuit?.kappaMethod === 'c') {
+    lines.push(`Peak factor ${sig(Number(shortCircuit.kappa))} by IEC 60909-0 method (c): the network solved again at 0.4 of the system frequency, because more than one path feeds this fault.`);
+  } else if (shortCircuit?.kappaMethod === 'b') {
+    lines.push(`Peak factor ${sig(Number(shortCircuit.kappa))} by IEC 60909-0 method (b): 1.15 times the factor for the X/R of the total impedance, limited to 1.8 at low voltage and 2.0 above, because the paths into this fault could not be solved.`);
+  }
   if (Number.isFinite(Number(shortCircuit?.interruptingKA))) {
     lines.push(`ANSI interrupting duty (C37.010 E/X with the rotating-machine reactance multipliers): ${sig(Number(shortCircuit.interruptingKA))} kA, against the first-cycle ${sig(reportedKA)} kA above. The AC-decay E/X multipliers of the guide's Figs 8 and 9 are not applied, so this is not the complete interrupting duty.`);
     for (const note of Array.isArray(shortCircuit.interruptingAssumptions) ? shortCircuit.interruptingAssumptions.slice(1) : []) lines.push(`Assumed: ${note}`);
