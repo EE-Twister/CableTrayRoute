@@ -833,6 +833,30 @@ function motorOverloadLimitReport(proposal) {
     ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
 }
 const rideThroughStatus = item => ({ pass: 'Pass', fail: 'May trip on start' })[item.status] || 'Not established';
+const faultDutyStatus = item => ({ pass: 'Pass', fail: item.outcome === 'peak-exceeded' ? 'Above the tested peak' : 'Above the rating' })[item.status] || 'Not established';
+const faultDutyStudyMessage = screen => ({
+  missing: 'No fault study is supplied. Enter the utility and every motor under Motor fault network, then generate again.',
+  blocked: 'The supplied fault study did not evaluate, so no breaker was checked. Resolve its issues, then generate again.',
+})[screen.studyStatus] || '';
+function motorFaultDutyReview(proposal) {
+  const screen = proposal.motorFaultDuty;
+  if (!screen) return '';
+  const intro = '<p>Compares the first peak of the fault current at each proposed breaker with the peak at which its interrupting rating was tested. A pass does not complete motor protection, and motor Apply remains blocked.</p>';
+  const value = (number, unit) => Number.isFinite(number) ? `${displayNumber(number, 1)}${unit}` : '—';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId ? `Motor ${item.motorId}` : item.placementId)}</th><td>${esc(item.scenarioId || '—')}</td><td>${esc(item.breakerCatalogNumber || 'None')}</td><td>${value(item.faultCurrentKA, ' kA')}</td><td>${value(item.xr, '')}</td><td>${value(item.peakKA, ' kA')}</td><td>${value(item.testedPeakKA, ' kA')}</td><td><strong>${esc(faultDutyStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  const body = rows
+    ? `<div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Breaker location</th><th>Scenario</th><th>Breaker</th><th>Fault current (RMS)</th><th>X/R</th><th>Fault peak</th><th>Tested peak</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p><strong>${esc(faultDutyStudyMessage(screen) || 'No breaker locations were returned.')}</strong></p>`;
+  return `<section id="synthesis-motor-fault-duty-review"><h3>Peak fault current at each breaker</h3>${intro}${body}${evidenceDetails('Peak fault assumptions, sources and limits', () => screen)}</section>`;
+}
+function motorFaultDutyReport(proposal) {
+  const screen = proposal.motorFaultDuty;
+  if (!screen) return '';
+  return ['Peak fault current at each breaker:',
+    ...(screen.cases.length ? screen.cases.map(item => `- ${item.motorId ? `Motor ${item.motorId}` : item.placementId}${item.scenarioId ? `, scenario ${item.scenarioId}` : ''}, ${item.breakerCatalogNumber || 'no breaker'}: ${faultDutyStatus(item)}. ${item.message}`) : [`- ${faultDutyStudyMessage(screen) || 'No breaker locations were returned.'}`]),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
 function motorBreakerRideThroughReview(proposal) {
   const screen = proposal.motorBreakerRideThrough;
   if (!screen?.cases?.some(item => item.breakerCatalogNumber)) return '';
@@ -983,6 +1007,7 @@ function renderOutput(proposal, preview = null) {
     ${curveSourceReview(proposal)}
     ${motorOverloadReview(proposal)}
     ${motorStarterReview(proposal)}
+    ${motorFaultDutyReview(proposal)}
     ${motorOverloadLimitReview(proposal)}
     ${motorBreakerRideThroughReview(proposal)}
     ${adoptionSection}${trayAdoptionSection}
@@ -1664,7 +1689,7 @@ function reportText(proposal) {
       ...sources,
     ];
   }).join('\n');
-  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.', motorOverloadLimitReport(proposal), motorBreakerRideThroughReport(proposal)].filter(Boolean).join('\n');
+  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.', motorFaultDutyReport(proposal), motorOverloadLimitReport(proposal), motorBreakerRideThroughReport(proposal)].filter(Boolean).join('\n');
   const units = Object.entries(proposal.inputEvidence?.units || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
   const evidence = [...(proposal.inputEvidence?.records?.supply ? [proposal.inputEvidence.records.supply] : []), ...(proposal.inputEvidence?.records?.equipment || [])].map(record => `- ${record.id || 'record'}: ${record.classification}; ${Object.entries(record.values || {}).map(([key, value]) => `${key}=${typeof value.value === 'object' && value.value !== null ? JSON.stringify(value.value) : value.value} (${value.basis}${value.source ? ` from ${value.source}` : ''})`).join(', ')}; references ${(record.sourceDocuments || record.references || []).length ? 'retained as provided' : 'none supplied'}`).join('\n');
   const criteriaReportRows = designCriteriaEntries(suppliedCriteria(proposal)).map(item => `- ${item.key}: ${item.value === null ? 'null' : item.value}${item.unit ? ` ${item.unit}` : ''}`);

@@ -1,3 +1,4 @@
+import { evaluateMotorFaultDuty } from './designSynthesisMotorFaultDuty.mjs';
 import { evaluateMotorOverloadLimits } from './designSynthesisMotorOverloadLimit.mjs';
 import { evaluateMotorBreakerRideThrough } from './designSynthesisMotorBreakerRideThrough.mjs';
 import { NEC_AMPACITY_TABLE, ampacityColumn } from './autoSize.mjs';
@@ -1637,7 +1638,7 @@ function proposalPhysicalReady(proposal, input) {
   if (acceleration && acceleration.status !== 'not-requested' && (acceleration.status === 'blocked' || accelerationNeedsRevision(acceleration).length)) return false;
   if (input?.faultStudy !== undefined && proposal.faultStudyValidation?.status !== 'evaluated') return false;
   if (input?.faultEvolution !== undefined && proposal.faultEvolutionValidation?.status !== 'evaluated') return false;
-  return !(proposal.issues || []).some(item => item?.severity === 'blocking' && !['CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED', 'MOTOR_PROTECTION_UNRESOLVED'].includes(item.code));
+  return !(proposal.issues || []).some(item => item?.severity === 'blocking' && !['CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED', 'MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED'].includes(item.code));
 }
 
 function proposalIsTrialable(proposal, input) {
@@ -1646,7 +1647,7 @@ function proposalIsTrialable(proposal, input) {
     && proposalPhysicalReady(proposal, input);
 }
 
-function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
+function generateScreenedDesignProposal(input = {}, internalOptions = {}) {
   const { proposal } = generateDesignProposalWithDistributionPartition(input, internalOptions);
   proposal.cableCatalogSource = structuredClone(SOUTHWIRE_MC_SOURCE);
   const accelerationShape = validateDesignSynthesisMotorAccelerationInputs({ equipment: input?.equipment, criteria: input?.criteria || {} });
@@ -1838,6 +1839,26 @@ function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
   return proposal;
 }
 
+function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
+  const proposal = generateScreenedDesignProposal(input, internalOptions);
+  if (!proposal.loads?.some(load => load.motor)) return proposal;
+  proposal.motorFaultDuty = evaluateMotorFaultDuty(proposal);
+  proposal.checks = (proposal.checks || []).filter(item => item.id !== 'motorFaultDuty');
+  proposal.checks.push({ id: 'motorFaultDuty', status: proposal.motorFaultDuty.status, evidence: proposal.motorFaultDuty });
+  if (!proposal.motorFaultDuty.issues.length) return proposal;
+  proposal.issues.push(...proposal.motorFaultDuty.issues.map(item => issue(item.code, item.message, 'blocking', item.path)));
+  proposal.status = 'blocked';
+  proposal.distributionBaseline = null;
+  const disposition = buildDesignSynthesisLoadDispositions(input, { issues: proposal.issues });
+  proposal.loadDispositions = disposition.loadDispositions;
+  proposal.globalBlockingIssues = disposition.globalBlockingIssues;
+  if (proposal.summary) {
+    proposal.summary.generatedLoadCount = 0;
+    proposal.summary.blockedCount = proposal.issues.filter(item => item.severity === 'blocking').length;
+  }
+  return proposal;
+}
+
 export function generateDesignProposal(input = {}, options = {}) {
   let projectTrayReuseEligible = false;
   if (input?.projectTrayAdoption && options?.projectTraySource) {
@@ -1893,7 +1914,7 @@ export function generateDesignProposal(input = {}, options = {}) {
     });
     const entry = revisionEntry({ kind: 'conductor-candidate', revision: candidateRevision, previous, proposal: candidate,
       requestedConductorFloors: floors, requestedFeederFloors: feederFloors,
-      reason: candidate.issues?.find(item => item.severity === 'blocking' && !['MOTOR_PROTECTION_UNRESOLVED', 'CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED'].includes(item.code))?.message || null });
+      reason: candidate.issues?.find(item => item.severity === 'blocking' && !['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED', 'CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED'].includes(item.code))?.message || null });
     history.push(entry);
     current = candidate;
     outerOperatingCurrentFloors = mergeOperatingCurrentFloors(outerOperatingCurrentFloors, retainedOperatingCurrentFloors(current));

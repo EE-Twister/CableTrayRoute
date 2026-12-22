@@ -3,7 +3,8 @@
 Overall review class: **Screening only**. Every proposal with a motor carries the
 blocking issue `MOTOR_PROTECTION_UNRESOLVED`, so Apply stays disabled. The issue is
 added without conditions in `finalizeMotorRevision` in `analysis/designSynthesis.mjs`:
-no input or passing study clears it today. This page lists what has to exist before
+no input or passing study clears it today. A missing fault study adds a second blocker,
+`MOTOR_FAULT_STUDY_REQUIRED`, which supplying the study clears. This page lists what has to exist before
 that can change. It was checked against the code on December 22, 2026.
 
 ## Requirements
@@ -14,7 +15,7 @@ that can change. It was checked against the code on December 22, 2026.
 | Breaker rides through starting | Compares the proposed instantaneous setting with the first starting peak (described below). | The tolerance Siemens publishes for these breakers, and manufacturer peak inrush for motors that fall between the two peaks. The breaker's thermal trip during a long start is not checked. |
 | Overload trip limit | Compares the relay's nominal trip current with the NEC 430.32(A)(1) limit (described below). | Motors of 1 hp or less, the higher limits of 430.32(C), the adopted code edition, and a sourced calibration for the largest (S3) relay. |
 | Overload lets the motor start, then protects it | Compares user-supplied trip and withstand curves when they are entered. | Qualified relay and breaker curves, and motor hot and cold stall times. The bundled examples are synthetic. |
-| Fault duty at the starter | Calculates initial symmetrical current, with motor contribution, when a fault study is supplied. | A requirement that the study is supplied, peak and asymmetrical duty, and ground faults. |
+| Fault duty at the starter | Requires a fault study that includes every motor. Compares the symmetrical current and first peak with each breaker's rating (described below). | Maximum and minimum utility cases, peak duty of the starter combination and panel, manufacturer confirmation of the breaker test X/R, and ground faults. |
 | Conductor fault withstand | Compares supplied fault histories with the conductor limit. | Actual clearing time of the selected breaker. |
 | Coordination with upstream devices | Not evaluated. | Qualified curves for both devices and a comparison at the available fault current. |
 | Starter assembly rating | Shows a conditional certificate rating for the exact parts. | Grounding compatibility, enclosure, terminals and the assembled-panel rating, which need project confirmation. |
@@ -28,7 +29,7 @@ issue should be replaced by one that lists the open requirements for each motor.
 
 1. Breaker ride-through during starting. **Implemented.**
 2. Overload trip limit, using the motor's service factor and temperature rise. **Implemented.**
-3. Require the fault study for motor proposals and add peak duty.
+3. Require the fault study for motor proposals and add peak duty. **Implemented.**
 4. Coordination, once qualified curves are available. This depends on manufacturer data
    that earlier searches did not find; see the
    [manufacturer evidence review](design-synthesis-motor-evidence.md).
@@ -89,7 +90,44 @@ flagged; its dial must be 92% of nameplate or lower. The generator does not lowe
 dial, because Siemens instructs setting it to rated motor current and a lower dial can
 trip under load.
 
-## Why failures are warnings
+## Fault study requirement and peak fault check
 
-A failed result is a warning because motor Apply is already blocked, and a preliminary
+`analysis/designSynthesisMotorFaultDuty.mjs` runs for every proposal with a motor.
+
+**Requirement.** Supply `faultStudy` or `faultScenarios`, with the utility and every
+motor. Without one the proposal carries the blocker `MOTOR_FAULT_STUDY_REQUIRED`. A
+preliminary review project can still be created. Proposals without motors are unchanged.
+
+**Peak check.** Every proposed breaker in the proposal is checked, in each scenario:
+
+- **Fault current** = the larger of the current available at the breaker's line side and
+  the largest current through it, RMS symmetrical, including motor contribution.
+- **X/R** = the ratio at the breaker's bus after solving the network with every reactance
+  scaled to 24 Hz in a 60 Hz system, then divided by 0.4. This is the equivalent-frequency
+  method in IEC 60909. It handles the utility and motors having different X/R.
+- **Fault peak** = fault current × √2 × `1.02 + 0.98 e^(−3R/X)`.
+- **Tested peak** = the same formula with the breaker's rating and its test X/R: 1.7 for
+  ratings up to 10 kA, 3.2 up to 20 kA, and 4.9 above that.
+
+| Result | Condition |
+| --- | --- |
+| Pass | Fault current and fault peak are within the rating and tested peak. |
+| Above the tested peak | Fault peak is above the tested peak. Adds the blocker `MOTOR_BREAKER_PEAK_DUTY_EXCEEDED`. |
+| Above the rating | Symmetrical current is above the rating. The existing device screen adds the blocker. |
+| Not established | The study is missing or did not evaluate, the breaker rating is not comparable, or a motor is modeled as out of service in every study. |
+
+The test X/R values come from
+[EC&M](https://www.ecmweb.com/design/short-circuit-current-duties-circuit-breakers-and-fuses-part-2),
+a secondary explanation of UL 489. An
+[IEEE chapter paper](https://ewh.ieee.org/r6/san_francisco/ias/archive/pdf/archived_presentations/Standards_and_Ratings_for_MCCBs__ICCBs__and_PCBs.pdf)
+gives first peaks of about 2.2 × RMS at X/R 4.9 and 2.3 × RMS at X/R 6.6, which this
+formula reproduces. No manufacturer statement for the proposed breakers was found.
+
+The check trusts the study's utility source. If its current is below the maximum the
+utility can supply, the peak is understated.
+
+## Which failures are warnings
+
+Exceeding a breaker's fault rating or tested peak blocks the proposal. A failed
+ride-through or overload result is a warning because motor Apply is already blocked, and a preliminary
 review project must still be able to show it. A pass clears only that check.

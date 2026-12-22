@@ -48,7 +48,15 @@ test('proposed device fault screen separates location, through-current, and cond
   await expect(review).toContainText('unevaluated');
   await expect(page.locator('#synthesis-apply')).toBeDisabled();
 
+  const peakDuty = page.locator('#synthesis-motor-fault-duty-review');
+  await expect(peakDuty).toContainText(`Motor ${motorId}`);
+  await expect(peakDuty).toContainText('Tested peak');
+  await peakDuty.screenshot({ path: testInfo.outputPath('motor-fault-duty-review.png') });
+
   const first = await downloadJson(page);
+  expect(first.motorFaultDuty.studyStatus).toBe('evaluated');
+  expect(first.motorFaultDuty.status).toBe('pass');
+  expect(first.issues.some(row => row.code === 'MOTOR_FAULT_STUDY_REQUIRED')).toBe(false);
   const validation = first.deviceFaultValidation;
   expect(validation).toBeTruthy();
   expect(validation.scope).toBe('initial-symmetrical-rms-only');
