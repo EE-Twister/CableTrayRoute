@@ -23,6 +23,7 @@ import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
 import { faultResultRows } from './transformerFaultSides.mjs';
+import { withCurrentVentArea } from './bessHazard.mjs';
 import {
   assessStudyResult,
   buildStudyContextIndex,
@@ -1380,7 +1381,7 @@ export function buildDRCSection(drcResults = []) {
  * @param {object} approvals
  */
 export function buildBessHazardSection(studies = {}, approvals = {}) {
-  const data = studies.bessHazard || null;
+  const data = withCurrentVentArea(studies.bessHazard || null);
   const approval = approvals.bessHazard || null;
   if (!data || !data.valid) return { key: 'bessHazard', title: 'BESS Hazard / Thermal Runaway Screening', empty: true };
 
