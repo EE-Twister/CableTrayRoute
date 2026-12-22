@@ -1,12 +1,11 @@
 // The One-Line command surface on screen: moves the page's controls into the
 // header's Sheet menu, primary actions and Review menu, and the toolbar's
-// command menus, following the layout in commandSurfaceModel.mjs. Also keeps
-// at most one menu open and closes menus on outside clicks and Escape.
+// command menus, following the layout in commandSurfaceModel.mjs. How the menus
+// open and close is in commandMenuBehavior.mjs.
 
 import {
   AUTO_BUILD_BUTTON_ID,
   INTERACTIVE_SELECTOR,
-  KEEP_MENU_OPEN_IDS,
   REVIEW_MENU,
   SHEET_MENU,
   TOOLBAR_MENUS,
@@ -217,43 +216,4 @@ export function refineCommandSurface(doc, { autoBuildHasChanges }) {
   toolbar.querySelectorAll('.toolbar-group').forEach(removeIfEmpty);
 }
 
-/**
- * Close every open command menu except `except`.
- *
- * @param {Document} doc
- * @param {Element | null} [except]
- */
-export function closeCommandMenus(doc, except = null) {
-  doc.querySelectorAll('.command-menu[open]').forEach(menu => {
-    if (menu !== except) menu.open = false;
-  });
-}
-
-/**
- * Start every command menu closed; opening one closes the others; choosing a
- * command closes its menu; outside clicks and Escape close them all.
- *
- * @param {Document} doc
- */
-export function setupCommandMenus(doc) {
-  const menus = Array.from(doc.querySelectorAll('.command-menu'));
-  menus.forEach(menu => { menu.open = false; });
-  menus.forEach(menu => {
-    menu.addEventListener('toggle', () => {
-      if (menu.open) closeCommandMenus(doc, menu);
-    });
-    menu.querySelectorAll('.command-menu-panel button').forEach(button => {
-      button.addEventListener('click', () => {
-        if (!KEEP_MENU_OPEN_IDS.includes(button.id)) menu.open = false;
-      });
-    });
-  });
-  doc.addEventListener('click', event => {
-    const target = event.target;
-    if (target && typeof target.closest === 'function' && target.closest('.command-menu')) return;
-    closeCommandMenus(doc);
-  });
-  doc.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeCommandMenus(doc);
-  });
-}
+export { closeCommandMenus, setupCommandMenus } from './commandMenuBehavior.mjs';
