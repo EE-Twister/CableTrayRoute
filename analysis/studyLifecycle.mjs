@@ -430,11 +430,13 @@ export function assessStudyValidity(result, provenance = null) {
 
 /**
  * True when a run that was blocked or failed would take the place of a usable saved result. The saved one is
- * kept then: it goes on showing its own date, and reads as out of date once its inputs change.
+ * kept then: it goes on showing its own date, and reads as out of date once its inputs change. An empty list
+ * is not a failed run: the Heat Trace page saves its list of circuits here, and the user removed them all.
  * @param {any} saved
  * @param {any} next
  */
 export function isFailedRunOverSavedResult(saved, next) {
+  if (Array.isArray(next) && !next.length) return false;
   return assessStudyValidity(next) === 'unevaluated' && assessStudyValidity(saved) !== 'unevaluated';
 }
 

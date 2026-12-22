@@ -37,6 +37,7 @@ import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
+import { savedFrequencyScans } from './savedFrequencyScans.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -1167,7 +1168,8 @@ export function buildAdvancedStudySections(studies = {}, approvals = {}, options
   const probabilistic = studies.probabilisticLoadFlow;
   const contingency = studies.contingency;
   const voltage = studies.voltageStability;
-  const frequency = studies.frequencyScan;
+  // An older project can hold the Harmonics page's scan here, whose resonances this section would count as 0.
+  const { frequencyScan: frequency } = savedFrequencyScans(studies);
   const transient = studies.transientStability;
   const opf = studies.optimalPowerFlow;
   const cyber = studies.cyberCompliance;

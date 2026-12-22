@@ -4,6 +4,7 @@ import { ContextMenu, FILTER_ICON_SVG, NOT_SET_LABEL } from './tableUtils.mjs';
 import { openModal, showAlertModal } from './src/components/modal.js';
 import { reviewRacewayDeletion } from './src/components/racewayDeletionReview.js';
 import { applyRecordImport, previewRecordImport } from './analysis/scheduleWorkflow.mjs';
+import { normalizeTradeSize } from './analysis/conduitFill.mjs';
 import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
 
 (function(){
@@ -85,6 +86,12 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   function tradeSizes(type){
     const specs = globalThis.CONDUIT_SPECS || {};
     return Object.keys(specs[type]||{}).sort((a,b)=>parseSize(a)-parseSize(b));
+  }
+
+  /** The size a conduit keeps under another type, as that type spells it, or '' when it has to be chosen again. */
+  function sizeUnderType(size, type){
+    const spelled = normalizeTradeSize(size, type);
+    return tradeSizes(type).includes(spelled) ? spelled : '';
   }
 
   const COLUMN_KEYS = ['toggle','tag','from','to','concrete_encasement','start_x','start_y','start_z','end_x','end_y','end_z'];
@@ -430,7 +437,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
           const previousDefault=defaultConduitMaterial(c.type);
           c.type=e.target.value;
           // A size the new type also comes in stays. Otherwise the size has to be chosen again.
-          c.trade_size=tradeSizes(c.type).includes(c.trade_size)?c.trade_size:'';
+          c.trade_size=sizeUnderType(c.trade_size,c.type);
           fillConduitSelect(sizeSel,tradeSizes(c.type),c.trade_size);
           if(!c.material||c.material===previousDefault){
             c.material=defaultConduitMaterial(c.type);
@@ -557,8 +564,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
           conduit.trade_size=value;
         }else if(field==='type'){
           conduit.type=value;
-          const sizes=tradeSizes(value);
-          if(sizes.length&&!sizes.includes(conduit.trade_size)) conduit.trade_size='';
+          if(tradeSizes(value).length) conduit.trade_size=sizeUnderType(conduit.trade_size,value);
           if(!conduit.material) conduit.material=defaultConduitMaterial(value);
         }else if(field){
           conduit[field]=value;
@@ -786,7 +792,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
           conduit_id:readImportField(r,['conduit_id','id'])||'',
           type:readImportField(r,['type'])||'',
           material:readImportField(r,['material','Material'])||defaultConduitMaterial(readImportField(r,['type'])||''),
-          trade_size:readImportField(r,['trade_size'])||'',
+          trade_size:String(readImportField(r,['trade_size'])||''),
           allowed_cable_group:readImportField(r,['allowed_cable_group'])||'',
           ductbankTag:ductbankTag||parent.tag,
           start_x:readImportField(r,['start_x'])||parent.start_x,

@@ -25,6 +25,7 @@ it('takes the length the Cable Schedule edits, then the copies, in their own uni
   // 1 ft = 0.3048 m: 30 m = 98.425 ft; 0.03 km is the same.
   near(cableLengthFt({ length: 30, length_unit: 'm', length_ft: 10 }), 98.4252, 1e-4, 'metres named by a unit field');
   near(cableLengthFt({ length: '30 m' }), 98.4252, 1e-4, 'metres named in the text');
+  near(cableLengthFt({ length: '30 m.' }), 98.4252, 1e-4, 'metres written with a full stop');
   near(cableLengthFt({ length_m: 30 }), 98.4252, 1e-4, 'length_m');
   near(cableLengthFt({ length_km: 0.03 }), 98.4252, 1e-4, 'length_km');
   assert.equal(cableLengthFt({ length: '1,200' }), 1200);

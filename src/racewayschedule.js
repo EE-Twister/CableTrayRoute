@@ -4,7 +4,7 @@ import {
 } from "./workflowStatus.js";
 import { fetchDataFile } from "./fetchUtils.mjs";
 import "../site.js";
-import { NOT_SET_LABEL, readTypedNumbers } from "../tableUtils.mjs";
+import { NOT_SET_LABEL, readSheetRow } from "../tableUtils.mjs";
 import "../ductbankTable.js";
 import "../e2e-helpers.js";
 import { emitAsync } from "../utils/safeEvents.mjs";
@@ -51,7 +51,7 @@ import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
 import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
-import { CONDUIT_INTERNAL_AREA_IN2, cableOutsideDiameterIn } from "../analysis/conduitFill.mjs";
+import { CONDUIT_INTERNAL_AREA_IN2, cableOutsideDiameterIn, normalizeTradeSize } from "../analysis/conduitFill.mjs";
 import {
   normalizeDuctbankRow,
   normalizeConduitRow,
@@ -1087,7 +1087,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sizeSelect=tr.querySelector('select[name="trade_size"]');
     if(!sizeSelect) return;
     const sizes=tradeSizeOptions(typeSelect.value);
-    const current=sizeSelect.value;
+    const current=normalizeTradeSize(sizeSelect.value,typeSelect.value);
     sizeSelect.innerHTML='';
     ['',...sizes].forEach(size=>{
       const option=document.createElement('option');
@@ -1423,7 +1423,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         mappings.forEach(([header, key]) => {
           next[key] = parseValue(source[header]);
         });
-        return readTypedNumbers(next, columns);
+        return readSheetRow(next, columns);
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
       const mergeOptions = createImportMergeOptions(() => refreshPreview());
       const refreshPreview = () => {
