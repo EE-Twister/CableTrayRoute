@@ -936,7 +936,7 @@ describe('transformer secondary conductors (NEC 240.21(C), item 48)', () => {
 describe('single conductors in cable tray (NEC 392.80(A)(2), C20)', () => {
   const base = { continuous: false, material: 'copper', tempRating: 75 };
 
-  it('300 A without spacing needs 350 kcmil, not 1000 kcmil', () => {
+  it('300 A without spacing needs 350 kcmil, not 750 kcmil', () => {
     // Table 310.17: 350 kcmil Cu 75 C is 505 A x 0.65 = 328 A; 300 kcmil is 445 x 0.65 = 289 A.
     // The 75 C terminal column of Table 310.16 gives 350 kcmil 310 A, so 310 A governs.
     const r = sizeFeeder({ ...base, loadAmps: 300, installationType: 'tray_touching' });
