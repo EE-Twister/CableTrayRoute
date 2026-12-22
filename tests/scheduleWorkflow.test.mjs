@@ -52,6 +52,21 @@ assert.equal(mergedCables.length, 3);
 assert.equal(mergedCables[0].conductor_size, '#4 AWG');
 assert.equal(mergedCables[1].to_tag, 'PMP-102');
 
+// A new tag the file repeats becomes one row; the preview counts the same merge.
+const repeatedTag = [{ tag: 'CBL-9', length: 60 }, { tag: 'cbl-9', length: 70, conductor_size: '#8 AWG' }];
+assert.deepEqual(applyCableImport(currentCables, repeatedTag, { mode: 'merge' }).slice(2).map(({ last_modified: _at, ...row }) => row),
+  [{ tag: 'CBL-9', length: 60, conductor_size: '#8 AWG' }]);
+const repeatedPreview = previewCableImport(currentCables, repeatedTag, { mode: 'merge' });
+assert.deepEqual([repeatedPreview.creates, repeatedPreview.repeated, repeatedPreview.conflicts], [1, 1, 1]);
+// The user's choices: the file's values win, and its blank cells clear the schedule.
+const fromFile = [{ tag: 'CBL-1', conductor_size: '#2 AWG', to_tag: '', length: 80 }];
+assert.equal(applyCableImport(currentCables, fromFile, { mode: 'merge' })[0].to_tag, 'PMP-101');
+const chosen = { mode: 'merge', overwriteConflicts: true, clearBlanks: true };
+assert.deepEqual((({ conductor_size, to_tag, from_tag }) => [conductor_size, to_tag, from_tag])(applyCableImport(currentCables, fromFile, chosen)[0]), ['#2 AWG', '', 'SWBD-101']);
+const chosenPreview = previewCableImport(currentCables, fromFile, chosen);
+assert.deepEqual([chosenPreview.updates, chosenPreview.conflicts, chosenPreview.replacedValues, chosenPreview.clearedValues], [1, 0, 1, 1]);
+assert.equal(previewCableImport(currentCables, incomingCables, { mode: 'append' }).creates, 3);
+
 const racewaySummary = summarizeRacewayWorkflow({
   trays: [
     { tray_id: 'TR-1', start_x: 0, start_y: 0, start_z: 0, end_x: 10, end_y: 0, end_z: 0, inside_width: 12, tray_depth: 4 },

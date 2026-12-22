@@ -42,6 +42,7 @@ const RACEWAY_TOUR_STEPS = [
   { selector: '#raceway-load-samples',  message: 'Load sample raceway data to see a complete tray network with coordinates already filled in.' },
   { selector: '#export-revit-btn',      message: 'Export tray and conduit data as Revit-compatible JSON for round-trip BIM workflows.' }
 ];
+import { createImportMergeOptions, describeImportPreview, showImportPreview } from "./components/importMergeOptions.js";
 import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
 import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
@@ -1365,6 +1366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         return next;
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
+      const mergeOptions = createImportMergeOptions(() => refreshPreview());
       const refreshPreview = () => {
         if (!previewPanel) return;
         const mappings = resolveMappings();
@@ -1374,14 +1376,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         const importedRows = buildRows(mappings);
         const mode = modeSelect?.value || 'merge';
+        mergeOptions.setMode(mode);
         const preview = previewRecordImport(table.getData(), importedRows, {
           mode,
-          identityFields: options.identityFields || ['id', 'tag', 'ref']
+          identityFields: options.identityFields || ['id', 'tag', 'ref'],
+          ...mergeOptions.read()
         });
-        previewPanel.innerHTML = `
-          <p><strong>Preview:</strong> ${preview.creates} create, ${preview.updates} update, ${preview.conflicts} conflict, ${preview.unchanged} unchanged.</p>
-          <p>${preview.preserved} existing rows preserved${preview.removed ? `, ${preview.removed} removed by replace mode` : ''}. Conflicts preserve existing non-empty raceway values.</p>
-        `;
+        showImportPreview(previewPanel, describeImportPreview(preview, key => columns.find(col => col.key === key)?.label || key));
       };
 
       openModal({
@@ -1433,7 +1434,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           modeLabel.appendChild(modeSelect);
           previewPanel = document.createElement('div');
           previewPanel.className = 'import-preview-list';
-          body.append(wrapper, modeLabel, previewPanel);
+          body.append(wrapper, modeLabel, ...mergeOptions.elements, previewPanel);
           refreshPreview();
           return wrapper.querySelector('select');
         },
@@ -1451,7 +1452,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           const mode = modeSelect?.value || 'merge';
           const nextRows = applyRecordImport(table.getData(), importedRows, {
             mode,
-            identityFields: options.identityFields || ['id', 'tag', 'ref']
+            identityFields: options.identityFields || ['id', 'tag', 'ref'],
+            ...mergeOptions.read()
           });
           table.setData(nextRows);
           table.save();

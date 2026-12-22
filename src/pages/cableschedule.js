@@ -30,6 +30,7 @@ import {
 import { renderCablePrintReport as renderCablePrintReportTo } from '../cable-schedule/printReport.js';
 import { applyCableSizingHighlight } from '../cable-schedule/sizingHighlight.js';
 import { bindScheduleEditFlushTriggers, createScheduleEditCommitter, mergeScheduleRows } from '../cable-schedule/scheduleEditCommit.mjs';
+import { createImportMergeOptions, describeImportPreview, showImportPreview } from '../components/importMergeOptions.js';
 import { createScheduleHistory } from '../cable-schedule/scheduleUndoStep.mjs';
 import { initToolbarMenus } from '../cable-schedule/toolbarMenus.js';
 import { collectPanelOptions, collectRacewayOptions } from '../cable-schedule/optionModel.js';
@@ -2970,6 +2971,7 @@ async function initCableSchedule() {
       if (key === 'last_modified') return false;
       return Array.isArray(value) ? value.length > 0 : `${value ?? ''}`.trim() !== '';
     }));
+    const mergeOptions = createImportMergeOptions(() => refreshImportPreview());
     const refreshImportPreview = () => {
       if (!previewPanel) return;
       const mappings = resolveMappings();
@@ -2979,11 +2981,9 @@ async function initCableSchedule() {
       }
       const importedRows = buildImportedRows(mappings);
       const mode = modeSelect?.value || 'merge';
-      const preview = previewCableImport(table.getData(), importedRows, { mode });
-      previewPanel.innerHTML = `
-        <p><strong>Preview:</strong> ${preview.creates} create, ${preview.updates} update, ${preview.conflicts} conflict, ${preview.unchanged} unchanged.</p>
-        <p>${preview.preserved} existing rows preserved${preview.removed ? `, ${preview.removed} removed by replace mode` : ''}. Conflicts preserve existing non-empty schedule values unless you edit them after import.</p>
-      `;
+      mergeOptions.setMode(mode);
+      const preview = previewCableImport(table.getData(), importedRows, { mode, ...mergeOptions.read() });
+      showImportPreview(previewPanel, describeImportPreview(preview, key => columns.find(col => col.key === key)?.label || key));
     };
     openModal({
       title: 'Map Cable Import',
@@ -3034,7 +3034,7 @@ async function initCableSchedule() {
         modeLabel.appendChild(modeSelect);
         previewPanel = document.createElement('div');
         previewPanel.className = 'import-preview-list';
-        body.append(wrapper, modeLabel, previewPanel);
+        body.append(wrapper, modeLabel, ...mergeOptions.elements, previewPanel);
         refreshImportPreview();
         return wrapper.querySelector('select');
       },
@@ -3050,7 +3050,7 @@ async function initCableSchedule() {
           return false;
         }
         const mode = modeSelect?.value || 'merge';
-        const nextRows = applyCableImport(table.getData(), importedRows, { mode });
+        const nextRows = applyCableImport(table.getData(), importedRows, { mode, ...mergeOptions.read() });
         table.setData(nextRows);
         advanceTagSettingsPastTags(importedRows.map(row => row.tag));
         if (typeof table.onChange === 'function') table.onChange();
