@@ -66,6 +66,12 @@ Legacy tag, endpoint, and embedded cable fields remain readable during migration
 
 Equipment List rows represent physical assets. Cable termination tags are resolved against equipment, loads, panels, MCC lineups, and linked One-Line components when those records exist, without creating placeholder equipment. Free-form termination tags remain valid Cable Schedule data; unlinked values are reported as warnings and stay editable in the Cable Schedule.
 
+### Symbols and their schedule rows
+
+Each equipment, panel and load symbol on the One-Line has a schedule row of its own. The row is found by a link made by hand in the symbol's properties, then by the symbol itself, then by its stored entity, and by its label only if no other symbol has that row. Two loads both labelled M-1 therefore keep two Load List rows, and One-Line validation lists both, because cables, panels and studies that go by label cannot tell them apart. If one item is drawn twice on purpose, link both symbols to the same row in their properties.
+
+Earlier versions matched on the label, so the second symbol overwrote the first one's row. In such a project the missing row is made at the next One-Line save; check its values, since the earlier ones may have been overwritten.
+
 ### Cables drawn on the One-Line
 
 The Cable Schedule holds the cable's data, and a cable drawn on the One-Line (a cable symbol, or the cable on a wire) shows it. When the One-Line is opened, each drawn cable takes its size, length, material, ratings and tag from its schedule row. Its From and To, phases and operating voltage still come from the drawing.

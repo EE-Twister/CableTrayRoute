@@ -5,6 +5,7 @@ import { calculateVoltageDropResult } from '../voltageDrop.js';
 import ampacityHelpers from '../../ampacity.mjs';
 import { drawnCableKey } from '../../analysis/drawnCableSchedule.mjs';
 import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
+import { explicitScheduleLinks } from '../../analysis/scheduleRowOwners.mjs';
 import { drawnCableLengthFt } from './diagramScale.mjs';
 
 const { sizeToArea } = ampacityHelpers;
@@ -64,7 +65,7 @@ export function buildScheduleDataFromComponents(all, {
       : formatCablePhases(c);
     const connConductors = conn?.conductors || cableInfo?.conductors || conn?.cable?.conductors || '';
     const fields = {
-      entityId: c.entityId || c.orphanedEntityId || '',
+      entityId: c.entityId || c.orphanedEntityId || '', scheduleLink: explicitScheduleLinks(c),
       id: c.ref || c.id,
       ref: c.id,
       tag: componentTag,

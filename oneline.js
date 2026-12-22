@@ -41,6 +41,7 @@ import {
   renderProtectionZoneOverlays,
   renderTitleBlock as drawTitleBlock
 } from './src/one-line/canvasOverlayView.mjs';
+import { explicitScheduleLinks } from './analysis/scheduleRowOwners.mjs';
 import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
 import { DEFAULT_DIAGRAM_SCALE, normalizeDiagramScale } from './src/one-line/diagramScale.mjs';
 import { reviewStoredCableLengths } from './src/one-line/pixelCableLengths.mjs';
@@ -2608,30 +2609,17 @@ function scheduleRecordIdentity(record) {
 
 function findScheduleRecordForComponent(comp, records = []) {
   if (!comp || !Array.isArray(records)) return null;
-  const keys = [
-    comp.scheduleLinks?.equipment,
-    comp.scheduleLinks?.panel,
-    comp.scheduleLinks?.load,
-    comp.scheduleLinks?.cable,
-    comp.equipmentRef,
-    comp.panelRef,
-    comp.loadRef,
-    comp.cableRef,
-    comp.ref,
-    comp.tag,
-    comp.id,
-    getComponentTag(comp)
-  ].map(normalizeScheduleIdentity).filter(Boolean);
-  return records.find(record => {
-    const values = [
-      record.id,
-      record.tag,
-      record.ref,
-      record.name,
-      record.description
-    ].map(normalizeScheduleIdentity).filter(Boolean);
-    return values.some(value => keys.includes(value));
-  }) || null;
+  const find = keys => {
+    const wanted = keys.map(normalizeScheduleIdentity).filter(Boolean);
+    if (!wanted.length) return null;
+    return records.find(record => [record.id, record.tag, record.ref, record.name, record.description]
+      .map(normalizeScheduleIdentity).some(value => value && wanted.includes(value))) || null;
+  };
+  // Another symbol can have the same label, so the row linked by hand or made for this symbol comes first.
+  return find([...explicitScheduleLinks(comp), comp.scheduleLinks?.cable, comp.cableRef])
+    || records.find(record => record.ref && record.ref === comp.id)
+    || find([comp.entityId])
+    || find([comp.ref, comp.tag, comp.id, getComponentTag(comp)]);
 }
 
 function setComponentScheduleLink(comp, key, value) {
@@ -7284,6 +7272,8 @@ function validateDiagram(options = {}) {
       validationIssues.push({ component: issue.component, message: issue.message });
     }
   });
+
+  validationIssues.push(...scheduleSync.duplicateLabelIssues(components));
 
   // Run additional validation rules
   const studyAssessments = getStudyAssessments();
