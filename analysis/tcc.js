@@ -128,6 +128,7 @@ import {
 import { openTccViewOptionsModal } from './tcc/viewOptionsModal.mjs';
 import { openCustomCurveBuilderView } from './tcc/customCurveBuilderView.mjs';
 import { renderTccChart } from './tcc/chartRenderer.mjs';
+import { deltaWyeCountToSource } from './tcc/transformerPhaseShift.mjs';
 import { buildTccPlotVoltageReferral, plottedAtMetricRows } from './tcc/voltageReferralModel.mjs';
 import { openDeviceSelectionModalView } from './tcc/deviceSelectionModal.mjs';
 import { openComponentBrowserModalView } from './tcc/componentBrowserModal.mjs';
@@ -2945,6 +2946,8 @@ function buildTransformerDamageEntries(targetId) {
       operatingSide: damage.operating?.side,
       operatingVoltage: damage.operating?.volts,
       dataSource: damage.operating?.source || '',
+      damageBasis: damage.basis,
+      estimated: damage.estimated,
       sourceId: transformer.id,
       sourceLabel: componentLabel(transformer),
       autoSelect: true
@@ -3779,6 +3782,7 @@ function equipmentMetricRows(entry) {
       { label: 'FLA', value: formatMetricValue(entry.fla, 'A') },
       { label: 'Voltage', value: formatMetricValue(entry.operatingVoltage, 'V') },
       { label: 'Side', value: entry.operatingSide || '' },
+      { label: 'Basis', value: entry.damageBasis || '' },
       { label: 'Points', value: Array.isArray(entry.curve) ? String(entry.curve.length) : '' },
       ...plottedAtMetricRows(entry)
     ];
@@ -4066,7 +4070,8 @@ function autoCoordinate() {
     id: entry.selection.name || entry.selection.baseDevice?.name || entry.selection.uid,
     device: entry.selection.baseDevice,
     overrides: { ...entry.overrides },
-    voltageV: referenceVoltageV === null ? null : (voltageReferral?.voltageFor(entry.selection.uid) ?? null)
+    voltageV: referenceVoltageV === null ? null : (voltageReferral?.voltageFor(entry.selection.uid) ?? null),
+    deltaWyeCount: deltaWyeCountToSource(entry.selection.componentId, componentFlowMap, id => componentLookup.get(id)?.component)
   }));
 
   const margin = parseFloat(coordMarginInput?.value) || 0.3;
@@ -4186,7 +4191,7 @@ function showCoordResults(results, allCoordinated, message) {
       (r.violations ?? []).slice(0, 3).forEach(v => {
         if (!Number.isFinite(v.gap)) return;
         lines.push(
-          `<p class="coord-violation-detail">I=${formatCoordinationCurrent(v.current)} A: gap ${formatCoordinationSeconds(v.gap)} s (need ${formatCoordinationSeconds(parseFloat(coordMarginInput?.value) || 0.3)} s). ${escapeHtml(coordinationNextAction(r, v))}</p>`
+          `<p class="coord-violation-detail">I=${formatCoordinationCurrent(v.current)} A${v.faultType ? ' (line-to-line across the delta-wye transformer)' : ''}: gap ${formatCoordinationSeconds(v.gap)} s (need ${formatCoordinationSeconds(parseFloat(coordMarginInput?.value) || 0.3)} s). ${escapeHtml(coordinationNextAction(r, v))}</p>`
         );
       });
     }

@@ -51,13 +51,31 @@ console.log('TCC equipment overlay model');
 }
 
 {
+  // 1000 kVA, no impedance or connection entered: the thermal points of C57.109 only, and it says so.
   const damage = buildTransformerDamageCurve(transformer, 480, 3);
-  assert.ok(damage);
-  assert.equal(damage.curve.length, 7);
-  assert.deepEqual(damage.curve.map(point => point.time), [0.1, 0.5, 2, 10, 30, 300, 600]);
-  nearlyEqual(damage.curve[0].current, lvFullLoadAmps * 40);
-  nearlyEqual(damage.curve.at(-1).current, lvFullLoadAmps * 1.5);
-  console.log('  ✓ preserves the transformer damage template and three-phase current basis');
+  assert.deepEqual(damage.curve.map(point => point.time), [2, 10, 30, 60, 300, 1800]);
+  nearlyEqual(damage.curve[0].current, lvFullLoadAmps * 25);
+  nearlyEqual(damage.curve.at(-1).current, lvFullLoadAmps * 2);
+  assert.equal(damage.estimated, true);
+  assert.match(damage.basis, /Category II.*percent Z/);
+
+  // SKM example: 1000 kVA, 4160 V delta to wye grounded, liquid, 6%: 139 A full load, primary-side points
+  // 161, 242, 383, 508, 911 A (2, 3, 4.75, 6.3, 11.3 x 139 x 0.58; here 0.577). Mechanical limit from
+  // 0.7 / 0.06 = 11.67 x at 4.08 s to 1 / 0.06 = 16.67 x at 2 s.
+  // https://skm.com/applicationguides11.html
+  const example = buildTransformerDamageCurve({ type: 'transformer', kva: 1000, volts_primary: 4160, volts_secondary: 480, percent_z: 6, cooling: 'ONAN', vector_group: 'Dyn11', kva_primary: 1000, kva_secondary: 1000 }, 4160, 3);
+  const fla = 1000000 / (Math.sqrt(3) * 4160);
+  nearlyEqual(fla, 138.8, 0.05);
+  const at = time => example.curve.filter(point => Math.abs(point.time - time) < 0.005).map(point => point.current);
+  [[1800, 161], [300, 242], [60, 383], [30, 508], [10, 911]].forEach(([time, amps]) => nearlyEqual(at(time)[0], amps, amps * 0.007));
+  nearlyEqual(at(4.08)[0], fla * 0.57735 * 11.6667, 0.1);
+  nearlyEqual(example.curve[0].current, fla * 0.57735 * 16.6667, 0.1);
+  assert.equal(example.curve[0].time, 2);
+  assert.match(example.basis, /58%/);
+  // Resistance grounded: no shift.
+  const hrg = buildTransformerDamageCurve({ kva_primary: 1000, volts_primary: 4160, percent_z: 6, primary_connection: 'Delta', secondary_connection: 'Wye (Grounded)', neutral_grounding: { secondary: 'high resistance' } }, 4160, 3);
+  nearlyEqual(hrg.curve.at(-1).current, fla * 2, 0.01);
+  console.log('  ✓ transformer damage curve follows C57.109 category, impedance and connection');
 }
 
 {

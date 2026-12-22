@@ -1289,11 +1289,11 @@ export async function renderTccChart(dependencies = {}) {
             .attr('stroke-width', 1.5)
             .attr('opacity', 0.85);
         }
-        const dy = y(v.downstreamMaxTime);
+        const dy = y(v.downstreamMaxTime), dx = x(v.downstreamCurrent ?? v.current); // line-to-line: 87% downstream
         if (Number.isFinite(dy)) {
           indicatorLayer.append('path')
             .attr('class', 'tcc-coord-violation')
-            .attr('d', `M${cx},${dy - s} L${cx + s},${dy} L${cx},${dy + s} L${cx - s},${dy} Z`)
+            .attr('d', `M${dx},${dy - s} L${dx + s},${dy} L${dx},${dy + s} L${dx - s},${dy} Z`)
             .attr('fill', dnColor)
             .attr('stroke', 'darkorange')
             .attr('stroke-width', 1.5)
@@ -1302,8 +1302,8 @@ export async function renderTccChart(dependencies = {}) {
         if (Number.isFinite(uy) && Number.isFinite(dy)) {
           indicatorLayer.append('line')
             .attr('class', 'tcc-coord-violation')
-            .attr('x1', cx).attr('x2', cx)
-            .attr('y1', Math.min(uy, dy)).attr('y2', Math.max(uy, dy))
+            .attr('x1', cx).attr('x2', dx)
+            .attr('y1', uy).attr('y2', dy)
             .attr('stroke', 'red')
             .attr('stroke-width', 1)
             .attr('stroke-dasharray', '3,2')
