@@ -1,4 +1,4 @@
-import { saveStudyResult } from '../dataStore.mjs';
+import { hasNamedProjectContext, saveStudyResult } from '../dataStore.mjs';
 import { isWorkingCopyOutOfDate } from '../projectStorage.js';
 
 /** Sent on `document` after each save by saveShownStudy. Its detail holds `studyKey` and `problem`, which is '' when saved. */
@@ -25,7 +25,11 @@ export function saveShownStudy(studyKey, result, context) {
   let problem = '';
   try {
     // The store answers null when it keeps a usable saved result over a run that has none.
-    if (saveStudyResult(studyKey, result, context) === null) problem = 'This run has no usable result, so the last one was kept.';
+    if (saveStudyResult(studyKey, result, context) === null) {
+      problem = hasNamedProjectContext()
+        ? 'This run has no usable result, so the last one was kept.'
+        : 'This run has no usable result.';
+    }
   } catch (error) {
     console.error(`Study ${studyKey} was not saved`, error);
     problem = describeSaveProblem(error);

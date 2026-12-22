@@ -1656,6 +1656,7 @@ bootstrapPage({
     let completionMessage = 'Calculation complete. Results are current for the displayed inputs.';
     try {
       await runSubmitCalculation(input);
+      if (resultsAreStale) completionMessage = 'Calculation complete, but the inputs changed while it ran. Calculate again for the new inputs.';
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Invalid cathodic protection inputs.';
       showInputValidationError(message, fieldForValidationMessage(message));
@@ -1698,8 +1699,8 @@ bootstrapPage({
     }
     renderResults(studies.cathodicProtection, resultsDiv);
     lastCalculatedFingerprint = inputFingerprint;
-    setResultsStaleState(false);
-    scheduleDraftSave(false, true);
+    // An input typed while this ran makes the result out of date as it arrives.
+    updateDraftAndStaleState({ immediate: true });
     cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
     renderComplianceStatusPanel(
       compliancePanelEl,

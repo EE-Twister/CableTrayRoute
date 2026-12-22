@@ -19,6 +19,7 @@ const RESULT_SCOPES = Object.freeze({
   'dcshortcircuit.html': form('dc-sc-form'),
   'derinterconnect.html': form('der-study-form', { regions: ['study-results'] }),
   'differentialprotection.html': form('diff-form'),
+  'dissimilarmetals.html': form('dissimilar-metals-form'),
   'frequencyscan.html': form('freq-scan-form'),
   'generatorsizing.html': form('gen-sizing-form'),
   'iec60909.html': form('iec60909-form', { regions: ['results-section'], run: ['run-btn'] }),

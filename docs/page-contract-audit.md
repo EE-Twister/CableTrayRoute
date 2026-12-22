@@ -2963,31 +2963,31 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/iec60909Page.js:87 getCables()
 - `oneLineDiagram`
   - analysis/shortCircuit.mjs:1523 getOneLine()
-  - src/iec60909Page.js:222 getOneLine()
+  - src/iec60909Page.js:228 getOneLine()
   - src/iec60909Page.js:81 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/iec60909Page.js:177 captureStudyRunContext()
+  - src/iec60909Page.js:178 captureStudyRunContext()
 - `settings.tccSettings`
   - analysis/shortCircuit.mjs:680 getItem(tccSettings)
 - `studyResults`
-  - src/iec60909Page.js:210 getStudies()
+  - src/iec60909Page.js:216 getStudies()
 - `studyResults.iec60909`
-  - src/iec60909Page.js:210 getStudies().iec60909
+  - src/iec60909Page.js:216 getStudies().iec60909
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/iec60909Page.js:200 saveShownStudy()
+  - src/iec60909Page.js:201 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
   - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
-  - src/iec60909Page.js:200 saveShownStudy()
+  - src/iec60909Page.js:201 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
   - src/saveShownStudy.mjs:28 saveStudyResult()
 
@@ -3505,12 +3505,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
   - src/pages/cathodicprotection.js:1445 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1680 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1881 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1681 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1882 getStudyApprovals()
   - src/pages/cathodicprotection.js:912 getStudyApprovals()
 - `settings.studyProvenance`
   - src/pages/cathodicprotection.js:1447 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1671 captureStudyRunContext()
+  - src/pages/cathodicprotection.js:1672 captureStudyRunContext()
 - `studyResults`
   - src/pages/cathodicprotection.js:1300 getStudies()
   - src/pages/cathodicprotection.js:1436 getStudies()
@@ -3531,21 +3531,21 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1711 saveShownStudy()
+  - src/pages/cathodicprotection.js:1712 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
   - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/cathodicprotection.js:1474 setStudies()
   - src/pages/cathodicprotection.js:1506 setStudies()
   - src/pages/cathodicprotection.js:1561 setStudies()
-  - src/pages/cathodicprotection.js:1711 saveShownStudy()
+  - src/pages/cathodicprotection.js:1712 saveShownStudy()
   - src/pages/cathodicprotection.js:843 setStudies()
   - ... 6 more
 - `studyResults.cathodicProtection`
   - src/pages/cathodicprotection.js:1468 studies.cathodicProtection
   - src/pages/cathodicprotection.js:1500 studies.cathodicProtection
   - src/pages/cathodicprotection.js:1555 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1682 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1683 studies.cathodicProtection
   - src/pages/cathodicprotection.js:837 studies.cathodicProtection
   - ... 4 more
 

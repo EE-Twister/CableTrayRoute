@@ -40,9 +40,9 @@ No calculator page shows a verdict, chart or export that belongs to other inputs
 - **Quick calculators** work the result out again on every change, once they have shown a first result: EMF, the three load combination pages, Wind Load, Seismic Bracing, Support Span, Cable Fault Bracing, Auto-Size, International Cable Size, Product Configurator and Direct Burial. When an input is empty or out of range, the result is hidden and a note says **Inputs changed. Run again.** with the reason.
 - **Studies**, and the other tools with a run button, hide the old result as soon as an input changes and show the same note until the next run. The old result never comes back on its own, because a run may depend on other project data.
 - Labels, notes and filters don't change a result, so editing one hides nothing.
-- Exports of the old result are blocked until the next run.
+- Exports of the old result are blocked until the next run. So is **Save to a project**, when no project is open.
 
-To add a page, declare its result in `src/components/resultFreshnessRegistry.js`, or call `recalculateOnInput()` from `src/components/resultFreshness.js` when the page is quick enough to calculate while you type. `tests/resultFreshness.test.mjs` fails for a study page that does neither. The banner from `studyLifecycle.js` is separate: it compares the saved study with the project.
+To add a page, declare its result in `src/components/resultFreshnessRegistry.js`, or call `recalculateOnInput()` from `src/components/resultFreshness.js` when the page is quick enough to calculate while you type. `tests/resultFreshness.test.mjs` fails for a study page that does neither. The banner from `studyLifecycle.js` is separate: it compares the saved study with the project. It also reads as out of date while a result is hidden, so the two never disagree.
 
 ## Withheld results in the Project Report and on study pages
 

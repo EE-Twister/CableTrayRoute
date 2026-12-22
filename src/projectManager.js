@@ -1109,7 +1109,7 @@ async function openSavedCopy(name) {
  * Save the results this page worked out with no project open. The project is
  * opened, given the results and saved in one step, and only then does the page
  * reload in it, so a cancel or a failure on the way changes nothing.
- * @param {{page: string, fields: object[], changedStudyKeys?: string[]}} pageInputs What the user typed, to fill in again after the reload.
+ * @param {{page: string, fields: object[]}} pageInputs What the user typed, to fill in again after the reload.
  * @param {{chooseProject?: typeof promptResultProject, confirmReplace?: typeof confirmReplaceResults}} [prompts]
  * @returns {Promise<boolean>} Whether the results were saved.
  */
@@ -1167,7 +1167,7 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
   writeProjectSaveStatus(name, { localSavedAt: new Date().toISOString() });
   // In a project with the other units the page converts its saved inputs itself.
   const fields = unitsInUse() === typedUnits ? pageInputs.fields : [];
-  stashPageInputs({ changedStudyKeys: [], ...pageInputs, fields, project: name, studyKeys });
+  stashPageInputs({ ...pageInputs, fields, project: name, studyKeys });
   setProjectHash(name);
   location.reload();
   return true;
