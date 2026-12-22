@@ -51,24 +51,23 @@ describe('applyCableSizingHighlight indexing', () => {
     assert.equal(rows[17].fields.voltage_drop_pct.value !== '', true);
   });
 
-  it('takes stored-only fields from the first cable with the row tag, else the same position', () => {
-    const rows = [createRow(0, { tag: 'B' }), createRow(1, { tag: '' }), createRow(2, { tag: 'A' })];
+  it('takes stored-only fields from the row\'s own cable, never from one in its place', () => {
+    // Row 1 was just inserted above C (id-2) and has not been stored yet.
+    const rows = [createRow(0, { tag: 'B' }), createRow(1, { tag: 'A' }), createRow(2, { tag: 'A' })];
     rows.forEach(r => { r.fields.length.value = '1000'; });
-    const { tbody } = createBody(rows);
     const tableData = [
-      { tag: 'A', impedance_per_1000ft: 0.05 },
-      { tag: 'X', impedance_per_1000ft: 2 },
-      { tag: 'A', impedance_per_1000ft: 9 },
-      { tag: 'B', impedance_per_1000ft: 1 }
+      { id: 'id-0', tag: 'B', impedance_per_1000ft: 1 },
+      { id: 'id-2', tag: 'A', impedance_per_1000ft: 2 }
     ];
-    applyCableSizingHighlight({ tbody, table, tableData, limit: 3 });
-    const vd = rows.map(r => Number(r.fields.voltage_drop_pct.value));
-    // B uses 1 ohm/kft, the untagged row its position (X, 2 ohm/kft), A the first A (0.05).
-    assert.ok(vd[1] > vd[0] && vd[0] > vd[2], `voltage drops ${vd.join(', ')}`);
-    const again = [createRow(0, { tag: 'B' }), createRow(1, { tag: '' }), createRow(2, { tag: 'A' })];
-    again.forEach(r => { r.fields.length.value = '1000'; });
-    applyCableSizingHighlight({ tbody: createBody(again).tbody, table, tableData: [tableData[3], tableData[1], tableData[0]], limit: 3 });
-    assert.deepEqual(again.map(r => r.fields.voltage_drop_pct.value), rows.map(r => r.fields.voltage_drop_pct.value));
+    const drops = target => {
+      applyCableSizingHighlight({ tbody: createBody(rows).tbody, table, tableData, limit: 3, rows: target });
+      return rows.map(r => Number(r.fields.voltage_drop_pct.value));
+    };
+    // 40 A, 1000 ft, 480 V three-phase: 1 ohm/kft and 2 ohm/kft differ by a factor of 2.
+    const [b, inserted, a] = drops(null);
+    assert.ok(Math.abs(a / b - 2) < 0.01, `voltage drops ${b}, ${a}`);
+    assert.ok(inserted < b, 'the inserted row uses the table impedance of its own size');
+    assert.deepEqual(drops(rows), [b, inserted, a], 'rows being typed in match the same way');
   });
 
   it('sizes only the rows it is given', () => {
@@ -78,12 +77,12 @@ describe('applyCableSizingHighlight indexing', () => {
     assert.deepEqual(rows.map(r => r.fields.voltage_drop_pct.value !== ''), [false, false, false, true, false]);
   });
 
-  it('indexes the first stored cable for each non-empty tag', () => {
-    const { indexStoredRowsByTag } = sizingHighlight;
-    assert.equal(typeof indexStoredRowsByTag, 'function');
-    const byTag = indexStoredRowsByTag([{ tag: 'A', n: 1 }, { tag: '', n: 2 }, { tag: 'A', n: 3 }, null, { tag: 'B', n: 4 }]);
+  it('indexes the first stored cable for each non-empty value', () => {
+    const { indexStoredRowsBy } = sizingHighlight;
+    assert.equal(typeof indexStoredRowsBy, 'function');
+    const byTag = indexStoredRowsBy([{ tag: 'A', n: 1 }, { tag: '', n: 2 }, { tag: 'A', n: 3 }, null, { tag: 'B', n: 4 }], 'tag');
     assert.deepEqual([...byTag.keys()], ['A', 'B']);
     assert.equal(byTag.get('A').n, 1);
-    assert.equal(indexStoredRowsByTag(null).size, 0);
+    assert.equal(indexStoredRowsBy(null, 'tag').size, 0);
   });
 });

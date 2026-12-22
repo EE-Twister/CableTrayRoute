@@ -16,6 +16,7 @@ import { openOneLineProbe } from '../crossProbe.js';
 import { openMotorReferencePicker } from '../equipment-list/motorReferencePicker.js';
 import { openMotorDesignCurrentPicker } from '../equipment-list/motorDesignCurrentPicker.js';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { parseDelimitedRows } from '../../utils/csv.mjs';
 
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
@@ -532,33 +533,8 @@ if (typeof window !== 'undefined') {
       commitEquipmentRows(next);
     };
 
-    const parseCsvLine = line => {
-      const cells = [];
-      let current = '';
-      let quoted = false;
-      for (let i = 0; i < line.length; i += 1) {
-        const ch = line[i];
-        if (ch === '"' && quoted && line[i + 1] === '"') {
-          current += '"';
-          i += 1;
-        } else if (ch === '"') {
-          quoted = !quoted;
-        } else if (ch === ',' && !quoted) {
-          cells.push(current.trim());
-          current = '';
-        } else {
-          current += ch;
-        }
-      }
-      cells.push(current.trim());
-      return cells;
-    };
-
     const parseCsvText = text => {
-      const lines = String(text || '').split(/\r?\n/).filter(line => line.trim());
-      if (!lines.length) return { headers: [], rows: [] };
-      const headers = parseCsvLine(lines[0]).map(header => header.trim());
-      const rows = lines.slice(1).map(parseCsvLine);
+      const [headers = [], ...rows] = parseDelimitedRows(text);
       return { headers, rows };
     };
 

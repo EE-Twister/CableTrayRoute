@@ -19,6 +19,8 @@
 // both the browser and Node test environments.
 import { parseRevit } from './src/importers/revit.mjs';
 import { planCadImport } from './src/importers/cadMerge.mjs';
+import { csvRow } from './utils/csv.mjs';
+import { renameCableRaceways } from './analysis/racewayReferences.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
@@ -35,7 +37,8 @@ import { validateAndNormalizeCanonicalProject } from './src/canonicalProject.mjs
 import {
   getProjectEntityDeletionImpact as buildProjectEntityDeletionImpact,
   getProjectReferenceDiagnostics as buildProjectReferenceDiagnostics,
-  propagateProjectEntityLifecycle
+  propagateProjectEntityLifecycle,
+  relinkMovedCableEnds
 } from './analysis/projectEntityLifecycle.mjs';
 import {
   PROJECT_SCHEMA_VERSION,
@@ -558,13 +561,18 @@ export const getCables = () => {
  */
 export const setCables = (cables, options = {}) => {
   const scenario = options.scenario || getCurrentScenarioNameState();
+  const previous = read(KEYS.cables, [], scenario);
+  const equipment = getEquipment();
+  // Not getLoads(), which rewrites the stored loads in the page's own shape.
+  const loads = read(KEYS.loads, [], scenario);
   const normalized = normalizeProjectEntities({
-    equipment: getEquipment(),
-    // Not getLoads(), which rewrites the stored loads in the page's own shape.
-    loads: read(KEYS.loads, [], scenario),
-    cables,
+    equipment,
+    loads,
+    cables: options.replacesProject === true
+      ? cables
+      : relinkMovedCableEnds(previous, cables, { equipment, panels: read(KEYS.panels, [], scenario), loads }),
   }).cables;
-  return writeCanonicalCollection('cables', KEYS.cables, read(KEYS.cables, [], scenario), normalized, scenario, options);
+  return writeCanonicalCollection('cables', KEYS.cables, previous, normalized, scenario, options);
 };
 
 /**
@@ -1548,6 +1556,9 @@ export const getProjectReferenceDiagnostics = () => buildProjectReferenceDiagnos
   panels: getPanels(),
   loads: getLoads(),
   cables: getCables(),
+  trays: getTrays(),
+  conduits: getConduits(),
+  ductbanks: getDuctbanks(),
   oneLine: getOneLine(),
 });
 export const getProjectEntityDeletionImpact = (collection, records = []) => buildProjectEntityDeletionImpact({
@@ -1555,8 +1566,22 @@ export const getProjectEntityDeletionImpact = (collection, records = []) => buil
   records,
   loads: getLoads(),
   cables: getCables(),
+  trays: getTrays(),
+  conduits: getConduits(),
+  ductbanks: getDuctbanks(),
   oneLine: getOneLine(),
 });
+/**
+ * Carry renamed raceway ids into the cables that use them.
+ * @param {import('./analysis/racewayReferences.mjs').RacewayRename[]} renames
+ * @param {import('./analysis/racewayReferences.mjs').RacewayName[]} previousNames
+ * @returns {number} how many cables changed
+ */
+export const renameRacewaysInCables = (renames, previousNames) => {
+  const result = renameCableRaceways(getCables(), renames, previousNames);
+  if (result.changed) setCables(result.cables);
+  return result.changed;
+};
 export const getProjectInputFingerprint = () => {
   const scenario = getCurrentScenarioNameState();
   if (projectInputFingerprintScenario !== scenario) {
@@ -2470,7 +2495,7 @@ export function exportToCad(fileType = 'json') {
 
   if (fileType === 'csv') {
     const trayHeader = 'id,start_x,start_y,start_z,end_x,end_y,end_z,width,height,material';
-    const trayRows = data.trays.map(t => [
+    const trayRows = data.trays.map(t => csvRow([
       t.tray_id || t.id,
       t.start_x,
       t.start_y,
@@ -2481,9 +2506,9 @@ export function exportToCad(fileType = 'json') {
       t.inside_width ?? t.width,
       t.tray_depth ?? t.height,
       t.material
-    ].join(','));
+    ]));
     const conduitHeader = 'conduit_id,type,material,trade_size,start_x,start_y,start_z,end_x,end_y,end_z,capacity';
-    const conduitRows = data.conduits.map(c => [c.conduit_id, c.type, c.material, c.trade_size, c.start_x, c.start_y, c.start_z, c.end_x, c.end_y, c.end_z, c.capacity].join(','));
+    const conduitRows = data.conduits.map(c => csvRow([c.conduit_id, c.type, c.material, c.trade_size, c.start_x, c.start_y, c.start_z, c.end_x, c.end_y, c.end_z, c.capacity]));
     content = `# trays\n${[trayHeader, ...trayRows].join('\n')}\n# conduits\n${[conduitHeader, ...conduitRows].join('\n')}`;
     mime = 'text/csv';
     ext = 'csv';

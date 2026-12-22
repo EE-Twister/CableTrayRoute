@@ -3,7 +3,7 @@
  * the shortest-path search over it. The batch worker (batchRouteWorker.js) and
  * every test run this one module.
  */
-import { cableGroupKey } from '../../analysis/cableGroups.mjs';
+import { cableGroupKey, hasUnreadableSlotGroups } from '../../analysis/cableGroups.mjs';
 import { conduitFillFraction, isConduitRaceway, racewayInternalArea } from './racewayCapacity.mjs';
 import { bentRacewayPath, pathStations, pointsBetweenStations, projectOnPath } from './racewayGeometry.mjs';
 import { RouteGraph } from './routeSearch.mjs';
@@ -57,7 +57,7 @@ export class CableRoutingSystem {
                     if (!isNaN(idx) && idx >= 0 && idx < numSlots)
                         slotGroups.set(idx, String(v).trim());
                 }
-            } catch { /* invalid JSON — treat as no slot-group mapping */ }
+            } catch { /* invalid JSON: see slotGroupsUnreadable */ }
         }
 
         // Seed slotFills from current_fill for backward compatibility.
@@ -78,6 +78,7 @@ export class CableRoutingSystem {
             numSlots, slotArea, isConduit,
             bend: path ? { points: path, stations: pathStations(path) } : null,
             groupKey: cableGroupKey(tray.allowed_cable_group),
+            slotGroupsUnreadable: hasUnreadableSlotGroups(tray),
             corridorKey: this._ductbankCorridorKey(tray),
             // Existing fill of unknown make-up counts as one cable, the count
             // that leaves the lowest limit for the next cable (31%).
@@ -107,8 +108,10 @@ export class CableRoutingSystem {
     // The slot a cable should occupy, or -1 when no slot takes its group. A slot
     // labeled with a group takes only that group; an unlabeled slot takes any.
     // Of those: one with room, then one labeled for the group, then one without
-    // cables of another group, then the emptiest.
+    // cables of another group, then the emptiest. When the labels cannot be read
+    // the slot kept for another group is unknown, so no slot is offered.
     _findSlotForCable(tray, cableGroup, cableArea = 0, cableCount = 0) {
+        if (tray.slotGroupsUnreadable) return -1;
         const group = cableGroupKey(cableGroup);
         const limit = this._slotFillLimit(tray, tray.cableCount + cableCount);
         let best = -1;
@@ -151,6 +154,7 @@ export class CableRoutingSystem {
         const openChoice = chosenByUser && !group;
         let slot = this._findSlotForCable(tray, cableGroup, cableArea, cableCount);
         if (slot < 0 && openChoice) slot = this._emptiestSlot(tray);
+        if (slot < 0 && tray.slotGroupsUnreadable) return { reason: 'group_mismatch', message: `Rejected ${id}: its slot groups cannot be read. Enter them again on the Raceway Schedule` };
         if (slot < 0) return { reason: 'group_mismatch', message: `Rejected ${id}: no slot for ${group ? `cable group ${cableGroup}` : 'a cable without a group'}` };
         if (tray.groupKey && tray.groupKey !== group && !openChoice) return { reason: 'group_mismatch', message: `Rejected ${id}: group mismatch` };
         if (tray.slotFills[slot] + cableArea <= this._slotFillLimit(tray, tray.cableCount + cableCount)) return null;

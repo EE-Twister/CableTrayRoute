@@ -1,7 +1,8 @@
 // Alias storage helpers to avoid name conflicts with local functions
-import { getDuctbanks as readStoredDuctbanks, setDuctbanks, setItem, getItem } from './dataStore.mjs';
+import { getDuctbanks as readStoredDuctbanks, getProjectEntityDeletionImpact, setDuctbanks, setItem, getItem } from './dataStore.mjs';
 import { ContextMenu, FILTER_ICON_SVG } from './tableUtils.mjs';
 import { openModal, showAlertModal } from './src/components/modal.js';
+import { reviewRacewayDeletion } from './src/components/racewayDeletionReview.js';
 import { applyRecordImport, previewRecordImport } from './analysis/scheduleWorkflow.mjs';
 import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
 
@@ -236,8 +237,9 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
         db.tag=e.target.value;
         // keep conduit ductbank tags in sync with parent tag
         db.conduits.forEach(c=>{c.ductbankTag=db.tag;});
+        row.dataset.tag=db.tag;
         TableUtils.applyValidation(tagInput,tagRules);
-        saveDuctbanks();
+        saveDuctbanks({rerender:false});
       });
       TableUtils.applyValidation(tagInput,tagRules);
       tag.appendChild(tagInput);
@@ -247,7 +249,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       const fromInput=document.createElement('input');
       fromInput.value=db.from||'';
       const fromRules=['required'];
-      fromInput.addEventListener('input',e=>{db.from=e.target.value;TableUtils.applyValidation(fromInput,fromRules);saveDuctbanks();});
+      fromInput.addEventListener('input',e=>{db.from=e.target.value;TableUtils.applyValidation(fromInput,fromRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(fromInput,fromRules);
       from.appendChild(fromInput);
 
@@ -256,7 +258,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       const toInput=document.createElement('input');
       toInput.value=db.to||'';
       const toRules=['required'];
-      toInput.addEventListener('input',e=>{db.to=e.target.value;TableUtils.applyValidation(toInput,toRules);saveDuctbanks();});
+      toInput.addEventListener('input',e=>{db.to=e.target.value;TableUtils.applyValidation(toInput,toRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(toInput,toRules);
       to.appendChild(toInput);
 
@@ -274,7 +276,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       sxInput.type='number';
       sxInput.value=db.start_x??'';
       const sxRules=['required','numeric'];
-      sxInput.addEventListener('input',e=>{db.start_x=e.target.value;db.conduits.forEach(c=>c.start_x=db.start_x);TableUtils.applyValidation(sxInput,sxRules);saveDuctbanks();});
+      sxInput.addEventListener('input',e=>{db.start_x=e.target.value;db.conduits.forEach(c=>c.start_x=db.start_x);TableUtils.applyValidation(sxInput,sxRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(sxInput,sxRules);
       sx.appendChild(sxInput);
 
@@ -284,7 +286,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       syInput.type='number';
       syInput.value=db.start_y??'';
       const syRules=['required','numeric'];
-      syInput.addEventListener('input',e=>{db.start_y=e.target.value;db.conduits.forEach(c=>c.start_y=db.start_y);TableUtils.applyValidation(syInput,syRules);saveDuctbanks();});
+      syInput.addEventListener('input',e=>{db.start_y=e.target.value;db.conduits.forEach(c=>c.start_y=db.start_y);TableUtils.applyValidation(syInput,syRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(syInput,syRules);
       sy.appendChild(syInput);
 
@@ -294,7 +296,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       szInput.type='number';
       szInput.value=db.start_z??'';
       const szRules=['required','numeric'];
-      szInput.addEventListener('input',e=>{db.start_z=e.target.value;db.conduits.forEach(c=>c.start_z=db.start_z);TableUtils.applyValidation(szInput,szRules);saveDuctbanks();});
+      szInput.addEventListener('input',e=>{db.start_z=e.target.value;db.conduits.forEach(c=>c.start_z=db.start_z);TableUtils.applyValidation(szInput,szRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(szInput,szRules);
       sz.appendChild(szInput);
 
@@ -304,7 +306,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       exInput.type='number';
       exInput.value=db.end_x??'';
       const exRules=['required','numeric'];
-      exInput.addEventListener('input',e=>{db.end_x=e.target.value;db.conduits.forEach(c=>c.end_x=db.end_x);TableUtils.applyValidation(exInput,exRules);saveDuctbanks();});
+      exInput.addEventListener('input',e=>{db.end_x=e.target.value;db.conduits.forEach(c=>c.end_x=db.end_x);TableUtils.applyValidation(exInput,exRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(exInput,exRules);
       ex.appendChild(exInput);
 
@@ -314,7 +316,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       eyInput.type='number';
       eyInput.value=db.end_y??'';
       const eyRules=['required','numeric'];
-      eyInput.addEventListener('input',e=>{db.end_y=e.target.value;db.conduits.forEach(c=>c.end_y=db.end_y);TableUtils.applyValidation(eyInput,eyRules);saveDuctbanks();});
+      eyInput.addEventListener('input',e=>{db.end_y=e.target.value;db.conduits.forEach(c=>c.end_y=db.end_y);TableUtils.applyValidation(eyInput,eyRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(eyInput,eyRules);
       ey.appendChild(eyInput);
 
@@ -324,7 +326,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       ezInput.type='number';
       ezInput.value=db.end_z??'';
       const ezRules=['required','numeric'];
-      ezInput.addEventListener('input',e=>{db.end_z=e.target.value;db.conduits.forEach(c=>c.end_z=db.end_z);TableUtils.applyValidation(ezInput,ezRules);saveDuctbanks();});
+      ezInput.addEventListener('input',e=>{db.end_z=e.target.value;db.conduits.forEach(c=>c.end_z=db.end_z);TableUtils.applyValidation(ezInput,ezRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(ezInput,ezRules);
       ez.appendChild(ezInput);
 
@@ -359,7 +361,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
         const idInp=document.createElement('input');
         idInp.value=c.conduit_id||'';
         const idRules=['required'];
-        idInp.addEventListener('input',e=>{c.conduit_id=e.target.value;TableUtils.applyValidation(idInp,idRules);saveDuctbanks();});
+        idInp.addEventListener('input',e=>{c.conduit_id=e.target.value;TableUtils.applyValidation(idInp,idRules);saveDuctbanks({rerender:false});});
         TableUtils.applyValidation(idInp,idRules);
         cell.appendChild(idInp);
 
@@ -415,7 +417,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
         const agInp=document.createElement('input');
         agInp.type='text';
         agInp.value=c.allowed_cable_group||'';
-        agInp.addEventListener('input',e=>{c.allowed_cable_group=e.target.value;saveDuctbanks();});
+        agInp.addEventListener('input',e=>{c.allowed_cable_group=e.target.value;saveDuctbanks({rerender:false});});
         cell.appendChild(agInp);
 
       });
@@ -577,16 +579,41 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     saveDuctbanks();
   }
 
+  // Delete once the user has seen which cables still use the raceways.
+  function reviewThenDelete(names,remove){
+    const run=()=>{
+      remove();
+      renderDuctbanks();
+      saveDuctbanks();
+    };
+    const review=reviewRacewayDeletion(names,getProjectEntityDeletionImpact);
+    if(review===true) run();
+    else review.then(confirmed=>{if(confirmed) run();});
+  }
+
+  function conduitName(db,conduit){
+    return {kind:'conduit',id:conduit.conduit_id||'',parent:db.tag||''};
+  }
+
+  function ductbankNames(db){
+    return [{kind:'ductbank',id:db.tag||''},...db.conduits.map(conduit=>conduitName(db,conduit))];
+  }
+
   function deleteDuctbank(i){
-    ductbanks.splice(i,1);
-    renderDuctbanks();
-    saveDuctbanks();
+    const db=ductbanks[i];
+    if(!db) return;
+    reviewThenDelete(ductbankNames(db),()=>{ductbanks=ductbanks.filter(row=>row!==db);});
   }
 
   function deleteConduit(i,j){
-    ductbanks[i].conduits.splice(j,1);
-    renderDuctbanks();
-    saveDuctbanks();
+    const db=ductbanks[i];
+    const conduit=db?.conduits[j];
+    if(!conduit) return;
+    reviewThenDelete([conduitName(db,conduit)],()=>{db.conduits=db.conduits.filter(row=>row!==conduit);});
+  }
+
+  function deleteAllDuctbanks(){
+    reviewThenDelete(ductbanks.flatMap(ductbankNames),()=>{ductbanks=[];});
   }
 
   function viewDuctbank(i){
@@ -614,7 +641,9 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     saveDuctbanks();
   }
 
-  function saveDuctbanks(){
+  // Typing saves without drawing the rows again, which would take the focus
+  // away after every character.
+  function saveDuctbanks({rerender=true}={}){
     let hasError=false;
     ductbanks.forEach(db=>db.conduits.forEach(c=>{
       if(!c.ductbankTag||c.ductbankTag!==db.tag){
@@ -624,14 +653,14 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
         delete c.error;
       }
     }));
-    renderDuctbanks();
+    if(rerender||hasError) renderDuctbanks();
     if(hasError){
       showAlertModal('Validation Error', 'Every conduit must have a matching ductbank tag.');
       return;
     }
     ductbanks.forEach(db=>db.conduits.forEach(c=>{c.ductbankTag=db.tag;}));
     try{setDuctbanks(ductbanks);}catch(e){console.warn('setDuctbanks failed', e);}
-    applyFilters();
+    if(rerender) applyFilters();
   }
 
   function loadDuctbanks(){
@@ -993,9 +1022,9 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       if(e.currentTarget?.dataset?.guidedAdd==='true') return;
       addDuctbank();
     });
-    document.getElementById('save-ductbank-btn').addEventListener('click',saveDuctbanks);
+    document.getElementById('save-ductbank-btn').addEventListener('click',()=>saveDuctbanks());
     document.getElementById('load-ductbank-btn').addEventListener('click',loadDuctbanks);
-    document.getElementById('delete-ductbank-btn').addEventListener('click',()=>{ductbanks=[];renderDuctbanks();saveDuctbanks();});
+    document.getElementById('delete-ductbank-btn').addEventListener('click',deleteAllDuctbanks);
     document.getElementById('export-ductbank-xlsx-btn').addEventListener('click',exportDuctbankXlsx);
     document.getElementById('import-ductbank-xlsx-btn').addEventListener('click',()=>document.getElementById('import-ductbank-xlsx-input').click());
     document.getElementById('import-ductbank-xlsx-input').addEventListener('change',e=>{importDuctbankXlsx(e.target.files[0]);e.target.value='';});

@@ -27,6 +27,7 @@ These assumptions suit early design estimates; field conditions may require adju
 
 - A cable with an **Allowed Cable Group** only enters raceways and slots with that group or with none. `Power`, `POWER` and ` power ` are the same group. One group can have several slots in a tray.
 - The router does not put a cable without a group into a raceway or slot kept for one. A cable assigned to such a tray by hand stays in it and counts toward its emptiest slot.
+- A tray with several slots whose **Slot Groups** text cannot be read takes no cable with a group: which slot belongs to whom is unknown. The readiness notes name the tray. Projects saved after a Raceway Schedule edit in an older version can hold `[object Object]` there; enter the groups again.
 - In trays with no group the router keeps groups apart where another raceway is near enough (a mixed tray costs up to 1.5 times its length). Where two groups do end up side by side, the results name the tray. Check whether they need a barrier or separate trays.
 
 ## Shared field runs

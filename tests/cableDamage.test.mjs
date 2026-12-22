@@ -5,7 +5,7 @@
  * Hand: 10380² x 0.0297 x log10(384 / 309) = 107,744,400 x 0.0028029 = 301,994.
  */
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { describe, it } from 'node:test';
 import { CMIL_TO_MM2, cableDamageConstant, iceaDamageConstant } from '../analysis/cableDamage.mjs';
 import { evaluateEquipment } from '../analysis/equipmentEvaluation.mjs';
 import { buildCableCurve } from '../analysis/tcc/equipmentOverlayModel.mjs';

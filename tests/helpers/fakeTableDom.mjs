@@ -29,8 +29,8 @@ class FakeClassList {
 
 function matchesSimple(el, selector) {
   const sel = selector.trim();
-  const attr = sel.match(/^\[name="([^"]*)"\]$/);
-  if (attr) return el.name === attr[1];
+  const attr = sel.match(/^(\w*)\[name="([^"]*)"\]$/);
+  if (attr) return el.name === attr[2] && (!attr[1] || el.tagName === attr[1].toUpperCase());
   if (sel.startsWith('.')) return el.classList.contains(sel.slice(1));
   return el.tagName === sel.toUpperCase();
 }
@@ -77,6 +77,7 @@ export class FakeElement {
     const siblings = this.parentElement?.children || [];
     return siblings[siblings.indexOf(this) + 1] || null;
   }
+  get nextSibling() { return this.nextElementSibling; }
   get previousElementSibling() {
     const siblings = this.parentElement?.children || [];
     const index = siblings.indexOf(this);

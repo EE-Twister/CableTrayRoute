@@ -1,30 +1,17 @@
 // @ts-check
-function hasValue(value) {
-  if (Array.isArray(value)) return value.some(hasValue);
-  if (value && typeof value === 'object') return Object.values(value).some(hasValue);
-  return value !== null && value !== undefined && String(value).trim() !== '';
-}
+import {
+  cableRaceway,
+  cableTag,
+  fieldValue,
+  findMissingRacewayAssignments,
+  getCableAssignedRacewayIds,
+  hasValue,
+  meaningfulRecords,
+  normalized,
+  normalizedKey
+} from './racewayAssignments.mjs';
 
-function meaningfulRecords(records) {
-  return Array.isArray(records)
-    ? records.filter(row => row && typeof row === 'object' && Object.values(row).some(hasValue))
-    : [];
-}
-
-function fieldValue(record, names) {
-  for (const name of names) {
-    if (hasValue(record?.[name])) return record[name];
-  }
-  return '';
-}
-
-function normalized(value) {
-  return String(value || '').trim();
-}
-
-function normalizedKey(value) {
-  return normalized(value).toLowerCase();
-}
+export { getCableAssignedRacewayIds };
 
 function numericValue(value) {
   if (!hasValue(value)) return null;
@@ -48,10 +35,6 @@ function addOptions(set, record, fields) {
   });
 }
 
-function cableTag(cable) {
-  return fieldValue(cable, ['tag', 'name', 'id', 'cable_id', 'cableId', 'ref']);
-}
-
 function cableFrom(cable) {
   return fieldValue(cable, ['from_tag', 'fromTag', 'start_tag', 'startTag', 'from', 'source', 'source_tag']);
 }
@@ -66,26 +49,6 @@ function cableSize(cable) {
 
 function cableLength(cable) {
   return fieldValue(cable, ['length', 'length_ft', 'lengthFt', 'estimated_length', 'calculated_length']);
-}
-
-function cableRaceway(cable) {
-  return fieldValue(cable, [
-    'raceway_ids',
-    'racewayIds',
-    'raceway_id',
-    'racewayId',
-    'raceway',
-    'route_preference',
-    'manual_path',
-    'tray_id',
-    'trayId',
-    'conduit_id',
-    'conduitId',
-    'ductbank_id',
-    'ductbankId',
-    'route',
-    'path'
-  ]);
 }
 
 // Single definition of schedule-ready, shared by the Cable Schedule panel, the
@@ -103,27 +66,6 @@ export function isCableScheduleReady(cable) {
 
 export function cableHasRaceway(cable) {
   return hasValue(cableRaceway(cable));
-}
-
-function splitRacewayRefs(value) {
-  if (Array.isArray(value)) {
-    return value.flatMap(item => splitRacewayRefs(item));
-  }
-  if (value && typeof value === 'object') {
-    return splitRacewayRefs(fieldValue(value, ['tray_id', 'trayId', 'raceway_id', 'racewayId', 'conduit_id', 'conduitId', 'id', 'tag', 'ref']));
-  }
-  const text = normalized(value);
-  if (!text) return [];
-  const coordinatePath = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?(\s*;\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?)+$/;
-  if (coordinatePath.test(text)) return [];
-  return text
-    .split(/[,;|>\n]+/)
-    .map(part => part.trim())
-    .filter(Boolean);
-}
-
-export function getCableAssignedRacewayIds(cable) {
-  return splitRacewayRefs(cableRaceway(cable));
 }
 
 export function cableHasRoutingCoordinates(cable) {
@@ -168,31 +110,79 @@ function duplicateCount(rows, fields) {
   return Array.from(counts.values()).reduce((sum, count) => sum + (count > 1 ? count : 0), 0);
 }
 
+/**
+ * Merge one imported row into its schedule row. By default a value already on
+ * the schedule stays and is reported as a conflict, and blank cells are
+ * ignored; `overwriteConflicts` and `clearBlanks` are the user's choices.
+ */
 function mergeRecord(existing, incoming, options = {}) {
-  const { overwriteConflicts = false, ignoreFields = ['last_modified'] } = options;
+  const { overwriteConflicts = false, clearBlanks = false, ignoreFields = ['last_modified'], identityFields = [] } = options;
   const merged = { ...existing };
   const conflicts = [];
-  let changed = false;
+  let replaced = 0;
+  let cleared = 0;
+  let filled = 0;
   Object.entries(incoming || {}).forEach(([field, value]) => {
     if (ignoreFields.includes(field)) return;
-    if (!hasValue(value)) return;
     const current = merged[field];
+    if (!hasValue(value)) {
+      if (!clearBlanks || !hasValue(current)) return;
+      merged[field] = value;
+      cleared += 1;
+      return;
+    }
     if (!hasValue(current)) {
       merged[field] = value;
-      changed = true;
+      filled += 1;
       return;
     }
     if (valuesEqual(current, value)) return;
-    conflicts.push({ field, current, incoming: value });
+    // The rows were matched by this ID; only its letter case differs.
+    if (identityFields.includes(field) && normalizedKey(current) === normalizedKey(value)) return;
     if (overwriteConflicts) {
       merged[field] = value;
-      changed = true;
+      replaced += 1;
+    } else {
+      conflicts.push({ field, current, incoming: value });
     }
   });
-  if (changed || conflicts.length) {
-    merged.last_modified = incoming?.last_modified || new Date().toISOString();
-  }
-  return { merged, changed, conflicts };
+  const changed = filled + replaced + cleared > 0;
+  if (changed) merged.last_modified = incoming?.last_modified || new Date().toISOString();
+  return { merged, changed, conflicts, replaced, cleared };
+}
+
+/**
+ * Merge imported rows into the schedule. A repeated identity in the file goes
+ * into one row, also when the schedule does not have it yet.
+ * @returns {{ rows: Object[], details: Object[] }} one detail per imported row
+ */
+function mergeRecords(currentRows, incomingRows, options) {
+  const identityFields = options.identityFields || ['tag', 'id', 'ref'];
+  const rows = [...currentRows];
+  const index = indexByIdentity(rows, identityFields);
+  const details = incomingRows.map((row, incomingIndex) => {
+    const identity = recordIdentity(row, identityFields);
+    const match = identity ? index.get(identity) : null;
+    if (!match) {
+      rows.push(row);
+      if (identity) index.set(identity, { rowIndex: rows.length - 1 });
+      return { action: 'create', identity, incomingIndex, row };
+    }
+    const existingIndex = match.rowIndex;
+    const { merged, changed, conflicts, replaced, cleared } = mergeRecord(rows[existingIndex], row, { ...options, identityFields });
+    rows[existingIndex] = merged;
+    return {
+      action: conflicts.length ? 'conflict' : changed ? 'update' : 'unchanged',
+      identity,
+      incomingIndex,
+      existingIndex,
+      repeated: existingIndex >= currentRows.length,
+      conflicts,
+      replaced,
+      cleared
+    };
+  });
+  return { rows, details };
 }
 
 export function getCableEndpointOptions({ equipment = [], loads = [], panels = [] } = {}) {
@@ -248,54 +238,52 @@ export function summarizeCableWorkflow(cables = []) {
   return summary;
 }
 
+/**
+ * What an import would do, counted from the same merge `applyRecordImport` runs.
+ * @param {Object[]} [currentRows]
+ * @param {Object[]} [incomingRows]
+ * @param {{ mode?: string, identityFields?: string[], overwriteConflicts?: boolean, clearBlanks?: boolean }} [options]
+ */
 export function previewRecordImport(currentRows = [], incomingRows = [], options = {}) {
   const identityFields = options.identityFields || ['tag', 'id', 'ref'];
   const mode = options.mode || 'merge';
   const current = meaningfulRecords(currentRows);
   const incoming = meaningfulRecords(incomingRows);
-  const currentIndex = indexByIdentity(current, identityFields);
   const seenCurrent = new Set();
-  const details = [];
+  /** @type {any[]} */
+  let details;
+  if (mode === 'replace') {
+    const currentIndex = indexByIdentity(current, identityFields);
+    details = incoming.map((row, incomingIndex) => {
+      const identity = recordIdentity(row, identityFields);
+      const match = identity ? currentIndex.get(identity) : null;
+      return match
+        ? { action: 'replace', identity, incomingIndex, existingIndex: match.rowIndex, row }
+        : { action: 'create', identity, incomingIndex, row };
+    });
+  } else if (mode === 'append') {
+    details = incoming.map((row, incomingIndex) => ({ action: 'create', identity: recordIdentity(row, identityFields), incomingIndex, row }));
+  } else {
+    ({ details } = mergeRecords(current, incoming, options));
+  }
+  const count = (...actions) => details.filter(detail => actions.includes(detail.action)).length;
+  const total = field => details.reduce((sum, detail) => sum + (detail[field] || 0), 0);
+  details.forEach(detail => { if (detail.existingIndex < current.length) seenCurrent.add(detail.existingIndex); });
   const preview = {
     mode,
     incoming: incoming.length,
     existing: current.length,
-    creates: 0,
-    updates: 0,
-    conflicts: 0,
-    unchanged: 0,
+    creates: count('create'),
+    updates: count('update', 'replace'),
+    conflicts: count('conflict'),
+    unchanged: count('unchanged'),
+    repeated: details.filter(detail => detail.repeated).length,
+    replacedValues: total('replaced'),
+    clearedValues: total('cleared'),
     preserved: 0,
     removed: 0,
     details
   };
-
-  incoming.forEach((row, incomingIndex) => {
-    const identity = recordIdentity(row, identityFields);
-    const match = identity ? currentIndex.get(identity) : null;
-    if (!match) {
-      preview.creates += 1;
-      details.push({ action: 'create', identity, incomingIndex, row });
-      return;
-    }
-    seenCurrent.add(match.rowIndex);
-    const merge = mergeRecord(match.row, row, options);
-    if (mode === 'replace') {
-      preview.updates += 1;
-      details.push({ action: 'replace', identity, incomingIndex, existingIndex: match.rowIndex, row });
-      return;
-    }
-    if (merge.conflicts.length) {
-      preview.conflicts += 1;
-      details.push({ action: 'conflict', identity, incomingIndex, existingIndex: match.rowIndex, conflicts: merge.conflicts });
-    } else if (merge.changed) {
-      preview.updates += 1;
-      details.push({ action: 'update', identity, incomingIndex, existingIndex: match.rowIndex });
-    } else {
-      preview.unchanged += 1;
-      details.push({ action: 'unchanged', identity, incomingIndex, existingIndex: match.rowIndex });
-    }
-  });
-
   current.forEach((row, rowIndex) => {
     if (seenCurrent.has(rowIndex)) return;
     if (mode === 'replace') {
@@ -305,29 +293,20 @@ export function previewRecordImport(currentRows = [], incomingRows = [], options
       preview.preserved += 1;
     }
   });
-
   return preview;
 }
 
+/**
+ * @param {Object[]} [currentRows]
+ * @param {Object[]} [incomingRows]
+ * @param {{ mode?: string, identityFields?: string[], overwriteConflicts?: boolean, clearBlanks?: boolean }} [options]
+ * @returns {any[]}
+ */
 export function applyRecordImport(currentRows = [], incomingRows = [], options = {}) {
   const mode = options.mode || 'merge';
   if (mode === 'append') return [...currentRows, ...incomingRows];
   if (mode === 'replace') return [...incomingRows];
-
-  const identityFields = options.identityFields || ['tag', 'id', 'ref'];
-  const nextRows = [...currentRows];
-  const currentIndex = indexByIdentity(nextRows, identityFields);
-  incomingRows.forEach(row => {
-    const identity = recordIdentity(row, identityFields);
-    const match = identity ? currentIndex.get(identity) : null;
-    if (!match) {
-      nextRows.push(row);
-      return;
-    }
-    const { merged } = mergeRecord(match.row, row, options);
-    nextRows[match.rowIndex] = merged;
-  });
-  return nextRows;
+  return mergeRecords(currentRows, incomingRows, options).rows;
 }
 
 export function previewCableImport(currentRows = [], incomingRows = [], options = {}) {
@@ -409,44 +388,6 @@ export function summarizeRacewayWorkflow({ ductbanks = [], trays = [], conduits 
   };
 }
 
-function addRacewayAliases(map, values) {
-  values.map(normalized).filter(Boolean).forEach(value => {
-    const key = normalizedKey(value);
-    if (key && !map.has(key)) map.set(key, value);
-  });
-}
-
-/** @param {{ ductbanks?: object[], trays?: object[], conduits?: object[] }} [input] */
-function collectRacewayAliases({ ductbanks = [], trays = [], conduits = [] } = {}) {
-  const aliases = new Map();
-  meaningfulRecords(trays).forEach(tray => {
-    addRacewayAliases(aliases, ['tray_id', 'trayId', 'id', 'tag', 'ref'].map(field => tray[field]));
-  });
-  meaningfulRecords(conduits).forEach(conduit => {
-    const conduitIds = ['tray_id', 'trayId', 'conduit_id', 'conduitId', 'id', 'tag', 'ref'].map(field => conduit[field]);
-    const parentIds = ['ductbankTag', 'ductbank_id', 'ductbankId'].map(field => conduit[field]).filter(hasValue);
-    addRacewayAliases(aliases, conduitIds);
-    parentIds.forEach(parent => {
-      ['conduit_id', 'conduitId', 'id', 'tag', 'ref'].forEach(field => {
-        if (hasValue(conduit[field])) addRacewayAliases(aliases, [`${parent}-${conduit[field]}`]);
-      });
-    });
-  });
-  meaningfulRecords(ductbanks).forEach(ductbank => {
-    const parentIds = ['tag', 'ductbank_id', 'ductbankId', 'id', 'ref'].map(field => ductbank[field]).filter(hasValue);
-    addRacewayAliases(aliases, parentIds);
-    meaningfulRecords(ductbank.conduits).forEach(conduit => {
-      addRacewayAliases(aliases, ['tray_id', 'trayId', 'conduit_id', 'conduitId', 'id', 'tag', 'ref'].map(field => conduit[field]));
-      parentIds.forEach(parent => {
-        ['conduit_id', 'conduitId', 'id', 'tag', 'ref'].forEach(field => {
-          if (hasValue(conduit[field])) addRacewayAliases(aliases, [`${parent}-${conduit[field]}`]);
-        });
-      });
-    });
-  });
-  return aliases;
-}
-
 /**
  * @param {{cables?: Object[], trays?: Object[], conduits?: Object[], ductbanks?: Object[]}} [records]
  */
@@ -455,18 +396,8 @@ export function buildRoutingReadinessDiagnostics({ cables = [], trays = [], cond
   const cableSummary = summarizeCableWorkflow(cableRows);
   const assignedIds = new Set(cableRows.flatMap(getCableAssignedRacewayIds));
   const racewaySummary = summarizeRacewayWorkflow({ ductbanks, trays, conduits, assignedIds });
-  const racewayAliases = collectRacewayAliases({ ductbanks, trays, conduits });
   const coordinateReady = cableRows.filter(cableHasRoutingCoordinates).length;
-  const invalidAssignedRefs = [];
-
-  cableRows.forEach(cable => {
-    const cableId = normalized(cableTag(cable)) || normalized(cable.name) || '(untagged cable)';
-    getCableAssignedRacewayIds(cable).forEach(racewayRef => {
-      if (!racewayAliases.has(normalizedKey(racewayRef))) {
-        invalidAssignedRefs.push({ cable: cableId, raceway: racewayRef });
-      }
-    });
-  });
+  const invalidAssignedRefs = findMissingRacewayAssignments({ cables: cableRows, trays, conduits, ductbanks });
 
   const blockers = [];
   const warnings = [];

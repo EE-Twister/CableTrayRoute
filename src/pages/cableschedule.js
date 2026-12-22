@@ -30,6 +30,8 @@ import {
 import { renderCablePrintReport as renderCablePrintReportTo } from '../cable-schedule/printReport.js';
 import { applyCableSizingHighlight } from '../cable-schedule/sizingHighlight.js';
 import { bindScheduleEditFlushTriggers, createScheduleEditCommitter, mergeScheduleRows } from '../cable-schedule/scheduleEditCommit.mjs';
+import { createImportMergeOptions, describeImportPreview, showImportPreview } from '../components/importMergeOptions.js';
+import { createScheduleHistory } from '../cable-schedule/scheduleUndoStep.mjs';
 import { initToolbarMenus } from '../cable-schedule/toolbarMenus.js';
 import { collectPanelOptions, collectRacewayOptions } from '../cable-schedule/optionModel.js';
 import { ensureImportedOption } from '../components/importedOption.js';
@@ -96,7 +98,6 @@ async function initCableSchedule() {
   // undo/redo history managed in site.js – the project hash is updated only
   // when dataStore.setCables is invoked on save.
   let saved = true;
-  let suppressCablesUpdate = false;
   const markSaved = () => { saved = true; };
   const markUnsaved = () => { saved = false; };
   window.addEventListener('beforeunload', e => {
@@ -948,11 +949,7 @@ async function initCableSchedule() {
     activeRow = tr || null;
     activeTable = tableInstance;
     const renderedRow = rowData || {};
-    const rowIndex = tr?.parentElement ? Array.from(tr.parentElement.rows).indexOf(tr) : -1;
-    const storedRow = tableData?.find(entry => entry?.id && renderedRow?.id && entry.id === renderedRow.id)
-      || tableData?.find(entry => entry?.tag && entry.tag === renderedRow.tag)
-      || (rowIndex >= 0 ? tableData?.[rowIndex] : null)
-      || {};
+    const storedRow = (renderedRow.id && tableData?.find(entry => entry?.id === renderedRow.id)) || {};
     activeRowData = { ...storedRow, ...renderedRow };
     if (!activeRowData.impedance && activeRowData.impedance_per_1000ft != null) {
       activeRowData.impedance = activeRowData.impedance_per_1000ft;
@@ -2151,7 +2148,6 @@ async function initCableSchedule() {
   function commitScheduleEdit({ burst = false } = {}) {
     const typedRows = Array.from(rowsTypedSinceCommit).filter(tr => tr.parentElement === table.tbody);
     rowsTypedSinceCommit.clear();
-    const before = tableData ? [...tableData] : [];
     markUnsaved();
     // After a typing burst only the typed rows changed; anything else re-sizes every row.
     applySizingHighlight(burst ? typedRows : null);
@@ -2159,28 +2155,20 @@ async function initCableSchedule() {
     validateAllRows();
     updateBatchTypicalControls();
 
-    const data = mergeScheduleRows(table.getData(), tableData);
-    suppressCablesUpdate = true;
-    dataStore.setCables(data); // auto-persist edits after recalculating derived fields
-    suppressCablesUpdate = false;
-    tableData = data;
+    const step = scheduleHistory.commit(); // auto-persist edits after recalculating derived fields
+    tableData = scheduleHistory.rows;
 
     // Register undo/redo entry (skip during undo/redo restoration)
-    if (!window.__isUndoRedoOp && window.__undoManager) {
-      const after = [...data];
-      window.__undoManager.push(() => restoreCablesStep(before), () => restoreCablesStep(after), 'Edit cable schedule');
+    if (step && !window.__isUndoRedoOp && window.__undoManager) {
+      window.__undoManager.push(() => restoreCablesStep(step.undo), () => restoreCablesStep(step.redo), 'Edit cable schedule');
     }
   }
 
-  // Undo/redo: put a step's cables back without recording a new step.
-  function restoreCablesStep(rows) {
+  // Undo/redo: take a step's own changes back without recording a new step.
+  function restoreCablesStep(restore) {
     scheduleEdits.cancel();
     window.__isUndoRedoOp = true;
-    table.setData(rows);
-    suppressCablesUpdate = true;
-    dataStore.setCables(rows);
-    suppressCablesUpdate = false;
-    tableData = [...rows];
+    tableData = restore();
     markUnsaved();
     applySizingHighlight();
     applyReviewStatusHighlight();
@@ -2263,6 +2251,12 @@ async function initCableSchedule() {
     }
   });
   tableInstance = table;
+  const scheduleHistory = createScheduleHistory({
+    table,
+    read: () => dataStore.getCablesForScenario(dataStore.getCurrentScenario()),
+    write: dataStore.setCables,
+    merge: mergeScheduleRows
+  });
   // Commit a typing burst before anything else can read or replace the cables.
   bindScheduleEditFlushTriggers({ committer: scheduleEdits, documentRef: document, windowRef: window, tbody: table.tbody });
   decorateCableCrossProbeActions(table);
@@ -2849,17 +2843,22 @@ async function initCableSchedule() {
   validateAllRows();
 
   // Update the table whenever cables are modified elsewhere (e.g. One-Line).
-  dataStore.on(dataStore.STORAGE_KEYS.cables, cables => {
-    if (suppressCablesUpdate) return;
+  const showStoredCables = (cables, outside) => {
     // The table is replaced by the newer cables; a late commit would overwrite them.
     scheduleEdits.cancel();
     table.setData(cables || []);
     tableData = cables || [];
+    scheduleHistory.replaced(tableData, { outside });
     applySizingHighlight();
     applyReviewStatusHighlight();
     validateAllRows();
     markSaved();
+  };
+  dataStore.on(dataStore.STORAGE_KEYS.cables, (cables, meta) => {
+    if (!scheduleHistory.writing) showStoredCables(cables, dataStore.isRemoteChange(meta));
   });
+  // A collaborator's patch was applied. Their cables are not part of an undo step.
+  document.addEventListener('ctr:remote-applied', () => showStoredCables(dataStore.getCables(), true));
 
   document.getElementById('load-sample-cables-btn').addEventListener('click', async () => {
     try {
@@ -2880,6 +2879,7 @@ async function initCableSchedule() {
       table.setData(sampleCables); // immediately display the sample rows
       tableData = sampleCables;
       table.save();
+      scheduleHistory.replaced(tableData, { outside: true });
       validateAllRows();
       markSaved();
       recordCableChange('Loaded sample data', `${sampleCables.length} sample cable${sampleCables.length === 1 ? '' : 's'} loaded`);
@@ -2971,6 +2971,7 @@ async function initCableSchedule() {
       if (key === 'last_modified') return false;
       return Array.isArray(value) ? value.length > 0 : `${value ?? ''}`.trim() !== '';
     }));
+    const mergeOptions = createImportMergeOptions(() => refreshImportPreview());
     const refreshImportPreview = () => {
       if (!previewPanel) return;
       const mappings = resolveMappings();
@@ -2980,11 +2981,9 @@ async function initCableSchedule() {
       }
       const importedRows = buildImportedRows(mappings);
       const mode = modeSelect?.value || 'merge';
-      const preview = previewCableImport(table.getData(), importedRows, { mode });
-      previewPanel.innerHTML = `
-        <p><strong>Preview:</strong> ${preview.creates} create, ${preview.updates} update, ${preview.conflicts} conflict, ${preview.unchanged} unchanged.</p>
-        <p>${preview.preserved} existing rows preserved${preview.removed ? `, ${preview.removed} removed by replace mode` : ''}. Conflicts preserve existing non-empty schedule values unless you edit them after import.</p>
-      `;
+      mergeOptions.setMode(mode);
+      const preview = previewCableImport(table.getData(), importedRows, { mode, ...mergeOptions.read() });
+      showImportPreview(previewPanel, describeImportPreview(preview, key => columns.find(col => col.key === key)?.label || key));
     };
     openModal({
       title: 'Map Cable Import',
@@ -3035,7 +3034,7 @@ async function initCableSchedule() {
         modeLabel.appendChild(modeSelect);
         previewPanel = document.createElement('div');
         previewPanel.className = 'import-preview-list';
-        body.append(wrapper, modeLabel, previewPanel);
+        body.append(wrapper, modeLabel, ...mergeOptions.elements, previewPanel);
         refreshImportPreview();
         return wrapper.querySelector('select');
       },
@@ -3051,7 +3050,7 @@ async function initCableSchedule() {
           return false;
         }
         const mode = modeSelect?.value || 'merge';
-        const nextRows = applyCableImport(table.getData(), importedRows, { mode });
+        const nextRows = applyCableImport(table.getData(), importedRows, { mode, ...mergeOptions.read() });
         table.setData(nextRows);
         advanceTagSettingsPastTags(importedRows.map(row => row.tag));
         if (typeof table.onChange === 'function') table.onChange();
@@ -3263,6 +3262,3 @@ bootstrapPage({
   initFlag: '__CableScheduleInitOK',
   onReady: initCableSchedule,
 });
-
-// Reload the schedule whenever a remote collaborator's patch is applied
-document.addEventListener('ctr:remote-applied', () => { initCableSchedule(); });
