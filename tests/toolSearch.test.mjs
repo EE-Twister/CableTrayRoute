@@ -45,6 +45,31 @@ describe('tool search', () => {
     for (const [query, href] of Object.entries(expected)) assert.equal(first(query), href, query);
   });
 
+  it('puts a page that lists the exact words above a page whose name only shares one', () => {
+    const expected = {
+      'size a cable': 'autosize.html', 'cable sizing': 'autosize.html', 'how do I size a conductor': 'autosize.html', fla: 'autosize.html',
+      'power flow': 'loadFlow.html', coordination: 'tcc.html', 'coordination study': 'tcc.html', protection: 'tcc.html', overcurrent: 'tcc.html',
+      'load calculation': 'demandschedule.html', 'load calc': 'demandschedule.html', fault: 'shortCircuit.html', 'fault level': 'shortCircuit.html',
+      'sc study': 'shortCircuit.html', slg: 'shortCircuit.html', 'voltage loss': 'voltagedropstudy.html', earth: 'groundgrid.html',
+      'conduit schedule': 'racewayschedule.html', bundling: 'cablethermalenv.html', awg: 'cableschedule.html', trapeze: 'supportspan.html',
+      ats: 'oneline.html', 'ct sizing': 'differentialprotection.html', login: 'account.html', 'cable cost': 'costestimate.html'
+    };
+    for (const [query, href] of Object.entries(expected)) assert.equal(first(query), href, query);
+    assert.equal(first('open project'), 'Load Project');
+  });
+
+  it('does not take the word for a kind of tool in an old name for what the page does', () => {
+    const order = found('generator');
+    assert.equal(order[0], 'generatorsizing.html');
+    assert.ok(order.indexOf('submittal.html') !== 1, order.join(', '));
+  });
+
+  it('shows no pages as matches for text it cannot search', () => {
+    assert.deepEqual(search('!!!'), []);
+    assert.equal(search('  ').length, entries.length);
+    assert.match(resolveToolSearch('!!!', { entries }).message, /No tool matches/);
+  });
+
   it('lists every page that fits a shared word', () => {
     assert.ok(found('sccr').includes('shortCircuit.html') && found('sccr').includes('equipmentevaluation.html'));
     assert.ok(found('coordination').slice(0, 3).includes('tcc.html') && found('coordination').includes('insulationcoordination.html'));
@@ -64,6 +89,8 @@ describe('tool search', () => {
     assert.equal(first('harmoncis'), 'harmonics.html');
     assert.equal(first('volatge drop'), 'voltagedropstudy.html');
     assert.equal(first('cabsch'), 'cableschedule.html');
+    assert.equal(first('groudning'), 'groundgrid.html');
+    assert.equal(first('arcflsh'), 'arcFlash.html');
     assert.deepEqual(search('zzzz'), []);
   });
 

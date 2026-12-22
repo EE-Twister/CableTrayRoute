@@ -1,18 +1,23 @@
 /**
- * Ranking for tool search. A name match beats a keyword match, and a keyword match beats a
+ * Ranking for tool search. A page whose name starts with the words comes first, then a page that
+ * lists exactly those words as a keyword, then other names and keywords. A clear match beats a
  * misspelling, so a clear word never brings up an unrelated page. Works on any entry with a
  * `label` and optional `keywords`, `formerly` (old names), `section` and `group`.
  */
 
 /** Words that say "a tool" and do not tell one tool from another. */
-const FILLER = /^(a|an|and|or|the|of|for|to|in|go|open|show|find|tools?|pages?|calc\w*|anal\w*|stud(y|ies)|check)$/;
+const FILLER = /^(a|an|and|or|the|of|for|to|in|go|open|show|find|tools?|pages?|calc\w*|anal\w*|stud(y|ies)|check|how|what|which|where|is|are|big|do|does|can|i|my|me|need)$/;
+
+/** Words of old names that say only what kind of tool it was: "Substation Layout Generator" makes no generator. */
+const TOOL_KIND = /^(generator|builder|planner|calculator|configurator|reference|scenario|model|modeling)$/;
 
 export const SCORES = Object.freeze({
   nameExact: 1000,
+  keywordWhole: 950,
   nameStart: 900,
+  oldNameExact: 870,
+  keywordExact: 850,
   nameWords: 800,
-  oldNameExact: 760,
-  keywordExact: 700,
   nameStems: 650,
   keywordStart: 600,
   oldNameWords: 560,
@@ -20,6 +25,7 @@ export const SCORES = Object.freeze({
   anyWords: 450,
   nameInside: 300,
   misspeltName: 200,
+  misspeltWholeKeyword: 170,
   misspeltKeyword: 150,
   letters: 100
 });
@@ -54,11 +60,15 @@ function indexEntry(entry) {
     const oldNames = (entry.formerly || []).map(toPhrase);
     const keywords = (entry.keywords || []).map(toPhrase);
     const place = toPhrase([entry.section, entry.group].filter(Boolean).join(' '));
+    oldNames.forEach(phrase => { phrase.tellingWords = phrase.words.filter(word => !TOOL_KIND.test(word)); });
     index = { name, oldNames, keywords, allWords: [name, ...oldNames, ...keywords, place].flatMap(phrase => phrase.words) };
     indexCache.set(entry, index);
   }
   return index;
 }
+
+/** Words run together, such as "traysupport", when they begin where a word of the name begins. */
+const startsInside = (phrase, text) => phrase.words.some((_, index) => phrase.words.slice(index).join('').startsWith(text));
 
 const startsWord = (queryWord, word) => word.startsWith(queryWord);
 
@@ -112,7 +122,8 @@ function matchesWordStarts(letters, words) {
 function parseQuery(query) {
   const phrase = toPhrase(query);
   const useful = phrase.words.filter(word => !FILLER.test(word));
-  return { ...phrase, words: useful.length ? useful : phrase.words };
+  const shortened = useful.length > 0 && useful.length < phrase.words.length;
+  return { ...phrase, shortened, words: useful.length ? useful : phrase.words };
 }
 
 /** Score of a clear match, or 0. Earlier keywords and shorter names win ties. */
@@ -120,34 +131,43 @@ function clearScore(query, entry) {
   const { name, oldNames, keywords, allWords } = indexEntry(entry);
   const usefulText = query.words.join(' ');
   const usefulCompact = query.words.join('');
+  const stems = words => words.map(stem).sort().join(' ');
+  const usefulStems = stems(query.words);
   const same = phrase => phrase.compact === query.compact || phrase.compact === usefulCompact;
+  const sameWords = phrase => same(phrase) || stems(phrase.words) === usefulStems;
   const starts = phrase => phrase.text.startsWith(query.text) || phrase.text.startsWith(usefulText)
     || (usefulCompact.length > 2 && phrase.compact.startsWith(usefulCompact));
   const brevity = -name.compact.length / 100;
 
   if (same(name)) return SCORES.nameExact;
+  // An abbreviation, or words that say more than what is left of them ("load calculation" is not
+  // about any page that starts with "load"), belongs to the page that lists it.
+  const whole = keywords.findIndex(phrase => (usefulCompact.length < 4 && phrase.compact === usefulCompact)
+    || (query.shortened && phrase.text.startsWith(query.text)));
+  if (whole >= 0) return SCORES.keywordWhole - whole / 10;
   if (starts(name)) return SCORES.nameStart + brevity;
-  if (everyWord(query.words, name.words, startsWord)) return SCORES.nameWords + brevity;
   if (oldNames.some(same)) return SCORES.oldNameExact;
-  const exact = keywords.findIndex(same);
+  const exact = keywords.findIndex(sameWords);
   if (exact >= 0) return SCORES.keywordExact - exact / 10;
+  if (everyWord(query.words, name.words, startsWord)) return SCORES.nameWords + brevity;
   if (everyWord(query.words, name.words, wordMatches)) return SCORES.nameStems + brevity;
   if (usefulCompact.length > 2) {
     const start = keywords.findIndex(starts);
     if (start >= 0) return SCORES.keywordStart - start / 10;
   }
-  if (oldNames.some(phrase => everyWord(query.words, phrase.words, keywordWordMatches))) return SCORES.oldNameWords;
+  if (oldNames.some(phrase => everyWord(query.words, phrase.tellingWords, keywordWordMatches))) return SCORES.oldNameWords;
   const words = keywords.findIndex(phrase => everyWord(query.words, phrase.words, keywordWordMatches));
   if (words >= 0) return SCORES.keywordWords - words / 10;
   if (everyWord(query.words, allWords, keywordWordMatches)) return SCORES.anyWords;
-  if (usefulCompact.length > 2 && name.compact.includes(usefulCompact)) return SCORES.nameInside;
+  if (usefulCompact.length > 2 && startsInside(name, usefulCompact)) return SCORES.nameInside;
   return 0;
 }
 
 /** Score of a guess at what a misspelt or abbreviated query meant, or 0. */
 function looseScore(query, entry) {
-  const { name, allWords } = indexEntry(entry);
-  if (everyWord(query.words, name.words, isMisspelling)) return SCORES.misspeltName;
+  const { name, keywords, allWords } = indexEntry(entry);
+  if (everyWord(query.words, name.words, isMisspelling) || isMisspelling(query.words.join(''), name.compact)) return SCORES.misspeltName;
+  if (keywords.some(phrase => phrase.words.length === query.words.length && everyWord(query.words, phrase.words, isMisspelling))) return SCORES.misspeltWholeKeyword;
   if (everyWord(query.words, allWords, isMisspelling)) return SCORES.misspeltKeyword;
   const letters = query.words.join('');
   return letters.length > 1 && matchesWordStarts(letters, name.words) ? SCORES.letters : 0;
@@ -169,7 +189,7 @@ function rank(entries, score) {
  */
 export function searchTools(query, entries) {
   const parsed = parseQuery(query);
-  if (!parsed.text) return [...entries];
+  if (!parsed.text) return String(query ?? '').trim() ? [] : [...entries];
   const clear = rank(entries, entry => clearScore(parsed, entry));
   return (clear.length ? clear : rank(entries, entry => looseScore(parsed, entry))).map(item => item.entry);
 }
