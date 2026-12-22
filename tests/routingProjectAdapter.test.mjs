@@ -53,6 +53,7 @@ describe('routing project adapter', () => {
             width: 18, height: 6,
             num_slots: 2,
             slot_groups: '{"0":"LV","1":"HV"}',
+            tray_type: '',
             current_fill: 0,
             shape: 'STR',
             allowed_cable_group: 'POWER',

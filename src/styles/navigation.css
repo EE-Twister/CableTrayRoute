@@ -696,7 +696,7 @@
 /* The brand link keeps its "CableTrayRoute home" label; the wordmark gives
    way to the logo alone on phones and where the full desktop nav is tight. */
 .nav-brand-name {
-    @media (max-width: 480px), (min-width: 961px) and (max-width: 1120px) {
+    @media (max-width: 560px), (min-width: 961px) and (max-width: 1120px) {
         display: none;
     }
 }
@@ -941,12 +941,28 @@
         display: none !important;
     }
 
+    /* The buttons keep their size; the wordmark gives way. When the actions
+       shrank instead, the account button slid over the project menu. */
     .top-nav .nav-actions {
         order: initial;
+        flex-shrink: 0;
+    }
+
+    .top-nav .nav-brand {
+        flex-shrink: 1;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .top-nav .nav-brand-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .project-actions-control {
         order: 2;
+        flex-shrink: 0;
     }
 
     /* Collapse to the icon; the project name and save status are shown in

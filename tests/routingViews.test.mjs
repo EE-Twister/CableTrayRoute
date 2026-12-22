@@ -151,6 +151,8 @@ describe('pull-review view', () => {
         }, {
             decisions: { 'group-1': 'together' },
             expandedGroupIds: new Set(['group-1']),
+            // 100 ft x 0.3048 = 30.48 m
+            formatDistance: (feet, digits = 2) => `${(feet * 0.3048).toFixed(digits)} m`,
             escapeHtml,
             escapeAttr
         });
@@ -159,5 +161,7 @@ describe('pull-review view', () => {
         assert.match(html, /Planned together/);
         assert.match(html, /data-pull-group-decision="together"/);
         assert.match(html, /Avoids 1 separate pull operation/);
+        assert.match(html, /30 m<\/strong>route/);
+        assert.doesNotMatch(html, /\d ft\b/);
     });
 });

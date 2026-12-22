@@ -1,3 +1,5 @@
+import { containedText } from './routeNotices.mjs';
+
 function defaultEscape(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -57,16 +59,13 @@ export function renderRouteSummaryPanel(
   { formatDistance, escapeHtml = defaultEscape, onOverload = null } = {}
 ) {
   if (!panel) return;
-  if (!summary) {
-    panel.innerHTML = '';
-    return;
-  }
+  if (!summary) { panel.innerHTML = ''; return; }
   const distance = typeof formatDistance === 'function' ? formatDistance : value => `${Number(value).toFixed(2)} ft`;
   panel.innerHTML = `
         <div class="route-review-kpis" aria-label="Recommended route summary">
             <div class="route-review-kpi route-review-kpi--recommended"><i aria-hidden="true">✓</i><span><strong>Recommended</strong><small>${summary.routedCount} routed${summary.failedCount ? ` · ${summary.failedCount} need review` : ''}</small></span></div>
             <div class="route-review-kpi"><i aria-hidden="true">↔</i><span><strong id="selected-route-kpi-length">${escapeHtml(distance(summary.primaryLength))}</strong><small>selected route</small></span></div>
-            <div class="route-review-kpi"><i aria-hidden="true">◦</i><span><strong id="selected-route-kpi-contained">${summary.primaryContainedPercent.toFixed(0)}% contained</strong><small>${escapeHtml(distance(summary.containedLength))} in raceway</small></span></div>
+            <div class="route-review-kpi"><i aria-hidden="true">◦</i><span><strong id="selected-route-kpi-contained">${containedText(summary.primaryLength, summary.primaryFieldLength)}</strong><small>selected route · ${escapeHtml(distance(summary.containedLength))} in raceway, all routes</small></span></div>
             ${summary.overloadCount
                 ? `<button type="button" id="route-overload-kpi" class="route-review-kpi route-review-kpi--warning" aria-controls="updated-utilization-details"><i aria-hidden="true">!</i><span><strong>${summary.overloadCount} overloads</strong><small>View affected raceways</small></span></button>`
                 : '<div class="route-review-kpi route-review-kpi--safe"><i aria-hidden="true">◆</i><span><strong>0 overloads</strong><small>within review threshold</small></span></div>'}

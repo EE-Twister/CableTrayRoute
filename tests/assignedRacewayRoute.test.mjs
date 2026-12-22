@@ -6,26 +6,14 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { summarizeRouteScreening } from '../analysis/routeScreeningSummary.mjs';
-
-const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-const code = `${read('routeWorker.js')}\n${read('batchRouteWorker.js').replace("importScripts('routeWorker.js');", '')}`;
+import { routeBatch } from './helpers/batchRoute.mjs';
 
 const tray = (id, a, b, extra = {}) => ({
     tray_id: id, start_x: a[0], start_y: a[1], start_z: a[2], end_x: b[0], end_y: b[1], end_z: b[2],
     width: 24, height: 4, num_slots: 1, current_fill: 0, allowed_cable_group: '', raceway_type: 'tray', ...extra
 });
-function batch(trays, cables) {
-    const messages = [];
-    const self = { postMessage: message => messages.push(message) };
-    new Function('self', 'performance', 'console', code)(self, globalThis.performance, { ...console, warn() {} });
-    self.onmessage({ data: structuredClone({
-        type: 'start', trays, options: { fillLimit: 0.4, proximityThreshold: 72 },
-        cables: cables.map((cable, i) => ({ name: `C${i}`, diameter: 1, allowed_cable_group: '', ...cable }))
-    }) });
-    return messages.find(message => message.type === 'done');
-}
+const batch = (trays, cables) => routeBatch(trays, cables.map((cable, i) => ({ name: `C${i}`, diameter: 1, allowed_cable_group: '', ...cable })));
 const route = (trays, start, end, extra) => batch(trays, [{ start, end, ...extra }]).results[0];
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) <= 1e-6, `${actual} is not ${expected}`);
 const notes = result => result.exclusions.map(item => `${item.reason}: ${item.message}`);

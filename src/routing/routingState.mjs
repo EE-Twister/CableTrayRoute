@@ -3,7 +3,7 @@ export function createRoutingState() {
     manualTrays: [],
     cableList: [],
     trayData: [],
-    latestRouteData: [],
+    latestRouteData: [], resultsRun: null,
     selectedRouteIndex: null,
     sharedFieldRoutes: [],
     trayCableMap: {},

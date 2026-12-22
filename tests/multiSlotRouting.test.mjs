@@ -10,17 +10,7 @@
  */
 
 import assert from 'assert';
-import { readFileSync } from 'fs';
-import { createContext, runInContext } from 'vm';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const code = readFileSync(join(__dirname, '..', 'routeWorker.js'), 'utf8');
-const sandbox = { console, self: { postMessage: () => {} }, globalThis };
-createContext(sandbox);
-runInContext(code + '\nthis.CableRoutingSystem = CableRoutingSystem;', sandbox);
-const { CableRoutingSystem } = sandbox;
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
 
 function describe(name, fn) { console.log(name); fn(); }
 function it(name, fn) {
@@ -149,16 +139,19 @@ describe('updateTrayFill() — per-slot accounting', () => {
     assert.strictEqual(tray.slotFills[1], 2);
   });
 
-  it('does not change fills when group has no matching slot', () => {
+  it('still counts a cable that has no slot of its own, in the emptiest slot', () => {
     const sys = new CableRoutingSystem({ fillLimit: 0.4 });
     sys.addTraySegment(makeTray('T1', {
       num_slots: 2,
       slot_groups: '{"0":"power","1":"instrument"}',
     }));
+    sys.updateTrayFill(['T1'], 3, 'power');
+    // Only a locked cable gets here: it is in the tray, so its area may not vanish.
     sys.updateTrayFill(['T1'], 5, 'signal');
     const tray = sys.trays.get('T1');
-    assert.strictEqual(tray.slotFills[0], 0);
-    assert.strictEqual(tray.slotFills[1], 0);
+    assert.strictEqual(tray.slotFills[0], 3);
+    assert.strictEqual(tray.slotFills[1], 5);
+    assert.deepStrictEqual(sys.mixedGroupRaceways(), [{ tray_id: 'T1', groups: ['INSTRUMENT', 'SIGNAL'] }]);
   });
 });
 
