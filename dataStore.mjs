@@ -21,7 +21,7 @@ import { parseRevit } from './src/importers/revit.mjs';
 import { planCadImport } from './src/importers/cadMerge.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
-import { resolveActiveProjectName } from './src/projectContext.js';
+import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
 import {
   createImportableProjectSnapshot,
@@ -74,11 +74,16 @@ import {
   writeScenarioSessionValue,
   removeScenarioValue,
   listScenarioKeysState,
+  listLeftoverScenarioNames,
   clearScenarioStorage,
   cloneScenarioStorage,
   writeSavedProject,
   readSavedProject,
+  removeSavedProject,
   listSavedProjects,
+  listAppSettingKeys,
+  clearWorkingCopy,
+  clearProjectHistory,
   readAppSetting,
   writeAppSetting,
   wasSavedProjectMigrated,
@@ -91,6 +96,7 @@ import {
   getProjectNameFromOtherTab,
   getStoredScenarioNames,
   refuseOutOfDateWrite,
+  showStorageBanner,
   onProjectChange
 } from './projectStorage.js';
 
@@ -106,6 +112,9 @@ export function getCurrentScenario() {
 
 export function switchScenario(name) {
   if (!name || refuseOutOfDateWrite()) return;
+  // Records stored under a scenario this project does not have are another
+  // project's.
+  if (!getKnownScenarioNames().includes(name)) clearScenarioStorage(name);
   registerScenario(name);
   setCurrentScenarioNameState(name);
   projectInputFingerprintCache = null;
@@ -1813,12 +1822,33 @@ export function getProjectSaveState(projectId, scenario = getCurrentScenarioName
   } catch {
     baseline = null;
   }
-  const saved = hasSavedVersion && Boolean(baseline)
-    && baseline === hashProjectInputs(projectSaveSnapshot(scenario));
+  let saved = false;
+  if (hasSavedVersion) {
+    // Projects saved before baselines were kept are compared with the record.
+    const reference = baseline || hashProjectInputs(createImportableProjectSnapshot(readSavedProject(projectName)));
+    saved = reference === hashProjectInputs(projectSaveSnapshot(scenario));
+  }
   return { state: saved ? 'saved' : 'unsaved', projectName, hasSavedVersion };
 }
 
-export function saveProject(projectId, scenario = getCurrentScenarioNameState()) {
+/**
+ * Run a change the page makes for itself, such as adding the default
+ * scenarios, without the project showing "Unsaved changes" for it. Only for
+ * changes the page would make again: they are not in the saved version, and a
+ * project that already had unsaved changes keeps showing them.
+ * @template T
+ * @param {() => T} change
+ * @returns {T}
+ */
+export function keepSavedState(change) {
+  const { state, projectName } = getProjectSaveState();
+  const result = change();
+  if (state === 'saved') recordProjectSaveBaseline(projectName, getCurrentScenarioNameState());
+  return result;
+}
+
+export function saveProject(requestedId, scenario = getCurrentScenarioNameState()) {
+  const projectId = projectHeldInsteadOf(requestedId);
   if (!projectId) return false;
   try {
     const activeProjectName = resolveActiveProjectName(projectId);
@@ -1866,6 +1896,24 @@ function clearOtherScenarios(previousScenarios, scenariosToKeep) {
   });
 }
 
+function emptyProjectSnapshot() {
+  return {
+    schemaVersion: PROJECT_SCHEMA_VERSION,
+    meta: { version: 1, scenario: 'base', scenarios: ['base'] },
+    ductbanks: [],
+    conduits: [],
+    trays: [],
+    cables: [],
+    cableTypicals: [],
+    panels: [],
+    equipment: [],
+    loads: [],
+    oneLine: { activeSheet: 0, sheets: [] },
+    mccLineups: [],
+    settings: {}
+  };
+}
+
 /**
  * Replace the working copy with a new, empty project named `projectId` and
  * store that as the project's saved version. The empty project is written as
@@ -1884,37 +1932,85 @@ export function createNewProject(projectId, starter = {}) {
   if (!projectName) return false;
   const rows = list => (Array.isArray(list) ? list.map(row => ({ ...row })) : []);
   const snapshot = {
-    schemaVersion: PROJECT_SCHEMA_VERSION,
-    meta: { version: 1, scenario: 'base', scenarios: ['base'] },
+    ...emptyProjectSnapshot(),
     ductbanks: rows(starter?.ductbanks),
     conduits: rows(starter?.conduits),
     trays: rows(starter?.trays),
-    cables: rows(starter?.cables),
-    cableTypicals: [],
-    panels: [],
-    equipment: [],
-    loads: [],
-    oneLine: { activeSheet: 0, sheets: [] },
-    mccLineups: [],
-    settings: {}
+    cables: rows(starter?.cables)
   };
+  return createProjectFromSnapshot(projectName, snapshot, { replace: true });
+}
+
+/**
+ * Store `snapshot` as a new saved project named `projectId` and open it. The
+ * project that was open and every other saved project keep their saved copy;
+ * a name already in use is refused unless `replace` is set. Callers ask about
+ * unsaved work first (src/unsavedProjectPrompt.js). getLastProjectImportError()
+ * says why it was not created.
+ * @param {string} projectId
+ * @param {object} snapshot A versioned project, as exportProject() returns.
+ * @param {{replace?: boolean}} [options]
+ * @returns {boolean} Whether it was created; nothing changes when it was not.
+ */
+export function createProjectFromSnapshot(projectId, snapshot, { replace = false } = {}) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName || !isVersionedProjectSnapshot(snapshot)) return false;
   const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
   const transaction = captureProjectTransactionSnapshot();
   const releaseWorkingCopy = claimWorkingCopy();
+  lastProjectImportError = '';
   try {
-    const state = getProjectState();
-    if (state?.name !== projectName) setProjectState({ ...state, name: projectName });
-    if (typeof window !== 'undefined') window.currentProjectId = projectName;
-    writeSavedProject(projectName, snapshot, { replace: true });
+    if (!replace && listSavedProjects().includes(projectName)) throw new Error(`A project named "${projectName}" already exists.`);
+    writeSavedProject(projectName, createImportableProjectSnapshot(snapshot), { replace: true });
     if (!loadProject(projectName)) throw new Error(getLastProjectImportError() || 'The new project could not be opened.');
     return true;
   } catch (e) {
     console.error('Failed to create project', e);
+    if (!lastProjectImportError) lastProjectImportError = e instanceof Error ? e.message : 'The new project could not be stored.';
     restoreProjectTransactionSnapshot(transaction);
     releaseWorkingCopy();
     if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
     return false;
   }
+}
+
+/**
+ * Delete a project from this browser. When it is the one that is open, the
+ * working copy is emptied and left without a name: it used to keep the
+ * deleted project's name and records, so the next autosave stored it again.
+ * @param {string} projectId
+ * @returns {boolean} Whether it was deleted; nothing changes when it was not.
+ */
+export function deleteLocalProject(projectId) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName) return false;
+  const otherTabProject = getProjectNameFromOtherTab();
+  // The working copy is the other tab's to close.
+  if (otherTabProject !== null && resolveActiveProjectName(otherTabProject) === projectName) return false;
+  const isOpen = otherTabProject === null && resolveActiveProjectName(getProjectState()?.name) === projectName;
+  if (isOpen) {
+    const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
+    const transaction = captureProjectTransactionSnapshot();
+    try {
+      // Closed before its saved copy goes, so a page saving on change has no
+      // project of that name to store again.
+      clearWorkingCopy();
+      if (typeof window !== 'undefined') window.currentProjectId = 'default';
+      removeSavedProject(projectName);
+    } catch (e) {
+      console.error('Failed to delete project', e);
+      restoreProjectTransactionSnapshot(transaction);
+      if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
+      throw e;
+    }
+  } else {
+    removeSavedProject(projectName);
+  }
+  projectsNotOpened.add(projectName);
+  // A later project of this name starts without this one's save times.
+  [...listAppSettingKeys('ctrProjectSaveBaseline|').filter(key => key.endsWith(`|${projectName}`)),
+    `ctrProjectSaveStatus:${encodeURIComponent(projectName)}`].forEach(key => writeAppSetting(key, null));
+  return true;
 }
 
 // An unversioned saved project (written before schemaVersion existed) lists
@@ -1927,7 +2023,7 @@ function clearWorkingCopyForUnversionedProject() {
   const previousScenarios = getKnownScenarioNames();
   switchScenario('base');
   setScenarioListState(['base']);
-  clearOtherScenarios(previousScenarios, new Set(['base']));
+  clearOtherScenarios([...previousScenarios, ...listLeftoverScenarioNames()], new Set(['base']));
   clearScenarioStorage('base');
   clearConduitCache();
 }
@@ -1967,6 +2063,7 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
         if (typeof window !== 'undefined') window.currentProjectId = activeProjectName;
       }
       recordProjectSaveBaseline(activeProjectName || projectId, getCurrentScenarioNameState());
+      if (!sameProject) clearProjectHistory();
       return true;
     }
     const equipment = payload.equipment;
@@ -2038,12 +2135,56 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     }
     if (migrated) saveProject(projectId, scenario);
     recordProjectSaveBaseline(resolveActiveProjectName(projectId) || projectId, scenario);
+    if (!sameProject) clearProjectHistory();
     return !!rawPayload;
   } catch (e) {
     console.error('Failed to load project', e);
     releaseWorkingCopy();
     return false;
   }
+}
+
+// Page scripts keep the name their address asked for and save under it. When
+// that project could not be opened, the working copy still holds another one,
+// and saving would store that project under the asked-for name: a project just
+// deleted came back holding whatever was open. The page's bundles share this.
+const NOT_OPENED_SYMBOL = Symbol.for('cabletrayroute.projectsNotOpened');
+/** @type {Set<string>} */
+const projectsNotOpened = globalThis[NOT_OPENED_SYMBOL] instanceof Set ? globalThis[NOT_OPENED_SYMBOL] : new Set();
+globalThis[NOT_OPENED_SYMBOL] = projectsNotOpened;
+
+/** The project a page's save under `projectId` is really for. */
+function projectHeldInsteadOf(projectId) {
+  if (!projectsNotOpened.has(resolveActiveProjectName(projectId))) return projectId;
+  const heldName = getProjectNameFromOtherTab() === null ? resolveActiveProjectName(getProjectState()?.name) : '';
+  return heldName || projectId;
+}
+
+function stayOnOpenProject(requestedName, heldName, reason) {
+  projectsNotOpened.add(requestedName);
+  if (typeof window !== 'undefined') window.currentProjectId = heldName;
+  showStorageBanner(`Project "${requestedName}" was not opened: ${reason} "${heldName}" is still open.`);
+  return false;
+}
+
+/**
+ * Opening a project from an address (a bookmark, or reloading a tab after
+ * another one opened a project) replaces the working copy with no chance to
+ * ask. Keep unsaved work as a saved project of its own first.
+ * @returns {boolean} false when it could not be kept.
+ */
+function keepUnsavedWorkingCopy(heldName, nextName) {
+  const { state, hasSavedVersion } = getProjectSaveState(heldName);
+  if (state !== 'unsaved') return true;
+  const copyName = uniqueProjectName(hasSavedVersion ? `${heldName} (unsaved changes)` : heldName, listSavedProjects());
+  try {
+    writeSavedProject(copyName, projectSaveSnapshot(getCurrentScenarioNameState()), { replace: true });
+  } catch (e) {
+    console.warn('Unsaved work could not be kept', e);
+    return false;
+  }
+  showStorageBanner(`"${heldName}" had changes that were not saved when "${nextName}" was opened. They were kept as the project "${copyName}".`);
+  return true;
 }
 
 /**
@@ -2053,6 +2194,8 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
  * holds another project or none. Restoring the saved version for the project
  * that is already open threw away every edit made since the last save each
  * time the user moved to another page or reloaded.
+ * When the project is not saved here, or unsaved work could not be kept, the
+ * project that is open stays open under its own name.
  * @param {string} projectId
  * @returns {boolean} Whether the working copy now holds that project.
  */
@@ -2065,9 +2208,18 @@ export function openProject(projectId) {
   } catch {
     workingCopyName = '';
   }
+  projectsNotOpened.delete(projectName);
   if (workingCopyName === projectName) {
     if (typeof window !== 'undefined') window.currentProjectId = projectName;
     return true;
+  }
+  if (workingCopyName && getProjectNameFromOtherTab() === null) {
+    if (!listSavedProjects().includes(projectName)) {
+      return stayOnOpenProject(projectName, workingCopyName, 'it is not saved in this browser.');
+    }
+    if (!keepUnsavedWorkingCopy(workingCopyName, projectName)) {
+      return stayOnOpenProject(projectName, workingCopyName, 'the open project has unsaved changes that could not be kept.');
+    }
   }
   return loadProject(projectName);
 }
@@ -2433,7 +2585,11 @@ export function importProject(obj, options = {}) {
   const importScenarios = meta && Array.isArray(meta.scenarios) ? meta.scenarios : null;
   lastProjectImportError = '';
   if (options.nested || options.keepOtherScenarios) {
-    if (importScenarios) setScenarioListState(importScenarios);
+    if (importScenarios) {
+      const known = new Set(getKnownScenarioNames());
+      importScenarios.filter(name => !known.has(name)).forEach(clearScenarioStorage);
+      setScenarioListState([...known, ...importScenarios]);
+    }
     if (importScenario) switchScenario(importScenario);
   } else {
     const previousScenarios = listScenarios();
@@ -2564,6 +2720,7 @@ export function importProject(obj, options = {}) {
     }
   }
   if (!importSucceeded) return false;
+  if (!options.nested && !options.keepOtherScenarios) listLeftoverScenarioNames().forEach(clearScenarioStorage);
   if (getProjectSchemaLoadError()) {
     removeProjectKey(PROJECT_KEY);
     setProjectState(getProjectState());
@@ -2655,6 +2812,7 @@ if (typeof window !== 'undefined') {
     getLastProjectImportError,
     saveProject,
     createNewProject,
+    createProjectFromSnapshot,
     loadProject,
     openProject,
     applyRemoteSnapshot,

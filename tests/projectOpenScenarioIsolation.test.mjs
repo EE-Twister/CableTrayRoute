@@ -96,6 +96,31 @@ describe('opening a project', () => {
     assert.deepEqual(tags(dataStore.getCablesForScenario('future')), ['B-1']);
   });
 
+  it('removes scenarios an earlier version left in storage without listing them', () => {
+    // As a version before #1981 left them after opening ClientB over ClientA.
+    const store = globalThis.localStorage;
+    store.setItem('phase2:cableSchedule', JSON.stringify([{ tag: 'A-SECRET' }]));
+    store.setItem('phase2:projectMeta', JSON.stringify({ client: 'Acme' }));
+    // An older saved project uses the same form of key, and is not a scenario.
+    store.setItem('Plant:cables', JSON.stringify([{ tag: 'PLANT-SAVED' }]));
+    assert.equal(dataStore.loadProject('ClientB'), true);
+    assert.equal(store.getItem('phase2:cableSchedule'), null);
+    assert.equal(store.getItem('phase2:projectMeta'), null);
+    assert.notEqual(store.getItem('Plant:cables'), null);
+    store.removeItem('Plant:cables');
+  });
+
+  it('starts a scenario switched to by name empty, whatever is stored under it', () => {
+    assert.equal(dataStore.loadProject('ClientB'), true);
+    globalThis.localStorage.setItem('phase3:cableSchedule', JSON.stringify([{ tag: 'A-SECRET' }]));
+    globalThis.localStorage.setItem('phase3:projectMeta', JSON.stringify({ client: 'Acme' }));
+    // What importing a One-Line file drawn in another scenario does.
+    dataStore.switchScenario('phase3');
+    assert.deepEqual(dataStore.getCables(), []);
+    assert.deepEqual(dataStore.getProjectMeta(), {});
+    nothingOfClientA(dataStore.exportProject());
+  });
+
   it('starts a scenario the project lists without data empty', () => {
     const file = {
       schemaVersion: 1,
@@ -183,5 +208,19 @@ describe('a collaborator\'s save', () => {
     dataStore.applyRemoteSnapshot(sent, 'ClientA');
     assert.ok(dataStore.listScenarios().includes('option2'));
     assert.deepEqual(tags(dataStore.getCablesForScenario('option2')), ['A-SECRET-OPTION2']);
+  });
+
+  it('keeps it when this user is on another scenario', () => {
+    savedClients();
+    dataStore.switchScenario('base');
+    const sent = JSON.parse(JSON.stringify(dataStore.exportProject('base')));
+    sent.meta = { ...sent.meta, scenario: 'base', scenarios: ['base', 'phase2'] };
+    delete sent.scenarioData;
+    // Left in this browser by another project.
+    globalThis.localStorage.setItem('phase2:cableSchedule', JSON.stringify([{ tag: 'ANOTHER-PROJECT' }]));
+    dataStore.applyRemoteSnapshot(sent, 'ClientA');
+    assert.deepEqual(dataStore.listScenarios().sort(), ['base', 'emergency', 'future', 'option2', 'phase2']);
+    assert.deepEqual(tags(dataStore.getCablesForScenario('option2')), ['A-SECRET-OPTION2']);
+    assert.deepEqual(tags(dataStore.getCablesForScenario('phase2')), []);
   });
 });

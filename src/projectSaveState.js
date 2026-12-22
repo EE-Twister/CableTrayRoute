@@ -34,6 +34,13 @@ export function describeProjectSaveState(saveState = {}) {
   };
 }
 
+// Saves saveProjectOnChange is about to make, shared by the page's bundles.
+const PENDING_SAVES_SYMBOL = Symbol.for('cabletrayroute.pendingProjectSaves');
+const pendingSaves = globalThis[PENDING_SAVES_SYMBOL] || new Set();
+globalThis[PENDING_SAVES_SYMBOL] = pendingSaves;
+// Tells the badge to look again after such a save, whether or not it worked.
+const SAVE_ATTEMPTED_EVENT = 'ctr:project-save-attempted';
+
 /**
  * Re-evaluate the active project's save state after project changes and
  * saves (coalesced), and broadcast it as PROJECT_SAVE_STATE_EVENT on window.
@@ -50,8 +57,10 @@ export function startProjectSaveStateTracking({
   let lastKey = '';
   const canDispatch = Boolean(win && typeof win.dispatchEvent === 'function' && typeof CustomEvent === 'function');
 
-  const run = () => {
+  const run = ({ evenWhileSaving = false } = {}) => {
     timer = null;
+    // The page is about to save this change itself; the save reports the state.
+    if (pendingSaves.size && !evenWhileSaving) return null;
     let saveState;
     try {
       saveState = evaluate();
@@ -71,17 +80,18 @@ export function startProjectSaveStateTracking({
 
   const schedule = () => {
     if (timer !== null) return;
-    timer = setTimeout(run, delayMs);
+    timer = setTimeout(() => run(), delayMs);
     if (typeof timer?.unref === 'function') timer.unref();
   };
 
   const flush = () => {
     if (timer !== null) clearTimeout(timer);
-    return run();
+    return run({ evenWhileSaving: true });
   };
 
   if (doc && typeof doc.addEventListener === 'function') {
     doc.addEventListener('ctr:project-saved', schedule);
+    doc.addEventListener(SAVE_ATTEMPTED_EVENT, schedule);
   }
   if (win && typeof win.addEventListener === 'function') {
     // Another tab saving or editing the same project changes both copies.
@@ -100,9 +110,11 @@ export function startProjectSaveStateTracking({
  */
 export function saveProjectOnChange(keys, { delayMs = 300 } = {}) {
   let timer = null;
+  const pending = {};
   const flush = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
+    pendingSaves.delete(pending);
     let storedName = '';
     try {
       storedName = getProjectState()?.name || '';
@@ -111,12 +123,15 @@ export function saveProjectOnChange(keys, { delayMs = 300 } = {}) {
     }
     const name = resolveActiveProjectName(typeof window !== 'undefined' ? window.currentProjectId : '', storedName);
     if (name) saveProject(name);
+    if (typeof document !== 'undefined' && typeof CustomEvent === 'function') document.dispatchEvent?.(new CustomEvent(SAVE_ATTEMPTED_EVENT));
   };
   const schedule = (_value, meta) => {
     // Another tab's change may belong to a different project now held in the
     // shared working copy; only this page's own writes are saved.
     if (isRemoteChange(meta)) return;
-    if (timer === null) timer = setTimeout(flush, delayMs);
+    if (timer !== null) return;
+    pendingSaves.add(pending);
+    timer = setTimeout(flush, delayMs);
   };
   (keys || []).forEach(key => on(key, schedule));
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {

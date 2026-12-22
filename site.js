@@ -10,12 +10,13 @@ import { renderProjectDisplayName } from "./src/components/navigation.js";
 import "./src/components/commandPalette.js";
 import "./units.js";
 import {
+  createProjectFromSnapshot,
   exportProject,
+  getLastProjectImportError,
   getOneLine,
   getStudies,
   getProjectInputFingerprint,
   openProject,
-  saveProject,
   getDuctbanks,
   getConduits,
   getEquipment,
@@ -48,9 +49,11 @@ import {
 } from "./src/workflowStatus.js";
 import {
   PROJECT_KEY,
-  defaultProject,
+  PROJECT_SCHEMA_VERSION,
+  listSavedProjects,
   initializeProjectStorage,
   getProjectState,
+  getProjectNameFromOtherTab,
   getProjectSchemaLoadError,
   setProjectKey,
   setProjectState,
@@ -71,10 +74,9 @@ import { initCollaboration, stopCollaboration } from "./src/collabManager.js";
 import {
   canonicalJSONString,
   compressString,
-  decodeProjectFromUrl,
-  encodeProjectForUrl,
   sha256Hex
 } from "./src/projectFileCodec.js";
+import { copyShareLink, importableProjectFile, openShareLink } from "./src/projectShareLink.js";
 import {
   collectHomepageSummary as buildHomepageSummary,
   homeCableFrom,
@@ -85,9 +87,10 @@ import {
   stripWorkflowNumber
 } from "./src/homepageSummary.js";
 import { createAutoSaveScheduler as createAutoSaveSchedulerModel } from "./src/autoSaveScheduler.js";
-import { recoverActiveProjectName } from "./src/projectContext.js";
+import { SHARE_LINK_PREFIX, isPageAnchorHash, projectNameFromHash, recoverActiveProjectName, uniqueProjectName } from "./src/projectContext.js";
 import { importProjectFileData } from "./src/projectFileImport.js";
 import { startProjectSaveStateTracking } from "./src/projectSaveState.js";
+import { confirmLeaveOpenProject } from "./src/unsavedProjectPrompt.js";
 
 const FOCUSABLE="a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex='-1'])";
 const CHECKPOINT_KEY='CTR_CHECKPOINT';
@@ -253,19 +256,22 @@ function saveOnboardingSettings(patch={}){
 }
 
 async function initializeSampleProject(){
-  setProjectKey('equipment',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.equipment));
-  setProjectKey('loadList',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.loads));
-  setProjectKey('oneLineDiagram',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.oneLine));
-  setProjectKey('cableSchedule',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.cables));
-  setProjectKey('traySchedule',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.trays));
-  setProjectKey('conduitSchedule',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.conduits));
-  setProjectKey('ductbankSchedule',JSON.stringify(ONBOARDING_SAMPLE_PROJECT.ductbanks));
-  const state=getProjectState();
-  state.name=ONBOARDING_SAMPLE_PROJECT.name;
-  setProjectState(state);
-  saveProject(ONBOARDING_SAMPLE_PROJECT.name);
+  if(!(await confirmLeaveOpenProject('open the sample project'))) return false;
+  const {name,...collections}=ONBOARDING_SAMPLE_PROJECT;
+  const projectName=uniqueProjectName(name,listSavedProjects());
+  // Opened as a project of its own: seeding the open project's collections
+  // renamed that project and replaced its records.
+  const created=createProjectFromSnapshot(projectName,{
+    schemaVersion:PROJECT_SCHEMA_VERSION,
+    meta:{version:1,scenario:'base',scenarios:['base']},
+    cableTypicals:[],panels:[],mccLineups:[],settings:{},
+    ...collections
+  });
+  if(!created) throw new Error(getLastProjectImportError()||'The sample project could not be opened.');
+  setProjectInAddress(projectName);
   saveOnboardingSettings({sampleLoadedAt:new Date().toISOString()});
   await updateProjectDisplay();
+  return true;
 }
 
 async function runOnboardingFlow({force=false,source='auto'}={}){
@@ -374,7 +380,7 @@ async function runOnboardingFlow({force=false,source='auto'}={}){
         loadSampleBtn.addEventListener('click',async()=>{
           try{
             loadSampleBtn.disabled=true;
-            await initializeSampleProject();
+            if(!(await initializeSampleProject())){ loadSampleBtn.disabled=false; return; }
             loadSampleBtn.textContent='Sample Project Loaded ✓';
             showOperationToast('Sample project initialized.','success');
           }catch(err){
@@ -594,29 +600,6 @@ async function runOperationWithStatus(statusHost,{pendingText,successText,errorT
   }
 }
 
-function currentProjectFromHash(){
-  if(typeof location==='undefined') return '';
-  const hash=location.hash;
-  if(!hash||hash==='#'||hash.startsWith('#project=')) return '';
-  try{
-    const value=decodeURIComponent(hash.slice(1)).trim();
-    return isPageAnchorHash(value)?'':value;
-  }catch{
-    return '';
-  }
-}
-
-function isPageAnchorHash(value){
-  if(!value||typeof document==='undefined') return false;
-  try{
-    if(document.getElementById?.(value)) return true;
-    if(typeof document.querySelector==='function'&&typeof CSS!=='undefined'&&typeof CSS.escape==='function'){
-      return Boolean(document.querySelector(`[name="${CSS.escape(value)}"]`));
-    }
-  }catch{}
-  return false;
-}
-
 function displayProjectName(rawName){
   const name=String(rawName||'').trim();
   if(!name||name==='default'||isPageAnchorHash(name)) return 'Untitled';
@@ -624,7 +607,7 @@ function displayProjectName(rawName){
 }
 
 if(typeof window!=='undefined'){
-  window.currentProjectId=recoverActiveProjectName({hashName:currentProjectFromHash(),currentProjectId:window.currentProjectId,readStoredProjectName:()=>getProjectState()?.name,onReadError:err=>console.warn('Failed to recover active project name',err)})||'default';
+  window.currentProjectId=recoverActiveProjectName({hashName:projectNameFromHash(),currentProjectId:window.currentProjectId,readStoredProjectName:()=>getProjectState()?.name,onReadError:err=>console.warn('Failed to recover active project name',err)})||'default';
 }
 
 function getDirtyTracker(){
@@ -896,106 +879,42 @@ export const __projectDisplaySave=save;
 onProjectChange(save);
 save(null,{flush:true,reason:'initial-render'});
 
-async function showShareLinkModal(url,{copied=true}={}){
-  if(typeof document==='undefined') return;
-  const inputId=`share-link-${Math.random().toString(36).slice(2)}`;
-  const description=copied?
-    'Share link copied to clipboard. You can also copy it manually below.':
-    'Clipboard access is unavailable. Copy the link below to share the project.';
-  await openModal({
-    title:'Share Project',
-    description,
-    primaryText:'Close',
-    secondaryText:null,
-    onSubmit(){return true;},
-    render(container,controls){
-      const doc=container.ownerDocument;
-      const wrapper=doc.createElement('div');
-      wrapper.className='modal-form';
-      const label=doc.createElement('label');
-      label.setAttribute('for',inputId);
-      label.textContent='Share URL';
-      const input=doc.createElement('input');
-      input.type='text';
-      input.id=inputId;
-      input.value=url;
-      input.readOnly=true;
-      input.addEventListener('focus',()=>input.select());
-      label.appendChild(input);
-      wrapper.appendChild(label);
-      const note=doc.createElement('p');
-      note.className='modal-message';
-      note.id=`${inputId}-note`;
-      note.textContent=copied?'Use this link to collaborate with your team.':'Select the link and use Ctrl+C (or ⌘C) to copy it.';
-      const described=[controls.descriptionId,note.id].filter(Boolean).join(' ').trim();
-      if(described) input.setAttribute('aria-describedby',described);
-      wrapper.appendChild(note);
-      container.appendChild(wrapper);
-      controls.setInitialFocus(input);
-      return input;
-    }
-  });
-}
-
-async function copyShareLink(){
-  let shareUrl='';
-  try{
-    const proj=getProjectState()||defaultProject();
-    const canonical=canonicalJSONString(proj);
-    const encoded=await encodeProjectForUrl(proj);
-    shareUrl=`${location.origin}${location.pathname}#project=${encoded}`;
-    if(shareUrl.length<2000){
-      let copied=false;
-      if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText){
-        try{
-          await navigator.clipboard.writeText(shareUrl);
-          copied=true;
-        }catch(err){
-          console.warn('Clipboard copy failed',err);
-        }
-      }
-      await showShareLinkModal(shareUrl,{copied});
-    }else{
-      const blob=new Blob([canonical],{type:'application/json'});
-      const a=document.createElement('a');
-      a.href=URL.createObjectURL(blob);
-      a.download='project.ctr.json';
-      a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),0);
-      await showAlertModal('Download Ready','The project is too large to share as a link. A download has started instead.');
-    }
-  }catch(e){
-    console.error('share link failed',e);
-    if(shareUrl){
-      await showShareLinkModal(shareUrl,{copied:false});
-    }else{
-      await showAlertModal('Share Failed','We could not generate a share link. Please try again.');
-    }
-  }
+// Name the open project in the address. This also takes a share link out of
+// it, so the link is not asked about again on reload.
+function setProjectInAddress(projectName){
+  const name=projectName||(window.currentProjectId==='default'?'':window.currentProjectId)||'';
+  history.replaceState(null,'',`${location.pathname}${location.search}${name?`#${encodeURIComponent(name)}`:''}`);
 }
 
 async function loadProjectFromHash(){
-  if(location.hash.startsWith('#project=')){
+  if(location.hash.startsWith(SHARE_LINK_PREFIX)){
+    // Optimal Route runs this script twice (app.mjs and its bundle); ask once.
+    if(!claimSharedShellFeature('share-link')) return;
     try{
-      const data=location.hash.slice(9);
-      const proj=await decodeProjectFromUrl(data);
-      setProjectState(proj);
-      location.hash='';
-      location.reload();
-    }catch(e){console.error('load share failed',e);}
+      const {opened,projectName}=await openShareLink(location.hash.slice(SHARE_LINK_PREFIX.length));
+      setProjectInAddress(projectName);
+      if(opened) location.reload();
+    }finally{ globalThis[SHARED_SHELL_INIT_KEY]['share-link']=false; }
   } else if(location.hash){
     try{
-      const name=decodeURIComponent(location.hash.slice(1));
-      if(name&&!isPageAnchorHash(name)) openProject(name);
+      const name=projectNameFromHash();
+      if(!name||openProject(name)) return;
+      // Not saved here: the address names the project that is open instead.
+      const heldName=getProjectState()?.name;
+      if(heldName&&heldName!==name&&!getProjectNameFromOtherTab()) setProjectInAddress(heldName);
     }catch(e){console.error('hash load failed',e);}
   }
 }
+// A link pasted into the address bar of an open page changes only the hash.
+globalThis.addEventListener?.('hashchange',()=>{
+  if(location.hash.startsWith(SHARE_LINK_PREFIX)) loadProjectFromHash().catch(e=>console.error('load share failed',e));
+});
 
 function projectScopedHref(rawHref){
   const href=String(rawHref||'').trim();
   if(!href||href.startsWith('#')||/^[a-z][a-z0-9+.-]*:/i.test(href)||href.startsWith('//')) return href;
   if(href.includes('#')) return href;
-  let activeName=currentProjectFromHash();
+  let activeName=projectNameFromHash();
   if(!activeName&&typeof window!=='undefined'){
     const globalName=typeof window.currentProjectId==='string'?window.currentProjectId.trim():'';
     if(globalName&&globalName!=='default'&&!isPageAnchorHash(globalName)) activeName=globalName;
@@ -1006,7 +925,7 @@ function projectScopedHref(rawHref){
 function applyProjectHash(){
   let activeName='';
   if(typeof window!=='undefined'){
-    const fromHash=currentProjectFromHash();
+    const fromHash=projectNameFromHash();
     if(fromHash){
       activeName=fromHash;
     }else{
@@ -2558,11 +2477,11 @@ function initProjectIO(){
           const reader=new FileReader();
           reader.onload=async ev=>{
             try{
-              const obj=JSON.parse(ev.target.result);
+              const obj=importableProjectFile(JSON.parse(ev.target.result));
               const confirmed = await confirmProjectImport(obj);
               if (!confirmed) { resolve(false); return; }
               const transaction = captureProjectTransactionSnapshot();
-              const result=importProjectFileData(obj,{fileName:file.name,hashName:currentProjectFromHash()});
+              const result=importProjectFileData(obj,{fileName:file.name,hashName:projectNameFromHash()});
               // A project too large for localStorage is still being written to IndexedDB: reload once it is.
               if(result.ok&&!(await whenProjectStorageSettled())){
                 restoreProjectTransactionSnapshot(transaction);

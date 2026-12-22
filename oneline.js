@@ -5,7 +5,8 @@ import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
 import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
-import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, isRemoteChange } from './dataStore.mjs';
+import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange } from './dataStore.mjs';
+import { projectNameFromHash } from './src/projectContext.js';
 import { buildStudyProvenance, fingerprintStudyValue, normalizeStudySourceSnapshot } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
@@ -358,20 +359,8 @@ const asset = path => new URL(path, baseHref).href;
 
 let projectId = 'default';
 if (typeof window !== 'undefined') {
-  if (typeof location !== 'undefined') {
-    const hash = location.hash;
-    if (hash && hash.startsWith('#') && !hash.startsWith('#project=')) {
-      try {
-        const decoded = decodeURIComponent(hash.slice(1)).trim();
-        if (decoded) projectId = decoded;
-      } catch (e) { console.warn('[oneline] failed to decode URL hash as project id:', e); }
-    } else if (window.currentProjectId && window.currentProjectId.trim()) {
-      projectId = window.currentProjectId;
-    }
-  } else if (window.currentProjectId && window.currentProjectId.trim()) {
-    projectId = window.currentProjectId;
-  }
-  window.currentProjectId = projectId || 'default';
+  projectId = projectNameFromHash() || window.currentProjectId?.trim() || 'default';
+  window.currentProjectId = projectId;
 }
 if (projectId) {
   openProject(projectId);
@@ -7465,7 +7454,7 @@ function synchronizeProjectDataFromDiagram() {
 }
 
 function markScheduleReconcilePending(pending = false) {
-  setItem(SCHEDULE_RECONCILE_PENDING_KEY, !!pending);
+  if (getItem(SCHEDULE_RECONCILE_PENDING_KEY, null) !== !!pending) keepSavedState(() => setItem(SCHEDULE_RECONCILE_PENDING_KEY, !!pending));
 }
 
 function openScheduleReconcileModal() {
