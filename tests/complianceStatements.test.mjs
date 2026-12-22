@@ -32,6 +32,29 @@ describe('code compliance statements', () => {
     assert.match(row(build({}), 'Support spans').text, /Support Span Calculator/);
   });
 
+  it('does not say that something complies because a reviewer accepted the finding', () => {
+    const acceptAll = project => runProjectDesignRules(project).findings
+      .map(finding => ({ key: finding.acceptedKey, signature: finding.acceptedSignature, note: 'Accepted' }));
+    // No EGC on the only cable, a 100 A breaker on a #4 (70 A at 60 °C), and a tray with no width.
+    const noEgc = { trays: [tray('T1')], cables: [cable('C1', { ground_size: '' })] };
+    const overBreaker = { trays: [tray('T1')], cables: [cable('C1', { ocpd_rating: 100 })] };
+    const noWidth = { trays: [tray('T1'), tray('T2', { inside_width: '' })], cables: [cable('C1'), cable('C2', { raceway_ids: 'T2' })] };
+    for (const [project, subject] of [[noEgc, 'Equipment grounding conductors'], [overBreaker, 'Overcurrent protection of conductors'], [noWidth, 'Cable tray fill']]) {
+      const statement = row(buildComplianceStatements(project, { acceptedFindings: acceptAll(project) }), subject);
+      assert.equal(statement.status, 'not-confirmed', `${subject}: ${statement.text}`);
+      assert.match(statement.text, /Accepted by a reviewer, not confirmed by the app/);
+    }
+  });
+
+  it('does not confirm tray fill or separation while a cable has no raceway', () => {
+    const compliance = build({ cables: [cable('C1'), cable('C2'), cable('C3', { raceway_ids: '' })] });
+    for (const subject of ['Cable tray fill', 'Separation of cable groups']) {
+      assert.equal(row(compliance, subject).status, 'not-confirmed');
+      assert.match(row(compliance, subject).text, /Not counted, because it has no raceway: C3\./);
+    }
+    assert.equal(row(compliance, 'Overcurrent protection of conductors').status, 'complies');
+  });
+
   it('claims nothing for an empty project', () => {
     const compliance = buildComplianceStatements({});
     assert.deepEqual([...new Set(compliance.statements.map(statement => statement.status))], ['not-checked']);
