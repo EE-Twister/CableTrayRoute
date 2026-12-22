@@ -22,6 +22,7 @@ import { planCadImport } from './src/importers/cadMerge.mjs';
 import { csvRow } from './utils/csv.mjs';
 import { renameCableRaceways } from './analysis/racewayReferences.mjs';
 import { listEveryConduit } from './analysis/projectConduits.mjs';
+import { withoutReplacedDimensions } from './utils/cableDimensions.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
@@ -571,6 +572,12 @@ export const getCables = () => {
   if (JSON.stringify(raw) !== JSON.stringify(normalized)) tidyOnRead(KEYS.cables, normalized);
   return normalized;
 };
+/** Every edit of a cable is stored here, so a changed size takes the old cable's hidden diameter along everywhere. */
+function dropReplacedDimensions(previous, cables) {
+  const before = new Map((previous || []).filter(cable => cable?.id).map(cable => [cable.id, cable]));
+  return Array.isArray(cables) ? cables.map(cable => withoutReplacedDimensions(before.get(cable?.id), cable)) : cables;
+}
+
 /**
  * @param {Cable[]} cables
  */
@@ -585,7 +592,7 @@ export const setCables = (cables, options = {}) => {
     loads,
     cables: options.replacesProject === true
       ? cables
-      : relinkMovedCableEnds(previous, cables, { equipment, panels: read(KEYS.panels, [], scenario), loads }),
+      : relinkMovedCableEnds(previous, dropReplacedDimensions(previous, cables), { equipment, panels: read(KEYS.panels, [], scenario), loads }),
   }).cables;
   return writeCanonicalCollection('cables', KEYS.cables, previous, normalized, scenario, options);
 };
