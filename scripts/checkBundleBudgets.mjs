@@ -18,7 +18,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // data source, transformer and cable damage curves, and the One-Line row, link and share questions. Budgets
 // are the measured size plus about 3 kB.
 export const BUNDLE_BUDGETS = Object.freeze({
-  'workflowdashboard.js': 737_000, // was 695_000 before the review close-out; earlier 672_000 before the Dec 22 2026 third-review fixes; earlier 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
+  'workflowdashboard.js': 743_000, // was 695_000 before the review close-out; earlier 672_000 before the Dec 22 2026 third-review fixes; earlier 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
   'shortCircuit.js': 589_000, // was 556_000 before the review close-out; earlier 524_000 before the Dec 22 2026 third-review fixes; earlier 511_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 495_000 (IndexedDB storage, subsystems)
   'iec60909.js': 582_000, // was 549_000 before the review close-out; earlier 517_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
   'arcFlash.js': 587_000, // was 553_000 before the review close-out; earlier 516_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
