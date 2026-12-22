@@ -1049,7 +1049,7 @@ async function initializeApp() {
     };
 
     const getRouteCalculationOptions = () => ({
-        routingAlgorithmVersion: 'ductbank-balanced-v1',
+        routingAlgorithmVersion: 'mid-tray-taps-v2',
         fillLimit: parseFloat(elements.fillLimitIn.value) / 100,
         proximityThreshold: parseFloat(document.getElementById('proximity-threshold').value),
         fieldPenalty: parseFloat(document.getElementById('field-route-penalty').value),
