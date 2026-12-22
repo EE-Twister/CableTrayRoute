@@ -1,7 +1,8 @@
 import { calcSeismicWindCombined, evaluateTraysCombined } from '../analysis/seismicWindCombined.mjs';
 import { calcSeismicDesignCategory, maxBraceSpacing } from '../analysis/seismicBracing.mjs';
 import { getTrays, getCables } from '../dataStore.mjs';
-import { CABLE_WEIGHT_LB_FT } from '../analysis/supportSpan.mjs';
+import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../analysis/supportSpan.mjs';
+import { cablesAssignedToTray } from '../analysis/trayFill.mjs';
 import { initSettings, initDarkMode, initCompactMode, initHelpModal, initNavToggle } from '../site.js';
 import { showAlertModal } from './components/modal.js';
 
@@ -302,27 +303,9 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
       return;
     }
 
-    // Compute cable weight per tray
-    const trayWeightMap = {};
-    trays.forEach(t => { trayWeightMap[t.tray_id] = 0; });
-    cables.forEach(cable => {
-      const trayId = cable.route_preference;
-      if (trayId && trayWeightMap[trayId] !== undefined) {
-        let w = 0;
-        if (cable.weight_lb_ft != null) {
-          w = parseFloat(cable.weight_lb_ft) || 0;
-        } else {
-          const conductors = cable.conductors != null ? String(cable.conductors) : '3';
-          const size = cable.conductor_size || cable.size || '';
-          w = CABLE_WEIGHT_LB_FT[`${conductors}C-${size}`] || 0;
-        }
-        trayWeightMap[trayId] += w;
-      }
-    });
-
-    const trayEntries = trays.map(tray => {
-      const selfWeight = 2 + (parseFloat(tray.inside_width) || 12) * 0.05;
-      const wp_per_ft  = (trayWeightMap[tray.tray_id] || 0) + selfWeight;
+    const loads = trays.map(tray => trayCableLoad(cablesAssignedToTray(tray, cables)));
+    const trayEntries = trays.map((tray, index) => {
+      const wp_per_ft  = loads[index].loadPerFt + estimateTraySelfWeight(tray);
       const trayWidth_in = parseFloat(tray.inside_width) || siteParams.trayWidth_in;
       return { tray_id: tray.tray_id, wp_per_ft, trayWidth_in };
     });
@@ -335,7 +318,7 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
       return;
     }
 
-    renderScheduleResults(rows);
+    renderScheduleResults(rows.map((row, index) => ({ ...row, load: loads[index] })));
   });
 
   function renderScheduleResults(rows) {
@@ -344,22 +327,27 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
       return;
     }
 
-    const tableRows = rows.map(({ tray_id, result: r }) => {
+    const tableRows = rows.map(({ tray_id, result: r, load }) => {
       const s   = r.seismicDetail;
       const env = r.envelope;
       const rowClass = env
         ? (env.controllingId.startsWith('LC-S') ? 'result-fail' : '')
         : '';
+      // Weight-driven values are too low while a cable weight is missing.
+      const incomplete = load.missing.length ? 'over ' : '';
       return `<tr class="${rowClass}">
         <td>${esc(tray_id)}</td>
-        <td>${r.wp_lbs_ft.toFixed(2)}</td>
+        <td>${incomplete}${r.wp_lbs_ft.toFixed(2)}</td>
         <td>${esc(s.sdc)}${s.bracingRequired ? '' : ' (no bracing req.)'}</td>
         <td>${r.windDetail.windForce_per_ft.toFixed(2)}</td>
-        <td>${s.lateralForce.toFixed(2)}</td>
+        <td>${incomplete}${s.lateralForce.toFixed(2)}</td>
         <td>${env ? esc(env.controllingId) : '—'}</td>
-        <td>${env ? env.maxResultant_lbs_ft.toFixed(2) : '—'}</td>
+        <td>${env ? incomplete + env.maxResultant_lbs_ft.toFixed(2) : '—'}</td>
       </tr>`;
     }).join('');
+
+    const missingWeights = rows.filter(row => row.load.missing.length)
+      .map(row => `<li>${esc(row.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
     schedResultsDiv.innerHTML = `
       <table class="result-table" aria-label="Schedule combined load results">
@@ -376,6 +364,9 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="field-hint">Rows highlighted where the seismic combination (LC-S1/S2) governs.</p>`;
+      <p class="field-hint">Rows highlighted where the seismic combination (LC-S1/S2) governs.
+      W<sub>p</sub> includes an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are
+      the entered weights, or published 600 V copper cable weights by conductor count and size.</p>
+      ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }
 });

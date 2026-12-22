@@ -130,6 +130,13 @@ document.addEventListener('DOMContentLoaded', () => {
           s.field_view_url || '-',
         ])
       ));
+      const loadNotes = bom.supports.filter(s => s.load_note);
+      if (loadNotes.length) {
+        const note = document.createElement('p');
+        note.className = 'alert warning';
+        note.textContent = loadNotes.map(s => `${s.tray_id}: ${s.load_note}`).join(' ');
+        supSection.appendChild(note);
+      }
       container.appendChild(supSection);
     }
 
