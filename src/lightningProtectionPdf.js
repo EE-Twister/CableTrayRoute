@@ -173,7 +173,7 @@ function buildProtectionRows(result, units) {
       row('Coverage margin', `${result.coverageMarginM >= 0 ? '+' : ''}${fixed(units.lengthValue(result.coverageMarginM), 2)} ${units.length}`, result.coverageComplete ? 'coverage check passes' : 'coverage shortfall'),
       row('Minimum captured stroke current', `${fixed(result.minStrikeCurrentKa, 1)} kA`),
       row('Minimum striking distance', `${fixed(units.lengthValue(result.minStrikeDistanceM), 2)} ${units.length}`),
-      row('Down-conductor concept', `${result.downConductorCount} ${result.downConductorMaterial} conductors`, `independent of ${isArray ? `${result.terminalArray.terminals.length} air terminals` : 'the air-terminal count'}; minimum ${result.downConductorMinAreaMm2} mm^2`),
+      row('Down-conductor concept', `${result.downConductorCount} ${result.downConductorMaterial} conductors`, `independent of ${isArray ? `${result.terminalArray.terminals.length} air terminals` : 'the air-terminal count'}; ${result.downConductorMinAreaMm2 == null ? '' : `minimum ${result.downConductorMinAreaMm2} mm^2. `}${String(result.downConductorSizeNote || '').replaceAll('mm²', 'mm^2')}`.trim()),
       row(
         'Down-conductor placement',
         result.downConductorLayout?.placementMethod || 'Distributed around the structure perimeter',
