@@ -132,6 +132,8 @@
         </p>
       </details>
 
+      <div id="site-strip-place"></div>
+
       <!-- Wind parameters -->
       <fieldset>
         <legend><strong>Wind Parameters</strong></legend>
@@ -326,7 +328,7 @@
         <button id="calc-btn" type="button">Calculate Wind Load</button>
       </div>
 
-      <div id="results" role="region" aria-live="polite" aria-label="Wind load results"></div>
+      <div id="results" role="region" aria-live="polite" aria-label="Wind load results" data-study-result="windLoad"></div>
 
       <!-- Schedule mode section -->
       <section id="schedule-section" hidden aria-label="Schedule evaluation">
@@ -334,7 +336,7 @@
         Schedule where available. Cable weights come from the cable schedule.
         Fill condition and engineering overrides use the defaults entered above.</p>
         <button type="button" id="schedule-btn">Evaluate Trays from Schedule</button>
-        <div id="schedule-results" role="region" aria-live="polite"
+        <div id="schedule-results" data-study-result="windLoad" role="region" aria-live="polite"
              aria-label="Schedule wind load results"></div>
       </section>
 

@@ -11,7 +11,8 @@ import { calcStructuralCombinations, evaluateTrayCombinations } from '../../anal
 import { calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
 import { calcVelocityPressure } from '../../analysis/windLoad.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
-import { projectTrayLoads, snowOnTray, structuralInputsFromProject, trayCountSentence } from '../../analysis/structuralProjectInputs.mjs';
+import { projectTrayLoads, snowOnTray, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
+import { structuralInputsFromProject } from '../../analysis/structuralProjectInputs.mjs';
 import { describeStructuralCombinations } from '../../analysis/structuralAnswers.mjs';
 import { strengthGroundSnow } from '../../analysis/siteData.mjs';
 import { getCables, getSiteData, getStudies, getStudyAssessments, getTrays, hasNamedProjectContext } from '../../dataStore.mjs';

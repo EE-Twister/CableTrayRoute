@@ -24,6 +24,8 @@ const ignoredSourceFiles = new Set([
   'src/projectManager.js',
   'src/scenarios.js',
   'src/components/navigation.js',
+  // Pages that show the strip declare settings.siteData. Its other reads only fill a list of suggestions.
+  'src/components/siteDataStrip.js',
   'src/components/modal.js'
 ]);
 
