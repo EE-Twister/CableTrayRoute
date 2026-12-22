@@ -5,7 +5,8 @@ import {
   trayCO2eFactor,
   conduitCO2eFactor,
 } from '../../analysis/sustainabilityFootprint.mjs';
-import { getCables, getTrays, getConduits, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getCables, getTrays, getConduits, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
@@ -110,12 +111,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const result  = buildSustainabilityReport(bom, options);
 
     const toStore = { _inputs: inputs, _result: result, _bom: bom };
-    saveStudyResult('sustainabilityFootprint', toStore, captureStudyRunContext('sustainabilityFootprint', { inputs, options }));
-
     lastResult = result;
     lastBom    = bom;
     renderResults(result, bom);
     exportBtn.disabled = false;
+    saveShownStudy('sustainabilityFootprint', toStore, captureStudyRunContext('sustainabilityFootprint', { inputs, options }));
   }
 
   // ── Input helpers ──────────────────────────────────────────────────────────

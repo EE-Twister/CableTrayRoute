@@ -1,6 +1,7 @@
 import { showModal } from './src/components/modal.js';
 import { runDifferentialStudy, ZONE_TYPES } from './analysis/differentialProtection.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { downloadCSV } from './reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
@@ -52,10 +53,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    saveStudyResult('differentialProtection', result, runContext);
-
     renderResults(result);
     exportBtn.disabled = false;
+    saveShownStudy('differentialProtection', result, runContext);
   });
 
   exportBtn.addEventListener('click', () => {

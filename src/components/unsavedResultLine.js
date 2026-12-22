@@ -3,17 +3,18 @@
  * "Not saved." and a button that saves it, with what was typed, to a project.
  */
 import { hasNamedProjectContext } from '../../dataStore.mjs';
+import { STUDY_SAVED_EVENT } from '../saveShownStudy.mjs';
 import { UNSAVED_STUDIES_EVENT, listUnsavedStudyKeys } from '../unsavedStudies.mjs';
 import { readPageInputs, takePageInputs, writePageInputs } from '../pageInputCarryOver.mjs';
 import { listStudiesWithChangedInputs, markStudyInputsChanged, withoutInputTracking } from './studyLifecycle.js';
 
 const LINE_ID = 'unsaved-result-line';
 // Where the study pages draw their results, for a result no element claims with data-study-result.
-const RESULT_AREAS = '#results-section,#results,#study-results,#cyber-results,#area-results';
+const RESULT_AREAS = '#results-section,#results,#study-results';
 
 const pageName = () => String(location.pathname || '').split('/').pop() || 'index.html';
 const mainElement = () => document.querySelector('main') || document.body;
-const isShown = element => !element.closest('[hidden]');
+const isShown = element => !element.closest('[hidden],.hidden');
 
 /** The element the line goes above: the part of the page that shows this study's result. */
 function resultArea(studyKey) {
@@ -88,6 +89,14 @@ function showUnsavedLine(studyKeys) {
     : 'Not saved. This result is lost when you leave this page.');
 }
 
+/** A result the open project could not take stays on the page; say why. */
+function showSaveProblem(studyKey, problem) {
+  const line = ensureLine();
+  placeLine(line, studyKey);
+  line.querySelector('button')?.remove();
+  say(line, `Not saved. ${problem}`);
+}
+
 /** After the reload that opened the project: fill the page in again and say where the result went. */
 function finishSave() {
   const carried = takePageInputs({ page: pageName(), project: window.currentProjectId || '' });
@@ -106,7 +115,10 @@ export function initUnsavedResultLine() {
     if (studyKeys.length && !hasNamedProjectContext()) showUnsavedLine(studyKeys);
     else document.getElementById(LINE_ID)?.remove();
   });
-  if (listUnsavedStudyKeys().length && !hasNamedProjectContext()) showUnsavedLine(listUnsavedStudyKeys());
+  document.addEventListener(STUDY_SAVED_EVENT, event => {
+    if (event.detail.problem) showSaveProblem(event.detail.studyKey, event.detail.problem);
+    else if (hasNamedProjectContext()) document.getElementById(LINE_ID)?.remove();
+  });
   // The page's own script has to restore its saved result and its rows first.
   setTimeout(finishSave, 0);
 }

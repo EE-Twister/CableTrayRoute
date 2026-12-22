@@ -11,7 +11,9 @@ export const CARRY_MAX_AGE_MS = 5 * 60 * 1000;
 
 const FIELDS = 'input,select,textarea';
 // The reviewer's note and controls the page marks as display-only are not study inputs.
-const NOT_STUDY_INPUTS = '.study-review-panel,[data-study-lifecycle-ignore]';
+const NOT_STUDY_INPUTS = '.study-review-panel,[data-study-lifecycle-ignore],[data-project-records]';
+// Buttons that say what the fields mean, such as metres or feet. Pressed before the fields are filled.
+const CHOICE_BUTTONS = '[data-carried-choice]';
 const SKIPPED_TYPES = new Set(['file', 'password', 'hidden', 'button', 'submit', 'reset', 'image', 'search']);
 const CHECKED_TYPES = new Set(['checkbox', 'radio']);
 
@@ -41,9 +43,26 @@ function writeField(field, value) {
   else field.value = value;
 }
 
+const isPressed = button => button.getAttribute('aria-pressed') === 'true';
+
 /** @returns {CarriedField[]} */
 export function readPageInputs(root) {
-  return [...fieldsByKey(root)].map(([key, field]) => ({ key, value: readField(field) }));
+  const choices = [...root.querySelectorAll(CHOICE_BUTTONS)].filter(isPressed)
+    .map(button => ({ key: `choice|${button.dataset.carriedChoice}`, value: true }));
+  return [...choices, ...[...fieldsByKey(root)].map(([key, field]) => ({ key, value: readField(field) }))];
+}
+
+/** Leave out rows the page now has more or fewer of: their places no longer match. */
+function matchingFields(root, saved) {
+  const fields = fieldsByKey(root);
+  const kindOf = key => key.slice(0, key.lastIndexOf('|'));
+  const count = keys => keys.reduce((counts, key) => counts.set(kindOf(key), (counts.get(kindOf(key)) || 0) + 1), new Map());
+  const now = count([...fields.keys()]);
+  const then = count(saved.map(entry => entry.key));
+  return saved
+    .filter(({ key }) => fields.has(key) && now.get(kindOf(key)) === then.get(kindOf(key)))
+    .map(({ key, value }) => ({ field: fields.get(key), value }))
+    .filter(({ field, value }) => canHold(field, value));
 }
 
 /**
@@ -54,17 +73,16 @@ export function readPageInputs(root) {
  * @param {CarriedField[]} saved
  */
 export function writePageInputs(root, saved) {
-  saved.forEach(({ key, value }) => {
-    const field = fieldsByKey(root).get(key);
-    if (!field || readField(field) === value || !canHold(field, value)) return;
+  const pressed = new Set(saved.map(entry => entry.key));
+  [...root.querySelectorAll(CHOICE_BUTTONS)]
+    .filter(button => pressed.has(`choice|${button.dataset.carriedChoice}`) && !isPressed(button))
+    .forEach(button => button.click());
+  matchingFields(root, saved).forEach(({ field, value }) => {
+    if (readField(field) === value) return;
     writeField(field, value);
     ['input', 'change'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
   });
-  const fields = fieldsByKey(root);
-  saved.forEach(({ key, value }) => {
-    const field = fields.get(key);
-    if (field && canHold(field, value)) writeField(field, value);
-  });
+  matchingFields(root, saved).forEach(({ field, value }) => writeField(field, value));
 }
 
 /** @param {Omit<CarriedInputs, 'savedAt'>} carried */

@@ -6,9 +6,9 @@ import {
 } from '../../analysis/iec60287.mjs';
 import {
   captureStudyRunContext, getStudies, getStudyAssessments, getCables, getEquipment, getLoads, getTrays, getConduits, getDuctbanks, getItem,
-  saveStudyResult,
   getDesignBasis, getProjectMeta,
 } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
 import {
@@ -204,10 +204,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Persist result
-    saveStudyResult('iec60287', result, runContext);
-
     renderResults(result);
+    saveShownStudy('iec60287', result, runContext);
   });
 
   // --------------------------------------------------------------------------

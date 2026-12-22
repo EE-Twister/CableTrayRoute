@@ -1,4 +1,5 @@
-import { captureStudyRunContext, getStudies, saveStudyResult } from '../../dataStore.mjs';
+import { captureStudyRunContext, getStudies } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
 import { escapeHtml } from '../htmlSafety.mjs';
 
@@ -227,16 +228,6 @@ export function initFrequencyScanPanel() {
       });
     }
 
-    function saveResults(params, results, runContext) {
-      const result = { params, results, timestamp: Date.now() };
-      if (!runContext) return;
-      try {
-        saveStudyResult('frequencyScan', result, runContext);
-      } catch (error) {
-        console.warn('[harmonics] frequency scan result was not persisted:', error?.message || error);
-      }
-    }
-
     runBtn.addEventListener('click', () => {
       inputError.hidden = true;
       let params;
@@ -269,7 +260,6 @@ export function initFrequencyScanPanel() {
         clearFrequencyScanOutput(error?.message || 'Frequency scan could not be calculated.');
         return;
       }
-      saveResults(params, { sweep, resonances }, runContext);
       inputError.hidden = true;
 
       renderFreqChart(sweep, resonances, params.hMax);
@@ -296,6 +286,7 @@ export function initFrequencyScanPanel() {
 
       dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
       resultsDiv.hidden = false;
+      saveShownStudy('frequencyScan', { params, results: { sweep, resonances }, timestamp: Date.now() }, runContext);
     });
 
     // Restore the exact saved controls before showing the historical chart.

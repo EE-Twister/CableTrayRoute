@@ -6,7 +6,8 @@ import {
   bessDispatch,
   BESS_MODES,
 } from '../../analysis/ibrModeling.mjs';
-import { captureStudyRunContext, getStudies, saveStudyResult } from '../../dataStore.mjs';
+import { captureStudyRunContext, getStudies, getStudyProvenance } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 
@@ -38,6 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (saved.voltVarInputs) restoreVoltVarForm(saved.voltVarInputs);
     if (saved.voltVarResult) renderVoltVarResults(saved.voltVarResult);
     renderIbrTabLifecycle(saved);
+    const lastTab = getStudyProvenance().ibr?.optionsSnapshot?.activeTab;
+    [...document.querySelectorAll('.tab-btn')].find(button => button.dataset.tab === lastTab?.toLowerCase())?.click();
   }
 });
 
@@ -166,8 +169,8 @@ function saveIbrTabResult(tab, inputs, result, runContext) {
   });
   tabStates[tab] = { calculationStatus: 'evaluated', context: runContext };
   current._tabLifecycle = tabStates;
-  saveStudyResult('ibr', current, runContext);
   renderIbrTabLifecycle(current);
+  saveShownStudy('ibr', current, runContext);
 }
 
 function readIbrTabInputs(tab) {
@@ -205,6 +208,9 @@ function initPVForm() {
   });
 }
 
+// 0.9675 back to the 96.75 that was typed. Rounded to 96.8, the saved result would read as run on other inputs.
+const asPercent = fraction => Number((fraction * 100).toPrecision(12));
+
 function readPVInputs() {
   return {
     irradiance_W_m2: parseFloat(document.getElementById('pv-irradiance').value),
@@ -221,7 +227,7 @@ function restorePVForm(inputs) {
   setValue('pv-temp', inputs.temp_C);
   setValue('pv-pstc', inputs.Pstc_kW);
   setValue('pv-tempcoeff', inputs.tempCoeff_pct);
-  setValue('pv-inveff', (inputs.inverterEff * 100).toFixed(1));
+  setValue('pv-inveff', asPercent(inputs.inverterEff));
   setValue('pv-srated', inputs.sRated_kVA);
 }
 
@@ -312,7 +318,7 @@ function restoreBESSForm(inputs) {
   setValue('bess-kva', inputs.sRated_kVA);
   setValue('bess-soc', inputs.soc_pct);
   setSelect('bess-mode', inputs.mode);
-  setValue('bess-eff', (inputs.roundTripEff * 100).toFixed(1));
+  setValue('bess-eff', asPercent(inputs.roundTripEff));
   setValue('bess-vbus', inputs.vBus_pu);
 }
 

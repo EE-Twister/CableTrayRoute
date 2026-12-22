@@ -6,10 +6,10 @@ import {
   getStudies,
   getStudyAssessments,
   getStudyApprovals,
-  saveStudyResult,
   setCathodicProtectionDraft,
   setStudies
 } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
@@ -1689,7 +1689,6 @@ bootstrapPage({
       compliance: complianceRecord.compliance,
       complianceHistory: complianceRecord.complianceHistory
     };
-    saveStudyResult('cathodicProtection', studies.cathodicProtection, runContext);
     const changeNote = document.getElementById('design-change-note');
     if (changeNote) {
       changeNote.value = '';
@@ -1706,6 +1705,7 @@ bootstrapPage({
       studies.cathodicProtection.compliance
     );
     renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
+    saveShownStudy('cathodicProtection', studies.cathodicProtection, runContext);
   }
   },
 });

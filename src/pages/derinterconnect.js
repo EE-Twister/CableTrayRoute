@@ -3,7 +3,8 @@ import {
   runDERInterconnectStudy,
   HARMONIC_CURRENT_LIMITS_PCT,
 } from '../../analysis/derInterconnect.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { studyLifecycleMetadataLines } from '../../analysis/studyExportMetadata.mjs';
 
@@ -89,7 +90,7 @@ function handleStudySubmit(e) {
 
   renderResults(result);
 
-  saveStudyResult('derInterconnect', { inputs, result }, runContext);
+  saveShownStudy('derInterconnect', { inputs, result }, runContext);
 }
 
 // ---------------------------------------------------------------------------

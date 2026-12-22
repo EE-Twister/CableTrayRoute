@@ -3,7 +3,8 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
@@ -110,10 +111,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const snapshot = createStudyInputSnapshot('busDuctSizing', inputs, projectInputModel?.bindings || {}, projectOverrides);
     snapshot.scopeValue = selectedScopeValue;
     const toStore = withStudyProvenance({ ...result, _inputs: inputs }, snapshot);
-    saveStudyResult('busDuctSizing', toStore, runContext);
-
     renderResults(toStore);
     exportBtn.disabled = !result.valid;
+    saveShownStudy('busDuctSizing', toStore, runContext);
   }
 
   // -------------------------------------------------------------------

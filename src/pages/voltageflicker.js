@@ -5,7 +5,8 @@ import {
   PLT_LIMIT,
   PST_PASS_THRESHOLD,
 } from '../../analysis/voltageFlicker.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -136,13 +137,13 @@ document.addEventListener('DOMContentLoaded', () => {
       !projectOverrides.has(fieldName)
       && projectInputModel?.bindings?.[fieldName]?.sourcePath?.startsWith('studyResults.shortCircuit')
     ));
-    saveStudyResult('voltageFlicker', result, captureStudyRunContext('voltageFlicker', {
+    const runContext = captureStudyRunContext('voltageFlicker', {
       inputs: result.inputs || {},
       options: {},
       ...(usesShortCircuit ? {} : { dependencies: [] }),
-    }));
-
+    });
     renderResults(result);
+    saveShownStudy('voltageFlicker', result, runContext);
   });
 
   // -----------------------------------------------------------------------

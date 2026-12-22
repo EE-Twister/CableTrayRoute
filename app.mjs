@@ -80,7 +80,7 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
   };
   poll();
 }
-import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables } from './dataStore.mjs';
+import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
 import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
@@ -2795,12 +2795,15 @@ const renderBatchResults = async (results) => {
     });
     const identitiesOf = cables => cables.map(({ id, tag, name, cable_tag }) => ({ id, tag, name, cable_tag }));
     const saveRoutesToSchedule = originalCables => {
-        if (state.sampleDataMode) return;
+        if (state.sampleDataMode || !hasNamedProjectContext()) return;
         setCables(mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables }), { captureUndo: false });
     };
 
     // What the user should know about the routes on screen, whether just run, cached or saved.
     const showRouteNotices = () => {
+        if (!state.sampleDataMode && !hasNamedProjectContext()) {
+            showMessage('info', 'These routes are not saved in the Cable Schedule. To keep them, open or create a project first.');
+        }
         describeRouteNotices(state.latestRouteData, state.finalTrays).forEach(notice => showMessage('warning', inPageUnits(notice)));
     };
 

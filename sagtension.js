@@ -4,7 +4,8 @@ import {
   CONDUCTOR_LIBRARY,
   NESC_DISTRICTS,
 } from './analysis/sagTension.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -102,12 +103,11 @@ document.addEventListener('DOMContentLoaded', () => {
     errorsDiv.hidden = true;
     errorsDiv.textContent = '';
 
-    saveStudyResult('sagTension', result, captureStudyRunContext('sagTension', { inputs: result.inputs || {}, options: {} }));
-
-    renderResults(result);
-    exportBtn.hidden = false;
     runBtn.disabled = false;
     runBtn.textContent = 'Run Sag-Tension';
+    renderResults(result);
+    exportBtn.hidden = false;
+    saveShownStudy('sagTension', result, captureStudyRunContext('sagTension', { inputs: result.inputs || {}, options: {} }));
   });
 
   exportBtn.addEventListener('click', () => {

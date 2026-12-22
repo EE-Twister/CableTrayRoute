@@ -1,5 +1,6 @@
 import { runVoltageStabilityStudy } from './analysis/voltageStability.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
@@ -86,15 +87,14 @@ document.addEventListener('DOMContentLoaded', () => {
       { valid, convergedCount: valid ? 2 : 0, totalCount: 2 },
       { source: importedSourceFingerprint ? 'project-one-line' : 'manual', persisted: valid }
     );
-    if (valid) {
-      saveStudyResult('voltageStability', result, captureStudyRunContext('voltageStability', { inputs, options: {} }));
-    } else {
+    if (!valid) {
       errorsDiv.hidden = false;
       errorsDiv.textContent = 'The base P-V or Q-V operating point did not converge. This result was not saved or enabled for export.';
     }
 
     renderResults(result);
     exportBtn.hidden = !valid;
+    if (valid) saveShownStudy('voltageStability', result, captureStudyRunContext('voltageStability', { inputs, options: {} }));
   });
 
   exportBtn.addEventListener('click', () => {

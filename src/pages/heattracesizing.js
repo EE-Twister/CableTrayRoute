@@ -29,8 +29,8 @@ import {
   getStudies,
   getStudyApprovals,
   getTrayHardwareCatalogCustomProducts,
-  saveStudyResult,
 } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { getProjectState } from '../../projectStorage.js';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -280,12 +280,11 @@ document.addEventListener('DOMContentLoaded', () => {
       ...result,
       reportExport: buildCurrentHeatTraceReport(result),
     };
-    saveStudyResult('heatTraceSizing', completedResult, runContext);
-
     renderResults(result);
     renderSystemOverview(result);
     renderWorkspaceCharts(result);
     captureSensitivityBaseline(result);
+    saveShownStudy('heatTraceSizing', completedResult, runContext);
   }
 
   sensitivitySetBaselineButton?.addEventListener('click', () => {
@@ -2087,7 +2086,7 @@ document.addEventListener('DOMContentLoaded', () => {
       inputs: circuitCases,
       options: { source: 'branch-schedule-edit' },
     });
-    saveStudyResult('heatTraceSizingCircuits', circuitCases, runContext);
+    saveShownStudy('heatTraceSizingCircuits', circuitCases, runContext);
   }
 
   function getQualifiedCircuitCases() {

@@ -93,6 +93,19 @@ describe('a study run with no project open', () => {
     assert.deepEqual(storage.listSavedProjects(), []);
   });
 
+  it('does not offer to save a run that was refused for want of input', () => {
+    run({ valid: false, errors: ['Enter a span.'] });
+    assert.deepEqual(store.getStudies()[KEY].errors, ['Enter a span.'], 'the page can still read it');
+    assert.deepEqual(namesOf('ctr:study-unsaved').at(-1).detail.studyKeys, []);
+  });
+
+  it('hands the page copies, as storage does', () => {
+    run();
+    store.getStudies()[KEY].rulingSpan = 1;
+    assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current');
+  });
+
   it('lets the page take a result away again', () => {
     run();
     store.setStudies({});
@@ -251,7 +264,7 @@ describe('typed inputs carried over the reload', () => {
     tagName, id: '', name: '', className: '', type: 'text', value: '', checked: false, heard: [], closest: () => null,
     dispatchEvent(event) { this.heard.push(event.type); this.onevent?.(event); }, ...properties
   });
-  const form = fields => ({ querySelectorAll: () => fields });
+  const form = (fields, buttons = []) => ({ querySelectorAll: selector => (selector.startsWith('input') ? fields : buttons) });
 
   it('tell the page about each value that differs, and win over what the page then fills in', () => {
     const build = () => {
@@ -279,6 +292,36 @@ describe('typed inputs carried over the reload', () => {
     assert.deepEqual(back.rows.map(row => row.value), ['F1', 'CB-9']);
     assert.deepEqual(back.rows[0].heard, [], 'an unchanged value is left alone');
     assert.deepEqual(back.arc.heard, ['input', 'change']);
+  });
+
+  it('press the units the numbers were typed in before filling them', () => {
+    const build = unit => {
+      const width = field('INPUT', { id: 'width', value: '20' });
+      const button = name => ({
+        dataset: { carriedChoice: name },
+        getAttribute: () => String(unit.now === name),
+        click() { unit.now = name; width.value = String(Number(width.value) * 3.28); }
+      });
+      return { width, root: form([width], [button('metric'), button('imperial')]) };
+    };
+    const leftUnit = { now: 'imperial' };
+    const left = build(leftUnit);
+    left.width.value = '65';
+    const saved = readPageInputs(left.root);
+    const unit = { now: 'metric' };
+    const back = build(unit);
+    writePageInputs(back.root, saved);
+    assert.equal(unit.now, 'imperial');
+    assert.equal(back.width.value, '65');
+  });
+
+  it('leave rows alone when the project has more or fewer of them', () => {
+    const saved = readPageInputs(form([field('INPUT', { className: 'tag', value: 'TYPED' }), field('INPUT', { id: 'span', value: '7' })]));
+    const rows = ['A', 'B'].map(value => field('INPUT', { className: 'tag', value }));
+    const span = field('INPUT', { id: 'span', value: '5' });
+    writePageInputs(form([...rows, span]), saved);
+    assert.deepEqual(rows.map(row => row.value), ['A', 'B']);
+    assert.equal(span.value, '7');
   });
 
   it('skip a choice the project no longer offers', () => {

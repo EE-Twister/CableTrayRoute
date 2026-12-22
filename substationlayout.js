@@ -3,7 +3,8 @@ import {
   runSubstationLayout,
   extractEquipment,
 } from './analysis/substationLayout.mjs';
-import { getStudies, getOneLine, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getOneLine, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -150,12 +151,11 @@ document.addEventListener('DOMContentLoaded', () => {
     errorsDiv.hidden = true;
     errorsDiv.textContent = '';
 
-    saveStudyResult('substationLayout', result, captureStudyRunContext('substationLayout', { inputs: result.inputs || {}, options: {} }));
-
-    renderResults(result);
-    exportBtn.hidden = false;
     runBtn.disabled = false;
     runBtn.textContent = 'Generate Layout';
+    renderResults(result);
+    exportBtn.hidden = false;
+    saveShownStudy('substationLayout', result, captureStudyRunContext('substationLayout', { inputs: result.inputs || {}, options: {} }));
   });
 
   exportBtn.addEventListener('click', () => {

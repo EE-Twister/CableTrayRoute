@@ -8,7 +8,8 @@ import {
   ppeCategoryForEnergy,
   CELL_VOLTAGE,
 } from '../../analysis/dcShortCircuit.mjs';
-import { getStudies, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
 
@@ -80,9 +81,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    saveStudyResult('dcShortCircuit', { inputs, result }, runContext);
-
     renderResults({ inputs, result });
+    saveShownStudy('dcShortCircuit', { inputs, result }, runContext);
   });
 
   // --------------------------------------------------------------------------

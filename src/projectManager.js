@@ -1128,6 +1128,8 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
   }
   if (!(await confirmLeaveOpenProject(isNew ? 'create a new project' : openingAction(name)))) return false;
 
+  const unitsInUse = () => getProjectState()?.settings?.units || 'imperial';
+  const typedUnits = unitsInUse();
   const previousProjectId = window.currentProjectId;
   const transaction = captureProjectTransactionSnapshot();
   const releaseWorkingCopy = claimWorkingCopy();
@@ -1145,7 +1147,14 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
     else if (!replaceConfirmed && !(await confirmReplace(name, replacedStudyNames(getStudies(), unsaved.studies)))) {
       putBack();
       return false;
-    } else if (!storeUnsavedStudies(unsaved) || !dsSaveProject(name)) problem = `The result could not be stored in project "${name}".`;
+    } else {
+      // A new project starts in feet and inches, whatever the numbers were typed in.
+      if (isNew && unitsInUse() !== typedUnits) {
+        const state = getProjectState();
+        setProjectState({ ...state, settings: { ...state.settings, units: typedUnits } }, { captureUndo: false });
+      }
+      if (!storeUnsavedStudies(unsaved) || !dsSaveProject(name)) problem = `The result could not be stored in project "${name}".`;
+    }
   } catch (error) {
     console.error('Saving the result to a project failed', error);
     problem = `The result could not be stored in project "${name}".`;
@@ -1156,7 +1165,9 @@ async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProj
     return false;
   }
   writeProjectSaveStatus(name, { localSavedAt: new Date().toISOString() });
-  stashPageInputs({ changedStudyKeys: [], ...pageInputs, project: name, studyKeys });
+  // In a project with the other units the page converts its saved inputs itself.
+  const fields = unitsInUse() === typedUnits ? pageInputs.fields : [];
+  stashPageInputs({ changedStudyKeys: [], ...pageInputs, fields, project: name, studyKeys });
   setProjectHash(name);
   location.reload();
   return true;

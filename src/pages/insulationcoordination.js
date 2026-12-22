@@ -9,7 +9,8 @@ import {
   SAFETY_FACTOR_DETERMINISTIC,
   SAFETY_FACTOR_STATISTICAL,
 } from '../../analysis/insulationCoordination.mjs';
-import { getStudies, getStudyAssessments, getEquipment, getLoads, getCables, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getEquipment, getLoads, getCables, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -143,9 +144,8 @@ document.addEventListener('DOMContentLoaded', () => {
     errorsDiv.hidden = true;
     errorsDiv.textContent = '';
 
-    saveStudyResult('insulationCoordination', result, captureStudyRunContext('insulationCoordination', { inputs, options: inputs }));
-
     renderResults(result);
+    saveShownStudy('insulationCoordination', result, captureStudyRunContext('insulationCoordination', { inputs, options: inputs }));
   });
 
   // -----------------------------------------------------------------------

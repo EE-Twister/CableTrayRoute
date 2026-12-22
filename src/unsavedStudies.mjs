@@ -8,6 +8,8 @@
  * page's own bundle worked out.
  */
 
+import { assessStudyValidity } from '../analysis/studyLifecycle.mjs';
+
 /** Sent on `document` when the results waiting to be saved change. Its detail lists their study keys, newest last. */
 export const UNSAVED_STUDIES_EVENT = 'ctr:study-unsaved';
 
@@ -22,19 +24,29 @@ shared[STATE_SYMBOL] = state;
 /** @template T @param {T} value @returns {T} The value as storage would give it back. */
 export const asStored = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
-const defined = entries => Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined));
-
-/** @returns {string[]} */
-export const listUnsavedStudyKeys = () => Object.keys(defined(state.studies));
+/**
+ * The studies worth saving: a run that was refused for want of input is kept
+ * for the page to read, but it is not a result.
+ * @returns {string[]}
+ */
+export const listUnsavedStudyKeys = () => Object.keys(state.studies)
+  .filter(studyKey => assessStudyValidity(state.studies[studyKey]) !== 'unevaluated');
 
 export const hasUnsavedStudies = () => Object.keys(state.studies).length > 0;
 
-/** @returns {StudySet} a copy, so the caller can hold it while a project opens. */
-export const copyUnsavedStudies = () => asStored({ studies: defined(state.studies), provenance: defined(state.provenance) });
+/** @returns {StudySet} a copy of the results worth saving, to hold while a project opens. */
+export function copyUnsavedStudies() {
+  const pick = source => Object.fromEntries(listUnsavedStudyKeys().map(studyKey => [studyKey, source[studyKey]]));
+  return asStored({ studies: pick(state.studies), provenance: pick(state.provenance) });
+}
 
-/** Lay the unsaved results over the stored ones. A result set to undefined was removed on this page. */
-export const withUnsavedStudies = stored => defined({ ...stored, ...state.studies });
-export const withUnsavedProvenance = stored => defined({ ...stored, ...state.provenance });
+// Copies, since pages change what they read back. A result set to undefined was removed on this page.
+const layOver = (stored, unsaved) => Object.fromEntries(Object.entries({ ...stored, ...unsaved })
+  .filter(([, value]) => value !== undefined)
+  .map(([studyKey, value]) => [studyKey, studyKey in unsaved ? asStored(value) : value]));
+
+export const withUnsavedStudies = stored => layOver(stored, state.studies);
+export const withUnsavedProvenance = stored => layOver(stored, state.provenance);
 
 export function announceUnsavedStudies() {
   if (typeof document === 'undefined' || typeof document.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;

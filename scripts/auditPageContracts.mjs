@@ -104,6 +104,7 @@ const dataStoreCalls = {
   setStudies: ['write', 'studyResults'],
   captureStudyRunContext: ['read', 'project-snapshot|settings.studyProvenance'],
   saveStudyResult: ['write', 'studyResults|settings.studyProvenance'],
+  saveShownStudy: ['write', 'studyResults|settings.studyProvenance'],
   getStudyAssessment: ['read', 'studyResults|settings.studyProvenance'],
   getStudyAssessments: ['read', 'studyResults|settings.studyProvenance'],
   getEligibleStudies: ['read', 'studyResults|settings.studyProvenance'],

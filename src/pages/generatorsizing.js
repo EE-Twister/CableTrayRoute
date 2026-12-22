@@ -1,6 +1,7 @@
 import { showModal } from '../components/modal.js';
 import { runGeneratorSizingAnalysis, NFPA110_TYPES } from '../../analysis/generatorSizing.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
   buildGeneratorProjectInputs,
@@ -136,13 +137,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const usesMotorStart = ['motorHp', 'motorPf', 'motorEff']
       .some(fieldName => projectInputModel?.bindings?.[fieldName]?.sourcePath?.startsWith('studyResults.motorStart'));
-    saveStudyResult('generatorSizing', result, captureStudyRunContext('generatorSizing', {
+    const runContext = captureStudyRunContext('generatorSizing', {
       inputs,
       options: inputs,
       ...(usesMotorStart ? {} : { dependencies: [] }),
-    }));
-
+    });
     renderResults(result);
+    saveShownStudy('generatorSizing', result, runContext);
   });
 
   // --------------------------------------------------------------------------

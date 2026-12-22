@@ -5,7 +5,8 @@ import {
   indexedToArray,
   MAX_LIGHTING_FIXTURE_LAYOUT_COUNT,
 } from '../../analysis/lighting.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
@@ -183,11 +184,10 @@ document.addEventListener('DOMContentLoaded', () => {
       _iesData:     iesData,
       _iesFileName: iesFileInput.files[0]?.name || null,
     };
-    saveStudyResult('lighting', toStore, runContext);
-
     renderResults(toStore);
     renderLayoutPreview(inputs, toStore);
     exportBtn.disabled = !result.valid;
+    saveShownStudy('lighting', toStore, runContext);
   }
 
   // -------------------------------------------------------------------

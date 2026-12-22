@@ -13,8 +13,8 @@ import {
   getStudyDependencySnapshots,
   captureStudyRunContext,
   assertStudyRunContextCurrent,
-  saveStudyResult,
 } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { buildTransientStabilityProjectInputs } from '../../analysis/transientStabilityProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale } from '../../analysis/studyResultReadiness.mjs';
 import { showAlertModal } from '../components/modal.js';
@@ -223,15 +223,9 @@ document.addEventListener('DOMContentLoaded', () => {
         { source: importedSourceFingerprint ? 'project-one-line' : 'manual', persisted: true }
       ),
     };
-    try {
-      saveStudyResult('transientStability', result, runContext);
-    } catch (err) {
-      showAlertModal('Simulation Error', err instanceof Error ? err.message : 'Unable to save transient stability result.', { variant: 'danger' });
-      return;
-    }
-
     renderResults(inp, simResult, eac, cctResult, delta0);
     renderPlot(simResult, inp);
+    saveShownStudy('transientStability', result, runContext);
   }
 
   function renderResults(inp, sim, eac, cct, delta0) {

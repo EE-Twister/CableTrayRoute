@@ -1,5 +1,6 @@
 import { runFrequencyScan } from '../../analysis/frequencyScan.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult } from '../../dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -129,9 +130,8 @@ document.addEventListener('DOMContentLoaded', () => {
           persisted: true,
         }
       );
-      saveStudyResult('frequencyScan', result, runContext);
-
       renderResults(result);
+      saveShownStudy('frequencyScan', result, runContext);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to run frequency scan.';
       const sourceChanged = /changed while the study was running|run context|project inputs changed|study dependencies changed|scenario changed/i.test(msg)
