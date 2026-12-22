@@ -2487,7 +2487,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       lintList.innerHTML='';
       if(issues.length===0){
         const li=document.createElement('li');
-        li.textContent='No issues found';
+        const { trays, conduits, ductbanks } = getRacewaySnapshot();
+        li.textContent=trays.length || conduits.length || ductbanks.length
+          ? 'No missing or duplicate data found. Fill and code rules are checked in the Design Rule Checker.'
+          : 'Nothing to check. The schedule has no raceways.';
         lintList.appendChild(li);
       }else{
         issues.forEach(issue=>{

@@ -176,4 +176,10 @@ assert.strictEqual(col.column, 2);
 assert.deepStrictEqual([col.pass, col.warn, col.fail], [2, 1, 1]);
 assert.strictEqual(summarizeStatusColumn([['A', '1'], ['B', '2'], ['C', '3']]), null);
 assert.strictEqual(summarizeStatusColumn([['A', 'PASS']]), null, 'too few rows');
+assert.strictEqual(col.na, 0);
+// 7 Pass and 3 Not evaluated used to give Pass 7, Review 0, Fail 0, which read as a clean result.
+const partly = summarizeStatusColumn([...Array(7).fill(['x', 'Pass']), ...Array(3).fill(['y', 'Not evaluated'])]);
+assert.deepStrictEqual([partly.pass, partly.warn, partly.fail, partly.na], [7, 0, 0, 3]);
+const blank = summarizeStatusColumn([...Array(4).fill(['x', 'Pass']), ['y', '—']]);
+assert.deepStrictEqual([blank.pass, blank.na], [4, 1], 'a row with no verdict is counted too');
 console.log('autoSummary tests passed');

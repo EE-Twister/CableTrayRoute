@@ -26,6 +26,7 @@ import {
   enteredValues,
   governingRating,
   positiveNumber,
+  ratingVoltageGap,
 } from './equipmentRatings.mjs';
 import { cableDamageConstant } from './cableDamage.mjs';
 import { governingFault } from './governingFault.mjs';
@@ -81,7 +82,8 @@ export function checkInterruptingRating(ratingKA, faultKA, duty = null) {
  *   I_withstand_at_t = ratingKA × sqrt(ratingSeconds / max(clearingSeconds, ratingSeconds))
  *
  * @param {number|null} ratingKA      - withstand current rating in kA
- * @param {number|null} ratingCycles  - rated duration in cycles (typically 3, 10, or 30)
+ * @param {number|null} ratingCycles  - rated duration in cycles (typically 3, 10, or 30). Without it a fault
+ *   above the rating still fails, but nothing passes: 3 and 30 cycles differ tenfold in the energy they allow.
  * @param {number|null} faultKA       - available symmetrical fault current in kA
  * @param {number|null} clearingTimeS - protective-device clearing time in seconds
  * @returns {{ status: string, ratingKA: number|null, adjustedRatingKA: number|null, faultKA: number|null, clearingTimeS: number|null }}
@@ -102,8 +104,15 @@ export function checkWithstand(ratingKA, ratingCycles, faultKA, clearingTimeS) {
       faultKA: faultKA ?? null, clearingTimeS: clearingTimeS ?? null,
     };
   }
-  const cycles       = Number.isFinite(ratingCycles) && ratingCycles > 0 ? ratingCycles : 30;
-  const ratingS      = cycles / 60;
+  const cycles       = Number.isFinite(ratingCycles) && ratingCycles > 0 ? ratingCycles : null;
+  if (cycles === null && faultKA <= ratingKA) {
+    return {
+      status: EVAL_STATUS.INCOMPLETE, durationMissing: true,
+      ratingKA: Number(ratingKA.toFixed(2)), adjustedRatingKA: null,
+      faultKA: Number(faultKA.toFixed(2)), clearingTimeS: Number(clearingTimeS.toFixed(3)),
+    };
+  }
+  const ratingS      = cycles === null ? clearingTimeS : cycles / 60;
   // I²t scaling only derates the rating for clearing times LONGER than the rated
   // duration. A faster clear does not raise the withstand above its nameplate value,
   // because the peak (mechanical) capability of the equipment is what limits it.
@@ -249,9 +258,11 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const sccrKA = enteredValues(comp, SCCR_FIELDS)[0] ?? positiveNumber(cat?.sccr);
 
     const duty = interruptingDuty(compSc, { component: comp, device: cat, ratingKA: interrupting.ratingKA, systemKV });
+    // A linked device's own rating is already read at the system voltage.
+    const voltageGap = cat ? '' : ratingVoltageGap(comp, compSc.prefaultKV);
     const aic       = { ...checkInterruptingRating(interrupting.ratingKA, faultKA, duty), ..._note([interrupting.note, duty?.note].filter(Boolean).join(' ')) };
     const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
-    const sccr      = sccrKA != null ? checkSccr(sccrKA, faultKA) : null;
+    const sccr      = sccrKA != null ? _withVoltageGap(checkSccr(sccrKA, faultKA), voltageGap) : null;
 
     const checks = { aic, withstand, ...(sccr ? { sccr } : {}) };
     results.push({
@@ -285,6 +296,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const rated = _withstandRating(comp, null, null);
 
     const duty     = interruptingDuty(compSc, { component: comp, ratingKA: interruptKA });
+    const voltageGap = ratingVoltageGap(comp, compSc.prefaultKV);
     const aic      = { ...checkInterruptingRating(interruptKA, faultKA, duty), ..._note([governingRating(interrupting, null).note, duty?.note].filter(Boolean).join(' ')) };
     const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
 
@@ -292,7 +304,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const sccrKA = isMcc ? (enteredValues(comp, [...SCCR_FIELDS, 'short_circuit_rating_ka'])[0] ?? null) : null;
     const checks = isMcc
       ? {
-        sccr: checkSccr(sccrKA, faultKA),
+        sccr: _withVoltageGap(checkSccr(sccrKA, faultKA), voltageGap),
         ...(interruptKA != null ? { aic } : {}),
         ...(rated.ratingKA != null ? { withstand } : {}),
       }
@@ -370,6 +382,18 @@ export function buildEquipmentReport(evaluations) {
     }
   }
   return rows;
+}
+
+/**
+ * Tags of the buses drawn on the one-line. They are not in the results, because no rating check applies to
+ * a plain bus, so the pages name them instead of leaving them out without a word.
+ * @param {any[]} components
+ * @returns {string[]}
+ */
+export function uncheckedBuses(components) {
+  return (components ?? [])
+    .filter(comp => comp?.type === 'bus' && !ENCLOSURE_TYPES.has(comp.subtype))
+    .map(comp => String(comp.props?.tag ?? comp.tag ?? comp.label ?? comp.id));
 }
 
 /**
@@ -460,13 +484,21 @@ function _withstandRating(comp, device, systemKV) {
   else {
     // The One-Line copies a one-second rating into short_time_withstand_ka, so this name comes second.
     const entered = enteredValues(comp, WITHSTAND_FIELDS)[0];
-    if (entered) candidates.push({ ratingKA: entered, cycles: enteredValues(comp, WITHSTAND_CYCLES_FIELDS)[0] ?? 30 });
+    if (entered) candidates.push({ ratingKA: entered, cycles: enteredValues(comp, WITHSTAND_CYCLES_FIELDS)[0] ?? null });
   }
   const linked = device ? deviceWithstand(device, systemKV) : null;
-  if (linked) candidates.push({ ratingKA: linked.ratingKA, cycles: linked.cycles ?? 30 });
+  if (linked) candidates.push({ ratingKA: linked.ratingKA, cycles: linked.cycles ?? null });
   // Ratings with different durations are compared by the energy they allow (I²t).
-  const energy = item => item.ratingKA ** 2 * item.cycles;
-  return candidates.sort((a, b) => energy(a) - energy(b))[0] ?? { ratingKA: null, cycles: 30 };
+  // One with no duration is known only by its current, so the lowest current decides then.
+  const known = candidates.every(item => item.cycles);
+  const energy = item => item.ratingKA ** 2 * (known ? item.cycles : 1);
+  return candidates.sort((a, b) => energy(a) - energy(b))[0] ?? { ratingKA: null, cycles: null };
+}
+
+/** A pass on a rating that does not hold at this voltage is not a pass. A failure stays one. */
+function _withVoltageGap(result, voltageGap) {
+  if (!voltageGap || result.status !== EVAL_STATUS.PASS) return result;
+  return { ...result, status: EVAL_STATUS.INCOMPLETE, voltageGap: true, note: [voltageGap, result.note].filter(Boolean).join(' ') };
 }
 
 function _checkRatingStr(checkName, result) {
@@ -485,7 +517,10 @@ function _checkReason(checkName, result) {
   if (result.status === EVAL_STATUS.INCOMPLETE) {
     if (checkName === 'aic' && result.ratingKA == null)      return 'Interrupting rating not entered.';
     if (checkName === 'aic' && result.faultKA == null)       return 'Short-circuit study not run.';
-    if (checkName === 'aic')                                 return 'The X/R is outside what the rating covers.';
+    if (result.voltageGap)                                   return '';
+    // The note says why: the X/R or the voltage is outside what the rating covers.
+    if (checkName === 'aic')                                 return '';
+    if (result.durationMissing)                              return 'Withstand duration (cycles) not entered.';
     if (checkName === 'withstand' && result.ratingKA == null) return 'Withstand rating not entered.';
     if (checkName === 'sccr' && result.sccrKA == null)       return 'SCCR not specified.';
     if (checkName === 'thermal' && result.actualMm2 == null)  return 'Conductor size not specified.';

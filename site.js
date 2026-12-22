@@ -83,6 +83,7 @@ import {
   homeCableSize,
   homeCableTag,
   homeCableTo,
+  homeDesignRuleText,
   pluralHome,
   stripWorkflowNumber
 } from "./src/homepageSummary.js";
@@ -1054,9 +1055,7 @@ function renderHomeReadiness(summary){
     ['Schedule reconcile',summary.reconcilePending?'Pending':'Manual'],
     ['Cable schedule',summary.cableReadiness.total?`${summary.cableReadiness.scheduleReady}/${summary.cableReadiness.total} ready`:'Not started'],
     ['Raceway model',summary.raceways?pluralHome(summary.raceways,'raceway','raceways'):'Not started'],
-    ['Design rule check',summary.workflowDiagnostics.designRules.errors
-      ? `${summary.workflowDiagnostics.designRules.errors} error(s)`
-      : `${summary.workflowDiagnostics.designRules.warnings} warning(s)`],
+    ['Design rule check',homeDesignRuleText(summary.workflowDiagnostics.designRules)],
     ['Reports',summary.reportCount?pluralHome(summary.reportCount,'deliverable'):'Pending']
   ];
   list.replaceChildren();
@@ -1114,8 +1113,11 @@ function renderHomepageCommandCenter(){
 
   setHomeText('home-raceway-count',String(summary.raceways));
   setHomeText('home-raceway-label',summary.raceways?'available':'defined');
-  setHomeText('home-avg-fill',summary.averageFill===null?'--':`${summary.averageFill}%`);
-  setHomeText('home-route-warning-count',String(summary.routeWarnings));
+  const {checked:traysChecked,over:traysOver,averagePercent}=summary.trayFill;
+  setHomeText('home-avg-fill',averagePercent===null?'--':`${averagePercent}%`);
+  setHomeText('home-avg-fill-label',traysChecked?`of the NEC allowance, ${pluralHome(traysChecked,'tray')}`:'not checked');
+  setHomeText('home-route-warning-count',traysChecked?String(traysOver):'--');
+  setHomeText('home-route-warning-label',traysChecked?'over the limit':'not checked');
   const total=Math.max(summary.cableReadiness.total,1);
   const schedulePct=Math.round((summary.cableReadiness.scheduleReady/total)*100);
   const routePct=Math.round((summary.cableReadiness.routingReady/total)*100);

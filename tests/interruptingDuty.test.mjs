@@ -16,7 +16,7 @@ import { buildClosedTieDuty } from '../analysis/closedTieDuty.mjs';
 import { nextStandardRatingKA } from '../analysis/alertFixProposals.mjs';
 
 const near = (actual, expected, tolerance, label) => assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
-const breaker = (rating, extra = {}) => ({ id: 'CB', type: 'breaker', subtype: 'lv_cb', tag: 'CB', interrupt_rating_ka: rating, connections: [], ...extra });
+const breaker = (rating, extra = {}) => ({ id: 'CB', type: 'breaker', subtype: 'lv_cb', tag: 'CB', interrupt_rating_ka: rating, rated_voltage_kv: 0.48, connections: [], ...extra });
 const fault = (threePhaseKA, asymXR, extra = {}) => ({ threePhaseKA, asymXR, prefaultKV: 0.48, ...extra });
 
 describe('X/R multiplying factors', () => {
@@ -104,13 +104,26 @@ describe('every duty check gives the same answer', () => {
   });
 
   it('asks for a review above X/R 17 on a medium-voltage breaker, and fails one over its rating', () => {
-    const mv = { ...breaker(25), subtype: 'mv_cb' };
+    const mv = { ...breaker(25), subtype: 'mv_cb', rated_voltage_kv: 15 };
     const at = (kA, xr) => ({ threePhaseKA: kA, asymXR: xr, prefaultKV: 13.8 });
     assert.equal(evaluate(mv, at(20, 15)).status, 'pass');
     assert.equal(evaluate(mv, at(20, 25)).status, 'incomplete');
     assert.match(evaluate(mv, at(20, 25)).note, /C37\.010/);
     assert.equal(colour(mv, 25, at(20, 25)).key, 'warn');
     assert.equal(evaluate(mv, at(26, 25)).status, 'fail');
+  });
+
+  it('does not pass a rating that has no voltage, or a lower one than the system', () => {
+    for (const [volts, note] of [[null, /rated voltage is not entered/], [0.24, /rated 0\.24 kV on a 0\.48 kV system/]]) {
+      const component = breaker(65, { rated_voltage_kv: volts });
+      const aic = evaluate(component, fault(10, 3));
+      assert.equal(aic.status, 'incomplete');
+      assert.match(aic.note, note);
+      assert.equal(colour(component, 65, fault(10, 3)).key, 'warn');
+      assert.equal(evaluate(component, fault(80, 3)).status, 'fail', 'over the rating is still a failure');
+    }
+    assert.equal(evaluate(breaker(65, { rated_voltage_kv: 0.6 }), fault(10, 3)).status, 'pass');
+    assert.equal(evaluate(breaker(65, { rated_voltage_kv: null, voltage: 480 }), fault(10, 3)).status, 'pass', 'volts count too');
   });
 
   it('applies the factor to a closed tie and to the proposed rating', () => {

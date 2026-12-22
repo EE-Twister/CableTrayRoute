@@ -51,6 +51,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const mapResetViewBtn = document.getElementById('haz-map-reset-view');
   const mapViewReadoutEl = document.getElementById('haz-map-view-readout');
 
+  const zoneRows = document.getElementById('protection-zone-rows');
+  if (zoneRows) {
+    // The same table the equipment check reads, so the help cannot disagree with it.
+    zoneRows.innerHTML = EX_PROTECTION_TYPES.map(type => `<tr><td>${escapeHtml(type.label)}</td><td>${type.zones.join(', ') || 'None'}</td><td>${type.dustZones.join(', ') || 'None'}</td></tr>`).join('');
+  }
+
   let areaCount = 0;
   let equipCount = 0;
   let latestStudyResult = null;

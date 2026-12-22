@@ -1,0 +1,183 @@
+/**
+ * What a project's own checks say about code compliance, one statement per subject. A statement says that
+ * something complies only when every item of that kind was checked and none failed.
+ */
+import { isPowerCable } from './designRuleChecker.mjs';
+import { missedText } from './designRuleCoverage.mjs';
+import { runProjectDesignRules } from './projectDesignRules.mjs';
+import { cableVoltageRatingV, evaluateProjectTrayFill, summarizeTrayFillResult } from './trayFill.mjs';
+import { parseCableSystemVoltage } from './cableOperatingVoltage.mjs';
+
+/** @typedef {'complies'|'does-not-comply'|'not-confirmed'|'not-checked'} ComplianceStatus */
+
+export const COMPLIANCE_STATUS_TEXT = Object.freeze({
+  complies: 'Complies',
+  'does-not-comply': 'Does not comply',
+  'not-confirmed': 'Not confirmed',
+  'not-checked': 'Not checked',
+});
+
+/** The edition whose tables and rules the Design Rule Checker uses. */
+export const CHECKED_NEC_EDITION = '2023';
+/** Ampacities come from NEC Table 310.16, which is for a 30 °C ambient. */
+const TABLE_AMBIENT_C = 30;
+const LISTED = 8;
+
+const RULE_STATEMENTS = [
+  { ruleId: 'DRC-01', subject: 'Cable tray fill', items: 'tray', ok: 'within the NEC 392.22 allowance' },
+  { ruleId: 'DRC-10', subject: 'Conduit fill', items: 'conduit', ok: 'within the NEC Chapter 9, Table 1 limit' },
+  { ruleId: 'DRC-03', subject: 'Cable ampacity', items: 'power cable run', ok: 'able to carry its load at 30 °C ambient' },
+  { ruleId: 'DRC-09', subject: 'Overcurrent protection of conductors', items: 'power cable', ok: 'protected by its breaker or fuse' },
+  { ruleId: 'DRC-04', subject: 'Equipment grounding conductors', items: 'power cable', ok: 'of the size NEC 250.122 asks for, or larger' },
+  { ruleId: 'DRC-02', subject: 'Separation of cable groups', items: 'tray with two or more cables', ok: 'free of mixed cable groups without a barrier' },
+  { ruleId: 'DRC-07', subject: 'Parallel conductors', items: 'cable with parallel sets', ok: 'of 1/0 AWG or larger, as NEC 310.10 asks' },
+];
+
+const plural = (count, noun) => {
+  if (count === 1) return `${count} ${noun}`;
+  const [first, ...rest] = noun.split(/(?= with )/);
+  return `${count} ${first}s${rest.join('')}`;
+};
+const cableName = cable => String(cable?.name ?? cable?.tag ?? '').trim();
+const listed = items => `${items.slice(0, LISTED).join(', ')}${items.length > LISTED ? ` and ${items.length - LISTED} more` : ''}`;
+
+/** The finding in one sentence that names its item once. */
+function findingText(finding) {
+  const named = finding.message.includes(finding.location.split(' @ ')[0]);
+  return named ? finding.message : `${finding.location}: ${finding.message}`;
+}
+
+/** The first few texts, with a count of the rest. */
+function firstTexts(texts) {
+  return [...texts.slice(0, LISTED), ...(texts.length > LISTED ? [`${texts.length - LISTED} more.`] : [])].join(' ');
+}
+
+/**
+ * @param {import('./designRuleCoverage.mjs').RuleCoverage} rule
+ * @param {{ subject: string, items: string, ok: string }} wording
+ * @param {{ missed: import('./designRuleCoverage.mjs').MissedItem[], failures: string[], findings: any[] }} extra
+ */
+function ruleStatement(rule, wording, { missed: moreMissed, failures, findings }) {
+  const own = findings.filter(finding => finding.ruleId === rule.ruleId);
+  const errors = own.filter(finding => finding.severity === 'error' && !finding.isAccepted).map(findingText);
+  const accepted = own.filter(finding => finding.severity === 'error' && finding.isAccepted);
+  const warnings = own.filter(finding => finding.severity === 'warning' && !finding.isAccepted && !finding.notEvaluated && !finding.nearLimit).map(findingText);
+  const missed = [...rule.missed, ...moreMissed];
+  const base = { subject: wording.subject, reference: rule.reference };
+  const notChecked = missed.length ? `Not checked for ${missed.length}. ${missedText(missed, LISTED)}` : '';
+  const failed = [...failures, ...errors];
+
+  if (failed.length || accepted.length) {
+    const acceptedText = accepted.map(finding => `Accepted as a risk${finding.acceptedBy ? ` by ${finding.acceptedBy}` : ''}: ${findingText(finding)}${finding.acceptanceNote ? ` Reason: ${finding.acceptanceNote}` : ''}`);
+    return { ...base, status: 'does-not-comply', text: [firstTexts([...failed, ...acceptedText]), notChecked].filter(Boolean).join(' ') };
+  }
+  if (!rule.checked && !missed.length) {
+    const accepted = own.filter(finding => finding.isAccepted).map(finding => finding.location);
+    return accepted.length
+      ? { ...base, status: 'not-confirmed', text: `Not checked by the app. A reviewer accepted this for ${listed(accepted)}.` }
+      : { ...base, status: 'not-checked', text: rule.note };
+  }
+  if (!rule.checked) return { ...base, status: 'not-checked', text: missedText(missed, LISTED) };
+  if (missed.length || warnings.length) {
+    return {
+      ...base,
+      status: warnings.length ? 'not-confirmed' : 'not-checked',
+      text: [warnings.length ? `Open warnings: ${firstTexts(warnings)}` : `No error in the ${rule.checked} that could be checked.`, notChecked].filter(Boolean).join(' '),
+    };
+  }
+  const near = own.filter(finding => finding.nearLimit && !finding.isAccepted).map(finding => finding.location);
+  return {
+    ...base,
+    status: 'complies',
+    text: `${plural(rule.checked, wording.items)} checked. Each is ${wording.ok}.${near.length ? ` Within 10% of the limit: ${listed(near)}.` : ''}`,
+  };
+}
+
+/** Rating against operating voltage: NEC 110.4 does not allow a rating below the nominal circuit voltage. */
+function voltageRatingStatement(cables) {
+  const base = { subject: 'Cable voltage rating', reference: 'NEC 110.4' };
+  if (!cables.length) return { ...base, status: 'not-checked', text: 'No cables in this project.' };
+  const missed = [];
+  const failures = [];
+  cables.forEach((cable, index) => {
+    const item = cableName(cable) || `row ${index + 1}`;
+    const rating = cableVoltageRatingV(cable);
+    const operating = parseCableSystemVoltage(cable.operating_voltage) ?? parseCableSystemVoltage(cable.voltage);
+    if (!rating || !operating) missed.push({ item, reason: !rating ? 'no cable rating is entered' : 'no operating voltage is entered' });
+    else if (rating < operating) failures.push(`${item}: rated ${rating} V on a ${operating} V circuit.`);
+  });
+  const notChecked = missed.length ? `Not checked for ${missed.length}. ${missedText(missed, LISTED)}` : '';
+  if (failures.length) return { ...base, status: 'does-not-comply', text: [firstTexts(failures), notChecked].filter(Boolean).join(' ') };
+  if (missed.length) return { ...base, status: 'not-checked', text: notChecked };
+  return { ...base, status: 'complies', text: `${plural(cables.length, 'cable')} checked. Each is rated for its operating voltage or more.` };
+}
+
+/** Power cables that the tray ampacity rule leaves out, or whose ambient its 30 °C table does not cover. */
+function ampacityGaps(cables, rule) {
+  const covered = new Set([...rule.checkedItems, ...rule.missed.map(({ item }) => item)].map(item => item.split(' @ ')[0]));
+  return cables.filter(isPowerCable).flatMap((cable, index) => {
+    const item = cableName(cable) || `power cable ${index + 1}`;
+    if (!covered.has(item)) return [{ item, reason: 'not in a tray, so its ampacity is not checked here' }];
+    const ambient = Number.parseFloat(cable.ambient_temp);
+    return ambient > TABLE_AMBIENT_C ? [{ item, reason: `ambient above ${TABLE_AMBIENT_C} °C, which this check does not correct for` }] : [];
+  });
+}
+
+/**
+ * @param {{ trays?: any[], conduits?: any[], cables?: any[], loads?: any[], equipment?: any[], routeResults?: any }} project
+ * @param {{ acceptedFindings?: object[], necEdition?: string }} [options]
+ */
+export function buildComplianceStatements(project = {}, { acceptedFindings = [], necEdition = CHECKED_NEC_EDITION } = {}) {
+  const { trays = [], cables = [] } = project;
+  const { findings, coverage, summary } = runProjectDesignRules(project, { acceptedFindings });
+  const rules = new Map(coverage.map(rule => [rule.ruleId, rule]));
+
+  // The package's own Tray Fill Summary reads the Cable Schedule, while the rules read the saved routes. A tray
+  // that fails there fails here too.
+  const reported = findings.filter(finding => finding.ruleId === 'DRC-01' && finding.severity === 'error').map(finding => finding.location);
+  const trayFailures = evaluateProjectTrayFill(trays, cables)
+    .filter(({ tray, result }) => result.status === 'fail' && !reported.some(location => location === tray.tray_id || location.startsWith(`${tray.tray_id} (`)))
+    .map(({ tray, result }) => `${tray.tray_id}: with the cables that the Cable Schedule puts in it, ${summarizeTrayFillResult(result)}`);
+
+  const statements = RULE_STATEMENTS.map(wording => {
+    const rule = rules.get(wording.ruleId);
+    return ruleStatement(rule, wording, {
+      findings,
+      failures: wording.ruleId === 'DRC-01' ? trayFailures : [],
+      missed: wording.ruleId === 'DRC-03' ? ampacityGaps(cables, rule) : [],
+    });
+  });
+  statements.splice(2, 0, trays.length
+    ? {
+      subject: 'Support spans',
+      reference: 'NEMA VE 1',
+      status: 'not-checked',
+      text: 'The project does not hold a support span check. Attach the results from the Support Span Calculator for each tray size.',
+    }
+    : { subject: 'Support spans', reference: 'NEMA VE 1', status: 'not-checked', text: 'No cable trays in this project.' });
+  statements.splice(4, 0, voltageRatingStatement(cables));
+
+  return {
+    statements,
+    openErrors: findings.filter(finding => finding.severity === 'error' && !finding.isAccepted),
+    acceptedRisks: findings.filter(finding => finding.isAccepted),
+    openWarnings: summary.warnings,
+    drcStatus: summary.status,
+    editionNote: String(necEdition) === CHECKED_NEC_EDITION
+      ? ''
+      : `The checks use NEC ${CHECKED_NEC_EDITION}. This package names NEC ${necEdition}, so confirm where that edition differs.`,
+  };
+}
+
+/** The same statements as spreadsheet rows. */
+export function complianceRows(compliance) {
+  return [
+    ['Subject', 'Reference', 'Result', 'Basis'],
+    ...compliance.statements.map(row => [row.subject, row.reference, COMPLIANCE_STATUS_TEXT[row.status], row.text]),
+    ...(compliance.editionNote ? [[], [compliance.editionNote]] : []),
+    [],
+    [`Open design rule errors: ${compliance.openErrors.length}`],
+    ...(compliance.openErrors.length ? [['Rule', 'Item', 'Error', 'How to fix']] : []),
+    ...compliance.openErrors.map(finding => [finding.ruleId, finding.location, finding.message, finding.remediation || '']),
+  ];
+}

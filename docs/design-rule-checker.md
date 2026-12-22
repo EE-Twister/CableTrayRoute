@@ -15,8 +15,24 @@ A cable that Optimal Route has routed is checked in the trays of its route. Any 
 ### Result
 
 - **FAILED:** at least one error that has not been accepted.
-- **NOT FULLY CHECKED:** no errors, but a rule could not run for lack of data: no cable in any tray, a cable without an OD, a conductor size that can't be read. These findings are marked NOT CHECKED and say what to enter.
-- **PASSED:** no errors, and every rule had the data it needed. Warnings can remain.
+- **NOT CHECKED:** no rule had anything to work with. An empty project is NOT CHECKED, never PASSED.
+- **NOT FULLY CHECKED:** no errors in what could be checked, but data is missing for some items or a check is switched off.
+- **PASSED:** no errors, and every rule could check everything it applies to. Warnings can remain.
+
+The table under the result lists every rule with the number of items it checked, the number it could not check, and what is missing, for example "No breaker or fuse rating is entered: CBL-101". A rule with nothing of its kind in the project (no conduits, no parallel conductors) shows "Nothing to check", which is not counted as passed. The exported report has the same list.
+
+What each rule needs:
+
+| Rule | Needs |
+| --- | --- |
+| Tray fill (DRC-01) | A cable in the tray with its outside diameter and size, and the tray's width and type. A typed fill area alone is only a capacity screen. |
+| Conduit fill (DRC-10) | A cable in the conduit with its outside diameter, and a listed conduit type and trade size. |
+| Ampacity in trays (DRC-03) | A conductor size or ampacity, and the load current. |
+| Overcurrent protection (DRC-09) | A conductor size and the OCPD rating. A motor cable also needs its load current. |
+| Grounding (DRC-04) | The EGC size and the OCPD rating. |
+| Separation of cable groups (DRC-02) | A cable group on the cables that share a tray. |
+
+A cable with no tag is counted as not checked. A cable with no route is left out of the tray and conduit checks, and the table says so. Equipment in hazardous areas is checked on the Hazardous Area Classification page.
 
 One empty tray beside filled ones is listed for information and does not change the result.
 

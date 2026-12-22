@@ -116,7 +116,8 @@ describe('Constants', () => {
 
   it('Ex t dust zones include Zone 20', () => {
     const t = EX_PROTECTION_TYPES.find(p => p.value === 't');
-    assert.ok(t && t.dustZones.includes('20'));
+    assert.ok(t && !t.dustZones.includes('20'), 'without a level letter it may be tc, which is for Zone 22 only');
+    assert.ok(EX_PROTECTION_TYPES.find(p => p.value === 'ta').dustZones.includes('20'));
   });
 });
 
@@ -365,7 +366,7 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
 
   it('Ex t passes Zone 20 (dust)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Enclosure', exProtection: 't', ...dust }, zone20
+      { id: 'e1', label: 'Enclosure', exProtection: 'ta', ...dust }, zone20
     );
     assert.ok(pass);
   });
@@ -718,6 +719,27 @@ describe('missing group or temperature class is incomplete, not a pass', () => {
     const r = study(hydrogen, { ...motor, exGroup: 'IIA', tRating: undefined });
     assert.strictEqual(r.equipment[0].pass, false);
     assert.strictEqual(r.summary.status, 'FAIL');
+  });
+
+  it('a type with no level letter is incomplete where its level decides, and never passes', () => {
+    const inZone = (area, exProtection, exGroup) => study(
+      { id: 'a', label: 'Area', standard: 'IEC', tRating: 'T4', ...area },
+      { id: 'e', label: 'Box', hazAreaId: 'a', exProtection, exGroup, tRating: 'T5', certNumber: 'X' });
+    const dust = { dustZone: '20', dustGroup: 'IIIC' };
+    const bare = inZone(dust, 't', 'IIIC');
+    assert.strictEqual(bare.equipment[0].pass, null, 'Ex t could be tc, which is for Zone 22 only');
+    assert.strictEqual(inZone(dust, 'ta', 'IIIC').equipment[0].pass, true);
+    assert.strictEqual(inZone(dust, 'tb', 'IIIC').equipment[0].pass, false);
+    assert.strictEqual(inZone({ dustZone: '22', dustGroup: 'IIIC' }, 't', 'IIIC').equipment[0].pass, true);
+    assert.strictEqual(inZone({ iecZone: '1', gasGroup: 'IIB' }, 'p', 'IIC').equipment[0].pass, null);
+    assert.strictEqual(inZone({ iecZone: '0', gasGroup: 'IIB' }, 'p', 'IIC').equipment[0].pass, false);
+    assert.strictEqual(inZone({ iecZone: '0', gasGroup: 'IIB' }, 'd', 'IIC').equipment[0].pass, false, 'Ex d is not for Zone 0');
+  });
+
+  it('a gas-only type in a Class III area is not checked, rather than passed', () => {
+    const lint = { id: 'l', label: 'Textile room', standard: 'NEC', necClass: 'III', necDivision: '1', tRating: 'T4' };
+    const box = { id: 'e', label: 'Box', hazAreaId: 'l', exProtection: 'd', exGroup: 'IIIA', tRating: 'T5', certNumber: 'X' };
+    assert.strictEqual(study(lint, box).equipment[0].pass, null);
   });
 
   it('Class III has no NEC group to enter, but the equipment still needs one', () => {

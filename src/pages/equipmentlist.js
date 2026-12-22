@@ -341,7 +341,7 @@ if (typeof window !== 'undefined') {
       if (validationSummary) {
         validationSummary.textContent = issueCount
           ? `${issueCount} validation issue${issueCount === 1 ? '' : 's'} detected. Fix highlighted cells.`
-          : 'No validation issues detected.';
+          : rows.length ? 'No validation issues detected.' : 'Nothing to check. The list has no equipment.';
       }
       renderEquipmentSummary();
     };

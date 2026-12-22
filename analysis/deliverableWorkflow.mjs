@@ -181,6 +181,7 @@ export function buildDeliverableReadinessDiagnostics({
   ductbanks = [],
   studies = {},
   drcResults = [],
+  drcSummary = null,
   routeResults = [],
   reportSnapshots = {},
   lifecyclePackages = [],
@@ -245,6 +246,7 @@ export function buildDeliverableReadinessDiagnostics({
     cables: cableRows,
     trays: trayRows,
     drcResults,
+    drcSummary,
   });
   const reportSnapshotCount = countObjectRecords(reportSnapshots);
   const lifecyclePackageCount = Array.isArray(lifecyclePackages) ? lifecyclePackages.length : 0;

@@ -108,11 +108,13 @@ describe('checkWithstand()', () => {
     assert.strictEqual(r.status, EVAL_STATUS.FAIL);
   });
 
-  it('defaults ratingCycles to 30 when null', () => {
-    const r1 = checkWithstand(50, null, 30, 0.5);
-    const r2 = checkWithstand(50, 30,   30, 0.5);
-    assert.strictEqual(r1.status, r2.status);
-    assert.ok(Math.abs(r1.adjustedRatingKA - r2.adjustedRatingKA) < 0.01);
+  it('does not pass a withstand rating that has no duration, but fails a fault above it', () => {
+    // 50 kA for 30 cycles carries 30 kA for 0.5 s; for 3 cycles it carries only 50 x sqrt(0.05/0.5) = 15.8 kA.
+    assert.strictEqual(checkWithstand(50, 30, 30, 0.5).status, EVAL_STATUS.PASS);
+    assert.strictEqual(checkWithstand(50, 3, 30, 0.5).status, EVAL_STATUS.FAIL);
+    const unknown = checkWithstand(50, null, 30, 0.5);
+    assert.deepStrictEqual([unknown.status, unknown.durationMissing, unknown.adjustedRatingKA], [EVAL_STATUS.INCOMPLETE, true, null]);
+    assert.strictEqual(checkWithstand(25, null, 30, 0.5).status, EVAL_STATUS.FAIL);
   });
 
   it('returns incomplete when ratingKA is null', () => {
