@@ -147,14 +147,29 @@ function extractComponentImpedance(comp) {
 }
 
 /**
+ * Motors, their starters and drives, and anything else with a horsepower: the property dialog fills their
+ * `impedance` with the full-load running impedance.
+ * @param {any} comp
+ */
+function storesRunningImpedance(comp) {
+  const type = `${comp?.type || ''}`.trim().toLowerCase();
+  const subtype = `${comp?.subtype || ''}`.trim().toLowerCase();
+  return ['motor_load', 'motor', 'motor_controller', 'motor_starter'].includes(type)
+    || ['motor_load', 'motor', 'vfd', 'soft_starter'].includes(subtype)
+    || subtype.includes('starter')
+    || Boolean(parseNumeric(pickValue(comp, 'hp') ?? pickValue(comp, 'horsepower')));
+}
+
+/**
  * The impedance a component puts in series with the current that flows through it.
  *
  * The One-Line writes a transformer's %Z into its `impedance` field in ohms at the secondary voltage. The
  * winding impedance is already worked out from %Z, so that stored copy is never a second series element.
+ * A motor's stored value is what it draws at full load, not something between its terminals and the bus.
  * @param {any} comp
  */
 function seriesOwnImpedance(comp) {
-  if (comp?.type === 'transformer') return { r: 0, x: 0 };
+  if (comp?.type === 'transformer' || storesRunningImpedance(comp)) return { r: 0, x: 0 };
   return extractComponentImpedance(comp);
 }
 

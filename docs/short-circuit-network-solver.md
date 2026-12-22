@@ -41,6 +41,9 @@ the One-Line uses the same field to store a value it worked out:
 - **Transformer.** The winding impedance comes from %Z, kVA, X/R and the winding voltage. The One-Line also
   writes that result into `impedance`, in ohms at the secondary voltage; the study does not add it again.
   Only when %Z or kVA is missing is the stored value used, once, referred to the winding in question.
+- **Motor, starter, soft starter, drive.** The property dialog fills `impedance` with the full-load running
+  impedance. That is what the motor draws, not something between it and the bus, so it is never in the
+  path. The motor feeds a fault through its subtransient impedance (below).
 
 ## Motor contribution
 
