@@ -1,5 +1,5 @@
 import { showModal } from '../components/modal.js';
-import { runBatterySizingAnalysis } from '../../analysis/batterySizing.mjs';
+import { runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
 import { buildBatteryRackLayoutModel } from '../../analysis/batteryRackLayout.mjs';
 import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -378,7 +378,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Runtime curve table rows
-    const runtimePoints = Array.isArray(r.runtimeCurvePoints) ? r.runtimeCurvePoints : [];
+    // Worked out again so a study saved before temperature and aging were counted reads the same.
+    const runtimePoints = r.selectedBankKwh > 0 && r.averageLoadKw > 0
+      ? runtimeCurve(r.selectedBankKwh, r.averageLoadKw, r.chemistry, r.ambientTempC)
+      : [];
     const runtimeRows = runtimePoints.map(pt => {
       const loadFraction = Number(pt?.loadFraction);
       const loadKw = Number(pt?.loadKw);
@@ -487,7 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <!-- Runtime curve -->
         <div class="result-group">
-          <h3>Runtime Curve (${r.selectedBankKwh} kWh bank)</h3>
+          <h3>Runtime Curve (${r.selectedBankKwh} kWh bank, end of life, ${r.ambientTempC} &deg;C)</h3>
           <table class="results-table" aria-label="Runtime at various load levels">
             <thead>
               <tr>
@@ -501,8 +504,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </tbody>
           </table>
           <p class="field-hint">
-            Usable energy = ${r.selectedBankKwh} kWh &times; ${r.dod} DoD &times;
-            ${r.eta} &eta; = ${(r.selectedBankKwh * r.dod * r.eta).toFixed(1)} kWh
+            Usable energy = ${r.selectedBankKwh} kWh &times; ${r.dod} DoD &times; ${r.eta} &eta;
+            &times; ${r.kTempFactor} K<sub>temp</sub> &divide; ${r.agingFactor} aging
+            = ${(r.selectedBankKwh * r.dod * r.eta * r.kTempFactor / r.agingFactor).toFixed(1)} kWh.
+            A new bank runs longer.
           </p>
         </div>
 

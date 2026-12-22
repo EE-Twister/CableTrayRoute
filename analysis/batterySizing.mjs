@@ -218,15 +218,18 @@ export function standardBankSize(kwhRequired) {
 /**
  * Compute the available runtime at a range of load levels for the selected battery bank.
  *
- * usable_kWh = selectedKwh × DoD × η
+ * The runtime is for a bank at the end of its life in the entered room temperature,
+ * the same basis the bank was sized on:
+ * usable_kWh = selectedKwh × DoD × η × K_temp / agingFactor
  * runtime_hours(fraction) = usable_kWh / (nominalLoadKw × fraction)
  *
  * @param {number} kwhSelected   Installed bank capacity (kWh, > 0)
  * @param {number} nominalLoadKw Average / rated load (kW, > 0) — the 100% reference
  * @param {string} chemistry     Key from CHEMISTRY map
+ * @param {number} ambientTempC  Ambient temperature (°C)
  * @returns {{ loadFraction: number, loadKw: number, runtimeHours: number }[]}
  */
-export function runtimeCurve(kwhSelected, nominalLoadKw, chemistry) {
+export function runtimeCurve(kwhSelected, nominalLoadKw, chemistry, ambientTempC) {
   if (!(kwhSelected > 0)) throw new Error('kwhSelected must be greater than zero.');
   if (!(nominalLoadKw > 0)) throw new Error('nominalLoadKw must be greater than zero.');
   const chem = CHEMISTRY[chemistry];
@@ -237,7 +240,8 @@ export function runtimeCurve(kwhSelected, nominalLoadKw, chemistry) {
     );
   }
 
-  const usableKwh = kwhSelected * chem.dod * chem.eta;
+  const usableKwh = kwhSelected * chem.dod * chem.eta
+    * temperatureFactor(chemistry, ambientTempC) / chem.agingFactor;
   const fractions = [0.25, 0.50, 0.75, 1.00, 1.25];
 
   return fractions.map(f => ({
@@ -712,7 +716,7 @@ export function runBatterySizingAnalysis(inputs) {
   const bank = standardBankSize(cap.kwhFinal);
 
   // --- Step 7: Runtime curve ---
-  const runtimeCurvePoints = runtimeCurve(bank.selectedKwh, averageLoadKw, chemistry);
+  const runtimeCurvePoints = runtimeCurve(bank.selectedKwh, averageLoadKw, chemistry, ambientTempC);
 
   // --- Step 8: UPS kVA ---
   const ups = upsKvaRequired(peakLoadKw, upsPowerFactor);
