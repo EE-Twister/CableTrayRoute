@@ -47,6 +47,8 @@ test('inverse-time breaker sample keeps an exact screening candidate visible and
   await expect(review).toContainText('proposed instantaneous setting 150 A (not verified installed)');
   await expect(review).toContainText('not an assembled-panel SCCR');
   await expect(review).toContainText('groundingAndCompleteFaultDuty — unevaluated');
+  const overloadLimit = page.locator('#synthesis-motor-overload-limit-review');
+  await expect(overloadLimit).toContainText('within the 125% limit of 16.00 A');
   const rideThrough = page.locator('#synthesis-motor-ride-through-review');
   await expect(rideThrough).toContainText('May trip on start');
   await expect(rideThrough).toContainText('smallest listed setting that clears it is 270 A');
@@ -85,11 +87,16 @@ test('inverse-time breaker sample keeps an exact screening candidate visible and
   const pickup = page.getByRole('combobox', { name: 'Proposed TM230 instantaneous pickup (A)', exact: true });
   await method.selectOption('inverse-time-breaker');
   await pickup.selectOption('180');
+  await page.getByRole('spinbutton', { name: 'Motor service factor 1', exact: true }).fill('1');
   await expect(page.locator('#synthesis-download-json')).toBeDisabled();
   await page.locator('#synthesis-generate').click();
   const changed = await downloadJson(page, '#synthesis-download-json');
   expect(changed.inputSignature).not.toBe(proposal.inputSignature);
   expect(changed.motorStarterCandidates.cases[0].candidate.branchCircuitBreaker.instantaneousPickupA).toBe(180);
+  expect(changed.motorOverloadLimits.cases[0].status).toBe('fail');
+  await expect(overloadLimit).toContainText('Over the limit');
+  await expect(overloadLimit).toContainText('A dial of 11.77 A or less meets the limit');
+  await overloadLimit.screenshot({ path: testInfo.outputPath('motor-overload-limit-review.png') });
   await expect(page.locator('#synthesis-apply')).toBeDisabled();
 
   const rotor = page.getByRole('combobox', { name: 'Motor rotor type 1', exact: true });

@@ -12,7 +12,7 @@ that can change. It was checked against the code on December 22, 2026.
 | --- | --- | --- |
 | Starting voltage | Checks each motor start against the supplied limit and revises conductors. | Nothing for this screen. |
 | Breaker rides through starting | Compares the proposed instantaneous setting with the first starting peak (described below). | The tolerance Siemens publishes for these breakers, and manufacturer peak inrush for motors that fall between the two peaks. The breaker's thermal trip during a long start is not checked. |
-| Overload trip limit | Picks a relay whose range contains the nameplate current and sets the dial to that current. | The motor's service factor or temperature rise. Neither is an input, so the 125% and 115% limits of NEC 430.32 cannot be told apart. |
+| Overload trip limit | Compares the relay's nominal trip current with the NEC 430.32(A)(1) limit (described below). | Motors of 1 hp or less, the higher limits of 430.32(C), the adopted code edition, and a sourced calibration for the largest (S3) relay. |
 | Overload lets the motor start, then protects it | Compares user-supplied trip and withstand curves when they are entered. | Qualified relay and breaker curves, and motor hot and cold stall times. The bundled examples are synthetic. |
 | Fault duty at the starter | Calculates initial symmetrical current, with motor contribution, when a fault study is supplied. | A requirement that the study is supplied, peak and asymmetrical duty, and ground faults. |
 | Conductor fault withstand | Compares supplied fault histories with the conductor limit. | Actual clearing time of the selected breaker. |
@@ -27,7 +27,7 @@ issue should be replaced by one that lists the open requirements for each motor.
 ## Suggested order
 
 1. Breaker ride-through during starting. **Implemented.**
-2. Overload trip limit, by adding service factor and temperature rise as motor inputs.
+2. Overload trip limit, using the motor's service factor and temperature rise. **Implemented.**
 3. Require the fault study for motor proposals and add peak duty.
 4. Coordination, once qualified curves are available. This depends on manufacturer data
    that earlier searches did not find; see the
@@ -64,5 +64,32 @@ not change the proposed setting. For the bundled 10 hp sample (90 A locked rotor
 Its 150 A setting could trip at 105 A, so it is flagged; 270 A is the smallest setting
 that passes.
 
+## Overload trip limit check
+
+`analysis/designSynthesisMotorOverloadLimit.mjs` runs for every motor with a starter
+candidate when the project code is NEC. Enter `motor.serviceFactor` and
+`motor.temperatureRiseC` from the nameplate, in Design Synthesis or in the Equipment
+List (`motorServiceFactor`, `motorTemperatureRiseC`). Both are optional.
+
+- **Limit** = 125% of nameplate current when the service factor is 1.15 or more, or the
+  temperature rise is 40 °C or less. Otherwise it is 115%. See the
+  [EEPower explanation](https://eepower.com/technical-articles/sizing-overload-protection-for-motors-above-1-hp/)
+  of NEC 430.32(A)(1).
+- **Nominal trip** = proposed dial × the 1.25 calibration in the relay's UL certificate.
+
+| Result | Condition |
+| --- | --- |
+| Pass | Nominal trip is at or below the limit. |
+| Over the limit | Nominal trip is above the limit for the entered values. Adds the warning `MOTOR_OVERLOAD_TRIP_LIMIT_EXCEEDED` and states the highest dial that passes. |
+| Not established | Neither nameplate value is entered and the trip is above 115%, or the relay, horsepower or code basis is outside the check. |
+
+The generator sets the dial to nameplate current, so the nominal trip is always 125% of
+nameplate. A motor marked 1.0 service factor, with no rise of 40 °C or less, is therefore
+flagged; its dial must be 92% of nameplate or lower. The generator does not lower the
+dial, because Siemens instructs setting it to rated motor current and a lower dial can
+trip under load.
+
+## Why failures are warnings
+
 A failed result is a warning because motor Apply is already blocked, and a preliminary
-review project must still be able to show it. A pass clears only this check.
+review project must still be able to show it. A pass clears only that check.

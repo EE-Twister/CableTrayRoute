@@ -15,6 +15,8 @@ const MOTOR_KEYS = new Set([
   'nameplateCurrentA',
   'nameplateHorsepower',
   'nameplateFrequencyHz',
+  'serviceFactor',
+  'temperatureRiseC',
   'lockedRotorCurrentA',
   'lockedRotorPowerFactor',
   'starterType',
@@ -56,6 +58,8 @@ function validateMotorRecord(record, path, issues, motors) {
   for (const key of ['nameplateHorsepower', 'nameplateFrequencyHz']) {
     if (motor[key] !== undefined && !positive(motor[key])) issues.push(issue('INVALID_MOTOR_NAMEPLATE_VALUE', `motor.${key} must be a positive finite number when supplied.`, `${path}.motor.${key}`));
   }
+  if (motor.serviceFactor !== undefined && (!finite(motor.serviceFactor) || motor.serviceFactor < 1 || motor.serviceFactor > 2)) issues.push(issue('INVALID_MOTOR_SERVICE_FACTOR', 'motor.serviceFactor must be the nameplate service factor, from 1 to 2, when supplied.', `${path}.motor.serviceFactor`));
+  if (motor.temperatureRiseC !== undefined && (!positive(motor.temperatureRiseC) || motor.temperatureRiseC > 200)) issues.push(issue('INVALID_MOTOR_TEMPERATURE_RISE', 'motor.temperatureRiseC must be the nameplate temperature rise in °C, above 0 and no more than 200, when supplied.', `${path}.motor.temperatureRiseC`));
   if (positive(motor.nameplateFrequencyHz) && motor.nameplateFrequencyHz !== 60) {
     issues.push(issue('UNSUPPORTED_MOTOR_NAMEPLATE_FREQUENCY', 'The motor starting model currently supports only an explicitly supplied 60 Hz nameplate frequency.', `${path}.motor.nameplateFrequencyHz`));
   }

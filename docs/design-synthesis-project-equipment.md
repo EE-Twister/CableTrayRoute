@@ -34,6 +34,10 @@ equipment/load bindings block review until the basis is reconciled. These are
 typical 460 V data and a stated constant-power screening assumption for 480 V;
 they do not establish the actual operating load or complete motor protection.
 
+Optional `motorServiceFactor` and `motorTemperatureRiseC` nameplate values are carried
+to the motor and set its
+[overload trip limit](design-synthesis-motor-apply-requirements.md#overload-trip-limit-check).
+
 Optional motor breaker-enclosure temperature and reference fields are
 reviewed as a pair and carried with the matching motor. `none` explicitly
 suppresses the applicable project default; a partial or contradictory basis

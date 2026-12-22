@@ -2,7 +2,7 @@ const MOTOR_CLASSES = new Set(['motor', 'motorload', 'motorcontroller', 'motorst
 const CLASSIFICATION_FIELDS = ['type', 'subtype', 'category', 'subCategory', 'loadType', 'mccUnitType'];
 const FLAT_MOTOR_FIELDS = [
   'motorRatedVoltageV', 'motorFullLoadCurrentA', 'motorFullLoadCurrentReference',
-  'motorNameplateCurrentA', 'motorNameplateHorsepower', 'motorNameplateFrequencyHz',
+  'motorNameplateCurrentA', 'motorNameplateHorsepower', 'motorNameplateFrequencyHz', 'motorServiceFactor', 'motorTemperatureRiseC',
   'motorLockedRotorCurrentA', 'motorLockedRotorPowerFactor', 'motorStarterType',
   'motorRotorType', 'motorInstantaneousPickupA', 'motorBreakerAmbientTemperatureC', 'motorBreakerAmbientReference', 'motorDataReference', 'motorOperatingBasis',
 ];

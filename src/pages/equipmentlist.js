@@ -41,6 +41,8 @@ if (typeof window !== 'undefined') {
         { key: 'motorNameplateCurrentA', label: 'Motor Nameplate Current (A)', type: 'number', step: 'any', validate: 'numeric' },
         { key: 'motorNameplateHorsepower', label: 'Motor Nameplate Horsepower', type: 'number', step: 'any', validate: 'numeric' },
         { key: 'motorNameplateFrequencyHz', label: 'Motor Nameplate Frequency (Hz)', type: 'number', step: 'any', validate: 'numeric' },
+        { key: 'motorServiceFactor', label: 'Motor Service Factor', type: 'number', step: 'any', validate: 'numeric' },
+        { key: 'motorTemperatureRiseC', label: 'Motor Temperature Rise (°C)', type: 'number', step: 'any', validate: 'numeric' },
         { key: 'motorLockedRotorCurrentA', label: 'Motor Locked Rotor Current (A)', type: 'number', step: 'any', validate: 'numeric' },
         { key: 'motorLockedRotorPowerFactor', label: 'Motor Locked Rotor Power Factor', type: 'number', step: 'any', validate: 'numeric' },
         { key: 'motorDataReference', label: 'Motor Nameplate / Starting Data Reference', type: 'text' },
@@ -456,6 +458,8 @@ if (typeof window !== 'undefined') {
                 <label>Motor nameplate current (A)<input name="motorNameplateCurrentA" type="number" min="0" step="any"></label>
                 <label>Motor nameplate horsepower<input name="motorNameplateHorsepower" type="number" min="0" step="any"></label>
                 <label>Motor nameplate frequency (Hz)<input name="motorNameplateFrequencyHz" type="number" min="0" step="any"></label>
+                <label>Motor service factor<input name="motorServiceFactor" type="number" min="1" max="2" step="any"></label>
+                <label>Motor temperature rise (°C)<input name="motorTemperatureRiseC" type="number" min="0" max="200" step="any"></label>
                 <label>Motor locked rotor current (A)<input name="motorLockedRotorCurrentA" type="number" min="0" step="any"></label>
                 <label>Motor locked rotor power factor<input name="motorLockedRotorPowerFactor" type="number" min="0" max="1" step="any"></label>
                 <label>Motor nameplate / starting data reference<input name="motorDataReference" type="text"></label>
@@ -572,7 +576,7 @@ if (typeof window !== 'undefined') {
     };
 
     const openImportMappingModal = async headers => {
-      const fields = ['id', 'ref', 'tag', 'description', 'voltage', 'kw', 'powerFactor', 'duty', 'ratingsBasis', 'motorRatedVoltageV', 'motorFullLoadCurrentA', 'motorFullLoadCurrentReference', 'motorNameplateCurrentA', 'motorNameplateHorsepower', 'motorNameplateFrequencyHz', 'motorLockedRotorCurrentA', 'motorLockedRotorPowerFactor', 'motorDataReference', 'motorStarterType', 'motorRotorType', 'motorInstantaneousPickupA', 'motorBreakerAmbientTemperatureC', 'motorBreakerAmbientReference', 'category', 'subCategory', 'arrangement', 'width', 'depth', 'height', 'baseElevation', 'lineup', 'manufacturer', 'model', 'phases', 'notes', 'x', 'y', 'z'];
+      const fields = ['id', 'ref', 'tag', 'description', 'voltage', 'kw', 'powerFactor', 'duty', 'ratingsBasis', 'motorRatedVoltageV', 'motorFullLoadCurrentA', 'motorFullLoadCurrentReference', 'motorNameplateCurrentA', 'motorNameplateHorsepower', 'motorNameplateFrequencyHz', 'motorServiceFactor', 'motorTemperatureRiseC', 'motorLockedRotorCurrentA', 'motorLockedRotorPowerFactor', 'motorDataReference', 'motorStarterType', 'motorRotorType', 'motorInstantaneousPickupA', 'motorBreakerAmbientTemperatureC', 'motorBreakerAmbientReference', 'category', 'subCategory', 'arrangement', 'width', 'depth', 'height', 'baseElevation', 'lineup', 'manufacturer', 'model', 'phases', 'notes', 'x', 'y', 'z'];
       const inferred = inferEquipmentMapping(headers);
       headers.forEach(header => {
         if (!inferred[header] && fieldMap[header]) inferred[header] = fieldMap[header];

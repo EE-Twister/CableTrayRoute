@@ -1,3 +1,4 @@
+import { evaluateMotorOverloadLimits } from './designSynthesisMotorOverloadLimit.mjs';
 import { evaluateMotorBreakerRideThrough } from './designSynthesisMotorBreakerRideThrough.mjs';
 import { NEC_AMPACITY_TABLE, ampacityColumn } from './autoSize.mjs';
 import { selectProtectiveDevice } from './designSynthesisProtection.mjs';
@@ -1151,13 +1152,15 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
       : 'Research alternative to the standalone overload-range candidates; no complete starter is selected for Apply. Complete branch protection, starting withstand, motor fault contributions and coordination remain unresolved.',
   };
   proposal.motorBreakerRideThrough = evaluateMotorBreakerRideThrough(proposal);
-  proposal.checks = proposal.checks.filter(item => !['loadFlow', 'motorStarting', 'sourceFaultConsistency', 'motorStarterAssembly', 'motorBreakerRideThrough', 'motorProtection'].includes(item.id));
+  proposal.motorOverloadLimits = evaluateMotorOverloadLimits(proposal, input.criteria);
+  proposal.checks = proposal.checks.filter(item => !['loadFlow', 'motorStarting', 'sourceFaultConsistency', 'motorStarterAssembly', 'motorBreakerRideThrough', 'motorOverloadLimit', 'motorProtection'].includes(item.id));
   proposal.checks.push(
     { id: 'loadFlow', status: study?.status === 'pass' ? 'pass' : 'fail', evidence: study?.final || { status: study?.status || 'unevaluated', issues: study?.issues || [] } },
     { id: 'motorStarting', status: startResult.status === 'pass' ? 'pass' : 'fail', evidence: proposal.motorStartingValidation },
     { id: 'sourceFaultConsistency', status: proposal.sourceFaultConsistency.status === 'pass' ? 'pass' : 'fail', evidence: proposal.sourceFaultConsistency },
     { id: 'motorStarterAssembly', status: 'fail', evidence: { status: 'blocked', candidateCount: starterCases.filter(item => item.candidate).length, motorCount: starterCases.length, method: proposal.motorStarterCandidates.method, limitation: proposal.motorStarterCandidates.limitation } },
     { id: 'motorBreakerRideThrough', status: proposal.motorBreakerRideThrough.status, evidence: proposal.motorBreakerRideThrough },
+    { id: 'motorOverloadLimit', status: proposal.motorOverloadLimits.status, evidence: proposal.motorOverloadLimits },
     { id: 'motorProtection', status: 'fail', evidence: { status: 'unresolved', motorCount: proposal.loads.filter(load => load.motor).length } },
   );
   const failures = [...validateDesignSynthesisMotorInputs(input).studyIssues, ...(startResult.issues || []), ...(startResult.cases || []).flatMap(item => item.issues || [])];
@@ -1172,6 +1175,9 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
   for (const item of proposal.motorBreakerRideThrough.cases) if (item.status === 'fail') {
     // A warning, not a second blocker: motor Apply is already blocked, and a review project must still be able to show this result.
     failures.push(issue('MOTOR_BREAKER_MAY_TRIP_ON_START', `${item.motorId}: ${item.message}`, 'warning', `motorBreakerRideThrough.${item.motorId}`));
+  }
+  for (const item of proposal.motorOverloadLimits.cases) if (item.status === 'fail') {
+    failures.push(issue('MOTOR_OVERLOAD_TRIP_LIMIT_EXCEEDED', `${item.motorId}: ${item.message}`, 'warning', `motorOverloadLimits.${item.motorId}`));
   }
   failures.push(issue('MOTOR_PROTECTION_UNRESOLVED', 'Motor overload protection, short-circuit/ground-fault coordination, starting withstand and motor fault contributions remain unevaluated.', 'blocking', 'motorProtection'));
   proposal.issues.push(...failures.filter((item, index, all) => all.findIndex(other => other.code === item.code && other.path === item.path) === index));
