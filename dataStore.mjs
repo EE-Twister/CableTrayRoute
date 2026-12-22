@@ -19,6 +19,7 @@
 // both the browser and Node test environments.
 import { parseRevit } from './src/importers/revit.mjs';
 import { planCadImport } from './src/importers/cadMerge.mjs';
+import { csvRow } from './utils/csv.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
@@ -2470,7 +2471,7 @@ export function exportToCad(fileType = 'json') {
 
   if (fileType === 'csv') {
     const trayHeader = 'id,start_x,start_y,start_z,end_x,end_y,end_z,width,height,material';
-    const trayRows = data.trays.map(t => [
+    const trayRows = data.trays.map(t => csvRow([
       t.tray_id || t.id,
       t.start_x,
       t.start_y,
@@ -2481,9 +2482,9 @@ export function exportToCad(fileType = 'json') {
       t.inside_width ?? t.width,
       t.tray_depth ?? t.height,
       t.material
-    ].join(','));
+    ]));
     const conduitHeader = 'conduit_id,type,material,trade_size,start_x,start_y,start_z,end_x,end_y,end_z,capacity';
-    const conduitRows = data.conduits.map(c => [c.conduit_id, c.type, c.material, c.trade_size, c.start_x, c.start_y, c.start_z, c.end_x, c.end_y, c.end_z, c.capacity].join(','));
+    const conduitRows = data.conduits.map(c => csvRow([c.conduit_id, c.type, c.material, c.trade_size, c.start_x, c.start_y, c.start_z, c.end_x, c.end_y, c.end_z, c.capacity]));
     content = `# trays\n${[trayHeader, ...trayRows].join('\n')}\n# conduits\n${[conduitHeader, ...conduitRows].join('\n')}`;
     mime = 'text/csv';
     ext = 'csv';

@@ -6,6 +6,7 @@ import {
   supabaseAdminUpdateAccountDeletionRequest
 } from './supabaseBackend.js';
 import { escapeHtml } from './htmlSafety.mjs';
+import { csvRow } from '../utils/csv.mjs';
 
 const ROLE_OPTIONS = ['read-only', 'reviewer', 'engineer', 'admin'];
 const DELETION_STATUS_OPTIONS = ['requested', 'reviewing', 'completed', 'denied'];
@@ -306,8 +307,7 @@ function exportAuditCsv() {
     return;
   }
   const headers = ['id', 'ts', 'actor', 'action', 'entityType', 'entityId', 'projectId', 'metadata', 'reqHash', 'entryHash'];
-  const csvCell = value => `"${(value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')).replace(/"/g, '""')}"`;
-  const rows = lastAuditEntries.map(e => headers.map(h => csvCell(e[h])).join(','));
+  const rows = lastAuditEntries.map(e => csvRow(headers.map(h => (e[h] && typeof e[h] === 'object' ? JSON.stringify(e[h]) : e[h]))));
   const csv = [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);

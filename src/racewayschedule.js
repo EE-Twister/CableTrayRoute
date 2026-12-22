@@ -33,6 +33,7 @@ import {
   importBimIssueExchange,
   reconcileBimSnapshot
 } from "../analysis/bimReconciliation.mjs";
+import { csvRow } from "../utils/csv.mjs";
 
 const RACEWAY_TOUR_STEPS = [
   { selector: '#add-tray-btn',          message: 'Add a Cable Tray — enter width, depth, start/end 3D coordinates, and tray type (ladder, solid bottom, wire mesh).' },
@@ -69,7 +70,6 @@ function downloadBimJson(payload, filename) {
 }
 
 function downloadBimCsv(rows, filename) {
-  const escape = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const headers = ['status', 'type', 'schedule_or_bim_id', 'ifc_guid', 'length_delta'];
   const content = [headers, ...rows.map(row => [
     row.status,
@@ -77,7 +77,7 @@ function downloadBimCsv(rows, filename) {
     row.id || row.bim?.id || '',
     row.sourceGuid || '',
     row.lengthDelta ?? ''
-  ])].map(values => values.map(escape).join(',')).join('\n');
+  ])].map(values => csvRow(values)).join('\n');
   const blob = new Blob([content], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
