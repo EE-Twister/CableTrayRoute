@@ -88,9 +88,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     restoreInputs(imported.inputs);
     importedSourceFingerprint = imported.sourceFingerprint;
-    importedSourceStudyKey = getStudies().shortCircuit ? 'shortCircuit' : null;
+    const sourceStudies = ['shortCircuit', 'arcFlash'].filter(key => getStudies()[key]);
+    importedSourceStudyKey = sourceStudies[0] || null;
     importedSourceDependencies = importedSourceStudyKey
-      ? getStudyDependencySnapshots('transientStability', getStudies(), getStudyProvenance(), [importedSourceStudyKey])
+      ? getStudyDependencySnapshots('transientStability', getStudies(), getStudyProvenance(), sourceStudies)
       : {};
     const importedSourceSnapshot = getStudySourceSnapshot('transientStability');
     importedExpectedContext = captureStudyRunContext('transientStability', {
