@@ -45,6 +45,17 @@ the One-Line uses the same field to store a value it worked out:
   impedance. That is what the motor draws, not something between it and the bus, so it is never in the
   path. The motor feeds a fault through its subtransient impedance (below).
 
+## Generator rating
+
+A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,
+`rated_kva`, `kva` or `mva` and the reactance from `xdpp_pu`, `xd_double_prime_pu` or `reactance_pu`
+(`utils/generatorRating.mjs`). The library fills all of them, so in a project where only one was edited, a
+field still at its library value is ignored beside one that is not. If two edited values disagree, the one
+that gives more fault current is used and the result carries a warning. With no X″d the current is withheld
+and the result asks for it. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
+read only when no rating was entered. In the property dialog, editing one name of the rating or of X″d updates
+the others.
+
 ## Motor contribution
 
 Running motors feed a fault. Each `motor_load` is a Thevenin shunt in the positive-sequence network

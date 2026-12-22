@@ -8,6 +8,7 @@ import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { resolvePtVtForComponent } from './ptVtMetadata.mjs';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
+import { resolveGeneratorRating } from '../utils/generatorRating.mjs';
 import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
 import { table9Impedance } from '../src/necTable9.mjs';
 import {
@@ -872,13 +873,21 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   return referImpedanceByVoltage(stored, pickKV(xfmr, ['baseKV', 'kV', 'kv', 'prefault_voltage']) ?? getTransformerKVForPort(xfmr, 1), kv);
 }
 
+/** @param {any} comp @returns {{ mva: number | null, xdppPu: number | null, notes: string[] }} */
+function getGeneratorRating(comp) {
+  return resolveGeneratorRating(name => parseNumeric(pickValue(comp, name)), comp?.subtype);
+}
+
 /**
  * @param {any} comp
  * @param {IecCorrections|null} [corrections] IEC 60909 impedance corrections; null for ANSI
  * @param {boolean} [negative] negative sequence: a generator with `x2_pu` uses it in place of X"d
  */
 function getSourceImpedance(comp, corrections = null, negative = false) {
-  const mva = parseNumeric(
+  // A generator is its rating behind X"d. Its thevenin_mva is a value the One-Line fills in, and older
+  // projects keep the one for the rating the symbol was placed with.
+  const generator = comp?.type === 'generator' ? getGeneratorRating(comp) : null;
+  const mva = generator?.mva ?? parseNumeric(
     pickValue(comp, 'thevenin_mva')
     ?? pickValue(comp, 'mva')
     ?? pickValue(comp, 'rated_mva')
@@ -888,20 +897,12 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
   const kv = pickKV(comp, ['voltage', 'volts', 'baseKV', 'rated_kv']);
   if (!mvaBase || !kv) return { r: 0, x: 0 };
   let zMag = (kv * kv) / mvaBase;
-  if (comp?.type === 'generator') {
-    const xdpp = parseNumeric(
-      pickValue(comp, 'xdpp_pu')
-      ?? pickValue(comp, 'xd_double_prime_pu')
-      ?? pickValue(comp, 'reactance_pu')
-      ?? pickValue(comp, 'xdp_pu')
-      ?? pickValue(comp, 'xd_prime_pu')
-      ?? pickValue(comp, 'xd_pu')
-    );
+  if (generator) {
+    const xdpp = generator.xdppPu;
+    // Without X"d there is no fault current to report; 1 pu would be a guess.
+    if (!xdpp) return { r: 0, x: 0 };
     const x2 = negative ? parseNumeric(pickValue(comp, 'x2_pu')) : null;
-    const xUsed = x2 && x2 > 0 ? x2 : xdpp;
-    if (xUsed && xUsed > 0) {
-      zMag *= xUsed;
-    }
+    zMag *= x2 && x2 > 0 ? x2 : xdpp;
     // Z_GK = K_G × Z_G (IEC 60909-0:2016 §6.6.1). K_G is defined for
     // synchronous machines; induction (asynchronous) generators have their own
     // treatment in the standard and are left uncorrected here.
@@ -1549,9 +1550,7 @@ function findTerminalSource(comp, comps, compMap) {
  */
 function generatorRatedCurrentKA(comp, faultKV = null) {
   if (comp?.type !== 'generator' || comp?.subtype === 'asynchronous') return null;
-  const mva = parseNumeric(pickValue(comp, 'rated_mva') ?? pickValue(comp, 'mva'));
-  const kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
-  const mvaRating = mva || (kva ? kva / 1000 : null);
+  const mvaRating = getGeneratorRating(comp).mva;
   const ratedKV = pickKV(comp, ['rated_kv', 'volts', 'voltage', 'baseKV']);
   const baseKV = Number(faultKV) > 0 ? Number(faultKV) : ratedKV;
   if (!mvaRating || mvaRating <= 0 || !baseKV || baseKV <= 0) return null;
@@ -1638,6 +1637,12 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
 
   if (current && isSourceComponent(current)) {
     const impedance = getSourceImpedance(current, corrections);
+    if (current.type === 'generator') {
+      const tag = componentIdentity(current) || 'Generator';
+      const rating = getGeneratorRating(current);
+      if (!rating.xdppPu) requiredInputs.push(`${tag}: enter the generator's subtransient reactance X"d (pu).`);
+      rating.notes.forEach(note => assumptions.push(`${tag}: ${note}`));
+    }
     if (hasImpedance(impedance)) {
       segments.unshift(referred({
         type: 'source',
