@@ -17,6 +17,7 @@ import {
   isStudyResultStale,
 } from '../../analysis/studyResultReadiness.mjs';
 import { downloadCSV } from '../../reports/reporting.mjs';
+import { applyConductorRecommendations } from '../../analysis/egcSizing.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 
@@ -253,6 +254,13 @@ document.addEventListener('DOMContentLoaded', () => {
     renderStudy(study);
   }
 
+  function egcChangeText(change) {
+    if (change.egcNote) return `; ${esc(change.egcNote)}`;
+    return change.egcTo === change.egcFrom
+      ? `; EGC stays ${esc(change.egcFrom)}`
+      : `; EGC ${esc(change.egcFrom)} → ${esc(change.egcTo)}`;
+  }
+
   async function applyRecommendations() {
     if (!lastStudy) return;
     const selectedTags = [...resultsEl.querySelectorAll('.vd-recommendation-check:checked')]
@@ -260,22 +268,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const selected = lastStudy.results.filter(result => selectedTags.includes(result.tag) && result.recommendation);
     if (!selected.length) return;
 
+    const recommendationByTag = new Map(selected.map(result => [result.tag, result.recommendation.conductorSize]));
+    const { changes } = applyConductorRecommendations(getCables(), recommendationByTag);
     const accepted = await openModal({
       title: 'Apply Voltage Drop Recommendations',
-      message: `<p>Update ${selected.length} Cable Schedule row(s), then rerun the study?</p>
-        <ul>${selected.map(result => `<li>${esc(result.tag)}: ${esc(result.conductorSize)} → ${esc(result.recommendation.conductorSize)}</li>`).join('')}</ul>`,
+      message: `<p>Update ${changes.length} Cable Schedule row(s), then rerun the study?</p>
+        <ul>${changes.map(change => `<li>${esc(change.tag)}: ${esc(change.fromSize)} → ${esc(change.toSize)}${egcChangeText(change)}</li>`).join('')}</ul>
+        <p class="field-hint">Equipment grounding conductors grow by the same circular-mil ratio as the phase conductors (NEC 250.122(B)).</p>`,
       primaryText: 'Apply & Rerun',
       secondaryText: 'Cancel',
       variant: 'wide',
     });
     if (!accepted) return;
 
-    const recommendationByTag = new Map(selected.map(result => [result.tag, result.recommendation.conductorSize]));
-    const updated = getCables().map(cable => {
-      const tag = cable.cable_tag || cable.tag || cable.id || '';
-      const conductorSize = recommendationByTag.get(tag);
-      return conductorSize ? { ...cable, conductor_size: conductorSize } : cable;
-    });
+    const { cables: updated } = applyConductorRecommendations(getCables(), recommendationByTag);
     setCables(updated);
     runStudy();
   }

@@ -1,0 +1,37 @@
+# Auto-Size Equipment
+
+Auto-Size picks conductors, breakers and transformer protection from selected NEC 2023 rules. Results are an engineering aid and need review by the engineer and the AHJ.
+
+## Feeders and branch circuits
+
+- The breaker is the next standard rating at or above 125% of a continuous load (100% of a non-continuous one).
+- The conductor must pass three checks. Before the ambient and conductor-count factors, its ampacity and its terminal-column ampacity must reach 125% of the continuous load. After those factors it must still carry the load itself (NEC 210.19(A)(1), 215.2(A)(1)). The breaker must protect that final ampacity (NEC 240.4): up to 800 A the next standard rating is allowed, above 800 A the ampacity must reach the rating.
+- Example: 100 A continuous at 40 °C with 75 °C insulation. #1 copper is 130 A, at least 125 A. Corrected it is 130 × 0.88 = 114.4 A, at least 100 A, and a 125 A breaker may protect it. The result is #1.
+- With no terminal rating entered, circuits of 100 A or less use the 60 °C column and larger ones the 75 °C column (NEC 110.14(C)(1)).
+
+## Installation type
+
+| Choice | Ampacity used |
+| --- | --- |
+| Conduit / Raceway | Table 310.16. Count every current-carrying conductor in the conduit. |
+| Cable tray, multiconductor cable | Table 310.16. Count only the conductors inside one cable (NEC 392.80(A)(1)). An uncovered tray is assumed. |
+| Cable tray, single conductors, spaced | 100% of Table 310.17: uncovered, one layer, at least one cable diameter apart. |
+| Cable tray, single conductors, no spacing | 65% of Table 310.17 for 1/0 AWG to 500 kcmil, 75% from 600 kcmil. Uncovered. |
+| Cable tray, single conductors, solid covers | 60% and 70% of Table 310.17, for solid covers over more than 6 ft. |
+
+Single conductors in tray are 1/0 AWG or larger and only for industrial establishments (NEC 392.10(B)(1)). The conductor-count factor is not applied to them. The terminals are still checked in Table 310.16, which often governs: 300 A without spacing needs 350 kcmil copper (505 × 0.65 = 328 A in the tray, 310 A at 75 °C terminals).
+
+The Table 310.17 values come from a published [distributor copy](https://omnicable.com/technical-resources/nec-ampacity-data); the 60 °C and 75 °C columns were checked against [Army FM 5-424](https://www.globalsecurity.org/military/library/policy/army/fm/5-424/b.htm).
+
+## Motors
+
+- Full-load current comes from NEC Table 430.250 (three-phase) or 430.248 (single-phase, with its 115, 200, 208 and 230 V columns).
+- A motor larger than the last table row is not sized. The tables stop at 500 hp for 460 and 575 V, 200 hp for 200 to 230 V three-phase, and 10 hp single-phase.
+- The conductor carries 125% of that current after all factors (NEC 430.22). The breaker may be larger than the conductor's ampacity (NEC 240.4(G), 430.52).
+- With no terminal rating entered, the 75 °C column is used when 125% of the motor current is above 100 A, not when only the breaker is.
+
+## Transformers
+
+- Secondary conductors have an ampacity of at least the secondary breaker rating. The next-size-up rule of NEC 240.4(B) does not apply to them (NEC 240.21(C)). A 75 kVA, 208 V transformer gets a 300 A breaker and 350 kcmil copper (310 A), or two sets of 1/0 AWG.
+- Parallel sets are listed as alternatives, and used when one conductor cannot reach the breaker rating.
+- The length limits of NEC 240.21(C) are not checked.

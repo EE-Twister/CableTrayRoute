@@ -15,7 +15,7 @@ import {
 } from '../../analysis/scheduleWorkflow.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import { calculateVoltageDrop as calculateSharedVoltageDrop } from '../voltageDrop.js';
-import { phaseConductorLabels } from '../../utils/cablePhases.js';
+import { resolvePhaseCount } from '../../utils/cablePhases.js';
 import {
   READINESS_VOCABULARY,
   getContractReadinessCopy
@@ -328,8 +328,7 @@ async function initCableSchedule() {
     voltageField.tabIndex = -1;
     const updateVoltageDropField = () => {
       activeRowData = { ...(activeRowData || {}), ...getEditorFieldValues() };
-      const phaseLabels = phaseConductorLabels(activeRowData);
-      const phaseValue = phaseLabels.length ? phaseLabels : 3;
+      const phaseValue = resolvePhaseCount(activeRowData).count;
       // The visible editor value is authoritative after opening. An empty
       // value deliberately clears a previously stored canonical override.
       const impedanceOverride = impedanceField.value;
@@ -1878,7 +1877,8 @@ async function initCableSchedule() {
   const getVoltageDropLimit = () => DEFAULT_VD_LIMIT;
 
   function applySizingHighlight(rows = null) {
-    applyCableSizingHighlight({ tbody: table.tbody, table, tableData, limit: getVoltageDropLimit(), rows });
+    applyCableSizingHighlight({ tbody: table.tbody, table, tableData, limit: getVoltageDropLimit(), rows,
+      conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks(), equipment: [...dataStore.getLoads(), ...dataStore.getEquipment()] });
   }
 
   function applyReviewStatusHighlight(){

@@ -1,9 +1,20 @@
 import ampacity from '../../ampacity.mjs';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
-import { phaseConductorLabels } from '../../utils/cablePhases.js';
+import { resolvePhaseCount } from '../../utils/cablePhases.js';
+import { collectMotorTags, isMotorCircuitCable, mentionsMotor } from '../../analysis/motorCircuit.mjs';
+import { createConduitConductorCounter } from '../../analysis/conduitConductorCount.mjs';
+import { collectRacewayOptions } from './optionModel.js';
 
 const { sizeToArea } = ampacity;
+
+/** Shown on the voltage-drop cell when the phases were not entered on the row. */
+const PHASE_NOTES = {
+  conductors: 'Phases not entered: single-phase, because the cable has two conductors.',
+  voltage: 'Phases not entered: single-phase, because the operating voltage is line to neutral.',
+  assumed: 'Phases not entered: three-phase assumed. Enter Phases for a single-phase circuit; its drop is 15% higher.',
+  invalid: 'Phases is not a phase count: enter labels such as A,B,C or a number from 1 to 3.'
+};
 
 /**
  * First stored cable for each tag, as `tableData.find(entry => entry.tag === tag)` returns.
@@ -22,8 +33,12 @@ export function indexStoredRowsByTag(tableData) {
  * Recalculate the recommendation and the installed cable's displayed VD.
  * The selected cable result remains independent from the candidate returned
  * by sizing so the table cannot silently report a different conductor.
+ *
+ * `conduits` and `ductbanks` say which raceways are conduits, where every cable
+ * counts toward the NEC 310.15(C)(1) adjustment; `equipment` (loads, equipment)
+ * says which destinations are motors, whose breakers do not set the size.
  */
-export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3, rows = null } = {}) {
+export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3, rows = null, conduits = [], ductbanks = [], equipment = [] } = {}) {
   if (!tbody || !table) return;
   // `rows` limits the pass to a few rows (the rows being typed in); those are
   // looked up directly. A full pass indexes the body rows and the stored
@@ -35,6 +50,8 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
   const rowIndexes = subset ? null : new Map();
   if (rowIndexes) Array.from(tbody.rows || []).forEach((tr, index) => rowIndexes.set(tr, index));
   const storedByTag = subset ? null : indexStoredRowsByTag(tableData);
+  const countConductors = createConduitConductorCounter(tableData, collectRacewayOptions({ conduits, ductbanks }));
+  const motorTags = collectMotorTags(equipment);
   targetRows.forEach(tr => {
     const sizeSel = tr.querySelector('[name="conductor_size"]');
     const matSel = tr.querySelector('[name="conductor_material"]');
@@ -59,15 +76,17 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       || (rowIndex >= 0 ? tableData?.[rowIndex] : null)
       || {};
     const row = { ...storedRow, ...renderedRow };
-    const phaseLabels = phaseConductorLabels(row);
-    const phaseCount = phaseLabels.length || 3;
+    const phase = resolvePhaseCount({ ...row, conductors: condIn?.value, operating_voltage: voltIn?.value });
+    const phaseCount = phase.count;
+    const motor = isMotorCircuitCable(row, motorTags);
     const impedanceOverride = row.impedance_per_1000ft ?? row.impedance;
     const conduitMaterial = row.conduit_material || row.raceway_material || row.conduit_type;
     const rawVoltage = parseFloat(voltIn?.value);
     const rawConductors = parseInt(condIn?.value, 10);
     const rawAmbient = parseFloat(ambIn?.value);
     const rawInsulation = parseFloat(insSel?.value);
-    const conductors = Number.isFinite(rawConductors) && rawConductors >= 1 ? rawConductors : 1;
+    const shared = countConductors({ ...row, conductors: Number.isFinite(rawConductors) ? rawConductors : '' });
+    const conductors = shared.conductors;
     const load = {
       current: Math.max(0, parseFloat(loadIn.value) || 0),
       voltage: Number.isFinite(rawVoltage) && rawVoltage > 0 ? rawVoltage : 0,
@@ -90,6 +109,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       conduit_material: conduitMaterial,
       terminal_rating: row.terminal_temp_rating,
       ocpd_rating: row.ocpd_rating,
+      motor,
       maxVoltageDrop: limit
     };
     const recommendation = sizeConductor(load, params);
@@ -98,7 +118,8 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       conductor_size: sizeSel.value,
       conductor_material: matSel?.value || row.conductor_material,
       insulation_rating: rawInsulation,
-    }, { ambient: params.ambient, conductors });
+      est_load: load.current,
+    }, { ambient: params.ambient, conductors, motor });
     const selectedVoltageDropResult = calculateVoltageDropResult({
       ...row,
       conductor_size: sizeSel.value,
@@ -106,7 +127,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       operating_voltage: voltIn?.value,
       est_load: loadIn.value,
       length: lenIn?.value,
-      phases: phaseLabels.length ? phaseLabels : phaseCount,
+      phases: phaseCount,
       power_factor: row.power_factor,
       parallel_count: row.parallel_count,
       impedance: impedanceOverride,
@@ -119,6 +140,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     if (ampIn) ampIn.value = Number.isFinite(selectedAmpacityResult.value) ? selectedAmpacityResult.value.toFixed(2) : '';
     if (vdIn) {
       vdIn.value = Number.isFinite(selectedVoltageDrop) ? selectedVoltageDrop.toFixed(2) : '';
+      vdIn.title = PHASE_NOTES[phase.source] || '';
       vdIn.classList.toggle(
         'voltage-exceed',
         Number.isFinite(limit) && Number.isFinite(selectedVoltageDrop) && selectedVoltageDrop > limit
@@ -131,7 +153,13 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       ? `; selected cable voltage drop ${selectedVoltageDrop.toFixed(2)}% exceeds ${limit}%`
       : '';
     if (warnIn) {
-      const sizingWarning = sizeViolation ? (recommendation.violation || `Requires ${recommendation.size}`) : '';
+      const reasons = [
+        shared.conduitId ? `${conductors} conductors in conduit ${shared.conduitId}` : '',
+        !motor && mentionsMotor(row) && String(recommendation.report?.governingRule || '').startsWith('NEC 240.4')
+          ? 'set Load Type to Motor if this feeds a motor' : ''
+      ].filter(Boolean).join('; ');
+      const sizingWarning = sizeViolation
+        ? (recommendation.violation || `Requires ${recommendation.size}`) + (reasons ? ` (${reasons})` : '') : '';
       warnIn.value = `${sizingWarning}${selectedDropWarning}`.replace(/^; /, '');
     }
     sizeSel.classList.toggle('sizing-violation', !!sizeViolation);

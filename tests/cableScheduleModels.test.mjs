@@ -119,7 +119,7 @@ test("creates the cable table schema with injected option providers", () => {
   });
   const byKey = new Map(scheduleColumns.map(column => [column.key, column]));
 
-  assert.equal(scheduleColumns.length, 55);
+  assert.equal(scheduleColumns.length, 57);
   assert.deepEqual(byKey.get("from_tag").datalist(), equipment);
   assert.deepEqual(byKey.get("raceway_ids").options(), raceways);
   assert.deepEqual(byKey.get("panel_id").datalist(), panels);

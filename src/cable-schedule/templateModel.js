@@ -9,6 +9,8 @@ const ADDITIONAL_TEMPLATE_FIELD_EXCLUSIONS = [
   "install_method",
   "operating_voltage",
   "est_load",
+  "load_type",
+  "phases",
   "terminal_temp_rating",
   "load_flow_current",
   "ambient_temp",

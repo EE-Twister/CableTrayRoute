@@ -12,7 +12,9 @@ import {
   connectionFormState,
   emptySizingState,
   existingCableFormValues,
+  sizingMessage,
   sizingStateFromResult,
+  sourceDeviceRating,
   templateFormValues
 } from './cableChooserModel.mjs';
 
@@ -115,6 +117,10 @@ export function createCableChooser({
       });
       const sizeInput = inputs.conductor_size;
 
+      // The cable the form was filled from: it carries data the form does not show.
+      /** @type {Record<string, any>|null} */
+      let baseCable = existingConn?.cable || null;
+
       const writeValues = values => {
         Object.entries(values).forEach(([name, value]) => {
           inputs[name].value = value;
@@ -134,14 +140,18 @@ export function createCableChooser({
       const sizeBtn = documentRef.createElement('button');
       sizeBtn.type = 'button';
       sizeBtn.textContent = 'Size Conductor';
+      // Shown in the form, so the user can see and change the rating the size is checked against.
+      const fillDeviceRating = () => {
+        if (!inputs.ocpd_rating.value) inputs.ocpd_rating.value = sourceDeviceRating(source);
+      };
       sizeBtn.addEventListener('click', () => {
-        const { load, params } = buildSizingRequest(source, target, readValues());
+        const { load, params } = buildSizingRequest(source, target, readValues(), baseCable);
         const res = sizeConductor(load, params);
         const { ok, sizing } = sizingStateFromResult(res);
         if (ok) sizeInput.value = res.size;
         writeSizing(sizing);
         sizeInput.classList[ok ? 'remove' : 'add']('sizing-violation');
-        if (ok) showAlertModal('Cable Sized', `Sized to ${res.size}`);
+        if (ok) showAlertModal('Cable Sized', sizingMessage(res));
         else showAlertModal('Sizing Violation', res.violation);
       });
       form.appendChild(sizeBtn);
@@ -153,7 +163,9 @@ export function createCableChooser({
 
       existingRow.select.addEventListener('change', () => {
         const cable = existingTemplates.find(t => t.tag === existingRow.select.value);
+        baseCable = cable || null;
         writeValues(existingCableFormValues(cable || null));
+        fillDeviceRating();
         if (!cable) {
           writeSizing(emptySizingState());
           sizeInput.classList.remove('sizing-violation');
@@ -173,6 +185,7 @@ export function createCableChooser({
         inputs.impedance_r.value = '';
         inputs.impedance_x.value = '';
       }
+      fillDeviceRating();
 
       const saveBtn = documentRef.createElement('button');
       saveBtn.type = 'submit';
@@ -200,6 +213,7 @@ export function createCableChooser({
           source,
           target,
           existingConn,
+          baseCable,
           diagramScale: getDiagramScale(),
           getComponentTag
         });

@@ -5,9 +5,17 @@ import {
   sizeTransformer,
   motorFLC3Ph,
   motorFLC1Ph,
-  trayFillFactor,
+  motorFlcUnavailableReason,
   minimizeCostConductors,
 } from '../../analysis/autoSize.mjs';
+
+const INSTALLATION_LABELS = {
+  conduit: 'Conduit / Raceway',
+  tray_multiconductor: 'Cable tray, multiconductor cable',
+  tray_spaced: 'Cable tray, single conductors with maintained spacing (uncovered)',
+  tray_touching: 'Cable tray, single conductors without spacing (uncovered)',
+  tray_covered: 'Cable tray, single conductors under solid covers'
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -70,6 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bundledConductors,
         installationType,
         terminalTempRating: result.terminalTempRating,
+        loadAmps: result.loadAmps,
         allowAluminum: true,
         maxParallel: 4,
       });
@@ -121,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const flc = phase === '1ph' ? motorFLC1Ph(hp, voltage) : motorFLC3Ph(hp, voltage);
     preview.textContent = flc !== null
       ? `NEC Table ${phase === '1ph' ? '430.248' : '430.250'} FLC = ${flc} A`
-      : 'FLC not available for this combination';
+      : `${motorFlcUnavailableReason(hp, voltage, phase)}.`;
   }
 
   // -------------------------------------------------------------------------
@@ -160,7 +169,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderFeederResult(containerId, r) {
     const div = document.getElementById(containerId);
     if (r.error) { div.innerHTML = `<p class="alert-error">${r.error}</p>`; return; }
-    const installLabel = { conduit: 'Conduit / Raceway', tray_spaced: 'Cable tray (maintained spacing)', tray_touching: 'Cable tray (cables touching)' };
     div.innerHTML = `
       <section class="results-panel" aria-label="Feeder sizing results">
         <h3>Feeder / Branch Circuit Sizing</h3>
@@ -171,13 +179,13 @@ document.addEventListener('DOMContentLoaded', () => {
             ${row('Continuous load', r.continuous ? 'Yes (125% factor applied)' : 'No')}
             ${row('Required ampacity', `${r.requiredAmps} A`)}
             ${r.ambientTempC !== 30 ? row('Ambient temperature', `${r.ambientTempC}°C (derating applied)`) : ''}
-            ${r.bundledConductors > 3 ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
-            ${r.installationType !== 'conduit' ? row('Installation type', installLabel[r.installationType] || r.installationType) : ''}
+            ${r.bundledConductors > 3 && r.ampacityTable !== '310.17' ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
+            ${r.installationType !== 'conduit' ? row('Installation type', INSTALLATION_LABELS[r.installationType] || r.installationType) : ''}
             ${r.deratingFactor < 1 ? row('Combined derating factor', r.deratingFactor.toFixed(3)) : ''}
             ${row('Conductor size', `${r.conductorSize} (${r.material}, ${r.insulationTempRating || r.tempRating} C insulation)`)}
             ${row('Terminal temperature cap', `${r.terminalTempRating} C`)}
             ${row('Conductor ampacity', `${r.conductorAmpacity} A`)}
-            ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row('Table ampacity before terminal cap', `${r.tableAmpacity} A`) : ''}
+            ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row(`Table ${r.ampacityTable || '310.16'} ampacity`, `${r.tableAmpacity} A`) : ''}
             ${r.deratingFactor < 1 ? row('Installed ampacity (derated)', `${r.installedAmpacity} A`) : ''}
             ${row('OCPD rating', `${r.ocpdRating} A`)}
           </tbody>
@@ -194,7 +202,6 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderMotorResult(containerId, r) {
     const div = document.getElementById(containerId);
     if (r.error) { div.innerHTML = `<p class="alert-error">${r.error}</p>`; return; }
-    const installLabel = { conduit: 'Conduit / Raceway', tray_spaced: 'Cable tray (maintained spacing)', tray_touching: 'Cable tray (cables touching)' };
     div.innerHTML = `
       <section class="results-panel" aria-label="Motor branch circuit results">
         <h3>Motor Branch Circuit Sizing</h3>
@@ -204,13 +211,13 @@ document.addEventListener('DOMContentLoaded', () => {
             ${row('Phase / Voltage', `${r.phase === '3ph' ? '3-Phase' : '1-Phase'} / ${r.voltage}V`)}
             ${row('Full Load Current (FLC)', `${r.flc} A`)}
             ${r.ambientTempC !== 30 ? row('Ambient temperature', `${r.ambientTempC}°C (derating applied)`) : ''}
-            ${r.bundledConductors > 3 ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
-            ${r.installationType !== 'conduit' ? row('Installation type', installLabel[r.installationType] || r.installationType) : ''}
+            ${r.bundledConductors > 3 && r.ampacityTable !== '310.17' ? row('Bundled conductors', `${r.bundledConductors} (derating applied)`) : ''}
+            ${r.installationType !== 'conduit' ? row('Installation type', INSTALLATION_LABELS[r.installationType] || r.installationType) : ''}
             ${r.deratingFactor < 1 ? row('Combined derating factor', r.deratingFactor.toFixed(3)) : ''}
             ${row('Branch circuit conductor', `${r.conductorSize || 'N/A'} (${r.material})`)}
             ${row('Terminal temperature cap', `${r.terminalTempRating} C`)}
             ${row('Conductor ampacity', r.conductorAmpacity ? `${r.conductorAmpacity} A` : 'N/A')}
-            ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row('Table ampacity before terminal cap', `${r.tableAmpacity} A`) : ''}
+            ${r.tableAmpacity && r.tableAmpacity !== r.conductorAmpacity ? row(`Table ${r.ampacityTable || '310.16'} ampacity`, `${r.tableAmpacity} A`) : ''}
             ${r.deratingFactor < 1 ? row('Installed ampacity (derated)', r.installedAmpacity ? `${r.installedAmpacity} A` : 'N/A') : ''}
             ${row('Branch circuit OCPD', `${r.ocpdRating} A ${r.ocpdType}`)}
             ${row('Overload relay setpoint', `${r.overloadSetpoint} A (${r.overloadPercent}% of ${r.overloadBasis === 'nameplate' ? 'nameplate FLA' : 'table FLC'} ${r.overloadBasisAmps} A)`)}
@@ -223,6 +230,10 @@ document.addEventListener('DOMContentLoaded', () => {
           </ul>
         </details>
       </section>`;
+  }
+
+  function secondarySetLabel({ sets, size }) {
+    return sets > 1 ? `${sets} sets of ${size}` : size;
   }
 
   function renderXfmrResult(containerId, r) {
@@ -241,7 +252,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ${row('Secondary voltage', `${r.secondaryVoltage} V`)}
             ${row('Secondary rated current', `${r.secondaryRatedAmps} A`)}
             ${row('Secondary OCPD', `${r.secondaryOcpdRating} A (125% of rated)`)}
-            ${r.secondaryConductorSize ? row('Secondary conductors', `${r.secondaryConductorSize} (${r.secondaryConductorAmpacity} A, ${r.secondaryTerminalTempRating} C terminal cap)`) : ''}
+            ${r.secondaryConductorSize ? row('Secondary conductors', `${secondarySetLabel({ sets: r.secondaryConductorSets, size: r.secondaryConductorSize })} copper (${r.secondaryConductorAmpacity * r.secondaryConductorSets} A, ${r.secondaryTerminalTempRating} C terminal cap)`) : row('Secondary conductors', 'Not sized: see NEC References')}
+            ${r.secondaryConductorOptions.length > 1 ? row('Parallel alternatives', r.secondaryConductorOptions.slice(1).map(option => `${secondarySetLabel(option)} (${option.totalAmpacity} A)`).join('; ')) : ''}
             ${r.secondaryTableAmpacity && r.secondaryTableAmpacity !== r.secondaryConductorAmpacity ? row('Secondary table ampacity before terminal cap', `${r.secondaryTableAmpacity} A`) : ''}
           </tbody>
         </table>

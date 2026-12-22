@@ -9,9 +9,12 @@ import {
   existingCableFormValues,
   hasStoredPhases,
   parseCableNumber,
+  sizingMessage,
   sizingStateFromResult,
+  sourceDeviceRating,
   templateFormValues
 } from '../src/one-line/cableChooserModel.mjs';
+import { sizeConductor } from '../sizing.js';
 import { createCableChooser } from '../src/one-line/cableChooserView.mjs';
 import {
   getImpedancePart,
@@ -47,7 +50,7 @@ describe('One-Line cable chooser model', () => {
     assert.equal(new Set(names).size, names.length);
     assert.equal(names[0], 'tag');
     assert.deepEqual(names.slice(-3), ['impedance_r', 'impedance_x', 'color']);
-    assert.equal(names.length, 28);
+    assert.equal(names.length, 30);
   });
 
   it('offers each existing cable tag once, schedule rows first', () => {
@@ -135,6 +138,53 @@ describe('One-Line cable chooser model', () => {
     assert.equal(params.ambient, 30);
     assert.equal(params.conductors, 1);
     assert.equal(params.code, 'NEC');
+  });
+
+  it('sizes for the breaker and the parallel runs on the form', () => {
+    // 40 A on a 100 A breaker, 60 C terminals: #6 (55 A) carries 50 A but may only take a 60 A device;
+    // #2 (95 A) takes the 100 A one (NEC 240.4(B)).
+    const size = (values, target = { current: 40, voltage: 480 }, cable = null) => {
+      const { load, params } = buildSizingRequest({}, target, values, cable);
+      return sizeConductor(load, params);
+    };
+    assert.equal(size({ length: '50' }).size, '#6 AWG');
+    const protectedSize = size({ length: '50', ocpd_rating: '100' });
+    assert.equal(protectedSize.size, '#2 AWG');
+    assert.equal(sizingMessage(protectedSize), 'Sized to #2 AWG for the 100 A device (NEC 240.4(B))');
+    // 700 A x 1.25 = 875 A over three sets = 291.7 A each: 350 kcmil is 310 A at 75 C; implied device 1000 A
+    // needs 1000 A in all (240.4(C)), so 500 kcmil, 3 x 380 = 1140 A (400 kcmil is not in the size list yet).
+    const parallel = size({ length: '50', parallel_count: '3' }, { current: 700, voltage: 480 });
+    assert.ok(parallel.totalAmpacity >= 1000, String(parallel.totalAmpacity));
+    assert.equal(sizingStateFromResult(parallel).sizing.calcAmpacity, parallel.totalAmpacity.toFixed(2));
+    assert.match(sizingMessage(parallel), /^Sized to 3 sets of /);
+    // A motor's breaker does not set the size (240.4(G)): 40 A x 1.25 = 50 A -> #6.
+    assert.equal(size({ length: '50', ocpd_rating: '100' }, { type: 'motor_load', current: 40, voltage: 480 }).size, '#6 AWG');
+    // The cable's own terminal rating is used: 75 C, #3 is 100 A.
+    assert.equal(size({ length: '50', ocpd_rating: '100' }, undefined, { terminal_temp_rating: 75 }).size, '#3 AWG');
+  });
+
+  it('reads the phases entered on the form, then those of the connected equipment', () => {
+    assert.equal(buildSizingRequest({}, { phases: 'A,B,C' }, { phases: 'A' }).load.phases, 1);
+    assert.equal(buildSizingRequest({ phases: 1 }, { phases: 'A,B,C' }, {}).load.phases, 3);
+  });
+
+  it('reads the device rating from a breaker trip or a fuse, never from a frame size', () => {
+    assert.equal(sourceDeviceRating({ type: 'breaker', props: { trip_rating_a: 100, frame_a: 250 } }), 100);
+    assert.equal(sourceDeviceRating({ type: 'breaker', props: { frame_a: 1600 } }), '');
+    assert.equal(sourceDeviceRating({ type: 'fuse', rating_a: '200' }), 200);
+    assert.equal(sourceDeviceRating({ type: 'bus', rating_a: 2000 }), '');
+  });
+
+  it('saves the breaker rating and parallel runs, and keeps sizing data the form does not show', () => {
+    const values = Object.fromEntries(CABLE_CHOOSER_FIELDS.map(f => [f.name, '']));
+    const context = { source: null, target: null, existingConn: null, diagramScale: {}, getComponentTag: tagOf };
+    const { cable } = buildCableResult({ ...values, tag: 'C1', parallel_count: '2', ocpd_rating: '400' }, {}, {
+      ...context, baseCable: { tag: 'C1', terminal_temp_rating: '75', load_type: 'Motor', parallel_count: 3 }
+    });
+    assert.deepEqual([cable.parallel_count, cable.ocpd_rating, cable.terminal_temp_rating, cable.load_type], [2, 400, '75', 'Motor']);
+    const renamed = buildCableResult({ ...values, tag: 'C2' }, {}, { ...context, baseCable: { tag: 'C1', terminal_temp_rating: '75' } }).cable;
+    assert.equal('terminal_temp_rating' in renamed, false, 'another tag is another cable');
+    assert.equal('parallel_count' in renamed, false);
   });
 
   it('maps sizing results to the stored sizing state', () => {
@@ -305,6 +355,22 @@ describe('One-Line cable chooser view', () => {
     assert.equal(result.cable.calc_ampacity, '150.00');
     assert.equal(result.cable.from_tag, 'SWGR');
     assert.equal(result.cable.to_tag, 'MTR');
+  });
+
+  it('shows the source breaker rating and sizes with it', async () => {
+    const requests = [];
+    const { modal, chooseCable } = setup({
+      sizeConductor: (load, params) => { requests.push(params); return { size: '#2 AWG', ampacity: 95, voltageDrop: 1, report: {} }; }
+    });
+    const pending = chooseCable({ type: 'breaker', trip_rating_a: 100 }, { current: 40 });
+    await flush();
+    assert.equal(input(modal, 'ocpd_rating').value, 100);
+    input(modal, 'parallel_count').value = '2';
+    button(modal, 'Size Conductor').dispatch('click');
+    assert.equal(requests[0].ocpd_rating, 100);
+    assert.equal(requests[0].parallel_count, '2');
+    button(modal, 'Cancel').dispatch('click');
+    await pending;
   });
 
   it('pre-fills from the connection being edited and selects its existing tag', async () => {

@@ -4,7 +4,8 @@
 // writes into the form, and the cable built from the submitted form. Pure;
 // cableChooserView.mjs owns the DOM.
 
-import { formatCablePhases } from '../../utils/cablePhases.js';
+import { formatCablePhases, phaseConductorLabels } from '../../utils/cablePhases.js';
+import { isDrawnMotorCable } from '../../analysis/motorCircuit.mjs';
 import {
   computeImpedanceFromPerKm,
   getImpedancePart,
@@ -46,6 +47,8 @@ export const CABLE_CHOOSER_FIELDS = Object.freeze([
   { name: 'phases', label: 'Phases', placeholder: 'A,B,C', fill: 'or' },
   { name: 'conductor_size', metaKey: 'conductor_size', fallback: 'Conductor Size', fill: 'or', fromTemplate: true },
   { name: 'conductor_material', metaKey: 'conductor_material', fallback: 'Conductor Material', fill: 'or', fromTemplate: true },
+  { name: 'parallel_count', label: 'Parallel Runs', inputType: 'number', min: '1', step: '1', placeholder: '1', fill: 'or' },
+  { name: 'ocpd_rating', label: 'Breaker or Fuse Rating (A)', inputType: 'number', min: '0', step: 'any', placeholder: 'Blank: next size above 125% of the load', fill: 'or' },
   { name: 'resistance_per_km', metaKey: 'resistance_per_km', fallback: 'Resistance (Ω/km)', inputType: 'number', step: 'any', fill: 'nullish', fromTemplate: true, clearedWithoutTemplate: true },
   { name: 'reactance_per_km', metaKey: 'reactance_per_km', fallback: 'Reactance (Ω/km)', inputType: 'number', step: 'any', fill: 'nullish', fromTemplate: true, clearedWithoutTemplate: true },
   { name: 'zero_sequence_impedance', metaKey: 'zero_sequence_impedance', fallback: 'Zero Sequence Impedance', fill: 'or', fromTemplate: true, clearedWithoutTemplate: true },
@@ -229,27 +232,54 @@ export function hasStoredPhases(value) {
   return value !== undefined && value !== null && value !== '';
 }
 
+/** Cable data the sizing uses that the form does not show; kept when the cable is saved. */
+const KEPT_CABLE_FIELDS = Object.freeze([
+  'terminal_temp_rating', 'insulation_rating', 'power_factor', 'conduit_material', 'raceway_material', 'load_type'
+]);
+
+/**
+ * The rating of the device a new cable leaves from: a breaker's trip rating or a fuse's
+ * rating. A breaker frame size is not used, since the trip can be set well below it.
+ * @param {Record<string, any>|null|undefined} source
+ * @returns {number|''}
+ */
+export function sourceDeviceRating(source) {
+  const type = String(source?.type || '').toLowerCase();
+  if (type !== 'breaker' && type !== 'fuse') return '';
+  const rating = Number(source?.protectiveDevice?.continuousCurrentA ?? source?.protectiveDevice?.tripRatingA
+    ?? source?.trip_rating_a ?? source?.props?.trip_rating_a
+    ?? (type === 'fuse' ? source?.rating_a ?? source?.props?.rating_a : undefined));
+  return Number.isFinite(rating) && rating > 0 ? rating : '';
+}
+
 /**
  * The load and parameters for sizing the conductor from the form.
  * @param {Record<string, any>|null|undefined} source
  * @param {Record<string, any>|null|undefined} target
- * @param {{ length?: string, conductor_material?: string, ambient_temp?: string, conductors?: string }} values
+ * @param {{ length?: string, conductor_material?: string, ambient_temp?: string, conductors?: string, phases?: string, parallel_count?: string, ocpd_rating?: string }} values
+ * @param {Record<string, any>|null} [cable] the cable being edited, for what the form does not show
  */
-export function buildSizingRequest(source, target, values) {
+export function buildSizingRequest(source, target, values, cable = null) {
   return {
     load: {
       current: parseFloat(target?.current) || 0,
       voltage: parseFloat(target?.voltage) || parseFloat(source?.voltage) || 0,
-      phases: parseInt(target?.phases || source?.phases || 3, 10)
+      phases: phaseConductorLabels(values.phases || target?.phases || source?.phases || 3).length || 3
     },
     params: {
       length: parseFloat(values.length || '') || 0,
       material: values.conductor_material || 'cu',
-      insulation_rating: parseFloat(target?.insulation_rating) || 90,
+      insulation_rating: parseFloat(cable?.insulation_rating) || parseFloat(target?.insulation_rating) || 90,
       ambient: parseFloat(values.ambient_temp || '') || parseFloat(source?.ambient) || 30,
       maxVoltageDrop: parseFloat(target?.maxVoltageDrop) || 3,
       conductors: parseInt(values.conductors || '') || 1,
-      code: target?.code || 'NEC'
+      code: target?.code || 'NEC',
+      ocpd_rating: values.ocpd_rating,
+      parallel_count: values.parallel_count,
+      terminal_rating: cable?.terminal_temp_rating,
+      power_factor: cable?.power_factor,
+      conduit_material: cable?.conduit_material ?? cable?.raceway_material,
+      motor: isDrawnMotorCable(cable || {}, target)
     }
   };
 }
@@ -265,7 +295,7 @@ export function sizingStateFromResult(res) {
     return {
       ok: true,
       sizing: {
-        calcAmpacity: res.ampacity.toFixed(2),
+        calcAmpacity: (res.totalAmpacity ?? res.ampacity).toFixed(2),
         voltageDrop: res.voltageDrop.toFixed(2),
         sizingWarning: '',
         codeRef: res.codeRef,
@@ -283,6 +313,19 @@ export function sizingStateFromResult(res) {
       sizingReport: JSON.stringify(res.report || {})
     }
   };
+}
+
+/**
+ * What a sizing run chose, with the rule when the breaker or the parallel minimum set it.
+ * @param {Record<string, any>} res result of `sizeConductor` with a size
+ * @returns {string}
+ */
+export function sizingMessage(res) {
+  const sets = res.report?.parallelCount > 1 ? `${res.report.parallelCount} sets of ` : '';
+  const rule = String(res.report?.governingRule || '');
+  if (rule.startsWith('NEC 240.4')) return `Sized to ${sets}${res.size} for the ${res.report.ocpdRating} A device (${rule})`;
+  if (rule.startsWith('NEC')) return `Sized to ${sets}${res.size} (${rule})`;
+  return `Sized to ${sets}${res.size}`;
 }
 
 /**
@@ -307,8 +350,9 @@ export function parseCableNumber(value) {
  * @param {Record<string, any>|null|undefined} context.existingConn
  * @param {{ unitPerPx?: number, unit?: string }|null|undefined} context.diagramScale
  * @param {(comp: any) => string} context.getComponentTag
+ * @param {Record<string, any>|null} [context.baseCable] the cable the form was filled from
  */
-export function buildCableResult(values, sizing, { source, target, existingConn, diagramScale, getComponentTag }) {
+export function buildCableResult(values, sizing, { source, target, existingConn, diagramScale, getComponentTag, baseCable = null }) {
   const phases = String(values.phases || '')
     .split(',')
     .map(p => p.trim().toUpperCase())
@@ -348,6 +392,15 @@ export function buildCableResult(values, sizing, { source, target, existingConn,
     code_reference: sizing.codeRef || '',
     sizing_report: sizing.sizingReport || ''
   };
+  ['parallel_count', 'ocpd_rating'].forEach(name => {
+    const number = parseCableNumber(values[name]);
+    if (number !== '') cable[name] = number;
+  });
+  if (baseCable && baseCable.tag === values.tag) {
+    KEPT_CABLE_FIELDS.forEach(name => {
+      if (baseCable[name] !== undefined) cable[name] = baseCable[name];
+    });
+  }
   setImpedancePart(cable, 'r', values.impedance_r, { keepEmpty: false });
   setImpedancePart(cable, 'x', values.impedance_x, { keepEmpty: false });
   const manualImpedanceProvided =

@@ -132,27 +132,42 @@ describe('One-Line cable spec', () => {
   it('reports the installed conductor, not the recommendation, and warns when it is undersized', () => {
     const comps = loadedDiagram({ conductor_size: '#12 AWG' });
     const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
-    // #12 Cu 90 C is 30 A; the 125 A requirement needs #1 AWG (130 A at 75 C).
-    assert.equal(spec.calc_ampacity, '30.00');
+    // #12 Cu is 30 A at 90 C but 25 A at the 75 C terminals; 125 A needs #1 AWG (130 A at 75 C).
+    assert.equal(spec.calc_ampacity, '25.00');
     assert.ok(Number(spec.voltage_drop_pct) > 6, `installed #12 drop ${spec.voltage_drop_pct}% is the #12 value`);
     assert.match(spec.sizing_warning, /^Requires #1 AWG/);
     assert.match(spec.sizing_warning, /voltage drop .* exceeds 3%/);
-    assert.equal(comps[1].cable.calc_ampacity, '30.00', 'the TCC overlay reads the installed ampacity');
+    assert.equal(comps[1].cable.calc_ampacity, '25.00', 'the TCC overlay reads the installed ampacity');
     assert.equal(comps[1].cable.sizing_warning, spec.sizing_warning);
   });
 
   it('leaves no warning on an adequately sized installed conductor', () => {
     const comps = loadedDiagram({ conductor_size: '#1 AWG', sizing_warning: 'Requires #1 AWG' });
     const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
-    assert.equal(spec.calc_ampacity, '145.00', '#1 Cu in the 90 C insulation column');
+    assert.equal(spec.calc_ampacity, '130.00', '#1 Cu: 145 A at 90 C, capped at the 75 C terminals');
     assert.equal(spec.sizing_warning, '', 'a warning from an earlier, smaller size is cleared');
   });
 
   it('sizes parallel sets with their parallel count', () => {
     const comps = loadedDiagram({ conductor_size: '1/0 AWG', parallel_count: 2 });
     const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
-    assert.equal(spec.calc_ampacity, '170.00');
+    assert.equal(spec.calc_ampacity, '300.00', 'two sets of 1/0 Cu at 150 A each (75 C terminals)');
     assert.equal(spec.sizing_warning, '');
+  });
+
+  it('sizes a cable to a motor on its load, not on the starting-sized breaker (NEC 240.4(G))', () => {
+    // 52 A x 1.25 = 65 A, 60 C terminals: #4 (70 A). The 150 A breaker is allowed by Table 430.52.
+    const comps = loadedDiagram({ conductor_size: '#4 AWG', ocpd_rating: 150 });
+    Object.assign(comps[2], { type: 'motor_load', current: 52 });
+    const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
+    assert.equal(spec.sizing_warning, '');
+    assert.equal(spec.load_type, 'Motor');
+    // The same cable to a load that is not a motor needs #1 for the 150 A breaker.
+    const general = loadedDiagram({ conductor_size: '#4 AWG', ocpd_rating: 150 });
+    general[2].current = 52;
+    const plain = buildCableSpecFromComponent(general[1], general, helpers);
+    assert.match(plain.sizing_warning, /^Requires #1 AWG/);
+    assert.equal(plain.load_type, undefined);
   });
 
   it('keeps the recommendation values for a cable with no size yet', () => {

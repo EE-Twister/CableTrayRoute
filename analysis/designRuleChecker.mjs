@@ -31,9 +31,12 @@ import {
   nextStandardOcpd,
   normalizeConductorMaterial,
   normalizeTemperatureRating,
+  selectConductorSize,
   smallConductorMaxOcpd,
   tableAmpacity,
 } from './autoSize.mjs';
+import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredCopperEgcSize } from './egcSizing.mjs';
+import { isMotorCircuitCable } from './motorCircuit.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
 
 // ---------------------------------------------------------------------------
@@ -71,43 +74,19 @@ const DESIGN_CURRENT_FIELDS = ['design_current', 'load_amps', 'est_load'];
 const BASELINE_AMPACITY_TEMP_C = 75;
 
 // ---------------------------------------------------------------------------
-// Selected NEC 250.122 copper equipment grounding conductor minimums.
-// These are common OCPD rating breakpoints used for DRC screening only; final
-// EGC sizing must still account for conductor material, upsized phase
-// conductors, parallel equipment grounding conductors, and AHJ requirements.
+// EGC sizes DRC-04 can compare. The NEC Table 250.122 copper minimums and the
+// 250.122(B) ratio for upsized phase conductors are in egcSizing.mjs; aluminum
+// EGCs, parallel EGCs and AHJ requirements still need a manual review.
 // ---------------------------------------------------------------------------
 const EGC_SIZE_ORDER = [
   '#22 AWG', '#20 AWG', '#18 AWG', '#16 AWG', '#14 AWG', '#12 AWG',
   '#10 AWG', '#8 AWG', '#6 AWG', '#4 AWG', '#3 AWG', '#2 AWG',
   '#1 AWG', '1/0 AWG', '2/0 AWG', '3/0 AWG', '4/0 AWG',
-  '250 kcmil', '350 kcmil', '400 kcmil', '500 kcmil', '700 kcmil',
-  '800 kcmil',
+  '250 kcmil', '300 kcmil', '350 kcmil', '400 kcmil', '500 kcmil',
+  '600 kcmil', '700 kcmil', '750 kcmil', '800 kcmil', '1000 kcmil',
 ];
 
 const EGC_SIZE_RANK = new Map(EGC_SIZE_ORDER.map((size, index) => [size, index]));
-
-const COPPER_EGC_MINIMUMS_BY_OCPD = [
-  { maxOcpd: 15, size: '#14 AWG' },
-  { maxOcpd: 20, size: '#12 AWG' },
-  { maxOcpd: 60, size: '#10 AWG' },
-  { maxOcpd: 100, size: '#8 AWG' },
-  { maxOcpd: 200, size: '#6 AWG' },
-  { maxOcpd: 300, size: '#4 AWG' },
-  { maxOcpd: 400, size: '#3 AWG' },
-  { maxOcpd: 500, size: '#2 AWG' },
-  { maxOcpd: 600, size: '#1 AWG' },
-  { maxOcpd: 800, size: '1/0 AWG' },
-  { maxOcpd: 1000, size: '2/0 AWG' },
-  { maxOcpd: 1200, size: '3/0 AWG' },
-];
-
-const EGC_SIZE_FIELDS = [
-  'ground_size',
-  'egc_size',
-  'ground_conductor',
-  'grounding_conductor',
-  'equipment_grounding_conductor',
-];
 
 const EGC_MATERIAL_FIELDS = [
   'ground_material',
@@ -333,7 +312,7 @@ function normalizeEgcSize(value) {
   if (awg) return `#${awg[1]} AWG`;
   const zeroAwg = normalized.match(/^(1\/0|2\/0|3\/0|4\/0)\s*(AWG)?$/);
   if (zeroAwg) return `${zeroAwg[1]} AWG`;
-  const kcmil = normalized.match(/^(250|350|400|500|700|800)\s*(KCMIL|MCM)?$/);
+  const kcmil = normalized.match(/^(250|300|350|400|500|600|700|750|800|1000)\s*(KCMIL|MCM)?$/);
   if (kcmil) return `${kcmil[1]} kcmil`;
   const bare = normalized.match(/^(\d+)$/);
   if (bare) {
@@ -368,13 +347,6 @@ function cableEgcMaterial(cable) {
   return text;
 }
 
-function requiredCopperEgcSize(ocpdRating) {
-  const rating = parsePositiveNumber(ocpdRating);
-  if (!rating) return null;
-  const row = COPPER_EGC_MINIMUMS_BY_OCPD.find(entry => rating <= entry.maxOcpd);
-  return row?.size ?? null;
-}
-
 function compareEgcSizes(actualSize, requiredSize) {
   const actualRank = EGC_SIZE_RANK.get(actualSize);
   const requiredRank = EGC_SIZE_RANK.get(requiredSize);
@@ -388,6 +360,33 @@ function cableOcpdRating(cable) {
     if (rating) return rating;
   }
   return null;
+}
+
+/**
+ * The smallest phase conductor the circuit needs before any increase for voltage drop:
+ * for a motor 125% of its load (NEC 430.22), otherwise an ampacity of at least the OCPD
+ * rating. The row's own ambient and conductor count are applied, since 250.122(B) leaves
+ * increases for those out. Null when there is not enough on the row to tell.
+ * @param {object} cable
+ * @param {number} ocpdRating
+ * @returns {string|null}
+ */
+function minimumPhaseConductor(cable, ocpdRating) {
+  const motor = isMotorCircuitCable(cable);
+  const sets = Math.max(1, Number.parseInt(cable.parallel_count, 10) || 1);
+  const load = cableDesignCurrent(cable);
+  if (motor && !load) return null;
+  const required = motor ? (load || 0) * 1.25 : Math.max(ocpdRating, load || 0);
+  const ambient = Number.parseFloat(cable.ambient_temp);
+  const selected = selectConductorSize(required / sets, cableConductorMaterial(cable), normalizeTemperatureRating(cable.insulation_rating, 90), {
+    ambientTempC: Number.isFinite(ambient) ? ambient : 30,
+    bundledConductors: cableCurrentCarryingConductors(cable),
+    terminalTempRating: motor
+      ? cableTerminalTempRating(cable, required)
+      : cableTerminalTempRating(cable, ocpdRating),
+    minimumSize: sets > 1 ? '1/0 AWG' : null,
+  });
+  return selected?.size ?? null;
 }
 
 function cableConductorMaterial(cable) {
@@ -813,7 +812,9 @@ function checkParallelConductors(cables) {
  * DRC-04 — Grounding conductor check.
  * Power cables should have an equipment grounding conductor. If a power cable
  * record has no EGC defined, flag it. If the row also includes an OCPD rating,
- * screen the recorded copper EGC size against selected NEC 250.122 breakpoints.
+ * screen the recorded copper EGC size against selected NEC 250.122 breakpoints,
+ * and against the 250.122(B) increase when the phase conductors are larger than
+ * the circuit needs.
  *
  * @param {object[]} cables  Cable schedule rows.
  * @returns {DrcFinding[]}
@@ -865,8 +866,13 @@ function checkGrounding(cables) {
       continue;
     }
 
-    const requiredSize = requiredCopperEgcSize(ocpdRating);
-    if (!egcSize || !ocpdRating || !requiredSize) continue;
+    const tableSize = requiredCopperEgcSize(ocpdRating);
+    if (!egcSize || !ocpdRating || !tableSize) continue;
+    // NEC 250.122(A): never required to be larger than the circuit conductors.
+    const phaseSize = normalizeConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
+    const requiredSize = phaseSize && conductorCircularMils(phaseSize) < conductorCircularMils(tableSize)
+      ? phaseSize
+      : tableSize;
 
     const sizeComparison = compareEgcSizes(egcSize, requiredSize);
     if (sizeComparison != null && sizeComparison < 0) {
@@ -886,7 +892,28 @@ function checkGrounding(cables) {
           `conductors, parallel EGCs, or other NEC 250.122 conditions.`,
         reference: 'NEC 250.122',
       });
+      continue;
     }
+
+    const minimumPhase = phaseSize ? minimumPhaseConductor(cable, ocpdRating) : null;
+    if (!phaseSize || !minimumPhase || conductorCircularMils(phaseSize) <= conductorCircularMils(minimumPhase)) continue;
+    const increasedSize = proportionalEgcSize({ baseSize: requiredSize, fromSize: minimumPhase, toSize: phaseSize });
+    if (!increasedSize || conductorCircularMils(egcSize) >= conductorCircularMils(increasedSize)) continue;
+    findings.push({
+      ruleId: 'DRC-04',
+      severity: DRC_SEVERITY.WARNING,
+      location: name,
+      message:
+        `Power cable "${name}" has ${phaseSize} phase conductors where ${minimumPhase} would carry the circuit, ` +
+        `but its ${egcSize} EGC was not increased with them: NEC 250.122(B) calls for ${increasedSize}.`,
+      detail:
+        `Table 250.122 minimum ${requiredSize} for a ${ocpdRating} A OCPD × ${conductorCircularMils(phaseSize)} / ` +
+        `${conductorCircularMils(minimumPhase)} circular mils.`,
+      remediation:
+        `Increase the EGC to ${increasedSize} copper for cable "${name}". No increase is needed when the larger phase ` +
+        `conductors are only for ambient temperature or conductor count (NEC 310.15(B), (C)); note that basis on the row.`,
+      reference: 'NEC 250.122(B)',
+    });
   }
   return findings;
 }
@@ -931,6 +958,25 @@ function checkOcpdProtection(cables) {
           `or document the engineered basis for the selected rating.`,
         reference: 'NEC 240.6(A)',
       });
+    }
+
+    // NEC 240.4(G): a motor circuit's breaker is sized by 430.52, not by the conductor.
+    if (isMotorCircuitCable(cable)) {
+      const load = cableDesignCurrent(cable);
+      const limit = load ? nextStandardOcpd(load * 2.5) : null;
+      if (limit !== null && ocpdRating > limit) {
+        findings.push({
+          ruleId: 'DRC-09',
+          severity: DRC_SEVERITY.WARNING,
+          location: name,
+          message:
+            `Motor cable "${name}" has a ${ocpdRating} A OCPD, above 250 % of its ${load} A load (${limit} A).`,
+          detail: 'NEC Table 430.52 allows 250 % for an inverse-time breaker; other device types and the 430.52(C)(1) exceptions differ.',
+          remediation: `Confirm the device type and the NEC 430.52(C)(1) basis for cable "${name}", or lower the OCPD.`,
+          reference: 'NEC 430.52',
+        });
+      }
+      continue;
     }
 
     const material = cableConductorMaterial(cable);
