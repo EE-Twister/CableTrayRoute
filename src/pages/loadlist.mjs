@@ -3,9 +3,12 @@ import { escapeHtml as escapeAttr, escapeHtml } from '../htmlUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
 import {
+  MAX_DEMAND_FACTOR_PCT,
   getEquipmentSourceOptions,
   mergeLoadRows,
   previewLoadImport,
+  rejectedEntriesMessage,
+  rejectedLoadEntries,
   summarizeLoadValidation
 } from '../../analysis/loadWorkflow.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
@@ -129,6 +132,7 @@ if (typeof window !== 'undefined') {
     const quickFilterButtons = Array.from(document.querySelectorAll ? document.querySelectorAll('.loadlist-chip') : []);
     const summaryPanel = document.getElementById('load-summary-panel');
     const validationSummary = document.getElementById('load-validation-summary');
+    const saveMessage = document.getElementById('load-save-message');
     const nextActionEl = document.getElementById('load-next-action');
     const sourceList = document.getElementById('load-source-list');
     const emptyGuide = document.getElementById('load-empty-guide');
@@ -137,6 +141,7 @@ if (typeof window !== 'undefined') {
     const viewPresetButtons = Array.from(document.querySelectorAll ? document.querySelectorAll('[data-load-view]') : []);
     let clipboard = null;
     let rendering = false;
+    let savingRow = false;
     let filterQuery = '';
     let activeQuickFilter = 'all';
     let activeViewPreset = dataStore.getItem(dataStore.STORAGE_KEYS.loadListViewPreset, 'basic');
@@ -389,12 +394,30 @@ if (typeof window !== 'undefined') {
       return Number(tr.dataset.storeIndex ?? tr.dataset.index);
     }
 
-    function validateRange(input, min, max) {
-      if (!input) return true;
-      const raw = input.value.trim();
-      if (raw === '') return true;
-      const value = Number(raw);
-      return Number.isFinite(value) && value >= min && value <= max;
+    /** Mark the cells that cannot be saved, and clear the mark once they can. */
+    function markRejectedCells(tr, rejected) {
+      tr.querySelectorAll('input[type="number"]').forEach(input => {
+        const message = rejected[input.name];
+        if (message) {
+          input.classList.add('input-error');
+          input.title = message;
+          input.setAttribute('aria-invalid', 'true');
+          input.dataset.rejected = 'true';
+        } else if (input.dataset.rejected) {
+          input.classList.remove('input-error');
+          input.removeAttribute('title');
+          input.removeAttribute('aria-invalid');
+          delete input.dataset.rejected;
+        }
+      });
+    }
+
+    // Messages stay until the row is saved completely; a save redraws the table.
+    const rowSaveMessages = new Map();
+    function setRowSaveMessage(index, message) {
+      if (message) rowSaveMessages.set(index, message);
+      else rowSaveMessages.delete(index);
+      if (saveMessage) saveMessage.textContent = Array.from(rowSaveMessages.values()).join(' ');
     }
 
   function saveRow(tr) {
@@ -402,68 +425,10 @@ if (typeof window !== 'undefined') {
     const load = gatherRow(tr);
     if (!usesStarterType(load.mccUnitType, load.loadType)) load.starterType = '';
     load.controlScheme = normalizeLoadControlScheme(load);
-    const numericFields = ['voltage','kw','hp','breakerTripA','breakerFrameA','powerFactor','loadFactor','efficiency','demandFactor','phases'];
-    const nonNegativeFields = ['hp', 'breakerTripA', 'breakerFrameA'];
-    const rangeFields = [
-      { name: 'powerFactor', min: 0, max: 1 },
-      { name: 'loadFactor', min: 0, max: 100 },
-      { name: 'efficiency', min: 0, max: 100 },
-      { name: 'demandFactor', min: 0, max: 100 }
-    ];
-    let valid = true;
-    numericFields.forEach(name => {
-      const input = tr.querySelector(`input[name="${name}"]`);
-      if (input) {
-        const val = input.value.trim();
-        if (val !== '' && isNaN(Number(val))) {
-          input.classList.add('input-error');
-          input.title = `${name} must be a number.`;
-          valid = false;
-        } else {
-          input.classList.remove('input-error');
-          input.removeAttribute('title');
-        }
-      }
-    });
-    nonNegativeFields.forEach(name => {
-      const input = tr.querySelector(`input[name="${name}"]`);
-      const value = Number(input?.value);
-      if (input && input.value.trim() !== '' && value < 0) {
-        input.classList.add('input-error');
-        input.title = `${name} must be zero or greater.`;
-        valid = false;
-      }
-    });
-    rangeFields.forEach(({ name, min, max }) => {
-      const input = tr.querySelector(`input[name="${name}"]`);
-      if (!validateRange(input, min, max)) {
-        input.classList.add('input-error');
-        input.title = `${name} must be between ${min} and ${max}.`;
-        valid = false;
-      } else if (input) {
-        input.classList.remove('input-error');
-        input.removeAttribute('title');
-      }
-    });
-    const breakerTripInput = tr.querySelector('input[name="breakerTripA"]');
-    const breakerFrameInput = tr.querySelector('input[name="breakerFrameA"]');
-    const breakerTripA = Number.parseFloat(breakerTripInput?.value);
-    const breakerFrameA = Number.parseFloat(breakerFrameInput?.value);
-    if (breakerTripExceedsFrame({ breakerTripA, breakerFrameA })) {
-      [breakerTripInput, breakerFrameInput].forEach(input => {
-        input.classList.add('input-error');
-        input.title = 'Breaker trip rating cannot exceed the breaker frame rating.';
-        input.setAttribute('aria-invalid', 'true');
-      });
-      valid = false;
-    } else {
-      [breakerTripInput, breakerFrameInput].forEach(input => {
-        if (!input || !input.title?.includes('cannot exceed')) return;
-        input.classList.remove('input-error');
-        input.removeAttribute('title');
-        input.removeAttribute('aria-invalid');
-      });
-    }
+    // A number cell reads as blank while it holds text such as "1e"; that is not a cleared value.
+    const unreadable = Array.from(tr.querySelectorAll('input[type="number"]')).filter(input => input.validity?.badInput).map(input => input.name);
+    const rejected = rejectedLoadEntries(load, unreadable);
+    markRejectedCells(tr, rejected);
     if (isMeaningfulLoad(load)) {
       Object.entries(requiredFields).forEach(([name, label]) => {
         const input = tr.querySelector(`[name="${name}"]`);
@@ -479,10 +444,19 @@ if (typeof window !== 'undefined') {
         }
       });
     }
-    if (!valid) return;
+    // A value that cannot be saved must not hold back the rest of the row.
+    const stored = dataStore.getLoads()[idx] || {};
+    const message = rejectedEntriesMessage(rejected, load, stored);
+    Object.keys(rejected).forEach(name => { load[name] = stored[name] ?? ''; });
     const computed = calculateDerived(load);
     Object.assign(load, computed);
-    dataStore.updateLoad(idx, load);
+    savingRow = true;
+    try {
+      dataStore.updateLoad(idx, load);
+    } finally {
+      savingRow = false;
+    }
+    setRowSaveMessage(idx, message);
     tr.dataset.id = load.id;
     tr.querySelector('.kva').textContent = format(computed.kva);
     tr.querySelector('.current').textContent = format(computed.current);
@@ -801,7 +775,7 @@ if (typeof window !== 'undefined') {
       <td data-column="powerFactor"><input name="powerFactor" type="number" step="any" min="0" max="1" maxlength="15" value="${escapeAttr(load.powerFactor || '')}" placeholder="0.90"></td>
       <td data-column="loadFactor"><input name="loadFactor" type="number" step="any" min="0" max="100" maxlength="15" value="${escapeAttr(load.loadFactor || '')}" placeholder="100"></td>
       <td data-column="efficiency"><input name="efficiency" type="number" step="any" min="0" max="100" maxlength="15" value="${escapeAttr(load.efficiency || '')}" placeholder="95"></td>
-      <td data-column="demandFactor"><input name="demandFactor" type="number" step="any" min="0" max="100" maxlength="15" value="${escapeAttr(load.demandFactor || '')}" placeholder="100"></td>
+      <td data-column="demandFactor"><input name="demandFactor" type="number" step="any" min="0" max="${MAX_DEMAND_FACTOR_PCT}" maxlength="15" value="${escapeAttr(load.demandFactor || '')}" placeholder="100"></td>
       <td data-column="phases"><input name="phases" type="number" step="1" min="1" max="3" maxlength="15" value="${escapeAttr(load.phases || '')}" placeholder="3"></td>
       <td data-column="circuit"><input name="circuit" type="text" value="${escapeAttr(load.circuit || '')}" placeholder="L1-01"></td>
       <td data-column="notes"><textarea name="notes">${escapeHtml(load.notes || '')}</textarea></td>
@@ -1091,7 +1065,14 @@ if (typeof window !== 'undefined') {
   }
 
   // Re-render when load data changes without causing recursive updates
-  dataStore.on('loadList', render);
+  dataStore.on('loadList', () => {
+    if (!savingRow) {
+      // Rows were added, removed or replaced: the messages no longer match them.
+      rowSaveMessages.clear();
+      if (saveMessage) saveMessage.textContent = '';
+    }
+    render();
+  });
 
   function loadsToCSV(loads, delimiter = ',') {
     const header = [
@@ -1677,7 +1658,7 @@ if (typeof window !== 'undefined') {
         </label>
         <label class="modal-form-field">
           <span>Demand Factor (%)</span>
-          <input name="demandFactor" type="number" min="0" max="100" step="any" value="${escapeAttr(load.demandFactor || '')}" placeholder="100">
+          <input name="demandFactor" type="number" min="0" max="${MAX_DEMAND_FACTOR_PCT}" step="any" value="${escapeAttr(load.demandFactor || '')}" placeholder="100">
         </label>
         <label class="modal-form-field">
           <span>Panel Circuit</span>
@@ -1801,7 +1782,7 @@ if (typeof window !== 'undefined') {
             <option value="Stand-by">Stand-by</option>
           </select>
           <label><input data-batch-toggle="demandFactor" type="checkbox"> Demand Factor (%)</label>
-          <input data-batch-field="demandFactor" type="number" min="0" max="100" step="any" placeholder="100">
+          <input data-batch-field="demandFactor" type="number" min="0" max="${MAX_DEMAND_FACTOR_PCT}" step="any" placeholder="100">
         `;
         body.appendChild(form);
         controller.registerForm(form);

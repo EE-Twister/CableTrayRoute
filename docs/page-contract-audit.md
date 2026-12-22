@@ -312,31 +312,31 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/loadlist.mjs:721 getEquipment()
+  - src/pages/loadlist.mjs:695 getEquipment()
 - `loadList`
-  - src/pages/loadlist.mjs:1056 getLoads()
-  - src/pages/loadlist.mjs:1289 getLoads()
-  - src/pages/loadlist.mjs:1326 getLoads()
+  - src/pages/loadlist.mjs:1030 getLoads()
+  - src/pages/loadlist.mjs:1270 getLoads()
+  - src/pages/loadlist.mjs:1307 getLoads()
+  - src/pages/loadlist.mjs:1804 getLoads()
   - src/pages/loadlist.mjs:1823 getLoads()
-  - src/pages/loadlist.mjs:1842 getLoads()
-  - ... 18 more
+  - ... 19 more
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
 - `settings.loadListViewPreset`
-  - src/pages/loadlist.mjs:142 getItem(settings.loadListViewPreset)
+  - src/pages/loadlist.mjs:147 getItem(settings.loadListViewPreset)
 
 **Detected Writes**
 - `loadList`
-  - src/pages/loadlist.mjs:1328 setLoads()
-  - src/pages/loadlist.mjs:1746 addLoad()
-  - src/pages/loadlist.mjs:1834 setLoads()
-  - src/pages/loadlist.mjs:1845 setLoads()
-  - src/pages/loadlist.mjs:1857 setLoads()
+  - src/pages/loadlist.mjs:1309 setLoads()
+  - src/pages/loadlist.mjs:1727 addLoad()
+  - src/pages/loadlist.mjs:1815 setLoads()
+  - src/pages/loadlist.mjs:1826 setLoads()
+  - src/pages/loadlist.mjs:1838 setLoads()
   - ... 11 more
 - `settings.loadListViewPreset`
-  - src/pages/loadlist.mjs:1957 setItem(settings.loadListViewPreset)
+  - src/pages/loadlist.mjs:1938 setItem(settings.loadListViewPreset)
 
 ### One-Line (`oneline.html`)
 
