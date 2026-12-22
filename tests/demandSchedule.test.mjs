@@ -160,7 +160,7 @@ describe('buildDemandSchedule() — NEC 220 category factors', () => {
     assert.strictEqual(result.summary.totalDemandKw, 20);
   });
 
-  it('keeps lighting at 100% for all other occupancies, however large (Table 220.42)', () => {
+  it('keeps lighting at 100% for all other occupancies, however large (Table 220.45)', () => {
     const loads = [{ tag: 'L1', kw: '80', quantity: '1', loadType: 'LED lighting', powerFactor: '1' }];
     const result = buildDemandSchedule(loads, { mode: 'nec' });
     assert.strictEqual(result.summary.totalDemandKw, 80);
@@ -170,10 +170,23 @@ describe('buildDemandSchedule() — NEC 220 category factors', () => {
     const lighting = kw => [{ tag: 'L1', kw: String(kw), loadType: 'LED lighting', powerFactor: '1' }];
     // Warehouse: first 12.5 kVA 100%, remainder 50%: 12.5 + 37.5 x 0.5 = 31.25
     assert.strictEqual(buildDemandSchedule(lighting(50), { mode: 'nec', lightingOccupancy: 'warehouse' }).summary.totalDemandKw, 31.25);
-    // Hospital: first 50 kVA 40%, remainder 20%: 20 + 30 x 0.2 = 26
-    assert.strictEqual(buildDemandSchedule(lighting(80), { mode: 'nec', lightingOccupancy: 'hospital' }).summary.totalDemandKw, 26);
-    // Hotel: 20 x 0.5 + 80 x 0.4 + 50 x 0.3 = 10 + 32 + 15 = 57
-    assert.strictEqual(buildDemandSchedule(lighting(150), { mode: 'nec', lightingOccupancy: 'hotel' }).summary.totalDemandKw, 57);
+    // Hospital: the 2020 NEC deleted the row, so 100 kW stays 100 kW (it gave 30 with the old 40/20% tiers)
+    assert.strictEqual(buildDemandSchedule(lighting(100), { mode: 'nec', lightingOccupancy: 'hospital' }).summary.totalDemandKw, 100);
+    // Hotel, 2023 Table 220.45: 20 x 0.6 + 80 x 0.5 + 50 x 0.35 = 12 + 40 + 17.5 = 69.5
+    assert.strictEqual(buildDemandSchedule(lighting(150), { mode: 'nec', lightingOccupancy: 'hotel' }).summary.totalDemandKw, 69.5);
+  });
+
+  it('compares the lighting and receptacle tiers in kVA, not kW', () => {
+    // 20 kW of receptacles at pf 0.8 is 25 kVA: 10 + 15 x 0.5 = 17.5 kVA, or 14 kW.
+    // On kW the tier gave 15 / 20 = 75%, 18.75 kVA.
+    const recept = buildDemandSchedule([{ tag: 'R1', kw: '20', loadType: 'receptacle', powerFactor: '0.8' }]).summary;
+    assert.strictEqual(recept.totalDemandKva, 17.5);
+    assert.strictEqual(recept.totalDemandKw, 14);
+    // 10 kW of warehouse lighting at pf 0.8 is 12.5 kVA, all inside the first tier; 20 kW is 25 kVA:
+    // 12.5 + 12.5 x 0.5 = 18.75 kVA.
+    const light = kw => buildDemandSchedule([{ tag: 'L1', kw: String(kw), loadType: 'lighting', powerFactor: '0.8' }], { lightingOccupancy: 'warehouse' }).summary.totalDemandKva;
+    assert.strictEqual(light(10), 12.5);
+    assert.strictEqual(light(20), 18.75);
   });
 
   it('applies 100% to receptacles ≤ 10 kVA', () => {
@@ -383,6 +396,33 @@ describe('buildDemandSchedule() — demand classification profiles', () => {
     assert.strictEqual(normalizeDemandProfile('health care'), 'healthcare');
     assert.strictEqual(normalizeDemandProfile('shore power'), 'marina');
     assert.strictEqual(normalizeDemandProfile('unknown'), 'commercial');
+  });
+
+  it('runs the demand rules on each panel by itself', () => {
+    // Three panels with 8 kVA of receptacles each. A panel's own 8 kVA is inside its own 10 kVA
+    // allowance, so its demand is 8. The service sees 24 kVA: 10 + 14 x 0.5 = 17. The old code gave
+    // each panel a third of 17 = 5.67.
+    const loads = ['P1', 'P2', 'P3'].map(source => ({ source, tag: `R-${source}`, kw: '8', loadType: 'receptacle', powerFactor: '1' }));
+    const result = buildDemandSchedule(loads);
+    assert.strictEqual(result.summary.totalDemandKva, 17);
+    assert.deepStrictEqual(result.sourceBreakdown.map(s => s.demandKva), [8, 8, 8]);
+  });
+
+  it('adds 25% to the largest motor of each panel', () => {
+    // P1: 20 x 1.25 + 10 = 35. P2: its own largest is 8: 8 x 1.25 = 10. The service has one largest
+    // motor: 20 x 1.25 + 10 + 8 = 43.
+    const motor = (source, tag, kw) => ({ source, tag, kw: String(kw), loadType: 'motor', powerFactor: '1' });
+    const result = buildDemandSchedule([motor('P1', 'M1', 20), motor('P1', 'M2', 10), motor('P2', 'M3', 8)]);
+    assert.deepStrictEqual(result.sourceBreakdown.map(s => s.demandKw), [35, 10]);
+    assert.strictEqual(result.summary.totalDemandKw, 43);
+  });
+
+  it('counts IEC consumers per panel in the panel breakdown', () => {
+    // 6 consumers over two panels: the service factor is 0.8, each panel's own (3 consumers) is 0.9.
+    const loads = Array.from({ length: 6 }, (_, i) => ({ source: i < 3 ? 'P1' : 'P2', tag: `L${i}`, kw: '10', loadType: 'general', powerFactor: '1' }));
+    const result = buildDemandSchedule(loads, { mode: 'iec' });
+    assert.strictEqual(result.summary.totalDemandKw, 48);
+    assert.deepStrictEqual(result.sourceBreakdown.map(s => s.demandKw), [27, 27]);
   });
 
   it('keeps industrial lighting and receptacles at 100% and emits review notes', () => {

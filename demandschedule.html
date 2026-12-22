@@ -108,13 +108,13 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>Lighting</td><td>light, luminaire, lamp, illum</td><td>NEC 220.42</td><td>100% ≤ 50 kVA; 50% remainder</td></tr>
+            <tr><td>Lighting</td><td>light, luminaire, lamp, illum</td><td>NEC Table 220.45 (220.42 before 2023)</td><td>100%; warehouse and hotel tiers selectable</td></tr>
             <tr><td>Receptacles</td><td>recept, outlet, plug, strip</td><td>NEC 220.44</td><td>100% first 10 kVA; 50% remainder</td></tr>
             <tr><td>Motors</td><td>motor, pump, fan, compressor, drive, VFD</td><td>NEC 430.24</td><td>100% all motors + 25% largest</td></tr>
             <tr><td>Kitchen / Cooking</td><td>kitchen, cook, oven, range, fryer</td><td>NEC Table 220.56</td><td>65%–100% by unit count</td></tr>
             <tr><td>HVAC / Heating</td><td>hvac, heat, cool, AC, chiller, furnace</td><td>NEC 220.60</td><td>100% (non-coincident selection required)</td></tr>
-            <tr><td>EV Charging</td><td>ev, electric vehicle, charger, EVSE</td><td>NEC 625.42</td><td>100% / 75% / 50% by charger ordinal</td></tr>
-            <tr><td>Fixed Appliances</td><td>appliance, washer, dryer</td><td>NEC 220.53</td><td>75% if ≥ 4 appliances, else 100%</td></tr>
+            <tr><td>EV Charging</td><td>ev, electric vehicle, charger, EVSE</td><td>NEC 625.42</td><td>100% (continuous load)</td></tr>
+            <tr><td>Fixed Appliances</td><td>appliance, washer, dryer</td><td>NEC 220.53</td><td>100% (the 75% factor is for dwelling units only)</td></tr>
             <tr><td>Critical / UPS</td><td>ups, critical, server, datacen</td><td>NEC 220</td><td>100%</td></tr>
             <tr><td>General / Other</td><td>(all others)</td><td>NEC 220</td><td>100%</td></tr>
           </tbody>
@@ -143,12 +143,12 @@
             <option value="marina">Marina / Shore Power</option>
           </select>
         </label>
-        <label for="lighting-occupancy-select">Lighting occupancy (Table 220.42):
+        <label for="lighting-occupancy-select">Lighting occupancy (Table 220.45):
           <select id="lighting-occupancy-select">
             <option value="general">All other occupancies (100%)</option>
             <option value="warehouse">Warehouse (12.5 kVA at 100%, rest 50%)</option>
-            <option value="hospital">Hospital (50 kVA at 40%, rest 20%)</option>
-            <option value="hotel">Hotel / motel (20 kVA at 50%, to 100 kVA 40%, rest 30%)</option>
+            <option value="hospital">Hospital (100% since the 2020 NEC)</option>
+            <option value="hotel">Hotel / motel (20 kVA at 60%, to 100 kVA 50%, rest 35%)</option>
           </select>
         </label>
         <button id="run-btn" type="button">Run Demand Schedule</button>
@@ -182,9 +182,9 @@
       <p>Click <em>Run Demand Schedule</em> to apply NEC 220 demand factors (or IEC 60439-1 diversity) to all loads in the current project's Load List.</p>
       <p><strong>How categorisation works:</strong> Each load's <em>Load Type</em> field is scanned for keywords. If a keyword matches a recognised NEC load category, the appropriate code demand factor is applied. Unrecognised types default to 100%.</p>
       <p><strong>Motors (NEC 430.24):</strong> All motor loads are taken at 100% of their FLA, and the largest motor receives an additional 25% adder.</p>
-      <p><strong>Service Entrance Summary:</strong> Totals are grouped by the <em>Source / Panel</em> field in the Load List so each panel's coincident demand can be read directly.</p>
+      <p><strong>Service Entrance Summary:</strong> Totals are grouped by the <em>Source / Panel</em> field in the Load List and the demand rules are run on each panel's own loads, so each panel's coincident demand can be read directly. The panel totals can add up to more than the service total.</p>
       <p><strong>Export CSV:</strong> Downloads the full demand schedule as a CSV for inclusion in submittals or utility coordination packages.</p>
-      <p>Use the <a href="loadlist.html">Load List</a> to set <em>Source</em>, <em>Load Type</em>, <em>kW</em>, <em>Power Factor</em>, and <em>Quantity</em> for each load before running this study.</p>
+      <p>Use the <a href="loadlist.html">Load List</a> to set <em>Source</em>, <em>Load Type</em>, <em>kW</em>, and <em>Power Factor</em> for each load before running this study.</p>
     </div>
   </div>
 
