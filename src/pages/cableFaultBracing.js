@@ -3,6 +3,7 @@ import {
   calcPeakFactor,
   FLAT_OUTER_FORCE_RATIO,
 } from '../../analysis/cableFaultBracing.mjs';
+import { cableOutsideDiameterIn } from '../../analysis/conduitFill.mjs';
 import { getCables } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
@@ -663,14 +664,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ── Schedule mode ────────────────────────────────────────────────────────
-  function parsePositiveNumber(value) {
-    const number = parseFloat(value);
-    return Number.isFinite(number) && number > 0 ? number : null;
-  }
-
   function resolveCableSpacingFromSchedule(cable, conductors, size) {
     const key = `${conductors}C-${size}`;
-    const explicitOd = parsePositiveNumber(cable.cable_od ?? cable.OD ?? cable.od ?? cable.diameter);
+    const explicitOd = cableOutsideDiameterIn(cable);
     if (explicitOd) {
       return {
         spacing_mm: explicitOd * 25.4,

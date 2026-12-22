@@ -5,6 +5,7 @@ import { resolvePhaseCount } from '../../utils/cablePhases.js';
 import { collectMotorTags, isMotorCircuitCable, mentionsMotor } from '../../analysis/motorCircuit.mjs';
 import { createConduitConductorCounter } from '../../analysis/conduitConductorCount.mjs';
 import { collectRacewayOptions } from './optionModel.js';
+import { INSULATION_TEMP_LIMIT } from './scheduleConfig.js';
 import { awgSizeProblem, conductorMaterialOf } from '../../utils/conductorSize.mjs';
 
 const { sizeToArea } = ampacity;
@@ -16,6 +17,21 @@ const PHASE_NOTES = {
   assumed: 'Phases not entered: three-phase assumed. Enter Phases for a single-phase circuit; its drop is 15% higher.',
   invalid: 'Phases is not a phase count: enter labels such as A,B,C or a number from 1 to 3.'
 };
+
+/**
+ * Temperature rating to size a cable with. A cable whose rating was never entered takes the one its
+ * insulation type stands for; with no known type either, the lowest rating (60 °C) is the safe one.
+ * The note says which was used, because nothing is stored for it.
+ */
+export function resolveInsulationRating(rating, insulationType) {
+  const entered = parseFloat(rating);
+  if (Number.isFinite(entered) && entered > 0) return { value: entered, note: '' };
+  const type = String(insulationType ?? '').trim();
+  const implied = INSULATION_TEMP_LIMIT[type.toUpperCase()];
+  return implied
+    ? { value: implied, note: `Insul Rating is not set. ${implied} °C is used, from insulation type ${type}.` }
+    : { value: 60, note: 'Insul Rating is not set. 60 °C, the lowest rating, is used.' };
+}
 
 /**
  * First stored cable for each value of a field, as `tableData.find(entry => entry[field] === value)` returns.
@@ -84,7 +100,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     const rawVoltage = parseFloat(voltIn?.value);
     const rawConductors = parseInt(condIn?.value, 10);
     const rawAmbient = parseFloat(ambIn?.value);
-    const rawInsulation = parseFloat(insSel?.value);
+    const insulation = resolveInsulationRating(insSel?.value, row.insulation_type);
     const shared = countConductors({ ...row, conductors: Number.isFinite(rawConductors) ? rawConductors : '' });
     const conductors = shared.conductors;
     const load = {
@@ -99,7 +115,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     };
     const params = {
       material: conductorMaterialOf(matSel?.value, sizeSel.value) || 'cu',
-      insulation_rating: Number.isFinite(rawInsulation) && rawInsulation > 0 ? rawInsulation : 90,
+      insulation_rating: insulation.value,
       length: Math.max(0, parseFloat(lenIn?.value) || 0),
       conductors,
       ambient: Number.isFinite(rawAmbient) && rawAmbient > -273 ? rawAmbient : 30,
@@ -117,7 +133,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       ...row,
       conductor_size: sizeSel.value,
       conductor_material: matSel?.value || row.conductor_material,
-      insulation_rating: rawInsulation,
+      insulation_rating: insulation.value,
       est_load: load.current,
     }, { ambient: params.ambient, conductors, motor });
     const selectedVoltageDropResult = calculateVoltageDropResult({
@@ -137,7 +153,10 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     }, lenIn?.value, phaseCount);
     const selectedVoltageDrop = selectedVoltageDropResult.value;
 
-    if (ampIn) ampIn.value = Number.isFinite(selectedAmpacityResult.value) ? selectedAmpacityResult.value.toFixed(2) : '';
+    if (ampIn) {
+      ampIn.value = Number.isFinite(selectedAmpacityResult.value) ? selectedAmpacityResult.value.toFixed(2) : '';
+      ampIn.title = insulation.note;
+    }
     if (vdIn) {
       vdIn.value = Number.isFinite(selectedVoltageDrop) ? selectedVoltageDrop.toFixed(2) : '';
       vdIn.title = PHASE_NOTES[phase.source] || '';

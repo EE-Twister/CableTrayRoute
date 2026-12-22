@@ -1,11 +1,13 @@
 import * as dataStore from '../../dataStore.mjs';
 import { escapeHtml as escapeAttr, escapeHtml } from '../htmlUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
+import { askBeforeLosingRows, openPracticeProject } from '../replaceWorkPrompt.js';
 import { nameBatchFields, nameTableControls } from '../components/tableControlNames.mjs';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
 import {
   MAX_DEMAND_FACTOR_PCT,
   getEquipmentSourceOptions,
+  loadRowEntries,
   mergeLoadRows,
   previewLoadImport,
   rejectedEntriesMessage,
@@ -453,11 +455,14 @@ if (typeof window !== 'undefined') {
     button.appendChild(createIcon(iconPath));
     if (label) button.append(document.createTextNode(label));
   }
+    // What each cell showed when it was drawn or last saved (see loadRowEntries).
+    const shownValues = new WeakMap();
+    const rowFields = tr => Array.from(tr.querySelectorAll('input[name],select[name],textarea[name]'));
+    const rememberRow = (tr, skip = {}) => rowFields(tr).forEach(el => { if (!skip[el.name]) shownValues.set(el, el.value); });
+
     function gatherRow(tr) {
-      const load = { ref: tr.dataset.ref || '' };
-      tr.querySelectorAll('input[name],select[name],textarea[name]').forEach(el => {
-        load[el.name] = el.value.trim();
-      });
+      const cells = rowFields(tr).map(el => ({ name: el.name, value: el.value, shown: shownValues.get(el) }));
+      const load = { ref: tr.dataset.ref || '', ...loadRowEntries(cells, dataStore.getLoads()[getStoreIndex(tr)]) };
       load.id = tr.dataset.id || load.tag || '';
       return load;
     }
@@ -528,6 +533,7 @@ if (typeof window !== 'undefined') {
     } finally {
       savingRow = false;
     }
+    rememberRow(tr, rejected);
     setRowSaveMessage(idx, message);
     tr.dataset.id = load.id;
     tr.querySelector('.kva').textContent = format(computed.kva);
@@ -917,6 +923,7 @@ if (typeof window !== 'undefined') {
     });
 
     applyRowValidation(tr, load);
+    rememberRow(tr);
     return tr;
   }
 
@@ -1785,10 +1792,15 @@ if (typeof window !== 'undefined') {
     });
   }
 
-  function loadStarterLoads() {
-    const existing = getVisibleLoads(dataStore.getLoads());
-    if (existing.length && !confirm('Replace current Load List rows with starter sample loads?')) return;
+  async function loadStarterLoads() {
     const loads = starterLoads.map(load => ({ ...blankLoad, ...load, ...calculateDerived(load) }));
+    const answer = await askBeforeLosingRows({
+      rows: [[getVisibleLoads(dataStore.getLoads()).length, 'load']],
+      detail: 'The sample loads take the place of every load in this project, on all pages. This cannot be undone. A practice project leaves this project as it is.',
+      practice: true
+    });
+    if (answer === 'practice') await openPracticeProject('Sample loads practice', {}, { store: () => dataStore.setLoads(loads) });
+    if (answer !== 'go') return;
     dataStore.setLoads(loads);
     render();
   }

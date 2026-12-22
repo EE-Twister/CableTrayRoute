@@ -130,7 +130,9 @@ test('deleting asks first when cables use a tray, and reports their links after'
     'Cable A is assigned to T-201, which is not on the Raceway Schedule.',
     'Cable C is assigned to T-105, which is not on the Raceway Schedule.'
   ]);
-  // No cable uses the standalone conduits.
+  // No cable uses the standalone conduits, but the whole list goes.
   page.press('delete-conduit-btn');
+  page.document.querySelectorAll('button').filter(entry => entry.textContent === 'Delete').at(-1).click();
+  await page.wait(10);
   assert.deepEqual(conduitIds(), ['DB-9/C7', 'DB-9/C2']);
 });

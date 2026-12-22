@@ -17,21 +17,31 @@ function extendElements() {
   const proto = FakeElement.prototype;
   Object.assign(proto, {
     insertAdjacentElement(_position, child) { return this.appendChild(child); },
-    insertAdjacentHTML: quiet, scrollIntoView: quiet, after: quiet, before: quiet, showModal: quiet, close: quiet,
+    insertAdjacentHTML: quiet, scrollIntoView: quiet, after: quiet, showModal: quiet, close: quiet,
+    before(...nodes) { nodes.forEach(node => this.parentElement?.insertBefore(node, this)); },
     prepend(...nodes) { nodes.forEach(node => this.appendChild(node)); },
     replaceChildren(...nodes) { this.children = []; nodes.forEach(node => this.appendChild(node)); },
     removeChild(child) { child.remove(); return child; },
     replaceWith(node) { const parent = this.parentElement; parent?.insertBefore(node, this); this.remove(); },
     cloneNode() { return this.ownerDocument.createElement(this.tagName.toLowerCase()); },
-    toggleAttribute: quiet, getContext: () => null, matches: () => false,
+    toggleAttribute: quiet, getContext: () => null, matches(selector) { return /^\w+$/.test(selector) && this.tagName === selector.toUpperCase(); },
     getClientRects: () => [{}], checkValidity: () => true, reportValidity: () => true, setCustomValidity: quiet
   });
+  // The page's elements are not nested here, so "#id" inside one is looked up in the page.
+  const { querySelector } = proto;
+  if (!proto.findsIds) {
+    proto.findsIds = true;
+    proto.querySelector = function find(selector) {
+      const [, id] = String(selector).match(/^#([\w-]+)$/) || [];
+      return id ? this.ownerDocument.getElementById(id) : querySelector.call(this, selector);
+    };
+  }
   Object.defineProperty(proto, 'tHead', { configurable: true, get() { return this.children.find(child => child.tagName === 'THEAD') || null; } });
 }
 
 // An input holds text, as in a browser. A select starts on its first option and
 // goes blank when it is given a value it has no option for.
-function makeField(element) {
+export function makeField(element) {
   let value = '';
   let chosen = false;
   const offered = text => element.tagName !== 'SELECT' || element.options.some(option => String(option.value ?? option.textContent) === text);

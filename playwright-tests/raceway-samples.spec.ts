@@ -60,11 +60,13 @@ test('raceway samples roundtrip and route', async ({ page }) => {
   const filePath = await download.path();
   const projectData = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 
-  await page.evaluate(() => {
-    document.querySelector('#delete-ductbank-btn')?.click();
-    document.querySelector('#delete-tray-btn')?.click();
-    document.querySelector('#delete-conduit-btn')?.click();
-  });
+  // Delete All asks first, one table at a time.
+  for (const id of ['delete-ductbank-btn', 'delete-tray-btn', 'delete-conduit-btn']) {
+    await page.evaluate(buttonId => document.getElementById(buttonId)?.click(), id);
+    const dialog = page.locator('.component-modal');
+    await dialog.getByRole('button', { name: /^Delete/ }).click();
+    await expect(dialog).toHaveCount(0);
+  }
 
   await page.evaluate(async project => {
     const dataStore = await import('./dataStore.mjs');
