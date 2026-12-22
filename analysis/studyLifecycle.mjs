@@ -72,6 +72,22 @@ const STUDY_SETTINGS = {
 };
 
 /**
+ * Studies whose calculation was corrected after results had been saved with it.
+ * Raising the revision makes those saved results read as out of date.
+ */
+const CORRECTED_CALCULATION_REVISIONS = {
+  shortCircuit: 'short-circuit-calculation-v2',
+  iec60909: 'iec60909-calculation-v2',
+  duty: 'duty-calculation-v2',
+  arcFlash: 'arc-flash-calculation-v2',
+  reliability: 'reliability-calculation-v2',
+  groundGrid: 'ground-grid-calculation-v2',
+  hazAreaClassification: 'hazardous-area-calculation-v2',
+  lightningProtection: 'lightning-protection-calculation-v2',
+  windLoad: 'wind-load-calculation-v2',
+};
+
+/**
  * Data-only registry. Producers can add a more specific calculation revision
  * when a solver changes; absent metadata remains unknown for legacy results.
  */
@@ -82,6 +98,9 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
     calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v5' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v4' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v5` : studyKey === 'iec60287' ? 'iec60287-calculation-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
+    ...(CORRECTED_CALCULATION_REVISIONS[studyKey]
+      ? { calculationRevision: CORRECTED_CALCULATION_REVISIONS[studyKey] }
+      : {}),
   })])
 ));
 

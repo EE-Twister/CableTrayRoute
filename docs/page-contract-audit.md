@@ -229,8 +229,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/scenarioComparison.js:371 listScenarios()
   - src/scenarioComparison.js:77 listScenarios()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
 - `studyResults.filter`
   - analysis/scenarioComparison.mjs:465 studies.filter
 - `studyResults.forEach`
@@ -555,8 +555,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/demandschedule.js:288 getLoads()
   - src/pages/demandschedule.js:75 getLoads()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/pages/demandschedule.js:291 captureStudyRunContext()
   - src/pages/demandschedule.js:83 captureStudyRunContext()
 
@@ -1820,8 +1820,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/projectreport.js:322 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/projectreport.js:320 getStudyProvenance()
   - src/projectreport.js:321 getStudyAssessments()
   - src/projectreport.js:695 captureStudyRunContext()
@@ -2186,8 +2186,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/pages/frequencyscan.js:113 captureStudyRunContext()
   - src/pages/frequencyscan.js:33 getStudySourceSnapshot()
   - src/pages/frequencyscan.js:35 getStudyProvenance()
@@ -2411,8 +2411,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/pages/ibr.js:149 captureStudyRunContext()
   - src/pages/ibr.js:187 captureStudyRunContext()
   - src/pages/ibr.js:278 captureStudyRunContext()
@@ -2591,8 +2591,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:350 getStudyProvenance()
   - src/components/studyLifecycle.js:406 getStudyProvenance()
@@ -2810,8 +2810,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - studies/shortCircuit.js:142 captureStudyRunContext()
   - studies/shortCircuit.js:170 getStudyAssessments()
   - studies/shortCircuit.js:354 getStudyAssessments()
@@ -2925,8 +2925,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - studies/arcFlash.js:227 getStudyAssessments()
   - studies/arcFlash.js:26 captureStudyRunContext()
   - studies/arcFlash.js:271 getStudyAssessments()
@@ -3079,8 +3079,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/equipmentEvaluation.js:159 getOneLine()
   - ... 1 more
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/equipmentEvaluation.js:103 captureStudyRunContext()
   - src/equipmentEvaluation.js:148 captureStudyRunContext()
   - src/equipmentEvaluation.js:164 getStudyAssessments()
@@ -3337,8 +3337,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/pages/groundgrid.js:154 captureStudyRunContext()
 
 **Detected Writes**
@@ -3520,8 +3520,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:213 getStudyApprovals()
   - src/pages/heattracesizing.js:2218 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:184 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:385 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:203 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:404 captureStudyRunContext()
   - src/pages/heattracesizing.js:2079 captureStudyRunContext()
   - src/pages/heattracesizing.js:2086 captureStudyRunContext()
   - src/pages/heattracesizing.js:2095 captureStudyRunContext()
