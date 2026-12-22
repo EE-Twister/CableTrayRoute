@@ -37,7 +37,7 @@ export function measureBarHtml(measure) {
   const bar = barGeometry(measure);
   const status = measure.status;
   const head = `<div class="answer-measure__head"><span class="answer-measure__label">${escapeText(measure.label)}</span>
-    <span class="answer-measure__value">${escapeText(measure.valueText)}</span>${measure.item ? `<span class="answer-measure__item">${escapeText(measure.item)}</span>` : ''}</div>`;
+    <span class="answer-measure__value">${escapeText(measure.valueText)}</span>${measure.item ? ` <span class="answer-measure__item">${escapeText(measure.item)}</span>` : ''}</div>`;
   if (!bar) return `<li class="answer-measure viz-bar--${status}">${head}${measure.value === null ? '<div class="answer-bar answer-bar--none" aria-hidden="true"></div>' : ''}${measure.note ? `<p class="answer-measure__note">${escapeText(measure.note)}</p>` : ''}</li>`;
   const min = bar.limits.find(limit => limit.kind === 'min');
   const max = bar.limits.find(limit => limit.kind === 'max');

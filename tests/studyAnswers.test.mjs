@@ -93,8 +93,9 @@ it('says so when a bus is low, a cable is overloaded, a rating is too small or a
   assert.equal(flow.coverage.text, '2 of 3 buses solved. 145.4 kW served, 18.7 kW not.');
   assert.match(flow.meaning, /^MCC runs at about 446 V instead of 480 V\./);
   assert.equal(describeStudyAnswer('loadFlow', { converged: false, buses: [{ id: 'a', Vm: 1 }] }).status, 'na');
-  const fault = describeStudyAnswer('shortCircuit', { p: { equipmentTag: 'PNL', threePhaseKA: 24, prefaultKV: 0.48, asymXR: 2 } }, { components: [{ id: 'p', type: 'panel', props: { interrupting_rating_ka: 22 }, interrupting_rating_ka: 22, voltage: 480 }] });
-  assert.equal(fault.status, fault.measures[0].max ? 'fail' : 'info');
+  const fault = describeStudyAnswer('shortCircuit', { p: { equipmentTag: 'PNL', threePhaseKA: 24, prefaultKV: 0.48, asymXR: 2 } }, { components: [{ id: 'p', type: 'panel', interrupting_rating_ka: 22, voltage: 480 }] });
+  assert.equal(fault.status, 'fail');
+  assert.equal(fault.headline, '1 location has more fault current than its rating. The highest three-phase fault is 24.0 kA at PNL.');
   const arc = describeStudyAnswer('arcFlash', { a: { equipmentTag: 'SWGR', incidentEnergy: 52, boundary: 5200, workingDistance: 610, calculationStatus: 'complete' } });
   assert.deepEqual([arc.status, arc.label], ['fail', 'Above 40 cal/cm²']);
 });

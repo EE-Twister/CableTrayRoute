@@ -129,6 +129,8 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
 /* ---- voltage drop ---- */
 .vd-voltage { fill: none; stroke: var(--viz-bar); stroke-width: 3.5px; stroke-linejoin: round; stroke-linecap: round; }
 .vd-path .sk-part--link:hover .sk-cable { stroke: var(--color-primary); }
+.vd-path-picture { overflow-x: auto; }
+.vd-path-picture .sk-svg { max-width: none; }
 .vd-path-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
 .vd-path-head h2 { margin: 0; font-size: 1.1rem; }
 .vd-path-head label { display: grid; gap: 0.2rem; font-size: 0.875rem; max-width: 100%; }

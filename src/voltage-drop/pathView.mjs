@@ -69,13 +69,17 @@ const SYMBOL_Y = 40;
 const TOP = 108;
 const PLOT = 120;
 
-/** @param {VoltagePath} shown @param {{ width: number }} size */
+/** The narrowest a path can be drawn and still be read. A longer one scrolls. @param {VoltagePath} shown */
+export const narrowestPath = shown => Math.max(280, 88 + shown.legs.length * 58);
+
+/** @param {VoltagePath} shown @param {{ width: number }} size at least narrowestPath() */
 export function pathNode(shown, { width }) {
   const { points, legs, limitPct } = shown;
   const edge = Math.min(64, Math.max(44, width / (points.length * 2)));
   const pitch = (width - 2 * edge) / (points.length - 1);
   const xOf = index => edge + index * pitch;
   const flat = Math.min(30, pitch * 0.22);
+  const size = Math.min(32, pitch * 0.5);
   const known = points.map(point => point.usedPct).filter(value => value !== null);
   const deepest = Math.max(limitPct * 1.12, ...known.map(value => /** @type {number} */ (value) * 1.12));
   const yOf = used => TOP + 14 + (used / deepest) * (PLOT - 14);
@@ -84,7 +88,7 @@ export function pathNode(shown, { width }) {
   /** @type {import('../components/svgKit.mjs').Box[]} */
   const taken = [];
   const room = Math.min(pitch - 6, 150);
-  const endRoom = Math.min(edge * 2 - 4, 150);
+  const endRoom = Math.min(edge * 2 - 4, room);
 
   // The voltage: level at each place, sloping along each cable, and gone after the first cable that wasn't checked.
   let d = `M${xOf(0) - flat} ${yOf(0)}H${xOf(0) + flat}`;
@@ -128,13 +132,13 @@ export function pathNode(shown, { width }) {
       return h('a', { href: cableScheduleLink([leg.tag]), class: 'sk-link', 'aria-label': `${leg.tag}, open in the Cable Schedule` },
         h('g', { class: `sk-part sk-part--link${leg.dropPct === null ? ' sk-part--missing' : ''}` },
           h('title', {}, leg.tag),
-          line(xOf(index) + 16, SYMBOL_Y, middle - 10, SYMBOL_Y, 'sk-cable'),
-          line(middle + 10, SYMBOL_Y, xOf(index + 1) - 16, SYMBOL_Y, 'sk-cable'),
+          line(xOf(index) + size / 2, SYMBOL_Y, middle - 10, SYMBOL_Y, 'sk-cable'),
+          line(middle + 10, SYMBOL_Y, xOf(index + 1) - size / 2, SYMBOL_Y, 'sk-cable'),
           circle(middle, SYMBOL_Y, 10, 'sk-body'),
           label(middle, SYMBOL_Y + 4, String(index + 1), { anchor: 'middle', size: SMALL, bold: true }),
           wide ? label(middle, SYMBOL_Y - 18, leg.tag, { anchor: 'middle', size: SMALL }) : null));
     }),
-    points.map((point, index) => h('g', {}, h('title', {}, point.name), symbol(point.kind, xOf(index), SYMBOL_Y, 32),
+    points.map((point, index) => h('g', {}, h('title', {}, point.name), symbol(point.kind, xOf(index), SYMBOL_Y, size),
       label(xOf(index), SYMBOL_Y + 38, fitText(point.name, index && index < points.length - 1 ? room : endRoom, SMALL, true), { anchor: 'middle', size: SMALL, bold: true, title: point.name }),
       line(xOf(index), SYMBOL_Y + 46, xOf(index), TOP + PLOT, 'ck-grid'))),
     line(0, limitY, width, limitY, 'ck-limit'),

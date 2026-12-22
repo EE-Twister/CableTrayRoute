@@ -6,7 +6,7 @@ import { statusBadgeHtml } from '../components/resultViz.mjs';
 import { drawAtWidth, toMarkup } from '../components/svgKit.mjs';
 import { cableScheduleLink } from '../../analysis/answers/voltageDropAnswer.mjs';
 import { cableInputRecords } from './inputRecords.mjs';
-import { describePath, pathNode, voltagePath } from './pathView.mjs';
+import { describePath, narrowestPath, pathNode, voltagePath } from './pathView.mjs';
 import { sourceTagHtml } from './sourceTag.mjs';
 
 const tagOf = result => String(result.tag || result.id);
@@ -22,7 +22,7 @@ function legHtml(leg, limitPct) {
   const status = leg.dropPct === null ? 'na' : leg.status;
   const share = leg.dropPct === null ? 'Not checked, so the voltage after it isn’t known.' : `Drops ${withUnit(leg.dropPct, '%', 2)}, ${withUnit((leg.dropPct / limitPct) * 100, '%', 0)} of what the path may use.`;
   return `<li class="vd-leg"><div class="vd-leg__head"><a href="${escapeHtml(cableScheduleLink([leg.tag]))}">${escapeHtml(leg.tag)}</a> ${statusBadgeHtml(status, leg.dropPct === null ? 'Not checked' : undefined)}<span>${escapeHtml(share)}</span></div>
-    <dl class="vd-inputs">${cableInputRecords(leg.result).map(record => `<div><dt>${escapeHtml(record.label)}</dt><dd>${record.value === null ? '–' : escapeHtml(typeof record.value === 'number' ? withUnit(record.value, record.unit, record.digits) : record.value)} ${sourceTagHtml(record)}</dd></div>`).join('')}</dl></li>`;
+    <dl class="vd-inputs">${cableInputRecords(leg.result).map(record => `<div><dt>${escapeHtml(record.label)}</dt> <dd>${record.value === null ? '–' : escapeHtml(typeof record.value === 'number' ? withUnit(record.value, record.unit, record.digits) : record.value)} ${sourceTagHtml(record)}</dd></div>`).join('')}</dl></li>`;
 }
 
 /** @param {any} section holds the select, the picture and the list, with the ids of voltagedropstudy.html */
@@ -38,9 +38,9 @@ export function mountVoltagePath(section) {
     const shown = voltagePath(results, select.value, project);
     sized.stop();
     if (!shown) return;
-    picture.innerHTML = `<div class="vd-path-picture"></div><p>${escapeHtml(describePath(shown))}.${shown.problem ? ` ${escapeHtml(shown.problem)}` : ''}</p>`;
+    picture.innerHTML = `<div class="vd-path-picture" tabindex="0" role="region" aria-label="Voltage along the path"></div><p>${escapeHtml(describePath(shown))}.${shown.problem ? ` ${escapeHtml(shown.problem)}` : ''}</p>`;
     const frame = picture.firstElementChild;
-    sized = drawAtWidth(frame, width => { frame.innerHTML = toMarkup(pathNode(shown, { width })); }, { min: 280, max: 900, usual: 760 });
+    sized = drawAtWidth(frame, width => { frame.innerHTML = toMarkup(pathNode(shown, { width })); }, { min: narrowestPath(shown), max: 900, usual: 760 });
     list.innerHTML = shown.legs.map(leg => legHtml(leg, shown.limitPct)).join('');
   };
   select.addEventListener('change', draw);
