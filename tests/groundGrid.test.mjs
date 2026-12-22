@@ -13,6 +13,7 @@ import {
   meshFactor,
   stepFactor,
   irregularityFactor,
+  gridShapeFactors,
   tolerableTouch,
   tolerableStep,
   analyzeGroundGrid,
@@ -94,6 +95,82 @@ describe('gridResistance — IEEE 80-2013 Eq. 57 (Sverak)', () => {
 
   it('throws for zero area', () => {
     assert.throws(() => gridResistance(100, 500, 0, 0.5));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Shape terms nc and nd
+// ---------------------------------------------------------------------------
+describe('gridShapeFactors — IEEE 80 nc and nd', () => {
+  const pts = list => list.map(([x, y]) => ({ x, y }));
+  it('is 1 and 1 for a rectangle, also when it is turned on the plan', () => {
+    const flat = gridShapeFactors(pts([[0, 0], [40, 0], [40, 20], [0, 20]]), 800);
+    approx(flat.nc, 1, 1e-9);
+    approx(flat.nd, 1, 1e-9);
+    const c = Math.cos(0.5), s = Math.sin(0.5);
+    const turned = pts([[0, 0], [40, 0], [40, 20], [0, 20]]).map(p => ({ x: p.x * c - p.y * s, y: p.x * s + p.y * c }));
+    approx(gridShapeFactors(turned, 800).nc, 1, 1e-9);
+    approx(gridShapeFactors(turned, 800).Lx * gridShapeFactors(turned, 800).Ly, 800, 1e-6);
+  });
+  it('L shape filling 3/4 of its box: nc = (4/3)^(0.7 x 0.75) = 1.1630, nd = 1', () => {
+    const f = gridShapeFactors(pts([[0, 0], [40, 0], [40, 20], [20, 20], [20, 40], [0, 40]]), 1200);
+    approx(f.nc, 1.1630, 1e-4);
+    assert.strictEqual(f.nd, 1);
+  });
+  it('right triangle: nc = 2^0.35 = 1.2746, nd = 1 because the hypotenuse is the box diagonal', () => {
+    const f = gridShapeFactors(pts([[0, 0], [40, 0], [0, 30]]), 600);
+    approx(f.nc, 1.2746, 1e-4);
+    approx(f.nd, 1, 1e-9);
+  });
+  it('raises the mesh voltage of an L-shaped grid', () => {
+    const p = {
+      rho: 100, vertices: pts([[0, 0], [40, 0], [40, 20], [20, 20], [20, 40], [0, 40]]),
+      spacingX: 5, spacingY: 5, h: 0.5, d: 0.01, Ig: 3000, tf: 0.5,
+    };
+    const r = analyzeIrregularGrid(p);
+    // Lc: 160 m perimeter + x runs 3 x 40, 20 (rest is an edge) and 3 x 20, the same in y = 560 m.
+    approx(r.conductorLength, 560, 1e-9);
+    // na = 2 x 560/160 = 7; nb = sqrt(160/(4 sqrt 1200)) = 1.0746; n = 7 x 1.0746 x 1.1630 = 8.748
+    approx(r.n, 8.748, 1e-3);
+    const n0 = 7 * 1.07457;
+    const without = meshFactor(5, 0.5, 0.01, n0, false) * irregularityFactor(n0);
+    const ratio = (r.Km * r.Ki) / without;
+    assert.ok(ratio > 1.05 && ratio < 1.15, `Em was about ${((1 - 1 / ratio) * 100).toFixed(0)}% low`);
+  });
+});
+
+describe('ground rods need a length', () => {
+  it('rejects rods with a blank or zero length instead of crediting them', () => {
+    const p = { rho: 100, gridLx: 30, gridLy: 30, nx: 7, ny: 7, h: 0.5, d: 0.01, Ig: 3000, tf: 0.5, hasRods: true, rodCount: 4 };
+    for (const rodLength of [undefined, 0, NaN]) {
+      assert.throws(() => analyzeGroundGrid({ ...p, rodLength }), /rod length/);
+    }
+    assert.ok(analyzeGroundGrid({ ...p, rodLength: 3 }).Rg > 0);
+  });
+  it('returns the current and resistivity the hazard map must use', () => {
+    const r = analyzeIrregularGrid({
+      rho: 1500, vertices: [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 25 }, { x: 0, y: 25 }],
+      spacingX: 3, spacingY: 3, h: 0.5, d: 0.013, Ig: 2500, tf: 0.5,
+    });
+    assert.strictEqual(r.Ig, 2500);
+    assert.strictEqual(r.effectiveRho, 1500);
+    assert.strictEqual(r.usedTwoLayer, false);
+  });
+});
+
+describe('ground grid page wiring', () => {
+  const page = readFileSync(new URL('../src/pages/groundgrid.js', import.meta.url), 'utf8');
+  it('gives the polygon geometry one spacing argument and then the depth', () => {
+    const calls = page.match(/buildPolygonGeometry\(polygonVertices,[^;]*?\)/g);
+    assert.strictEqual(calls.length, 3);
+    assert.ok(!/buildPolygonGeometry\(polygonVertices, spacing(\.x|X),/.test(page));
+  });
+  it('uses the fitted soil only when it is chosen, and shows the value used', () => {
+    assert.match(page, /analyzeIrregularGrid\(params, useFit \? soilFitResult : null\)/);
+    assert.match(page, /Soil resistivity used:/);
+  });
+  it('shows its messages through the imported dialog, not a window property nobody sets', () => {
+    assert.ok(!/window\.showAlertModal|= window;/.test(page));
   });
 });
 

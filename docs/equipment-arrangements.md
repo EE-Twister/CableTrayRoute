@@ -60,7 +60,27 @@ The tool draws a required working-space zone in front of each equipment item and
 - Workspace or equipment intersects interior walls.
 - Access clearance is constrained near the room perimeter.
 
-Working-space depth follows NEC Table 110.26(A)(1). Metal, `Concrete` and `CMU` walls are treated as grounded (Condition 2, for example 3.5 ft at 151–600 V), as the Code considers concrete, brick and tile walls grounded; `Gypsum`, `Fire Rated` and `Removable Panel` walls use Condition 1.
+Working-space depth follows NEC Table 110.26(A)(1) up to 1000 V and Table 110.34(A) above it:
+
+| Voltage to ground | Condition 1 | Condition 2 | Condition 3 |
+|---|---|---|---|
+| 0–150 V | 3 ft | 3 ft | 3 ft |
+| 151–600 V | 3 ft | 3.5 ft | 4 ft |
+| 601–2,500 V | 3 ft | 4 ft | 5 ft |
+| 2,501–9,000 V | 4 ft | 5 ft | 6 ft |
+| 9,001–25,000 V | 5 ft | 6 ft | 9 ft |
+| 25,001 V–75 kV | 6 ft | 8 ft | 10 ft |
+| Above 75 kV | 8 ft | 10 ft | 12 ft |
+
+Published copies: [SLAC](https://www-group.slac.stanford.edu/esh/eshmanual/references/electricalReqEquipSpace.pdf) for the rows up to 25 kV and [California Title 8, section 2932](https://www.dir.ca.gov/Title8/2932.html) for the rows above it.
+
+- **Condition 3** applies when another piece of equipment faces this one across the aisle.
+- **Condition 2** applies when the equipment faces a grounded surface: a `Metal`, `Concrete` or `CMU` wall, or the back or side of other equipment.
+- **Condition 1** applies to `Gypsum`, `Fire Rated` and `Removable Panel` walls with nothing else in front.
+
+The equipment's own voltage is used as the voltage to ground. That is right for an ungrounded system. A solidly grounded wye system may qualify for a lower row: 13.8 kV is about 8 kV to ground, which needs 6 ft in Condition 3 rather than 9 ft.
+
+Equipment with no voltage is flagged, because its clearance can't be checked.
 
 The sidebar lists the specific clearance reason for each flagged equipment item, and the same details appear in the equipment detail modal.
 

@@ -1,6 +1,7 @@
 import {
   HEAT_TRACE_CABLE_TYPES,
   HEAT_TRACE_COMPONENT_ALLOWANCE_TYPES,
+  classifyCircuitUtilization,
   runHeatTraceSizingAnalysis,
 } from './heatTraceSizing.mjs';
 
@@ -62,8 +63,10 @@ function getMaxCircuitLengthFt(result = {}, inputs = {}) {
 
 function getBranchStatus({ result, warnings, lineLengthFt, maxCircuitLengthFt }) {
   if (!result) return 'invalid';
-  if (lineLengthFt > maxCircuitLengthFt || result.circuitLimitStatus === 'overLimit') return 'overLimit';
-  if (result.circuitLimitStatus === 'nearLimit' || warnings.length) return 'warning';
+  // Worked out again here because cases saved earlier hold a status based on the pipe length.
+  const limitStatus = classifyCircuitUtilization(lineLengthFt / maxCircuitLengthFt);
+  if (limitStatus === 'overLimit') return 'overLimit';
+  if (limitStatus === 'nearLimit' || warnings.length) return 'warning';
   return 'withinLimit';
 }
 

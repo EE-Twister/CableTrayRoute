@@ -265,6 +265,14 @@ describe('Capacity check', () => {
 // Input validation
 // ---------------------------------------------------------------------------
 describe('Input validation', () => {
+  it('accepts wind speed 0 for an indoor tray and still needs a value', () => {
+    const r = calcStructuralCombinations({ ...BASE, windSpeed_mph: 0 });
+    assert.strictEqual(r.windLateral_lbs_ft, 0);
+    const calm = calcStructuralCombinations({ ...BASE, windSpeed_mph: 0.001 });
+    assert.ok(Math.abs(r.governingVertical.demand_lbs_ft - calm.governingVertical.demand_lbs_ft) < 1e-6);
+    assert.throws(() => calcStructuralCombinations({ ...BASE, windSpeed_mph: NaN }), /windSpeed_mph/);
+  });
+
   it('throws for missing windSpeed_mph', () => {
     assert.throws(
       () => calcStructuralCombinations({ ...BASE, windSpeed_mph: -10 }),

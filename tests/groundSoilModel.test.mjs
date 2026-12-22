@@ -351,7 +351,16 @@ describe('evaluateRiskPoints — inspection point evaluation', () => {
     const pts = [{ id: 'A', label: 'A', x: 0, y: 0 }];
     const results = evaluateRiskPoints(pts, [], 300, 1000);
     assert.strictEqual(results.length, 1);
-    assert.strictEqual(results[0].riskClass, 'safe');
+    // Nothing was checked, so it must not read as safe.
+    assert.strictEqual(results[0].riskClass, 'not-evaluated');
+    assert.strictEqual(results[0].touchMarginPct, null);
+  });
+
+  it('a point well outside the map is not given the nearest edge cell', () => {
+    const [far] = evaluateRiskPoints([{ id: 'F', label: 'Far fence', x: 200, y: 15 }], hazardMap, 300, 1000);
+    assert.strictEqual(far.riskClass, 'not-evaluated');
+    const [near] = evaluateRiskPoints([{ id: 'N', label: 'Fence', x: 36, y: 15 }], hazardMap, 300, 1000);
+    assert.notStrictEqual(near.riskClass, 'not-evaluated');
   });
 });
 
@@ -407,6 +416,43 @@ describe('Surface potential line-source integration', () => {
     assert.ok(Math.max(...map.map(c => c.surfaceV)) < r.GPR, 'surface potential must not exceed GPR');
     // The midpoint-source model gave > 7500 V step on this grid; IEEE 80 gives Es ~ 700 V.
     assert.ok(Math.max(...map.map(c => c.stepV)) < 1.5 * r.Es);
+  });
+});
+
+describe('hazard map step voltage takes the worst direction', () => {
+  it('is the same just outside each side of a square grid', () => {
+    const g = buildRectangularGeometry(30, 30, 7, 7, 0.5);
+    const map = buildHazardMap(g, 100, 3000, 1.6, 1e9, 1e9, 1);
+    const at = (x, y) => map.find(c => Math.abs(c.x - x) < 1e-6 && Math.abs(c.y - y) < 1e-6).stepV;
+    // The four mid-side points are mirror images. Stepping along x only, the north and
+    // south ones came out near 35 V against about 550 V on the east and west sides.
+    const sides = [at(15, 31), at(15, -1), at(31, 15), at(-1, 15)];
+    for (const v of sides) approx(v, sides[0], 1e-6);
+    assert.ok(sides[0] > 300, `expected a real step voltage, got ${sides[0]}`);
+  });
+});
+
+describe('polygon geometry with separate x and y spacing', () => {
+  const total = g => g.totalConductorLength;
+  it('30 x 24 m at 5 m by 4 m: 108 m perimeter + 5 runs of 24 m + 5 runs of 30 m = 378 m', () => {
+    const v = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 24 }, { x: 0, y: 24 }];
+    const g = buildPolygonGeometry(v, { x: 5, y: 4 }, 0.5);
+    approx(total(g), 378, 1e-9);
+    // Same grid drawn away from the origin and off the mesh multiples.
+    const moved = buildPolygonGeometry(v.map(p => ({ x: p.x + 1.3, y: p.y - 7.7 })), { x: 5, y: 4 }, 0.5);
+    approx(total(moved), 378, 1e-9);
+  });
+  it('does not lay a second conductor along an edge of an L-shaped grid', () => {
+    // 20 x 20 m with a 10 x 10 m corner removed, 5 m mesh: perimeter 80 m; x and y runs
+    // at 5 and 10 m are 20 + 10 (the other half of the 10 m line is an edge) and at 15 m 10.
+    for (const flip of [1, -1]) {
+      const v = [[0, 0], [20, 0], [20, 10], [10, 10], [10, 20], [0, 20]].map(([x, y]) => ({ x: flip * x, y: flip * y }));
+      approx(total(buildPolygonGeometry(v, 5, 0.5)), 80 + 2 * (20 + 10 + 10), 1e-9);
+    }
+  });
+  it('rejects a blank spacing or a depth passed as the spacing', () => {
+    const v = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 24 }];
+    assert.throws(() => buildPolygonGeometry(v, { x: 5, y: NaN }, 0.5), /positive/);
   });
 });
 

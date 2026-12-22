@@ -58,6 +58,8 @@ Built-in equivalent-length defaults are:
 | Instrument tap | 2 ft each |
 | Custom | 0 ft each |
 
+The circuit length check compares the traced length (pipe plus these allowances) with the maximum circuit length: 480 ft of pipe with 64 ft of allowances is 544 ft of cable, which is over a 500 ft limit. The material list counts one insulation kit for each valve and flange pair entered.
+
 These allowances are screening assumptions. Replace them with project details, valve/flange geometry, insulation kits, manufacturer installation standards, and owner specifications before final design. Multiple runs over the same pipe are also screening inputs; final designs may split runs across circuits based on startup current, cable-family maximum length, controller limits, or installation spacing rules.
 
 ## Pipe material assumptions and correction factors

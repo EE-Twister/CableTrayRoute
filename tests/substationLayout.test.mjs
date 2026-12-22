@@ -72,6 +72,17 @@ const FIXTURE = [
   assert.ok(clearanceForVoltage(500) >= clearanceForVoltage(230), 'monotonic with voltage');
   assert.equal(clearanceForVoltage(1000), 25, 'above table max → max setback');
   assert.equal(clearanceForVoltage(0), 3, 'zero → minimum setback');
+  // Between rows the next one up applies. 34.5 kV used to take the 15 kV row (3 ft).
+  for (const [kv, ft] of [[34.5, 4], [25, 4], [15, 3], [35, 4], [46, 6], [69, 6], [132, 9], [220, 13], [500, 25]]) {
+    assert.equal(clearanceForVoltage(kv), ft, `${kv} kV → ${ft} ft`);
+  }
+})();
+
+(function testClearanceWarnings() {
+  const at = voltageKv => generateLayout([{ id: 'CB-1', tag: 'CB-1', type: 'breaker', voltageKv }]).warnings;
+  assert.ok(at(0).some(w => /No voltage for CB-1/.test(w)), 'a blank voltage is called out');
+  assert.ok(at(765).some(w => /stop at 500 kV/.test(w)), 'a voltage above the table is called out');
+  assert.deepEqual(at(34.5), []);
 })();
 
 // ---------------------------------------------------------------------------

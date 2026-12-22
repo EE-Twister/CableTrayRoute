@@ -6,6 +6,7 @@
  * egressComplianceCheck, runLightingStudy integration, and input validation.
  */
 import assert from 'assert';
+import { readFileSync } from 'node:fs';
 import {
   GENERIC_CU_TABLE,
   NFPA_EGRESS_AVG_FC,
@@ -20,6 +21,7 @@ import {
   interpolateCandela,
   pointIlluminanceGrid,
   egressComplianceCheck,
+  indexedToArray,
   runLightingStudy,
 } from '../analysis/lighting.mjs';
 
@@ -312,12 +314,15 @@ describe('egressComplianceCheck', () => {
     assert.strictEqual(r.pass, false);
     assert.ok(r.violations.some(v => /minimum/i.test(v)));
   });
-  it('avgFc=1.0 exactly → pass (boundary meets threshold)', () => {
-    assert.strictEqual(egressComplianceCheck({ avgFc: 1.0 }).pass, true);
+  it('avgFc=1.0 and minFc=0.1 exactly → pass (boundary meets threshold)', () => {
+    assert.strictEqual(egressComplianceCheck({ avgFc: 1.0, minFc: 0.1 }).pass, true);
   });
-  it('minFc null → skip minimum check', () => {
-    // avgFc passes but minFc omitted → should pass
-    assert.strictEqual(egressComplianceCheck({ avgFc: 1.2 }).pass, true);
+  it('no minimum → incomplete, not a pass', () => {
+    const r = egressComplianceCheck({ avgFc: 1.2 });
+    assert.strictEqual(r.pass, false);
+    assert.strictEqual(r.status, 'incomplete');
+    assert.strictEqual(egressComplianceCheck({ avgFc: 1.2, minFc: NaN }).status, 'incomplete');
+    assert.throws(() => egressComplianceCheck({ avgFc: NaN }), /could not be calculated/);
   });
   it('both avg and min fail → two violations', () => {
     const r = egressComplianceCheck({ avgFc: 0.5, minFc: 0.02 });
@@ -422,10 +427,10 @@ describe('point-by-point height is measured above the workplane', () => {
     });
     // Nearest cell centres are 0.5 ft from each axis: d² = 0.5, H = 6.5 ft
     const H = 6.5, D2 = H * H + 0.5;
-    const expected = 1000 * (H / Math.sqrt(D2)) / D2;
+    const expected = 0.8 * 1000 * (H / Math.sqrt(D2)) / D2; // default light loss factor 0.8
     assert.ok(Math.abs(r.pointGrid.maxFc - expected) < 0.01, `max ${r.pointGrid.maxFc} vs ${expected}`);
-    // Using the 9 ft mounting height instead would give ~12.2 fc: a 48% understatement
-    assert.ok(r.pointGrid.maxFc > 20);
+    // Using the 9 ft mounting height instead would give ~9.8 fc: a 48% understatement
+    assert.ok(r.pointGrid.maxFc > 15);
   });
 
   it('warns when the grid and lumen method use different fixture counts', () => {
@@ -434,6 +439,56 @@ describe('point-by-point height is measured above the workplane', () => {
       fixturePositions: [{ x: 5, y: 5 }], vertAngles: [0, 90], candelas: [1000, 1000],
     });
     assert.ok(r.warnings.some(w => /fixture position/.test(w)));
+  });
+});
+
+describe('egress check uses maintained light and the darkest point', () => {
+  const corridor = {
+    roomLengthFt: 200, roomWidthFt: 6, mountingHeightFt: 9, workplaneHeightFt: 0,
+    numFixtures: 1, lumensPerFixture: 6000, llf: 0.8,
+  };
+  it('one fixture in a 200 ft corridor does not pass on the room average', () => {
+    const r = runLightingStudy(corridor);
+    assert.ok(r.egressCheck.avgFc >= 1, 'the average alone meets 1 fc');
+    assert.strictEqual(r.egressCheck.pass, false);
+    assert.strictEqual(r.egressCheck.status, 'incomplete');
+    assert.ok(r.warnings.some(w => /not complete/.test(w)));
+  });
+  it('fails on the minimum once the photometry is there', () => {
+    const r = runLightingStudy({
+      ...corridor, fixturePositions: [{ x: 100, y: 3 }], vertAngles: [0, 90], candelas: [3000, 3000],
+    });
+    // Far cell centre: 4 ft cells, so x = 98 ft and y about 2.7 ft away, H = 9 ft.
+    // E = 0.8 x 3000 x 9 / (9^2 + 98^2 + 2.7^2)^1.5 = 0.0226 fc < 0.1 fc
+    assert.ok(Math.abs(r.pointGrid.minFc - 0.0226) < 0.0002, `min ${r.pointGrid.minFc}`);
+    assert.strictEqual(r.pointGrid.cols, 50);
+    assert.strictEqual(r.egressCheck.status, 'fail');
+  });
+  it('applies the light loss factor to every point', () => {
+    const room = {
+      roomLengthFt: 10, roomWidthFt: 10, mountingHeightFt: 9, workplaneHeightFt: 0, numFixtures: 1,
+      lumensPerFixture: 3000, fixturePositions: [{ x: 5, y: 5 }], vertAngles: [0, 90],
+    };
+    // Initial light gives 0.12 fc at the corner point; 0.8 of that is under 0.1 fc.
+    const candelas = [16, 16];
+    const initial = runLightingStudy({ ...room, candelas, llf: 1 }).pointGrid;
+    const maintained = runLightingStudy({ ...room, candelas, llf: 0.8 }).pointGrid;
+    assert.ok(Math.abs(maintained.minFc / initial.minFc - 0.8) < 0.001);
+    assert.ok(Math.abs(maintained.avgFc / initial.avgFc - 0.8) < 0.001);
+  });
+  it('gives the same grid from photometry that has been saved and opened again', () => {
+    const photometry = { vertAngles: new Float32Array([0, 45, 90]), candelas: new Float32Array([2000, 1000, 100]) };
+    const fresh = runLightingStudy({ ...corridor, fixturePositions: [{ x: 100, y: 3 }], ...photometry });
+    const reopened = runLightingStudy({ ...corridor, fixturePositions: [{ x: 100, y: 3 }], ...JSON.parse(JSON.stringify(photometry)) });
+    assert.deepStrictEqual(reopened.pointGrid, fresh.pointGrid);
+    // The plot needs the values as a list, also after saving.
+    assert.ok(Array.isArray(JSON.parse(JSON.stringify(fresh)).pointGrid.grid));
+    assert.strictEqual(indexedToArray({ 0: 5, 1: 6 }).length, 2);
+    assert.strictEqual(indexedToArray(new Float32Array(3)).length, 3);
+  });
+  it('the page draws the plot from any of those forms', () => {
+    const page = readFileSync(new URL('../src/pages/lighting.js', import.meta.url), 'utf8');
+    assert.ok(/grid: indexedToArray\(value\.grid\)/.test(page));
   });
 });
 

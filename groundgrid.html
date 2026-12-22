@@ -252,6 +252,17 @@
                 </p>
               </div>
 
+              <div class="field-row rod-spacing-field" id="rod-length-row" aria-disabled="true">
+                <label for="rod-length">
+                  L<sub>r</sub> - Length of each ground rod (<span class="unit-label-ft">ft</span><span class="unit-label-m" hidden>m</span>)
+                </label>
+                <input type="number" id="rod-length" min="0" step="0.1" disabled
+                       value="10" aria-describedby="rod-length-hint">
+                <p id="rod-length-hint" class="field-hint">
+                  Length of rod in contact with soil. Common rods are 8 ft, 10 ft and 20 ft (2.4, 3 and 6 m). Longer rods lower the calculated voltages, so enter the length on the drawing.
+                </p>
+              </div>
+
               <div class="field-row rod-spacing-field" id="rod-spacing-x-row" aria-disabled="true">
                 <label for="rod-spacing-x">
                   Interstitial rod spacing in x-direction (<span class="unit-label-ft">ft</span><span class="unit-label-m" hidden>m</span>, 0 = corners only)
@@ -275,7 +286,7 @@
               </div>
 
               <p id="rod-layout-hint" class="field-hint">
-                Enable ground rods to activate interstitial rod spacing.
+                Enable ground rods to enter the rod length and spacing.
               </p>
             </fieldset>
 
@@ -555,6 +566,13 @@
                 <input type="number" id="irr-rho" min="1" step="1" value="100">
               </div>
               <div class="field-row">
+                <label for="irr-soil-source">Resistivity to use</label>
+                <select id="irr-soil-source">
+                  <option value="entered" selected>Value entered above</option>
+                  <option value="fitted" disabled>Fitted two-layer soil (run the fit on the Soil Model tab first)</option>
+                </select>
+              </div>
+              <div class="field-row">
                 <label for="irr-current">Max grid current I<sub>g</sub> (A)</label>
                 <input type="number" id="irr-current" min="1" step="100" value="5000">
               </div>
@@ -586,6 +604,7 @@
               <div id="irr-results" class="gg-irr-results" aria-live="polite" hidden>
                 <h3>Screening Results</h3>
                 <div class="gg-soil-kpi-row" id="irr-kpi-row"></div>
+                <p id="irr-soil-used" class="field-hint"></p>
               </div>
             </div>
           </div>

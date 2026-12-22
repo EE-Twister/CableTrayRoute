@@ -243,8 +243,10 @@ screening requirement. Generic increments: 10, 15, 20, 25, 30, 40, 50, 60, 75, 1
 120, 150, 200, 250, 300, 400, 500, 600, 750, 1000 kWh.
 
 **Runtime curve** — available runtime at 25%, 50%, 75%, 100%, and 125% of the
-specified average load, for the selected bank. Use this to evaluate load shedding
-strategies.
+specified average load, for the selected bank at the end of its life in the entered
+room temperature. It uses the same temperature and aging factors as the sizing, so a
+bank of exactly the required size gives exactly the required runtime. Use this to
+evaluate load shedding strategies.
 
 **UPS kVA** — standard UPS size ≥ peak_kW / UPS_PF. For requirements above the
 1,000 kVA catalog maximum, the standard selection is unavailable and the warning
@@ -308,6 +310,7 @@ field-verified terminal layouts.
 | Aging factor ×1.25 | | 778.9 kWh |
 | Design margin ×1.10 | | 856.8 kWh |
 | Standard bank size | nearest ≥ 856.8 kWh | **1000 kWh** |
+| Runtime at 100 kW, end of life | 1000 × 0.80 × 0.85 × 0.944 / 1.25 / 100 | 5.14 h |
 | UPS kVA | 120 kW / 0.9 pf | 133.3 → **150 kVA** |
 
 ---
@@ -322,7 +325,7 @@ All functions are exported from `analysis/batterySizing.mjs` with no DOM depende
 | `requiredEnergyKwh(loadProfilePeriods)` | Net energy from duty cycle |
 | `designCapacityKwh(kwhNet, chemistry, tempC, margin)` | Generic five-step screening chain |
 | `standardBankSize(kwhRequired)` | Select nearest standard bank kWh |
-| `runtimeCurve(kwhSelected, loadKw, chemistry)` | Runtime at 25/50/75/100/125% load |
+| `runtimeCurve(kwhSelected, loadKw, chemistry, tempC)` | Runtime at 25/50/75/100/125% load |
 | `upsKvaRequired(peakKw, upsPF)` | UPS kVA requirement and standard size |
 | `normalizeManufacturerDischargeTable(rows)` | Validate and order entered product discharge data |
 | `interpolateManufacturerDischargeCurrent(rows, duration)` | Bounded log-log interpolation without extrapolation |

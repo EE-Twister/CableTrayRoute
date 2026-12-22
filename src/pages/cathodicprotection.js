@@ -18,7 +18,7 @@ import {
   getRequiredComplianceChecks,
   buildInitialComplianceStatus
 } from '../studies/cp/standardsProfile.js';
-import { parseZoneResistivityValues } from '../studies/cp/distributionModel.js';
+import { MAX_ATTENUATION_FACTOR, parseZoneResistivityValues } from '../studies/cp/distributionModel.js';
 export { evaluateCriteriaChecks } from '../studies/cp/criteriaChecks.js';
 import { parseMitigationActions } from '../studies/cp/interferenceAssessment.js';
 import { COATING_MODEL_TYPES, parseConditionFactorValues } from '../studies/cp/coatingModel.js';
@@ -65,7 +65,6 @@ const COMMISSIONING_CHECKLIST_ITEMS = [];
 const CP_DRAFT_SCHEMA_VERSION = 2;
 const CP_PROFILE_POTENTIAL_THRESHOLD_MV = -850;
 const CP_PROFILE_CURRENT_DEMAND_LIMIT_A = 1;
-const CP_PROFILE_DISTRIBUTION_MIN = 0.75;
 const CP_CALCULATION_INPUT_KEYS = Object.freeze([
   'assetType',
   'pipeMaterial',
@@ -490,7 +489,7 @@ function summarizeModeledProfile(profileData = {}) {
       key: 'attenuation',
       label: 'distribution',
       rows: Array.isArray(profileData?.attenuation) ? profileData.attenuation : [],
-      passes: (row) => Number(row?.passMetricValue ?? row?.value) >= CP_PROFILE_DISTRIBUTION_MIN
+      passes: (row) => Number(row?.passMetricValue ?? row?.value) <= MAX_ATTENUATION_FACTOR
     }
   ].map((metric) => {
     const failed = metric.rows.filter((row) => !metric.passes(row)).length;

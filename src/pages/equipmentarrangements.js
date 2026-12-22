@@ -1,6 +1,7 @@
 import * as dataStore from '../../dataStore.mjs';
 import { saveProjectOnChange } from '../projectSaveState.js';
 import { openModal } from '../components/modal.js';
+import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
 
 const WALL_TYPES = ['Concrete', 'CMU', 'Gypsum', 'Metal', 'Fire Rated', 'Removable Panel'];
@@ -278,21 +279,6 @@ function isConductive(wallType) {
   return wallType === 'Metal' || wallType === 'Concrete' || wallType === 'CMU';
 }
 
-function clearanceDepthFt(voltageText, facingWallType) {
-  const normalized = String(voltageText || '').toLowerCase();
-  const kvMatch = normalized.match(/([\d.]+)\s*k\s*v/);
-  let volts = Number.parseFloat(normalized);
-  if (kvMatch) {
-    volts = Number.parseFloat(kvMatch[1]) * 1000;
-  }
-  const conductive = isConductive(facingWallType);
-  if (!Number.isFinite(volts) || volts <= 150) return 3;
-  if (volts <= 600) return conductive ? 3.5 : 3;
-  if (volts <= 2500) return conductive ? 4 : 3;
-  if (volts <= 9000) return conductive ? 5 : 4;
-  return conductive ? 6 : 5;
-}
-
 function facingWallType(eq) {
   switch (eq.facing) {
     case 'north': return state.room.walls.north;
@@ -315,8 +301,18 @@ function insideRoom(rect) {
   return rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= state.room.width && rect.y + rect.h <= state.room.depth;
 }
 
-function workspaceRect(eq) {
-  const depth = clearanceDepthFt(eq.voltage, facingWallType(eq));
+function workingSpace(eq, neighbours = state.equipment) {
+  const condition = workingSpaceCondition(eq, {
+    roomWallGrounded: isConductive(facingWallType(eq)),
+    interiorWalls: state.room.interiorWalls.map(wall => ({ rect: interiorWallRect(wall), grounded: isConductive(wall.type) })),
+    equipment: neighbours.filter(other => other.id !== eq.id).map(other => ({ rect: equipmentRect(other), facing: other.facing }))
+  });
+  const depth = workingSpaceDepthFt(eq.voltage, condition);
+  return { condition, depth: depth ?? 3, voltageKnown: depth !== null };
+}
+
+function workspaceRect(eq, neighbours = state.equipment) {
+  const { depth } = workingSpace(eq, neighbours);
   const pad = 0.15;
   switch (eq.facing) {
     case 'north':
@@ -401,13 +397,19 @@ function evaluateViolations() {
   state.equipment.forEach(eq => {
     const eqRect = equipmentRect(eq);
     const workspace = workspaceRect(eq);
+    const space = workingSpace(eq);
+    const required = `${space.depth} ft, Condition ${space.condition}`;
+
+    if (!space.voltageKnown) {
+      addViolationDetail(violations, details, eq, 'Voltage is not set, so the working clearance cannot be checked.');
+    }
 
     if (!insideRoom(eqRect)) {
       addViolationDetail(violations, details, eq, 'Equipment footprint extends outside the room.');
     }
 
     if (!insideRoom(workspace)) {
-      addViolationDetail(violations, details, eq, 'Required working clearance extends outside the room.');
+      addViolationDetail(violations, details, eq, `Required working clearance (${required}) extends outside the room.`);
     }
 
     state.equipment.forEach(other => {
@@ -416,7 +418,7 @@ function evaluateViolations() {
       if (intersects(eqRect, otherRect)) {
         addViolationDetail(violations, details, eq, `Footprint overlaps ${other.name}.`);
       } else if (intersects(workspace, otherRect)) {
-        addViolationDetail(violations, details, eq, `Working clearance is blocked by ${other.name}.`);
+        addViolationDetail(violations, details, eq, `Working clearance (${required}) is blocked by ${other.name}.`);
       }
     });
 
@@ -425,7 +427,7 @@ function evaluateViolations() {
       if (intersects(eqRect, wallRect)) {
         addViolationDetail(violations, details, eq, `Footprint overlaps an interior ${wall.type} wall.`);
       } else if (intersects(workspace, wallRect)) {
-        addViolationDetail(violations, details, eq, `Working clearance is blocked by an interior ${wall.type} wall.`);
+        addViolationDetail(violations, details, eq, `Working clearance (${required}) is blocked by an interior ${wall.type} wall.`);
       }
     });
 
@@ -504,15 +506,25 @@ function populateEquipmentPreset() {
     depthInput.value = parseNumber(options[0].item.depth, 2);
     heightInput.value = equipmentHeightFromSource(options[0].item);
     baseElevationInput.value = equipmentBaseElevationFromSource(options[0].item);
+    setVoltageControl(options[0].item.voltage);
   }
 }
 
 function setVoltageControl(value) {
   const select = document.getElementById('equipment-voltage');
-  if (!select || !value) return;
-  const voltage = String(value).toUpperCase();
-  const matching = Array.from(select.options).find(opt => opt.value.toUpperCase() === voltage);
-  if (matching) select.value = matching.value;
+  if (!select) return;
+  const voltage = String(value ?? '').trim();
+  let matching = Array.from(select.options).find(opt => opt.value.toUpperCase() === voltage.toUpperCase()
+    || (voltage && equipmentVolts(opt.value) === equipmentVolts(voltage)));
+  if (!matching) {
+    // Keep a voltage the list doesn't have, or a blank one, so the clearance isn't
+    // taken from whatever was selected before.
+    matching = document.createElement('option');
+    matching.value = voltage;
+    matching.textContent = voltage || 'Voltage not set';
+    select.appendChild(matching);
+  }
+  select.value = matching.value;
 }
 
 function applyEquipmentPreset(index) {
@@ -1135,7 +1147,7 @@ function renderEquipment() {
 
     const textX = eq.x + 0.2;
     const textY = eq.y + Math.min(0.7, eq.depth * 0.45);
-    drawText(`${eq.name} (${eq.voltage})`, textX, textY, 'equipment-block-label', 'block');
+    drawText(`${eq.name} (${eq.voltage || 'voltage not set'})`, textX, textY, 'equipment-block-label', 'block');
     if (eq.depth >= 1.2) {
       drawText(
         `${eq.width.toFixed(1)}×${eq.depth.toFixed(1)} ft · ${eq.facing}`,
@@ -2189,9 +2201,10 @@ function resolveEquipmentVoltage(value) {
   const compact = raw.replace(/\s+/g, '').toUpperCase();
   const match = VOLTAGE_OPTIONS.find(option => (
     option.toUpperCase() === raw.toUpperCase() ||
-    option.replace(/\s+/g, '').toUpperCase() === compact
+    option.replace(/\s+/g, '').toUpperCase() === compact ||
+    (compact && equipmentVolts(option) === equipmentVolts(compact))
   ));
-  return match || document.getElementById('equipment-voltage')?.value || VOLTAGE_OPTIONS[0];
+  return match || raw;
 }
 
 function equipmentFromCatalogItem(item, index) {
@@ -2268,7 +2281,7 @@ function normalizeAutoLayoutEquipment(eq, index) {
 function autoLayoutCandidateConflicts(eq, x, y, facing, placed) {
   const candidate = { ...eq, x, y, facing };
   const rect = equipmentRect(candidate);
-  const workspace = workspaceRect(candidate);
+  const workspace = workspaceRect(candidate, placed);
   const nearWorkspace = {
     x: workspace.x - 1,
     y: workspace.y - 1,
@@ -2285,7 +2298,7 @@ function autoLayoutCandidateConflicts(eq, x, y, facing, placed) {
 
   return placed.some(other => {
     const otherRect = equipmentRect(other);
-    const otherWorkspace = workspaceRect(other);
+    const otherWorkspace = workspaceRect(other, [...placed, candidate]);
     const otherNearWorkspace = {
       x: otherWorkspace.x - 1,
       y: otherWorkspace.y - 1,

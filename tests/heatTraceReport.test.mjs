@@ -99,6 +99,18 @@ describe('heat trace branch schedule', () => {
     assert.notStrictEqual(schedule.rows[0].status, 'invalid');
   });
 
+  it('works out the limit status of cases saved with a status based on pipe length', () => {
+    const saved = makeCase('HT-Saved', {
+      lineLengthFt: 480,
+      maxCircuitLengthFt: 500,
+      componentAllowances: [{ type: 'valve', quantity: 3 }],
+    });
+    // 495 of 500 ft is near the limit; an older save says otherwise.
+    saved.result.circuitLimitStatus = 'withinLimit';
+    saved.result.warnings = [];
+    assert.strictEqual(buildHeatTraceBranchSchedule([saved]).rows[0].status, 'warning');
+  });
+
   it('includes run count, component allowances, and installed load in normalized rows', () => {
     const branch = makeCase('HT-Components', {
       traceRunCount: 2,

@@ -247,7 +247,8 @@ export function classifyRiskPoint(touchV, stepV, tolerableTouch, tolerableStep) 
  * to inside the polygon using a simple point-in-polygon test.
  *
  * @param {Array<{x: number, y: number}>} vertices  Perimeter corners (metres)
- * @param {number} meshSpacing   Interior mesh spacing (m)
+ * @param {number|{x: number, y: number}} meshSpacing  Interior mesh spacing (m): one value for
+ *   both directions, or the spacing along x (between y-direction runs) and along y
  * @param {number} depth         Burial depth (m, positive = below grade)
  * @param {Array<{x: number, y: number}>} [rodLocations=[]]  Rod positions
  * @returns {{
@@ -264,7 +265,10 @@ export function buildPolygonGeometry(vertices, meshSpacing, depth, rodLocations 
   if (!vertices || vertices.length < 3) {
     throw new Error('At least 3 vertices required');
   }
-  if (!(meshSpacing > 0)) throw new Error('meshSpacing must be positive');
+  const spacing = typeof meshSpacing === 'object' && meshSpacing !== null
+    ? meshSpacing
+    : { x: meshSpacing, y: meshSpacing };
+  if (!(spacing.x > 0) || !(spacing.y > 0)) throw new Error('meshSpacing must be positive');
   if (!(depth > 0)) throw new Error('depth must be positive');
 
   const z = -depth; // conductor elevation (below grade)
@@ -302,19 +306,6 @@ export function buildPolygonGeometry(vertices, meshSpacing, depth, rodLocations 
   for (const v of vertices) { cx += v.x; cy += v.y; }
   const centroid = { x: cx / n, y: cy / n };
 
-  // Point-in-polygon test (ray casting)
-  function insidePolygon(px, py) {
-    let inside = false;
-    for (let i = 0, j = n - 1; i < n; j = i++) {
-      const xi = vertices[i].x, yi = vertices[i].y;
-      const xj = vertices[j].x, yj = vertices[j].y;
-      const intersect = ((yi > py) !== (yj > py)) &&
-        (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
-      if (intersect) inside = !inside;
-    }
-    return inside;
-  }
-
   const conductors = [];
 
   // --- Perimeter conductors ---
@@ -324,13 +315,25 @@ export function buildPolygonGeometry(vertices, meshSpacing, depth, rodLocations 
                       x2: vertices[j].x, y2: vertices[j].y, z2: z });
   }
 
-  // --- Interior mesh (x-direction runs) ---
-  // Snap grid start to nearest mesh multiple from minX
-  const gridStartX = Math.ceil(minX / meshSpacing) * meshSpacing;
-  const gridStartY = Math.ceil(minY / meshSpacing) * meshSpacing;
+  // The parts of [from, to] on the line across = at that no perimeter conductor
+  // already covers, so a run along an edge isn't counted twice.
+  const offPerimeter = (from, to, at, along, across) => {
+    let parts = [[from, to]];
+    for (let i = 0; i < n; i++) {
+      const a = vertices[i], b = vertices[(i + 1) % n];
+      if (Math.abs(a[across] - at) > 1e-6 || Math.abs(b[across] - at) > 1e-6) continue;
+      const lo = Math.min(a[along], b[along]), hi = Math.max(a[along], b[along]);
+      parts = parts.flatMap(([p, q]) => [[p, Math.min(q, lo)], [Math.max(p, hi), q]]);
+    }
+    return parts.filter(([p, q]) => q - p > 0.01);
+  };
+
+  // --- Interior mesh, spaced from the lower-left corner of the bounding box ---
+  const gridStartX = minX + spacing.x;
+  const gridStartY = minY + spacing.y;
 
   // X-direction conductors (horizontal runs clipped to polygon)
-  for (let y = gridStartY; y <= maxY + 1e-9; y += meshSpacing) {
+  for (let y = gridStartY; y < maxY - 1e-6; y += spacing.y) {
     // Collect intersection x-values with polygon edges at this y
     const xIntersects = [];
     for (let i = 0; i < n; i++) {
@@ -343,15 +346,14 @@ export function buildPolygonGeometry(vertices, meshSpacing, depth, rodLocations 
     }
     xIntersects.sort((a, b) => a - b);
     for (let k = 0; k + 1 < xIntersects.length; k += 2) {
-      const x1 = xIntersects[k], x2 = xIntersects[k + 1];
-      if (x2 - x1 > 0.01) {
+      for (const [x1, x2] of offPerimeter(xIntersects[k], xIntersects[k + 1], y, 'x', 'y')) {
         conductors.push({ x1, y1: y, z1: z, x2, y2: y, z2: z });
       }
     }
   }
 
   // Y-direction conductors (vertical runs clipped to polygon)
-  for (let x = gridStartX; x <= maxX + 1e-9; x += meshSpacing) {
+  for (let x = gridStartX; x < maxX - 1e-6; x += spacing.x) {
     const yIntersects = [];
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
@@ -363,8 +365,7 @@ export function buildPolygonGeometry(vertices, meshSpacing, depth, rodLocations 
     }
     yIntersects.sort((a, b) => a - b);
     for (let k = 0; k + 1 < yIntersects.length; k += 2) {
-      const y1 = yIntersects[k], y2 = yIntersects[k + 1];
-      if (y2 - y1 > 0.01) {
+      for (const [y1, y2] of offPerimeter(yIntersects[k], yIntersects[k + 1], x, 'y', 'x')) {
         conductors.push({ x1: x, y1, z1: z, x2: x, y2, z2: z });
       }
     }
@@ -480,13 +481,20 @@ function meanConductorPotential(conductors, rho, Ig, totalLength) {
   return lengthSum > 0 ? weighted / lengthSum : 0;
 }
 
+/** One-metre steps every 45°, used to find the worst step from a point. */
+const STEP_DIRECTIONS = Array.from({ length: 8 }, (_, i) => ({
+  dx: Math.cos((i * Math.PI) / 4),
+  dy: Math.sin((i * Math.PI) / 4),
+}));
+
 /**
  * Build a hazard map grid over the bounding area of a ground grid.
  *
  * For each grid point the function computes:
  *   - Surface potential V(x, y)
  *   - Touch voltage: difference between grid potential (GPR) and surface potential
- *   - Step voltage: potential difference between adjacent 1-metre points
+ *   - Step voltage: the largest potential difference to a point 1 m away, over
+ *     eight directions, because the worst step rarely lies along x
  *   - Risk classification
  *
  * @param {{
@@ -526,9 +534,11 @@ export function buildHazardMap(gridGeometry, rho, Ig, Rg, etouchLimit, estepLimi
       // Touch voltage: person stands at grid edge, touches energised structure = GPR
       const touchV = Math.max(0, GPR - surfaceV);
 
-      // Step voltage: 1-metre step in x direction
-      const surfaceV1m = scale * estimateSurfacePotential({ x: x + 1, y }, conductors, rho, Ig, totalConductorLength);
-      const stepV = Math.abs(surfaceV - surfaceV1m);
+      let stepV = 0;
+      for (const { dx, dy } of STEP_DIRECTIONS) {
+        const oneMetreAway = scale * estimateSurfacePotential({ x: x + dx, y: y + dy }, conductors, rho, Ig, totalConductorLength);
+        stepV = Math.max(stepV, Math.abs(surfaceV - oneMetreAway));
+      }
 
       const riskClass = classifyRiskPoint(touchV, stepV, etouchLimit, estepLimit);
 
@@ -549,7 +559,9 @@ export function buildHazardMap(gridGeometry, rho, Ig, Rg, etouchLimit, estepLimi
 /**
  * Evaluate named inspection points against a pre-computed hazard map.
  *
- * Nearest-neighbour lookup from hazardMapData array.
+ * Nearest-neighbour lookup from hazardMapData array. A point with no map, or one
+ * more than a cell outside the map, comes back as 'not-evaluated' with no voltages:
+ * it has not been checked, so it is never reported as safe.
  *
  * @param {Array<{id: string, label: string, x: number, y: number}>} inspectionPoints
  * @param {Array<{x,y,touchV,stepV,riskClass}>} hazardMapData  Output of buildHazardMap
@@ -558,6 +570,12 @@ export function buildHazardMap(gridGeometry, rho, Ig, Rg, etouchLimit, estepLimi
  * @returns {Array<{id,label,x,y,touchV,stepV,riskClass,touchMarginPct,stepMarginPct}>}
  */
 export function evaluateRiskPoints(inspectionPoints, hazardMapData, etouchLimit, estepLimit) {
+  const cellSize = values => {
+    const sorted = [...new Set(values)].sort((a, b) => a - b);
+    return sorted.length > 1 ? sorted[1] - sorted[0] : 0;
+  };
+  const reach = Math.hypot(cellSize(hazardMapData.map(c => c.x)), cellSize(hazardMapData.map(c => c.y)));
+
   return inspectionPoints.map(pt => {
     // Find nearest cell in hazard map
     let nearest = null;
@@ -567,8 +585,8 @@ export function evaluateRiskPoints(inspectionPoints, hazardMapData, etouchLimit,
       if (d < minDist) { minDist = d; nearest = cell; }
     }
 
-    if (!nearest) {
-      return { ...pt, touchV: 0, stepV: 0, riskClass: 'safe', touchMarginPct: 100, stepMarginPct: 100 };
+    if (!nearest || Math.sqrt(minDist) > reach + 1e-6) {
+      return { ...pt, touchV: null, stepV: null, riskClass: 'not-evaluated', touchMarginPct: null, stepMarginPct: null };
     }
 
     const touchMarginPct = etouchLimit > 0

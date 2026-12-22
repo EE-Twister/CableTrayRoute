@@ -354,7 +354,8 @@ function standardNormalCDF(z) {
  * @param {object}   [inputs.statisticalLI]          Statistical parameters for LI risk estimation
  * @param {number}   [inputs.statisticalLI.meanKvPeak]  Mean LI overvoltage (kV peak)
  * @param {number}   [inputs.statisticalLI.cov]         Coefficient of variation of LI distribution
- * @returns {object} Study result
+ * @returns {object} Study result. `status` is 'pass', 'fail' or 'incomplete'; a
+ *   switched-on check with a blank field is listed in `missingInputs` and is never a pass.
  */
 export function runInsulationCoordinationStudy(inputs) {
   validateInputs(inputs);
@@ -373,6 +374,9 @@ export function runInsulationCoordinationStudy(inputs) {
   } = inputs;
 
   const warnings = [];
+  // Inputs a switched-on check needs but doesn't have, and checks nobody asked for.
+  const missingInputs = [];
+  const notChecked = [];
 
   // 1. Standard levels for this Um
   const standardRow = getStandardLevels(umKv);
@@ -410,10 +414,25 @@ export function runInsulationCoordinationStudy(inputs) {
         `Surge arrester MCOV (${surgeArresterMcovKv} kV) is less than the required minimum of ${mcovReq.mcovMinKv} kV for a ${groundingType.replace(/_/g, ' ')} system. Select a higher MCOV rating.`
       );
     }
+  } else {
+    notChecked.push('Surge arrester MCOV (no rating entered)');
   }
 
   // 5. Lightning impulse coordination
   let liResult = null;
+  if (!lightningImpulse) {
+    notChecked.push('Lightning impulse (BIL)');
+  } else {
+    if (!Number.isFinite(lightningImpulse.representativeKvPeak)) {
+      missingInputs.push('Lightning representative overvoltage Urp (kV peak)');
+    }
+    if (!Number.isFinite(lightningImpulse.arresterResidualKvPeak)) {
+      missingInputs.push('Lightning arrester residual voltage Ures (kV peak)');
+    }
+    if (approach === 'statistical' && statisticalLI && !Number.isFinite(statisticalLI.meanKvPeak)) {
+      missingInputs.push('Mean lightning overvoltage for the statistical risk (kV peak)');
+    }
+  }
   if (lightningImpulse && Number.isFinite(lightningImpulse.representativeKvPeak)) {
     const ucwLI = coordinationWithstandVoltage(lightningImpulse.representativeKvPeak, ks, kaLI);
     const { selectedBilKv, availableBilKv } = selectStandardBil(umKv, ucwLI);
@@ -459,6 +478,20 @@ export function runInsulationCoordinationStudy(inputs) {
 
   // 6. Switching impulse coordination (primarily Range II, but included for completeness)
   let siResult = null;
+  if (!switchingImpulse) {
+    if (standardRow.rangeII) {
+      missingInputs.push('Switching impulse check (it governs above Um = 245 kV)');
+    } else {
+      notChecked.push('Switching impulse (SIL)');
+    }
+  } else {
+    if (!Number.isFinite(switchingImpulse.representativeKvPeak)) {
+      missingInputs.push('Switching representative overvoltage Urp (kV peak)');
+    }
+    if (!Number.isFinite(switchingImpulse.arresterResidualKvPeak)) {
+      missingInputs.push('Switching arrester residual voltage Ures (kV peak)');
+    }
+  }
   if (switchingImpulse && Number.isFinite(switchingImpulse.representativeKvPeak)) {
     const ucwSI = coordinationWithstandVoltage(switchingImpulse.representativeKvPeak, ks, kaLI);
 
@@ -529,14 +562,28 @@ export function runInsulationCoordinationStudy(inputs) {
   const liPass = liResult
     ? (liResult.selectedBilKv !== null && (liResult.protectiveMargin ? liResult.protectiveMargin.pass : true))
     : null;
-  const siPass = siResult
-    ? (siResult.selectedSilKv !== null || siResult.availableSiwv.length === 0) &&
-      (siResult.protectiveMargin ? siResult.protectiveMargin.pass : true)
-    : null;
+  // With no standard switching level for this Um (Range I) there is nothing to pass.
+  const siPass = siResult && siResult.availableSiwv.length > 0
+    ? siResult.selectedSilKv !== null && (siResult.protectiveMargin ? siResult.protectiveMargin.pass : true)
+    : siResult?.protectiveMargin?.pass === false ? false : null;
   const mcovPass = mcovCheck ? mcovCheck.pass : null;
   // A TOV that no standard power-frequency withstand level covers is a failure too.
   const tovPass = tovResult && tovResult.availablePfwvKv.length > 0 ? tovResult.selectedPfwvKv !== null : null;
-  const allPassed = [liPass, siPass, mcovPass, tovPass].every(p => p === null || p === true);
+  // Neither impulse check assessed means no withstand level was checked at all.
+  if (liPass === null && siPass === null && !missingInputs.length) {
+    missingInputs.push('A lightning or switching impulse check');
+  }
+  if (siResult && siResult.availableSiwv.length === 0) {
+    notChecked.push(`Switching impulse (no standard level for Um = ${standardRow.um} kV)`);
+  }
+  // A failed check decides the result even when others are blank; a pass needs
+  // every switched-on check to have been made.
+  const anyFailed = [liPass, siPass, mcovPass, tovPass].some(p => p === false);
+  const status = anyFailed ? 'fail' : missingInputs.length ? 'incomplete' : 'pass';
+  const allPassed = status === 'pass';
+  if (missingInputs.length) {
+    warnings.push(`Not enough input to finish the study. Missing: ${missingInputs.join('; ')}.`);
+  }
 
   return {
     inputs: {
@@ -547,6 +594,11 @@ export function runInsulationCoordinationStudy(inputs) {
       groundingType,
       approach,
       surgeArresterMcovKv: surgeArresterMcovKv ?? null,
+      lightningImpulse: savedImpulse(lightningImpulse),
+      switchingImpulse: savedImpulse(switchingImpulse),
+      statisticalLI: statisticalLI
+        ? { meanKvPeak: finiteOrNull(statisticalLI.meanKvPeak), cov: finiteOrNull(statisticalLI.cov) }
+        : null,
     },
     standardRow: {
       um: standardRow.um,
@@ -562,7 +614,10 @@ export function runInsulationCoordinationStudy(inputs) {
     tovResult,
     liResult,
     siResult,
+    status,
     allPassed,
+    missingInputs,
+    notChecked,
     warnings,
     calculationStatus: 'screening-only',
     standardEdition: 'IEC 60071-2:2023 review required',
@@ -572,6 +627,19 @@ export function runInsulationCoordinationStudy(inputs) {
     ],
     timestamp: new Date().toISOString(),
   };
+}
+
+function finiteOrNull(value) {
+  return Number.isFinite(value) ? value : null;
+}
+
+function savedImpulse(impulse) {
+  return impulse
+    ? {
+        representativeKvPeak: finiteOrNull(impulse.representativeKvPeak),
+        arresterResidualKvPeak: finiteOrNull(impulse.arresterResidualKvPeak),
+      }
+    : null;
 }
 
 function validateInputs(inputs) {

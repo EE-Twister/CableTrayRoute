@@ -120,7 +120,8 @@ function withoutGeneratedTimes(result) {
   assert.equal(result.sensitivity.find((scenario) => scenario.key === 'base')?.approvalStatus, 'Preliminary margin met');
   assert.ok(result.sensitivity.every((scenario) => scenario.approvalStatus !== 'Approved'));
   assert.equal(result.profileData.thresholdBands.potentialMv.passWhenLessThanOrEqual, -850);
-  assert.equal(result.profileData.thresholdBands.attenuation.passWhenGreaterThanOrEqual, 0.75);
+  // Attenuation = 1 / effectiveness, so the 75% effectiveness limit is a maximum of 1.333.
+  assert.deepEqual(result.profileData.thresholdBands.attenuation, { passWhenLessThanOrEqual: 1.333 });
   assert.equal(
     result.outputBasis.requiredCurrentA,
     'Uses exposed-area current demand relation adjusted with per-segment distribution attenuation/effectiveness factors.'

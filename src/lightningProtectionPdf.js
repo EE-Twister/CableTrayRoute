@@ -147,7 +147,7 @@ function buildRiskRows(result, units) {
     row('Expected direct strikes, Nd', `${exponential(result.expectedStrikesPerYear, 3)} /yr`, finite(returnPeriod) ? `about 1 in ${fixed(returnPeriod, returnPeriod >= 10 ? 0 : 1)} years` : ''),
     row('Tolerable frequency, Nc', `${exponential(result.tolerableFrequency, 3)} /yr`),
     row('Risk ratio, Nd / Nc', `${fixed(result.expectedStrikesPerYear / result.tolerableFrequency, 2)}x`),
-    row('Required interception efficiency', `${fixed((result.lpl?.efficiency || 0) * 100, 2)}%`),
+    row('Required protection efficiency', `${fixed((result.lpl?.efficiency || 0) * 100, 2)}%`),
   ];
 }
 

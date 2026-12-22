@@ -104,10 +104,16 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
   const none = recommendLPL(1e-4, 1e-3);
   assert.equal(none.required, false, 'low strike rate → no LPS required');
 
-  // Select the least-restrictive class whose own interception probability
-  // meets the calculated screening efficiency.
+  // Select the least-restrictive class whose own protection efficiency meets the
+  // calculated screening efficiency: IV 0.80, III 0.90, II 0.95, I 0.98.
   assert.equal(recommendLPL(1.0, 0.005).level, 'I', 'E=0.995 → LPL I plus additional measures');
-  assert.equal(recommendLPL(1.0, 0.03).level, 'II', 'E=0.97 → LPL II');
+  assert.equal(recommendLPL(1.0, 0.03).level, 'I', 'E=0.97 is above the 0.95 of LPL II');
+  assert.equal(recommendLPL(1.0, 0.05).level, 'II', 'E=0.95 → LPL II');
+  assert.equal(recommendLPL(1.0, 0.095).level, 'II', 'E=0.905 is above the 0.90 of LPL III');
+  assert.equal(recommendLPL(1.0, 0.18).level, 'III', 'E=0.82 is above the 0.80 of LPL IV');
+  assert.equal(recommendLPL(1.0, 0.02).level, 'I', 'E=0.98 → LPL I');
+  assert.match(recommendLPL(1.0, 0.02).note, /meets/);
+  assert.match(recommendLPL(1.0, 0.015).note, /does not meet/, 'E=0.985 is beyond LPL I');
   assert.equal(recommendLPL(1.0, 0.07).level, 'II', 'E=0.93 → LPL II');
   assert.equal(recommendLPL(1.0, 0.15).level, 'III', 'E=0.85 → LPL III');
   assert.equal(recommendLPL(1.0, 0.30).level, 'IV', 'E=0.70 → LPL IV sufficient');
@@ -115,7 +121,7 @@ const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (go
   const r = recommendLPL(0.05, 1e-3);
   approx(r.efficiency, 1 - 1e-3 / 0.05, 1e-9, 'efficiency = 1 - Nc/Nd');
   assert.ok(r.required);
-  assert.ok(LPL_TABLE[r.level].interception >= r.efficiency || r.level === 'I',
+  assert.ok(LPL_TABLE[r.level].efficiency >= r.efficiency || r.level === 'I',
     'recommended class meets required efficiency or identifies the LPL I ceiling');
 })();
 

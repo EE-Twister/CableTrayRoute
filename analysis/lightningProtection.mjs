@@ -34,13 +34,17 @@ export const DEFAULT_NC = 1e-3;
 /**
  * Lightning Protection Levels (IEC 62305). Rolling-sphere radius (m),
  * minimum peak current captured Imin (kA), down-conductor spacing (m),
- * and the interception probability of the rolling sphere.
+ * the interception probability of the rolling sphere, and the protection efficiency.
+ *
+ * Efficiency is the lower of the two: it also counts strokes above the current the
+ * system is sized for. 0.98, 0.95, 0.90 and 0.80 are quoted from IEC 62305-3
+ * (Figure A.6) at https://www.manualslib.com/manual/1956813/Furuno-Wr2120.html?page=67
  */
 export const LPL_TABLE = {
-  I:   { label: 'I',   radius: 20, iMin: 3,  downSpacing: 10, interception: 0.99 },
-  II:  { label: 'II',  radius: 30, iMin: 5,  downSpacing: 10, interception: 0.97 },
-  III: { label: 'III', radius: 45, iMin: 10, downSpacing: 15, interception: 0.91 },
-  IV:  { label: 'IV',  radius: 60, iMin: 16, downSpacing: 20, interception: 0.84 },
+  I:   { label: 'I',   radius: 20, iMin: 3,  downSpacing: 10, interception: 0.99, efficiency: 0.98 },
+  II:  { label: 'II',  radius: 30, iMin: 5,  downSpacing: 10, interception: 0.97, efficiency: 0.95 },
+  III: { label: 'III', radius: 45, iMin: 10, downSpacing: 15, interception: 0.91, efficiency: 0.90 },
+  IV:  { label: 'IV',  radius: 60, iMin: 16, downSpacing: 20, interception: 0.84, efficiency: 0.80 },
 };
 
 /**
@@ -233,8 +237,7 @@ export function expectedStrikes(ng, areaM2, cd = 1) {
 // ---------------------------------------------------------------------------
 
 /**
- * Recommend the least-restrictive LPL whose declared interception probability
- * meets the required screening efficiency E = 1 − Nc/Nd.
+ * Recommend the least-restrictive LPL whose protection efficiency meets the required screening efficiency E = 1 − Nc/Nd.
  *
  * @param {number} nd - Expected strikes per year
  * @param {number} [nc=DEFAULT_NC] - Tolerable strike frequency per year
@@ -246,9 +249,9 @@ export function recommendLPL(nd, nc = DEFAULT_NC) {
   }
   const efficiency = 1 - nc / nd;
   const level = ['IV', 'III', 'II', 'I']
-    .find(key => LPL_TABLE[key].interception >= efficiency) || 'I';
-  const capability = LPL_TABLE[level].interception;
-  const note = efficiency > capability
+    .find(key => LPL_TABLE[key].efficiency >= efficiency - 1e-9) || 'I';
+  const capability = LPL_TABLE[level].efficiency;
+  const note = efficiency > capability + 1e-9
     ? `LPL ${level} alone does not meet the ${Math.round(efficiency * 1000) / 10}% required efficiency; add risk-reduction measures.`
     : `LPL ${level} meets the screening efficiency requirement.`;
   return { required: true, efficiency, level, note };
@@ -1020,8 +1023,8 @@ export function runLightningProtection(config = {}) {
       ? `The ${terminalArray.terminals.length}-terminal roof array reaches ${mastProtectiveRadius.toFixed(2)} m from each terminal at the reference plane, but the worst roof point is ${requiredCoverageRadius.toFixed(2)} m from its nearest terminal — add terminals, reduce spacing/setback, or increase terminal height.`
       : `A centered single mast reaches ${mastProtectiveRadius.toFixed(2)} m at the protected height, short of the ${footprint.requiredCoverageRadiusM.toFixed(2)} m farthest footprint point — use a taller or multi-terminal arrangement.`);
   }
-  if (lpl.efficiency > 0.99) {
-    warnings.push('Required protection efficiency exceeds 0.99 — combine LPL I air termination with surge protective devices and equipotential bonding.');
+  if (lpl.efficiency > LPL_TABLE.I.efficiency) {
+    warnings.push('Required protection efficiency exceeds 0.98 — combine LPL I air termination with surge protective devices and equipotential bonding.');
   }
   if (arrester && !arrester.applicable) {
     warnings.push(arrester.note);

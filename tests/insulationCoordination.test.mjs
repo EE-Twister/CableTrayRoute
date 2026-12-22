@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   getStandardLevels,
   atmosphericCorrectionFactor,
@@ -401,7 +402,7 @@ import {
 
   const ok = runInsulationCoordinationStudy({ nominalVoltageKv: 6.9, umKv: 7.2, groundingType: 'isolated' });
   assert.equal(ok.tovResult.selectedPfwvKv, 20);
-  assert.equal(ok.allPassed, true);
+  assert.equal(ok.status, 'incomplete', 'the TOV check alone does not select a BIL');
 
   // Switching stress on a Range I system cannot be checked against a standard level.
   const si = runInsulationCoordinationStudy({
@@ -410,6 +411,57 @@ import {
   });
   assert.ok(si.warnings.some(w => /no standard switching impulse/.test(w)));
   console.log('✓ review regressions');
+})();
+
+(function testBlankChecksNeverPass() {
+  const base = { nominalVoltageKv: 138, umKv: 145, groundingType: 'solidly_grounded', approach: 'deterministic' };
+  // The page sends NaN for a blank box.
+  const blank = runInsulationCoordinationStudy({
+    ...base,
+    lightningImpulse: { representativeKvPeak: NaN, arresterResidualKvPeak: NaN },
+    switchingImpulse: { representativeKvPeak: NaN, arresterResidualKvPeak: NaN },
+  });
+  assert.equal(blank.allPassed, false, 'checks that are on but blank must not pass');
+  assert.equal(blank.status, 'incomplete');
+  assert.equal(blank.missingInputs.length, 4);
+  assert.ok(blank.warnings.some(w => /Not enough input/.test(w)));
+  assert.deepEqual(blank.inputs.lightningImpulse, { representativeKvPeak: null, arresterResidualKvPeak: null });
+
+  // A BIL without the arrester voltage leaves the protective margin unchecked.
+  const noMargin = runInsulationCoordinationStudy({
+    ...base, lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: NaN },
+  });
+  assert.equal(noMargin.liResult.selectedBilKv, 550);
+  assert.equal(noMargin.status, 'incomplete');
+
+  // A real failure still reads as a failure: 650/600 - 1 = 8.3 % < 20 %.
+  const failed = runInsulationCoordinationStudy({
+    ...base,
+    lightningImpulse: { representativeKvPeak: 550, arresterResidualKvPeak: 600 },
+    switchingImpulse: { representativeKvPeak: NaN, arresterResidualKvPeak: NaN },
+  });
+  assert.equal(failed.status, 'fail');
+
+  // Switching governs in Range II, so lightning alone is not a finished study.
+  const rangeII = runInsulationCoordinationStudy({
+    ...base, nominalVoltageKv: 345, umKv: 362,
+    lightningImpulse: { representativeKvPeak: 900, arresterResidualKvPeak: 750 },
+  });
+  assert.equal(rangeII.status, 'incomplete');
+
+  // The impulse inputs are saved, so a reopened study shows what was entered.
+  const done = runInsulationCoordinationStudy({
+    ...base, lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: 340 },
+  });
+  assert.equal(done.status, 'pass');
+  assert.deepEqual(done.inputs.lightningImpulse, { representativeKvPeak: 416, arresterResidualKvPeak: 340 });
+  assert.ok(done.notChecked.some(c => /MCOV/.test(c)));
+
+  // The page's run handler used `inputs` outside the block that declared it, so
+  // pressing Run raised a ReferenceError before anything was saved or shown.
+  const page = readFileSync(new URL('../src/pages/insulationcoordination.js', import.meta.url), 'utf8');
+  assert.match(page, /let inputs;\s+let result;\s+try \{\s+inputs = readInputs\(\);/);
+  console.log('✓ blank checks are incomplete, never a pass');
 })();
 
 console.log('\nAll insulationCoordination tests passed.');
