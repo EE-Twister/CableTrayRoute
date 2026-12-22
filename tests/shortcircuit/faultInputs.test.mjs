@@ -143,6 +143,18 @@ describe('voltages that contradict each other (125 and 51)', () => {
     const fed = run([placeUtility('U', 13.8, 500, ['T']), placeTransformer('T', { kva: 1500, z: 5.75, xr: 6, primaryKV: 13.8, secondaryKV: 0.48 }, 'B'), placeBus('B', 13.8)]).B;
     assert.equal(fed.threePhaseKA, null);
   });
+
+  it('uses the circuit voltage for a breaker placed with another rating, and says so', () => {
+    // 1000 MVA at 13.8 kV: 1.05 x 1000 / (1.732 x 13.8) = 43.93 kA. The library medium-voltage breaker is stored at
+    // 4.16 kV and showed 43.93 x 4.16 / 13.8 = 13.24 kA, inside its 25 kA rating. Arc flash, TCC duty and the
+    // sequence of operation read the device's voltage from the same result.
+    const breaker = place('mv_cb', 'K', {}, [{ target: 'B', sourcePort: 1, targetPort: 0 }]);
+    const result = run([placeUtility('U', 13.8, 1000, ['K']), breaker, placeBus('B', 13.8)]);
+    close(result.K.threePhaseKA, 43.93, 0.01, 'kA');
+    assert.equal(result.K.prefaultKV, 13.8);
+    assert.match(result.K.warnings.join(' '), /K is set to 4\.16 kV, but its circuit is at 13\.8 kV/);
+    assert.equal(run([placeUtility('U', 13.8, 1000, ['K']), { ...breaker, baseKV: 15, prefault_voltage: 15 }, placeBus('B', 13.8)]).K.prefaultKV, 15, 'a rating near the system voltage is left alone');
+  });
 });
 
 describe('generator with no subtransient reactance (C16)', () => {
