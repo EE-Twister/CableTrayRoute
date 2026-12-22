@@ -222,6 +222,16 @@ describe('power cables the rules used to pass over', () => {
 });
 
 describe('the page and its table', () => {
+  it('counts a tray with compartments as one tray', () => {
+    const divided = tray('T1', { num_slots: 2, inside_width: 24 });
+    const cables = [cable('C1', { raceway_ids: 'T1', slot_index: 0 }), cable('C2', { raceway_ids: 'T1', slot_index: 1 }), cable('C3', { raceway_ids: 'T2' })];
+    const result = runDRC({ trays: [divided, tray('T2', { inside_width: 24 })], cables, trayCableMap: {} });
+    const fill = result.coverage.find(entry => entry.ruleId === 'DRC-01');
+    assert.deepEqual([fill.checked, fill.compartments, fill.checkedItems.length], [2, 3, 3]);
+    assert.match(ruleCoverageTableHtml(result.coverage), /<td>2 \(3 compartments\)<\/td>/);
+    assert.match(formatDrcReport(result), /Cable tray fill: Passed \(2 \(3 compartments\) checked\)/);
+  });
+
   it('shows not checked in grey, never as a pass', () => {
     const { coverage, summary } = runDRC({ trays: [tray('T1')], cables: [cable('C1', { raceway_ids: 'T1' })], trayCableMap: {} });
     const table = ruleCoverageTableHtml(coverage);

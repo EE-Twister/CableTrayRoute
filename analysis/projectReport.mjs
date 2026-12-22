@@ -19,7 +19,7 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
-import { DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
+import { checkedCountText, DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
@@ -1419,7 +1419,7 @@ function drcSummaryHTML(drc, { esc, fmt }) {
     <thead><tr><th>Rule</th><th>Result</th><th>Checked</th><th>Not checked</th><th>What is missing</th></tr></thead>
     <tbody>${drc.coverage.map(rule => `<tr>
       <td>${esc(rule.title)} (${esc(rule.ruleId)})</td><td>${esc(DRC_RULE_STATUS_TEXT[rule.status])}</td>
-      <td>${fmt(rule.checked)}</td><td>${fmt(rule.notChecked)}</td><td>${esc(rule.note)}</td>
+      <td>${esc(checkedCountText(rule))}</td><td>${fmt(rule.notChecked)}</td><td>${esc(rule.note)}</td>
     </tr>`).join('')}</tbody>
   </table></div>` : '';
   return `${text ? `<p class="report-empty">${text}</p>` : ''}${counts}${coverage}`;

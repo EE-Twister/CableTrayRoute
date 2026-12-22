@@ -19,7 +19,7 @@ A cable that Optimal Route has routed is checked in the trays of its route. Any 
 - **NOT FULLY CHECKED:** no errors in what could be checked, but data is missing for some items or a check is switched off.
 - **PASSED:** no errors, and every rule could check everything it applies to. Warnings can remain.
 
-The table under the result lists every rule with the number of items it checked, the number it could not check, and what is missing, for example "No breaker or fuse rating is entered: CBL-101". A rule with nothing of its kind in the project (no conduits, no parallel conductors) shows "Nothing to check", which is not counted as passed. The exported report has the same list.
+The table under the result lists every rule with the number of items it checked, the number it could not check, and what is missing, for example "No breaker or fuse rating is entered: CBL-101". A rule with nothing of its kind in the project (no conduits, no parallel conductors) shows "Nothing to check", which is not counted as passed. The exported report has the same list. A tray with compartments counts as one tray, with the number of compartments beside it: "3 (5 compartments)".
 
 What each rule needs:
 

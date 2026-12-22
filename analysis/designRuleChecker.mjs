@@ -43,7 +43,7 @@ import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
-import { createRuleCoverage, DRC_RULE_STATUS_TEXT, overallCoverage, summarizeRuleCoverage } from './designRuleCoverage.mjs';
+import { checkedCountText, createRuleCoverage, DRC_RULE_STATUS_TEXT, overallCoverage, summarizeRuleCoverage } from './designRuleCoverage.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
 
 // ---------------------------------------------------------------------------
@@ -449,9 +449,9 @@ function article392Finding(tray, result, location = tray.tray_id) {
   return null;
 }
 
-function trackTrayFill(track, location, result) {
-  if (result.status === 'pass' || result.status === 'fail') track.check('DRC-01', location);
-  else track.miss('DRC-01', location, 'cable or tray data is missing, or this arrangement is not covered');
+function trackTrayFill(track, location, result, trayId) {
+  if (result.status === 'pass' || result.status === 'fail') track.check('DRC-01', location, trayId);
+  else track.miss('DRC-01', location, 'cable or tray data is missing, or this arrangement is not covered', trayId);
 }
 
 /**
@@ -486,7 +486,7 @@ function checkTrayFill(trays, trayCableMap, options, track) {
         }
         for (const compartment of compartmented.compartments || []) {
           const location = `${trayId} (${compartment.label})`;
-          trackTrayFill(track, location, compartment.result);
+          trackTrayFill(track, location, compartment.result, trayId);
           const finding = article392Finding(tray, compartment.result, location);
           if (finding) findings.push(finding);
         }
@@ -494,7 +494,7 @@ function checkTrayFill(trays, trayCableMap, options, track) {
       }
 
       const result = evaluateTrayFill(tray, assignedCables);
-      trackTrayFill(track, trayId, result);
+      trackTrayFill(track, trayId, result, trayId);
       const finding = article392Finding(tray, result, trayId);
       if (finding) findings.push(finding);
       continue;
@@ -1626,7 +1626,7 @@ export function runDRC(input, options = {}) {
 function coverageLines(coverage = []) {
   return coverage.map(rule => {
     const counts = [
-      rule.checked ? `${rule.checked} checked` : '',
+      rule.checked || rule.compartments ? `${checkedCountText(rule)} checked` : '',
       rule.errors ? `${rule.errors} error${rule.errors === 1 ? '' : 's'}` : '',
       rule.notChecked ? `${rule.notChecked} not checked` : '',
     ].filter(Boolean).join(', ');
