@@ -4,12 +4,14 @@ import {
   calcDcArcFlash,
   selectDcProtection,
   runDcShortCircuitStudy,
+  dcDeviceStatus,
   openCircuitVoltage,
   ppeCategoryForEnergy,
   CELL_VOLTAGE,
 } from '../../analysis/dcShortCircuit.mjs';
 import { getStudies, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { statusBadgeHtml } from '../components/resultViz.mjs';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -87,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --------------------------------------------------------------------------
 
-  function addDeviceRow(tag = '', type = 'fuse', ratedA = '', interruptA = '', clearMs = '', voltRatingV = '') {
+  function addDeviceRow(tag = '', type = 'fuse', ratedA = '', interruptA = '', clearMs = '', voltRatingV = '', ratedLrMs = '') {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><input type="text" class="dev-tag" value="${escHtml(String(tag))}"
@@ -100,13 +102,15 @@ document.addEventListener('DOMContentLoaded', () => {
         </select>
       </td>
       <td><input type="number" class="dev-rated" min="1" step="1"
-          value="${escHtml(String(ratedA))}" placeholder="100" aria-label="Rated current A"></td>
+          value="${escHtml(String(ratedA ?? ''))}" placeholder="100" aria-label="Rated current A"></td>
       <td><input type="number" class="dev-interrupt" min="1" step="100"
-          value="${escHtml(String(interruptA))}" placeholder="10000" required aria-label="Interrupt rating A"></td>
+          value="${escHtml(String(interruptA ?? ''))}" placeholder="10000" aria-label="Interrupt rating A"></td>
       <td><input type="number" class="dev-vrating" min="1" step="1"
           value="${escHtml(String(voltRatingV ?? ''))}" placeholder="125" aria-label="DC voltage rating V"></td>
+      <td><input type="number" class="dev-lr" min="0.1" step="any"
+          value="${escHtml(String(ratedLrMs ?? ''))}" placeholder="10" aria-label="Rated L/R ms"></td>
       <td><input type="number" class="dev-clear" min="1" step="1"
-          value="${escHtml(String(clearMs))}" placeholder="50" aria-label="Clearing time ms"></td>
+          value="${escHtml(String(clearMs ?? ''))}" placeholder="50" aria-label="Clearing time ms"></td>
       <td><button type="button" class="remove-device-btn btn-icon"
           aria-label="Remove device" title="Remove">×</button></td>`;
     deviceTableBody.appendChild(tr);
@@ -152,11 +156,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const tag = row.querySelector('.dev-tag').value.trim();
       const type = row.querySelector('.dev-type').value;
       const ratedCurrentA = parseFloat(row.querySelector('.dev-rated').value) || null;
-      const interruptRatingA = parseFloat(row.querySelector('.dev-interrupt').value);
+      const interruptRatingA = parseFloat(row.querySelector('.dev-interrupt').value) || null;
       const clearingTimeMs = parseFloat(row.querySelector('.dev-clear').value) || null;
       const voltageRatingV = parseFloat(row.querySelector('.dev-vrating').value) || null;
-      if (Number.isFinite(interruptRatingA) && interruptRatingA > 0) {
-        devices.push({ tag: tag || type, type, ratedCurrentA, interruptRatingA, clearingTimeMs, voltageRatingV });
+      const ratedTimeConstantMs = parseFloat(row.querySelector('.dev-lr').value) || null;
+      // A row left blank is not a device. One with a missing rating is, and its result says what to enter.
+      if (tag || ratedCurrentA || interruptRatingA || clearingTimeMs || voltageRatingV || ratedTimeConstantMs) {
+        devices.push({ tag: tag || type, type, ratedCurrentA, interruptRatingA, clearingTimeMs, voltageRatingV, ratedTimeConstantMs });
       }
     });
 
@@ -200,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
       set('enclosure-type', inputs.enclosureType);
     }
     if (Array.isArray(inputs.devices)) {
-      inputs.devices.forEach(d => addDeviceRow(d.tag, d.type, d.ratedCurrentA, d.interruptRatingA, d.clearingTimeMs, d.voltageRatingV));
+      inputs.devices.forEach(d => addDeviceRow(d.tag, d.type, d.ratedCurrentA, d.interruptRatingA, d.clearingTimeMs, d.voltageRatingV, d.ratedTimeConstantMs));
     }
   }
 
@@ -254,20 +260,21 @@ document.addEventListener('DOMContentLoaded', () => {
       html += `<h3>Protection Device Assessment</h3>`;
       html += `<table class="results-table data-table">
         <thead>
-          <tr><th>Tag</th><th>Type</th><th>Rated (A)</th><th>Interrupt Rating (A)</th><th>DC Rating (V)</th><th>Status</th><th>Notes</th></tr>
+          <tr><th>Tag</th><th>Type</th><th>Rated (A)</th><th>Interrupt Rating (A)</th><th>DC Rating (V)</th><th>Rated L/R (ms)</th><th>Status</th><th>Notes</th></tr>
         </thead>
         <tbody>`;
       pc.forEach(dev => {
-        const statusClass = dev.pass === true ? 'status-pass' : dev.pass === false ? 'status-fail' : 'status-unknown';
-        const statusLabel = dev.pass === true ? '✓ Pass' : dev.pass === false ? '✗ Fail' : 'Unknown';
+        const { pass, note } = dcDeviceStatus(dev, fc.timeConstantMs);
+        const badge = pass === true ? statusBadgeHtml('pass', 'Pass') : pass === false ? statusBadgeHtml('fail', 'Fail') : statusBadgeHtml('na', 'Not checked');
         html += `<tr>
           <td>${escHtml(dev.tag)}</td>
           <td>${escHtml(dev.type)}</td>
           <td>${dev.ratedCurrentA != null ? escHtml(dev.ratedCurrentA.toLocaleString()) : '—'}</td>
           <td>${dev.interruptRatingA != null ? escHtml(dev.interruptRatingA.toLocaleString()) : '—'}</td>
           <td>${dev.voltageRatingV != null ? escHtml(dev.voltageRatingV.toLocaleString()) : '—'}</td>
-          <td class="${statusClass}">${statusLabel}</td>
-          <td>${dev.note ? escHtml(dev.note) : '—'}</td>
+          <td>${dev.ratedTimeConstantMs != null ? escHtml(dev.ratedTimeConstantMs.toLocaleString()) : '—'}</td>
+          <td>${badge}</td>
+          <td>${note ? escHtml(note) : '—'}</td>
         </tr>`;
       });
       html += `</tbody></table>`;

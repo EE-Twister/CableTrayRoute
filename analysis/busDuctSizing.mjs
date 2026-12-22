@@ -591,16 +591,20 @@ export function runBusDuctStudy(inputs) {
     );
   }
 
-  // 4. Fault stress
-  const forcePerFt    = busStressForcePerFt(Ik, parseFloat(conductorSpacingIn) || 6);
+  // 4. Fault stress. Spacing and span come from the chosen product and drawings, so a blank one is not filled in.
+  const spacing       = positiveOrNull(conductorSpacingIn);
+  const forcePerFt    = spacing === null ? null : busStressForcePerFt(Ik, spacing);
   const Sy            = ALLOWABLE_STRESS_PSI[mat];
   const ZEntry        = TYPICAL_SECTION_MODULUS[finalRating] || TYPICAL_SECTION_MODULUS[800];
   const Z             = ZEntry[mat];
-  const maxSpan       = maxSupportSpan(forcePerFt, Sy, Z);
-  const actualSpan    = parseFloat(supportSpanFt) || 10;
-  const spanPass      = actualSpan <= maxSpan;
+  const maxSpan       = spacing === null ? null : maxSupportSpan(forcePerFt, Sy, Z);
+  const actualSpan    = positiveOrNull(supportSpanFt);
+  const spanMissing   = [spacing === null ? 'the conductor spacing' : '', actualSpan === null ? 'the installed support span' : ''].filter(Boolean).join(' and ');
+  const spanPass      = spanMissing ? null : actualSpan <= maxSpan;
 
-  if (!spanPass) {
+  if (spanMissing) {
+    warnings.push(`The support span was not checked. Enter ${spanMissing}.`);
+  } else if (!spanPass) {
     warnings.push(
       `Support span ${actualSpan} ft exceeds IEEE 605 maximum ${round2(maxSpan)} ft for ` +
       `${finalRating} A ${mat} busway at ${Ik} kA fault. Reduce span or increase section modulus.`
@@ -609,13 +613,14 @@ export function runBusDuctStudy(inputs) {
 
   const faultStressResult = {
     faultCurrentKA:       Ik,
-    conductorSpacingIn:   parseFloat(conductorSpacingIn) || 6,
+    conductorSpacingIn:   spacing,
     forcePerFt,
     allowableStressPsi:   Sy,
     sectionModulusIn3:    Z,
-    maxSupportSpanFt:     round2(maxSpan === Infinity ? 9999 : maxSpan),
+    maxSupportSpanFt:     maxSpan === null ? null : round2(maxSpan === Infinity ? 9999 : maxSpan),
     installedSpanFt:      actualSpan,
     spanPass,
+    spanUnchecked:        spanMissing ? `Enter ${spanMissing}.` : '',
   };
 
   return {
@@ -639,6 +644,11 @@ export function runBusDuctStudy(inputs) {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+function positiveOrNull(value) {
+  const n = parseFloat(value);
+  return n > 0 ? n : null;
+}
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function round4(n) { return Math.round(n * 10000) / 10000; }

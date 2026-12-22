@@ -105,5 +105,7 @@ L_max [ft] = √(8 × S_y × Z / 12 / (F/L))
 ## Limitations
 
 - Resistance and reactance are generic estimates derived from conductor cross-section (copper about 20/I mΩ/ft, aluminum about 30/I mΩ/ft). They are order-of-magnitude values; use the manufacturer's published impedance for final design.
+- A blank conductor spacing or support span reads **Not checked**. No value is assumed.
+- The busway's own short-circuit rating always reads **Not checked**, because the page does not hold manufacturers' ratings. Compare the fault current with the data sheet.
 - The IEEE 605 formula applies to the bare conductor mechanical properties. Factory-assembled busway enclosures carry additional structural load through their housings; the manufacturer's certified short-time withstand rating and support span specification govern final installation.
 - The ambient temperature derating uses a 75 °C conductor temperature rating as a proxy; confirm the actual insulation class with the manufacturer.

@@ -6,6 +6,7 @@ import {
 import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
+import { statusBadgeHtml } from './src/components/resultViz.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
 import {
   buildBusDuctProjectInputs,
@@ -152,6 +153,9 @@ document.addEventListener('DOMContentLoaded', () => {
     set('fault-ka',      inputs.faultCurrentKA);
     set('spacing-in',    inputs.conductorSpacingIn);
     set('span-ft',       inputs.supportSpanFt);
+    // A blank saved with the study stays blank. The page's starting value would look like something they entered.
+    if ('conductorSpacingIn' in inputs && !(inputs.conductorSpacingIn > 0)) document.getElementById('spacing-in').value = '';
+    if ('supportSpanFt' in inputs && !(inputs.supportSpanFt > 0)) document.getElementById('span-ft').value = '';
     const fieldIds = {
       label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
       currentA: 'current-a', lengthFt: 'length-ft', ambientC: 'ambient-c', faultCurrentKA: 'fault-ka',
@@ -189,7 +193,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const utilClass = a.utilizationPct > 100 ? 'fill-over' : a.utilizationPct > 80 ? 'fill-warn' : 'fill-ok';
     const vdClass   = vd.passNec ? 'fill-ok' : 'fill-over';
-    const spanClass = fs.spanPass ? 'fill-ok' : 'fill-over';
+    const known = (value, unit) => (value === null || value === undefined ? 'Not entered' : `${value} ${unit}`);
+    const spanBadge = fs.spanPass === null
+      ? `${statusBadgeHtml('na', 'Not checked')} ${escapeHtml(fs.spanUnchecked || '')}`
+      : `<span class="fill-badge ${fs.spanPass ? 'fill-ok' : 'fill-over'}">${fs.spanPass ? '✓ Pass' : '✗ Exceeds max span'}</span>`;
     const adequacyClass = sb.adequate ? 'fill-ok' : 'fill-over';
     const adequacyLabel = sb.adequate
       ? '✓ Adequate after derating'
@@ -251,15 +258,20 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>
             <tr>
               <td>Support span check</td>
-              <td>${fs.installedSpanFt} ft installed vs. ${fs.maxSupportSpanFt} ft max</td>
-              <td><span class="fill-badge ${spanClass}">${fs.spanPass ? '✓ Pass' : '✗ Exceeds max span'}</span></td>
+              <td>${fs.spanPass === null ? '—' : `${fs.installedSpanFt} ft installed vs. ${fs.maxSupportSpanFt} ft max`}</td>
+              <td>${spanBadge}</td>
+            </tr>
+            <tr>
+              <td>Short-circuit rating</td>
+              <td>${fs.faultCurrentKA} kA available</td>
+              <td>${statusBadgeHtml('na', 'Not checked')} Compare it with the short-circuit rating on the manufacturer's data sheet.</td>
             </tr>
             <tr><td>Fault current</td><td>${fs.faultCurrentKA} kA (sym. RMS)</td><td></td></tr>
-            <tr><td>Conductor spacing</td><td>${fs.conductorSpacingIn} in</td><td></td></tr>
-            <tr><td>Force per foot</td><td>${fs.forcePerFt} lbf/ft</td><td></td></tr>
+            <tr><td>Conductor spacing</td><td>${known(fs.conductorSpacingIn, 'in')}</td><td></td></tr>
+            <tr><td>Force per foot</td><td>${fs.forcePerFt === null ? '—' : `${fs.forcePerFt} lbf/ft`}</td><td></td></tr>
             <tr><td>Allowable stress</td><td>${fs.allowableStressPsi.toLocaleString()} psi (${escapeHtml(sb.material)})</td><td></td></tr>
             <tr><td>Section modulus Z</td><td>${fs.sectionModulusIn3} in³</td><td></td></tr>
-            <tr><td>Max support span (IEEE 605)</td><td>${fs.maxSupportSpanFt} ft</td><td></td></tr>
+            <tr><td>Max support span (IEEE 605)</td><td>${fs.maxSupportSpanFt === null ? '—' : `${fs.maxSupportSpanFt} ft`}</td><td></td></tr>
           </tbody>
         </table>
         <p class="hint" style="font-size:.8em">Factory-assembled busway enclosures typically withstand higher structural loads than bare conductors alone. Verify the selected product's short-time withstand and support span ratings with the manufacturer.</p>
@@ -326,7 +338,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Fault Stress', 'Allowable stress',     fs.allowableStressPsi, 'psi',  ''],
       ['Fault Stress', 'Section modulus Z',    fs.sectionModulusIn3,  'in³',  ''],
       ['Fault Stress', 'Max support span',     fs.maxSupportSpanFt,   'ft',   ''],
-      ['Fault Stress', 'Installed span',       fs.installedSpanFt,    'ft',   fs.spanPass ? 'Pass' : 'FAIL'],
+      ['Fault Stress', 'Installed span',       fs.installedSpanFt,    'ft',   fs.spanPass === null ? `Not checked. ${fs.spanUnchecked || ''}`.trim() : fs.spanPass ? 'Pass' : 'FAIL'],
+      ['Fault Stress', 'Short-circuit rating', '',                    'kA',   "Not checked. Compare the fault current with the manufacturer's short-circuit rating."],
     ];
 
     if (saved.warnings && saved.warnings.length) {
