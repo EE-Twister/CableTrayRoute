@@ -1318,7 +1318,7 @@ async function openShareModal() {
       editBtn.textContent = 'Create Editable Link';
 
       infoText = document.createElement('p');
-      infoText.textContent = 'Links expire with your auth token lifetime.';
+      infoText.textContent = 'Read-only links show the project as it is now. Editable links show and change the live project. Links end after an hour by default, and when you change your password.';
 
       listContainer = document.createElement('div');
       listContainer.className = 'snapshot-list';

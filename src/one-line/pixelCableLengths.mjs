@@ -1,7 +1,8 @@
 // @ts-check
 // Earlier versions wrote the length of a cable's line on the screen, in
 // pixels, into the Cable Schedule as feet: a 180 px line became a 180.00 ft
-// cable. This finds those lengths in a saved project and blanks them.
+// cable. This finds those lengths in a saved project, so that the person can
+// have them blanked.
 
 import { createCableRowFinder, drawnCableTag } from '../../analysis/drawnCableSchedule.mjs';
 import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
@@ -68,13 +69,14 @@ export function clearPixelCableLengths({ sheets, cables = [], scale }) {
     if (!pixelText) return;
     const row = tag || holder.circuitId ? findRow(holder, tag) : null;
     const rowIsPixelText = typeof row?.length === 'string' && row.length === pixelText;
-    // Only this app writes a cable symbol an untyped length with two decimals; the line may have been redrawn since.
-    const drawnIsPixelText = typeof cable.length === 'string'
-      && (cable.length === pixelText || (holder !== wire && !cable.manual_length && /^\d+\.\d{2}$/.test(cable.length)));
+    const drawnIsPixelText = typeof cable.length === 'string' && cable.length === pixelText;
+    // Text with two decimals that no longer equals the line: the line may have been redrawn, or the length may be real.
+    const mayBePixelText = !drawnIsPixelText && holder !== wire && typeof cable.length === 'string'
+      && !cable.manual_length && /^\d+\.\d{2}$/.test(cable.length);
     // A saved drawing can be one save behind its schedule row, which then read as typed there.
     const appWrote = drawnIsPixelText ? !cable.manual_length || rowIsPixelText : rowIsPixelText && !(cable.manual_length && typeof cable.length === 'number');
     if (!appWrote) {
-      if (Number(cable.length) === Number(pixelText)) check.push({ tag, length: String(cable.length) });
+      if (mayBePixelText || Number(cable.length) === Number(pixelText)) check.push({ tag, length: String(cable.length) });
       return;
     }
     const written = drawnIsPixelText ? cable.length : pixelText;
@@ -96,27 +98,36 @@ export function clearPixelCableLengths({ sheets, cables = [], scale }) {
   return cleared.length ? { sheets: nextSheets, cables: nextCables, cleared, check } : { sheets, cables, cleared, check };
 }
 
+/** @param {CableLength[]} items */
+function listLengths(items) {
+  const shown = items.slice(0, 12).map(item => `${item.tag || 'untagged cable'} (${item.length} ft)`).join(', ');
+  return items.length > 12 ? `${shown} and ${items.length - 12} more` : shown;
+}
+
+const SOURCE = 'An earlier version took these cable lengths from the size of the drawing on the screen, not from a real distance.';
+
+/** @param {CableLength[]} check */
+const checkText = check => (check.length
+  ? `These lengths are kept, but they may come from the drawing too, so check them: ${listLengths(check)}.` : '');
+
 /**
- * What to tell the person, or '' when nothing was found.
+ * What to tell the person after an imported diagram's lengths were blanked, or '' when nothing was found.
  * @param {{ cleared: CableLength[], check: CableLength[] }} found
  */
 export function pixelLengthMessage({ cleared, check }) {
-  /** @param {CableLength[]} items */
-  const list = items => {
-    const shown = items.slice(0, 12).map(item => `${item.tag || 'untagged cable'} (${item.length} ft)`).join(', ');
-    return items.length > 12 ? `${shown} and ${items.length - 12} more` : shown;
-  };
   return [
-    cleared.length ? `An earlier version took these cable lengths from the size of the drawing on the screen, not from a real distance. They are now blank: ${list(cleared)}. Enter the real lengths in the Cable Schedule, then rerun the studies.` : '',
-    check.length ? `These typed lengths were kept, but they equal the size of the line on the screen, so check them: ${list(check)}.` : ''
+    cleared.length ? `${SOURCE} They are now blank: ${listLengths(cleared)}. Enter the real lengths in the Cable Schedule, then rerun the studies.` : '',
+    checkText(check)
   ].filter(Boolean).join(' ');
 }
 
 const REVIEWED_SETTING = 'oneLineCableLengthsReviewed';
 
 /**
- * Clear a stored project's pixel lengths, once per scenario. The mark keeps a
- * length typed later from being asked about every time the page opens.
+ * Ask, once per scenario, what to do with a stored project's pixel lengths.
+ * Nothing changes until the person says so: a length that happens to equal
+ * the line on the screen can be a real one. Closing the dialog asks again the
+ * next time the page opens.
  *
  * @param {object} deps
  * @param {() => any} deps.getOneLine
@@ -128,19 +139,49 @@ const REVIEWED_SETTING = 'oneLineCableLengthsReviewed';
  * @param {(change: () => void) => void} deps.keepSavedState
  * @param {string} deps.scenario
  * @param {any} deps.scale
- * @returns {string} what to tell the person, or ''
+ * @param {(options: Record<string, any>) => Promise<any>} deps.openModal
+ * @param {() => void} deps.onCleared called after the stored drawing changed
+ * @returns {Promise<'none' | 'cleared' | 'kept' | 'later'>}
  */
-export function reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario, scale }) {
+export async function reviewStoredCableLengths(deps) {
+  const { getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario, scale, openModal, onCleared } = deps;
   const stored = getItem(REVIEWED_SETTING, []);
   const reviewed = Array.isArray(stored) ? stored : [];
-  if (reviewed.includes(scenario)) return '';
-  const oneLine = getOneLine();
-  if (!drawnCableLines(oneLine?.sheets).length) return '';
-  const found = clearPixelCableLengths({ sheets: oneLine.sheets, cables: getCables(), scale });
-  if (found.cleared.length) {
-    setCables(found.cables);
-    setOneLine({ ...oneLine, sheets: found.sheets });
+  if (reviewed.includes(scenario) || !drawnCableLines(getOneLine()?.sheets).length) return 'none';
+  const find = () => clearPixelCableLengths({ sheets: getOneLine().sheets, cables: getCables(), scale });
+  const settle = () => keepSavedState(() => setItem(REVIEWED_SETTING, [...reviewed, scenario]));
+  const { cleared, check } = find();
+  if (!cleared.length) {
+    settle();
+    if (check.length) openModal({ title: 'Cable lengths to check', message: checkText(check), primaryText: 'Close', secondaryText: null });
+    return 'none';
   }
-  keepSavedState(() => setItem(REVIEWED_SETTING, [...reviewed, scenario]));
-  return pixelLengthMessage(found);
+  const answer = await openModal({
+    title: 'Blank these cable lengths?',
+    description: [
+      `${SOURCE} Studies that use them are wrong: ${listLengths(cleared)}.`,
+      'Blank them, then enter the real lengths in the Cable Schedule. Keep them if they are real.',
+      checkText(check)
+    ].filter(Boolean).join(' '),
+    primaryText: 'Blank Lengths',
+    secondaryText: 'Decide Later',
+    onSubmit: () => 'blank',
+    render: (/** @type {HTMLElement} */ container, /** @type {any} */ controller) => {
+      const keep = container.ownerDocument.createElement('button');
+      keep.type = 'button';
+      keep.className = 'btn';
+      keep.textContent = 'Keep Lengths';
+      keep.addEventListener('click', () => controller.close('keep'));
+      container.appendChild(keep);
+    }
+  });
+  if (answer !== 'blank' && answer !== 'keep') return 'later';
+  if (answer === 'blank') {
+    const now = find();
+    setCables(now.cables);
+    setOneLine({ ...getOneLine(), sheets: now.sheets });
+    onCleared();
+  }
+  settle();
+  return answer === 'blank' ? 'cleared' : 'kept';
 }

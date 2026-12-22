@@ -390,7 +390,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:250 getOneLine()
   - analysis/harmonics.js:324 getOneLine()
   - analysis/harmonics.js:549 getOneLine()
-  - ... 22 more
+  - ... 23 more
 - `panelSchedule`
   - oneline.js:7437 getPanels()
   - oneline.js:7465 getPanels()
@@ -418,7 +418,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.manufacturerDefaults`
   - oneline.js:1438 getItem(manufacturerDefaults)
 - `settings.oneLineCableLengthsReviewed`
-  - src/one-line/pixelCableLengths.mjs:134 getItem(oneLineCableLengthsReviewed)
+  - src/one-line/pixelCableLengths.mjs:148 getItem(oneLineCableLengthsReviewed)
 - `settings.oneLineScheduleReconcilePending`
   - oneline.js:7457 getItem(oneLineScheduleReconcilePending)
 - `settings.onelineTemplates`
@@ -471,7 +471,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - oneline.js:2680 setCables()
   - oneline.js:2789 setCables()
   - oneline.js:7478 setCables()
-  - src/one-line/pixelCableLengths.mjs:141 setCables()
+  - src/one-line/pixelCableLengths.mjs:181 setCables()
 - `conduitSchedule`
   - src/one-line/connectionBuilderModel.mjs:306 addRaceway()
   - src/one-line/connectionBuilderModel.mjs:418 addRaceway()
@@ -483,7 +483,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - oneline.js:7477 setLoads()
 - `oneLineDiagram`
   - oneline.js:3301 setOneLine()
-  - src/one-line/pixelCableLengths.mjs:142 setOneLine()
+  - src/one-line/pixelCableLengths.mjs:182 setOneLine()
 - `panelSchedule`
   - oneline.js:2678 setPanels()
   - oneline.js:7476 setPanels()
@@ -503,7 +503,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.manufacturerDefaults`
   - oneline.js:3483 setItem(manufacturerDefaults)
 - `settings.oneLineCableLengthsReviewed`
-  - src/one-line/pixelCableLengths.mjs:144 setItem(oneLineCableLengthsReviewed)
+  - src/one-line/pixelCableLengths.mjs:152 setItem(oneLineCableLengthsReviewed)
 - `settings.oneLineScheduleReconcilePending`
   - oneline.js:7457 setItem(oneLineScheduleReconcilePending)
 - `settings.onelineTemplates`

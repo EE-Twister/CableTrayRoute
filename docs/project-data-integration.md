@@ -96,7 +96,7 @@ If a typed total impedance was entered on the diagram and the schedule then chan
 
 A one-line is a schematic, so the length of a line on the screen says nothing about the cable. Without a typed length the cable has none: the Cable Schedule cell stays blank, voltage drop is not worked out, and the cable is still checked for ampacity. Only a diagram file with a real scale (`scale.unitPerPx` with a `unit` such as `ft` or `m`, not `in`, which the app fills in on its own) gives measured lengths. They are converted to feet, with the cable's slack.
 
-Earlier versions wrote the pixels into the schedule as feet, so a 180 px line became a 180.00 ft cable. The One-Line clears those lengths once per scenario when it is opened, and when an older diagram file is imported, and lists the cables. A typed length is never cleared. One that equals the size of its line is listed too, because the cable dialog used to offer the pixels as its start value. Studies saved with the old lengths need to be run again.
+Earlier versions wrote the pixels into the schedule as feet, so a 180 px line became a 180.00 ft cable. When the One-Line is opened it lists those cables and asks, once per scenario, whether to blank the lengths or keep them. Nothing changes until you answer. An older diagram file has them blanked as it is imported. A typed length is never blanked. One that may still come from the drawing is listed to check. Studies saved with the old lengths need to be run again.
 
 ### Impedance of a drawn cable
 

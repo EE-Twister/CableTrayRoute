@@ -7607,28 +7607,27 @@ async function __oneline_init() {
     loadManufacturerLibrary().catch(e => console.error('loadManufacturerLibrary failed:', e)),
   ]);
 
-  const lengthNotice = reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale });
   await init();
   scheduleSync.reset();
   showOrphanRows();
-  if (lengthNotice) showAlertModal('Cable lengths to check', lengthNotice);
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
-  document.addEventListener('ctr:remote-applied', () => {
+  const showStoredDiagram = notify => {
     const remote = applyRemoteDiagramEdit(oneLineEventState, {
       stored: getOneLine(),
       normalizeComponent,
       history: historyController,
       closePropertyEditor: () => closePropertyEditorUnapplied?.() ?? null,
       reopenPropertyEditor: id => { const found = [...components, ...buildVirtualNodeEntries(components, connections)].some(item => item.id === id); if (found) selectComponent(id); return found; },
-      recordHistoryEvent,
-      showToast,
+      ...(notify ? { recordHistoryEvent, showToast } : {}),
       documentRef: document
     });
     scheduleSync.reset(); showOrphanRows();
     renderSheetTabs(); renderLayerPanel(); renderBgPanel(); renderProtectionZonesPanel(); render();
     remote.finish();
-  });
+  };
+  document.addEventListener('ctr:remote-applied', () => showStoredDiagram(true));
+  reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale, openModal, onCleared: () => showStoredDiagram(false) });
 }
 
 bootstrapPage({
