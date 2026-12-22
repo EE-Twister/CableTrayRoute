@@ -15,6 +15,6 @@ test('computed but unsaved Load Flow results cannot be exported', () => {
 });
 
 test('a saved Load Flow result can be exported', () => {
-  // The export stopped on a name that was never imported, so the button did nothing.
+  // The export stopped on a name that was no longer imported, so the button did nothing.
   assert.equal(exportLoadFlowResult(runLoadFlowStudy({ baseMVA: 100, balanced: true })), true);
 });
