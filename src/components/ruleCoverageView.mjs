@@ -1,5 +1,5 @@
 /** Shows what the Design Rule Checker looked at, rule by rule, as HTML strings that need no DOM. */
-import { DRC_RULE_STATUS_TEXT } from '../../analysis/designRuleCoverage.mjs';
+import { checkedCountText, DRC_RULE_STATUS_TEXT } from '../../analysis/designRuleCoverage.mjs';
 import { escapeText, stackedBarHtml, statusBadgeHtml } from './resultViz.mjs';
 
 const BADGE = {
@@ -21,7 +21,7 @@ export function ruleCoverageTableHtml(coverage) {
   const rows = coverage.map(rule => `<tr>
       <th scope="row">${escapeText(rule.title)} <span class="drc-rule-id">${escapeText(rule.ruleId)}</span></th>
       <td>${statusBadgeHtml(BADGE[rule.status], DRC_RULE_STATUS_TEXT[rule.status])}</td>
-      <td>${rule.checked}</td>
+      <td>${escapeText(checkedCountText(rule))}</td>
       <td>${rule.notChecked}</td>
       <td>${escapeText(rule.note)}</td>
     </tr>`).join('');

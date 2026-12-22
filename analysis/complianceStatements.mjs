@@ -2,7 +2,7 @@
  * What a project's own checks say about code compliance, one statement per subject. A statement says that
  * something complies only when every item of that kind was checked and none failed.
  */
-import { missedText } from './designRuleCoverage.mjs';
+import { checkedCountText, missedText } from './designRuleCoverage.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { cableVoltageRatingV, evaluateProjectTrayFill, summarizeTrayFillResult } from './trayFill.mjs';
 import { parseCableSystemVoltage } from './cableOperatingVoltage.mjs';
@@ -67,7 +67,7 @@ function ruleStatement(rule, wording, { notCounted, failures, findings }) {
   const warnings = own.filter(finding => finding.severity === 'warning' && !finding.isAccepted && !finding.notEvaluated && !finding.nearLimit).map(findingText);
   const { missed } = rule;
   const base = { subject: wording.subject, reference: rule.reference };
-  const notChecked = missed.length ? `Not checked for ${missed.length}. ${missedText(missed, LISTED)}` : '';
+  const notChecked = missed.length ? `Not checked for ${rule.notChecked}. ${missedText(missed, LISTED)}` : '';
   const failed = [...failures, ...errors];
 
   if (failed.length || accepted.length) {
@@ -85,7 +85,7 @@ function ruleStatement(rule, wording, { notCounted, failures, findings }) {
     return {
       ...base,
       status: warnings.length ? 'not-confirmed' : 'not-checked',
-      text: [warnings.length ? `Open warnings: ${firstTexts(warnings)}` : `No error in the ${rule.checked} that could be checked.`, notChecked].filter(Boolean).join(' '),
+      text: [warnings.length ? `Open warnings: ${firstTexts(warnings)}` : `No error in the ${checkedCountText(rule)} that could be checked.`, notChecked].filter(Boolean).join(' '),
     };
   }
   // Accepting a warning, or a check that could not run, settles it for the reviewer. It proves nothing.
@@ -95,7 +95,7 @@ function ruleStatement(rule, wording, { notCounted, failures, findings }) {
       ...base,
       status: 'not-confirmed',
       text: [
-        `No open error in the ${rule.checked} that could be checked.`,
+        `No open error in the ${checkedCountText(rule)} that could be checked.`,
         acceptedOpen.length ? `Accepted by a reviewer, not confirmed by the app: ${firstTexts(acceptedOpen)}` : '',
         notCounted.length ? `Not counted, because ${notCounted.length === 1 ? 'it has' : 'they have'} no raceway: ${listed(notCounted)}.` : '',
       ].filter(Boolean).join(' '),
@@ -105,7 +105,7 @@ function ruleStatement(rule, wording, { notCounted, failures, findings }) {
   return {
     ...base,
     status: 'complies',
-    text: `${plural(rule.checked, wording.items)} checked. Each is ${wording.ok}.${near.length ? ` Within 10% of the limit: ${listed(near)}.` : ''}`,
+    text: `${plural(rule.checked, wording.items)}${rule.compartments ? ` with ${plural(rule.compartments, 'compartment')}` : ''} checked. Each is ${wording.ok}.${near.length ? ` Within 10% of the limit: ${listed(near)}.` : ''}`,
   };
 }
 

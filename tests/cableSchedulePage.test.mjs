@@ -127,6 +127,29 @@ test('editing one cable of the workflow sample writes nothing to the others', as
   assert.match(page.cell(TABLE, row, 'calc_ampacity').title, /90 °C is used, from insulation type THHN/);
 });
 
+test('a new conductor size takes the hidden diameter and weight of the old cable along', async () => {
+  const pump = () => store.getCables().find(entry => entry.tag === 'CBL-MCC-PMP-101');
+  const row = store.getCables().findIndex(entry => entry.tag === 'CBL-MCC-PMP-101');
+  const note = () => page.document.getElementById('cable-dimension-note').textContent;
+  const before = pump();
+  // The sample's #4 cable: 0.750 in, stored where the schedule does not show it.
+  assert.deepEqual([before.conductor_size, Number(before.diameter), before.cable_od ?? ''], ['#4 AWG', 0.75, '']);
+  await page.type(TABLE, page.cell(TABLE, row, 'conductor_size'), '1/0 AWG');
+  await page.wait(350);
+  assert.deepEqual([pump().conductor_size, pump().diameter, pump().weight, pump().insulation_type], ['1/0 AWG', undefined, undefined, before.insulation_type]);
+  assert.match(note(), /CBL-MCC-PMP-101: the outside diameter of 0.75 in belonged to the earlier cable/);
+  // The table does not bring it back with the next edit, and Undo does.
+  await page.type(TABLE, page.cell(TABLE, row, 'cable_od'), '1.4');
+  await page.wait(350);
+  assert.deepEqual([pump().cable_od, pump().diameter], [1.4, undefined]);
+  await page.type(TABLE, page.cell(TABLE, row, 'conductors'), '4');
+  await page.wait(350);
+  assert.equal(pump().cable_od, 1.4);
+  assert.match(note(), /the Cable O\.D\. of 1\.4 in was entered before this change/);
+  for (let i = 0; i < 10 && pump().conductor_size !== '#4 AWG'; i += 1) globalThis.__undoManager.undo();
+  assert.deepEqual([pump().conductor_size, pump().diameter, pump().weight], ['#4 AWG', before.diameter, before.weight]);
+});
+
 test('the cable editor stores the fields that were changed, and a new cable the ones filled in', async () => {
   const before = entered(store.getCables());
   const form = page.document.getElementById('cable-editor-form');

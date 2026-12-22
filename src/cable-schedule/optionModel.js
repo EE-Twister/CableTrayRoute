@@ -15,7 +15,7 @@ export function collectRacewayOptions({ trays = [], conduits = [], ductbanks = [
     );
   });
   ductbanks.forEach(ductbank => {
-    const ductbankId = ductbank?.ductbank_id || ductbank?.id || ductbank?.tag;
+    const ductbankId = ductbank?.ductbank_id || ductbank?.tag || ductbank?.id;
     const nestedConduits = Array.isArray(ductbank?.conduits) ? ductbank.conduits : [];
     nestedConduits.forEach(conduit => {
       addIdentifier(

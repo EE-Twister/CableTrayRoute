@@ -3,6 +3,7 @@ import { buildTrayCableMapFromRouteResults } from '../../analysis/routeResults.m
 import { barChartHtml, escapeText, kpiStripHtml, statusLegendHtml } from './resultViz.mjs';
 import { getCableReadiness } from '../workflowStatus.js';
 import { cableLengthFt } from '../../utils/cableLength.mjs';
+import { conduitsOutsideDuctbanks } from '../../analysis/projectConduits.mjs';
 
 const toNumber = value => {
   if (value === null || value === undefined || value === '') return null;
@@ -122,16 +123,17 @@ export function trayUtilizationHtml(trays, cables, routeSource) {
 }
 
 export function racewaySummaryHtml({ trays = [], conduits = [], ductbanks = [], cables = [], routeSource = null } = {}) {
-  const total = trays.length + conduits.length + ductbanks.length;
+  const standalone = conduitsOutsideDuctbanks(conduits, ductbanks).length;
+  const total = trays.length + standalone + ductbanks.length;
   if (!total) return '';
   const ductbankConduits = ductbanks.reduce((sum, bank) => sum + (Array.isArray(bank?.conduits) ? bank.conduits.length : 0), 0);
   return kpiStripHtml([
     { label: 'Cable trays', value: String(trays.length), status: 'info' },
     {
       label: 'Conduits',
-      value: String(conduits.length + ductbankConduits),
+      value: String(standalone + ductbankConduits),
       status: 'info',
-      hint: ductbankConduits ? `${conduits.length} standalone · ${ductbankConduits} in ductbanks` : '',
+      hint: ductbankConduits ? `${standalone} standalone · ${ductbankConduits} in ductbanks` : '',
     },
     { label: 'Ductbanks', value: String(ductbanks.length), status: 'info' },
   ]) + trayUtilizationHtml(trays, cables, routeSource);

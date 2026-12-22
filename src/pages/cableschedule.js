@@ -29,6 +29,8 @@ import {
 } from '../cable-schedule/io.js';
 import { renderCablePrintReport as renderCablePrintReportTo } from '../cable-schedule/printReport.js';
 import { applyCableSizingHighlight } from '../cable-schedule/sizingHighlight.js';
+import { replacedDimensionNotes } from '../../utils/cableDimensions.mjs';
+import { showReplacedDimensions } from '../cable-schedule/replacedDimensionsNotice.js';
 import { bindScheduleEditFlushTriggers, createScheduleEditCommitter, mergeScheduleRows } from '../cable-schedule/scheduleEditCommit.mjs';
 import { createImportMergeOptions, describeImportPreview, showImportPreview } from '../components/importMergeOptions.js';
 import { createScheduleHistory } from '../cable-schedule/scheduleUndoStep.mjs';
@@ -2126,8 +2128,10 @@ async function initCableSchedule() {
     validateAllRows();
     updateBatchTypicalControls();
 
+    const beforeEdit = scheduleHistory.rows;
     const step = scheduleHistory.commit(); // auto-persist edits after recalculating derived fields
     tableData = scheduleHistory.rows;
+    showReplacedDimensions(replacedDimensionNotes(beforeEdit, tableData));
 
     // Register undo/redo entry (skip during undo/redo restoration)
     if (step && !window.__isUndoRedoOp && window.__undoManager) {

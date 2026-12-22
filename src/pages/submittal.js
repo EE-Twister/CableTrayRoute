@@ -10,7 +10,7 @@ import {
   getProjectInputFingerprint,
   getProjectMeta,
   getTrays,
-  getConduits,
+  getEveryConduit,
   setProjectMeta,
   upsertDeliverableArtifact,
 } from '../../dataStore.mjs';
@@ -122,7 +122,7 @@ function generatePreview() {
   const info = getProjectInfo();
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
+  const conduits = getEveryConduit();
   const equipment = getEquipment();
   const ductbanks = getDuctbanks();
 
@@ -209,7 +209,7 @@ function savePackageRecord() {
     summary: {
       equipment: getEquipment().length,
       cables: getCables().length,
-      raceways: getTrays().length + getConduits().length + getDuctbanks().length,
+      raceways: getTrays().length + getEveryConduit().length + getDuctbanks().length,
       fieldRecords: getFieldExecutionRecords().length,
     },
   });
@@ -556,7 +556,7 @@ function buildTrayFillSection(trays, cables) {
 function currentCompliance(info) {
   return buildComplianceStatements({
     trays: getTrays(),
-    conduits: getConduits(),
+    conduits: getEveryConduit(),
     ductbanks: getDuctbanks(),
     cables: getCables(),
     loads: getLoads(),
@@ -615,7 +615,7 @@ function exportXlsx() {
   const info = getProjectInfo();
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
+  const conduits = getEveryConduit();
   const equipment = getEquipment();
 
   const wb = { SheetNames: [], Sheets: {} };

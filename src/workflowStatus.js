@@ -14,6 +14,7 @@ import {
   getProjectInputFingerprint,
   getItem
 } from '../dataStore.mjs';
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
 import { cableHasRoutingCoordinates, cableHasRaceway, isCableScheduleReady as sharedIsCableScheduleReady } from '../analysis/scheduleWorkflow.mjs';
 import { normalizeDesignBasis } from '../analysis/designBasis.mjs';
@@ -358,8 +359,9 @@ export function getStepStatus(key, overrides = {}) {
 
   if (canonicalKey === 'racewaySchedule') {
     const trays = meaningfulRecords(readData(overrides, 'trays', getTrays, [])).length;
-    const conduits = meaningfulRecords(readData(overrides, 'conduits', getConduits, [])).length;
-    const ductbanks = meaningfulRecords(readData(overrides, 'ductbanks', getDuctbanks, [])).length;
+    const ductbankRows = readData(overrides, 'ductbanks', getDuctbanks, []);
+    const conduits = meaningfulRecords(conduitsOutsideDuctbanks(readData(overrides, 'conduits', getConduits, []), ductbankRows)).length;
+    const ductbanks = meaningfulRecords(ductbankRows).length;
     const total = trays + conduits + ductbanks;
     if (total > 0) {
       const parts = [];
@@ -378,7 +380,7 @@ export function getStepStatus(key, overrides = {}) {
     const ductbankRows = readData(overrides, 'ductbanks', getDuctbanks, []);
     const readiness = getCableReadiness(cableRows);
     const trays = meaningfulRecords(trayRows).length;
-    const conduits = meaningfulRecords(conduitRows).length;
+    const conduits = meaningfulRecords(conduitsOutsideDuctbanks(conduitRows, ductbankRows)).length;
     const ductbanks = meaningfulRecords(ductbankRows).length;
     const raceways = trays + conduits + ductbanks;
     const storedRouteResults = readData(overrides, 'latestRouteResults', () => getItem('latestRouteResults', null), null);

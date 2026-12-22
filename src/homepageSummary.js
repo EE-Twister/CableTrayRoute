@@ -1,3 +1,5 @@
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
+
 export function hasWorkflowValue(value) {
   if (Array.isArray(value)) return value.some(hasWorkflowValue);
   if (value && typeof value === 'object') return Object.keys(value).length > 0;
@@ -64,8 +66,8 @@ export function collectHomepageSummary({ readers, services, workflowSteps, onRea
   const oneLine = read(readers.getOneLine, { activeSheet: 0, sheets: [] });
   const cables = meaningfulHomeRecords(read(readers.getCables, []));
   const trays = meaningfulHomeRecords(read(readers.getTrays, []));
-  const conduits = meaningfulHomeRecords(read(readers.getConduits, []));
   const ductbanks = meaningfulHomeRecords(read(readers.getDuctbanks, []));
+  const conduits = conduitsOutsideDuctbanks(meaningfulHomeRecords(read(readers.getConduits, [])), ductbanks);
   const studies = read(readers.getStudies, {});
   const lifecyclePackages = read(readers.getLifecyclePackages, []);
   const reportSnapshots = read(readers.getReportSnapshots, {});

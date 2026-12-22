@@ -59,7 +59,7 @@ test('drawing the ductbank again keeps its columns in step and invents no condui
   const [bank] = store.getDuctbanks();
   assert.equal(bank.from, 'SWBD-1');
   assert.deepEqual(bank.conduits, [NESTED, BARE]);
-  assert.equal(store.getConduits().find(row => row.conduit_id === 'C2').type, undefined);
+  assert.equal(store.getEveryConduit().find(row => row.conduit_id === 'C2').type, undefined);
 });
 
 test('a new conduit type keeps the trade size it also has, and asks for one it does not', async () => {

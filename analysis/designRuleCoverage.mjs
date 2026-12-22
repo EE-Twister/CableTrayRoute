@@ -12,19 +12,19 @@
  * @typedef {{
  *   ruleId: string, title: string, reference: string, status: RuleStatus,
  *   checked: number, notChecked: number, errors: number, warnings: number, nearLimit: number,
- *   accepted: number, acceptedErrors: number, checkedItems: string[], missed: MissedItem[], note: string,
+ *   accepted: number, acceptedErrors: number, compartments: number, checkedItems: string[], missed: MissedItem[], note: string,
  * }} RuleCoverage
  * @typedef {{
- *   check: (ruleId: string, item: string) => void,
- *   miss: (ruleId: string, item: string, reason: string) => void,
- *   entries: Map<string, { checked: Set<string>, missed: Map<string, string> }>,
+ *   check: (ruleId: string, item: string, of?: string) => void,
+ *   miss: (ruleId: string, item: string, reason: string, of?: string) => void,
+ *   entries: Map<string, { checked: Map<string, string>, missed: Map<string, { reason: string, of: string }> }>,
  * }} CoverageRecorder
  */
 
 /** Every rule in the order it is shown, with what to say when the project has nothing of that kind. */
 export const DRC_RULES = Object.freeze([
   { ruleId: 'DRC-01', title: 'Cable tray fill', reference: 'NEC 392.22', none: 'No cable trays in this project.' },
-  { ruleId: 'DRC-10', title: 'Conduit fill', reference: 'NEC Chapter 9, Table 1', none: 'No conduits outside ductbanks. Conduits inside a ductbank are not checked here. Use Conduit Fill for them.' },
+  { ruleId: 'DRC-10', title: 'Conduit fill', reference: 'NEC Chapter 9, Table 1', none: 'No conduits in this project.' },
   { ruleId: 'DRC-03', title: 'Ampacity of power cables in trays', reference: 'NEC 392.80; Table 310.16', none: 'No power cables in this project.' },
   { ruleId: 'DRC-09', title: 'Overcurrent protection of conductors', reference: 'NEC 240.4; 430.22', none: 'No power cables in this project.' },
   { ruleId: 'DRC-04', title: 'Equipment grounding conductors', reference: 'NEC 250.122', none: 'No power cables in this project.' },
@@ -47,19 +47,22 @@ export const DRC_RULE_STATUS_TEXT = Object.freeze({
   none: 'Nothing to check',
 });
 
-/** @returns {CoverageRecorder} */
+/**
+ * `of` names the thing to count when a rule looks at parts of it, such as the tray of a compartment.
+ * @returns {CoverageRecorder}
+ */
 export function createRuleCoverage() {
   /** @type {CoverageRecorder['entries']} */
   const entries = new Map();
   const entry = ruleId => {
-    const found = entries.get(ruleId) ?? { checked: new Set(), missed: new Map() };
+    const found = entries.get(ruleId) ?? { checked: new Map(), missed: new Map() };
     entries.set(ruleId, found);
     return found;
   };
   return {
     entries,
-    check: (ruleId, item) => { entry(ruleId).checked.add(item); },
-    miss: (ruleId, item, reason) => { entry(ruleId).missed.set(item, reason); },
+    check: (ruleId, item, of = item) => { entry(ruleId).checked.set(item, of); },
+    miss: (ruleId, item, reason, of = item) => { entry(ruleId).missed.set(item, { reason, of }); },
   };
 }
 
@@ -92,28 +95,33 @@ export function summarizeRuleCoverage(recorder, findings, { skipped = [] } = {})
       const acceptedItems = new Set(accepted.filter(finding => finding.notEvaluated).flatMap(finding => [finding.location, ...(finding.items ?? [])]));
       const missed = [...(entry?.missed ?? [])]
         .filter(([item]) => !acceptedItems.has(item))
-        .map(([item, reason]) => ({ item, reason }));
+        .map(([item, { reason, of }]) => ({ item, reason, of }));
       const missedItems = new Set(missed.map(({ item }) => item));
-      const checkedItems = [...(entry?.checked ?? [])].filter(item => !missedItems.has(item));
+      const missedWhole = new Set(missed.map(({ of }) => of));
+      const checkedParts = [...(entry?.checked ?? [])].filter(([item]) => !missedItems.has(item));
+      const checkedItems = checkedParts.map(([item]) => item);
+      const checkedWhole = new Set(checkedParts.map(([, of]) => of).filter(of => !missedWhole.has(of)));
       const open = own.filter(finding => !finding.isAccepted);
       const counts = {
-        checked: checkedItems.length,
-        notChecked: missed.length,
+        checked: checkedWhole.size,
+        notChecked: missedWhole.size,
         errors: open.filter(finding => finding.severity === 'error').length,
         warnings: open.filter(finding => finding.severity === 'warning' && !finding.notEvaluated && !finding.nearLimit).length,
         nearLimit: open.filter(finding => finding.nearLimit).length,
         accepted: accepted.length,
         acceptedErrors: accepted.filter(finding => finding.severity === 'error').length,
       };
-      const status = ruleStatus({ ...counts, skipped: skipped.includes(rule.ruleId) });
+      const status = ruleStatus({ ...counts, checked: checkedItems.length, skipped: skipped.includes(rule.ruleId) });
       return {
         ruleId: rule.ruleId,
         title: rule.title,
         reference: rule.reference,
         status,
         ...counts,
+        // A tray with compartments is one tray, however many of its compartments were looked at.
+        compartments: rule.ruleId === 'DRC-01' && checkedItems.length > checkedWhole.size ? checkedItems.length : 0,
         checkedItems,
-        missed,
+        missed: missed.map(({ item, reason }) => ({ item, reason })),
         note: coverageNote(rule, status, missed),
       };
     });
@@ -124,6 +132,9 @@ function coverageNote(rule, status, missed) {
   if (status === 'skipped') return 'This check was switched off for this run.';
   return missedText(missed);
 }
+
+/** How many were checked, with the compartments when trays have them: "3 (5 compartments)". @param {RuleCoverage} rule */
+export const checkedCountText = rule => `${rule.checked}${rule.compartments ? ` (${rule.compartments} compartment${rule.compartments === 1 ? '' : 's'})` : ''}`;
 
 /** Items that were not checked, grouped by reason: "No load current: C1, C2." */
 export function missedText(missed, limit = 5) {
