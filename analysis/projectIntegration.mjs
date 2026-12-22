@@ -1,5 +1,6 @@
 import { conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 
@@ -628,7 +629,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     powerFactor: pf,
     loadKw: kw,
     currentA: Number(current.toFixed(2)),
-    lengthFt: finite(cable?.length_ft || cable?.length, 0),
+    lengthFt: cableLengthFt(cable),
     faultCurrentKA: scopedFaultCurrent(studies, identities, studyAssessments, allowUnassessedStudies),
   };
 }

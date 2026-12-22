@@ -100,7 +100,9 @@ Earlier versions wrote the pixels into the schedule as feet, so a 180 px line be
 
 ### Impedance of a drawn cable
 
-A cable's length is in feet on every page. When the One-Line cable dialog has Ω/km values and a length but no typed impedance, the impedance is those values times the length in feet, and it is recalculated when the length or the Ω/km values change. The dialog leaves the impedance fields blank in that case; a typed impedance is kept as entered.
+Every page reads a cable's length the same way. The **Length (ft)** cell of the Cable Schedule decides. Samples, imported files and older projects can hold the length a second time under another name, such as `length_ft` or `length_m`. Those copies are used only while the cell is blank, and they are removed when a new length is typed. A length without a unit is in feet.
+
+When the One-Line cable dialog has Ω/km values and a length but no typed impedance, the impedance is those values times the length in feet, and it is recalculated when the length or the Ω/km values change. The dialog leaves the impedance fields blank in that case; a typed impedance is kept as entered.
 
 Earlier versions read that length as inches, which made the impedance twelve times too low. Saved projects are corrected when they are read, on the One-Line and in the Cable Schedule row, if the stored value equals the Ω/km values times the length in inches. Run studies saved before the correction again. A value that cannot be told from a typed one is left alone, and One-Line validation lists the cable when it is more than twice, or less than half, what its Ω/km values give.
 

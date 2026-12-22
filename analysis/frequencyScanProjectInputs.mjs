@@ -1,5 +1,6 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
+import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 
 function finite(...values) {
   for (const value of values) {
@@ -83,7 +84,7 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   const cableRows = scheduleRows.length ? scheduleRows : rawCables;
   const cables = cableRows.map((component, index) => {
     const props = propsOf(component);
-    const lengthFt = finite(props.length_ft, props.length, props.route_length);
+    const lengthFt = scheduleRows.length ? cableLengthFt(component) : drawnSymbolLengthFt(props);
     return {
       rOhmPerKft: finite(props.r_ohm_per_kft, props.rOhmPerKft, props.resistance_ohm_per_kft),
       xOhmPerKft: finite(props.x_ohm_per_kft, props.xOhmPerKft, props.reactance_ohm_per_kft, 0) || 0,

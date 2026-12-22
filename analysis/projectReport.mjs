@@ -35,6 +35,7 @@ import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -52,7 +53,7 @@ function buildSummarySection(cables, trays, conduits, ductbanks, projectName) {
       conduits:  conduits.length,
       ductbanks: ductbanks.length,
     },
-    totalCableLengthFt: cables.reduce((s, c) => s + (parseFloat(c.length) || parseFloat(c.length_ft) || 0), 0),
+    totalCableLengthFt: cables.reduce((s, c) => s + cableLengthFt(c), 0),
   };
 }
 
@@ -82,7 +83,7 @@ function buildCableSection(cables, routeResults = null) {
     const tag = c.tag || c.name || c.cable_id || c.id || '—';
     const key = String(tag).trim().toLowerCase();
     const assignment = c.route_preference || c.raceway || (Array.isArray(c.raceway_ids) ? c.raceway_ids.join(', ') : c.raceway_ids) || '';
-    const lengthFt = positiveNumber(c.length) ?? positiveNumber(c.length_ft) ?? 0;
+    const lengthFt = cableLengthFt(c);
     const route = routeByCable.get(key) || null;
     const routed = routeState ? routedNames.has(key) : false;
     const routedLengthFt = routed ? positiveNumber(route?.total_length ?? route?.totalLength ?? route?.length) : null;
@@ -326,7 +327,7 @@ function buildValidationSection(cables, trays, conduits) {
   }
 
   // Cables with missing length
-  const noLength = cables.filter(c => !parseFloat(c.length || c.length_ft || 0));
+  const noLength = cables.filter(c => !cableLengthFt(c));
   if (noLength.length > 0) {
     warnings.push({ severity: 'warning', message: `${noLength.length} cable(s) have no length specified.`, items: noLength.map(c => c.id || c.tag || '?') });
   }

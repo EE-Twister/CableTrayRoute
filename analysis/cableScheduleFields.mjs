@@ -9,13 +9,12 @@
 import { racewayRunLength } from '../src/routing/racewayGeometry.mjs';
 import { parseConductorSize } from '../utils/conductorSize.mjs';
 
+export { cableLengthFt } from '../utils/cableLength.mjs';
 
-const LENGTH_FIELDS = ['length', 'length_ft', 'lengthFt', 'route_length', 'cable_length', 'total_length'];
 const RUN_FIELDS = [
   'parallel_count', 'parallelCount', 'parallel_runs', 'parallelRuns', 'parallel_sets', 'parallelSets',
   'parallel', 'quantity', 'qty',
 ];
-const FEET_PER_METER = 1 / 0.3048;
 
 /** @param {any} record @param {string[]} fields @returns {number|null} first positive number among the fields */
 function firstPositive(record, fields) {
@@ -33,15 +32,6 @@ function firstText(record, fields) {
     if (text) return text;
   }
   return '';
-}
-
-/** Length of one run of a scheduled cable in feet, or 0 when the schedule has none. @param {any} cable */
-export function cableLengthFt(cable) {
-  const length = firstPositive(cable, ['length']);
-  if (length && /^m(et(er|re)s?)?$/i.test(String(cable.length_unit ?? cable.lengthUnit ?? '').trim())) {
-    return length * FEET_PER_METER;
-  }
-  return firstPositive(cable, LENGTH_FIELDS) ?? 0;
 }
 
 /** Number of identical parallel runs of a scheduled cable, at least 1. @param {any} cable */

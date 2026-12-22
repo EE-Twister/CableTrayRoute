@@ -1,6 +1,7 @@
 import { repairMojibake, repairMojibakeDeep } from '../src/textEncoding.js';
 import { removeLegacyCableEndpointEquipment } from './equipmentWorkflow.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 
 /**
  * Sample Project Gallery registry and utilities for Gap #81.
@@ -717,7 +718,7 @@ function deriveSampleRouteResults(cables = [], settings = {}) {
     .filter(cable => cable.route_preference || cable.raceway_ids?.length)
     .map(cable => {
       const racewayId = cable.route_preference || cable.raceway_ids[0];
-      const length = Number(cable.length_ft ?? cable.length ?? 0);
+      const length = cableLengthFt(cable);
       return {
         cable: cable.tag || cable.id || cable.name,
         status: 'Routed',

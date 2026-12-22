@@ -2,6 +2,7 @@ import { evaluateTrayFillWithCompartments, cablesAssignedToTray, summarizeTrayFi
 import { buildTrayCableMapFromRouteResults } from '../../analysis/routeResults.mjs';
 import { barChartHtml, escapeText, kpiStripHtml, statusLegendHtml } from './resultViz.mjs';
 import { getCableReadiness } from '../workflowStatus.js';
+import { cableLengthFt } from '../../utils/cableLength.mjs';
 
 const toNumber = value => {
   if (value === null || value === undefined || value === '') return null;
@@ -22,11 +23,11 @@ export function summarizeCables(cables) {
   let missingVoltage = 0;
   const voltageMix = new Map();
   rows.forEach(cable => {
-    const length = toNumber(cable?.length);
+    const length = cableLengthFt(cable);
     const raw = toNumber(cable?.operating_voltage);
     const voltage = raw !== null && raw > 0 ? raw : null;
     if (voltage === null) missingVoltage += 1;
-    if (length !== null && length > 0) totalLength += length;
+    totalLength += length;
     const label = voltage === null ? 'Unspecified' : voltage > 1000 ? 'Medium voltage' : voltage > 50 ? 'Low voltage' : 'Control / signal';
     voltageMix.set(label, (voltageMix.get(label) || 0) + 1);
   });

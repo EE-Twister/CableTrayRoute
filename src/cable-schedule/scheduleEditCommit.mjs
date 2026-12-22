@@ -17,6 +17,8 @@
 // - cancel() drops the pending commit when the table is being replaced (undo
 //   or redo restoring a step, cables changed elsewhere).
 
+import { withoutReplacedLengths } from '../../utils/cableLength.mjs';
+
 /** Quiet time after the last keystroke before the edit is committed. */
 export const SCHEDULE_EDIT_COMMIT_DELAY_MS = 300;
 
@@ -53,7 +55,7 @@ export function mergeScheduleRows(visibleRows, storedRows) {
         next.parallel = row.parallel_count;
       }
     }
-    return next;
+    return withoutReplacedLengths(storedRow, next);
   });
 }
 

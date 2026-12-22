@@ -10,6 +10,7 @@
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 import { phaseConductorLabels, resolvePhaseCount } from '../utils/cablePhases.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { createCalculationResult } from './resultContract.mjs';
@@ -295,8 +296,7 @@ function statusForDrop(dropPct, limit, evaluated) {
 }
 
 export function evaluateCable(cable, lengthFt) {
-  const rawLength = lengthFt ?? cable?.length ?? cable?.route_length;
-  const len = finiteNumber(rawLength);
+  const len = lengthFt == null ? cableLengthFt(cable) : finiteNumber(lengthFt);
   const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases ?? cable);
   // A missing phase is read from the conductor count or voltage, else three-phase; an
   // explicit but unsupported value (for example 4) stays unevaluated with a diagnostic.
