@@ -155,6 +155,7 @@ describe('opening a project', () => {
     localStorage.setItem = original;
     assert.equal(refused, true);
     assert.equal(opened, false);
+    assert.equal(projectStorage.getProjectState().name, 'ClientA');
     assert.deepEqual(dataStore.listScenarios(), before.meta.scenarios);
     assert.deepEqual(tags(dataStore.getCablesForScenario('option2')), ['A-SECRET-OPTION2']);
     assert.deepEqual(tags(dataStore.getCablesForScenario('base')), ['A-SECRET-BASE']);

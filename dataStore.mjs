@@ -85,7 +85,11 @@ import {
   captureProjectTransactionSnapshot,
   restoreProjectTransactionSnapshot,
   getProjectStorageDiagnostics,
+  claimWorkingCopy,
+  getOutOfDateTabMessage,
   getProjectNameFromOtherTab,
+  getStoredScenarioNames,
+  refuseOutOfDateWrite,
   onProjectChange
 } from './projectStorage.js';
 
@@ -100,7 +104,7 @@ export function getCurrentScenario() {
 }
 
 export function switchScenario(name) {
-  if (!name) return;
+  if (!name || refuseOutOfDateWrite()) return;
   registerScenario(name);
   setCurrentScenarioNameState(name);
   projectInputFingerprintCache = null;
@@ -108,7 +112,7 @@ export function switchScenario(name) {
 }
 
 export function cloneScenario(newName, from = getCurrentScenarioNameState()) {
-  if (!newName) return;
+  if (!newName || refuseOutOfDateWrite()) return;
   cloneScenarioStorage(from, newName);
   oneLineProjectViewCache.delete(newName);
   registerScenario(newName);
@@ -1702,6 +1706,7 @@ export const setItem = (key, value, scenario) => {
   return write(key, value, scenario);
 };
 export const setSessionItem = (key, value, scenario = getCurrentScenarioNameState()) => {
+  if (refuseOutOfDateWrite()) return false;
   const visible = isCompactSynthesisKey(key) ? unpackDeviceEvidence(value) : value;
   if (isCompactSynthesisKey(key) && isDeviceEvidenceEnvelope(visible)) return false;
   const stored = isCompactSynthesisKey(key) ? packDeviceEvidence(visible) : visible;
@@ -1709,6 +1714,7 @@ export const setSessionItem = (key, value, scenario = getCurrentScenarioNameStat
   emit(key, visible);
 };
 export const removeItem = (key, scenario = getCurrentScenarioNameState(), options = {}) => {
+  if (refuseOutOfDateWrite()) return;
   try {
     if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
     removeScenarioValue(key, scenario, options);
@@ -1727,6 +1733,7 @@ export function migrateLegacyItem(legacyKey, targetKey, fallback = null) {
     const raw = localStorage.getItem(legacyKey);
     if (raw === null || raw === undefined) return fallback;
     const value = JSON.parse(raw);
+    if (refuseOutOfDateWrite()) return value;
     setItem(targetKey, value);
     localStorage.removeItem(legacyKey);
     return value;
@@ -1818,8 +1825,10 @@ export function saveProject(projectId, scenario = getCurrentScenarioNameState())
       // opened a different project, saving it under this tab's project name
       // would overwrite this project's saved copy with the other project.
       const otherTabProject = getProjectNameFromOtherTab();
-      if (otherTabProject !== null && resolveActiveProjectName(state?.name) !== activeProjectName) {
-        console.warn(`Not saving project "${activeProjectName}": another tab opened project "${state?.name || 'Untitled'}" in this browser.`);
+      if (otherTabProject !== null && (resolveActiveProjectName(otherTabProject) !== activeProjectName
+          || !getStoredScenarioNames().includes(scenario))) {
+        refuseOutOfDateWrite();
+        console.warn(`Not saving project "${activeProjectName}": another tab opened project "${otherTabProject || 'Untitled'}" in this browser.`);
         return false;
       }
       if (state?.name !== activeProjectName) {
@@ -1888,6 +1897,7 @@ export function createNewProject(projectId, starter = {}) {
   };
   const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
   const transaction = captureProjectTransactionSnapshot();
+  const releaseWorkingCopy = claimWorkingCopy();
   try {
     const state = getProjectState();
     if (state?.name !== projectName) setProjectState({ ...state, name: projectName });
@@ -1898,6 +1908,7 @@ export function createNewProject(projectId, starter = {}) {
   } catch (e) {
     console.error('Failed to create project', e);
     restoreProjectTransactionSnapshot(transaction);
+    releaseWorkingCopy();
     if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
     return false;
   }
@@ -1920,16 +1931,30 @@ function clearWorkingCopyForUnversionedProject() {
 
 export function loadProject(projectId, scenario = getCurrentScenarioNameState()) {
   if (!projectId) return false;
+  let releaseWorkingCopy = () => {};
   try {
     const rawPayload = readSavedProject(projectId);
     if (!rawPayload) return false;
+    const release = claimWorkingCopy();
     const payload = rawPayload;
     const migrated = wasSavedProjectMigrated(projectId);
-    const sameProject = resolveActiveProjectName(getProjectState()?.name) === resolveActiveProjectName(projectId);
+    const previousName = getProjectState()?.name || '';
+    const openedName = resolveActiveProjectName(projectId);
+    const sameProject = resolveActiveProjectName(previousName) === openedName;
+    releaseWorkingCopy = () => {
+      if (openedName && previousName !== openedName) setProjectState({ ...getProjectState(), name: previousName }, { captureUndo: false });
+      release();
+    };
+    // Name the working copy before its data changes, so another tab knows it is
+    // out of date before it sees, and could save, the first of that data.
+    if (openedName && previousName !== openedName) setProjectState({ ...getProjectState(), name: openedName }, { captureUndo: false });
     if (isVersionedProjectSnapshot(payload)) {
       const snapshot = createImportableProjectSnapshot(payload);
       const imported = importProject(snapshot, { sameProject });
-      if (!imported) return false;
+      if (!imported) {
+        releaseWorkingCopy();
+        return false;
+      }
       const activeProjectName = resolveActiveProjectName(projectId);
       if (activeProjectName) {
         const state = getProjectState();
@@ -2013,6 +2038,7 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     return !!rawPayload;
   } catch (e) {
     console.error('Failed to load project', e);
+    releaseWorkingCopy();
     return false;
   }
 }
@@ -2086,7 +2112,7 @@ function rebaseRemoteSnapshotOnScenario(snapshot, scenario) {
 }
 
 export function applyRemoteSnapshot(snapshot, projectId) {
-  if (!snapshot || typeof snapshot !== 'object') return;
+  if (!snapshot || typeof snapshot !== 'object' || refuseOutOfDateWrite()) return;
   // Stay on this user's scenario; the sender's active scenario is only where
   // their snapshot's top level came from.
   snapshot = rebaseRemoteSnapshotOnScenario(snapshot, getCurrentScenarioNameState());
@@ -2351,6 +2377,12 @@ export function importProject(obj, options = {}) {
   if (!hasNamedProjectContext()) {
     lastProjectImportError = 'Open or create a project before importing project data.';
     finishMeasurement({ success: false, reason: 'no-project' });
+    return false;
+  }
+  // Opening a project claims the working copy first (claimWorkingCopy).
+  if (refuseOutOfDateWrite()) {
+    lastProjectImportError = getOutOfDateTabMessage();
+    finishMeasurement({ success: false, reason: 'out-of-date-tab' });
     return false;
   }
   // List every stored scenario first, so the snapshot can restore them all.
