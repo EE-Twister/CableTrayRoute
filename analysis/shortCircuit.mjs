@@ -4,11 +4,12 @@ import { scaleCurve } from './tccUtils.js';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 
 /** @typedef {{ cMode?: string, lvTolerancePct?: number }} IecCorrections */
-/** @typedef {{ resolve: (connection: any, upstream: any, downstream: any) => any }} CableResolver */
+/** @typedef {{ resolve: (connection: any, upstream: any, downstream: any) => any, segment: (comp: any) => any }} CableResolver */
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { resolvePtVtForComponent } from './ptVtMetadata.mjs';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
-import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
+import { resolveGeneratorRating } from '../utils/generatorRating.mjs';
+import { computeImpedanceFromPerKm, lengthToKilometers } from '../utils/cableImpedance.js';
 import { table9Impedance } from '../src/necTable9.mjs';
 import {
   computeIEC60909Bus,
@@ -24,6 +25,7 @@ import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { splitAtWindings, windingResult } from './transformerFaultSides.mjs';
 
 // Basic complex math utilities
 function add(a, b) {
@@ -127,7 +129,8 @@ function deriveLinearSegmentImpedance(comp) {
   return null;
 }
 
-function extractComponentImpedance(comp) {
+/** Ohms stored on a record as a total, zero when there are none. */
+function storedImpedance(comp) {
   const directCandidates = [
     comp?.impedance,
     comp?.seriesImpedance,
@@ -141,9 +144,47 @@ function extractComponentImpedance(comp) {
     const normalized = toImpedance(candidate);
     if (Math.abs(normalized.r) > 0 || Math.abs(normalized.x) > 0) return normalized;
   }
-  const derived = deriveLinearSegmentImpedance(comp);
-  if (derived) return toImpedance(derived);
-  return toImpedance(comp?.impedance);
+  return { r: 0, x: 0 };
+}
+
+function extractComponentImpedance(comp) {
+  const stored = storedImpedance(comp);
+  if (hasImpedance(stored)) return stored;
+  return toImpedance(deriveLinearSegmentImpedance(comp));
+}
+
+/** Drawn conductors: their impedance comes from the cable resolver, not from one field. @param {any} comp */
+function isConductorSegment(comp) {
+  return [comp?.type, comp?.subtype].some(value => ['cable', 'busway', 'feeder'].includes(`${value || ''}`.trim().toLowerCase()));
+}
+
+/**
+ * Motors, their starters and drives, and anything else with a horsepower: the property dialog fills their
+ * `impedance` with the full-load running impedance.
+ * @param {any} comp
+ */
+function storesRunningImpedance(comp) {
+  const type = `${comp?.type || ''}`.trim().toLowerCase();
+  const subtype = `${comp?.subtype || ''}`.trim().toLowerCase();
+  return ['motor_load', 'motor', 'motor_controller', 'motor_starter'].includes(type)
+    || ['motor_load', 'motor', 'vfd', 'soft_starter'].includes(subtype)
+    || subtype.includes('starter')
+    || Boolean(parseNumeric(pickValue(comp, 'hp') ?? pickValue(comp, 'horsepower')));
+}
+
+/**
+ * The impedance a component puts in series with the current that flows through it.
+ *
+ * The One-Line writes a transformer's %Z into its `impedance` field in ohms at the secondary voltage. The
+ * winding impedance is already worked out from %Z, so that stored copy is never a second series element.
+ * A motor's stored value is what it draws at full load, not something between its terminals and the bus.
+ * @param {any} comp
+ * @param {CableResolver|null} cableResolver
+ */
+function seriesOwnImpedance(comp, cableResolver) {
+  if (comp?.type === 'transformer' || storesRunningImpedance(comp)) return { r: 0, x: 0 };
+  if (cableResolver && isConductorSegment(comp)) return toImpedance(cableResolver.segment(comp).impedance);
+  return extractComponentImpedance(comp);
 }
 
 function parseNumeric(value) {
@@ -349,35 +390,81 @@ function positiveNumber(value) {
   return isFiniteNumber(number) && number > 0 ? number : null;
 }
 
-function scheduledCableImpedance(cable) {
-  const explicit = extractComponentImpedance(cable);
-  if (hasImpedance(explicit)) {
+const SIZE_FIELDS = ['conductor_size', 'conductorSize', 'size_awg_kcmil', 'size'];
+const MATERIAL_FIELDS = ['conductor_material', 'conductorMaterial', 'material'];
+const RACEWAY_FIELDS = ['conduit_material', 'conduitMaterial', 'raceway_material', 'racewayMaterial', 'conduit_type'];
+const PARALLEL_FIELDS = ['parallel_count', 'parallel_runs', 'parallel_sets', 'parallelSets', 'parallels', 'parallel'];
+
+/** @param {any} record @param {string[]} fields @returns {number | null} */
+function firstPositive(record, fields) {
+  for (const field of fields) {
+    const value = positiveNumber(record?.[field]);
+    if (value) return value;
+  }
+  return null;
+}
+
+/** Length of one cable record in feet; a plain `length` is feet unless the record names a unit. */
+function cableLengthFt(record) {
+  const feet = firstPositive(record, ['length_ft', 'lengthFt']);
+  if (feet) return feet;
+  const km = firstPositive(record, ['length_km', 'lengthKilometers'])
+    ?? lengthToKilometers(firstPositive(record, ['length_m', 'lengthMeters']), 'm')
+    ?? lengthToKilometers(positiveNumber(record?.length), record?.length_unit || record?.lengthUnit || record?.unit || 'ft');
+  return km ? km / 0.0003048 : null;
+}
+
+/**
+ * The cable chooser stores its ohm-per-km values times the length as a total. That copy goes stale when the
+ * length changes, and older ones took feet for inches, so a total in the same R to X proportion as the
+ * per-length values is that product and not a separate entry.
+ */
+function isStoredProduct(stored, perLength) {
+  const cross = Math.abs(stored.r * perLength.x - stored.x * perLength.r);
+  return cross <= 0.01 * mag(stored) * mag(perLength);
+}
+
+/**
+ * Impedance of one cable record: ohms entered as a total, else ohms per length, else NEC Table 9 by size and
+ * material. Per-length and Table 9 values are for one set, so parallel sets divide them.
+ * @param {any} cable
+ * @param {string} [where] where the inputs are entered, for the messages
+ */
+function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
+  const tag = cableIdentity(cable) || 'Cable Schedule row';
+  const parallelCount = firstPositive(cable, PARALLEL_FIELDS) || 1;
+  const lengthFt = cableLengthFt(cable);
+  const stored = storedImpedance(cable);
+  const oneSet = toImpedance(deriveLinearSegmentImpedance(cable));
+  if (hasImpedance(stored) && !(hasImpedance(oneSet) && isStoredProduct(stored, oneSet))) {
     return {
-      impedance: explicit,
+      impedance: stored,
       method: 'schedule-explicit',
       requiredInputs: [],
-      assumptions: []
+      assumptions: parallelCount > 1 ? [`${tag}: the entered R and X are taken as the total for all ${parallelCount} parallel sets.`] : [],
+      parallelCount
+    };
+  }
+  if (hasImpedance(oneSet)) {
+    return {
+      impedance: scaleImpedance(oneSet, 1 / parallelCount),
+      method: 'ohms-per-length',
+      requiredInputs: [],
+      assumptions: [],
+      lengthFt,
+      parallelCount
     };
   }
 
-  const tag = cableIdentity(cable) || 'Cable Schedule row';
-  const size = firstIdentity(cable, ['conductor_size', 'conductorSize', 'size_awg_kcmil', 'size']);
-  const material = firstIdentity(cable, ['conductor_material', 'conductorMaterial', 'material']);
-  const racewayMaterial = firstIdentity(cable, ['conduit_material', 'conduitMaterial', 'raceway_material', 'racewayMaterial', 'conduit_type']);
-  const lengthFt = positiveNumber(cable?.length_ft ?? cable?.lengthFt ?? cable?.length);
-  const parallelCount = positiveNumber(
-    cable?.parallel_count
-      ?? cable?.parallel_sets
-      ?? cable?.parallelSets
-      ?? cable?.parallels
-      ?? cable?.parallel
-  ) || 1;
+  const size = firstIdentity(cable, SIZE_FIELDS);
+  const material = firstIdentity(cable, MATERIAL_FIELDS);
+  const racewayMaterial = firstIdentity(cable, RACEWAY_FIELDS);
   const requiredInputs = [];
   const assumptions = [];
 
-  if (!size) requiredInputs.push(`${tag}: provide conductor size in the Cable Schedule.`);
-  if (!material) requiredInputs.push(`${tag}: provide conductor material in the Cable Schedule.`);
-  if (!lengthFt) requiredInputs.push(`${tag}: provide a positive cable length in the Cable Schedule.`);
+  if (!size) requiredInputs.push(`${tag}: provide conductor size ${where}.`);
+  if (!material) requiredInputs.push(`${tag}: provide conductor material ${where}.`);
+  if (!lengthFt) requiredInputs.push(`${tag}: provide a positive cable length ${where}.`);
   if (!racewayMaterial) assumptions.push(`${tag}: raceway material is missing; NEC Table 9 nonmagnetic-raceway values were used.`);
   if (requiredInputs.length) {
     return { impedance: null, method: 'schedule-incomplete', requiredInputs, assumptions };
@@ -410,6 +497,68 @@ function scheduledCableImpedance(cable) {
   };
 }
 
+// Ohms per 1000 ft componentLibrary.json gives a new cable symbol, for its default 500 kcmil. The field does
+// not follow the size, so while it still holds these values the conductor size decides.
+const LIBRARY_CABLE_OHMS_PER_KFT = Object.freeze({ r: 0.0216, x: 0.015 });
+
+/** @param {any} source */
+const withoutBlanks = source => (source && typeof source === 'object'
+  ? Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined && value !== null && value !== ''))
+  : {});
+
+/** @param {any} comp */
+const outboundConnection = comp => (comp?.connections || []).find(connection => connection?.target) || null;
+
+/**
+ * True when the chooser record's length is the length of the line on the drawing, which the One-Line fills
+ * in where nobody typed one.
+ */
+const hasDrawnLineLength = comp => !comp?.cable?.manual_length && positiveNumber(outboundConnection(comp)?.length) !== null;
+
+/**
+ * A drawn cable, busway or feeder as one cable record: what the cable chooser stored on it, then the
+ * symbol's own properties. The outgoing connection holds a copy of the chooser's data and only fills gaps.
+ */
+function drawnCableRecord(comp) {
+  const outbound = outboundConnection(comp);
+  const chooser = { ...withoutBlanks(outbound?.cable), ...withoutBlanks(comp?.props?.cable), ...withoutBlanks(comp?.cable) };
+  const symbol = { ...withoutBlanks(comp?.props), ...withoutBlanks(comp) };
+  const size = firstIdentity(chooser, SIZE_FIELDS) || firstIdentity(symbol, SIZE_FIELDS);
+  const chooserPerKm = chooser.resistance_per_km ?? chooser.r_ohm_per_km;
+  const libraryOhms = Number(symbol.r_ohm_per_kft) === LIBRARY_CABLE_OHMS_PER_KFT.r
+    && Number(symbol.x_ohm_per_kft) === LIBRARY_CABLE_OHMS_PER_KFT.x;
+  const perLength = chooserPerKm !== undefined || (size && libraryOhms)
+    ? { r_ohm_per_km: chooserPerKm ?? symbol.r_ohm_per_km, x_ohm_per_km: chooser.reactance_per_km ?? chooser.x_ohm_per_km ?? symbol.x_ohm_per_km }
+    : { r_ohm_per_kft: symbol.r_ohm_per_kft, x_ohm_per_kft: symbol.x_ohm_per_kft, r_ohm_per_km: symbol.r_ohm_per_km ?? symbol.resistance_per_km, x_ohm_per_km: symbol.x_ohm_per_km ?? symbol.reactance_per_km };
+  const stored = [storedImpedance(comp), storedImpedance(outbound?.cable), toImpedance(outbound?.impedance)].find(hasImpedance);
+  const chooserLength = cableLengthFt(chooser);
+  const symbolLength = cableLengthFt({ ...symbol, length: typeof symbol.length === 'object' ? null : symbol.length });
+  return withoutBlanks({
+    tag: chooser.tag || componentIdentity(comp),
+    conductor_size: size,
+    conductor_material: firstIdentity(chooser, MATERIAL_FIELDS) || firstIdentity(symbol, MATERIAL_FIELDS),
+    raceway_material: firstIdentity(chooser, RACEWAY_FIELDS) || firstIdentity(symbol, RACEWAY_FIELDS),
+    length_ft: (hasDrawnLineLength(comp) ? null : chooserLength) ?? symbolLength ?? chooserLength,
+    parallel_count: firstPositive(chooser, PARALLEL_FIELDS) ?? firstPositive(symbol, PARALLEL_FIELDS),
+    ...perLength,
+    impedance: stored
+  });
+}
+
+/** The conductor details a resolved cable reports with its ohms. */
+function segmentDetails(derived) {
+  return {
+    ...(derived.lengthFt ? { lengthFt: Number(derived.lengthFt.toFixed(3)) } : {}),
+    ...(derived.parallelCount ? { parallelCount: derived.parallelCount } : {}),
+    ...(derived.size ? { conductorSize: derived.size } : {}),
+    ...(derived.material ? { conductorMaterial: derived.material } : {}),
+    ...(derived.racewayMaterial ? { racewayMaterial: derived.racewayMaterial } : {})
+  };
+}
+
+/** @param {any} comp */
+const isCableOrBusway = comp => [comp?.type, comp?.subtype].some(value => ['cable', 'busway'].includes(`${value || ''}`.trim().toLowerCase()));
+
 function createCableScheduleResolver(cables = []) {
   const schedule = Array.isArray(cables) ? cables.filter(cable => cable && typeof cable === 'object') : [];
   const byIdentity = new Map();
@@ -417,6 +566,88 @@ function createCableScheduleResolver(cables = []) {
     const identity = normalizedIdentity(cableIdentity(cable));
     if (identity && !byIdentity.has(identity)) byIdentity.set(identity, cable);
   });
+  // The One-Line's Cable Record list may link by the row's id, so index those after every tag.
+  schedule.forEach(cable => {
+    ['ref', 'id', 'cable_id', 'cableId', 'circuitId'].forEach(field => {
+      const identity = normalizedIdentity(cable[field]);
+      if (identity && !byIdentity.has(identity)) byIdentity.set(identity, cable);
+    });
+  });
+
+  /** The row a drawn conductor is linked to, or the row the One-Line keeps for it under the same tag. */
+  function rowForSegment(comp) {
+    const link = firstIdentity(comp?.scheduleLinks, ['cable']) || firstIdentity(comp, ['cableRef', 'cable_ref']);
+    if (link) return { link, row: byIdentity.get(normalizedIdentity(link)) || null };
+    for (const tag of [comp?.cable?.tag, outboundConnection(comp)?.cable?.tag, comp?.label, comp?.tag, comp?.props?.tag, comp?.id]) {
+      const row = byIdentity.get(normalizedIdentity(tag));
+      if (row) return { link: '', row };
+    }
+    return { link: '', row: null };
+  }
+
+  /** The row with its gaps filled from the drawing, for a row that mirrors the drawn cable. */
+  function mirroredRecord(comp, row, drawn) {
+    const drawnLineLength = !row.manual_length && hasDrawnLineLength(comp) && Number(row.length) === Number(comp.cable?.length);
+    const fromRow = withoutBlanks({
+      conductor_material: firstIdentity(row, MATERIAL_FIELDS),
+      raceway_material: firstIdentity(row, RACEWAY_FIELDS),
+      length_ft: drawnLineLength ? null : cableLengthFt(row),
+      parallel_count: firstPositive(row, PARALLEL_FIELDS)
+    });
+    const rowNamesConductor = firstIdentity(row, SIZE_FIELDS) || hasImpedance(storedImpedance(row))
+      || ['resistance_per_km', 'r_ohm_per_km', 'r_ohm_per_kft'].some(field => positiveNumber(row[field]));
+    if (!rowNamesConductor) return { ...drawn, ...fromRow };
+    const { conductor_material, raceway_material, length_ft, parallel_count } = drawn;
+    return { ...row, ...withoutBlanks({ conductor_material, raceway_material, length_ft, parallel_count }), ...fromRow };
+  }
+
+  const segmentCache = new Map();
+  /**
+   * Impedance of a drawn cable, busway or feeder: its linked Cable Record, else what was entered on it.
+   * @param {any} comp
+   */
+  function segment(comp) {
+    if (segmentCache.has(comp)) return segmentCache.get(comp);
+    const drawn = drawnCableRecord(comp);
+    const { link, row } = rowForSegment(comp);
+    const record = !row ? drawn
+      : link ? { ...row, parallel_count: firstPositive(row, PARALLEL_FIELDS) ?? drawn.parallel_count }
+        : mirroredRecord(comp, row, drawn);
+    const derived = scheduledCableImpedance(record, row ? 'in the Cable Schedule' : 'on the One-Line cable or its Cable Schedule row');
+    const tag = cableIdentity(row) || drawn.tag || 'One-Line cable';
+    const feeder = !row && !isCableOrBusway(comp);
+    // The cable symbol has no raceway field, so that assumption is stated in the segment, not as a warning.
+    const assumptions = row ? derived.assumptions : derived.assumptions.filter(message => !message.includes('raceway material is missing'));
+    const requiredInputs = feeder && !derived.impedance ? [] : [...derived.requiredInputs];
+    if (link && !row) requiredInputs.unshift(`${link}: add the referenced cable to the Cable Schedule or correct the Cable Record link on ${componentIdentity(comp)}.`);
+    const result = {
+      tag,
+      impedance: derived.impedance,
+      assumptions,
+      requiredInputs,
+      segment: derived.impedance ? {
+        type: 'cable',
+        tag,
+        source: row ? 'Cable Schedule' : 'One-Line cable data',
+        method: !row && derived.method === 'schedule-explicit' ? 'component-impedance' : derived.method,
+        rOhm: derived.impedance.r,
+        xOhm: derived.impedance.x,
+        ...segmentDetails(derived)
+      } : null
+    };
+    segmentCache.set(comp, result);
+    return result;
+  }
+
+  const NOTHING = { impedance: { r: 0, x: 0 }, segment: null, assumptions: [], requiredInputs: [] };
+  /**
+   * True when a connection's cable is the drawn conductor at one of its ends, which is already counted there.
+   */
+  function repeatsDrawnCable(identity, upstream, downstream) {
+    const wanted = normalizedIdentity(identity);
+    return Boolean(wanted) && [upstream, downstream].some(comp => isConductorSegment(comp)
+      && [segment(comp).tag, comp.cable?.tag, comp.label, comp.id].some(tag => normalizedIdentity(tag) === wanted));
+  }
 
   function endpointMatches(upstream, downstream) {
     const from = normalizedIdentity(componentIdentity(upstream));
@@ -430,6 +661,8 @@ function createCableScheduleResolver(cables = []) {
   }
 
   function resolve(connection, upstream, downstream) {
+    // The chooser writes a drawn cable's data to its outgoing connection as well.
+    if (isCableOrBusway(upstream)) return NOTHING;
     const inlineCable = connection?.cable && typeof connection.cable === 'object' ? connection.cable : null;
     const requestedIdentity = firstIdentity(connection, ['cableRef', 'cable_ref', 'cableTag', 'cable_tag', 'cableId', 'cable_id'])
       || cableIdentity(inlineCable);
@@ -449,6 +682,8 @@ function createCableScheduleResolver(cables = []) {
       };
     }
 
+    if (repeatsDrawnCable(cableIdentity(scheduledCable) || requestedIdentity, upstream, downstream)) return NOTHING;
+
     if (scheduledCable) {
       const derived = scheduledCableImpedance(scheduledCable);
       const tag = cableIdentity(scheduledCable) || requestedIdentity || 'Unidentified cable';
@@ -465,11 +700,7 @@ function createCableScheduleResolver(cables = []) {
           method: derived.method,
           rOhm: Number(derived.impedance?.r || 0),
           xOhm: Number(derived.impedance?.x || 0),
-          ...(derived.lengthFt ? { lengthFt: derived.lengthFt } : {}),
-          ...(derived.parallelCount ? { parallelCount: derived.parallelCount } : {}),
-          ...(derived.size ? { conductorSize: derived.size } : {}),
-          ...(derived.material ? { conductorMaterial: derived.material } : {}),
-          ...(derived.racewayMaterial ? { racewayMaterial: derived.racewayMaterial } : {})
+          ...segmentDetails(derived)
         }
       };
     }
@@ -521,7 +752,7 @@ function createCableScheduleResolver(cables = []) {
     return { impedance: null, segment: null, assumptions: [], requiredInputs: [] };
   }
 
-  return { resolve };
+  return { resolve, segment };
 }
 
 function getUpsStudyMetadata(comp) {
@@ -838,7 +1069,16 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   const direct = pickValue(xfmr, 'transformer_impedance');
   const fallback = toImpedance(direct);
   if (Math.abs(fallback.r) > 0 || Math.abs(fallback.x) > 0) return fallback;
-  return { r: 0, x: 0 };
+  // With no %Z or kVA the stored ohms are the only impedance there is. They are at the transformer's
+  // base voltage (its secondary, unless a base was entered), so refer them to this winding.
+  const stored = extractComponentImpedance(xfmr);
+  if (!hasImpedance(stored)) return { r: 0, x: 0 };
+  return referImpedanceByVoltage(stored, pickKV(xfmr, ['baseKV', 'kV', 'kv', 'prefault_voltage']) ?? getTransformerKVForPort(xfmr, 1), kv);
+}
+
+/** @param {any} comp @returns {{ mva: number | null, xdppPu: number | null, notes: string[] }} */
+function getGeneratorRating(comp) {
+  return resolveGeneratorRating(name => parseNumeric(pickValue(comp, name)), comp?.subtype);
 }
 
 /**
@@ -847,7 +1087,10 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
  * @param {boolean} [negative] negative sequence: a generator with `x2_pu` uses it in place of X"d
  */
 function getSourceImpedance(comp, corrections = null, negative = false) {
-  const mva = parseNumeric(
+  // A generator is its rating behind X"d. Its thevenin_mva is a value the One-Line fills in, and older
+  // projects keep the one for the rating the symbol was placed with.
+  const generator = comp?.type === 'generator' ? getGeneratorRating(comp) : null;
+  const mva = generator?.mva ?? parseNumeric(
     pickValue(comp, 'thevenin_mva')
     ?? pickValue(comp, 'mva')
     ?? pickValue(comp, 'rated_mva')
@@ -857,20 +1100,12 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
   const kv = pickKV(comp, ['voltage', 'volts', 'baseKV', 'rated_kv']);
   if (!mvaBase || !kv) return { r: 0, x: 0 };
   let zMag = (kv * kv) / mvaBase;
-  if (comp?.type === 'generator') {
-    const xdpp = parseNumeric(
-      pickValue(comp, 'xdpp_pu')
-      ?? pickValue(comp, 'xd_double_prime_pu')
-      ?? pickValue(comp, 'reactance_pu')
-      ?? pickValue(comp, 'xdp_pu')
-      ?? pickValue(comp, 'xd_prime_pu')
-      ?? pickValue(comp, 'xd_pu')
-    );
+  if (generator) {
+    const xdpp = generator.xdppPu;
+    // Without X"d there is no fault current to report; 1 pu would be a guess.
+    if (!xdpp) return { r: 0, x: 0 };
     const x2 = negative ? parseNumeric(pickValue(comp, 'x2_pu')) : null;
-    const xUsed = x2 && x2 > 0 ? x2 : xdpp;
-    if (xUsed && xUsed > 0) {
-      zMag *= xUsed;
-    }
+    zMag *= x2 && x2 > 0 ? x2 : xdpp;
     // Z_GK = K_G × Z_G (IEC 60909-0:2016 §6.6.1). K_G is defined for
     // synchronous machines; induction (asynchronous) generators have their own
     // treatment in the standard and are left uncorrected here.
@@ -1120,7 +1355,7 @@ function computeImpedance(comp, comps, compMap, cache, visited = new Set(), cabl
   if (cache.has(comp.id)) return cache.get(comp.id);
   if (visited.has(comp.id)) return { r: 0, x: 0 };
   visited.add(comp.id);
-  let total = extractComponentImpedance(comp);
+  let total = seriesOwnImpedance(comp, cableResolver);
   if (isSourceComponent(comp)) {
     total = add(total, getSourceImpedance(comp, corrections));
   }
@@ -1322,7 +1557,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
     isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
     sourceImpedance: comp => getSourceImpedance(comp, corrections, negative),
     sourceKV: comp => pickKV(comp, ['voltage', 'volts', 'baseKV', 'rated_kv']),
-    ownImpedance: comp => extractComponentImpedance(comp),
+    ownImpedance: comp => seriesOwnImpedance(comp, cableResolver),
     connectionImpedance: (connection, upstream, downstream) => {
       const resolved = cableResolver?.resolve(connection, upstream, downstream);
       return resolved?.impedance || toImpedance(connection?.impedance);
@@ -1393,7 +1628,7 @@ function classifyGrounding(raw) {
 function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio) {
   return {
     ...base,
-    ownZeroImpedance: comp => extractComponentImpedance(comp),
+    ownZeroImpedance: comp => scaleImpedance(seriesOwnImpedance(comp, cableResolver), isConductorSegment(comp) ? cableRatio : 1),
     connectionZeroImpedance: (connection, upstream, downstream) => {
       const entered = connection?.z0 ?? connection?.zeroSequence;
       if (entered && typeof entered === 'object') return toImpedance(entered);
@@ -1518,9 +1753,7 @@ function findTerminalSource(comp, comps, compMap) {
  */
 function generatorRatedCurrentKA(comp, faultKV = null) {
   if (comp?.type !== 'generator' || comp?.subtype === 'asynchronous') return null;
-  const mva = parseNumeric(pickValue(comp, 'rated_mva') ?? pickValue(comp, 'mva'));
-  const kva = parseNumeric(pickValue(comp, 'rated_kva') ?? pickValue(comp, 'kva'));
-  const mvaRating = mva || (kva ? kva / 1000 : null);
+  const mvaRating = getGeneratorRating(comp).mva;
   const ratedKV = pickKV(comp, ['rated_kv', 'volts', 'voltage', 'baseKV']);
   const baseKV = Number(faultKV) > 0 ? Number(faultKV) : ratedKV;
   if (!mvaRating || mvaRating <= 0 || !baseKV || baseKV <= 0) return null;
@@ -1548,6 +1781,16 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
     rOhm: (segment.rOhm || 0) * referral,
     xOhm: (segment.xOhm || 0) * referral
   });
+  const addConductor = resolved => {
+    if (resolved?.segment) segments.unshift(referred(resolved.segment));
+    (resolved?.assumptions || []).forEach(message => {
+      if (message && !assumptions.includes(message)) assumptions.push(message);
+    });
+    (resolved?.requiredInputs || []).forEach(message => {
+      if (message && !requiredInputs.includes(message)) requiredInputs.push(message);
+    });
+  };
+  if (isConductorSegment(comp)) addConductor(cableResolver?.segment(comp));
 
   while (current?.id && !visited.has(current.id)) {
     visited.add(current.id);
@@ -1555,27 +1798,8 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
     if (!parent?.component) break;
     const { component: upstream, connection, reversed } = parent;
     if (connection) {
-      const resolved = cableResolver?.resolve(connection, upstream, current);
-      if (resolved?.segment) segments.unshift(referred(resolved.segment));
-      if (!resolved?.segment && upstream?.type === 'cable') {
-        const cableImpedance = extractComponentImpedance(upstream);
-        if (hasImpedance(cableImpedance)) {
-          segments.unshift(referred({
-            type: 'cable',
-            tag: componentIdentity(upstream),
-            source: 'One-Line cable data',
-            method: 'component-impedance',
-            rOhm: cableImpedance.r,
-            xOhm: cableImpedance.x
-          }));
-        }
-      }
-      (resolved?.assumptions || []).forEach(message => {
-        if (message && !assumptions.includes(message)) assumptions.push(message);
-      });
-      (resolved?.requiredInputs || []).forEach(message => {
-        if (message && !requiredInputs.includes(message)) requiredInputs.push(message);
-      });
+      addConductor(cableResolver?.resolve(connection, upstream, current));
+      if (isConductorSegment(upstream)) addConductor(cableResolver?.segment(upstream));
       if (upstream.type === 'transformer') {
         const ports = transformerConnectionPorts(upstream, connection, reversed);
         const impedance = getTransformerImpedance(upstream, ports.transformerPort, corrections);
@@ -1607,6 +1831,12 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
 
   if (current && isSourceComponent(current)) {
     const impedance = getSourceImpedance(current, corrections);
+    if (current.type === 'generator') {
+      const tag = componentIdentity(current) || 'Generator';
+      const rating = getGeneratorRating(current);
+      if (!rating.xdppPu) requiredInputs.push(`${tag}: enter the generator's subtransient reactance X"d (pu).`);
+      rating.notes.forEach(note => assumptions.push(`${tag}: ${note}`));
+    }
     if (hasImpedance(impedance)) {
       segments.unshift(referred({
         type: 'source',
@@ -1732,6 +1962,67 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   }
   // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
   comps = /** @type {any[]} */ (joinSheetLinks(comps).components);
+  const results = solveFaults(comps, cables, opts);
+  reportTransformerSides(results, comps, cables, opts);
+  return results;
+}
+
+const TWO_WINDING_SUBTYPES = new Set(['', 'two_winding', 'auto_transformer']);
+
+/**
+ * Winding voltages to report a transformer's fault levels at, null for one that was not entered, or null for
+ * a unit that has no sides to report: a grounding bank, or one whose impedance was given directly.
+ */
+function reportableWindingKVs(xfmr) {
+  const subtype = `${xfmr?.subtype || ''}`.trim().toLowerCase();
+  if ((!TWO_WINDING_SUBTYPES.has(subtype) && subtype !== 'three_winding') || xfmr.z1 || xfmr.sources?.length) return null;
+  const ports = subtype === 'three_winding' ? [0, 1, 2] : [0, 1];
+  const shared = ['voltage', 'baseKV', 'prefault_voltage'];
+  const kvs = ports.map(port => getTransformerKVForPort(xfmr, port));
+  // A voltage read from a field every winding shares belongs to one of them, so it is not a second entry.
+  const own = ports.map(port => pickKV(xfmr, transformerVoltageKeys(xfmr, port).filter(key => !shared.includes(key))) !== null);
+  return kvs.map((kv, port) => (!kv || kv <= 0 || (!own[port] && kvs.some((other, index) => own[index] && other === kv)) ? null : kv));
+}
+
+/**
+ * Gives every transformer result the fault level at each winding, at that winding's voltage. The result
+ * itself becomes the side away from the source, whose current includes the transformer's own impedance.
+ */
+function reportTransformerSides(results, comps, cables, opts) {
+  const { components, terminals } = splitAtWindings(comps, {
+    windingKVs: reportableWindingKVs,
+    isSource: isSourceComponent,
+    tagOf: componentIdentity
+  });
+  if (!terminals.size) return;
+  const ids = new Set([...terminals.values()].flatMap(({ windings }) => windings.map(winding => winding.id)));
+  const sides = solveFaults(components, cables, opts, ids);
+  terminals.forEach(({ feed, windings }, id) => {
+    const original = results[id];
+    if (!original) return;
+    const tag = original.equipmentTag || id;
+    const evaluated = windings.filter(winding => isFiniteNumber(sides[winding.id]?.threePhaseKA));
+    const reported = evaluated.find(winding => winding.port !== feed) || evaluated[0] || windings.find(winding => sides[winding.id]);
+    if (!reported) return;
+    const { ct, pt_vt, instrument_transformers, ups, ibr } = original;
+    const kept = Object.fromEntries(Object.entries({ ct, pt_vt, instrument_transformers, ups, ibr }).filter(([, value]) => value !== undefined));
+    results[id] = {
+      ...sides[reported.id],
+      ...kept,
+      equipmentTag: tag,
+      reportedSide: reported.side,
+      windings: windings.map(winding => windingResult(winding, sides[winding.id], tag))
+    };
+  });
+}
+
+/**
+ * @param {any[]} comps
+ * @param {any[]} cables
+ * @param {any} opts
+ * @param {Set<string> | null} [only] ids to report; every component when null
+ */
+function solveFaults(comps, cables, opts, only = null) {
   const isBusStudyNode = comp => comp?.subtype === 'Bus' || comp?.type === 'bus';
   const busNodes = comps.filter(isBusStudyNode);
   const hasBusNodes = busNodes.length > 0;
@@ -1825,6 +2116,22 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     closedAdjacency = graph;
     return graph;
   };
+  // In a loop the walk below sees one way round, so conductors with missing data are looked up over the
+  // whole energized network: the solver would otherwise carry them as zero ohms without a word.
+  const unresolvedConductors = uniqueComps.filter(comp => isConductorSegment(comp) && cableResolver.segment(comp).requiredInputs.length);
+  const missingConductorInputs = comp => {
+    if (!unresolvedConductors.length) return [];
+    const reached = new Set([comp.id]);
+    const queue = [comp.id];
+    while (queue.length) {
+      for (const next of adjacency().get(queue.shift()) || []) {
+        if (reached.has(next)) continue;
+        reached.add(next);
+        queue.push(next);
+      }
+    }
+    return unresolvedConductors.filter(item => reached.has(item.id)).flatMap(item => cableResolver.segment(item).requiredInputs);
+  };
   const throughDeviceKA = (totalKA, node, faultComp) => {
     const device = findNearestProtectiveComponent(faultComp, comps, compMap, protectiveLookupCache);
     const graph = adjacency();
@@ -1863,7 +2170,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
 
   comps.forEach(component => {
     if (!['cable', 'busway'].includes(component?.type) || !component.id) return;
-    const base = extractComponentImpedance(component);
+    const base = seriesOwnImpedance(component, cableResolver);
     if (Math.abs(base.r) >= 1e-9 || Math.abs(base.x) >= 1e-9) return;
     cablesMissingImpedance.add(component.id);
     (component.connections || []).forEach(conn => {
@@ -1908,6 +2215,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
 
   comps.forEach(comp => {
     if (comp?.id && compMap.get(comp.id) !== comp) return;
+    if (only && !only.has(comp?.id)) return;
     // Validate transformer winding bases before solving. A missing or
     // unsupported ratio must withhold the result instead of preserving an
     // upstream ohmic value as though it were already on the fault-bus base.
@@ -1968,7 +2276,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     // has already checked every winding voltage on the way, so that one message does not apply.
     const windingVoltageMessage = /winding voltages are required/i;
     const preflightRequired = networkNode ? preflightPath.requiredInputs.filter(message => !windingVoltageMessage.test(message)) : preflightPath.requiredInputs;
-    const missingInputs = [...preflightRequired];
+    const missingInputs = [...new Set([...preflightRequired, ...(networkNode?.meshed ? missingConductorInputs(comp) : [])])];
     if (!z1 || !z2 || !z0) missingInputs.push('Finite, non-zero positive/negative/zero-sequence impedance data is required.');
     if (!isFiniteNumber(prefaultKV) || prefaultKV <= 0) missingInputs.push('A finite, positive prefault line-to-line voltage is required.');
     if (cableMissingTargets.has(comp.id) || cablesMissingImpedance.has(comp.id)) {
