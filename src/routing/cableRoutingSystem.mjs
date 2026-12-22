@@ -1,3 +1,5 @@
+import { conduitFillFraction, isConduitRaceway, racewayInternalArea } from './racewayCapacity.mjs';
+
 // Cell size (ft) of the shared field segment index; see _indexSharedSegment.
 const SHARED_SEGMENT_CELL = 1;
 
@@ -70,8 +72,8 @@ export class CableRoutingSystem {
 
     addTraySegment(tray) {
         const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
-        const slotArea = (tray.width * tray.height) / numSlots;
-        const maxFill  = slotArea * this.fillLimit;
+        const isConduit = isConduitRaceway(tray);
+        const slotArea = racewayInternalArea(tray) / numSlots;
 
         // Parse slot_groups: JSON string or plain object into Map<slotIndex, groupName>.
         const slotGroups = new Map();
@@ -100,10 +102,27 @@ export class CableRoutingSystem {
         // Preserve ductbank association for later use
         this.trays.set(tray.tray_id, {
             ...tray, ductbankTag: tray.ductbankTag,
-            numSlots, maxFill,
+            numSlots, slotArea, isConduit,
+            // Existing fill of unknown make-up counts as one cable, the count
+            // that leaves the lowest limit for the next cable (31%).
+            cableCount: existingFill > 0 ? 1 : 0,
             slotFills,
             slotGroups,
         });
+        this._refreshMaxFill(this.trays.get(tray.tray_id));
+    }
+
+    // Fill limit (in²) of one slot once the raceway holds cableCount cables. A
+    // conduit follows NEC Chapter 9 Table 1; the planning limit only applies to
+    // it when set below 40%, and then lowers the three limits in proportion.
+    _slotFillLimit(tray, cableCount) {
+        if (!tray.isConduit) return tray.slotArea * this.fillLimit;
+        return tray.slotArea * conduitFillFraction(cableCount) * Math.min(1, this.fillLimit / 0.4);
+    }
+
+    // maxFill is the limit for what the raceway holds now; a conduit's changes with its cable count.
+    _refreshMaxFill(tray) {
+        tray.maxFill = this._slotFillLimit(tray, tray.cableCount);
     }
 
     // Return the slot index a cable should occupy, or -1 if no slot is available.
@@ -127,10 +146,10 @@ export class CableRoutingSystem {
     }
 
     // Return true when the cable fits in the correct slot for its group.
-    _trayHasCapacityForCable(tray, cableArea, cableGroup) {
+    _trayHasCapacityForCable(tray, cableArea, cableGroup, cableCount = 1) {
         const slot = this._findSlotForCable(tray, cableGroup);
         if (slot < 0) return false;
-        return (tray.slotFills[slot] + cableArea) <= tray.maxFill;
+        return (tray.slotFills[slot] + cableArea) <= this._slotFillLimit(tray, tray.cableCount + cableCount);
     }
 
     // Treat parallel conduits within the same ductbank segment as sibling
@@ -158,7 +177,7 @@ export class CableRoutingSystem {
         ].join('|');
     }
 
-    _selectDuctbankConduits(cableArea, cableGroup) {
+    _selectDuctbankConduits(cableArea, cableGroup, cableCount = 1) {
         const corridors = new Map();
         this.trays.forEach(tray => {
             const key = this._ductbankCorridorKey(tray);
@@ -171,18 +190,16 @@ export class CableRoutingSystem {
         corridors.forEach((siblings, key) => {
             const eligible = siblings.filter(tray => {
                 if (tray.allowed_cable_group && tray.allowed_cable_group !== cableGroup) return false;
-                return this._trayHasCapacityForCable(tray, cableArea, cableGroup);
+                return this._trayHasCapacityForCable(tray, cableArea, cableGroup, cableCount);
             });
             if (!eligible.length) return;
             eligible.sort((left, right) => {
                 const leftSlot = this._findSlotForCable(left, cableGroup);
                 const rightSlot = this._findSlotForCable(right, cableGroup);
-                const leftProjected = left.maxFill
-                    ? (left.slotFills[leftSlot] + cableArea) / left.maxFill
-                    : Infinity;
-                const rightProjected = right.maxFill
-                    ? (right.slotFills[rightSlot] + cableArea) / right.maxFill
-                    : Infinity;
+                const leftLimit = this._slotFillLimit(left, left.cableCount + cableCount);
+                const rightLimit = this._slotFillLimit(right, right.cableCount + cableCount);
+                const leftProjected = leftLimit ? (left.slotFills[leftSlot] + cableArea) / leftLimit : Infinity;
+                const rightProjected = rightLimit ? (right.slotFills[rightSlot] + cableArea) / rightLimit : Infinity;
                 if (Math.abs(leftProjected - rightProjected) > 1e-9) return leftProjected - rightProjected;
                 const leftRow = Number.isFinite(Number(left.row)) ? Number(left.row) : Number.MAX_SAFE_INTEGER;
                 const rightRow = Number.isFinite(Number(right.row)) ? Number(right.row) : Number.MAX_SAFE_INTEGER;
@@ -211,14 +228,18 @@ export class CableRoutingSystem {
         return Array.from(ids);
     }
 
-    updateTrayFill(trayIds, cableArea, cableGroup = '') {
+    updateTrayFill(trayIds, cableArea, cableGroup = '', cableCount = 1) {
          if (!Array.isArray(trayIds)) return;
          // A cable occupies a raceway once, even if a manual path lists it twice.
          new Set(trayIds).forEach(trayId => {
             if (!this.trays.has(trayId)) return;
             const tray = this.trays.get(trayId);
             const slot = this._findSlotForCable(tray, cableGroup);
-            if (slot >= 0) tray.slotFills[slot] += cableArea;
+            if (slot >= 0) {
+                tray.slotFills[slot] += cableArea;
+                tray.cableCount += cableCount;
+                this._refreshMaxFill(tray);
+            }
          });
     }
 
@@ -709,7 +730,7 @@ export class CableRoutingSystem {
         });
     }
 
-    calculateRoute(startPoint, endPoint, cableArea, allowedGroup) {
+    calculateRoute(startPoint, endPoint, cableArea, allowedGroup, cableCount = 1) {
         if (!this.baseGraph) this.prepareBaseGraph();
         const t0 = this.clock();
         // 1. Start from the precomputed graph
@@ -727,7 +748,7 @@ export class CableRoutingSystem {
             return g;
         };
         const graph = cloneGraph(this.baseGraph);
-        const selectedDuctbankConduits = this._selectDuctbankConduits(cableArea, allowedGroup);
+        const selectedDuctbankConduits = this._selectDuctbankConduits(cableArea, allowedGroup, cableCount);
         const graphNodesForTray = trayId => {
             const id = String(trayId);
             return Object.keys(graph.nodes).filter(nodeId =>
@@ -741,7 +762,7 @@ export class CableRoutingSystem {
 
         // Remove trays without remaining capacity
         this.trays.forEach(tray => {
-            const unavailable = !this._trayHasCapacityForCable(tray, cableArea, allowedGroup) ||
+            const unavailable = !this._trayHasCapacityForCable(tray, cableArea, allowedGroup, cableCount) ||
                 (tray.allowed_cable_group &&
                  tray.allowed_cable_group !== allowedGroup);
             const corridorKey = this._ductbankCorridorKey(tray);
