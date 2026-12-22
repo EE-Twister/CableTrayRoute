@@ -95,6 +95,10 @@ describe('shown text', () => {
   });
   it('knows "in" the word from "in" the unit', () => {
     assert.equal(metric('5 in the tray, 5 in wide, 6 in', 'in'), '5 in the tray, 127 mm wide, 152 mm');
+    // 48 x 25.4 = 1219 mm, 60 x 25.4 = 1524 mm, 120 x 25.4 = 3048 mm = 10 ft
+    assert.equal(metric('48 in W × 60 in D, 6 in depth', 'in'), '1219 mm W × 1524 mm D, 152 mm depth');
+    assert.equal(metric('capped at 120 in (10 ft)', 'in ft'), 'capped at 3048 mm (3.05 m)');
+    assert.equal(metric('4 in trade size; revision 3 in (draft)', 'in'), '4 in trade size; revision 3 in (draft)');
     assert.equal(metric('mark 6" from the end for 1" conduit', 'in'), 'mark 152 mm from the end for 1" conduit');
   });
   it('does not convert a value twice when units are nested', () => {

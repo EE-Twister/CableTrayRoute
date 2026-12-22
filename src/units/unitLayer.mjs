@@ -20,7 +20,7 @@
  * else (no declaration, no unit in the label, an unknown unit) keeps its base number and base unit.
  */
 import units, { getUnitSystem } from '../../units.js';
-import { convert, isUnit, shownUnit, tidy, unitOf } from './unitTable.mjs';
+import { convert, isUnit, kindOf, shownUnit, tidy, unitOf } from './unitTable.mjs';
 import { convertLabel, convertSpokenLabel, convertText, hasUnitWord, parseUnitList } from './unitText.mjs';
 
 export const UNITS_CHANGED_EVENT = 'ctr:units-changed';
@@ -268,7 +268,7 @@ function labelHosts(field, column) {
 }
 
 /** A column heading may hold sort and filter buttons. Its own words are in one of these. */
-const headingOf = th => th.querySelector('.header-label,.tray-column-label,[data-unit-heading]') || th;
+const headingOf = th => th.querySelector('.header-label,.tray-column-label,.sort-label,[data-unit-heading]') || th;
 
 /** Text of a label that belongs to the field, not a hint or another field inside the label. */
 const labelNodes = host => textNodes(host).filter(node => {
@@ -583,7 +583,9 @@ export function measure(value, base, { digits, other = '', system = getUnitSyste
   if (!Number.isFinite(number)) return { value: NaN, label, text: '—' };
   const shown = convert(number, base, unit);
   if (unit === base) return { value: shown, label, text: digits === undefined ? String(tidy(shown)) : shown.toFixed(digits) };
-  const step = Math.max(0, Math.ceil((digits ?? 2) - Math.log10(unitOf(base).si / unitOf(unit).si) - 1e-9));
+  // As fine as the base number, give or take. A degree is a degree: 104.0 °F is 40.0 °C.
+  const finer = /^temperature/.test(kindOf(base)) ? 0 : Math.log10(unitOf(base).si / unitOf(unit).si);
+  const step = Math.max(0, Math.ceil((digits ?? 2) - finer - 1e-9));
   const text = shown.toFixed(digits === 0 && Math.abs(shown) >= 100 ? 0 : step);
   return { value: shown, label, text: /^-0(\.0+)?$/.test(text) ? text.slice(1) : text };
 }

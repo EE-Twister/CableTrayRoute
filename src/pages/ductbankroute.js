@@ -68,6 +68,10 @@ import {
   importDuctbankCsv
 } from '../ductbank-route/csvModel.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { inUnits, onUnitsChange, shownValueOf } from '../units/unitLayer.mjs';
+import {
+  ductbankBomQuantity, drawingDimension, drawingTemperature, formatDuctbankDepthCallout, formatDuctbankDiameter, formatDuctbankRouteLength
+} from '../ductbank-route/unitDisplay.mjs';
 
 function projectDuctbankId(ductbank={}){
  return String(ductbank.ductbank_id||ductbank.id||ductbank.tag||'').trim();
@@ -366,14 +370,14 @@ function filterTable(table, query){
  table.querySelectorAll('tbody tr').forEach(row => {
    let text = row.textContent.toLowerCase();
    row.querySelectorAll('input').forEach(inp => {
-     text += ' ' + (inp.value || '').toLowerCase();
+     text += ' ' + shownValueOf(inp).toLowerCase();
    });
    row.style.display = text.includes(q) ? '' : 'none';
  });
 }
 
 function ductbankHeaderText(th, index){
- const label=th.dataset.sortLabel || th.querySelector('.sort-label')?.textContent || th.textContent;
+ const label=th.querySelector('.sort-label')?.textContent || th.dataset.sortLabel || th.textContent;
  return label.trim() || `Column ${index + 1}`;
 }
 
@@ -892,8 +896,8 @@ function renderRouteProfile(profile=currentRouteProfile()){
  const cover=document.getElementById('routeProfileCoverRange');
  const bends=document.getElementById('routeProfileBendCount');
  const structures=document.getElementById('routeProfileStructureCount');
- if(length) length.textContent=`${summary.developedLengthFt.toLocaleString()} ft`;
- if(cover) cover.textContent=profile.points.length ? `${summary.minimumCoverIn}–${summary.maximumCoverIn} in` : '—';
+ if(length) length.textContent=formatDuctbankRouteLength(summary.developedLengthFt);
+ if(cover) cover.textContent=profile.points.length ? inUnits(`${summary.minimumCoverIn}–${summary.maximumCoverIn} in`,'in') : '—';
  if(bends) bends.textContent=`${summary.horizontalBends} H / ${summary.verticalBends} V`;
  if(structures) structures.textContent=String(summary.structureCount);
  const status=document.getElementById('routeProfileStatus');
@@ -901,11 +905,11 @@ function renderRouteProfile(profile=currentRouteProfile()){
   status.classList.toggle('is-ready',profile.ready);
   status.classList.toggle('is-warning',profile.warnings.length > 0);
   status.innerHTML=profile.ready
-   ? `<strong>Route profile active</strong><span>${profile.points.length} stations · ${profile.segments.length} segments · BOM uses ${escapeHtml(summary.developedLengthFt)} ft developed length${profile.warnings.length ? ` · ${profile.warnings.length} review note${profile.warnings.length===1?'':'s'}` : ''}</span>`
-   : `<strong>Single-length mode</strong><span>${escapeHtml(profile.warnings.join(' '))}</span>`;
+   ? `<strong>Route profile active</strong><span>${profile.points.length} stations · ${profile.segments.length} segments · BOM uses ${escapeHtml(formatDuctbankRouteLength(summary.developedLengthFt))} developed length${profile.warnings.length ? ` · ${profile.warnings.length} review note${profile.warnings.length===1?'':'s'}` : ''}</span>`
+   : `<strong>Single-length mode</strong><span>${escapeHtml(inUnits(profile.warnings.join(' '),'ft in'))}</span>`;
  }
  const limitations=document.getElementById('routeProfileLimitations');
- if(limitations) limitations.innerHTML=[...profile.warnings,...profile.limitations].map(note=>`<li>${escapeHtml(note)}</li>`).join('');
+ if(limitations) limitations.innerHTML=[...profile.warnings,...profile.limitations].map(note=>`<li>${escapeHtml(inUnits(note,'ft in'))}</li>`).join('');
  if(profile.ready){
   const routeLength=document.getElementById('ductbankLength');
   if(routeLength) routeLength.value=String(summary.developedLengthFt);
@@ -1536,7 +1540,7 @@ function renderDuctbankCableKey(entries=[]){
    <button type="button" class="ductbank-cable-key-item" data-ductbank-cable-key-tag="${escapeHtml(entry.tag)}" aria-pressed="false">
     <span class="ductbank-cable-key-marker" aria-hidden="true">${entry.marker}</span>
     <span class="ductbank-cable-key-name">${escapeHtml(entry.tag)}</span>
-    <span class="ductbank-cable-key-size">${Number(entry.diameter).toFixed(2)} in</span>
+    <span class="ductbank-cable-key-size">${formatDuctbankDiameter(entry.diameter)}</span>
    </button>
   `).join('');
   return `
@@ -1581,7 +1585,7 @@ function renderDuctbankCablePopover(cable, point){
   <div class="ductbank-cable-popover-grid">
    ${cablePopoverMetric('Type',formatDuctbankQuickValue(cable.cable_type))}
    ${cablePopoverMetric('Conduit',formatDuctbankQuickValue(cable.conduit_id,'','Unassigned'))}
-   ${cablePopoverMetric('Diameter',formatDuctbankQuickNumber(cable.diameter,2,' in'))}
+   ${cablePopoverMetric('Diameter',formatDuctbankDiameter(cable.diameter))}
    ${cablePopoverMetric('Conductors',formatDuctbankQuickValue(cable.conductors))}
    ${cablePopoverMetric('Size',formatDuctbankQuickValue(cable.conductor_size))}
    ${cablePopoverMetric('Load',formatDuctbankQuickNumber(cable.est_load,0,' A'))}
@@ -1718,12 +1722,6 @@ function appendDuctbankSvgElement(parent, tag, attrs={}, text=''){
  if(text) el.textContent=text;
  parent.appendChild(el);
  return el;
-}
-
-function formatDuctbankDepthCallout(value){
- const depth=finiteNumber(value,0);
- if(depth <= 0) return 'At grade';
- return `${Math.round(depth * 10) / 10} in`;
 }
 
 function showDuctbankEarthContext(){
@@ -2086,7 +2084,7 @@ svg.setAttribute('height',height);
    coverLabel.setAttribute('font-size','10');
    coverLabel.setAttribute('font-weight','700');
    coverLabel.setAttribute('fill','#334155');
-   coverLabel.textContent=`CONCRETE ENCASEMENT - ${minimumCover.toFixed(2)}\" MIN COVER`;
+   coverLabel.textContent=`CONCRETE ENCASEMENT - ${drawingDimension(minimumCover)} MIN COVER`;
    svg.appendChild(coverLabel);
  }
 
@@ -2119,7 +2117,7 @@ widthText.setAttribute('x',(wStart+wEnd)/2);
 widthText.setAttribute('y',widthY-6);
 widthText.setAttribute('font-size','10');
 widthText.setAttribute('text-anchor','middle');
-widthText.textContent=ductWidth.toFixed(2)+'"';
+widthText.textContent=drawingDimension(ductWidth);
 svg.appendChild(widthText);
 
  const tag=document.getElementById('ductbankTag').value.trim();
@@ -2162,7 +2160,7 @@ svg.appendChild(widthText);
  heightText.setAttribute('font-size','10');
  heightText.setAttribute('text-anchor','start');
  heightText.setAttribute('dominant-baseline','middle');
-heightText.textContent=ductHeight.toFixed(2)+'"';
+heightText.textContent=drawingDimension(ductHeight);
  svg.appendChild(heightText);
 
  conduits.forEach(c=>{
@@ -2303,7 +2301,7 @@ heightText.textContent=ductHeight.toFixed(2)+'"';
          t.setAttribute('font-size','10');
          t.setAttribute('text-anchor','middle');
          t.setAttribute('dominant-baseline','middle');
-         t.textContent=h.temperature;
+         t.textContent=drawingTemperature(h.temperature);
          svg.appendChild(t);
        }
        if(h.tag){
@@ -2334,7 +2332,7 @@ heightText.textContent=ductHeight.toFixed(2)+'"';
          t.setAttribute('font-size','10');
          t.setAttribute('text-anchor','middle');
          t.setAttribute('dominant-baseline','middle');
-         t.textContent=h.temperature;
+         t.textContent=drawingTemperature(h.temperature);
          svg.appendChild(t);
        }
        if(h.tag){
@@ -2380,7 +2378,7 @@ heightText.textContent=ductHeight.toFixed(2)+'"';
      textH.setAttribute('y',hy+hScaled/2-6);
      textH.setAttribute('font-size','10');
      textH.setAttribute('text-anchor','middle');
-     textH.textContent=Math.max(0,dx).toFixed(2)+'"';
+     textH.textContent=drawingDimension(Math.max(0,dx));
      svg.appendChild(textH);
 
     // vertical dimension from top of ductbank
@@ -2412,7 +2410,7 @@ heightText.textContent=ductHeight.toFixed(2)+'"';
     textV.setAttribute('font-size','10');
     textV.setAttribute('text-anchor','start');
     textV.setAttribute('dominant-baseline','middle');
-    textV.textContent=Math.abs(dy).toFixed(2)+'"';
+    textV.textContent=drawingDimension(Math.abs(dy));
      svg.appendChild(textV);
    });
  }
@@ -3130,8 +3128,8 @@ octx.clearRect(0,0,width,height);
  }
  octx.fillStyle='black';
  octx.font='10px sans-serif';
- octx.fillText((maxT*9/5+32).toFixed(0)+'\u00B0F',legendX-4,legendY+8);
- octx.fillText((minT*9/5+32).toFixed(0)+'\u00B0F',legendX-4,legendY+legendH-2);
+ octx.fillText(drawingTemperature(maxT*9/5+32,0),legendX-4,legendY+8);
+ octx.fillText(drawingTemperature(minT*9/5+32,0),legendX-4,legendY+legendH-2);
  const maxTF=maxT*9/5+32;
  const cables=getAllCables();
  const ratings=cables.map(cableTemperatureRating).filter(r=>Number.isFinite(r) && r>0);
@@ -3147,7 +3145,7 @@ octx.clearRect(0,0,width,height);
  octx.stroke();
  octx.font='12px sans-serif';
  octx.fillStyle='black';
- octx.fillText(maxTF.toFixed(1)+'\u00B0F',maxPx+8,maxPy-8);
+ octx.fillText(drawingTemperature(maxTF,1),maxPx+8,maxPy-8);
 
  window.conduitOverLimit={};
  const scale=DUCTBANK_DRAWING_SCALE;
@@ -3172,7 +3170,7 @@ octx.clearRect(0,0,width,height);
    octx.strokeStyle='black';
    octx.stroke();
    octx.fillStyle='black';
-   octx.fillText(tf.toFixed(1)+'\u00B0F'+(over?' ⚠':''),px+6,py+4);
+   octx.fillText(drawingTemperature(tf,1)+(over?' ⚠':''),px+6,py+4);
 });
 }
 
@@ -3895,7 +3893,7 @@ function initDuctbankExperience(){
  scheduleDuctbankExperienceUpdate();
 }
 
-function modalField({ label, name, type = 'text', value = '', options = null, min = null, step = null, required = false, wide = false, help = '' }){
+function modalField({ label, name, type = 'text', value = '', options = null, min = null, step = null, required = false, wide = false, help = '', unit = '' }){
  const wrap=document.createElement('label');
  wrap.className=`modal-form-field${wide ? ' modal-form-field-wide' : ''}`;
  const span=document.createElement('span');
@@ -3903,6 +3901,7 @@ function modalField({ label, name, type = 'text', value = '', options = null, mi
  wrap.appendChild(span);
  const field=options ? document.createElement('select') : document.createElement('input');
  field.name=name;
+ if(unit) field.dataset.baseUnit=unit;
  if(!options) field.type=type;
  if(min !== null) field.min=String(min);
  if(step !== null) field.step=String(step);
@@ -4063,7 +4062,7 @@ async function openCableEntryModal(){
        {label:'Cable Tag',name:'tag',value:generateNextCableTag(),required:true},
        {label:'Type',name:'cable_type',options:['Power','Control','Signal'],value:DEFAULT_CABLE_ENTRY.cable_type},
        {label:'Conduit',name:'conduit_id',options:conduitOptions,value:conduitOptions[0] || '',help:conduitOptions[0] ? '' : 'Add a conduit first to assign this cable.'},
-       {label:'Outside Diameter (in)',name:'diameter',type:'number',value:DEFAULT_CABLE_ENTRY.diameter,min:0,step:'any',required:true},
+       {label:'Outside Diameter (in)',name:'diameter',unit:'in',type:'number',value:DEFAULT_CABLE_ENTRY.diameter,min:0,step:'any',required:true},
        {label:'Conductors',name:'conductors',type:'number',value:DEFAULT_CABLE_ENTRY.conductors,min:1,step:1},
        {label:'Conductor Size',name:'conductor_size',options:conductorSizeEntryOptions(),value:DEFAULT_CABLE_ENTRY.conductor_size},
        {label:'Estimated Load (A)',name:'est_load',type:'number',value:DEFAULT_CABLE_ENTRY.est_load,min:0,step:'any'},
@@ -4079,8 +4078,8 @@ async function openCableEntryModal(){
      [
        {label:'Insulation Type',name:'insulation_type',options:insulationTypesForRating(getConductorRating()),value:DEFAULT_CABLE_ENTRY.insulation_type},
        {label:'Insulation Rating',name:'insulation_rating',options:['60','75','90'],value:String(getConductorRating())},
-       {label:'Insulation Thickness (in)',name:'insulation_thickness',type:'number',value:'',min:0,step:'any'},
-       {label:'Weight (lb/ft)',name:'weight',type:'number',value:'',min:0,step:'any'},
+       {label:'Insulation Thickness (in)',name:'insulation_thickness',unit:'in',type:'number',value:'',min:0,step:'any'},
+       {label:'Weight (lb/ft)',name:'weight',unit:'lb/ft',type:'number',value:'',min:0,step:'any'},
        {label:'Voltage Rating',name:'voltage_rating',value:DEFAULT_CABLE_ENTRY.voltage_rating},
        {label:'Shielding / Jacket',name:'shielding_jacket',options:['','Lead','Copper Tape'],value:DEFAULT_CABLE_ENTRY.shielding_jacket}
      ].forEach(field=>advanced.appendChild(modalField(field)));
@@ -4107,7 +4106,7 @@ async function openCableEntryModal(){
        return false;
      }
      if(!(parseFloat(values.diameter)>0)){
-       showAlertModal('Cable Diameter Required','Enter the cable outside diameter in inches.');
+       showAlertModal('Cable Diameter Required','Enter the cable outside diameter.');
        return false;
      }
      if(conduits.length && !conduitId){
@@ -4387,13 +4386,6 @@ function currentDuctbankBOM(){
  return buildDuctbankBOM(ductbankBomInput());
 }
 
-function formatDuctbankBomQuantity(value, maximumFractionDigits=2){
- const number=Number(value);
- return Number.isFinite(number)
-  ? number.toLocaleString(undefined,{maximumFractionDigits})
-  : '0';
-}
-
 function ductbankBomOptionIncluded(optionKey){
  if(optionKey==='groundWire') return ductbankBomOptionState.includeGroundWire;
  if(optionKey==='redWarningDye') return ductbankBomOptionState.includeRedDye;
@@ -4411,7 +4403,7 @@ function ductbankBomIncludeCell(row){
 }
 
 function ductbankBomSpecificationCell(row){
- if(row.optionKey!=='groundWire') return escapeHtml(row.specification);
+ if(row.optionKey!=='groundWire') return escapeHtml(inUnits(row.specification,'ft in'));
  const disabled=ductbankBomOptionState.includeGroundWire ? '' : 'disabled';
  return `<div class="ductbank-bom-inline-inputs">
   <label>Runs
@@ -4431,26 +4423,26 @@ function renderDuctbankBom(){
  if(!body) return;
  const bom=currentDuctbankBOM();
  const summary=bom.summary;
- document.getElementById('ductbank-bom-route-length').textContent=`${formatDuctbankBomQuantity(summary.routeLengthFt)} ft`;
- document.getElementById('ductbank-bom-conduit-length').textContent=`${formatDuctbankBomQuantity(summary.conduitLengthFt)} LF`;
- document.getElementById('ductbank-bom-concrete').textContent=`${formatDuctbankBomQuantity(summary.concreteCubicYards)} CY`;
- document.getElementById('ductbank-bom-excavation').textContent=`${formatDuctbankBomQuantity(summary.excavationCubicYards)} CY`;
+ document.getElementById('ductbank-bom-route-length').textContent=formatDuctbankRouteLength(summary.routeLengthFt);
+ document.getElementById('ductbank-bom-conduit-length').textContent=ductbankBomQuantity(summary.conduitLengthFt,'LF').join(' ');
+ document.getElementById('ductbank-bom-concrete').textContent=ductbankBomQuantity(summary.concreteCubicYards,'CY').join(' ');
+ document.getElementById('ductbank-bom-excavation').textContent=ductbankBomQuantity(summary.excavationCubicYards,'CY').join(' ');
  const status=document.getElementById('ductbank-bom-status');
  status.classList.toggle('is-ready',bom.ready);
  status.classList.toggle('is-warning',bom.warnings.length > 0);
  status.innerHTML=bom.ready
   ? `<strong>${escapeHtml(bom.tag || 'Current ductbank')}</strong><span>${bom.rows.length} line items · ${bom.summary.optionalLineItems} optional selected · Screening takeoff ready for review${bom.warnings.length ? ` · ${bom.warnings.length} note${bom.warnings.length === 1 ? '' : 's'}` : ''}</span>`
-  : `<strong>BOM needs input</strong><span>${escapeHtml(bom.warnings.join(' '))}</span>`;
+  : `<strong>BOM needs input</strong><span>${escapeHtml(inUnits(bom.warnings.join(' '),'ft in'))}</span>`;
  const displayRows=[...bom.rows.filter(row=>!row.optional),...bom.optionalRows];
- body.innerHTML=displayRows.map(row=>`
+ body.innerHTML=displayRows.map(row=>({...row,shown:ductbankBomQuantity(row.quantity,row.unit)})).map(row=>`
   <tr${row.optional ? ` class="ductbank-bom-row--optional ${row.included ? 'is-included' : 'is-excluded'}"` : ''}>
    <td class="ductbank-bom-include">${ductbankBomIncludeCell(row)}</td>
    <td><span class="ductbank-bom-category">${escapeHtml(row.category)}</span></td>
    <td>${escapeHtml(row.item)}</td>
    <td>${ductbankBomSpecificationCell(row)}</td>
-   <td class="ductbank-bom-quantity">${escapeHtml(formatDuctbankBomQuantity(row.quantity))}</td>
-   <td>${escapeHtml(row.unit)}</td>
-   <td class="ductbank-bom-basis">${escapeHtml(row.basis)}</td>
+   <td class="ductbank-bom-quantity">${escapeHtml(row.shown[0])}</td>
+   <td>${escapeHtml(row.shown[1])}</td>
+   <td class="ductbank-bom-basis">${escapeHtml(inUnits(row.basis,'ft in'))}</td>
   </tr>`).join('');
  const empty=document.getElementById('ductbank-bom-empty');
  const tableWrap=document.getElementById('ductbankBomTable')?.closest('.ductbank-table-wrap');
@@ -4467,7 +4459,7 @@ function renderDuctbankBom(){
  if(tableWrap) tableWrap.hidden=!bom.ready;
  const notes=document.getElementById('ductbank-bom-notes');
  if(notes){
-  notes.innerHTML=[...bom.warnings,...bom.exclusions].map(note=>`<li>${escapeHtml(note)}</li>`).join('');
+  notes.innerHTML=[...bom.warnings,...bom.exclusions].map(note=>`<li>${escapeHtml(inUnits(note,'ft in'))}</li>`).join('');
  }
  setDuctbankButtonEnabled('exportDuctbankBomBtn',bom.ready,'Enter a route length and add conduits before exporting the BOM.');
  setDuctbankButtonEnabled('exportBomBtn',bom.ready,'Enter a route length and add conduits before exporting the BOM.');
@@ -5116,6 +5108,7 @@ updateHeatSourceVisibility();
 initDuctbankCablePopover();
 initDuctbankCableTableDisclosure();
 initDuctbankExperience();
+onUnitsChange(()=>{ drawGrid(); renderRouteProfile(); scheduleDuctbankExperienceUpdate(); });
 loadConductorProperties().then(()=>{
   // sync local copy used by inline functions
   if(window.CONDUCTOR_PROPS) CONDUCTOR_PROPS = window.CONDUCTOR_PROPS;

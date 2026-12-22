@@ -69,7 +69,8 @@ async function runInChild(name, system, out) {
   const { chooseUnits, unitsUsedHere } = await import('../src/units/unitLayer.mjs');
   const used = unitsUsedHere();
   chooseUnits('imperial');
-  await page.wait(50);
+  // A large page redraws in steps, so wait until it has stopped changing.
+  for (let before = '', tries = 0; before !== read() && tries < 40; tries += 1) { before = read(); await page.wait(spec.wait || 150); }
   const dialogs = page.document.querySelectorAll('[role="dialog"],[role="alertdialog"],.modal').filter(item => !item.hidden && !item.id).map(item => clean(item.textContent)).join(' | ');
   out({ shown, dialogs, base: read(), fields, studies, used, unlabelled: quiet, problems: page.problems, control: page.byId('unit-select').closest('label').hidden });
 }

@@ -107,5 +107,19 @@ export const UNIT_PAGES = {
     // 500 ft² x 0.2 of the coating bare = 100 ft² = 9.290 m²; 100 ft = 30.48 m; 10 ft = 3.048 m; 5 ft = 1.524 m
     shows: [/Exposed area ?9\.290 m²/, /Anode spacing ?30\.480 m/, /Anode distance to structure ?3\.048 m/, /Anode burial depth ?1\.524 m/, /Anode spacing ≈ 30\.48 m/],
     neverShows: [/\d ft²? /, /\d lb /]
+  },
+  ductbankroute: {
+    press: ['#sampleConduits', '#sampleCables', '#loadRouteProfileSampleBtn', '#calc'],
+    start: page => { page.byId('heatSources').checked = true; page.byId('addHeatSource').click(); },
+    type: {
+      ductbankTag: 'DB-1', ductbankDepth: ['36', '914.4'], earthTemp: ['68', '20'], airTemp: ['86', '30'], soilResistivity: ['90', '0.9'],
+      hSpacing: ['3', '76.2'], vSpacing: ['4', '101.6'], topPad: ['3', '76.2'], bottomPad: ['3', '76.2'], leftPad: ['3', '76.2'], rightPad: ['3', '76.2'],
+      bomSpacerSpacing: ['5', '1.524'], bomWorkingClearance: ['12', '304.8'], bomBeddingDepth: ['6', '152.4'], bomConduitStickLength: ['10', '3.048'], concreteEncasement: true,
+      '#heatSourceTable [name="tag"]': 'Steam', '#heatSourceTable [name="width"]': ['10', '254'], '#heatSourceTable [name="height"]': ['10', '254'],
+      '#heatSourceTable [name="temperature"]': ['104', '40'], '#heatSourceTable [name="x"]': ['60', '1524'], '#heatSourceTable [name="y"]': ['5', '127']
+    },
+    regions: ['ductbankRouteProfileSection', 'ductbankBomSection', 'grid', 'ductbankCableKey', 'ampacityReport', 'cableTable', 'warning-area'],
+    // 36 in = 914 mm; 180.02 ft along the sample profile = 54.87 m, x 16 conduits x 1.05 = 921.8 m; 104 °F = 40 °C
+    shows: [/Easting \(m\)/, /Weight \(kg\/m\)/, /- 76 mm MIN COVER/, /Elevation to grade: 914 mm/, /Developed length54\.87 m/, /Conduit921\.82 m/, /4 in trade size 921\.82 m 16 runs × 54\.87 m/, /CBL01 66\.0 mm/, /40°C/]
   }
 };

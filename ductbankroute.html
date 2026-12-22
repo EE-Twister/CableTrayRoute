@@ -255,9 +255,9 @@
  <div class="ductbank-field-grid ductbank-field-grid--compact">
   <label for="projectDuctbankSelect">Project Ductbank<select id="projectDuctbankSelect" aria-describedby="project-ductbank-hint"></select><span id="project-ductbank-hint" class="field-hint">Switch between ductbanks without losing the project context.</span></label>
   <label for="ductbankTag">Ductbank Tag<input type="text" id="ductbankTag"></label>
-  <label for="ductbankLength">Route Length (ft)<input type="number" id="ductbankLength" min="0" step="0.1" placeholder="Required for BOM"><span class="field-hint">Centerline length for this ductbank segment.</span></label>
+  <label for="ductbankLength">Route Length (ft)<input type="number" id="ductbankLength" data-base-unit="ft" min="0" step="0.1" placeholder="Required for BOM"><span class="field-hint">Centerline length for this ductbank segment.</span></label>
   <label class="ductbank-toggle-field"><span>Concrete Encasement</span><input type="checkbox" id="concreteEncasement"></label>
-  <label for="ductbankDepth">Cover Depth (in)<input type="number" id="ductbankDepth" min="0" step="1"><span class="field-hint">Finished grade to the top of the ductbank envelope.</span></label>
+  <label for="ductbankDepth">Cover Depth (in)<input type="number" id="ductbankDepth" data-base-unit="in" min="0" step="1"><span class="field-hint">Finished grade to the top of the ductbank envelope.</span></label>
  </div>
 </section>
 
@@ -286,7 +286,7 @@
  <div class="ductbank-table-wrap table-scroll-x" tabindex="0" aria-label="Ductbank route profile stations">
   <table id="routeProfileTable" class="db-table">
    <caption class="visually-hidden">Ductbank route plan and profile stations</caption>
-   <thead><tr><th>ID</th><th>Station (ft)</th><th>Easting (ft)</th><th>Northing (ft)</th><th>Grade Elev. (ft)</th><th>Cover (in)</th><th>Action</th></tr></thead>
+   <thead><tr><th>ID</th><th data-base-unit="ft">Station (ft)</th><th data-base-unit="ft">Easting (ft)</th><th data-base-unit="ft">Northing (ft)</th><th data-base-unit="ft">Grade Elev. (ft)</th><th data-base-unit="in">Cover (in)</th><th>Action</th></tr></thead>
    <tbody></tbody>
   </table>
  </div>
@@ -294,7 +294,7 @@
  <div class="ductbank-table-wrap table-scroll-x" tabindex="0" aria-label="Ductbank route structures">
   <table id="routeStructureTable" class="db-table">
    <caption class="visually-hidden">Ductbank route structures and crossings</caption>
-   <thead><tr><th>ID</th><th>Type</th><th>Station (ft)</th><th>Note / Crossing</th><th>Action</th></tr></thead>
+   <thead><tr><th>ID</th><th>Type</th><th data-base-unit="ft">Station (ft)</th><th>Note / Crossing</th><th>Action</th></tr></thead>
    <tbody></tbody>
   </table>
  </div>
@@ -347,8 +347,8 @@
     <th data-idx="0">ID</th>
     <th data-idx="1">Type</th>
     <th data-idx="2">Trade Size</th>
-    <th data-idx="3">X</th>
-    <th data-idx="4">Y</th>
+    <th data-idx="3" data-base-unit="in">X (in)</th>
+    <th data-idx="4" data-base-unit="in">Y (in)</th>
     <th>Dup</th>
     <th>Del</th>
    </tr>
@@ -423,11 +423,11 @@
    <tr>
     <th data-idx="0">Tag</th>
     <th data-idx="1">Type</th>
-    <th data-idx="2">Diameter (in)</th>
+    <th data-idx="2" data-base-unit="in">Diameter (in)</th>
     <th data-idx="3">Cond.</th>
     <th data-idx="4">Size</th>
-    <th data-idx="5">Insul. Thick (in)</th>
-    <th data-idx="6">Weight</th>
+    <th data-idx="5" data-base-unit="in">Insul. Thick (in)</th>
+    <th data-idx="6" data-base-unit="lb/ft">Weight (lb/ft)</th>
     <th data-idx="7">Est. Load (A)</th>
     <th data-idx="8">Conduit</th>
     <th data-idx="9">Conductor Material</th>
@@ -487,23 +487,23 @@
  <div class="ductbank-field-grid">
  <label>Ambient Earth Temperature (&#176;F)
   <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="earthTempHelp">?
-   <span id="earthTempHelp" class="tooltip">Degrees Fahrenheit of the surrounding soil. Typical 50–80°F.</span>
+   <span id="earthTempHelp" class="tooltip" data-units-text="degF">Temperature of the surrounding soil. Typically 50–80 °F.</span>
   </span>
-  <input type="number" id="earthTemp" min="0" step="1" style="width:60px;">
+  <input type="number" id="earthTemp" data-base-unit="degF" min="0" step="1" style="width:60px;">
  </label>
 <label style="margin-left:8px;">Ambient Air Temperature (&#176;F)
   <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="airTempHelp">?
-   <span id="airTempHelp" class="tooltip">Air temperature around the installation in °F. Usually 50–110°F.</span>
+   <span id="airTempHelp" class="tooltip" data-units-text="degF">Air temperature around the installation. Usually 50–110 °F.</span>
   </span>
-  <input type="number" id="airTemp" min="0" step="1" style="width:60px;">
+  <input type="number" id="airTemp" data-base-unit="degF" min="0" step="1" style="width:60px;">
  </label>
 <label style="margin-left:8px;">Thermal Resistivity of Soil (&#176;C&#183;cm/W)
   <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="soilResHelp">?
-   <span id="soilResHelp" class="tooltip">Typical soil ranges from 40–150 &#176;C&#183;cm/W.</span>
+   <span id="soilResHelp" class="tooltip" data-units-text="C-cm/W">Typical soil ranges from 40–150 &#176;C&#183;cm/W.</span>
   </span>
-  <input type="number" id="soilResistivity" list="soilResList" min="0" step="1" style="width:120px;">
+  <input type="number" id="soilResistivity" data-base-unit="C-cm/W" list="soilResList" min="0" step="1" style="width:120px;">
 </label>
- <div id="soilWarning" style="display:none;font-size:0.8rem;color:var(--warning-text);"></div>
+ <div id="soilWarning" data-units-text="C-cm/W" style="display:none;font-size:0.8rem;color:var(--warning-text);"></div>
  <datalist id="soilResList"></datalist>
  <label style="margin-left:8px;">Moisture Content (%)
   <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="moistureHelp">?
@@ -551,7 +551,7 @@
  <summary><strong>Typical Soil Properties</strong></summary>
  <table class="db-table" style="width:auto;">
   <thead>
-   <tr><th>Soil Type</th><th>Thermal Resistivity (°C·cm/W)</th></tr>
+   <tr><th>Soil Type</th><th data-base-unit="C-cm/W">Thermal Resistivity (°C·cm/W)</th></tr>
   </thead>
   <tbody id="soilTableBody"></tbody>
  </table>
@@ -575,11 +575,11 @@
   <tr>
    <th>Tag</th>
    <th>Shape</th>
-   <th>Width (in)</th>
-   <th>Height (in)</th>
-   <th>Temp (°F)</th>
-   <th>X</th>
-   <th>Y</th>
+   <th data-base-unit="in">Width (in)</th>
+   <th data-base-unit="in">Height (in)</th>
+   <th data-base-unit="degF">Temp (°F)</th>
+   <th data-base-unit="in">X (in)</th>
+   <th data-base-unit="in">Y (in)</th>
     <th>Del</th>
    </tr>
   </thead>
@@ -588,12 +588,12 @@
 </details>
 
 <div class="ductbank-field-grid ductbank-field-grid--spacing">
-  <label for="hSpacing">Horiz Spacing (in)<input type="number" id="hSpacing" value="3" min="0" step="1" style="width:60px;"></label>
-  <label for="vSpacing">Vert Spacing (in)<input type="number" id="vSpacing" value="4" min="0" step="1" style="width:60px;"></label>
-  <label for="topPad">Top Clear (in)<input type="number" id="topPad" value="0" min="0" step="1" style="width:60px;"></label>
-  <label for="bottomPad">Bottom Clear (in)<input type="number" id="bottomPad" value="0" min="0" step="1" style="width:60px;"></label>
-  <label for="leftPad">Left Clear (in)<input type="number" id="leftPad" value="0" min="0" step="1" style="width:60px;"></label>
- <label for="rightPad">Right Clear (in)<input type="number" id="rightPad" value="0" min="0" step="1" style="width:60px;"></label>
+  <label for="hSpacing">Horiz Spacing (in)<input type="number" id="hSpacing" data-base-unit="in" value="3" min="0" step="1" style="width:60px;"></label>
+  <label for="vSpacing">Vert Spacing (in)<input type="number" id="vSpacing" data-base-unit="in" value="4" min="0" step="1" style="width:60px;"></label>
+  <label for="topPad">Top Clear (in)<input type="number" id="topPad" data-base-unit="in" value="0" min="0" step="1" style="width:60px;"></label>
+  <label for="bottomPad">Bottom Clear (in)<input type="number" id="bottomPad" data-base-unit="in" value="0" min="0" step="1" style="width:60px;"></label>
+  <label for="leftPad">Left Clear (in)<input type="number" id="leftPad" data-base-unit="in" value="0" min="0" step="1" style="width:60px;"></label>
+ <label for="rightPad">Right Clear (in)<input type="number" id="rightPad" data-base-unit="in" value="0" min="0" step="1" style="width:60px;"></label>
  <label for="perRow">Conduits/Row<input type="number" id="perRow" value="4" min="1" step="1" style="width:60px;"></label>
 </div>
 </details>
@@ -629,7 +629,7 @@
   <strong data-ductbank-route-focus-title></strong>
   <small data-ductbank-route-focus-detail></small>
  </div>
- <div id="warning-area" class="ductbank-warning-area" style="display:none;"></div>
+ <div id="warning-area" data-units-text="ft in C-cm/W" class="ductbank-warning-area" style="display:none;"></div>
  <div class="ductbank-drawing-layout">
   <div id="gridWrapper" class="ductbank-grid-wrapper">
    <div id="gridContainer" class="ductbank-grid-container">
@@ -697,10 +697,10 @@
   <div class="ductbank-field-grid ductbank-field-grid--compact">
    <label for="bomConduitWaste">Conduit Waste (%)<input type="number" id="bomConduitWaste" min="0" step="0.5" value="5"></label>
    <label for="bomConcreteWaste">Concrete Waste (%)<input type="number" id="bomConcreteWaste" min="0" step="0.5" value="10"></label>
-   <label for="bomSpacerSpacing">Spacer Spacing (ft)<input type="number" id="bomSpacerSpacing" min="0.5" step="0.5" value="5"></label>
-   <label for="bomWorkingClearance">Side Working Clearance (in)<input type="number" id="bomWorkingClearance" min="0" step="1" value="12"></label>
-   <label for="bomBeddingDepth">Bedding Depth (in)<input type="number" id="bomBeddingDepth" min="0" step="1" value="6"></label>
-   <label for="bomConduitStickLength">Conduit Stock Length (ft)<input type="number" id="bomConduitStickLength" min="1" step="1" value="10"><span class="field-hint">Used to estimate coupling quantities.</span></label>
+   <label for="bomSpacerSpacing">Spacer Spacing (ft)<input type="number" id="bomSpacerSpacing" data-base-unit="ft" min="0.5" step="0.5" value="5"></label>
+   <label for="bomWorkingClearance">Side Working Clearance (in)<input type="number" id="bomWorkingClearance" data-base-unit="in" min="0" step="1" value="12"></label>
+   <label for="bomBeddingDepth">Bedding Depth (in)<input type="number" id="bomBeddingDepth" data-base-unit="in" min="0" step="1" value="6"></label>
+   <label for="bomConduitStickLength">Conduit Stock Length (ft)<input type="number" id="bomConduitStickLength" data-base-unit="ft" min="1" step="1" value="10"><span class="field-hint">Used to estimate coupling quantities.</span></label>
   </div>
   <div class="ductbank-bom-exclusions">
    <strong>Scope notes</strong>
