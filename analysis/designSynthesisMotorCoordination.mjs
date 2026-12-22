@@ -8,6 +8,7 @@ const METHOD = 'motor-breaker-upstream-coordination-v1';
 const CURVE_READING_LIMIT_A = 4000;
 /** Coordination levels a project can require. The NEC articles are listed in the user documentation. */
 export const COORDINATION_REQUIREMENTS = Object.freeze(['not-required', '0.1-seconds', 'selective']);
+const REQUIRED_LEVELS = ['0.1-seconds', 'selective'];
 
 export const MOTOR_COORDINATION_SOURCES = Object.freeze([
   Object.freeze({
@@ -70,6 +71,21 @@ export function screenBreakerPair({ downstream, upstream, faultCurrentA, upstrea
   return { ...open, message: `No published coordination data was found for ${label(downstream)} under ${label(upstream)}.` };
 }
 
+/**
+ * Feeder breakers that Siemens lists as coordinated with every motor breaker on a panel.
+ * The fault current at each motor is not known yet, so pairs are tried at the source fault current first.
+ * If none passes, pairs with a published limit are returned, and evaluateMotorCoordination compares the limit with the fault study.
+ * @param {{ devices: any[], motorBreakers: any[], requirement: string | undefined, sourceFaultKA: unknown }} values
+ */
+export function coordinatedFeederDevices({ devices, motorBreakers, requirement, sourceFaultKA }) {
+  if (!requirement || !REQUIRED_LEVELS.includes(requirement) || !motorBreakers.length) return [];
+  const faultCurrentA = Number(sourceFaultKA) * 1000;
+  /** @param {(result: any) => boolean} accepts */
+  const matching = accepts => devices.filter(upstream => motorBreakers.every(downstream => accepts(screenBreakerPair({ downstream, upstream, faultCurrentA }))));
+  const atSourceFault = matching(result => (requirement === 'selective' ? result.selective : result.to01s) === 'yes');
+  return atSourceFault.length ? atSourceFault : matching(result => result.to01s === 'yes');
+}
+
 /** Breakers between a motor breaker and the source, nearest first. @param {any} proposal @param {any} branch */
 function upstreamDevices(proposal, branch) {
   const cables = proposal.cables || [];
@@ -108,7 +124,7 @@ function upstreamCurrentKA(proposal, placementId, busId) {
  */
 export function evaluateMotorCoordination(proposal, criteria) {
   const requirement = criteria?.coordinationRequirement ?? 'not-specified';
-  const required = ['0.1-seconds', 'selective'].includes(requirement);
+  const required = REQUIRED_LEVELS.includes(requirement);
   /** @type {any[]} */
   const cases = [];
   for (const load of proposal?.loads || []) {

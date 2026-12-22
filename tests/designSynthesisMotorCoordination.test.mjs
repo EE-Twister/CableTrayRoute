@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { generateDesignProposal } from '../analysis/designSynthesis.mjs';
-import { evaluateMotorCoordination, screenBreakerPair } from '../analysis/designSynthesisMotorCoordination.mjs';
+import { coordinatedFeederDevices, screenBreakerPair } from '../analysis/designSynthesisMotorCoordination.mjs';
 import selectivity from '../data/siemens3vaSelectivity.json' with { type: 'json' };
 import devices from '../data/designSynthesisDevices.json' with { type: 'json' };
+import library from '../data/protectiveDevices.json' with { type: 'json' };
 import { reviewProjectEligibility } from '../src/design-synthesis/reviewProject.mjs';
 
 const MOTOR_ID = 'L-03';
@@ -81,6 +82,7 @@ test('without a requirement the result is a warning, and with one it blocks but 
   for (const coordinationRequirement of ['selective', '0.1-seconds']) {
     const input = motorInput();
     input.criteria.coordinationRequirement = coordinationRequirement;
+    input.protectiveDevices = devices.records;
     const proposal = generateDesignProposal(input);
     assert.deepEqual(blockers(proposal), ['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_COORDINATION_REQUIRED']);
     assert.equal(reviewProjectEligibility(proposal).ok, true);
@@ -90,19 +92,58 @@ test('without a requirement the result is a warning, and with one it blocks but 
 test('a required check blocks when no fault study is supplied', () => {
   const input = motorInput();
   delete input.faultStudy;
+  input.protectiveDevices = devices.records;
   input.criteria.coordinationRequirement = 'selective';
   assert.ok(blockers(generateDesignProposal(input)).includes('MOTOR_COORDINATION_REQUIRED'));
 });
 
-test('a coordinated Siemens feeder breaker clears the requirement', () => {
+test('a required check uses a coordinated Siemens feeder breaker and sizes its conductor to match', () => {
+  const feederOf = proposal => proposal.cables.find(item => item.to === proposal.cables.find(row => row.loadId === MOTOR_ID).from);
+  for (const coordinationRequirement of ['selective', '0.1-seconds']) {
+    const input = motorInput();
+    input.criteria.coordinationRequirement = coordinationRequirement;
+    const proposal = generateDesignProposal(input);
+    const feeder = feederOf(proposal);
+    assert.equal(feeder.protectiveDevice.catalogNumber, '3VA6210-6HL31-0AA0');
+    assert.ok(feeder.ampacityA >= 100);
+    assert.equal(proposal.motorCoordination.status, 'pass');
+    assert.deepEqual(blockers(proposal), ['MOTOR_PROTECTION_UNRESOLVED']);
+    assert.ok(proposal.decisions.some(item => item.includes('F-DP-01') && item.includes('3VA6210-6HL31-0AA0')));
+    assert.ok(proposal.cables.filter(item => item.loadId && item.loadId !== MOTOR_ID).every(item => item.protectiveDevice.manufacturer === 'Eaton'));
+  }
   const input = motorInput();
+  input.criteria.coordinationRequirement = 'not-required';
+  assert.equal(feederOf(generateDesignProposal(input)).protectiveDevice.catalogNumber, 'HFD3080');
+});
+
+test('a panel without motors keeps the general breaker list', () => {
+  const input = motorInput();
+  input.equipment = input.equipment.slice(0, 2);
+  delete input.faultStudy;
   input.criteria.coordinationRequirement = 'selective';
-  const proposal = generateDesignProposal(input);
-  const feeder = proposal.cables.find(item => item.to === proposal.cables.find(row => row.loadId === MOTOR_ID).from);
-  feeder.protectiveDevice = { ...feeder.protectiveDevice, catalogNumber: '3VA6225-7KQ31-0AA0', continuousCurrentA: 250 };
-  const result = evaluateMotorCoordination(proposal, input.criteria);
-  assert.equal(result.status, 'pass');
-  assert.deepEqual(result.issues, []);
+  assert.ok(generateDesignProposal(input).cables.every(item => item.protectiveDevice.manufacturer === 'Eaton'));
+});
+
+test('feeder choices must coordinate with every motor breaker on the panel', () => {
+  const motor60 = siemens('3VA5160-6EC31-0AA0', 60);
+  const motor90 = siemens('3VA5290-6EC31-0AA0', 90);
+  const ratings = (motorBreakers, requirement, sourceFaultKA) => coordinatedFeederDevices({ devices: devices.coordinationRecords, motorBreakers, requirement, sourceFaultKA }).map(item => item.continuousCurrentA);
+  assert.deepEqual(ratings([motor25], 'selective', 20), [100, 250, 400]);
+  assert.deepEqual(ratings([motor25, motor60], 'selective', 20), [250, 400]);
+  assert.deepEqual(ratings([motor25, motor60], '0.1-seconds', 20), [100, 250, 400]);
+  assert.deepEqual(ratings([motor90], 'selective', 4), [400]);
+  // No pair passes at 20 kA, so the pairs with a published limit are left for the fault study to decide.
+  assert.deepEqual(ratings([motor90], 'selective', 20), [250, 400]);
+  assert.deepEqual(ratings([motor25, null], 'selective', 20), []);
+  assert.deepEqual(ratings([motor25], 'not-required', 20), []);
+});
+
+test('the Siemens feeder records match the reviewed breaker library', () => {
+  const records = Array.isArray(library) ? library : library.records || library.devices;
+  for (const record of devices.coordinationRecords) {
+    assert.deepEqual(record, records.find(item => item.id === record.id));
+    assert.equal(record.interruptingRatings.find(item => item.voltageVac === 480).currentKA, 65);
+  }
 });
 
 test('an unknown requirement is rejected', () => {

@@ -155,8 +155,29 @@ adjustable upstream trip is at its highest setting.
 **Siemens under Eaton.** No published table was found. When Eaton's curve shows the
 feeder breaker clearing in less than 0.1 s at the fault current, the pair is reported as
 not selective. Below that current it is not established, so this combination cannot pass.
-The bundled device snapshot offers only Eaton feeder breakers. To pass a required check,
-supply a listed Siemens feeder breaker in `protectiveDevices`.
+
+**Feeder breaker choice.** When coordination is required and the project does not supply
+its own `protectiveDevices`, each panel with a motor uses one of these Siemens feeder
+breakers instead of the general Eaton list:
+
+| Breaker | Rating | At 480 V | [SPEEDFAX](https://cache.industry.siemens.com/dl/files/309/109983309/att_1316107/v1/SF-17-Sect-07-ALL-web.pdf) pages |
+| --- | --- | --- | --- |
+| 3VA6210-6HL31-0AA0 | 100 A | 65 kA | 7-62, 7-64 |
+| 3VA6325-6HN31-0AA0 | 250 A | 65 kA | 7-68, 7-69 |
+| 3VA6440-6JP31-2AA0 | 400 A | 65 kA | 7-72, 7-73 |
+
+The smallest one that coordinates with every motor breaker on the panel is used. The
+feeder conductor is then sized for that breaker, so it can be larger than the load needs.
+NEC 430.62(B) allows a feeder device based on the conductor's ampacity; the project team
+must confirm this for the adopted code. The panel bus rating follows the breaker too.
+Other breakers and other projects keep the general list.
+
+- A 90 A motor breaker coordinates only up to 3,000 A under the 250 A breaker, or 5,200 A
+  under the 400 A breaker. Above that the requirement still blocks.
+- A feeder that needs more than 400 A, or more than 65 kA, also stays blocked.
+- For a 90 A motor breaker the 250 A breaker is tried even where only the 400 A one would
+  pass at the fault study's current. Supply the 400 A breaker in `protectiveDevices` then.
+- None of these breakers has a ground-fault trip.
 
 ## Which failures are warnings
 
