@@ -129,7 +129,7 @@ export function applyEstimateBasis(prices = DEFAULT_PRICES, basisInput = {}) {
  * Replace with current supplier, internal, or licensed cost data for issue.
  */
 export const DEFAULT_PRICES = {
-  // Cables: $/ft by conductor size (AWG / kcmil) — copper THWN-2
+  // Cables: $/ft by conductor size (AWG / kcmil) — copper THWN-2, the same allowances as CU_COST_PER_FT in autoSize.mjs
   cable: {
     '14 AWG': 0.18,
     '12 AWG': 0.25,
@@ -137,6 +137,7 @@ export const DEFAULT_PRICES = {
     '8 AWG':  0.65,
     '6 AWG':  0.90,
     '4 AWG':  1.30,
+    '3 AWG':  1.60,
     '2 AWG':  1.90,
     '1 AWG':  2.40,
     '1/0':    3.10,
@@ -144,8 +145,11 @@ export const DEFAULT_PRICES = {
     '3/0':    4.80,
     '4/0':    6.00,
     '250 kcmil': 7.50,
+    '300 kcmil': 9.00,
     '350 kcmil': 10.00,
+    '400 kcmil': 11.50,
     '500 kcmil': 13.00,
+    '600 kcmil': 16.00,
     '750 kcmil': 19.00,
     '1000 kcmil': 25.00,
     'default':   1.50, // fallback for unknown sizes

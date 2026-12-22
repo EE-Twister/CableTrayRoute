@@ -9,6 +9,7 @@ import { buildTrayFillAnalysisRows, TRAY_FILL_ANALYSIS_SHEET } from '../tray-fil
 import { BLANK_TRAY_PARAM, findTrayById, selectInitialTray, trayIdentity } from '../tray-fill/initialTraySelection.mjs';
 import { trayFillRowFromCable } from '../tray-fill/scheduleCableRow.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { conductorSizeRank } from '../routing/racewaySizingModel.mjs';
 
 // Values of the #trayType select, which evaluateTrayFill() reads as tray_type.
 const TRAY_TYPE_LABELS = {
@@ -141,9 +142,9 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
       const typeDatalist = document.getElementById("sizeList");
       const orderedSizes = [
         "#22 AWG", "#20 AWG", "#18 AWG", "#16 AWG", "#14 AWG", "#12 AWG",
-        "#10 AWG", "#8 AWG", "#6 AWG", "#4 AWG", "#2 AWG", "#1 AWG",
-        "1/0 AWG", "2/0 AWG", "3/0 AWG", "4/0 AWG", "250 kcmil",
-        "350 kcmil", "500 kcmil", "750 kcmil", "1000 kcmil"
+        "#10 AWG", "#8 AWG", "#6 AWG", "#4 AWG", "#3 AWG", "#2 AWG", "#1 AWG",
+        "1/0 AWG", "2/0 AWG", "3/0 AWG", "4/0 AWG", "250 kcmil", "300 kcmil",
+        "350 kcmil", "400 kcmil", "500 kcmil", "600 kcmil", "750 kcmil", "1000 kcmil"
       ];
       orderedSizes.forEach(sz => {
         const option = document.createElement("option");
@@ -664,10 +665,10 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
 
       function splitLargeSmall(cables) {
         const large = [], small = [];
-        const rank1_0 = sizeRank('1/0 AWG');
-        const rank4_0 = sizeRank('4/0 AWG');
+        const rank1_0 = conductorSizeRank('1/0 AWG');
+        const rank4_0 = conductorSizeRank('4/0 AWG');
         cables.forEach(c => {
-          const r = sizeRank(c.size);
+          const r = conductorSizeRank(c.size);
           if (
             c.isGroup ||
             c.OD >= 1.55 ||
@@ -686,17 +687,6 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
       function sumAreas(arr) {
         return arr.reduce((sum, c) => sum + Math.PI * (c.OD/2)**2 * (c.parallelCount || 1), 0);
       }
-      function sizeRank(sizeStr) {
-        if (!sizeStr) return -Infinity;
-        const s = sizeStr.trim().toUpperCase();
-        if (s.endsWith('KCMIL')) return 2000 + parseFloat(s);
-        const m = s.match(/(\d+)\/0\s*AWG/);
-        if (m) return 1000 + parseInt(m[1]);
-        const m2 = s.match(/#(\d+)\s*AWG/);
-        if (m2) return -parseInt(m2[1]);
-        return NaN;
-      }
-
       // ─────────────────────────────────────────────────────────────
       // (D) Placement Helpers
       //   (1) placeLargeIgnoreBounds – bottom row for large (with optional spacing by larger OD)

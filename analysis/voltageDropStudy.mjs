@@ -9,6 +9,7 @@
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
+import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { phaseConductorLabels, resolvePhaseCount } from '../utils/cablePhases.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { createCalculationResult } from './resultContract.mjs';
@@ -302,7 +303,10 @@ export function evaluateCable(cable, lengthFt) {
   if (!(voltageV > 0)) warnings.push('A positive operating voltage is required.');
   if (!phase) warnings.push('Phase count must be 1, 2, or 3.');
   if (!conductorSize) warnings.push('A conductor size is required.');
-  if (conductorSize && !Number.isFinite(calculated)) warnings.push('Conductor impedance is unsupported for this size or material.');
+  if (conductorSize && !Number.isFinite(calculated)) {
+    const problem = awgSizeProblem(conductorSize);
+    warnings.push(problem ? `Conductor size not used: ${problem}.` : 'Conductor impedance is unsupported for this size or material.');
+  }
   return {
     id: cable?.id || tag,
     tag,
@@ -311,7 +315,7 @@ export function evaluateCable(cable, lengthFt) {
     fromKey: normalizedIdentifier(from),
     toKey: normalizedIdentifier(to),
     conductorSize,
-    material: cable?.conductor_material || 'CU',
+    material: conductorMaterialOf(cable?.conductor_material, conductorSize) || 'CU',
     phases: phase,
     phaseLabels,
     parallelCount: normalizedCable.parallel_count,
@@ -431,24 +435,19 @@ export function addCombinedPathResults(results = []) {
   });
 }
 
-function normalizedSize(value) {
-  return String(value ?? '')
-    .trim()
-    .replace(/^#/, '')
-    .replace(/\s+/g, ' ')
-    .toUpperCase();
-}
-
 export function recommendConductorForDrop(cable, targetDropPct) {
   if (!(Number(targetDropPct) > 0)) return null;
-  const currentSize = normalizedSize(cable?.conductor_size);
-  const currentIndex = NEC_AMPACITY_TABLE.findIndex(row => normalizedSize(row.size) === currentSize);
-  const firstIndex = currentIndex >= 0 ? currentIndex : 0;
+  const currentSize = conductorSizeLabel(cable?.conductor_size);
+  const currentArea = parseConductorSize(cable?.conductor_size).circularMils;
+  // Never recommend a conductor smaller than the present one, or one in place of a size that can't be read.
+  if (!currentArea) return null;
+  const firstIndex = NEC_AMPACITY_TABLE.findIndex(row => parseConductorSize(row.size).circularMils >= currentArea);
+  if (firstIndex < 0) return null;
   for (let index = firstIndex; index < NEC_AMPACITY_TABLE.length; index += 1) {
     const candidate = NEC_AMPACITY_TABLE[index].size;
     const evaluated = evaluateCable({ ...cable, conductor_size: candidate });
     if (evaluated.evaluated && evaluated.dropPct <= targetDropPct) {
-      if (normalizedSize(candidate) === currentSize) return null;
+      if (candidate === currentSize) return null;
       return {
         conductorSize: candidate,
         expectedDropPct: evaluated.dropPct,

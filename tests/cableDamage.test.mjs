@@ -61,3 +61,14 @@ it('gives both pages the same limit', () => {
   const unknown = evaluateEquipment([{ id: 'C', type: 'cable', props: { ...props, insulation_type: '' } }], [], studies)[0].checks.thermal;
   assert.match(unknown.note, /150 °C/);
 });
+
+describe('metal named in the size text', () => {
+  it("reads '3-#2 AL' as aluminum when no material is entered", () => {
+    // ICEA aluminum, thermoplastic 90 to 150 °C: sqrt(0.0125 log10(378/318)) / 5.067e-4 = 60.4
+    const named = cableDamageConstant({ conductor_size: '3-#2 AL', insulation_type: 'THHN' });
+    assert.equal(named.metal, 'aluminum');
+    assert.equal(named.metalAssumed, false);
+    assert.ok(Math.abs(named.k - 60.4) < 0.5, String(named.k));
+    assert.equal(cableDamageConstant({ conductor_size: '#2', insulation_type: 'THHN' }).metalAssumed, true);
+  });
+});

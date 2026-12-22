@@ -21,6 +21,7 @@
  */
 
 import { currentPhaseBasis } from '../utils/cablePhases.js';
+import { conductorSizeLabel } from '../utils/conductorSize.mjs';
 
 // ---------------------------------------------------------------------------
 // Standard breaker/fuse ratings — NEC 240.6(A)
@@ -330,14 +331,15 @@ export function ocpdProtectsAmpacity(totalAmpacity, ocpd, allowNextSizeUp = true
  * @returns {number|null}
  */
 export function smallConductorMaxOcpd(size, material = 'copper') {
+  const label = conductorSizeLabel(size);
   if (material === 'copper') {
-    if (size === '#14 AWG') return 15;
-    if (size === '#12 AWG') return 20;
-    if (size === '#10 AWG') return 30;
+    if (label === '#14 AWG') return 15;
+    if (label === '#12 AWG') return 20;
+    if (label === '#10 AWG') return 30;
     return null;
   }
-  if (size === '#12 AWG') return 15;
-  if (size === '#10 AWG') return 25;
+  if (label === '#12 AWG') return 15;
+  if (label === '#10 AWG') return 25;
   return null;
 }
 
@@ -367,7 +369,8 @@ export function ampacityColumn(material = 'copper', tempRating = 75) {
 }
 
 export function tableAmpacity(size, material = 'copper', tempRating = 75) {
-  const row = NEC_AMPACITY_TABLE.find(entry => entry.size === size);
+  const label = conductorSizeLabel(size);
+  const row = NEC_AMPACITY_TABLE.find(entry => entry.size === label);
   if (!row) return null;
   const ampacity = row[ampacityColumn(material, tempRating)];
   return ampacity ?? null;
@@ -526,7 +529,7 @@ export function conductorCostPerFt(size, material) {
  * @returns {boolean}
  */
 export function meetsParallelRequirement(size) {
-  return PARALLEL_ELIGIBLE_SIZES.has(size);
+  return PARALLEL_ELIGIBLE_SIZES.has(conductorSizeLabel(size));
 }
 
 /**

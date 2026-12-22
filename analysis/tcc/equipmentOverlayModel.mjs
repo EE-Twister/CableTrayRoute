@@ -1,7 +1,7 @@
-import conductorProperties from '../../conductorPropertiesData.mjs';
 import { CMIL_TO_MM2, cableDamageConstant } from '../cableDamage.mjs';
 import { transformerDamageNameplate, transformerDamagePoints } from './transformerDamageModel.mjs';
 import { primaryDamageShift } from './transformerPhaseShift.mjs';
+import { conductorSizeLabel, parseConductorSize } from '../../utils/conductorSize.mjs';
 
 const DEFAULT_INRUSH_MULTIPLE = 12;
 export const DEFAULT_INRUSH_DURATION = 0.1;
@@ -180,32 +180,13 @@ export function resolveCableInfo(source, target, conn) {
   return null;
 }
 
+/** The app's spelling of an AWG or kcmil size, null when the text isn't one. */
 export function normalizeConductorSize(size) {
-  if (!size) return null;
-  let normalized = String(size).trim().toUpperCase();
-  if (!normalized) return null;
-  normalized = normalized.replace(/MCM$/, 'KCMIL');
-  if (/^#?\d+\s*AWG$/.test(normalized)) {
-    normalized = normalized.startsWith('#') ? normalized : `#${normalized.replace(/\s*AWG$/, '')} AWG`;
-  } else if (/^\d+\s*KCMIL$/.test(normalized)) {
-    normalized = normalized.replace(/\s*KCMIL$/, ' kcmil');
-  } else if (/^\d+\/0$/.test(normalized)) {
-    normalized = `${normalized} AWG`;
-  } else if (/^#\d+$/.test(normalized)) {
-    normalized = `${normalized} AWG`;
-  } else if (/^\d+$/.test(normalized)) {
-    const num = Number(normalized);
-    normalized = num >= 250 ? `${num} kcmil` : `#${normalized} AWG`;
-  }
-  return normalized;
+  return conductorSizeLabel(size) || null;
 }
 
 function areaFromSize(size) {
-  const normalized = normalizeConductorSize(size);
-  if (!normalized) return null;
-  const data = conductorProperties[normalized];
-  if (data?.area_cm) return data.area_cm;
-  return null;
+  return parseConductorSize(size).circularMils || null;
 }
 
 export function parseConductorsDescriptor(descriptor) {
@@ -228,7 +209,7 @@ export function buildCableCurve(cable, phases = 3) {
   const phaseCount = phases || 3;
   const inferredPerPhase = perPhase || (descriptor.count ? Math.max(1, Math.round(descriptor.count / phaseCount)) : 1);
   const effectiveArea = baseArea * inferredPerPhase * parallel;
-  const damage = cableDamageConstant(cable);
+  const damage = cableDamageConstant(cable, size);
   const areaMm2 = effectiveArea * CMIL_TO_MM2;
   const curve = CABLE_TIME_POINTS.map(time => ({
     time,

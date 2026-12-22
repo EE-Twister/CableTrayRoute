@@ -113,7 +113,9 @@ describe('ductbank ampacity model boundary', () => {
   });
 
   it('fails safely for unknown conductor sizes and exhausted temperature margin', () => {
-    assert.deepEqual(model.ampacityDetails({ ...cable, conductor_size: 'unknown' }, params), { ampacity: 0 });
+    const unknown = model.ampacityDetails({ ...cable, conductor_size: 'unknown' }, params);
+    assert.ok(Number.isNaN(unknown.ampacity), 'not rated, rather than rated at 0 A');
+    assert.match(unknown.problem, /"unknown" isn't a size/);
     assert.equal(model.estimateAmpacity(cable, { ...params, earthTemp: 95 }).ampacity, 0);
     assert.equal(model.conduitTemperatureLimit('missing', []), 90);
   });

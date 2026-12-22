@@ -28,6 +28,8 @@
  * PVC column for aluminum conduit.
  */
 
+import { conductorMaterialOf, conductorSizeKey, isMetricSize } from '../utils/conductorSize.mjs';
+
 // Keyed by canonical size token (AWG number, "n/0", or kcmil number).
 const TABLE_9 = {
   '14':   { xlNonMag: 0.058, xlSteel: 0.073, rCu: 3.1,   rCuAlConduit: 3.1,   rCuSteel: 3.1,   rAl: null,  rAlAlConduit: null,  rAlSteel: null },
@@ -63,25 +65,14 @@ const TABLE_9 = {
 
 const OHMS_PER_1000FT_TO_PER_M = 1 / 304.8; // 1000 ft = 304.8 m
 
-/** Reduce a size string ("#4/0 AWG", "250 kcmil", "12") to a canonical token. */
-export function normalizeSizeToken(size) {
-  if (!size) return '';
-  const s = size.toString().trim().replace(/^#/, '');
-  // Table 9 below is an AWG/kcmil table. Never silently turn a metric
-  // description such as "10 mm2" into the unrelated AWG 10 row.
-  if (isMetricConductorSize(s)) return '';
-  const awg = s.match(/^(\d{1,2}|\d\/0)\s*awg$/i);
-  if (awg) return awg[1];
-  const kcmil = s.match(/^(\d{3,4})\s*(?:kcmil|mcm)$/i);
-  if (kcmil) return kcmil[1];
-  if (/^(?:\d{1,2}|\d\/0|\d{3,4})$/.test(s)) return s;
-  return '';
-}
+/**
+ * The Table 9 key of a size ("#4/0 AWG", "250 kcmil", "3-#1/0 CU"), '' for a metric or unreadable size.
+ * Table 9 lists AWG and kcmil sizes only, so "10 mm2" never becomes the unrelated AWG 10 row.
+ */
+export const normalizeSizeToken = conductorSizeKey;
 
 /** Return true when a conductor description uses a metric cross-sectional area. */
-export function isMetricConductorSize(size) {
-  return /\d+(?:\.\d+)?\s*mm\s*(?:\^\s*2|2|²)/i.test(String(size || ''));
-}
+export const isMetricConductorSize = isMetricSize;
 
 function isAluminum(material) {
   return /al/i.test(material || '');
@@ -108,7 +99,7 @@ export function table9ConduitType(conduit) {
  * NEC Table 9 AC resistance and reactance for a conductor, in ohms PER METER.
  *
  * @param {string} size      Conductor size (AWG / kcmil)
- * @param {string} material  'CU'/'copper' or 'AL'/'aluminum'
+ * @param {string} material  'CU'/'copper' or 'AL'/'aluminum'; blank takes the material named in the size
  * @param {string} conduit   Conduit/raceway material (steel ⇒ magnetic)
  * @returns {{ R:number, X:number }|null} ohms per meter, or null if size unknown
  */
@@ -117,7 +108,7 @@ export function table9Impedance(size, material, conduit) {
   if (!row) return null;
   const conduitType = table9ConduitType(conduit);
   const X1000 = conduitType === 'steel' ? row.xlSteel : row.xlNonMag;
-  const aluminum = isAluminum(material);
+  const aluminum = isAluminum(conductorMaterialOf(material, size));
   let R1000;
   if (conduitType === 'steel') {
     R1000 = aluminum ? row.rAlSteel : row.rCuSteel;

@@ -1,4 +1,4 @@
-import { buildCablePullPlan } from './cablePullPlan.mjs';
+import { buildCablePullPlan, kcmilSize } from './cablePullPlan.mjs';
 
 const EPSILON = 1e-6;
 
@@ -111,7 +111,7 @@ const cableProperties = (cable, options) => ({
   coeffFriction: finitePositive(cable?.coeffFriction, cable?.mu, options.coeffFriction) || 0.35,
   sizeKcmil: finitePositive(
     cable?.sizeKcmil,
-    /kcmil/i.test(String(cable?.conductor_size || '')) ? Number.parseFloat(cable.conductor_size) : null
+    kcmilSize(cable?.conductor_size)
   ) || 0
 });
 

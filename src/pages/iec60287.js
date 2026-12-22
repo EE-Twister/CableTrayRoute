@@ -25,6 +25,7 @@ import {
   renderProjectInputPanel,
   renderProjectScopeSelector,
 } from '../components/projectInputBinding.js';
+import { IEC60287_FIELDS, savedIec60287Inputs } from '../iec60287SavedInputs.mjs';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
 import { showAlertModal } from '../components/modal.js';
 
@@ -107,6 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     tryUpdateDefaultThickness();
     updateInstallFields();
+    markResultOutdated();
   }
 
   renderProjectScopeSelector({
@@ -164,6 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const t = defaultInsulThickMm(size, vc);
       insulThickInput.value = t;
+      markResultOutdated();
     } catch (err) {
       showModal('Lookup Error', err.message || 'Unable to determine a standard insulation thickness.');
     }
@@ -195,7 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
       result = calcAmpacity(inputs);
       const snapshot = createStudyInputSnapshot('iec60287', inputs, projectInputModel?.bindings || {}, projectOverrides);
       snapshot.scopeValue = selectedScopeValue;
-      result = withStudyProvenance(result, snapshot);
+      result = withStudyProvenance({ ...result, inputs: { ...inputs, voltageClass: voltageClassSel.value } }, snapshot);
     } catch (err) {
       showModal('Calculation Error', err.message || 'The cable ampacity calculation could not be completed.');
       return;
@@ -300,29 +303,24 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function restoreForm(r) {
-    const set = (id, val) => {
-      const el = document.getElementById(id);
-      if (el && val != null) el.value = val;
-    };
-    ensureSizeOption(r.sizeMm2);
-    set('size-mm2', r.sizeMm2);
-    set('material', r.material);
-    set('insulation', r.insulation);
-    set('insul-thick-mm', r.insulThickMm);
-    set('install-method', r.installMethod);
-    set('burial-depth-mm', r.burialDepthMm);
-    set('soil-resistivity', r.soilResistivity);
-    set('ambient-temp-c', r.ambientTempC);
-    set('frequency-hz', r.frequencyHz);
-    set('u0-kv', r.U0_kV);
-    set('n-cables', r.nCables);
-    set('group-arrangement', r.groupArrangement);
-    if (document.getElementById('armoured') && r.armoured != null) {
-      document.getElementById('armoured').checked = r.armoured;
-    }
+  function restoreForm(result) {
+    const { inputs } = savedIec60287Inputs(result);
+    ensureSizeOption(inputs.sizeMm2);
+    Object.entries(inputs).forEach(([name, value]) => {
+      const el = document.getElementById(IEC60287_FIELDS[name]);
+      if (el?.type === 'checkbox') el.checked = Boolean(value);
+      else if (el) el.value = value;
+    });
     updateInstallFields();
   }
+
+  // The shown result belongs to the inputs it was calculated from, so say so once they differ.
+  function markResultOutdated() {
+    const note = document.getElementById('iec60287-outdated');
+    if (note) note.hidden = false;
+  }
+  form.addEventListener('input', markResultOutdated);
+  form.addEventListener('change', markResultOutdated);
 
   function renderResults(r) {
     resultsDiv.innerHTML = '';
@@ -338,7 +336,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // for air, which rates them 12 to 29 % too high.
     const savedWithOldFactor = r.nCables > 1 && !r.groupingMethod
       && (r.installMethod === 'direct-burial' || r.installMethod === 'conduit');
+    const { missing } = savedIec60287Inputs(r);
     const warnings = [
+      ...(missing.length
+        ? [`This result was saved without these inputs, so the form shows its defaults for them: ${missing.join(', ')}. Check them and calculate again before using it.`]
+        : []),
       ...(savedWithOldFactor
         ? ['This saved result used an older grouping factor that rates buried groups too high. Calculate again before using it.']
         : []),
@@ -379,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
 
     const tr = r.thermalResistances;
+    const cores = Number(r.nCores) || 3;
     const materialAlpha20 = r.material === 'Al' ? 0.00403 : 0.00393;
     const dcResistance20 = Number.isFinite(Number(r.R_dc20))
       ? Number(r.R_dc20)
@@ -387,6 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
         <h2 id="results-heading">IEC 60287 Ampacity Results</h2>
+        <p id="iec60287-outdated" class="result-warn" role="status" hidden>The inputs changed after this result. Calculate again to update it.</p>
 
         <div class="result-group">
           <h3>Current Rating</h3>
@@ -469,8 +473,8 @@ document.addEventListener('DOMContentLoaded', () => {
             </tbody>
             <tfoot>
               <tr>
-                <td colspan="2"><strong>Total (n·T₂ + n·(T₃+T₄))</strong></td>
-                <td><strong>${(tr.T1 + 3 * tr.T2 + 3 * (tr.T3 + tr.T4)).toFixed(4)}</strong></td>
+                <td colspan="2"><strong>Total (T₁ + n·(T₂+T₃+T₄), n = ${cores})</strong></td>
+                <td><strong>${(tr.T1 + cores * (tr.T2 + tr.T3 + tr.T4)).toFixed(4)}</strong></td>
               </tr>
             </tfoot>
           </table>

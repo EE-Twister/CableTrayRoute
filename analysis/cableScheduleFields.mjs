@@ -7,6 +7,7 @@
  * always read first and the others only fill a gap.
  */
 import { racewayRunLength } from '../src/routing/racewayGeometry.mjs';
+import { parseConductorSize } from '../utils/conductorSize.mjs';
 
 
 const LENGTH_FIELDS = ['length', 'length_ft', 'lengthFt', 'route_length', 'cable_length', 'total_length'];
@@ -80,25 +81,14 @@ export function racewayLengthFt(raceway) {
  * @param {unknown} size
  */
 export function standardConductorSize(size) {
-  const text = String(size ?? '').trim().toUpperCase()
-    .replace(/^\d+\s*C?\s*[-X]\s*(?=#|\d)/, '') // leading conductor count: '3-#4', '3C-#4'
-    .replace(/\b(CU|AL|COPPER|ALUMINUM|ALUMINIUM)\b/g, '')
-    .replace(/#/g, '')
-    .trim();
-  const aught = text.match(/(\d)\s*\/\s*0/);
-  if (aught) return `${aught[1]}/0`;
-  const kcmil = text.match(/(\d+)\s*(KCMIL|MCM|KCM)\b/);
-  if (kcmil) return `${kcmil[1]} kcmil`;
-  const awg = text.match(/^(\d{1,2})(?:\s*AWG\b|$)/);
-  return awg ? `${Number(awg[1])} AWG` : '';
+  const { system, key } = parseConductorSize(size);
+  if (system === 'kcmil') return `${key} kcmil`;
+  if (system !== 'awg') return '';
+  return key.endsWith('/0') ? key : `${key} AWG`;
 }
 
 /** Conductor area in mm² of a size in AWG or kcmil, or null when the text isn't one. @param {unknown} size */
 export function conductorAreaMm2(size) {
-  const standard = standardConductorSize(size);
-  if (!standard) return null;
-  if (standard.endsWith('kcmil')) return Number.parseFloat(standard) * 0.506707;
-  // AWG: diameter 0.127 mm × 92^((36 − n) / 39); 1/0 is n = 0, 2/0 is −1, and so on.
-  const gauge = standard.endsWith('/0') ? 1 - Number(standard[0]) : Number.parseFloat(standard);
-  return (Math.PI / 4) * (0.127 * 92 ** ((36 - gauge) / 39)) ** 2;
+  const parsed = parseConductorSize(size);
+  return parsed.system === 'awg' || parsed.system === 'kcmil' ? parsed.areaMm2 : null;
 }

@@ -83,18 +83,18 @@ describe('workflow automation feeder sizing', () => {
     const cable = automate('2');
     assert.equal(cable.load_amps, 20.8, '10 kW at 480 V across two phases draws 20.8 A, not 12.0 A');
     assert.equal(cable.required_amps, 26.04);
-    assert.equal(cable.conductor_size, '#10 AWG CU');
+    assert.equal(cable.conductor_size, '#10 AWG');
     assert.equal(cable.ocpd_rating, 30);
   });
 
   it('keeps single-phase and three-phase rows unchanged', () => {
     const single = automate('1');
     assert.equal(single.load_amps, 20.8);
-    assert.equal(single.conductor_size, '#10 AWG CU');
+    assert.equal(single.conductor_size, '#10 AWG');
     const three = automate('3');
     assert.equal(three.load_amps, 12);
     assert.equal(three.required_amps, 15.04);
-    assert.equal(three.conductor_size, '#12 AWG CU');
+    assert.equal(three.conductor_size, '#12 AWG');
     assert.equal(three.ocpd_rating, 20);
   });
 });

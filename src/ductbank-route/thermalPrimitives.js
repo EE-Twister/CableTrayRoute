@@ -1,4 +1,5 @@
 import { CONDUIT_INTERNAL_AREA_IN2 } from '../../analysis/conduitFill.mjs';
+import { parseConductorSize } from '../../utils/conductorSize.mjs';
 
 // Conduit types the ductbank thermal model supports; areas come from the shared table.
 export const CONDUIT_SPECS = Object.freeze({
@@ -36,8 +37,9 @@ export function resolveCableTemperatureRating(cable, fallbackRating = 90) {
   return INSULATION_TEMP_LIMIT[type] || fallbackRating;
 }
 
+// A blank count takes the one named in the size text: '3-#1/0 CU' is three conductors.
 export function cableCurrentCarryingConductors(cable) {
-  return Math.max(1, finiteNumber(cable?.conductors, 1));
+  return Math.max(1, finiteNumber(cable?.conductors, parseConductorSize(cable?.conductor_size).conductors || 1));
 }
 
 export function conduitEquivalentDiameterMeters(conduit) {
@@ -59,16 +61,4 @@ export function neherMcGrathTemperature(power, thermalResistance, ambient, condu
   return ambient + power * (thermalResistance + radial);
 }
 
-export function parseTradeSize(value) {
-  const size = String(value || '');
-  if (size.includes('-')) {
-    const [whole, fraction] = size.split('-');
-    const [numerator, denominator] = fraction.split('/');
-    return Number.parseFloat(whole) + Number.parseFloat(numerator) / Number.parseFloat(denominator);
-  }
-  if (size.includes('/')) {
-    const [numerator, denominator] = size.split('/');
-    return Number.parseFloat(numerator) / Number.parseFloat(denominator);
-  }
-  return Number.parseFloat(size);
-}
+export { parseTradeSize } from '../../analysis/pullBoxSizing.mjs';

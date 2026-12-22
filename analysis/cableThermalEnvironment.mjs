@@ -21,6 +21,7 @@ import {
   defaultInsulThickMm,
   MAX_TEMP_C,
 } from './iec60287.mjs';
+import { parseConductorSize } from '../utils/conductorSize.mjs';
 import { buriedGroupSources, mutualHeatingT4 } from './buriedCableThermal.mjs';
 
 export const INSTALLATION_KEYS = ['tray', 'conduit', 'duct-bank', 'direct-burial'];
@@ -89,9 +90,8 @@ export function normalizeEnvironment(raw = {}) {
   // --- Cable size: accept AWG string or mm² number ---
   let sizeMm2 = cableRaw.sizeMm2;
   if (sizeMm2 == null && cableRaw.sizeAwg != null) {
-    const key = String(cableRaw.sizeAwg).replace(/[#\s]/g, '').toUpperCase();
-    const awgKey = key.replace('AWG', '').replace('KCMIL', '').trim();
-    sizeMm2 = AWG_TO_MM2[awgKey];
+    const size = parseConductorSize(cableRaw.sizeAwg);
+    sizeMm2 = AWG_TO_MM2[size.key] ?? (size.system === 'metric' ? size.areaMm2 : undefined);
     if (sizeMm2 == null) {
       throw new Error(`Unknown AWG/kcmil size: ${cableRaw.sizeAwg}`);
     }

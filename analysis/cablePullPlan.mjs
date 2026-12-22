@@ -1,5 +1,6 @@
 import { tracePullTension } from '../src/pullCalc.js';
 import { buildPullConstructabilityEvidence } from './pullConstructability.mjs';
+import { parseConductorSize } from '../utils/conductorSize.mjs';
 import { pullWeightCorrection } from './pullWeightCorrection.mjs';
 
 const EPSILON = 1e-6;
@@ -137,6 +138,12 @@ const equipmentLimits = (cableMaxTension, options) => {
   return { components, weakest };
 };
 
+/** kcmil of a size of 250 kcmil and up ('500 MCM', '3-500 kcmil CU'); null for AWG sizes, whose stiffness is left out. */
+export const kcmilSize = size => {
+  const parsed = parseConductorSize(size);
+  return parsed.system === 'kcmil' ? parsed.circularMils / 1000 : null;
+};
+
 const cablePullProperties = (cable, options) => {
   const conductorSize = String(cable?.conductor_size || cable?.conductorSize || '');
   const weight = finitePositive(cable?.weight, cable?.weight_lbs_ft, cable?.weightLbsPerFt);
@@ -175,7 +182,7 @@ const cablePullProperties = (cable, options) => {
       ? 'PVC'
       : 'XLPE',
     ambientTempC: Number.isFinite(Number(options.ambientTempC)) ? Number(options.ambientTempC) : 30,
-    sizeKcmil: finitePositive(cable?.sizeKcmil, /kcmil/i.test(conductorSize) ? Number.parseFloat(conductorSize) : null) || 0,
+    sizeKcmil: finitePositive(cable?.sizeKcmil, kcmilSize(conductorSize)) || 0,
     outerDiameterIn: finitePositive(cable?.outerDiameterIn, cable?.diameter, cable?.cable_od) || 0,
     incomingTension: configuredIncoming && configuredIncoming > 0
       ? configuredIncoming

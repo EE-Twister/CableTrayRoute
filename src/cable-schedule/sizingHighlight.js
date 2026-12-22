@@ -5,6 +5,7 @@ import { resolvePhaseCount } from '../../utils/cablePhases.js';
 import { collectMotorTags, isMotorCircuitCable, mentionsMotor } from '../../analysis/motorCircuit.mjs';
 import { createConduitConductorCounter } from '../../analysis/conduitConductorCount.mjs';
 import { collectRacewayOptions } from './optionModel.js';
+import { awgSizeProblem, conductorMaterialOf } from '../../utils/conductorSize.mjs';
 
 const { sizeToArea } = ampacity;
 
@@ -98,7 +99,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       conduit_material: conduitMaterial
     };
     const params = {
-      material: matSel?.value || 'cu',
+      material: conductorMaterialOf(matSel?.value, sizeSel.value) || 'cu',
       insulation_rating: Number.isFinite(rawInsulation) && rawInsulation > 0 ? rawInsulation : 90,
       length: Math.max(0, parseFloat(lenIn?.value) || 0),
       conductors,
@@ -154,6 +155,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       : '';
     if (warnIn) {
       const reasons = [
+        sizeSel.value ? awgSizeProblem(sizeSel.value) : '',
         shared.conduitId ? `${conductors} conductors in conduit ${shared.conduitId}` : '',
         !motor && mentionsMotor(row) && String(recommendation.report?.governingRule || '').startsWith('NEC 240.4')
           ? 'set Load Type to Motor if this feeds a motor' : ''

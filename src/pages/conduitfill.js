@@ -2,7 +2,7 @@ import { getItem, removeItem, getCables, getConduits, getDuctbanks } from '../..
 import { showAlertModal } from '../components/modal.js';
 import { createFillGauge } from '../components/fillGauge.js';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
-import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR } from '../../analysis/conduitFill.mjs';
+import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR, conduitFillLimit, looseConductorCount, physicalCableCount } from '../../analysis/conduitFill.mjs';
 import { buildProjectConduitFillContext, listProjectConduits } from '../conduitFillProjectAdapter.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
@@ -108,18 +108,25 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
           });
       }
 
+      const ROW_FIELDS = ['tag', 'cable_type', 'quantity', 'conductors', 'conductor_size', 'od'];
+      const rowField = (row, name) => row.querySelector(`[name="${name}"]`);
+      const readRow = row => Object.fromEntries(ROW_FIELDS.map(name => [name, rowField(row, name).value.trim()]));
+      const fillRow = (row, values) => ROW_FIELDS.forEach(name => { rowField(row, name).value = values[name] ?? ''; });
+
       function createCableRow() {
         const tr = document.createElement('tr');
 
         const tdTag = document.createElement('td');
         const inpTag = document.createElement('input');
         inpTag.type = 'text';
+        inpTag.name = 'tag';
         inpTag.style.width = '120px';
         tdTag.appendChild(inpTag);
         tr.appendChild(tdTag);
 
         const tdType = document.createElement('td');
         const selType = document.createElement('select');
+        selType.name = 'cable_type';
         ['Power','Control','Signal'].forEach(t => {
           const o = document.createElement('option');
           o.value = t; o.textContent = t; selType.appendChild(o);
@@ -128,18 +135,27 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
         tdType.appendChild(selType);
         tr.appendChild(tdType);
 
-        const tdCount = document.createElement('td');
-        const inpCount = document.createElement('input');
-        inpCount.type = 'number';
-        inpCount.min = '1';
-        inpCount.step = '1';
-        inpCount.style.width = '60px';
-        tdCount.appendChild(inpCount);
-        tr.appendChild(tdCount);
+        const countInput = (name, label, value) => {
+          const td = document.createElement('td');
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.name = name;
+          input.min = '1';
+          input.step = '1';
+          input.value = value;
+          input.style.width = '60px';
+          input.setAttribute('aria-label', label);
+          td.appendChild(input);
+          tr.appendChild(td);
+          return input;
+        };
+        const inpQty = countInput('quantity', 'Cables of this kind in the conduit', '1');
+        const inpCount = countInput('conductors', 'Conductors in each cable', '');
 
         const tdSize = document.createElement('td');
         const inpSize = document.createElement('input');
         inpSize.type = 'text';
+        inpSize.name = 'conductor_size';
         inpSize.setAttribute('list','sizeList');
         inpSize.style.width = '100px';
         tdSize.appendChild(inpSize);
@@ -148,6 +164,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
         const tdOD = document.createElement('td');
         const inpOD = document.createElement('input');
         inpOD.type = 'number';
+        inpOD.name = 'od';
         inpOD.step = '0.01';
         inpOD.style.width = '80px';
         tdOD.appendChild(inpOD);
@@ -160,11 +177,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
         btnDup.className = 'duplicateBtn';
         btnDup.addEventListener('click', () => {
           const clone = createCableRow();
-          clone.children[0].querySelector('input').value = inpTag.value;
-          clone.children[1].querySelector('select').value = selType.value;
-          clone.children[2].querySelector('input').value = inpCount.value;
-          clone.children[3].querySelector('input').value = inpSize.value;
-          clone.children[4].querySelector('input').value = inpOD.value;
+          fillRow(clone, readRow(tr));
           tableBody.insertBefore(clone, tr.nextSibling);
         });
         tdDup.appendChild(btnDup);
@@ -280,33 +293,34 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
 
         const rows = Array.from(tableBody.querySelectorAll('tr'));
         const cables = [];
+        const notes = [];
         for(const row of rows){
-          const tag = row.children[0].querySelector('input').value.trim();
-          // Count input is the third column (index 2); defaults to 1.
-          const countRaw = parseInt(row.children[2].querySelector('input').value, 10);
-          const count = Number.isFinite(countRaw) && countRaw > 0 ? countRaw : 1;
-          // OD input is in the fifth column (index 4) of each row
-          const od = parseFloat(row.children[4].querySelector('input').value);
+          const cable = readRow(row);
+          const { tag } = cable;
+          const od = parseFloat(cable.od);
           if(!tag){ showAlertModal('Validation Error', 'Each cable requires a Tag.'); return; }
           if(!(od > 0)){ showAlertModal('Validation Error', 'Each cable requires an OD greater than 0.'); return; }
-          // Expand each row into `count` identical conductors so the fill area,
-          // the 1/2/over-2 conductor fill limit (NEC Chapter 9 Table 1), the
-          // circle packing, and the jam-ratio check all see the true conductor
-          // count rather than the number of table rows.
+          // One circle per cable: its conductors are inside its OD. The exception is a row whose OD is too
+          // small to hold its conductors, which is loose single conductors with the OD of one of them.
+          const loose = looseConductorCount(cable);
+          if(loose > 1) notes.push(`${tag}: an OD of ${od} in is too small for ${loose} conductors of ${cable.conductor_size} in one cable, so it is counted as ${loose} single conductors of that OD.`);
+          const count = physicalCableCount(cable) * loose;
           for(let i = 0; i < count; i++){
             cables.push({tag,r:od/2});
           }
         }
         if(cables.length===0){ showAlertModal('Validation Error', 'Add at least one cable.'); return; }
-        if(cables.length > MAX_CONDUCTORS){ showAlertModal('Validation Error', `Limit is ${MAX_CONDUCTORS} conductors per conduit (entered ${cables.length}).`); return; }
+        if(cables.length > MAX_CONDUCTORS){ showAlertModal('Validation Error', `Limit is ${MAX_CONDUCTORS} cables per conduit (entered ${cables.length}).`); return; }
         const placed = packCircles(cables,R);
 
         const sumArea = cables.reduce((s,c)=> s + Math.PI*(c.r**2),0);
         const fillPct = (sumArea / area) * 100;
-        const allowed = cables.length===1?53:(cables.length===2?31:40);
+        const allowed = Math.round(conduitFillLimit(cables.length) * 100);
         conduitGauge.update(fillPct, allowed);
         let results = `<p><strong>Conduit:</strong> ${escapeHtml(type)} ${escapeHtml(size)}" (ID ${(2*R).toFixed(2)}")</p>`;
         results += `<p><strong>Fill:</strong> ${fillPct.toFixed(1)} % (Allowed ${allowed}% )</p>`;
+        results += `<p><strong>Counted:</strong> ${cables.length} cable${cables.length === 1 ? '' : 's'}</p>`;
+        results += notes.map(note => `<p>${escapeHtml(note)}</p>`).join('');
         if(fillPct > allowed){
           results += `<p class="warning">WARNING: Fill exceeds allowable limit.</p>`;
         }
@@ -317,7 +331,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
         if(passing){
           if(fillPct > allowed) results += `<p><strong>Smallest passing size:</strong> ${escapeHtml(type)} ${escapeHtml(passing)}" (${(sumArea / CONDUIT_SPECS[type][passing] * 100).toFixed(1)} % of ${allowed}% allowed)</p>`;
         } else {
-          results += `<p class="warning">No ${escapeHtml(type)} size in the table is large enough for this fill; split the conductors across multiple conduits.</p>`;
+          results += `<p class="warning">No ${escapeHtml(type)} size in the table is large enough for this fill; split the cables across multiple conduits.</p>`;
         }
 
         let jamRatioVal = null;
@@ -452,12 +466,16 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
             tableBody.innerHTML = '';
             cables.forEach(c => {
               const row = createCableRow();
-              row.children[0].querySelector('input').value = c.name || c.tag || '';
-              row.children[1].querySelector('select').value = c.cable_type || '';
-              row.children[2].querySelector('input').value = c.conductors || '';
-              row.children[3].querySelector('input').value = c.conductor_size || '';
-                const od = parseFloat(c.cable_od ?? c.diameter ?? c.od ?? c.OD);
-                row.children[4].querySelector('input').value = Number.isFinite(od) ? od.toFixed(2) : '';
+              const od = parseFloat(c.cable_od ?? c.diameter ?? c.od ?? c.OD);
+              fillRow(row, {
+                tag: c.name || c.tag || '',
+                cable_type: c.cable_type || '',
+                // Parallel sets are separate cables. All of them are taken to be in this conduit.
+                quantity: String(physicalCableCount(c)),
+                conductors: c.conductors || '',
+                conductor_size: c.conductor_size || '',
+                od: Number.isFinite(od) ? od.toFixed(3) : '',
+              });
               tableBody.appendChild(row);
             });
             if (!cables.length) tableBody.appendChild(createCableRow());

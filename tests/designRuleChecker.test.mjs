@@ -432,7 +432,7 @@ describe('DRC-04 Grounding', () => {
     assert.ok(drc04[0].message.includes('#14 AWG'), 'Expected required #14 AWG in message');
   });
 
-  it('warns instead of applying copper EGC sizing when EGC material is aluminum', () => {
+  it('applies the aluminum column when the EGC material is aluminum (#6 for 100 A, not #8)', () => {
     const cables = [makeCable('C1', {
       cable_type: 'Power',
       ground_size: '#8 AWG',
@@ -441,9 +441,9 @@ describe('DRC-04 Grounding', () => {
     })];
     const { findings } = runDRC({ trays: [], cables, trayCableMap: {} });
     const drc04 = findings.filter(f => f.ruleId === 'DRC-04');
-    assert.ok(drc04.length > 0, 'Expected DRC-04 material scope warning');
-    assert.strictEqual(drc04[0].severity, DRC_SEVERITY.WARNING);
-    assert.ok(drc04[0].message.includes('copper'), 'Expected copper scope note');
+    assert.ok(drc04.length > 0, 'Expected DRC-04 sizing finding');
+    assert.strictEqual(drc04[0].severity, DRC_SEVERITY.ERROR);
+    assert.match(drc04[0].message, /aluminum EGC minimum of #6 AWG/);
   });
 
   it('skips non-power cables', () => {
@@ -586,9 +586,9 @@ describe('DRC-10 Conduit Fill', () => {
   it('raises WARNING when conduit fill is near the selected limit', () => {
     const conduits = [makeConduit('CND-1', { trade_size: '1' })];
     const cables = [
-      makeCable('C-1', { cable_od: 0.365, raceway_ids: ['CND-1'], ground_size: '#10 AWG' }),
-      makeCable('C-2', { cable_od: 0.365, raceway_ids: ['CND-1'], ground_size: '#10 AWG' }),
-      makeCable('C-3', { cable_od: 0.365, raceway_ids: ['CND-1'], ground_size: '#10 AWG' }),
+      makeCable('C-1', { conductors: 1, cable_od: 0.365, raceway_ids: ['CND-1'], ground_size: '#10 AWG' }),
+      makeCable('C-2', { conductors: 1, cable_od: 0.365, raceway_ids: ['CND-1'], ground_size: '#10 AWG' }),
+      makeCable('C-3', { conductors: 1, cable_od: 0.365, raceway_ids: ['CND-1'], ground_size: '#10 AWG' }),
     ];
     const { findings } = runDRC({ trays: [], conduits, cables, trayCableMap: {} });
     const drc10 = findings.filter(f => f.ruleId === 'DRC-10');

@@ -1,11 +1,13 @@
 import assert from 'assert';
 import {
+  CONDUIT_INTERNAL_AREA_IN2,
   buildConduitCableMap,
   cableAreaIn2,
   conduitFillLimit,
   conduitInternalArea,
   evaluateConduitFill,
   extractRacewayIds,
+  looseConductorCount,
   normalizeConduitType,
   normalizeTradeSize,
 } from '../analysis/conduitFill.mjs';
@@ -68,6 +70,35 @@ describe('conduit fill helpers', () => {
     assert.strictEqual(result.cableCount, 2);
     assert.deepStrictEqual(result.missingAreaCables, ['C-2']);
     assert.ok(result.fillPercent > 20 && result.fillPercent < 25);
+  });
+
+  it('counts cables, not conductors, and every parallel set', () => {
+    // 2 in EMT is 3.356 in2. One 3/C cable of 1.138 in OD is pi/4 x 1.138^2 = 1.0171 in2 = 30.3 %, under 53 % for
+    // one cable. The page counted its three conductors as three cables: 90.8 %.
+    const conduit = { conduit_id: 'CND-1', conduit_type: 'EMT', trade_size: '2' };
+    const one = evaluateConduitFill(conduit, [{ name: 'C-1', conductors: 3, conductor_size: '#1 AWG', cable_od: 1.138 }]);
+    assert.ok(Math.abs(one.fillPercent - 30.3) < 0.05, `${one.fillPercent}`);
+    assert.strictEqual(one.cableCount, 1);
+    // Four parallel sets of a 0.67 in cable: 4 x 0.35257 = 1.4103 in2 = 42.0 % > 40 %; one set alone is 10.5 %.
+    const sets = evaluateConduitFill(conduit, [{ name: 'C-2', conductors: 1, conductor_size: '4/0 AWG', cable_od: 0.67, parallel_count: 4 }]);
+    assert.ok(Math.abs(sets.fillPercent - 42.0) < 0.05, `${sets.fillPercent}`);
+    assert.strictEqual(sets.cableCount, 4);
+    assert.strictEqual(sets.fillLimit, 0.40);
+  });
+
+  it('counts loose conductors when the OD can only be one of them', () => {
+    // #12 is 0.0808 in bare; three need at least 2.155 x 0.0808 = 0.174 in, so 0.13 in is one THHN conductor.
+    assert.strictEqual(looseConductorCount({ conductors: 3, conductor_size: '#12 AWG', od: 0.13 }), 3);
+    assert.strictEqual(looseConductorCount({ conductor_size: '3-#12 CU', od: 0.13 }), 3);
+    assert.strictEqual(looseConductorCount({ conductors: 3, conductor_size: '#12 AWG', od: 0.38 }), 1);
+    assert.strictEqual(looseConductorCount({ conductors: 3, conductor_size: 'unknown', od: 0.13 }), 1);
+  });
+
+  it('uses the LFMC areas of NEC Chapter 9 Table 4, not the FMC ones', () => {
+    // https://www.lorisweb.com/CMGT235/DIS26/Chapter%209%20NEC%202017.pdf, Article 350, Total Area 100 %.
+    const lfmc = { '3/8': 0.192, '1/2': 0.314, '3/4': 0.541, '1': 0.873, '1-1/4': 1.528, '1-1/2': 1.981, '2': 3.246, '2-1/2': 4.881, '3': 7.475, '3-1/2': 9.731, '4': 12.692 };
+    assert.deepStrictEqual({ ...CONDUIT_INTERNAL_AREA_IN2.LFMC }, lfmc);
+    assert.strictEqual(CONDUIT_INTERNAL_AREA_IN2.FMC['1-1/4'], 1.277);
   });
 
   it('falls back to material when imported conduit type is generic', () => {
