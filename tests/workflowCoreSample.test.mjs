@@ -87,6 +87,8 @@ assert.equal(diagnostics.designRules.warnings, 7);
 assert.equal(diagnostics.cableDeliverables.ready, 14);
 assert.equal(diagnostics.readyForDeliverables, false);
 assert.equal(diagnostics.workflowSteps.length, 8);
-assert.equal(diagnostics.workflowSteps.filter(step => step.complete).length, 6);
+// The sample's studies do not record the inputs they were run with, so the studies step is not done yet.
+assert.equal(diagnostics.workflowSteps.filter(step => step.complete).length, 5);
+assert.equal(diagnostics.workflowSteps.find(step => step.key === 'studies').complete, false);
 
 console.log('✓ workflow core sample');

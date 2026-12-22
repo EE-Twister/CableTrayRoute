@@ -216,13 +216,13 @@ function protectionItems(project, designReview) {
   ];
 }
 
-/** Saved study results count as ready only while every one of them matches the project. */
+/** Saved study results count as ready only while every one of them is known to match the project. */
 function studiesRunItem(project, count) {
-  const outOfDate = Object.keys(project.studyAssessments || {})
+  const outOfDate = Object.keys(project.studies || {}).filter(key => !key.startsWith('_'))
     .filter(key => ['stale', 'incomplete', 'unknown'].includes(savedStudyState(project, key)));
   const detail = !count
     ? 'No saved study results are available yet.'
-    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date or not complete: ${outOfDate.join(', ')}.` : ''}`;
+    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.join(', ')}.` : ''}`;
   return matrixItem('studies-run', count > 0 && !outOfDate.length ? 'pass' : 'warn', 'Study results saved', detail, 'demandschedule.html');
 }
 
@@ -323,6 +323,7 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
   const cables = diagnostics.cables || {};
   const health = diagnostics.health || {};
   const deliverables = diagnostics.deliverables || {};
+  const canReconcile = health.oneLineComponents > 0 && health.equipment + health.loads + health.cableRows > 0;
 
   const groups = [
     matrixGroup('basis', 'Design Basis', [
@@ -404,9 +405,9 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
       ),
       matrixItem(
         'one-line-reconcile',
-        health.reconcilePending ? 'warn' : 'pass',
+        health.reconcilePending ? 'warn' : canReconcile ? 'pass' : 'not-checked',
         'One-Line schedule reconciliation clear',
-        health.reconcilePending ? 'One-Line changes are pending explicit schedule reconciliation.' : 'No one-line schedule reconcile is pending.',
+        health.reconcilePending ? 'One-Line changes are pending explicit schedule reconciliation.' : canReconcile ? 'No one-line schedule reconcile is pending.' : 'There is no one-line and schedule to compare yet.',
         'oneline.html'
       ),
       matrixItem(
@@ -660,6 +661,7 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     + meaningfulRecords(project.conduits).length
     + meaningfulRecords(project.ductbanks).length;
   const studies = countObjectRecords(project.studies);
+  const savedStudies = studiesRunItem(project, studies);
   const deliverables = countObjectRecords(project.reportSnapshots) + countObjectRecords(project.deliverables);
   const deliverableDiagnostics = buildDeliverableReadinessDiagnostics({
     loads: project.loads || [],
@@ -830,9 +832,9 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     },
     {
       key: 'studies',
-      complete: studies > 0,
+      complete: savedStudies.status === 'pass',
       label: `${studies} study result set(s)`,
-      hint: blockers.find(item => item.step === 'Studies')?.detail || null
+      hint: savedStudies.status === 'pass' ? null : savedStudies.detail
     },
     {
       key: 'deliverables',
