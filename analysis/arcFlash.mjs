@@ -1,5 +1,6 @@
 // @ts-check
 import { defaultProtectiveDeviceCatalog, runShortCircuit } from './shortCircuit.mjs';
+import { DEFAULT_SYSTEM_FREQUENCY_HZ, resolveSystemFrequencyHz } from './systemFrequency.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
 import { assessProtectiveDeviceLibraryEntry } from './protectiveDeviceLibrary.mjs';
@@ -41,6 +42,7 @@ const UPSTREAM_CANDIDATE_TYPES = new Set([
   'utility_source',
   'generator',
   'pv_inverter',
+  'bess_inverter',
   'mcc',
   'feeder',
   'breaker',
@@ -358,7 +360,6 @@ const BREAKER_OPENING_CYCLES = Object.freeze({
   highVoltage: 8,
 });
 const RELAY_INSTANTANEOUS_OPERATE_CYCLES = 1;
-const DEFAULT_FREQUENCY_HZ = 60;
 // Used only to decide whether the arcing current is in the instantaneous region:
 // a current between the nominal pickup and pickup × (1 + tolerance) may not trip
 // instantaneously, so it is cleared on the time-delay curve instead.
@@ -390,16 +391,6 @@ const RELAY_OUTPUT_KEYS = ['relayOutputPickupSecondsMax', 'relayOutputSeconds', 
 function positiveFrequency(value) {
   const parsed = parseNumeric(value);
   return parsed !== null && parsed > 0 ? parsed : null;
-}
-
-function resolveStudyFrequencyHz(options, scOptions, comps) {
-  const explicit = positiveFrequency(options?.frequencyHz) ?? positiveFrequency(scOptions?.frequencyHz);
-  if (explicit !== null) return explicit;
-  for (const comp of comps) {
-    const value = positiveFrequency(pickValue(comp, 'frequency_hz', 'frequencyHz'));
-    if (value !== null) return value;
-  }
-  return DEFAULT_FREQUENCY_HZ;
 }
 
 /**
@@ -511,7 +502,7 @@ function instantaneousPickupTolerance(dev, overrides) {
 // Determine the protective device clearing time. Per IEEE 1584-2018 the device
 // is evaluated at the ARCING current (evalKA), not the bolted fault current —
 // the arc current is lower, so it generally clears more slowly.
-function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protectiveDevice, studyFrequencyHz = DEFAULT_FREQUENCY_HZ) {
+function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protectiveDevice, studyFrequencyHz = DEFAULT_SYSTEM_FREQUENCY_HZ) {
   const compClearing = parseNumeric(pickValue(comp, 'clearing_time'));
   if (compClearing !== null) {
     return { time: compClearing, source: 'equipment-explicit', curveStatus: null, issue: null, domain: null };
@@ -895,14 +886,15 @@ export async function runArcFlash(options = {}) {
     ? options.deviceCatalog
     : (Array.isArray(scOptions?.deviceCatalog) ? scOptions.deviceCatalog : []);
   const devices = await loadDevices(deviceIds, providedDevices);
+  const studyFrequencyHz = resolveSystemFrequencyHz(comps, options, scOptions);
   const sc = runShortCircuit({
     ...scOptions,
+    frequencyHz: studyFrequencyHz,
     deviceCatalog: devices,
     splitCurrentAt: component => Boolean(component?.tccId) && isProtectiveComponent(component),
   });
   const componentById = new Map(comps.map(component => [component.id, component]));
   const protection = createProtectiveResolver(comps);
-  const studyFrequencyHz = resolveStudyFrequencyHz(options, scOptions, comps);
   const results = {};
   /** @param {any} comp @param {any} fault @param {Record<string, any>} sc @param {number | null} [sideKV] winding voltage when `fault` is one side of a transformer */
   const evaluateLocation = (comp, fault, sc, sideKV = null) => {

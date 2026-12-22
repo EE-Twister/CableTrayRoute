@@ -42,14 +42,15 @@ global.localStorage = {
   // c-factor (IEC 60909-0:2016 Table 1)
   // -----------------------------------------------------------------------
   describe('cFactor — IEC 60909-0:2016 Table 1', () => {
-    it('LV c_max = 1.10 when tolerance >= 6%', () => {
+    it('LV c_max = 1.10 when tolerance > 6%', () => {
       assert.strictEqual(cFactor(0.4, 'max', 10), 1.10);
     });
-    it('LV c_max = 1.05 when tolerance < 6%', () => {
+    it('LV c_max = 1.05 when tolerance <= 6%', () => {
       assert.strictEqual(cFactor(0.4, 'max', 4), 1.05);
+      assert.strictEqual(cFactor(0.4, 'max', 6), 1.05);
     });
-    it('LV c_min = 0.95 regardless of tolerance', () => {
-      assert.strictEqual(cFactor(0.4, 'min', 10), 0.95);
+    it('LV c_min = 0.90 at +10% tolerance, 0.95 at +6% or less', () => {
+      assert.strictEqual(cFactor(0.4, 'min', 10), 0.90);
       assert.strictEqual(cFactor(1.0, 'min', 4), 0.95);
     });
     it('MV c_max = 1.10 (>1 kV)', () => {

@@ -894,7 +894,7 @@ function normalizePortsForCategory(category, ports, type, subtype, width = compW
 const defaultBusProps = {
   volts: 13800,
   thevenin_mva: 500,
-  xr_ratio: 10,
+  xr_ratio: '',
   grounding: 'solid',
   baseKV: 13.8,
   kV: 13.8,
@@ -4805,7 +4805,7 @@ function scheduleImplicitHistoryUpdate() {
 
 const { assignInheritedVoltage, propagateSourceVoltagesToBuses, applyTransformerVoltages } = createVoltagePropagation({
   getComponentMeta: () => componentMeta,
-  getSheets: () => sheets,
+  getSheets: () => sheets.map((sheet, index) => (index === activeSheet ? { ...sheet, components } : sheet)),
   isSourceComponent,
   isBusComponent,
   scheduleImplicitHistoryUpdate
@@ -5764,7 +5764,7 @@ function render() {
   });
   updateLiveTelemetryControl();
   applyTransformerVoltages();
-  propagateSourceVoltagesToBuses(components);
+  propagateSourceVoltagesToBuses();
   applyDrawingModeClass();
   const engineeringPrint = isEngineeringPrintMode();
   operatingOverlayEnergizedSet = dataStateOverlayMode === 'operating' || showEnergizedState

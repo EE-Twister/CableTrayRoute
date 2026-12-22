@@ -1,4 +1,5 @@
 import { resolveComponentLabel } from '../utils/componentLabels.js';
+import { resolveGeneratorRating } from '../utils/generatorRating.mjs';
 
 function coerceNumber(value) {
   const num = Number(value);
@@ -581,12 +582,15 @@ export function runValidation(components = [], studies = {}, lifecycle = {}) {
     if (!`${getGeneratorValue('description') ?? ''}`.trim()) missing.push('description');
     if (!`${getGeneratorValue('manufacturer') ?? ''}`.trim()) missing.push('manufacturer');
     if (!`${getGeneratorValue('model') ?? ''}`.trim()) missing.push('model');
-    const ratedMva = Number(getGeneratorValue('rated_mva'));
-    if (!Number.isFinite(ratedMva) || ratedMva <= 0) missing.push('rated_mva');
+    // The rating and X"d each go under several field names; the fault study reads them the same way.
+    const rating = resolveGeneratorRating(name => {
+      const value = getGeneratorValue(name);
+      return value === '' || value === null || value === undefined ? null : Number(value);
+    }, subtype);
+    if (!rating.mva) missing.push('rated_mva');
     const ratedKv = Number(getGeneratorValue('rated_kv'));
     if (!Number.isFinite(ratedKv) || ratedKv <= 0) missing.push('rated_kv');
-    const xdppPu = Number(getGeneratorValue('xdpp_pu'));
-    if (!Number.isFinite(xdppPu) || xdppPu <= 0) missing.push('xdpp_pu');
+    if (!rating.xdppPu) missing.push('xdpp_pu');
     const xdpPu = Number(getGeneratorValue('xdp_pu'));
     if (!Number.isFinite(xdpPu) || xdpPu <= 0) missing.push('xdp_pu');
     const xdPu = Number(getGeneratorValue('xd_pu'));

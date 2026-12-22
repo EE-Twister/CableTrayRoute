@@ -1,5 +1,5 @@
 // Voltage inheritance across a one-line: transformer secondaries and sources push their voltage
-// onto the connected buses and equipment. The host page supplies its component metadata and helpers.
+// onto the connected buses and equipment, on every sheet the circuit continues on. The host page supplies its component metadata and helpers.
 import {
   computeComponentOperatingVoltage,
   formatVoltageString,
@@ -8,10 +8,38 @@ import {
   resolveTransformerVoltageValue
 } from './voltageModel.mjs';
 import { normalizeVoltageToVolts } from '../../utils/voltage.js';
+import { joinSheetLinks } from '../../analysis/sheetLinkJoin.mjs';
 
 function normalizePortIndex(port) {
   const idx = Number(port);
   return Number.isFinite(idx) ? idx : 0;
+}
+
+/** The components of a sheet list, one sheet, or a plain component list. */
+function componentsOf(scope) {
+  if (!scope) return [];
+  if (!Array.isArray(scope)) return Array.isArray(scope.components) ? scope.components : [];
+  if (!Array.isArray(scope[0]?.components)) return scope;
+  return scope.flatMap(sheet => (Array.isArray(sheet?.components) ? sheet.components : []));
+}
+
+/**
+ * The drawing as the studies see it: off-page links and subsystem ports joined, so a circuit is walked on
+ * from one sheet to the next. Joining copies the components whose wires it changes, so `original` finds
+ * the drawn component to write to, and `connectors` lists the joined links and pins with their one wire.
+ */
+function joinedDrawing(drawn) {
+  const { components } = joinSheetLinks(drawn);
+  if (components === drawn) return { components, original: comp => comp, connectors: [] };
+  const byId = new Map(drawn.filter(comp => comp?.id).map(comp => [comp.id, comp]));
+  const kept = new Set(components.map(comp => comp?.id));
+  const removed = new Set([...byId.keys()].filter(id => !kept.has(id)));
+  const connectors = [];
+  drawn.forEach(comp => (comp?.connections || []).forEach(connection => {
+    if (removed.has(comp.id) && byId.has(connection?.target)) connectors.push({ link: comp, far: byId.get(connection.target), farPort: connection.targetPort, connection });
+    else if (removed.has(connection?.target)) connectors.push({ link: byId.get(connection.target), far: comp, farPort: connection.sourcePort, connection });
+  }));
+  return { components, original: comp => byId.get(comp.id) || comp, connectors };
 }
 
 /**
@@ -72,8 +100,20 @@ export function createVoltagePropagation({ getComponentMeta, getSheets, isSource
     return changed || connectionChanged || baseChanged;
   }
 
-  function propagateTransformerVoltages(comps) {
-    if (!Array.isArray(comps) || !comps.length) return;
+  /** A joined link or pin shows the voltage of what it is wired to; the walk goes past it. */
+  function labelConnectors(connectors) {
+    connectors.forEach(({ link, far, farPort, connection }) => {
+      if (link.type === 'subsystem' && link.ports?.length > 1) return;
+      const value = far.type === 'transformer'
+        ? resolveTransformerVoltageValue(far, normalizePortIndex(farPort), getComponentMeta())
+        : far.voltage;
+      if (parseVoltageNumber(value) === null) return;
+      assignInheritedVoltage(link, value, connection, normalizeVoltageToVolts(value));
+    });
+  }
+
+  function propagateTransformerVoltages({ components: comps, original, connectors }) {
+    if (!comps.length) return;
     const byId = new Map();
     comps.forEach(comp => { if (comp?.id) byId.set(comp.id, comp); });
     const inbound = new Map();
@@ -119,7 +159,7 @@ export function createVoltagePropagation({ getComponentMeta, getSheets, isSource
           const { component: current, connection } = queue.shift();
           if (!current || visited.has(current.id)) continue;
           visited.add(current.id);
-          assignInheritedVoltage(current, voltageValue, connection, resolvedVolts);
+          assignInheritedVoltage(original(current), voltageValue, connection, resolvedVolts);
           (current.connections || []).forEach(conn => {
             const neighbor = byId.get(conn.target);
             if (!neighbor || neighbor.type === 'transformer' || visited.has(neighbor.id)) return;
@@ -133,6 +173,7 @@ export function createVoltagePropagation({ getComponentMeta, getSheets, isSource
         }
       });
     });
+    labelConnectors(connectors);
   }
 
   function gatherNeighborEntries(component, byId, inbound) {
@@ -150,8 +191,9 @@ export function createVoltagePropagation({ getComponentMeta, getSheets, isSource
     return neighbors;
   }
 
-  function propagateSourceVoltagesToBuses(comps) {
-    if (!Array.isArray(comps) || !comps.length) return;
+  function propagateSourceVoltagesToBuses(scope = getSheets()) {
+    const { components: comps, original, connectors } = joinedDrawing(componentsOf(scope));
+    if (!comps.length) return;
     const byId = new Map();
     comps.forEach(comp => { if (comp?.id) byId.set(comp.id, comp); });
     if (!byId.size) return;
@@ -186,7 +228,7 @@ export function createVoltagePropagation({ getComponentMeta, getSheets, isSource
         if (neighbor.type === 'transformer') continue;
         if (isSourceComponent(neighbor)) continue;
         if (isBusComponent(neighbor)) {
-          assignInheritedVoltage(neighbor, voltageValue, connection, resolvedVolts);
+          assignInheritedVoltage(original(neighbor), voltageValue, connection, resolvedVolts);
         }
         gatherNeighborEntries(neighbor, byId, inbound).forEach(entry => {
           if (!entry.component || visited.has(entry.component.id)) return;
@@ -194,17 +236,11 @@ export function createVoltagePropagation({ getComponentMeta, getSheets, isSource
         });
       }
     });
+    labelConnectors(connectors);
   }
 
   function applyTransformerVoltages(scope = getSheets()) {
-    if (!scope) return;
-    if (Array.isArray(scope) && scope.length && Array.isArray(scope[0]?.components)) {
-      scope.forEach(sheet => propagateTransformerVoltages(sheet.components || []));
-    } else if (Array.isArray(scope)) {
-      propagateTransformerVoltages(scope);
-    } else if (scope?.components) {
-      propagateTransformerVoltages(scope.components);
-    }
+    propagateTransformerVoltages(joinedDrawing(componentsOf(scope)));
   }
 
   return { assignInheritedVoltage, propagateSourceVoltagesToBuses, applyTransformerVoltages };

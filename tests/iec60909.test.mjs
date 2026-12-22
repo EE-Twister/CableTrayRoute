@@ -44,14 +44,15 @@ function within(actual, expected, tol, label = '') {
 // ---------------------------------------------------------------------------
 
 describe('cFactor — IEC 60909-0:2016 Table 1', () => {
-  it('LV max, tolerance >= 6% → 1.10', () => {
+  it('LV with +10% tolerance → 1.10 max, 0.90 min', () => {
     assert.strictEqual(cFactor(0.4, 'max', 10), 1.10);
+    assert.strictEqual(cFactor(0.4, 'min', 10), 0.90);
+    assert.strictEqual(cFactor(0.4, 'max', 6.5), 1.10);
   });
-  it('LV max, tolerance < 6% → 1.05', () => {
+  it('LV with +6% tolerance or less → 1.05 max, 0.95 min', () => {
+    assert.strictEqual(cFactor(0.4, 'max', 6), 1.05);
+    assert.strictEqual(cFactor(0.4, 'min', 6), 0.95);
     assert.strictEqual(cFactor(0.4, 'max', 4), 1.05);
-  });
-  it('LV min → 0.95 regardless of tolerance', () => {
-    assert.strictEqual(cFactor(0.4, 'min', 10), 0.95);
     assert.strictEqual(cFactor(1.0, 'min', 4), 0.95);
   });
   it('MV max (10 kV) → 1.10', () => {
@@ -219,13 +220,13 @@ describe('computeIEC60909Bus — IEC 60909-0:2016 §4 benchmark (10 kV, 500 MVA)
     within(r.lineToLineKA, r.threePhaseKA * (Math.sqrt(3) / 2), 0.01, 'Ik2 ');
   });
 
-  it('LV system uses c_max = 1.10 when tolerance >= 6%', () => {
+  it('LV system uses c_max = 1.10 when tolerance > 6%', () => {
     const r = computeIEC60909Bus({ z1, z2: z1, z0: z1, prefaultKV: 0.4,
       cMode: 'max', lvTolerancePct: 10 });
     assert.strictEqual(r.cFactor, 1.10);
   });
 
-  it('LV system uses c_max = 1.05 when tolerance < 6%', () => {
+  it('LV system uses c_max = 1.05 when tolerance <= 6%', () => {
     const r = computeIEC60909Bus({ z1, z2: z1, z0: z1, prefaultKV: 0.4,
       cMode: 'max', lvTolerancePct: 4 });
     assert.strictEqual(r.cFactor, 1.05);

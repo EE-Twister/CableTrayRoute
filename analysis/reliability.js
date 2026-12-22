@@ -1,9 +1,12 @@
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { isSwitchOpen } from './switchState.mjs';
 
 const VISUAL_TYPES = new Set(['dimension', 'annotation']);
 const CONNECTOR_TYPE_KEYWORDS = ['link', 'cable', 'feeder', 'conductor', 'tap', 'splice'];
 // The One-Line draws the utility as type `utility_source`.
 const SOURCE_TYPES = new Set(['source', 'utility', 'utility_source', 'generator', 'swing']);
+// Devices whose open or closed position the One-Line records, as in the fault and load-flow studies.
+const SWITCHING_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
 const LOAD_TYPES = new Set(['load', 'static_load', 'motor_load']);
 const MAX_N2_CANDIDATES = 50;
 
@@ -164,7 +167,7 @@ function impactedServicePoints(servicePoints, connected, failedIds, loadNodeIds)
 /** What the outage figures count, in words, for the page and the reports. */
 function outageScope(sourceLabels, impliedLabels) {
   const inPlant = 'in-plant equipment, including the bus or panel that serves each load';
-  const left = 'Cables and other connectors, breaker and switch positions, and breakdowns of the loads themselves are not counted.';
+  const left = 'An open breaker or switch carries nothing, and closing one after a failure is not counted. Cables and other connectors, and breakdowns of the loads themselves, are not counted.';
   if (sourceLabels.length) {
     return `Counts outages of the supply (${sourceLabels.join(', ')}) and of ${inPlant}. ${left}`;
   }
@@ -290,9 +293,14 @@ export function runReliability(components = [], options = {}) {
   const eligibleCount = eligible.length;
   const ready = eligibleCount > 0 && analyzedCount === eligibleCount;
   const calculatedOutage = Object.values(componentStats).reduce((sum, stat) => sum + stat.downtime, 0);
-  const diagramComponents = diagram.filter(component => component?.id);
+  const isOpen = component => SWITCHING_TYPES.has(`${component?.type || ''}`.toLowerCase())
+    && isSwitchOpen(component, options.operatingState || 'normal');
+  const drawnComponents = diagram.filter(component => component?.id);
+  const diagramComponents = drawnComponents.filter(component => !isOpen(component));
   const baselineAdjacency = buildAdjacency(diagramComponents);
-  const { sourceIds, drawn: sourcesDrawn } = identifySources(diagramComponents, baselineAdjacency);
+  // The stand-in supply of a drawing with no source is read from the wires, open devices included, so a bus
+  // behind an open switch does not become a supply of its own.
+  const { sourceIds, drawn: sourcesDrawn } = identifySources(drawnComponents, buildAdjacency(drawnComponents));
   let servicePoints = resolveServicePoints(diagramComponents, options.loads);
   const usingBusFallback = servicePoints.some(point => point.basis === 'one-line-bus-fallback');
   if (usingBusFallback) {
@@ -304,6 +312,11 @@ export function runReliability(components = [], options = {}) {
       ? downstream
       : servicePoints.filter(point => !sourceIds.includes(point.nodeId));
   }
+  // A load with no closed path to a supply is off already: no failure interrupts it, and it is reported.
+  const energized = findConnected(sourceIds, baselineAdjacency);
+  const deEnergizedPoints = sourceIds.length && diagramComponents.length < drawnComponents.length
+    ? servicePoints.filter(point => !energized.has(point.nodeId)) : [];
+  if (deEnergizedPoints.length) servicePoints = servicePoints.filter(point => energized.has(point.nodeId));
   const loadNodeIds = new Set(diagramComponents
     .filter(component => LOAD_TYPES.has(`${component.type || ''}`.toLowerCase()))
     .map(component => component.id));
@@ -316,7 +329,7 @@ export function runReliability(components = [], options = {}) {
   const individualImpactByFailure = new Map();
 
   const isSupply = component => sourcesDrawn && sourceIds.includes(component.id);
-  const candidates = eligible.filter(component => component?.id);
+  const candidates = eligible.filter(component => component?.id && !isOpen(component));
   // N-2 screening is limited, so a drawing over the limit keeps its supplies among the pairs.
   const outageCandidates = candidates.length > MAX_N2_CANDIDATES
     ? [...candidates.filter(isSupply), ...candidates.filter(component => !isSupply(component))]
@@ -383,11 +396,14 @@ export function runReliability(components = [], options = {}) {
   const cutSetUnavailability = Math.min(1, [...n1Impacts, ...n2Impacts]
     .reduce((sum, impact) => sum + impact.probability, 0));
   const systemAvailability = ready
-    ? (serviceMetrics.serviceAvailability ?? Math.max(0, 1 - cutSetUnavailability))
+    ? (serviceMetrics.serviceAvailability ?? (deEnergizedPoints.length ? null : Math.max(0, 1 - cutSetUnavailability)))
     : null;
   const warnings = [];
   if (ready && governedCount < analyzedCount) {
     warnings.push(`${analyzedCount - governedCount} component reliability input(s) do not have both a source and source date.`);
+  }
+  if (deEnergizedPoints.length) {
+    warnings.push(`Not in the outage figures, because no closed path reaches a supply: ${deEnergizedPoints.map(point => point.label).join(', ')}. Check the open breakers and switches.`);
   }
   if (outageCandidates.length > MAX_N2_CANDIDATES) {
     warnings.push(`N-2 screening was limited to the first ${MAX_N2_CANDIDATES} eligible outage candidates.`);

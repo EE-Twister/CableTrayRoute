@@ -38,7 +38,7 @@ The topology engine removes eligible components and checks which service points 
 
 The load-weighted outage counts all of these. The outage from in-plant equipment alone is shown beside it, so the plant can be judged without the utility. A sentence under the results says what is counted. If no utility or generator is drawn, the bus that nothing feeds stands in for the supply, and a warning says that utility outages are not counted.
 
-A breakdown of a load itself (a motor or a static load) is not an interruption of its supply and is not counted. Breaker and switch positions are not read: every drawn connection is taken as closed.
+A breakdown of a load itself (a motor or a static load) is not an interruption of its supply and is not counted. An open breaker or switch, including one marked normally open, carries nothing, so two feeders joined only by an open tie are not counted as backing each other up. Closing a tie after a failure is not counted either. A load that no closed path joins to a supply is left out of the figures and named in a warning.
 
 Example: a utility (MTBF 4,000 h, MTTR 4 h) feeding a switchgear, breaker, transformer and MCC in series gives 10.7 h of outage a year, of which 2.0 h comes from in-plant equipment.
 

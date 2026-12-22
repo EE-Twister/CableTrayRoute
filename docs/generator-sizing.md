@@ -106,7 +106,7 @@ The resulting transient voltage dip (IEEE 446 §5.4):
 dip% = (startingKVA / genKVA) × X'd%
 ```
 
-where `genKVA = selectedKw / 0.80` (assuming 0.80 pf nameplate rating) and `X'd` is the generator's subtransient reactance (typically 20–30%).
+where `genKVA = selectedKw / 0.80` (assuming 0.80 pf nameplate rating) and `X'd` is the generator's transient reactance (typically 20–30%).
 
 The motor-start requirement is the smallest generator whose estimated dip stays within your limit, so a tighter dip limit or a higher X'd increases the selected size. The result also shows, for comparison, the larger set that would carry 100% of the starting kVA (`startingKVA × 0.80`).
 

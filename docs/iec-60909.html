@@ -57,13 +57,13 @@
     <table>
       <thead><tr><th>Nominal Voltage Un</th><th>c_max</th><th>c_min</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td>LV: 100 V – 1000 V (tolerance ≥ 6 %)</td><td><strong>1.10</strong></td><td>0.95</td><td>Most 230/400 V IEC distribution systems</td></tr>
-        <tr><td>LV: 100 V – 1000 V (tolerance &lt; 6 %)</td><td><strong>1.05</strong></td><td>0.95</td><td>Tightly regulated LV networks</td></tr>
+        <tr><td>LV: 100 V – 1000 V (tolerance +10 %)</td><td><strong>1.10</strong></td><td>0.90</td><td>Most 230/400 V IEC distribution systems</td></tr>
+        <tr><td>LV: 100 V – 1000 V (tolerance +6 %)</td><td><strong>1.05</strong></td><td>0.95</td><td>Tightly regulated LV networks</td></tr>
         <tr><td>MV: &gt; 1 kV – 35 kV</td><td><strong>1.10</strong></td><td>1.00</td><td>Standard medium-voltage distribution</td></tr>
         <tr><td>HV: &gt; 35 kV</td><td><strong>1.10</strong></td><td>1.00</td><td>Transmission and sub-transmission</td></tr>
       </tbody>
     </table>
-    <blockquote><p>The LV tolerance distinction applies only when the system voltage tolerance is specified. If in doubt, use ≥ 6 % (c_max = 1.10) for conservative maximum fault calculations.</p></blockquote>
+    <blockquote><p>The LV tolerance distinction applies only when the system voltage tolerance is specified. If in doubt, use +10 %: it gives the larger maximum (c_max = 1.10) and the smaller minimum (c_min = 0.90). A tolerance of exactly 6 % belongs to the +6 % row.</p></blockquote>
 
     <h2>Result quantities</h2>
     <p>IEC 60909-0:2016 defines four primary short-circuit current quantities. All values are in kA (RMS unless noted).</p>
@@ -131,8 +131,8 @@
     <table>
       <thead><tr><th>Goal</th><th>Mode</th><th>c used</th></tr></thead>
       <tbody>
-        <tr><td>Check circuit breaker interrupt ratings</td><td><strong>Maximum (c_max)</strong></td><td>1.10 (MV/HV and LV ≥ 6%)</td></tr>
-        <tr><td>Set protection relay pickup levels</td><td><strong>Minimum (c_min)</strong></td><td>1.00 (MV/HV) or 0.95 (LV)</td></tr>
+        <tr><td>Check circuit breaker interrupt ratings</td><td><strong>Maximum (c_max)</strong></td><td>1.10 (MV/HV and LV +10 %)</td></tr>
+        <tr><td>Set protection relay pickup levels</td><td><strong>Minimum (c_min)</strong></td><td>1.00 (MV/HV), 0.90 (LV, +10 %) or 0.95 (LV, +6 %)</td></tr>
         <tr><td>Check busbar and cable thermal ratings</td><td><strong>Maximum (c_max)</strong></td><td>1.10</td></tr>
         <tr><td>Check mechanical withstand of supports</td><td><strong>Maximum (c_max)</strong></td><td>1.10</td></tr>
       </tbody>
@@ -187,7 +187,7 @@
         <tr><td>IEC impedance corrections</td><td>K_T is applied to qualifying transformer impedance and K_G to qualifying directly connected synchronous generators before the IEC impedance cascade. Power-station-unit K_S / K_SO corrections are not modeled.</td></tr>
         <tr><td>Balanced three-phase system</td><td>No provision for unbalanced pre-fault conditions.</td></tr>
         <tr><td>Frequency</td><td>m factor computation assumes constant AC frequency (50 or 60 Hz).</td></tr>
-        <tr><td>Motor contributions</td><td>Asynchronous motor back-EMF contributions are not modeled separately; include them as equivalent impedance sources if needed.</td></tr>
+        <tr><td>Motor contributions</td><td>Running motors on the drawing feed a maximum fault. A minimum fault leaves them out, and leaves out inverters where another source feeds the bus.</td></tr>
       </tbody>
     </table>
 
@@ -214,9 +214,9 @@
       <thead><tr><th>Option</th><th>Default</th><th>Description</th></tr></thead>
       <tbody>
         <tr><td><code>opts.cMode</code></td><td><code>'max'</code></td><td><code>'max'</code> for c_max (equipment ratings) or <code>'min'</code> for c_min (protection settings)</td></tr>
-        <tr><td><code>opts.lvTolerancePct</code></td><td><code>10</code></td><td>LV voltage tolerance %; ≥ 6 → c_max = 1.10; &lt; 6 → c_max = 1.05</td></tr>
+        <tr><td><code>opts.lvTolerancePct</code></td><td><code>10</code></td><td>LV voltage tolerance %; above 6 → c_max = 1.10, c_min = 0.90; 6 or less → c_max = 1.05, c_min = 0.95</td></tr>
         <tr><td><code>opts.faultDurationS</code></td><td><code>1.0</code></td><td>Fault duration Tk in seconds, for Ith calculation</td></tr>
-        <tr><td><code>opts.freqHz</code></td><td><code>50</code></td><td>System frequency in Hz (50 or 60)</td></tr>
+        <tr><td><code>opts.freqHz</code></td><td>drawing, else <code>60</code></td><td>System frequency in Hz; without it the study uses the frequency entered on the drawing, then 60 Hz</td></tr>
       </tbody>
     </table>
 
@@ -234,7 +234,7 @@
         <tr><td><code>ip</code></td><td>kA</td><td>Peak short-circuit current (= κ × √2 × I"k3)</td></tr>
         <tr><td><code>Ib</code></td><td>kA</td><td>Symmetrical short-circuit breaking current (= I"k3 for far-from-generator)</td></tr>
         <tr><td><code>Ith</code></td><td>kA</td><td>Screening thermal equivalent current; model limitations above still apply</td></tr>
-        <tr><td><code>kappa</code></td><td>—</td><td>Peak factor κ</td></tr>
+        <tr><td><code>kappa</code></td><td>—</td><td>Peak factor κ. Where more than one path feeds the fault it is by method (c), the network solved again at 0.4 of the system frequency; <code>kappaMethod</code> says which method was used</td></tr>
         <tr><td><code>cFactor</code></td><td>—</td><td>Voltage factor c applied</td></tr>
         <tr><td><code>asymKA</code></td><td>kA</td><td>Alias for ip (for compatibility with arc flash / TCC consumers)</td></tr>
       </tbody>
