@@ -197,9 +197,9 @@ test.describe('compact laptop pane', () => {
 test.describe('phone viewport', () => {
   test.use({ viewport: { width: 390, height: 800 } });
 
-  test('project menu shows the project name when the header collapses to an icon', async ({ page }) => {
+  test('the project name stays in the header, and its menu says it in full', async ({ page }) => {
     await openSeededSchedule(page);
-    await expect(page.locator('#project-display')).toBeHidden();
+    await expect(page.locator('#project-display .project-display-name')).toBeVisible();
     await page.locator('.project-actions-trigger').click();
     await expect(page.locator('#project-actions-heading')).toBeVisible();
     await expect(page.locator('#project-actions-heading')).toHaveText(new RegExp(`^${PROJECT} · `));

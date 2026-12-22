@@ -66,3 +66,8 @@
 @media print {
     .page-help, .field-help { display: none !important; }
 }
+
+/* On a low laptop screen the first rows of the Cable Schedule stay in view; Site Help has the lines. */
+@media (min-width: 900px) and (max-height: 760px) {
+    body[data-report-title="Cable Schedule"] .page-help:not([open]) { display: none; }
+}
