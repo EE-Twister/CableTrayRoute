@@ -54,14 +54,18 @@ function fillThisPage(content) {
   const name = String(document.querySelector('main h1, h1')?.textContent || '').trim() || 'This page';
   const block = createElement('section', { class: 'site-help-page', 'aria-label': `Help for ${name}` });
   const lines = document.querySelector('#page-help .page-help__lines');
-  if (lines) block.append(createElement('h3', {}, name), lines.cloneNode(true));
+  if (lines) {
+    const copy = createElement('dl', { class: 'page-help__lines' });
+    copy.innerHTML = lines.innerHTML;
+    block.append(createElement('h3', {}, name), copy);
+  }
   const links = createElement('p', { class: 'site-help-links' });
   [['help.html#all-tools', 'Help for every page'], ['docs/quickstart.html', 'Quick start'], ['docs/index.html', 'Guides']].forEach(([href, text]) => {
     links.append(createElement('a', { href }, text));
   });
   block.append(links);
   const heading = content.querySelector('h2, h1');
-  if (heading) heading.after(block);
+  if (heading) heading.insertAdjacentElement('afterend', block);
   else content.append(block);
 }
 

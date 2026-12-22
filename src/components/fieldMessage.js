@@ -54,7 +54,7 @@ export function showFieldMessage(control, text, { focus = false } = {}) {
   message.setAttribute('role', 'alert');
   message.textContent = text;
   const label = control.closest('label');
-  (label?.contains(control) ? label : control).after(message);
+  (label?.contains(control) ? label : control).insertAdjacentElement('afterend', message);
   control.dataset.fieldMessage = message.id;
   control.setAttribute('aria-invalid', 'true');
   control.setAttribute('aria-describedby', `${message.id} ${control.getAttribute('aria-describedby') || ''}`.trim());
