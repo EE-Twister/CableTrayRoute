@@ -1,7 +1,7 @@
 /**
  * Tests for analysis/loadCombinations.mjs
  *
- * Verifies ASCE 7-22 §2.3.2 LRFD load combination calculations against
+ * Verifies ASCE 7-22 §2.3 LRFD load combination calculations against
  * hand-calculated reference values.
  */
 import assert from 'assert';
@@ -47,12 +47,12 @@ describe('calcLoadCombinations — wind only (E=0, S=0)', () => {
     assertClose(result.LC_W1.vertical_lbs_ft, 12.0, 0.01, 'LC-W1 vertical: ');
   });
 
-  it('LC-W1 horizontal = 1.6 × 8 = 12.8 lbs/ft', () => {
-    assertClose(result.LC_W1.horizontal_lbs_ft, 12.8, 0.01, 'LC-W1 horizontal: ');
+  it('LC-W1 horizontal = 1.0 × 8 = 8.0 lbs/ft', () => {
+    assertClose(result.LC_W1.horizontal_lbs_ft, 8.0, 0.01, 'LC-W1 horizontal: ');
   });
 
-  it('LC-W1 resultant = √(12² + 12.8²) = 17.545 lbs/ft', () => {
-    assertClose(result.LC_W1.resultant_lbs_ft, 17.55, 0.02, 'LC-W1 resultant: ');
+  it('LC-W1 resultant = √(12² + 8²) = 14.422 lbs/ft', () => {
+    assertClose(result.LC_W1.resultant_lbs_ft, 14.42, 0.02, 'LC-W1 resultant: ');
   });
 
   it('LC-W2 vertical = 0.9 × 10 = 9.0 lbs/ft', () => {
@@ -127,9 +127,9 @@ describe('calcLoadCombinations — seismic only (W=0, S=0)', () => {
 // Group 3: Combined all loads
 // ---------------------------------------------------------------------------
 describe('calcLoadCombinations — combined (D=12, W=9, E_lat=5, E_v=2.4, S=3)', () => {
-  // LC-S1: vertical = 1.2×12 + 2.4 + 0.2×3 = 14.4 + 2.4 + 0.6 = 17.4, horizontal = 5.0
-  // LC-S2: vertical = 0.9×12 + 2.4 = 10.8 + 2.4 = 13.2, horizontal = 5.0
-  // LC-W1: vertical = 1.2×12 = 14.4, horizontal = 1.6×9 = 14.4
+  // LC-S1: vertical = 1.2×12 + 2.4 + 0.15×3 = 14.4 + 2.4 + 0.45 = 17.25, horizontal = 5.0
+  // LC-S2: vertical = 0.9×12 − 2.4 = 10.8 − 2.4 = 8.4, horizontal = 5.0
+  // LC-W1: vertical = 1.2×12 = 14.4, horizontal = 1.0×9 = 9.0
   // LC-W2: vertical = 0.9×12 = 10.8, horizontal = 1.0×9 = 9.0
   const result = calcLoadCombinations({
     D_lbs_ft: 12, W_lbs_ft: 9, E_lat_lbs_ft: 5, E_v_lbs_ft: 2.4, S_lbs_ft: 3,
@@ -142,16 +142,16 @@ describe('calcLoadCombinations — combined (D=12, W=9, E_lat=5, E_v=2.4, S=3)',
     assert.strictEqual(result.LC_S2.applicable, true);
   });
 
-  it('LC-S1 vertical = 1.2×12 + 2.4 + 0.2×3 = 17.4 lbs/ft', () => {
-    assertClose(result.LC_S1.vertical_lbs_ft, 17.4, 0.01, 'LC-S1 vertical: ');
+  it('LC-S1 vertical = 1.2×12 + 2.4 + 0.15×3 = 17.25 lbs/ft', () => {
+    assertClose(result.LC_S1.vertical_lbs_ft, 17.25, 0.01, 'LC-S1 vertical: ');
   });
 
   it('LC-S1 horizontal = 5.0 lbs/ft', () => {
     assertClose(result.LC_S1.horizontal_lbs_ft, 5.0, 0.01, 'LC-S1 horizontal: ');
   });
 
-  it('LC-S1 resultant = √(17.4² + 5²) = 18.104 lbs/ft', () => {
-    const expected = Math.sqrt(17.4 * 17.4 + 5 * 5);
+  it('LC-S1 resultant = √(17.25² + 5²) = 17.960 lbs/ft', () => {
+    const expected = Math.sqrt(17.25 * 17.25 + 5 * 5);
     assertClose(result.LC_S1.resultant_lbs_ft, expected, 0.02, 'LC-S1 resultant: ');
   });
 
@@ -171,7 +171,7 @@ describe('calcLoadCombinations — combined (D=12, W=9, E_lat=5, E_v=2.4, S=3)',
 // ---------------------------------------------------------------------------
 describe('findControllingCombination — envelope selection', () => {
   it('wind-heavy scenario: LC-W1 controls', () => {
-    // Large W, small E — LC-W1 (1.6W factor) should produce highest resultant
+    // Large W, small E — LC-W1 (1.2D + 1.0W) should produce highest resultant
     const combos = calcLoadCombinations({ D_lbs_ft: 10, W_lbs_ft: 20, E_lat_lbs_ft: 2 });
     const env = findControllingCombination(combos);
     assert.strictEqual(env.controllingId, 'LC-W1',
@@ -195,7 +195,7 @@ describe('findControllingCombination — envelope selection', () => {
     assert.strictEqual(env.controllingId, 'LC-D1');
     assertClose(env.maxVertical_lbs_ft, 14, 0.001);
     assert.strictEqual(env.maxHorizontal_lbs_ft, 0);
-    assert.deepStrictEqual(Object.values(combos).filter(c => c.applicable).map(c => c.id), ['LC-D1']);
+    assert.deepStrictEqual(Object.values(combos).filter(c => c.applicable).map(c => c.id), ['LC-D1', 'LC-D2']);
   });
 
   it('returns null when nothing is applicable', () => {
@@ -212,7 +212,7 @@ describe('findControllingCombination — envelope selection', () => {
   it('envelope maxVertical is the highest vertical across applicable combinations', () => {
     const combos = calcLoadCombinations({ D_lbs_ft: 12, W_lbs_ft: 9, E_lat_lbs_ft: 5, E_v_lbs_ft: 2.4, S_lbs_ft: 3 });
     const env = findControllingCombination(combos);
-    const applicable = [combos.LC_W1, combos.LC_W2, combos.LC_S1, combos.LC_S2].filter(c => c.applicable);
+    const applicable = Object.values(combos).filter(c => c.applicable); // LC-G1: 1.2 x 12 + 3 = 17.4
     const expected = Math.max(...applicable.map(c => c.vertical_lbs_ft));
     assertClose(env.maxVertical_lbs_ft, expected, 0.01, 'maxVertical: ');
   });
@@ -258,7 +258,7 @@ describe('evaluateLoadCombinations — convenience wrapper', () => {
   });
 
   it('envelope.controllingId is one of the combination IDs', () => {
-    const valid = ['LC-D1', 'LC-G1', 'LC-W1', 'LC-W2', 'LC-W3', 'LC-S1', 'LC-S2'];
+    const valid = ['LC-D1', 'LC-D2', 'LC-G1', 'LC-W1', 'LC-W2', 'LC-W3', 'LC-S1', 'LC-S2'];
     assert.ok(valid.includes(result.envelope.controllingId),
       `Unexpected controllingId: ${result.envelope.controllingId}`);
   });
@@ -309,9 +309,9 @@ describe('calcLoadCombinations — combination severity', () => {
     );
   });
 
-  it('LC-W1 horizontal = 1.6 × LC-W2 horizontal (same W)', () => {
+  it('LC-W1 and LC-W2 put the same wind on the tray (both 1.0W)', () => {
     const result = calcLoadCombinations({ D_lbs_ft: 10, W_lbs_ft: 10 });
-    assertClose(result.LC_W1.horizontal_lbs_ft, 1.6 * result.LC_W2.horizontal_lbs_ft, 0.01);
+    assertClose(result.LC_W1.horizontal_lbs_ft, result.LC_W2.horizontal_lbs_ft, 0.01);
   });
 
   it('LC-S1 vertical > LC-S2 vertical (higher D factor in S1)', () => {
@@ -372,11 +372,10 @@ describe('calcLoadCombinations — citation structure', () => {
   const result = calcLoadCombinations({ D_lbs_ft: 10, W_lbs_ft: 8, E_lat_lbs_ft: 5 });
   const combos = [result.LC_W1, result.LC_W2, result.LC_S1, result.LC_S2];
 
-  it('all combinations have nec.rule === "ASCE 7-22 Section 2.3.2"', () => {
-    combos.forEach(c => {
-      assert.strictEqual(c.nec.rule, 'ASCE 7-22 Section 2.3.2',
-        `${c.id}: expected nec.rule 'ASCE 7-22 Section 2.3.2', got '${c.nec.rule}'`);
-    });
+  it('each combination cites its own section', () => {
+    assert.deepStrictEqual(combos.map(c => c.nec.rule), [
+      'ASCE 7-22 Section 2.3.1', 'ASCE 7-22 Section 2.3.1', 'ASCE 7-22 Section 2.3.6', 'ASCE 7-22 Section 2.3.6',
+    ]);
   });
 
   it('all combinations have non-empty nec.description strings', () => {

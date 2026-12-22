@@ -1,4 +1,5 @@
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
 import { getTrays, getCables } from '../../dataStore.mjs';
 import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
@@ -67,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Single-tray mode ----
 
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const sds = parseFloat(sdsInput.value);
     const sd1 = parseFloat(sd1Input.value);
     const rc  = riskCatSel.value;
@@ -77,27 +78,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const wp  = parseFloat(wpPerFtInput.value);
 
     if (!Number.isFinite(sds) || sds < 0) {
-      showAlertModal('Enter a valid S\u1D05\u209B value (≥ 0 g).');
+      fail('Enter a valid S\u1D05\u209B value (≥ 0 g).');
       return;
     }
     if (!Number.isFinite(sd1) || sd1 < 0) {
-      showAlertModal('Enter a valid S\u1D05\u2081 value (≥ 0 g).');
+      fail('Enter a valid S\u1D05\u2081 value (≥ 0 g).');
       return;
     }
     if (!Number.isFinite(z) || z < 0) {
-      showAlertModal('Tray attachment height must be ≥ 0 ft.');
+      fail('Tray attachment height must be ≥ 0 ft.');
       return;
     }
     if (!Number.isFinite(h) || h <= 0) {
-      showAlertModal('Building height must be a positive number.');
+      fail('Building height must be a positive number.');
       return;
     }
     if (z > h) {
-      showAlertModal('Tray attachment height z cannot exceed building height h.');
+      fail('Tray attachment height z cannot exceed building height h.');
       return;
     }
     if (!Number.isFinite(wp) || wp <= 0) {
-      showAlertModal('Enter a positive tray + cable weight per foot (lbs/ft).');
+      fail('Enter a positive tray + cable weight per foot (lbs/ft).');
       return;
     }
 
@@ -105,12 +106,14 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
     } catch (err) {
-      showAlertModal(`Calculation error: ${err.message}`);
+      fail(`Calculation error: ${err.message}`);
       return;
     }
 
     renderSingleResult(result, { sds, sd1, rc, z, h, wp });
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   function renderSingleResult(r, params) {
     const sdcBadgeClass = r.bracingRequired ? 'result-fail' : 'result-ok';
@@ -166,12 +169,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
 
-  loadScheduleBtn.addEventListener('click', () => {
+  function evaluateSchedule(fail = showAlertModal) {
     const trays  = getTrays();
     const cables = getCables();
 
     if (!trays.length) {
-      showAlertModal('No trays found in the Raceway Schedule. Please add trays first.');
+      fail('No trays found in the Raceway Schedule. Please add trays first.');
       return;
     }
 
@@ -183,11 +186,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const h   = parseFloat(buildingHeightInput.value);
 
     if (!Number.isFinite(sds) || !Number.isFinite(sd1) || !Number.isFinite(z) || !Number.isFinite(h) || h <= 0) {
-      showAlertModal('Please fill in all site parameters before evaluating the schedule.');
+      fail('Please fill in all site parameters before evaluating the schedule.');
       return;
     }
     if (z > h) {
-      showAlertModal('Tray attachment height z cannot exceed building height h.');
+      fail('Tray attachment height z cannot exceed building height h.');
       return;
     }
 
@@ -204,7 +207,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderScheduleResults(rows);
-  });
+  }
+  loadScheduleBtn.addEventListener('click', () => evaluateSchedule());
+  recalculateOnInput({ regions: ['scheduleResults'], run: ['loadScheduleBtn'], recalculate: evaluateSchedule });
 
   function renderScheduleResults(rows) {
     if (!rows.length) {

@@ -3,10 +3,11 @@
  *
  * Run with:  node tests/derInterconnect.test.mjs
  *
- * Reference values verified against IEEE 1547-2018, IEEE 1547a-2020, and ANSI C84.1-2020.
+ * The limits come from published summaries of IEEE 1547-2018, cited in analysis/derInterconnect.mjs.
  */
 
 import assert from 'assert';
+import { readFileSync } from 'node:fs';
 import {
   checkPCCVoltage,
   checkFaultImpact,
@@ -15,7 +16,8 @@ import {
   checkHarmonicsCompliance,
   runDERInterconnectStudy,
   ANSI_C84_1,
-  ISLANDING_TRIP_TIME_LIMITS_S,
+  ISLANDING_CLEARING_TIME_S,
+  ISLANDING_EXTENDED_CLEARING_TIME_S,
   VOLTAGE_RIDE_THROUGH,
   FREQUENCY_RIDE_THROUGH,
   HARMONIC_CURRENT_LIMITS_PCT,
@@ -66,13 +68,12 @@ describe('Constants', () => {
     assert.strictEqual(ANSI_C84_1.rangeB.max, 1.083);
   });
 
-  it('Anti-islanding trip time limits are 2.0, 1.0, 0.16 s', () => {
-    assert.strictEqual(ISLANDING_TRIP_TIME_LIMITS_S.A, 2.0);
-    assert.strictEqual(ISLANDING_TRIP_TIME_LIMITS_S.B, 1.0);
-    assert.strictEqual(ISLANDING_TRIP_TIME_LIMITS_S.C, 0.16);
+  it('one islanding limit for every unit: 2 s, or up to 5 s by agreement', () => {
+    assert.strictEqual(ISLANDING_CLEARING_TIME_S, 2);
+    assert.strictEqual(ISLANDING_EXTENDED_CLEARING_TIME_S, 5);
   });
 
-  it('IEEE 1547 Table 2 THD limit is 5%', () => {
+  it('IEEE 1547 total harmonic limit is 5%', () => {
     assert.strictEqual(HARMONIC_CURRENT_LIMITS_PCT.thd, 5.0);
   });
 });
@@ -196,37 +197,28 @@ describe('checkFaultImpact()', () => {
 // ---------------------------------------------------------------------------
 
 describe('checkAntiIslanding()', () => {
-  it('Category A with 2.0 s trip time — exactly at limit → pass', () => {
-    const r = checkAntiIslanding({ category: 'A', trip_time_s: 2.0, monitoring_type: 'active' });
-    assert.ok(r.trip_time_compliant, 'Exactly at limit should pass');
+  it('2.0 s is allowed and 2.01 s is not', () => {
+    assert.ok(checkAntiIslanding({ trip_time_s: 2.0 }).pass);
+    assert.ok(!checkAntiIslanding({ trip_time_s: 2.01 }).pass);
+  });
+
+  it('the voltage regulation category does not change the limit', () => {
+    // 1.5 s failed for B (limit 1 s) and 0.5 s failed for C (limit 0.16 s) before.
+    for (const category of ['A', 'B', 'C']) {
+      const r = checkAntiIslanding({ category, trip_time_s: 1.5 });
+      assert.strictEqual(r.limit_s, 2);
+      assert.ok(r.pass, category);
+    }
+  });
+
+  it('a longer time agreed with the utility is used, up to 5 s', () => {
+    const r = checkAntiIslanding({ trip_time_s: 4, agreed_limit_s: 5 });
     assert.ok(r.pass);
-  });
-
-  it('Category A with 2.01 s trip time — exceeds limit → fail', () => {
-    const r = checkAntiIslanding({ category: 'A', trip_time_s: 2.01, monitoring_type: 'active' });
-    assert.ok(!r.trip_time_compliant, 'Slightly over limit should fail');
-    assert.ok(!r.pass);
-  });
-
-  it('Category B with 1.0 s trip time — exactly at limit → pass', () => {
-    const r = checkAntiIslanding({ category: 'B', trip_time_s: 1.0, monitoring_type: 'passive' });
-    assert.ok(r.trip_time_compliant);
-    assert.ok(r.pass);
-  });
-
-  it('Category B with 1.5 s trip time — exceeds limit → fail', () => {
-    const r = checkAntiIslanding({ category: 'B', trip_time_s: 1.5, monitoring_type: 'active' });
-    assert.ok(!r.trip_time_compliant);
-  });
-
-  it('Category C with 0.16 s trip time — exactly at limit → pass', () => {
-    const r = checkAntiIslanding({ category: 'C', trip_time_s: 0.16, monitoring_type: 'active' });
-    assert.ok(r.trip_time_compliant);
-  });
-
-  it('Category C with 0.20 s trip time — exceeds limit → fail', () => {
-    const r = checkAntiIslanding({ category: 'C', trip_time_s: 0.20, monitoring_type: 'active' });
-    assert.ok(!r.trip_time_compliant);
+    assert.strictEqual(r.extended, true);
+    assert.ok(!checkAntiIslanding({ trip_time_s: 4 }).pass, 'not without the agreement');
+    assert.throws(() => checkAntiIslanding({ trip_time_s: 1, agreed_limit_s: 5.1 }), /from 2 to 5 s/);
+    assert.throws(() => checkAntiIslanding({ trip_time_s: 1, agreed_limit_s: 1 }), /from 2 to 5 s/);
+    assert.throws(() => checkAntiIslanding({ trip_time_s: 1, agreed_limit_s: NaN }), /from 2 to 5 s/);
   });
 
   it('monitoring_type "none" → non-compliant even if trip time ok', () => {
@@ -240,17 +232,8 @@ describe('checkAntiIslanding()', () => {
     assert.ok(r.monitoring_method_valid, 'Passive should be valid');
   });
 
-  it('throws for invalid category', () => {
-    assert.throws(() => checkAntiIslanding({ category: 'X', trip_time_s: 1.0 }), /category must be/);
-  });
-
-  it('returns limit_s matching the category', () => {
-    const rA = checkAntiIslanding({ category: 'A', trip_time_s: 1.0 });
-    const rB = checkAntiIslanding({ category: 'B', trip_time_s: 0.5 });
-    const rC = checkAntiIslanding({ category: 'C', trip_time_s: 0.1 });
-    assert.strictEqual(rA.limit_s, 2.0);
-    assert.strictEqual(rB.limit_s, 1.0);
-    assert.strictEqual(rC.limit_s, 0.16);
+  it('throws without a clearing time', () => {
+    assert.throws(() => checkAntiIslanding({ trip_time_s: NaN }), /trip_time_s must be/);
   });
 });
 
@@ -259,13 +242,13 @@ describe('checkAntiIslanding()', () => {
 // ---------------------------------------------------------------------------
 
 describe('checkRideThrough()', () => {
-  it('Category I — standard settings exactly at IEEE 1547 Table 3/5 boundary → pass', () => {
+  it('Category I — settings exactly at the IEEE 1547 boundary → pass', () => {
     const r = checkRideThrough({
       category: 'I',
       v_rt_lo_pu: 0.70,
       v_rt_hi_pu: 1.10,
-      f_rt_lo_hz: 58.5,
-      f_rt_hi_hz: 61.5,
+      f_rt_lo_hz: 57.0,
+      f_rt_hi_hz: 61.8,
       frequency_hz: 60,
     });
     assert.ok(r.voltage_rt_pass, 'Category I voltage RT at boundary should pass');
@@ -297,12 +280,14 @@ describe('checkRideThrough()', () => {
     assert.ok(!r.voltage_rt_pass, 'Narrow voltage window should fail');
   });
 
-  it('Category II — requires wider frequency window', () => {
-    // Cat II needs 57.0–62.0 Hz
-    const rCatI = checkRideThrough({ category: 'I', v_rt_lo_pu: 0.70, v_rt_hi_pu: 1.10, f_rt_lo_hz: 58.5, f_rt_hi_hz: 61.5, frequency_hz: 60 });
-    const rCatII = checkRideThrough({ category: 'II', v_rt_lo_pu: 0.65, v_rt_hi_pu: 1.10, f_rt_lo_hz: 58.5, f_rt_hi_hz: 61.5, frequency_hz: 60 });
-    assert.ok(rCatI.pass, 'Cat I should pass with Cat I settings');
-    assert.ok(!rCatII.freq_rt_pass, 'Cat I freq settings should fail Cat II requirement');
+  it('the frequency window is 57.0 to 61.8 Hz for every category', () => {
+    const volts = { I: [0.70, 1.10], II: [0.65, 1.10], III: [0.50, 1.20] };
+    for (const [category, [v_rt_lo_pu, v_rt_hi_pu]] of Object.entries(volts)) {
+      const at = (f_rt_lo_hz, f_rt_hi_hz) => checkRideThrough({ category, v_rt_lo_pu, v_rt_hi_pu, f_rt_lo_hz, f_rt_hi_hz });
+      assert.deepStrictEqual(FREQUENCY_RIDE_THROUGH[category], { f_lo: 57.0, f_hi: 61.8 });
+      assert.ok(at(57.0, 61.8).pass, `${category}: complies, but II and III failed before`);
+      assert.ok(!at(58.5, 61.5).freq_rt_pass, `${category}: trips too early, but I passed before`);
+    }
   });
 
   it('Category III — passes for very wide settings', () => {
@@ -318,8 +303,8 @@ describe('checkRideThrough()', () => {
   });
 
   it('frequency limits scale proportionally for 50 Hz systems', () => {
-    const r60 = checkRideThrough({ category: 'I', v_rt_lo_pu: 0.70, v_rt_hi_pu: 1.10, f_rt_lo_hz: 48.75, f_rt_hi_hz: 51.25, frequency_hz: 50 });
-    // 58.5 × (50/60) = 48.75, 61.5 × (50/60) = 51.25
+    const r60 = checkRideThrough({ category: 'I', v_rt_lo_pu: 0.70, v_rt_hi_pu: 1.10, f_rt_lo_hz: 47.5, f_rt_hi_hz: 51.5, frequency_hz: 50 });
+    // 57.0 × (50/60) = 47.5, 61.8 × (50/60) = 51.5
     assert.ok(r60.freq_rt_pass, '50 Hz system should scale limits correctly');
   });
 
@@ -404,8 +389,8 @@ describe('runDERInterconnectStudy()', () => {
   const PASSING_PARAMS = {
     pcc_voltage: { v_pcc_pu: 1.0, der_rated_kW: 500, der_rated_kVAR: 0, sc_MVA: 100, r_pu: 0.01, x_pu: 0.05 },
     fault_impact: { der_rated_kVA: 500, v_ll_kV: 12.47, existing_fault_kA: 5.0, device_interrupting_kA: 16.0, k_limit: 1.1 },
-    anti_islanding: { category: 'B', trip_time_s: 0.5, monitoring_type: 'active' },
-    ride_through: { category: 'I', v_rt_lo_pu: 0.70, v_rt_hi_pu: 1.10, f_rt_lo_hz: 58.5, f_rt_hi_hz: 61.5, frequency_hz: 60 },
+    anti_islanding: { trip_time_s: 0.5, monitoring_type: 'active' },
+    ride_through: { category: 'I', v_rt_lo_pu: 0.70, v_rt_hi_pu: 1.10, f_rt_lo_hz: 57.0, f_rt_hi_hz: 61.8, frequency_hz: 60 },
     harmonics: { thd_pct: 3.0, individual_harmonics: [] },
   };
 
@@ -442,7 +427,7 @@ describe('runDERInterconnectStudy()', () => {
 
   it('anti-islanding failure propagates to overall_pass = false', () => {
     const params = JSON.parse(JSON.stringify(PASSING_PARAMS));
-    params.anti_islanding.trip_time_s = 5.0; // exceeds Cat B limit of 1.0 s
+    params.anti_islanding.trip_time_s = 5.0; // over the 2 s limit
     const result = runDERInterconnectStudy(params);
     assert.ok(!result.overall_pass);
     assert.ok(!result.summary_flags.anti_islanding);
@@ -460,7 +445,7 @@ describe('runDERInterconnectStudy()', () => {
     const params = {
       pcc_voltage: { v_pcc_pu: 1.0, der_rated_kW: 50000, sc_MVA: 5, r_pu: 1.0, x_pu: 0 },
       fault_impact: { der_rated_kVA: 50000, v_ll_kV: 0.480, existing_fault_kA: 14.0, device_interrupting_kA: 16.0, k_limit: 1.2 },
-      anti_islanding: { category: 'C', trip_time_s: 5.0, monitoring_type: 'none' },
+      anti_islanding: { trip_time_s: 5.0, monitoring_type: 'none' },
       ride_through: { category: 'III', v_rt_lo_pu: 0.90, v_rt_hi_pu: 1.05, f_rt_lo_hz: 59.0, f_rt_hi_hz: 61.0, frequency_hz: 60 },
       harmonics: { thd_pct: 12.0, individual_harmonics: [{ order: 5, pct: 8.0 }] },
     };
@@ -494,5 +479,28 @@ describe('IEEE 1547-2018 Table 2 harmonic bands', () => {
     assert.ok(r.individual_pass, JSON.stringify(r.violations));
     const bad = checkHarmonicsCompliance({ thd_pct: 3, individual_harmonics: [{ order: 15, pct: 2.5 }] });
     assert.ok(!bad.individual_pass);
+  });
+});
+
+describe('the page starts with values that comply', () => {
+  const html = readFileSync(new URL('../derinterconnect.html', import.meta.url), 'utf8');
+  const value = id => Number(html.match(new RegExp(`id="${id}"[^>]*value="([^"]+)"`))[1]);
+
+  it('Category B with 2.0 s was rejected before', () => {
+    const start = runDERInterconnectStudy({
+      pcc_voltage: { v_pcc_pu: value('pcc-v-pu'), der_rated_kW: value('der-kw'), sc_MVA: value('sc-mva'), r_pu: value('line-r'), x_pu: value('line-x') },
+      fault_impact: { der_rated_kVA: value('der-kva'), v_ll_kV: value('pcc-kv'), existing_fault_kA: value('existing-fault-ka'), device_interrupting_kA: value('device-int-ka'), k_limit: value('k-limit') },
+      anti_islanding: { trip_time_s: value('ai-trip-time'), agreed_limit_s: value('ai-agreed-limit') },
+      ride_through: { category: 'I', v_rt_lo_pu: value('v-rt-lo'), v_rt_hi_pu: value('v-rt-hi'), f_rt_lo_hz: value('f-rt-lo'), f_rt_hi_hz: value('f-rt-hi') },
+      harmonics: { thd_pct: value('harm-thd') },
+    });
+    assert.deepStrictEqual(Object.entries(start.summary_flags).filter(([, pass]) => !pass), []);
+  });
+
+  it('has no Category C and prints the harmonic limits the check uses', () => {
+    assert.doesNotMatch(html, /Category C|Cat C/);
+    for (const [, order, limit] of html.matchAll(/class="harm-limit" data-order="(\d+)">([\d.]+)</g)) {
+      assert.strictEqual(Number(limit), harmonicLimitPct(order), `harmonic ${order}`);
+    }
   });
 });

@@ -104,27 +104,28 @@
           </thead>
           <tbody>
             <tr><td>LC-D1</td><td><code>1.4D</code></td><td>Dead load alone</td></tr>
-            <tr><td>LC-G1</td><td><code>1.2D + 1.0S + 0.5W</code></td><td>Snow dominant</td></tr>
-            <tr><td>LC-W1</td><td><code>1.2D + 1.6W</code></td><td>Wind dominant</td></tr>
-            <tr><td>LC-W2</td><td><code>0.9D + 1.0W</code></td><td>Wind + minimum gravity</td></tr>
-            <tr><td>LC-W3</td><td><code>1.2D + 1.0W + 0.3S</code></td><td>Wind + snow</td></tr>
-            <tr><td>LC-S1</td><td><code>1.2D + 1.0E + 0.2S</code></td><td>Seismic + snow</td></tr>
-            <tr><td>LC-S2</td><td><code>0.9D + 1.0E</code></td><td>Seismic + minimum gravity</td></tr>
+            <tr><td>LC-D2</td><td><code>1.2D + 0.3S</code></td><td>Gravity</td></tr>
+            <tr><td>LC-G1</td><td><code>1.2D + 1.0S + 0.5W</code></td><td>Snow</td></tr>
+            <tr><td>LC-W1</td><td><code>1.2D + 1.0W</code></td><td>Wind</td></tr>
+            <tr><td>LC-W2</td><td><code>0.9D + 1.0W</code></td><td>Wind with minimum gravity</td></tr>
+            <tr><td>LC-W3</td><td><code>1.2D + 1.0W + 0.3S</code></td><td>Wind with companion snow</td></tr>
+            <tr><td>LC-S1</td><td><code>1.2D + Ev + Eh + 0.15S</code></td><td>Seismic, pushing down</td></tr>
+            <tr><td>LC-S2</td><td><code>0.9D − Ev + Eh</code></td><td>Seismic, lifting up</td></tr>
           </tbody>
         </table>
 
         <p>where:</p>
         <ul>
           <li><strong>D</strong> = dead load: tray self-weight + cable weight (lbs/ft)</li>
-          <li><strong>W</strong> = design wind force per linear foot (ASCE 7-22 §29.4)</li>
-          <li><strong>E</strong> = seismic force per ASCE 7-22 §13.3.1, resolved into
-            lateral (E_lat) and vertical (E_v = ±0.2 × SDS × D) components</li>
+          <li><strong>W</strong> = design wind force per linear foot (ASCE 7-22 §29.4), strength level</li>
+          <li><strong>Eh</strong> and <strong>Ev</strong> = sideways and vertical seismic force. Eh uses the
+            ASCE 7-16 §13.3.1 equation, because the revised ASCE 7-22 one is not implemented. Ev = 0.2 × SDS × D</li>
           <li><strong>S</strong> = snow load per linear foot of tray, from ASCE 7-22 strength-level ground snow loads</li>
         </ul>
 
         <p>The controlling combination is the one with the highest resultant force
         √(vertical² + horizontal²). Combinations whose snow, wind or seismic load is zero
-        are flagged N/A; 1.4D always applies. See also:
+        are flagged N/A; the dead load combinations always apply. Seismic + Wind and Structural Load Combinations use the same list. See also:
           <a href="seismicBracing.html">Seismic Bracing Calculator</a>,
           <a href="windload.html">Wind Load Calculator</a>,
           <a href="supportspan.html">Support Span Calculator</a>.
@@ -154,7 +155,7 @@
       <fieldset>
         <legend><strong>Seismic Parameters (E)</strong></legend>
         <p class="field-hint">
-          Seismic forces are computed internally via ASCE 7-22 §13.3.1.
+          Seismic forces are computed internally with the ASCE 7-16 §13.3.1 equation.
           Set S<sub>DS</sub> = 0 to exclude seismic loads (LC-S1 and LC-S2 will be N/A).
           See <a href="seismicBracing.html">Seismic Bracing</a> for detailed results.
         </p>
@@ -239,7 +240,7 @@
           <input type="number" id="wpPerFt" min="0.1" step="0.1"
                  value="10.0" aria-describedby="wpPerFtHint" aria-required="true">
           <p id="wpPerFtHint" class="field-hint">
-            Used to compute the seismic force E per ASCE 7-22 §13.3.1.
+            Used to compute the seismic force E with the ASCE 7-16 §13.3.1 equation.
             Should equal the Dead Load (D) entered above.
           </p>
         </div>
@@ -265,6 +266,8 @@
           <p id="windSpeedHint" class="field-hint">
             From ASCE 7-22 Figures 26.5-1A/B/C for the project location.
             Typical U.S. values: 85–180 mph. Set to 0 for indoor or fully sheltered installations.
+            ASCE 7-10 and later speeds are strength level and take a 1.0 factor. If your speed comes
+            from ASCE 7-05 or earlier, multiply it by 1.26 (√1.6) first.
           </p>
         </div>
 

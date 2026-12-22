@@ -8,6 +8,7 @@ import {
   motorFlcUnavailableReason,
   minimizeCostConductors,
 } from '../../analysis/autoSize.mjs';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 
 const INSTALLATION_LABELS = {
   conduit: 'Conduit / Raceway',
@@ -42,8 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   // Tab 1: Feeder / Branch Circuit
   // -------------------------------------------------------------------------
-  document.getElementById('feeder-form').addEventListener('submit', e => {
-    e.preventDefault();
+  function runFeeder() {
     const mode = document.querySelector('input[name="feeder-mode"]:checked').value;
     const continuous = document.getElementById('feeder-continuous').checked;
     const material = document.getElementById('feeder-material').value;
@@ -68,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) {
       renderError('feeder-results', err.message);
+      document.getElementById('feeder-cost-comparison').hidden = true;
       return;
     }
     renderFeederResult('feeder-results', result);
@@ -86,13 +87,17 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       document.getElementById('feeder-cost-comparison').hidden = true;
     }
+  }
+  document.getElementById('feeder-form').addEventListener('submit', e => {
+    e.preventDefault();
+    runFeeder();
   });
+  recalculateOnInput({ inputs: '#feeder-form', regions: ['feeder-results'], companions: ['feeder-cost-comparison'], recalculate: runFeeder });
 
   // -------------------------------------------------------------------------
   // Tab 2: Motor Branch Circuit
   // -------------------------------------------------------------------------
-  document.getElementById('motor-form').addEventListener('submit', e => {
-    e.preventDefault();
+  function runMotor() {
     const hp = parseFloat(document.getElementById('motor-hp').value);
     const voltage = parseInt(document.getElementById('motor-voltage').value, 10);
     const phase = document.getElementById('motor-phase').value;
@@ -114,7 +119,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     renderMotorResult('motor-results', result);
+  }
+  document.getElementById('motor-form').addEventListener('submit', e => {
+    e.preventDefault();
+    runMotor();
   });
+  recalculateOnInput({ inputs: '#motor-form', regions: ['motor-results'], recalculate: runMotor });
 
   // FLC preview on input change
   ['motor-hp', 'motor-voltage', 'motor-phase'].forEach(id => {
@@ -136,8 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   // Tab 3: Transformer
   // -------------------------------------------------------------------------
-  document.getElementById('xfmr-form').addEventListener('submit', e => {
-    e.preventDefault();
+  function runTransformer() {
     const loadKva = parseFloat(document.getElementById('xfmr-kva').value);
     const primaryVoltage = parseFloat(document.getElementById('xfmr-primary').value);
     const secondaryVoltage = parseFloat(document.getElementById('xfmr-secondary').value);
@@ -152,7 +161,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     renderXfmrResult('xfmr-results', result);
+  }
+  document.getElementById('xfmr-form').addEventListener('submit', e => {
+    e.preventDefault();
+    runTransformer();
   });
+  recalculateOnInput({ inputs: '#xfmr-form', regions: ['xfmr-results'], recalculate: runTransformer });
 
   // -------------------------------------------------------------------------
   // Render helpers

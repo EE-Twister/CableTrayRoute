@@ -1,4 +1,5 @@
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import {
   configure,
   NEMA_LOAD_CLASSES,
@@ -34,36 +35,42 @@ document.addEventListener('DOMContentLoaded', () => {
   trayTypeSelect.addEventListener('change', updateDepthOptions);
   updateDepthOptions();
 
-  document.getElementById('configure-btn').addEventListener('click', runConfigure);
+  document.getElementById('configure-btn').addEventListener('click', () => runConfigure());
+  recalculateOnInput({ regions: ['results-section'], run: ['configure-btn'], recalculate: runConfigure });
   document.getElementById('copy-spec-btn').addEventListener('click', copySpec);
   document.getElementById('print-btn').addEventListener('click', () => window.print());
 
   function getInputs() {
     return {
       cableWeightLbFt:  parseFloat(document.getElementById('cable-weight').value)  || 0,
-      spanFt:           parseFloat(document.getElementById('span').value)           || 10,
+      spanFt:           parseFloat(document.getElementById('span').value),
       totalCableCsaIn2: parseFloat(document.getElementById('cable-csa').value)      || 0,
       environment:      document.getElementById('environment').value,
       application:      document.getElementById('application').value,
       depthIn:          parseFloat(document.getElementById('depth').value)           || 4,
-      fillFraction:     (parseFloat(document.getElementById('fill-pct').value) || 50) / 100,
+      fillFraction:     parseFloat(document.getElementById('fill-pct').value) / 100,
       trayTypeHint:     trayTypeSelect.value || '',
     };
   }
 
-  function runConfigure() {
+  function runConfigure(fail = showAlertModal) {
     const inp = getInputs();
 
     if (inp.cableWeightLbFt <= 0) {
-      showAlertModal('Input Error', 'Cable weight per linear foot must be greater than zero.');
+      fail('Input Error', 'Cable weight per linear foot must be greater than zero.');
       return;
     }
-    if (inp.spanFt <= 0) {
-      showAlertModal('Input Error', 'Support span must be greater than zero.');
+    if (!(inp.spanFt > 0)) {
+      fail('Input Error', 'Support span must be greater than zero.');
       return;
     }
     if (inp.totalCableCsaIn2 <= 0) {
-      showAlertModal('Input Error', 'Total cable cross-sectional area must be greater than zero.');
+      fail('Input Error', 'Total cable cross-sectional area must be greater than zero.');
+      return;
+    }
+
+    if (!(inp.fillFraction > 0)) {
+      fail('Input Error', 'Fill must be greater than zero.');
       return;
     }
 
@@ -81,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
       };
       result = configure(configInputs);
     } catch (err) {
-      showAlertModal('Calculation Error', esc(err.message));
+      fail('Calculation Error', esc(err.message));
       return;
     }
 

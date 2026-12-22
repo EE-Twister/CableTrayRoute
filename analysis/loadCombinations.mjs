@@ -4,21 +4,14 @@
  * Computes factored load combinations and identifies the controlling (envelope)
  * case for cable tray structural support design.
  *
- * Applicable combinations for cable tray (no live load L, no roof live load Lr,
- * no rain load R):
- *
- *   LC-D1:  1.4D                    Dead load alone
- *   LC-G1:  1.2D + 1.0S + 0.5W      Snow dominant, with companion wind
- *   LC-W1:  1.2D + 1.6W             Wind dominant
- *   LC-W2:  0.9D + 1.0W             Wind + minimum gravity
- *   LC-W3:  1.2D + 1.0W + 0.3S      Wind dominant, with companion snow
- *   LC-S1:  1.2D + 1.0E + 0.2S     Seismic + snow (vertical E_v included in E)
- *   LC-S2:  0.9D + E_h - E_v         Seismic + minimum gravity (adverse E_v sign)
+ * The combinations and their factors come from the shared list in
+ * asceLoadCombinations.mjs, with the sources for each factor.
  *
  * where:
  *   D  = dead load (tray self-weight + cable weight), lbs/ft — always downward
  *   W  = wind lateral force per linear foot, lbs/ft
- *        (from windLoad.calcWindForce → windForce_per_ft)
+ *        (from windLoad.calcWindForce → windForce_per_ft), strength level, because its
+ *        wind speed comes from the ASCE 7-22 maps
  *   E  = seismic force, resolved into lateral (E_lat) and vertical (E_v) components
  *        (from seismicBracing.calcBraceForces → lateralForce, verticalForce)
  *   S  = snow load per linear foot of tray, lbs/ft, from the strength-level ground
@@ -34,20 +27,7 @@
  *   ASCE 7-22 — §12.4.2 (seismic load effect E definition)
  */
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** LRFD load factors per ASCE 7-22 §2.3. */
-const FACTORS = {
-  LC_D1: { D: 1.4 },
-  LC_G1: { D: 1.2, S: 1.0, W: 0.5 },
-  LC_W1: { D: 1.2, W: 1.6 },
-  LC_W2: { D: 0.9, W: 1.0 },
-  LC_W3: { D: 1.2, W: 1.0, S: 0.3 },
-  LC_S1: { D: 1.2, E: 1.0, S: 0.2 },
-  LC_S2: { D: 0.9, E: 1.0 },
-};
+import { LRFD_COMBINATIONS, factorLoads } from './asceLoadCombinations.mjs';
 
 // ---------------------------------------------------------------------------
 // Input validation
@@ -100,6 +80,7 @@ function validateInputs(inputs) {
  *   = ASCE 7-22 ground snow load × tray width × Ce × Ct × Cs. Use 0 for indoor/warm sites.
  * @returns {{
  *   LC_D1: CombinationResult,
+ *   LC_D2: CombinationResult,
  *   LC_G1: CombinationResult,
  *   LC_W1: CombinationResult,
  *   LC_W2: CombinationResult,
@@ -129,142 +110,26 @@ export function calcLoadCombinations(inputs) {
   const W   = inputs.W_lbs_ft     ?? 0;
   const S   = inputs.S_lbs_ft     ?? 0;
 
-  const windApplicable    = W > 0;
-  const seismicApplicable = E_l > 0 || E_v > 0;
-  const snowApplicable    = S > 0;
+  const round2 = v => Math.round(v * 100) / 100;
 
-  function round2(v) { return Math.round(v * 100) / 100; }
-  function resultant(v, h) { return round2(Math.sqrt(v * v + h * h)); }
-
-  // LC-D1: 1.4D
-  const d1_v = round2(FACTORS.LC_D1.D * D);
-  const LC_D1 = {
-    id:               'LC-D1',
-    label:            'Dead Load Alone (1.4D)',
-    formula:          '1.4D',
-    vertical_lbs_ft:  d1_v,
-    horizontal_lbs_ft: 0,
-    resultant_lbs_ft: d1_v,
-    applicable:       true,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.1',
-      description: 'LRFD combination with dead load alone, factored 1.4D.',
-    },
-  };
-
-  // LC-G1: 1.2D + 1.0S + 0.5W
-  const g1_v = round2(FACTORS.LC_G1.D * D + FACTORS.LC_G1.S * S);
-  const g1_h = round2(FACTORS.LC_G1.W * W);
-  const LC_G1 = {
-    id:               'LC-G1',
-    label:            'Snow Governing (1.2D + 1.0S + 0.5W)',
-    formula:          '1.2D + 1.0S + 0.5W',
-    vertical_lbs_ft:  g1_v,
-    horizontal_lbs_ft: g1_h,
-    resultant_lbs_ft: resultant(g1_v, g1_h),
-    applicable:       snowApplicable,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.1',
-      description: 'LRFD combination with snow as the dominant load. ' +
-                   'Factored dead load 1.2D plus strength-level snow 1.0S and companion wind 0.5W.',
-    },
-  };
-
-  // LC-W1: 1.2D + 1.6W
-  const w1_v = round2(FACTORS.LC_W1.D * D);
-  const w1_h = round2(FACTORS.LC_W1.W * W);
-  const LC_W1 = {
-    id:               'LC-W1',
-    label:            'Wind Governing (1.2D + 1.6W)',
-    formula:          '1.2D + 1.6W',
-    vertical_lbs_ft:  w1_v,
-    horizontal_lbs_ft: w1_h,
-    resultant_lbs_ft: resultant(w1_v, w1_h),
-    applicable:       windApplicable,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.2',
-      description: 'LRFD combination with wind as the dominant lateral load. ' +
-                   'Factored dead load 1.2D plus factored wind 1.6W.',
-    },
-  };
-
-  // LC-W2: 0.9D + 1.0W
-  const w2_v = round2(FACTORS.LC_W2.D * D);
-  const w2_h = round2(FACTORS.LC_W2.W * W);
-  const LC_W2 = {
-    id:               'LC-W2',
-    label:            'Wind + Minimum Gravity (0.9D + 1.0W)',
-    formula:          '0.9D + 1.0W',
-    vertical_lbs_ft:  w2_v,
-    horizontal_lbs_ft: w2_h,
-    resultant_lbs_ft: resultant(w2_v, w2_h),
-    applicable:       windApplicable,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.2',
-      description: 'LRFD combination with minimum gravity and wind. ' +
-                   'Minimum factored dead 0.9D plus unfactored wind 1.0W.',
-    },
-  };
-
-  // LC-W3: 1.2D + 1.0W + 0.3S
-  const w3_v = round2(FACTORS.LC_W3.D * D + FACTORS.LC_W3.S * S);
-  const w3_h = round2(FACTORS.LC_W3.W * W);
-  const LC_W3 = {
-    id:               'LC-W3',
-    label:            'Wind + Snow (1.2D + 1.0W + 0.3S)',
-    formula:          '1.2D + 1.0W + 0.3S',
-    vertical_lbs_ft:  w3_v,
-    horizontal_lbs_ft: w3_h,
-    resultant_lbs_ft: resultant(w3_v, w3_h),
-    applicable:       windApplicable && snowApplicable,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.1',
-      description: 'LRFD combination with wind as the dominant load. ' +
-                   'Factored dead load 1.2D plus wind 1.0W and companion snow 0.3S.',
-    },
-  };
-
-  // LC-S1: 1.2D + 1.0E + 0.2S
-  // Vertical: 1.2D + E_v (seismic vertical additive) + 0.2S
-  // Horizontal: 1.0 × E_lat
-  const s1_v = round2(FACTORS.LC_S1.D * D + FACTORS.LC_S1.E * E_v + FACTORS.LC_S1.S * S);
-  const s1_h = round2(FACTORS.LC_S1.E * E_l);
-  const LC_S1 = {
-    id:               'LC-S1',
-    label:            'Seismic + Snow (1.2D + 1.0E + 0.2S)',
-    formula:          '1.2D + 1.0E + 0.2S',
-    vertical_lbs_ft:  s1_v,
-    horizontal_lbs_ft: s1_h,
-    resultant_lbs_ft: resultant(s1_v, s1_h),
-    applicable:       seismicApplicable,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.2',
-      description: 'LRFD combination with seismic as dominant lateral load plus snow. ' +
-                   '1.2D + seismic (lateral + vertical) + 0.2S.',
-    },
-  };
-
-  // LC-S2: 0.9D + E_h - E_v
-  // Vertical: 0.9D - E_v (adverse vertical seismic sign for uplift)
-  // Horizontal: 1.0 × E_lat
-  const s2_v = round2(FACTORS.LC_S2.D * D - FACTORS.LC_S2.E * E_v);
-  const s2_h = round2(FACTORS.LC_S2.E * E_l);
-  const LC_S2 = {
-    id:               'LC-S2',
-    label:            'Seismic + Minimum Gravity (0.9D + Eh − Ev)',
-    formula:          '0.9D + Eh − Ev',
-    vertical_lbs_ft:  s2_v,
-    horizontal_lbs_ft: s2_h,
-    resultant_lbs_ft: resultant(s2_v, s2_h),
-    applicable:       seismicApplicable,
-    nec: {
-      rule:        'ASCE 7-22 Section 2.3.2',
-      description: 'LRFD combination with minimum gravity and seismic. ' +
-                   'Minimum factored dead 0.9D plus lateral seismic and the adverse subtractive vertical seismic effect.',
-    },
-  };
-
-  return { LC_D1, LC_G1, LC_W1, LC_W2, LC_W3, LC_S1, LC_S2 };
+  return Object.fromEntries(LRFD_COMBINATIONS.map(combination => {
+    const { vertical, horizontal, applicable } = factorLoads(combination, { D, S, W, Eh: E_l, Ev: E_v });
+    const vertical_lbs_ft = round2(vertical);
+    const horizontal_lbs_ft = round2(horizontal);
+    return [combination.key, {
+      id:               combination.id,
+      label:            `${combination.name} (${combination.formula})`,
+      formula:          combination.formula,
+      vertical_lbs_ft,
+      horizontal_lbs_ft,
+      resultant_lbs_ft: round2(Math.sqrt(vertical_lbs_ft ** 2 + horizontal_lbs_ft ** 2)),
+      applicable,
+      nec: {
+        rule:        `ASCE 7-22 Section ${combination.section}`,
+        description: `Strength design combination ${combination.equation}: ${combination.formula}. ${combination.name}.`,
+      },
+    }];
+  }));
 }
 
 // ---------------------------------------------------------------------------
