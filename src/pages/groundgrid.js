@@ -1,7 +1,11 @@
 import { showAlertModal } from '../components/modal.js';
 import { analyzeGroundGrid, analyzeIrregularGrid } from '../workers/groundGridClient.js';
 import { twoLayerEffectiveRho } from '../../analysis/groundGrid.mjs';
-import { normalizePreviewGeometry } from '../groundgridPreviewGeometry.js';
+import {
+  convertGroundGridField,
+  GROUND_GRID_LENGTH_FIELDS,
+  normalizePreviewGeometry,
+} from '../groundgridPreviewGeometry.js';
 import {
   buildGroundGridRecommendations,
   getGroundGridSafetyMetrics,
@@ -46,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     limitations: [
       'Full numerical accuracy requires SES CDEGS, XGSLab, or equivalent FEM/BEM solver',
-      'Polygon grid equivalence uses area and perimeter only; non-rectangular correction factors are approximated',
+      'Polygon grids use the IEEE 80 shape terms nc and nd in n; markedly irregular shapes still need a numerical solver',
       'Two-layer soil: effective resistivity = larger of rho1 and the Wenner apparent resistivity at a = sqrt(grid area)',
       'Transferred voltage from LV neutrals and fences not automated',
     ],
@@ -120,13 +124,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const rectangularRunInputIds = [
     'unit-select', 'soil-rho', 'grid-lx', 'grid-ly', 'nx', 'ny',
-    'burial-depth', 'conductor-diameter', 'has-rods', 'rod-spacing-x',
+    'burial-depth', 'conductor-diameter', 'has-rods', 'rod-length', 'rod-spacing-x',
     'rod-spacing-y', 'grid-current', 'fault-duration', 'body-weight',
     'surface-rho', 'surface-hs',
   ];
   const irregularRunInputIds = [
     'irr-spacing-x', 'irr-spacing-y', 'irr-depth', 'irr-diameter',
-    'irr-rho', 'irr-current', 'irr-tf', 'irr-bw',
+    'irr-rho', 'irr-soil-source', 'irr-current', 'irr-tf', 'irr-bw',
   ];
 
   function readRunInput(id) {
@@ -262,6 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
       nxInput,
       nyInput,
       hasRods,
+      rodLengthInput: getNum('rod-length'),
       rodSpacingXInput,
       rodSpacingYInput,
     });
@@ -359,14 +364,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function setRodSpacingVisibility() {
     const hasRods = document.getElementById('has-rods')?.checked;
-    ['rod-spacing-x-row', 'rod-spacing-y-row'].forEach(id => {
+    ['rod-length-row', 'rod-spacing-x-row', 'rod-spacing-y-row'].forEach(id => {
       const row = document.getElementById(id);
       if (row) {
         row.classList.toggle('rod-spacing-field-disabled', !hasRods);
         row.setAttribute('aria-disabled', hasRods ? 'false' : 'true');
       }
     });
-    ['rod-spacing-x', 'rod-spacing-y'].forEach(id => {
+    ['rod-length', 'rod-spacing-x', 'rod-spacing-y'].forEach(id => {
       const input = document.getElementById(id);
       if (input) {
         input.disabled = !hasRods;
@@ -382,7 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const params = getPreviewParams();
     if (!params.hasRods) {
-      hint.textContent = 'Enable “Include perimeter / corner ground rods” to activate interstitial rod spacing.';
+      hint.textContent = 'Enable “Include perimeter / corner ground rods” to enter the rod length and spacing.';
       return;
     }
     if (params.rodLayout.intermediateCount > 0) {
@@ -802,7 +807,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasRods = document.getElementById('has-rods').checked;
     const rodCount = hasRods ? previewParams.rodLayout.count : 0;
     const rodLength = hasRods
-      ? (imperial ? ftToM(previewParams.rodLength) : previewParams.rodLength)
+      ? (imperial ? ftToM(getNum('rod-length')) : getNum('rod-length'))
       : 0;
     const bw = parseInt(document.getElementById('body-weight').value, 10);
     const runContext = captureGroundRunContext('rectangular');
@@ -984,6 +989,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (hazardSvg) hazardSvg.innerHTML = '';
     const hazardLegend = document.getElementById('hazard-legend');
     if (hazardLegend) hazardLegend.hidden = true;
+    const irregularResults = document.getElementById('irr-results');
+    if (irregularResults) irregularResults.hidden = true;
     renderSafetyDashboard(null);
     setRodSpacingVisibility();
     renderGridPreview();
@@ -1011,21 +1018,31 @@ document.addEventListener('DOMContentLoaded', () => {
     hasRodsCheckbox.addEventListener('change', handleFormStateChange);
   }
 
-  function onUnitChange() {
-    runSequence += 1;
-    latestAnalysisResult = null;
-    latestRunContext = null;
-    latestRunProvenance = null;
-    if (resultsDiv) {
-      resultsDiv.innerHTML = '';
-    }
-    renderSafetyDashboard(null);
+  // Unit system the numbers in the length fields are in.
+  let fieldUnits = 'imperial';
+
+  function convertLengthFields(toUnits, { onlyDefaults = false } = {}) {
+    if (toUnits === fieldUnits) return;
+    Object.keys(GROUND_GRID_LENGTH_FIELDS).forEach(id => {
+      const input = document.getElementById(id);
+      if (!input || (onlyDefaults && input.value !== input.defaultValue)) return;
+      input.value = convertGroundGridField(id, input.value, toUnits);
+    });
+    fieldUnits = toUnits;
+  }
+
+  function showActiveUnits() {
     const imperial = getUnits() === 'imperial';
     updateUnitLabels(imperial);
     document.querySelectorAll('[data-unit]').forEach(btn => {
       btn.classList.toggle('is-active', btn.dataset.unit === (imperial ? 'imperial' : 'metric'));
     });
-    renderGridPreview();
+  }
+
+  function onUnitChange() {
+    convertLengthFields(getUnits());
+    showActiveUnits();
+    handleFormStateChange();
   }
 
   document.querySelectorAll('[data-unit]').forEach(btn => {
@@ -1064,15 +1081,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // The example values in the page are imperial; a project set to metric needs
+  // them converted, but not values the browser put back after a reload.
+  convertLengthFields(getUnits(), { onlyDefaults: true });
+  showActiveUnits();
   renderSafetyDashboard(null);
   renderGridPreview();
   setRodSpacingVisibility();
-
-  const initialImperial = getUnits() === 'imperial';
-  updateUnitLabels(initialImperial);
-  document.querySelectorAll('[data-unit]').forEach(btn => {
-    btn.classList.toggle('is-active', btn.dataset.unit === (initialImperial ? 'imperial' : 'metric'));
-  });
 
   // ---------------------------------------------------------------------------
   // Gap #74 — Tab navigation
@@ -1158,23 +1173,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('soil-fit-btn')?.addEventListener('click', () => {
     if (!syncSoilMeasurementsFromTable()) {
-      window.showAlertModal?.('Soil Fit', 'Every measurement needs positive finite electrode spacing and apparent resistivity.');
+      showAlertModal('Soil Fit', 'Every measurement needs positive finite electrode spacing and apparent resistivity.');
       return;
     }
     if (soilMeasurements.length < 3) {
-      const { showAlertModal } = window;
-      if (showAlertModal) showAlertModal('Soil Fit', 'At least 3 measurements are required.');
+      showAlertModal('Soil Fit', 'At least 3 measurements are required.');
       return;
     }
     try {
       soilFitResult = fitTwoLayerSoil(soilMeasurements);
       handleFormStateChange();
+      updateIrregularSoilChoice();
       renderSoilFitResults(soilFitResult);
       renderSoilFitCurve(soilFitResult);
       document.getElementById('soil-fit-results').hidden = false;
     } catch (err) {
-      const { showAlertModal } = window;
-      if (showAlertModal) showAlertModal('Soil Fit Error', err.message);
+      showAlertModal('Soil Fit Error', err.message);
     }
   });
 
@@ -1319,7 +1333,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let geom;
     try {
-      geom = buildPolygonGeometry(polygonVertices, spacing.x, spacing.y, depth);
+      geom = buildPolygonGeometry(polygonVertices, spacing, depth);
     } catch { return; }
 
     const { bounds } = geom;
@@ -1374,12 +1388,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('irregular-analyze-btn')?.addEventListener('click', async () => {
     if (!syncPolygonFromTable()) {
-      window.showAlertModal?.('Irregular Grid', 'Every polygon vertex needs finite X and Y coordinates.');
+      showAlertModal('Irregular Grid', 'Every polygon vertex needs finite X and Y coordinates.');
       return;
     }
     if (polygonVertices.length < 3) {
-      const { showAlertModal } = window;
-      if (showAlertModal) showAlertModal('Irregular Grid', 'At least 3 polygon vertices required.');
+      showAlertModal('Irregular Grid', 'At least 3 polygon vertices required.');
       return;
     }
     try {
@@ -1406,26 +1419,48 @@ document.addEventListener('DOMContentLoaded', () => {
       handleFormStateChange();
       const runContext = captureGroundRunContext('irregular');
       const runToken = ++runSequence;
-      irregularGridResult = await analyzeIrregularGrid(params, soilFitResult);
+      const useFit = document.getElementById('irr-soil-source')?.value === 'fitted' && soilFitResult;
+      irregularGridResult = await analyzeIrregularGrid(params, useFit ? soilFitResult : null);
       if (runToken !== runSequence) return;
       latestAnalysisResult = irregularGridResult;
       latestRunContext = runContext;
       latestRunProvenance = buildStudyProvenance('groundGrid', irregularGridResult, runContext, {
         validity: 'evaluated',
       });
-      renderIrrResults(irregularGridResult);
+      renderIrrResults(irregularGridResult, params.rho);
       document.dispatchEvent(new CustomEvent('ctr:study-ephemeral-complete', {
         detail: { href: 'groundgrid.html' },
       }));
     } catch (err) {
-      const { showAlertModal } = window;
-      if (showAlertModal) showAlertModal('Irregular Grid Error', err.message);
+      showAlertModal('Irregular Grid Error', err.message);
     }
   });
 
-  function renderIrrResults(r) {
+  /** Offer the fitted soil only once there is a fit; the entered value stays the default. */
+  function updateIrregularSoilChoice() {
+    const fittedOption = document.querySelector('#irr-soil-source option[value="fitted"]');
+    if (!fittedOption) return;
+    fittedOption.disabled = !soilFitResult;
+    fittedOption.textContent = soilFitResult
+      ? `Fitted two-layer soil (${soilFitResult.rho1.toFixed(0)} over ${soilFitResult.rho2.toFixed(0)} Ω·m)`
+      : 'Fitted two-layer soil (run the fit on the Soil Model tab first)';
+  }
+
+  function renderIrrResults(r, enteredRho) {
     const kpiRow = document.getElementById('irr-kpi-row');
     if (!kpiRow) return;
+    const soilNote = document.getElementById('irr-soil-used');
+    if (soilNote) {
+      const fitted = soilFitResult ? twoLayerEffectiveRho(soilFitResult, r.polygonArea) : null;
+      let text = `Soil resistivity used: ${r.effectiveRho.toFixed(0)} Ω·m, `
+        + (r.usedTwoLayer ? `from the fitted soil model (entered: ${enteredRho.toFixed(0)} Ω·m).` : 'as entered.');
+      if (!r.usedTwoLayer && fitted > enteredRho) {
+        text += ` The fitted soil model gives ${fitted.toFixed(0)} Ω·m for this grid, which would raise every voltage. Check which one applies.`;
+      } else if (r.usedTwoLayer && enteredRho > r.effectiveRho) {
+        text += ' The entered value is higher and would raise every voltage. Check which one applies.';
+      }
+      soilNote.textContent = text;
+    }
     const touchPct = (r.Em / r.Etouch * 100).toFixed(0);
     const stepPct = (r.Es / r.Estep * 100).toFixed(0);
     kpiRow.innerHTML = `
@@ -1457,8 +1492,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('hazard-generate-btn')?.addEventListener('click', () => {
     if (!latestAnalysisResult) {
-      const { showAlertModal } = window;
-      if (showAlertModal) showAlertModal('Hazard Map', 'Run IEEE 80 Screening or Irregular Grid analysis first.');
+      showAlertModal('Hazard Map', 'Run IEEE 80 Screening or Irregular Grid analysis first.');
       return;
     }
     const resolution = parseInt(document.getElementById('hazard-resolution')?.value, 10) || 40;
@@ -1469,7 +1503,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const spacingX = parseFloat(document.getElementById('irr-spacing-x')?.value) || 3;
       const spacingY = parseFloat(document.getElementById('irr-spacing-y')?.value) || 3;
       const depth = parseFloat(document.getElementById('irr-depth')?.value) || 0.5;
-      geom = buildPolygonGeometry(polygonVertices, spacingX, spacingY, depth);
+      geom = buildPolygonGeometry(polygonVertices, { x: spacingX, y: spacingY }, depth);
     } else {
       const imperial = getUnits() === 'imperial';
       const lx = imperial ? ftToM(getNum('grid-lx')) : getNum('grid-lx');
@@ -1485,8 +1519,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       hazardMapData = buildHazardMap(
         geom,
-        r.effectiveRho ?? getNum('soil-rho'),
-        r.Ig ?? getNum('grid-current'),
+        r.effectiveRho,
+        r.Ig,
         r.Rg,
         r.Etouch,
         r.Estep,
@@ -1497,18 +1531,17 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('hazard-export-btns').hidden = false;
       updateRiskPointsFromHazardMap(hazardMapData);
     } catch (err) {
-      const { showAlertModal } = window;
-      if (showAlertModal) showAlertModal('Hazard Map Error', err.message);
+      showAlertModal('Hazard Map Error', err.message);
     }
   });
 
   document.getElementById('hazard-voltage-type')?.addEventListener('change', () => {
     if (hazardMapData && latestAnalysisResult) {
       const geom = latestAnalysisResult.isIrregular && polygonVertices.length >= 3
-        ? buildPolygonGeometry(polygonVertices,
-            parseFloat(document.getElementById('irr-spacing-x')?.value) || 3,
-            parseFloat(document.getElementById('irr-spacing-y')?.value) || 3,
-            parseFloat(document.getElementById('irr-depth')?.value) || 0.5)
+        ? buildPolygonGeometry(polygonVertices, {
+            x: parseFloat(document.getElementById('irr-spacing-x')?.value) || 3,
+            y: parseFloat(document.getElementById('irr-spacing-y')?.value) || 3,
+          }, parseFloat(document.getElementById('irr-depth')?.value) || 0.5)
         : buildRectangularGeometry(
             getNum('grid-lx') * (getUnits() === 'imperial' ? 0.3048 : 1),
             getNum('grid-ly') * (getUnits() === 'imperial' ? 0.3048 : 1),

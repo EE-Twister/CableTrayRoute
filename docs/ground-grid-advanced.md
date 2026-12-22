@@ -40,6 +40,14 @@ credit is applied only when both the surface resistivity and a thickness above z
 entered. If either one is missing, the limits are those of bare soil and the results ask
 for the missing value.
 
+### Units and Ground Rods
+
+Switching between imperial and metric converts the lengths already entered (100 ft becomes
+30.48 m). Resistivity, current and time are the same in both.
+
+With ground rods on, enter the length of each rod. The analysis won't run with a blank rod
+length, because rods lower the calculated voltages.
+
 ### Two-Layer Soil Model (Sunde Image Method)
 
 CableTrayRoute fits a two-layer model: a top layer of resistivity ρ₁ and thickness `h`,
@@ -127,13 +135,25 @@ The total conductor length reported in the KPI cards is the sum of all segment l
 The **"Run Screening"** button calls `analyzeIrregularGrid()`, which:
 
 1. Computes the polygon area via the shoelace formula
-2. Approximates the effective grid side length as `√area`
+2. Computes `n = na × nb × nc × nd`, the effective number of parallel conductors, with
+   the two shape terms:
+   - `nc = (Lx·Ly / A)^(0.7·A / (Lx·Ly))`, which is 1 for square and rectangular grids
+   - `nd = Dm / √(Lx² + Ly²)`, which is 1 for square, rectangular and L-shaped grids
 3. Applies the IEEE 80 mesh voltage, step voltage, and grid resistance formulas using
    the actual conductor length from the polygon geometry
 
-**Limitation:** The irregularity correction factor (`Ki = 0.644 + 0.148 × n`)
-comes from the rectangular-grid calculation basis. Applying it to markedly
-non-rectangular shapes adds uncertainty that these benchmarks do not quantify.
+`Lx` and `Ly` are the sides of the smallest box around the grid and `Dm` is the longest
+distance between two corners. An L-shaped grid that fills three quarters of its box has
+`nc = 1.163`, which raises its mesh voltage by about 11%. Published copies of the shape
+terms: [which grids use 1](https://ijsea.com/archive/volume3/issue2/IJSEA03021002.pdf) and
+[the formulas](https://www.mathworks.com/matlabcentral/answers/253518-changing-values-until-a-condition-comes-true).
+
+**Soil resistivity used:** the study uses the value entered on this tab. After a fit on the
+Soil Model tab you can choose the fitted soil instead. The results say which value was used,
+and say so when the other one is higher.
+
+**Limitation:** Markedly irregular shapes still carry uncertainty that these formulas do
+not quantify.
 
 ### Standards Reference
 
@@ -189,7 +209,7 @@ distance from the segment line. The sum is then scaled so the mean conductor pot
 equals GPR = Ig × Rg, which ties the map to the Sverak grid resistance.
 
 Touch voltage at a point is approximated as `GPR − V(x,y)`. Step voltage is the
-potential difference between (x,y) and (x + 1 m, y).
+largest potential difference between (x,y) and a point 1 m away, checked in eight directions.
 
 This simplified superposition:
 - Assumes uniform leakage along the conductors (real grids leak more near the perimeter)
@@ -237,7 +257,8 @@ calculation. The displayed values are:
 
 - **Touch V**: Touch voltage at that cell (V)
 - **Step V**: Step voltage at that cell (V)
-- **Risk Class**: `safe` / `touch-risk` / `step-risk` / `both-risk`
+- **Risk Class**: `safe` / `touch-risk` / `step-risk` / `both-risk`, or `not-evaluated` for a
+  point outside the map
 - **Touch Margin %**: `(tolerable − actual) / tolerable × 100` (negative = overstress)
 - **Step Margin %**: Same formula for step voltage
 
