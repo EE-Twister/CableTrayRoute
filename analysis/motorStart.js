@@ -22,6 +22,7 @@ import {
   validateMotorStartInput
 } from './motorStartCalc.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { drawToFit } from '../src/components/drawToFit.mjs';
 
 export {
   calculateMotorStartCase,
@@ -121,7 +122,6 @@ function renderChart(svgElement, results, maxSag) {
   const d3 = globalThis.d3;
   if (!d3 || !svgElement) return;
   const svg = d3.select(svgElement);
-  svg.selectAll('*').remove();
   if (!results.length) return;
 
   const width = Number(svgElement.getAttribute('width')) || 800;
@@ -146,13 +146,13 @@ function renderChart(svgElement, results, maxSag) {
     .attr('x2', width - margin.right)
     .attr('y1', y(maxSag))
     .attr('y2', y(maxSag))
-    .attr('stroke', '#b42318')
+    .attr('stroke', 'var(--chart-fail)')
     .attr('stroke-dasharray', '6 4');
   svg.append('text')
     .attr('x', width - margin.right)
     .attr('y', y(maxSag) - 6)
     .attr('text-anchor', 'end')
-    .attr('fill', '#b42318')
+    .attr('fill', 'currentColor')
     .text(`Limit ${maxSag}%`);
   svg.selectAll('rect')
     .data(results)
@@ -162,7 +162,7 @@ function renderChart(svgElement, results, maxSag) {
     .attr('y', result => y(result.voltageSagPct))
     .attr('width', x.bandwidth())
     .attr('height', result => y(0) - y(result.voltageSagPct))
-    .attr('fill', result => result.checks.voltageSag ? '#198754' : '#b42318');
+    .attr('fill', result => result.checks.voltageSag ? 'var(--chart-pass)' : 'var(--chart-fail)');
 }
 
 if (typeof document !== 'undefined') {
@@ -175,6 +175,7 @@ if (typeof document !== 'undefined') {
     const resultsElement = document.getElementById('motorstart-results');
     const chart = document.getElementById('motorstart-chart');
     if (!loadBtn || !runBtn || !exportBtn || !inputs || !readiness || !resultsElement || !chart) return;
+    const drawMotorChart = (results, maxSag) => drawToFit(chart, () => renderChart(chart, results, maxSag), { min: Math.max(280, 100 + results.length * 26) });
     const projectOverrides = new Set();
     let projectInputModel = getProjectInputModel();
     let sourceById = new Map();
@@ -237,7 +238,7 @@ if (typeof document !== 'undefined') {
         readiness.innerHTML = `<div class="result-card result-warn"><h3>Input review required</h3><ul>${invalid.map(item => `<li><strong>${escapeHtml(item.input.label)}</strong>: add ${escapeHtml(item.validation.errors.join(', '))}</li>`).join('')}</ul><p><strong>No result was saved.</strong></p></div>`;
         resultsElement.innerHTML = '<p class="field-hint">Complete the required inputs to run this study.</p>';
         exportBtn.disabled = true;
-        renderChart(chart, [], criteria.maxVoltageSagPct);
+        drawMotorChart([], criteria.maxVoltageSagPct);
         return;
       }
 
@@ -269,7 +270,7 @@ if (typeof document !== 'undefined') {
         <thead><tr><th>Motor</th><th>Method</th><th>FLA (A)</th><th>Start (kA)</th><th>Sag</th><th>Acceleration</th><th>Status</th></tr></thead>
         <tbody>${results.map(result => `<tr class="${result.status === 'pass' ? 'result-ok' : 'result-warn'}"><td>${escapeHtml(result.label)}</td><td>${escapeHtml(result.starterType.replace(/_/g, ' '))}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}% ${result.checks.voltageSag ? '✓' : 'Review'}</td><td>${result.accelTime.toFixed(2)} s ${result.checks.accelerationTime ? '✓' : 'Review'}</td><td><strong>${result.status === 'pass' ? 'Pass' : 'Review'}</strong></td></tr>`).join('')}</tbody>
       </table></div>`;
-      renderChart(chart, results, criteria.maxVoltageSagPct);
+      drawMotorChart(results, criteria.maxVoltageSagPct);
       exportBtn.disabled = false;
     });
 

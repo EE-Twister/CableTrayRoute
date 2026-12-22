@@ -19,8 +19,9 @@ export const CSS_LINE_BUDGETS = Object.freeze({
   'src/styles/oneline.css': 4406,
   'src/styles/panel-schedule.css': 3991,
   // Raised from 260 for the theme-following alias table that replaced 63
-  // undefined custom properties (application review U1, 2026-11-23).
-  'src/styles/tokens.css': 315
+  // undefined custom properties (application review U1, 2026-11-23), and from 315 for
+  // the chart, status, link and quiet button tokens that replaced page colors.
+  'src/styles/tokens.css': 385
 });
 
 const REQUIRED_TOKENS = [

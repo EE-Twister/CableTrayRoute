@@ -8,6 +8,7 @@ import { escapeHtml } from '../htmlUtils.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { buildFrequencyScanProjectInputs } from '../../analysis/frequencyScanProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale } from '../../analysis/studyResultReadiness.mjs';
+import { drawToFit } from '../components/drawToFit.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -391,10 +392,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // SVG chart — impedance magnitude vs. harmonic order
   // -----------------------------------------------------------------------
   function renderChart(points, resonances) {
-    const svg = document.getElementById('freq-scan-chart');
-    if (!svg) return;
+    drawToFit(document.getElementById('freq-scan-chart'), () => drawImpedance(points, resonances));
+  }
 
-    while (svg.firstChild && svg.firstChild.nodeName !== 'title') svg.removeChild(svg.firstChild);
+  function drawImpedance(points, resonances) {
+    const svg = document.getElementById('freq-scan-chart');
 
     const W = parseInt(svg.getAttribute('width'), 10) || 680;
     const H = parseInt(svg.getAttribute('height'), 10) || 300;
@@ -455,7 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const dl = document.createElementNS(ns, 'line');
       dl.setAttribute('x1', x); dl.setAttribute('x2', x);
       dl.setAttribute('y1', m.top); dl.setAttribute('y2', m.top + iH);
-      dl.setAttribute('stroke', '#e88'); dl.setAttribute('stroke-opacity', '0.5');
+      dl.setAttribute('stroke', 'var(--chart-fail)'); dl.setAttribute('stroke-opacity', '0.5');
       dl.setAttribute('stroke-dasharray', '3,3');
       g.appendChild(dl);
     });
@@ -466,7 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const path = document.createElementNS(ns, 'path');
       path.setAttribute('d', `M ${pathPoints}`);
       path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', 'var(--accent, #4a90d9)');
+      path.setAttribute('stroke', 'var(--chart-1)');
       path.setAttribute('stroke-width', '2');
       g.appendChild(path);
     }
@@ -475,8 +477,8 @@ document.addEventListener('DOMContentLoaded', () => {
     resonances.forEach(r => {
       const x = xS(r.h);
       const y = yS(r.zMagOhm);
-      const color = r.risk === 'danger' ? '#d9534f'
-        : r.risk === 'caution' ? '#f0ad4e' : '#5cb85c';
+      const color = r.risk === 'danger' ? 'var(--chart-fail)'
+        : r.risk === 'caution' ? 'var(--chart-warn)' : 'var(--chart-pass)';
       const circle = document.createElementNS(ns, 'circle');
       circle.setAttribute('cx', x); circle.setAttribute('cy', y);
       circle.setAttribute('r', '5');

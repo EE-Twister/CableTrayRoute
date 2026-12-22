@@ -17,6 +17,7 @@ import {
 import { downloadCSV } from './reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
 import { showAlertModal } from './src/components/modal.js';
+import { drawToFit } from './src/components/drawToFit.mjs';
 
 const INPUT_KEY = 'reliabilityInputs';
 const VISUAL_TYPES = new Set(['dimension', 'annotation']);
@@ -307,6 +308,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     chartContainer.hidden = false;
+    drawToFit(svg, () => drawAvailability(svg, data), { min: Math.max(280, 80 + data.length * 16) });
+  }
+
+  function drawAvailability(svg, data) {
     const width = Number(svg.getAttribute('width')) || 700;
     const height = Number(svg.getAttribute('height')) || 350;
     const margin = { top: 20, right: 20, bottom: 70, left: 60 };
@@ -323,7 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
       rect.setAttribute('y', String(innerHeight - barHeight));
       rect.setAttribute('width', String(barWidth));
       rect.setAttribute('height', String(barHeight));
-      rect.setAttribute('fill', stat.availability >= 0.999 ? '#4caf50' : '#ff9800');
+      rect.setAttribute('fill', stat.availability >= 0.999 ? 'var(--chart-pass)' : 'var(--chart-warn)');
       rect.setAttribute('aria-label', `${id}: ${(stat.availability * 100).toFixed(4)}%`);
       group.appendChild(rect);
       const label = document.createElementNS(namespace, 'text');
@@ -332,6 +337,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label.setAttribute('text-anchor', 'end');
       label.setAttribute('transform', `rotate(-45 ${index * (barWidth + 4) + barWidth / 2} ${innerHeight + 14})`);
       label.setAttribute('font-size', '10');
+      label.setAttribute('fill', 'currentColor');
       label.textContent = id;
       group.appendChild(label);
     });

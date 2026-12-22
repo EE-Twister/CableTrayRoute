@@ -1,3 +1,4 @@
+import { drawToFit } from '../components/drawToFit.mjs';
 import { showModal } from '../components/modal.js';
 import {
   runVoltageFlickerStudy,
@@ -325,10 +326,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // SVG bar chart — Pst per load step
   // -----------------------------------------------------------------------
   function renderChart(loadStepResults) {
-    const svg = document.getElementById('flicker-chart');
-    if (!svg) return;
+    drawToFit(document.getElementById('flicker-chart'), () => drawBars(loadStepResults), { min: Math.max(280, 90 + loadStepResults.length * 34) });
+  }
 
-    while (svg.firstChild && svg.firstChild.nodeName !== 'title') svg.removeChild(svg.firstChild);
+  function drawBars(loadStepResults) {
+    const svg = document.getElementById('flicker-chart');
 
     const W = parseInt(svg.getAttribute('width'), 10) || 680;
     const H = parseInt(svg.getAttribute('height'), 10) || 280;
@@ -354,14 +356,14 @@ document.addEventListener('DOMContentLoaded', () => {
       gl.setAttribute('x1', m.left); gl.setAttribute('x2', m.left + iW);
       gl.setAttribute('y1', y); gl.setAttribute('y2', y);
       gl.setAttribute('stroke', 'currentColor'); gl.setAttribute('stroke-opacity', '0.12');
-      if (v === PST_PASS_THRESHOLD) { gl.setAttribute('stroke', '#f0ad4e'); gl.setAttribute('stroke-dasharray', '5,3'); gl.setAttribute('stroke-opacity', '0.7'); }
-      if (v === PST_LIMIT)         { gl.setAttribute('stroke', '#d9534f'); gl.setAttribute('stroke-dasharray', '5,3'); gl.setAttribute('stroke-opacity', '0.8'); }
+      if (v === PST_PASS_THRESHOLD) { gl.setAttribute('stroke', 'var(--chart-warn)'); gl.setAttribute('stroke-dasharray', '5,3'); gl.setAttribute('stroke-opacity', '0.7'); }
+      if (v === PST_LIMIT)         { gl.setAttribute('stroke', 'var(--chart-fail)'); gl.setAttribute('stroke-dasharray', '5,3'); gl.setAttribute('stroke-opacity', '0.8'); }
       g.appendChild(gl);
       if (v <= pstMax) {
         const lbl = document.createElementNS(ns, 'text');
         lbl.setAttribute('x', m.left - 5); lbl.setAttribute('y', y + 4);
         lbl.setAttribute('text-anchor', 'end'); lbl.setAttribute('font-size', '10');
-        lbl.setAttribute('fill', v === PST_PASS_THRESHOLD ? '#f0ad4e' : v === PST_LIMIT ? '#d9534f' : 'currentColor');
+        lbl.setAttribute('fill', 'currentColor');
         lbl.textContent = v === PST_PASS_THRESHOLD ? '0.8' : v === PST_LIMIT ? '1.0' : v.toFixed(1);
         g.appendChild(lbl);
       }
@@ -374,7 +376,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const barH = Math.max(1, (r.pst / pstMax) * iH);
       const barY = m.top + iH - barH;
 
-      const color = r.pstRisk === 'fail' ? '#d9534f' : r.pstRisk === 'marginal' ? '#f0ad4e' : '#5cb85c';
+      const color = r.pstRisk === 'fail' ? 'var(--chart-fail)' : r.pstRisk === 'marginal' ? 'var(--chart-warn)' : 'var(--chart-pass)';
 
       const rect = document.createElementNS(ns, 'rect');
       rect.setAttribute('x', barX); rect.setAttribute('y', barY);
@@ -392,7 +394,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // X-axis label
       const xLbl = document.createElementNS(ns, 'text');
-      const shortLabel = r.label.length > 10 ? r.label.slice(0, 9) + '…' : r.label;
+      const room = Math.max(4, Math.floor(slotW / 6));
+      const shortLabel = r.label.length > room ? `${r.label.slice(0, room - 1)}…` : r.label;
       xLbl.setAttribute('x', cx); xLbl.setAttribute('y', m.top + iH + 16);
       xLbl.setAttribute('text-anchor', 'middle'); xLbl.setAttribute('font-size', '10');
       xLbl.setAttribute('fill', 'currentColor');

@@ -202,9 +202,17 @@
   .util-low { background-color: #d4edda !important; color: #155724 !important; }
 
   /* Remove interactive table scroll wrapper so all rows print */
-  .table-scroll {
+  .table-scroll,
+  .table-box,
+  .drawing-box {
     max-height: none !important;
     overflow: visible !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+
+  .table-box::before {
+    display: none !important;
   }
 
   .cable-schedule-card .table-viewport {

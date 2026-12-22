@@ -2185,23 +2185,6 @@ function flattenDuctbankConduits({ductbanks:nested,conduits}){
 
  globalThis.document?.addEventListener('DOMContentLoaded',initTableNav);
 
-function initTableScrollIndicators(){
-  if(typeof document==='undefined') return;
-  const update=(el)=>{
-    el.classList.toggle('has-overflow', el.scrollWidth > el.clientWidth + 4);
-  };
-  const els=document.querySelectorAll('.table-scroll-x');
-  if(!els.length) return;
-  const ro=typeof ResizeObserver!=='undefined'
-    ? new ResizeObserver(entries=>entries.forEach(e=>update(e.target)))
-    : null;
-  els.forEach(el=>{
-    update(el);
-    el.addEventListener('scroll',()=>update(el),{passive:true});
-    ro?.observe(el);
-  });
-}
-globalThis.document?.addEventListener('DOMContentLoaded',initTableScrollIndicators);
 globalThis.document?.addEventListener('DOMContentLoaded',applyPageVisualIdentity);
 
 function downloadProjectAsBlob(precomputedJson){

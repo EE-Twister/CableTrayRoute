@@ -101,6 +101,12 @@
   --color-debug-text: #00ff00;
   --color-progress-track: #e9ecef;
   --color-text-muted: #475569;
+
+  /* Links and info text; the grey "not checked" state; chart series and status marks (docs/ui-look.md) */
+  --link-color: #1d4ed8;
+  --status-na-bg: #e8edf3; --status-na-text: #46556a;
+  --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
+  --chart-pass: #15803d; --chart-warn: #c2690a; --chart-fail: #dc2626; --chart-na: #7b8aa0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -144,6 +150,10 @@
     --panel-phase-pos: #ffd43b;
     --panel-phase-neg: #ced4da;
     --row-divider-color: rgba(255, 255, 255, 0.18);
+    --link-color: #93c5fd;
+    --status-na-bg: #334155; --status-na-text: #d3dce8;
+    --chart-1: #4a9bf0; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e2659a; --chart-6: #0aac23;
+    --chart-pass: #22c55e; --chart-warn: #fbbf24; --chart-fail: #f87171; --chart-na: #94a3b8;
     color-scheme: dark;
   }
 }
@@ -188,6 +198,10 @@ body.dark-mode {
   --panel-phase-pos: #ffd43b;
   --panel-phase-neg: #ced4da;
   --row-divider-color: rgba(255, 255, 255, 0.18);
+  --link-color: #93c5fd;
+  --status-na-bg: #334155; --status-na-text: #d3dce8;
+  --chart-1: #4a9bf0; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e2659a; --chart-6: #0aac23;
+  --chart-pass: #22c55e; --chart-warn: #fbbf24; --chart-fail: #f87171; --chart-na: #94a3b8;
 }
 
 /* High contrast starts from the light palette (its own block below wins) so an
@@ -220,6 +234,10 @@ body.theme-high-contrast {
   --error-text: #721c24;
   --row-divider-color: rgba(15, 23, 42, 0.12);
   color-scheme: light;
+  --link-color: #1d4ed8;
+  --status-na-bg: #e8edf3; --status-na-text: #46556a;
+  --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
+  --chart-pass: #15803d; --chart-warn: #c2690a; --chart-fail: #dc2626; --chart-na: #7b8aa0;
 }
 
 body.theme-high-contrast {
@@ -236,6 +254,9 @@ body.theme-high-contrast {
   --button-hover-bg: #1f1f1f;
   --focus-ring-color: #0a58ca;
   --table-row-alt-bg: #f5f5f5;
+  --link-color: #0000c8;
+  --status-na-bg: #ffffff; --status-na-text: #000000;
+  --color-success: #0b4f1f; --color-warning: #7a3600; --color-error: #a80016;
 }
 
 /* Theme-following aliases: each legacy/component name maps once to a themed token.
@@ -312,4 +333,18 @@ body {
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--focus-ring-color) 28%, transparent);
   --focus-color: var(--focus-ring-color);
   --color-focus: var(--focus-ring-color);
+  /* Quiet buttons: every button that is not the page's main one */
+  --button-quiet-bg: var(--color-surface-strong);
+  --button-quiet-text: var(--color-text);
+  --button-quiet-border: var(--color-control-border);
+  /* Charts and drawings: text, lines and the sheet they lie on */
+  --chart-text: var(--color-text);
+  --chart-text-muted: var(--color-text-muted);
+  --chart-axis: color-mix(in srgb, var(--color-text) 45%, transparent);
+  --chart-grid: color-mix(in srgb, var(--color-text) 14%, transparent);
+  --chart-surface: var(--color-surface-strong);
+  --chart-limit: var(--color-text);
+  /* Sheets that stay white on screen because they show what prints */
+  --paper-bg: #ffffff;
+  --paper-text: #111827;
 }

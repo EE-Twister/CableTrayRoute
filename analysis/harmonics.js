@@ -2,6 +2,7 @@ const d3 = globalThis.d3;
 import { getOneLine, getStudies, captureStudyRunContext, assertStudyRunContextCurrent, keepSavedState, saveStudyResult } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { drawToFit } from '../src/components/drawToFit.mjs';
 
 const loadNetworkHarmonics = () => import('../src/harmonicNetwork.lazy.js');
 
@@ -666,17 +667,6 @@ function renderChart(svgEl, data) {
   const height = Number(svgEl.getAttribute('height')) || 400;
   const margin = { top: 20, right: 20, bottom: 60, left: 70 };
   const svg = d3.select(svgEl);
-  svg.selectAll('*').remove();
-
-  if (!data.length) {
-    svg.append('text')
-      .attr('x', width / 2)
-      .attr('y', height / 2)
-      .attr('text-anchor', 'middle')
-      .attr('fill', '#666')
-      .text('No harmonic sources found in the active project.');
-    return;
-  }
 
   const ids = data.map(d => d.id);
   const x = d3.scaleBand().domain(ids).range([margin.left, width - margin.right]).padding(0.15);
@@ -698,7 +688,7 @@ function renderChart(svgEl, data) {
     .attr('x', margin.left + (width - margin.left - margin.right) / 2)
     .attr('y', height - 10)
     .attr('text-anchor', 'middle')
-    .attr('fill', '#333')
+    .attr('fill', 'currentColor')
     .text('Component ID');
 
   svg.append('text')
@@ -706,7 +696,7 @@ function renderChart(svgEl, data) {
     .attr('x', -(margin.top + (height - margin.top - margin.bottom) / 2))
     .attr('y', 20)
     .attr('text-anchor', 'middle')
-    .attr('fill', '#333')
+    .attr('fill', 'currentColor')
     .text('Voltage THD (%)');
 
   const groups = svg.append('g');
@@ -715,16 +705,33 @@ function renderChart(svgEl, data) {
     .attr('y', d => y(d.thd))
     .attr('width', x.bandwidth())
     .attr('height', d => y(0) - y(d.thd))
-    .attr('fill', d => d.thd > d.limit ? 'crimson' : 'steelblue');
+    .attr('fill', d => d.thd > d.limit ? 'var(--chart-fail)' : 'var(--chart-1)');
 
   groups.selectAll('line').data(data).enter().append('line')
     .attr('x1', d => x(d.id))
     .attr('x2', d => x(d.id) + x.bandwidth())
     .attr('y1', d => y(d.limit))
     .attr('y2', d => y(d.limit))
-    .attr('stroke', 'orange')
+    .attr('stroke', 'var(--chart-limit)')
     .attr('stroke-width', 2)
     .attr('stroke-dasharray', '4,2');
+}
+
+/** The chart, or one line that says where harmonic sources are entered. */
+function showHarmonicChart(chartEl, data) {
+  chartEl.toggleAttribute('hidden', !data.length);
+  let note = document.getElementById('harmonics-chart-empty');
+  if (!data.length) {
+    if (!note) {
+      note = document.createElement('p');
+      note.id = 'harmonics-chart-empty';
+      note.innerHTML = 'No harmonic sources were found in this project. Give a drive, UPS or other nonlinear load a harmonic spectrum on the <a href="oneline.html">One-Line</a>, then open this page again.';
+      chartEl.after(note);
+    }
+    return;
+  }
+  note?.remove();
+  drawToFit(chartEl, () => renderChart(chartEl, data), { min: Math.max(280, 90 + data.length * 26) });
 }
 
 if (typeof document !== 'undefined') {
@@ -734,7 +741,7 @@ if (typeof document !== 'undefined') {
       const data = Object.entries(sourceResults)
         .filter(([, result]) => Number.isFinite(result.vthd))
         .map(([id, result]) => ({ id, thd: result.vthd, limit: result.limit }));
-      renderChart(chartEl, data);
+      showHarmonicChart(chartEl, data);
       renderNetworkHarmonicResults(network, runNetworkHarmonics);
     }).catch(error => console.warn('[harmonics] network initialization skipped:', error?.message || error));
   }
