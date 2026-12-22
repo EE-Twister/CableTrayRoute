@@ -994,11 +994,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/conduitbend.js:315 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/conduitbend.js:315 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Support Span (`supportspan.html`)
 
@@ -2169,11 +2169,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/capacitorbank.js:43 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/capacitorbank.js:43 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Frequency Scan (`frequencyscan.html`)
 
@@ -2238,11 +2238,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/frequencyscan.js:134 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/frequencyscan.js:134 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Bus Duct Sizing (`busdust.html`)
 
@@ -2303,11 +2303,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - busdust.js:116 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - busdust.js:116 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Sustainability Footprint (`sustainability.html`)
 
@@ -2361,11 +2361,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/sustainability.js:118 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/sustainability.js:118 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Generator Sizing (`generatorsizing.html`)
 
@@ -2417,11 +2417,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/generatorsizing.js:146 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/generatorsizing.js:146 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### IBR Modeling (PV/BESS) (`ibr.html`)
 
@@ -2486,11 +2486,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/ibr.js:173 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/ibr.js:173 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults.ibr`
   - src/pages/ibr.js:139 studies.ibr
 
@@ -2543,11 +2543,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/derinterconnect.js:93 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/derinterconnect.js:93 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Motor Start (`motorStart.html`)
 
@@ -2825,11 +2825,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
   - voltagestability.js:101 saveShownStudy()
 - `studyResults`
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
   - voltagestability.js:101 saveShownStudy()
 
 ### Short Circuit (`shortCircuit.html`)
@@ -2946,11 +2946,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/iec60909Page.js:200 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/iec60909Page.js:200 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Arc Flash (`arcFlash.html`)
 
@@ -3061,11 +3061,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/dcshortcircuit.js:85 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/dcshortcircuit.js:85 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Differential Protection (87) (`differentialprotection.html`)
 
@@ -3113,11 +3113,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - differentialprotection.js:58 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - differentialprotection.js:58 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Equipment Evaluation (`equipmentevaluation.html`)
 
@@ -3227,11 +3227,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/bessHazard.js:197 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/bessHazard.js:197 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Hazardous Area Classification (`hazareaclassification.html`)
 
@@ -3280,12 +3280,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/hazareaclassification.js:531 saveShownStudy()
   - src/pages/hazareaclassification.js:550 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/hazareaclassification.js:531 saveShownStudy()
   - src/pages/hazareaclassification.js:550 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Insulation Coordination (BIL/SIL) (`insulationcoordination.html`)
 
@@ -3344,11 +3344,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/insulationcoordination.js:148 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/insulationcoordination.js:148 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Egress Lighting (`lighting.html`)
 
@@ -3396,11 +3396,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/lighting.js:190 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/lighting.js:190 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Ground Grid (`groundgrid.html`)
 
@@ -3494,7 +3494,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/cathodicprotection.js:1711 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/cathodicprotection.js:1474 setStudies()
   - src/pages/cathodicprotection.js:1506 setStudies()
@@ -3550,12 +3550,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/dissimilarmetals.js:100 saveShownStudy()
   - src/pages/dissimilarmetals.js:121 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/dissimilarmetals.js:100 saveShownStudy()
   - src/pages/dissimilarmetals.js:121 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Auto-Size (`autosize.html`)
 
@@ -3654,12 +3654,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/heattracesizing.js:2089 saveShownStudy()
   - src/pages/heattracesizing.js:287 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/heattracesizing.js:2089 saveShownStudy()
   - src/pages/heattracesizing.js:287 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### Reliability (`reliability.html`)
 
@@ -3802,11 +3802,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - src/pages/transientstability.js:228 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - src/pages/transientstability.js:228 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 
 ### N-1 Contingency (`contingency.html`)
 
@@ -3965,8 +3965,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - cyberCompliance.js:116 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()
 - `studyResults`
   - cyberCompliance.js:116 saveShownStudy()
   - src/saveShownStudy.mjs:24 saveShownStudy()
-  - src/saveShownStudy.mjs:27 saveStudyResult()
+  - src/saveShownStudy.mjs:28 saveStudyResult()

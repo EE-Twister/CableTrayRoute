@@ -24,7 +24,8 @@ function describeSaveProblem(error) {
 export function saveShownStudy(studyKey, result, context) {
   let problem = '';
   try {
-    saveStudyResult(studyKey, result, context);
+    // The store answers null when it keeps a usable saved result over a run that has none.
+    if (saveStudyResult(studyKey, result, context) === null) problem = 'This run has no usable result, so the last one was kept.';
   } catch (error) {
     console.error(`Study ${studyKey} was not saved`, error);
     problem = describeSaveProblem(error);
