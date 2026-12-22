@@ -14,6 +14,9 @@ import {
   inferTerminalTempRating,
   motorFLC3Ph,
   motorFLC1Ph,
+  motorFlcUnavailableReason,
+  NEC_AMPACITY_TABLE,
+  NEC_FREE_AIR_AMPACITY_TABLE,
   sizeFeeder,
   sizeMotorBranch,
   sizeTransformer,
@@ -159,8 +162,12 @@ describe('selectConductorSize — NEC Table 310.16 baseline', () => {
     assert.strictEqual(tableAmpacity('#10 AWG', 'aluminum', 60), 25);
   });
 
-  it('defaults to 60C without equipment rating and uses equipment rating threshold when provided', () => {
-    assert.strictEqual(inferTerminalTempRating({ requiredOcpd: 125 }), 60);
+  it('uses 60C through 100 A and 75C above, from the equipment rating or else the circuit rating', () => {
+    // NEC 110.14(C)(1)(b): circuits rated over 100 A use the 75 C column.
+    assert.strictEqual(inferTerminalTempRating({ requiredOcpd: 125 }), 75);
+    assert.strictEqual(inferTerminalTempRating({ requiredOcpd: 100 }), 60);
+    assert.strictEqual(inferTerminalTempRating({ requiredOcpd: 125, equipmentRatedAmps: 100 }), 60);
+    assert.strictEqual(inferTerminalTempRating(), 60);
     assert.strictEqual(inferTerminalTempRating({ equipmentRatedAmps: 90 }), 60);
     assert.strictEqual(inferTerminalTempRating({ equipmentRatedAmps: 125 }), 75);
   });
@@ -465,12 +472,21 @@ describe('trayFillFactor — NEC 392.80(A)', () => {
 // selectConductorSize — tray installation (NEC 392.80(A))
 // ---------------------------------------------------------------------------
 describe('selectConductorSize — tray installation', () => {
-  it('tray_spaced gives same result as conduit at same conditions', () => {
+  it('tray_spaced uses 100% of Table 310.17 but never a conductor below 1/0 AWG', () => {
+    // #3 (100 A) would do in conduit; NEC 392.10(B)(1) needs 1/0 AWG for single conductors in tray.
     const conduit = selectConductorSize(100, 'copper', 75, { installationType: 'conduit' });
     const traySpaced = selectConductorSize(100, 'copper', 75, { installationType: 'tray_spaced' });
-    assert.ok(conduit && traySpaced);
-    assert.strictEqual(conduit.size, traySpaced.size);
-    assert.strictEqual(conduit.deratingFactor, traySpaced.deratingFactor);
+    assert.strictEqual(conduit.size, '#3 AWG');
+    assert.strictEqual(traySpaced.size, '1/0 AWG');
+    assert.strictEqual(traySpaced.tableAmpacity, 230);
+    assert.strictEqual(traySpaced.deratingFactor, 1);
+  });
+
+  it('a multiconductor cable in tray sizes from Table 310.16 like conduit', () => {
+    const tray = selectConductorSize(100, 'copper', 75, { installationType: 'tray_multiconductor', bundledConductors: 6 });
+    const conduit = selectConductorSize(100, 'copper', 75, { installationType: 'conduit', bundledConductors: 6 });
+    assert.deepStrictEqual(tray, conduit);
+    assert.strictEqual(tray.ampacityTable, '310.16');
   });
 
   it('tray_touching requires a larger conductor than conduit for 100A', () => {
@@ -838,5 +854,192 @@ describe('review regressions', () => {
     // 400 A continuous -> 500 A required -> 500 A OCPD (not above 800)
     const r = sizeFeeder({ loadAmps: 400, continuous: true });
     assert.strictEqual(r.ocpdRating, 500);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Close-out of the sizing findings (reviews 2 and 3)
+// ---------------------------------------------------------------------------
+describe('motor full-load current outside the NEC tables (C12)', () => {
+  it('returns no value above the last row instead of the largest motor listed', () => {
+    // It used to return 590 A (the 500 hp row) for 600 hp and 50 A (10 hp) for 15 hp single-phase.
+    assert.strictEqual(motorFLC3Ph(500, 460), 590);
+    assert.strictEqual(motorFLC3Ph(600, 460), null);
+    assert.strictEqual(motorFLC3Ph(250, 208), null, 'the 208 V column stops at 200 hp');
+    assert.strictEqual(motorFLC1Ph(15, 230), null);
+    assert.match(sizeMotorBranch({ hp: 600, voltage: 460 }).error, /430\.250 .* stops at 500 HP/);
+    assert.match(sizeMotorBranch({ hp: 15, voltage: 230, phase: '1ph' }).error, /430\.248 .* stops at 10 HP/);
+    assert.match(motorFlcUnavailableReason(10, 400), /no 400 V column/);
+    assert.strictEqual(motorFlcUnavailableReason(10, 460), '');
+  });
+
+  it('has the 200 V and 208 V single-phase columns of Table 430.248', () => {
+    assert.strictEqual(motorFLC1Ph(5, 200), 32.2);
+    assert.strictEqual(motorFLC1Ph(5, 208), 30.8);
+    assert.strictEqual(motorFLC1Ph(10, 208), 55);
+    // 7.5 hp at 208 V: 44 A x 1.25 = 55 A, 60 C terminals: #6 is exactly 55 A.
+    assert.strictEqual(sizeMotorBranch({ hp: 7.5, voltage: 208, phase: '1ph' }).conductorSize, '#6 AWG');
+  });
+});
+
+describe('motor conductors above 100 A use 75 C terminals (C13)', () => {
+  it('sizes 100 hp and 200 hp in the 75 C column', () => {
+    // 100 hp, 460 V: 124 A x 1.25 = 155 A. 75 C: 2/0 is 175 A (1/0 is 150 A). The 60 C column gave 3/0.
+    const r100 = sizeMotorBranch({ hp: 100, voltage: 460 });
+    assert.strictEqual(r100.terminalTempRating, 75);
+    assert.strictEqual(r100.conductorSize, '2/0 AWG');
+    // 200 hp: 240 A x 1.25 = 300 A. 75 C: 350 kcmil is 310 A (300 kcmil is 285 A). It gave 500 kcmil.
+    assert.strictEqual(sizeMotorBranch({ hp: 200, voltage: 460 }).conductorSize, '350 kcmil');
+  });
+
+  it('keeps 60 C for a motor of 100 A or less with a larger breaker', () => {
+    // 75 hp: 96 A x 1.25 = 120 A is a circuit over 100 A; 60 hp: 77 A x 1.25 = 96.25 A is not.
+    assert.strictEqual(sizeMotorBranch({ hp: 75, voltage: 460 }).terminalTempRating, 75);
+    const r60 = sizeMotorBranch({ hp: 60, voltage: 460 });
+    assert.strictEqual(r60.ocpdRating, 200);
+    assert.strictEqual(r60.terminalTempRating, 60);
+    assert.strictEqual(r60.conductorSize, '#1 AWG'); // 110 A at 60 C; #2 is 95 A
+  });
+});
+
+describe('transformer secondary conductors (NEC 240.21(C), item 48)', () => {
+  it('reach the secondary breaker rating, with no next-size-up', () => {
+    // 75 kVA, 208 V: 208.2 A x 1.25 = 260 A -> 300 A breaker. 300 kcmil is only 285 A;
+    // 350 kcmil is 310 A. In parallel: 300 / 2 = 150 A per set = 1/0 AWG.
+    const r = sizeTransformer({ loadKva: 75, primaryVoltage: 480, secondaryVoltage: 208 });
+    assert.strictEqual(r.secondaryOcpdRating, 300);
+    assert.strictEqual(r.secondaryConductorSize, '350 kcmil');
+    assert.strictEqual(r.secondaryConductorAmpacity, 310);
+    assert.strictEqual(r.secondaryConductorSets, 1);
+    assert.deepStrictEqual(r.secondaryConductorOptions[1], { sets: 2, size: '1/0 AWG', ampacity: 150, totalAmpacity: 300 });
+    assert.match(r.nec.conductorRule, /240\.21\(C\)/);
+  });
+
+  it('offers parallel sets when one conductor cannot reach the breaker rating', () => {
+    // 225 kVA, 208 V: 624.5 A x 1.25 = 780.7 A -> 800 A; 400 A per set of two = 600 kcmil (420 A).
+    const r = sizeTransformer({ loadKva: 225, primaryVoltage: 480, secondaryVoltage: 208 });
+    assert.strictEqual(r.secondaryOcpdRating, 800);
+    assert.strictEqual(r.secondaryConductorSets, 2);
+    assert.strictEqual(r.secondaryConductorSize, '600 kcmil');
+    r.secondaryConductorOptions.forEach(option => assert.ok(option.totalAmpacity >= 800, JSON.stringify(option)));
+  });
+
+  it('says so when the secondary is above the largest standard device', () => {
+    // 2500 kVA at 208 V is 6939 A.
+    const r = sizeTransformer({ loadKva: 2500, primaryVoltage: 13800, secondaryVoltage: 208 });
+    assert.strictEqual(r.secondaryOcpdRating, null);
+    assert.strictEqual(r.secondaryConductorSize, null);
+    assert.match(r.nec.conductorRule, /not sized/);
+  });
+});
+
+describe('single conductors in cable tray (NEC 392.80(A)(2), C20)', () => {
+  const base = { continuous: false, material: 'copper', tempRating: 75 };
+
+  it('300 A without spacing needs 350 kcmil, not 750 kcmil', () => {
+    // Table 310.17: 350 kcmil Cu 75 C is 505 A x 0.65 = 328 A; 300 kcmil is 445 x 0.65 = 289 A.
+    // The 75 C terminal column of Table 310.16 gives 350 kcmil 310 A, so 310 A governs.
+    const r = sizeFeeder({ ...base, loadAmps: 300, installationType: 'tray_touching' });
+    assert.strictEqual(r.conductorSize, '350 kcmil');
+    assert.strictEqual(r.tableAmpacity, 505);
+    assert.strictEqual(r.installedAmpacity, 310);
+    assert.match(r.nec.trayRule, /392\.80\(A\)\(2\).*65% of Table 310\.17/);
+    assert.match(r.nec.trayRule, /industrial/);
+  });
+
+  it('uses 75% from 600 kcmil and 60/70% under solid covers', () => {
+    assert.strictEqual(trayFillFactor('tray_touching', '500 kcmil'), 0.65);
+    assert.strictEqual(trayFillFactor('tray_touching', '600 kcmil'), 0.75);
+    assert.strictEqual(trayFillFactor('tray_covered', '500 kcmil'), 0.60);
+    assert.strictEqual(trayFillFactor('tray_covered', '750 kcmil'), 0.70);
+  });
+
+  it('never goes below 1/0 AWG (NEC 392.10(B)(1))', () => {
+    // A 60 A feeder used to get single #1 conductors.
+    assert.strictEqual(sizeFeeder({ ...base, loadAmps: 60, installationType: 'tray_touching' }).conductorSize, '1/0 AWG');
+    assert.strictEqual(sizeMotorBranch({ hp: 25, voltage: 460, installationType: 'tray_spaced' }).conductorSize, '1/0 AWG');
+  });
+
+  it('does not add the conductor-count adjustment, but does correct for ambient', () => {
+    const plain = sizeFeeder({ ...base, loadAmps: 300, installationType: 'tray_touching' });
+    const counted = sizeFeeder({ ...base, loadAmps: 300, installationType: 'tray_touching', bundledConductors: 9 });
+    assert.strictEqual(counted.conductorSize, plain.conductorSize);
+    assert.strictEqual(counted.nec.bundlingRule, null);
+    // 40 C: 0.88. 350 kcmil: 328 x 0.88 = 289 A < 300; 400 kcmil: 545 x 0.65 x 0.88 = 311.7 A.
+    assert.strictEqual(sizeFeeder({ ...base, loadAmps: 300, installationType: 'tray_touching', ambientTempC: 40 }).conductorSize, '400 kcmil');
+  });
+
+  it('lists the free-air table from 1/0 AWG, every value above Table 310.16', () => {
+    assert.strictEqual(NEC_FREE_AIR_AMPACITY_TABLE[0].size, '1/0 AWG');
+    NEC_FREE_AIR_AMPACITY_TABLE.forEach(row => {
+      const conduit = NEC_AMPACITY_TABLE.find(entry => entry.size === row.size);
+      ['cu60', 'cu75', 'cu90', 'al60', 'al75', 'al90'].forEach(col => assert.ok(row[col] > conduit[col], `${row.size} ${col}`));
+    });
+  });
+});
+
+describe('125% for continuous load and derating (NEC 210.19(A)(1), 215.2(A)(1))', () => {
+  it('applies the 125% before the ambient factor, the load after it', () => {
+    // 100 A continuous at 40 C (0.88), 75 C conductor and terminals:
+    // before: 125 A -> #1 (130 A). after: 130 x 0.88 = 114.4 A >= 100 A load.
+    // 240.4(B): next standard above 114.4 A is 125 A, the OCPD. It used to need 125 / 0.88 = 142 A -> 1/0.
+    const r = sizeFeeder({ loadAmps: 100, ambientTempC: 40 });
+    assert.strictEqual(r.conductorSize, '#1 AWG');
+    assert.strictEqual(r.installedAmpacity, 114.4);
+    assert.strictEqual(r.ocpdRating, 125);
+    assert.match(r.nec.adjustmentRule, /210\.19\(A\)\(1\)/);
+  });
+
+  it('upsizes when the derated conductor would lose its overcurrent protection', () => {
+    // Six conductors (0.80): #1 is 104 A >= 100 A, but its next standard device is 110 A, not 125 A.
+    // 1/0: 150 x 0.80 = 120 A -> 125 A.
+    const r = sizeFeeder({ loadAmps: 100, bundledConductors: 6 });
+    assert.strictEqual(r.conductorSize, '1/0 AWG');
+  });
+
+  it('keeps the 125% after derating for motors (NEC 430.22 asks for that ampacity)', () => {
+    // 100 hp at 40 C: 155 / 0.88 = 176.1 A -> 3/0 (200 A); 2/0 is 175 A.
+    assert.strictEqual(sizeMotorBranch({ hp: 100, voltage: 460, ambientTempC: 40 }).conductorSize, '3/0 AWG');
+  });
+
+  it('does not let a rounding trace earn the next OCPD rating', () => {
+    // 14 A continuous at 50 C with 6 conductors: #12 is 25 x 0.75 x 0.8 = 15 A, a 15 A device at most, but the OCPD is 20 A.
+    // #10: 35 x 0.6 = 21 A.
+    assert.strictEqual(sizeFeeder({ loadAmps: 14, ambientTempC: 50, bundledConductors: 6 }).conductorSize, '#10 AWG');
+  });
+
+  it('every feeder result meets the rules checked separately', () => {
+    const column = (table, size, material, rating) => table.find(row => row.size === size)?.[`${material === 'copper' ? 'cu' : 'al'}${rating}`];
+    for (const material of ['copper', 'aluminum']) {
+      for (const tempRating of [60, 75, 90]) {
+        for (const ambientTempC of [20, 30, 40, 50]) {
+          for (const bundledConductors of [3, 6, 12]) {
+            for (const installationType of ['conduit', 'tray_touching', 'tray_spaced', 'tray_covered']) {
+              for (let loadAmps = 5; loadAmps < 420; loadAmps += 9) {
+                const r = sizeFeeder({ loadAmps, material, tempRating, ambientTempC, bundledConductors, installationType });
+                if (r.error) continue;
+                const label = JSON.stringify({ loadAmps, material, tempRating, ambientTempC, bundledConductors, installationType, size: r.conductorSize });
+                const single = installationType !== 'conduit';
+                const terminal = column(NEC_AMPACITY_TABLE, r.conductorSize, material, Math.min(r.terminalTempRating, 90));
+                const own = column(single ? NEC_FREE_AIR_AMPACITY_TABLE : NEC_AMPACITY_TABLE, r.conductorSize, material, tempRating)
+                  * trayFillFactor(installationType, r.conductorSize);
+                const derated = own * ambientTempFactor(ambientTempC, tempRating) * (single ? 1 : bundlingFactor(bundledConductors));
+                assert.ok(terminal >= loadAmps * 1.25 - 1e-6 && own >= loadAmps * 1.25 - 1e-6, `125% ${label}`);
+                assert.ok(derated >= loadAmps - 1e-6, `load ${label}`);
+                const installed = Math.min(terminal, derated);
+                assert.ok(nextStandardOcpd(installed - 1e-6) >= r.ocpdRating, `240.4 ${label}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('cost options are protected by the feeder OCPD, 240.4(C) above 800 A included', () => {
+    // 720 A continuous = 900 A -> 1000 A device: the sets together must reach 1000 A.
+    const options = minimizeCostConductors(900, 75, { loadAmps: 720 });
+    assert.ok(options.length > 0);
+    options.forEach(option => assert.ok(option.installedAmpacity >= 1000, `${option.nParallel} x ${option.size}`));
   });
 });

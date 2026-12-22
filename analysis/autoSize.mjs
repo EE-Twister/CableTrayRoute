@@ -12,6 +12,7 @@
  *   NEC 240.6(A)— Standard ampere ratings for fuses and circuit breakers
  *   NEC 110.14(C) — Terminal temperature limitations
  *   NEC 310.16  — Ampacity tables (formerly Table 310.15(B)(16); used as baseline)
+ *   NEC 310.17  — Free-air ampacities, the basis for single conductors in cable tray (392.80(A)(2))
  *   NEC 430.22  — Motor branch circuit conductor sizing (125% of FLC)
  *   NEC 430.52  — Motor branch circuit short-circuit and ground-fault protection
  *   NEC 430.250 — Full load current — three-phase AC motors (Table)
@@ -63,6 +64,30 @@ export const NEC_AMPACITY_TABLE = [
 ];
 
 // ---------------------------------------------------------------------------
+// NEC Table 310.17 — Ampacity of single insulated conductors in free air, 30°C ambient.
+// Sizes below 1/0 AWG are left out on purpose: NEC 392.10(B)(1)(a) does not allow
+// single conductors smaller than 1/0 AWG in cable tray, the only use made of this table.
+// Values: https://omnicable.com/technical-resources/nec-ampacity-data (all columns).
+// The 60 and 75°C columns were checked against Army FM 5-424, Tables B-4 and B-6:
+// https://www.globalsecurity.org/military/library/policy/army/fm/5-424/b.htm
+// (its 4/0 aluminum 60°C value is 230 A, an older edition; the current one is 235 A).
+// ---------------------------------------------------------------------------
+export const NEC_FREE_AIR_AMPACITY_TABLE = [
+  { size: '1/0 AWG',   cu60: 195, cu75: 230, cu90: 260,  al60: 150, al75: 180, al90: 205 },
+  { size: '2/0 AWG',   cu60: 225, cu75: 265, cu90: 300,  al60: 175, al75: 210, al90: 235 },
+  { size: '3/0 AWG',   cu60: 260, cu75: 310, cu90: 350,  al60: 200, al75: 240, al90: 270 },
+  { size: '4/0 AWG',   cu60: 300, cu75: 360, cu90: 405,  al60: 235, al75: 280, al90: 315 },
+  { size: '250 kcmil', cu60: 340, cu75: 405, cu90: 455,  al60: 265, al75: 315, al90: 355 },
+  { size: '300 kcmil', cu60: 375, cu75: 445, cu90: 500,  al60: 290, al75: 350, al90: 395 },
+  { size: '350 kcmil', cu60: 420, cu75: 505, cu90: 570,  al60: 330, al75: 395, al90: 445 },
+  { size: '400 kcmil', cu60: 455, cu75: 545, cu90: 615,  al60: 355, al75: 425, al90: 480 },
+  { size: '500 kcmil', cu60: 515, cu75: 620, cu90: 700,  al60: 405, al75: 485, al90: 545 },
+  { size: '600 kcmil', cu60: 575, cu75: 690, cu90: 780,  al60: 455, al75: 545, al90: 615 },
+  { size: '750 kcmil', cu60: 655, cu75: 785, cu90: 885,  al60: 515, al75: 620, al90: 700 },
+  { size: '1000 kcmil', cu60: 780, cu75: 935, cu90: 1055, al60: 625, al75: 750, al90: 845 },
+];
+
+// ---------------------------------------------------------------------------
 // NEC Table 430.250 — Full Load Current (FLC), Three-Phase AC Motors, 60 Hz
 // Format: { hp, v115, v200, v208, v230, v460, v575 }
 // ---------------------------------------------------------------------------
@@ -98,20 +123,22 @@ export const MOTOR_FLC_3PH = [
 
 // ---------------------------------------------------------------------------
 // NEC Table 430.248 — Full Load Current (FLC), Single-Phase AC Motors, 60 Hz
+// All four voltage columns: NEC 2020 Table 430.248 as reproduced at
+// https://elliottelectric.com/StaticPages/ElectricalReferences/ElectricalTables/Amperes_Single_Phase_Alternate.aspx
 // ---------------------------------------------------------------------------
 export const MOTOR_FLC_1PH = [
-  { hp: 0.17, v115: 4.4,  v230: 2.2  },
-  { hp: 0.25, v115: 5.8,  v230: 2.9  },
-  { hp: 0.33, v115: 7.2,  v230: 3.6  },
-  { hp: 0.5,  v115: 9.8,  v230: 4.9  },
-  { hp: 0.75, v115: 13.8, v230: 6.9  },
-  { hp: 1,    v115: 16,   v230: 8.0  },
-  { hp: 1.5,  v115: 20,   v230: 10   },
-  { hp: 2,    v115: 24,   v230: 12   },
-  { hp: 3,    v115: 34,   v230: 17   },
-  { hp: 5,    v115: 56,   v230: 28   },
-  { hp: 7.5,  v115: 80,   v230: 40   },
-  { hp: 10,   v115: 100,  v230: 50   },
+  { hp: 0.17, v115: 4.4,  v200: 2.5,  v208: 2.4,  v230: 2.2 },
+  { hp: 0.25, v115: 5.8,  v200: 3.3,  v208: 3.2,  v230: 2.9 },
+  { hp: 0.33, v115: 7.2,  v200: 4.1,  v208: 4.0,  v230: 3.6 },
+  { hp: 0.5,  v115: 9.8,  v200: 5.6,  v208: 5.4,  v230: 4.9 },
+  { hp: 0.75, v115: 13.8, v200: 7.9,  v208: 7.6,  v230: 6.9 },
+  { hp: 1,    v115: 16,   v200: 9.2,  v208: 8.8,  v230: 8.0 },
+  { hp: 1.5,  v115: 20,   v200: 11.5, v208: 11.0, v230: 10 },
+  { hp: 2,    v115: 24,   v200: 13.8, v208: 13.2, v230: 12 },
+  { hp: 3,    v115: 34,   v200: 19.6, v208: 18.7, v230: 17 },
+  { hp: 5,    v115: 56,   v200: 32.2, v208: 30.8, v230: 28 },
+  { hp: 7.5,  v115: 80,   v200: 46.0, v208: 44.0, v230: 40 },
+  { hp: 10,   v115: 100,  v200: 57.5, v208: 55.0, v230: 50 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -223,25 +250,46 @@ export function bundlingFactor(bundledConductors) {
 }
 
 // ---------------------------------------------------------------------------
-// NEC 392.80(A) — Cable tray ampacity correction for single-conductor cables
-//   conduit:       standard conduit / raceway — no tray correction (100%)
-//   tray_spaced:   single layer, maintained spacing ≥ 1 cable OD (100%) NEC 392.80(A)(1)(a)
-//   tray_touching: single layer, cables touching / no maintained spacing (65%) NEC 392.80(A)(1)(b)
+// NEC 392.80(A)(2) — ampacity of single-conductor cables (2000 V or less) in cable tray,
+// as a fraction of NEC Table 310.17 (free air), for 1/0 AWG to 500 kcmil and 600 kcmil up:
+//   tray_spaced:   uncovered, single layer, at least one cable diameter apart: 100%
+//   tray_touching: uncovered, no maintained spacing: 65% / 75%
+//   tray_covered:  solid unventilated covers for more than 6 ft: 60% / 70%
+// The Table 310.15(C)(1) adjustment does not apply to these cables.
+// https://www.ecmag.com/magazine/articles/article-detail/ampacity-calculations-cable-tray-installations-can-be-tricky-part-2
+// https://expertce.com/learn-articles/cable-tray-conductor-ampacity-calculation-nec-392-80/
+// Covered trays: https://solar365.com/green-homes/national-electric-code-2008/cable-trays/page/0/8?page=0%2C8
+// Any other installation type (conduit, tray_multiconductor) uses Table 310.16.
 // ---------------------------------------------------------------------------
-const TRAY_FILL_FACTORS = {
-  conduit:       1.00,
-  tray_spaced:   1.00,
-  tray_touching: 0.65,
+/** @typedef {'conduit'|'tray_multiconductor'|'tray_spaced'|'tray_touching'|'tray_covered'} InstallationType */
+/** @type {Record<string, { to500: number, from600: number }>} */
+const SINGLE_CONDUCTOR_TRAY_FACTORS = {
+  tray_spaced:   { to500: 1.00, from600: 1.00 },
+  tray_touching: { to500: 0.65, from600: 0.75 },
+  tray_covered:  { to500: 0.60, from600: 0.70 },
 };
+const SIZES_FROM_600_KCMIL = new Set(['600 kcmil', '750 kcmil', '1000 kcmil']);
 
 /**
- * Return the NEC 392.80(A) cable tray fill correction factor.
- *
- * @param {'conduit'|'tray_spaced'|'tray_touching'} installationType
- * @returns {number}  Correction factor (0.65 for touching cables in tray, 1.0 otherwise).
+ * True for the installation types that mean single-conductor cables in cable tray.
+ * @param {string} [installationType]
  */
-export function trayFillFactor(installationType = 'conduit') {
-  return TRAY_FILL_FACTORS[installationType] ?? 1.00;
+export function isSingleConductorTray(installationType = 'conduit') {
+  return Object.prototype.hasOwnProperty.call(SINGLE_CONDUCTOR_TRAY_FACTORS, installationType);
+}
+
+/**
+ * Return the NEC 392.80(A)(2) fraction of the Table 310.17 ampacity for single
+ * conductors in cable tray (1.0 for every other installation).
+ *
+ * @param {InstallationType|string} [installationType]
+ * @param {string} [size]  Conductor size; without one the 1/0 AWG to 500 kcmil value is returned
+ * @returns {number}
+ */
+export function trayFillFactor(installationType = 'conduit', size = '') {
+  if (!isSingleConductorTray(installationType)) return 1.00;
+  const factors = SINGLE_CONDUCTOR_TRAY_FACTORS[installationType];
+  return SIZES_FROM_600_KCMIL.has(size) ? factors.from600 : factors.to500;
 }
 
 /**
@@ -252,6 +300,24 @@ export function trayFillFactor(installationType = 'conduit') {
  */
 export function nextStandardOcpd(requiredAmps) {
   return STANDARD_OCPD_RATINGS.find(r => r >= requiredAmps) ?? null;
+}
+
+/**
+ * NEC 240.4: does an overcurrent device protect conductors of this ampacity?
+ * Up to 800 A, 240.4(B) accepts the next standard rating above a non-standard
+ * ampacity; above 800 A, 240.4(C) needs an ampacity of at least the device
+ * rating. 240.21(C) rules out the next-size-up step for transformer secondaries.
+ *
+ * @param {number} totalAmpacity  Installed ampacity of all parallel sets together
+ * @param {number} ocpd           Device rating
+ * @param {boolean} [allowNextSizeUp]
+ */
+export function ocpdProtectsAmpacity(totalAmpacity, ocpd, allowNextSizeUp = true) {
+  if (totalAmpacity >= ocpd - 1e-9) return true;
+  if (!allowNextSizeUp || ocpd > 800) return false;
+  // 25 x 0.75 x 0.8 is 15.000000000000002: a rounding trace must not reach the next rating.
+  const allowed = nextStandardOcpd(totalAmpacity - 1e-6);
+  return allowed === null || allowed >= ocpd;
 }
 
 /**
@@ -308,14 +374,17 @@ export function tableAmpacity(size, material = 'copper', tempRating = 75) {
 }
 
 /**
+ * NEC 110.14(C)(1) terminal column when no termination rating is stated: 60°C
+ * for circuits rated 100 A or less, 75°C above 100 A. The equipment rating
+ * decides when it is known; otherwise the circuit rating does.
+ *
  * @param {{requiredOcpd?: number|null, equipmentRatedAmps?: number|string|null}} [options]
  * @returns {60|75}
  */
 export function inferTerminalTempRating({ requiredOcpd = null, equipmentRatedAmps = null } = {}) {
   const equipmentRating = Number.parseFloat(String(equipmentRatedAmps));
-  if (!Number.isFinite(equipmentRating) || equipmentRating <= 0) return 60;
-  if (equipmentRating <= 100) return 60;
-  return 75;
+  const rating = Number.isFinite(equipmentRating) && equipmentRating > 0 ? equipmentRating : Number(requiredOcpd);
+  return rating > 100 ? 75 : 60;
 }
 
 /**
@@ -330,30 +399,42 @@ export function nextStandardXfmrKva(requiredKva, phase = '3ph') {
 }
 
 /**
- * Select conductor size from NEC Table 310.16 (formerly 310.15(B)(16)) for a required ampacity,
- * optionally applying ambient temperature, bundling, and cable tray correction factors.
+ * Select conductor size from NEC Table 310.16 (formerly 310.15(B)(16)), or from
+ * Table 310.17 for single conductors in cable tray (NEC 392.80(A)(2)).
  *
- * When derating factors are provided the required ampacity is divided by the
- * combined factor before table lookup, ensuring the installed (derated) ampacity
- * meets the load requirement per NEC 310.15(B)(1)(a), 310.15(C)(1), and 392.80(A).
+ * A size is accepted when all of these hold:
+ *   - its ampacity before ambient and bundling factors, and its terminal-column
+ *     ampacity, reach requiredAmps (NEC 210.19(A)(1)(a), 215.2(A)(1)(a), 110.14(C));
+ *   - its ampacity after those factors reaches loadAmps (210.19(A)(1)(b), 215.2(A)(1)(b));
+ *   - requiredOcpd, when given, protects it (NEC 240.4(B), (C) and (D)).
+ * The 65/75% tray limit is counted as part of the unadjusted ampacity, the stricter reading.
+ * https://www.ecmweb.com/national-electrical-code/code-basics/article/20904664/conductor-sizing-part-2-of-2
  *
- * @param {number} requiredAmps         Load current requiring protection
+ * @param {number} requiredAmps         Required ampacity per conductor, continuous-load factor included
  * @param {'copper'|'aluminum'} material
  * @param {60|75|90} tempRating         Conductor insulation temperature rating (°C)
  * @param {object}  [options]
  * @param {number}  [options.ambientTempC=30]        Ambient temperature in °C
- * @param {number}  [options.bundledConductors=1]    Number of current-carrying conductors in raceway
- * @param {'conduit'|'tray_spaced'|'tray_touching'} [options.installationType='conduit']
- * @param {number|null} [options.requiredOcpd]   Minimum OCPD rating that must be allowed by NEC 240.4(D)
+ * @param {number}  [options.bundledConductors=1]    Number of current-carrying conductors in the raceway, or in the multiconductor cable in tray
+ * @param {InstallationType|string} [options.installationType='conduit']
+ * @param {number|null} [options.loadAmps]       Load per conductor without the continuous-load factor; defaults to requiredAmps
+ * @param {number|null} [options.requiredOcpd]   OCPD rating that must protect the conductors (NEC 240.4)
+ * @param {number} [options.parallelSets=1]      Sets sharing the OCPD, for the 240.4 check
+ * @param {boolean} [options.allowNextSizeUp=true]  False where 240.4(B) does not apply (transformer secondaries)
+ * @param {string|null} [options.minimumSize]    Smallest size to consider
  * @param {number|string|null} [options.terminalTempRating] Equipment termination temperature rating for NEC 110.14(C)
- * @returns {{size: string, ampacity: number, tableAmpacity: number, terminalAmpacity: number, terminalTempRating: 60|75|90|null, insulationTempRating: 60|75|90, deratedAmpacity: number, installedAmpacity: number, deratingFactor: number, trayFactor: number}|null}
+ * @returns {{size: string, ampacity: number, ampacityTable: string, tableAmpacity: number, terminalAmpacity: number, terminalTempRating: 60|75|90|null, insulationTempRating: 60|75|90, deratedAmpacity: number, installedAmpacity: number, deratingFactor: number, trayFactor: number}|null}
  */
 export function selectConductorSize(requiredAmps, material = 'copper', tempRating = 75, options = {}) {
   const {
     ambientTempC = 30,
     bundledConductors = 1,
     installationType = 'conduit',
+    loadAmps = null,
     requiredOcpd = null,
+    parallelSets = 1,
+    allowNextSizeUp = true,
+    minimumSize = null,
     terminalTempRating = null,
   } = options;
   const normalizedMaterial = normalizeConductorMaterial(material);
@@ -361,47 +442,55 @@ export function selectConductorSize(requiredAmps, material = 'copper', tempRatin
   const normalizedTerminalTempRating = terminalTempRating == null
     ? null
     : normalizeTemperatureRating(terminalTempRating, insulationTempRating);
+  const singleInTray = isSingleConductorTray(installationType);
 
   const tempFactor = ambientTempFactor(ambientTempC, insulationTempRating);
-  const bundleFactor = bundlingFactor(bundledConductors);
-  const trayFactor = trayFillFactor(installationType);
-  const combinedFactor = tempFactor * bundleFactor * trayFactor;
-
-  if (combinedFactor <= 0) return null; // ambient exceeds conductor rating
-
-  // Gross up required ampacity so that: table_value × combined_factor ≥ requiredAmps
-  const adjustedRequired = combinedFactor < 1 ? requiredAmps / combinedFactor : requiredAmps;
+  // NEC 392.80(A)(2): the conductor-count adjustment is not used for single conductors in tray.
+  const bundleFactor = singleInTray ? 1 : bundlingFactor(bundledConductors);
+  const adjustment = tempFactor * bundleFactor;
+  if (adjustment <= 0) return null; // ambient exceeds conductor rating
 
   const col = ampacityColumn(normalizedMaterial, insulationTempRating);
   const terminalCol = normalizedTerminalTempRating == null
     ? null
     : ampacityColumn(normalizedMaterial, normalizedTerminalTempRating);
+  const minimumIndex = minimumSize ? NEC_AMPACITY_TABLE.findIndex(row => row.size === minimumSize) : 0;
+  const neededAfterAdjustment = loadAmps ?? requiredAmps;
+  const EPS = 1e-9;
 
-  const entry = NEC_AMPACITY_TABLE.find(row => {
-    const amp = row[col];
-    if (amp == null || amp < adjustedRequired) return false;
-    const terminalAmp = terminalCol ? row[terminalCol] : amp;
-    if (terminalAmp == null || terminalAmp < requiredAmps) return false;
-    if (requiredOcpd === null) return true;
-    const maxSmallOcpd = smallConductorMaxOcpd(row.size, normalizedMaterial);
-    return maxSmallOcpd === null || requiredOcpd <= maxSmallOcpd;
-  });
-  if (!entry) return null;
-  const tableValue = entry[col];
-  const terminalAmpacity = terminalCol ? entry[terminalCol] : tableValue;
-  const deratedAmpacity = tableValue * combinedFactor;
-  return {
-    size: entry.size,
-    ampacity: terminalAmpacity,
-    tableAmpacity: tableValue,
-    terminalAmpacity,
-    terminalTempRating: normalizedTerminalTempRating,
-    insulationTempRating,
-    deratedAmpacity,
-    installedAmpacity: Math.min(deratedAmpacity, terminalAmpacity),
-    deratingFactor: combinedFactor,
-    trayFactor,
-  };
+  for (const row of NEC_AMPACITY_TABLE.slice(Math.max(0, minimumIndex))) {
+    const tableRow = singleInTray ? NEC_FREE_AIR_AMPACITY_TABLE.find(entry => entry.size === row.size) : row;
+    const tableValue = tableRow?.[col];
+    if (tableValue == null) continue;
+    const trayFactor = trayFillFactor(installationType, row.size);
+    const unadjusted = tableValue * trayFactor;
+    const deratedAmpacity = unadjusted * adjustment;
+    // Terminations are always checked in Table 310.16, whatever the wiring method (110.14(C)(1)).
+    const terminalAmpacity = terminalCol ? row[terminalCol] : tableValue;
+    if (terminalAmpacity == null) continue;
+    const installedAmpacity = Math.min(deratedAmpacity, terminalAmpacity);
+    if (unadjusted < requiredAmps - EPS || terminalAmpacity < requiredAmps - EPS) continue;
+    if (deratedAmpacity < neededAfterAdjustment - EPS) continue;
+    if (requiredOcpd !== null) {
+      const maxSmallOcpd = smallConductorMaxOcpd(row.size, normalizedMaterial);
+      if (maxSmallOcpd !== null && requiredOcpd > maxSmallOcpd) continue;
+      if (!ocpdProtectsAmpacity(installedAmpacity * parallelSets, requiredOcpd, allowNextSizeUp)) continue;
+    }
+    return {
+      size: row.size,
+      ampacity: terminalAmpacity,
+      ampacityTable: singleInTray ? '310.17' : '310.16',
+      tableAmpacity: tableValue,
+      terminalAmpacity,
+      terminalTempRating: normalizedTerminalTempRating,
+      insulationTempRating,
+      deratedAmpacity,
+      installedAmpacity,
+      deratingFactor: adjustment * trayFactor,
+      trayFactor,
+    };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -456,9 +545,10 @@ export function meetsParallelRequirement(size) {
  * @param {object} [options]
  * @param {number} [options.ambientTempC=30]
  * @param {number} [options.bundledConductors=1]   Applies only when nParallel === 1
- * @param {'conduit'|'tray_spaced'|'tray_touching'} [options.installationType='conduit']
+ * @param {InstallationType|string} [options.installationType='conduit']
  * @param {number|string|null} [options.terminalTempRating]
  * @param {number|null} [options.requiredOcpd]
+ * @param {number|null} [options.loadAmps]   Total load without the continuous-load factor
  * @returns {object|null}  null when no table entry can satisfy the requirement
  */
 export function evaluateConductorOption(requiredAmps, material, tempRating, nParallel, options = {}) {
@@ -467,12 +557,16 @@ export function evaluateConductorOption(requiredAmps, material, tempRating, nPar
     installationType = 'conduit',
     terminalTempRating = null,
     requiredOcpd = nextStandardOcpd(requiredAmps),
+    loadAmps = null,
   } = options;
-  // Parallel sets each run in a separate conduit → 3 current-carrying conductors/conduit
-  const bundledConductors = nParallel > 1 ? 3 : (options.bundledConductors ?? 1);
+  // Parallel sets each run in a separate conduit → 3 current-carrying conductors/conduit.
+  // A multiconductor cable in tray keeps the count inside each cable.
+  const bundledConductors = nParallel > 1 && installationType !== 'tray_multiconductor' ? 3 : (options.bundledConductors ?? 1);
 
   const conductor = selectConductorSize(requiredAmps / nParallel, material, tempRating, {
     ambientTempC, bundledConductors, installationType, terminalTempRating, requiredOcpd,
+    loadAmps: loadAmps === null ? null : loadAmps / nParallel,
+    parallelSets: nParallel,
   });
   if (!conductor) return null;
 
@@ -484,7 +578,9 @@ export function evaluateConductorOption(requiredAmps, material, tempRating, nPar
 
   const notes = [];
   if (nParallel > 1) {
-    notes.push(`${nParallel} conductors/phase in ${nParallel} separate conduits — NEC 310.10(H)`);
+    notes.push(String(installationType).startsWith('tray_')
+      ? `${nParallel} conductors/phase, sets grouped in the tray — NEC 310.10(H), 392.20(C)`
+      : `${nParallel} conductors/phase in ${nParallel} separate conduits — NEC 310.10(H)`);
   }
   if (material === 'aluminum') {
     notes.push('Al-rated terminals required — NEC 110.14');
@@ -521,11 +617,12 @@ export function evaluateConductorOption(requiredAmps, material, tempRating, nPar
  * @param {object}  [options]
  * @param {number}  [options.ambientTempC=30]
  * @param {number}  [options.bundledConductors=1]
- * @param {'conduit'|'tray_spaced'|'tray_touching'} [options.installationType='conduit']
+ * @param {InstallationType|string} [options.installationType='conduit']
  * @param {boolean} [options.allowAluminum=true]
  * @param {number}  [options.maxParallel=4]
  * @param {number|string|null} [options.terminalTempRating]
  * @param {number|null} [options.requiredOcpd]
+ * @param {number|null} [options.loadAmps]   Total load without the continuous-load factor
  * @returns {Array<object>}   Code-compliant options sorted by costPerFtPerPhase ascending
  */
 export function minimizeCostConductors(requiredAmps, tempRating = 75, options = {}) {
@@ -537,6 +634,7 @@ export function minimizeCostConductors(requiredAmps, tempRating = 75, options = 
     maxParallel = 4,
     terminalTempRating = null,
     requiredOcpd = nextStandardOcpd(requiredAmps),
+    loadAmps = null,
   } = options;
 
   const results = [];
@@ -546,7 +644,7 @@ export function minimizeCostConductors(requiredAmps, tempRating = 75, options = 
   for (const material of materials) {
     for (let nParallel = 1; nParallel <= maxParallel; nParallel++) {
       const opt = evaluateConductorOption(requiredAmps, material, tempRating, nParallel, {
-        ambientTempC, bundledConductors, installationType, terminalTempRating, requiredOcpd,
+        ambientTempC, bundledConductors, installationType, terminalTempRating, requiredOcpd, loadAmps,
       });
       if (!opt || opt.violatesParallelRule) continue;
       results.push(opt);
@@ -577,7 +675,7 @@ export function tableVoltage3Ph(voltage) {
   return v;
 }
 
-/** Map a voltage to the NEC Table 430.248 column (110–120 V → 115, 220–240 V → 230). */
+/** Map a voltage to the NEC Table 430.248 column (110–120 V → 115, 220–240 V → 230; 200 and 208 V have their own). */
 export function tableVoltage1Ph(voltage) {
   const v = Number(voltage);
   if (v >= 110 && v <= 120) return 115;
@@ -586,43 +684,61 @@ export function tableVoltage1Ph(voltage) {
 }
 
 /**
+ * The table row for a motor: the exact horsepower, else the next one listed for
+ * that voltage. Null above the last row; the largest row would understate the
+ * current of a bigger motor.
+ * @param {Array<Record<string, number|undefined>>} table
+ * @param {number} hp
+ * @param {string} voltageKey
+ * @returns {number|null}
+ */
+function motorTableCurrent(table, hp, voltageKey) {
+  const listed = table.filter(row => row[voltageKey] != null);
+  const row = listed.find(entry => Number(entry.hp) >= hp);
+  return row?.[voltageKey] ?? null;
+}
+
+/**
  * Look up the three-phase motor FLC from NEC Table 430.250.
  *
  * @param {number} hp   Motor nameplate horsepower
- * @param {number} voltage  System voltage (115, 200, 208, 230, 460, 575)
- * @returns {number|null} Full load current in amperes
+ * @param {number} voltage  System voltage (200, 208, 230, 460, 575)
+ * @returns {number|null} Full load current in amperes; null outside the table
  */
 export function motorFLC3Ph(hp, voltage) {
-  const vKey = `v${tableVoltage3Ph(voltage)}`;
-  // Find exact match first, then interpolate to nearest hp
-  let row = MOTOR_FLC_3PH.find(r => r.hp === hp);
-  if (!row) {
-    // Find closest hp entry that has the required voltage column
-    const candidates = MOTOR_FLC_3PH.filter(r => r[vKey] != null);
-    if (!candidates.length) return null;
-    // Round up to next standard HP
-    row = candidates.find(r => r.hp >= hp);
-    if (!row) row = candidates[candidates.length - 1];
-  }
-  return row[vKey] ?? null;
+  return motorTableCurrent(MOTOR_FLC_3PH, hp, `v${tableVoltage3Ph(voltage)}`);
 }
 
 /**
  * Look up the single-phase motor FLC from NEC Table 430.248.
  *
  * @param {number} hp   Motor nameplate horsepower
- * @param {number} voltage  115 or 230
- * @returns {number|null}
+ * @param {number} voltage  115, 200, 208 or 230
+ * @returns {number|null} Full load current in amperes; null outside the table
  */
 export function motorFLC1Ph(hp, voltage) {
-  const vKey = `v${tableVoltage1Ph(voltage)}`;
-  let row = MOTOR_FLC_1PH.find(r => r.hp === hp);
-  if (!row) {
-    const candidates = MOTOR_FLC_1PH.filter(r => r[vKey] != null);
-    row = candidates.find(r => r.hp >= hp);
-    if (!row) row = candidates[candidates.length - 1];
-  }
-  return row ? (row[vKey] ?? null) : null;
+  return motorTableCurrent(MOTOR_FLC_1PH, hp, `v${tableVoltage1Ph(voltage)}`);
+}
+
+/**
+ * Why a motor has no NEC table current: past the last row, or a voltage the
+ * table does not list. Empty when the table has a value.
+ *
+ * @param {number} hp
+ * @param {number} voltage
+ * @param {'3ph'|'1ph'|string} [phase]
+ * @returns {string}
+ */
+export function motorFlcUnavailableReason(hp, voltage, phase = '3ph') {
+  const singlePhase = phase === '1ph';
+  if ((singlePhase ? motorFLC1Ph(hp, voltage) : motorFLC3Ph(hp, voltage)) !== null) return '';
+  /** @type {Array<Record<string, number|undefined>>} */
+  const table = singlePhase ? MOTOR_FLC_1PH : MOTOR_FLC_3PH;
+  const key = `v${singlePhase ? tableVoltage1Ph(voltage) : tableVoltage3Ph(voltage)}`;
+  const name = singlePhase ? 'NEC Table 430.248 (single-phase)' : 'NEC Table 430.250 (three-phase)';
+  const listed = table.filter(row => row[key] != null);
+  if (!listed.length) return `No FLC data for ${hp} HP at ${voltage}V: ${name} has no ${voltage} V column`;
+  return `No FLC data for ${hp} HP at ${voltage}V: ${name} stops at ${listed[listed.length - 1].hp} HP for this voltage. Size the motor from the manufacturer's full-load current`;
 }
 
 // ---------------------------------------------------------------------------
@@ -640,15 +756,35 @@ function requirePositive(value, label) {
 }
 
 /**
+ * The tray rule behind a result, with the assumptions the user must confirm.
+ * @param {string} installationType
+ * @param {string|undefined|null} size
+ * @returns {string|null}
+ */
+function trayRuleText(installationType, size) {
+  if (installationType === 'tray_multiconductor') {
+    return 'NEC 392.80(A)(1) — multiconductor cable in tray: Table 310.16; Table 310.15(C)(1) counts only the conductors inside one cable. Uncovered tray assumed (95% where solid covers run more than 6 ft)';
+  }
+  if (!isSingleConductorTray(installationType)) return null;
+  const percent = Math.round(trayFillFactor(installationType, size || '') * 100);
+  const condition = {
+    tray_spaced: 'uncovered tray, single layer, at least one cable diameter apart',
+    tray_touching: 'uncovered tray, no maintained spacing',
+    tray_covered: 'solid unventilated covers for more than 6 ft',
+  }[installationType];
+  return `NEC 392.80(A)(2) — single-conductor cables, ${condition}: ${percent}% of Table 310.17. NEC 392.10(B)(1) — industrial establishments only, 1/0 AWG minimum`;
+}
+
+/**
  * Size a feeder or branch circuit for a general load (NEC 210.20 / 215.3 / 240.4).
  *
  * Rules applied:
  *   - If continuous: required ampacity = 125% of load current (NEC 210.20/215.3)
  *   - If non-continuous: required ampacity = 100% of load current
- *   - Conductor: select smallest NEC Table 310.16 baseline size ≥ required ampacity after
- *     applying ambient temperature correction (NEC 310.15(B)(1)(a)) and bundling
- *     adjustment factor (NEC 310.15(C)(1)) when installation conditions are provided
- *   - OCPD: next standard size ≥ conductor ampacity (NEC 240.4(B))
+ *   - Conductor: smallest size whose ampacity is at least the required ampacity before
+ *     ambient (NEC 310.15(B)(1)(a)) and bundling (NEC 310.15(C)(1)) factors, at least the
+ *     load current after them, and protected by the OCPD (NEC 240.4)
+ *   - OCPD: next standard size ≥ required ampacity (NEC 240.6(A))
  *
  * @param {object} params
  * @param {number} params.loadAmps              Load current (A)
@@ -657,7 +793,7 @@ function requirePositive(value, label) {
  * @param {60|75|90} [params.tempRating]        Conductor temperature rating. Default: 75
  * @param {number} [params.ambientTempC]        Ambient temperature in °C. Default: 30
  * @param {number} [params.bundledConductors]   Number of current-carrying conductors in raceway. Default: 1
- * @param {'conduit'|'tray_spaced'|'tray_touching'} [params.installationType]  Default: 'conduit'
+ * @param {InstallationType|string} [params.installationType]  Default: 'conduit'
  * @param {number|string|null} [params.terminalTempRating]  Equipment termination rating for NEC 110.14(C); blank means not stated
  * @param {number|null} [params.equipmentRatedAmps]   Equipment rating the conductor must also serve
  * @returns {object} Sizing results
@@ -682,15 +818,15 @@ export function sizeFeeder(params) {
   // With no equipment rating entered, the feeder OCPD is the equipment rating
   // that governs the NEC 110.14(C)(1) terminal temperature screen.
   const appliedTerminalTempRating = terminalTempRating == null || terminalTempRating === ''
-    ? inferTerminalTempRating({ requiredOcpd: ocpd, equipmentRatedAmps: equipmentRatedAmps ?? ocpd })
+    ? inferTerminalTempRating({ requiredOcpd: ocpd ?? requiredAmps, equipmentRatedAmps })
     : terminalTempRating;
-  // NEC 240.4(B) lets the next standard OCPD size protect a conductor only up to
-  // 800 A; above that (240.4(C)) the conductor ampacity must be at least the OCPD.
-  const conductorTargetAmps = ocpd !== null && ocpd > 800 ? Math.max(requiredAmps, ocpd) : requiredAmps;
-  const conductor = selectConductorSize(conductorTargetAmps, material, tempRating, {
+  // The 125% applies before the ambient and bundling factors, the load itself after
+  // them; the OCPD must then still protect the installed ampacity (NEC 240.4).
+  const conductor = selectConductorSize(requiredAmps, material, tempRating, {
     ambientTempC,
     bundledConductors,
     installationType,
+    loadAmps,
     requiredOcpd: ocpd,
     terminalTempRating: appliedTerminalTempRating,
   });
@@ -698,15 +834,15 @@ export function sizeFeeder(params) {
     // Find the minimum parallel set count that satisfies the load (NEC 310.10(H))
     let parallelSuggestion = null;
     for (let nParallel = 2; nParallel <= 6; nParallel++) {
-      const opt = evaluateConductorOption(conductorTargetAmps, material, tempRating, nParallel, {
-        ambientTempC, installationType, terminalTempRating: appliedTerminalTempRating,
+      const opt = evaluateConductorOption(requiredAmps, material, tempRating, nParallel, {
+        ambientTempC, installationType, terminalTempRating: appliedTerminalTempRating, loadAmps,
       });
       if (opt && !opt.violatesParallelRule) {
         parallelSuggestion = {
           count: nParallel,
           size: opt.size,
           installedAmpacity: opt.installedAmpacity,
-          note: `${nParallel} × ${opt.size} ${material} (NEC 310.10(H) — min size 1/0 AWG, each set in a separate conduit)`,
+          note: `${nParallel} × ${opt.size} ${material} (NEC 310.10(H) — min size 1/0 AWG${String(installationType).startsWith('tray_') ? '' : ', each set in a separate conduit'})`,
         };
         break;
       }
@@ -731,6 +867,8 @@ export function sizeFeeder(params) {
     insulationTempRating: conductor.insulationTempRating,
     installedAmpacity: Math.round(conductor.installedAmpacity * 10) / 10,
     deratingFactor: derating,
+    ampacityTable: conductor.ampacityTable,
+    trayFactor: conductor.trayFactor,
     ambientTempC,
     bundledConductors,
     installationType,
@@ -739,11 +877,12 @@ export function sizeFeeder(params) {
     ocpdRating: ocpd,
     nec: {
       continuousRule: 'NEC 210.20(A) / 215.3 — 125% of continuous load',
-      conductorRule: `NEC Table 310.16 (formerly 310.15(B)(16)) — ${conductor.insulationTempRating}C insulation data with NEC 110.14(C) ${conductor.terminalTempRating}C terminal cap`,
+      conductorRule: `NEC Table ${conductor.ampacityTable} — ${conductor.insulationTempRating}C insulation data with NEC 110.14(C) ${conductor.terminalTempRating}C terminal cap (Table 310.16)`,
+      adjustmentRule: conductor.deratingFactor < 1 && continuous ? 'NEC 210.19(A)(1) / 215.2(A)(1) — 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
       terminalRule: `NEC 110.14(C) — conductor ampacity limited by ${conductor.terminalTempRating}C equipment termination rating`,
       ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, conductor.insulationTempRating).toFixed(2)}` : null,
-      bundlingRule: bundledConductors > 3 ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
-      trayRule: installationType === 'tray_touching' ? 'NEC 392.80(A)(1)(b) — cable tray, cables touching: 0.65× derating factor' : null,
+      bundlingRule: bundledConductors > 3 && !isSingleConductorTray(installationType) ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
+      trayRule: trayRuleText(installationType, conductor?.size),
       ocpdRule: 'NEC 240.4(B) / 240.6(A) — standard OCPD at or above required load ampacity',
       smallConductorRule: 'NEC 240.4(D) — #14 Cu max 15A, #12 Cu max 20A, #10 Cu max 30A; #12 Al max 15A, #10 Al max 25A',
     }
@@ -777,7 +916,7 @@ export function sizeFeeder(params) {
  * @param {number|null} [params.nameplateFla]    Motor nameplate full-load amps for the overload (NEC 430.6(A)(2))
  * @param {number} [params.ambientTempC]         Ambient temperature in °C. Default: 30
  * @param {number} [params.bundledConductors]    Number of current-carrying conductors in raceway. Default: 1
- * @param {'conduit'|'tray_spaced'|'tray_touching'} [params.installationType]  Default: 'conduit'
+ * @param {InstallationType|string} [params.installationType]  Default: 'conduit'
  * @param {number|string|null} [params.terminalTempRating]  Equipment termination rating for NEC 110.14(C); blank means not stated
  * @param {number|null} [params.equipmentRatedAmps]   Equipment rating the conductor must also serve
  * @returns {object} Motor branch circuit sizing
@@ -802,7 +941,7 @@ export function sizeMotorBranch(params) {
 
   const flc = phase === '1ph' ? motorFLC1Ph(hp, voltage) : motorFLC3Ph(hp, voltage);
   if (flc === null) {
-    return { error: `No FLC data for ${hp} HP at ${voltage}V (${phase})` };
+    return { error: motorFlcUnavailableReason(hp, voltage, phase) };
   }
 
   // Branch circuit conductor: 125% of FLC (NEC 430.22)
@@ -813,9 +952,14 @@ export function sizeMotorBranch(params) {
   // per NEC 430.52(C)(1)
   const ocpdRequired = flc * 2.5;
   const ocpd = nextStandardOcpd(ocpdRequired);
+  // The breaker is oversized for starting, so the conductor current, not the breaker
+  // rating, decides whether this counts as a circuit over 100 A for NEC 110.14(C)(1).
   const appliedTerminalTempRating = terminalTempRating == null || terminalTempRating === ''
-    ? inferTerminalTempRating({ requiredOcpd: ocpd, equipmentRatedAmps })
+    ? inferTerminalTempRating({ requiredOcpd: conductorRequired, equipmentRatedAmps })
     : terminalTempRating;
+  // NEC 430.22 asks for an ampacity of 125% of the FLC, so the 125% is kept after the
+  // ambient and bundling factors. The OCPD does not set the size: Table 240.4(G)
+  // sends motor circuits to Article 430.
   const conductor = selectConductorSize(conductorRequired, material, 75, {
     ambientTempC,
     bundledConductors,
@@ -868,8 +1012,8 @@ export function sizeMotorBranch(params) {
       conductorRule: `NEC 430.22 — 125% of motor FLC; NEC 110.14(C) ${appliedTerminalTempRating}C terminal cap`,
       terminalRule: `NEC 110.14(C) — conductor ampacity limited by ${appliedTerminalTempRating}C equipment termination rating`,
       ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, 75).toFixed(2)}` : null,
-      bundlingRule: bundledConductors > 3 ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
-      trayRule: installationType === 'tray_touching' ? 'NEC 392.80(A)(1)(b) — cable tray, cables touching: 0.65× derating factor' : null,
+      bundlingRule: bundledConductors > 3 && !isSingleConductorTray(installationType) ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
+      trayRule: trayRuleText(installationType, conductor?.size),
       ocpdRule: 'NEC 430.52, Table 430.52 — 250% FLC (inverse time breaker)',
       overloadRule: overloadBasis === 'nameplate'
         ? `NEC 430.32(A)(1) — ${Math.round(overloadPercent * 100)}% of nameplate FLA (NEC 430.6(A)(2))`
@@ -882,6 +1026,34 @@ export function sizeMotorBranch(params) {
 // Transformer sizing and protection — NEC 450
 // ---------------------------------------------------------------------------
 
+const MAX_SECONDARY_SETS = 16;
+const MAX_SECONDARY_OPTIONS = 4;
+
+/**
+ * Copper secondary conductors that reach the device rating, fewest sets first.
+ * @param {number} ocpd
+ * @param {number|string} terminalTempRating
+ */
+function transformerSecondaryOptions(ocpd, terminalTempRating) {
+  /** @type {Array<{ sets: number, conductor: NonNullable<ReturnType<typeof selectConductorSize>> }>} */
+  const options = [];
+  for (let sets = 1; sets <= MAX_SECONDARY_SETS && options.length < MAX_SECONDARY_OPTIONS; sets++) {
+    const conductor = selectConductorSize(ocpd / sets, 'copper', 75, {
+      terminalTempRating,
+      requiredOcpd: ocpd,
+      parallelSets: sets,
+      allowNextSizeUp: false,
+      minimumSize: sets > 1 ? '1/0 AWG' : null,
+    });
+    if (!conductor) continue;
+    // More sets of a size that already works add nothing.
+    if (options.some(option => option.sets > 1 && option.conductor.size === conductor.size)) break;
+    options.push({ sets, conductor });
+  }
+  // A single conductor below 1/0 AWG has no parallel alternative worth offering.
+  return options[0]?.sets === 1 && !meetsParallelRequirement(options[0].conductor.size) ? options.slice(0, 1) : options;
+}
+
 /**
  * Size a transformer and its overcurrent protection per NEC 450.3(B).
  *
@@ -889,6 +1061,9 @@ export function sizeMotorBranch(params) {
  *   - Primary OCPD: 125% of primary rated current (NEC 450.3(B), Table 450.3(B))
  *   - If primary OCPD ≤ 9A: 167% is permitted
  *   - Secondary OCPD: 125% of secondary rated current
+ *   - Secondary conductors: ampacity not less than the secondary OCPD rating. NEC 240.21(C)
+ *     does not allow the 240.4(B) next-size-up step for transformer secondary conductors:
+ *     https://www.ecmweb.com/national-electrical-code/code-basics/article/20892739/transformer-secondary-conductors
  *   - Transformer kVA: next standard size above required load kVA
  *
  * @param {object} params
@@ -934,13 +1109,13 @@ export function sizeTransformer(params) {
   const secondaryOcpdRequired = secondaryRatedAmps * 1.25;
   const secondaryOcpd = nextStandardOcpd(secondaryOcpdRequired);
   const appliedSecondaryTerminalTempRating = secondaryTerminalTempRating == null || secondaryTerminalTempRating === ''
-    ? inferTerminalTempRating({ requiredOcpd: secondaryOcpd, equipmentRatedAmps: secondaryEquipmentRatedAmps ?? secondaryOcpd })
+    ? inferTerminalTempRating({ requiredOcpd: secondaryOcpd ?? secondaryOcpdRequired, equipmentRatedAmps: secondaryEquipmentRatedAmps })
     : secondaryTerminalTempRating;
 
-  // Size secondary conductors: 125% of secondary rated current (continuous load rule)
-  const secondaryConductor = selectConductorSize(secondaryRatedAmps * 1.25, 'copper', 75, {
-    terminalTempRating: appliedSecondaryTerminalTempRating,
-  });
+  const secondaryOptions = secondaryOcpd === null
+    ? []
+    : transformerSecondaryOptions(secondaryOcpd, appliedSecondaryTerminalTempRating);
+  const secondaryConductor = secondaryOptions[0]?.conductor ?? null;
 
   return {
     loadKva,
@@ -956,6 +1131,10 @@ export function sizeTransformer(params) {
     secondaryOcpdRequired: Math.round(secondaryOcpdRequired * 10) / 10,
     secondaryOcpdRating: secondaryOcpd,
     secondaryConductorSize: secondaryConductor ? secondaryConductor.size : null,
+    secondaryConductorSets: secondaryConductor ? secondaryOptions[0].sets : null,
+    secondaryConductorOptions: secondaryOptions.map(({ sets, conductor }) => ({
+      sets, size: conductor.size, ampacity: conductor.installedAmpacity, totalAmpacity: conductor.installedAmpacity * sets,
+    })),
     secondaryConductorAmpacity: secondaryConductor ? secondaryConductor.ampacity : null,
     secondaryTableAmpacity: secondaryConductor ? secondaryConductor.tableAmpacity : null,
     secondaryTerminalAmpacity: secondaryConductor ? secondaryConductor.terminalAmpacity : null,
@@ -964,7 +1143,10 @@ export function sizeTransformer(params) {
       xfmrSizing: 'Next NEMA standard kVA (phase-specific) ≥ required load kVA',
       primaryRule: `NEC 450.3(B), Table 450.3(B) — ${primaryOcpdFactor === 1.25 ? '125%' : '167%'} of primary rated current`,
       secondaryRule: 'NEC 450.3(B), Table 450.3(B) — 125% of secondary rated current',
-      conductorRule: `NEC Table 310.16 (formerly 310.15(B)(16)) — secondary conductor at 125% rated current with NEC 110.14(C) ${appliedSecondaryTerminalTempRating}C terminal cap`,
+      conductorRule: secondaryConductor
+        ? `NEC 240.21(C) — secondary conductor ampacity at least the ${secondaryOcpd} A secondary device; the 240.4(B) next-size-up rule does not apply. NEC Table 310.16 with NEC 110.14(C) ${appliedSecondaryTerminalTempRating}C terminal cap`
+        : 'Secondary conductors not sized: the secondary current is above the largest standard device rating (6000 A). Use busway or several secondary mains',
+      lengthRule: 'NEC 240.21(C)(2) to (6) — check the secondary conductor length limit (10 ft, 25 ft or outdoor) and the primary-device ratio for the installation',
     }
   };
 }

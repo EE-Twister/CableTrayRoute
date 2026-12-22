@@ -16,7 +16,7 @@ const SCHEDULE_FIELDS = Object.freeze([
   'impedance_per_length', 'capacitance_per_km', 'insulation_type', 'insulation_rating',
   'install_method', 'short_circuit_rating', 'grouping_factor',
   'resistance_temp_correction_coeff', 'core_configuration', 'ground_return_path_resistance',
-  'terminal_temp_rating', 'ocpd_rating', 'parallel_count', 'power_factor',
+  'terminal_temp_rating', 'ocpd_rating', 'parallel_count', 'power_factor', 'load_type',
   'conduit_material', 'raceway_material'
 ]);
 

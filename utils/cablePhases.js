@@ -94,3 +94,28 @@ export function currentPhaseBasis(value, fallback = '3ph') {
 export function phaseConductorLabels(source) {
   return normalizeCablePhases(source).filter(label => !NON_PHASE_LABELS.has(label));
 }
+
+/**
+ * The number of phases a calculation uses for a cable, and where it came from.
+ *
+ * - 'entered': the row's phase labels or count.
+ * - 'conductors': two conductors can only be a single-phase (or DC) circuit.
+ * - 'voltage': 110-120 V, 277 V and 347 V are line-to-neutral voltages.
+ * - 'assumed': nothing says, so three phases are taken; callers should show it.
+ * - 'invalid': something was entered that is not a phase count (0 phases).
+ *
+ * @param {Record<string, any>} cable
+ * @returns {{ count: number, source: 'entered'|'conductors'|'voltage'|'assumed'|'invalid' }}
+ */
+export function resolvePhaseCount(cable = {}) {
+  const raw = [cable.phases, cable.num_phases]
+    .find(value => (Array.isArray(value) ? value.length > 0 : String(value ?? '').trim() !== ''));
+  if (raw !== undefined) {
+    const count = phaseConductorLabels(raw).length;
+    return { count, source: count ? 'entered' : 'invalid' };
+  }
+  if (Number(cable.conductors) === 2) return { count: 1, source: 'conductors' };
+  const voltage = Number(cable.operating_voltage);
+  if ((voltage >= 110 && voltage <= 120) || voltage === 277 || voltage === 347) return { count: 1, source: 'voltage' };
+  return { count: 3, source: 'assumed' };
+}

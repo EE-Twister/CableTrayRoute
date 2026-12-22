@@ -19,4 +19,15 @@ DRC-03 checks multiconductor power cables routed through cable tray under NEC 39
 - With no Ampacity entered, the cable's ampacity is the NEC Table 310.16 75 °C value for its conductor size and **Conductor Material** (aluminum when the material, or a trailing "AL" in the size, says so; copper otherwise), from the same table the Auto-Size page uses. Sizes may be written as "#4 AWG", "4", "4/0", "#4/0", "4/0 AWG", "300", "300 kcmil" or "300 MCM". A power cable whose size cannot be read, or that has no table value for its material (#14 AWG aluminum), is reported as an informational "not evaluated" finding instead of being skipped.
 - The adjusted ampacity is compared with the first load current found in the design current, load amps, or Cable Schedule **Est Load (A)** fields. A load above the adjusted ampacity is an error. When an adjustment is applied and the load is within limits, the checker reports an informational note with the factor used.
 
-DRC-03 does not apply the single-conductor cable rules of NEC 392.80(A)(2); single-conductor cables in tray are compared against their unadjusted ampacity. It also does not apply covered-tray reductions or ambient-temperature correction. The Auto-Size Equipment page can apply ambient-temperature and single-conductor tray factors when sizing conductors.
+DRC-03 does not apply the single-conductor cable rules of NEC 392.80(A)(2); single-conductor cables in tray are compared against their unadjusted ampacity. It also does not apply covered-tray reductions or ambient-temperature correction. The [Auto-Size Equipment](auto-size.md) page can apply ambient-temperature and single-conductor tray factors when sizing conductors.
+
+## DRC-04 — Equipment grounding conductor
+
+- A power cable with no EGC recorded gets a warning.
+- With an EGC Size and OCPD Rating, a copper EGC smaller than the NEC Table 250.122 size is an error. The EGC is never asked to be larger than the phase conductors (NEC 250.122(A)).
+- When the phase conductors are larger than the circuit needs, the EGC must grow by the same circular-mil ratio (NEC 250.122(B)). The checker takes the smallest conductor whose ampacity reaches the OCPD rating (or 125% of the load for a cable with Load Type Motor), using the row's ambient temperature and conductor count, and warns when the EGC did not grow with the conductors. For example, a 40 A circuit raised from #8 to #6 needs a #8 EGC instead of #10.
+
+## DRC-09 — Conductor overcurrent protection
+
+- With no Terminal Temp entered, a circuit with an OCPD above 100 A uses the 75 °C column (NEC 110.14(C)(1)).
+- A cable with Load Type Motor is not compared with its breaker (NEC 240.4(G)). It gets a warning only when the breaker is above 250% of the load, the inverse-time breaker value in NEC Table 430.52.

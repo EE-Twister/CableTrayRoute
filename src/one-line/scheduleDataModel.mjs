@@ -1,5 +1,6 @@
 import { formatCablePhases } from '../../utils/cablePhases.js';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
+import { isDrawnMotorCable } from '../../analysis/motorCircuit.mjs';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
 import ampacityHelpers from '../../ampacity.mjs';
 import { drawnCableKey } from '../../analysis/drawnCableSchedule.mjs';
@@ -253,20 +254,19 @@ export function buildCableSpecFromComponent(comp, allComps, {
     conductors: parseInt(spec.conductors) || 1,
     maxVoltageDrop: parseFloat(target?.maxVoltageDrop) || 3,
     code: target?.code || 'NEC',
-    power_factor: spec.power_factor,
-    parallel_count: spec.parallel_count,
+    power_factor: spec.power_factor, parallel_count: spec.parallel_count,
     conduit_material: spec.conduit_material,
-    terminal_rating: spec.terminal_temp_rating,
-    ocpd_rating: spec.ocpd_rating
+    terminal_rating: spec.terminal_temp_rating, ocpd_rating: spec.ocpd_rating, motor: isDrawnMotorCable(spec, target)
   };
+  if (params.motor && !spec.load_type) spec.load_type = 'Motor'; // the Cable Schedule then sizes it as one too
   const result = sizeConductor(load, params);
   const installedSize = String(spec.conductor_size ?? '').trim();
   if (installedSize) {
     // The cable has a size: its ampacity and voltage drop are the installed
     // conductor's, as in the Cable Schedule; the recommendation only warns.
     const installed = { ...spec, conductor_size: installedSize, conductor_material: params.material };
-    const installedAmpacity = calculateAmpacityResult({ ...installed, insulation_rating: params.insulation_rating },
-      { ambient: params.ambient, conductors: params.conductors, code: params.code }).value;
+    const installedAmpacity = calculateAmpacityResult({ ...installed, insulation_rating: params.insulation_rating, est_load: load.current },
+      { ambient: params.ambient, conductors: params.conductors, code: params.code, motor: params.motor }).value;
     const installedVoltageDrop = calculateVoltageDropResult({ ...installed, est_load: load.current,
       operating_voltage: load.voltage }, finalLen, load.phases).value;
     spec.calc_ampacity = Number.isFinite(installedAmpacity) ? installedAmpacity.toFixed(2) : '';
@@ -278,7 +278,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
       : '';
     spec.sizing_warning = [sizingWarning, dropWarning].filter(Boolean).join('; ');
   } else {
-    spec.calc_ampacity = result.ampacity ? result.ampacity.toFixed(2) : spec.calc_ampacity || '';
+    spec.calc_ampacity = result.totalAmpacity ? result.totalAmpacity.toFixed(2) : spec.calc_ampacity || '';
     spec.voltage_drop_pct = result.voltageDrop ? result.voltageDrop.toFixed(2) : spec.voltage_drop_pct || '';
     spec.sizing_warning = result.violation || spec.sizing_warning || '';
   }

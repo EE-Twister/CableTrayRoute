@@ -1,0 +1,86 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyConductorRecommendations, proportionalEgcSize, requiredCopperEgcSize } from '../analysis/egcSizing.mjs';
+import { runDRC, DRC_SEVERITY } from '../analysis/designRuleChecker.mjs';
+
+const drc = (cable, ruleId) => runDRC({
+  trays: [], trayCableMap: {},
+  cables: [{ name: 'C1', cable_type: 'Power', conductor_material: 'Copper', ground_material: 'Copper', conductors: 3, length: 100, ...cable }]
+}).findings.filter(finding => finding.ruleId === ruleId);
+
+describe('EGC growth with the phase conductors (NEC 250.122(B))', () => {
+  it('matches the published example', () => {
+    // 40 A circuit, #8 raised to #6: 26240 / 16510 = 1.589; #10 EGC 10380 x 1.589 = 16497 cmil -> #8 (16510).
+    assert.equal(proportionalEgcSize({ baseSize: '#10 AWG', fromSize: '#8 AWG', toSize: '#6 AWG' }), '#8 AWG');
+    assert.equal(proportionalEgcSize({ baseSize: '#12 AWG', fromSize: '#12 AWG', toSize: '#6 AWG' }), '#6 AWG', 'full-size EGC stays full size');
+    assert.equal(proportionalEgcSize({ baseSize: '#10 AWG', fromSize: '10 mm²', toSize: '#6 AWG' }), null);
+    assert.equal(requiredCopperEgcSize('100 A'), '#8 AWG');
+    assert.equal(requiredCopperEgcSize(1600), null, 'above the listed breakpoints');
+  });
+
+  it('applying a voltage-drop recommendation raises the recorded EGC', () => {
+    const cables = [
+      { tag: 'A', conductor_size: '#8 AWG', ground_size: '#10 AWG', ocpd_rating: 40 },
+      { tag: 'B', conductor_size: '#8 AWG' },
+      { tag: 'C', conductor_size: '#8 AWG', ground_size: '#10 AWG' },
+      { tag: 'D', conductor_size: '#4 AWG', ground_size: '#12 AWG', ocpd_rating: 60 }
+    ];
+    const result = applyConductorRecommendations(cables, new Map([['A', '#6 AWG'], ['B', '#6 AWG'], ['D', '#2 AWG']]));
+    assert.deepEqual([result.cables[0].conductor_size, result.cables[0].ground_size], ['#6 AWG', '#8 AWG']);
+    assert.equal(result.cables[1].ground_size, undefined, 'no EGC is invented');
+    assert.match(result.changes[1].egcNote, /no EGC size recorded/);
+    assert.equal(result.cables[2], cables[2], 'rows without a recommendation are untouched');
+    // D: the recorded #12 is below the #10 minimum for 60 A. 10380 x 66360 / 41740 = 16502 cmil -> #8.
+    assert.equal(result.cables[3].ground_size, '#8 AWG');
+    assert.equal(cables[0].ground_size, '#10 AWG', 'the input rows are not changed');
+  });
+});
+
+describe('DRC-04 and upsized phase conductors', () => {
+  const base = { ocpd_rating: 40, terminal_temp_rating: 75, ground_size: '#10 AWG' };
+
+  it('warns when the EGC was not increased with the phase conductors', () => {
+    const [finding, ...rest] = drc({ ...base, conductor_size: '#6 AWG' }, 'DRC-04');
+    assert.equal(rest.length, 0);
+    assert.equal(finding.severity, DRC_SEVERITY.WARNING);
+    assert.equal(finding.reference, 'NEC 250.122(B)');
+    assert.match(finding.message, /#6 AWG .* #8 AWG would carry .* calls for #8 AWG/);
+  });
+
+  it('passes when the EGC grew too, or nothing was increased', () => {
+    assert.deepEqual(drc({ ...base, conductor_size: '#6 AWG', ground_size: '#8 AWG' }, 'DRC-04'), []);
+    assert.deepEqual(drc({ ...base, conductor_size: '#8 AWG' }, 'DRC-04'), []);
+    assert.deepEqual(drc({ ...base }, 'DRC-04'), []);
+  });
+
+  it('does not count an increase that the row\'s ambient temperature needs (310.15(B))', () => {
+    // 90 C insulation at 60 C ambient (0.71): #8 is 55 x 0.71 = 39 A < 40 A; #6 is 75 x 0.71 = 53 A.
+    assert.deepEqual(drc({ ...base, conductor_size: '#6 AWG', ambient_temp: 60, insulation_rating: 90 }, 'DRC-04'), []);
+  });
+
+  it('never asks for an EGC larger than the phase conductors (250.122(A), (D))', () => {
+    // #14 motor circuit on a 30 A breaker: the table says #10, the phase conductors cap it at #14.
+    const motor = { conductor_size: '#14 AWG', ground_size: '#14 AWG', ocpd_rating: 30, est_load: 11, load_type: 'Motor' };
+    assert.deepEqual(drc(motor, 'DRC-04'), []);
+    assert.equal(drc({ ...motor, ground_size: '#16 AWG' }, 'DRC-04')[0].severity, DRC_SEVERITY.ERROR);
+  });
+
+  it('reads the 300 and 600 kcmil EGC sizes that a voltage-drop increase can give', () => {
+    assert.equal(drc({ conductor_size: '600 kcmil', ground_size: '300 kcmil' }, 'DRC-04').length, 0);
+  });
+});
+
+describe('DRC-09 and motor circuits (NEC 240.4(G))', () => {
+  const motor = { conductor_size: '#4 AWG', ground_size: '#6 AWG', est_load: 52, load_type: 'Motor' };
+
+  it('accepts a breaker up to 250% of the motor load', () => {
+    assert.deepEqual(drc({ ...motor, ocpd_rating: 150 }, 'DRC-09'), []); // 52 x 2.5 = 130 -> 150 A
+    assert.match(drc({ ...motor, ocpd_rating: 250 }, 'DRC-09')[0].message, /above 250 % of its 52 A load \(150 A\)/);
+    assert.ok(drc({ ...motor, load_type: '', ocpd_rating: 150 }, 'DRC-09').length > 0, 'other circuits keep the check');
+  });
+
+  it('uses the 75 C column above 100 A (NEC 110.14(C)(1))', () => {
+    // 2/0 Cu is 175 A at 75 C (145 A at 60 C) on a 175 A breaker.
+    assert.deepEqual(drc({ conductor_size: '2/0 AWG', ground_size: '#6 AWG', ocpd_rating: 175 }, 'DRC-09'), []);
+  });
+});

@@ -9,7 +9,7 @@
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
-import { phaseConductorLabels } from '../utils/cablePhases.js';
+import { phaseConductorLabels, resolvePhaseCount } from '../utils/cablePhases.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { createCalculationResult } from './resultContract.mjs';
 
@@ -161,10 +161,15 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     );
     const ratingVoltage = finiteNumber(cable.cable_rating);
     const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases);
-    const phases = phaseLabels.length || finiteNumber(load?.phases, 3);
     const flowVoltage = finiteNumber(flowBus?.voltageV, Number(flowBus?.baseKV) * 1000);
     const loadVoltage = finiteNumber(load?.voltage, load?.voltageV, load?.nominal_voltage);
     const voltage = explicitVoltage || flowVoltage || loadVoltage || ratingVoltage;
+    // Entered phases first, then the matched load's; otherwise two conductors or a
+    // line-to-neutral voltage mean single-phase, and only then is three-phase assumed.
+    const inferred = resolvePhaseCount({ ...cable, operating_voltage: explicitVoltage || flowVoltage || loadVoltage });
+    const loadPhases = finiteNumber(load?.phases);
+    const phases = phaseLabels.length || loadPhases || inferred.count;
+    const phaseSource = phaseLabels.length || !loadPhases ? inferred.source : 'load';
     const flowKw = phases === 3 ? flowBus?.linePd ?? flowBus?.Pd : flowBus?.Pd;
     const flowKvar = phases === 3 ? flowBus?.lineQd ?? flowBus?.Qd : flowBus?.Qd;
     const flowPf = powerFactorFromPQ(flowKw, flowKvar, 0.9);
@@ -198,6 +203,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
       _voltageDropInputSource: {
         current: currentSource,
         voltage: voltageSource,
+        phases: phaseSource,
         loadId: load?.id || load?.tag || null,
         loadFlowBusId: flowBus?.id || null,
       },
@@ -228,10 +234,9 @@ export function evaluateCable(cable, lengthFt) {
   const rawLength = lengthFt ?? cable?.length ?? cable?.route_length;
   const len = finiteNumber(rawLength);
   const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases ?? cable);
-  const rawPhase = cable?.phases ?? cable?.num_phases;
-  // A missing phase defaults to three-phase; an explicit but unsupported value
-  // (for example 4) stays unevaluated with a diagnostic.
-  const phase = phaseLabels.length || (rawPhase == null || rawPhase === '' ? 3 : 0);
+  // A missing phase is read from the conductor count or voltage, else three-phase; an
+  // explicit but unsupported value (for example 4) stays unevaluated with a diagnostic.
+  const phase = resolvePhaseCount(cable || {}).count;
   const currentA = finiteNumber(cable?.est_load, cable?.current, cable?.load_current);
   const voltageV = finiteNumber(cable?.operating_voltage, cable?.voltage, cable?.cable_rating);
   const conductorSize = cable?.conductor_size || '';
@@ -467,6 +472,8 @@ export function runVoltageDropStudy(cables = [], options = {}) {
   const warnings = [];
   const ratingAssumed = results.filter(result => result.inputSource?.voltage === 'Cable insulation rating (assumed)').length;
   if (ratingAssumed) warnings.push(`${ratingAssumed} cable(s) use the insulation rating as the operating voltage because no operating, load-flow or load-list voltage was found; enter the operating voltage for an accurate percent drop.`);
+  const phasesAssumed = results.filter(result => result.evaluated && result.inputSource?.phases === 'assumed').length;
+  if (phasesAssumed) warnings.push(`${phasesAssumed} cable(s) have no phases entered and were taken as three-phase; a single-phase circuit drops 15% more at the same current. Enter Phases in the Cable Schedule.`);
   if (summary.notEvaluated) warnings.push(`${summary.notEvaluated} cable(s) could not be evaluated.`);
   if (summary.combinedFail) warnings.push(`${summary.combinedFail} feeder-plus-branch path(s) exceed the combined recommendation.`);
   const topologyIssues = results.filter(result => result.topologyStatus !== 'radial');

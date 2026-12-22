@@ -50,13 +50,18 @@ use the PVC resistance in aluminum conduit.
 
 Phase labels such as `A,B,C,N` count only the phase conductors: neutral and
 ground labels (`N`, `G`, `GND`, `PE`, `PEN`, `EGC`, `NEUTRAL`, `GROUND`) are
-ignored when the number of phases is determined.
+ignored when the number of phases is determined. When neither the cable nor its
+load gives the phases, a two-conductor cable and a 110 to 120, 277 or 347 V
+circuit are single-phase; otherwise three phases are assumed and the study says
+how many cables that applies to.
 
 The 3% branch/feeder and 5% combined values are design recommendations used for screening; they are not presented as mandatory NEC pass/fail limits.
 
 ## Controlled writeback
 
-Conductor recommendations are selected explicitly. **Apply Selected Recommendations** confirms the changes, writes only the selected conductor sizes through the Cable Schedule data API, and reruns the study. The original project change remains available to the project undo/redo history.
+Conductor recommendations are selected explicitly. **Apply Selected Recommendations** confirms the changes, writes only the selected conductor sizes and the matching EGC increase through the Cable Schedule data API, and reruns the study. The original project change remains available to the project undo/redo history.
+
+The recorded EGC grows by the same circular-mil ratio as the phase conductors (NEC 250.122(B)), up to the size of the phase conductors. The confirmation lists each EGC change. A cable with no EGC size recorded is left without one and listed for review.
 
 ## Saved-result readiness
 

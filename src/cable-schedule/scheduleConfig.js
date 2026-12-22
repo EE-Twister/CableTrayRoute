@@ -16,6 +16,7 @@ export const CABLE_TYPES = ["Power", "Control", "Signal", "Data", "Fiber"];
 const CONDUCTOR_MATERIALS = ["Copper", "Aluminum"];
 const INSULATION_RATINGS = ["60", "75", "90"];
 const TERMINAL_TEMP_RATINGS = ["", "60", "75", "90"];
+const LOAD_TYPES = ["", "Motor", "Non-motor"];
 const SHIELDING_OPTIONS = ["", "Lead", "Copper Tape"];
 const INSTALL_METHODS = ["Conduit", "Tray", "Direct Buried"];
 
@@ -37,6 +38,8 @@ export const FIELD_HELP_TEXT = Object.freeze({
   terminal_temp_rating: "Optional NEC 110.14(C) termination rating. Leave blank to infer 60C through 100A equipment and 75C above 100A.",
   length: "Required for voltage drop and route quantity checks.",
   operating_voltage: "Used with load current for electrical sizing and review reports.",
+  load_type: "Choose Motor for a motor branch circuit or feeder: its breaker is sized for starting and does not set the conductor size (NEC 240.4(G)).",
+  phases: "A,B,C for three-phase, A for line to neutral, A,B for line to line. Used for voltage drop and sizing.",
   est_load: "Estimated operating current for sizing checks.",
   start_x: "Used only when routing from explicit start coordinates.",
   end_x: "Used only when routing to explicit end coordinates."
@@ -164,6 +167,8 @@ export function createCableScheduleColumns({ getEquipmentOptions, getRacewayOpti
     { key: "insulation_rating", label: "Insul Rating (°C)", type: "select", options: INSULATION_RATINGS, group: "Cable Construction", tooltip: "Maximum temperature rating of insulation" },
     { key: "parallel_count", label: "Parallel Runs", type: "number", group: "Cable Construction", min: 1, step: 1, tooltip: "Number of identical cables run in parallel for this circuit (e.g. 3 × 240 kcmil in parallel). Tray fill and ampacity are multiplied by this count." },
     { key: "operating_voltage", label: "Operating Voltage (V)", type: "number", group: "Electrical Entry", tooltip: "Nominal operating voltage" },
+    { key: "phases", label: "Phases", type: "text", group: "Electrical Entry", placeholder: "A,B,C", tooltip: "Phase labels (A,B,C) or a number from 1 to 3, used for voltage drop and sizing. Blank: single-phase for a two-conductor cable or a 110-120, 277 or 347 V circuit, otherwise three-phase is assumed" },
+    { key: "load_type", label: "Load Type", type: "select", options: LOAD_TYPES, group: "Electrical Entry", tooltip: "Motor: the breaker may be larger than the conductor ampacity (NEC 240.4(G), 430.52), so it does not set the conductor size. Blank: a cable ending at a motor in the Load List or Equipment List counts as a motor circuit" },
     { key: "est_load", label: "Est Load (A)", type: "number", group: "Electrical Entry", tooltip: "Estimated operating current" },
     { key: "power_factor", label: "Power Factor", type: "number", group: "Electrical Entry", min: 0.01, max: 1, step: 0.01, tooltip: "Load power factor used for AC voltage drop; defaults to 0.90 when blank" },
     { key: "ocpd_rating", label: "OCPD Rating (A)", type: "number", group: "Electrical Entry", tooltip: "Overcurrent protective device rating used for NEC 240.4/250.122 screening" },
@@ -171,7 +176,7 @@ export function createCableScheduleColumns({ getEquipmentOptions, getRacewayOpti
     { key: "duty_cycle", label: "Duty Cycle (%)", type: "number", group: "Electrical Entry", tooltip: "Duty cycle percentage" },
     { key: "length", label: "Length (ft)", type: "number", group: "Electrical Entry", tooltip: "Length of cable run" },
     { key: "load_flow_current", label: "Load Flow Current (A)", type: "text", group: "Calculations", tooltip: "Current captured from the latest load flow study" },
-    { key: "calc_ampacity", label: "Calc Ampacity (A)", type: "number", group: "Calculations", tooltip: "Ampacity after code factors" },
+    { key: "calc_ampacity", label: "Calc Ampacity (A)", type: "number", group: "Calculations", tooltip: "Ampacity of the installed cable: after ambient and conductor-count factors, limited by the terminal rating (NEC 110.14(C)), times the parallel runs" },
     { key: "impedance", label: "Resistance Override (Ω/1000 ft)", type: "number", group: "Calculations", tooltip: "Optional conductor resistance per 1000 ft override used for voltage drop; the screening calculation assumes reactance is zero. Leave blank to use the conductor and raceway model." },
     { key: "code_reference", label: "Code Ref", type: "text", group: "Calculations", tooltip: "Code table used" },
     { key: "voltage_drop_pct", label: "Estimated Voltage Drop (%)", type: "number", group: "Calculations", tooltip: "Estimated voltage drop percent" },
