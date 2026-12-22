@@ -219,6 +219,11 @@ describe('studies that share the network', () => {
     near(contingencies[0].interruptedLoadKW, 125, 1e-9, 'kW lost');
   });
 
+  it('the N-1 study takes out the cable of the only supply', () => {
+    const { contingencies } = runContingency(buildLoadFlowModel(drawing([placeUtility('U', 0.48, 50, ['F']), cable('F', 'LV', { size_awg_kcmil: '500 kcmil' }), placeBus('LV', 0.48, ['C']), cable('C', 'L'), load('L')])), { baseMVA: 1 });
+    assert.deepEqual(contingencies.map(row => [row.branchId, row.critical, row.interruptedLoadKW]), [['F', true, 75]]);
+  });
+
   it('optimal power flow and voltage stability keep the whole demand', () => {
     near(buildOpfProjectInputs(drawing(plant())).demandMW, 0.125, 1e-12, 'MW');
     const { inputs, ready } = buildVoltageStabilityProjectInputs(drawing(plant()));

@@ -40,11 +40,13 @@ const DEFAULT_OPTS = {
  */
 function collectBranches(model) {
   const branches = [];
-  const terminals = new Set((model.buses || []).filter(bus => bus?.terminalOf).map(bus => bus.id));
+  const supplies = bus => String(bus.busType || bus.type || '').toLowerCase() === 'slack' || Boolean(bus.generation);
+  const terminals = new Set((model.buses || []).filter(bus => bus?.terminalOf && !supplies(bus)).map(bus => bus.id));
   if (Array.isArray(model.branches)) {
     for (const b of model.branches) {
       if (!b || !b.id) continue;
-      // Losing the cable that ends at one load or source takes that equipment off and says nothing of the network.
+      // Losing the cable that ends at one load takes that load off and says nothing of the network. The cable of a
+      // utility or generator stays in: without it the rest has to carry the load, or goes dark.
       if (b.type === 'cable' && (terminals.has(b.from) || terminals.has(b.to))) continue;
       branches.push({ id: b.id, name: b.name || b.label || b.id, type: b.type || 'branch' });
     }

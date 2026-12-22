@@ -113,7 +113,7 @@
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
-        <p>For each branch (cable, transformer, or tie) in the one-line diagram, the branch is removed and a Newton–Raphson load flow is re-solved. The cable that ends at a single load or source is not removed, because that only takes the equipment off. Violations are flagged when:</p>
+        <p>For each branch (cable, transformer, or tie) in the one-line diagram, the branch is removed and a Newton–Raphson load flow is re-solved. The cable that ends at a single load is not removed, because that only takes the load off. Violations are flagged when:</p>
         <ul>
           <li>A bus with load is left with no path to a source; its load is counted as interrupted</li>
           <li>Bus voltage departs from the configured per-unit bounds (default 0.95–1.05 pu)</li>
