@@ -8,7 +8,7 @@ const ends = { start_x: 0, start_y: 0, start_z: 0, end_x: 50, end_y: 0, end_z: 0
 const tray = (id, extra = {}) => ({ tray_id: id, inside_width: '24', tray_depth: '4', ...ends, ...extra });
 const conduit = (id, extra = {}) => ({ conduit_id: id, type: 'EMT', trade_size: '2', ...ends, ...extra });
 
-const CONDUIT_LIST = 'ductbankTag,conduit_id,type,trade_size\nDB-9,C2,EMT,1 1/2\nDB-9,C7,EMT,4\n,S2,EMT,1\nDB-404,X1,EMT,1\nDB-9,,EMT,1\n';
+const CONDUIT_LIST = 'ductbankTag,conduit_id,type,trade_size,end_x\nDB-9,C2,EMT,1 1/2,\nDB-9,C7,EMT,4,\n,S2,EMT,1,40.5\nDB-404,X1,EMT,1,\nDB-9,,EMT,1,\n';
 const page = await openFakePage({
   html: 'racewayschedule.html', script: 'src/racewayschedule.js', search: '?showConduitsWizard=true', before: fill,
   files: { 'examples/ductbank_schedule_conduits.csv': CONDUIT_LIST }
@@ -91,6 +91,7 @@ test('Add/Import Conduits stores the conduits it lists', async () => {
   assert.deepEqual(store.getDuctbanks()[0].conduits.map(row => [row.conduit_id, row.trade_size, Number(row.end_x)]), [['C7', '2', 50], ['C2', '1 1/2', 50]],
     'a listed conduit keeps its size; a new one takes the ductbank\'s ends');
   assert.deepEqual(conduitIds(), ['DB-9/C7', 'DB-9/C2', '/S1', '/S2', 'DB-404/X1']);
+  assert.equal(store.getConduits().find(row => row.conduit_id === 'S2').end_x, 40.5, 'a coordinate is stored as a number');
   assert.deepEqual(page.body('conduitTable').rows.map(row => row.querySelector('[name="conduit_id"]').value), ['S1', 'S2', 'X1']);
 });
 

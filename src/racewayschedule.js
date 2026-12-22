@@ -2355,7 +2355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function addConduitList(rows){
     settleRacewayNames();
-    const plan=planConduitListImport(rows.map(row=>({...normalizeConduitRow(row),ductbank_id:row.ductbank_id})), {
+    const plan=planConduitListImport(rows.map(row=>({...readSheetRow(normalizeConduitRow(row),conduitColumns),ductbank_id:row.ductbank_id})), {
       ductbanks:tables.ductbanks?.getData?.() || [],
       conduits:conduitTable.getData()
     });

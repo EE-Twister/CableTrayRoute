@@ -220,16 +220,22 @@ export function readTypedNumbers(row, columns) {
 }
 
 /**
- * A row read from a spreadsheet as its cells would store it. The file gives a tag such as 501 as a
- * number, but cables, raceways and equipment find each other by text.
+ * A row read from a file as its cells would store it. A spreadsheet gives a tag such as 501 as a number,
+ * but cables, raceways and equipment find each other by text. A CSV file gives a quantity such as 6.5 as
+ * text, but calculations need the number. Text that is no number, such as "12 kW", would be stored where
+ * nobody sees it, because a number cell shows it as blank. So it is left blank.
  *
  * @param {Record<string, any>} row
  * @param {Array<{ key: string, type?: string, multiple?: boolean }>} columns
  * @returns {Record<string, any>}
  */
 export function readSheetRow(row, columns) {
-  const next = readTypedNumbers(row, columns);
+  const ungrouped = Object.fromEntries(Object.entries(row).map(([key, value]) => (
+    typeof value === 'string' && /^\s*[-+]?\d{1,3}(,\d{3})+(\.\d+)?\s*$/.test(value) && columns.some(col => col.key === key && col.type === 'number')
+      ? [key, value.replace(/,/g, '')] : [key, value])));
+  const next = readTypedNumbers(ungrouped, columns);
   columns.forEach(({ key, type, multiple }) => {
+    if (type === 'number' && typeof next[key] === 'string') next[key] = '';
     if (type !== 'number' && !multiple && ['number', 'boolean'].includes(typeof next[key])) next[key] = String(next[key]);
   });
   return next;
