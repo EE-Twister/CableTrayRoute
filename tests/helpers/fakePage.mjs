@@ -23,7 +23,7 @@ function extendElements() {
     removeChild(child) { child.remove(); return child; },
     replaceWith(node) { const parent = this.parentElement; parent?.insertBefore(node, this); this.remove(); },
     cloneNode() { return this.ownerDocument.createElement(this.tagName.toLowerCase()); },
-    toggleAttribute: quiet, getContext: () => null, matches: () => false,
+    toggleAttribute: quiet, getContext: () => null, matches(selector) { return /^\w+$/.test(selector) && this.tagName === selector.toUpperCase(); },
     getClientRects: () => [{}], checkValidity: () => true, reportValidity: () => true, setCustomValidity: quiet
   });
   Object.defineProperty(proto, 'tHead', { configurable: true, get() { return this.children.find(child => child.tagName === 'THEAD') || null; } });

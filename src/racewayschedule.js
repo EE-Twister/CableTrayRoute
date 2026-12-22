@@ -4,12 +4,13 @@ import {
 } from "./workflowStatus.js";
 import { fetchDataFile } from "./fetchUtils.mjs";
 import "../site.js";
-import "../tableUtils.mjs";
+import { NOT_SET_LABEL, readTypedNumbers } from "../tableUtils.mjs";
 import "../ductbankTable.js";
 import "../e2e-helpers.js";
 import { emitAsync } from "../utils/safeEvents.mjs";
 import * as dataStore from "../dataStore.mjs";
 import { openModal, showAlertModal } from "./components/modal.js";
+import { ensureImportedOption } from "./components/importedOption.js";
 import { mountScheduleSummary } from "./components/scheduleSummaryMount.js";
 import { mountCrossHighlight } from "./components/crossHighlightMount.js";
 import { start as startTour } from "../tour.js";
@@ -574,7 +575,6 @@ const RACEWAY_VIEW_PRESETS = {
   },
   full: null
 };
-const DUCTBANK_COLUMN_KEYS = ['toggle','tag','from','to','concrete_encasement','start_x','start_y','start_z','end_x','end_y','end_z'];
 const ROW_ACTION_ICONS = {
   viewBtn: 'icons/toolbar/grid.svg',
   insertBelowBtn: 'icons/toolbar/add-arrangement.svg',
@@ -802,6 +802,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function writeRouteCatalogAssignment(tr, route) {
     Object.entries(route).forEach(([key, value]) => {
       const field = tr?.querySelector?.(`[name="${key}"]`);
+      ensureImportedOption(field, value);
       if (field && value !== undefined && value !== null) field.value = String(value);
     });
   }
@@ -1017,11 +1018,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     {key:'end_x',label:'End X',type:'number',validate:['required','numeric']},
     {key:'end_y',label:'End Y',type:'number',validate:['required','numeric']},
     {key:'end_z',label:'End Z',type:'number',validate:['required','numeric']},
-    {key:'inside_width',label:'Inside Width (in)',type:'select',options:TRAY_WIDTH_OPTIONS,default:TRAY_WIDTH_OPTIONS[0],validate:['required']},
-    {key:'tray_depth',label:'Tray Depth (in)',type:'select',options:TRAY_DEPTH_OPTIONS,default:TRAY_DEPTH_OPTIONS[0],validate:['required']},
-    {key:'tray_type',label:'Tray Type',type:'select',options:TRAY_TYPE_OPTIONS,default:TRAY_TYPE_OPTIONS[0],validate:['required']},
-    {key:'cover_condition',label:'Cover',type:'select',options:TRAY_COVER_OPTIONS,default:TRAY_COVER_OPTIONS[0],tooltip:'Cover condition used by wind load calculations. Solid covers are treated as flat-plate wind surfaces.'},
-    {key:'material',label:'Material',type:'select',options:TRAY_MATERIAL_OPTIONS,default:TRAY_MATERIAL_OPTIONS[0],tooltip:'Raceway material used by procurement, BIM export, and tray hardware BOM outputs.'},
+    {key:'inside_width',label:'Inside Width (in)',type:'select',options:TRAY_WIDTH_OPTIONS,validate:['required']},
+    {key:'tray_depth',label:'Tray Depth (in)',type:'select',options:TRAY_DEPTH_OPTIONS,validate:['required']},
+    {key:'tray_type',label:'Tray Type',type:'select',options:TRAY_TYPE_OPTIONS,validate:['required']},
+    {key:'cover_condition',label:'Cover',type:'select',options:TRAY_COVER_OPTIONS,tooltip:'Cover condition used by wind load calculations. Solid covers are treated as flat-plate wind surfaces.'},
+    {key:'material',label:'Material',type:'select',options:TRAY_MATERIAL_OPTIONS,tooltip:'Raceway material used by procurement, BIM export, and tray hardware BOM outputs.'},
     {key:'num_slots',label:'Slots',type:'number',tooltip:'Number of longitudinal compartments (divider strips). Fill capacity is divided equally among slots. Default: 1 (single undivided tray).'},
     {key:'slot_groups',label:'Slot Groups (JSON)',type:'text',tooltip:'Optional JSON mapping slot index (0-based) to cable group name. Example: {"0":"power","1":"instrument"}. Leave blank for an undivided tray.'},
     ...routeCatalogColumns('tray'),
@@ -1081,10 +1082,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('download-trays-template-btn')?.addEventListener('click', downloadTrayTemplate);
 
+  // Offer the sizes of the chosen type. A size it also comes in stays; any other has to be chosen again.
+  function offerTradeSizes(typeSelect,tr){
+    const sizeSelect=tr.querySelector('select[name="trade_size"]');
+    if(!sizeSelect) return;
+    const sizes=tradeSizeOptions(typeSelect.value);
+    const current=sizeSelect.value;
+    sizeSelect.innerHTML='';
+    ['',...sizes].forEach(size=>{
+      const option=document.createElement('option');
+      option.value=size;
+      option.textContent=size||NOT_SET_LABEL;
+      sizeSelect.appendChild(option);
+    });
+    sizeSelect.value=sizes.includes(current)?current:'';
+  }
+
   const conduitColumns=[
     {key:'conduit_id',label:'Conduit ID',type:'text',validate:['required']},
-    {key:'type',label:'Type',type:'select',options:CONDUIT_TYPES,default:CONDUIT_TYPES[0],validate:['required'],onChange:(el,tr)=>{const sizeSel=tr.querySelector('select[name="trade_size"]');if(sizeSel){const opts=tradeSizeOptions(el.value);sizeSel.innerHTML='';opts.forEach(sz=>{const o=document.createElement('option');o.value=sz;o.textContent=sz;sizeSel.appendChild(o);});}}},
-    {key:'material',label:'Material',type:'select',options:CONDUIT_MATERIAL_OPTIONS,default:CONDUIT_MATERIAL_OPTIONS[0],tooltip:'Raceway material used by procurement and BIM export outputs.'},
+    {key:'type',label:'Type',type:'select',options:CONDUIT_TYPES,validate:['required'],onChange:offerTradeSizes},
+    {key:'material',label:'Material',type:'select',options:CONDUIT_MATERIAL_OPTIONS,tooltip:'Raceway material used by procurement and BIM export outputs.'},
     {key:'trade_size',label:'Trade Size',type:'select',options:(tr)=>tradeSizeOptions(tr.querySelector('select[name="type"]').value),validate:['required']},
     {key:'start_x',label:'Start X',type:'number',validate:['required','numeric']},
     {key:'start_y',label:'Start Y',type:'number',validate:['required','numeric']},
@@ -1398,7 +1415,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         mappings.forEach(([header, key]) => {
           next[key] = parseValue(source[header]);
         });
-        return next;
+        return readTypedNumbers(next, columns);
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
       const mergeOptions = createImportMergeOptions(() => refreshPreview());
       const refreshPreview = () => {
@@ -1743,41 +1760,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  function setManagedTableColumnVisibility(table, visibleKeys){
-    if(!table?.headerRow) return;
-    const showAll = !visibleKeys;
-    table.columns.forEach((col, index) => {
-      const visible = showAll || visibleKeys.includes(col.key);
-      const cellIndex = index + table.colOffset;
-      table.headerRow.cells[cellIndex]?.classList.toggle('raceway-column-hidden', !visible);
-      Array.from(table.tbody.rows).forEach(row => {
-        row.cells[cellIndex]?.classList.toggle('raceway-column-hidden', !visible);
-      });
-    });
-    table.queueStickyColumnUpdate?.();
-  }
-
-  function setDuctbankColumnVisibility(visibleKeys){
-    const showAll = !visibleKeys;
-    const table = document.getElementById('ductbankTable');
-    if(!table) return;
-    const rows = [
-      ...Array.from(table.tHead?.rows || []),
-      ...getDuctbankRows()
-    ];
-    rows.forEach(row => {
-      DUCTBANK_COLUMN_KEYS.forEach((key, index) => {
-        row.cells[index]?.classList.toggle('raceway-column-hidden', !(showAll || visibleKeys.includes(key)));
-      });
-    });
-  }
-
   function applyRacewayViewPreset(presetName, { persist = true } = {}){
     activeRacewayViewPreset = RACEWAY_VIEW_PRESETS[presetName] !== undefined ? presetName : 'basic';
     const preset = RACEWAY_VIEW_PRESETS[activeRacewayViewPreset];
-    setDuctbankColumnVisibility(preset?.ductbanks || null);
-    setManagedTableColumnVisibility(trayTable, preset?.trays || null);
-    setManagedTableColumnVisibility(conduitTable, preset?.conduits || null);
+    // Each table remembers its columns and hides heading and cells together whenever it draws rows.
+    window.setDuctbankVisibleColumns?.(preset?.ductbanks || null);
+    trayTable.setVisibleColumns(preset?.trays || null);
+    conduitTable.setVisibleColumns(preset?.conduits || null);
     document.querySelectorAll('[data-raceway-view]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.racewayView === activeRacewayViewPreset);
     });
