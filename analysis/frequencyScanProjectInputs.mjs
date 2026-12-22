@@ -1,4 +1,4 @@
-import { buildLoadFlowModel } from './loadFlowModel.js';
+import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 
 function finite(...values) {
@@ -41,7 +41,7 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   const model = buildLoadFlowModel(oneLine);
   const components = componentsFrom(oneLine);
   const systemKv = finite(
-    model.buses.find(bus => String(bus.busType || bus.type).toLowerCase() === 'slack')?.baseKV,
+    busesFromSupply(model.buses).supplyBus?.baseKV,
     model.buses[0]?.baseKV
   );
   const scAssessment = options.studyAssessments?.shortCircuit;

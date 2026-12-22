@@ -1,5 +1,5 @@
 import { getCables, getOneLine } from '../dataStore.mjs';
-import { buildLoadFlowModel, isBusComponent } from './loadFlowModel.js';
+import { buildLoadFlowModel, busesFromSupply, isBusComponent } from './loadFlowModel.js';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 const MIN_MAGNITUDE = 1e-12;
@@ -148,13 +148,13 @@ function buildNearestBusMap(components, busIds) {
   return nearest;
 }
 
-function resolvePccBusId(buses, requestedId) {
+function resolvePccBusId(buses, requestedId, supplyBus) {
   if (requestedId && buses.some(bus => bus.id === requestedId)) return requestedId;
   const slack = buses.find(bus => {
     const type = String(bus.busType || bus.type || '').toLowerCase();
     return type === 'slack' || type === 'swing' || type === 'utility';
   });
-  return slack?.id || buses[0]?.id || null;
+  return slack?.id || supplyBus?.id || buses[0]?.id || null;
 }
 
 function buildRadialTopology(buses, pccBusId) {
@@ -268,10 +268,12 @@ export function runNetworkHarmonics(options = {}) {
   // A drawing passed in brings its own Cable Schedule; the project's belongs to the project's drawing.
   const cables = options.cables || (options.oneLine ? [] : getCables());
   const model = buildLoadFlowModel(oneLine, { cables });
-  const buses = Array.isArray(model?.buses) ? model.buses.filter(bus => isBusComponent(bus) && !bus.deEnergized) : [];
-  if (!buses.length) return unsupported('Add at least one bus to run network harmonic screening.');
+  const energized = Array.isArray(model?.buses) ? model.buses.filter(bus => isBusComponent(bus) && !bus.deEnergized) : [];
+  // The source impedance entered here is at a drawn bus, so what the drawing has ahead of that bus is in it.
+  const { supplyBus, buses } = busesFromSupply(energized);
+  if (!buses.some(bus => !bus.internalNode)) return unsupported('Add at least one bus to run network harmonic screening.');
 
-  const pccBusId = resolvePccBusId(buses, options.pccBusId);
+  const pccBusId = resolvePccBusId(buses, options.pccBusId, supplyBus);
   const topology = buildRadialTopology(buses, pccBusId);
   if (topology.error) {
     return unsupported(topology.error, { busCount: buses.length, pccBusId });
@@ -288,6 +290,8 @@ export function runNetworkHarmonics(options = {}) {
 
   const busIndexById = new Map(buses.map((bus, index) => [bus.id, index]));
   const nearestBus = buildNearestBusMap(components, new Set(busIndexById.keys()));
+  // A load behind a cable has a node of its own at its terminals.
+  buses.forEach(bus => (bus.terminalOf || []).forEach(id => nearestBus.set(id, bus.id)));
   const sources = {};
   const localSources = Array.from({ length: buses.length }, () => []);
   const harmonicOrders = new Set();

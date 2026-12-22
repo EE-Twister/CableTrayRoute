@@ -20,7 +20,7 @@
  * 2. ibrPQCapability()       — P-Q operating envelope with Volt-VAR droop (IEEE 1547 Table 8)
  * 3. ibrFaultContribution()  — Current-limited fault current (IEEE 1547 §6.4 / IEEE 2800)
  * 4. bessDispatch()          — BESS charge/discharge dispatch with SOC constraints
- * 5. freqWattResponse()      — Active power curtailment per IEEE 1547 §5.3.1 (Freq-Watt)
+ * 5. freqWattResponse()      — Active power curtailment per IEEE 1547-2018 §6.5.2.7 (Freq-Watt)
  * 6. runIBRStudy()           — Convenience wrapper that computes all five in one call
  */
 
@@ -71,9 +71,8 @@ export const IBR_DEFAULTS = {
   bessRoundTripEff: 0.92,
   bessMinSocPct: 10,
   bessMaxSocPct: 95,
-  freqDbLow_Hz: 59.98,
-  freqDbHigh_Hz: 60.02,
-  freqDroop_pct: 5,
+  freqDeadband_Hz: 0.036, // IEEE 1547-2018 Table 24 default, either side of nominal
+  freqDroop_pct: 5, // IEEE 1547-2018 Table 24 default: rated power over 5 % of nominal frequency
   nominalFreq_Hz: 60,
 };
 
@@ -353,31 +352,38 @@ export function bessDispatch({
 // ---------------------------------------------------------------------------
 
 /**
- * Compute active power curtailment per IEEE 1547-2018 §5.3.1 (Freq-Watt).
+ * Active power under the IEEE 1547-2018 §6.5.2.7 frequency droop (frequency-watt).
  *
- * Above the upper deadband, the inverter reduces output proportionally to
- * frequency deviation (over-frequency ride-through and curtailment).
- * Below the lower deadband, the inverter may increase output (under-frequency
- * support), subject to available headroom.
+ * Above the deadband the output falls by one rated power for each `droop_pct` of nominal frequency:
+ *
+ *   P = P_pre − P_rated × (f − (f_nom + db)) / (f_nom × droop), not below zero
+ *
+ * With the defaults (db 0.036 Hz, droop 5 %) that is a third of rated power per hertz. The formula is
+ * reproduced at https://www.aeso.ca/assets/DER-Primary-Frequency-Response.pdf, and the defaults and the
+ * per-unit base (nameplate active power) in Table 7b of https://www.nrel.gov/docs/fy24osti/88609.pdf.
+ * Below the deadband the inverter is taken as already at its available power, so it has nothing to add.
  *
  * @param {object} p
- * @param {number} p.pMax_kW           — maximum available active power (kW)
- * @param {number} p.freq_Hz           — measured system frequency (Hz)
- * @param {number} [p.nomFreq_Hz=60]   — nominal frequency (Hz)
- * @param {number} [p.dbLow_Hz=59.98]  — lower deadband threshold (Hz)
- * @param {number} [p.dbHigh_Hz=60.02] — upper deadband threshold (Hz)
- * @param {number} [p.droop_pct=5]     — droop in % of rated per Hz deviation
- * @returns {{ pDispatch_kW, curtailFraction, freqDeviation_Hz, region }}
+ * @param {number} p.pMax_kW         — active power before the disturbance, taken as all that is available (kW)
+ * @param {number} [p.pRated_kW]     — nameplate active power, the droop's base (kW); default pMax_kW
+ * @param {number} p.freq_Hz         — measured system frequency (Hz)
+ * @param {number} [p.nomFreq_Hz=60] — nominal frequency (Hz)
+ * @param {number} [p.dbLow_Hz]      — lower deadband threshold (Hz); default nominal − 0.036
+ * @param {number} [p.dbHigh_Hz]     — upper deadband threshold (Hz); default nominal + 0.036
+ * @param {number} [p.droop_pct=5]   — frequency change for rated power, in % of nominal frequency
+ * @returns {{ pDispatch_kW, curtailFraction, freqDeviation_Hz, region }} curtailFraction is of pMax_kW
  */
 export function freqWattResponse({
   pMax_kW,
+  pRated_kW = pMax_kW,
   freq_Hz,
   nomFreq_Hz = IBR_DEFAULTS.nominalFreq_Hz,
-  dbLow_Hz = IBR_DEFAULTS.freqDbLow_Hz,
-  dbHigh_Hz = IBR_DEFAULTS.freqDbHigh_Hz,
+  dbLow_Hz = Number(nomFreq_Hz) - IBR_DEFAULTS.freqDeadband_Hz,
+  dbHigh_Hz = Number(nomFreq_Hz) + IBR_DEFAULTS.freqDeadband_Hz,
   droop_pct = IBR_DEFAULTS.freqDroop_pct,
 }) {
   const P = Number(pMax_kW);
+  const rated = Number(pRated_kW);
   const f = Number(freq_Hz);
   const f0 = Number(nomFreq_Hz);
   const fLo = Number(dbLow_Hz);
@@ -385,7 +391,9 @@ export function freqWattResponse({
   const droop = Number(droop_pct) / 100;
 
   if (!Number.isFinite(P) || P < 0) throw new Error('pMax_kW must be ≥ 0');
+  if (!Number.isFinite(rated) || rated < 0) throw new Error('pRated_kW must be ≥ 0');
   if (!Number.isFinite(f)) throw new Error('freq_Hz must be a finite number');
+  if (!(droop > 0)) throw new Error('droop_pct must be greater than 0');
 
   const freqDeviation_Hz = f - f0;
 
@@ -395,8 +403,8 @@ export function freqWattResponse({
 
   if (f > fHi) {
     // Over-frequency: curtail proportionally
-    const excess = f - fHi;
-    const curtailFraction = Math.min(1, droop * excess);
+    const reduction_kW = rated * (f - fHi) / (f0 * droop);
+    const curtailFraction = P > 0 ? Math.min(1, reduction_kW / P) : 0;
     const pDispatch_kW = P * (1 - curtailFraction);
     return { pDispatch_kW, curtailFraction, freqDeviation_Hz, region: 'over-frequency' };
   }
@@ -530,6 +538,7 @@ export function runIBRStudy(inputs) {
   // 5. Freq-Watt response
   const freqWatt = freqWattResponse({
     pMax_kW: pActive_kW,
+    pRated_kW: resourceType === 'bess' ? Number(sRated_kW) || S : S,
     freq_Hz,
   });
 

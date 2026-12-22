@@ -147,6 +147,11 @@ function hasExplicitFiniteImpedance(conn = {}) {
   return explicit(impedance?.r) && explicit(impedance?.x);
 }
 
+/** What marks a point the model added: `terminalOf` lists the equipment whose terminals it is. */
+function nodeFields(bus) {
+  return bus.internalNode ? { internalNode: true, ...(bus.terminalOf ? { terminalOf: bus.terminalOf } : {}) } : {};
+}
+
 /** Basic complex number helpers used by the load-flow solver */
 function toComplex(re = 0, im = 0) {
   return { re, im };
@@ -273,6 +278,8 @@ function toMW(value) {
 }
 
 const RADIAL_SWEEP_MIN_BUSES = 250;
+/** A drawing whose loads have nodes of their own has far more points than buses, so the fast solver starts earlier. */
+const RADIAL_SWEEP_MIN_NODES = 25;
 
 function hasNonZeroShunt(shunt) {
   if (!shunt || typeof shunt !== 'object') return false;
@@ -281,7 +288,7 @@ function hasNonZeroShunt(shunt) {
 }
 
 function buildRadialSweepModel(buses, baseMVA) {
-  if (buses.length < RADIAL_SWEEP_MIN_BUSES) return null;
+  if (buses.length < (buses.some(bus => bus.internalNode) ? RADIAL_SWEEP_MIN_NODES : RADIAL_SWEEP_MIN_BUSES)) return null;
   const slack = buses
     .map((bus, index) => String(bus.type || '').toLowerCase() === 'slack' ? index : -1)
     .filter(index => index >= 0);
@@ -292,9 +299,6 @@ function buildRadialSweepModel(buses, baseMVA) {
       || bus.ibrProfile?.voltVarEnabled
       || hasNonZeroShunt(bus.shunt);
   })) return null;
-
-  const baseKV = buses[slack[0]].baseKV;
-  if (buses.some(bus => Math.abs(bus.baseKV - baseKV) > Math.max(1e-9, baseKV * 1e-9))) return null;
 
   const indexById = new Map(buses.map((bus, index) => [bus.id, index]));
   const edges = new Map();
@@ -496,13 +500,9 @@ function solvePhase(buses, baseMVA, options = {}) {
   const PV = working.map((b, i) => b.type === 'PV' ? i : -1).filter(i => i >= 0);
   const PQ = working.map((b, i) => b.type === 'PQ' ? i : -1).filter(i => i >= 0);
   const nonSlack = working.map((b, i) => b.type !== 'slack' ? i : -1).filter(i => i >= 0);
-  const radialModel = options.radialOptimization === false
+  let radialModel = options.radialOptimization === false
     ? null
     : buildRadialSweepModel(working, baseMVA);
-  const admittance = radialModel ? null : buildYBus(working, baseMVA);
-  // Only the Newton-Raphson path reads Y; the radial sweep leaves it empty.
-  const Y = admittance?.matrix || [];
-  const branchWarnings = admittance?.warnings || [];
   const maxIter = Math.max(1, requestedIter && requestedIter > 0 ? requestedIter : 20);
   const tol = 1e-6;
   let iterations = 0;
@@ -510,9 +510,22 @@ function solvePhase(buses, baseMVA, options = {}) {
   let converged = false;
   let solver = 'newton-raphson';
 
-  const radialResult = radialModel
+  let radialResult = radialModel
     ? solveRadialPQVoltages(working, powerBaseMVA, Vm, Va, maxIter, radialModel)
     : null;
+  if (radialResult && !radialResult.converged && n < RADIAL_SWEEP_MIN_BUSES) {
+    // The sweep needs more steps than Newton-Raphson on a heavily loaded feeder. Start that one afresh.
+    radialResult = null;
+    radialModel = null;
+    working.forEach((b, i) => {
+      Vm[i] = Number.isFinite(b.Vm) && b.Vm > 0 ? b.Vm : 1;
+      Va[i] = (Number.isFinite(b.Va) ? b.Va : 0) * Math.PI / 180;
+    });
+  }
+  const admittance = radialModel ? null : buildYBus(working, baseMVA);
+  // Only the Newton-Raphson path reads Y; the radial sweep leaves it empty.
+  const Y = admittance?.matrix || [];
+  const branchWarnings = admittance?.warnings || [];
   if (radialResult) {
     solver = 'radial-backward-forward-sweep';
     iterations = radialResult.iterations;
@@ -713,6 +726,7 @@ function solvePhase(buses, baseMVA, options = {}) {
     const displayLabel = label || name || ref || b.id;
     return {
       id: b.id,
+      ...nodeFields(b),
       name,
       label,
       ref,
@@ -1446,6 +1460,7 @@ function unsolvedBusRow(bus, status, load) {
   const ref = normalizeIdentifier(bus.ref);
   return {
     id: bus.id,
+    ...nodeFields(bus),
     name,
     label,
     ref,
@@ -1488,7 +1503,7 @@ function unsolvedBusWarnings(busComps, unsolved) {
   const notModelled = list('not-solved');
   return [
     ...(dead ? [`De-energized, no closed path from a source: ${dead}.`] : []),
-    ...(notModelled ? [`Not solved: ${notModelled}. The path from the source runs through devices with no bus between them, which load flow cannot model. Draw a bus between those devices.`] : [])
+    ...(notModelled ? [`Not solved: ${notModelled}. Load flow could not follow the path from the source. Check that each transformer on it has a wire on its primary and one on its secondary, or draw a bus on either side of it.`] : [])
   ];
 }
 
@@ -1581,6 +1596,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
       const ibrProfile = isIBRDevice(c) ? deriveIBRProfile(c) : null;
       return {
         id: c.id,
+        ...nodeFields(c),
         name,
         label,
         ref,

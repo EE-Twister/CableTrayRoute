@@ -127,6 +127,26 @@ function readArray(comp, keys) {
   return Array.isArray(value) ? value : [];
 }
 
+const DEFAULT_FILTER_Q = 30;
+
+/**
+ * Per-phase admittance of a single-tuned filter (a capacitor in series with a reactor) at harmonic h. Below
+ * its tuning order it is still a capacitor, so it can resonate with the source there.
+ *
+ * XC = 1/b1, XL = XC/order^2 and R = XC/(q x order), so at the tuning order G = order x q x b1.
+ *
+ * @param {number} h harmonic order
+ * @param {{ b1: number, order: number, q: number }} filter capacitor susceptance at the fundamental, tuning
+ *   order and quality factor at the tuning order
+ */
+function tunedFilterAdmittance(h, { b1, order, q }) {
+  const xC1 = 1 / b1;
+  const r = xC1 / (q * order);
+  const x = h * xC1 / (order * order) - xC1 / h;
+  const magnitudeSquared = r * r + x * x;
+  return { g: r / magnitudeSquared, b: -x / magnitudeSquared };
+}
+
 /**
  * Estimate source-level current THD and screening voltage THD at one bus.
  * Capacitor kVAR and line-line voltage are converted explicitly to siemens:
@@ -177,15 +197,13 @@ export function estimateHarmonicDistortion({
     const kvar = Number(cap?.kvar) || 0;
     return sum + (kvar * 1000) / voltageSquared;
   }, 0);
-  const filterConductance = new Map();
-  filters.forEach(filter => {
-    const order = Number(filter?.order);
-    if (!Number.isFinite(order) || order <= 1) return;
-    const kvar = Number(filter?.kvar) || 0;
-    const q = Number(filter?.q) || 1;
-    const conductance = (kvar * 1000 / voltageSquared) * q;
-    filterConductance.set(order, (filterConductance.get(order) || 0) + conductance);
-  });
+  const tunedFilters = filters
+    .map(filter => ({
+      b1: (Number(filter?.kvar) || 0) * 1000 / voltageSquared,
+      order: Number(filter?.order),
+      q: Number(filter?.q) || DEFAULT_FILTER_Q
+    }))
+    .filter(filter => filter.order > 1 && filter.b1 > 0 && filter.q > 0);
 
   let harmonicVoltageSquared = 0;
   Object.entries(parsedSpectrum).forEach(([orderText, percent]) => {
@@ -196,8 +214,13 @@ export function estimateHarmonicDistortion({
     const sourceDenominator = rSource * rSource + xh * xh;
     const gSource = rSource / sourceDenominator;
     const bSource = -xh / sourceDenominator;
-    const gTotal = gSource + (filterConductance.get(h) || 0);
-    const bTotal = bSource + h * capacitorB1;
+    let gTotal = gSource;
+    let bTotal = bSource + h * capacitorB1;
+    tunedFilters.forEach(filter => {
+      const admittance = tunedFilterAdmittance(h, filter);
+      gTotal += admittance.g;
+      bTotal += admittance.b;
+    });
     const yMagnitude = Math.hypot(gTotal, bTotal);
     const zMagnitude = yMagnitude > 0 ? 1 / yMagnitude : Number.POSITIVE_INFINITY;
     harmonicVoltageSquared += (ih * zMagnitude) ** 2;
@@ -448,7 +471,7 @@ export function frequencyScan({
     return {
       b1: Number(b.mvar) / (bKv * bKv),   // fundamental cap susceptance (MVAR/kV²)
       ht: Number(b.tuneOrder) || 0,         // tuning order (0 = untuned)
-      q:  Number(b.qFactor)  || 30          // filter quality factor
+      q:  Number(b.qFactor)  || DEFAULT_FILTER_Q          // filter quality factor
     };
   }).filter(b => b.b1 > 0);
 
@@ -465,16 +488,9 @@ export function frequencyScan({
 
     banks.forEach(({ b1, ht, q }) => {
       if (ht > 0) {
-        // Series-tuned filter: Z = R + j(X_L - X_C) per harmonic h
-        // where X_C1 = 1/b1, X_L1 = X_C1/ht², R = ht·X_L1/q = X_C1/(q·ht)
-        const xC1  = 1 / b1;
-        const xL_h = h * xC1 / (ht * ht);
-        const xC_h = xC1 / h;
-        const R    = xC1 / (q * ht);
-        const xNet = xL_h - xC_h;
-        const dSq  = R * R + xNet * xNet;
-        gCap += R    / dSq;   // real part of Y_filter
-        bCap += -xNet / dSq;  // imaginary part (positive = capacitive below ht)
+        const filter = tunedFilterAdmittance(h, { b1, order: ht, q });
+        gCap += filter.g;
+        bCap += filter.b;
       } else {
         bCap += b1 * h;       // untuned capacitor: purely capacitive
       }

@@ -163,14 +163,15 @@ Volt-VAR:   P_AC = 0, Q = Volt-VAR droop(V_bus)
 
 | Parameter | Default | Description |
 |---|---|---|
-| `pMax_kW` | — | Maximum available active power |
+| `pMax_kW` | — | Active power before the disturbance, taken as all that is available |
+| `pRated_kW` | `pMax_kW` | Nameplate active power, the base of the droop |
 | `freq_Hz` | — | Measured system frequency |
 | `nomFreq_Hz` | 60 | Nominal frequency |
-| `dbLow_Hz` | 59.98 | Lower deadband |
-| `dbHigh_Hz` | 60.02 | Upper deadband |
-| `droop_pct` | 5 | Droop (%/Hz above deadband) |
+| `dbLow_Hz` | nominal − 0.036 | Lower deadband |
+| `dbHigh_Hz` | nominal + 0.036 | Upper deadband |
+| `droop_pct` | 5 | Frequency change, in % of nominal, that takes the output from rated to zero |
 
-**Equations (IEEE 1547-2018 §5.3.1):**
+**Equations (IEEE 1547-2018 §6.5.2.7).** The formula is reproduced by [AESO](https://www.aeso.ca/assets/DER-Primary-Frequency-Response.pdf); the defaults and the nameplate base by [NREL](https://www.nrel.gov/docs/fy24osti/88609.pdf), Table 7b:
 
 ```
 When f ∈ [f_db_low, f_db_high]:
@@ -178,9 +179,10 @@ When f ∈ [f_db_low, f_db_high]:
     P_dispatch = P_max
 
 When f > f_db_high:
-    f_dev = f − f_db_high
-    curtailFraction = min(1, droop_pct/100 × f_dev)
+    reduction = P_rated × (f − f_db_high) / (f_nominal × droop_pct/100)
+    curtailFraction = min(1, reduction / P_max)
     P_dispatch = P_max × (1 − curtailFraction)
+    Example: 100 kW at 61 Hz gives 100 − 100 × 0.964 / 3 = 67.9 kW
 
 When f < f_db_low:
     curtailFraction = 0   (inverter runs at full available power)

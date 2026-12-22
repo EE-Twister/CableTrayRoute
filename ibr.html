@@ -114,10 +114,9 @@ I<sub>fault</sub> = k<sub>limit</sub> &times; I<sub>rated</sub>   (k<sub>limit</
         <pre>P<sub>AC,discharge</sub> = P<sub>setpoint</sub> &times; &eta;<sub>rt</sub>   (blocked if SOC &le; SOC<sub>min</sub>)
 P<sub>AC,charge</sub> = &minus;P<sub>setpoint</sub> / &eta;<sub>rt</sub>   (blocked if SOC &ge; SOC<sub>max</sub>)</pre>
 
-        <p><strong>5. Frequency-Watt Response (IEEE 1547-2018 §5.3.1):</strong></p>
-        <pre>f<sub>dev</sub> = f &minus; f<sub>deadband,high</sub>   (when f &gt; f<sub>db,high</sub>)
-curtail = min(1, droop% &times; f<sub>dev</sub>)
-P<sub>dispatch</sub> = P<sub>max</sub> &times; (1 &minus; curtail)</pre>
+        <p><strong>5. Frequency-Watt Response (IEEE 1547-2018 §6.5.2.7):</strong></p>
+        <pre>P<sub>dispatch</sub> = P<sub>before</sub> &minus; P<sub>rated</sub> &times; (f &minus; f<sub>nom</sub> &minus; db) / (f<sub>nom</sub> &times; droop)   (when f &gt; f<sub>nom</sub> + db; not below 0)
+Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 Hz</pre>
 
         <p>References: <a href="docs/ibr-modeling.md">IBR Modeling Guide</a>.
         See also: <a href="loadFlow.html">Load Flow</a>,

@@ -1,6 +1,6 @@
 const MOTOR_HORSEPOWER_FIELDS = new Set(['hp', 'horsepower']);
 const MOTOR_START_FIELDS = new Set([
-  'inrushMultiple', 'lr_current_pu', 'thevenin_r', 'thevenin_x', 'inertia', 'load_torque_curve',
+  'inrushMultiple', 'lr_current_pu', 'thevenin_r', 'thevenin_x', 'inertia', 'load_torque_curve', 'locked_rotor_torque_pct', 'breakdown_torque_pct',
   'starter_type', 'vfd_current_limit_pu', 'initial_voltage_pu', 'ramp_time_s',
   'wye_delta_switch_time_s', 'autotransformer_tap', 'synchronous_speed_rpm',
   'full_load_amps', 'locked_rotor_current', 'locked_rotor_multiple', 'current_limit_pu',
