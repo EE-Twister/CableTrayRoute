@@ -1,3 +1,5 @@
+import { createIfcPlacementResolver } from "./ifcPlacement.mjs";
+
 /**
  * Simple parser for Revit/IFC exports that extracts tray and conduit
  * geometry. The goal is not to support the full schemas but to pull out
@@ -172,6 +174,9 @@ const SI_PREFIX = { "": 1, KILO: 1000, DECI: 0.1, CENTI: 0.01, MILLI: 0.001 };
  * @param {string} text
  */
 function ifcFeetPerUnit(text) {
+  // Files this app exported before December 2026 declare millimetres but hold
+  // feet. The type names .CABLETRAY. and .CONDUIT. are in no other program's.
+  if (/IFCCABLECARRIERSEGMENT\([^;]*\.(CABLETRAY|CONDUIT)\.\)/i.test(text)) return 1;
   const named = text.match(/IFCCONVERSIONBASEDUNIT\([^;]*?\.LENGTHUNIT\.\s*,\s*'([^']*)'/i)?.[1] || "";
   if (/^inch/i.test(named)) return 1 / 12;
   if (named) return 1;
@@ -242,6 +247,8 @@ function parseIFC(text) {
     cartesianPoints.set(ptMatch[1], point(ptMatch[2]));
   }
 
+  const place = createIfcPlacementResolver(text, cartesianPoints);
+
   // Parse IFCPOLYLINE(( #id1, #id2 ));
   const plRegex = /#(\d+)=IFCPOLYLINE\(\(([^)]+)\)\)/gi;
   let plMatch;
@@ -278,8 +285,8 @@ function parseIFC(text) {
 
     if (bestPolyId) {
       const ptIds = polylines.get(bestPolyId);
-      const pt1 = cartesianPoints.get(ptIds[0]) || [0, 0, 0];
-      const pt2 = cartesianPoints.get(ptIds[1]) || [0, 0, 0];
+      const pt1 = place(body, cartesianPoints.get(ptIds[0]) || [0, 0, 0]);
+      const pt2 = place(body, cartesianPoints.get(ptIds[1]) || [0, 0, 0]);
       const seg = {
         id: segName || `SEG-${j}`,
         bim_guid: segGuid,

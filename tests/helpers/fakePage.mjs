@@ -29,12 +29,19 @@ function extendElements() {
   Object.defineProperty(proto, 'tHead', { configurable: true, get() { return this.children.find(child => child.tagName === 'THEAD') || null; } });
 }
 
-// An input holds text, as in a browser; a select's options are its children.
+// An input holds text, as in a browser. A select starts on its first option and
+// goes blank when it is given a value it has no option for.
 function makeField(element) {
   let value = '';
+  let chosen = false;
+  const offered = text => element.tagName !== 'SELECT' || element.options.some(option => String(option.value ?? option.textContent) === text);
   Object.defineProperty(element, 'value', {
-    get: () => value,
-    set(next) { value = next === null || next === undefined ? '' : String(next); }
+    get: () => (chosen || element.tagName !== 'SELECT' ? value : String(element.options[0]?.value ?? '')),
+    set(next) {
+      const text = next === null || next === undefined ? '' : String(next);
+      value = offered(text) ? text : '';
+      chosen = true;
+    }
   });
   return element;
 }
