@@ -1,9 +1,9 @@
 # Motor integration in equipment-to-design generation
 
 Overall review class: **Screening only**. It does not complete automatic motor protection or the full industrial
-design goal. Motor circuit diagnostics remain blocked from Apply while those
-requirements are unresolved, even when operating and starting voltage pass.
-The [motor Apply requirements](design-synthesis-motor-apply-requirements.md) list what is missing.
+design goal. A motor proposal stays blocked from Apply until every motor
+requirement is closed, even when operating and starting voltage pass.
+The [motor Apply requirements](design-synthesis-motor-apply-requirements.md) list each one and how it closes.
 
 ## Current and power bases
 
@@ -166,7 +166,7 @@ check as failed.
 Maximum/minimum fault studies, voltage correction factors, motor/generator
 contributions, asymmetrical duty, grounding, assembly SCCR and coordination
 remain separate requirements. Passing this source check cannot clear the
-existing motor protection block on Apply.
+motor requirements on Apply.
 
 ## Public data availability
 
@@ -211,8 +211,8 @@ ride-through, motor thermal protection, contactor compatibility, starter system
 voltage, ambient/installation applicability, SCGF protection or SCCR. The dial
 number is not interpreted as an NEC maximum trip current. No curve is fabricated
 and no record is promoted to the governed protective-device library. Missing or
-out-of-inventory currents retain diagnostics; all motor proposals remain blocked
-from Apply while complete motor protection is unresolved.
+out-of-inventory currents retain diagnostics; a motor proposal stays blocked
+from Apply while any motor requirement is open.
 
 ## Independent verification — October 19, 2026
 

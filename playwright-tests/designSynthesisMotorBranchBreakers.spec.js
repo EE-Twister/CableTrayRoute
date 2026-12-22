@@ -71,7 +71,7 @@ test('inverse-time breaker sample keeps an exact screening candidate visible and
   expect(proposal.checks.find(row => row.id === 'motorProtection').status).toBe('fail');
   expect(proposal.studyValidation.status).toBe('pass');
   const report = (await downloadText(page, '#synthesis-download-report')).split('Complete JSON payload:')[0];
-  for (const text of ['3RT2027-1BB40', '3RU2126-4AB0', '3VA5125-6EC31-0AA0', 'not an assembled-panel SCCR', 'groundingAndCompleteFaultDuty [unevaluated]', 'research protection remains unresolved']) expect(report).toContain(text);
+  for (const text of ['3RT2027-1BB40', '3RU2126-4AB0', '3VA5125-6EC31-0AA0', 'not an assembled-panel SCCR', 'groundingAndCompleteFaultDuty [unevaluated]', 'does not by itself establish overload']) expect(report).toContain(text);
   expect(report).toContain('Conditional rating note: 65 kA at 480 V, Type 1');
   expect(report).toContain('Peak fault current at each breaker');
   expect(report).toContain('Breaker instantaneous trip during motor starting');

@@ -29,10 +29,10 @@ conductor screening. The 70 A TM230 candidate has listed settings of 350,
 printed page 7-53. These are proposed settings only. Starting tolerance, complete local
 fault duty, grounding, the breaker time-current curve, protection coordination,
 enclosure, terminals, and installation remain unresolved. This candidate is
-not selected for Apply; motor Apply stays blocked.
+selected for Apply only when the [motor Apply requirements](design-synthesis-motor-apply-requirements.md) are closed.
 
-Overall review class: **Screening only**. Motor proposals remain blocked from
-Apply. This integration proposes an exact breaker/contactor/overload topology
+Overall review class: **Screening only**. Motor proposals stay blocked from
+Apply while a motor requirement is open. This integration proposes an exact breaker/contactor/overload topology
 and carries its current requirement into branch conductor sizing; it does not
 establish complete motor protection or an assembled-panel SCCR.
 
@@ -40,7 +40,7 @@ The [curve source and geometry guide](design-synthesis-protection-curve-research
 records the matching 30 A manufacturer graphic now retained in candidate review
 and reports. The 25 A candidate keeps a separate missing-source result. Offline
 geometry transcription does not supply a qualified protective envelope or
-change the motor Apply block.
+close a motor requirement.
 
 ## Inputs and supported topology
 
@@ -213,7 +213,7 @@ ambient/enclosure derating, assembly listing and adopted-code application
 remain open. The 50 C conductor regression verifies the cable table adjustment;
 it does not qualify the starter or breaker for that ambient.
 
-Research records retain `researchStatus: candidate`, `libraryStatus: screening`,
+While a motor requirement is open, research records retain `researchStatus: candidate`, `libraryStatus: screening`,
 `protectionStatus: blocked`, and `selectedForApply: false`. Neither a successful
 fit screen nor a passing starting-voltage result clears motor Apply. The full
 equipment-to-design objective remains active.

@@ -75,7 +75,7 @@ test.describe('Design synthesis motor stall-current range screen', () => {
     }
     await expect(page.locator('#synthesis-motor-protection-timing-review')).toContainText('Supplied stall-current range clearing vs selected-state withstand');
     await expect(page.locator('#synthesis-motor-protection-timing-review')).toContainText('not a motor current trajectory');
-    await expect(page.locator('#synthesis-motor-protection-timing-review')).toContainText('motor Apply remains blocked');
+    await expect(page.locator('#synthesis-motor-protection-timing-review')).toContainText('example curves do not');
     await expect(page.locator('#synthesis-apply')).toBeDisabled();
 
     const report = await downloadText(page, '#synthesis-download-report');

@@ -69,7 +69,7 @@ export function buildPreliminaryPanelSchedule(proposal) {
       output.push(['PRELIMINARY SCREENING - NOT APPROVED', proposal.status || 'unknown', proposal.inputSignature || '', panel.id, panel.tag, panel.fedFrom, number(panel.voltage), mainRating, circuit,
         branch ? 'assigned' : 'unassigned', start, poles, load?.id, load?.tag, load?.motor ? 'motor' : branch ? 'nonmotor load' : '', number(load?.kw), cable?.id,
         device ? [device.manufacturer || device.vendor, device.catalogNumber || device.catalog_number || device.id].filter(Boolean).join(' ') : '', rating,
-        load?.motor ? 'motor protection unresolved; candidate only' : branch ? 'screening only; coordination and assembly SCCR not established' : '']);
+        load?.motor ? cable?.motor?.starter ? 'motor starter selected; references not verified by the app' : 'motor protection unresolved; candidate only' : branch ? 'screening only; coordination and assembly SCCR not established' : '']);
     }
   }
   if (assigned.size !== loads.length || branchCables.length !== loads.length) return fail();

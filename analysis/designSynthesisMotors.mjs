@@ -6,6 +6,7 @@ import { SUPPORTED_MOTOR_BREAKER_PICKUPS } from './motorStarterPickup.mjs';
 import { indicatesDesignSynthesisMotor, hasUnsupportedDesignSynthesisStarter } from './designSynthesisMotorClassification.mjs';
 import { validateMotorOperatingReference } from './motorReferenceProfiles.mjs';
 import { MOTOR_40HP_BREAKER_AMBIENT_RATINGS } from './designSynthesisMotor40HpCandidate.mjs';
+import { validateMotorProtectionReferences } from './designSynthesisMotorRequirements.mjs';
 import { MOTOR_S2_AMBIENT_TEMPERATURES } from './motorS2BreakerAmbient.mjs';
 
 const MOTOR_KEYS = new Set([
@@ -27,6 +28,7 @@ const MOTOR_KEYS = new Set([
   'acceleration',
   'rem610Thermal',
   'protectionTiming',
+  'protectionReferences',
 ]);
 
 function object(value) { return value !== null && typeof value === 'object' && !Array.isArray(value); }
@@ -46,6 +48,7 @@ function validateMotorRecord(record, path, issues, motors) {
   }
   for (const key of Object.keys(motor)) if (!MOTOR_KEYS.has(key)) issues.push(issue('UNKNOWN_MOTOR_FIELD', `Unknown motor field ${key}.`, `${path}.motor.${key}`));
   if (Object.prototype.hasOwnProperty.call(motor, 'instantaneousPickupA') && motor.instantaneousPickupA !== null && !SUPPORTED_MOTOR_BREAKER_PICKUPS.includes(motor.instantaneousPickupA)) issues.push(issue('INVALID_MOTOR_INSTANTANEOUS_PICKUP', 'Motor instantaneous pickup must be null or a supported discrete TM230 value; the selected breaker must also support it.', `${path}.motor.instantaneousPickupA`));
+  issues.push(...validateMotorProtectionReferences(motor.protectionReferences, `${path}.motor.protectionReferences`));
   const hasAmbient = motor.breakerAmbientTemperatureC !== undefined || motor.breakerAmbientReference !== undefined;
   const ambientSuppressed = motor.breakerAmbientTemperatureC === null && motor.breakerAmbientReference === null;
   if (hasAmbient) {

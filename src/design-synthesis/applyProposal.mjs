@@ -1038,6 +1038,16 @@ export function previewDesignProposal(proposal, options = {}) {
       if (projectTrayReconciliation?.ok && basis.ok && !reproduced) errors.push({ code: 'project_tray_proposal_not_reproducible', message: 'The proposal does not match a fresh generation against the current reviewed project records.' });
     }
   }
+  // A motor proposal applies only when a fresh generation closes the same requirements, whatever the supplied status and issues say.
+  if (proposal?.status === 'proposal' && !hasExistingTray && (proposal.loads || []).some(load => load?.motor)) {
+    let reproduced = false;
+    try {
+      let fresh = generateDesignProposal(proposal.inputs.original);
+      if (projectEquipmentAdoption) fresh = bindDesignSynthesisProjectEquipmentProposal(fresh, projectEquipmentAdoption);
+      reproduced = fresh.status === 'proposal' && exactStoredValueEqual(fresh, proposal);
+    } catch { reproduced = false; }
+    if (!reproduced) errors.push({ code: 'motor_proposal_not_reproducible', message: 'The motor proposal does not match a fresh generation from its own inputs. Generate it again before applying.' });
+  }
   if (projectEquipmentAdoption) {
     const adoptionValidation = validateDesignSynthesisProjectEquipmentAdoption({
       adoption: projectEquipmentAdoption,
@@ -1361,6 +1371,9 @@ export function applyDesignProposal(proposal, options = {}) {
       for (const cable of proposal.cables) {
         const selected = cable?.protectiveDevice;
         if (selected && typeof selected === 'object') evidence[fingerprintStudyValue(selected)] = clone(selected);
+        // The checks, sources and ratings behind a saved motor starter.
+        const starterCandidate = cable?.motor?.starter && proposal.motorStarterCandidates?.cases?.find(item => String(item.motorId) === String(cable.loadId))?.candidate;
+        if (starterCandidate) evidence[cable.motor.starter.evidenceRef] = clone(starterCandidate);
       }
       const transformerRecords = [proposal.transformer, ...(proposal.equipment || []).filter(record => record?.type === 'transformer')].filter(Boolean);
       for (const transformer of transformerRecords) for (const field of ['primaryProtectiveDevice', 'secondaryMainDevice']) {

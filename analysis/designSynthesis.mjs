@@ -1,4 +1,5 @@
 import { coordinatedFeederDevices, evaluateMotorCoordination } from './designSynthesisMotorCoordination.mjs';
+import { evaluateMotorRequirements, selectMotorStarter } from './designSynthesisMotorRequirements.mjs';
 import { evaluateMotorFaultDuty } from './designSynthesisMotorFaultDuty.mjs';
 import { evaluateMotorOverloadLimits } from './designSynthesisMotorOverloadLimit.mjs';
 import { evaluateMotorBreakerRideThrough } from './designSynthesisMotorBreakerRideThrough.mjs';
@@ -1104,6 +1105,9 @@ function mergeMotorBranchOperatingCurrentFloors(currentFloors, proposal, study) 
   return floors;
 }
 
+/** Values finalizeMotorRevision clears, kept so that a motor proposal with no open requirement can restore them. */
+const unblockedMotorValues = new WeakMap();
+
 function finalizeMotorRevision(proposal, input, study, startResult, history, stopReason = null, accelerationResult = null, accelerationHistory = [], accelerationStopReason = null) {
   proposal.studyValidation = study;
   proposal.motorStartingValidation = { ...startResult, history, stopReason };
@@ -1186,8 +1190,9 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
   for (const item of proposal.motorOverloadLimits.cases) if (item.status === 'fail') {
     failures.push(issue('MOTOR_OVERLOAD_TRIP_LIMIT_EXCEEDED', `${item.motorId}: ${item.message}`, 'warning', `motorOverloadLimits.${item.motorId}`));
   }
-  failures.push(issue('MOTOR_PROTECTION_UNRESOLVED', 'Motor overload protection, short-circuit/ground-fault coordination, starting withstand and motor fault contributions remain unevaluated.', 'blocking', 'motorProtection'));
+  // MOTOR_PROTECTION_UNRESOLVED is added by attachMotorRequirements, after every motor check has run.
   proposal.issues.push(...failures.filter((item, index, all) => all.findIndex(other => other.code === item.code && other.path === item.path) === index));
+  unblockedMotorValues.set(proposal, { distributionBaseline: proposal.distributionBaseline, panelLocationStatuses: (proposal.panelLocationOverrides || []).map(row => row.status) });
   proposal.status = 'blocked';
   proposal.distributionBaseline = null;
   const disposition = buildDesignSynthesisLoadDispositions(input, { issues: proposal.issues });
@@ -1858,17 +1863,60 @@ function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
     ...proposal.motorFaultDuty.issues.map(item => issue(item.code, item.message, 'blocking', item.path)),
     ...proposal.motorCoordination.issues.map(item => issue(item.code, item.message, item.severity, item.path)),
   );
-  if (![...proposal.motorFaultDuty.issues, ...proposal.motorCoordination.issues].some(item => item.severity !== 'warning')) return proposal;
-  proposal.status = 'blocked';
-  proposal.distributionBaseline = null;
-  const disposition = buildDesignSynthesisLoadDispositions(input, { issues: proposal.issues });
+  attachMotorRequirements(proposal, input);
+  return proposal;
+}
+
+/** Copy the selected starter from the cable schedule to the same cable on the one-line. */
+function syncOneLineCable(proposal, cable) {
+  for (const sheet of proposal.oneLine?.sheets || []) {
+    const connections = [...(sheet.connections || []), ...(sheet.components || []).flatMap(item => item.connections || [])];
+    for (const { cable: projected } of connections) {
+      if (!projected || String(projected.id) !== String(cable.id)) continue;
+      for (const field of ['motor', 'protectiveDevice', 'protectiveRequirement']) if (projected[field] !== undefined) projected[field] = structuredClone(cable[field]);
+    }
+  }
+}
+
+/** List what each motor still needs. With nothing open and no other blocker, select the starters and release the proposal for Apply. */
+function attachMotorRequirements(proposal, input) {
+  const setChecks = (ids, status, evidence) => { for (const item of proposal.checks) if (ids.includes(item.id)) Object.assign(item, { status, ...(evidence ? { evidence } : {}) }); };
+  const unblocked = unblockedMotorValues.get(proposal);
+  if (unblocked) {
+    const requirements = evaluateMotorRequirements(proposal);
+    proposal.motorRequirements = requirements;
+    setChecks(['motorProtection'], requirements.status === 'complete' ? 'pass' : 'fail', { status: requirements.status, motorCount: requirements.cases.length, openMotorIds: requirements.issues.map(item => item.path.slice('motorProtection.'.length)) });
+    for (const item of requirements.cases) {
+      const coordination = item.requirements.find(row => row.id === 'coordination');
+      if (coordination.closedBy !== 'reference') continue;
+      for (const row of proposal.issues) if (row.code === 'MOTOR_COORDINATION_REQUIRED' && row.path.startsWith(`motorCoordination.${item.motorId}.`)) {
+        Object.assign(row, { severity: 'warning', message: `${row.message} Recorded reference: ${coordination.reference}` });
+      }
+    }
+    proposal.issues.push(...requirements.issues.map(item => issue(item.code, item.message, 'blocking', item.path)));
+    if (requirements.status === 'complete' && unblocked.distributionBaseline && !proposal.issues.some(item => item.severity === 'blocking')) {
+      for (const item of requirements.cases) {
+        const cable = proposal.cables.find(row => String(row.loadId) === item.motorId);
+        selectMotorStarter(cable, item, proposal.motorStarterCandidates.cases.find(row => String(row.motorId) === item.motorId).candidate);
+        syncOneLineCable(proposal, cable);
+      }
+      setChecks(['motorStarterAssembly'], 'pass');
+      if (proposal.cables.every(cable => cable.protectiveDevice)) setChecks(['protectiveDevices'], 'pass');
+      proposal.status = 'proposal';
+      proposal.distributionBaseline = unblocked.distributionBaseline;
+      (proposal.panelLocationOverrides || []).forEach((row, index) => { row.status = unblocked.panelLocationStatuses[index]; });
+      if (proposal.summary) proposal.summary.generatedLoadCount = proposal.loads.length;
+    }
+  }
+  if (proposal.issues.some(item => item.severity === 'blocking')) {
+    proposal.status = 'blocked';
+    proposal.distributionBaseline = null;
+    if (proposal.summary) proposal.summary.generatedLoadCount = 0;
+  }
+  const disposition = buildDesignSynthesisLoadDispositions(input, { issues: proposal.issues, acceptedIds: proposal.status === 'proposal' ? proposal.loads.map(load => load.id) : [] });
   proposal.loadDispositions = disposition.loadDispositions;
   proposal.globalBlockingIssues = disposition.globalBlockingIssues;
-  if (proposal.summary) {
-    proposal.summary.generatedLoadCount = 0;
-    proposal.summary.blockedCount = proposal.issues.filter(item => item.severity === 'blocking').length;
-  }
-  return proposal;
+  if (proposal.summary) proposal.summary.blockedCount = proposal.issues.filter(item => item.severity === 'blocking').length;
 }
 
 export function generateDesignProposal(input = {}, options = {}) {
