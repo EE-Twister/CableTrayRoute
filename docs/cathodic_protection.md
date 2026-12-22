@@ -23,7 +23,7 @@ The form is also retained as a working draft. If inputs change after a run, the 
 
 ## Inputs and Units
 
-Changing the project unit preference converts every CP field that carries a physical Imperial/Metric value, including area, pipe dimensions, anode geometry, installed mass, and interference geometry. Result mass, area, distance tables, and chart distance axes use the selected display system. Switching back preserves the underlying physical values, so a unit preference change does not alter the calculated engineering result.
+The Units setting changes how area, pipe dimensions, anode geometry, installed mass, and interference geometry are shown and typed, and the result tables, layout, and chart distances follow it. The form keeps the value you entered, so switching back and forth never rounds it and never changes the calculated result. A draft or study saved in metric by an earlier version opens with the same case.
 
 The core form shows only inputs used by the selected coating, surface-area, current-density, and CP-source methods. Optional interference geometry fields appear only when the selected relationship or source makes them relevant. When validation fails, the affected input is highlighted, associated with the inline error message, brought into view, and focused for correction.
 
