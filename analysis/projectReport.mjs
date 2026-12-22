@@ -22,6 +22,7 @@
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
+import { faultResultRows } from './transformerFaultSides.mjs';
 import {
   assessStudyResult,
   buildStudyContextIndex,
@@ -697,13 +698,13 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       if (rowFields.some(field => Object.prototype.hasOwnProperty.call(data, field))) {
         raw = [data];
       } else {
-        raw = Object.entries(data)
+        raw = faultResultRows(Object.entries(data)
           .filter(([id, value]) => !id.startsWith('_')
             && value
             && typeof value === 'object'
             && (rowFields.some(field => Object.prototype.hasOwnProperty.call(value, field))
               || value.validity !== undefined || value.calculationStatus !== undefined
-              || Array.isArray(value.warnings)))
+              || Array.isArray(value.warnings))))
           .map(([id, value]) => ({ id, ...value }));
       }
     }

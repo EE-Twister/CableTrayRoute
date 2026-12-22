@@ -68,6 +68,20 @@ length. A size that is not in Table 9, such as a mm² size, needs its ohms enter
 
 The cable chooser also writes a drawn cable's data onto its outgoing connection; that copy is not added again.
 
+## Transformer sides
+
+A transformer has a fault level at each winding. Every transformer result carries `windings`: one entry per
+side with `side` (primary, secondary, tertiary), `port`, that winding's `prefaultKV` and the currents there,
+taken at the terminals ahead of any cable. They are solved by putting a bus at each winding terminal
+(`analysis/transformerFaultSides.mjs`), so they equal the result of a bus wired straight to that winding. The
+result's own fields are the side away from the source, named in `reportedSide`, so its voltage and current
+always belong together. The Short Circuit table and PDF, the IEC 60909 page, CSV and PDF, and the project
+report list one row per side. A winding whose voltage was not entered is listed as not evaluated and says so.
+
+Arc flash works out the incident energy at each winding, with its own fault current and voltage, and reports
+the higher one. `transformerSide` names it and the notes give every side's figure. If a side could not be
+evaluated, the result is incomplete.
+
 ## Generator rating
 
 A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,

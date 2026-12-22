@@ -25,6 +25,7 @@ import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { splitAtWindings, windingResult } from './transformerFaultSides.mjs';
 
 // Basic complex math utilities
 function add(a, b) {
@@ -1961,6 +1962,67 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   }
   // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
   comps = /** @type {any[]} */ (joinSheetLinks(comps).components);
+  const results = solveFaults(comps, cables, opts);
+  reportTransformerSides(results, comps, cables, opts);
+  return results;
+}
+
+const TWO_WINDING_SUBTYPES = new Set(['', 'two_winding', 'auto_transformer']);
+
+/**
+ * Winding voltages to report a transformer's fault levels at, null for one that was not entered, or null for
+ * a unit that has no sides to report: a grounding bank, or one whose impedance was given directly.
+ */
+function reportableWindingKVs(xfmr) {
+  const subtype = `${xfmr?.subtype || ''}`.trim().toLowerCase();
+  if ((!TWO_WINDING_SUBTYPES.has(subtype) && subtype !== 'three_winding') || xfmr.z1 || xfmr.sources?.length) return null;
+  const ports = subtype === 'three_winding' ? [0, 1, 2] : [0, 1];
+  const shared = ['voltage', 'baseKV', 'prefault_voltage'];
+  const kvs = ports.map(port => getTransformerKVForPort(xfmr, port));
+  // A voltage read from a field every winding shares belongs to one of them, so it is not a second entry.
+  const own = ports.map(port => pickKV(xfmr, transformerVoltageKeys(xfmr, port).filter(key => !shared.includes(key))) !== null);
+  return kvs.map((kv, port) => (!kv || kv <= 0 || (!own[port] && kvs.some((other, index) => own[index] && other === kv)) ? null : kv));
+}
+
+/**
+ * Gives every transformer result the fault level at each winding, at that winding's voltage. The result
+ * itself becomes the side away from the source, whose current includes the transformer's own impedance.
+ */
+function reportTransformerSides(results, comps, cables, opts) {
+  const { components, terminals } = splitAtWindings(comps, {
+    windingKVs: reportableWindingKVs,
+    isSource: isSourceComponent,
+    tagOf: componentIdentity
+  });
+  if (!terminals.size) return;
+  const ids = new Set([...terminals.values()].flatMap(({ windings }) => windings.map(winding => winding.id)));
+  const sides = solveFaults(components, cables, opts, ids);
+  terminals.forEach(({ feed, windings }, id) => {
+    const original = results[id];
+    if (!original) return;
+    const tag = original.equipmentTag || id;
+    const evaluated = windings.filter(winding => isFiniteNumber(sides[winding.id]?.threePhaseKA));
+    const reported = evaluated.find(winding => winding.port !== feed) || evaluated[0] || windings.find(winding => sides[winding.id]);
+    if (!reported) return;
+    const { ct, pt_vt, instrument_transformers, ups, ibr } = original;
+    const kept = Object.fromEntries(Object.entries({ ct, pt_vt, instrument_transformers, ups, ibr }).filter(([, value]) => value !== undefined));
+    results[id] = {
+      ...sides[reported.id],
+      ...kept,
+      equipmentTag: tag,
+      reportedSide: reported.side,
+      windings: windings.map(winding => windingResult(winding, sides[winding.id], tag))
+    };
+  });
+}
+
+/**
+ * @param {any[]} comps
+ * @param {any[]} cables
+ * @param {any} opts
+ * @param {Set<string> | null} [only] ids to report; every component when null
+ */
+function solveFaults(comps, cables, opts, only = null) {
   const isBusStudyNode = comp => comp?.subtype === 'Bus' || comp?.type === 'bus';
   const busNodes = comps.filter(isBusStudyNode);
   const hasBusNodes = busNodes.length > 0;
@@ -2153,6 +2215,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
 
   comps.forEach(comp => {
     if (comp?.id && compMap.get(comp.id) !== comp) return;
+    if (only && !only.has(comp?.id)) return;
     // Validate transformer winding bases before solving. A missing or
     // unsupported ratio must withhold the result instead of preserving an
     // upstream ohmic value as though it were already on the fault-bus base.
