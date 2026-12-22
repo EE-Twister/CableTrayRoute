@@ -5,13 +5,14 @@
 // rules so the list always agrees with the colours on the diagram.
 
 import { governingFault } from '../../analysis/governingFault.mjs';
+import { interruptingDuty } from '../../analysis/interruptingDuty.mjs';
 import {
   arcFlashState,
   componentInterruptingRatingKA,
   faultDutyState,
   loadFlowState
 } from './dataStateOverlayModel.mjs';
-import { buildClosedTieDuty } from '../../analysis/closedTieDuty.mjs';
+import { buildClosedTieDuty, tieDutyKA } from '../../analysis/closedTieDuty.mjs';
 import { explainFaultCurrent } from '../../analysis/faultCalculationExplanation.mjs';
 import { proposeRatingFix } from '../../analysis/alertFixProposals.mjs';
 import { getFiniteVoltageMagnitudes, getVoltageMagnitudeEntries } from './voltageModel.mjs';
@@ -82,10 +83,10 @@ export function buildStudyAlerts(components, results, staleStudies = new Set()) 
 
     const sc = results?.shortCircuit?.[comp.id] || comp.shortCircuit;
     const ratingKA = componentInterruptingRatingKA(comp);
-    const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE);
+    const duty = faultDutyState(sc, ratingKA, NO_PROVENANCE, comp);
     const ratingMissing = duty.key === 'warn' && ratingKA === null && !(Array.isArray(sc?.warnings) && sc.warnings.length);
     // A missing rating is only a reminder on equipment that should carry one.
-    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA }), duty.key === 'fail' ? proposeRatingFix({ componentId: String(comp.id), tag, faultKA: governingFault(sc)?.kA ?? Number(sc?.threePhaseKA), ratingKA, voltageKV: Number(sc?.prefaultKV) || null }) : null);
+    if (!ratingMissing || RATED_TYPES.has(String(comp.type || '').toLowerCase())) push('faultDuty', duty, ratingMissing ? 'info' : undefined, explainFaultCurrent(sc, { ratingKA, component: comp }), duty.key === 'fail' ? proposeRatingFix({ componentId: String(comp.id), tag, faultKA: governingFault(sc)?.kA ?? Number(sc?.threePhaseKA), dutyAt: rating => interruptingDuty(sc, { component: comp, ratingKA: rating })?.dutyKA ?? Number(sc?.threePhaseKA), ratingKA, voltageKV: Number(sc?.prefaultKV) || null }) : null);
 
     // Same reader as the diagram colour, so a per-phase ({ A, B, C }) result is alerted too.
     const magnitudes = getFiniteVoltageMagnitudes(comp.voltage_mag);
@@ -101,11 +102,11 @@ export function buildStudyAlerts(components, results, staleStudies = new Set()) 
   for (const duty of buildClosedTieDuty(components || [], results?.shortCircuit)) {
     const tieImpedanceNote = 'taken from the tie tie_r_ohm and tie_x_ohm properties, or zero if not set';
     for (const item of duty.overDuty) {
-      const fix = proposeRatingFix({ componentId: item.componentId, tag: item.tag, faultKA: item.closedKA, ratingKA: item.ratingKA, voltageKV: item.voltageKV });
+      const fix = proposeRatingFix({ componentId: item.componentId, tag: item.tag, faultKA: item.closedKA, dutyAt: rating => tieDutyKA((components || []).find(comp => comp?.id === item.componentId), item, rating), ratingKA: item.ratingKA, voltageKV: item.voltageKV });
       alerts.push({
         id: `${item.componentId}:closedTie:${duty.tieId}`, componentId: item.componentId, tag: item.tag, kind: 'closedTie', severity: 'warning',
         ...(fix && !staleStudies.has('shortCircuit') ? { fix } : {}),
-        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA, above the ${item.ratingKA} kA rating.${staleStudies.has('shortCircuit') ? ' · stale result, rerun the study' : ''}`,
+        message: `With ${duty.tieTag} closed the fault current at ${item.tag} is about ${item.closedKA.toFixed(1)} kA${item.dutyKA > item.closedKA ? ` (${item.dutyKA.toFixed(1)} kA at the rating's test X/R)` : ''}, above the ${item.ratingKA} kA rating.${staleStudies.has('shortCircuit') ? ' · stale result, rerun the study' : ''}`,
         explanation: [
           ...duty.sides.map(side => `${side.tag} on its own source: ${side.openKA.toFixed(2)} kA (tie open).`),
           duty.method === 'network'

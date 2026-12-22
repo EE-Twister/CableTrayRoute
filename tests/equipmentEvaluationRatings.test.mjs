@@ -18,7 +18,7 @@ function placed(subtype, id, entered = {}) {
   const props = { ...structuredClone(template.props), ...entered };
   return normalizeComponentElectricalProperties({ id, type: template.type, subtype, label: id, props: { ...props }, ...props, connections: [] });
 }
-const fault = (id, threePhaseKA = 31.3, prefaultKV = 0.48) => ({ [id]: { threePhaseKA, prefaultKV } });
+const fault = (id, threePhaseKA = 31.3, prefaultKV = 0.48) => ({ [id]: { threePhaseKA, prefaultKV, asymXR: 3 } }); // X/R 3: no factor on any rating used here
 const clears = (id, clearingTime, clearingTimeSource = 'protective-device-total-clearing-curve') => ({ [id]: { clearingTime, calculationInputs: { clearingTimeSeconds: clearingTime, clearingTimeSource } } });
 const evaluate = (component, studies, catalog = []) => evaluateEquipment([component], [], studies, catalog)[0];
 

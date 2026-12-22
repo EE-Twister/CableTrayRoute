@@ -3072,7 +3072,7 @@ function getComponentLoadFlowState(comp) {
 
 function getComponentFaultDutyState(comp) {
   const sc = cachedStudyResults?.shortCircuit?.[comp?.id] || comp?.shortCircuit;
-  return faultDutyState(sc, componentInterruptingRatingKA(comp), withStudyProvenance('shortCircuit'));
+  return faultDutyState(sc, componentInterruptingRatingKA(comp), withStudyProvenance('shortCircuit'), comp);
 }
 
 

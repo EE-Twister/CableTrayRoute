@@ -318,6 +318,7 @@ function _checkReasonUI(checkName, result) {
   if (result.status === 'incomplete') {
     if (checkName === 'aic' && result.ratingKA == null)       return 'Enter interrupt rating in one-line properties.';
     if (checkName === 'aic' && result.faultKA == null)        return 'Run Short Circuit study first.';
+    if (checkName === 'aic')                                  return '';
     if (checkName === 'withstand' && result.ratingKA == null) return 'Enter withstand rating in one-line properties.';
     if (checkName === 'sccr' && result.sccrKA == null)        return 'Enter SCCR in one-line properties.';
     if (checkName === 'thermal' && result.actualMm2 == null)  return 'Specify conductor size in one-line properties.';
@@ -328,7 +329,7 @@ function _checkReasonUI(checkName, result) {
     return 'Missing data.';
   }
   if (result.status === 'fail') {
-    if (checkName === 'aic')       return `Fault ${result.faultKA} kA > rating ${result.ratingKA} kA.`;
+    if (checkName === 'aic')       return `Fault ${result.dutyKA ?? result.faultKA} kA${result.xrFactor > 1 ? ' (with the X/R factor)' : ''} > rating ${result.ratingKA} kA.`;
     if (checkName === 'withstand') return `Fault ${result.faultKA} kA > adj. withstand ${result.adjustedRatingKA} kA.`;
     if (checkName === 'sccr')      return `Fault ${result.faultKA} kA > SCCR ${result.sccrKA} kA.`;
     if (checkName === 'thermal')   return `Min ${result.minMm2} mm² > actual ${result.actualMm2} mm².`;

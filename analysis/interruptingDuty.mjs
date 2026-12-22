@@ -1,0 +1,165 @@
+// @ts-check
+// The fault duty a breaker or fuse has to interrupt, on the X/R its rating was tested at.
+//
+// A low-voltage breaker or fuse is tested in a circuit of a stated power factor. Where the system X/R
+// is higher than the test X/R, the DC offset makes the first loops of current larger than in the
+// test, so the symmetrical fault current is multiplied by a factor before it is compared with the
+// rating. Every duty check in the app (Equipment Evaluation, One-Line alerts and colours, closed-tie
+// duty, TCC) uses this one rule.
+//
+// Test circuits (power factor and X/R):
+//   UL 489 molded and insulated case breakers: up to 10 kA 0.45-0.50 (1.73), over 10 to 20 kA
+//   0.25-0.30 (3.18), over 20 kA 0.15-0.20 (4.90);
+//   C37.13 power breakers: unfused 0.15 (6.6), fused 0.20 (4.9).
+//   https://www.wbdg.org/FFC/DOD/STC/twewg_tp6.pdf (Tables 1 to 4)
+//   https://law.resource.org/pub/us/cfr/ibr/inc/ieee/ieee.c37.13.2015.pdf (Annex A, Table A.1)
+// Factors, with r = X/R:
+//   breakers, on the highest peak:  (1 + e^(-pi/r)) / (1 + e^(-pi/r_test))
+//   fused breakers and fuses, on total rms:  sqrt(1 + 2 e^(-2 pi/r)) / sqrt(1 + 2 e^(-2 pi/r_test))
+//   https://www.ecmweb.com/design/short-circuit-current-duties-circuit-breakers-and-fuses-part-2
+// Breakers above 1 kV are rated for X/R up to 17 (a 45 ms time constant at 60 Hz); IEEE C37.010-2016
+// 3.2.12 says a higher X/R "should be considered special and reviewed with the manufacturer", so no
+// factor is made up here: the check says it needs that review.
+//   https://law.resource.org/pub/us/cfr/ibr/inc/ieee/ieee.c37.010.2016.pdf
+
+import { governingFault } from './governingFault.mjs';
+
+/** X/R the ratings of breakers above 1 kV already cover. */
+export const MV_RATED_XR = 17;
+const POWER_BREAKER_TEST_XR = 6.6;
+const FUSED_TEST_XR = 4.9;
+
+/**
+ * @typedef {'ul489-breaker' | 'power-breaker' | 'fused-power-breaker' | 'lv-fuse' | 'mv-breaker' | 'other'} DutyClass
+ * @typedef {{
+ *   dutyKA: number, faultKA: number, kind: import('./governingFault.mjs').GoverningFault['kind'],
+ *   factor: number, xr: number | null, testXR: number | null, dutyClass: DutyClass,
+ *   needsReview: boolean, note: string
+ * }} InterruptingDuty
+ */
+
+/** X/R of the UL 489 test circuit for an interrupting rating in kA. @param {number | null} ratingKA */
+export function ul489TestXR(ratingKA) {
+  if (ratingKA !== null && ratingKA <= 10) return 1.73;
+  if (ratingKA !== null && ratingKA <= 20) return 3.18;
+  return 4.9;
+}
+
+/** @param {number} xr */
+const peakTerm = xr => 1 + Math.exp(-Math.PI / xr);
+/** @param {number} xr */
+const rmsTerm = xr => Math.sqrt(1 + 2 * Math.exp((-2 * Math.PI) / xr));
+
+/**
+ * @param {'peak' | 'rms'} basis
+ * @param {number} xr system X/R (Infinity for a circuit with no resistance)
+ * @param {number} testXR
+ * @returns {number} never below 1
+ */
+export function xrMultiplyingFactor(basis, xr, testXR) {
+  if (!(xr > testXR)) return 1;
+  const term = basis === 'rms' ? rmsTerm : peakTerm;
+  return term(xr) / term(testXR);
+}
+
+/** @param {any} component @param {any} device @param {string[]} keys */
+function describe(component, device, keys) {
+  return keys.flatMap(key => [component?.[key], component?.props?.[key], device?.[key]])
+    .filter(value => typeof value === 'string')
+    .join(' ')
+    .toLowerCase()
+    .replaceAll('_', ' ');
+}
+
+/**
+ * How a piece of equipment is rated. A low-voltage breaker that says nothing about its construction is
+ * taken as a UL 489 breaker, whose factor is the larger one.
+ *
+ * @param {any} component one-line component, or null for a library device alone
+ * @param {any} device linked protective-device record, or null
+ * @param {number | null} systemKV
+ * @returns {DutyClass}
+ */
+export function interruptingDutyClass(component, device, systemKV) {
+  const kind = String(component?.type || device?.type || '').toLowerCase();
+  const text = describe(component, device, ['subtype', 'breaker_type', 'breakerType', 'construction', 'voltageClass']);
+  const medium = systemKV !== null && systemKV > 0
+    ? systemKV > 1
+    : /\b(mv|hv)\b|medium voltage|high voltage/.test(text);
+  if (kind === 'fuse') return medium ? 'other' : 'lv-fuse';
+  // A panel's main_interrupting_ka is the rating of its main breaker.
+  if (kind === 'panel' && !medium && Number(component?.main_interrupting_ka ?? component?.props?.main_interrupting_ka) > 0) return 'ul489-breaker';
+  if (kind !== 'breaker') return 'other';
+  if (medium) return 'mv-breaker';
+  if (/insulated|molded|moulded|miniature|mccb|iccb/.test(text)) return 'ul489-breaker';
+  if (/\bpower\b|\bair\b|lvpcb|1066|c37\.13/.test(text)) return /\bfused\b|\bfusible\b/.test(text) && !/unfused/.test(text) ? 'fused-power-breaker' : 'power-breaker';
+  return 'ul489-breaker';
+}
+
+/**
+ * X/R of a short-circuit result: the one its peak current used, else that of its impedance.
+ * @param {any} shortCircuit
+ * @returns {number | null} Infinity when the path has reactance and no resistance
+ */
+export function systemXR(shortCircuit) {
+  const stated = Number(shortCircuit?.asymXR);
+  if (stated > 0) return stated;
+  const provenance = shortCircuit?.impedanceProvenance;
+  const r = provenance?.totalR;
+  const x = provenance?.totalX;
+  if (typeof r !== 'number' || typeof x !== 'number' || !Number.isFinite(r) || !Number.isFinite(x) || !(Math.abs(x) > 0)) return null;
+  return r === 0 ? Infinity : Math.abs(x / r);
+}
+
+const CLASS_LABELS = Object.freeze({
+  'ul489-breaker': 'UL 489 breaker',
+  'power-breaker': 'power breaker',
+  'fused-power-breaker': 'fused power breaker',
+  'lv-fuse': 'low-voltage fuse',
+  'mv-breaker': 'breaker above 1 kV',
+  other: 'equipment'
+});
+
+/** @param {number} xr */
+const xrText = xr => (Number.isFinite(xr) ? Number(xr.toFixed(1)).toString() : 'infinite (no resistance)');
+
+/**
+ * The duty to compare with an interrupting rating: the largest of the three-phase, line-to-ground and
+ * double-line-to-ground currents, times the X/R factor of the device.
+ *
+ * The factor uses the three-phase X/R for every fault type, because the results hold no other.
+ *
+ * @param {any} shortCircuit one short-circuit result
+ * @param {{ component?: any, device?: any, ratingKA?: number | null, systemKV?: number | null }} [equipment]
+ * @returns {InterruptingDuty | null} null without a three-phase result
+ */
+export function interruptingDuty(shortCircuit, { component = null, device = null, ratingKA = null, systemKV = null } = {}) {
+  const governing = governingFault(shortCircuit);
+  if (!governing) return null;
+  const studyKV = Number(shortCircuit?.prefaultKV);
+  const kv = systemKV ?? (studyKV > 0 ? studyKV : null);
+  const dutyClass = interruptingDutyClass(component, device, kv);
+  const xr = systemXR(shortCircuit);
+  /** @type {InterruptingDuty} */
+  const duty = { dutyKA: governing.kA, faultKA: governing.kA, kind: governing.kind, factor: 1, xr, testXR: null, dutyClass, needsReview: false, note: '' };
+  if (dutyClass === 'other' || !(governing.kA > 0)) return duty;
+  if (dutyClass === 'mv-breaker') {
+    duty.testXR = MV_RATED_XR;
+    if (xr !== null && xr > MV_RATED_XR) {
+      duty.needsReview = true;
+      duty.note = `The system X/R ${xrText(xr)} is above the ${MV_RATED_XR} that breaker ratings above 1 kV cover. IEEE C37.010 asks for a review with the manufacturer.`;
+    }
+    return duty;
+  }
+  duty.testXR = dutyClass === 'ul489-breaker' ? ul489TestXR(ratingKA) : dutyClass === 'power-breaker' ? POWER_BREAKER_TEST_XR : FUSED_TEST_XR;
+  if (xr === null) {
+    duty.note = `No X/R is known here, so the rating was not checked against its test X/R of ${duty.testXR}.`;
+    return duty;
+  }
+  duty.factor = xrMultiplyingFactor(dutyClass === 'ul489-breaker' || dutyClass === 'power-breaker' ? 'peak' : 'rms', xr, duty.testXR);
+  duty.dutyKA = governing.kA * duty.factor;
+  if (duty.factor > 1) {
+    duty.note = `The system X/R ${xrText(xr)} is above the ${duty.testXR} a ${CLASS_LABELS[dutyClass]} of this rating is tested at, so ${governing.kA.toFixed(2)} kA is multiplied by ${duty.factor.toFixed(3)}.`;
+  }
+  return duty;
+}

@@ -4,7 +4,8 @@
 // operating state, the legend for each overlay, and the study provenance
 // (fresh, stale, unknown) that study overlays carry. Nothing here touches the
 // DOM or project storage; oneline.js supplies the inputs.
-import { governingFault } from '../../analysis/governingFault.mjs';
+import { interruptingDuty } from '../../analysis/interruptingDuty.mjs';
+export { componentInterruptingRatingKA } from '../../analysis/equipmentRatings.mjs';
 import { busStatusLabel } from '../../analysis/loadFlowBusStatus.mjs';
 
 /**
@@ -250,47 +251,31 @@ export function loadFlowState(voltageMagnitudes, applyProvenance, busStatus) {
   return applyProvenance({ key: 'pass', label, color: C.pass });
 }
 
-const INTERRUPTING_RATING_FIELDS = Object.freeze([
-  'interrupting_rating_ka',
-  'interrupt_rating_ka',
-  'main_interrupting_ka',
-  'sccr_ka'
-]);
-
-/**
- * The first entered interrupting rating (kA), checking each field on the
- * component and then its props; null when none is a positive number.
- *
- * @param {any} comp
- * @returns {number | null}
- */
-export function componentInterruptingRatingKA(comp) {
-  const candidates = INTERRUPTING_RATING_FIELDS.flatMap(field => [comp?.[field], comp?.props?.[field]]);
-  const value = candidates.map(Number).find(Number.isFinite);
-  return value !== undefined && value > 0 ? value : null;
-}
-
 /**
  * Fault duty: study warnings first, then available fault current against the
- * equipment's interrupting rating.
+ * equipment's interrupting rating, on the X/R that rating was tested at (analysis/interruptingDuty.mjs,
+ * the rule Equipment Evaluation uses).
  *
  * @param {{ threePhaseKA?: unknown, lineToGroundKA?: unknown, doubleLineGroundKA?: unknown, warnings?: unknown } | null | undefined} shortCircuit
  * @param {number | null} ratingKA
  * @param {ApplyProvenance} applyProvenance
+ * @param {any} [component] the rated equipment; without it the symmetrical current is compared
  * @returns {OverlayStateWithProvenance}
  */
-export function faultDutyState(shortCircuit, ratingKA, applyProvenance) {
-  const governing = governingFault(shortCircuit);
-  if (!governing) return { key: 'none', label: 'No fault-duty result', color: C.none };
+export function faultDutyState(shortCircuit, ratingKA, applyProvenance, component = null) {
+  const duty = interruptingDuty(shortCircuit, { component, ratingKA });
+  if (!duty) return { key: 'none', label: 'No fault-duty result', color: C.none };
   const warnings = shortCircuit?.warnings;
   if (Array.isArray(warnings) && warnings.length) return applyProvenance({ key: 'warn', label: `${warnings.length} short-circuit warning${warnings.length === 1 ? '' : 's'}`, color: C.warn });
-  const faultKA = governing.kA, kind = governing.kind === 'three-phase' ? '' : ` ${governing.kind}`;
-  if (ratingKA !== null && faultKA > ratingKA) {
+  const { faultKA, dutyKA } = duty;
+  const kind = (duty.kind === 'three-phase' ? '' : ` ${duty.kind}`) + (duty.factor > 1 && ratingKA !== null ? ` (${dutyKA.toFixed(2)} kA at the rating's test X/R)` : '');
+  if (ratingKA !== null && dutyKA > ratingKA) {
     return applyProvenance({ key: 'fail', label: `${faultKA.toFixed(2)} kA${kind} exceeds ${ratingKA.toFixed(2)} kA rating`, color: C.fail });
   }
   if (ratingKA === null) {
     return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA${kind} available; equipment rating not entered`, color: C.warn });
   }
+  if (duty.needsReview) return applyProvenance({ key: 'warn', label: `${faultKA.toFixed(2)} kA${kind} is within ${ratingKA.toFixed(2)} kA, but ${duty.note.charAt(0).toLowerCase()}${duty.note.slice(1)}`, color: C.warn });
   return applyProvenance({ key: 'pass', label: `${faultKA.toFixed(2)} kA${kind} within ${ratingKA.toFixed(2)} kA rating`, color: C.pass });
 }
 
