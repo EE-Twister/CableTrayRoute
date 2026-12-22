@@ -1,4 +1,5 @@
 // @ts-check
+import { cableGroupKey } from './cableGroups.mjs';
 import {
   cableAreaIn2,
   extractRacewayIds,
@@ -151,7 +152,7 @@ export function normalizeTrayConstruction(value) {
 }
 
 /** @param {string} construction */
-function isChannelConstruction(construction) {
+export function isChannelTrayConstruction(construction) {
   return construction === 'ventilated-channel' || construction === 'solid-channel';
 }
 
@@ -396,7 +397,7 @@ function evaluateOver2000V(base, normalizedCables, overMv, construction, widthIn
       `Cables rated over 2000 V (${overMv.map(cable => cable.id).join(', ')}) share this tray section with cables rated 2000 V or less or with no voltage rating (${lowerRated.map(cable => cable.id).join(', ')}). 392.22(C) and the 392.22(A) tables each cover one voltage class, and 392.20(B) limits mixing classes without a fixed barrier or Type MC construction; separate them into barrier compartments or confirm the ratings. No selected Article 392 pass is reported.`
     );
   }
-  if (isChannelConstruction(construction)) {
+  if (isChannelTrayConstruction(construction)) {
     return screening(
       'over-2000V-channel',
       '392.22(C)',
@@ -459,7 +460,7 @@ export function evaluateTrayFill(tray = {}, cables = []) {
     if (!areaPerCableIn2) missingInputs.push(`${id}: cable outside diameter or cross-sectional area`);
     // The 4/0 boundary only matters for the 392.22(A)(1)/(A)(3) area tables;
     // channel tables and 392.22(C) do not split by conductor size.
-    const sizeMatters = !isChannelConstruction(construction)
+    const sizeMatters = !isChannelTrayConstruction(construction)
       && !((cableVoltageRatingV(cable) ?? 0) > TRAY_FILL_MV_THRESHOLD_V);
     if (sizeMatters && conductorCount && conductorCount > 1 && fourOOrLarger === null && !isControlOrSignal(cable)) {
       missingInputs.push(`${id}: recognizable conductor size`);
@@ -536,7 +537,7 @@ export function evaluateTrayFill(tray = {}, cables = []) {
     };
   }
 
-  if (isChannelConstruction(construction)) return evaluateChannelTray(base, normalizedCables, construction, widthIn);
+  if (isChannelTrayConstruction(construction)) return evaluateChannelTray(base, normalizedCables, construction, widthIn);
 
   const allControlSignal = normalizedCables.every(cable => cable.controlOrSignal);
   if (allControlSignal) {
@@ -711,10 +712,10 @@ export function resolveCableCompartment(cable = {}, numSlots = 1, slotGroups = n
   const inRange = index => (Number.isInteger(index) && index >= 0 && index < numSlots ? index : null);
   const explicit = inRange(parseSlotIndex(cable.slot_index ?? cable.slotIndex ?? cable.tray_slot));
   if (explicit !== null) return explicit;
-  const group = text(cable.allowed_cable_group ?? cable.cable_group);
+  const group = cableGroupKey(cable.allowed_cable_group ?? cable.cable_group);
   if (group) {
     for (const [index, label] of slotGroups) {
-      if (label === group) return index;
+      if (cableGroupKey(label) === group) return index;
     }
   }
   const zone = parseSlotIndex(cable.zone ?? cable.cable_zone);

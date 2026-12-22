@@ -1,5 +1,5 @@
 import { parseCableThickness, resolveCableOd } from './cableOdEstimate.mjs';
-import { normalizeRacewayPath } from './racewayGeometry.mjs';
+import { bentRacewayPath, normalizeRacewayPath, pathMatchingEnds } from './racewayGeometry.mjs';
 
 export { racewayPlanningCapacity } from './racewayCapacity.mjs';
 export { parseCableThickness };
@@ -86,6 +86,7 @@ export function normalizeTraySchedule(trays = []) {
         height: parseFloat(tray.tray_depth),
         num_slots: Math.max(1, parseInt(tray.num_slots) || 1),
         slot_groups: tray.slot_groups || null,
+        tray_type: tray.tray_type || '',
         current_fill: 0,
         shape: 'STR',
         allowed_cable_group: tray.allowed_cable_group || '',
@@ -233,6 +234,7 @@ export function buildRoutingRacewayData({
             return;
         }
         if (includeDuctbankOutlines && coordinatesValid) {
+            const outlinePath = bentRacewayPath(ductbank.outline);
             trayData.push({
                 tray_id: ductbank.id || ductbank.tag,
                 start_x: start[0], start_y: start[1], start_z: start[2],
@@ -242,7 +244,8 @@ export function buildRoutingRacewayData({
                 current_fill: 0,
                 shape: 'STR',
                 allowed_cable_group: '',
-                raceway_type: 'ductbank'
+                raceway_type: 'ductbank',
+                ...(outlinePath ? { path: outlinePath } : {})
             });
         }
         (ductbank.conduits || []).forEach(conduit => {
@@ -257,6 +260,7 @@ export function buildRoutingRacewayData({
             const startPoint = conduit.path[0];
             const endPoint = conduit.path[conduit.path.length - 1];
             const diameter = conduitDiameter(conduit, conduitSpecs);
+            const bentPath = bentRacewayPath(conduit.path);
             trayData.push({
                 tray_id: `${ductbankTag}-${conduitId}`,
                 ductbankTag,
@@ -270,19 +274,24 @@ export function buildRoutingRacewayData({
                 current_fill: 0,
                 shape: 'STR',
                 allowed_cable_group: conduit.allowed_cable_group || '',
-                raceway_type: 'conduit'
+                raceway_type: 'conduit',
+                ...(bentPath ? { path: bentPath } : {})
             });
         });
     });
     conduitData.forEach(conduit => {
         const conduitId = conduit.conduit_id || conduit.id;
         const diameter = conduitDiameter(conduit, conduitSpecs);
+        const ends = ['start', 'end'].map(end => ['x', 'y', 'z'].map(axis => parseFloat(conduit[`${end}_${axis}`])));
+        // An imported conduit follows its path; the straight line between its ends can be far shorter.
+        const bentPath = pathMatchingEnds(conduit.path, ...ends);
+        const [start, end] = bentPath ? [bentPath[0], bentPath.at(-1)] : ends;
         trayData.push({
             tray_id: conduit.tray_id || conduitId,
             ductbankTag: conduit.ductbankTag,
             conduit_id: conduitId,
-            start_x: parseFloat(conduit.start_x), start_y: parseFloat(conduit.start_y), start_z: parseFloat(conduit.start_z),
-            end_x: parseFloat(conduit.end_x), end_y: parseFloat(conduit.end_y), end_z: parseFloat(conduit.end_z),
+            start_x: start[0], start_y: start[1], start_z: start[2],
+            end_x: end[0], end_y: end[1], end_z: end[2],
             width: diameter,
             height: diameter,
             row: conduit.row,
@@ -290,7 +299,8 @@ export function buildRoutingRacewayData({
             current_fill: 0,
             shape: 'STR',
             allowed_cable_group: conduit.allowed_cable_group || '',
-            raceway_type: 'conduit'
+            raceway_type: 'conduit',
+            ...(bentPath ? { path: bentPath } : {})
         });
     });
     return {

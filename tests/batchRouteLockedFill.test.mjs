@@ -5,24 +5,10 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'assert/strict';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-import { CableRoutingSystem as ModuleRouter } from '../src/routing/cableRoutingSystem.mjs';
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
+import { routeBatch } from './helpers/batchRoute.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const workerCode = readFileSync(join(__dirname, '..', 'routeWorker.js'), 'utf8');
-const batchCode = readFileSync(join(__dirname, '..', 'batchRouteWorker.js'), 'utf8')
-    .replace("importScripts('routeWorker.js');", '');
-const WorkerRouter = new Function('self', `${workerCode}\nreturn CableRoutingSystem;`)({ postMessage: () => {} });
-
-function runBatch(trays, options, cables) {
-    const messages = [];
-    const self = { postMessage: message => messages.push(message) };
-    const onmessage = new Function('self', 'performance', `${workerCode}\n${batchCode}\nreturn self.onmessage;`)(self, globalThis.performance);
-    onmessage({ data: { type: 'start', trays: structuredClone(trays), options, cables: structuredClone(cables) } });
-    return messages.find(message => message.type === 'done');
-}
+const runBatch = (trays, options, cables) => routeBatch(trays, cables, options);
 
 const trays = [
     { tray_id: 'T1', start_x: 0, start_y: 0, start_z: 10, end_x: 100, end_y: 0, end_z: 10, width: 12, height: 4, num_slots: 1, current_fill: 0 },
@@ -59,7 +45,7 @@ describe('batch routing of locked cables', () => {
     });
 });
 
-for (const [name, Router] of [['module', ModuleRouter], ['worker', WorkerRouter]]) {
+for (const [name, Router] of [['cable', CableRoutingSystem]]) {
     describe(`${name} router fill helpers`, () => {
         it('derives occupied trays from tray segments only, each once', () => {
             assert.deepEqual(Router.trayIdsFromRouteSegments([

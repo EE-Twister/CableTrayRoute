@@ -1,7 +1,5 @@
 // @ts-check
-// Planning capacity of a raceway in the router's tray data. routeWorker.js is a
-// classic script and keeps its own copy; tests/conduitRoutingFill.test.mjs
-// checks that the two agree.
+// Planning capacity of a raceway in the router's tray data.
 import { conduitFillLimit } from '../../analysis/conduitFill.mjs';
 
 /** @typedef {{ raceway_type?: string, conduit_id?: string | number | null, width?: number | string, height?: number | string }} RoutingRaceway */

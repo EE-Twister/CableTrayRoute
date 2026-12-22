@@ -6,23 +6,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'assert/strict';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const workerCode = readFileSync(join(__dirname, '..', 'routeWorker.js'), 'utf8');
-const batchCode = readFileSync(join(__dirname, '..', 'batchRouteWorker.js'), 'utf8')
-    .replace("importScripts('routeWorker.js');", '');
-
-function send(data) {
-    const messages = [];
-    const self = { postMessage: message => messages.push(message) };
-    const quietConsole = { ...console, log() {}, warn() {} };
-    const onmessage = new Function('self', 'performance', 'console', `${workerCode}\n${batchCode}\nreturn self.onmessage;`)(self, globalThis.performance, quietConsole);
-    onmessage({ data: structuredClone(data) });
-    return messages;
-}
+import { sendToRouter as send } from './helpers/batchRoute.mjs';
 
 const tray = (id, y, extra = {}) => ({
     tray_id: id, start_x: 0, start_y: y, start_z: 10, end_x: 100, end_y: y, end_z: 10,

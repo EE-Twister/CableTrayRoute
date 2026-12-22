@@ -4,6 +4,7 @@ import {
   routeResultSucceeded,
   routeResultTag,
 } from './routeResults.mjs';
+import { racewayRunLength } from '../src/routing/racewayGeometry.mjs';
 
 const EPSILON = 1e-6;
 
@@ -45,11 +46,7 @@ function geometryLength(record = {}) {
     record.end_z,
   ]);
   if (!start || !end) return null;
-  return Math.hypot(
-    end[0] - start[0],
-    end[1] - start[1],
-    end[2] - start[2]
-  );
+  return racewayRunLength(record.path, start, end);
 }
 
 function recordLength(record = {}) {

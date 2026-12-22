@@ -1,6 +1,7 @@
+import { cableGroupKey } from '../../analysis/cableGroups.mjs';
 import { buildRoutingReadinessDiagnostics } from '../../analysis/scheduleWorkflow.mjs';
 import { getEstimatedOdWarnings } from './cableOdEstimate.mjs';
-import { getTrayNecAdvisories } from './trayNecAdvisory.mjs';
+import { describeTrayNecAdvisories, getTrayNecAdvisories } from './trayNecAdvisory.mjs';
 
 export function getRoutingCounts(state = {}) {
     const raceways = Array.isArray(state.trayData) ? state.trayData : [];
@@ -37,14 +38,14 @@ export function hasValidRouteGeometry(row = {}) {
 
 export function getRacewayGroupWarnings(raceways = [], cables = []) {
     const racewayGroups = new Set(raceways
-        .map(row => String(row?.allowed_cable_group || '').trim())
+        .map(row => cableGroupKey(row?.allowed_cable_group))
         .filter(Boolean));
-    const hasOpenRaceway = raceways.some(row => !String(row?.allowed_cable_group || '').trim());
+    const hasOpenRaceway = raceways.some(row => !cableGroupKey(row?.allowed_cable_group));
     if (hasOpenRaceway || racewayGroups.size === 0) return [];
     const cableGroups = new Set(cables
         .map(row => String(row?.allowed_cable_group || '').trim())
         .filter(Boolean));
-    return Array.from(cableGroups).filter(group => !racewayGroups.has(group));
+    return Array.from(cableGroups).filter(group => !racewayGroups.has(cableGroupKey(group)));
 }
 
 export function getTrayFillWarnings(trays = [], fillLimitPercent = 40) {
@@ -84,7 +85,7 @@ export function buildRoutingReadiness(state = {}, { fillLimitPercent = 40 } = {}
     }
     if (groupWarnings.length) warnings.push(`No matching raceway group for ${groupWarnings.join(', ')}.`);
     if (overLimit.length) warnings.push(`${overLimit.length} tray(s) already exceed the selected fill limit.`);
-    if (necAdvisories.length) warnings.push(`${necAdvisories.length} tray(s) allow more fill than NEC Table 392.22(A)(1) (${necAdvisories.slice(0, 3).map(a => `${a.tray_id}: ${a.planningArea.toFixed(1)} vs ${a.necArea.toFixed(1)} in²`).join('; ')}${necAdvisories.length > 3 ? '; …' : ''}). The router uses a cross-section percentage; confirm on the Tray Fill page.`);
+    warnings.push(...describeTrayNecAdvisories(necAdvisories));
     warnings.push(...getEstimatedOdWarnings(counts.cables));
     if (geometryWarnings.length) warnings.push(`${geometryWarnings.length} ductbank/conduit geometry warning(s) were found.`);
     return {

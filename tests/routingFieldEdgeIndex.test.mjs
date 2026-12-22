@@ -4,19 +4,12 @@
  * the all-pairs scan gave: the same maxFieldNeighbors nearest nodes, with ties
  * broken by node order (the scan's stable sort), so routes do not change.
  * Every node of a regular tray grid has its 8th and 9th nearest candidates tied.
- * Covers both the module router and the worker copy.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-import { CableRoutingSystem as ModuleRouter } from '../src/routing/cableRoutingSystem.mjs';
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const workerCode = readFileSync(join(__dirname, '..', 'routeWorker.js'), 'utf8');
-const WorkerRouter = new Function('self', `${workerCode}\nreturn CableRoutingSystem;`)({ postMessage: () => {} });
-const engines = [['module', ModuleRouter], ['worker', WorkerRouter]];
+const engines = [['router', CableRoutingSystem]];
 
 // The all-pairs scan prepareBaseGraph used before the grid (reference only).
 function allPairsCandidates(graph, nodeIds) {

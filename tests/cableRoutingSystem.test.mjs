@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CableRoutingSystem, MinHeap } from '../src/routing/cableRoutingSystem.mjs';
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
+import { MinHeap } from '../src/routing/routeSearch.mjs';
 
 const tray = (overrides = {}) => ({
     tray_id: 'TR-1',
@@ -30,14 +31,10 @@ describe('cable routing system extraction', () => {
     });
 
     it('preserves route geometry and status for a tray with field endpoints', () => {
-        const debugCalls = [];
-        let now = 100;
         const system = new CableRoutingSystem({
             fillLimit: 0.4,
             proximityThreshold: 72,
-            fieldPenalty: 3,
-            clock: () => now += 5,
-            debugLog: (...args) => debugCalls.push(args)
+            fieldPenalty: 3
         });
         system.addTraySegment(tray());
         system.prepareBaseGraph();
@@ -59,8 +56,6 @@ describe('cable routing system extraction', () => {
             { type: 'tray', start: [0, 0, 0], end: [100, 0, 0], length: 100, tray_id: 'TR-1' },
             { type: 'field', start: [100, 0, 0], end: [105, 0, 0], length: 5, tray_id: 'TR-1' }
         ]);
-        assert.equal(debugCalls.length, 1);
-        assert.match(debugCalls[0][0], /Route -5,0,0 -> 105,0,0 \(5\.0ms\)/);
     });
 
     it('retains per-slot fill allocation and group capacity rules', () => {
