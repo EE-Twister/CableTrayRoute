@@ -78,7 +78,7 @@ Per-cable node extras: `cable_id`, `from_tag`, `to_tag`.
 4. Each tray is individually selectable; click **Properties** (Ctrl+1) to view the `extras` metadata.
 5. Use **Clash Detective** to run interference checks against the architectural/structural model.
 
-> **Note:** Navisworks uses Y-up orientation while CableTrayRoute uses Z-up. Navisworks automatically handles this when importing glTF — no manual rotation required.
+> **Note:** The file is in metres with Y up, as glTF requires, so no scaling or rotation is needed on import. A file exported before December 2026 is in feet and on its side: export it again.
 
 ---
 
@@ -104,11 +104,15 @@ Per-cable node extras: `cable_id`, `from_tag`, `to_tag`.
 
 ## Coordinate System
 
-CableTrayRoute exports geometry in its native **Z-up, right-handed** coordinate system (X-East, Y-North, Z-Up). Linear units match the source data (typically **feet** for X/Y/Z positions; **inches** for `width_in` / `height_in`).
+A glTF scene is right-handed, in **metres**, with **+Y up** ([glTF 2.0, 3.4](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units)). The schedules are in feet with Z up, so the export's top node scales the model by 0.3048 and turns it −90° around the X-axis:
 
-Most BIM tools — including Navisworks — detect the Z-up convention from the glTF `asset` metadata and apply the necessary axis rotation on import.
+| In CableTrayRoute | In the glTF scene |
+|-------------------|-------------------|
+| X, east | +X |
+| Z, up | +Y |
+| Y, north | −Z |
 
-If you need to manually rotate the model: rotate −90° around the X-axis to convert from Z-up to Y-up.
+A 100 ft tray is 30.48 m long in any glTF viewer. The meshes under the top node keep the schedule's own feet and axes, and `width_in` / `height_in` stay in **inches**.
 
 ---
 
@@ -124,7 +128,7 @@ If you need to manually rotate the model: rotate −90° around the X-axis to co
 ## Related Features
 
 - **IFC 4.x Export** — `src/exporters/ifc4.mjs` — BIM semantic data for Revit/AutoCAD import
-- **DXF Export** — `bimExport.mjs` — 2D plan view for AutoCAD
+- **DXF Export** — `bimExport.mjs` — 3D route lines for AutoCAD, in feet with Z up (`$INSUNITS` = 2)
 - **Pull Cards** - `analysis/pullCards.mjs` and `docs/pull-cards.md` - field documents with exact-coordinate isometric route visuals when `route_data.xlsx` includes segment start/end coordinates
 
 ---

@@ -20,6 +20,7 @@ globalThis.localStorage = new MemoryStorage();
 globalThis.sessionStorage = new MemoryStorage();
 
 const store = await import('../dataStore.mjs');
+const { exportRevit, exportRevitJSON } = await import('../exporters/revit.mjs');
 const { describeCadImport } = await import('../src/importers/cadMerge.mjs').catch(() => ({}));
 
 const TR1 = {
@@ -159,5 +160,70 @@ describe('Import CAD', () => {
     assert.equal(result.applied, false);
     assert.deepEqual(store.getTrays(), before);
     assert.deepEqual(store.getConduits(), []);
+  });
+});
+
+/**
+ * Export Revit read `width`, `depth`, `id`, `from` and `route`. The schedules store
+ * `inside_width`, `tray_depth`, `tray_id`, `from_tag` and `raceway_ids`, so a 24 in by
+ * 4 in TR-1 went out with a null size and its internal row key for a name.
+ */
+describe('Export Revit', () => {
+  const C1 = {
+    id: 'row-9', conduit_id: 'C-1', type: 'EMT', material: 'Steel', trade_size: '2', capacity: 40,
+    start_x: 40, start_y: 0, start_z: 10, end_x: 40, end_y: 8, end_z: 10, allowed_cable_group: 'LV'
+  };
+  const CABLE = {
+    id: 'row-3', tag: 'CBL-7', from_tag: 'MCC-1', to_tag: 'P-101', raceway_ids: ['TR-1', 'C-1'], cable_type: 'Power',
+    conductors: 3, conductor_size: '#2 AWG', operating_voltage: 480, cable_rating: 600, parallel_count: 2, length: 48
+  };
+  const exportProject = () => ({ trays: store.getTrays(), conduits: store.getConduits(), cables: [CABLE] });
+  beforeEach(() => store.setConduits([{ ...C1 }]));
+
+  it('writes the IDs, sizes and types the Raceway Schedule shows', () => {
+    const { trays: [tray], conduits: [conduit] } = exportRevit(exportProject());
+    assert.deepEqual(
+      [tray.TrayID, tray.Tag, tray.Width, tray.Height, tray.TrayType, tray.EndX],
+      ['TR-1', 'TR-1', 24, 4, 'Ladder (50 % fill)', 40]
+    );
+    assert.deepEqual([conduit.ConduitID, conduit.Tag, conduit.ConduitType, conduit.TradeSize], ['C-1', 'C-1', 'EMT', '2']);
+  });
+
+  it('writes the tags, voltage and route the Cable Schedule shows', () => {
+    const { cables: [cable] } = exportRevit(exportProject());
+    assert.deepEqual(
+      [cable.CableTag, cable.From, cable.To, cable.Voltage, cable.NumConductors, cable.ParallelRuns, cable.RouteTrays, cable.Length],
+      ['CBL-7', 'MCC-1', 'P-101', 480, 3, 2, 'TR-1, C-1', 48]
+    );
+  });
+
+  it('leaves an end point nobody entered empty instead of putting it at 0', () => {
+    const { trays: [tray] } = exportRevit({ trays: [{ tray_id: 'TR-9', start_x: '', end_x: 12 }] });
+    assert.equal(tray.StartX, null);
+    assert.equal(tray.EndX, 12);
+  });
+
+  it('changes nothing when Import CAD reads the file back', async () => {
+    const before = [store.getTrays(), store.getConduits()];
+    const result = await store.importFromCad(exportRevitJSON(exportProject()), { confirm: accept });
+    assert.deepEqual(result.plan.trays.updated, []);
+    assert.deepEqual(result.plan.conduits.updated, []);
+    assert.equal(result.plan.hasChanges, false);
+    assert.equal(result.plan.trays.unchanged, 2);
+    assert.equal(result.plan.conduits.unchanged, 1);
+    assert.deepEqual([store.getTrays(), store.getConduits()], before);
+  });
+
+  it('restores trays and conduits into an empty project, and takes a size changed in Revit', async () => {
+    const file = JSON.parse(exportRevitJSON(exportProject()));
+    file.trays[0].Width = 30;
+    file.trays[0].TrayType = 'Solid Channel';
+    store.setTrays([]);
+    store.setConduits([]);
+    await store.importFromCad(JSON.stringify(file), { confirm: accept });
+    const { id: _tray, ...tray } = TR1;
+    const { id: _conduit, ...conduit } = C1;
+    assert.deepEqual(byId('TR-1'), { ...tray, inside_width: 30, tray_depth: 4, tray_type: 'Solid Channel' });
+    assert.deepEqual(store.getConduits(), [conduit]);
   });
 });

@@ -267,7 +267,7 @@ function initScenarioUI() {
     // Use a first-step modal to let the user pick the target scenario
     const selectHtml =
       `<p>Compare <strong>${esc(current)}</strong> against:</p>` +
-      `<select id="scenario-compare-target" style="width:100%;padding:4px 6px;margin-top:8px;">` +
+      `<select id="scenario-compare-target" aria-label="Scenario to compare with" style="width:100%;padding:4px 6px;margin-top:8px;">` +
         others.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('') +
       `</select>`;
 

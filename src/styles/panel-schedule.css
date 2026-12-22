@@ -30,7 +30,7 @@
     min-height: 2.35rem;
     margin: 0;
     padding: 0.4rem 0.55rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
     background: var(--secondary-color);
     color: var(--text-color);
@@ -126,7 +126,7 @@
     min-height: 2.3rem;
     margin: 0;
     padding: 0.4rem 0.55rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
     background: var(--secondary-color);
     color: var(--text-color);
@@ -1132,7 +1132,7 @@ body.dark-mode .panel-slot-locked {
 
 .panel-slot-add-btn:hover,
 .panel-slot-add-btn:focus {
-    background: var(--primary-color);
+    background: var(--button-bg);
     color: #fff;
 }
 
@@ -1239,7 +1239,7 @@ body.dark-mode .panel-slot-add-btn {
     width: auto;
     min-width: 5.5rem;
     padding: 0.35rem 0.5rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
     background: var(--secondary-color);
     color: var(--text-color);
@@ -1253,7 +1253,7 @@ body.dark-mode .panel-slot-input {
     width: 100%;
     max-width: 16rem;
     padding: 0.4rem 0.5rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
     background: var(--secondary-color);
     color: var(--text-color);
@@ -1484,7 +1484,7 @@ body[data-report-title="Time-Current Curves"] .page-header #project-share-btn {
 .is-upstream .selected-device-role,
 .is-upstream .component-selection-role {
     background: rgba(194, 65, 12, 0.14);
-    color: #9a3412;
+    color: var(--warning-text);
 }
 
 .is-selected-device .tcc-context-chip-label,
@@ -1498,13 +1498,13 @@ body[data-report-title="Time-Current Curves"] .page-header #project-share-btn {
 .is-downstream .selected-device-role,
 .is-downstream .component-selection-role {
     background: rgba(21, 128, 61, 0.14);
-    color: #166534;
+    color: var(--success-text);
 }
 
 .is-additional .selected-device-role,
 .is-additional .component-selection-role {
     background: rgba(100, 116, 139, 0.14);
-    color: #475569;
+    color: var(--color-text-muted);
 }
 
 .selected-device-chip.is-summary-chip {
@@ -1703,13 +1703,12 @@ body.dark-mode .tcc-tool-controls {
 .device-filter-btn:focus {
     border-color: var(--primary-color, #0d6efd);
     background: rgba(13, 110, 253, 0.1);
-    outline: none;
 }
 
 .device-filter-btn.active {
     border-color: var(--primary-color, #0d6efd);
     background: rgba(13, 110, 253, 0.14);
-    color: var(--color-heading-accent, var(--primary-color));
+    color: var(--color-accent-strong);
 }
 
 .device-filter-btn:disabled {
@@ -1745,7 +1744,7 @@ body.dark-mode .device-filter-btn {
 
 .tcc-print-controls input {
     padding: 0.4rem 0.5rem;
-    border: 1px solid #bcbcbc;
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
     min-width: 14rem;
 }
@@ -1800,7 +1799,7 @@ body.dark-mode .device-filter-btn {
     min-height: 2.3rem;
     margin: 0;
     padding: 0.35rem 0.5rem;
-    border: 1px solid var(--border-color, #d1d5db);
+    border: 1px solid var(--color-control-border);
     border-radius: 6px;
     background: var(--color-surface, #ffffff);
     color: var(--text-color, #212529);
@@ -1810,7 +1809,7 @@ body.dark-mode .tcc-range-label select,
 body.dark-mode .tcc-callout-scope-label select {
     background: #1f2226;
     color: #f8f9fa;
-    border-color: rgba(255, 255, 255, 0.18);
+    border-color: var(--color-control-border);
 }
 
 .tcc-controls button.plot-refresh-pending {
@@ -1882,7 +1881,6 @@ body.dark-mode .tcc-view-option-clear:focus {
 }
 
 .tcc-view-option-clear:focus {
-    outline: none;
 }
 
 .tcc-view-option-label {
@@ -1930,7 +1928,7 @@ body.dark-mode .device-detail-settings {
     width: 100%;
     max-width: 18rem;
     padding: 0.45rem 0.6rem;
-    border: 1px solid var(--border-color, #d9d9d9);
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
     background: var(--secondary-color, #f4f4f4);
     color: var(--text-color, #212529);
@@ -1939,7 +1937,7 @@ body.dark-mode .device-detail-settings {
 body.dark-mode .device-setting-control select,
 body.dark-mode .device-setting-control input[type="number"] {
     background: #2c3034;
-    border-color: rgba(255, 255, 255, 0.25);
+    border-color: var(--color-control-border);
     color: #f8f9fa;
 }
 
@@ -1960,7 +1958,7 @@ body.dark-mode .device-setting-control input[type="number"] {
 
 .print-settings-form input {
     padding: 0.5rem 0.6rem;
-    border: 1px solid #bcbcbc;
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
 }
 
@@ -3087,7 +3085,6 @@ body.dark-mode .tcc-view-label {
 }
 
 .view-callout-layer .view-callout-label:focus-visible {
-    outline: none;
 }
 
 .view-callout-layer .view-callout-connector {
@@ -3163,7 +3160,7 @@ body.dark-mode .view-callout-layer .view-callout-text {
 .custom-curve-form textarea {
     font-size: 0.95rem;
     padding: 0.4rem 0.5rem;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
 }
 
@@ -3171,7 +3168,7 @@ body.dark-mode .custom-curve-grid input,
 body.dark-mode .custom-curve-fieldset input,
 body.dark-mode .custom-curve-form textarea {
     background-color: #1e293b;
-    border-color: #334155;
+    border-color: var(--color-control-border);
     color: #e2e8f0;
 }
 
@@ -3371,7 +3368,6 @@ body.dark-mode .custom-curve-hover-tooltip {
 .custom-curve-zoom-button:focus {
     border-color: #2563eb;
     color: #2563eb;
-    outline: none;
 }
 
 .custom-curve-zoom-slider {
@@ -3434,7 +3430,6 @@ body.dark-mode .custom-curve-hover-tooltip {
 .custom-curve-zoom-reset:focus {
     border-color: #2563eb;
     color: #2563eb;
-    outline: none;
 }
 
 body.dark-mode .custom-curve-zoom-header {
@@ -3878,12 +3873,12 @@ body.dark-mode .custom-curve-remove:focus {
 
 .command-palette-close:hover {
   background: rgba(42, 101, 232, 0.1);
-  color: #1a202c;
+  color: var(--text-color);
 }
 
 .command-palette-input {
   width: 100%;
-  border: 1px solid var(--border, #d6dbe7);
+  border: 1px solid var(--color-control-border);
   border-radius: 8px;
   padding: 0.65rem 0.75rem;
   font-size: 0.95rem;

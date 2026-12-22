@@ -41,7 +41,11 @@ The **Fix** link on Optimal Route, for ductbanks without conduits, opens **Add/I
 - A row with a new ID is added. A size or type the file does not give is left empty and shows as missing.
 - Rows that are not in the file are kept. An ID that appears more than once in the file or in the schedule is left unchanged and listed.
 
+An IFC file's coordinates are converted from the length unit it declares (millimetres, metres, feet or inches) to feet, and one that declares none is read as feet.
+
 A dialog lists what is added and what changes on existing rows, and nothing is stored until you confirm. The page reloads after an import.
+
+**Export Revit** writes the trays, conduits and cables with the IDs, sizes, end points and assigned raceways the schedules show (coordinates in feet, tray width and depth in inches). An end point that has not been entered is left empty. Import CAD reads that file back to the same trays and conduits, and takes a size, type, material or end point changed in Revit. Cables in the file, and a manufacturer or catalog number changed in Revit, are not read back.
 
 ## BIM coordination review
 

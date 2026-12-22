@@ -81,7 +81,7 @@ body.dark-mode .db-table td {
 .ductbank-route-focus > span {
     padding: 0.2rem 0.45rem;
     border-radius: 999px;
-    background: var(--color-primary, #2563eb);
+    background: var(--button-bg);
     color: #fff;
     font-size: var(--font-size-xs, 0.75rem);
     font-weight: 800;
@@ -124,26 +124,26 @@ body.dark-mode .db-table td {
 }
 
 .removeBtn {
-    background: #e74c3c;
+    background: #c0392b;
     color: #fff;
     border: none;
 }
 
 .duplicateBtn {
-    background: #95a5a6;
+    background: #5d6d7e;
     color: #fff;
     border: none;
 }
 
 .viewBtn {
-    background: #3498db;
+    background: #1f6fa8;
     color: #fff;
     border: none;
 }
 
 .insertAboveBtn,
 .insertBelowBtn {
-    background: #2ecc71;
+    background: #1b7a43;
     color: #fff;
     border: none;
 }
@@ -191,7 +191,6 @@ body.dark-mode .db-table td {
 .filter-btn:hover,
 .filter-btn:focus-visible {
     background: rgba(0, 0, 0, 0.05);
-    outline: none;
 }
 
 body.dark-mode .filter-btn:hover,
@@ -259,8 +258,8 @@ th.is-sorted .header-sort {
 }
 
 .group-toggle {
-    background: var(--primary-color);
-    border: 1px solid var(--primary-color);
+    background: var(--button-bg);
+    border: 1px solid var(--button-bg);
     color: #fff;
     cursor: pointer;
     padding: 0 0.4rem;
@@ -282,8 +281,8 @@ th.is-sorted .header-sort {
 }
 
 body.dark-mode .group-toggle {
-    background: var(--primary-color);
-    border-color: var(--primary-color);
+    background: var(--button-bg);
+    border-color: var(--button-bg);
     color: #fff;
 }
 
@@ -358,7 +357,7 @@ body.dark-mode #helpPopup {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: #e74c3c;
+    background: #c0392b;
     color: #fff;
     border: none;
     padding: 4px 8px;
@@ -548,7 +547,7 @@ body.ductbank-page h1 {
 
 .ductbank-workflow-step.is-current {
     border-color: color-mix(in srgb, var(--color-primary, #2563eb) 45%, var(--color-border, #cbd5e1));
-    color: var(--color-primary, #2563eb);
+    color: var(--color-accent-strong);
     background: color-mix(in srgb, var(--color-primary, #2563eb) 10%, var(--color-surface, #fff));
 }
 
@@ -658,7 +657,7 @@ body.ductbank-page h1 {
 
 .ductbank-bom-row--optional .ductbank-bom-category {
     background: color-mix(in srgb, #7c3aed 12%, var(--color-surface-strong, #f8fafc));
-    color: #6d28d9;
+    color: color-mix(in srgb, #7c3aed 55%, var(--color-text));
 }
 
 .ductbank-bom-metric {
@@ -769,7 +768,7 @@ body.ductbank-page h1 {
     padding: 0.2rem 0.5rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-primary, #2563eb) 10%, var(--color-surface-strong, #f8fafc));
-    color: var(--color-primary, #2563eb);
+    color: var(--color-accent-strong);
     font-size: var(--font-size-xs, 0.75rem);
     font-weight: 800;
 }
@@ -856,7 +855,6 @@ body.ductbank-page h1 {
 .ductbank-summary-action:focus-visible {
     border-color: var(--color-primary, var(--primary-color));
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary, #2563eb) 14%, transparent);
-    outline: none;
     transform: translateY(-1px);
 }
 
@@ -957,13 +955,11 @@ body.ductbank-page h1 {
 .ductbank-warning-item:hover,
 .ductbank-warning-item:focus-visible {
     border-color: var(--color-primary, var(--primary-color));
-    outline: none;
 }
 
 .ductbank-ampacity-over-item:hover,
 .ductbank-ampacity-over-item:focus-visible {
     border-color: var(--color-primary, var(--primary-color));
-    outline: none;
 }
 
 .ductbank-warning-severity {
@@ -1062,7 +1058,7 @@ body.ductbank-page .main-content select {
     width: 100% !important;
     margin: 0 !important;
     padding: 0.38rem 0.55rem;
-    border: 1px solid var(--color-border, var(--border-color));
+    border: 1px solid var(--color-control-border);
     border-radius: var(--radius-sm, 6px);
     background: var(--color-surface-strong, var(--secondary-color));
     color: var(--color-text, var(--text-color));
@@ -1535,7 +1531,7 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
     position: relative;
     z-index: 1;
     background: color-mix(in srgb, var(--color-primary, #2563eb) 10%, var(--color-surface, #fff));
-    outline: 2px solid color-mix(in srgb, var(--color-primary, #2563eb) 58%, transparent);
+    outline: 2px solid var(--focus-ring-color);
     outline-offset: -2px;
 }
 
@@ -1931,7 +1927,7 @@ body.conduitfill-page select {
     margin-bottom: 0;
     background: var(--secondary-color);
     color: var(--text-color);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
 }
 body.conduitfill-page button {
     padding: var(--button-padding);
@@ -2033,7 +2029,7 @@ body.conduitfill-page #popupClose {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: #e74c3c;
+    background: #c0392b;
     color: #fff;
     border: none;
     font-size: 1rem;
@@ -2052,7 +2048,7 @@ body.conduitfill-page #copyPngBtn {
 }
 body.conduitfill-page #copyBtn {
     right: 80px;
-    background: #2ecc71;
+    background: #1b7a43;
     color: #fff;
     border: none;
     cursor: pointer;
@@ -2062,7 +2058,7 @@ body.conduitfill-page #copyBtn:hover {
 }
 body.conduitfill-page #printBtn {
     right: 160px;
-    background: #3498db;
+    background: #1f6fa8;
     color: #fff;
     border: none;
     cursor: pointer;

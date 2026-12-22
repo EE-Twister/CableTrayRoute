@@ -320,7 +320,7 @@
 .lp-input-section select {
   min-height: 2.6rem;
   margin: 0;
-  border-color: var(--lp-line);
+  border-color: var(--color-control-border);
   border-radius: 9px;
   background: var(--lp-panel);
 }

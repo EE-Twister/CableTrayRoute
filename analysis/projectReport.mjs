@@ -284,6 +284,12 @@ function fillTableHTML(fill, { esc, fmt, statusBadge }) {
   </table></div>`;
 }
 
+/** Trays the clash check had to leave out, so "No clashes" is not read as covering them. */
+function uncheckedClashNote(stats) {
+  const ids = stats.notChecked || [];
+  return ids.length ? ` · not checked, no start and end point: ${ids.join(', ')}` : '';
+}
+
 function buildClashSection(trays) {
   const { clashes, stats } = detectClashes(trays);
   return {
@@ -494,7 +500,7 @@ export function renderReportHTML(report) {
 <section class="report-section" id="rpt-clashes">
   <h2>Clash Detection</h2>
   <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp;
-    ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft</p>
+    ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft${esc(uncheckedClashNote(clashes.stats))}</p>
   ${clashes.clashes.length === 0
     ? '<p class="report-empty">No clashes detected.</p>'
     : `<div class="report-scroll"><table class="report-table">
@@ -1624,7 +1630,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-clashes">
   <h2>Clash Detection</h2>
-  <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp; ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft</p>
+  <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp; ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft${esc(uncheckedClashNote(clashes.stats))}</p>
   ${clashes.clashes.length === 0 ? '<p class="report-empty">No clashes detected.</p>' : `
   <div class="report-scroll"><table class="report-table">
     <thead><tr><th>Tray A</th><th>Tray B</th><th>Severity</th><th>Min Gap (ft)</th><th>Description</th></tr></thead>

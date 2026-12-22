@@ -1,5 +1,11 @@
 # UI Refinement Log
 
+## 2026-12-22 (contrast, focus and Load List at narrow widths)
+
+- Contrast, worked out from the theme tokens (review finding A2): the help "?" badge goes from 2.3:1 to 4.8:1, the Tray Fill OK chip from 2.5:1 to 7.0:1, success text from 3.1:1 to 6.5:1, and white on the dark theme's filled controls from 2.5 to 3.0:1 up to 5.2:1. Input borders go from 1.2:1 to 3.7:1 in light and from 1.8:1 to 4.6:1 in dark. The high-contrast focus ring is blue, 6.4:1, instead of amber, 1.6:1.
+- Buttons and options that removed the keyboard focus ring show it again (Tray Fill, Ductbank, One-Line dialogs, TCC filters).
+- **Load List below 620 px:** Demand, Panel and One-Line sit on a row of their own and wrap, instead of running off the right edge. The hint under **Load Register** no longer touches the heading. The cause was One-Line toolbar styling that applied to every page; it now applies to the One-Line page only, so Raceway Schedule, Ductbank Route and Tray Fill lose a doubled divider between toolbar groups.
+
 
 ## 2026-11-29 (Settings menu report action)
 

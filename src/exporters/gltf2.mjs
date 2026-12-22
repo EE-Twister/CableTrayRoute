@@ -39,6 +39,12 @@ const TARGET_ELEMENT_ARRAY_BUFFER = 34963;
 const MODE_TRIANGLES = 4;
 const MODE_LINES     = 1;
 
+// glTF 2.0, 3.4 "Coordinate System and Units": right-handed, +Y up, distances in
+// metres. https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units
+const FEET_TO_METRES = [0.3048, 0.3048, 0.3048];
+/** Quaternion [x, y, z, w] of -90 degrees about X: (x, y, z) becomes (x, z, -y). */
+const Z_UP_TO_Y_UP = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+
 // ---------------------------------------------------------------------------
 // Box geometry
 // ---------------------------------------------------------------------------
@@ -183,10 +189,10 @@ function fillMatIdx(pct) {
  * Per-element metadata (tray_id, fill_pct, width_mm, height_mm) is stored
  * in node.extras and is accessible in Navisworks via the Properties panel.
  *
- * Coordinate system: matches the application's Z-up convention (X-East,
- * Y-North, Z-Up) without axis remapping.  Units are the same as the source
- * data (typically feet for x/y/z; inches for width/height which are divided
- * by 12 internally).
+ * Coordinate system: a glTF scene is in metres with +Y up. The meshes keep the
+ * application's coordinates (feet; X-East, Y-North, Z-Up; width and height in
+ * inches are divided by 12) and the root node scales and turns them, so east
+ * is +X, up is +Y and north is -Z in the scene.
  *
  * @param {object}       opts
  * @param {TrayRecord[]} [opts.trays=[]]       - cable tray / conduit / ductbank records
@@ -339,6 +345,7 @@ export function exportToGLTF2({
     const posV = addBufferView(bufferViews, 0, lay.posOff, lay.posBytes, TARGET_ARRAY_BUFFER);
     const idxV = addBufferView(bufferViews, 0, lay.idxOff, lay.idxBytes, TARGET_ELEMENT_ARRAY_BUFFER);
     const posA = addAccessor(accessors, posV, COMPONENT_FLOAT,  'VEC3',   lay.vertCount, false);
+    Object.assign(accessors[posA], positionBounds(item.verts));
     const idxA = addAccessor(accessors, idxV, COMPONENT_USHORT, 'SCALAR', lay.idxCount,  false);
 
     const meshIdx = meshes.length;
@@ -369,6 +376,7 @@ export function exportToGLTF2({
     const posV = addBufferView(bufferViews, 0, lay.posOff, lay.posBytes, TARGET_ARRAY_BUFFER);
     const idxV = addBufferView(bufferViews, 0, lay.idxOff, lay.idxBytes, TARGET_ELEMENT_ARRAY_BUFFER);
     const posA = addAccessor(accessors, posV, COMPONENT_FLOAT,  'VEC3',   lay.vertCount, false);
+    Object.assign(accessors[posA], positionBounds(item.verts));
     const idxA = addAccessor(accessors, idxV, COMPONENT_USHORT, 'SCALAR', lay.idxCount,  false);
 
     const meshIdx = meshes.length;
@@ -392,9 +400,9 @@ export function exportToGLTF2({
     });
   }
 
-  // Root grouping node
+  // Root grouping node: application feet, Z-up -> glTF metres, Y-up
   const rootIdx = nodes.length;
-  nodes.push({ name: projectName, children: childNodes });
+  nodes.push({ name: projectName, children: childNodes, scale: FEET_TO_METRES, rotation: Z_UP_TO_Y_UP });
 
   const gltfJson = {
     asset: { version: '2.0', generator: 'CableTrayRoute', copyright: projectName },
@@ -485,6 +493,20 @@ function addAccessor(accessors, bufferView, componentType, type, count, normaliz
   const idx = accessors.length;
   accessors.push({ bufferView, byteOffset: 0, componentType, type, count, normalized });
   return idx;
+}
+
+/**
+ * Smallest and largest x, y and z of the vertices. glTF requires both on
+ * positions (3.6.2.5 "Accessors Bounds"), and viewers frame the model with them.
+ */
+function positionBounds(verts) {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  verts.forEach((value, index) => {
+    min[index % 3] = Math.min(min[index % 3], value);
+    max[index % 3] = Math.max(max[index % 3], value);
+  });
+  return { min, max };
 }
 
 // ---------------------------------------------------------------------------

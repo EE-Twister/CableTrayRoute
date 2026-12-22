@@ -64,12 +64,14 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>
             <tr><th scope="row">Trays Analysed</th><td>${stats.totalTrays}</td></tr>
             <tr><th scope="row">Pairs Checked</th><td>${stats.pairs}</td></tr>
+            <tr><th scope="row">Joined Pairs</th><td>${stats.joints}</td></tr>
             <tr><th scope="row">Hard Clashes</th>
                 <td class="${stats.hardClashes > 0 ? 'result-fail' : ''}">${stats.hardClashes}</td></tr>
             <tr><th scope="row">Clearance Violations (< ${clearanceFt} ft)</th>
                 <td class="${stats.softClashes > 0 ? 'result-warn' : ''}">${stats.softClashes}</td></tr>
           </tbody>
         </table>
+        ${stats.notChecked.length ? `<p class="field-hint">Not checked, because the Raceway Schedule gives no start and end point: ${esc(stats.notChecked.join(', '))}.</p>` : ''}
       </div>`;
 
     if (visible.length > 0) {
@@ -77,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const rowClass = c.severity === CLASH_SEVERITY.HARD ? 'result-fail' : 'result-warn';
         const severityLabel = c.severity === CLASH_SEVERITY.HARD ? 'Hard Clash' : 'Clearance Violation';
         const gapOrOverlap = c.severity === CLASH_SEVERITY.HARD
-          ? `${Math.min(c.overlapX, c.overlapY, c.overlapZ).toFixed(3)} ft overlap`
+          ? `${Math.abs(c.minGapFt).toFixed(3)} ft overlap`
           : `${c.minGapFt.toFixed(3)} ft gap`;
         return `<tr class="${rowClass}">
           <td>${esc(c.trayA)}</td>
@@ -105,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </table>
         </section>`;
     } else if (severity !== 'fail' && severity !== 'warning') {
-      html += '<p class="result-ok">All tray pairs pass the clash and clearance checks.</p>';
+      html += '<p class="result-ok">All tray pairs that could be checked pass the clash and clearance checks.</p>';
     } else if (!showSoft && stats.softClashes > 0) {
       html += `<p class="field-hint">Soft clash warnings are hidden. Enable "Include soft clash warnings" to view them.</p>`;
     }

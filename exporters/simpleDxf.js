@@ -1,6 +1,12 @@
+// $INSUNITS tells CAD what one drawing unit is, so an insert into a drawing in
+// millimetres is scaled. 0 is no unit, as for a schematic.
+// https://help.autodesk.com/cloudhelp/2026/ENU/AutoCAD-Core/files/GUID-A58A87BB-482B-4042-A00A-EEF55A2B4FD8.htm
+const INSUNITS = { '': 0, in: 1, ft: 2, mm: 4, m: 6 };
+
 export class Drawing {
-  constructor() {
+  constructor({ units = '' } = {}) {
     this.entities = [];
+    this.units = units;
   }
 
   sanitizeText(value, fallback = '') {
@@ -34,7 +40,7 @@ export class Drawing {
   }
 
   toDxfString() {
-    const header = `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC`;
+    const header = `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n9\n$INSUNITS\n70\n${INSUNITS[this.units] ?? 0}\n0\nENDSEC`;
     const entities = `0\nSECTION\n2\nENTITIES\n${this.entities.join('\n')}\n0\nENDSEC`;
     return `${header}\n${entities}\n0\nEOF`;
   }

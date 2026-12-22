@@ -434,7 +434,7 @@
 }
 
 .spoolsheets-page .spool-visual-canvas:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--primary-color, #2563eb) 55%, transparent);
+  outline: 3px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 

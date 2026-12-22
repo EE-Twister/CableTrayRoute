@@ -41,7 +41,7 @@ body.cabletrayfill-page select {
     margin-right: 0;
     background: var(--secondary-color);
     color: var(--text-color);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 4px;
 }
 body.cabletrayfill-page button {
@@ -203,7 +203,7 @@ body.cabletrayfill-page #popupClose {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: #e74c3c;
+    background: #c0392b;
     color: #fff;
     border: none;
     font-size: 1rem;
@@ -222,7 +222,7 @@ body.cabletrayfill-page #copyPngBtn {
 }
 body.cabletrayfill-page #copyBtn {
     right: 80px;
-    background: #2ecc71;
+    background: #1b7a43;
     color: #fff;
     border: none;
     cursor: pointer;
@@ -232,7 +232,7 @@ body.cabletrayfill-page #copyBtn:hover {
 }
 body.cabletrayfill-page #printBtn {
     right: 160px;
-    background: #3498db;
+    background: #1f6fa8;
     color: #fff;
     border: none;
     cursor: pointer;
@@ -277,7 +277,7 @@ body.cabletrayfill-page #helpClose {
     position: absolute;
     top: 8px;
     right: 8px;
-    background: #e74c3c;
+    background: #c0392b;
     color: #fff;
     border: none;
     font-size: 1rem;
@@ -386,7 +386,7 @@ body.cabletrayfill-page .tray-fill-status {
 body.cabletrayfill-page .tray-fill-status.is-ok {
     background: var(--success-bg);
     border-color: var(--color-success);
-    color: var(--color-success);
+    color: var(--success-text);
 }
 
 body.cabletrayfill-page .tray-fill-status.is-warn {
@@ -398,7 +398,7 @@ body.cabletrayfill-page .tray-fill-status.is-warn {
 body.cabletrayfill-page .tray-fill-status.is-danger {
     background: var(--error-bg);
     border-color: var(--color-error);
-    color: var(--color-error);
+    color: var(--error-text);
 }
 
 body.cabletrayfill-page .tray-fill-gauge-content {
@@ -617,7 +617,7 @@ body.cabletrayfill-page .comp-badge {
 }
 
 body.cabletrayfill-page .comp-remove-btn {
-    background-color: #e74c3c;
+    background-color: #c0392b;
     color: #fff;
     border: none;
     padding: 2px 8px;

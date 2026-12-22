@@ -21,6 +21,11 @@ The app has four themes: light (`:root`), dark (the `prefers-color-scheme: dark`
   - `CONFLICTING_CUSTOM_PROPERTIES` lists names whose consumers need colours no single alias can satisfy. `--color-accent` is the only entry: it is amber under black text in `copilot.css` and blue under white text in `scenarioComparison.css`.
 
   The check also fails on allowlist entries that are no longer used, or that a stylesheet now defines.
+- **Contrast is checked from the tokens.** `tests/themeContrast.test.mjs` works out WCAG ratios for the light, dark and high-contrast themes (`scripts/cssContrast.mjs`). It fails on token pairs, and on any rule that sets both a text and a background colour, below 4.5:1, and on control edges and focus outlines below 3:1. It reads rules, not pages, so text whose background comes from another element still needs the axe pass.
+  - Edges of inputs, selects and textareas use `--color-control-border`. `--border-color` is for dividers and cards, and is too faint for a control.
+  - White text goes on `--button-bg`, not on `--primary-color` or `--color-primary`, which are lighter in the dark theme.
+  - Text on a tint of the primary colour uses `--color-accent-strong`. Status text on a status background uses `--success-text`, `--warning-text` or `--error-text`.
+  - A focus style may add to the shared `:focus-visible` outline in `base.css` but not remove it.
 - **Issued-document previews are paper, not app chrome.** The Report Package Builder preview (`.report-preview` in `projectreport.html`) pins its own light palette, including the aliases its content reads. It looks the same in every app theme and matches print and export output.
 
 `playwright-tests/a11y.spec.ts` runs axe on each audited page twice, once with the light colour scheme and once with the dark one. In the dark pass it waits for `body.dark-mode` before scanning. On the Report Package Builder it generates the preview first, so the paper surface and the builder controls are both checked.

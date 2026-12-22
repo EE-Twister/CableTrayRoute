@@ -640,7 +640,7 @@ body.theme-high-contrast .mcc-spec-details {
   min-width:18px;
   border:1px solid rgba(248,250,252,.75);
   border-radius:999px;
-  background:#0ea5e9;
+  background:#0369a1;
   color:#ffffff;
   font-size:.72rem;
   font-weight:800;
@@ -649,7 +649,7 @@ body.theme-high-contrast .mcc-spec-details {
   cursor:help;
 }
 .mcc-info-button:focus-visible {
-  outline:2px solid #fbbf24;
+  outline:2px solid var(--focus-ring-color);
   outline-offset:2px;
 }
 .mcc-starter-chart-tooltip {
@@ -908,8 +908,8 @@ body.theme-high-contrast .mcc-spec-details {
 .equipment-detail-value { font-size:.92rem; color:var(--text-color,#1f2b3a); word-break:break-word; }
 .equipment-detail-divider { border:none; border-top:2px solid var(--border-color,#e5e9f0); margin:.25rem 0; }
 .equipment-detail-status { font-weight:700; padding:.15rem .5rem; border-radius:4px; font-size:.82rem; }
-.equipment-detail-status--ok { background:rgba(16,185,129,.12); color:#065f46; }
-.equipment-detail-status--violation { background:rgba(220,38,38,.1); color:#991b1b; }
+.equipment-detail-status--ok { background:rgba(16,185,129,.12); color:var(--success-text); }
+.equipment-detail-status--violation { background:rgba(220,38,38,.1); color:var(--error-text); }
 
 .cp-geometry-illustration {
   margin: .5rem 0 1rem;
@@ -1129,7 +1129,7 @@ body.dark-mode.cathodicprotection-page .cp-eyebrow { color: #bfdbfe; }
   outline-color: var(--color-danger, #b42318);
 }
 .cathodicprotection-page .cp-sizing-form input:valid:not(:placeholder-shown):not([aria-invalid="true"]) {
-  border-color: var(--border-color, #cbd5e1);
+  border-color: var(--color-control-border);
 }
 .cp-form-section input,
 .cp-form-section select,
@@ -2364,7 +2364,6 @@ body.dark-mode.cathodicprotection-page .cp-eyebrow { color: #bfdbfe; }
   border-color: color-mix(in srgb, var(--accent-color, #2a6fd6) 40%, var(--border-color, #7d8790));
 }
 .heattracesizing-page .heattrace-tab[role="tab"]:focus-visible {
-  outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, #2a6fd6) 26%, transparent);
 }
 .heattracesizing-page .heattrace-tab[aria-selected="true"] {
@@ -2921,7 +2920,7 @@ body.heattracesizing-page {
 .heattracesizing-page .heattrace-section input,
 .heattracesizing-page .heattrace-section select {
   height: 38px;
-  border: 1px solid var(--ht-line-strong);
+  border: 1px solid var(--color-control-border);
   border-radius: 6px;
   background: #fff;
   color: #344054;
@@ -3208,7 +3207,7 @@ body.heattracesizing-page {
   border: 2px solid var(--component-color, #f59e0b);
   border-radius: 6px;
   background: var(--component-fill, #fef3c7);
-  color: var(--component-color, #f59e0b);
+  color: color-mix(in srgb, var(--component-color, #f59e0b) 55%, #000);
   font-size: .68rem;
   font-weight: 900;
   flex: 0 0 auto;
@@ -3324,7 +3323,7 @@ body.heattracesizing-page {
 }
 .heattracesizing-page .heattrace-card-note {
   border-top: 1px solid var(--ht-line);
-  color: #8a98aa;
+  color: #5f6f84;
   font-size: .78rem;
   margin: .7rem 0 0;
   padding-top: .62rem;

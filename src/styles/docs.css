@@ -51,7 +51,7 @@
 
 .doc-nav a.active {
     font-weight: bold;
-    background: var(--primary-color);
+    background: var(--button-bg);
     color: #fff;
 }
 
@@ -84,7 +84,7 @@
 }
 
 .doc-list a:hover {
-    background: var(--primary-color);
+    background: var(--button-bg);
     color: #fff;
 }
 

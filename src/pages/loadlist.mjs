@@ -1,6 +1,7 @@
 import * as dataStore from '../../dataStore.mjs';
 import { escapeHtml as escapeAttr, escapeHtml } from '../htmlUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
+import { nameBatchFields, nameTableControls } from '../components/tableControlNames.mjs';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
 import {
   MAX_DEMAND_FACTOR_PCT,
@@ -798,6 +799,7 @@ if (typeof window !== 'undefined') {
       const header = table.querySelector(`thead [data-column="${cell.dataset.column}"]`);
       if (header && !cell.closest('thead')) cell.dataset.label = header.textContent.trim();
     });
+    nameTableControls(table);
     viewPresetButtons.forEach(btn => {
       const active = btn.dataset.loadView === activeViewPreset;
       btn.classList.toggle('active', active);
@@ -1747,6 +1749,7 @@ if (typeof window !== 'undefined') {
           <label><input data-batch-toggle="demandFactor" type="checkbox"> Demand Factor (%)</label>
           <input data-batch-field="demandFactor" type="number" min="0" max="${MAX_DEMAND_FACTOR_PCT}" step="any" placeholder="100">
         `;
+        nameBatchFields(form, 'the selected loads');
         body.appendChild(form);
         controller.registerForm(form);
         return form.querySelector('[data-batch-field="source"]');
