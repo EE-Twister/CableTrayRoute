@@ -5,6 +5,9 @@ import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../
 import { cablesAssignedToTray } from '../analysis/trayFill.mjs';
 import { initSettings, initDarkMode, initCompactMode, initHelpModal, initNavToggle } from '../site.js';
 import { showAlertModal } from './components/modal.js';
+import { recalculateOnInput } from './components/resultFreshness.js';
+
+const NO_WIND_SPEED = 'Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -92,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
       sd1:           parseFloat(sd1Input.value),
       riskCategory:  riskCatSel.value,
       ip:            parseFloat(ipSel.value),
-      windSpeed_mph: parseFloat(windSpeedInput.value) || 0,
+      windSpeed_mph: parseFloat(windSpeedInput.value),
       windExposure:  exposureSel.value,
       K_zt:          parseFloat(kztInput.value) || 1.0,
       fillLevel:     fillSel.value,
@@ -102,39 +105,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Single-tray calculation ----
 
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const params = readParams();
 
     if (!Number.isFinite(params.sds) || params.sds < 0) {
-      showAlertModal('Invalid Input', 'Enter a valid S\u1D05\u209B value (≥ 0 g).');
+      fail('Invalid Input', 'Enter a valid S\u1D05\u209B value (≥ 0 g).');
       return;
     }
     if (!Number.isFinite(params.sd1) || params.sd1 < 0) {
-      showAlertModal('Invalid Input', 'Enter a valid S\u1D05\u2081 value (≥ 0 g).');
+      fail('Invalid Input', 'Enter a valid S\u1D05\u2081 value (≥ 0 g).');
       return;
     }
     if (!Number.isFinite(params.z_ft) || params.z_ft < 0) {
-      showAlertModal('Invalid Input', 'Tray attachment height z must be ≥ 0 ft.');
+      fail('Invalid Input', 'Tray attachment height z must be ≥ 0 ft.');
       return;
     }
     if (!Number.isFinite(params.h_ft) || params.h_ft <= 0) {
-      showAlertModal('Invalid Input', 'Average roof height h must be a positive number.');
+      fail('Invalid Input', 'Average roof height h must be a positive number.');
       return;
     }
     if (params.z_ft > params.h_ft) {
-      showAlertModal('Invalid Input', 'Tray attachment height z cannot exceed roof height h.');
+      fail('Invalid Input', 'Tray attachment height z cannot exceed roof height h.');
       return;
     }
     if (!Number.isFinite(params.wp_lbs_ft) || params.wp_lbs_ft <= 0) {
-      showAlertModal('Invalid Input', 'Enter a positive tray + cable weight per foot (lbs/ft).');
+      fail('Invalid Input', 'Enter a positive tray + cable weight per foot (lbs/ft).');
       return;
     }
     if (!Number.isFinite(params.spanLength_ft) || params.spanLength_ft <= 0) {
-      showAlertModal('Invalid Input', 'Enter a positive span length (ft).');
+      fail('Invalid Input', 'Enter a positive span length (ft).');
       return;
     }
     if (!Number.isFinite(params.trayWidth_in) || params.trayWidth_in <= 0) {
-      showAlertModal('Invalid Input', 'Enter a positive tray width (in).');
+      fail('Invalid Input', 'Enter a positive tray width (in).');
+      return;
+    }
+
+    if (!Number.isFinite(params.windSpeed_mph) || params.windSpeed_mph < 0) {
+      fail('Invalid Input', NO_WIND_SPEED);
       return;
     }
 
@@ -142,12 +150,14 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       result = calcSeismicWindCombined(params);
     } catch (err) {
-      showAlertModal('Calculation Error', `Calculation error: ${err.message}`);
+      fail('Calculation Error', `Calculation error: ${err.message}`);
       return;
     }
 
     renderSingleResult(result, params);
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calc-btn'], recalculate: calculate });
 
   // ---- Render single result ----
 
@@ -280,27 +290,32 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
 
   // ---- Schedule mode ----
 
-  scheduleBtn.addEventListener('click', () => {
+  function evaluateSchedule(fail = showAlertModal) {
     const trays  = getTrays();
     const cables = getCables();
 
     if (!trays.length) {
-      showAlertModal('Invalid Input', 'No trays found in the Raceway Schedule. Please add trays first.');
+      fail('Invalid Input', 'No trays found in the Raceway Schedule. Please add trays first.');
       return;
     }
 
     const siteParams = readParams();
 
     if (!Number.isFinite(siteParams.sds) || !Number.isFinite(siteParams.sd1)) {
-      showAlertModal('Invalid Input', 'Please fill in valid S\u1D05\u209B and S\u1D05\u2081 values.');
+      fail('Invalid Input', 'Please fill in valid S\u1D05\u209B and S\u1D05\u2081 values.');
       return;
     }
     if (!Number.isFinite(siteParams.z_ft) || !Number.isFinite(siteParams.h_ft) || siteParams.h_ft <= 0) {
-      showAlertModal('Invalid Input', 'Please fill in valid height parameters.');
+      fail('Invalid Input', 'Please fill in valid height parameters.');
       return;
     }
     if (siteParams.z_ft > siteParams.h_ft) {
-      showAlertModal('Invalid Input', 'Tray attachment height z cannot exceed roof height h.');
+      fail('Invalid Input', 'Tray attachment height z cannot exceed roof height h.');
+      return;
+    }
+
+    if (!Number.isFinite(siteParams.windSpeed_mph) || siteParams.windSpeed_mph < 0) {
+      fail('Invalid Input', NO_WIND_SPEED);
       return;
     }
 
@@ -315,12 +330,14 @@ LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.
     try {
       rows = evaluateTraysCombined(trayEntries, siteParams);
     } catch (err) {
-      showAlertModal('Calculation Error', `Calculation error: ${err.message}`);
+      fail('Calculation Error', `Calculation error: ${err.message}`);
       return;
     }
 
     renderScheduleResults(rows.map((row, index) => ({ ...row, load: loads[index] })));
-  });
+  }
+  scheduleBtn.addEventListener('click', () => evaluateSchedule());
+  recalculateOnInput({ regions: ['schedule-results'], run: ['schedule-btn'], recalculate: evaluateSchedule });
 
   function renderScheduleResults(rows) {
     if (!rows.length) {

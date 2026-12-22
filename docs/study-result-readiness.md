@@ -33,6 +33,17 @@ Voltage Stability, Optimal Power Flow, Frequency Scan, and Transient Stability c
 
 Advanced results appear as dedicated Project Report sections. Each section states whether it is a valid saved run or a legacy/unverified result, records the input source and run time, and carries solver warnings into the report.
 
+## Results and changed inputs
+
+No calculator page shows a verdict, chart or export that belongs to other inputs than the ones on screen.
+
+- **Quick calculators** work the result out again on every change, once they have shown a first result: EMF, the three load combination pages, Wind Load, Seismic Bracing, Support Span, Cable Fault Bracing, Auto-Size, International Cable Size, Product Configurator and Direct Burial. When an input is empty or out of range, the result is hidden and a note says **Inputs changed. Run again.** with the reason.
+- **Studies**, and the other tools with a run button, hide the old result as soon as an input changes and show the same note until the next run. The old result never comes back on its own, because a run may depend on other project data.
+- Labels, notes and filters don't change a result, so editing one hides nothing.
+- Exports of the old result are blocked until the next run.
+
+To add a page, declare its result in `src/components/resultFreshnessRegistry.js`, or call `recalculateOnInput()` from `src/components/resultFreshness.js` when the page is quick enough to calculate while you type. `tests/resultFreshness.test.mjs` fails for a study page that does neither. The banner from `studyLifecycle.js` is separate: it compares the saved study with the project.
+
 ## Withheld results in the Project Report and on study pages
 
 When a saved study is stale, partially evaluated, or otherwise not eligible, the Project Report replaces its values with "—" and keeps them only as withheld historical values for audit. The row's verdict is withheld too: a row that said pass, fail, stable, or review reads **not evaluated**, so no pass/fail conclusion is shown beside values that are not current. Reliability cut sets are withheld with the rest of their study.

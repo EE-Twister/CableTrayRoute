@@ -1,4 +1,5 @@
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import {
   STANDARDS,
   INSTALLATION_METHODS,
@@ -89,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Calculate
   // ---------------------------------------------------------------------------
 
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const standard   = standardSel.value;
     const method     = methodSel.value;
     const phases     = parseInt(phasesSel.value, 10);
@@ -100,19 +101,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const ambientTemp = ambientRaw === ''
       ? STANDARDS[standard].refAmbient
       : parseFloat(ambientRaw);
-    const numGroups  = parseInt(numGroupsInput.value, 10) || 1;
+    const numGroups  = parseInt(numGroupsInput.value, 10);
     const mode       = modeSelect.value;
 
     if (!Number.isFinite(loadAmps) || loadAmps <= 0) {
-      showAlertModal('Enter a positive design current in amperes.');
+      fail('Enter a positive design current in amperes.');
       return;
     }
     if (!Number.isFinite(ambientTemp)) {
-      showAlertModal('Enter a valid ambient temperature in °C, or leave blank for the reference temperature.');
+      fail('Enter a valid ambient temperature in °C, or leave blank for the reference temperature.');
       return;
     }
-    if (numGroups < 1) {
-      showAlertModal('Number of grouped circuits must be at least 1.');
+    if (!(numGroups >= 1)) {
+      fail('Number of grouped circuits must be at least 1.');
       return;
     }
 
@@ -127,12 +128,14 @@ document.addEventListener('DOMContentLoaded', () => {
         result = sizeCable(baseParams);
       }
     } catch (err) {
-      showAlertModal(`Calculation error: ${err.message}`);
+      fail(`Calculation error: ${err.message}`);
       return;
     }
 
     renderResult(result, baseParams, mode);
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   // ---------------------------------------------------------------------------
   // Result rendering

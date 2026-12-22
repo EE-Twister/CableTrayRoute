@@ -12,6 +12,7 @@ import {
   DEFAULT_SPACINGS_MM,
 } from '../analysis/directBurial.mjs';
 import { escapeHtml } from './htmlSafety.mjs';
+import { recalculateOnInput } from './components/resultFreshness.js';
 
 const MM_PER_IN = 25.4;
 
@@ -26,15 +27,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const form = document.getElementById('db-form');
   let lastResult = null;
 
-  form.addEventListener('submit', event => {
-    event.preventDefault();
+  function calculate() {
     try {
       lastResult = runDirectBurial(readForm());
       renderAll(lastResult);
     } catch (err) {
+      lastResult = null;
       showError(err.message);
     }
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    calculate();
   });
+  recalculateOnInput({ inputs: '#db-form', regions: ['db-results-body'], recalculate: calculate });
 
   document.getElementById('db-export-btn').addEventListener('click', () => {
     if (lastResult) downloadCsv(lastResult);
@@ -94,6 +100,10 @@ function showError(message) {
   const body = document.getElementById('db-results-body');
   body.innerHTML = `<tr><td colspan="10" class="db-empty" role="alert">${escapeHtml(message)}</td></tr>`;
   document.getElementById('db-notes').innerHTML = '';
+  // The tiles above the table would still recommend a cable for the earlier inputs.
+  ['kpi-target', 'kpi-size', 'kpi-spacing', 'kpi-max', 'kpi-cost'].forEach(id => {
+    document.getElementById(id).textContent = '—';
+  });
 }
 
 function renderAll(result) {

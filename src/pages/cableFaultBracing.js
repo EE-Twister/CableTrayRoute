@@ -5,6 +5,7 @@ import {
 } from '../../analysis/cableFaultBracing.mjs';
 import { getCables } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
 import cableSizes from '../../data/cableSizes.json' with { type: 'json' };
 
@@ -92,16 +93,8 @@ document.addEventListener('DOMContentLoaded', () => {
       : `${mmToIn(mm).toFixed(imperialDigits)} in`;
   }
 
-  function showInputAlert(message) {
-    showAlertModal('Check Inputs', message);
-  }
-
-  function showCalculationError(message) {
-    showAlertModal('Calculation Error', message);
-  }
-
   function setActionStatus(message) {
-    if (!actionStatus) return;
+    if (!actionStatus || actionStatus.textContent === message) return;
     actionStatus.textContent = message;
   }
 
@@ -196,6 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateInputReview();
   }
   function setArrangement(arrangement) {
+    const changed = arrangementSel.value !== arrangement;
     arrangementSel.value = arrangement;
     arrangementCards.forEach(card => {
       const active = card.dataset.arrangement === arrangement;
@@ -205,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
       card.tabIndex = active ? 0 : -1;
     });
     updateInputReview();
+    if (changed) arrangementSel.dispatchEvent(new Event('change', { bubbles: true }));
   }
   arrangementCards.forEach((card, index) => {
     card.addEventListener('click', () => {
@@ -384,9 +379,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ── Single-cable calculation ─────────────────────────────────────────────
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     if (scheduleModeRadio.checked) {
-      runScheduleEvaluation();
+      runScheduleEvaluation(fail);
       return;
     }
     const iSc        = parseFloat(faultCurrentInput.value);
@@ -399,23 +394,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const knownRating = parseFloat(cleatRatingInput.value);
 
     if (!Number.isFinite(iSc) || iSc <= 0) {
-      showInputAlert('Enter a positive fault current (kA).');
+      fail('Check Inputs', 'Enter a positive fault current (kA).');
       return;
     }
     if (!Number.isFinite(xr) || xr < 0) {
-      showInputAlert('Enter a non-negative X/R ratio.');
+      fail('Check Inputs', 'Enter a non-negative X/R ratio.');
       return;
     }
     if (!Number.isFinite(spacing) || spacing <= 0) {
-      showInputAlert('Enter a positive cable spacing.');
+      fail('Check Inputs', 'Enter a positive cable spacing.');
       return;
     }
     if (!Number.isFinite(cleatSpan) || cleatSpan <= 0) {
-      showInputAlert('Enter a positive cleat spacing.');
+      fail('Check Inputs', 'Enter a positive cleat spacing.');
       return;
     }
     if (!Number.isFinite(sf) || sf < 1) {
-      showInputAlert('Safety factor must be at least 1.0.');
+      fail('Check Inputs', 'Safety factor must be at least 1.0.');
       return;
     }
 
@@ -431,7 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
         safetyFactor:    sf,
       });
     } catch (err) {
-      showCalculationError(err.message);
+      fail('Calculation Error', err.message);
       return;
     }
 
@@ -447,6 +442,13 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSingleResult(result, latestSingleParams);
     renderForceVectors(result, { sysType, arrg });
     setActionStatus('Single-cable result updated.');
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({
+    regions: ['results', 'scheduleResults'],
+    companions: ['forceVectorsPanel'],
+    run: ['calcBtn', 'loadScheduleBtn'],
+    recalculate: calculate,
   });
 
   function renderForceVectors(result, params) {
@@ -692,10 +694,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function runScheduleEvaluation() {
+  function runScheduleEvaluation(fail = showAlertModal) {
     const cables = getCables();
     if (!cables.length) {
-      showAlertModal('No Cables Found', 'No cables found in the Cable Schedule. Add cables first, then return here to evaluate cleat strength.');
+      fail('No Cables Found', 'No cables found in the Cable Schedule. Add cables first, then return here to evaluate cleat strength.');
       return;
     }
 
@@ -705,19 +707,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const sf        = parseFloat(safetyFactorInput.value);
 
     if (!Number.isFinite(iSc) || iSc <= 0) {
-      showInputAlert('Enter a positive fault current (kA).');
+      fail('Check Inputs', 'Enter a positive fault current (kA).');
       return;
     }
     if (!Number.isFinite(xr) || xr < 0) {
-      showInputAlert('Enter a non-negative X/R ratio.');
+      fail('Check Inputs', 'Enter a non-negative X/R ratio.');
       return;
     }
     if (!Number.isFinite(cleatSpan) || cleatSpan <= 0) {
-      showInputAlert('Enter a positive cleat spacing.');
+      fail('Check Inputs', 'Enter a positive cleat spacing.');
       return;
     }
     if (!Number.isFinite(sf) || sf < 1) {
-      showInputAlert('Safety factor must be at least 1.0.');
+      fail('Check Inputs', 'Safety factor must be at least 1.0.');
       return;
     }
 
@@ -761,7 +763,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderScheduleResultsV2(rows, latestScheduleParams);
     setActionStatus('Cable Schedule results updated.');
   }
-  loadScheduleBtn.addEventListener('click', runScheduleEvaluation);
+  loadScheduleBtn.addEventListener('click', () => runScheduleEvaluation());
 
   function renderScheduleResultsV2(rows, params) {
     if (!rows.length) {

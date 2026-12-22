@@ -1,4 +1,5 @@
 import { showAlertModal } from './src/components/modal.js';
+import { recalculateOnInput } from './src/components/resultFreshness.js';
 import { evaluateLoadCombinations } from './analysis/loadCombinations.mjs';
 import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from './analysis/seismicBracing.mjs';
 import { calcWindForce, calcVelocityPressure, zeroWindDetail } from './analysis/windLoad.mjs';
@@ -95,10 +96,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------------
   // Calculate button
   // -------------------------------------------------------------------------
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const D = parseFloat(deadLoadInput.value);
     if (!Number.isFinite(D) || D <= 0) {
-      showAlertModal('Enter a positive dead load (lbs/ft).');
+      fail('Enter a positive dead load (lbs/ft).');
       return;
     }
 
@@ -112,27 +113,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const wp  = parseFloat(wpInput.value);
 
     if (!Number.isFinite(sds) || sds < 0) {
-      showAlertModal('Enter a valid S\u1D05\u209B value (≥ 0 g), or set to 0 for no seismic load.');
+      fail('Enter a valid S\u1D05\u209B value (≥ 0 g), or set to 0 for no seismic load.');
       return;
     }
     if (!Number.isFinite(sd1) || sd1 < 0) {
-      showAlertModal('Enter a valid S\u1D05\u2081 value (≥ 0 g), or set to 0 for no seismic load.');
+      fail('Enter a valid S\u1D05\u2081 value (≥ 0 g), or set to 0 for no seismic load.');
       return;
     }
     if (!Number.isFinite(z) || z < 0) {
-      showAlertModal('Tray attachment height must be ≥ 0 ft.');
+      fail('Tray attachment height must be ≥ 0 ft.');
       return;
     }
     if (!Number.isFinite(h) || h <= 0) {
-      showAlertModal('Building height must be a positive number.');
+      fail('Building height must be a positive number.');
       return;
     }
     if (z > h) {
-      showAlertModal('Tray attachment height z cannot exceed building height h.');
+      fail('Tray attachment height z cannot exceed building height h.');
       return;
     }
     if (!Number.isFinite(wp) || wp <= 0) {
-      showAlertModal('Enter a positive tray + cable operating weight per foot (lbs/ft).');
+      fail('Enter a positive tray + cable operating weight per foot (lbs/ft).');
       return;
     }
 
@@ -145,22 +146,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const fill     = fillLevelSel.value;
 
     if (!Number.isFinite(V) || V < 0) {
-      showAlertModal('Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.');
+      fail('Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.');
       return;
     }
     if (V > 0 && (!Number.isFinite(z_ft) || z_ft < 0)) {
-      showAlertModal('Wind analysis installation height must be ≥ 0 ft.');
+      fail('Wind analysis installation height must be ≥ 0 ft.');
       return;
     }
     if (V > 0 && (!Number.isFinite(width_in) || width_in <= 0)) {
-      showAlertModal('Enter a positive tray width (inches) for wind analysis.');
+      fail('Enter a positive tray width (inches) for wind analysis.');
       return;
     }
 
     // --- Snow ---
     const S = parseFloat(snowLoadInput.value) || 0;
     if (!Number.isFinite(S) || S < 0) {
-      showAlertModal('Snow load must be ≥ 0 lbs/ft.');
+      fail('Snow load must be ≥ 0 lbs/ft.');
       return;
     }
 
@@ -171,7 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       seismicResult = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
     } catch (err) {
-      showAlertModal(`Seismic calculation error: ${err.message}`);
+      fail(`Seismic calculation error: ${err.message}`);
       return;
     }
 
@@ -180,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? calcWindForce({ V, z_ft, exposure, trayWidth_in: width_in, spanLength_ft: 10, fillLevel: fill, K_zt })
         : zeroWindDetail();
     } catch (err) {
-      showAlertModal(`Wind calculation error: ${err.message}`);
+      fail(`Wind calculation error: ${err.message}`);
       return;
     }
 
@@ -192,12 +193,14 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       evaluation = evaluateLoadCombinations({ D_lbs_ft: D, E_lat_lbs_ft: E_lat, E_v_lbs_ft: E_v, W_lbs_ft: W, S_lbs_ft: S });
     } catch (err) {
-      showAlertModal(`Load combination error: ${err.message}`);
+      fail(`Load combination error: ${err.message}`);
       return;
     }
 
     renderResults(evaluation, { sds, sd1, rc, z, h, wp, V, exposure, z_ft, width_in, fill, D, S, seismicResult, windResult });
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   // -------------------------------------------------------------------------
   // Render results

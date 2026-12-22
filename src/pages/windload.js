@@ -1,4 +1,5 @@
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import {
   calcWindForce,
   calcVelocityPressure,
@@ -122,7 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ---- Single tray mode ----
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const V           = parseFloat(document.getElementById('wind-speed').value);
     const z_ft        = parseFloat(document.getElementById('tray-height').value);
     const exposure    = document.getElementById('exposure').value;
@@ -134,19 +135,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const nemaClass   = document.getElementById('nema-class').value;
 
     if (!Number.isFinite(V) || V <= 0) {
-      showAlertModal('Input Error', 'Basic wind speed V must be a positive value (mph).');
+      fail('Input Error', 'Basic wind speed V must be a positive value (mph).');
       return;
     }
     if (!Number.isFinite(z_ft) || z_ft < 0) {
-      showAlertModal('Input Error', 'Installation height must be ≥ 0 ft.');
+      fail('Input Error', 'Installation height must be ≥ 0 ft.');
       return;
     }
     if (!Number.isFinite(trayWidth) || trayWidth <= 0) {
-      showAlertModal('Input Error', 'Tray width must be a positive value (inches).');
+      fail('Input Error', 'Tray width must be a positive value (inches).');
       return;
     }
     if (!Number.isFinite(spanLength) || spanLength <= 0) {
-      showAlertModal('Input Error', 'Span length must be a positive value (ft).');
+      fail('Input Error', 'Span length must be a positive value (ft).');
       return;
     }
 
@@ -162,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ...aerodynamicInputs,
       });
     } catch (err) {
-      showAlertModal('Calculation Error', err.message);
+      fail('Calculation Error', err.message);
       return;
     }
 
@@ -174,7 +175,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderSingleResult(result, capacity, { V, z_ft, exposure, trayWidth, spanLength, cableWeight, nemaClass });
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calc-btn'], recalculate: calculate });
 
   function renderSingleResult(r, cap, params) {
     const overload = cap.overCapacity || cap.beyondRatedSpan;
@@ -228,12 +231,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
   if (scheduleBtn) {
-    scheduleBtn.addEventListener('click', () => {
+    const evaluateSchedule = (fail = showAlertModal) => {
       const trays  = getTrays();
       const cables = getCables();
 
       if (!trays.length) {
-        showAlertModal('No Data', 'No trays found in the Raceway Schedule. Please add trays first.');
+        fail('No Data', 'No trays found in the Raceway Schedule. Please add trays first.');
         return;
       }
 
@@ -243,10 +246,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const K_zt     = parseFloat(document.getElementById('k-zt').value) || 1.0;
       const aerodynamicDefaults = getAerodynamicInputs();
       const nemaClass = document.getElementById('nema-class').value;
-      const spanLength = parseFloat(document.getElementById('span-length').value) || 12;
+      const spanLength = parseFloat(document.getElementById('span-length').value);
 
       if (!Number.isFinite(V) || V <= 0 || !Number.isFinite(z_ft)) {
-        showAlertModal('Input Error', 'Please complete the wind parameters before evaluating trays.');
+        fail('Input Error', 'Please complete the wind parameters before evaluating trays.');
+        return;
+      }
+      if (!Number.isFinite(spanLength) || spanLength <= 0) {
+        fail('Input Error', 'Span length must be a positive value (ft).');
         return;
       }
 
@@ -277,7 +284,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       renderScheduleResults(rows, { V, z_ft, exposure, spanLength, nemaClass });
-    });
+    };
+    scheduleBtn.addEventListener('click', () => evaluateSchedule());
+    recalculateOnInput({ regions: ['schedule-results'], run: ['schedule-btn'], recalculate: evaluateSchedule });
   }
 
   function renderScheduleResults(rows, params) {

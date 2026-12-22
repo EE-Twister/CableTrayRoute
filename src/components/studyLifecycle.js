@@ -7,6 +7,7 @@ import {
 import {
   getStudyLifecycleRoute,
 } from './studyLifecycleRegistry.js';
+import { initResultFreshness } from './resultFreshness.js';
 
 const SHELL_CONTROL_IDS = new Set([
   'theme-select',
@@ -322,7 +323,9 @@ function handleEphemeralCompletion(event) {
   if (route?.mode !== 'ephemeral') return;
   const href = event.detail?.href;
   if (href && href !== route.href) return;
-  if (lifecycleState.ephemeralRunFingerprint !== ephemeralInputFingerprint(route)) return;
+  // matchesInputs comes from resultFreshness.js, which has seen the result drawn from these inputs.
+  if (!event.detail?.matchesInputs
+      && lifecycleState.ephemeralRunFingerprint !== ephemeralInputFingerprint(route)) return;
   lifecycleState.ephemeralDirty = false;
   lifecycleState.ephemeralRunFingerprint = null;
   refreshStudyLifecycle();
@@ -399,6 +402,7 @@ function candidateExportControlsForRoot(route, host) {
 
 export function initStudyLifecycle() {
   if (typeof document === 'undefined') return null;
+  initResultFreshness(pageName());
   lifecycleState.route = getStudyLifecycleRoute(pageName());
   lifecycleState.dirty = false;
   lifecycleState.dirtyByStudyKey = {};

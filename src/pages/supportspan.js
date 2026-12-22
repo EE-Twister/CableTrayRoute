@@ -1,4 +1,5 @@
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import { calcMaxSpan, cableUnitWeight, evaluateTrays, missingWeightMessage, NEMA_LOAD_CLASSES, CABLE_WEIGHT_LB_FT } from '../../analysis/supportSpan.mjs';
 import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
 import { getTrays, getCables } from '../../dataStore.mjs';
@@ -104,16 +105,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // Seed one row on load
   makeWeightRow(3, '#4 AWG', 1);
 
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const loadClass = loadClassSel.value;
     const rawWeight = parseFloat(cableWeightInput.value);
 
     if (!loadClass) {
-      showAlertModal('Please select a NEMA load class.');
+      fail('Please select a NEMA load class.');
       return;
     }
     if (!Number.isFinite(rawWeight) || rawWeight <= 0) {
-      showAlertModal('Enter a positive cable weight per foot, or add cable rows to compute it. The total stays blank while a row has an unknown weight.');
+      fail('Enter a positive cable weight per foot, or add cable rows to compute it. The total stays blank while a row has an unknown weight.');
       return;
     }
 
@@ -121,12 +122,14 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       result = calcMaxSpan(rawWeight, loadClass);
     } catch (err) {
-      showAlertModal(`Calculation error: ${err.message}`);
+      fail(`Calculation error: ${err.message}`);
       return;
     }
 
     renderManualResult(result, rawWeight, loadClass);
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   function renderManualResult(result, actualLoad, loadClass) {
     const statusClass = result.status === 'OK' ? 'result-ok' : 'result-fail';
@@ -168,12 +171,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
 
-  loadScheduleBtn.addEventListener('click', () => {
+  function evaluateSchedule(fail = showAlertModal) {
     const trays = getTrays();
     const cables = getCables();
 
     if (!trays.length) {
-      showAlertModal('No trays found in the Raceway Schedule. Please add trays first.');
+      fail('No trays found in the Raceway Schedule. Please add trays first.');
       return;
     }
 
@@ -186,7 +189,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = trays.map((tray, index) => ({ tray, ...evaluated[index] }));
 
     renderScheduleResults(rows, loadClass);
-  });
+  }
+  loadScheduleBtn.addEventListener('click', () => evaluateSchedule());
+  recalculateOnInput({ regions: ['scheduleResults'], run: ['loadScheduleBtn'], recalculate: evaluateSchedule });
 
   function renderScheduleResults(rows, loadClass) {
     if (!rows.length) {

@@ -62,3 +62,10 @@ tr.xhl-row { outline: 2px solid #e0a800; outline-offset: -2px; }
 #schedule-summary .viz-kpis { gap: 0.5rem; margin: 0.4rem 0; }
 #schedule-summary .viz-kpi { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.45rem; padding: 0.35rem 0.75rem; }
 #schedule-summary .viz-kpi__value { font-size: 1.15rem; }
+
+/* A result that no longer belongs to the inputs (resultFreshness.js). It keeps its width, because charts measure it when they draw. */
+[data-result-outdated] { visibility: hidden !important; height: 0 !important; min-height: 0 !important; margin-block: 0 !important; padding-block: 0 !important; border-block-width: 0 !important; overflow: hidden !important; }
+table[data-result-outdated], tbody[data-result-outdated] { display: none !important; }
+/* The pass and fail counts that resultAutoSummary.js puts above a table go with the table. */
+[data-auto-summary]:has(+ [data-result-outdated], + * > [data-result-outdated]) { display: none !important; }
+.result-outdated { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--warning-text, #664d03); border-left-width: 4px; border-radius: 0.5rem; background: var(--warning-bg, #fff3cd); color: var(--warning-text, #664d03); }

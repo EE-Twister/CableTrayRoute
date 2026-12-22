@@ -1000,7 +1000,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/necTable9.mjs`, `src/pages/supportspan.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/supportspan.js`, `utils/conductorSize.mjs`
+- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/necTable9.mjs`, `src/pages/supportspan.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/supportspan.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -1022,9 +1022,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/supportspan.js:173 getCables()
+  - src/pages/supportspan.js:176 getCables()
 - `traySchedule`
-  - src/pages/supportspan.js:172 getTrays()
+  - src/pages/supportspan.js:175 getTrays()
 
 **Detected Writes**
 - None
@@ -1033,7 +1033,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/seismicBracing.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/necTable9.mjs`, `src/pages/seismicBracing.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/seismicBracing.js`, `utils/conductorSize.mjs`
+- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/seismicBracing.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/necTable9.mjs`, `src/pages/seismicBracing.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/seismicBracing.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -1055,9 +1055,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/seismicBracing.js:171 getCables()
+  - src/pages/seismicBracing.js:174 getCables()
 - `traySchedule`
-  - src/pages/seismicBracing.js:170 getTrays()
+  - src/pages/seismicBracing.js:173 getTrays()
 
 **Detected Writes**
 - None
@@ -1066,7 +1066,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Cable
-- Source files: `analysis/cableFaultBracing.mjs`, `data/cableSizes.json`, `src/cableFaultBracing.js`, `src/pages/cableFaultBracing.js`, `src/projectManagerEntry.js`, `utils/csv.mjs`
+- Source files: `analysis/cableFaultBracing.mjs`, `data/cableSizes.json`, `src/cableFaultBracing.js`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/pages/cableFaultBracing.js`, `src/projectManagerEntry.js`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -1089,7 +1089,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/cableFaultBracing.js:696 getCables()
+  - src/pages/cableFaultBracing.js:698 getCables()
 
 **Detected Writes**
 - None
@@ -1316,7 +1316,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/necTable9.mjs`, `src/pages/windload.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/windload.js`, `utils/conductorSize.mjs`
+- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/necTable9.mjs`, `src/pages/windload.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/windload.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -1338,9 +1338,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/windload.js:233 getCables()
+  - src/pages/windload.js:236 getCables()
 - `traySchedule`
-  - src/pages/windload.js:232 getTrays()
+  - src/pages/windload.js:235 getTrays()
 
 **Detected Writes**
 - None
@@ -1349,7 +1349,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/seismicBracing.mjs`, `analysis/structuralLoadCombinations.mjs`, `analysis/windLoad.mjs`, `src/pages/structuralcombinations.js`, `src/structuralcombinations.js`
+- Source files: `analysis/asceLoadCombinations.mjs`, `analysis/seismicBracing.mjs`, `analysis/structuralLoadCombinations.mjs`, `analysis/windLoad.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/pages/structuralcombinations.js`, `src/structuralcombinations.js`
 
 **Undocumented Reads**
 - None
@@ -1382,7 +1382,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/loadCombinations.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/seismicBracing.mjs`, `analysis/seismicWindCombined.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/seismicwindcombined.js`, `utils/conductorSize.mjs`
+- Source files: `analysis/asceLoadCombinations.mjs`, `analysis/cableGroups.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/loadCombinations.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/seismicBracing.mjs`, `analysis/seismicWindCombined.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/seismicwindcombined.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -1404,9 +1404,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/seismicwindcombined.js:285 getCables()
+  - src/seismicwindcombined.js:295 getCables()
 - `traySchedule`
-  - src/seismicwindcombined.js:284 getTrays()
+  - src/seismicwindcombined.js:294 getTrays()
 
 **Detected Writes**
 - None
@@ -1415,7 +1415,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/loadCombinations.mjs`, `analysis/seismicBracing.mjs`, `analysis/windLoad.mjs`, `loadcombinations.js`, `src/loadCombinations.js`, `src/projectManagerEntry.js`
+- Source files: `analysis/asceLoadCombinations.mjs`, `analysis/loadCombinations.mjs`, `analysis/seismicBracing.mjs`, `analysis/windLoad.mjs`, `loadcombinations.js`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/loadCombinations.js`, `src/projectManagerEntry.js`
 
 **Undocumented Reads**
 - None
@@ -1919,7 +1919,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/productConfig.mjs`, `src/pages/productconfig.js`, `src/productconfig.js`
+- Source files: `analysis/productConfig.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/pages/productconfig.js`, `src/productconfig.js`
 
 **Undocumented Reads**
 - None
@@ -1950,7 +1950,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Cable
-- Source files: `analysis/intlCableSize.mjs`, `src/intlCableSize.js`, `src/page-scripts/intlCableSizeModeRadios.js`, `src/pages/intlCableSize.js`, `src/projectManagerEntry.js`
+- Source files: `analysis/intlCableSize.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/intlCableSize.js`, `src/page-scripts/intlCableSizeModeRadios.js`, `src/pages/intlCableSize.js`, `src/projectManagerEntry.js`
 
 **Undocumented Reads**
 - None
@@ -2491,27 +2491,27 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/derinterconnect.js:332 getStudyAssessments()
-  - src/pages/derinterconnect.js:49 captureStudyRunContext()
+  - src/pages/derinterconnect.js:338 getStudyAssessments()
+  - src/pages/derinterconnect.js:54 captureStudyRunContext()
 - `studyResults`
-  - src/pages/derinterconnect.js:294 getStudies()
-  - src/pages/derinterconnect.js:31 getStudies()
-  - src/pages/derinterconnect.js:316 getStudies()
-  - src/pages/derinterconnect.js:332 getStudyAssessments()
+  - src/pages/derinterconnect.js:300 getStudies()
+  - src/pages/derinterconnect.js:322 getStudies()
+  - src/pages/derinterconnect.js:338 getStudyAssessments()
+  - src/pages/derinterconnect.js:36 getStudies()
 - `studyResults.derInterconnect`
-  - src/pages/derinterconnect.js:31 getStudies().derInterconnect
-  - src/pages/derinterconnect.js:316 getStudies().derInterconnect
+  - src/pages/derinterconnect.js:322 getStudies().derInterconnect
+  - src/pages/derinterconnect.js:36 getStudies().derInterconnect
 - `studyResults.ibr`
-  - src/pages/derinterconnect.js:294 getStudies().ibr
+  - src/pages/derinterconnect.js:300 getStudies().ibr
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/derinterconnect.js:92 saveStudyResult()
+  - src/pages/derinterconnect.js:97 saveStudyResult()
 - `studyResults`
-  - src/pages/derinterconnect.js:92 saveStudyResult()
+  - src/pages/derinterconnect.js:97 saveStudyResult()
 
 ### Motor Start (`motorStart.html`)
 
@@ -3487,7 +3487,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Cable
-- Source files: `analysis/autoSize.mjs`, `src/autosize.js`, `src/page-scripts/autosizeFeederMode.js`, `src/pages/autosize.js`, `src/projectManagerEntry.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
+- Source files: `analysis/autoSize.mjs`, `src/autosize.js`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/page-scripts/autosizeFeederMode.js`, `src/pages/autosize.js`, `src/projectManagerEntry.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -3639,7 +3639,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/emf.mjs`, `src/emf.js`, `src/pages/emf.js`, `src/projectManagerEntry.js`
+- Source files: `analysis/emf.mjs`, `src/components/resultFreshness.js`, `src/components/resultFreshnessRegistry.js`, `src/emf.js`, `src/pages/emf.js`, `src/projectManagerEntry.js`
 
 **Undocumented Reads**
 - None
