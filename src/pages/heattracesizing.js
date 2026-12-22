@@ -40,6 +40,7 @@ import {
   buildHeatTraceCaseProvenance,
 } from '../components/heatTraceLifecycle.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { guardSpreadsheetText } from '../../utils/csv.mjs';
 
 const showModal = (title, message, variant = 'info') => showAlertModal(title, message, { variant });
 
@@ -2535,9 +2536,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function downloadCsvData(headers, rows, filename) {
     const sanitizeCsvCell = (value) => {
-      let normalized = String(value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-      if (/^[=+\-@]/.test(normalized)) normalized = `'${normalized}`;
-      return normalized;
+      const normalized = String(value ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      return guardSpreadsheetText(normalized);
     };
     const formatCsvCell = (value) => {
       const sanitized = sanitizeCsvCell(value);

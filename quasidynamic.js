@@ -18,6 +18,7 @@ import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
+import { guardSpreadsheetText } from './utils/csv.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -484,9 +485,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // CSV export
   // ---------------------------------------------------------------------------
   function encodeCsvCell(value) {
-    const raw = value == null ? '' : String(value);
-    const neutralized = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
-    return `"${neutralized.replaceAll('"', '""')}"`;
+    return `"${guardSpreadsheetText(value).replaceAll('"', '""')}"`;
   }
 
   function exportCsv(result) {

@@ -25,6 +25,7 @@ import {
   governingRating,
   positiveNumber,
 } from './equipmentRatings.mjs';
+import { guardSpreadsheetText } from '../utils/csv.mjs';
 
 export const EVAL_STATUS = {
   PASS:       'pass',
@@ -416,15 +417,15 @@ export function buildEquipmentReport(evaluations) {
       const rating  = _checkRatingStr(checkName, result);
       const notes   = _checkNotes(checkName, result);
       rows.push([
-        _escapeSpreadsheetCell(entry.id),
-        _escapeSpreadsheetCell(entry.label),
-        _escapeSpreadsheetCell(entry.type),
-        _escapeSpreadsheetCell(checkName),
-        _escapeSpreadsheetCell(result.status),
-        _escapeSpreadsheetCell(rating),
-        _escapeSpreadsheetCell(result.faultKA  != null ? String(result.faultKA)  : ''),
-        _escapeSpreadsheetCell(result.marginKA != null ? String(result.marginKA) : ''),
-        _escapeSpreadsheetCell(notes),
+        guardSpreadsheetText(entry.id),
+        guardSpreadsheetText(entry.label),
+        guardSpreadsheetText(entry.type),
+        guardSpreadsheetText(checkName),
+        guardSpreadsheetText(result.status),
+        guardSpreadsheetText(rating),
+        guardSpreadsheetText(result.faultKA  != null ? String(result.faultKA)  : ''),
+        guardSpreadsheetText(result.marginKA != null ? String(result.marginKA) : ''),
+        guardSpreadsheetText(notes),
       ]);
     }
   }
@@ -448,11 +449,6 @@ export function summariseEvaluation(evaluations) {
 // ---------------------------------------------------------------------------
 // Private helpers
 // ---------------------------------------------------------------------------
-
-function _escapeSpreadsheetCell(value) {
-  const cell = String(value ?? '');
-  return /^[=+\-@]/.test(cell) ? `'${cell}` : cell;
-}
 
 function numOrNull(v) {
   if (v === null || v === undefined || v === '') return null;

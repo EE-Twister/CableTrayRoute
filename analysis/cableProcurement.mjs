@@ -12,6 +12,7 @@
  */
 
 import { groupCablesIntoPulls } from './pullCards.mjs';
+import { guardSpreadsheetText } from '../utils/csv.mjs';
 
 // ---------------------------------------------------------------------------
 // Standard reel sizes
@@ -696,8 +697,7 @@ export function exportProcurementCSV(report, register = []) {
   const CRLF = '\r\n';
 
   function esc(v) {
-    const raw = String(v ?? '');
-    const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    const s = guardSpreadsheetText(v);
     return s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r')
       ? `"${s.replace(/"/g, '""')}"` : s;
   }

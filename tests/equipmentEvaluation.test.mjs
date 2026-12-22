@@ -398,6 +398,8 @@ describe('buildEquipmentReport()', () => {
     const [row] = buildEquipmentReport(evals);
     assert.strictEqual(row[0], "'=2+3");
     assert.strictEqual(row[1], "'@cmd");
+    // Margin 10 - 20 kA: a number stays a number, so the spreadsheet can sort and sum it.
+    assert.strictEqual(row[REPORT_HEADERS.indexOf('Margin (kA)')], '-10');
   });
 
   it('returns empty array for empty evaluations', () => {
