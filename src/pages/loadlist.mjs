@@ -6,6 +6,7 @@ import { confirmProjectEntityDeletion } from '../components/projectDeletionRevie
 import {
   MAX_DEMAND_FACTOR_PCT,
   getEquipmentSourceOptions,
+  loadRowEntries,
   mergeLoadRows,
   previewLoadImport,
   rejectedEntriesMessage,
@@ -453,11 +454,14 @@ if (typeof window !== 'undefined') {
     button.appendChild(createIcon(iconPath));
     if (label) button.append(document.createTextNode(label));
   }
+    // What each cell showed when it was drawn or last saved (see loadRowEntries).
+    const shownValues = new WeakMap();
+    const rowFields = tr => Array.from(tr.querySelectorAll('input[name],select[name],textarea[name]'));
+    const rememberRow = (tr, skip = {}) => rowFields(tr).forEach(el => { if (!skip[el.name]) shownValues.set(el, el.value); });
+
     function gatherRow(tr) {
-      const load = { ref: tr.dataset.ref || '' };
-      tr.querySelectorAll('input[name],select[name],textarea[name]').forEach(el => {
-        load[el.name] = el.value.trim();
-      });
+      const cells = rowFields(tr).map(el => ({ name: el.name, value: el.value, shown: shownValues.get(el) }));
+      const load = { ref: tr.dataset.ref || '', ...loadRowEntries(cells, dataStore.getLoads()[getStoreIndex(tr)]) };
       load.id = tr.dataset.id || load.tag || '';
       return load;
     }
@@ -528,6 +532,7 @@ if (typeof window !== 'undefined') {
     } finally {
       savingRow = false;
     }
+    rememberRow(tr, rejected);
     setRowSaveMessage(idx, message);
     tr.dataset.id = load.id;
     tr.querySelector('.kva').textContent = format(computed.kva);
@@ -917,6 +922,7 @@ if (typeof window !== 'undefined') {
     });
 
     applyRowValidation(tr, load);
+    rememberRow(tr);
     return tr;
   }
 
