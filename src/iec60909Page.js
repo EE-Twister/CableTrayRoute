@@ -1,5 +1,6 @@
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
+import { usedVoltageFactors } from '../analysis/iec60909.mjs';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { getCables, getOneLine, getStudies, captureStudyRunContext, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
@@ -92,9 +93,9 @@ function renderResults(res) {
     return;
   }
 
-  const sampleEntry = entries[0][1];
+  const sampleEntry = (entries.find(([, value]) => Number.isFinite(value.cFactor)) || entries[0])[1];
   metaEl.textContent =
-    `Method: IEC 60909-0:2016 | c = ${sampleEntry.cFactor} | ` +
+    `Method: IEC 60909-0:2016 | c = ${usedVoltageFactors(entries.map(([, value]) => value))} | ` +
     `Voltage factor mode: ${sampleEntry.studyOptions?.cMode === 'max' ? 'Maximum (c_max)' : 'Minimum (c_min)'} | ` +
     `Status: ${sampleEntry.calculationStatus || 'screening-only'} | Freshness: ${resultFreshness(sampleEntry)}${sampleEntry.inputFingerprint && sampleEntry.inputFingerprint !== buildInputFingerprint() ? ' | STALE INPUTS' : ''}`;
 

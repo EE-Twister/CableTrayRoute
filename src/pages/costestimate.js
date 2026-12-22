@@ -504,11 +504,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function fallbackPriceWarning(lineItems) {
+    const named = items => `${items.slice(0, 5).map(item => `${esc(item.id)} (${esc(item.description)})`).join(', ')}${items.length > 5 ? ` and ${items.length - 5} more` : ''}`;
+    const count = items => `${items.length} line item${items.length === 1 ? ' has' : 's have'}`;
     const items = fallbackPricedItems(lineItems);
-    if (!items.length) return '';
-    const material = items.reduce((sum, item) => sum + (item.materialCost || 0), 0);
-    const named = items.slice(0, 5).map(item => `${esc(item.id)} (${esc(item.description)})`).join(', ');
-    return `<p class="result-warn" role="status"><strong>Check these prices:</strong> ${items.length} line item${items.length === 1 ? ' has' : 's have'} no price listed for ${items.length === 1 ? 'its' : 'their'} size, so a general figure is used (${fmt(material)} of material): ${named}${items.length > 5 ? ` and ${items.length - 5} more` : ''}. Add the sizes to a pricing book to replace it.</p>`;
+    const general = items.filter(item => item.unitPrice > 0);
+    const unpriced = items.filter(item => !(item.unitPrice > 0));
+    const parts = [];
+    if (general.length) {
+      const material = general.reduce((sum, item) => sum + (item.materialCost || 0), 0);
+      parts.push(`${count(general)} no price listed for ${general.length === 1 ? 'its' : 'their'} size, so a general figure is used (${fmt(material)} of material): ${named(general)}.`);
+    }
+    if (unpriced.length) parts.push(`${count(unpriced)} no price at all and ${unpriced.length === 1 ? 'is' : 'are'} counted at $0, so the total is too low: ${named(unpriced)}.`);
+    if (!parts.length) return '';
+    return `<p class="result-warn" role="status"><strong>Check these prices:</strong> ${parts.join(' ')} Add them to a pricing book to replace these figures.</p>`;
   }
 
   function renderResults(summary, lineItems, contingencyPct, contingencyAmt, totalWithContingency, basis) {

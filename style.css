@@ -5252,3 +5252,8 @@ body.theme-high-contrast .battery-string-jumper line {
   overflow-x: auto;
 }
 }
+
+/* A class that sets `display` would show elements with the hidden attribute. */
+@layer utilities {
+  [hidden] { display: none; }
+}

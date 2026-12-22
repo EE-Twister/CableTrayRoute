@@ -288,7 +288,12 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
       document.getElementById('drawBtn').addEventListener('click', () => {
         const type = typeSel.value;
         const size = sizeSel.value;
-        const area = CONDUIT_SPECS[type][size];
+        const area = CONDUIT_SPECS[type]?.[size];
+        if(!area){
+          document.getElementById('results').innerHTML = '<p class="warning">Choose a conduit type and trade size. The one in the Raceway Schedule is not in the list.</p>';
+          document.getElementById('svgContainer').innerHTML = '';
+          return;
+        }
         const R = Math.sqrt(area / Math.PI);
 
         const rows = Array.from(tableBody.querySelectorAll('tr'));

@@ -56,6 +56,19 @@ describe('duct bank rating of 300, 400 and 600 kcmil', () => {
 });
 
 describe('finite-difference ampacity', () => {
+  it('gives no rating when the solver did not use the heat it was sent', async () => {
+    // A browser can still hold the earlier thermalWorker.js, which reads only the load: the probe then shows no
+    // rise, and the rating came out as if the bank could not warm up: sqrt((90 - 40) / (1e-4 x 0.5)) = 1000 A.
+    const [amps] = await solveFiniteAmpacities({
+      cables: [cable('4/0 AWG')], present: { conduitTemps: { C1: 40 } }, solve: () => ({ conduitTemps: { C1: 40 } }),
+      heatLoss: (_, current = 300) => 1e-4 * current ** 2, selfResistance: () => 0.5, rating: () => 90,
+    });
+    assert.ok(Number.isNaN(amps), `${amps}`);
+    // So the page asks for the worker under its own version.
+    const page = fs.readFileSync(new URL('../src/pages/ductbankroute.js', import.meta.url), 'utf8');
+    assert.match(page, /'thermalWorker\.js\?v=2'/);
+  });
+
   const R = Math.sqrt(12.554 / Math.PI);
   const width = (8 + 2 * R) * 40;
   let solves = 0;

@@ -108,7 +108,7 @@ import { createRoutingState } from './src/routing/routingState.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
 import { runRebalance, startBatchRun } from './src/routing/routingRunner.mjs';
-import { containedText, countFieldJumps, describeRouteNotices, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
+import { containedText, countFieldJumps, describeRouteNotices, enteredPointText, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
 import { getParallelCount } from './src/routing/racewayCapacity.mjs';
 import {
     computeNeededTrayWidth,
@@ -1354,8 +1354,8 @@ async function initializeApp() {
                 return {
                     tray_id: tray.tray_id,
                     raceway_type: target.typeLabel,
-                    start_xyz: `(${tray.start_x}, ${tray.start_y}, ${tray.start_z})`,
-                    end_xyz: `(${tray.end_x}, ${tray.end_y}, ${tray.end_z})`,
+                    start_xyz: enteredPointText([tray.start_x, tray.start_y, tray.start_z]),
+                    end_xyz: enteredPointText([tray.end_x, tray.end_y, tray.end_z]),
                     max_capacity: maxCapacity.toFixed(0),
                     current_fill: tray.current_fill,
                     utilization_pct: ((tray.current_fill / maxCapacity) * 100).toFixed(1),
@@ -3808,7 +3808,7 @@ const renderBatchResults = async (results) => {
         const trayPoints = { x: [], y: [], z: [] };
         const fieldPoints = { x: [], y: [], z: [] };
         const focusPoints = [];
-        (route.route_segments || []).forEach(seg => {
+        (route.route_segments || []).filter(seg => seg.start && seg.end).forEach(seg => {
             const points = seg.type === 'tray' ? trayPoints : fieldPoints;
             points.x.push(seg.start[0], seg.end[0], null);
             points.y.push(seg.start[1], seg.end[1], null);

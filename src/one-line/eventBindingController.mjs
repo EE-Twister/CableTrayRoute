@@ -1,4 +1,5 @@
 import { openTransferStudy } from './transferStudyController.mjs';
+import { openTitleBlockDialog } from './titleBlockDialog.mjs';
 import { componentsToCopy, copyComponentsWithWires } from './componentCopy.mjs';
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { bindEditBurstFlushTriggers } from './editBurstCoalescer.mjs';
@@ -2015,45 +2016,16 @@ export async function initializeOneLineEvents(context, state) {
   const titleBlockBtn = document.getElementById('title-block-btn');
   if (titleBlockBtn) {
     state.titleBlockFields = getItem('diagramTitleBlock') || {};
-    titleBlockBtn.addEventListener('click', () => {
-      const fields = [
-        ['projectName', 'Project Name'],
-        ['drawingNumber', 'Drawing Number'],
-        ['revision', 'Revision'],
-        ['revDate', 'Date'],
-        ['drawnBy', 'Drawn By'],
-        ['checkedBy', 'Checked By'],
-        ['company', 'Company'],
-        ['peStamp', 'PE Stamp / Seal Note'],
-      ];
-      const form = document.createElement('form');
-      form.className = 'title-block-modal-form';
-      fields.forEach(([key, label]) => {
-        const lbl = document.createElement('label');
-        lbl.textContent = label;
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.value = state.titleBlockFields[key] || '';
-        inp.dataset.key = key;
-        lbl.appendChild(inp);
-        form.appendChild(lbl);
-      });
-      const modal = openModal({ title: 'Title Block', content: '', buttons: [
-        { text: 'Save', primary: true, id: 'tb-save-btn' },
-        { text: 'Cancel', id: 'tb-cancel-btn' }
-      ]});
-      if (!modal) return;
-      const body = modal.querySelector('.modal-body') || modal.querySelector('.prop-form');
-      if (body) body.appendChild(form);
-      modal.querySelector('#tb-save-btn')?.addEventListener('click', () => {
-        form.querySelectorAll('input[data-key]').forEach(inp => {
-          state.titleBlockFields[inp.dataset.key] = inp.value.trim();
-        });
-        setItem('diagramTitleBlock', state.titleBlockFields);
+    titleBlockBtn.addEventListener('click', () => openTitleBlockDialog({
+      doc: document,
+      openModal,
+      values: state.titleBlockFields,
+      onSave: fields => {
+        state.titleBlockFields = fields;
+        setItem('diagramTitleBlock', fields);
         renderTitleBlock();
-        modal.classList.remove('show');
-      });
-    });
+      }
+    }));
   }
   const titleBlockShowToggle = document.getElementById('title-block-show-toggle');
   if (titleBlockShowToggle) {

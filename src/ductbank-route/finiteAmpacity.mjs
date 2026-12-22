@@ -44,7 +44,9 @@ export async function solveFiniteAmpacities({ cables, present, solve, heatLoss, 
       ? { ...cable, heat_loss_w_per_m: heatLoss(cable) + PROBE_W_PER_M }
       : cable));
     const result = await solve(heated);
-    risePerWatt.set(id, (result.conduitTemps[id] - present.conduitTemps[id]) / PROBE_W_PER_M);
+    const rise = (result.conduitTemps[id] - present.conduitTemps[id]) / PROBE_W_PER_M;
+    // Added heat always warms the conduit. A solver that shows no rise ignored it, and would rate the cable too high.
+    if (rise > 0) risePerWatt.set(id, rise);
     done += 1;
     onProgress?.(done, conduitIds.length);
   }
