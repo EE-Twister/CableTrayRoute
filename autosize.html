@@ -129,9 +129,14 @@
           <summary>Method — NEC 210.20 / 215.3 / 240.4 / 310.15 / 392.80</summary>
           <p>For <strong>continuous loads</strong> (≥3 hours): conductor ampacity and OCPD rating
           must be at least 125% of the load current (NEC 210.20(A), 215.3).</p>
-          <p>Conductor size is selected from NEC Table 310.16 baseline ampacity values (formerly Table 310.15(B)(16)). Ambient temperature,
-          bundling, and cable tray correction factors per NEC 310.15(B)(1)(a), 310.15(C)(1),
-          and 392.80(A) are applied based on the Installation Conditions you enter below.</p>
+          <p>Conductor size is selected from NEC Table 310.16 ampacity values (formerly Table 310.15(B)(16)).
+          The 125% for continuous load is checked before the ambient temperature and bundling factors
+          (NEC 310.15(B)(1)(a), 310.15(C)(1)); after those factors the ampacity must still carry the load itself
+          (NEC 210.19(A)(1), 215.2(A)(1)) and be protected by the OCPD (NEC 240.4).</p>
+          <p>Single-conductor cables in cable tray use Table 310.17 free-air ampacities limited by NEC 392.80(A)(2):
+          100% in one layer spaced at least one cable diameter apart, 65% (1/0 AWG to 500 kcmil) or 75% (600 kcmil and larger)
+          without spacing, and 60% or 70% under solid covers longer than 6 ft. NEC 392.10(B)(1) limits them to
+          industrial establishments and to 1/0 AWG and larger.</p>
           <p>NEC 110.14(C) terminal-temperature limits are applied separately from the insulation ampacity table.
           Leave the terminal rating blank to infer 60 C through 100 A equipment and 75 C above 100 A.</p>
           <p>OCPD rating is the next standard rating from NEC 240.6(A) at or above
@@ -229,17 +234,19 @@
             <div class="field-row">
               <label for="feeder-bundled">Current-carrying conductors in raceway / bundle</label>
               <input type="number" id="feeder-bundled" min="1" max="50" step="1" value="3">
-              <p class="field-hint">NEC 310.15(C)(1) — derating applies when &gt; 3 conductors</p>
+              <p class="field-hint">NEC 310.15(C)(1) — derating applies when &gt; 3 conductors. Count every circuit in the conduit; for multiconductor cable in tray count one cable. Not used for single conductors in tray.</p>
             </div>
 
             <div class="field-row">
               <label for="feeder-install">Installation type</label>
               <select id="feeder-install">
                 <option value="conduit" selected>Conduit / Raceway</option>
-                <option value="tray_spaced">Cable tray — single layer, maintained spacing (≥ 1 cable OD)</option>
-                <option value="tray_touching">Cable tray — single layer, cables touching (no maintained spacing)</option>
+                <option value="tray_multiconductor">Cable tray — multiconductor cable (Type TC, MC)</option>
+                <option value="tray_spaced">Cable tray — single conductors, one layer, spaced ≥ 1 cable OD, uncovered</option>
+                <option value="tray_touching">Cable tray — single conductors, no maintained spacing, uncovered</option>
+                <option value="tray_covered">Cable tray — single conductors, solid covers over more than 6 ft</option>
               </select>
-              <p class="field-hint">NEC 392.80(A) — 0.65× factor applies when single-conductor cables touch in tray</p>
+              <p class="field-hint">NEC 392.80(A)(2) — single conductors in tray use a percentage of Table 310.17 (free air) and must be 1/0 AWG or larger. Multiconductor cable in tray uses Table 310.16.</p>
             </div>
           </fieldset>
 
@@ -259,10 +266,13 @@
           Table 430.248 (single-phase). Note: always use the NEC table values, not the motor
           nameplate current, for sizing branch circuit components.</p>
           <p><strong>Branch circuit conductor:</strong> ≥ 125% of motor FLC (NEC 430.22(A)).
-          Ambient temperature, bundling, and cable tray correction factors per
-          NEC 310.15(B)(1)(a), 310.15(C)(1), and 392.80(A) are applied based on the
-          Installation Conditions you enter below.</p>
-          <p>NEC 110.14(C) terminal-temperature limits are applied to the selected branch-circuit conductor.</p>
+          The 125% is met after the ambient temperature and bundling factors
+          (NEC 310.15(B)(1)(a), 310.15(C)(1)). Single conductors in cable tray use the
+          NEC 392.80(A)(2) share of Table 310.17.</p>
+          <p>The tables stop at 500 HP (460 and 575 V), 200 HP (200 to 230 V three-phase) and 10 HP (single-phase).
+          Larger motors are not sized here; use the manufacturer's full-load current.</p>
+          <p>NEC 110.14(C) terminal-temperature limits are applied to the selected branch-circuit conductor. With no
+          rating entered, 60 C is used when 125% of FLC is 100 A or less and 75 C above that.</p>
           <p><strong>Branch circuit OCPD (inverse time breaker):</strong> ≤ 250% of FLC
           per NEC Table 430.52. Next standard OCPD size is selected.</p>
           <p><strong>Overload relay:</strong> set at 125% of the nameplate full-load current for motors with
@@ -311,7 +321,7 @@
             <div class="field-row">
               <label for="motor-terminal-temp">Equipment terminal temperature rating</label>
               <select id="motor-terminal-temp">
-                <option value="">Infer from equipment rating (defaults to 60 C)</option>
+                <option value="">Infer (60 C to 100 A, 75 C above)</option>
                 <option value="60">60 C</option>
                 <option value="75">75 C</option>
                 <option value="90">90 C</option>
@@ -345,17 +355,19 @@
             <div class="field-row">
               <label for="motor-bundled">Current-carrying conductors in raceway / bundle</label>
               <input type="number" id="motor-bundled" min="1" max="50" step="1" value="3">
-              <p class="field-hint">NEC 310.15(C)(1) — derating applies when &gt; 3 conductors</p>
+              <p class="field-hint">NEC 310.15(C)(1) — derating applies when &gt; 3 conductors. Count every circuit in the conduit; for multiconductor cable in tray count one cable. Not used for single conductors in tray.</p>
             </div>
 
             <div class="field-row">
               <label for="motor-install">Installation type</label>
               <select id="motor-install">
                 <option value="conduit" selected>Conduit / Raceway</option>
-                <option value="tray_spaced">Cable tray — single layer, maintained spacing (≥ 1 cable OD)</option>
-                <option value="tray_touching">Cable tray — single layer, cables touching (no maintained spacing)</option>
+                <option value="tray_multiconductor">Cable tray — multiconductor cable (Type TC, MC)</option>
+                <option value="tray_spaced">Cable tray — single conductors, one layer, spaced ≥ 1 cable OD, uncovered</option>
+                <option value="tray_touching">Cable tray — single conductors, no maintained spacing, uncovered</option>
+                <option value="tray_covered">Cable tray — single conductors, solid covers over more than 6 ft</option>
               </select>
-              <p class="field-hint">NEC 392.80(A) — 0.65× factor applies when single-conductor cables touch in tray</p>
+              <p class="field-hint">NEC 392.80(A)(2) — single conductors in tray use a percentage of Table 310.17 (free air) and must be 1/0 AWG or larger. Multiconductor cable in tray uses Table 310.16.</p>
             </div>
           </fieldset>
 
@@ -374,8 +386,9 @@
           <p><strong>Primary OCPD:</strong> ≤ 125% of primary rated current (or 167% if primary
           current ≤ 9A) per NEC Table 450.3(B). Next standard OCPD size is selected.</p>
           <p><strong>Secondary OCPD:</strong> ≤ 125% of secondary rated current per NEC 450.3(B).</p>
-          <p><strong>Secondary conductors:</strong> sized at 125% of secondary rated current
-          (continuous load using the NEC Table 310.16 baseline ampacity check).</p>
+          <p><strong>Secondary conductors:</strong> copper with an ampacity at least equal to the secondary OCPD rating.
+          NEC 240.21(C) does not allow the 240.4(B) next-size-up rule here. Parallel sets are listed where they apply.
+          Check the 240.21(C) length limits for the installation.</p>
           <p>NEC 110.14(C) terminal-temperature limits are applied to the selected secondary conductor.</p>
         </details>
 
@@ -450,7 +463,8 @@
       <h3>Transformer</h3>
       <p>Enter required kVA, primary voltage, and secondary voltage. The tool selects the
       next NEMA-aligned standard transformer kVA (phase-specific U.S. preferred ratings)
-      and sizes primary and secondary overcurrent protection per NEC 450.3(B), Table 450.3(B).</p>
+      and sizes primary and secondary overcurrent protection per NEC 450.3(B), Table 450.3(B).
+      The secondary conductors are sized to the secondary breaker rating (NEC 240.21(C)), with parallel sets offered.</p>
     </div>
   </div>
 
