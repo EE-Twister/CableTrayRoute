@@ -180,6 +180,15 @@ describe('power cables the rules used to pass over', () => {
     assert.equal(rule(runDRC({ trays: [slots], cables, trayCableMap: {} }), 'DRC-02').status, 'not-checked');
   });
 
+  it('does not pass conduit fill while a cable is in a ductbank conduit', () => {
+    const ductbanks = [{ tag: 'DB1', conduits: [{ conduit_id: 'DB1-C1', type: 'PVC Sch 40', trade_size: '4' }, { conduit_id: 'DB1-C2', type: 'PVC Sch 40', trade_size: '4' }] }];
+    const cables = [full(), full({ tag: 'C2', raceway_ids: 'DB1-C1' })];
+    const fill = rule(run(cables, { ductbanks }), 'DRC-10');
+    assert.deepEqual([fill.status, fill.missed.map(entry => entry.item)], ['not-checked', ['DB1-C1']]);
+    assert.equal(run(cables, { ductbanks }).summary.passed, false);
+    assert.equal(rule(run([full()], { ductbanks }), 'DRC-10').status, 'none');
+  });
+
   it('takes the Cable Schedule raceway when the routed tray is no longer in the project', () => {
     const cables = [full(), full({ tag: 'C2' })];
     const removed = run(cables, { trayCableMap: { GONE: [cables[1]] }, routedCableNames: new Set(['C2']) });

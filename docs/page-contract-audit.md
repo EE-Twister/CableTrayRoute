@@ -15,14 +15,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes without source files: 0
 - Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
-- Routes with declared inputs not statically read: 49
+- Routes with declared inputs not statically read: 48
 - Routes with explicitly indirect project inputs: 54
 - Routes with declared outputs not statically written: 0
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
 - Actionable failures: 0
-- Warnings: 88
+- Warnings: 86
 
 ## Findings
 
@@ -66,20 +66,21 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/workflowDashboard.js:811 getConduits()
   - ... 1 more
 - `ductbankSchedule`
+  - src/coachProject.js:15 getDuctbanks()
   - src/workflowDashboard.js:1493 getDuctbanks()
   - src/workflowDashboard.js:240 getDuctbanks()
   - src/workflowDashboard.js:686 getDuctbanks()
   - src/workflowDashboard.js:812 getDuctbanks()
-  - src/workflowDashboard.js:848 getDuctbanks()
+  - ... 1 more
 - `equipment`
-  - src/coachProject.js:16 getEquipment()
+  - src/coachProject.js:17 getEquipment()
   - src/workflowDashboard.js:1494 getEquipment()
   - src/workflowDashboard.js:234 getEquipment()
   - src/workflowDashboard.js:679 getEquipment()
   - src/workflowDashboard.js:806 getEquipment()
   - ... 2 more
 - `loadList`
-  - src/coachProject.js:15 getLoads()
+  - src/coachProject.js:16 getLoads()
   - src/workflowDashboard.js:235 getLoads()
   - src/workflowDashboard.js:680 getLoads()
   - src/workflowDashboard.js:807 getLoads()
@@ -115,9 +116,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/workflowDashboard.js:233 getItem(designSynthesisReviewDraft)
   - src/workflowDashboard.js:824 getItem(designSynthesisReviewDraft)
 - `settings.drcAcceptedFindings`
-  - src/coachProject.js:21 getDrcAcceptedFindings()
+  - src/coachProject.js:22 getDrcAcceptedFindings()
 - `settings.latestRouteResults`
-  - src/coachProject.js:18 getItem(latestRouteResults)
+  - src/coachProject.js:19 getItem(latestRouteResults)
   - src/workflowDashboard.js:1503 getItem(latestRouteResults)
   - src/workflowDashboard.js:243 getItem(latestRouteResults)
   - src/workflowDashboard.js:804 getItem(latestRouteResults)
@@ -134,7 +135,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/workflowDashboard.js:242 getStudyApprovals()
   - src/workflowDashboard.js:815 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/coachProject.js:20 getStudyAssessments()
+  - src/coachProject.js:21 getStudyAssessments()
   - src/workflowDashboard.js:1356 getStudyAssessments()
   - src/workflowDashboard.js:182 getStudyAssessments()
   - src/workflowDashboard.js:814 getStudyAssessments()
@@ -145,8 +146,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.workflowDashboardFocus`
   - src/workflowDashboard.js:74 getItem(workflowDashboardFocus)
 - `studyResults`
-  - src/coachProject.js:19 getStudies()
-  - src/coachProject.js:20 getStudyAssessments()
+  - src/coachProject.js:20 getStudies()
+  - src/coachProject.js:21 getStudyAssessments()
   - src/workflowDashboard.js:1355 getStudies()
   - src/workflowDashboard.js:1356 getStudyAssessments()
   - src/workflowDashboard.js:1495 getStudies()
@@ -1186,7 +1187,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Declared Inputs Not Statically Read**
 - `equipment` - No static read/write evidence was detected for this declared input.
-- `ductbankSchedule` - No static read/write evidence was detected for this declared input.
 - `studyResults` - No static read/write evidence was detected for this declared input.
 - `settings.studyProvenance` - No static read/write evidence was detected for this declared input.
 
@@ -1204,6 +1204,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/designrulechecker.js:155 getCables()
 - `conduitSchedule`
   - src/pages/designrulechecker.js:154 getConduits()
+- `ductbankSchedule`
+  - src/pages/designrulechecker.js:177 getDuctbanks()
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
@@ -1234,7 +1236,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Declared Inputs Not Statically Read**
-- `ductbankSchedule` - No static read/write evidence was detected for this declared input.
+- None
 
 **Declared Indirect Workflow Inputs**
 - `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
@@ -1250,10 +1252,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/coachProject.js:12 getCables()
 - `conduitSchedule`
   - src/coachProject.js:14 getConduits()
+- `ductbankSchedule`
+  - src/coachProject.js:15 getDuctbanks()
 - `equipment`
-  - src/coachProject.js:16 getEquipment()
+  - src/coachProject.js:17 getEquipment()
 - `loadList`
-  - src/coachProject.js:15 getLoads()
+  - src/coachProject.js:16 getLoads()
 - `oneLineDiagram`
   - src/coachProject.js:7 getOneLine()
   - src/crossProbe.js:139 getOneLine()
@@ -1262,14 +1266,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.coachAuditTrail`
   - src/designCoach.js:37 getCoachAuditTrail()
 - `settings.drcAcceptedFindings`
-  - src/coachProject.js:21 getDrcAcceptedFindings()
+  - src/coachProject.js:22 getDrcAcceptedFindings()
 - `settings.latestRouteResults`
-  - src/coachProject.js:18 getItem(latestRouteResults)
+  - src/coachProject.js:19 getItem(latestRouteResults)
 - `settings.studyProvenance`
-  - src/coachProject.js:20 getStudyAssessments()
+  - src/coachProject.js:21 getStudyAssessments()
 - `studyResults`
-  - src/coachProject.js:19 getStudies()
-  - src/coachProject.js:20 getStudyAssessments()
+  - src/coachProject.js:20 getStudies()
+  - src/coachProject.js:21 getStudyAssessments()
 - `studyResults.arcFlash`
   - analysis/equipmentEvaluation.mjs:235 studies?.arcFlash
 - `studyResults.shortCircuit`
@@ -1735,35 +1739,36 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - src/pages/submittal.js:123 getCables()
   - src/pages/submittal.js:211 getCables()
-  - src/pages/submittal.js:560 getCables()
-  - src/pages/submittal.js:615 getCables()
+  - src/pages/submittal.js:561 getCables()
+  - src/pages/submittal.js:616 getCables()
 - `conduitSchedule`
   - src/pages/submittal.js:125 getConduits()
   - src/pages/submittal.js:212 getConduits()
   - src/pages/submittal.js:559 getConduits()
-  - src/pages/submittal.js:617 getConduits()
+  - src/pages/submittal.js:618 getConduits()
 - `ductbankSchedule`
   - src/pages/submittal.js:127 getDuctbanks()
   - src/pages/submittal.js:212 getDuctbanks()
+  - src/pages/submittal.js:560 getDuctbanks()
 - `equipment`
   - src/pages/submittal.js:126 getEquipment()
   - src/pages/submittal.js:210 getEquipment()
-  - src/pages/submittal.js:562 getEquipment()
-  - src/pages/submittal.js:618 getEquipment()
+  - src/pages/submittal.js:563 getEquipment()
+  - src/pages/submittal.js:619 getEquipment()
 - `loadList`
-  - src/pages/submittal.js:561 getLoads()
+  - src/pages/submittal.js:562 getLoads()
 - `settings.deliverableArtifacts`
   - src/pages/submittal.js:162 getDeliverableArtifacts()
   - src/pages/submittal.js:194 getDeliverableArtifacts()
-  - src/pages/submittal.js:746 getDeliverableArtifacts()
+  - src/pages/submittal.js:747 getDeliverableArtifacts()
 - `settings.drcAcceptedFindings`
-  - src/pages/submittal.js:564 getDrcAcceptedFindings()
+  - src/pages/submittal.js:565 getDrcAcceptedFindings()
 - `settings.fieldExecutionRecords`
   - src/pages/submittal.js:166 getFieldExecutionRecords()
   - src/pages/submittal.js:213 getFieldExecutionRecords()
-  - src/pages/submittal.js:757 getFieldExecutionRecords()
+  - src/pages/submittal.js:758 getFieldExecutionRecords()
 - `settings.latestRouteResults`
-  - src/pages/submittal.js:563 getItem(latestRouteResults)
+  - src/pages/submittal.js:564 getItem(latestRouteResults)
 - `settings.projectMeta`
   - src/pages/submittal.js:51 getProjectMeta()
   - src/pages/submittal.js:66 getProjectMeta()
@@ -1771,7 +1776,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/submittal.js:124 getTrays()
   - src/pages/submittal.js:212 getTrays()
   - src/pages/submittal.js:558 getTrays()
-  - src/pages/submittal.js:616 getTrays()
+  - src/pages/submittal.js:617 getTrays()
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
@@ -1809,76 +1814,77 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `conduitSchedule`
   - src/projectreport.js:296 getConduits()
 - `ductbankSchedule`
-  - src/projectreport.js:310 getDuctbanks()
+  - src/projectreport.js:300 getDuctbanks()
+  - src/projectreport.js:311 getDuctbanks()
 - `equipment`
-  - src/projectreport.js:1102 getEquipment()
-  - src/projectreport.js:302 getEquipment()
-  - src/projectreport.js:311 getEquipment()
+  - src/projectreport.js:1103 getEquipment()
+  - src/projectreport.js:303 getEquipment()
+  - src/projectreport.js:312 getEquipment()
 - `loadList`
-  - src/projectreport.js:1103 getLoads()
-  - src/projectreport.js:301 getLoads()
-  - src/projectreport.js:312 getLoads()
+  - src/projectreport.js:1104 getLoads()
+  - src/projectreport.js:302 getLoads()
+  - src/projectreport.js:313 getLoads()
 - `oneLineDiagram`
-  - src/projectreport.js:1104 getOneLine()
-  - src/projectreport.js:313 getOneLine()
+  - src/projectreport.js:1105 getOneLine()
+  - src/projectreport.js:314 getOneLine()
 - `settings.costEstimateArtifact`
-  - src/projectreport.js:326 getItem(costEstimateArtifact)
+  - src/projectreport.js:327 getItem(costEstimateArtifact)
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:330 getDeliverableArtifacts()
+  - src/projectreport.js:331 getDeliverableArtifacts()
 - `settings.designBasis`
-  - src/projectreport.js:1109 getDesignBasis()
-  - src/projectreport.js:318 getDesignBasis()
+  - src/projectreport.js:1110 getDesignBasis()
+  - src/projectreport.js:319 getDesignBasis()
 - `settings.designGateApprovals`
-  - src/projectreport.js:1110 getDesignGateApprovals()
-  - src/projectreport.js:319 getDesignGateApprovals()
+  - src/projectreport.js:1111 getDesignGateApprovals()
+  - src/projectreport.js:320 getDesignGateApprovals()
 - `settings.designSynthesisReviewDraft`
-  - src/projectreport.js:1111 getItem(designSynthesisReviewDraft)
-  - src/projectreport.js:320 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:1112 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:321 getItem(designSynthesisReviewDraft)
 - `settings.drcAcceptedFindings`
-  - src/projectreport.js:304 getDrcAcceptedFindings()
+  - src/projectreport.js:305 getDrcAcceptedFindings()
 - `settings.fieldExecutionRecords`
-  - src/projectreport.js:327 getFieldExecutionRecords()
+  - src/projectreport.js:328 getFieldExecutionRecords()
 - `settings.latestRouteResults`
-  - src/projectreport.js:1144 getItem(latestRouteResults)
-  - src/projectreport.js:1173 getItem(latestRouteResults)
-  - src/projectreport.js:1187 getItem(latestRouteResults)
-  - src/projectreport.js:303 getItem(latestRouteResults)
-  - src/projectreport.js:322 getItem(latestRouteResults)
+  - src/projectreport.js:1145 getItem(latestRouteResults)
+  - src/projectreport.js:1174 getItem(latestRouteResults)
+  - src/projectreport.js:1188 getItem(latestRouteResults)
+  - src/projectreport.js:304 getItem(latestRouteResults)
+  - src/projectreport.js:323 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/projectreport.js:1066 getLifecyclePackages()
-  - src/projectreport.js:1146 getLifecyclePackages()
-  - src/projectreport.js:1184 getLifecyclePackages()
-  - src/projectreport.js:1347 getLifecyclePackages()
-  - src/projectreport.js:1361 getLifecyclePackages()
+  - src/projectreport.js:1067 getLifecyclePackages()
+  - src/projectreport.js:1147 getLifecyclePackages()
+  - src/projectreport.js:1185 getLifecyclePackages()
+  - src/projectreport.js:1348 getLifecyclePackages()
+  - src/projectreport.js:1362 getLifecyclePackages()
 - `settings.oneLineScheduleReconcilePending`
-  - src/projectreport.js:1190 getItem(oneLineScheduleReconcilePending)
+  - src/projectreport.js:1191 getItem(oneLineScheduleReconcilePending)
 - `settings.procurementRegister`
-  - src/projectreport.js:325 getProcurementRegister()
+  - src/projectreport.js:326 getProcurementRegister()
 - `settings.projectMeta`
   - src/projectreport.js:163 getProjectMeta()
   - src/projectreport.js:184 getProjectMeta()
   - src/projectreport.js:213 getProjectMeta()
 - `settings.pullPlanArtifact`
-  - src/projectreport.js:324 getItem(pullPlanArtifact)
+  - src/projectreport.js:325 getItem(pullPlanArtifact)
 - `settings.reportSnapshots`
-  - src/projectreport.js:1009 getReportSnapshots()
-  - src/projectreport.js:1145 getReportSnapshots()
-  - src/projectreport.js:1183 getReportSnapshots()
-  - src/projectreport.js:974 getReportSnapshots()
+  - src/projectreport.js:1010 getReportSnapshots()
+  - src/projectreport.js:1146 getReportSnapshots()
+  - src/projectreport.js:1184 getReportSnapshots()
+  - src/projectreport.js:975 getReportSnapshots()
 - `settings.studyApprovals`
-  - src/projectreport.js:317 getStudyApprovals()
+  - src/projectreport.js:318 getStudyApprovals()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:242 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:457 captureStudyRunContext()
-  - src/projectreport.js:315 getStudyProvenance()
-  - src/projectreport.js:316 getStudyAssessments()
-  - src/projectreport.js:699 captureStudyRunContext()
+  - src/projectreport.js:316 getStudyProvenance()
+  - src/projectreport.js:317 getStudyAssessments()
+  - src/projectreport.js:700 captureStudyRunContext()
 - `settings.tccSettings`
-  - src/projectreport.js:1112 getItem(tccSettings)
-  - src/projectreport.js:321 getItem(tccSettings)
+  - src/projectreport.js:1113 getItem(tccSettings)
+  - src/projectreport.js:322 getItem(tccSettings)
 - `studyResults`
-  - src/projectreport.js:314 getStudies()
-  - src/projectreport.js:316 getStudyAssessments()
+  - src/projectreport.js:315 getStudies()
+  - src/projectreport.js:317 getStudyAssessments()
 - `studyResults.arcFlash`
   - analysis/projectReport.mjs:605 studies.arcFlash
 - `studyResults.bessHazard`
@@ -1943,12 +1949,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:1448 upsertDeliverableArtifact()
+  - src/projectreport.js:1449 upsertDeliverableArtifact()
 - `settings.projectMeta`
   - src/projectreport.js:215 setProjectMeta()
 - `settings.reportSnapshots`
-  - src/projectreport.js:1002 deleteReportSnapshot()
-  - src/projectreport.js:1447 setReportSnapshot()
+  - src/projectreport.js:1003 deleteReportSnapshot()
+  - src/projectreport.js:1448 setReportSnapshot()
 - `studyResults.duty`
   - validation/rules.js:707 studies.duty
 

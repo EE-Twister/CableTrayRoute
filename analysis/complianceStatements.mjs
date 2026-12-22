@@ -129,7 +129,7 @@ function voltageRatingStatement(cables) {
 }
 
 /**
- * @param {{ trays?: any[], conduits?: any[], cables?: any[], loads?: any[], equipment?: any[], routeResults?: any }} project
+ * @param {{ trays?: any[], conduits?: any[], ductbanks?: any[], cables?: any[], loads?: any[], equipment?: any[], routeResults?: any }} project
  * @param {{ acceptedFindings?: object[], necEdition?: string }} [options]
  */
 export function buildComplianceStatements(project = {}, { acceptedFindings = [], necEdition = CHECKED_NEC_EDITION } = {}) {

@@ -1360,6 +1360,7 @@ function checkDataCableSegregation(trayCableMap, track) {
  * @param {object}   input
  * @param {object[]} input.trays        Raceway schedule rows (from dataStore.getTrays()).
  * @param {object[]} [input.conduits]   Conduit rows (from dataStore.getConduits()).
+ * @param {object[]} [input.ductbanks]  Ductbank rows. A cable in one of their conduits has a fill that no rule here checks.
  * @param {object[]} input.cables       Cable schedule rows (from dataStore.getCables()).
  * @param {object}   input.trayCableMap Plain object { tray_id: cableObj[] } from routing state.
  * @param {object}   [input.conduitCableMap] Plain object { conduit_id: cableObj[] } from routing state.
@@ -1523,6 +1524,7 @@ export function runDRC(input, options = {}) {
   const {
     trays = [],
     conduits = [],
+    ductbanks = [],
     cables = [],
     trayCableMap: rawMap = {},
     conduitCableMap: rawConduitMap = {},
@@ -1548,6 +1550,11 @@ export function runDRC(input, options = {}) {
   if (uncheckedTrays.length === trays.length) {
     uncheckedTrays.forEach(id => track.miss('DRC-01', id || '(no ID)', 'no cable is assigned to it'));
   }
+  const listedConduits = new Set(conduits.map(conduit => recordId(conduit)));
+  const inDuctbanks = ductbanks.flatMap(ductbank => ductbank?.conduits ?? []).filter(conduit => !listedConduits.has(recordId(conduit)));
+  buildConduitCableMap(inDuctbanks, cables, rawConduitMap).forEach((held, id) => {
+    if (held.length) track.miss('DRC-10', id, 'inside a ductbank, so check it on Conduit Fill');
+  });
   // A rule that is switched off still says what it would have looked at, so it is not taken for a pass.
   const skipped = [];
   const unless = (skip, ruleId, found) => {

@@ -297,6 +297,7 @@ function loadProjectData() {
   const drcRun = runProjectDesignRules({
     trays,
     conduits,
+    ductbanks: getDuctbanks(),
     cables,
     loads: getLoads(),
     equipment: getEquipment(),

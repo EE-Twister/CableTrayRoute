@@ -557,6 +557,7 @@ function currentCompliance(info) {
   return buildComplianceStatements({
     trays: getTrays(),
     conduits: getConduits(),
+    ductbanks: getDuctbanks(),
     cables: getCables(),
     loads: getLoads(),
     equipment: getEquipment(),
