@@ -915,10 +915,14 @@ test('sample project satisfies contract handoffs from equipment through delivera
     has: page.locator('td:first-child').filter({ hasText: /^SWBD-101$/ }),
   });
   await expect(swbdReportRow).toHaveCount(1);
-  // The report correctly withholds stale numeric cells while retaining the
-  // canonical value for audit and downstream consumers.
-  await expect(page.locator('#report-preview #rpt-shortCircuit')).toContainText('Stale saved result');
-  await expect(swbdReportRow.locator('td').nth(2)).toHaveText('—');
+  // Choosing curves on TCC doesn't put Short Circuit out of date. The report prints the value while the study
+  // is current, and withholds it, keeping the saved one, when anything else in this journey made it old.
+  if (await page.evaluate(() => window.dataStore.getStudyAssessment('shortCircuit').eligible)) {
+    await expect(swbdReportRow.locator('td').nth(2)).toContainText(String(expectedSwbdShortCircuit.value));
+  } else {
+    await expect(page.locator('#report-preview #rpt-shortCircuit')).toContainText('Stale saved result');
+    await expect(swbdReportRow.locator('td').nth(2)).toHaveText('—');
+  }
   await expect(swbdReportRow).toContainText(expectedSwbdShortCircuit.status);
   const persistedSwbdShortCircuitKA = await page.evaluate(() => {
     const studies = window.dataStore.getStudies().shortCircuit || {};
