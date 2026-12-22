@@ -108,9 +108,13 @@ test('embedded harmonic frequency scans persist through lifecycle context', () =
   const controller = fs.readFileSync('src/components/frequencyScanPanel.js', 'utf8');
   for (const source of ['src/harmonics.js', 'src/motorStart.js', 'src/loadFlow.js', 'src/contingency.js']) {
     const entry = fs.readFileSync(source, 'utf8');
-    assert.match(entry, /initStudyLifecycle/);
-    assert.match(entry, /addEventListener\('DOMContentLoaded', initStudyLifecycle\)/);
+    // The shared header script starts the lifecycle on every study page. A
+    // second start from the page would bind each listener twice.
+    assert.match(entry, /^import '\.\.\/site\.js';/m, `${source} loads the shared header`);
+    assert.doesNotMatch(entry, /initStudyLifecycle/, `${source} leaves the start to the shared header`);
   }
+  const header = fs.readFileSync('site.js', 'utf8');
+  assert.equal(header.match(/addEventListener\('DOMContentLoaded', ?initStudyLifecycle\)/g)?.length, 1);
   assert.match(controller, /captureStudyRunContext/);
   assert.match(controller, /saveStudyResult\('frequencyScan'/);
   assert.doesNotMatch(html, /studies\.frequencyScan\s*=\s*\{\s*params,\s*results/);
