@@ -12,9 +12,21 @@ The Equipment Evaluation study checks every equipment item on the one-line diagr
 
 ### 1. AIC — Interrupting Rating (NEC 110.9)
 
-Compares the device interrupting rating (AIC, in kA) against the 3-phase bolted fault current at that bus.
+Compares the device interrupting rating (AIC, in kA) against the interrupting duty at that bus: the largest of the three-phase, line-to-ground and double-line-to-ground bolted fault currents, multiplied where the system X/R is above the X/R the rating was tested at.
 
-- **Pass:** `fault kA ≤ interruptRating kA`
+| Device | Test X/R | Factor, r = system X/R |
+|--------|----------|------------------------|
+| UL 489 molded or insulated case breaker, up to 10 kA | 1.73 | (1 + e^(-π/r)) / (1 + e^(-π/r_test)) |
+| UL 489 breaker, over 10 to 20 kA | 3.18 | same |
+| UL 489 breaker, over 20 kA | 4.9 | same |
+| Power breaker (C37.13, UL 1066) | 6.6 | same |
+| Fused power breaker, low-voltage fuse | 4.9 | √(1 + 2e^(-2π/r)) / √(1 + 2e^(-2π/r_test)) |
+
+Example: 30 kA at X/R 15 on a 65 kA power breaker is 30 × 1.117 = 33.5 kA; on a UL 489 breaker rated over 20 kA it is 30 × 1.186 = 35.6 kA.
+
+A low-voltage breaker with no **Breaker Type** entered is taken as UL 489. A breaker above 1 kV is rated for X/R up to 17; above that the check is Incomplete and asks for the manufacturer's review (IEEE C37.010-2016 3.2.12). Buses, switchboards, busways and SCCR values are compared with the fault current itself. Factors: [TP-6 Tables 1 to 4](https://www.wbdg.org/FFC/DOD/STC/twewg_tp6.pdf). The One-Line alerts and colors, the closed-tie check and the TCC page use the same rule.
+
+- **Pass:** `duty kA ≤ interruptRating kA`
 - **Fail:** Device is undersized — replace with a higher-rated device.
 - **Incomplete:** No interrupt rating entered, or Short Circuit study not run.
 
@@ -38,7 +50,7 @@ limits it.
 
 Applies to: Breakers (an entered withstand rating or the linked device's short-time withstand), switchboards (via `withstand_1s_ka` at 60 cycles).
 
-### 3. Cable I²t Thermal Duty (NEC 110.10 / IEC 60364-5-54)
+### 3. Cable I²t Thermal Duty (NEC 110.10 / ICEA P-32-382)
 
 Checks that the conductor cross-section is sufficient for the available fault current and clearing time:
 
@@ -46,13 +58,13 @@ Checks that the conductor cross-section is sufficient for the available fault cu
 A_min = (I_fault_A × √t) / k   [mm²]
 ```
 
-| Material / Insulation | k factor |
-|-----------------------|----------|
-| Copper PVC            | 115      |
-| Copper XLPE           | 135      |
-| Copper EPR            | 143      |
-| Aluminium PVC         | 76       |
-| Aluminium XLPE        | 87       |
+| Insulation | Before → end of fault | k, copper | k, aluminum |
+|------------|-----------------------|-----------|-------------|
+| PVC, THWN, THW (75 °C) | 75 → 150 °C | 104.5 | 68.4 |
+| THHN, THWN-2 (90 °C) | 90 → 150 °C | 92.4 | 60.5 |
+| XLPE, EPR, XHHW-2 (90 °C) | 90 → 250 °C | 142.0 | 92.8 |
+
+The end temperature follows the insulation, not its continuous rating: every thermoplastic, THHN included, is limited to 150 °C. The constants come from the ICEA P-32-382 equation, so an entered conductor temperature or another rating gives its own value. Insulation that is missing or not recognized is taken as thermoplastic, and the note says so. The TCC cable damage curve uses the same constants.
 
 - **Pass:** `A_actual ≥ A_min`
 - **Fail:** Upsize conductor or reduce clearing time.
@@ -68,7 +80,7 @@ Compares the assembly SCCR against available fault current. Applies to MCCs (typ
 
 1. **One-Line Diagram:** Add breakers, fuses, switchboards, and cable segments with the relevant rating properties filled in (see below).
 2. **Short Circuit Study:** Run to generate `threePhaseKA` results.
-3. **Arc Flash Study** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or 2 s when the device may not clear) is not used: the check stays Incomplete and says why. A `clearing_time` entered on the component is used when Arc Flash has none.
+3. **Arc Flash Study** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or the maximum arc duration when the device may not clear) is not used: the check stays Incomplete and says why. Where Arc Flash limited a slow device to the maximum arc duration, these checks use the device's own longer time. A `clearing_time` entered on the component is used when Arc Flash has none.
 
 ## Entering Rating Data
 
@@ -77,6 +89,7 @@ Open the One-Line editor, select a component, and fill the following properties:
 | Component | Property | Description |
 |-----------|----------|-------------|
 | Breaker/Fuse | `interrupt_rating_ka`, `interrupting_rating_ka` | AIC interrupting rating (kA) |
+| Breaker | `breaker_type` | Construction, which sets the test X/R (UL 489 if blank) |
 | Breaker/Fuse | `short_time_withstand_ka` | Short-time withstand (kA) |
 | Breaker/Fuse | `short_time_withstand_cycles` | Withstand duration (cycles; default 30) |
 | Switchboard  | `interrupting_ka`   | Interrupting rating (kA) |
@@ -103,11 +116,11 @@ A linked protective device (the TCC device chosen in the One-Line, or the older 
 |-------|----------|
 | AIC | NEC 110.9 — Equipment Interrupting Rating |
 | Withstand | ANSI C37.13, IEC 62271-100 — Short-time withstand |
-| Cable I²t | NEC 110.10, IEC 60364-5-54 §543 |
+| Cable I²t | NEC 110.10, ICEA P-32-382 |
 | SCCR | NEC 409.22, UL 508A |
 
 ## Limitations
 
-- Fault current used is the bolted 3-phase symmetrical value from the Short Circuit study. Asymmetrical (peak) current checks are not performed.
+- The interrupting check allows for asymmetry through the X/R factor above, always with the three-phase X/R. Peak (close-and-latch) ratings, and fuses above 1 kV, are not checked for asymmetry.
 - Clearing times come from the Arc Flash study; if no arc flash data and no entered clearing time are available, withstand and cable thermal checks are marked Incomplete.
 - Cable schedule entries (`getCables()`) use the worst-case fault current from the source bus; conservative but may show Incomplete if no bus mapping exists.

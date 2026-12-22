@@ -105,4 +105,43 @@ describe('Sequence of operation', () => {
     const none = run({ resolveDevice: () => null, resolveRating: () => null });
     assert.ok(none.rows.every(row => row.status === 'no-device'));
   });
+
+  // Item 39. A 30 kA fault at 480 V is 30000 x 480 / 13800 = 1043.5 A through the 13.8 kV fuse. On the
+  // log-log line from (1000 A, 0.33 s) to (2000 A, 0.05 s) that is 0.33 x 1.0435^(-2.722) = 0.294 s, where
+  // the 30 kA read straight off the curve is past its end (0.016 s).
+  describe('across a transformer', () => {
+    const sub = () => [
+      comp('SRC', 'utility_source', ['FU']),
+      comp('FU', 'fuse', ['T1']),
+      comp('T1', 'transformer', ['MAIN']),
+      comp('MAIN', 'breaker', ['BUS']),
+      comp('BUS', 'bus', [])
+    ];
+    const curves = {
+      FU: device('65E', [[130, 300], [1000, 0.33], [2000, 0.05], [10000, 0.016]]),
+      MAIN: device('Main 1600A', [[1700, 100], [10000, 0.05], [50000, 0.05]])
+    };
+    const volts = { FU: 13800, T1: 480, MAIN: 480, BUS: 480 };
+    const study = (voltages, faultId = 'BUS') => buildSequenceOfOperation({
+      components: sub(), faultId, faultCurrentA: 30000, isSource, isProtective, resolveDevice: c => curves[c.id] || null, voltageOf: c => voltages[c.id] ?? null
+    });
+
+    it('times the primary fuse at the current referred to its voltage', () => {
+      const result = study(volts);
+      const fuse = result.rows.find(row => row.tag === 'FU');
+      assert.ok(Math.abs(fuse.currentA - 1043.48) < 0.01, `${fuse.currentA}`);
+      assert.ok(Math.abs(fuse.timeSec - 0.294) < 0.001, `${fuse.timeSec}`);
+      assert.match(fuse.note, /1043 A at 13\.8 kV/);
+      assert.equal(result.firstToOperate, 'MAIN');
+      assert.equal(result.selective, true);
+    });
+
+    it('does not guess when a voltage is missing', () => {
+      const { FU: _missing, ...partial } = volts;
+      const result = study(partial);
+      assert.equal(result.rows.find(row => row.tag === 'FU').status, 'no-voltage');
+      assert.ok(result.issues.some(text => text.includes('FU') && text.includes('voltage')));
+      assert.equal(result.rows.find(row => row.tag === 'MAIN').status, 'operates', 'the same side of the transformer needs no voltage');
+    });
+  });
 });

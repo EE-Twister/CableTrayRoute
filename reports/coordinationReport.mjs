@@ -22,12 +22,16 @@
  *   - only upstream does not operate → PASS (upstream does not operate)
  *   - the current is above a curve's range, or a curve has no usable
  *     points → NOT EVALUATED (outside curve data)
+ * Across a delta-wye transformer each level has a second row for the line-to-line
+ * fault: the downstream device carries 87% of the three-phase current while the
+ * upstream device carries all of it.
  * Above the range, a device whose curve ends on its instantaneous plateau
  * keeps operating at the instantaneous time. See evaluateOperatingTime() in
  * analysis/tccAutoCoord.mjs.
  */
 
 import { evaluateOperatingTime, instantaneousCeiling } from '../analysis/tccAutoCoord.mjs';
+import { LINE_TO_LINE_PU, isAcrossDeltaWye } from '../analysis/tcc/transformerPhaseShift.mjs';
 
 const TIME_STATUS_TEXT = {
   'no-trip': 'No trip',
@@ -167,10 +171,12 @@ export function buildCTIRows(deviceEntries, coordResult, faultCurrentA, margin =
     const upCeiling = instantaneousCeiling(upstreamScaled);
     const downCeiling = instantaneousCeiling(downstreamScaled);
 
-    for (const fraction of TEST_FRACTIONS) {
-      const testCurrent = faultCurrentA * fraction;
+    const acrossDeltaWye = isAcrossDeltaWye(upstreamScaled, downstreamScaled);
+    const faults = TEST_FRACTIONS.flatMap(fraction => (acrossDeltaWye ? [1, LINE_TO_LINE_PU] : [1])
+      .map(share => ({ testCurrent: faultCurrentA * fraction, downstreamCurrent: faultCurrentA * fraction * share })));
+    for (const { testCurrent, downstreamCurrent } of faults) {
       const upstream = evaluateOperatingTime(upCurve, testCurrent, { boundary: 'lower', instantaneousCeilingA: upCeiling });
-      const downstream = evaluateOperatingTime(downCurve, testCurrent, { boundary: 'upper', instantaneousCeilingA: downCeiling });
+      const downstream = evaluateOperatingTime(downCurve, downstreamCurrent, { boundary: 'upper', instantaneousCeilingA: downCeiling });
       const { margin: actualMargin, result } = assessPairAtCurrent(upstream, downstream, safeMargin);
 
       rows.push({
@@ -180,7 +186,7 @@ export function buildCTIRows(deviceEntries, coordResult, faultCurrentA, margin =
         'Fault Current Source': studyContext.faultCurrentSource || '',
         'Input Fingerprint': studyContext.provenance?.inputFingerprint || '',
         'Intended Use': studyContext.provenance?.intendedUse || '',
-        'Test Current (A)': testCurrent.toFixed(1),
+        'Test Current (A)': downstreamCurrent === testCurrent ? testCurrent.toFixed(1) : `${testCurrent.toFixed(1)} (line-to-line: ${downstreamCurrent.toFixed(1)} downstream)`,
         'Upstream Time (s)': formatOperatingTime(upstream),
         'Downstream Time (s)': formatOperatingTime(downstream),
         'Margin (s)': actualMargin === null ? 'N/A' : actualMargin.toFixed(4),

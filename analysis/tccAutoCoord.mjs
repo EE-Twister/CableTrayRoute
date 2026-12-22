@@ -16,6 +16,7 @@
 import { scaleCurve } from './tccUtils.js';
 import { evaluateTimeCurrentCurve, normalizeTimeCurrentCurve } from './timeCurrentCurve.mjs';
 import { referScaledCurve, resolveVoltageReferral } from './tcc/voltageReferralModel.mjs';
+import { LINE_TO_LINE_PU, isAcrossDeltaWye } from './tcc/transformerPhaseShift.mjs';
 
 const MIN_TIME = 1e-4;
 const TIME_DIAL_MIN = 0.05;
@@ -110,8 +111,7 @@ function sameCurrent(a, b) {
  *     interrupting rating, or a 10× pickup plotting fallback. The
  *     instantaneous element still operates at every current above its pickup,
  *     so the plateau time is held ('operates', `heldInstantaneous: true`).
- *     Interrupting-rating duty is checked separately by checkDuty() in
- *     tccUtils.js. Any other curve that ends while still sloping (fuses, IEC
+ *     Interrupting-rating duty is checked separately in tcc/plottedDutyModel.mjs. Any other curve that ends while still sloping (fuses, IEC
  *     inverse-time relays) gets no time: holding its last point would
  *     overstate an upstream device's delay, and the slope is not extrapolated.
  *   - 'no-curve': the curve has no usable points, or the current is invalid.
@@ -210,6 +210,12 @@ export function generateFaultCurrents(start, end, n = LOG_SPACE_POINTS) {
  * spans two voltages but a device voltage is unknown, nothing is compared:
  * the result is not coordinated and carries `voltageWarning`.
  *
+ * A test current is a three-phase fault. When a delta-wye transformer lies between the pair (their
+ * `deltaWyeCount` differs by an odd number, see deltaWyeCountToSource()), the line-to-line fault of the
+ * same location is checked too: the downstream device then carries 87% of the test current while the
+ * upstream one still carries all of it in one phase. Such a violation has `faultType: 'line-to-line'`
+ * and `downstreamCurrent`.
+ *
  * @param {object} upstreamScaled - Return value of scaleCurve() for the upstream device
  * @param {object} downstreamScaled - Return value of scaleCurve() for the downstream device
  * @param {number[]} testCurrents - Array of fault current levels to test [A at the reference voltage]
@@ -244,12 +250,16 @@ export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents
   const violations = [];
   const unevaluated = [];
   let comparisonCount = 0;
-  for (const I of testCurrents) {
-    if (!Number.isFinite(I) || I <= 0) continue;
+  const acrossDeltaWye = isAcrossDeltaWye(upstreamScaled, downstreamScaled);
+  const faults = testCurrents.filter(I => Number.isFinite(I) && I > 0).flatMap(I => (acrossDeltaWye
+    ? [{ I, downstreamI: I }, { I, downstreamI: I * LINE_TO_LINE_PU }]
+    : [{ I, downstreamI: I }]));
+  for (const { I, downstreamI } of faults) {
+    const lineToLine = downstreamI !== I ? { faultType: 'line-to-line', downstreamCurrent: downstreamI } : null;
     // Same evaluator as the CTI report, so Auto-Coordinate and the report
     // agree on every test current.
     const upstreamEvaluation = evaluateOperatingTime(upMin, I, { boundary: 'lower', instantaneousCeilingA: upCeiling });
-    const downstreamEvaluation = evaluateOperatingTime(downMax, I, { boundary: 'upper', instantaneousCeilingA: downCeiling });
+    const downstreamEvaluation = evaluateOperatingTime(downMax, downstreamI, { boundary: 'upper', instantaneousCeilingA: downCeiling });
     // Below the downstream pickup/curve domain, the downstream device does not
     // operate and there is no selective-coordination comparison to make.
     if (downstreamEvaluation.status === 'no-trip') continue;
@@ -269,6 +279,7 @@ export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents
         downstreamStatus: downstreamEvaluation.status,
         upstreamDomain: upstreamEvaluation.domain,
         downstreamDomain: downstreamEvaluation.domain,
+        ...lineToLine,
       });
       continue;
     }
@@ -280,7 +291,8 @@ export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents
         current: I,
         upstreamMinTime: upTime,
         downstreamMaxTime: downTime,
-        gap: upTime - downTime
+        gap: upTime - downTime,
+        ...lineToLine,
       });
     }
   }
@@ -299,9 +311,10 @@ export function checkCoordination(upstreamScaled, downstreamScaled, testCurrents
  * @param {object} overrides
  * @param {number|null} voltageV - Device system voltage [V], or null when unknown
  * @param {number|null} referenceVoltageV - Plot reference voltage [V]
+ * @param {number|null} [deltaWyeCount] - Delta-wye transformers between the device and its source
  */
-function scaleAtReference(device, overrides, voltageV, referenceVoltageV) {
-  const scaled = scaleCurve(device, overrides);
+function scaleAtReference(device, overrides, voltageV, referenceVoltageV, deltaWyeCount = null) {
+  const scaled = { ...scaleCurve(device, overrides), ...(deltaWyeCount === null ? {} : { deltaWyeCount }) };
   if (!(Number(voltageV) > 0)) return scaled;
   return referScaledCurve({ ...scaled, voltageV: Number(voltageV) }, referenceVoltageV);
 }
@@ -315,7 +328,7 @@ function scaleAtReference(device, overrides, voltageV, referenceVoltageV) {
  * @param {object} downstreamScaled - Already-scaled downstream device
  * @param {number[]} testCurrents - Current levels to test [A at the reference voltage]
  * @param {number} [margin=0.3] - Required time margin [s]
- * @param {{ voltageV?: number|null, referenceVoltageV?: number|null }} [options]
+ * @param {{ voltageV?: number|null, referenceVoltageV?: number|null, deltaWyeCount?: number|null }} [options]
  *   The device's system voltage and the reference voltage; the device's curves
  *   are referred to it before they are compared (see checkCoordination()).
  * @returns {{ found: boolean, timeDial: number, scaledResult: object, violations: Array, unevaluated?: Array, voltageWarning?: string }}
@@ -328,7 +341,7 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
   const referenceVoltageV = options?.referenceVoltageV
     ?? downstreamScaled?.voltageReferral?.referenceVoltageV
     ?? null;
-  const scaleAt = dial => scaleAtReference(device, { ...overrides, [dialKey]: dial }, voltageV, referenceVoltageV);
+  const scaleAt = dial => scaleAtReference(device, { ...overrides, [dialKey]: dial }, voltageV, referenceVoltageV, options?.deltaWyeCount);
   const check = scaled => checkCoordination(scaled, downstreamScaled, testCurrents, margin, { referenceVoltageV });
 
   // Quick check: does the maximum dial coordinate?
@@ -388,7 +401,7 @@ export function findCoordinatingTimeDial(device, currentOverrides, downstreamSca
  * and an entry's voltage is unknown, nothing is coordinated: the result has
  * no results, allCoordinated false and an `error` message.
  *
- * @param {Array<{id: string, device: object, overrides?: object, voltageV?: number|null}>} deviceEntries
+ * @param {Array<{id: string, device: object, overrides?: object, voltageV?: number|null, deltaWyeCount?: number|null}>} deviceEntries
  *   Ordered **load → source** (index 0 = most downstream).
  * @param {number} faultCurrentA - Maximum fault current [A at the reference voltage]
  * @param {object} [options={}]
@@ -431,7 +444,7 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
 
   // Scale the downstream reference device
   const entry0 = deviceEntries[0];
-  const scaled0 = scaleAtReference(entry0.device, entry0.overrides ?? {}, entry0.voltageV ?? null, referenceVoltageV);
+  const scaled0 = scaleAtReference(entry0.device, entry0.overrides ?? {}, entry0.voltageV ?? null, referenceVoltageV, entry0.deltaWyeCount);
   const timeDial0 = scaled0.settings?.tms ?? scaled0.settings?.td ?? scaled0.settings?.time ?? scaled0.settings?.longTimeDelay ?? 1;
   const minTestCurrent = scaled0.curve?.[0]?.current ?? 1;
   const maxTestCurrent = Math.max(faultCurrentA, minTestCurrent * 10);
@@ -449,6 +462,7 @@ export function greedyCoordinate(deviceEntries, faultCurrentA, options = {}) {
     const r = findCoordinatingTimeDial(entry.device, entry.overrides ?? {}, downstreamScaled, testCurrents, margin, {
       voltageV: entry.voltageV ?? null,
       referenceVoltageV,
+      deltaWyeCount: entry.deltaWyeCount,
     });
     results.push({ id: entry.id, ...r });
     if (!r.found) allCoordinated = false;
@@ -486,5 +500,6 @@ export function greedyCoordinateGFP(deviceEntries, faultCurrentA, options = {}) 
       error: 'Non-GFP device in GFP coordination chain'
     };
   }
-  return greedyCoordinate(deviceEntries, faultCurrentA, options);
+  // Ground-fault current does not cross a delta winding, so no line-to-line case is added here.
+  return greedyCoordinate(deviceEntries.map(entry => ({ ...entry, deltaWyeCount: null })), faultCurrentA, options);
 }

@@ -11,9 +11,10 @@
  * so a 13.8 kV fuse plotted at 480 V has its currents multiplied by
  * 13800 / 480 = 28.75, and 160 A at 480 V corresponds to 5.6 A at 13.8 kV.
  * The same scaling is used by the arc-flash clearing time (see
- * currentAtDeviceKA() in analysis/arcFlash.mjs). Delta-wye phase shifts
- * (the 0.58 / 0.87 factors for line-to-ground and line-to-line faults) are not
- * applied here: three-phase currents only.
+ * currentAtDeviceKA() in analysis/arcFlash.mjs). Curves are drawn for
+ * three-phase currents; the delta-wye factors for line-to-line and line-to-ground
+ * faults are in transformerPhaseShift.mjs, used by the coordination check and the
+ * transformer damage curve.
  *
  * Device settings (pickups, instantaneous settings) stay in the device's own
  * amps; only the plotted and compared curve points are referred, and the ratio

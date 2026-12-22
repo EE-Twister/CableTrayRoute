@@ -47,6 +47,22 @@ export function enteredInterruptingRatingKA(component) {
   return enteredValues(component, [...DEVICE_INTERRUPTING_FIELDS, ...ENCLOSURE_INTERRUPTING_FIELDS])[0] ?? null;
 }
 
+const DRAWN_RATING_FIELDS = Object.freeze(['interrupting_rating_ka', 'interrupt_rating_ka', 'main_interrupting_ka', 'sccr_ka']);
+
+/**
+ * The interrupting rating (or, without one, the SCCR) the One-Line compares with the fault current. A
+ * component whose first rating field holds 0 has no rating. Where the interrupting fields differ the
+ * lowest is used, as in Equipment Evaluation.
+ *
+ * @param {any} component
+ * @returns {number | null}
+ */
+export function componentInterruptingRatingKA(component) {
+  const first = DRAWN_RATING_FIELDS.flatMap(field => [component?.[field], component?.props?.[field]]).map(Number).find(Number.isFinite);
+  if (first === undefined || !(first > 0)) return null;
+  return Math.min(first, enteredValues(component, DRAWN_RATING_FIELDS.slice(0, 3))[0] ?? first);
+}
+
 /**
  * The rows of a rating table that apply at the system voltage: those of the lowest rated voltage that
  * covers it. Without a system voltage every AC row applies, and the caller takes the lowest.

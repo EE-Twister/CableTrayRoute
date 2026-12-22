@@ -1,25 +1,14 @@
 import conductorProperties from '../../conductorPropertiesData.mjs';
+import { CMIL_TO_MM2, cableDamageConstant } from '../cableDamage.mjs';
+import { transformerDamageNameplate, transformerDamagePoints } from './transformerDamageModel.mjs';
+import { primaryDamageShift } from './transformerPhaseShift.mjs';
 
-const CMIL_TO_MM2 = 0.000506707478;
 const DEFAULT_INRUSH_MULTIPLE = 12;
 export const DEFAULT_INRUSH_DURATION = 0.1;
 const CABLE_TIME_POINTS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
-const TRANSFORMER_DAMAGE_TEMPLATE = [
-  { multiple: 1.5, time: 600 },
-  { multiple: 2, time: 300 },
-  { multiple: 4, time: 30 },
-  { multiple: 6, time: 10 },
-  { multiple: 12, time: 2 },
-  { multiple: 25, time: 0.5 },
-  { multiple: 40, time: 0.1 }
-];
 const MOTOR_START_PRETIME_RATIO = 0.2;
 const MOTOR_START_POSTTIME_RATIO = 1.1;
 const MOTOR_START_MIN_PRETIME = 0.01;
-const K_CONSTANTS = {
-  copper: { 60: 103, 75: 118, 90: 143 },
-  aluminum: { 60: 75, 75: 87, 90: 94 }
-};
 
 export function componentLabel(comp) {
   if (!comp) return 'Component';
@@ -229,13 +218,6 @@ export function parseConductorsDescriptor(descriptor) {
   return { count: null, size: null };
 }
 
-function getKConstant(material, insulation) {
-  const mat = String(material || '').toLowerCase();
-  const table = mat.startsWith('al') ? K_CONSTANTS.aluminum : K_CONSTANTS.copper;
-  const rating = insulation >= 90 ? 90 : insulation >= 75 ? 75 : 60;
-  return table[rating];
-}
-
 export function buildCableCurve(cable, phases = 3) {
   const descriptor = parseConductorsDescriptor(cable.conductors);
   const size = cable.conductor_size || cable.conductorSize || cable.size_awg_kcmil || cable.conductor_size_awg_kcmil || descriptor.size || cable.size || cable.awg;
@@ -246,37 +228,41 @@ export function buildCableCurve(cable, phases = 3) {
   const phaseCount = phases || 3;
   const inferredPerPhase = perPhase || (descriptor.count ? Math.max(1, Math.round(descriptor.count / phaseCount)) : 1);
   const effectiveArea = baseArea * inferredPerPhase * parallel;
-  const material = cable.conductor_material || cable.conductorMaterial || cable.material || 'copper';
-  const insulation = Number(cable.insulation_rating || cable.temperature_rating || cable.temp_rating_c || cable.insulation_temp_c || 90);
-  const k = getKConstant(material, insulation);
-  if (!k) return null;
+  const damage = cableDamageConstant(cable);
   const areaMm2 = effectiveArea * CMIL_TO_MM2;
   const curve = CABLE_TIME_POINTS.map(time => ({
     time,
-    current: (k * areaMm2) / Math.sqrt(time)
+    current: (damage.k * areaMm2) / Math.sqrt(time)
   })).filter(point => Number.isFinite(point.current) && point.current > 0);
   return {
     curve,
     ampacity: Number(cable.ampacity || cable.calc_ampacity || cable.thermal_rating_ampacity || cable.rating || '') || null,
-    materialEstimated: !(cable.conductor_material || cable.conductorMaterial || cable.material),
-    insulationEstimated: !(cable.insulation_rating || cable.temperature_rating || cable.temp_rating_c || cable.insulation_temp_c),
+    materialEstimated: damage.metalAssumed,
+    insulationEstimated: damage.insulationAssumed,
+    damageBasis: damage.basis,
     conductorsPerPhase: inferredPerPhase,
     parallel
   };
 }
 
+/**
+ * Through-fault damage curve in amps of the winding nearest the reference voltage, by IEEE C57.109
+ * category and percent Z. It is drawn for the device on the primary side: on a delta winding that device
+ * carries less than the full fault current, so the curve moves left by primaryDamageShift().
+ */
 export function buildTransformerDamageCurve(transformer, referenceVoltage, refPhases = 3) {
   const operating = resolveTransformerOperatingPoint(transformer, referenceVoltage, refPhases);
   if (!operating) return null;
-  const points = TRANSFORMER_DAMAGE_TEMPLATE.map(({ multiple, time }) => ({
-    time,
-    current: operating.fla * multiple
-  })).filter(point => Number.isFinite(point.current) && point.current > 0 && Number.isFinite(point.time) && point.time > 0);
-  if (!points.length) return null;
+  const nameplate = transformerDamageNameplate(transformer, operating.side, getTransformerVoltageCandidates(transformer));
+  const damage = transformerDamagePoints({ kva: operating.kva, phases: operating.phases, ...nameplate });
+  const shift = operating.phases < 3 ? { factor: 1, reason: '' } : primaryDamageShift(transformer);
   return {
-    curve: points.sort((a, b) => a.time - b.time),
+    curve: damage.points.map(({ multiple, time }) => ({ time, current: operating.fla * multiple * shift.factor })).sort((a, b) => a.time - b.time),
     fla: operating.fla,
-    operating
+    operating,
+    category: damage.category,
+    basis: [damage.note, shift.reason].filter(Boolean).join('; '),
+    estimated: nameplate.percentZ === null && damage.category !== 'I'
   };
 }
 
@@ -350,7 +336,7 @@ export function resolveTransformerOperatingPoint(transformer, referenceVoltage, 
   const apparent = kva * 1000;
   const fla = phases < 3 ? apparent / volts : apparent / (Math.sqrt(3) * volts); // two phases is single-phase line to line
   if (!Number.isFinite(fla) || fla <= 0) return null;
-  return { fla, volts, phases, side: selected.label, source: selected.source || 'Project data' };
+  return { fla, volts, kva, phases, side: selected.label, source: selected.source || 'Project data' };
 }
 
 export function collectMotorOperatingData(

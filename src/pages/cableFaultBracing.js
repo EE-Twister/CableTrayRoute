@@ -5,6 +5,7 @@ import {
 } from '../../analysis/cableFaultBracing.mjs';
 import { getCables } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { guardSpreadsheetText } from '../../utils/csv.mjs';
 import cableSizes from '../../data/cableSizes.json' with { type: 'json' };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -932,11 +933,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
-  function csvSpreadsheetSafe(value) {
-    const text = String(value ?? '');
-    return /^[=+\-@]/.test(text) ? `'${text}` : text;
-  }
-
   function buildScheduleCsv(rows) {
     const header = [
       'Cable Tag',
@@ -956,8 +952,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const size = row.cable.conductor_size || row.cable.size || '';
       const status = row.err || !row.result ? `Error${row.err ? `: ${row.err}` : ''}` : 'OK';
       return [
-        csvSpreadsheetSafe(tag),
-        csvSpreadsheetSafe(size),
+        guardSpreadsheetText(tag),
+        guardSpreadsheetText(size),
         row.conductors,
         row.sysType,
         row.spacing_mm.toFixed(1),

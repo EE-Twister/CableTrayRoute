@@ -37,6 +37,7 @@ import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 import { enteredXR, OLD_DEFAULT_BUS_XR } from '../utils/busXR.mjs';
+import { parseWindingConnection } from './windingConnection.mjs';
 import { splitAtWindings, windingResult } from './transformerFaultSides.mjs';
 
 // Basic complex math utilities
@@ -1135,23 +1136,6 @@ function reactanceAtFc(z) {
 
 /** Zero-sequence impedance reported for a bus with no ground return path: effectively infinite. */
 const OPEN_ZERO_SEQUENCE = Object.freeze({ r: 1e9, x: 1e9 });
-
-/**
- * @param {unknown} connection transformer winding connection as entered, e.g. "Delta", "Wye (Grounded)"
- * @returns {'delta' | 'wye' | 'wye-grounded' | 'wye-ungrounded' | 'zigzag' | null}
- */
-function parseWindingConnection(connection) {
-  const text = `${connection ?? ''}`.trim().toLowerCase();
-  if (!text) return null;
-  if (text.startsWith('delta')) return 'delta';
-  if (text.startsWith('zig')) return 'zigzag';
-  if (/^(wye|y)(\b|$)/.test(text)) {
-    if (text.includes('ungrounded')) return 'wye-ungrounded';
-    if (text.includes('grounded')) return 'wye-grounded';
-    return 'wye';
-  }
-  return null;
-}
 
 /** @param {unknown} raw neutral or source grounding as entered */
 function classifyGrounding(raw) {

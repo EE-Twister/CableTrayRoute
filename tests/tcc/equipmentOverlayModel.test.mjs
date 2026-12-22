@@ -51,13 +51,31 @@ console.log('TCC equipment overlay model');
 }
 
 {
+  // 1000 kVA, no impedance or connection entered: the thermal points of C57.109 only, and it says so.
   const damage = buildTransformerDamageCurve(transformer, 480, 3);
-  assert.ok(damage);
-  assert.equal(damage.curve.length, 7);
-  assert.deepEqual(damage.curve.map(point => point.time), [0.1, 0.5, 2, 10, 30, 300, 600]);
-  nearlyEqual(damage.curve[0].current, lvFullLoadAmps * 40);
-  nearlyEqual(damage.curve.at(-1).current, lvFullLoadAmps * 1.5);
-  console.log('  ✓ preserves the transformer damage template and three-phase current basis');
+  assert.deepEqual(damage.curve.map(point => point.time), [2, 10, 30, 60, 300, 1800]);
+  nearlyEqual(damage.curve[0].current, lvFullLoadAmps * 25);
+  nearlyEqual(damage.curve.at(-1).current, lvFullLoadAmps * 2);
+  assert.equal(damage.estimated, true);
+  assert.match(damage.basis, /Category II.*percent Z/);
+
+  // SKM example: 1000 kVA, 4160 V delta to wye grounded, liquid, 6%: 139 A full load, primary-side points
+  // 161, 242, 383, 508, 911 A (2, 3, 4.75, 6.3, 11.3 x 139 x 0.58; here 0.577). Mechanical limit from
+  // 0.7 / 0.06 = 11.67 x at 4.08 s to 1 / 0.06 = 16.67 x at 2 s.
+  // https://skm.com/applicationguides11.html
+  const example = buildTransformerDamageCurve({ type: 'transformer', kva: 1000, volts_primary: 4160, volts_secondary: 480, percent_z: 6, cooling: 'ONAN', vector_group: 'Dyn11', kva_primary: 1000, kva_secondary: 1000 }, 4160, 3);
+  const fla = 1000000 / (Math.sqrt(3) * 4160);
+  nearlyEqual(fla, 138.8, 0.05);
+  const at = time => example.curve.filter(point => Math.abs(point.time - time) < 0.005).map(point => point.current);
+  [[1800, 161], [300, 242], [60, 383], [30, 508], [10, 911]].forEach(([time, amps]) => nearlyEqual(at(time)[0], amps, amps * 0.007));
+  nearlyEqual(at(4.08)[0], fla * 0.57735 * 11.6667, 0.1);
+  nearlyEqual(example.curve[0].current, fla * 0.57735 * 16.6667, 0.1);
+  assert.equal(example.curve[0].time, 2);
+  assert.match(example.basis, /58%/);
+  // Resistance grounded: no shift.
+  const hrg = buildTransformerDamageCurve({ kva_primary: 1000, volts_primary: 4160, percent_z: 6, primary_connection: 'Delta', secondary_connection: 'Wye (Grounded)', neutral_grounding: { secondary: 'high resistance' } }, 4160, 3);
+  nearlyEqual(hrg.curve.at(-1).current, fla * 2, 0.01);
+  console.log('  ✓ transformer damage curve follows C57.109 category, impedance and connection');
 }
 
 {
@@ -65,6 +83,7 @@ console.log('TCC equipment overlay model');
     conductors: '3 x #2 AWG',
     parallel_count: 2,
     conductor_material: 'copper',
+    insulation_type: 'XHHW-2',
     insulation_rating: 90,
     ampacity: 230
   }, 3);
@@ -77,8 +96,9 @@ console.log('TCC equipment overlay model');
   assert.equal(cable.insulationEstimated, false);
 
   const oneSecondPoint = cable.curve.find(point => point.time === 1);
-  const independentlyCalculatedCurrent = 143 * (66360 * 0.000506707478 * 2);
-  nearlyEqual(oneSecondPoint.current, independentlyCalculatedCurrent, 1e-8);
+  const independentlyCalculatedCurrent = Math.sqrt(0.0297 * Math.log10(484 / 324)) * 66360 * 2; // ICEA P-32-382, 90 to 250 °C, two #2 AWG: 9,550 A
+  nearlyEqual(oneSecondPoint.current, independentlyCalculatedCurrent, 1e-6);
+  nearlyEqual(oneSecondPoint.current, 9550, 1);
   cable.curve.forEach((point, index) => {
     if (!index) return;
     assert.ok(point.current < cable.curve[index - 1].current);
@@ -139,13 +159,23 @@ console.log('TCC equipment overlay model');
 }
 
 {
-  // I = k * A / sqrt(t): 4/0 AWG = 211,600 cmil = 107.2 mm2; k = 143 (Cu 90 C) or 94 (Al 90 C, IEC 60364-5-54)
-  const copper = buildCableCurve({ conductor_size: '4/0 AWG', conductor_material: 'copper', insulation_rating: 90 }, 3);
-  const aluminum = buildCableCurve({ conductor_size: '4/0 AWG', conductor_material: 'aluminum', insulation_rating: 90 }, 3);
-  const at1s = cableCurve => cableCurve.curve.find(point => point.time === 1).current;
-  nearlyEqual(at1s(copper), 143 * 211600 * 0.000506707478, 1e-6);
-  nearlyEqual(at1s(aluminum), 94 * 211600 * 0.000506707478, 1e-6);
-  console.log('  ✓ cable damage curve uses k = 143 (Cu) and 94 (Al) at 90 C');
+  // ICEA P-32-382 with A in circular mils, 4/0 AWG = 211,600:
+  //   XLPE, 90 to 250 °C: copper sqrt(0.0297 log10(484/324)) = 0.071952 x 211600 = 15,225 A for 1 s;
+  //                       aluminum sqrt(0.0125 log10(478/318)) = 0.047037 x 211600 = 9,953 A
+  //   THWN, 75 to 150 °C: copper sqrt(0.0297 log10(384/309)) = 0.052942 x 211600 = 11,203 A (was 12,653)
+  //                       aluminum sqrt(0.0125 log10(378/303)) = 0.034648 x 211600 = 7,332 A (was 9,328)
+  //   THHN, 90 to 150 °C: copper sqrt(0.0297 log10(384/324)) = 0.046814 x 211600 = 9,906 A (was 15,333)
+  const at1s = cable => buildCableCurve({ conductor_size: '4/0 AWG', ...cable }, 3).curve.find(point => point.time === 1).current;
+  nearlyEqual(at1s({ conductor_material: 'copper', insulation_type: 'XLPE' }), 15225, 1);
+  nearlyEqual(at1s({ conductor_material: 'aluminum', insulation_type: 'XHHW-2' }), 9953, 1);
+  nearlyEqual(at1s({ conductor_material: 'copper', insulation_type: 'THWN', insulation_rating: 75 }), 11203, 1);
+  nearlyEqual(at1s({ conductor_material: 'aluminum', insulation_type: 'THWN', insulation_rating: 75 }), 7332, 1);
+  nearlyEqual(at1s({ conductor_material: 'copper', insulation_type: 'THHN', insulation_rating: 90 }), 9906, 1);
+  const unknown = buildCableCurve({ conductor_size: '4/0 AWG', insulation_rating: 90 }, 3);
+  assert.equal(unknown.insulationEstimated, true, 'a temperature rating alone does not say what the insulation is');
+  nearlyEqual(unknown.curve.find(point => point.time === 1).current, 9906, 1);
+  assert.match(unknown.damageBasis, /thermoplastic assumed/);
+  console.log('  ✓ cable damage curve follows ICEA P-32-382 by insulation type');
 }
 
 {

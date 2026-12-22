@@ -5,6 +5,7 @@
 // the voltage factor is whatever the solver applied, worked out from its own result, never assumed.
 
 import { governingFault } from './governingFault.mjs';
+import { interruptingDuty } from './interruptingDuty.mjs';
 /** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number }} ImpedanceSegment */
 
 /** @param {number} ohm */
@@ -20,10 +21,10 @@ const sig = value => Number(value.toPrecision(4));
 
 /**
  * @param {Record<string, any> | null | undefined} shortCircuit one component's short-circuit result
- * @param {{ ratingKA?: number | null }} [options]
+ * @param {{ ratingKA?: number | null, component?: any }} [options]
  * @returns {string[] | null} lines, or null when the result carries no impedance provenance to explain
  */
-export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
+export function explainFaultCurrent(shortCircuit, { ratingKA = null, component = null } = {}) {
   const provenance = shortCircuit?.impedanceProvenance || shortCircuit?.provenance?.impedance;
   const reportedKA = Number(shortCircuit?.threePhaseKA);
   const totalR = Number(provenance?.totalR);
@@ -111,13 +112,15 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null } = {}) {
     lines.push(`Zero sequence taken equal to positive sequence: ${zeroSequence.reason}`);
   }
   const governing = governingFault(shortCircuit);
-  const dutyKA = governing ? governing.kA : reportedKA;
+  const duty = interruptingDuty(shortCircuit, { component, ratingKA });
+  const dutyKA = duty ? duty.dutyKA : reportedKA;
   if (governing && governing.kind !== 'three-phase') {
     const name = governing.kind === 'line-to-ground' ? 'Line-to-ground' : 'Double-line-to-ground';
     lines.push(`${name} current ${sig(governing.kA)} kA exceeds the three-phase ${sig(reportedKA)} kA, so it is the duty the equipment must clear.`);
   }
 
   if (ratingKA !== null && ratingKA > 0) {
+    if (duty?.note) lines.push(duty.note);
     const margin = ratingKA - dutyKA;
     lines.push(margin >= 0
       ? `Interrupting rating ${sig(ratingKA)} kA covers this with ${sig(margin)} kA (${sig((margin / ratingKA) * 100)}%) to spare.`

@@ -30,8 +30,10 @@ export function renderDutyResult(violations, {
   getDutyOptions,
   saveStudyResult,
   assertStudyRunContextCurrent,
+  unchecked = [],
 } = {}) {
-  if (violations.length) violationDiv.innerHTML = violations.map(value => `<p>${escapeHtml(value)}</p>`).join('');
+  // Devices that could not be checked are shown, but only real violations are saved.
+  if (violations.length || unchecked.length) violationDiv.innerHTML = [...violations, ...unchecked].map(value => `<p>${escapeHtml(value)}</p>`).join('');
   else violationDiv.textContent = '';
   const contextId = getActiveComponentId();
   if (!contextId || contextId !== dutyContextId) return;

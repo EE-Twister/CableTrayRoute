@@ -92,13 +92,13 @@ setOneLine(mvLine(relayWithOpening.id, { opening_time: 0.05 }));
 const overrideRes = (await runArcFlash({ deviceCatalog: [relayWithOpening] })).swgr;
 close(overrideRes.clearingTime, 1 / 60 + 0.008 + 0.05, 0.0005, 'component opening_time override');
 
-// No openingTime: IEEE 1584 Table 1 default of 5 cycles for a 1-35 kV breaker.
+// No openingTime: IEEE 1584-2002 Table 1 default of 5 cycles for a 1-35 kV breaker.
 // The old 10 ms instantaneous result was 0.22 cal/cm²; 0.1 s gives about 2.2 cal/cm².
 const relayNoOpening = { ...relayWithOpening, id: 'test_relay_default_opening', openingTime: null };
 setOneLine(mvLine(relayNoOpening.id));
 const defaultRes = (await runArcFlash({ deviceCatalog: [relayNoOpening] })).swgr;
 close(defaultRes.clearingTime, 1 / 60 + 5 / 60, 0.0005, 'relay + default 5-cycle opening');
-assert.strictEqual(defaultRes.calculationInputs.clearingTimeComponents.breakerOpeningSource, 'ieee-1584-table-1-default');
+assert.strictEqual(defaultRes.calculationInputs.clearingTimeComponents.breakerOpeningSource, 'ieee-1584-2002-table-1-default');
 close(defaultRes.incidentEnergy, 2.24, 0.03, 'relay + default opening energy');
 close(defaultRes.incidentEnergy, expectedEnergy(mvParams(defaultRes.calculationInputs.boltedFaultCurrentKA), mvBox, defaultRes.clearingTime), 0.02, 'default energy vs model');
 // At 50 Hz the same cycles take longer: 1/50 + 5/50 = 0.12 s.

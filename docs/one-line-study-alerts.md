@@ -8,7 +8,7 @@ The rules are the same ones that colour the diagram overlays, so the list and th
 
 | Kind | Critical | Warning | For review |
 | --- | --- | --- | --- |
-| Fault duty | Available fault current (the larger of three-phase and line-to-ground, and the alert says which) exceeds the equipment's interrupting rating | The short-circuit study reported warnings | A fault result exists but no interrupting rating has been entered |
+| Fault duty | Available fault current (the largest of three-phase, line-to-ground and double-line-to-ground, and the alert says which) exceeds the equipment's interrupting rating. For a breaker or fuse the current is first raised where the system X/R is above the X/R the device was tested at ([rule and factors](equipment-evaluation.md#1-aic--interrupting-rating-nec-1109)) | The short-circuit study reported warnings | A fault result exists but no interrupting rating has been entered |
 | Voltage | Load-flow voltage (the worst phase, for an unbalanced study) deviates more than 10% from nominal | Deviates more than 5%, or load flow could not solve the bus | |
 | Arc flash | Incident energy of 40 cal/cm² or more | 1.2 cal/cm² or more | |
 

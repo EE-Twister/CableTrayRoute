@@ -18,7 +18,20 @@ for (const [volts, limited, restricted] of expected) {
   assert.deepEqual(computeApproachDistances(volts), { limited, restricted }, `${volts} V`);
 }
 assert.deepEqual(computeApproachDistances(5000.5), { limited: 1524, restricted: 660 }, 'fractional volts fall in a row');
-assert.deepEqual(computeApproachDistances(100000), { limited: null, restricted: null }, 'above the modelled range');
+// Above 72.5 kV: limited 8 ft 0 in and restricted 3 ft 9 in at 115 kV, and so on up to 800 kV.
+// https://ehs.media.uconn.edu/wp-content/uploads/sites/3238/2025/04/ApproachBound2024Access.pdf
+// The restricted distance is never less than OSHA Table V-6 (phase to ground, m).
+const inches = (feet, inch = 0) => (feet * 12 + inch) * 25.4;
+for (const [kv, limitedFt, restrictedFt, oshaM] of [
+  [115, [8, 0], [3, 9], 1.13], [138, [10, 0], [4, 4], 1.30], [161, [11, 8], [4, 10], 1.46], [230, [13, 0], [6, 8], 2.01],
+  [345, [15, 4], [11, 2], 3.41], [400, [19, 0], [14, 0], 4.25], [500, [19, 0], [16, 8], 5.07], [765, [23, 9], [22, 7], 6.88]
+]) {
+  const { limited, restricted } = computeApproachDistances(kv * 1000);
+  assert.ok(Math.abs(limited - inches(...limitedFt)) <= 1, `${kv} kV limited ${limited}`);
+  assert.ok(Math.abs(restricted - inches(...restrictedFt)) <= 7, `${kv} kV restricted ${restricted}`);
+  assert.ok(restricted >= oshaM * 1000, `${kv} kV restricted ${restricted} is not below OSHA ${oshaM} m`);
+}
+assert.deepEqual(computeApproachDistances(900000), { limited: null, restricted: null }, 'above the table');
 assert.deepEqual(computeApproachDistances(48), { limited: null, restricted: null });
 
 const base = {
