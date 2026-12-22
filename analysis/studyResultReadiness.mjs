@@ -31,7 +31,8 @@ export function validatePowerFlowStudyModel(model, options = {}) {
   if (buses.length < 2) errors.push('At least two buses are required.');
   if (!branches.length) errors.push('At least one connected branch is required.');
 
-  const slackBuses = buses.filter(bus => `${bus?.type || ''}`.toLowerCase() === 'slack');
+  // A model built from the one-line keeps the drawn type ('bus') and marks its reference in `busType`.
+  const slackBuses = buses.filter(bus => `${bus?.busType || bus?.type || ''}`.toLowerCase() === 'slack');
   if (!slackBuses.length) errors.push('A source or slack bus is required.');
   if (slackBuses.length > 1) warnings.push('Multiple source/slack buses were found; confirm the intended operating point.');
 
@@ -46,9 +47,11 @@ export function validatePowerFlowStudyModel(model, options = {}) {
     if (branch?.from) connected.add(branch.from);
     if (branch?.to) connected.add(branch.to);
   });
-  buses.filter(bus => bus?.id && !connected.has(bus.id)).forEach(bus => {
+  buses.filter(bus => bus?.id && !connected.has(bus.id) && !bus.deEnergized).forEach(bus => {
     errors.push(`Bus ${bus.displayLabel || bus.label || bus.id} is isolated.`);
   });
+  const dead = buses.filter(bus => bus?.deEnergized).map(bus => bus.displayLabel || bus.label || bus.id);
+  if (dead.length) warnings.push(`De-energized, with no closed path from a source: ${dead.join(', ')}.`);
 
   const totalLoadKw = buses.reduce((sum, bus) => (
     sum + Number(bus?.load?.kw ?? bus?.load?.kW ?? bus?.Pd ?? 0)

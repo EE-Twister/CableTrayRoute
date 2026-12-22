@@ -46,6 +46,8 @@ The results summary and the **Total Losses** line print a negative real-power lo
 
 Each branch result carries `loadingPct` when its rating is known in a unit the study can use: a cable is loaded as its larger terminal current over its ampacity (amps), and a transformer as its larger terminal apparent power over its nameplate kVA (the first winding rating found). A branch with no rating, or only a rating whose unit is unknown, has no `loadingPct` and is not checked. The N-1 Contingency study uses this value: an outage that leaves a surviving branch above 100 % loading (or more than 5 percentage points heavier than it already was) is reported as an overload, so losing one of two parallel cables or transformers is now flagged when the survivor cannot carry the load. Protection-device and switchgear ratings are not yet part of this check.
 
+An outage that leaves a loaded bus with no closed path to a source is critical. It is listed as **interrupted load** with the bus and the kW lost, so a radial transformer or feeder is a critical contingency. An outage that only de-energizes buses with no load is not critical, and the buses are named. Load that is already de-energized in the base case is reported with the base case, not against each outage. A device that is open in the one-line is not an outage case.
+
 ## Balanced three-phase study
 
 **Balanced three-phase** is selected by default. The solver uses the total kW and kvar on each connected bus as a single three-phase load.
