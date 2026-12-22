@@ -358,12 +358,12 @@ export function buildConduitCableMap(conduits = [], cables = [], rawMap = null) 
 
   const conduitIds = new Set(conduits.map(conduit => recordId(conduit)).filter(Boolean));
   const result = new Map([...conduitIds].map(id => [id, []]));
+  // A raceway ID in other capitals is the same conduit.
+  const idByKey = new Map([...conduitIds].map(id => [id.toLowerCase(), id]));
 
   for (const cable of cables) {
-    for (const racewayId of extractRacewayIds(cable)) {
-      if (!conduitIds.has(racewayId)) continue;
-      result.get(racewayId).push(cable);
-    }
+    const assigned = extractRacewayIds(cable).map(id => (conduitIds.has(id) ? id : idByKey.get(id.toLowerCase())));
+    for (const racewayId of new Set(assigned)) result.get(racewayId)?.push(cable);
   }
   return result;
 }
