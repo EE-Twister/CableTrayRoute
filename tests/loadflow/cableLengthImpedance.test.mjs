@@ -64,10 +64,15 @@ describe('one-line cable impedance in load flow', () => {
     assert.ok(result.warnings.some(text => /Zero-impedance cable .* ideal tie/.test(text)));
   });
 
-  it('says so when the size was changed but the ohms were not', () => {
+  it('works from the size when the ohms are still the library values, and says so when typed ohms do not fit it', () => {
     const cable = { length_ft: 500, material: 'copper', r_ohm_per_kft: 0.0216, x_ohm_per_kft: 0.015 };
-    // Table 9, copper in PVC: #2 AWG 0.19 and 500 kcmil 0.027 ohm per 1000 ft.
-    assert.ok(solve({ ...cable, size_awg_kcmil: '#2 AWG' }).result.warnings.some(text => /C-1 is #2 AWG but carries 0\.0216 .* about 0\.19/.test(text)));
-    assert.equal(solve({ ...cable, size_awg_kcmil: '500 kcmil' }).result.warnings.some(text => /Table 9/.test(text)), false);
+    // Table 9, copper in PVC: #2 AWG 0.19 + j0.045 and 500 kcmil 0.027 + j0.039 ohm per 1000 ft.
+    const two = solve({ ...cable, size_awg_kcmil: '#2 AWG' });
+    near(two.z.r, 0.095, 1e-12, 'r of #2');
+    near(two.z.x, 0.0225, 1e-12, 'x of #2');
+    assert.equal(two.result.warnings.some(text => /Table 9/.test(text)), false);
+    const typed = solve({ ...cable, size_awg_kcmil: '#2 AWG', r_ohm_per_kft: 0.05 });
+    assert.deepEqual(typed.z, { r: 0.025, x: 0.0075 });
+    assert.ok(typed.result.warnings.some(text => /C-1 is #2 AWG but carries 0\.05 .* about 0\.19/.test(text)));
   });
 });

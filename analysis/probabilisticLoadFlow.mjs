@@ -30,7 +30,7 @@
 import { runLoadFlow } from './loadFlow.js';
 import { buildLoadFlowModel } from './loadFlowModel.js';
 import { describeUnsolvedBuses, isUnsolvedBus } from './loadFlowBusStatus.mjs';
-import { getOneLine } from '../dataStore.mjs';
+import { getCables, getOneLine } from '../dataStore.mjs';
 
 /** ANSI C84.1 Range A upper voltage limit (pu). */
 export const VOLTAGE_HIGH_PU = 1.05;
@@ -308,7 +308,7 @@ export function runMonteCarloLoadFlow(baseModel, config = {}, opts = {}) {
   const genDist = config.genDist || defaultGenDist();
   const bins = Math.max(1, Math.floor(config.bins ?? 20));
 
-  const model = baseModel || buildLoadFlowModel(getOneLine());
+  const model = baseModel || buildLoadFlowModel(getOneLine(), { cables: getCables() });
   if (!model || !Array.isArray(model.buses) || model.buses.length === 0) {
     throw new Error(
       'No load flow model available. Open a project with a one-line diagram first, ' +

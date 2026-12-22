@@ -15,7 +15,7 @@ import { normalizeOneLineStudyInput } from './src/workers/oneLineNormalization.m
 handleWorkerMessage(self, {
   runLoadFlow(oneLineData, opts) {
     const normalized = normalizeOneLineStudyInput(oneLineData, opts);
-    const model = buildLoadFlowModel(normalized.oneLine);
+    const model = buildLoadFlowModel(normalized.oneLine, { cables: normalized.options.cables });
     return runLoadFlowAnalysis(model, normalized.options);
   },
   runShortCircuit(oneLineData, opts) {

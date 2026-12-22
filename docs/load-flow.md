@@ -18,7 +18,15 @@ the supported model, independent arithmetic, and remaining limitations.
 
 A transformer's impedance comes from its nameplate %Z, kVA and X/R, referred to the winding on the branch's from bus. The ohms shown in its properties are on the low side and are not used. Each winding pair of a three-winding unit uses its own %Z on the smaller of the two kVA ratings; the pairs are solved as separate branches, so the drop one loaded secondary causes on the other is not included. A transformer with no %Z or kVA uses its entered ohms, with a warning.
 
-A cable, busway or feeder uses the impedance entered on it. When that is zero or blank, it is worked out from the length and the ohms per 1000 ft (or per km), divided by the number of parallel sets. Only a cable with neither is treated as an ideal tie, and the result says so. The conductor size is not converted to ohms: if the size and the ohms per 1000 ft disagree with NEC Table 9 by more than half, the result says so and uses the ohms.
+A drawn cable, busway or feeder gets its ohms from the same resolver as short circuit (`analysis/drawnCableImpedance.mjs`; the full order is under "Drawn cables" in [the short-circuit guide](short-circuit-network-solver.md)). It reads the Cable Record picked for the cable, else the Cable Schedule row with the cable's tag or label, else what is entered on the drawing. From that it uses an R and X entered as totals, else ohms per 1000 ft (or per km) times length, else NEC Chapter 9 Table 9 for the conductor size, material and raceway times length. Per-length and Table 9 values are divided by the number of parallel sets. Table 9 is at 75 °C and 60 Hz, and its nonmagnetic-raceway column is used where no raceway material is given.
+
+A new cable symbol carries 0.0216 + j0.015 ohm per 1000 ft from the library. While it still has those values, the size decides: a 500 kcmil copper cable is 0.027 + j0.039 ohm per 1000 ft. Ohms someone typed are used as typed, and the result says so when they are more than half away from what Table 9 gives for the size.
+
+A cable set on a wire, with no cable symbol, counts the same way: between two buses, and in series with a breaker, fuse, switch or transformer that sits between two buses. A cable on a transformer's far side is referred across the voltage ratio. Of a three-winding transformer, the primary cable is counted in each winding pair.
+
+A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or text such as `3-#1/0 CU`), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so. The cable between the last bus and a load is not a branch, so its drop is not in this study; draw a bus at the load, or use the Voltage Drop study.
+
+Contingency, probabilistic, quasi-dynamic, voltage stability, network harmonics and the transformer tap review use the same cable ohms. Results saved before load flow read the size are marked out of date; import the One-Line again on the Voltage Stability page.
 
 ## Open devices and de-energized buses
 
@@ -27,6 +35,8 @@ A breaker, fuse, recloser, switch, contactor or disconnect that is open in the o
 Each connected part needs a source. A bus that no closed path reaches is listed as **De-energized** with no voltage, its load is counted as not served, and it is left out of the voltage profile and of the statistics of the studies that run many load flows. On the one-line, the load-flow colors show it in grey.
 
 A bus marked **Not solved** does have a closed path to a source, but part of that path runs from device to device with no bus between them (for example breaker, transformer, breaker). Load flow models branches between buses, so draw a bus between those devices. A part fed only by its own generator is held at 1.0 pu by it. A part fed only by an inverter is solved the same way with a warning, because a grid-following inverter shuts down without the grid. A drawing with no source at all takes its first bus as the source.
+
+In a drawing with no bus, the One-Line's load flow lets every device except a cable stand in for a bus. The Load Flow page asks for buses instead.
 
 ## Solver selection for large systems
 

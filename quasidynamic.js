@@ -13,7 +13,7 @@ import {
   isStudyResultStale,
   validatePowerFlowStudyModel
 } from './analysis/studyResultReadiness.mjs';
-import { getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const readinessDiv = document.getElementById('study-readiness');
 
   const getModelReadiness = () => {
-    const model = buildLoadFlowModel(getOneLine());
+    const model = buildLoadFlowModel(getOneLine(), { cables: getCables() });
     return { model, readiness: validatePowerFlowStudyModel(model) };
   };
 

@@ -5,6 +5,7 @@ import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
+import { createCableScheduleResolver, isConductorSegment } from './drawnCableImpedance.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
   { type: 'bus', subtype: 'Bus' }
@@ -1092,6 +1093,13 @@ function deriveLinearSegmentImpedance(comp) {
   return perKm ? { r: perKm.r / sets, x: perKm.x / sets } : null;
 }
 
+/** R and X stored straight on a record. On a drawn symbol `x` is a position, which `y` gives away. */
+function directOhms(comp) {
+  if (comp?.y !== undefined || (typeof comp?.r !== 'number' && typeof comp?.x !== 'number')) return null;
+  const direct = normalizeImpedance({ r: comp.r, x: comp.x });
+  return direct.r !== 0 || direct.x !== 0 ? direct : null;
+}
+
 function extractImpedance(comp) {
   const candidates = [
     comp?.impedance,
@@ -1108,16 +1116,12 @@ function extractImpedance(comp) {
     const impedance = normalizeImpedance(cand);
     if (impedance.r !== 0 || impedance.x !== 0) return impedance;
   }
-  if (comp?.y === undefined && (typeof comp?.r === 'number' || typeof comp?.x === 'number')) {
-    const direct = normalizeImpedance({ r: comp.r, x: comp.x });
-    if (direct.r !== 0 || direct.x !== 0) return direct;
-  }
-  return deriveLinearSegmentImpedance(comp) || { r: 0, x: 0 };
+  return directOhms(comp) || deriveLinearSegmentImpedance(comp) || { r: 0, x: 0 };
 }
 
 /**
  * A cable's size and its ohms per 1000 ft are separate fields, so changing one leaves the other behind.
- * Load flow uses the ohms; say so when they are far from what NEC Table 9 gives for the size.
+ * Ohms someone typed are used as typed; say so when they are far from what NEC Table 9 gives for the size.
  */
 function cableSizeMismatchWarning(comp) {
   if (String(comp?.type || '').toLowerCase() !== 'cable') return null;
@@ -1130,6 +1134,59 @@ function cableSizeMismatchWarning(comp) {
   const expected = table.R * 304.8;
   if (Math.max(expected / entered, entered / expected) <= 1.5) return null;
   return `Cable ${describeComponent(comp)} is ${size.trim()} but carries ${entered} ohm per 1000 ft; NEC Table 9 gives about ${Number(expected.toPrecision(2))}. The study used ${entered}, so check the size and the resistance.`;
+}
+
+/**
+ * Reads the cables on the drawing by the rules the short-circuit study uses (drawnCableImpedance.mjs): the
+ * linked Cable Record, else what is entered on the cable, with NEC Table 9 by size where no ohms are given.
+ * @param {any[]} cables Cable Schedule rows
+ */
+function createCableReader(cables) {
+  const resolver = createCableScheduleResolver(cables);
+  const notes = new Set();
+  const incomplete = new Set();
+  const unsupported = new Set();
+  const noteUnresolved = (name, method) => (method === 'schedule-unsupported' ? unsupported : incomplete).add(name);
+
+  /** Ohms of a cable, busway or feeder symbol. */
+  const symbol = comp => {
+    const resolved = resolver.segment(comp);
+    if (resolved.missingLink) {
+      notes.add(`Cable ${describeComponent(comp)} is linked to ${resolved.missingLink}, which is not in the Cable Schedule. The study used what is entered on the drawing.`);
+    }
+    if (!resolved.fromSchedule) {
+      const direct = resolved.method === 'schedule-explicit' ? null : directOhms(comp);
+      const entered = direct || (resolved.method === 'schedule-incomplete' ? extractImpedance(comp) : null);
+      if (entered && (entered.r !== 0 || entered.x !== 0)) return entered;
+      if (resolved.method === 'ohms-per-length') {
+        const mismatch = cableSizeMismatchWarning(comp);
+        if (mismatch) notes.add(mismatch);
+      }
+    }
+    if (resolved.impedance) return resolved.impedance;
+    if (resolved.requiredInputs.length) noteUnresolved(describeComponent(comp), resolved.method);
+    return { r: 0, x: 0 };
+  };
+
+  /** Ohms of the cable set on a wire, or null when the wire has none that can be worked out. */
+  const wire = (connection, upstream, downstream) => {
+    if (!connection || typeof connection !== 'object') return null;
+    const { impedance, segment, requiredInputs, method = segment?.method } = resolver.resolve(connection, upstream, downstream);
+    if (impedance) return segment?.type === 'cable' ? impedance : null;
+    // Ohms typed on the wire itself still count, so nothing is missing.
+    if (!requiredInputs.length || !isZeroImpedance(connection.impedance)) return null;
+    if (method === 'several-rows') notes.add(requiredInputs[0]);
+    else noteUnresolved(segment?.tag || connection.cable?.tag || connection.cableRef || connection.cable_tag
+      || `${describeComponent(upstream)} to ${describeComponent(downstream)}`, method);
+    return null;
+  };
+
+  const warnings = () => [
+    ...notes,
+    ...(incomplete.size ? [`Counted as having no impedance, with conductor size, material or length missing: ${[...incomplete].join(', ')}. Enter them in the Cable Schedule or on the One-Line.`] : []),
+    ...(unsupported.size ? [`Counted as having no impedance, with a conductor size or material that is not in NEC Table 9 as written: ${[...unsupported].join(', ')}. Enter a listed size, such as 4/0 AWG or 500 kcmil, or the ohms of the cable.`] : [])
+  ];
+  return { symbol, wire, warnings };
 }
 
 function normalizeSheets(sheets = []) {
@@ -1218,9 +1275,10 @@ const isSlackBus = bus => String(bus?.busType || bus?.type || '').toLowerCase() 
 
 /**
  * @param {object} [oneLine]
- * @param {{ operatingState?: string }} [options] the operating state whose switch positions apply
+ * @param {{ operatingState?: string, cables?: any[] }} [options] the operating state whose switch positions
+ *   apply, and the Cable Schedule, whose rows give the linked cables their size and length
  */
-export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } = {}) {
+export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', cables = [] } = {}) {
   const { sheets } = oneLine;
   const drawn = normalizeSheets(sheets);
   // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
@@ -1253,7 +1311,8 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
 
   let buses = components.filter(isBusComponent).map(cloneBusComponent);
   if (buses.length === 0) {
-    buses = components.map(cloneBusComponent);
+    // With no bus drawn, every device stands in for one, but a cable stays the branch between two of them.
+    buses = components.filter(comp => !isConductorSegment(comp)).map(cloneBusComponent);
   }
   const busMap = new Map(buses.map(b => [b.id, b]));
   const nearestBusByNode = mapNearestBusIds(adjacency, busMap);
@@ -1295,7 +1354,8 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
       || nearestBusByNode.get(comp.id)
       || findNearestBusId(comp, busMap, adjacency);
     const bus = busId ? busMap.get(busId) : null;
-    const load = extractLoadPQ(comp);
+    // A device standing in for a bus already holds its own load.
+    const load = busMap.has(comp.id) ? null : extractLoadPQ(comp);
     if (!bus) {
       if (load && openIds.size) cutOffLoads.push(describeComponent(comp));
       return;
@@ -1309,6 +1369,22 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
     warnings.push(`De-energized, with no bus on their side of an open device: ${cutOffLoads.join(', ')}. Their load is not in the study.`);
   }
 
+  const cableReader = createCableReader(cables);
+  const componentById = new Map(components.map(comp => [comp?.id, comp]));
+  // A cable can be set on a wire between two buses, with no cable symbol.
+  buses.forEach(bus => (bus.connections || []).forEach(conn => {
+    if (!busMap.has(conn?.target)) return;
+    const wireOhms = cableReader.wire(conn, bus, busMap.get(conn.target));
+    if (wireOhms) conn.impedance = wireOhms;
+  }));
+  /** The wire between a device and a bus, drawn from either end, as ohms of the cable set on it. */
+  const wireOhmsBetween = (comp, bus) => {
+    const outgoing = (comp.connections || []).find(conn => conn?.target === bus.id);
+    if (outgoing) return cableReader.wire(outgoing, comp, bus);
+    const incoming = (componentById.get(bus.id)?.connections || []).find(conn => conn?.target === comp.id);
+    return incoming ? cableReader.wire(incoming, bus, comp) : null;
+  };
+
   const branches = [];
   const explicitCableBranchIds = new Set();
   // Design-synthesis one-line connections are already bus-to-bus circuit
@@ -1321,7 +1397,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
     const id = String(link?.cableId || link?.cableRef || cable?.id || '');
     if (!fromId || !toId || !id || !cable || !busMap.has(fromId) || !busMap.has(toId) || explicitCableBranchIds.has(id)) return;
     explicitCableBranchIds.add(id);
-    const impedance = extractImpedance(cable);
+    const impedance = directOhms(cable) || cableReader.wire(link, busMap.get(fromId), busMap.get(toId)) || extractImpedance(cable);
     branches.push({
       id,
       type: 'cable',
@@ -1346,7 +1422,8 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
     }
   });
   components.forEach(comp => {
-    if (!isBranchDevice(comp)) return;
+    // A device standing in for a bus is not also a branch around itself, in parallel with its own cables.
+    if (!isBranchDevice(comp) || busMap.has(comp.id)) return;
     const connList = Array.isArray(comp.connections) ? comp.connections : [];
     const detailMap = new Map();
     let nextDetailOrder = 0;
@@ -1453,11 +1530,20 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
       // A transformer's stored ohms are on its low side, so its nameplate always comes first. They are
       // read only when there is no nameplate to work from.
       const nameplateImpedance = deriveTransformerImpedance(comp, fromSide, toSide, fromBus);
-      let impedance = cloneData(nameplateImpedance || extractImpedance(comp));
+      const readsAsCable = !isTransformerComponent(comp) && isConductorSegment(comp);
+      let impedance = cloneData(nameplateImpedance || (readsAsCable ? cableReader.symbol(comp) : extractImpedance(comp)));
       let zeroImpedance = isZeroImpedance(impedance);
       if (isTransformerComponent(comp) && !nameplateImpedance && !zeroImpedance) {
         warnings.push(`Transformer ${describeComponent(comp)} has no %Z and kVA, so its entered ohms are used as ${fromBus.baseKV} kV side ohms. Enter %Z and kVA to be sure of the voltage drop.`);
       }
+      // Cables set on the wires to the two buses are in series with the device. The solver takes branch
+      // ohms on the from-bus side, so a cable past a transformer is referred across its voltage ratio.
+      const voltageRatio = fromBus.baseKV > 0 && toBus.baseKV > 0 ? fromBus.baseKV / toBus.baseKV : 1;
+      [[wireOhmsBetween(comp, fromBus), 1], [wireOhmsBetween(comp, toBus), voltageRatio ** 2]].forEach(([wireOhms, scale]) => {
+        if (!wireOhms) return;
+        impedance = { r: impedance.r + wireOhms.r * scale, x: impedance.x + wireOhms.x * scale };
+        zeroImpedance = isZeroImpedance(impedance);
+      });
       if (zeroImpedance) {
         const connectionImpedanceCandidates = [
           fromConnectionEntry?.impedance,
@@ -1477,10 +1563,6 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
           zeroImpedance = false;
           break;
         }
-      }
-      if (!nameplateImpedance && isZeroImpedance(comp.impedance)) {
-        const mismatch = cableSizeMismatchWarning(comp);
-        if (mismatch) warnings.push(mismatch);
       }
       const explicitTie = zeroImpedance;
       const electricalExtras = transformerElectricalExtras(comp, fromBus);
@@ -1556,6 +1638,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } =
     });
   });
 
+  warnings.push(...cableReader.warnings());
   markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn });
   return { buses, branches, warnings };
 }

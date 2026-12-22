@@ -3358,6 +3358,7 @@ async function runTransformerTapOptimizationFromButton() {
       baseMVA: studySettings.loadFlow.baseMVA,
       balanced: studySettings.loadFlow.balanced,
       maxIterations: studySettings.loadFlow.maxIterations,
+      cables: getCables(),
       runStudy: (snapshot, options) => runLoadFlowOffMain(snapshot, options)
     });
     assertOneLineSheetsUnchanged(oneLineRevision, 'Transformer tap review');
