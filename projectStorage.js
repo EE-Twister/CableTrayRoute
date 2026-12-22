@@ -3165,10 +3165,14 @@ loadExistingProject();
 if (workingCopy.tabProject === null) workingCopy.tabProject = project.name || '';
 loadScenarioState();
 if (!projectSchemaLoadError) {
-  // Storage from before PROJECT_SCENARIO_KEY holds the last scenario opened.
-  const projectScenario = readProjectScenario() || readSharedScenario() || currentScenarioName;
+  // Storage from before PROJECT_SCENARIO_KEY holds the last scenario opened,
+  // or the one before it when nothing was changed after the switch. Undo would
+  // then store that scenario's records in the open one.
+  const recordedScenario = readProjectScenario();
+  const projectScenario = recordedScenario || readSharedScenario() || currentScenarioName;
   readEntriesOnlyInProject(project, projectScenario);
   if (projectScenario !== currentScenarioName) loadScenarioIntoProject(projectScenario);
+  else if (!recordedScenario) loadScenarioIntoProject();
 }
 watchWorkingCopy();
 
