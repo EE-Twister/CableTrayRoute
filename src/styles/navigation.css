@@ -239,7 +239,7 @@
     &.active,
     &[aria-current="page"] {
         font-weight: 600;
-        color: var(--color-primary);
+        color: var(--color-accent-strong);
         background: color-mix(in srgb, var(--color-primary) 14%, transparent);
         box-shadow: inset 3px 0 0 var(--color-primary);
     }
@@ -256,7 +256,7 @@
 }
 
 .nav-dropdown--wide .nav-dropdown-menu li a[aria-current="page"] {
-    color: var(--color-primary);
+    color: var(--color-accent-strong);
 }
 
 /* Tool search rows (src/components/commandPalette.js). */
