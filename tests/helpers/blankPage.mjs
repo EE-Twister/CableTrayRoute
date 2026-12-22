@@ -4,11 +4,12 @@
  * what is typed, presses the page's button and reads what the page shows.
  * The app counts jsdom and ?e2e as an open project, so neither is used here.
  * With `project` the page opens on that project, after `before` has filled it.
+ * With `storage`, from a page's storage(), it opens as that page does after a reload.
  * One page per process: the app's modules keep the page's state.
  */
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
-import { MiniDocument, MiniElement, MiniEvent } from './miniDom.mjs';
+import { MiniDocument, MiniElement, MiniEvent, MiniMutationObserver } from './miniDom.mjs';
 
 const root = new URL('../../', import.meta.url);
 const quiet = () => {};
@@ -20,8 +21,8 @@ registerHooks({
 const chart = new Proxy(quiet, { get: (_target, name) => (name === Symbol.toPrimitive ? () => 0 : name === 'then' ? undefined : chart), apply: () => chart });
 export const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
-function memoryStorage() {
-  const items = new Map();
+function memoryStorage(saved = []) {
+  const items = new Map(saved);
   return {
     get length() { return items.size; },
     key: index => [...items.keys()][index] ?? null,
@@ -30,11 +31,12 @@ function memoryStorage() {
     removeItem: key => { items.delete(key); },
     clear: () => items.clear(),
     keys: () => [...items.keys()],
+    entries: () => [...items],
     text: () => [...items.values()].join('\n')
   };
 }
 
-export async function openBlankPage({ html, scripts, project = '', before = quiet }) {
+export async function openBlankPage({ html, scripts, project = '', before = quiet, storage = null }) {
   const document = new MiniDocument(fs.readFileSync(new URL(html, root), 'utf8'));
   const windowTarget = new MiniElement('window', document);
   const events = [];
@@ -44,12 +46,13 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
   const location = { search: '', href: `https://app.test/${html}${project && `#${project}`}`, hostname: 'app.test', host: 'app.test', pathname: `/${html}`, origin: 'https://app.test', protocol: 'https:', reload: quiet, assign: quiet, replace: quiet };
   let hash = project && `#${project}`;
   Object.defineProperty(location, 'hash', { enumerable: true, get: () => hash, set: text => { hash = text && `#${String(text).replace(/^#/, '')}`; } });
-  const deviceStorage = memoryStorage();
+  const deviceStorage = memoryStorage(storage?.device);
+  const tabStorage = memoryStorage(storage?.tab);
   const define = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   const list = {
     window: globalThis, self: globalThis, document, location, innerWidth: 1200, innerHeight: 800, scrollTo: quiet, scrollY: 0,
     history: { replaceState: quiet, pushState: quiet, state: null },
-    localStorage: deviceStorage, sessionStorage: memoryStorage(),
+    localStorage: deviceStorage, sessionStorage: tabStorage,
     addEventListener: windowTarget.addEventListener.bind(windowTarget), removeEventListener: windowTarget.removeEventListener.bind(windowTarget),
     dispatchEvent: event => { events.push(event); return send(event); },
     requestAnimationFrame: callback => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout,
@@ -59,7 +62,7 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
     Event: MiniEvent, CustomEvent: MiniEvent, KeyboardEvent: MiniEvent, MouseEvent: MiniEvent, InputEvent: MiniEvent,
     HTMLElement: MiniElement, Element: MiniElement, SVGElement: MiniElement, Node: MiniElement,
     HTMLCanvasElement: MiniElement,
-    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    MutationObserver: MiniMutationObserver,
     ResizeObserver: class { observe() {} disconnect() {} unobserve() {} },
     IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} },
     FormData: class { constructor(form) { this.form = form; } get(name) { return this.form.elements.namedItem(name)?.value ?? null; } },
@@ -101,6 +104,7 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
       ['input', 'change'].forEach(type => field.dispatchEvent(new MiniEvent(type, { bubbles: true })));
     },
     stored: () => deviceStorage.text(),
+    storage: () => ({ device: deviceStorage.entries(), tab: tabStorage.entries() }),
     line: () => document.getElementById('unsaved-result-line')
   };
 }

@@ -72,6 +72,22 @@ function stepMatches(el, steps, index, scope) {
 const matchesSelector = (el, selector, scope = null) => compile(selector).some(steps => stepMatches(el, steps, steps.length - 1, scope));
 
 // --- Nodes -------------------------------------------------------------
+const observers = new Set();
+/** Child and text changes, told once per turn as a browser does. */
+export class MiniMutationObserver {
+  constructor(callback) { this.callback = callback; this.targets = []; this.records = []; }
+  observe(target) { this.targets.push(target); observers.add(this); }
+  disconnect() { this.targets = []; observers.delete(this); }
+  takeRecords() { return []; }
+}
+function mutated(target, addedNodes = [], removedNodes = []) {
+  observers.forEach(observer => {
+    if (!observer.targets.some(watched => watched.contains(target))) return;
+    if (observer.records.push({ target, addedNodes, removedNodes }) > 1) return;
+    queueMicrotask(() => { const records = observer.records.splice(0); if (observer.targets.length) observer.callback(records, observer); });
+  });
+}
+
 class Listeners {
   constructor() { this.map = new Map(); }
   addEventListener(type, listener, options) {
@@ -100,7 +116,7 @@ export class MiniEvent {
 class TextNode {
   constructor(text) { this.nodeType = 3; this.data = text; this.parentElement = null; }
   get textContent() { return this.data; }
-  set textContent(text) { this.data = String(text); }
+  set textContent(text) { this.data = String(text); if (this.parentElement) mutated(this.parentElement); }
   get parentNode() { return this.parentElement; }
   remove() { this.parentElement?.removeChild(this); }
 }
@@ -164,12 +180,13 @@ export class MiniElement extends Listeners {
     this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, ...flat.filter(node => node !== before));
     flat.forEach(node => { node.parentElement = this.isFragment ? null : this; });
     if (this.isFragment) flat.forEach(node => { node.parentElement = this; });
+    if (flat.length) mutated(this, flat);
   }
   append(...nodes) { this.insertAt(this.childNodes.length, nodes); }
   prepend(...nodes) { this.insertAt(0, nodes); }
   appendChild(node) { this.append(node); return node; }
   insertBefore(node, before) { this.insertAt(before ? this.childNodes.indexOf(before) : this.childNodes.length, [node]); return node; }
-  removeChild(node) { this.childNodes.splice(this.childNodes.indexOf(node), 1); node.parentElement = null; return node; }
+  removeChild(node) { this.childNodes.splice(this.childNodes.indexOf(node), 1); node.parentElement = null; mutated(this, [], [node]); return node; }
   remove() { if (this.parentElement) this.parentElement.removeChild(this); }
   before(...nodes) { this.parentElement.insertAt(this.parentElement.childNodes.indexOf(this), nodes); }
   after(...nodes) { this.parentElement.insertAt(this.parentElement.childNodes.indexOf(this) + 1, nodes); }
@@ -241,7 +258,7 @@ export class MiniElement extends Listeners {
   get checked() { return ['checkbox', 'radio'].includes(this.type) ? this.props.checked ?? this.hasAttribute('checked') : undefined; }
   set checked(on) { this.props.checked = Boolean(on); }
   get files() { return this.type === 'file' ? [] : undefined; }
-  get form() { return this.closest('form'); }
+  get form() { return this.hasAttribute('form') ? this.ownerDocument.getElementById(this.getAttribute('form')) : this.closest('form'); }
   get elements() {
     const fields = this.querySelectorAll('input,select,textarea,button,fieldset');
     fields.namedItem = name => fields.find(field => field.name === name || field.id === name) || null;
@@ -256,7 +273,7 @@ export class MiniElement extends Listeners {
   }
   reportValidity() { return this.checkValidity(); }
   setCustomValidity() {}
-  reset() { this.elements.forEach(field => { field.props = {}; }); }
+  reset() { if (this.dispatchEvent(new MiniEvent('reset', { bubbles: true }))) this.elements.forEach(field => { field.props = {}; }); }
 
   // Events
   dispatchEvent(event) {
