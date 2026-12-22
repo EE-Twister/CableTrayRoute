@@ -625,6 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <tr><th scope="row">Pull Direction</th><td>${esc(pull.direction_label)}</td></tr>
               <tr><th scope="row">Total Length</th><td>${pull.total_length_ft} ft</td></tr>
               <tr><th scope="row">Combined Weight</th><td>${formatEngineeringValue(pull.total_weight_lb_ft)} lbs/ft</td></tr>
+              <tr><th scope="row">Weight Correction</th><td>${esc(pull.weight_correction?.note || '')}</td></tr>
               <tr><th scope="row">Max Cable OD</th><td>${formatEngineeringValue(pull.max_diameter_in)} in</td></tr>
               <tr><th scope="row">Total Cross-Section</th><td>${formatEngineeringValue(pull.total_cross_section_area_sqin)} sq in</td></tr>
               <tr><th scope="row">Segment Count</th><td>${pull.segment_count}</td></tr>
@@ -839,6 +840,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Sidewall Status': p.sidewall_status,
       'Jam Status': p.jam_check?.status || '',
       'Jam Ratio': p.jam_check?.ratio ?? '',
+      'Weight Correction Factor': p.weight_correction?.factor ?? '',
+      'Weight Correction Basis': p.weight_correction?.note || '',
       'Warnings': (p.coverage_warnings || []).join('; '),
     }));
     const wsEngineering = XLSX.utils.json_to_sheet(engineeringRows);

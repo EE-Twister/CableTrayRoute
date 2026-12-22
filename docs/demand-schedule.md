@@ -16,8 +16,7 @@ Populate the [Load List](loadlist.html) with:
 
 - **Source / Panel** — which panel or switchboard feeds the load (used for per-panel breakdown)
 - **Load Type** — free-text; keyword-matched to an NEC 220 category
-- **kW** — connected power per unit
-- **Quantity** — number of units of this load
+- **kW** — connected power of the load. Every row is one uniquely tagged load, so there is no quantity to multiply by
 - **Power Factor** — used to compute kVA; defaults to 1.0 if not set
 
 Before running NEC mode, select the **Demand Profile** that best matches the project. The profile is a scope boundary: categories that need a dedicated Article 220 method for that occupancy stay at 100% demand and are listed in the review notes.
@@ -42,7 +41,7 @@ The review panel is intentional. It prevents the estimator from silently applyin
 
 | Category | Keywords | NEC Reference | Demand Factor |
 |---|---|---|---|
-| Lighting | light, luminaire, lamp, illum | NEC Table 220.42 | 100% (all other occupancies); warehouse, hospital and hotel tiers selectable |
+| Lighting | light, luminaire, lamp, illum | NEC Table 220.45 | 100% (all other occupancies, hospitals included); warehouse and hotel tiers selectable |
 | Receptacles | recept, outlet, plug, strip | NEC 220.44 | 100% first 10 kVA; 50% remainder |
 | Motors | motor, pump, fan, compressor, drive, VFD | NEC 430.24 | 100% all + 25% largest |
 | Kitchen / Cooking | kitchen, cook, oven, range, fryer | NEC Table 220.56 | 65%–100% by unit count, not below the two largest pieces |
@@ -70,9 +69,13 @@ Demand factor by total unit count (Table 220.56):
 
 The demand for the category is never less than the sum of the two largest pieces of equipment.
 
-### NEC Table 220.42 — General Lighting
+### NEC Table 220.45 — General Lighting
 
-Occupancies not listed in the table are 100%. Select a lighting occupancy to apply the tiered rows: warehouse (first 12.5 kVA at 100%, remainder 50%), hospital (first 50 kVA at 40%, remainder 20%), hotel/motel (first 20 kVA at 50%, next 80 kVA at 40%, remainder 30%).
+The table was numbered 220.42 before the 2023 NEC. Occupancies not listed in it are 100%. Select a lighting occupancy to apply the tiered rows: warehouse (first 12.5 kVA at 100%, remainder 50%) or hotel/motel (first 20 kVA at 60%, next 80 kVA at 50%, remainder 35%). The 2020 NEC deleted the hospital row, so hospital lighting is taken at 100%. If your project is held to an older edition, check that edition's table.
+
+The lighting tiers and the 10 kVA receptacle allowance are compared with the load in kVA, not kW.
+
+Sources: [2020 change summary, hospital row deleted](https://ez-pdh.com/2020-nec-significant-code-changes-part-1-help/), [2023 hotel and warehouse tiers](https://www.toolgrit.com/guides/transformer-sizing-explained), [2023 warehouse and "all others" rows](https://www.jadelearning.com/nec-lighting-requirements/).
 
 ### NEC 625.42 — EV Supply Equipment
 
@@ -88,7 +91,7 @@ The study applies 100% to all HVAC loads and flags the note "verify non-coincide
 
 ## IEC 60439-1 Mode
 
-A single diversity factor is applied to all loads based on total consumer count (Table B.1):
+A single diversity factor is applied to all loads based on total consumer count (Table B.1). In the per-panel summary the count is that panel's own consumers:
 
 | Consumers | Diversity Factor |
 |---|---|
@@ -119,7 +122,7 @@ When the selected profile withholds a demand reduction, the review panel lists t
 
 ### Service Entrance Summary
 
-Demand totals are grouped by the **Source / Panel** field, giving the per-panel coincident demand needed to size main breakers, bus bars, and the service entrance.
+Demand totals are grouped by the **Source / Panel** field, and the demand rules are run on each panel's own loads: its own 10 kVA receptacle allowance, lighting tiers, kitchen count and largest motor. That gives the per-panel coincident demand needed to size its main breaker, bus bars and feeder. The panel demands can add up to more than the service demand in the summary cards, which applies each allowance once to the whole load. Example: three panels with 8 kVA of receptacles each show 8 kVA each (24 kVA), while the service shows 10 + 14 × 0.5 = 17 kVA.
 
 ### Detail Table
 

@@ -1,4 +1,5 @@
 import { generateSpoolSheets } from './spoolSheets.mjs';
+import { cableFrom, cableLengthFt, cableTo } from './cableScheduleFields.mjs';
 
 const DEFAULT_SECTION_LENGTH_FT = 12;
 const DEFAULT_GRID_CELL_FT = 20;
@@ -111,10 +112,6 @@ function baseGroupKey(geometry, tray, options) {
 
 function cableTag(cable = {}) {
   return String(cable.cable_tag || cable.name || cable.tag || cable.id || '');
-}
-
-function cableLengthFt(cable = {}, fallback = 0) {
-  return round(finite(cable.length_ft ?? cable.cable_length ?? cable.length ?? cable.total_length, fallback), 1);
 }
 
 function boundsFor(points) {
@@ -452,9 +449,9 @@ export function buildSpoolSheetVisualModel(trays = [], cables = [], options = {}
     cableAssignments: safeCables.map(cable => ({
       cableTag: cableTag(cable),
       routePreference: String(cable.route_preference || ''),
-      from: String(cable.from || cable.source || ''),
-      to: String(cable.to || cable.destination || ''),
-      lengthFt: cableLengthFt(cable),
+      from: cableFrom(cable),
+      to: cableTo(cable),
+      lengthFt: round(cableLengthFt(cable), 1),
     })),
   };
 }

@@ -253,6 +253,27 @@ describe('getTempCorrectionFactor — AS/NZS (40 °C reference)', () => {
   });
 });
 
+describe('getTempCorrectionFactor — AS/NZS hot ambients', () => {
+  it('uses the published factors for a 40 °C base', () => {
+    // Siemens Australia catalogue, 90 °C cable: 50 °C 0.88, 60 °C 0.73, 80 °C 0.34 (it was 0.72 at 80 °C).
+    assert.strictEqual(getTempCorrectionFactor('AS_NZS_3008', 'XLPE', 50), 0.88);
+    assert.strictEqual(getTempCorrectionFactor('AS_NZS_3008', 'XLPE', 60), 0.73);
+    assert.strictEqual(getTempCorrectionFactor('AS_NZS_3008', 'XLPE', 80), 0.34);
+    assert.strictEqual(getTempCorrectionFactor('AS_NZS_3008', 'PVC', 60), 0.65);
+  });
+
+  it('never lets a conductor run past its limit: factor ≤ √((Tc − Ta)/(Tc − Tref))', () => {
+    // Heating goes with current squared, so a cable at Ta may carry at most this share of its rating.
+    // XLPE at 80 °C: √(10/50) = 0.447. 0.005 covers two-decimal rounding.
+    for (const [insulation, limit] of [['XLPE', 90], ['PVC', 75]]) {
+      for (const [ambient, factor] of Object.entries(TEMP_CORRECTION_ASNZS[insulation])) {
+        const physical = Math.sqrt((limit - Number(ambient)) / (limit - 40));
+        assert.ok(factor <= physical + 0.005, `${insulation} at ${ambient} °C: ${factor} is above ${physical.toFixed(3)}`);
+      }
+    }
+  });
+});
+
 describe('getTempCorrectionFactor — error handling', () => {
   it('throws for non-finite temperature', () => {
     assert.throws(() => getTempCorrectionFactor('IEC_60364', 'XLPE', NaN), /finite/i);

@@ -1,5 +1,6 @@
 import { tracePullTension } from '../src/pullCalc.js';
 import { buildPullConstructabilityEvidence } from './pullConstructability.mjs';
+import { pullWeightCorrection } from './pullWeightCorrection.mjs';
 
 const EPSILON = 1e-6;
 
@@ -67,8 +68,10 @@ const normalizeContainment = segment => {
   return 'tray';
 };
 
-const analysisSegments = (pieces, defaultBendRadiusFt) => {
+const analysisSegments = (pieces, defaultBendRadiusFt, weightCorrection = 1) => {
   const segments = [];
+  // Several cables wedge together in a conduit, not on tray rollers.
+  const correctionFor = piece => (piece.containment === 'tray' ? 1 : weightCorrection);
   pieces.forEach((piece, index) => {
     if (index > 0) {
       const angle = bendAngle(pieces[index - 1], piece);
@@ -83,12 +86,13 @@ const analysisSegments = (pieces, defaultBendRadiusFt) => {
           angle,
           radius,
           length: radius * angle,
+          weightCorrectionFactor: Math.max(correctionFor(pieces[index - 1]), correctionFor(piece)),
           point: piece.start.slice(),
           pieceIndex: index
         });
       }
     }
-    segments.push({ type: 'straight', length: piece.length, rise: piece.end[2] - piece.start[2], pieceIndex: index });
+    segments.push({ type: 'straight', length: piece.length, rise: piece.end[2] - piece.start[2], pieceIndex: index, weightCorrectionFactor: correctionFor(piece) });
   });
   return segments;
 };
@@ -144,8 +148,12 @@ const cablePullProperties = (cable, options) => {
   );
   const limits = equipmentLimits(cableMaxTension, options);
   const configuredIncoming = finiteNonNegative(options.incomingTensionLbf);
+  // A pull set (cablePullGroups.mjs) carries how many cables are pulled together; the conduit size is
+  // not known here, so two and three cables take the factor of the fullest conduit NEC allows.
+  const weightCorrection = pullWeightCorrection({ cableCount: finitePositive(cable?.bundleCableCount) || 1 });
   return {
     weight,
+    weightCorrection,
     coeffFriction: finitePositive(cable?.coeffFriction, cable?.mu, options.coeffFriction) || 0.35,
     cableMaxTension,
     maxTension: limits.weakest?.value || cableMaxTension,
@@ -179,7 +187,7 @@ const cablePullProperties = (cable, options) => {
 };
 
 const traceForPieces = (pieces, properties, settings) => {
-  const inputs = analysisSegments(pieces, settings.defaultBendRadiusFt);
+  const inputs = analysisSegments(pieces, settings.defaultBendRadiusFt, properties.weightCorrection.factor);
   return { inputs, trace: tracePullTension(inputs, properties) };
 };
 
@@ -579,6 +587,7 @@ export function buildCablePullPlan(routeSegments = [], cable = {}, options = {})
     },
     assumptions: {
       coeffFriction: properties.coeffFriction,
+      weightCorrection: properties.weightCorrection,
       defaultBendRadiusFt: settings.defaultBendRadiusFt,
       maxPullLengthFt: settings.maxPullLengthFt,
       incomingTensionLbf: properties.incomingTension,

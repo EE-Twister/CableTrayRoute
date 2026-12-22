@@ -32,6 +32,21 @@ Ductbank route segments use the shared scope-qualified `ductbank:conduit` identi
 
 Each straight run adds `w · L · (μ·cosφ + sinφ)`, where sinφ is the elevation gain divided by the run length along the pull direction. A horizontal run adds `w·μ·L`; a 30 ft vertical riser pulled upward adds `w × 30` lbf on top of friction, and a riser pulled downward reduces the tension (floored at zero, flagged as gravity-assisted). Elevation comes from the route segment coordinates, so pulling the same route from the other end gives a different result. Bends use the capstan exponential plus a bending-stiffness term, and sidewall pressure is tension divided by bend radius. The bend model does not add a separate weight term for vertical-to-horizontal transitions.
 
+### Several cables in one conduit
+
+Cables pulled together wedge against the conduit wall, which adds friction. The friction coefficient is therefore multiplied by a weight correction factor on every conduit, ductbank, field and unidentified step, in both the straight-run and the bend equations. Tray steps use 1, because the cables lie on rollers.
+
+| Cables | Factor (D = conduit inside diameter, d = largest cable diameter) |
+|---|---|
+| 1 | 1 |
+| 2, and 3 with D/d below 2.5 (triangular) | 1 / √(1 − (d/(D − d))²) |
+| 3 with D/d of 2.5 or more (cradled) | 1 + (4/3)·(d/(D − d))² |
+| 4 or more | 1.4 |
+
+Without a conduit inside diameter, two and three cables take the factor of the fullest conduit NEC Chapter 9 Table 1 allows: 1.32 and 1.44. Cables that cannot fit in the entered conduit get no tension result. The card and the XLSX export show the factor and its basis. Pull sets suggested on Optimal Route use the same factors.
+
+Sources: [Southwire Power Cable Installation Guide](https://www.southwire.com/medias/sys_master/installation-manuals/installation-manuals/h29/hb6/8887676141598/PowerCableInstallGuidepdf.pdf), [Polywater on the weight correction factor](https://www.polywater.com/en/knowledge-hub/weight-correction-factor-in-pulling-tension-calculations/), [Pull-Planner help](https://www.polywater.com/wp-content/uploads/2022/03/PP40HelpEN.pdf).
+
 ## Per-Pull Engineering Inputs
 
 Open a pull and use **Pull Engineering Inputs** to edit the following values for
@@ -43,7 +58,7 @@ that pull:
 | Allowable tension | Pull-level pass/fail screening limit |
 | Allowable sidewall pressure | Bend sidewall-pressure screening limit |
 | Default bend radius and angle | Applied to bend-type route segments |
-| Conduit inside diameter | Three-cable jam-ratio screening |
+| Conduit inside diameter | Three-cable jam-ratio screening and the weight correction factor |
 | Incoming tension | Tension entering the first route segment |
 | Pull direction | Auto, route start-to-end, or route end-to-start |
 

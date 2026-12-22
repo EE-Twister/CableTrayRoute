@@ -139,7 +139,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     'id', 'name', 'label', 'ref', 'displayLabel',
   ]);
 
-  return (Array.isArray(cables) ? cables : []).map(cable => {
+  const resolved = (Array.isArray(cables) ? cables : []).map(cable => {
     const destinationAliases = aliases(cable, [
       'to_location', 'destination', 'to_tag', 'to', 'load_id', 'load_tag',
     ]);
@@ -209,6 +209,43 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
       },
     };
   });
+  return markFeeders(resolved, loads);
+}
+
+const CABLE_FROM_KEYS = ['from_location', 'origin', 'from_tag', 'from'];
+const CABLE_TO_KEYS = ['to_location', 'destination', 'to_tag', 'to'];
+const NON_POWER_CABLE = /control|signal|instrument|comm|data|fiber/i;
+
+/**
+ * Mark the cables that end at equipment feeding other circuits, so they are checked as feeders. Cable
+ * Schedule has no feeder/branch column, so the connections decide. A cable is a feeder when its far end
+ * is the source of a Load List row, of two or more outgoing power circuits, or of one that carries a
+ * different current. One outgoing cable with the same current is the same circuit carried on through a
+ * disconnect or junction box, and stays a branch circuit (3%, not 5%, for the whole run).
+ * @param {any[]} cables cables with resolved current
+ * @param {any[]} loads
+ */
+function markFeeders(cables, loads) {
+  const outgoing = new Map();
+  cables.forEach(cable => {
+    if (NON_POWER_CABLE.test(String(cable?.cable_type || ''))) return;
+    new Set(aliases(cable, CABLE_FROM_KEYS)).forEach(from => {
+      if (!outgoing.has(from)) outgoing.set(from, []);
+      outgoing.get(from).push(cable);
+    });
+  });
+  const loadSources = new Set((Array.isArray(loads) ? loads : [])
+    .flatMap(load => aliases(load, ['source', 'panelId', 'panel_id'])));
+  return cables.map(cable => {
+    const ends = aliases(cable, CABLE_TO_KEYS);
+    const downstream = [...new Set(ends.flatMap(end => outgoing.get(end) || []))].filter(next => next !== cable);
+    const circuits = new Set(downstream.map(next => aliases(next, CABLE_TO_KEYS)[0] || next));
+    const current = finiteNumber(cable.est_load);
+    const continues = circuits.size === 1
+      && downstream.every(next => Math.abs(finiteNumber(next.est_load) - current) <= 0.01 * current);
+    const feeds = ends.some(end => loadSources.has(end)) || circuits.size > 1 || (circuits.size === 1 && !continues);
+    return feeds ? { ...cable, _feedsDownstream: true } : cable;
+  });
 }
 
 export function classifyCircuit(cable) {
@@ -220,7 +257,8 @@ export function classifyCircuit(cable) {
   if (cableType.includes('feeder') || cableType.includes('main') || cableType.includes('distribution')) {
     return 'feeder';
   }
-  return 'branch';
+  // A stated circuit type wins; otherwise the connections decide (see markFeeders).
+  return cable?._feedsDownstream && !classification.includes('branch') ? 'feeder' : 'branch';
 }
 
 function statusForDrop(dropPct, limit, evaluated) {

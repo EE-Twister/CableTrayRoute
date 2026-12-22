@@ -24,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportBtn  = document.getElementById('export-btn');
   const modeSelect = document.getElementById('mode-select');
   const profileSelect = document.getElementById('profile-select');
+  const occupancySelect = document.getElementById('lighting-occupancy-select');
   const summaryEl  = document.getElementById('summary');
   const reviewEl   = document.getElementById('review-notes');
   const resultsEl  = document.getElementById('results');
@@ -70,6 +71,27 @@ document.addEventListener('DOMContentLoaded', () => {
   onDataStoreChange('scenario', clearEphemeralResult);
   modeSelect?.addEventListener('change', clearEphemeralResult);
   profileSelect?.addEventListener('change', clearEphemeralResult);
+  occupancySelect?.addEventListener('change', clearEphemeralResult);
+
+  /** The page's options and load list as one run context, so a run and its export compare the same things. */
+  function readOptions() {
+    return {
+      mode: modeSelect?.value || 'nec',
+      profile: profileSelect?.value || 'commercial',
+      lightingOccupancy: occupancySelect?.value || 'general',
+    };
+  }
+
+  function captureContext(loads, options) {
+    return captureStudyRunContext('demandSchedule', {
+      inputs: loads,
+      options,
+      inputSources: {
+        loads: 'dataStore.loadList',
+        standard: options.mode === 'iec' ? 'IEC 60439-1' : 'NEC 220',
+      },
+    });
+  }
 
   function runStudy() {
     const loads = getLoads ? getLoads() : (typeof window !== 'undefined' && window._loads) || [];
@@ -77,20 +99,11 @@ document.addEventListener('DOMContentLoaded', () => {
       showAlertModal('No Data', 'No loads found in the Load List. Add loads first, then run the demand schedule.');
       return;
     }
-    const mode = modeSelect ? modeSelect.value : 'nec';
-    const profile = profileSelect ? profileSelect.value : 'commercial';
-    const lightingOccupancy = document.getElementById('lighting-occupancy-select')?.value || 'general';
-    const runContext = captureStudyRunContext('demandSchedule', {
-      inputs: loads,
-      options: { mode, profile, lightingOccupancy },
-      inputSources: {
-        loads: 'dataStore.loadList',
-        standard: mode === 'iec' ? 'IEC 60439-1' : 'NEC 220',
-      },
-    });
+    const options = readOptions();
+    const runContext = captureContext(loads, options);
     let result;
     try {
-      result = buildDemandSchedule(loads, { mode, profile, lightingOccupancy });
+      result = buildDemandSchedule(loads, options);
     } catch (err) {
       showAlertModal('Calculation Error', err.message);
       return;
@@ -200,7 +213,6 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${esc(r.description)}</td>
         <td>${esc(r.loadType)}</td>
         <td>${esc(r.categoryLabel)}</td>
-        <td class="num">${r.quantity}</td>
         <td class="num">${fmt(r.connectedKw)}</td>
         <td class="num">${fmt(r.connectedKva)}</td>
         <td class="num">${pct(r.demandFactor)}</td>
@@ -218,7 +230,6 @@ document.addEventListener('DOMContentLoaded', () => {
             <th scope="col">Description</th>
             <th scope="col">Load Type</th>
             <th scope="col">NEC Category</th>
-            <th scope="col" class="num">Qty</th>
             <th scope="col" class="num">Connected (kW)</th>
             <th scope="col" class="num">Connected (kVA)</th>
             <th scope="col" class="num">Demand Factor</th>
@@ -247,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     breakdownEl.innerHTML = `
       <h2 class="section-heading">Service Entrance Summary by Panel</h2>
+      <p class="field-hint">Each panel is calculated on its own loads, for sizing that panel and its feeder. The panel demands can add up to more than the service demand above, because the receptacle allowance, the lighting tiers and the largest motor are counted once for the whole service.</p>
       <table class="results-table" aria-label="Service entrance summary by panel">
         <thead>
           <tr>
@@ -265,7 +277,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!lastResult) return;
     const headers = [
       'Source/Panel', 'Tag', 'Description', 'Load Type', 'NEC Category',
-      'Qty', 'Connected kW', 'Connected kVA', 'Demand Factor (%)',
+      'Connected kW', 'Connected kVA', 'Demand Factor (%)',
       'Demand kW', 'Demand kVA', 'Code Note'
     ];
     const csvRows = lastResult.rows.map(r => ({
@@ -274,7 +286,6 @@ document.addEventListener('DOMContentLoaded', () => {
       Description: r.description,
       'Load Type': r.loadType,
       'NEC Category': r.categoryLabel,
-      Qty: r.quantity,
       'Connected kW': r.connectedKw,
       'Connected kVA': r.connectedKva,
       'Demand Factor (%)': (r.demandFactor * 100).toFixed(1),
@@ -286,16 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const contextAtExport = lastRunContext;
     const provenanceAtExport = lastRunProvenance;
     const currentLoads = getLoads ? getLoads() : [];
-    const currentMode = modeSelect ? modeSelect.value : 'nec';
-    const currentProfile = profileSelect ? profileSelect.value : 'commercial';
-    const currentContext = captureStudyRunContext('demandSchedule', {
-      inputs: currentLoads,
-      options: { mode: currentMode, profile: currentProfile },
-      inputSources: {
-        loads: 'dataStore.loadList',
-        standard: currentMode === 'iec' ? 'IEC 60439-1' : 'NEC 220',
-      },
-    });
+    const currentContext = captureContext(currentLoads, readOptions());
     const assessedRun = contextAtExport && provenanceAtExport
       ? assessStudyResult('demandSchedule', resultAtExport, provenanceAtExport, currentContext)
       : null;

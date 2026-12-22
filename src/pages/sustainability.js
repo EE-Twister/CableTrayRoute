@@ -9,7 +9,7 @@ import { getCables, getTrays, getConduits, getStudies, getStudyAssessments, capt
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
-import { parseTradeSize } from '../../analysis/pullBoxSizing.mjs';
+import { buildProjectBom } from '../../analysis/sustainabilityBom.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -209,104 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── BOM assembly from project data ────────────────────────────────────────
 
   function buildBomFromProject() {
-    const bom = [];
-
-    const cables   = getCables()   || [];
-    const trays    = getTrays()    || [];
-    const conduits = getConduits() || [];
-
-    for (const c of cables) {
-      const size       = c.conductor_size || c.size || '';
-      const conductors = Math.max(1, parseInt(c.conductors, 10) || 1);
-      const lengthFt   = parseFloat(c.length_ft || c.route_length || 0) || 0;
-      const lengthM    = lengthFt * 0.3048;
-      const material   = normaliseConductorMaterial(c.conductor_material || c.material || 'Cu');
-
-      if (size && lengthM > 0) {
-        const entry = {
-          id:          c.tag || c.id || undefined,
-          type:        'cable',
-          quantity:    lengthM,
-          size,
-          material,
-          conductors,
-        };
-        if (c.co2eKgPerUnit != null) {
-          entry.co2eKgPerUnit = c.co2eKgPerUnit;
-          entry.epdSource     = c.epdSource || undefined;
-        }
-        bom.push(entry);
-      }
-    }
-
-    for (const t of trays) {
-      const widthIn  = parseFloat(t.inside_width || t.width || 0) || 0;
-      const lengthFt = parseFloat(t.length_ft || 0) || 0;
-      const lengthM  = lengthFt * 0.3048;
-      const material = normaliseTrayMaterial(t.tray_material || t.material || 'steel');
-
-      if (widthIn > 0 && lengthM > 0) {
-        const entry = {
-          id:       t.id || undefined,
-          type:     'tray',
-          quantity: lengthM,
-          widthIn,
-          material,
-        };
-        if (t.co2eKgPerUnit != null) {
-          entry.co2eKgPerUnit = t.co2eKgPerUnit;
-          entry.epdSource     = t.epdSource || undefined;
-        }
-        bom.push(entry);
-      }
-    }
-
-    for (const c of conduits) {
-      // '3/4' and '1-1/2' must read as 0.75 and 1.5, not 3 and 1
-      const parsedTradeSize = parseTradeSize(c.trade_size || c.diameter || 0);
-      const tradeSizeIn = Number.isFinite(parsedTradeSize) ? parsedTradeSize : 0;
-      const lengthFt    = parseFloat(c.length_ft || 0) || 0;
-      const lengthM     = lengthFt * 0.3048;
-      const material    = normaliseConduitType(c.conduit_type || c.material || 'emt');
-
-      if (tradeSizeIn > 0 && lengthM > 0) {
-        const entry = {
-          id:          c.conduit_id || c.id || undefined,
-          type:        'conduit',
-          quantity:    lengthM,
-          tradeSizeIn,
-          material,
-        };
-        if (c.co2eKgPerUnit != null) {
-          entry.co2eKgPerUnit = c.co2eKgPerUnit;
-          entry.epdSource     = c.epdSource || undefined;
-        }
-        bom.push(entry);
-      }
-    }
-
-    return bom;
-  }
-
-  function normaliseConductorMaterial(raw) {
-    const s = String(raw || '').toLowerCase().trim();
-    if (s.startsWith('al') || s === 'aluminum' || s === 'aluminium') return 'Al';
-    return 'Cu';
-  }
-
-  function normaliseTrayMaterial(raw) {
-    const s = String(raw || '').toLowerCase().trim();
-    if (s.includes('al') || s === 'aluminum' || s === 'aluminium') return 'aluminum';
-    if (s.includes('frp') || s.includes('fibre') || s.includes('fiber') || s.includes('glass')) return 'frp';
-    return 'steel';
-  }
-
-  function normaliseConduitType(raw) {
-    const s = String(raw || '').toLowerCase().trim();
-    if (s.includes('imc')) return 'imc';
-    if (s.includes('rgs') || s.includes('rigid') || s.includes('rmc')) return 'rgs';
-    if (s.includes('pvc')) return 'pvc';
-    return 'emt';
+    return buildProjectBom({ cables: getCables(), trays: getTrays(), conduits: getConduits() });
   }
 
   function lossesFromStudyResults() {
@@ -510,8 +413,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     el.hidden = false;
     el.innerHTML = `<div class="warn-panel" role="alert">
-      <strong>${skipped.length} BOM item(s) skipped</strong> — unrecognised size, material, or type.
-      Add a <code>co2eKgPerUnit</code> field to the item record or use a supported size/material.
+      <strong>${skipped.length} BOM item(s) skipped</strong>: no length, or an unrecognised size, material, or type.
+      Enter the length in the schedule, use a supported size or material, or add a <code>co2eKgPerUnit</code> field to the item record.
       <ul style="margin:.5rem 0 0 1.2rem">
         ${skipped.map(s => `<li>${s.id ? escapeHtml(s.id) + ': ' : ''}${escapeHtml(s.reason)}</li>`).join('')}
       </ul>

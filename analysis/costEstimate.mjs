@@ -11,6 +11,7 @@
 import { buildBomCatalogFields } from './manufacturerCatalog.mjs';
 import { buildDuctbankBOM } from './ductbankBom.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
+import { cableLengthFt, cableRunCount, racewayLengthFt, standardConductorSize } from './cableScheduleFields.mjs';
 
 export const COST_SOURCE_URLS = Object.freeze({
   oewsElectricians: 'https://www.bls.gov/ooh/construction-and-extraction/electricians.htm',
@@ -229,20 +230,9 @@ export function lookupPriceEvidence(priceMap, key) {
  * every size with a '#' or a trailing 'AWG' on a 1/0-4/0 priced at the default.
  */
 export function cableSizeKeyCandidates(size) {
-  const raw = String(size ?? '').trim();
-  if (!raw) return [];
-  const text = raw.toUpperCase()
-    .replace(/^\d+\s*C?\s*[-xX]\s*(?=#|\d)/, '') // leading conductor count: '3-#4', '3C-#4'
-    .replace(/\b(CU|AL|COPPER|ALUMINUM|ALUMINIUM)\b/g, '')
-    .replace(/#/g, '')
-    .trim();
-  const aught = text.match(/(\d)\s*\/\s*0/);
-  if (aught) return [`${aught[1]}/0`, `${aught[1]}/0 AWG`];
-  const kcmil = text.match(/(\d+)\s*(KCMIL|MCM|KCM)\b/);
-  if (kcmil) return [`${kcmil[1]} kcmil`];
-  const awg = text.match(/^(\d{1,2})(?:\s*AWG)?\b/);
-  if (awg) return [`${Number(awg[1])} AWG`];
-  return [];
+  const standard = standardConductorSize(size);
+  if (!standard) return [];
+  return standard.endsWith('/0') ? [standard, `${standard} AWG`] : [standard];
 }
 
 function resolveCableSizeKey(priceMap, size) {
@@ -283,11 +273,8 @@ export function estimateCableCosts(cables = [], routeResults = [], prices = {}) 
     const tag = c.cable_tag || c.tag || c.name || c.id || '';
     const size = c.conductor_size || c.size || '';
     const conductors = Math.max(1, parseInt(c.conductors, 10) || 1);
-    const routeLengthFt = lengthMap[tag] || parseFloat(c.length_ft || c.route_length || 0) || 0;
-    const runCount = Math.max(1, parseInt(
-      c.parallel_sets || c.parallelSets || c.parallel_runs || c.parallelRuns || c.quantity || c.qty || 1,
-      10
-    ) || 1);
+    const routeLengthFt = lengthMap[tag] || cableLengthFt(c);
+    const runCount = cableRunCount(c);
     const lengthFt = routeLengthFt * runCount;
 
     const priceEvidence = lookupCatalogOrAttributePriceEvidence(cablePrices, c, resolveCableSizeKey(cablePrices, size));
@@ -338,7 +325,7 @@ export function estimateTrayCosts(trays = [], prices = {}) {
   return trays.map(t => {
     const id = t.tray_id || '';
     const width = String(t.inside_width || '').trim();
-    const lengthFt = parseFloat(t.length_ft || 0) || 0;
+    const lengthFt = racewayLengthFt(t);
     const fittingCount = parseInt(t.fitting_count || 0, 10) || 0;
 
     const priceEvidence = lookupCatalogOrAttributePriceEvidence(trayPrices, t, width);
@@ -391,7 +378,7 @@ export function estimateConduitCosts(conduits = [], prices = {}) {
   return conduits.map(c => {
     const id = c.conduit_id || '';
     const tradeSize = String(c.trade_size || c.diameter || '').trim();
-    const lengthFt = parseFloat(c.length_ft || 0) || 0;
+    const lengthFt = racewayLengthFt(c);
 
     // Trade sizes are written as fractions ('3/4', '1-1/2'); parseFloat would read
     // them as 3 and 1. Convert to the decimal key the price table uses.
@@ -596,6 +583,20 @@ export function estimateDuctbankCosts(ductbanks = [], quantityRows = [], prices 
   });
 
   return { lineItems, assemblies };
+}
+
+/**
+ * Line items priced at a category's general figure because the price list has no entry for their size.
+ * That figure can be far off (a 600 kcmil cable at the $1.50/ft default), so the page and workbook name them.
+ * @param {Array<any>} lineItems
+ */
+export function fallbackPricedItems(lineItems = []) {
+  return lineItems.filter(item => item.usedDefaultPrice && Number(item.quantity) > 0);
+}
+
+/** Short label for a line item's price when it is a fallback, otherwise ''. @param {any} item */
+export function fallbackPriceNote(item) {
+  return item?.usedDefaultPrice ? 'No price listed for this size: general figure used' : '';
 }
 
 /**
@@ -935,6 +936,7 @@ export function buildCostEstimateWorkbookSheets(snapshot = {}) {
   const contingencyAmt = summary.grandTotal * contingencyPct;
   const totalWithContingency = summary.grandTotal + contingencyAmt;
   const dollars = value => roundNumber(value, 0);
+  const fallbackItems = fallbackPricedItems(lineItems);
   const sheets = [];
 
   sheets.push({ name: 'Summary', rows: [
@@ -952,6 +954,7 @@ export function buildCostEstimateWorkbookSheets(snapshot = {}) {
     ['Subtotal', dollars(summary.grandMaterial), dollars(summary.grandLabor), dollars(summary.grandTotal)],
     [`Contingency (${(contingencyPct * 100).toFixed(0)}%)`, '', '', dollars(contingencyAmt)],
     ['Grand Total', '', '', dollars(totalWithContingency)],
+    ...(fallbackItems.length ? [[], [`Price check: ${fallbackItems.length} line item(s) have no listed price for their size and use a general figure. See Price Note on Line Items.`]] : []),
   ] });
 
   sheets.push({ name: 'Estimate Basis', rows: [
@@ -976,7 +979,7 @@ export function buildCostEstimateWorkbookSheets(snapshot = {}) {
   ] });
 
   sheets.push({ name: 'Line Items', rows: [
-    ['Category', 'ID', 'Description', 'Manufacturer', 'Catalog No.', 'Approval', 'Quantity', 'Unit', 'Price Key', 'Unit Price ($)', 'Labor Basis', 'Labor Hours', 'Material ($)', 'Labor ($)', 'Total ($)'],
+    ['Category', 'ID', 'Description', 'Manufacturer', 'Catalog No.', 'Approval', 'Quantity', 'Unit', 'Price Key', 'Unit Price ($)', 'Labor Basis', 'Labor Hours', 'Material ($)', 'Labor ($)', 'Total ($)', 'Price Note'],
     ...lineItems.map(item => [
       item.category, item.id, item.description,
       item.manufacturer || '',
@@ -990,6 +993,7 @@ export function buildCostEstimateWorkbookSheets(snapshot = {}) {
       roundNumber(item.materialCost, 2),
       roundNumber(item.laborCost, 2),
       roundNumber(item.totalCost, 2),
+      fallbackPriceNote(item),
     ]),
   ] });
 

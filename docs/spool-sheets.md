@@ -58,8 +58,8 @@ Tray material totals are calculated from the active Raceway Schedule. Tray rows 
 - `end_x`, `end_y`, `end_z`
 - `inside_width`
 
-Cables are assigned to a spool when their `route_preference` matches a tray ID in that spool.
+Cables are assigned to a spool when their raceway list or `route_preference` names a tray in that spool. From, To and Length come from the Cable Schedule. A cable without a scheduled length is shown as "at least" the length of tray in that spool, because the spool holds only a part of its route.
 
 ## Procurement Schedule
 
-The Procurement Schedule tab visualizes reel utilization for routed cables with known `total_length` values. It groups by conductor specification, applies the cable allowance used by the schedule, and shows reel utilization bars, offcut, and cut-length rows before XLSX export.
+The Procurement Schedule tab visualizes reel utilization for routed cables with known `total_length` values. It groups by conductor specification, applies the cable allowance used by the schedule, cuts one length for each parallel run, and shows reel utilization bars, offcut, and cut-length rows before XLSX export.

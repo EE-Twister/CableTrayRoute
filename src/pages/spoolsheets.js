@@ -972,7 +972,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </span>`;
     }).join('');
     const cableRows = spool.cables.length
-      ? spool.cables.map(c => `<li><strong>${esc(c.cable_tag)}</strong><span>${esc(c.from)} to ${esc(c.to)} - ${esc(formatNumber(c.lengthFt))} ft</span></li>`).join('')
+      ? spool.cables.map(c => `<li><strong>${esc(c.cable_tag)}</strong><span>${esc(c.from)} to ${esc(c.to)} - ${esc(cableLengthLabel(c))}</span></li>`).join('')
       : '<li><span>No cable assignments for this spool.</span></li>';
     const groupLabel = spool.dominantGroup?.label || 'Unassigned group';
     const splitNotice = spool.wasCapacitySplit
@@ -1109,7 +1109,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <td>${esc(c.cable_tag)}</td>
               <td>${esc(c.from)}</td>
               <td>${esc(c.to)}</td>
-              <td>${esc(formatNumber(c.lengthFt))} ft</td>
+              <td>${esc(cableLengthLabel(c))}</td>
             </tr>`).join('')
         : '<tr><td colspan="4" class="field-hint">No cable assignments for this spool.</td></tr>';
       const hardwareRows = renderHardwareRows(spool.hardware?.items || []);
@@ -1308,8 +1308,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (spool.cables.length === 0) continue;
       const sheetName = spool.spoolId.replace(/[\\/?*[\]]/g, '-').slice(0, 31);
       const cableData = [
-        ['Spool', 'Cable Tag', 'From', 'To', 'Length (ft)'],
-        ...spool.cables.map(c => [spool.spoolId, c.cable_tag, c.from, c.to, c.lengthFt]),
+        ['Spool', 'Cable Tag', 'From', 'To', 'Length (ft)', 'Length Basis'],
+        ...spool.cables.map(c => [
+          spool.spoolId, c.cable_tag, c.from, c.to, c.lengthFt,
+          c.lengthEstimated ? 'Tray in this spool; no cable length in the schedule' : 'Cable Schedule',
+        ]),
       ];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cableData), sheetName);
     }
@@ -1807,6 +1810,12 @@ function createProjector(bounds, width, height) {
       };
     },
   };
+}
+
+/** Cable length for display; without a scheduled length only the tray in the spool is known. */
+function cableLengthLabel(cable) {
+  const length = `${formatNumber(cable.lengthFt)} ft`;
+  return cable.lengthEstimated ? `at least ${length} (no length in the Cable Schedule)` : length;
 }
 
 function formatNumber(value) {

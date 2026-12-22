@@ -19,6 +19,7 @@
  */
 
 import { extractRacewayIds } from './conduitFill.mjs';
+import { cableFrom, cableLengthFt, cableRunCount, cableTo } from './cableScheduleFields.mjs';
 
 /** Standard tray section length (ft). */
 const DEFAULT_SECTION_LEN = 12;
@@ -254,6 +255,7 @@ function calculateHardware(spool, opts = {}) {
  *   from:      string,
  *   to:        string,
  *   lengthFt:  number,
+ *   lengthEstimated: boolean, true when the schedule has no length and lengthFt is this spool's tray
  * }} SpoolCable
  */
 function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
@@ -298,13 +300,15 @@ function calcSpoolSheet(spoolId, trays, cables, opts = {}) {
       ...String(cable.route_preference ?? '').split(/[,;|>\n]+/).map(id => id.trim()).filter(Boolean),
     ];
     if (assigned.some(id => trayIdSet.has(id))) {
-      // Use cable length from schedule if available, else estimate from tray
-      const cableLenFt = parseFloat(cable.length_ft) || parseFloat(cable.cable_length) || totalLengthFt;
+      // The scheduled length, else the tray in this spool, which the cable is at least as long as
+      const scheduledFt = cableLengthFt(cable);
+      const cableLenFt = scheduledFt || totalLengthFt;
       spoolCables.push({
         cable_tag: cable.cable_tag || cable.tag || cable.id || '—',
-        from:      cable.from || cable.source || '—',
-        to:        cable.to   || cable.destination || '—',
+        from:      cableFrom(cable) || '—',
+        to:        cableTo(cable) || '—',
         lengthFt:  +cableLenFt.toFixed(1),
+        lengthEstimated: !scheduledFt,
       });
     }
   }
@@ -485,7 +489,12 @@ export function buildCableProcurementSchedule(
     const size = spec.conductor_size || r.conductor_size || '';
     const cableType = (spec.cable_type || r.cable_type || 'Power').trim();
     const conductorSpec = [cableType, conductors, size].filter(Boolean).join(' ');
-    items.push({ cableTag: r.cable, routedFt, addedFt, cutFt, conductorSpec });
+    // Each parallel run is a cut of its own.
+    const runs = cableRunCount(spec);
+    for (let run = 1; run <= runs; run += 1) {
+      const cableTag = runs > 1 ? `${r.cable} (run ${run} of ${runs})` : r.cable;
+      items.push({ cableTag, routedFt, addedFt, cutFt, conductorSpec });
+    }
   }
 
   // Group by conductorSpec
