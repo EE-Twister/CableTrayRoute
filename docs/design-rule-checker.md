@@ -45,5 +45,5 @@ DRC-03 does not apply the single-conductor cable rules of NEC 392.80(A)(2); sing
 - Parallel sets are added up: four sets of 600 kcmil copper are compared as 1680 A. Above 800 A the ampacity must reach the OCPD rating (NEC 240.4(C)).
 - A size the NEC tables don't list, such as a metric one, gets a warning that it was not checked.
 - A motor cable is not compared with its breaker (NEC 240.4(G)). A cable is a motor cable when its Load Type is Motor, or when Load Type is blank and **To Tag** is a motor in the Load List or Equipment List. This is the same rule as in the Cable Schedule. A heater, lighting or similar load on a starter is not a motor.
-- A motor cable's conductor must carry 125% of the load (NEC 430.22). Too small at 75 °C terminals is an error; too small only at the 60 °C terminals assumed up to 100 A is a warning. With no Est Load entered the cable is reported as not checked.
+- A motor cable's conductor must carry 125% of the load (NEC 430.22). Too small at 75 °C terminals is an error; too small only at the 60 °C terminals assumed up to 100 A is a warning. With no Est Load entered the cable is reported as not checked, unless its ampacity reaches the breaker rating anyway.
 - A motor cable gets a warning when the breaker is above 250% of the load, the inverse-time breaker value in NEC Table 430.52.

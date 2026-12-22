@@ -96,6 +96,12 @@ describe('DRC-04 and upsized phase conductors', () => {
     assert.equal(drc({ ...motor, ground_size: '#16 AWG' }, 'DRC-04')[0].severity, DRC_SEVERITY.ERROR);
   });
 
+  it('still checks the increase on a motor cable with no load entered', () => {
+    // 40 A breaker: #8 (40 A at 60 C) is enough, #6 is installed, and the #10 EGC was not increased.
+    const row = { ...base, conductor_size: '#6 AWG', ground_size: '#10 AWG', load_type: 'Motor', est_load: '' };
+    assert.match(drc(row, 'DRC-04')[0].message, /250\.122\(B\) calls for #8 AWG/);
+  });
+
   it('says when an aluminum EGC passes only because the copper phases are as small', () => {
     // 20 A: Table 250.122 lists #12 copper or #10 aluminum.
     const al = { conductor_size: '#12 AWG', ground_size: '#12 AWG', ground_material: 'Aluminum', ocpd_rating: 20, est_load: 15 };
@@ -133,6 +139,8 @@ describe('DRC-09 and motor circuits (NEC 240.4(G))', () => {
     const [finding] = drc({ ...motor, conductor_size: '#14 AWG', est_load: '', ocpd_rating: 1600 }, 'DRC-09');
     assert.equal(finding.notEvaluated, true);
     assert.match(finding.message, /no load current is entered/);
+    // #4 Cu is 70 A at 60 C: a 70 A breaker protects it, so it is large enough whatever the motor draws.
+    assert.deepEqual(drc({ ...motor, est_load: '', ocpd_rating: 70 }, 'DRC-09'), []);
   });
 
   it('reads a blank Load Type from the Load List, as the Cable Schedule does', () => {

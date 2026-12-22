@@ -322,7 +322,7 @@ function cableOcpdRating(cable) {
 
 /**
  * The smallest phase conductor the circuit needs before any increase for voltage drop:
- * for a motor 125% of its load (NEC 430.22), otherwise an ampacity of at least the OCPD
+ * for a motor with a known load 125% of it (NEC 430.22), otherwise an ampacity of at least the OCPD
  * rating. The row's own ambient and conductor count are applied, since 250.122(B) leaves
  * increases for those out. Null when there is not enough on the row to tell.
  * @param {object} cable
@@ -334,13 +334,13 @@ function minimumPhaseConductor(cable, ocpdRating, motorTags) {
   const motor = isMotorCircuitCable(cable, motorTags);
   const sets = cableRunCount(cable);
   const load = cableDesignCurrent(cable);
-  if (motor && !load) return null;
-  const required = motor ? (load || 0) * 1.25 : Math.max(ocpdRating, load || 0);
+  // Without a load the breaker stands in, which asks for the larger minimum.
+  const required = motor && load ? load * 1.25 : Math.max(ocpdRating, load || 0);
   const ambient = Number.parseFloat(cable.ambient_temp);
   const selected = selectConductorSize(required / sets, cableConductorMaterial(cable), normalizeTemperatureRating(cable.insulation_rating, 90), {
     ambientTempC: Number.isFinite(ambient) ? ambient : 30,
     bundledConductors: cableCurrentCarryingConductors(cable),
-    terminalTempRating: motor
+    terminalTempRating: motor && load
       ? cableTerminalTempRating(cable, required)
       : cableTerminalTempRating(cable, ocpdRating),
     minimumSize: sets > 1 ? '1/0 AWG' : null,
@@ -917,15 +917,19 @@ function checkGrounding(cables, motorTags) {
 
 /**
  * A motor circuit's conductor against 125% of its load (NEC 430.22). The breaker says nothing about
- * it (NEC 240.4(G)), so without this a #14 on a 52 A motor would pass.
+ * it (NEC 240.4(G)), so without this a #14 on a 52 A motor would pass. With no load entered, only a
+ * conductor that the breaker protects anyway is sure to be large enough.
  * @returns {DrcFinding[]}
  */
-function motorConductorFindings(cable, name, conductorSize, load) {
+function motorConductorFindings(cable, name, conductorSize, load, ocpdRating) {
   const material = cableConductorMaterial(cable);
   const sets = cableRunCount(cable);
-  const required = (load || 0) * 1.25;
+  const required = load ? load * 1.25 : ocpdRating;
   const terminalTempRating = cableTerminalTempRating(cable, required);
   const perSet = tableAmpacity(conductorSize, material, terminalTempRating);
+  const smallLimit = load ? null : smallConductorMaxOcpd(conductorSize, material);
+  const enough = perSet !== null && perSet * sets >= required - 1e-9 && (smallLimit === null || ocpdRating <= smallLimit);
+  if (enough) return [];
   if (!load || perSet === null) {
     return [{
       notEvaluated: true,
@@ -938,7 +942,6 @@ function motorConductorFindings(cable, name, conductorSize, load) {
       reference: 'NEC 430.22 / 240.4(G)',
     }];
   }
-  if (perSet * sets >= required - 1e-9) return [];
   // Design B, C and D motors may use 75 °C terminals below 100 A (NEC 110.14(C)(1)(a)(4)), so only a
   // conductor that is too small at 75 °C as well is certainly wrong.
   const at75 = (tableAmpacity(conductorSize, material, 75) ?? 0) * sets;
@@ -1013,7 +1016,7 @@ function checkOcpdProtection(cables, motorTags) {
     // NEC 240.4(G): a motor circuit's breaker is sized by 430.52, not by the conductor.
     if (isMotorCircuitCable(cable, motorTags)) {
       const load = cableDesignCurrent(cable);
-      findings.push(...motorConductorFindings(cable, name, conductorSize, load));
+      findings.push(...motorConductorFindings(cable, name, conductorSize, load, ocpdRating));
       const limit = load ? nextStandardOcpd(load * 2.5) : null;
       if (limit !== null && ocpdRating > limit) {
         findings.push({
