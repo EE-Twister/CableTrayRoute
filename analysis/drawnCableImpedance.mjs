@@ -9,7 +9,14 @@ import { awgSizeProblem, conductorMaterialOf, parseConductorSize } from '../util
 import { table9Impedance } from '../src/necTable9.mjs';
 import { isAluminumName } from './conductorData.mjs';
 
-/** @typedef {{ resolve: (connection: any, upstream: any, downstream: any) => any, segment: (comp: any) => any }} CableResolver */
+/**
+ * @typedef {{
+ *   resolve: (connection: any, upstream: any, downstream: any) => any,
+ *   segment: (comp: any) => any,
+ *   rowOfSegment: (comp: any) => any,
+ *   rowOfConnection: (connection: any, upstream: any, downstream: any) => any
+ * }} CableResolver
+ */
 
 export function toImpedance(value) {
   if (!value || typeof value !== 'object') return { r: 0, x: 0 };
@@ -144,7 +151,8 @@ function cableIdentity(cable) {
   return firstIdentity(cable, ['tag', 'cable_tag', 'cableTag', 'cable_id', 'cableId', 'name', 'id']);
 }
 
-function cableEndpoint(cable, side) {
+/** The tag a schedule row gives for one of its ends. @param {any} cable @param {'from' | 'to'} side */
+export function cableEndpoint(cable, side) {
   const fields = side === 'from'
     ? ['from_tag', 'fromTag', 'from', 'source', 'source_tag', 'sourceTag']
     : ['to_tag', 'toTag', 'to', 'destination', 'destination_tag', 'destinationTag'];
@@ -450,9 +458,8 @@ export function createCableScheduleResolver(cables = []) {
     return from && to ? byEndpoints.get(endpointKey(from, to)) || [] : [];
   }
 
-  function resolve(connection, upstream, downstream) {
-    // The chooser writes a drawn cable's data to its outgoing connection as well.
-    if (isCableOrBusway(upstream)) return NOTHING;
+  /** The row a wire stands for: the one it names, else the only row between the same two ends. */
+  function matchConnection(connection, upstream, downstream) {
     const inlineCable = connection?.cable && typeof connection.cable === 'object' ? connection.cable : null;
     const requestedIdentity = firstIdentity(connection, ['cableRef', 'cable_ref', 'cableTag', 'cable_tag', 'cableId', 'cable_id'])
       || cableIdentity(inlineCable);
@@ -462,6 +469,13 @@ export function createCableScheduleResolver(cables = []) {
       matches = endpointMatches(upstream, downstream);
       if (matches.length === 1) scheduledCable = matches[0];
     }
+    return { inlineCable, requestedIdentity, scheduledCable, matches };
+  }
+
+  function resolve(connection, upstream, downstream) {
+    // The chooser writes a drawn cable's data to its outgoing connection as well.
+    if (isCableOrBusway(upstream)) return NOTHING;
+    const { inlineCable, requestedIdentity, scheduledCable, matches } = matchConnection(connection, upstream, downstream);
 
     if (matches.length > 1 && !requestedIdentity) {
       return {
@@ -544,7 +558,14 @@ export function createCableScheduleResolver(cables = []) {
     return { impedance: null, segment: null, assumptions: [], requiredInputs: [] };
   }
 
-  return { resolve, segment };
+  return {
+    resolve,
+    segment,
+    rowOfSegment: comp => rowForSegment(comp).row,
+    rowOfConnection: (connection, upstream, downstream) => (isCableOrBusway(upstream)
+      ? null
+      : matchConnection(connection, upstream, downstream).scheduledCable || null)
+  };
 }
 
 export function scaleImpedance(z, k) {

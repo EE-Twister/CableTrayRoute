@@ -29,7 +29,7 @@ import {
 } from './equipmentRatings.mjs';
 import { cableDamageConstant } from './cableDamage.mjs';
 import { governingFault } from './governingFault.mjs';
-import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { PROTECTIVE_TYPES, clearingFor, createCableFaultEnds } from './cableFaultEnds.mjs';
 import { interruptingDuty } from './interruptingDuty.mjs';
 import { guardSpreadsheetText } from '../utils/csv.mjs';
 
@@ -203,17 +203,6 @@ export function conductorSizeToMm2(sizeStr) {
 // Main evaluator
 // ---------------------------------------------------------------------------
 
-const PROTECTIVE_TYPES = new Set([
-  'breaker',
-  'fuse',
-  'relay',
-  'recloser',
-  'disconnect',
-  'switch',
-  'contactor',
-  'motor_starter',
-  'motor_controller'
-]);
 const ENCLOSURE_TYPES  = new Set(['switchboard', 'panel', 'mcc', 'busway', 'dc_bus']);
 
 /**
@@ -247,8 +236,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     if (!PROTECTIVE_TYPES.has(comp.type)) continue;
 
     const compSc  = sc[comp.id] ?? {};
-    const faultKA = _faultKA(compSc);
-    const clearing = _clearingFor(comp, afMap[comp.id]);
+    const faultKA = governingFault(compSc)?.kA ?? null;
+    const clearing = clearingFor(comp, afMap[comp.id]);
     const systemKV = _systemKV(comp, compSc);
 
     const cat = _linkedDevice(comp, catalogMap);
@@ -282,8 +271,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     if (!ENCLOSURE_TYPES.has(comp.type) && !ENCLOSURE_TYPES.has(comp.subtype)) continue;
 
     const compSc = sc[comp.id] ?? {};
-    const faultKA = _faultKA(compSc);
-    const clearing = _clearingFor(comp, afMap[comp.id]);
+    const faultKA = governingFault(compSc)?.kA ?? null;
+    const clearing = clearingFor(comp, afMap[comp.id]);
 
     const props = comp.props ?? {};
     // The library MCC is a panel with subtype 'mcc'.
@@ -320,51 +309,27 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     });
   }
 
-  // ── Evaluate cable segments on the one-line ──────────────────────────────
-  const neighbours = _neighboursOf(components);
+  // ── Evaluate cables, drawn on the one-line and in the cable schedule ─────
+  const faultEnds = createCableFaultEnds({ components, cables, shortCircuit: sc, arcFlash: afMap });
   for (const comp of (components ?? [])) {
     if (comp.type !== 'cable') continue;
 
     const props = comp.props ?? {};
     const sizeStr  = props.size_awg_kcmil ?? props.conductor_size;
     const mm2      = numOrNull(props.conductor_mm2) ?? conductorSizeToMm2(sizeStr);
-    const damage   = cableDamageConstant(props, sizeStr);
-    const thermal  = _worstCableEnd(_cableEnds(comp, neighbours, sc, afMap), mm2, damage);
-
-    const checks = { thermal };
-    results.push({
-      id:           comp.id,
-      label:        props.tag ?? props.name ?? comp.id,
-      type:         'cable',
-      subtype:      props.cable_type ?? null,
-      checks,
-      status:       _worstStatus(checks),
-      faultKA:      thermal.faultKA,
-      clearingTimeS: thermal.clearingTimeS,
-    });
+    const thermal  = _worstCableEnd(faultEnds.drawn(comp), mm2, cableDamageConstant(props, sizeStr));
+    results.push(_cableEntry(comp.id, props.tag ?? props.name ?? comp.id, props.cable_type, thermal));
   }
 
-  // ── Evaluate cable schedule entries (external cables with route IDs) ─────
   for (const cable of (cables ?? [])) {
-    const scEntry = _findBestScEntry(cable, sc);
-    const faultKA  = scEntry ? _faultKA(scEntry) : null;
-    const clearing = _arcFlashClearing(scEntry ? afMap[scEntry._id] : null);
-
     const mm2     = numOrNull(cable.conductor_mm2) ?? conductorSizeToMm2(cable.conductor_size);
-    const damage  = cableDamageConstant(cable);
-    const thermal = { ...checkCableThermalDuty(mm2, damage.k, faultKA, clearing.seconds), ..._note(_cableNote(clearing, damage)) };
-
-    const checks = { thermal };
-    results.push({
-      id:    cable.cable_id ?? cable.id ?? `cable-${results.length}`,
-      label: cable.cable_tag ?? cable.tag ?? cable.cable_id ?? 'Cable',
-      type:  'cable',
-      subtype: cable.cable_type ?? null,
-      checks,
-      status: _worstStatus(checks),
-      faultKA,
-      clearingTimeS: clearing.seconds,
-    });
+    const thermal = _worstCableEnd(faultEnds.scheduled(cable), mm2, cableDamageConstant(cable));
+    results.push(_cableEntry(
+      cable.cable_id ?? cable.id ?? `cable-${results.length}`,
+      cable.cable_tag ?? cable.tag ?? cable.cable_id ?? 'Cable',
+      cable.cable_type,
+      thermal,
+    ));
   }
 
   return results;
@@ -442,84 +407,11 @@ function _worstStatus(checks) {
   return worst;
 }
 
-/** The largest of the three-phase, line-to-ground and double-line-to-ground currents, as the One-Line alerts use. */
-function _faultKA(entry) {
-  return governingFault(entry)?.kA ?? null;
-}
-
-/**
- * What each component is wired to, with off-page links joined as the studies join them, and the port
- * of the neighbour the wire lands on (a transformer has one fault current per winding).
- * @param {any[] | null | undefined} components
- * @returns {Map<string, { comp: any, port: number }[]>}
- */
-function _neighboursOf(components) {
-  const list = joinSheetLinks((components ?? []).filter(comp => comp?.id)).components;
-  const byId = new Map(list.map(comp => [comp.id, comp]));
-  const map = new Map(list.map(comp => [comp.id, /** @type {{ comp: any, port: number }[]} */ ([])]));
-  const portOf = (value, fallback) => (Number.isInteger(Number(value)) && value !== null && value !== '' ? Number(value) : fallback);
-  for (const comp of list) {
-    for (const connection of (Array.isArray(comp.connections) ? comp.connections : [])) {
-      const target = byId.get(connection?.target);
-      if (!target || target === comp) continue;
-      map.get(comp.id)?.push({ comp: target, port: portOf(connection.targetPort, 0) });
-      map.get(target.id)?.push({ comp, port: portOf(connection.sourcePort, 1) });
-    }
-  }
-  return map;
-}
-
-/**
- * The faults a drawn cable has to survive, as { faultKA, seconds, note }.
- *
- * The study's result on the cable itself is a fault at its far end, limited by the cable's own
- * impedance. A fault just inside the end it is fed from draws the current of the point it is wired
- * to, and that current heats the first length of the cable. Both are checked, each with its own
- * clearing time, because the device can be slower at the lower current.
- */
-function _cableEnds(comp, neighbours, sc, afMap) {
-  const own = { faultKA: _faultKA(sc[comp.id]), clearing: _clearingFor(comp, afMap[comp.id]) };
-  const entered = enteredValues(comp, ['clearing_time']).at(-1) ?? null;
-  const wired = neighbours.get(comp.id) ?? [];
-  const namedId = comp.props?.from_id ?? comp.props?.source_bus;
-  const points = wired.map(({ comp: other, port }) => _faultPoint(other, port, sc, afMap));
-  if (namedId && !wired.some(item => item.comp.id === namedId)) points.push(_faultPoint({ id: namedId }, null, sc, afMap));
-
-  // A point with no more current than the cable's far end is the far end, which is already checked.
-  const feeding = points.filter(point => point.faultKA !== null && point.faultKA > (own.faultKA ?? 0));
-  const ends = own.faultKA === null ? [] : [{ faultKA: own.faultKA, seconds: own.clearing.seconds, note: own.clearing.note }];
-  for (const point of feeding) {
-    // Without a time at the fed end, the time at the far end stands in: a device is no slower at more current.
-    const seconds = entered ?? point.clearing.seconds ?? own.clearing.seconds;
-    ends.push({
-      faultKA: point.faultKA,
-      seconds,
-      note: [
-        own.faultKA === null ? '' : `Fault at the end wired to ${point.label}; the far end sees ${Number(own.faultKA.toFixed(2))} kA.`,
-        seconds === null ? (point.clearing.note || own.clearing.note) : '',
-      ].filter(Boolean).join(' '),
-    });
-  }
-  const unsolved = points.filter(point => point.faultKA === null);
-  if (own.faultKA !== null && !feeding.length && unsolved.length) {
-    ends.push({ faultKA: null, seconds: own.clearing.seconds, note: `No fault current at ${unsolved.map(point => point.label).join(' or ')}, so the end the cable is fed from could not be checked.` });
-  }
-  return ends.length ? ends : [{ faultKA: null, seconds: own.clearing.seconds, note: own.clearing.note }];
-}
-
-/** Fault current and clearing time at a component a cable is wired to. */
-function _faultPoint(comp, port, sc, afMap) {
-  const entry = sc[comp.id];
-  const winding = port !== null && Array.isArray(entry?.windings) ? entry.windings.find(item => item.port === port) ?? {} : null;
-  const arc = afMap[comp.id];
-  // Not used: a time typed on a bus, which is for an arc at the bus and may be a relay that does not see
-  // the cable, and the time for a transformer's other side.
-  const usable = (arc?.calculationInputs?.clearingTimeSource !== 'equipment-explicit' || PROTECTIVE_TYPES.has(comp.type))
-    && (!winding || arc?.transformerSide === winding.side);
+function _cableEntry(id, label, subtype, thermal) {
+  const checks = { thermal };
   return {
-    label: comp.props?.tag || comp.props?.name || comp.label || comp.id,
-    faultKA: _faultKA(winding ?? entry),
-    clearing: usable ? _arcFlashClearing(arc) : { seconds: null, note: '' },
+    id, label, type: 'cable', subtype: subtype ?? null, checks,
+    status: _worstStatus(checks), faultKA: thermal.faultKA, clearingTimeS: thermal.clearingTimeS,
   };
 }
 
@@ -575,50 +467,6 @@ function _withstandRating(comp, device, systemKV) {
   // Ratings with different durations are compared by the energy they allow (I²t).
   const energy = item => item.ratingKA ** 2 * item.cycles;
   return candidates.sort((a, b) => energy(a) - energy(b))[0] ?? { ratingKA: null, cycles: 30 };
-}
-
-/**
- * Clearing time from an arc-flash result. The study saves `clearingTime`; `clearingTimeSeconds` is
- * the older name. A time the study only assumed because no device was linked is not evidence of how
- * long the equipment carries the fault, so it is reported as missing.
- */
-function _arcFlashClearing(entry) {
-  // When the arc duration was held to a maximum, the fault current still flows until the device clears.
-  const seconds = positiveNumber(entry?.calculationInputs?.deviceClearingTimeSeconds)
-    ?? positiveNumber(entry?.clearingTimeSeconds)
-    ?? positiveNumber(entry?.clearingTime)
-    ?? positiveNumber(entry?.calculationInputs?.clearingTimeSeconds);
-  if (seconds === null) return { seconds: null, note: '' };
-  if (/assumption$|^unavailable$/.test(String(entry?.calculationInputs?.clearingTimeSource ?? ''))) {
-    return { seconds: null, note: `Arc flash assumed ${seconds} s because the clearing device or its curve is missing. Link a device or enter a clearing time.` };
-  }
-  return { seconds, note: '' };
-}
-
-/** Clearing time for a component: arc flash first, then the time entered on it. */
-function _clearingFor(comp, afEntry) {
-  const studied = _arcFlashClearing(afEntry);
-  if (studied.seconds !== null) return studied;
-  const entered = enteredValues(comp, ['clearing_time']);
-  return entered.length ? { seconds: entered[entered.length - 1], note: '' } : studied;
-}
-
-function _findBestScEntry(cable, sc) {
-  const fromId = cable.from_id ?? cable.source_bus;
-  if (fromId && Number.isFinite(sc[fromId]?.threePhaseKA)) {
-    return { ...sc[fromId], _id: fromId };
-  }
-  // Use maximum fault current from all bus results
-  let best = null;
-  let bestKA = -Infinity;
-  for (const [id, entry] of Object.entries(sc)) {
-    const faultKA = _faultKA(entry);
-    if (faultKA !== null && faultKA > bestKA) {
-      bestKA = faultKA;
-      best   = { ...entry, _id: id };
-    }
-  }
-  return best;
 }
 
 function _checkRatingStr(checkName, result) {
