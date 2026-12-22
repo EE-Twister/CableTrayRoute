@@ -599,9 +599,10 @@ export function fallbackPricedItems(lineItems = []) {
   return lineItems.filter(item => item.usedDefaultPrice && Number(item.quantity) > 0);
 }
 
-/** Short label for a line item's price when it is a fallback, otherwise ''. @param {any} item */
+/** Short label for a line item's price when it is a fallback, otherwise ''. Tray supports have no general figure. @param {any} item */
 export function fallbackPriceNote(item) {
-  return item?.usedDefaultPrice ? 'No price listed for this size: general figure used' : '';
+  if (!item?.usedDefaultPrice) return '';
+  return Number(item.unitPrice) > 0 ? 'No price listed for this size: general figure used' : 'No price listed: counted at $0';
 }
 
 /**
@@ -935,7 +936,8 @@ export function buildCostEstimateWorkbookSheets(snapshot = {}) {
   const contingencyAmt = summary.grandTotal * contingencyPct;
   const totalWithContingency = summary.grandTotal + contingencyAmt;
   const dollars = value => roundNumber(value, 0);
-  const fallbackItems = fallbackPricedItems(lineItems);
+  const generalPriceCount = fallbackPricedItems(lineItems).filter(item => Number(item.unitPrice) > 0).length;
+  const unpricedCount = fallbackPricedItems(lineItems).length - generalPriceCount;
   const sheets = [];
 
   sheets.push({ name: 'Summary', rows: [
@@ -953,7 +955,9 @@ export function buildCostEstimateWorkbookSheets(snapshot = {}) {
     ['Subtotal', dollars(summary.grandMaterial), dollars(summary.grandLabor), dollars(summary.grandTotal)],
     [`Contingency (${(contingencyPct * 100).toFixed(0)}%)`, '', '', dollars(contingencyAmt)],
     ['Grand Total', '', '', dollars(totalWithContingency)],
-    ...(fallbackItems.length ? [[], [`Price check: ${fallbackItems.length} line item(s) have no listed price for their size and use a general figure. See Price Note on Line Items.`]] : []),
+    ...(generalPriceCount + unpricedCount ? [[]] : []),
+    ...(unpricedCount ? [[`Price check: ${unpricedCount} line item(s) have no price at all and are counted at $0. See Price Note on Line Items.`]] : []),
+    ...(generalPriceCount ? [[`Price check: ${generalPriceCount} line item(s) have no listed price for their size and use a general figure. See Price Note on Line Items.`]] : []),
   ] });
 
   sheets.push({ name: 'Estimate Basis', rows: [

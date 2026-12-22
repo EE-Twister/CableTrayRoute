@@ -39,10 +39,8 @@ import {
   assessHeatTraceCase,
   buildHeatTraceCaseProvenance,
 } from '../components/heatTraceLifecycle.mjs';
-import { showAlertModal } from '../components/modal.js';
+import { showModal } from '../components/modal.js';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
-
-const showModal = (title, message, variant = 'info') => showAlertModal(title, message, { variant });
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();

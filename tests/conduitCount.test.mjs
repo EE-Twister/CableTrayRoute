@@ -20,6 +20,14 @@ describe('routing conduit count', () => {
     assert.equal(formatConduitCountText(result.conduitCount, false), 'Conduits added: 2');
   });
 
+  it('works for a project with trays and no ductbank', () => {
+    // Optimal Route keeps null until a ductbank is loaded; the page stopped loading on it.
+    const result = buildRoutingRacewayData({ manualTrays: [{ tray_id: 'T1', raceway_type: 'tray' }], ductbankData: null });
+
+    assert.deepEqual(result.trayData.map(tray => tray.tray_id), ['T1']);
+    assert.equal(result.hasSchedule, false);
+  });
+
   it('counts conduits nested under stored ductbank data', () => {
     const result = buildRoutingRacewayData({
       ductbankData: {

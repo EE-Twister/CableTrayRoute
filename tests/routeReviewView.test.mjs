@@ -57,6 +57,7 @@ describe('route review view', () => {
     });
 
     assert.ok(panel.innerHTML.includes('2 routed · 1 need review'));
+    assert.ok(panel.innerHTML.includes('<strong>1 overload</strong>'));
     assert.ok(panel.innerHTML.includes('80% contained'));
     assert.equal(typeof clickHandler, 'function');
     clickHandler();

@@ -271,6 +271,8 @@ function runNeherMcGrathTests(){
 }
 
 const CTR_VERSION='1.0.0';
+// Raise with thermalWorker.js. A browser that keeps the old worker would ignore what this page now sends it.
+const THERMAL_WORKER_URL='thermalWorker.js?v=2';
 runNeherMcGrathTests();
 
 function conduitSizeOptions(type){
@@ -2900,7 +2902,7 @@ function solveDuctbankTemperaturesWorker(conduits,scheduledCables,rawParams,prog
     };
     let worker;
     try{
-      worker=new Worker(`thermalWorker.js?v=${encodeURIComponent(CTR_VERSION)}`);
+      worker=new Worker(THERMAL_WORKER_URL);
     }catch(err){
       solveHere(err);
       return;

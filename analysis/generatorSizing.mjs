@@ -477,6 +477,7 @@ export function runGeneratorSizingAnalysis(inputs) {
     nfpa110Type,
     nfpa110Info: NFPA110_TYPES[nfpa110Type] ?? null,
     fuelCapGal,
+    sfcLbPerHpHr,
     fuelRuntime: fuelResult,
     calculationStatus: 'screening-only',
     requiredInputs,

@@ -19,7 +19,7 @@ import {
 import { downloadCSV } from '../../reports/reporting.mjs';
 import { applyConductorRecommendations } from '../../analysis/egcSizing.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
-import { openModal, showAlertModal } from '../components/modal.js';
+import { openModal, renderModalHtml, showAlertModal } from '../components/modal.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -272,9 +272,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const { changes } = applyConductorRecommendations(getCables(), recommendationByTag);
     const accepted = await openModal({
       title: 'Apply Voltage Drop Recommendations',
-      message: `<p>Update ${changes.length} Cable Schedule row(s), then rerun the study?</p>
+      render: renderModalHtml(`<p>Update ${changes.length} Cable Schedule row(s), then rerun the study?</p>
         <ul>${changes.map(change => `<li>${esc(change.tag)}: ${esc(change.fromSize)} → ${esc(change.toSize)}${egcChangeText(change)}</li>`).join('')}</ul>
-        <p class="field-hint">Equipment grounding conductors grow by the same circular-mil ratio as the phase conductors (NEC 250.122(B)).</p>`,
+        <p class="field-hint">Equipment grounding conductors grow by the same circular-mil ratio as the phase conductors (NEC 250.122(B)).</p>`),
       primaryText: 'Apply & Rerun',
       secondaryText: 'Cancel',
       variant: 'wide',

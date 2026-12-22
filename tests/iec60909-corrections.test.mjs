@@ -3,7 +3,8 @@ import {
   computeDoubleLineGroundCurrents,
   computeIEC60909Bus,
   kappaIEC,
-  thermalMFactor
+  thermalMFactor,
+  usedVoltageFactors
 } from '../analysis/iec60909.mjs';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 
@@ -97,5 +98,9 @@ assert.equal(singularAnsiRun['BUS-SINGULAR'].threePhaseKA, null);
 assert.equal(singularAnsiRun['BUS-SINGULAR'].lineToGroundKA, null);
 assert.equal(singularAnsiRun['BUS-SINGULAR'].validity, 'unevaluated');
 assert.equal(singularAnsiRun['BUS-SINGULAR'].calculationStatus, 'incomplete');
+
+// The page's summary line took the first bus alone and read "c = null" when that one had no result.
+assert.equal(usedVoltageFactors([{ cFactor: null }, { cFactor: 1.05 }, { cFactor: 1.1 }, { cFactor: 1.1 }]), '1.1 / 1.05');
+assert.equal(usedVoltageFactors([{ cFactor: null }]), 'not calculated');
 
 console.log('IEC 60909 C1-C4 correction checks passed');

@@ -241,6 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
     set('lrc-multiplier', r.lrcMultiplier);
     set('voltage-dip-limit', r.voltageDip?.limit);
     set('fuel-cap-gal', r.fuelCapGal || '');
+    set('sfc', r.sfcLbPerHpHr);
 
     // Restore load rows
     if (r.loads && r.loads.length > 0) {

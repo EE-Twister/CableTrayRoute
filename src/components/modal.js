@@ -382,6 +382,11 @@ function sanitizeModalHtml(html) {
   return template.content;
 }
 
+/** The `render` option for an openModal dialog whose body is a small HTML fragment; `message` shows its tags as text. */
+export function renderModalHtml(html) {
+  return body => { body.appendChild(sanitizeModalHtml(html)); };
+}
+
 /**
  * Show an informational dialog whose body is a small HTML fragment
  * (paragraphs, lists, emphasis). Scripts, event handlers, and javascript: URLs
@@ -393,9 +398,7 @@ export function showModal(title, html, variant) {
     primaryText: 'Close',
     secondaryText: null,
     variant,
-    render: body => {
-      body.appendChild(sanitizeModalHtml(html));
-    }
+    render: renderModalHtml(html)
   });
 }
 

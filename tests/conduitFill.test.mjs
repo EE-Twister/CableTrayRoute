@@ -23,6 +23,8 @@ describe('conduit fill helpers', () => {
     assert.strictEqual(normalizeConduitType('PVC Schedule 40'), 'PVC Sch 40');
     assert.strictEqual(normalizeConduitType('electrical metallic tubing'), 'EMT');
     assert.strictEqual(normalizeTradeSize('2.5 in', 'EMT'), '2-1/2');
+    // Galvanized rigid conduit under its trade names, as in the sample projects.
+    ['RGS', 'GRC', 'Rigid Galvanized Steel'].forEach(name => assert.strictEqual(normalizeConduitType(name), 'RMC'));
   });
 
   it('looks up conduit internal area from normalized inputs', () => {
