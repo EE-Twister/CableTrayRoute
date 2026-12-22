@@ -338,6 +338,7 @@ function installProjectManagerBridge() {
       openProjectByName: (...args) => runProjectAction('openProjectByName', ...args),
       deleteProject: (...args) => runProjectAction('deleteProject', ...args),
       renameProject: (...args) => runProjectAction('renameProject', ...args),
+      saveUnsavedStudies: (...args) => runProjectAction('saveUnsavedStudies', ...args),
     };
   }
   if (needsProjectRequiredBridge && !window.__projectRequiredListenerWired) {
