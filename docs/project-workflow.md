@@ -18,7 +18,7 @@ A check that had nothing to look at is shown in grey as **Not checked**. It is c
 - **Design rules:** Home, the Dashboard and the Project Report use the status of the Design Rule Checker. An empty project reads "Not checked", and "partly checked" means that data is missing for some rules. See [Design Rule Checker](design-rule-checker.md#result).
 - **Arc flash:** the Dashboard reads "Ready" only when an arc-flash study is saved and still matches the project. With no study it reads "Not checked", and an out-of-date study reads "Review". A cleared review gate is named, but it does not stand in for the study. An open gate still blocks.
 - **Protective-device settings:** "Ready" needs saved TCC devices or settings.
-- **Electrical studies list:** a study shows "Run" only while its result matches the project. Otherwise it shows "Out of date", "Not complete" or "Not confirmed".
+- **Electrical studies list:** a study shows "Run" only while its result matches the project. Otherwise it shows "Out of date", "Not complete" or "Not confirmed", and under it what changed since the run.
 - **Design Coach:** it lists open design rule errors, equipment below its fault duty, voltage drops over their limit (a cable alone, or the feeder and branch together) and the findings of current studies. Below them it lists what it did not check, and why. Zero recommendations is a clean result only when that list is empty.
 
 These states do not change the review gates or what blocks an issue.

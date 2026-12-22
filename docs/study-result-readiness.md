@@ -29,7 +29,7 @@ Only complete individual and assembled feeder-plus-branch path results are saved
 - **Optimal Power Flow** saves and exports only a feasible dispatch. An infeasible capacity balance remains a visible screening result.
 - **Frequency Scan** and **Transient Stability** save run metadata and the source fingerprint used to produce the result.
 
-Voltage Stability, Optimal Power Flow, Frequency Scan, and Transient Stability can import available project data. The import banner identifies what was populated and which engineering inputs remain manual. Saved project-derived results are marked stale when their One-Line, cable, or upstream Short Circuit source changes.
+Voltage Stability, Optimal Power Flow, Frequency Scan, and Transient Stability can import available project data. The import banner identifies what was populated and which engineering inputs remain manual. Saved project-derived results are marked out of date when their One-Line, cable, or upstream Short Circuit source changes.
 
 Advanced results appear as dedicated Project Report sections. Each section states whether it is a valid saved run or a legacy/unverified result, records the input source and run time, and carries solver warnings into the report.
 
@@ -42,11 +42,34 @@ No calculator page shows a verdict, chart or export that belongs to other inputs
 - Labels, notes and filters don't change a result, so editing one hides nothing.
 - Exports of the old result are blocked until the next run. So is **Save to a project**, when no project is open.
 
-To add a page, declare its result in `src/components/resultFreshnessRegistry.js`, or call `recalculateOnInput()` from `src/components/resultFreshness.js` when the page is quick enough to calculate while you type. `tests/resultFreshness.test.mjs` fails for a study page that does neither. The banner from `studyLifecycle.js` is separate: it compares the saved study with the project. It also reads as out of date while a result is hidden, so the two never disagree.
+To add a page, declare its result in `src/components/resultFreshnessRegistry.js`, or call `recalculateOnInput()` from `src/components/resultFreshness.js` when the page is quick enough to calculate while you type. `tests/resultFreshness.test.mjs` fails for a study page that does neither. The notice from `studyLifecycle.js` is separate: it compares the saved study with the project (next section). It also reads as out of date while a result is hidden, so the two never disagree.
+
+## Out of date: what changed
+
+A saved study is compared only with the project data it reads. Typing a client's name, a cover-sheet note, a reviewer or a label, or moving a symbol on the One-Line, changes no result. Changing a cable length puts every study that reads cables out of date, and each one says so: "CBL-MCC-PMP-101 length went from 95 to 300 ft."
+
+What a user sees on the study's page:
+
+- a notice **Out of date. Run (date).** with the first changes, the rest behind **And 4 more changes**, and a **Run again** button where the page has one run button;
+- the old result below it in grey, under the label **Old result, run (date)**. It can be read, but not exported or issued;
+- after a new run, or when the old data is put back, the notice turns to **up to date** and the grey goes.
+
+The other states are **Not complete** (the run lacked an input) and **Not confirmed** (the app can't tell). A result saved before December 2026 has no list of what it read. It is still compared with the whole project, so any later edit makes it out of date, and the notice says that the change can't be named. Run such a study once to fix that.
+
+When a study uses the result of another one, the notice names it: "Short Circuit was run again after this study." A study that is run again with the same result does not put the studies after it out of date.
+
+### In code
+
+- `describeStudyChanges(getStudyAssessment('shortCircuit'))` in `analysis/studyChanges.mjs` returns the headline, the sentences and one text for a tooltip, table cell or export. The study page, Project Report and its spreadsheets, Project Dashboard, Design Coach, scenario comparison, One-Line and the exports all use it. Don't write other words for the same state.
+- `STUDY_INPUTS` in `analysis/studyInputFields.mjs` lists the schedules each study reads. **When a study starts to read another schedule, add it there.** `tests/studyInputScope.test.mjs` compares the list with what the pages read. A study that isn't listed is compared with everything.
+- The same file lists the fields no study reads, such as symbol positions and notes. Every other field counts, a new or unknown one too, so a mistake in the list makes a result out of date too often, never too seldom.
+- Each run stores a fingerprint of every schedule on its own record (`inputRecord` in `studyProvenance`, about 1 kB). This alone decides whether the result is current.
+- The rows themselves are stored once for each different state of a schedule, in the project setting `studyInputRecords`, only to name changes. See `docs/project-storage-size.md` for its size limits.
+- `getStudyRunAssessment(studyKey, result, provenance)` in `dataStore.mjs` assesses a run that is not the study's active result. `addStudyRuns()` keeps the rows of such runs.
 
 ## Withheld results in the Project Report and on study pages
 
-When a saved study is stale, partially evaluated, or otherwise not eligible, the Project Report replaces its values with "—" and keeps them only as withheld historical values for audit. The row's verdict is withheld too: a row that said pass, fail, stable, or review reads **not evaluated**, so no pass/fail conclusion is shown beside values that are not current. Reliability cut sets are withheld with the rest of their study.
+When a saved study is out of date, not complete or not confirmed, the Project Report says why, in the words of the study's own page, replaces its values with "—" and keeps them only as withheld historical values for audit. The row's verdict is withheld too: a row that said pass, fail, stable, or review reads **not evaluated**, so no pass/fail conclusion is shown beside values that are not current. Reliability cut sets are withheld with the rest of their study.
 
 On the Arc Flash page, a location that is not label-ready keeps its incident-energy bar for context but shows a **Not evaluated** badge with the reason instead of a PPE pass/review/fail badge.
 

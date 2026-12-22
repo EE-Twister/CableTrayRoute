@@ -28,6 +28,20 @@ The bare copy (4 above) is no longer written, except for `ctrSession`, `collapse
 
 Tests: `tests/projectStorageBareMirror.test.mjs`.
 
+## Rows kept to name what changed since a study ran
+
+The setting `studyInputRecords` holds the rows that the saved studies were run on, so that an out-of-date study can name the change. Each different state of a schedule is stored once, however many studies used it. The newest state is whole, column by column, and older ones hold only the rows that differ. States that no saved study refers to are dropped at the next run.
+
+| Project | Size of the project data | `studyInputRecords` |
+| --- | ---: | ---: |
+| Project Workflow Core sample | 54 kB | 24 kB |
+| 2,000 cables, one state | 1.62 MB | 150 kB |
+| 2,000 cables, 12 states | 1.62 MB | 165 kB |
+
+One schedule may take 160,000 characters and the whole setting 400,000. Above that the longest columns are dropped first, and those changes are told as "changed" without the old value. The verdict does not depend on this setting: a project that has lost it still knows which results are out of date. A share link that would be too long is made without it.
+
+Tests: `tests/studyInputRecord.test.mjs`, `tests/studyFreshnessStore.test.mjs`.
+
 ## Projects larger than localStorage (option C, done 2026-12-06)
 
 `localStorage` is still where every value is kept while it fits, so a project under the quota is stored exactly as before. When the browser refuses a write for quota, the value being written and the other large project values move to IndexedDB (`src/storage/overflowStorage.mjs`). Before this change that refusal stopped all saving for the session ("Local storage is full") and a single scenario entry over 2.5 MB was never saved at all; with IndexedDB available neither limit applies.
