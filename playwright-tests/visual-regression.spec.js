@@ -36,16 +36,9 @@ async function settleVisualState(page) {
   });
 }
 
-// TEMPORARY: prints the current pictures so new baselines can be read from the job log.
-async function printPicture(page, name, fullPage) {
-  const text = (await page.screenshot({ fullPage, animations: 'disabled', caret: 'hide', scale: 'css' })).toString('base64');
-  for (let i = 0; i < text.length; i += 4000) console.log(`PNG ${name} ${i / 4000} ${text.slice(i, i + 4000)}`);
-}
-
 test.describe('critical desktop visual contracts', () => {
   test('homepage command center', async ({ page }) => {
     await openStablePage(page, 'index.html?e2e=1&e2e_reset=1', 'main');
-    await printPicture(page, 'homepage-desktop.png', true);
     await expect(page).toHaveScreenshot('homepage-desktop.png', { fullPage: true });
   });
 
@@ -56,7 +49,6 @@ test.describe('critical desktop visual contracts', () => {
     await page.locator('#empty-load-sample-btn').click();
     await expect(page.locator('#cableScheduleTable tbody tr')).toHaveCount(3);
     await settleVisualState(page);
-    await printPicture(page, 'cable-schedule-desktop.png', false);
     await expect(page).toHaveScreenshot('cable-schedule-desktop.png');
   });
 
@@ -65,13 +57,11 @@ test.describe('critical desktop visual contracts', () => {
     await page.locator('#loadDuctbankExample').click();
     await expect(page.locator('#conduitTable tbody tr')).not.toHaveCount(0);
     await settleVisualState(page);
-    await printPicture(page, 'ductbank-route-desktop.png', true);
     await expect(page).toHaveScreenshot('ductbank-route-desktop.png', { fullPage: true });
   });
 
   test('panel schedule workspace', async ({ page }) => {
     await openStablePage(page, 'panelschedule.html?e2e=1&e2e_reset=1', '#panel-container');
-    await printPicture(page, 'panel-schedule-desktop.png', true);
     await expect(page).toHaveScreenshot('panel-schedule-desktop.png', { fullPage: true });
   });
 });
