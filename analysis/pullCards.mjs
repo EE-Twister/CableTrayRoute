@@ -17,6 +17,7 @@
 import { tracePullTension } from '../src/pullCalc.js';
 import { resolveRouteResultConduits } from './ductbankConduitAssignment.mjs';
 import { JAM_RATIO_OVALITY_FACTOR } from './conduitFill.mjs';
+import { pullWeightCorrection } from './pullWeightCorrection.mjs';
 
 export { JAM_RATIO_OVALITY_FACTOR };
 
@@ -159,7 +160,22 @@ function turnAngle(previous, current) {
   return Math.acos(cosine);
 }
 
-function buildEngineeringSegments(segments = [], assumptions) {
+/** Kind of raceway a route step runs in: 'conduit', 'ductbank', 'tray' or 'field'. */
+function segmentRaceway(segment) {
+  if (segment?.conduit_id) return 'conduit';
+  if (segment?.ductbankTag || segment?.conduit_assignment_status) return 'ductbank';
+  if (segment?.tray_id && segment.tray_id !== 'Field Route' && segment.tray_id !== 'N/A') return 'tray';
+  return String(segment?.type || '').toLowerCase() === 'tray' ? 'tray' : 'field';
+}
+
+/**
+ * @param {Array} segments
+ * @param {Object} assumptions
+ * @param {number} [weightCorrection=1] factor for several cables in one conduit. It applies to every
+ *   step that is not a tray: cables on tray rollers do not wedge, while an unidentified step may be conduit.
+ */
+function buildEngineeringSegments(segments = [], assumptions, weightCorrection = 1) {
+  const correctionFor = segment => (segmentRaceway(segment) === 'tray' ? 1 : weightCorrection);
   const angle = assumptions.bendAngleDeg * Math.PI / 180;
   const engineeringSegments = [];
   segments.forEach((segment, index) => {
@@ -177,6 +193,7 @@ function buildEngineeringSegments(segments = [], assumptions) {
         length: assumptions.bendRadiusFt * angle,
         inferred: true,
         routeStepIndex: index,
+        weightCorrectionFactor: Math.max(correctionFor(previous), correctionFor(segment)),
       });
     }
     if (type === 'bend') {
@@ -186,9 +203,10 @@ function buildEngineeringSegments(segments = [], assumptions) {
         radius: assumptions.bendRadiusFt,
         length: finiteNonNegative(segment.length) ?? assumptions.bendRadiusFt * angle,
         routeStepIndex: index,
+        weightCorrectionFactor: correctionFor(segment),
       });
     } else {
-      engineeringSegments.push({ ...segment, routeStepIndex: index });
+      engineeringSegments.push({ ...segment, routeStepIndex: index, weightCorrectionFactor: correctionFor(segment) });
     }
   });
   return engineeringSegments;
@@ -584,10 +602,20 @@ export function buildPullCard(pull, options = {}) {
     });
   const forwardBreakdown = sourceBreakdown.map(segment => ({ ...segment }));
   const reverseBreakdown = reverseSegments(sourceBreakdown);
-  const forwardSegments = buildEngineeringSegments(sourceEngineeringSegments, assumptions);
+  const outsideTray = sourceEngineeringSegments.some(segment => segmentRaceway(segment) !== 'tray');
+  const weightCorrection = outsideTray
+    ? pullWeightCorrection({
+        cableCount: parallelCableCount,
+        cableDiameterIn: maxDiameter,
+        conduitInnerDiameterIn: assumptions.conduitInnerDiameterIn,
+      })
+    : { factor: 1, configuration: 'tray', ratio: null, assumed: false, note: 'No weight correction: the whole pull is in tray.' };
+  if (weightCorrection.factor === null) coverageWarnings.push(`${weightCorrection.note} Tension is not calculated.`);
+  const forwardSegments = buildEngineeringSegments(sourceEngineeringSegments, assumptions, weightCorrection.factor ?? 1);
   const reverseEngineeringSegments = buildEngineeringSegments(
     reverseSegments(sourceEngineeringSegments),
-    assumptions
+    assumptions,
+    weightCorrection.factor ?? 1
   );
   if (!sourceEngineeringSegments.length) {
     coverageWarnings.push('Route engineering segments are missing; tension is not calculated.');
@@ -611,7 +639,7 @@ export function buildPullCard(pull, options = {}) {
     coverageWarnings.push('Allowable sidewall pressure is missing; the sidewall result has no pass/fail limit.');
   }
 
-  const tensionAvailable = totalWeight !== null && sourceEngineeringSegments.length > 0;
+  const tensionAvailable = totalWeight !== null && sourceEngineeringSegments.length > 0 && weightCorrection.factor !== null;
   const cableProps = {
     weight: totalWeight ?? 0,
     coeffFriction: assumptions.coeffFriction,
@@ -727,6 +755,7 @@ export function buildPullCard(pull, options = {}) {
     },
     tension_trace: selectedTension?.tensionTrace || [],
     jam_check: jamCheck,
+    weight_correction: weightCorrection,
     assumptions,
     coverage_warnings: [...new Set(coverageWarnings)],
     input_coverage_complete: coverageWarnings.length === 0,
@@ -822,6 +851,7 @@ export function createPullPlanArtifact(pulls = [], metadata = {}) {
           allowableSidewallPressureLbfFt: pull.allowable_sidewall_pressure,
           sidewallStatus: pull.sidewall_status,
           jamCheck: pull.jam_check,
+          weightCorrection: pull.weight_correction,
         },
         coverageWarnings: [...(pull.coverage_warnings || [])],
         constructabilityEvidence: deepClonePullEvidence(pull.constructability_evidence),
