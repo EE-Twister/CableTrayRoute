@@ -123,7 +123,7 @@ export function boxTable(table) {
 
 /** Box the tables on the page and every table added later. */
 export function mountTableBoxes(document = globalThis.document) {
-  if (!document?.body || document.body.dataset.tableBoxes === 'on') return;
+  if (typeof document?.querySelectorAll !== 'function' || !document.body?.dataset || document.body.dataset.tableBoxes === 'on') return;
   document.body.dataset.tableBoxes = 'on';
   if (typeof ResizeObserver === 'function') {
     resizeWatcher = new ResizeObserver(entries => {

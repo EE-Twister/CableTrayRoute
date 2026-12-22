@@ -212,7 +212,7 @@ let mounted = false;
 
 /** Called once by navigation.js when the page's markup is there. */
 export function mountSiteHelp() {
-  if (mounted || typeof document === 'undefined') return;
+  if (mounted || typeof globalThis.document?.querySelectorAll !== 'function' || !document.body) return;
   mounted = true;
   mountPageHelp();
   initHelpModal();
