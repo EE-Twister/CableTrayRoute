@@ -101,8 +101,8 @@
           </tbody>
         </table>
         <p><strong>Generic propagation estimate:</strong> A lumped thermal-mass sensitivity model estimates cell-to-cell, module, and rack timing. UL 9540A is a test method; this calculation is not a UL 9540A result and cannot predict a listed system's performance.</p>
-        <p><strong>Preliminary deflagration-vent screening:</strong> A Bartknecht-form equation estimates an area from enclosure volume, P<sub>stat</sub>, and generic chemistry-wide K<sub>G</sub> and P<sub>max</sub> assumptions:</p>
-        <p style="font-family:monospace; margin-left:1rem">A<sub>v</sub> = (P<sub>stat</sub><sup>−0.5682</sup> × K<sub>G</sub><sup>0.5922</sup> × V<sup>0.6672</sup> × P<sub>max</sub><sup>0.1723</sup>) / 1640</p>
+        <p><strong>Preliminary deflagration-vent screening:</strong> The Bartknecht K<sub>G</sub> correlation estimates an area from room volume V, vent opening pressure P<sub>stat</sub>, the reduced pressure the room can withstand P<sub>red</sub>, and K<sub>G</sub> from the project gas test (pressures in bar). Without P<sub>red</sub> and K<sub>G</sub>, no area is shown and the installed vents are not compared:</p>
+        <p style="font-family:monospace; margin-left:1rem">A<sub>v</sub> = [(0.1265 log<sub>10</sub>K<sub>G</sub> − 0.0567) P<sub>red</sub><sup>−0.5817</sup> + 0.1754 P<sub>red</sub><sup>−0.5722</sup> (P<sub>stat</sub> − 0.1)] V<sup>2/3</sup></p>
         <p class="hint"><strong>Important:</strong> This screen cannot determine NFPA 855 or NFPA 68 compliance, approve an HMA, or replace UL 9540A and project-specific gas data. Final design requires the adopted code, listed-system reports, a qualified engineer, and AHJ review.</p>
       </details>
 
@@ -151,10 +151,17 @@
           <label for="pstat-kpa">Vent opening pressure P<sub>stat</sub> (kPa)
             <input type="number" id="pstat-kpa" value="5" min="0.5" max="100" step="0.5" aria-label="Vent panel opening pressure in kilopascals">
           </label>
+          <label for="pred-kpa">Reduced pressure P<sub>red</sub> (kPa)
+            <input type="number" id="pred-kpa" min="0" step="any" aria-label="Reduced pressure the room can withstand in kilopascals" aria-describedby="vent-inputs-hint">
+          </label>
+          <label for="kg-barms">Deflagration index K<sub>G</sub> (bar·m/s)
+            <input type="number" id="kg-barms" min="0" step="any" aria-label="Deflagration index from project gas test data in bar metres per second" aria-describedby="vent-inputs-hint">
+          </label>
           <label for="provided-vent-m2">Installed vent area (m²)
             <input type="number" id="provided-vent-m2" value="0" min="0" step="0.1" aria-label="Installed deflagration vent area in square metres (0 if none)">
           </label>
         </div>
+        <p class="hint" id="vent-inputs-hint">P<sub>red</sub> is the highest pressure the room may see while venting, set by its structural strength. Take K<sub>G</sub> from the gas test for the listed battery system. Leave them blank if unknown: the vent area is then not calculated.</p>
         <p class="hint">Enter the total area of explosion-relief vent panels installed in the room. Enter 0 if the room has no dedicated deflagration venting.</p>
       </section>
 
@@ -199,10 +206,12 @@
       <h3>Inputs</h3>
       <ul>
         <li><strong>Rated capacity (kWh):</strong> Total rated energy of the ESS installation (sum of all BESS units).</li>
-        <li><strong>Chemistry:</strong> Selects generic K<sub>G</sub>, P<sub>max</sub>, and propagation assumptions for sensitivity screening only.</li>
+        <li><strong>Chemistry:</strong> Selects generic propagation assumptions for sensitivity screening only.</li>
         <li><strong>Cells/modules per rack:</strong> Used by the generic propagation sensitivity model; enter the actual listed-system arrangement.</li>
         <li><strong>Room volume:</strong> Net internal volume of the ESS room used for deflagration vent sizing.</li>
         <li><strong>P<sub>stat</sub>:</strong> Vent panel opening (activation) pressure, typically 3–10 kPa for lightweight panels.</li>
+        <li><strong>P<sub>red</sub>:</strong> Reduced pressure the room can withstand, from the structural engineer. A weaker room needs a larger vent.</li>
+        <li><strong>K<sub>G</sub>:</strong> Deflagration index from the project gas test data. There is no built-in value, because it depends on the tested battery.</li>
         <li><strong>Installed vent area:</strong> Total area of explosion-relief panels. Set to 0 if none are provided.</li>
         <li><strong>Exposures:</strong> Add property lines, occupied buildings, or ignition sources for comparison with advisory review distances.</li>
       </ul>
@@ -210,7 +219,7 @@
       <ul>
         <li><strong>Separation screening:</strong> Flags distances below a generic advisory reference. It is not a code-compliance check.</li>
         <li><strong>Propagation estimate:</strong> Shows generic sensitivity timing, not UL 9540A test performance.</li>
-        <li><strong>Deflagration-vent screening:</strong> Compares installed area with an equation result based on assumed gas properties; final NFPA 68 design needs project data.</li>
+        <li><strong>Deflagration-vent screening:</strong> Compares installed area with a correlation result when P<sub>red</sub> and K<sub>G</sub> are entered, and otherwise lists what is missing. Final NFPA 68 design needs project data.</li>
         <li><strong>Status:</strong> Always requires engineering review. Screening alerts identify inputs that need prompt investigation, not code pass/fail decisions.</li>
       </ul>
       <button id="close-help-btn" class="btn">Close</button>

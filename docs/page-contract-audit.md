@@ -1733,7 +1733,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/clashDetect.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/heatTraceReport.mjs`, `analysis/heatTraceSizing.mjs`, `analysis/lighting.mjs`, `analysis/loadWorkflow.mjs`, `analysis/projectReport.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/reportSupplementalSections.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/trayFill.mjs`, `src/components/heatTraceLifecycle.mjs`, `src/components/projectInputBinding.js`, `src/projectManagerEntry.js`, `src/projectreport.js`, `src/pullCalc.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `validation/rules.js`
+- Source files: `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/bessHazard.mjs`, `analysis/clashDetect.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/heatTraceReport.mjs`, `analysis/heatTraceSizing.mjs`, `analysis/lighting.mjs`, `analysis/loadWorkflow.mjs`, `analysis/projectReport.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/reportSupplementalSections.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/trayFill.mjs`, `src/components/heatTraceLifecycle.mjs`, `src/components/projectInputBinding.js`, `src/projectManagerEntry.js`, `src/projectreport.js`, `src/pullCalc.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `validation/rules.js`
 
 **Undocumented Reads**
 - None
@@ -1827,61 +1827,61 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/projectreport.js:319 getStudies()
   - src/projectreport.js:321 getStudyAssessments()
 - `studyResults.arcFlash`
-  - analysis/projectReport.mjs:586 studies.arcFlash
+  - analysis/projectReport.mjs:587 studies.arcFlash
 - `studyResults.bessHazard`
-  - analysis/projectReport.mjs:1379 studies.bessHazard
+  - analysis/projectReport.mjs:1380 studies.bessHazard
 - `studyResults.contingency`
-  - analysis/projectReport.mjs:1148 studies.contingency
+  - analysis/projectReport.mjs:1149 studies.contingency
 - `studyResults.cyberCompliance`
-  - analysis/projectReport.mjs:1153 studies.cyberCompliance
+  - analysis/projectReport.mjs:1154 studies.cyberCompliance
 - `studyResults.duty`
   - validation/rules.js:703 studies.duty
   - validation/rules.js:703 studies?.duty
   - validation/rules.js:707 studies?.duty
 - `studyResults.frequencyScan`
-  - analysis/projectReport.mjs:1150 studies.frequencyScan
+  - analysis/projectReport.mjs:1151 studies.frequencyScan
 - `studyResults.harmonics`
-  - analysis/projectReport.mjs:885 studies.harmonics
+  - analysis/projectReport.mjs:886 studies.harmonics
 - `studyResults.hazAreaClassification`
   - analysis/reportSupplementalSections.mjs:356 studies?.hazAreaClassification
 - `studyResults.heatTraceSizing`
-  - analysis/projectReport.mjs:357 studies.heatTraceSizing
+  - analysis/projectReport.mjs:358 studies.heatTraceSizing
 - `studyResults.heatTraceSizingCircuits`
-  - analysis/projectReport.mjs:358 studies.heatTraceSizingCircuits
+  - analysis/projectReport.mjs:359 studies.heatTraceSizingCircuits
 - `studyResults.iec60909`
-  - analysis/projectReport.mjs:686 studies.iec60909
+  - analysis/projectReport.mjs:687 studies.iec60909
 - `studyResults.insulationCoordination`
   - analysis/reportSupplementalSections.mjs:472 studies?.insulationCoordination
 - `studyResults.lighting`
   - analysis/reportSupplementalSections.mjs:603 studies?.lighting
 - `studyResults.loadFlow`
-  - analysis/projectReport.mjs:833 studies.loadFlow
+  - analysis/projectReport.mjs:834 studies.loadFlow
 - `studyResults.motorStart`
-  - analysis/projectReport.mjs:922 studies.motorStart
+  - analysis/projectReport.mjs:923 studies.motorStart
 - `studyResults.optimalPowerFlow`
-  - analysis/projectReport.mjs:1152 studies.optimalPowerFlow
+  - analysis/projectReport.mjs:1153 studies.optimalPowerFlow
 - `studyResults.probabilisticLoadFlow`
-  - analysis/projectReport.mjs:1147 studies.probabilisticLoadFlow
+  - analysis/projectReport.mjs:1148 studies.probabilisticLoadFlow
 - `studyResults.quasiDynamic`
-  - analysis/projectReport.mjs:1146 studies.quasiDynamic
+  - analysis/projectReport.mjs:1147 studies.quasiDynamic
 - `studyResults.reliability`
-  - analysis/projectReport.mjs:1041 studies.reliability
+  - analysis/projectReport.mjs:1042 studies.reliability
   - validation/rules.js:712 studies?.reliability
   - validation/rules.js:713 studies.reliability
   - validation/rules.js:715 studies?.reliability
   - validation/rules.js:728 studies?.reliability
 - `studyResults.shortCircuit`
-  - analysis/projectReport.mjs:685 studies.shortCircuit
+  - analysis/projectReport.mjs:686 studies.shortCircuit
 - `studyResults.sustainabilityFootprint`
   - analysis/reportSupplementalSections.mjs:146 studies?.sustainabilityFootprint
 - `studyResults.tcc`
   - analysis/reportSupplementalSections.mjs:274 studies?.tcc
 - `studyResults.transientStability`
-  - analysis/projectReport.mjs:1151 studies.transientStability
+  - analysis/projectReport.mjs:1152 studies.transientStability
 - `studyResults.voltageDropStudy`
-  - analysis/projectReport.mjs:961 studies.voltageDropStudy
+  - analysis/projectReport.mjs:962 studies.voltageDropStudy
 - `studyResults.voltageStability`
-  - analysis/projectReport.mjs:1149 studies.voltageStability
+  - analysis/projectReport.mjs:1150 studies.voltageStability
 - `traySchedule`
   - src/projectreport.js:297 getTrays()
 
@@ -3118,33 +3118,33 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/bessHazard.js:43 getEquipment()
+  - src/pages/bessHazard.js:44 getEquipment()
 - `settings.projectMeta`
-  - src/pages/bessHazard.js:43 getProjectMeta()
+  - src/pages/bessHazard.js:44 getProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/bessHazard.js:173 captureStudyRunContext()
-  - src/pages/bessHazard.js:428 getStudyAssessments()
-  - src/pages/bessHazard.js:43 getStudyAssessments()
+  - src/pages/bessHazard.js:184 captureStudyRunContext()
+  - src/pages/bessHazard.js:44 getStudyAssessments()
+  - src/pages/bessHazard.js:441 getStudyAssessments()
 - `studyResults`
-  - src/pages/bessHazard.js:393 getStudies()
-  - src/pages/bessHazard.js:428 getStudyAssessments()
-  - src/pages/bessHazard.js:43 getStudies()
-  - src/pages/bessHazard.js:43 getStudyAssessments()
-  - src/pages/bessHazard.js:73 getStudies()
+  - src/pages/bessHazard.js:406 getStudies()
+  - src/pages/bessHazard.js:44 getStudies()
+  - src/pages/bessHazard.js:44 getStudyAssessments()
+  - src/pages/bessHazard.js:441 getStudyAssessments()
+  - src/pages/bessHazard.js:74 getStudies()
 - `studyResults.bessHazard`
-  - src/pages/bessHazard.js:393 getStudies().bessHazard
-  - src/pages/bessHazard.js:73 getStudies().bessHazard
+  - src/pages/bessHazard.js:406 getStudies().bessHazard
+  - src/pages/bessHazard.js:74 getStudies().bessHazard
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/bessHazard.js:182 saveStudyResult()
+  - src/pages/bessHazard.js:193 saveStudyResult()
 - `studyResults`
-  - src/pages/bessHazard.js:182 saveStudyResult()
+  - src/pages/bessHazard.js:193 saveStudyResult()
 
 ### Hazardous Area Classification (`hazareaclassification.html`)
 
