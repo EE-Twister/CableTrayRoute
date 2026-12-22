@@ -399,7 +399,10 @@ class TableManager {
     this.globalFilter = '';
     this.globalFilterCols = [];
     this.groupCols = {};
-    this.groupThs = {};
+    // One entry per heading cell of the group row. A group whose columns were dragged apart has several.
+    this.groupSpans = [];
+    // For each collapsed heading, the column that shows as a narrow empty strip under its "+".
+    this.groupStubs = new Set();
     this.groupToggles = {};
     this.groupFirstIndex = {};
     this.groupLastIndex = {};
@@ -434,27 +437,26 @@ class TableManager {
       this.columns.forEach(col => {
         if (col.group){
           if (!current || current.name !== col.group){
-            current = {name:col.group, span:1};
+            current = {name:col.group, indices:[]};
             groups.push(current);
             if (!this.groupCols[col.group]){
               this.groupCols[col.group] = [];
               this.groupFirstIndex[col.group] = colIndex;
               this.groupOrder.push(col.group);
             }
-          } else {
-            current.span++;
           }
+          current.indices.push(colIndex);
           this.groupCols[col.group].push(colIndex);
           this.groupLastIndex[col.group] = colIndex;
         } else {
-          groups.push({name:'', span:1});
+          groups.push({name:'', indices:[colIndex]});
           current = null;
         }
         colIndex++;
       });
       groups.forEach(g => {
         const th = document.createElement('th');
-        th.colSpan = g.span;
+        th.colSpan = g.indices.length;
         th.classList.add('group-header');
         if (g.name){
           const label = document.createElement('span');
@@ -468,11 +470,11 @@ class TableManager {
           toggle.setAttribute('aria-label', `Collapse ${g.name} columns`);
           toggle.addEventListener('click', e => { e.stopPropagation(); this.toggleGroup(g.name); });
           th.appendChild(toggle);
-          this.groupThs[g.name] = th;
-          this.groupToggles[g.name] = toggle;
+          (this.groupToggles[g.name] ||= []).push(toggle);
           if (this.groupOrder.indexOf(g.name) > 0) th.classList.add('category-separator');
           th.classList.add('category-separator-right');
         }
+        this.groupSpans.push({ name: g.name, indices: g.indices, th });
         groupRow.appendChild(th);
       });
     }
@@ -483,9 +485,6 @@ class TableManager {
       th.draggable = true;
       th.dataset.index = idx;
       th.dataset.columnKey = col.key;
-      // Cells of hidden columns are hidden as they are drawn, so a rebuilt heading must be as well.
-      if (this.hiddenColumnKeys.has(col.key)) th.classList.add('column-hidden');
-      if (col.group && this.hiddenGroups.has(col.group)) th.classList.add('group-hidden');
       if (col.sticky === 'left') {
         th.classList.add('sticky-col');
         th.dataset.stickyKey = col.key;
@@ -551,9 +550,7 @@ class TableManager {
     headerRow.addEventListener('dragstart', this.handleHeaderDragStart);
     headerRow.addEventListener('dragover', this.handleHeaderDragOver);
     headerRow.addEventListener('drop', this.handleHeaderDrop);
-    Object.keys(this.groupToggles).forEach(name => this.syncGroupToggle(name));
-    this.syncGroupHeaders();
-    this.syncGroupBlankWidth();
+    this.syncGroups();
     if (this.headerResizeObserver) {
       this.headerResizeObserver.disconnect();
       Array.from(this.thead.rows).forEach(row => this.headerResizeObserver.observe(row));
@@ -882,29 +879,52 @@ class TableManager {
   }
 
   setGroupVisibility(name, hide) {
-    const offset = this.colOffset;
-    const indices = this.groupCols[name] || [];
-    indices.forEach(i => {
-      if (this.headerRow && this.headerRow.cells[i + offset]) this.headerRow.cells[i + offset].classList.toggle('group-hidden', hide);
-      Array.from(this.tbody.rows).forEach(row => {
-        if (row.cells[i + offset]) row.cells[i + offset].classList.toggle('group-hidden', hide);
-      });
-    });
+    if (hide === this.hiddenGroups.has(name)) return;
     if (hide) this.hiddenGroups.add(name); else this.hiddenGroups.delete(name);
-    this.syncGroupToggle(name);
-    this.syncGroupHeader(name);
-    this.syncGroupBlankWidth();
+    this.syncColumnVisibility(this.groupCols[name]);
+  }
+
+  /** Headings, cells and group headings all follow the hidden groups and columns, so they stay in step. */
+  syncColumnVisibility(indices) {
+    this.syncGroups();
+    Array.from(this.tbody.rows).forEach(row => this.syncRowCells(row, indices));
     this.queueStickyHeaderUpdate();
     this.queueStickyColumnUpdate();
   }
 
-  syncGroupToggle(name) {
-    const toggle = this.groupToggles[name];
-    if (!toggle) return;
-    const hide = this.hiddenGroups.has(name);
-    toggle.textContent = hide ? '+' : '-';
-    toggle.setAttribute('aria-expanded', String(!hide));
-    toggle.setAttribute('aria-label', `${hide ? 'Expand' : 'Collapse'} ${name} columns`);
+  syncRowCells(row, indices = this.columns.keys()) {
+    Array.from(indices).forEach(index => {
+      const col = this.columns[index];
+      const cell = row.cells[index + this.colOffset];
+      if (!cell) return;
+      cell.classList.toggle('column-hidden', this.hiddenColumnKeys.has(col.key));
+      cell.classList.toggle('group-hidden', Boolean(col.group) && this.hiddenGroups.has(col.group));
+      cell.classList.toggle('group-stub', this.groupStubs.has(index));
+    });
+  }
+
+  /**
+   * Give each group heading the width of its own columns. A collapsed one keeps its "+" above one narrow
+   * empty column. One whose columns are all left out of the view goes as well.
+   */
+  syncGroups() {
+    this.groupStubs = new Set();
+    this.groupSpans.forEach(({ name, indices, th }) => {
+      const inView = indices.filter(index => !this.hiddenColumnKeys.has(this.columns[index].key));
+      const collapsed = Boolean(name) && this.hiddenGroups.has(name) && inView.length > 0;
+      if (collapsed) this.groupStubs.add(inView[0]);
+      th.classList.toggle('group-collapsed', collapsed);
+      th.style.display = inView.length ? '' : 'none';
+      th.colSpan = collapsed ? 1 : Math.max(1, inView.length);
+    });
+    Object.entries(this.groupToggles).forEach(([name, toggles]) => toggles.forEach(toggle => {
+      const hide = this.hiddenGroups.has(name);
+      toggle.textContent = hide ? '+' : '-';
+      toggle.setAttribute('aria-expanded', String(!hide));
+      toggle.setAttribute('aria-label', `${hide ? 'Expand' : 'Collapse'} ${name} columns`);
+    }));
+    if (this.headerRow) this.syncRowCells(this.headerRow);
+    this.syncGroupBlankWidth();
   }
 
   toggleGroup(name) {
@@ -913,43 +933,10 @@ class TableManager {
     this.saveGroupState();
   }
 
-  syncGroupHeader(name) {
-    const groupTh = this.groupThs[name];
-    if (!groupTh) return;
-    const offset = this.colOffset;
-    const isGroupHidden = this.hiddenGroups.has(name);
-    const visibleCount = (this.groupCols[name] || []).filter(index => {
-      const headerCell = this.headerRow?.cells[index + offset];
-      return headerCell
-        && !headerCell.classList.contains('group-hidden')
-        && !headerCell.classList.contains('column-hidden');
-    }).length;
-    groupTh.classList.toggle('group-collapsed', isGroupHidden);
-    groupTh.style.display = !isGroupHidden && visibleCount === 0 ? 'none' : '';
-    groupTh.colSpan = isGroupHidden ? 1 : Math.max(1, visibleCount);
-  }
-
-  syncGroupHeaders() {
-    Object.keys(this.groupCols || {}).forEach(name => this.syncGroupHeader(name));
-  }
-
   setVisibleColumns(keys = null) {
     const visibleKeys = Array.isArray(keys) ? new Set(keys) : null;
-    const offset = this.colOffset;
-    this.columns.forEach((col, index) => {
-      const hide = Boolean(visibleKeys && !visibleKeys.has(col.key));
-      if (hide) this.hiddenColumnKeys.add(col.key); else this.hiddenColumnKeys.delete(col.key);
-      const headerCell = this.headerRow?.cells[index + offset];
-      if (headerCell) headerCell.classList.toggle('column-hidden', hide);
-      Array.from(this.tbody.rows).forEach(row => {
-        const cell = row.cells[index + offset];
-        if (cell) cell.classList.toggle('column-hidden', hide);
-      });
-    });
-    this.syncGroupHeaders();
-    this.syncGroupBlankWidth();
-    this.queueStickyHeaderUpdate();
-    this.queueStickyColumnUpdate();
+    this.hiddenColumnKeys = new Set(this.columns.map(col => col.key).filter(key => visibleKeys && !visibleKeys.has(key)));
+    this.syncColumnVisibility();
   }
 
   saveGroupState() {
@@ -1738,13 +1725,7 @@ class TableManager {
       actionTarget.appendChild(delBtn);
     }
 
-    Object.keys(this.groupCols || {}).forEach(g => {
-      if (this.hiddenGroups && this.hiddenGroups.has(g)) {
-        (this.groupCols[g] || []).forEach(i => {
-          if (tr.cells[i + this.colOffset]) tr.cells[i + this.colOffset].classList.add('group-hidden');
-        });
-      }
-    });
+    if (this.hiddenGroups.size) this.syncRowCells(tr);
     if (data.typical_id !== undefined) {
       tr.dataset.typicalId = data.typical_id || '';
     } else {
