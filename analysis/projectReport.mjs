@@ -1073,6 +1073,8 @@ export function buildReliabilitySection(studies = {}, approvals = {}, options = 
     'EENS (kWh/yr)': data.eensKwh ?? '—',
     'Critical-load EENS (kWh/yr)': data.criticalLoadEensKwh ?? '—',
     'Load-weighted outage (hr/yr)': data.serviceInterruptionHours ?? '—',
+    ...(data.supplyIncluded ? { 'Outage from in-plant equipment alone (hr/yr)': data.inPlantInterruptionHours ?? '—' } : {}),
+    ...(data.method?.outageScope ? { 'Outages counted': data.method.outageScope } : {}),
     'Reliability source coverage (%)': data.sourceCoveragePct ?? '—',
   };
   return {

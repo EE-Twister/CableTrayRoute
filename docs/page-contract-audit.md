@@ -1829,17 +1829,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.arcFlash`
   - analysis/projectReport.mjs:586 studies.arcFlash
 - `studyResults.bessHazard`
-  - analysis/projectReport.mjs:1379 studies.bessHazard
+  - analysis/projectReport.mjs:1381 studies.bessHazard
 - `studyResults.contingency`
-  - analysis/projectReport.mjs:1148 studies.contingency
+  - analysis/projectReport.mjs:1150 studies.contingency
 - `studyResults.cyberCompliance`
-  - analysis/projectReport.mjs:1153 studies.cyberCompliance
+  - analysis/projectReport.mjs:1155 studies.cyberCompliance
 - `studyResults.duty`
   - validation/rules.js:703 studies.duty
   - validation/rules.js:703 studies?.duty
   - validation/rules.js:707 studies?.duty
 - `studyResults.frequencyScan`
-  - analysis/projectReport.mjs:1150 studies.frequencyScan
+  - analysis/projectReport.mjs:1152 studies.frequencyScan
 - `studyResults.harmonics`
   - analysis/projectReport.mjs:885 studies.harmonics
 - `studyResults.hazAreaClassification`
@@ -1859,11 +1859,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.motorStart`
   - analysis/projectReport.mjs:922 studies.motorStart
 - `studyResults.optimalPowerFlow`
-  - analysis/projectReport.mjs:1152 studies.optimalPowerFlow
+  - analysis/projectReport.mjs:1154 studies.optimalPowerFlow
 - `studyResults.probabilisticLoadFlow`
-  - analysis/projectReport.mjs:1147 studies.probabilisticLoadFlow
+  - analysis/projectReport.mjs:1149 studies.probabilisticLoadFlow
 - `studyResults.quasiDynamic`
-  - analysis/projectReport.mjs:1146 studies.quasiDynamic
+  - analysis/projectReport.mjs:1148 studies.quasiDynamic
 - `studyResults.reliability`
   - analysis/projectReport.mjs:1041 studies.reliability
   - validation/rules.js:712 studies?.reliability
@@ -1877,11 +1877,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.tcc`
   - analysis/reportSupplementalSections.mjs:274 studies?.tcc
 - `studyResults.transientStability`
-  - analysis/projectReport.mjs:1151 studies.transientStability
+  - analysis/projectReport.mjs:1153 studies.transientStability
 - `studyResults.voltageDropStudy`
   - analysis/projectReport.mjs:961 studies.voltageDropStudy
 - `studyResults.voltageStability`
-  - analysis/projectReport.mjs:1149 studies.voltageStability
+  - analysis/projectReport.mjs:1151 studies.voltageStability
 - `traySchedule`
   - src/projectreport.js:297 getTrays()
 
@@ -3579,19 +3579,19 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `loadList`
   - reliability.js:106 getLoads()
-  - reliability.js:372 getLoads()
-  - reliability.js:398 getLoads()
+  - reliability.js:376 getLoads()
+  - reliability.js:402 getLoads()
 - `oneLineDiagram`
   - reliability.js:105 getOneLine()
   - reliability.js:86 getOneLine()
 - `settings.reliabilityInputs`
   - reliability.js:44 getItem(reliabilityInputs)
 - `settings.studyProvenance`
-  - reliability.js:409 captureStudyRunContext()
-  - reliability.js:441 getStudyAssessments()
+  - reliability.js:413 captureStudyRunContext()
+  - reliability.js:447 getStudyAssessments()
 - `studyResults`
   - reliability.js:43 getStudies()
-  - reliability.js:441 getStudyAssessments()
+  - reliability.js:447 getStudyAssessments()
 - `studyResults.reliability`
   - reliability.js:43 getStudies().reliability
 
@@ -3600,9 +3600,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - reliability.js:100 setItem(reliabilityInputs)
   - reliability.js:50 setItem(reliabilityInputs)
 - `settings.studyProvenance`
-  - reliability.js:409 saveStudyResult()
+  - reliability.js:413 saveStudyResult()
 - `studyResults`
-  - reliability.js:409 saveStudyResult()
+  - reliability.js:413 saveStudyResult()
 
 ### EMF Analysis (`emf.html`)
 

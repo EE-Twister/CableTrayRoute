@@ -227,6 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="result-card"><span class="result-label">System Availability</span><span class="result-value">${formatPercent(result.systemAvailability)}</span></div>
         <div class="result-card"><span class="result-label">Service Availability</span><span class="result-value">${formatPercent(result.serviceAvailability)}</span></div>
         <div class="result-card"><span class="result-label">Load-Weighted Outage</span><span class="result-value">${formatNumber(result.serviceInterruptionHours, 2)} hr/yr</span></div>
+        ${result.supplyIncluded ? `<div class="result-card"><span class="result-label">Outage From In-Plant Equipment Alone</span><span class="result-value">${formatNumber(result.inPlantInterruptionHours, 2)} hr/yr</span></div>` : ''}
         <div class="result-card"><span class="result-label">EENS</span><span class="result-value">${formatNumber(result.eensKwh, 1)} kWh/yr</span></div>
         <div class="result-card"><span class="result-label">Critical-Load EENS</span><span class="result-value">${formatNumber(result.criticalLoadEensKwh, 1)} kWh/yr</span></div>
         <div class="result-card"><span class="result-label">Interruptions</span><span class="result-value">${formatNumber(result.expectedInterruptionsPerYear, 3)} /yr</span></div>
@@ -272,8 +273,11 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `<div class="result-card result-warn"><h2>Input Governance Warnings</h2><ul>${result.warnings.map(warning => `<li>${esc(warning)}</li>`).join('')}</ul></div>`
       : '';
 
+    const scopeHtml = result.method?.outageScope ? `<p class="field-hint">${esc(result.method.outageScope)}</p>` : '';
+
     resultsDiv.innerHTML = `
       ${summary}
+      ${scopeHtml}
       ${warningHtml}
       <h2>Service Points</h2>
       <div class="table-scroll"><table class="result-table" aria-label="Reliability service points">
@@ -432,6 +436,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['summary', 'Service availability (%)', (lastResult.serviceAvailability * 100).toFixed(6), '', '', ''],
       ['summary', 'EENS (kWh/yr)', lastResult.eensKwh.toFixed(3), '', '', ''],
       ['summary', 'Load-weighted outage (hr/yr)', lastResult.serviceInterruptionHours.toFixed(3), '', '', ''],
+      ...(lastResult.supplyIncluded ? [['summary', 'Outage from in-plant equipment alone (hr/yr)', lastResult.inPlantInterruptionHours.toFixed(3), '', '', '']] : []),
+      ...(lastResult.method?.outageScope ? [['summary', 'Outages counted', lastResult.method.outageScope, '', '', '']] : []),
       ...lastResult.servicePoints.map(point => [
         'service-point', point.label, point.kw, point.availability, point.expectedOutageHours, point.eensKwh,
       ]),
