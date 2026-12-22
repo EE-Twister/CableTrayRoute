@@ -326,6 +326,23 @@ await check('callback without OIDC state cookie is rejected', async () => {
   assert.ok(callback.headers.get('location').includes('oidc_state_invalid'), 'missing state cookie is rejected');
 });
 
+// Every user without a user ID ended up in one shared account, stored under the
+// text "undefined" (review 3, item 123).
+await check('a sign-in without a user ID is refused and makes no account', async () => {
+  for (const info of [{ email: 'a@example.com' }, { sub: null, email: 'b@example.com' }, { sub: '  ' }, { sub: {} }, { sub: 'undefined' }]) {
+    idp.setUserInfo(info);
+    const login = await fetchNoFollow(`${errBase}/auth/oidc/login`);
+    const state = new URL(login.headers.get('location')).searchParams.get('state');
+    const callback = await fetchNoFollow(`${errBase}/auth/oidc/callback?code=stub_auth_code_abc123&state=${state}`, {
+      headers: { Cookie: getCookieHeaderFromSetCookie(login.headers.get('set-cookie')) },
+    });
+    assert.equal(callback.headers.get('location'), '/login.html?error=oidc_no_user_id', JSON.stringify(info));
+    assert.equal(getSetCookieValue(callback.headers, 'ctr_auth'), null);
+  }
+  idp.resetUserInfo();
+  await assert.rejects(fs.readFile(path.join(tmpDir3, 'users.json')), { code: 'ENOENT' });
+});
+
 await check('callback with IdP error param redirects to login with error', async () => {
   const r = await fetchNoFollow(`${errBase}/auth/oidc/callback?error=access_denied&state=any`);
   assert.ok([301, 302, 303].includes(r.status));
