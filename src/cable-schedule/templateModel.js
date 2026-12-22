@@ -144,6 +144,8 @@ export function mergeTemplateValues(templateValues, existingValues = {}, options
   Object.entries(templateValues || {}).forEach(([key, value]) => {
     if (key === "label" || key === "template_id" || preserveKeys.has(key)) return;
     if ((value === undefined || value === null) && skipUndefined) return;
+    // A typical with a blank field says nothing about it, so the cable keeps its own value.
+    if (value === "" || (Array.isArray(value) && !value.length)) return;
     if (!overwriteExisting) {
       const existing = merged[key];
       const isArrayEmpty = Array.isArray(existing) && existing.length === 0;

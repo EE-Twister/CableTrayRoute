@@ -19,11 +19,11 @@ function writeTableViewSetting(key, value) {
 }
 
 /**
- * Give a list box an option for a saved value it doesn't offer, on columns that ask for it. Without
- * this the box shows blank and the next save writes the blank over the value.
+ * Give a list box an option for a value it doesn't offer. Without this the box shows blank and the
+ * next save writes the blank over the value.
  */
-function keepUnlistedValue(col, el, value) {
-  if (!col.keepUnlisted || el.tagName !== 'SELECT' || value === '' || value === null || value === undefined) return;
+function keepUnlistedValue(el, value) {
+  if (el.tagName !== 'SELECT' || value === '' || value === null || value === undefined) return;
   const text = `${value}`;
   if (Array.from(el.options).some(option => option.value === text)) return;
   const option = document.createElement('option');
@@ -182,6 +182,49 @@ function tableCellValue(stored, text) {
   }
 }
 
+/** Text of the empty choice of a list box: the record has no value for this field. */
+export const NOT_SET_LABEL = 'Not set';
+
+/** What a cell's control shows, as text. Two equal texts mean the cell was not changed. */
+function controlText(el, multiple) {
+  if (!multiple) return `${el.value ?? ''}`;
+  const values = typeof el.getSelectedValues === 'function'
+    ? el.getSelectedValues()
+    : Array.from(el.selectedOptions || []).map(option => option.value);
+  return JSON.stringify(values);
+}
+
+/** The cell of a field among a row's cells. `index` is where it should be; the field name decides. */
+function cellOfField(cells, key, index) {
+  if (cells[index]?.dataset.columnKey === key) return cells[index];
+  return Array.from(cells).find(cell => cell.dataset.columnKey === key) || null;
+}
+
+/**
+ * Numbers for the number columns of a row that was typed in a form or read from a file, where every
+ * value is text. Fields without a column, blanks and text that is no number stay as they are.
+ *
+ * @param {Record<string, any>} row
+ * @param {Array<{ key: string, type?: string }>} columns
+ * @returns {Record<string, any>}
+ */
+export function readTypedNumbers(row, columns) {
+  const next = { ...row };
+  columns.forEach(({ key, type }) => {
+    const value = next[key];
+    if (type !== 'number' || typeof value !== 'string' || value.trim() === '') return;
+    const number = Number(value);
+    if (Number.isFinite(number)) next[key] = number;
+  });
+  return next;
+}
+
+/** The fields of a row that hold something: not blank text, null or an empty list. */
+function withoutBlanks(row) {
+  return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== '' && value !== null && value !== undefined
+    && !(Array.isArray(value) && !value.length)));
+}
+
 /** Table value for an imported spreadsheet cell; keeps 0 instead of blanking it. */
 export function tableImportCell(value) {
   return value === null || value === undefined ? '' : value;
@@ -223,6 +266,9 @@ class TableManager {
     this.contextMenuViewLabel = opts.contextMenuViewLabel || 'View / Edit Row';
     this.customFilters = new Map();
     this.rowRecords = new Map();
+    // What each cell showed when its record was last read or written. A cell that still shows the
+    // same was not touched, so the record keeps its own value, or stays without one.
+    this.shownTexts = new WeakMap();
     // While > 0, addRow skips the per-row row count, select-all state and
     // sort; addRows runs them once when the batch ends.
     this.rowBatchDepth = 0;
@@ -415,6 +461,9 @@ class TableManager {
       th.draggable = true;
       th.dataset.index = idx;
       th.dataset.columnKey = col.key;
+      // Cells of hidden columns are hidden as they are drawn, so a rebuilt heading must be as well.
+      if (this.hiddenColumnKeys.has(col.key)) th.classList.add('column-hidden');
+      if (col.group && this.hiddenGroups.has(col.group)) th.classList.add('group-hidden');
       if (col.sticky === 'left') {
         th.classList.add('sticky-col');
         th.dataset.stickyKey = col.key;
@@ -480,6 +529,8 @@ class TableManager {
     headerRow.addEventListener('dragstart', this.handleHeaderDragStart);
     headerRow.addEventListener('dragover', this.handleHeaderDragOver);
     headerRow.addEventListener('drop', this.handleHeaderDrop);
+    Object.keys(this.groupToggles).forEach(name => this.syncGroupToggle(name));
+    this.syncGroupHeaders();
     this.syncGroupBlankWidth();
     if (this.headerResizeObserver) {
       this.headerResizeObserver.disconnect();
@@ -817,17 +868,21 @@ class TableManager {
         if (row.cells[i + offset]) row.cells[i + offset].classList.toggle('group-hidden', hide);
       });
     });
-    const toggle = this.groupToggles[name];
-    if (toggle) {
-      toggle.textContent = hide ? '+' : '-';
-      toggle.setAttribute('aria-expanded', String(!hide));
-      toggle.setAttribute('aria-label', `${hide ? 'Expand' : 'Collapse'} ${name} columns`);
-    }
     if (hide) this.hiddenGroups.add(name); else this.hiddenGroups.delete(name);
+    this.syncGroupToggle(name);
     this.syncGroupHeader(name);
     this.syncGroupBlankWidth();
     this.queueStickyHeaderUpdate();
     this.queueStickyColumnUpdate();
+  }
+
+  syncGroupToggle(name) {
+    const toggle = this.groupToggles[name];
+    if (!toggle) return;
+    const hide = this.hiddenGroups.has(name);
+    toggle.textContent = hide ? '+' : '-';
+    toggle.setAttribute('aria-expanded', String(!hide));
+    toggle.setAttribute('aria-label', `${hide ? 'Expand' : 'Collapse'} ${name} columns`);
   }
 
   toggleGroup(name) {
@@ -1039,10 +1094,11 @@ class TableManager {
     const from = parseInt(e.dataTransfer.getData('text/plain'), 10);
     const to = parseInt(th.dataset.index, 10);
     if (isNaN(from) || isNaN(to) || from === to) return;
+    // Read the rows while the cells still stand in the old order of the columns.
+    const data = this.getData();
     const col = this.columns.splice(from, 1)[0];
     this.columns.splice(to, 0, col);
     this.persistColumns();
-    const data = this.getData();
     this.buildHeader();
     this.tbody.innerHTML = '';
     this.rowRecords.clear();
@@ -1268,7 +1324,14 @@ class TableManager {
     avail.search.focus();
   }
 
-  addRow(data = {}) {
+  /**
+   * Add a row. A field that `data` lacks shows as an empty cell or as "Not set", and is stored only
+   * once someone gives it a value.
+   */
+  addRow(source = {}) {
+    // A row added by itself comes from a form, where numbers are text and an empty field is blank
+    // text. Rows added together come from storage and keep their values as they are.
+    const data = this.rowBatchDepth ? source : withoutBlanks(readTypedNumbers(source, this.columns));
     // Not insertRow(), and no count of the rows during a batch: both make the
     // browser walk every row again after each one added.
     const tr = document.createElement('tr');
@@ -1349,10 +1412,12 @@ class TableManager {
           };
         } else {
           el = document.createElement('select');
-          if (col.allowEmpty) {
+          // Without an empty choice a list box shows its first option for a missing value, and the
+          // next save stored that option as if someone had chosen it.
+          if (col.allowEmpty || !opts.includes('')) {
             const emptyOption = document.createElement('option');
             emptyOption.value = '';
-            emptyOption.textContent = col.emptyLabel || '';
+            emptyOption.textContent = col.emptyLabel || NOT_SET_LABEL;
             el.appendChild(emptyOption);
           }
           opts.forEach(opt => {
@@ -1410,8 +1475,8 @@ class TableManager {
       if (col.placeholder && 'placeholder' in el) {
         el.placeholder = col.placeholder;
       }
-      const val = data[col.key] !== undefined ? data[col.key] : col.default;
-      if (val !== undefined) {
+      const val = data[col.key] ?? '';
+      if (val !== '') {
         if (col.multiple) {
           const vals = Array.isArray(val) ? val : [val];
           if (el.options) {
@@ -1432,12 +1497,13 @@ class TableManager {
             Array.from(el.options).forEach(o => { o.selected = normalized.includes(o.value); });
           }
         } else {
-          keepUnlistedValue(col, el, tableCellText(val));
+          keepUnlistedValue(el, tableCellText(val));
           el.value = tableCellText(val);
         }
-      } else if (el.tagName === 'SELECT' && el.options.length && !col.multiple) {
-        el.value = el.options[0].value;
+      } else if (!col.multiple) {
+        el.value = '';
       }
+      this.shownTexts.set(el, controlText(el, col.multiple));
       if (this.headerRow && this.headerRow.cells[idx + this.colOffset] && this.headerRow.cells[idx + this.colOffset].style.width) {
         td.style.width = this.headerRow.cells[idx + this.colOffset].style.width;
       }
@@ -1689,12 +1755,16 @@ class TableManager {
     if (!this.rowBatchDepth) this.finishRowChanges();
   }
 
+  /** The row's record, with the cells changed since it was last read written into it. */
   getRowData(tr) {
     const row = { ...(this.rowRecords.get(tr?.dataset?.rowId) || {}) };
-    const offset = this.colOffset;
+    const cells = tr.cells;
     this.columns.forEach((col,i) => {
-      const el = tr.cells[i + offset] ? tr.cells[i + offset].firstChild : null;
+      const el = cellOfField(cells, col.key, i + this.colOffset)?.firstChild;
       if (!el) return;
+      const text = controlText(el, col.multiple);
+      if (text === this.shownTexts.get(el)) return;
+      this.shownTexts.set(el, text);
       if (col.multiple) {
         if (typeof el.getSelectedValues === 'function') {
           row[col.key] = el.getSelectedValues();
@@ -1710,7 +1780,8 @@ class TableManager {
         }
       }
     });
-    row.typical_id = tr.dataset.typicalId || '';
+    const typicalId = tr.dataset.typicalId || '';
+    if (typicalId !== (row.typical_id ?? '')) row.typical_id = typicalId;
     row.id = tr.dataset.rowId || row.id || '';
     this.rowRecords.set(row.id, { ...row });
     return row;
@@ -1720,7 +1791,7 @@ class TableManager {
     const rows = [];
     Array.from(this.tbody.rows).forEach(tr => {
       const row = this.getRowData(tr);
-      if (tr.dataset.ref !== undefined) row.ref = tr.dataset.ref;
+      if (tr.dataset.ref !== undefined && `${row.ref}` !== tr.dataset.ref) row.ref = tr.dataset.ref;
       if (tr.dataset.id !== undefined && !row.id) row.id = tr.dataset.id;
       this.rowRecords.set(tr.dataset.rowId, { ...row });
       // Keep an empty inserted row editable in the DOM without persisting it
@@ -2109,7 +2180,7 @@ class TableManager {
         el.dispatchEvent(new Event('change', { bubbles: true }));
       } else {
         const value = tableCellText(rawValue ?? '');
-        keepUnlistedValue(col, el, value);
+        keepUnlistedValue(el, value);
         el.value = value;
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2142,8 +2213,11 @@ class TableManager {
       this.rowRecords.clear();
       this.addRows(json.map(obj => {
         const row = {};
-        this.columns.forEach(col => row[col.key] = tableImportCell(obj[col.label]));
-        return row;
+        this.columns.forEach(col => {
+          const value = tableImportCell(obj[col.label]);
+          if (value !== '') row[col.key] = value;
+        });
+        return readTypedNumbers(row, this.columns);
       }));
       this.applyFilters();
       this.save();

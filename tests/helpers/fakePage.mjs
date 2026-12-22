@@ -31,7 +31,7 @@ function extendElements() {
 
 // An input holds text, as in a browser. A select starts on its first option and
 // goes blank when it is given a value it has no option for.
-function makeField(element) {
+export function makeField(element) {
   let value = '';
   let chosen = false;
   const offered = text => element.tagName !== 'SELECT' || element.options.some(option => String(option.value ?? option.textContent) === text);
