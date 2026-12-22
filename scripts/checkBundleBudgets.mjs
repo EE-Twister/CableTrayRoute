@@ -10,29 +10,34 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // analysis/sheetLinkJoin.mjs, about 4.7 kB minified in every bundle with a study that follows
 // off-page links, and the subsystem editor to the one-line bundle. The comment on each raised entry
 // gives the value before.
+//
+// The review close-out (Dec 22 2026) added about 4 to 5 kB to every bundle that loads a project: the
+// unsaved-changes question, share links that open as a separate project, the session warning and
+// the project name rule. The fault, sizing and voltage-propagation fixes make up the rest (12 to 31 kB in all). Budgets
+// are the measured size plus about 3 kB.
 export const BUNDLE_BUDGETS = Object.freeze({
-  'workflowdashboard.js': 695_000, // was 672_000 before the Dec 22 2026 third-review fixes; earlier 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
-  'shortCircuit.js': 556_000, // was 524_000 before the Dec 22 2026 third-review fixes; earlier 511_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 495_000 (IndexedDB storage, subsystems)
-  'iec60909.js': 549_000, // was 517_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
-  'arcFlash.js': 553_000, // was 516_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
+  'workflowdashboard.js': 716_000, // was 695_000 before the review close-out; earlier 672_000 before the Dec 22 2026 third-review fixes; earlier 660_000; Dec 21 2026 deep-review fixes (#1951-#1974)
+  'shortCircuit.js': 572_000, // was 556_000 before the review close-out; earlier 524_000 before the Dec 22 2026 third-review fixes; earlier 511_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 495_000 (IndexedDB storage, subsystems)
+  'iec60909.js': 566_000, // was 549_000 before the review close-out; earlier 517_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
+  'arcFlash.js': 567_000, // was 553_000 before the review close-out; earlier 516_000 before the Dec 22 2026 third-review fixes; earlier 506_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 490_000 (IndexedDB storage, subsystems)
   // Raised from 835_000 for the off-page link join (analysis/sheetLinkJoin.mjs, about 5 kB minified),
   // which the short-circuit study and the TCC device context both use.
-  'tcc.js': 910_000, // was 876_000 before the Dec 22 2026 third-review fixes; earlier 857_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 840_000 (IndexedDB storage, subsystems)
+  'tcc.js': 924_000, // was 910_000 before the review close-out; earlier 876_000 before the Dec 22 2026 third-review fixes; earlier 857_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 840_000 (IndexedDB storage, subsystems)
   // One bundle for oneline.html (oneline.js, dataStore, scenarios, project
   // manager); it replaced about 167 unbundled module requests.
   // Raised from 1_230_000 for the alert calculation and fix, review package, DXF and PDF import modules.
-  'oneline.js': 1_422_000, // was 1_365_000 before the Dec 22 2026 third-review fixes; earlier 1_342_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 1_334_000 (two-phase helper, remote-edit sync, phase labels, shared escapeHtml, nudge coalescing; Dec 2026 review PRs); 1_310_000 before the split's dependency objects, IndexedDB storage, subsystems
+  'oneline.js': 1_446_000, // was 1_422_000 before the review close-out; earlier 1_365_000 before the Dec 22 2026 third-review fixes; earlier 1_342_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 1_334_000 (two-phase helper, remote-edit sync, phase labels, shared escapeHtml, nudge coalescing; Dec 2026 review PRs); 1_310_000 before the split's dependency objects, IndexedDB storage, subsystems
   // The Library Manager page code moved here from a 1,456-line inline module
   // (library.html dropped from 74 KB to 12 KB), so the CSP needs no 'unsafe-inline'.
-  'library.js': 171_000, // was 160_000 (IndexedDB storage)
+  'library.js': 174_000, // was 171_000 before the review close-out; earlier 160_000 (IndexedDB storage)
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
-  'harmonics.js': 246_000, // was 233_000 before the Dec 22 2026 third-review fixes; earlier 222_000 (IndexedDB storage)
-  'loadFlow.js': 411_000, // was 399_000 before load flow read cable sizes (analysis/drawnCableImpedance.mjs, about 10 kB); earlier 372_000 before the Dec 22 2026 third-review fixes; earlier 365_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
-  'motorStart.js': 260_000, // was 244_000 before the Dec 22 2026 third-review fixes; earlier 236_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 225_000 (IndexedDB storage)
-  'contingency.js': 406_000, // was 394_000 before load flow read cable sizes; earlier 367_000 before the Dec 22 2026 third-review fixes; earlier 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
-  'transientstability.js': 422_000, // was 405_000 before the Dec 22 2026 third-review fixes; earlier 401_000; Dec 21 2026 deep-review fixes (#1951-#1974); earlier 390_000 (IndexedDB storage)
-  'equipmentevaluation.js': 391_000, // was 371_000 before the Dec 22 2026 third-review fixes; earlier 360_000 (IndexedDB storage)
+  'harmonics.js': 251_000, // was 246_000 before the review close-out; earlier 233_000 before the Dec 22 2026 third-review fixes; earlier 222_000 (IndexedDB storage)
+  'loadFlow.js': 420_000, // was 411_000 before the review close-out; earlier 399_000 before load flow read cable sizes (analysis/drawnCableImpedance.mjs, about 10 kB); earlier 372_000 before the Dec 22 2026 third-review fixes; earlier 365_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
+  'motorStart.js': 269_000, // was 260_000 before the review close-out; earlier 244_000 before the Dec 22 2026 third-review fixes; earlier 236_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 225_000 (IndexedDB storage)
+  'contingency.js': 416_000, // was 406_000 before the review close-out; earlier 394_000 before load flow read cable sizes; earlier 367_000 before the Dec 22 2026 third-review fixes; earlier 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
+  'transientstability.js': 436_000, // was 422_000 before the review close-out; earlier 405_000 before the Dec 22 2026 third-review fixes; earlier 401_000; Dec 21 2026 deep-review fixes (#1951-#1974); earlier 390_000 (IndexedDB storage)
+  'equipmentevaluation.js': 403_000, // was 391_000 before the review close-out; earlier 371_000 before the Dec 22 2026 third-review fixes; earlier 360_000 (IndexedDB storage)
 });
 
 export function evaluateBundleSizes(sizes, budgets = BUNDLE_BUDGETS) {
