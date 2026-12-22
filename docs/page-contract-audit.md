@@ -426,7 +426,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - analysis/harmonics.js:548 captureStudyRunContext()
   - analysis/harmonics.js:553 captureStudyRunContext()
-  - analysis/harmonics.js:586 captureStudyRunContext()
+  - analysis/harmonics.js:589 captureStudyRunContext()
   - analysis/motorStart.js:244 captureStudyRunContext()
   - analysis/motorStart.js:279 getStudyAssessments()
   - ... 21 more
@@ -512,9 +512,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.scenarios`
   - src/one-line/diagramFileController.mjs:74 switchScenario()
 - `settings.studyProvenance`
-  - analysis/harmonics.js:563 saveStudyResult()
-  - analysis/harmonics.js:564 saveStudyResult()
-  - analysis/harmonics.js:586 saveStudyResult()
+  - analysis/harmonics.js:565 saveStudyResult()
+  - analysis/harmonics.js:566 saveStudyResult()
+  - analysis/harmonics.js:589 saveStudyResult()
   - analysis/motorStart.js:265 saveStudyResult()
   - oneline.js:3343 saveStudyResult()
 - `settings.studySettings`
@@ -522,9 +522,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.transferStudySteps`
   - src/one-line/transferStudyController.mjs:29 setTransferStudySteps()
 - `studyResults`
-  - analysis/harmonics.js:563 saveStudyResult()
-  - analysis/harmonics.js:564 saveStudyResult()
-  - analysis/harmonics.js:586 saveStudyResult()
+  - analysis/harmonics.js:565 saveStudyResult()
+  - analysis/harmonics.js:566 saveStudyResult()
+  - analysis/harmonics.js:589 saveStudyResult()
   - analysis/motorStart.js:265 saveStudyResult()
   - oneline.js:3313 setStudies()
   - ... 1 more
@@ -1644,37 +1644,37 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/costestimate.js:326 getCables()
+  - src/pages/costestimate.js:331 getCables()
 - `conduitSchedule`
-  - src/pages/costestimate.js:328 getConduits()
+  - src/pages/costestimate.js:333 getConduits()
 - `ductbankSchedule`
-  - src/pages/costestimate.js:329 getDuctbanks()
+  - src/pages/costestimate.js:334 getDuctbanks()
 - `settings.costEstimateBasis`
   - src/pages/costestimate.js:67 migrateLegacyItem(..., costEstimateBasis)
 - `settings.customPricing`
   - src/pages/costestimate.js:59 migrateLegacyItem(..., customPricing)
 - `settings.latestRouteResults`
-  - src/pages/costestimate.js:331 getItem(latestRouteResults)
+  - src/pages/costestimate.js:336 getItem(latestRouteResults)
 - `studyResults`
-  - src/pages/costestimate.js:330 getStudies()
+  - src/pages/costestimate.js:335 getStudies()
 - `studyResults.routeResults`
-  - src/pages/costestimate.js:334 studies.routeResults
+  - src/pages/costestimate.js:339 studies.routeResults
 - `traySchedule`
-  - src/pages/costestimate.js:327 getTrays()
+  - src/pages/costestimate.js:332 getTrays()
 
 **Detected Writes**
 - `settings.costEstimateArtifact`
-  - src/pages/costestimate.js:419 setItem(costEstimateArtifact)
+  - src/pages/costestimate.js:424 setItem(costEstimateArtifact)
 - `settings.costEstimateBasis`
   - src/pages/costestimate.js:214 setItem(costEstimateBasis)
-  - src/pages/costestimate.js:312 setItem(costEstimateBasis)
+  - src/pages/costestimate.js:302 setItem(costEstimateBasis)
   - src/pages/costestimate.js:67 migrateLegacyItem(..., costEstimateBasis)
 - `settings.customPricing`
   - src/pages/costestimate.js:109 removeItem(customPricing)
   - src/pages/costestimate.js:147 setItem(customPricing)
   - src/pages/costestimate.js:59 migrateLegacyItem(..., customPricing)
 - `settings.deliverableArtifacts`
-  - src/pages/costestimate.js:420 upsertDeliverableArtifact()
+  - src/pages/costestimate.js:425 upsertDeliverableArtifact()
 
 ### Submittal Package (`submittal.html`)
 
@@ -2093,7 +2093,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - analysis/harmonics.js:548 captureStudyRunContext()
   - analysis/harmonics.js:553 captureStudyRunContext()
-  - analysis/harmonics.js:586 captureStudyRunContext()
+  - analysis/harmonics.js:589 captureStudyRunContext()
   - src/components/frequencyScanPanel.js:254 captureStudyRunContext()
 - `studyResults`
   - src/components/frequencyScanPanel.js:20 getStudies()
@@ -2107,14 +2107,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - analysis/harmonics.js:563 saveStudyResult()
-  - analysis/harmonics.js:564 saveStudyResult()
-  - analysis/harmonics.js:586 saveStudyResult()
+  - analysis/harmonics.js:565 saveStudyResult()
+  - analysis/harmonics.js:566 saveStudyResult()
+  - analysis/harmonics.js:589 saveStudyResult()
   - src/components/frequencyScanPanel.js:234 saveStudyResult()
 - `studyResults`
-  - analysis/harmonics.js:563 saveStudyResult()
-  - analysis/harmonics.js:564 saveStudyResult()
-  - analysis/harmonics.js:586 saveStudyResult()
+  - analysis/harmonics.js:565 saveStudyResult()
+  - analysis/harmonics.js:566 saveStudyResult()
+  - analysis/harmonics.js:589 saveStudyResult()
   - src/components/frequencyScanPanel.js:234 saveStudyResult()
   - src/harmonics/unbalancedPanel.js:25 setStudies()
 - `studyResults.harmonicsPhaseInputs`
@@ -3397,26 +3397,26 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1441 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1676 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1877 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1442 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1677 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1878 getStudyApprovals()
   - src/pages/cathodicprotection.js:912 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1443 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1667 captureStudyRunContext()
+  - src/pages/cathodicprotection.js:1444 getStudyAssessments()
+  - src/pages/cathodicprotection.js:1668 captureStudyRunContext()
 - `studyResults`
   - src/pages/cathodicprotection.js:1297 getStudies()
-  - src/pages/cathodicprotection.js:1432 getStudies()
-  - src/pages/cathodicprotection.js:1443 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1526 getStudies()
-  - src/pages/cathodicprotection.js:1546 getStudies()
+  - src/pages/cathodicprotection.js:1433 getStudies()
+  - src/pages/cathodicprotection.js:1444 getStudyAssessments()
+  - src/pages/cathodicprotection.js:1527 getStudies()
+  - src/pages/cathodicprotection.js:1547 getStudies()
   - ... 10 more
 - `studyResults.cathodicProtection`
   - src/pages/cathodicprotection.js:1297 getStudies().cathodicProtection
-  - src/pages/cathodicprotection.js:1433 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1471 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1503 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1505 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1434 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1472 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1504 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1506 studies.cathodicProtection
   - ... 38 more
 
 **Detected Writes**
@@ -3424,19 +3424,19 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1691 saveStudyResult()
+  - src/pages/cathodicprotection.js:1692 saveStudyResult()
 - `studyResults`
-  - src/pages/cathodicprotection.js:1470 setStudies()
-  - src/pages/cathodicprotection.js:1502 setStudies()
-  - src/pages/cathodicprotection.js:1557 setStudies()
-  - src/pages/cathodicprotection.js:1691 saveStudyResult()
+  - src/pages/cathodicprotection.js:1471 setStudies()
+  - src/pages/cathodicprotection.js:1503 setStudies()
+  - src/pages/cathodicprotection.js:1558 setStudies()
+  - src/pages/cathodicprotection.js:1692 saveStudyResult()
   - src/pages/cathodicprotection.js:843 setStudies()
   - ... 4 more
 - `studyResults.cathodicProtection`
-  - src/pages/cathodicprotection.js:1464 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1496 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1551 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1678 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1465 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1497 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1552 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1679 studies.cathodicProtection
   - src/pages/cathodicprotection.js:837 studies.cathodicProtection
   - ... 4 more
 

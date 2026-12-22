@@ -82,7 +82,8 @@ test.describe('Harmonic Analysis', () => {
   test('page loads with correct heading', async ({ page }) => {
     await expect(page.locator('h1')).toContainText('Harmonic');
     const startupScripts = startupScriptsByPage.get(page) || [];
-    expect(startupScripts).toHaveLength(3);
+    // d3, the page, its network model, and the patch library that the shared header's undo uses.
+    expect(startupScripts).toHaveLength(4);
     expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/d3.min.js'))).toBe(true);
     expect(startupScripts.some(pathname => /\/dist\/harmonics(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dist/harmonicNetwork.lazy.js'))).toBe(true);
@@ -288,7 +289,8 @@ test.describe('Motor Starting', () => {
   test('page loads with correct heading', async ({ page }) => {
     await expect(page.locator('h1')).toContainText('Motor Starting');
     const startupScripts = startupScriptsByPage.get(page) || [];
-    expect(startupScripts).toHaveLength(2);
+    // d3, the page, and the patch library that the shared header's undo uses.
+    expect(startupScripts).toHaveLength(3);
     expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/d3.min.js'))).toBe(true);
     expect(startupScripts.some(pathname => /\/dist\/motorStart(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);

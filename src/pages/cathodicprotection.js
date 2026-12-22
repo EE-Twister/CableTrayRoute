@@ -1381,7 +1381,8 @@ bootstrapPage({
 
   form.addEventListener('input', () => updateDraftAndStaleState());
   form.addEventListener('change', () => updateDraftAndStaleState());
-  window.addEventListener('pagehide', flushDraft);
+  // Only a change still waiting to be stored; leaving an unchanged form is not an edit.
+  window.addEventListener('pagehide', () => { if (draftSaveTimer) flushDraft(); });
 
   resultsDiv?.addEventListener('click', (event) => {
     const resultLink = event.target.closest('.cp-results-nav a[href^="#"], a[data-cp-result-link][href^="#"]');

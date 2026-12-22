@@ -31,9 +31,9 @@ test.afterAll(async () => {
   if (dataDir && path.basename(dataDir).startsWith('ctr-pages-saved-')) await fs.rm(dataDir, { recursive: true, force: true });
 });
 
-// Pages without the project header, or that only account holders can open.
+// Pages that show no project badge, or that only account holders can open.
 const NO_PROJECT_BADGE = new Set([
-  '404.html', '500.html', 'account.html', 'admin.html', 'forgot-password.html', 'login.html',
+  '404.html', '500.html', 'account.html', 'admin.html', 'forgot-password.html', 'library.html', 'login.html',
   'offline.html', 'oidc-relay.html', 'reset-password.html'
 ]);
 

@@ -99,8 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
     'labor-series-id',
     'labor-series-name',
   ].forEach(id => {
-    document.getElementById(id)?.addEventListener('input', updateEscalationPreview);
-    document.getElementById(id)?.addEventListener('change', updateEscalationPreview);
+    document.getElementById(id)?.addEventListener('input', updateEscalationBasis);
+    document.getElementById(id)?.addEventListener('change', updateEscalationBasis);
   });
 
   document.getElementById('reset-pricing-btn').addEventListener('click', () => {
@@ -296,6 +296,13 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  function updateEscalationBasis() {
+    const basis = updateEscalationPreview();
+    try {
+      setItem(COST_ESTIMATE_BASIS_KEY, basis);
+    } catch { /* project storage quota is handled centrally */ }
+  }
+
   function updateEscalationPreview() {
     // Preview only: the run-time basis in lastEstimateBasis changes only when an estimate runs.
     const basis = buildEstimateBasis(readEstimateBasis());
@@ -308,9 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ${basis.materialIndexDocumented ? '' : ' Add a PPI series ID to complete material provenance.'}
         ${basis.laborIndexDocumented ? '' : ' Add an ECI series ID to complete labor provenance.'}`;
     }
-    try {
-      setItem(COST_ESTIMATE_BASIS_KEY, basis);
-    } catch { /* project storage quota is handled centrally */ }
+    return basis;
   }
 
   function numVal(id, fallback) {

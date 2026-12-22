@@ -1,4 +1,4 @@
-import { getItem, setItem, on, STORAGE_KEYS, getEquipment, getLoads, getCables, getTrays, getProjectMeta, getProjectInputFingerprint, getCurrentScenario, hasNamedProjectContext } from '../dataStore.mjs';
+import { getItem, setItem, keepSavedState, on, STORAGE_KEYS, getEquipment, getLoads, getCables, getTrays, getProjectMeta, getProjectInputFingerprint, getCurrentScenario, hasNamedProjectContext } from '../dataStore.mjs';
 import { readProjectSessionValue, writeProjectSessionValue } from '../projectStorage.js';
 import { generateDesignProposal } from '../analysis/designSynthesis.mjs';
 import { SUPPORTED_MOTOR_BREAKER_PICKUPS } from '../analysis/motorStarterPickup.mjs';
@@ -1673,10 +1673,10 @@ async function restorePendingDraft() {
     await generate();
   } catch (error) { status(`Could not restore pending draft: ${error.message}`, 'error'); }
 }
-async function loadSample(url = SAMPLE_URL, successMessage = 'Industrial 30-load sample loaded.') {
+async function loadSample(url = SAMPLE_URL, successMessage = 'Industrial 30-load sample loaded.', { opening = false } = {}) {
   invalidate('Loading sample…');
   const token = ++state.generationToken;
-  try { const response = await fetch(url); if (!response.ok) throw new Error(`HTTP ${response.status}`); const draft = await response.json(); if (token !== state.generationToken) return; clearDistributionBaseline(); writeDraft(draft); status(successMessage); }
+  try { const response = await fetch(url); if (!response.ok) throw new Error(`HTTP ${response.status}`); const draft = await response.json(); if (token !== state.generationToken) return; const show = () => { clearDistributionBaseline(); writeDraft(draft); }; if (opening) keepSavedState(show); else show(); status(successMessage); }
   catch (error) { if (token === state.generationToken) status(`Could not load sample: ${error.message}`, 'error'); }
 }
 async function loadFaultScenariosSample() {
@@ -2063,8 +2063,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (pending?.draft) await restorePendingDraft();
     else {
       const saved = getItem(DRAFT_KEY, null);
-      if (saved && typeof saved === 'object') writeDraft(saved);
-      else await loadSample();
+      // Filling the page when it opens is not an edit by the user.
+      if (saved && typeof saved === 'object') keepSavedState(() => writeDraft(saved));
+      else await loadSample(undefined, undefined, { opening: true });
     }
   } catch (error) {
     document.getElementById('synthesis-initializing').textContent = `Could not prepare the workspace: ${error.message || String(error)}. Reload to try again.`;
