@@ -52,6 +52,9 @@ test.describe('wide menu', () => {
     await expect(shown.filter({ hasText: 'Auto-Size Equipment' })).toBeVisible();
     const lefts = await shown.evaluateAll(items => new Set(items.map(item => Math.round(item.getBoundingClientRect().left))).size);
     expect(lefts).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#app-sidebar-nav')).toBeHidden();
+    await expect(page.locator('.sidebar-toggle-btn')).toBeFocused();
   });
 });
 
@@ -75,6 +78,10 @@ test.describe('tool search', () => {
     await page.goto('groundgrid.html?e2e=1&e2e_reset=1');
     await expect(page.locator('.command-palette-overlay')).toHaveCount(1);
     await page.locator('.nav-search-btn').click();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.command-palette-close')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.command-palette-input')).toBeFocused();
     await page.locator('.command-palette-input').fill('zzzz');
     await expect(page.locator('.command-palette-message')).toContainText('No tool matches');
     await page.locator('.command-palette-item', { hasText: 'Show all pages' }).click();
