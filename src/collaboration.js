@@ -71,10 +71,24 @@ export class CollabClient extends EventTarget {
   #reconnectAttempt = 0;
   #intentionalClose = false;
   #pingTimer = null;
-  /** Sequence number of the last patch received from the server. */
+  /** Between connect() and disconnect(), also while the connection is lost. */
+  #active = false;
+  /** The server has answered this connection's join with the room's sequence. */
+  #synced = false;
+  /** Whether this client has been in the room before. */
+  #joined = false;
+  /** Which run of the room #lastSeq counts in; null before the first join. */
+  #epoch = null;
+  /** Sequence number of the last patch sent to, or received from, the server. */
   #lastSeq = 0;
+  /** Others shared saves that this client never received. */
+  #behind = false;
+  /** Largest message the server takes, once it has said so. */
+  #maxMessageBytes = Infinity;
   /** Local patch sent and not yet acknowledged (or refused) by the server. */
   #pending = null;
+  /** Name of the pending patch, to recognize it after a lost ack. */
+  #pendingId = null;
   /** The baseSeq the pending patch was sent with. */
   #pendingBaseSeq = 0;
   /** Newest local patch saved while another was pending; sent after the ack. */
@@ -103,10 +117,10 @@ export class CollabClient extends EventTarget {
     if (!WS_URL) return;
 
     this.#intentionalClose = false;
-    this.#lastSeq = 0;
-    this.#pending = null;
-    this.#queued = null;
-    this.#conflict = null;
+    this.#active = true;
+    // What this client last saw, and any save it has not shared yet, stay as
+    // they were: after a lost connection, `sync` tells what was missed.
+    this.#synced = false;
     const protocols = await buildWsProtocols();
     // A second concurrent connect() may have raced ahead while we were
     // fetching the ticket; bail if so.
@@ -129,6 +143,7 @@ export class CollabClient extends EventTarget {
 
     this.#ws.addEventListener('close', () => {
       this.#stopPing();
+      this.#synced = false;
       this.dispatchEvent(detailEvent('disconnected'));
       if (!this.#intentionalClose) this.#scheduleReconnect();
     });
@@ -141,6 +156,8 @@ export class CollabClient extends EventTarget {
   /** Cleanly disconnect from the server. */
   disconnect() {
     this.#intentionalClose = true;
+    this.#active = false;
+    this.#synced = false;
     this.#stopPing();
     if (this.#ws) {
       if (this.#ws.readyState === WebSocket.OPEN) {
@@ -152,11 +169,12 @@ export class CollabClient extends EventTarget {
   }
 
   /**
-   * Broadcast a local patch to all other connected clients.
-   * @param {object} patch - JSON Merge Patch describing the change
+   * Broadcast a local patch to all other connected clients. While the
+   * connection is down the newest one is kept and shared after reconnecting.
+   * @param {object} patch - the whole project, as a JSON Merge Patch
    */
   sendPatch(patch) {
-    if (!this.connected) return;
+    if (!this.#active) return;
     if (this.#conflict) {
       // Saves made while a conflict is open wait for the user's choice;
       // sending them would silently replace the other user's change.
@@ -164,9 +182,14 @@ export class CollabClient extends EventTarget {
       this.#announceConflict();
       return;
     }
-    if (this.#pending) {
+    if (this.#behind) {
+      this.#queued = patch;
+      this.#openConflict(null);
+      return;
+    }
+    if (this.#pending || !this.#synced) {
       // Patches are whole-project snapshots, so only the newest one needs to
-      // follow the pending one, based on its acknowledged sequence.
+      // follow the pending one (or the join), based on the sequence it returns.
       this.#queued = patch;
       return;
     }
@@ -195,13 +218,15 @@ export class CollabClient extends EventTarget {
       this.#queued = null;
       // The unshared save is dropped, so its refusal no longer matters.
       this.#pending = null;
+      this.#behind = false;
       this.dispatchEvent(detailEvent('remotePatch', conflict.remote));
       this.dispatchEvent(detailEvent('conflictResolved', { choice }));
       return true;
     }
-    if (choice !== 'mine' || !this.connected) return false;
+    if (choice !== 'mine' || !this.connected || !this.#synced) return false;
     this.#conflict = null;
     this.#queued = null;
+    this.#behind = false;
     this.#transmit(conflict.local);
     this.dispatchEvent(detailEvent('conflictResolved', { choice }));
     return true;
@@ -213,11 +238,21 @@ export class CollabClient extends EventTarget {
    * kind 'concurrent': another user's patch was accepted while this user's
    * own patch was unacknowledged; neither copy is overwritten until
    * resolveConflict() is called (canUseTheirs says whether 'theirs' is
-   * available).
-   * @param {function({username:string, gap:number, kind?:string, canUseTheirs?:boolean}):void} handler
+   * available). A 'gap' with `offline` set: others saved while this client was
+   * disconnected; the next local save asks before it replaces theirs.
+   * @param {function({username:string, gap:number, kind?:string, canUseTheirs?:boolean, offline?:boolean}):void} handler
    */
   onConflict(handler) {
     this.addEventListener('conflict', ev => handler(ev.detail));
+  }
+
+  /**
+   * Register a callback for saves too large to share live. They are saved as
+   * usual; other users see them when they open the project again.
+   * @param {function({bytes:number, limit:number}):void} handler
+   */
+  onNotShared(handler) {
+    this.addEventListener('notShared', ev => handler(ev.detail));
   }
 
   /**
@@ -241,15 +276,68 @@ export class CollabClient extends EventTarget {
   // ---------------------------------------------------------------------------
 
   #transmit(patch) {
-    this.#pending = patch;
-    this.#pendingBaseSeq = this.#lastSeq;
-    this.#send({
+    const patchId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const text = JSON.stringify({
       type: 'patch',
       projectId: this.#projectId,
       username: this.#username,
       patch,
+      patchId,
       baseSeq: this.#lastSeq,
     });
+    // The server closes the connection on a message past its limit. A character
+    // takes at most 3 bytes, so most messages need no exact count.
+    if (text.length * 3 > this.#maxMessageBytes) {
+      const bytes = new TextEncoder().encode(text).length;
+      if (bytes > this.#maxMessageBytes) {
+        this.dispatchEvent(detailEvent('notShared', { bytes, limit: this.#maxMessageBytes }));
+        return;
+      }
+    }
+    this.#pending = patch;
+    this.#pendingId = patchId;
+    this.#pendingBaseSeq = this.#lastSeq;
+    if (this.connected) this.#ws.send(text);
+  }
+
+  /** The server's answer to a join: where the room is now. */
+  #handleSync({ seq, epoch = null, lastPatchId = null, maxMessageBytes }) {
+    if (typeof seq !== 'number') return;
+    if (Number(maxMessageBytes) > 0) this.#maxMessageBytes = Number(maxMessageBytes);
+    const rejoined = this.#joined;
+    const lastSeq = this.#lastSeq;
+    const sameRun = epoch === this.#epoch;
+    this.#joined = true;
+    this.#synced = true;
+    this.#epoch = epoch;
+    this.#lastSeq = seq;
+
+    // A save sent just before the connection was lost: it either arrived (it is
+    // then the room's newest) or has to be sent again.
+    const pending = this.#pending;
+    this.#pending = null;
+    const arrived = Boolean(pending && rejoined && sameRun && seq === lastSeq + 1 && lastPatchId && lastPatchId === this.#pendingId);
+    if (pending && !arrived && !this.#queued) this.#queued = pending;
+
+    // Another run of the room starts at 0, so any save in it is one we missed.
+    const missed = !rejoined || arrived ? 0 : (sameRun ? Math.max(0, seq - lastSeq) : seq);
+    if (missed) this.#behind = true;
+    if (this.#conflict) {
+      // The other user's save it holds is no longer the newest one.
+      if (missed) this.#conflict.remote = null;
+      if (missed || this.#queued) this.#openConflict(null);
+      return;
+    }
+    if (this.#behind) {
+      if (this.#queued) this.#openConflict(null);
+      else if (missed) this.dispatchEvent(detailEvent('conflict', { kind: 'gap', username: '', gap: missed, offline: true }));
+      return;
+    }
+    if (this.#queued) {
+      const next = this.#queued;
+      this.#queued = null;
+      this.#transmit(next);
+    }
   }
 
   #openConflict(remote) {
@@ -306,6 +394,8 @@ export class CollabClient extends EventTarget {
           this.#openConflict(remote);
           break;
         }
+        // A patch is the whole project, so this one brings the client up to date.
+        this.#behind = false;
         this.dispatchEvent(detailEvent('remotePatch', remote));
         break;
       }
@@ -319,8 +409,7 @@ export class CollabClient extends EventTarget {
         this.#pending = null;
         break;
       case 'sync':
-        // Server sends the current sequence on join so the client starts in sync
-        if (typeof msg.seq === 'number') this.#lastSeq = msg.seq;
+        this.#handleSync(msg);
         break;
       case 'ack': {
         // Server acknowledges our patch and confirms the assigned sequence

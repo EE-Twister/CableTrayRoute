@@ -43,16 +43,21 @@ const REQUEST_BODY_LIMIT_BYTES = 1024 * 1024;
 const SAVE_BODY_OVERHEAD_BYTES = 64 * 1024;
 // Largest save request when MAX_PROJECT_BYTES is 0 (no limit on what is stored).
 const UNLIMITED_SAVE_BODY_BYTES = 100 * 1024 * 1024;
+// What one save may leave on disk. The largest sample project is 48 KB and 9
+// levels deep. 0 turns a limit off.
+const DEFAULT_MAX_PROJECT_BYTES = parseNonNegativeInt(process.env.MAX_PROJECT_BYTES, 10 * 1024 * 1024);
+const DEFAULT_MAX_PROJECT_DEPTH = parseNonNegativeInt(process.env.MAX_PROJECT_DEPTH, 100);
 
 /** Largest save request: anything that may be stored must also fit in a request. */
 function saveBodyLimit(maxProjectBytes) {
   if (!(maxProjectBytes > 0)) return UNLIMITED_SAVE_BODY_BYTES;
   return Math.max(REQUEST_BODY_LIMIT_BYTES, maxProjectBytes + SAVE_BODY_OVERHEAD_BYTES);
 }
-// What one save may leave on disk. The largest sample project is 48 KB and 9
-// levels deep. 0 turns a limit off.
-const DEFAULT_MAX_PROJECT_BYTES = parseNonNegativeInt(process.env.MAX_PROJECT_BYTES, 10 * 1024 * 1024);
-const DEFAULT_MAX_PROJECT_DEPTH = parseNonNegativeInt(process.env.MAX_PROJECT_DEPTH, 100);
+
+// Largest collaboration WebSocket frame accepted, enforced both by the ws
+// library (maxPayload) and by the collaboration server itself. Each save is
+// shared as the whole project, so a project that can be saved can be shared.
+export const COLLAB_MAX_MESSAGE_BYTES = saveBodyLimit(DEFAULT_MAX_PROJECT_BYTES);
 // Saved versions of all projects plus the cloud library of one account.
 const DEFAULT_MAX_ACCOUNT_BYTES = parseNonNegativeInt(process.env.MAX_ACCOUNT_BYTES, 1024 * 1024 * 1024);
 // AI Copilot spends the server's Anthropic key, so it is limited per account
@@ -62,9 +67,6 @@ const DEFAULT_COPILOT_DAILY_LIMIT = parseNonNegativeInt(process.env.COPILOT_DAIL
 // Studies run in worker threads: how long one may take, and how many at once.
 const STUDY_TIMEOUT_MS = parseNonNegativeInt(process.env.STUDY_TIMEOUT_MS, DEFAULT_STUDY_TIMEOUT_MS);
 const STUDY_MAX_CONCURRENT = parseNonNegativeInt(process.env.STUDY_MAX_CONCURRENT, DEFAULT_STUDY_MAX_CONCURRENT);
-// Largest collaboration WebSocket frame accepted, enforced both by the ws
-// library (maxPayload) and by the collaboration server itself.
-export const COLLAB_MAX_MESSAGE_BYTES = 64 * 1024;
 const PASSWORD_ALGORITHM = 'scrypt';
 const PASSWORD_KEYLEN = 64;
 const FINGERPRINTED_ASSET_PATTERN = /\.[0-9a-f]{8,}\.[^.]+$/i;
@@ -3860,6 +3862,7 @@ When answering queries:
     return true;
   }
 
+  app.set('collabMaxMessageBytes', saveBodyLimit(maxProjectBytes));
   app.set('collabUpgradeValidator', async (request) => {
     delete request.collaborationIdentity;
     const origin = String(request.headers.origin || '');
@@ -3932,8 +3935,8 @@ When answering queries:
  * an oversized frame while reading it, before it is buffered whole; the
  * collaboration server's own maxMessageBytes check stays as a second guard.
  */
-export function createCollaborationWebSocketServer(WebSocketServer) {
-  return new WebSocketServer({ noServer: true, maxPayload: COLLAB_MAX_MESSAGE_BYTES });
+export function createCollaborationWebSocketServer(WebSocketServer, maxPayload = COLLAB_MAX_MESSAGE_BYTES) {
+  return new WebSocketServer({ noServer: true, maxPayload });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
@@ -3946,15 +3949,19 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   });
 
   // Real-time collaboration via WebSocket
+  let ws = null;
   try {
-    const { WebSocketServer } = await import('ws');
-    attachCollaborationServer(server, createCollaborationWebSocketServer(WebSocketServer), {
-      validateUpgrade: app.get('collabUpgradeValidator'),
-      maxMessageBytes: COLLAB_MAX_MESSAGE_BYTES,
-    });
+    ws = await import('ws');
   } catch {
     // ws not installed — collaboration disabled; app still works fine
     console.info('ws package not found; real-time collaboration disabled');
+  }
+  if (ws) {
+    const maxMessageBytes = app.get('collabMaxMessageBytes');
+    attachCollaborationServer(server, createCollaborationWebSocketServer(ws.WebSocketServer, maxMessageBytes), {
+      validateUpgrade: app.get('collabUpgradeValidator'),
+      maxMessageBytes,
+    });
   }
 }
 

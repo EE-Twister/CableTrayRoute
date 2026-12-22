@@ -27,7 +27,7 @@ let toastActions = null;
  */
 export function initConflictNotifications(client) {
   if (!client) return;
-  client.onConflict(({ username, gap, kind, canUseTheirs }) => {
+  client.onConflict(({ username, gap, kind, canUseTheirs, offline }) => {
     const who = username || 'Another user';
     if (kind === 'concurrent') {
       const choice = canUseTheirs
@@ -41,10 +41,18 @@ export function initConflictNotifications(client) {
       });
       return;
     }
+    if (offline) {
+      showConflictToast('This project was saved elsewhere while you were disconnected. Open the project again to see that version. Your next save will ask before it replaces it.');
+      return;
+    }
     const plural = gap > 1 ? `${gap} changes` : 'a change';
     showConflictToast(`${who} saved ${plural} that may overlap with yours. Please review before saving.`);
   });
   client.addEventListener?.('conflictResolved', () => dismissToast());
+  client.onNotShared?.(({ bytes, limit }) => {
+    const megabytes = value => `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    showConflictToast(`This project was saved, but at ${megabytes(bytes)} it is too large to share live (the server's limit is ${megabytes(limit)}). Other users see it when they open the project again.`);
+  });
 }
 
 /**

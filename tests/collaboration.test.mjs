@@ -91,10 +91,12 @@ function makeClient(opts = {}) {
   return new CollabClient({ projectId: opts.projectId || 'proj-1', username: opts.username || 'alice' });
 }
 
-async function connectAndOpen(client) {
+async function connectAndOpen(client, seq = 0) {
   await client.connect();
   const ws = MockWebSocket._instances.at(-1);
   ws._emit('open');
+  // The server answers every join with the room's current sequence.
+  ws._message({ type: 'sync', seq, epoch: 'run-1', lastPatchId: null, maxMessageBytes: 64 * 1024 });
   return ws;
 }
 
@@ -259,9 +261,7 @@ await describe('CollabClient — sequence numbers & conflict detection', async (
   await itAsync('includes baseSeq in sendPatch message', async () => {
     reset();
     const client = makeClient();
-    const ws = await connectAndOpen(client);
-    // Simulate server sync on join
-    ws._message({ type: 'sync', seq: 5 });
+    const ws = await connectAndOpen(client, 5);
     client.sendPatch({ cables: [] });
     const patchMsg = ws.sent.find(m => m.type === 'patch');
     assert.ok(patchMsg, 'patch message must be sent');
@@ -271,8 +271,7 @@ await describe('CollabClient — sequence numbers & conflict detection', async (
   await itAsync('updates lastSeq on sync message', async () => {
     reset();
     const client = makeClient();
-    const ws = await connectAndOpen(client);
-    ws._message({ type: 'sync', seq: 10 });
+    const ws = await connectAndOpen(client, 10);
     // Send a patch — baseSeq should now be 10
     client.sendPatch({ foo: 1 });
     const patchMsg = ws.sent.find(m => m.type === 'patch');
@@ -292,9 +291,7 @@ await describe('CollabClient — sequence numbers & conflict detection', async (
   await itAsync('fires conflict event when incoming seq has a gap', async () => {
     reset();
     const client = makeClient();
-    const ws = await connectAndOpen(client);
-    // Start at seq 2
-    ws._message({ type: 'sync', seq: 2 });
+    const ws = await connectAndOpen(client, 2);
 
     let conflict = null;
     client.onConflict(d => { conflict = d; });
@@ -310,7 +307,6 @@ await describe('CollabClient — sequence numbers & conflict detection', async (
     reset();
     const client = makeClient();
     const ws = await connectAndOpen(client);
-    ws._message({ type: 'sync', seq: 0 });
 
     let conflict = null;
     client.onConflict(d => { conflict = d; });
@@ -323,7 +319,6 @@ await describe('CollabClient — sequence numbers & conflict detection', async (
     reset();
     const client = makeClient();
     const ws = await connectAndOpen(client);
-    ws._message({ type: 'sync', seq: 0 });
 
     let detail = null;
     client.onRemotePatch(d => { detail = d; });

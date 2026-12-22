@@ -1507,7 +1507,8 @@ async function webSocketPayloadScenario() {
   await check('the collaboration WebSocketServer sets maxPayload to the message limit', async () => {
     const wss = createCollaborationWebSocketServer(WebSocketServer);
     try {
-      assert.strictEqual(COLLAB_MAX_MESSAGE_BYTES, 64 * 1024);
+      // A project that may be saved (10 MB by default) may also be shared.
+      assert.strictEqual(COLLAB_MAX_MESSAGE_BYTES, 10 * 1024 * 1024 + 64 * 1024);
       assert.strictEqual(wss.options.maxPayload, COLLAB_MAX_MESSAGE_BYTES);
     } finally {
       wss.close();
