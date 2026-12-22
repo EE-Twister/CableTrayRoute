@@ -1,0 +1,111 @@
+/* The One-Line's two bars on wide screens: one line each, so the drawing gets
+   the height. At 1440 by 900 the bars used to wrap and took about half the
+   page. Below 901px oneline.css has its own layout. */
+@media (min-width: 901px) {
+  body.oneline-page .main-content {
+    padding: 0.5rem;
+    gap: 0.5rem;
+  }
+
+  body.oneline-page .oneline-card {
+    padding: 0.5rem;
+  }
+
+  body.oneline-page .sheet-controls.oneline-command-header,
+  body.oneline-page .toolbar.refined-toolbar {
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+    padding: 0.25rem 0.4rem;
+  }
+
+  /* The context takes what it needs; a long row of sheet tabs scrolls. */
+  body.oneline-page .sheet-controls.oneline-command-header {
+    grid-template-columns: auto minmax(8rem, 1fr) auto;
+  }
+
+  body.oneline-page .oneline-command-header :is(.command-context, .primary-action-group, .sheet-switcher),
+  body.oneline-page .refined-toolbar :is(.compact-tool-group, .find-device) {
+    gap: 0.35rem;
+  }
+
+  /* Everything in the bars, but not what is inside an open menu. */
+  body.oneline-page :is(.oneline-command-header, .refined-toolbar) :is(button, .btn, select, input[type="search"]):not(.command-menu-panel *) {
+    min-height: 2rem;
+    margin: 0;
+    padding: 0.15rem 0.55rem;
+    font-size: 0.85rem;
+  }
+
+  body.oneline-page .refined-toolbar .icon-button:not(.command-menu-panel *) {
+    padding: 0.25rem;
+  }
+
+  body.oneline-page .oneline-command-header label {
+    margin: 0;
+    font-size: 0.75rem;
+  }
+
+  body.oneline-page .oneline-command-header select {
+    width: auto;
+    max-width: 10rem;
+  }
+
+  body.oneline-page .oneline-command-header .sheet-tabs {
+    min-width: 0;
+    scrollbar-width: thin;
+  }
+
+  body.oneline-page .oneline-command-header .sheet-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  body.oneline-page .refined-toolbar .compact-tool-group .toolbar-group-label {
+    margin: 0;
+    font-size: 0.75rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  body.oneline-page .oneline-command-header :is(.command-context, .primary-action-group) {
+    flex-wrap: nowrap;
+  }
+}
+
+/* One line above the drawing, only while there is something to answer. */
+.oneline-notice {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin-bottom: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--warning-text);
+  border-radius: var(--ol-radius);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 0.85rem;
+}
+
+.oneline-notice > span {
+  flex: 1 1 18rem;
+}
+
+.oneline-notice .btn {
+  min-height: 2rem;
+  margin: 0;
+  padding: 0.15rem 0.55rem;
+}
+
+.orphan-row-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.35rem 0;
+}
+
+.orphan-row-choice input {
+  flex: 0 0 auto;
+  margin-top: 0.2rem;
+}

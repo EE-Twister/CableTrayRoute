@@ -1,9 +1,11 @@
+import { assignScheduleRows } from './scheduleRowOwners.mjs';
+
 const DEFAULT_IDENTITY_FIELDS = ['ref', 'id', 'tag'];
 
 const CANVAS_ONLY_FIELDS = new Set([
   'x', 'y', 'z', 'width', 'height', 'rotation', 'ports', 'position',
   'selected', 'dragging', 'layerId', 'projectEntity', 'projectCircuit',
-  'entityId', 'circuitId', 'diagramKey', 'impedance_entered_for'
+  'entityId', 'circuitId', 'diagramKey', 'impedance_entered_for', 'scheduleLink'
 ]);
 
 const STABLE_IDENTITY_FIELDS = new Set(['id', 'ref', 'cable_id', 'cableId']);
@@ -60,6 +62,33 @@ export function recordIdentity(record, fields = DEFAULT_IDENTITY_FIELDS) {
   return identityValues(record, fields)[0] || '';
 }
 
+/**
+ * The records to merge and how each finds its row. Cables go by link and tag,
+ * and one cable may be drawn as several segments. With `ownRows` (equipment,
+ * panels, loads) each symbol has a row of its own, whatever its label.
+ */
+function matchRecords(rows, incomingRecords, { identityFields, linkField = '', ownRows = false }) {
+  const records = (Array.isArray(incomingRecords) ? incomingRecords : []).filter(isMeaningfulRecord);
+  if (ownRows) {
+    // A symbol can be listed twice in one collection; its first record stands for it.
+    const seen = new Set();
+    const symbols = records.filter(record => !record.ref || (!seen.has(record.ref) && seen.add(record.ref)));
+    const assigned = assignScheduleRows(rows, symbols, { identityFields, linkField });
+    return { records: symbols, matchOf: (_incoming, position) => assigned[position] };
+  }
+  const matchOf = incoming => {
+    const linkedIdentity = normalizedIdentity(incoming?.[linkField]);
+    if (linkedIdentity) {
+      const linkedIndex = rows.findIndex(record => identityValues(record, identityFields).includes(linkedIdentity));
+      if (linkedIndex >= 0) return linkedIndex;
+    }
+    const incomingIds = new Set(identityValues(incoming, identityFields));
+    if (!incomingIds.size) return -1;
+    return rows.findIndex(record => identityValues(record, identityFields).some(id => incomingIds.has(id)));
+  };
+  return { records, matchOf };
+}
+
 export function previewReconcileRecords(currentRecords = [], incomingRecords = [], options = {}) {
   const identityFields = options.identityFields || DEFAULT_IDENTITY_FIELDS;
   const fieldFilter = typeof options.fieldFilter === 'function' ? options.fieldFilter : () => true;
@@ -69,60 +98,55 @@ export function previewReconcileRecords(currentRecords = [], incomingRecords = [
   const conflicts = [];
   const unchanged = [];
 
-  const findMatch = incoming => {
-    const incomingIds = new Set(identityValues(incoming, identityFields));
-    if (!incomingIds.size) return -1;
-    return result.findIndex(record => identityValues(record, identityFields).some(id => incomingIds.has(id)));
-  };
+  const { records, matchOf } = matchRecords(result, incomingRecords, { ...options, identityFields });
 
-  (Array.isArray(incomingRecords) ? incomingRecords : [])
-    .filter(isMeaningfulRecord)
-    .forEach(incoming => {
-      const matchIndex = findMatch(incoming);
-      const incomingClone = cloneRecord(incoming);
-      delete incomingClone.diagramKey;
-      delete incomingClone.impedance_entered_for;
-      const identity = recordIdentity(incomingClone, identityFields);
+  records.forEach((incoming, position) => {
+    const matchIndex = matchOf(incoming, position);
+    const incomingClone = cloneRecord(incoming);
+    delete incomingClone.scheduleLink;
+    delete incomingClone.diagramKey;
+    delete incomingClone.impedance_entered_for;
+    const identity = recordIdentity(incomingClone, identityFields);
 
-      if (matchIndex < 0) {
-        result.push(incomingClone);
-        creates.push({ identity, record: incomingClone });
+    if (matchIndex < 0) {
+      result.push(incomingClone);
+      creates.push({ identity, record: incomingClone });
+      return;
+    }
+
+    const existing = result[matchIndex];
+    const changedFields = [];
+    const conflictFields = [];
+
+    Object.entries(incomingClone).forEach(([field, value]) => {
+      if (!fieldFilter(field, value, incomingClone)) return;
+      if (isEmptyValue(value)) return;
+
+      const existingValue = existing[field];
+      if (isEmptyValue(existingValue)) {
+        existing[field] = cloneRecord({ value }).value;
+        changedFields.push(field);
         return;
       }
-
-      const existing = result[matchIndex];
-      const changedFields = [];
-      const conflictFields = [];
-
-      Object.entries(incomingClone).forEach(([field, value]) => {
-        if (!fieldFilter(field, value, incomingClone)) return;
-        if (isEmptyValue(value)) return;
-
-        const existingValue = existing[field];
-        if (isEmptyValue(existingValue)) {
-          existing[field] = cloneRecord({ value }).value;
-          changedFields.push(field);
-          return;
-        }
-        if (!sameValue(existingValue, value, field)) {
-          conflictFields.push({
-            field,
-            currentValue: existingValue,
-            incomingValue: value
-          });
-        }
-      });
-
-      if (changedFields.length) {
-        updates.push({ identity, index: matchIndex, fields: changedFields });
-      }
-      if (conflictFields.length) {
-        conflicts.push({ identity, index: matchIndex, fields: conflictFields });
-      }
-      if (!changedFields.length && !conflictFields.length) {
-        unchanged.push({ identity, index: matchIndex });
+      if (!sameValue(existingValue, value, field)) {
+        conflictFields.push({
+          field,
+          currentValue: existingValue,
+          incomingValue: value
+        });
       }
     });
+
+    if (changedFields.length) {
+      updates.push({ identity, index: matchIndex, fields: changedFields });
+    }
+    if (conflictFields.length) {
+      conflicts.push({ identity, index: matchIndex, fields: conflictFields });
+    }
+    if (!changedFields.length && !conflictFields.length) {
+      unchanged.push({ identity, index: matchIndex });
+    }
+  });
 
   return {
     creates,
@@ -149,6 +173,8 @@ export function previewScheduleReconcile(current = {}, incoming = {}) {
       incoming[collection] || [],
       {
         identityFields: COLLECTION_IDENTITY_FIELDS[collection] || DEFAULT_IDENTITY_FIELDS,
+        linkField: collection === 'cables' ? '' : 'entityId',
+        ownRows: collection !== 'cables',
         fieldFilter: field => !CANVAS_ONLY_FIELDS.has(field)
       }
     );
@@ -222,18 +248,23 @@ function baselineIndex(entries) {
  * What the diagram showed when it last agreed with the schedules, for
  * `synchronizeCanonicalSchedules`: a later save writes only what differs from
  * it. Fields the schedule row does not have yet are listed as unshared, so they
- * are still filled in; a record the schedule has never held is left out.
+ * are still filled in; a record the schedule has never held is left out. With
+ * the `previous` baseline, a row deleted while the diagram was open stays known.
  */
-export function captureScheduleBaseline(incoming = {}, current = {}) {
+export function captureScheduleBaseline(incoming = {}, current = {}, previous = null) {
   return Object.fromEntries(Object.keys(COLLECTION_IDENTITY_FIELDS).map(collection => {
     const identityFields = COLLECTION_IDENTITY_FIELDS[collection];
     const linkField = collection === 'cables' ? 'circuitId' : 'entityId';
     const rows = new Map();
     (current[collection] || []).forEach(row => identityValues(row, identityFields).forEach(id => { if (!rows.has(id)) rows.set(id, row); }));
-    const entries = (incoming[collection] || []).flatMap(record => {
-      const row = [normalizedIdentity(record[linkField]), ...identityValues(record, identityFields)].map(id => rows.get(id)).find(Boolean);
-      // A link without a row: the row was deleted in the schedule.
-      if (!row) return record[linkField] ? [{ record: cloneRecord(record), unshared: new Set() }] : [];
+    const records = incoming[collection] || [];
+    const assigned = collection === 'cables' ? null : assignScheduleRows(current[collection] || [], records, { identityFields, linkField });
+    const entries = records.flatMap((record, index) => {
+      const linked = rows.get(normalizedIdentity(record[linkField]));
+      const row = assigned ? (current[collection] || [])[assigned[index]] : linked || identityValues(record, identityFields).map(id => rows.get(id)).find(Boolean);
+      // A link without a row: the row was deleted in the schedule. A link to another symbol's row only shared its label.
+      const wasKnown = assigned && (previous?.[collection] || []).some(entry => diagramKeyOf(entry.record) && diagramKeyOf(entry.record) === diagramKeyOf(record));
+      if (!row) return (record[linkField] && !linked) || wasKnown ? [{ record: cloneRecord(record), unshared: new Set() }] : [];
       const unshared = new Set(Object.keys(record).filter(field => !(field in row)));
       unshared.delete('manual_length'); // set on the diagram when the length came from the schedule
       // The Cable Schedule cannot show a total impedance and saves it as blank.
@@ -263,75 +294,64 @@ export function synchronizeCanonicalRecords(currentRecords = [], incomingRecords
   const updates = [];
   const unchanged = [];
 
-  const findMatch = incoming => {
-    const linkedIdentity = normalizedIdentity(incoming?.[linkField]);
-    if (linkedIdentity) {
-      const linkedIndex = result.findIndex(record => identityValues(record, identityFields).includes(linkedIdentity));
-      if (linkedIndex >= 0) return linkedIndex;
-    }
-    const incomingIds = new Set(identityValues(incoming, identityFields));
-    if (!incomingIds.size) return -1;
-    return result.findIndex(record => identityValues(record, identityFields).some(id => incomingIds.has(id)));
-  };
+  const { records, matchOf } = matchRecords(result, incomingRecords, { identityFields, linkField, ownRows: options.ownRows });
 
-  (Array.isArray(incomingRecords) ? incomingRecords : [])
-    .filter(isMeaningfulRecord)
-    .forEach(incoming => {
-      const matchIndex = findMatch(incoming);
-      const incomingClone = cloneRecord(incoming);
-      const known = findBaseline(incoming);
-      const baseline = known?.record;
-      const isChanged = field => !baseline || !sameValue(baseline[field], incoming[field], field);
-      if (linkField) delete incomingClone[linkField];
-      Object.keys(incomingClone).forEach(field => {
-        if (CANVAS_ONLY_FIELDS.has(field) || !fieldFilter(field, incomingClone[field], incomingClone)) {
-          delete incomingClone[field];
-        }
-      });
-
-      if (matchIndex < 0) {
-        if (!isMeaningfulRecord(incomingClone)) return;
-        // Deleted in the schedule: moving the symbol does not bring the row back, editing its data does.
-        if (baseline && !Object.keys(incomingClone).some(field => (
-          isChanged(field) && !CALCULATED_FIELDS.has(field) && !isMeasuredLength(field, incoming)
-        ))) return;
-        result.push(incomingClone);
-        creates.push({ identity: recordIdentity(incomingClone, identityFields), record: incomingClone });
-        return;
-      }
-
-      const existing = result[matchIndex];
-      const changedFields = [];
-      Object.entries(incomingClone).forEach(([field, value]) => {
-        if (isEmptyValue(value)) return;
-        if (STABLE_IDENTITY_FIELDS.has(field) && !isEmptyValue(existing[field])) return;
-        if (sameValue(existing[field], value, field) || !(isChanged(field) || known?.unshared.has(field))) return;
-        // A length measured on the drawing follows the drawing only while the schedule still shows it.
-        if (options.baseline && isMeasuredLength(field, incoming) && !isEmptyValue(existing[field])
-          && !(baseline && Number(baseline.length) === Number(existing.length))) return;
-        // In the schedule this field can also hold an Ω/1000 ft override; that one is entered there.
-        if (options.baseline && field === 'impedance' && !isEmptyValue(existing[field]) && typeof existing[field] !== 'object') return;
-        existing[field] = cloneRecord({ value }).value;
-        changedFields.push(field);
-      });
-      if (baseline && incoming.diagramKey) {
-        CLEARABLE_CABLE_FIELDS.forEach(field => {
-          if (isEmptyValue(baseline[field]) || !isEmptyValue(incoming[field]) || isEmptyValue(existing[field])) return;
-          if (field === 'impedance' && typeof existing[field] !== 'object') return;
-          existing[field] = '';
-          changedFields.push(field);
-        });
-      }
-      if (changedFields.length) {
-        updates.push({
-          identity: recordIdentity(existing, identityFields),
-          index: matchIndex,
-          fields: changedFields
-        });
-      } else {
-        unchanged.push({ identity: recordIdentity(existing, identityFields), index: matchIndex });
+  records.forEach((incoming, position) => {
+    const matchIndex = matchOf(incoming, position);
+    const incomingClone = cloneRecord(incoming);
+    const known = findBaseline(incoming);
+    const baseline = known?.record;
+    const isChanged = field => !baseline || !sameValue(baseline[field], incoming[field], field);
+    if (linkField) delete incomingClone[linkField];
+    Object.keys(incomingClone).forEach(field => {
+      if (CANVAS_ONLY_FIELDS.has(field) || !fieldFilter(field, incomingClone[field], incomingClone)) {
+        delete incomingClone[field];
       }
     });
+
+    if (matchIndex < 0) {
+      if (!isMeaningfulRecord(incomingClone)) return;
+      // Deleted in the schedule: moving the symbol does not bring the row back, editing its data does.
+      if (baseline && !Object.keys(incomingClone).some(field => (
+        isChanged(field) && !CALCULATED_FIELDS.has(field) && !isMeasuredLength(field, incoming)
+      ))) return;
+      result.push(incomingClone);
+      creates.push({ identity: recordIdentity(incomingClone, identityFields), record: incomingClone });
+      return;
+    }
+
+    const existing = result[matchIndex];
+    const changedFields = [];
+    Object.entries(incomingClone).forEach(([field, value]) => {
+      if (isEmptyValue(value)) return;
+      if (STABLE_IDENTITY_FIELDS.has(field) && !isEmptyValue(existing[field])) return;
+      if (sameValue(existing[field], value, field) || !(isChanged(field) || known?.unshared.has(field))) return;
+      // A length measured on the drawing follows the drawing only while the schedule still shows it.
+      if (options.baseline && isMeasuredLength(field, incoming) && !isEmptyValue(existing[field])
+        && !(baseline && Number(baseline.length) === Number(existing.length))) return;
+      // In the schedule this field can also hold an Ω/1000 ft override; that one is entered there.
+      if (options.baseline && field === 'impedance' && !isEmptyValue(existing[field]) && typeof existing[field] !== 'object') return;
+      existing[field] = cloneRecord({ value }).value;
+      changedFields.push(field);
+    });
+    if (baseline && incoming.diagramKey) {
+      CLEARABLE_CABLE_FIELDS.forEach(field => {
+        if (isEmptyValue(baseline[field]) || !isEmptyValue(incoming[field]) || isEmptyValue(existing[field])) return;
+        if (field === 'impedance' && typeof existing[field] !== 'object') return;
+        existing[field] = '';
+        changedFields.push(field);
+      });
+    }
+    if (changedFields.length) {
+      updates.push({
+        identity: recordIdentity(existing, identityFields),
+        index: matchIndex,
+        fields: changedFields
+      });
+    } else {
+      unchanged.push({ identity: recordIdentity(existing, identityFields), index: matchIndex });
+    }
+  });
 
   return {
     creates,
@@ -354,9 +374,9 @@ export function synchronizeCanonicalRecords(currentRecords = [], incomingRecords
  */
 export function synchronizeCanonicalSchedules(current = {}, incoming = {}, { baseline = null } = {}) {
   const collectionOptions = {
-    equipment: { linkField: 'entityId' },
-    panels: { linkField: 'entityId' },
-    loads: { linkField: 'entityId' },
+    equipment: { linkField: 'entityId', ownRows: true },
+    panels: { linkField: 'entityId', ownRows: true },
+    loads: { linkField: 'entityId', ownRows: true },
     cables: { linkField: 'circuitId' }
   };
   const collections = {};

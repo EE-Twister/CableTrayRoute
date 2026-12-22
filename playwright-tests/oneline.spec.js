@@ -1936,3 +1936,15 @@ test('the next edit after a load flow run keeps the new voltages', async ({ page
   await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components[0].x)).not.toBe(100);
   expect(await voltages()).toEqual([1, 1]);
 });
+
+test('leaves most of a 1440 by 900 window to the drawing', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => { localStorage.clear(); localStorage.setItem('onelineTourDone', 'true'); });
+  await page.goto(pageUrl('oneline.html?e2e=1'));
+  await page.waitForSelector('[data-oneline-ready="1"]');
+  const heightOf = async selector => (await page.locator(selector).boundingBox()).height;
+  // The two bars used to wrap, which left about 390 px.
+  expect(await heightOf('.oneline-command-header')).toBeLessThan(70);
+  expect(await heightOf('.refined-toolbar')).toBeLessThan(70);
+  expect(await heightOf('.oneline-canvas-scroll')).toBeGreaterThan(540);
+});

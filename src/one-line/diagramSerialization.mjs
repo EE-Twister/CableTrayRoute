@@ -5,6 +5,7 @@
 import { formatCablePhases } from '../../utils/cablePhases.js';
 import { hasStoredPhases } from './cableChooserModel.mjs';
 import { formatLoadFlowCurrentValue } from './scheduleDataModel.mjs';
+import { sheetExtras } from './diagramFileModel.mjs';
 
 /**
  * @typedef {object} ScheduleLookups
@@ -122,7 +123,8 @@ export function extractSheetSchedules(comps, {
 
 /**
  * Build the saved diagram document. Each sheet's components are copied with a
- * default rotation and flip, and carry their derived schedules and layers.
+ * default rotation and flip, and carry their derived schedules, layers,
+ * protection zones and background image.
  *
  * @param {{ scenario: unknown, version: unknown, templates: any[], scale: unknown, sheets: any[] }} diagram
  * @param {ScheduleLookups} lookups
@@ -140,7 +142,7 @@ export function serializeDiagramState({ scenario, version, templates, scale, she
         flipped: !!c.flipped
       }));
       // Gap #51: include layers in serialized state
-      return { name: s.name, components: comps, schedules: extractSheetSchedules(comps, lookups), layers: Array.isArray(s.layers) ? s.layers.map(l => ({ ...l })) : [] };
+      return { name: s.name, components: comps, schedules: extractSheetSchedules(comps, lookups), layers: Array.isArray(s.layers) ? s.layers.map(l => ({ ...l })) : [], ...sheetExtras(s) };
     })
   };
 }

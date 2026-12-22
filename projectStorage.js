@@ -2032,6 +2032,14 @@ export function writeAppSetting(key, value) {
   writeRawStorage(key, value);
 }
 
+// Earlier versions kept the GitHub token typed for One-Line sharing in plain
+// text. Nothing reads it any more, so it is removed wherever the app is opened.
+function forgetStoredGitHubToken() {
+  [getStorage(), getSessionStorage()].forEach(storage => {
+    try { storage?.removeItem('gistToken'); } catch { /* storage is out of reach, and so is the token */ }
+  });
+}
+
 const PROJECT_SAVE_STATUS_PREFIX = 'ctrProjectSaveStatus:';
 
 export function readProjectSaveStatus(projectId) {
@@ -3151,6 +3159,7 @@ export function onProjectChange(handler) {
   };
 }
 
+forgetStoredGitHubToken();
 primeRawStorageCache();
 loadExistingProject();
 if (workingCopy.tabProject === null) workingCopy.tabProject = project.name || '';

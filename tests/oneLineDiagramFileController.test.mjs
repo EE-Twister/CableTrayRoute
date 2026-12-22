@@ -67,4 +67,33 @@ describe('One-Line diagram file controller', () => {
     assert.deepEqual(calls.map(call => call[0]), ['scenario', 'scale', 'templates', 'sheets', 'load', 'tabs', 'save']);
     assert.equal(calls[3][1][0].components[0].normalized, true);
   });
+
+  // Review 3, item 115: the file left out the scale, the zones and the background, and an import dropped them too.
+  it('brings the whole sheet back from an exported file', async () => {
+    const zones = [{ id: 'z1', name: 'Bus diff', color: '#e74c3c', componentIds: ['a'], visible: true }];
+    const backgroundImage = { url: 'data:image/png;base64,AAAA', opacity: 0.4 };
+    const files = [];
+    const state = { scale: { unitPerPx: 0.5, unit: 'ft' }, templates: [{ name: 'Mine' }], sheets: [{ name: 'Main', components: [{ id: 'a' }], connections: [], layers: [], protectionZones: zones, backgroundImage }, { name: 'Plain', components: [] }] };
+    const link = { click() {}, remove() {} };
+    const controller = createDiagramFileController({
+      documentRef: { createElement: () => link }, windowRef: null,
+      URLRef: { createObjectURL: blob => { files.push(blob.text); return 'blob:'; }, revokeObjectURL() {} },
+      BlobCtor: class { constructor([text]) { this.text = text; } },
+      setTimeoutFn: () => {}, getSheets: () => state.sheets, getScenario: () => 'base', getOneLine: () => ({}), getStudies: () => ({}),
+      diagramVersion: 4, switchScenario: () => {}, getDiagramScale: () => state.scale, normalizeDiagramScale: scale => scale || { unitPerPx: 1, unit: 'in' },
+      applyDiagramScale: scale => { state.scale = scale; }, applyTemplates: templates => { state.templates = templates; },
+      normalizeComponent: component => component, applySheets: sheets => { state.sheets = sheets; },
+      loadSheet: () => {}, renderSheetTabs: () => {}, save: () => {}, showToast: () => {}
+    });
+    controller.exportDiagram();
+    const file = JSON.parse(files[0]);
+    assert.deepEqual([file.version, file.scale], [4, { unitPerPx: 0.5, unit: 'ft' }]);
+    Object.assign(state, { scale: null, sheets: [] });
+    await controller.importDiagram(file);
+    assert.deepEqual(state.scale, { unitPerPx: 0.5, unit: 'ft' });
+    assert.deepEqual(state.sheets[0].protectionZones, zones);
+    assert.deepEqual(state.sheets[0].backgroundImage, backgroundImage);
+    assert.equal('backgroundImage' in state.sheets[1], false);
+    assert.deepEqual(state.templates, [{ name: 'Mine' }], 'a file without templates keeps the reader\'s own');
+  });
 });

@@ -1,5 +1,6 @@
 import { startPerformanceMeasurement } from '../performance/performanceMetrics.js';
 import { createScheduleCollectionCache } from './scheduleCollectionCache.js';
+import { keepFocusThrough } from './focusRetention.mjs';
 export { createBoxSpatialIndex } from './labelSpatialIndex.js';
 
 const RENDERED_ELEMENT_SELECTOR = 'g.component, .connection, .conn-label, .connection-waypoint-handle, .port, .bus-handle, .annotation-handle, .issue-badge, .component-label, .component-attribute, .component-datablock, .operating-state-badge, .data-state-badge, .connection-junction, .selection-marquee, .transformer-port-label, .alignment-snap-guides';
@@ -10,7 +11,7 @@ export function prepareAtomicRenderLayer(svg, svgNamespace, components, getBound
   surface.classList.add('oneline-render-layer');
   return {
     surface,
-    commit: () => (previous ? previous.replaceWith(surface) : svg.appendChild(surface)),
+    commit: () => keepFocusThrough(svg, () => (previous ? previous.replaceWith(surface) : svg.appendChild(surface)), { sameThingOnly: true, fallback: () => svg.closest('.oneline-canvas-scroll') }),
     componentById: new Map(components.map(component => [component.id, component])),
     routeCandidates: createComponentSpatialIndex(components, getBounds),
   };
@@ -51,8 +52,7 @@ export function snapComponentsToGrid(components, gridSize) {
 }
 
 export function createOneLineRenderPerformance(readers) {
-  let scheduleCollections = null;
-  let finishMeasurement = null;
+  let scheduleCollections = null, finishMeasurement = null;
   return {
     begin(detail) {
       scheduleCollections = typeof readers.getCollections === 'function'

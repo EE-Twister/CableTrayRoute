@@ -265,6 +265,7 @@ Coverage: 81 contracts for 81 navigation routes.
 - `settings.designSynthesisReviewDraft` (setting, optional): Persistent preliminary review-project status and issue restriction.
 - `settings.manufacturerDefaults` (setting, optional): Manufacturer default selections for one-line component properties.
 - `settings.diagramScale` (setting, optional): Diagram scale setting.
+- `settings.oneLineCableLengthsReviewed` (setting, optional): Scenarios whose cable lengths were checked for values taken from the drawing.
 - `settings.studySettings` (setting, optional): One-line embedded study settings.
 - `settings.labelPrefixes` (setting, optional): One-line label prefix settings.
 - `settings.labelCounters` (setting, optional): One-line label counter state.
@@ -302,6 +303,7 @@ Coverage: 81 contracts for 81 navigation routes.
 - `settings.labelPrefixes` (setting): One-line label prefix settings. Consumers: `oneline.html`.
 - `settings.manufacturerDefaults` (setting): Manufacturer default selections for one-line component properties. Consumers: `oneline.html`.
 - `settings.diagramScale` (setting): Diagram scale setting. Consumers: `oneline.html`.
+- `settings.oneLineCableLengthsReviewed` (setting): Scenarios whose cable lengths were checked for values taken from the drawing. Consumers: `oneline.html`.
 - `settings.diagramTitleBlock` (setting): One-line title block fields. Consumers: `oneline.html`.
 - `settings.onelineTemplates` (setting): Reusable one-line component templates saved with project settings. Consumers: `oneline.html`.
 - `settings.activeSampleWorkflow` (setting): Sample workflow layout version saved after the diagram is arranged and fit. Consumers: `oneline.html`.

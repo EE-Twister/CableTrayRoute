@@ -54,3 +54,13 @@ server refuses the save, nothing is replaced, and the visitor keeps their copy.
 ## Rate limiting
 
 - `/shared` routes are rate limited using the same request ceiling and reset window configuration as `/projects`.
+
+## Share on the One-Line page
+
+**File > Share** offers:
+
+- **Download a file.** The diagram as `oneline.json`, with the scale, protection zones and background images. Nothing is posted.
+- **Make a project link.** The same link as in the project menu. It holds the whole project, and nothing is posted.
+- **Post to GitHub as a secret gist.** Offered only where the site may contact GitHub. The security policy of the live site and of the self-hosted server does not allow it. The dialog says what GitHub will hold and that anyone with the link can read it, and posts only after a tick. The GitHub token is used for that one request and is not stored.
+
+Earlier versions posted public gists and kept the token in the browser in plain text. The stored token is removed when any page of the app is opened. Gists posted before stay public until they are deleted at gist.github.com, and a token that was stored should be revoked at github.com/settings/tokens.

@@ -1,5 +1,5 @@
 import { openTransferStudy } from './transferStudyController.mjs';
-import { copyComponentsWithWires } from './componentCopy.mjs';
+import { componentsToCopy, copyComponentsWithWires } from './componentCopy.mjs';
 import { preliminaryMotorNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { bindEditBurstFlushTriggers } from './editBurstCoalescer.mjs';
 export function createEventStateAdapter(descriptors) {
@@ -219,7 +219,8 @@ export async function initializeOneLineEvents(context, state) {
     const copies = copyComponentsWithWires(sources, {
       makeId: () => createDiagramEntityId('n'),
       offset: state.gridSize,
-      label: applyNextLabel
+      label: applyNextLabel,
+      existing: [...state.sheets.flatMap(sheet => sheet.components), ...state.components]
     });
     state.components.push(...copies);
     state.selection = copies;
@@ -1663,7 +1664,7 @@ export async function initializeOneLineEvents(context, state) {
     } else if (action === 'duplicate' && state.contextTarget) {
       const targets = getContextTargets(state.contextTarget);
       if (!targets.length) return;
-      placeCopies(targets);
+      placeCopies(componentsToCopy(targets, state.components));
     } else if (action === 'rotate' && state.contextTarget) {
       const targets = getContextTargets(state.contextTarget);
       if (!targets.length) return;
@@ -1805,7 +1806,7 @@ export async function initializeOneLineEvents(context, state) {
       redo();
     } else if (mod && key === 'c') {
       e.preventDefault();
-      state.clipboard = state.selection.map(c => JSON.parse(JSON.stringify(c)));
+      state.clipboard = JSON.parse(JSON.stringify(componentsToCopy(state.selection, state.components)));
     } else if (mod && key === 'v') {
       e.preventDefault();
       if (state.clipboard.length) placeCopies(state.clipboard);

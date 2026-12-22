@@ -116,13 +116,16 @@ describe('One-Line cable chooser model', () => {
       phases: ['a', 'b'],
       cable: { tag: 'F1', sizing_warning: 'too small', voltage_drop: 2.5 }
     };
-    const state = connectionFormState(conn, { unitPerPx: 0.5 });
+    const state = connectionFormState(conn, { unitPerPx: 0.5, unit: 'ft' });
     assert.equal(state.values.length, '50.00');
     assert.equal(state.values.conductors, 4);
     assert.equal(state.values.phases, 'A,B');
     assert.equal(state.sizing.voltageDrop, 2.5);
     assert.equal(state.sizingViolation, true);
     assert.equal(state.existingTag, 'F1');
+
+    assert.equal(connectionFormState(conn, { unitPerPx: 1, unit: 'in' }).values.length, '', 'no scale, no length');
+    assert.equal(connectionFormState({ length: 180 }, null).values.length, '', 'nor on a wire without a cable');
 
     const stored = connectionFormState({ cable: { length: 12, phases: 'A,B,C' } }, { unitPerPx: 2 });
     assert.equal(stored.values.length, 12);

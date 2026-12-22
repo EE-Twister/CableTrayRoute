@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { cloneComponentForCopy, copyComponentsWithWires } from '../src/one-line/componentCopy.mjs';
+import { cloneComponentForCopy, componentsToCopy, copyComponentsWithWires } from '../src/one-line/componentCopy.mjs';
+import { validateSheetLinks } from '../src/one-line/sheetLinks.mjs';
+import { joinSheetLinks } from '../analysis/sheetLinkJoin.mjs';
 import { createEntityIdFactory } from '../src/one-line/entityIds.mjs';
 
 const linked = () => ({
@@ -80,5 +82,63 @@ describe('copyComponentsWithWires', () => {
     const copies = copyComponentsWithWires(wired(), { makeId: () => `c${++next}`, offset: 20, label: copy => { copy.label += '-COPY'; } });
     assert.deepEqual(copies.map(copy => [copy.id, copy.label, copy.x]), [['c1', 'A-COPY', 20], ['c2', 'B-COPY', 30]]);
     assert.deepEqual(copies[0].connections, [{ target: 'c2', sourcePort: 0 }]);
+  });
+});
+
+describe('Copies of things that hold on to other components', () => {
+  const makeIds = () => { let next = 0; return () => `copy${next += 1}`; };
+  const link = (id, subtype, linkId = 'FEEDER', connections = []) => ({ id, type: 'sheet_link', subtype, x: 0, y: 0, link_id: linkId, props: { link_id: linkId, linked_sheet: 'Other' }, connections });
+
+  // Review 3, item 120
+  it('leaves an off-page pair joined when one half is pasted', () => {
+    const out = link('out', 'sheet_link_link_source');
+    const into = link('in', 'sheet_link_link_target', 'FEEDER', [{ target: 'load' }]);
+    const sheets = [{ name: 'A', components: [{ id: 'src', type: 'bus', connections: [{ target: 'out' }] }, out] }, { name: 'B', components: [into, { id: 'load', type: 'load', connections: [] }] }];
+    const all = sheets.flatMap(sheet => sheet.components);
+    const makeId = makeIds();
+    const [first] = copyComponentsWithWires([out], { makeId, offset: 20, existing: all });
+    const [second] = copyComponentsWithWires([out], { makeId, offset: 20, existing: [...all, first] });
+    assert.deepEqual([first.props.link_id, first.link_id, second.props.link_id], ['FEEDER-copy', 'FEEDER-copy', 'FEEDER-copy2']);
+    assert.equal(out.props.link_id, 'FEEDER');
+    const joined = joinSheetLinks([...all, first, second]).components;
+    assert.equal(joined.find(comp => comp.id === 'src').connections[0].target, 'load', 'the original circuit still runs through');
+    sheets[0].components.push(first);
+    assert.deepEqual(validateSheetLinks(sheets).map(issue => [issue.component, issue.message]), [['copy1', 'No matching paired connector for link_id "FEEDER-copy"']]);
+  });
+
+  it('keeps an Out and an In copied together as a pair of their own', () => {
+    const pair = [link('out', 'link_source'), link('in', 'link_target')];
+    const copies = copyComponentsWithWires(pair, { makeId: makeIds(), offset: 20, existing: pair });
+    assert.deepEqual(copies.map(copy => copy.props.link_id), ['FEEDER-copy', 'FEEDER-copy']);
+    const [blank] = copyComponentsWithWires([link('x', 'link_source', '')], { makeId: makeIds(), offset: 20 });
+    assert.equal(blank.props.link_id, '');
+  });
+
+  it('does not number a second subsystem pin or point a copied symbol at the original sheet', () => {
+    const [pin, block] = copyComponentsWithWires([
+      { id: 'p', type: 'subsystem', subtype: 'subsystem_pin', x: 0, y: 0, props: { subsystem_id: 's', pin: 1 } },
+      { id: 's', type: 'subsystem', subtype: 'subsystem_block', x: 0, y: 0, props: { sheet: 'MCC-1', notes: 'n' } }
+    ], { makeId: makeIds(), offset: 20 });
+    assert.deepEqual([pin.props, block.props], [{ pin: 1 }, { notes: 'n' }]);
+  });
+
+  it('gives a pasted cable symbol its own schedule tag', () => {
+    const copy = cloneComponentForCopy({ id: 'c', type: 'cable', label: 'C-1', x: 0, y: 0, cable: { tag: 'C-1', conductor_size: '4/0 AWG' } }, { id: 'c2', offset: 20 });
+    assert.deepEqual(copy.cable, { conductor_size: '4/0 AWG' });
+  });
+
+  // Review 2, lower risk: pasting a group
+  it('copies a group with its members', () => {
+    const sheet = [
+      { id: 'a', x: 0, y: 0, connections: [{ target: 'b' }] }, { id: 'b', x: 50, y: 0, connections: [{ target: 'z' }] }, { id: 'z', x: 90, y: 0 },
+      { id: 'g', type: 'group', subtype: 'group', x: -8, y: -8, memberIds: ['a', 'b', 'gone'], connections: [] }
+    ];
+    const sources = componentsToCopy([sheet[3]], sheet);
+    assert.deepEqual(sources.map(item => item.id), ['a', 'b', 'g']);
+    assert.deepEqual(componentsToCopy([sheet[3], sheet[0]], sheet).map(item => item.id), ['a', 'b', 'g'], 'a member picked as well is taken once');
+    const [a, b, group] = copyComponentsWithWires(sources, { makeId: makeIds(), offset: 20 });
+    assert.deepEqual(group.memberIds, [a.id, b.id]);
+    assert.deepEqual([a.connections, b.connections], [[{ target: b.id }], []]);
+    assert.deepEqual(sheet[3].memberIds, ['a', 'b', 'gone']);
   });
 });

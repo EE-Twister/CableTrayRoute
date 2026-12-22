@@ -80,6 +80,8 @@ Each connector is stored as a standard diagram component with `type: "sheet_link
    - **`linked_sheet`** — the name of the destination sheet (e.g. `Sheet 2`).
 5. A blue arrow badge (`→ Sheet 2`) appears below the connector icon confirming the target.
 
+A pasted or duplicated connector gets a link id of its own (`FEEDER-MCC1-copy`), so the original pair stays connected. An Out and an In copied together get the same new id and are a pair. One half on its own is listed by validation until its partner is placed on the other sheet with the same `link_id`.
+
 ### Placing the matching Sheet Link In
 
 1. Switch to the destination sheet (Sheet 2) using the sheet tabs at the bottom of the canvas.
