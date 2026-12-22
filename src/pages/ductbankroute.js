@@ -36,7 +36,7 @@ function forceShowResumeIfE2E() {
 
 window.E2E = E2E;
 
-import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, setDuctbanks } from '../../dataStore.mjs';
+import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, setDuctbanks, keepSavedState } from '../../dataStore.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { buildProjectDuctbankRoute, parseDuctbankRouteData } from '../ductbankProjectAdapter.mjs';
 import { buildDuctbankBOM, DEFAULT_DUCTBANK_BOM_ASSUMPTIONS, DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS } from '../../analysis/ductbankBom.mjs';
@@ -141,9 +141,12 @@ function initPanZoom(){
       scale=s.scale||1;
     }
   }catch(e){ console.warn('Failed to restore ductbank pan/zoom state', e); }
-  apply();
-  function apply(){
+  place();
+  function place(){
     container.style.transform=`translate(${panX}px,${panY}px) scale(${scale})`;
+  }
+  function apply(){
+    place();
     try{setItem('ductbankPanZoom',JSON.stringify({x:panX,y:panY,scale}));}catch(e){ console.warn('Failed to save ductbank pan/zoom state', e); }
   }
   function zoomAt(cx,cy,f){
@@ -1040,8 +1043,7 @@ function saveDuctbankSession(){
   },
   conduits:getAllConduits(),
   cables:getAllCables(),
-  conductorRating:document.getElementById('conductorRating').value,
-  darkMode:document.body.classList.contains('dark-mode')
+  conductorRating:document.getElementById('conductorRating').value
 };
  try{setItem('ductbankSession',session);}catch(e){console.error('save session failed',e);}
 }
@@ -1097,8 +1099,6 @@ function loadDuctbankSession(){
     s.cables.forEach(c=>addCableRow(c,{defer:true}));
     updateInsulationOptions();
   }
-  if(s.darkMode){document.body.classList.add('dark-mode');}
-  else{document.body.classList.remove('dark-mode');}
   updateHeatSourceVisibility();
   GRID_SIZE=parseInt(document.getElementById('gridRes').value)||20;
   drawGrid();
@@ -5137,20 +5137,23 @@ loadConductorProperties().then(()=>{
     cables:projectCables,
     selectedId:selectedDuctbankId
   });
-  const storedRoute=parseDuctbankRouteData(getItem('ductbankRouteData'));
-  if(storedRoute&&!requestedDuctbankId){
-    applyDuctbankRouteData(storedRoute);
-    removeItem('ductbankRouteData');
-  }else if(requestedDuctbankId||!storedSession){
-    const projectRoute=buildProjectDuctbankRoute({
-      ductbanks:projectDuctbanks,
-      conduits:projectConduits,
-      cables:projectCables,
-      selectedDuctbankId
-    });
-    applyDuctbankRouteData(projectRoute);
-  }
-  loadCablesFromSchedule();
+  // Filling the page from the project is not an edit by the user.
+  keepSavedState(()=>{
+    const storedRoute=parseDuctbankRouteData(getItem('ductbankRouteData'));
+    if(storedRoute&&!requestedDuctbankId){
+      applyDuctbankRouteData(storedRoute);
+      removeItem('ductbankRouteData');
+    }else if(requestedDuctbankId||!storedSession){
+      const projectRoute=buildProjectDuctbankRoute({
+        ductbanks:projectDuctbanks,
+        conduits:projectConduits,
+        cables:projectCables,
+        selectedDuctbankId
+      });
+      applyDuctbankRouteData(projectRoute);
+    }
+    loadCablesFromSchedule();
+  });
 });
 loadSoilResistivityData().then(data=>{
   populateSoilReferences(data);

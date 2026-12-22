@@ -697,10 +697,12 @@ body.dark-mode .table-row-focusable:focus-within::after {
     z-index: 6;
 }
 
-.load-list-table th.load-sticky-select,
-.load-list-table th.load-sticky-source,
-.load-list-table th.load-sticky-tag,
-.load-list-table th.load-sticky-description {
+/* Above the other headings, which .sticky-table puts at 7 by row. */
+.load-list-table thead tr:first-child th.load-sticky-select,
+.load-list-table thead tr:first-child th.load-sticky-source,
+.load-list-table thead tr:first-child th.load-sticky-tag,
+.load-list-table thead tr:first-child th.load-sticky-description,
+.load-list-table thead tr:first-child th.load-sticky-actions {
     z-index: 8;
 }
 
@@ -727,10 +729,6 @@ body.dark-mode .table-row-focusable:focus-within::after {
     z-index: 6;
     background: var(--color-surface);
     box-shadow: -1px 0 0 var(--color-border);
-}
-
-.load-list-table th.load-sticky-actions {
-    z-index: 8;
 }
 
 .load-list-table input,

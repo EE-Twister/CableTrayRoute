@@ -864,24 +864,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/ductbankroute.js:5126 getConduits()
 - `ductbankSchedule`
   - src/pages/ductbankroute.js:5125 getDuctbanks()
-  - src/pages/ductbankroute.js:959 getDuctbanks()
+  - src/pages/ductbankroute.js:962 getDuctbanks()
 - `settings.ductbankPanZoom`
   - src/pages/ductbankroute.js:136 getItem(ductbankPanZoom)
 - `settings.ductbankRouteData`
-  - src/pages/ductbankroute.js:5140 getItem(ductbankRouteData)
+  - src/pages/ductbankroute.js:5142 getItem(ductbankRouteData)
 - `settings.ductbankSession`
-  - src/pages/ductbankroute.js:1050 getItem(ductbankSession)
+  - src/pages/ductbankroute.js:1052 getItem(ductbankSession)
   - src/pages/ductbankroute.js:5129 getItem(ductbankSession)
 
 **Detected Writes**
 - `ductbankSchedule`
-  - src/pages/ductbankroute.js:974 setDuctbanks()
+  - src/pages/ductbankroute.js:977 setDuctbanks()
 - `settings.ductbankPanZoom`
-  - src/pages/ductbankroute.js:147 setItem(ductbankPanZoom)
+  - src/pages/ductbankroute.js:150 setItem(ductbankPanZoom)
 - `settings.ductbankRouteData`
-  - src/pages/ductbankroute.js:5143 removeItem(ductbankRouteData)
+  - src/pages/ductbankroute.js:5145 removeItem(ductbankRouteData)
 - `settings.ductbankSession`
-  - src/pages/ductbankroute.js:1046 setItem(ductbankSession)
+  - src/pages/ductbankroute.js:1048 setItem(ductbankSession)
   - src/pages/ductbankroute.js:4859 removeItem(ductbankSession)
 
 ### Tray Fill (`cabletrayfill.html`)
@@ -1468,46 +1468,46 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - app.mjs:2159 getCables()
-  - app.mjs:2456 getCables()
-  - app.mjs:2801 getCables()
-  - app.mjs:2870 getCables()
-  - app.mjs:3089 getCables()
+  - app.mjs:2157 getCables()
+  - app.mjs:2454 getCables()
+  - app.mjs:2799 getCables()
+  - app.mjs:2868 getCables()
+  - app.mjs:3087 getCables()
   - ... 2 more
 - `conduitSchedule`
-  - app.mjs:900 getConduits()
+  - app.mjs:898 getConduits()
 - `ductbankSchedule`
-  - app.mjs:899 getDuctbanks()
+  - app.mjs:897 getDuctbanks()
 - `settings.ctrSession`
   - app.mjs:462 getItem(ctrSession)
-  - app.mjs:809 getItem(ctrSession)
+  - app.mjs:808 getItem(ctrSession)
 - `settings.latestRouteResults`
-  - app.mjs:1089 getItem(latestRouteResults)
+  - app.mjs:1087 getItem(latestRouteResults)
 - `traySchedule`
-  - app.mjs:895 getTrays()
+  - app.mjs:893 getTrays()
 
 **Detected Writes**
 - `cableSchedule`
-  - app.mjs:2159 setCables()
-  - app.mjs:2801 setCables()
+  - app.mjs:2157 setCables()
+  - app.mjs:2799 setCables()
   - src/routing/canonicalCableRouteMerge.mjs:58 setCables()
 - `conduitSchedule`
   - src/cadImport.js:36 importFromCad()
   - src/page-scripts/optimalRouteCadButtons.js:13 importFromCad()
   - src/routing/routeSceneModel.mjs:311 addRaceway()
 - `settings.conduitFillData`
-  - app.mjs:1437 setItem(conduitFillData)
-  - app.mjs:1471 setItem(conduitFillData)
+  - app.mjs:1435 setItem(conduitFillData)
+  - app.mjs:1469 setItem(conduitFillData)
 - `settings.ctrSession`
   - app.mjs:471 setItem(ctrSession)
-  - app.mjs:798 setItem(ctrSession)
+  - app.mjs:797 setItem(ctrSession)
 - `settings.ductbankRouteData`
-  - app.mjs:1455 setItem(ductbankRouteData)
+  - app.mjs:1453 setItem(ductbankRouteData)
 - `settings.latestRouteResults`
   - app.mjs:264 setItem(latestRouteResults)
 - `settings.trayFillData`
-  - app.mjs:1412 setItem(trayFillData)
-  - app.mjs:2580 setItem(trayFillData)
+  - app.mjs:1410 setItem(trayFillData)
+  - app.mjs:2578 setItem(trayFillData)
 - `traySchedule`
   - src/cadImport.js:36 importFromCad()
   - src/page-scripts/optimalRouteCadButtons.js:13 importFromCad()

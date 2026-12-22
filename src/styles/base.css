@@ -20,6 +20,13 @@ html {
     }
 }
 
+/* Table headings hold the column resize handle, which is placed against the
+   heading. This is a default only: in this layer it cannot undo a pinned
+   (sticky) heading, which would then be drawn away from its column. */
+th {
+    position: relative;
+}
+
 /* Utility classes */
 .btn {
     background: var(--button-bg);

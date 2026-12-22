@@ -31,6 +31,38 @@ test.describe('loadlist experience', () => {
     await expect(page.locator('#source-summary .source-summary-card')).toHaveCount(3);
   });
 
+  test('each heading stays above its own column, also when the table is scrolled sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.click('#load-sample-loads-btn');
+    const offsets = () => page.locator('#load-table').evaluate(table => {
+      const cells = [...table.querySelector('tbody tr').children];
+      return [...table.querySelectorAll('thead th')]
+        .filter(th => th.getBoundingClientRect().width > 0)
+        .map(th => {
+          const cell = cells.find(td => td.dataset.column === th.dataset.column);
+          return [th.dataset.column, Math.abs(th.getBoundingClientRect().left - cell.getBoundingClientRect().left) < 2];
+        });
+    });
+    const allAligned = list => list.every(([, aligned]) => aligned);
+    const before = await offsets();
+    expect(before.length).toBeGreaterThan(6);
+    expect(before.filter(([, aligned]) => !aligned)).toEqual([]);
+
+    await page.locator('#load-table').evaluate(table => {
+      let box = table.parentElement;
+      while (box && box.scrollWidth <= box.clientWidth) box = box.parentElement;
+      box.scrollLeft = 500;
+    });
+    await expect.poll(async () => allAligned(await offsets())).toBe(true);
+    // The pinned heading is the one on top at its own place.
+    const onTop = await page.locator('#load-table th[data-column="description"]').evaluate(th => {
+      th.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const { left, top, width, height } = th.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('th')?.dataset.column;
+    });
+    expect(onTop).toBe('description');
+  });
+
   test('add load modal creates a demand-ready row', async ({ page }) => {
     await page.click('#add-row-btn');
     const dialog = page.getByRole('dialog', { name: 'Add Load' });
