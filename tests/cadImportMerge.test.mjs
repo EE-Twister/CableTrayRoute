@@ -148,14 +148,14 @@ describe('Import CAD', () => {
 
   it('puts everything back when one of the lists cannot be stored', async () => {
     const before = store.getTrays();
-    const original = localStorage.setItem;
-    localStorage.setItem = function setItem(key, value) {
+    const original = globalThis.localStorage.setItem;
+    globalThis.localStorage.setItem = function setItem(key, value) {
       if (key === 'base:conduitSchedule') throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' });
       return original.call(this, key, value);
     };
     const file = JSON.stringify({ trays: [{ tag: 'TR-7', width: 6, height: 4 }], conduits: [{ conduit_id: 'C7', type: 'EMT', trade_size: '1' }] });
     const result = await store.importFromCad(file, { confirm: accept });
-    localStorage.setItem = original;
+    globalThis.localStorage.setItem = original;
     assert.equal(result.applied, false);
     assert.deepEqual(store.getTrays(), before);
     assert.deepEqual(store.getConduits(), []);
