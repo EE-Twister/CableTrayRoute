@@ -59,6 +59,12 @@ export function homeDesignRuleText({ errors = 0, warnings = 0, status } = {}) {
   return `${warnings} warning(s)${status === 'incomplete' ? ', partly checked' : ''}`;
 }
 
+/** The mark beside that text: open when nothing was checked, review when anything is left to look at. */
+export function homeDesignRuleState({ errors = 0, warnings = 0, status } = {}) {
+  if (errors || warnings || status === 'incomplete') return 'review';
+  return status === 'not-checked' ? 'open' : 'done';
+}
+
 export function collectHomepageSummary({ readers, services, workflowSteps, onReadError }) {
   const read = (getter, fallback) => safeReadHomeData(getter, fallback, onReadError);
   const equipment = meaningfulHomeRecords(read(readers.getEquipment, []));

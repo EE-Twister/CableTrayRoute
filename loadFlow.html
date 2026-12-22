@@ -43,7 +43,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -63,8 +63,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -103,7 +103,7 @@
           <span id="basemva-hint" class="field-hint">System base power in MVA (typically 100).</span>
           <label><input type="checkbox" name="balanced" checked> Balanced three-phase</label>
           <span class="field-hint">Clear for an A/B/C phase study. Loads with no phase assignment are divided evenly; set Phase Assignment in One-Line Properties for single- or two-phase loads.</span>
-          <button id="run-loadflow-btn" type="submit">Run Study</button>
+          <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
           <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
         </form>
         <div id="loadflow-readiness" class="study-readiness" aria-live="polite"></div>

@@ -70,7 +70,8 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
 }
 
 /* ---- Drawings that need more room than the window has ---- */
-.drawing-box {
+.drawing-box,
+.chart-scroll {
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;

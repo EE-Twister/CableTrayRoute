@@ -44,7 +44,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -64,8 +64,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -110,7 +110,7 @@
         </div>
         <div class="controls-row">
           <button id="load-motors-btn" type="button">Refresh Motors from Project</button>
-          <button id="run-motors-btn" type="button" disabled>Run Selected Motors</button>
+          <button class="btn primary-btn" id="run-motors-btn" type="button" disabled>Run Selected Motors</button>
           <button id="export-motors-btn" type="button" disabled>Export Results</button>
         </div>
         <div id="motorstart-readiness" class="study-readiness" aria-live="polite"></div>

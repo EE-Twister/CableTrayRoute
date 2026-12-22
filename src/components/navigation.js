@@ -16,36 +16,29 @@ function routeForPage(pageName) {
   return NAV_ROUTES.find(route => route.href === pageName);
 }
 
-function buildBreadcrumb(currentRoute) {
-  const breadcrumb = document.createElement('nav');
-  breadcrumb.className = 'breadcrumb-trail';
-  breadcrumb.setAttribute('aria-label', 'Breadcrumb');
-
+/** Fill the page's breadcrumb from the page list, so it names the same place as the menu does. */
+export function fillBreadcrumb(currentRoute, root = document) {
+  const existing = root.querySelector('.breadcrumb-trail');
+  if (!existing || !currentRoute || currentRoute.section === 'Home') return;
   const list = document.createElement('ol');
-  list.className = 'breadcrumb-list';
-
-  const homeItem = document.createElement('li');
-  const homeLink = document.createElement('a');
-  homeLink.href = 'index.html';
-  homeLink.textContent = 'Home';
-  homeItem.appendChild(homeLink);
-  list.appendChild(homeItem);
-
-  if (currentRoute && currentRoute.section !== 'Home') {
-    const sectionItem = document.createElement('li');
-    sectionItem.textContent = currentRoute.section;
-    list.appendChild(sectionItem);
-  }
-
-  if (currentRoute && currentRoute.label !== 'Home') {
-    const currentItem = document.createElement('li');
-    currentItem.textContent = currentRoute.label;
-    currentItem.setAttribute('aria-current', 'page');
-    list.appendChild(currentItem);
-  }
-
-  breadcrumb.appendChild(list);
-  return breadcrumb;
+  list.className = 'breadcrumb-trail';
+  const add = (text, href = '') => {
+    const item = document.createElement('li');
+    if (href) {
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = text;
+      item.appendChild(link);
+    } else {
+      item.textContent = text;
+    }
+    list.appendChild(item);
+    return item;
+  };
+  add('Home', 'index.html');
+  [currentRoute.section, currentRoute.group].filter(Boolean).forEach(name => add(name));
+  add(currentRoute.label).setAttribute('aria-current', 'page');
+  existing.replaceWith(list);
 }
 
 function mountPageTransitions() {
@@ -183,7 +176,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
   trigger.setAttribute('title', 'Project actions');
 
   const icon = document.createElement('img');
-  icon.src = 'icons/toolbar/grid.svg';
+  icon.src = 'icons/toolbar/folder.svg';
   icon.alt = '';
   icon.setAttribute('aria-hidden', 'true');
   icon.className = 'project-actions-icon';
@@ -498,10 +491,7 @@ function mountPersistentNavigation() {
     topNav.appendChild(searchBtn);
   }
 
-  const oldBreadcrumb = document.querySelector('.breadcrumb-trail');
-  if (oldBreadcrumb) {
-    oldBreadcrumb.remove();
-  }
+  fillBreadcrumb(currentRoute);
 
   const oldSidebar = document.querySelector('.app-sidebar-nav');
   if (oldSidebar) {

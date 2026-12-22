@@ -509,7 +509,7 @@
         justify-content: center;
         gap: 0.35rem;
         order: 0;
-        background: var(--color-primary);
+        background: var(--button-bg);
         border: none;
         border-radius: 0.35rem;
         font-size: 0.84rem;
@@ -532,29 +532,6 @@
     .sidebar-toggle-label {
         display: inline;
         line-height: 1;
-    }
-}
-
-
-.breadcrumb-trail {
-    padding: var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--border-color);
-    background: color-mix(in srgb, var(--secondary-color) 92%, var(--primary-color) 8%);
-}
-
-.breadcrumb-list {
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    list-style: none;
-    font-size: 0.9rem;
-
-    & li+li::before {
-        content: '/';
-        margin-right: var(--space-2);
-        color: var(--muted-text-color);
     }
 }
 
@@ -1025,20 +1002,40 @@
         flex-shrink: 0;
     }
 
-    /* Collapse to the icon; the project name and save status are shown in
-       the menu heading (#project-actions-heading). */
+    /* The project's name stays in view, cut short, with a dot for the save status.
+       The menu heading (#project-actions-heading) says both in full. */
     .project-actions-trigger {
         min-width: 44px;
         min-height: 44px;
-        max-width: 44px;
+        max-width: min(11rem, 24vw);
         justify-content: center;
-        padding: 0;
+        padding: 0 0.5rem;
     }
 
-    .project-actions-trigger::after,
-    .project-actions-trigger .project-sync-status,
-    .project-actions-trigger .project-display-chip {
+    .project-actions-trigger::after {
         display: none;
+    }
+
+    .project-actions-trigger .project-display-name {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .project-actions-trigger .project-sync-status:not([hidden]) {
+        flex: 0 0 auto;
+        width: 0.7rem;
+        height: 0.7rem;
+        padding: 0;
+        border: 2px solid currentColor;
+        border-radius: 50%;
+        font-size: 0;
+    }
+
+    .project-actions-trigger .project-sync-status--error,
+    .project-actions-trigger .project-sync-status--dirty {
+        background: currentColor;
     }
 
     .project-actions-icon {
@@ -1058,15 +1055,13 @@
 .sidebar-nav-list a,
 .top-nav .nav-links a,
 .settings-btn,
-.nav-toggle,
-.breadcrumb-list a {
+.nav-toggle {
     border-radius: 0.35rem;
 }
 
 .top-nav .nav-links a:focus-visible,
 .settings-btn:focus-visible,
-.nav-toggle:focus-visible,
-.breadcrumb-list a:focus-visible {
+.nav-toggle:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
 }

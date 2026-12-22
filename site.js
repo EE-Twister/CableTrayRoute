@@ -42,6 +42,7 @@ import {
   workflowOrder as PROJECT_WORKFLOW_STEPS,
   getWorkflowStepForPage,
   getStepStatus,
+  renderWorkflowCards,
   getCableReadiness,
   countOneLineComponents,
   getWorkflowPageModeContext
@@ -82,6 +83,7 @@ import {
   homeCableSize,
   homeCableTag,
   homeCableTo,
+  homeDesignRuleState,
   homeDesignRuleText,
   pluralHome,
   stripWorkflowNumber
@@ -534,6 +536,7 @@ function enhanceSettingsMenu(settingsMenu){
     document.getElementById('run-self-check-btn'),
     document.getElementById('refresh-library-btn'),
     document.getElementById('generate-report-btn'),
+    document.getElementById('generate-report-docx-btn'),
     document.getElementById('open-report-builder-btn'),
     document.getElementById('print-labels-btn')
   ];
@@ -1042,18 +1045,23 @@ function renderHomeCablePreview(cables){
 function renderHomeReadiness(summary){
   const list=document.getElementById('home-readiness-list');
   if(!list) return;
+  const {total:cableTotal,scheduleReady}=summary.cableReadiness;
+  const rules=summary.workflowDiagnostics.designRules;
+  // Each row's mark: done (tick), review (exclamation mark) or open (empty ring).
+  const has=count=>count?'done':'open';
   const items=[
-    ['Equipment basis',summary.equipment.length?pluralHome(summary.equipment.length,'item'):'Not started'],
-    ['Load relationships',summary.loads.length?pluralHome(summary.loads.length,'load'):'Not started'],
-    ['Schedule reconcile',summary.reconcilePending?'Pending':'Manual'],
-    ['Cable schedule',summary.cableReadiness.total?`${summary.cableReadiness.scheduleReady}/${summary.cableReadiness.total} ready`:'Not started'],
-    ['Raceway model',summary.raceways?pluralHome(summary.raceways,'raceway','raceways'):'Not started'],
-    ['Design rule check',homeDesignRuleText(summary.workflowDiagnostics.designRules)],
-    ['Reports',summary.reportCount?pluralHome(summary.reportCount,'deliverable'):'Pending']
+    ['Equipment basis',summary.equipment.length?pluralHome(summary.equipment.length,'item'):'Not started',has(summary.equipment.length)],
+    ['Load relationships',summary.loads.length?pluralHome(summary.loads.length,'load'):'Not started',has(summary.loads.length)],
+    ['One-Line changes to review',summary.reconcilePending?'Waiting for you':'None',summary.reconcilePending?'review':'open'],
+    ['Cable schedule',cableTotal?`${scheduleReady}/${cableTotal} ready`:'Not started',cableTotal&&scheduleReady<cableTotal?'review':has(cableTotal)],
+    ['Raceway model',summary.raceways?pluralHome(summary.raceways,'raceway','raceways'):'Not started',has(summary.raceways)],
+    ['Design rule check',homeDesignRuleText(rules),homeDesignRuleState(rules)],
+    ['Reports',summary.reportCount?pluralHome(summary.reportCount,'deliverable'):'None yet',has(summary.reportCount)]
   ];
   list.replaceChildren();
-  items.forEach(([label,value])=>{
+  items.forEach(([label,value,state])=>{
     const item=document.createElement('li');
+    item.className=`is-${state}`;
     const labelEl=document.createElement('span');
     labelEl.textContent=label;
     const valueEl=document.createElement('strong');
@@ -1123,6 +1131,8 @@ function renderHomepageCommandCenter(){
   if(deliverableMeter) deliverableMeter.style.width=`${deliverablePct}%`;
 
   renderHomeReadiness(summary);
+  const statusByKey=new Map(summary.stepStatuses.map(step=>[step.key,step.status]));
+  renderWorkflowCards(key=>statusByKey.get(key));
 }
 
 function initHomepageCommandCenter(){
@@ -1385,18 +1395,17 @@ function initSettings(){
       });
     });
 
-    const reportBtn=document.createElement('button');
-    reportBtn.id='generate-report-btn';
-    reportBtn.innerHTML='<img src="icons/toolbar/dimension.svg" alt="" aria-hidden="true" class="control-icon"><span>Generate Technical Report</span>';
-    settingsMenu.appendChild(reportBtn);
-    reportBtn.addEventListener('click',async()=>{
-      const useDocx=confirm('Generate DOCX? Cancel for PDF');
-      await runOperationWithStatus(operationStatusHost,{
-        pendingText:`Generating technical report (${useDocx?'DOCX':'PDF'})…`,
+    [['generate-report-btn','pdf','PDF'],['generate-report-docx-btn','docx','DOCX']].forEach(([id,format,name])=>{
+      const reportBtn=document.createElement('button');
+      reportBtn.id=id;
+      reportBtn.innerHTML=`<img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon"><span>Technical Report (${name})</span>`;
+      settingsMenu.appendChild(reportBtn);
+      reportBtn.addEventListener('click',()=>runOperationWithStatus(operationStatusHost,{
+        pendingText:`Generating technical report (${name})…`,
         successText:'Technical report generated.',
         errorText:'Technical report generation failed',
-        operation:()=>generateTechnicalReport(useDocx?'docx':'pdf')
-      });
+        operation:()=>generateTechnicalReport(format)
+      }).catch(err=>console.error('Technical report failed',err)));
     });
 
     // Report exports live in the Report Builder. The menu used to download a
@@ -1410,27 +1419,12 @@ function initSettings(){
       window.location.href='projectreport.html';
     });
 
+    // Labels need the results of an arc flash study; the One-Line prints them after one.
     const printLabelsBtn=document.createElement('button');
     printLabelsBtn.id='print-labels-btn';
-    printLabelsBtn.innerHTML='<img src="icons/annotation.svg" alt="" aria-hidden="true" class="control-icon"><span>Print Labels</span>';
+    printLabelsBtn.innerHTML='<img src="icons/annotation.svg" alt="" aria-hidden="true" class="control-icon"><span>Arc Flash Labels</span>';
     settingsMenu.appendChild(printLabelsBtn);
-    printLabelsBtn.addEventListener('click',async()=>{
-      await runOperationWithStatus(operationStatusHost,{
-        pendingText:'Preparing printable labels…',
-        successText:'Labels ready for printing.',
-        errorText:'Label preparation failed',
-        operation:async()=>{
-          const { generateArcFlashLabel } = await import('./reports/labels.mjs');
-          const svg=generateArcFlashLabel({equipment:'Demo',incidentEnergy:'--',boundary:'--'});
-          const win=window.open('');
-          if(win){
-            win.document.write(svg);
-            win.document.close();
-            win.print();
-          }
-        }
-      });
-    });
+    printLabelsBtn.addEventListener('click',()=>{ window.location.href='oneline.html'; });
     enhanceSettingsMenu(settingsMenu);
   }
   const unitSelect=document.getElementById('unit-select');

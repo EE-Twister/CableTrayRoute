@@ -825,7 +825,7 @@ body.dark-mode .large-facility-sample-btn {
 .pull-access-table input { min-width: 8.5rem; margin: 0; font-size: 0.66rem; }
 .pull-access-table input { width: 100%; min-width: 13rem; }
 .pull-access-actions { border-top: 1px solid #dbeafe; }
-.pull-access-actions button { flex: 0 0 auto; margin: 0; background: #2563eb; font-size: 0.66rem; font-weight: 800; }
+.pull-access-actions button { flex: 0 0 auto; margin: 0; font-size: 0.66rem; font-weight: 800; }
 
 .pull-equipment-kpis {
   display: grid;

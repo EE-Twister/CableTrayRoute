@@ -1687,17 +1687,15 @@ body.oneline-page .palette-scroll {
 }
 
 .readiness-list li::before {
-  content: "";
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  background: #16a34a;
-  flex: 0 0 auto;
+  content: "\2713";
+  flex: 0 0 1rem;
+  color: var(--success-text);
+  font-weight: 800;
+  text-align: center;
 }
 
-.readiness-list li.needs-review::before {
-  background: #d97706;
-}
+.readiness-list li:is(.needs-review, .is-review)::before { content: "!"; color: var(--warning-text); }
+.readiness-list li.is-open::before { content: "\25CB"; color: var(--color-text-muted); }
 
 .right-rail-empty,
 .right-rail-muted {

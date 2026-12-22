@@ -79,7 +79,7 @@
       <!-- Populated dynamically by navigation.js -->
     </div>
     <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
     </button>
   </nav>
 
@@ -99,8 +99,8 @@
         <option value="metric">Metric</option>
       </select>
     </label>
-    <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
-      <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
     </button>
     <button id="new-project-btn" title="Start a new project">
@@ -199,7 +199,7 @@
         <div class="home-section__header">
           <div>
             <h2 id="home-workflow-title">Project Path</h2>
-            <p>Follow the recommended sequence or open any module independently. Shared data moves between modules only through explicit workflow actions.</p>
+            <p>Follow the recommended sequence or open any module independently. Every module reads the same project, and saving the One-Line updates the schedule rows linked to it.</p>
           </div>
           <a class="home-section__link" href="workflowdashboard.html">Project Dashboard</a>
         </div>
@@ -347,10 +347,10 @@
               <a href="workflowdashboard.html">Open Dashboard</a>
             </div>
             <ol class="readiness-list" id="home-readiness-list">
-              <li><span>Equipment basis</span><strong>Not started</strong></li>
-              <li><span>Load relationships</span><strong>Not started</strong></li>
-              <li><span>Schedule reconcile</span><strong>Manual</strong></li>
-              <li><span>Report package</span><strong>Pending</strong></li>
+              <li class="is-open"><span>Equipment basis</span><strong>Not started</strong></li>
+              <li class="is-open"><span>Load relationships</span><strong>Not started</strong></li>
+              <li class="is-open"><span>One-Line changes to review</span><strong>None</strong></li>
+              <li class="is-open"><span>Reports</span><strong>None yet</strong></li>
             </ol>
           </article>
         </div>
@@ -370,8 +370,8 @@
           </article>
           <article class="principle-card">
             <img src="icons/oneline.svg" alt="" aria-hidden="true" class="principle-card__icon" loading="lazy" decoding="async">
-            <h3>Explicit Reconcile</h3>
-            <p>Use One-Line reconciliation to preview creates, updates, and conflicts before schedule data changes.</p>
+            <h3>Review Shared Data</h3>
+            <p>Review Shared Data on the One-Line shows which schedule rows it would add or change, and where the two disagree.</p>
           </article>
           <article class="principle-card">
             <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="principle-card__icon" loading="lazy" decoding="async">

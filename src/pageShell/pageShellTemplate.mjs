@@ -86,7 +86,7 @@ export function renderPageShell(options = {}, extras = {}, indent = '  ') {
   if (settings) {
     lines.push(
       `${i1}<button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">`,
-      icon('validate.svg', i2),
+      icon('settings.svg', i2),
       `${i1}</button>`
     );
   }
@@ -116,7 +116,7 @@ export function renderPageShell(options = {}, extras = {}, indent = '  ') {
       `${i1}</label>`
     );
   }
-  if (help) lines.push(...iconButton('help-btn', 'Show help', 'validate.svg', 'Site Help', i1, ' class="btn" aria-expanded="false"'));
+  if (help) lines.push(...iconButton('help-btn', 'Help for this page', 'help.svg', 'Site Help', i1, ' class="btn" aria-expanded="false"'));
   for (const [id, title, iconSrc, label, sets] of PROJECT_BUTTONS) {
     if (sets.includes(project)) lines.push(...iconButton(id, title, iconSrc, label, i1));
   }

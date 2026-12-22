@@ -99,23 +99,9 @@ body.cabletrayfill-page #expandedSVG {
 }
 body.cabletrayfill-page .removeBtn:not(.row-icon-btn),
 body.cabletrayfill-page .duplicateBtn:not(.row-icon-btn) {
-    border: none;
     padding: 4px 8px;
     font-size: 0.85rem;
     cursor: pointer;
-    color: #fff;
-}
-body.cabletrayfill-page .removeBtn:not(.row-icon-btn) {
-    background-color: #e74c3c;
-}
-body.cabletrayfill-page .removeBtn:not(.row-icon-btn):hover {
-    background-color: #c0392b;
-}
-body.cabletrayfill-page .duplicateBtn:not(.row-icon-btn) {
-    background-color: #95a5a6;
-}
-body.cabletrayfill-page .duplicateBtn:not(.row-icon-btn):hover {
-    background-color: #7f8c8d;
 }
 body.cabletrayfill-page .helpBtn,
 body.conduitfill-page .helpBtn {
@@ -222,33 +208,12 @@ body.cabletrayfill-page #copyPngBtn {
 }
 body.cabletrayfill-page #copyBtn {
     right: 80px;
-    background: #1b7a43;
-    color: #fff;
-    border: none;
-    cursor: pointer;
-}
-body.cabletrayfill-page #copyBtn:hover {
-    background: #27ae60;
 }
 body.cabletrayfill-page #printBtn {
     right: 160px;
-    background: #1f6fa8;
-    color: #fff;
-    border: none;
-    cursor: pointer;
-}
-body.cabletrayfill-page #printBtn:hover {
-    background: #2980b9;
 }
 body.cabletrayfill-page #copyPngBtn {
     right: 240px;
-    background: #9b59b6;
-    color: #fff;
-    border: none;
-    cursor: pointer;
-}
-body.cabletrayfill-page #copyPngBtn:hover {
-    background: #8e44ad;
 }
 body.cabletrayfill-page #helpOverlay {
     position: fixed;
@@ -588,11 +553,6 @@ body.cabletrayfill-page #cableTable td:nth-child(7) select {
     margin-bottom: var(--space-1);
 }
 
-body.cabletrayfill-page #expandBtn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
 body.cabletrayfill-page #compartmentConfig {
     margin-top: var(--space-5);
 }
@@ -617,23 +577,14 @@ body.cabletrayfill-page .comp-badge {
 }
 
 body.cabletrayfill-page .comp-remove-btn {
-    background-color: #c0392b;
-    color: #fff;
-    border: none;
+    border: 1px solid var(--error-text);
+    background: var(--button-quiet-bg);
+    color: var(--error-text);
     padding: 2px 8px;
     font-size: 0.8rem;
     cursor: pointer;
     border-radius: 3px;
     margin-left: auto;
-}
-
-body.cabletrayfill-page .comp-remove-btn:hover {
-    background-color: #c0392b;
-}
-
-body.cabletrayfill-page .comp-remove-btn:disabled {
-    background-color: #bdc3c7;
-    cursor: not-allowed;
 }
 
 /* ── Fill Gauge Component ────────────────────────────────────────────────── */

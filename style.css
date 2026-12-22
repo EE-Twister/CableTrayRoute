@@ -33,6 +33,7 @@
 @import "./src/styles/designSynthesis.css" layer(pages);
 @import "./src/styles/groundgrid.css" layer(pages);
 @import "./src/styles/fit.css" layer(utilities);
+@import "./src/styles/state.css" layer(utilities);
 @import "./src/styles/print.css" layer(overrides);
 @layer tokens, base, layout, components, pages, utilities, overrides;
 
@@ -5249,9 +5250,6 @@ body.theme-high-contrast .battery-string-jumper line {
   min-width: 10rem;
 }
 
-.chart-scroll {
-  overflow-x: auto;
-}
 }
 
 /* A class that sets `display` would show elements with the hidden attribute. */

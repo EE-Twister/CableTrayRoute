@@ -29,11 +29,16 @@ th {
 
 /* Utility classes */
 .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     background: var(--button-bg);
     color: var(--button-text);
     padding: var(--button-padding);
     margin: var(--button-margin);
     border: none;
+    text-decoration: none;
     border-radius: var(--radius-sm, 6px);
     cursor: pointer;
     font-weight: 500;
@@ -711,7 +716,7 @@ hr {
 
 .breadcrumb-trail li + li::before {
     content: '/';
-    color: var(--color-border, #e2e8f0);
+    color: var(--color-text-muted);
     font-size: 0.85em;
 }
 
