@@ -50,7 +50,7 @@ pending load. The later response cannot overwrite the newer edit; start the
 import or sample again if it is still wanted. Invalid advanced JSON remains in
 the draft for correction and cannot be used as a valid study input.
 
-An optional [motor acceleration screen](design-synthesis-motor-acceleration.md) evaluates explicitly referenced speed/current/torque curves on the finalized proposed network. Its quasi-steady result is screening evidence only; motor protection remains unresolved and Apply remains disabled for motors.
+An optional [motor acceleration screen](design-synthesis-motor-acceleration.md) evaluates explicitly referenced speed/current/torque curves on the finalized proposed network. Its quasi-steady result is screening evidence only; it does not close a motor requirement.
 If the explicit acceleration-time criterion fails or the supplied curves show insufficient accelerating torque, the bounded motor-path revision process may test larger sourced conductors or an eligible transformer profile. It shares `criteria.loadFlow.maxRevisions` with operating and starting studies and retains the supplied criteria unchanged; the revision history and stopping reason appear in the review and reports. A revised duration pass still does not complete protection or enable Apply.
 An optional [ABB REM610 thermal-setting alternative](design-synthesis-motor-thermal.md) uses the final acceleration time, a referenced constant start-current basis, and explicit safe-stall/start policy to screen REM610 ANSI t6x settings. The stated timing accuracy requires an explicit unit phase-current scaling factor; nonunit scaling retains nominal calculations but blocks recommendations. Its timing envelope is a disclosed conservative assumption, not a guaranteed ABB tolerance. It is relay-specific setting evidence only; it does not replace Siemens 3RU overload protection, model winding thermal history, or enable motor Apply.
 An optional nested start-up exposure comparison uses explicitly supplied REM610
@@ -76,8 +76,7 @@ try explicitly synthetic utility/motor equivalents. The study uses final routes
 and conductor/transformer selections, reports each source's contribution
 separately from its terminal current, and preserves its fingerprint and input
 references. Missing known source equivalents block the requested study. It does
-not complete motor protection or enable motor Apply. Otherwise eligible nonmotor
-Apply retains a compact study summary in the named project.
+not complete motor protection. An eligible Apply retains a compact study summary in the named project.
 
 An optional top-level `faultEvolution` adds a supplied source-profile history
 screen alongside that exact `faultStudy`.
@@ -90,7 +89,7 @@ unverified. This is not a measured motor decay or dynamic transient, and it
 does not establish protective clearing, device adequacy, conductor damage,
 thermal rating, or SCCR. Editing inputs invalidates the generated result.
 
-After applying an eligible nonmotor proposal to a named project, the page also
+After applying an eligible proposal to a named project, the page also
 shows a read-only **Saved source-history evidence** section. It displays the
 saved numeric history and enables JSON/TXT downloads only when the current
 project, scenario, canonical fault records, and study evidence still match the
@@ -148,10 +147,10 @@ nameplate and locked-rotor current inputs, referenced source impedance, and the
 starting-voltage criterion. Motor inputs affect conductor sizing and a balanced
 initial DOL network screen. Starting-voltage failures can drive bounded conductor
 and transformer trials within the operating-study revision budget. The review and
-text/JSON reports retain results and unresolved requirements. Motor designs remain
-blocked from Apply because overload selection, starting withstand, motor fault
-contributions and coordination are not yet completed. The
-[motor Apply requirements](design-synthesis-motor-apply-requirements.md) list each gap.
+text/JSON reports retain results and unresolved requirements. Motor designs stay
+blocked from Apply until each motor's requirements are closed by a passing check or
+a recorded reference. Apply then saves the starter and its settings. The
+[motor Apply requirements](design-synthesis-motor-apply-requirements.md) list each one.
 
 Generation also proposes manufacturer-backed overload relay current ranges from
 44 Siemens 3RU2 catalog records. It uses explicit motor nameplate current for the
@@ -160,7 +159,7 @@ exact-part starter assembly research candidate is shown when motor horsepower,
 nameplate frequency, local circuit, supply, and explicit starter criteria are
 available. The rendered review and downloaded report retain exact part numbers,
 source provenance, every failed or unevaluated condition, and rejected-candidate
-reasons. These candidates remain blocked and are never selected for Apply. The
+reasons. A candidate is selected for Apply only when its motor's requirements are closed. The
 standalone S00 range candidate and assembly S0 relay are alternatives, not two
 installed relays. See the [motor guide](design-synthesis-motors.md) and [starter
 assembly guide](design-synthesis-motor-starters.md) for the scope and evidence.
@@ -172,7 +171,7 @@ conductor ampacity floor without replacing motor design FLC or feeder demand.
 The method requires explicit squirrel-cage rotor data and retains rejected
 combinations rather than falling back to a generic device. The proposed
 instantaneous setting is discrete and does not establish starting ride-through
-or coordination. Motor Apply remains blocked.
+or coordination by itself.
 
 **Load manufacturer motor example** combines a synthetic 25-load plant and
 source with ABB Baldor GNEM2332T nameplate and typical 460 V, 60 Hz starting

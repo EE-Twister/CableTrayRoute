@@ -1,11 +1,52 @@
 # What motor Apply still needs
 
-Overall review class: **Screening only**. Every proposal with a motor carries the
-blocking issue `MOTOR_PROTECTION_UNRESOLVED`, so Apply stays disabled. The issue is
-added without conditions in `finalizeMotorRevision` in `analysis/designSynthesis.mjs`:
-no input or passing study clears it today. A missing fault study adds a second blocker,
-`MOTOR_FAULT_STUDY_REQUIRED`, which supplying the study clears. This page lists what has to exist before
-that can change. It was checked against the code on December 22, 2026.
+Overall review class: **Screening only**. A proposal with motors can be applied when every
+requirement below is closed for every motor and nothing else blocks it. Until then each
+motor with an open requirement carries the blocking issue `MOTOR_PROTECTION_UNRESOLVED`,
+which names what is still open. A missing fault study adds a second blocker,
+`MOTOR_FAULT_STUDY_REQUIRED`. This page was checked against the code on December 22, 2026.
+
+## How a requirement closes
+
+`analysis/designSynthesisMotorRequirements.mjs` builds the list after every motor check
+has run. The review section **What each motor still needs** and the text report show it.
+
+| Check result | What closes the requirement |
+| --- | --- |
+| Passes | Nothing more is needed. |
+| Fails | A design change. A recorded reference never clears a failed check. |
+| No result | A recorded reference: the calculation, drawing or data sheet that covers the item. |
+
+- **Starter parts and settings** and **Starting voltage** accept no reference. The app must
+  propose the parts and settings it saves, and starting voltage must pass.
+- **Fault current at the starter** accepts a reference only after the fault study has run.
+- **Coordination** stays open only when the project says the code requires it. A reference
+  can then cover breaker pairs that have no published data.
+- **Overload timing** and **cable withstand** close on a passing comparison only when its
+  curves or fault histories are not marked synthetic.
+- **Assembled rating** and **enclosure, terminals, grounding and code edition** always need
+  a reference, because the app has no check for them.
+
+References are stored in `equipment[].motor.protectionReferences`. Its `basis` text names
+the contactor, overload relay and dial, motor breaker and setting, cable size and fault
+current. If the design changes, the basis no longer matches and the references stop
+counting until they are entered again. The app does not open or verify references, and a
+complete list is not an engineering approval.
+
+## What Apply saves
+
+The motor's cable record gets `motor.starter`: contactor, overload relay with its dial and
+trip class, motor breaker with its trip rating and instantaneous setting, the conditional
+rating, and how each requirement was closed, including the reference text. The full source
+record is kept with the other device evidence under `motor.starter.evidenceRef`.
+
+Apply generates the proposal again from its own inputs and refuses it if the result
+differs. Undo and redo treat the starter as part of the same step. A later generation
+reports a conflict instead of overwriting a starter that was edited in the project.
+
+An applied project still shows **Resolve generated motor protection** as an open release
+gate, and its exports still carry the preliminary motor notice. Recorded references do not
+clear that gate.
 
 ## Requirements
 
@@ -19,11 +60,10 @@ that can change. It was checked against the code on December 22, 2026.
 | Conductor fault withstand | Compares supplied fault histories with the conductor limit. | Actual clearing time of the selected breaker. |
 | Coordination with upstream devices | Compares each motor breaker with the breakers above it (described below). Blocks only when the project says the code requires coordination. | Data for a Siemens motor breaker under an Eaton feeder breaker, overload relay curves, ground-fault trips and devices across a transformer. |
 | Starter assembly rating | Shows a conditional certificate rating for the exact parts. | Grounding compatibility, enclosure, terminals and the assembled-panel rating, which need project confirmation. |
-| Saving the starter | Apply has no motor-specific handling. | Saved contactor, overload and breaker settings that survive regeneration and undo. |
+| Saving the starter | Apply saves the parts, settings, references and evidence (described above). | Clearing the release gate on an applied project. |
 
-The manual-controller method has the same gaps, and its instantaneous release is not
-covered by the ride-through check. When every row can be evaluated, the unconditional
-issue should be replaced by one that lists the open requirements for each motor.
+The manual-controller method has the same gaps. Its instantaneous release is not covered
+by the ride-through check, so that requirement needs a reference.
 
 ## Suggested order
 
@@ -31,7 +71,7 @@ issue should be replaced by one that lists the open requirements for each motor.
 2. Overload trip limit, using the motor's service factor and temperature rise. **Implemented.**
 3. Require the fault study for motor proposals and add peak duty. **Implemented.**
 4. Coordination with upstream breakers. **Implemented** for the published pairs below.
-5. Save the starter on Apply, then replace the unconditional block.
+5. Save the starter on Apply and replace the unconditional block with the per-motor list. **Implemented.**
 
 ## Breaker ride-through check
 
@@ -181,6 +221,6 @@ Other breakers and other projects keep the general list.
 
 ## Which failures are warnings
 
-Exceeding a breaker's fault rating or tested peak blocks the proposal. A failed
-ride-through or overload result is a warning because motor Apply is already blocked, and
-a preliminary review project must still be able to show it. A pass clears only that check.
+Exceeding a breaker's fault rating or tested peak blocks the proposal by itself. A failed
+ride-through or overload result adds a warning and keeps that motor's requirement open, so
+a preliminary review project can still show it.

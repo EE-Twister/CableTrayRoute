@@ -66,7 +66,7 @@ test('manufacturer motor example retains source data and the correctly matched r
   const review = page.locator('#synthesis-motor-starter-review');
   await expect(review).toContainText('3RT2027-1BB40 + 3RU2126-4BB0');
   await expect(review).toContainText('candidate relay dial 16.8 A');
-  await expect(review).toContainText('protection blocked');
+  await expect(review).toContainText('not selected until the motor requirements are complete');
   await expect(page.locator('#synthesis-apply')).toBeDisabled();
   await expect(page.locator('#synthesis-one-line-preview svg')).toContainText('Motor protection unresolved');
   const pending = page.waitForEvent('download');

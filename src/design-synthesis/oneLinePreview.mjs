@@ -31,7 +31,7 @@ function edgeLabel(proposal, edge) {
   const cases = Array.isArray(proposal.motorStarterCandidates?.cases) ? proposal.motorStarterCandidates.cases : [];
   const starter = cable.motor ? cases.find(item => key(item.motorId) === key(cable.loadId))?.candidate : null;
   const starterParts = [starter?.contactor?.catalogNumber, starter?.overloadRelay?.catalogNumber, starter?.shortCircuitController?.catalogNumber || starter?.branchCircuitBreaker?.catalogNumber].filter(Boolean);
-  const protection = cable.motor ? 'Motor protection unresolved'
+  const protection = cable.motor ? cable.motor.starter ? 'Motor starter selected' : 'Motor protection unresolved'
     : device ? `Device candidate ${device.manufacturer || device.vendor || ''} ${device.catalogNumber || device.id || ''}`.trim() : 'Device requirement only';
   const starterLabel = starterParts.length ? `Starter candidate ${starterParts.join(' + ')}` : branch?.catalogNumber ? `Breaker candidate ${branch.catalogNumber}` : '';
   const label = `${key(cable.id)} · ${cable.conductor_size || cable.conductorSize || 'size not available'}`;

@@ -67,6 +67,16 @@ function isPlainObject(value) {
 function indicatesMotor(equipment, load) {
   return indicatesDesignSynthesisMotor(equipment) || indicatesDesignSynthesisMotor(load);
 }
+/** Protection references are recorded in the draft after the project motor is copied, so they are not part of the reviewed source. */
+function withoutProtectionReferences(motor) {
+  const { protectionReferences: _ignored, ...source } = motor;
+  return source;
+}
+
+function mappedRowFingerprint(row) {
+  return fingerprintStudyValue(isPlainObject(row?.motor) ? { ...row, motor: withoutProtectionReferences(row.motor) } : row);
+}
+
 function hasUnsupportedMotorStarter(equipment, load, motor) {
   return hasUnsupportedDesignSynthesisStarter(equipment) || hasUnsupportedDesignSynthesisStarter(load)
     || hasUnsupportedDesignSynthesisStarter({ motor });
@@ -247,7 +257,7 @@ function pairFor(equipment, loads, selectedEquipmentId, acknowledgements, option
     return { issue: conflicts[0], issues: conflicts };
   }
   if (sourceLoad.motor !== undefined && sourceEquipment.motor !== undefined && isPlainObject(sourceLoad.motor) && isPlainObject(sourceEquipment.motor)
-    && fingerprintStudyValue(sourceLoad.motor) !== fingerprintStudyValue(sourceEquipment.motor)) {
+    && fingerprintStudyValue(withoutProtectionReferences(sourceLoad.motor)) !== fingerprintStudyValue(withoutProtectionReferences(sourceEquipment.motor))) {
     conflicts.push(issue('project_motor_record_conflict', `Equipment ${identity} and linked load ${sourceLoad.id} contain different motor nameplate records. Resolve the canonical records before adoption.`, identity));
     return { issue: conflicts[0], issues: conflicts };
   }
@@ -284,7 +294,7 @@ function pairFor(equipment, loads, selectedEquipmentId, acknowledgements, option
     equipmentFingerprint: fingerprintStudyValue(sourceEquipment),
     loadFingerprint: equipmentOnly ? null : fingerprintStudyValue(sourceLoad),
     ...(equipmentOnly ? { sourceKind: 'equipment-only' } : {}),
-    mappedRowFingerprint: fingerprintStudyValue(row),
+    mappedRowFingerprint: mappedRowFingerprint(row),
   };
   return { row, pair, sourceEquipment, sourceLoad };
 }
@@ -402,7 +412,7 @@ export function validateDesignSynthesisProjectEquipmentAdoption({
     }
     const row = rowById.get(id);
     if (row && (clean(row.projectEquipmentId) !== id || clean(row.projectLoadId) !== clean(pair.loadId)
-      || fingerprintStudyValue(row) !== pair.mappedRowFingerprint)) {
+      || mappedRowFingerprint(row) !== pair.mappedRowFingerprint)) {
       issues.push(issue('project_equipment_adoption_row_changed', `Draft row ${id} no longer matches its reviewed equipment/load mapping.`, id));
     }
   }

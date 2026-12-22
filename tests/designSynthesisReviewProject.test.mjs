@@ -119,7 +119,7 @@ for (const count of [25, 50]) test(`${count} reviewed owner equipment and load r
   input.equipment = reviewed.selectedRows;
   input.projectEquipmentAdoption = reviewed.adoption;
   const proposal = bindDesignSynthesisProjectEquipmentProposal(generateDesignProposal(input), reviewed.adoption);
-  assert.deepEqual(proposal.issues.filter(issue => issue.severity === 'blocking').map(issue => issue.code), ['MOTOR_PROTECTION_UNRESOLVED'], JSON.stringify(proposal.issues));
+  assert.deepEqual([...new Set(proposal.issues.filter(issue => issue.severity === 'blocking').map(issue => issue.code))], ['MOTOR_PROTECTION_UNRESOLVED'], JSON.stringify(proposal.issues));
   const result = createReviewProject(proposal, { expectedContext: context });
   assert.equal(result.ok, true, result.message);
   assert.deepEqual(sourceState(), source);

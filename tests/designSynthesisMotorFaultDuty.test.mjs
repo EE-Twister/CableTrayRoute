@@ -58,7 +58,7 @@ test('a motor proposal without a fault study is blocked but can still be reviewe
   const input = motorInput();
   delete input.faultStudy;
   const proposal = generateDesignProposal(input);
-  assert.deepEqual(blockers(proposal), ['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED']);
+  assert.deepEqual(blockers(proposal), ['MOTOR_FAULT_STUDY_REQUIRED', 'MOTOR_PROTECTION_UNRESOLVED']);
   assert.equal(proposal.summary.blockedCount, 2);
   assert.equal(proposal.motorFaultDuty.studyStatus, 'missing');
   assert.deepEqual(dutyCheck(proposal), ['unevaluated']);

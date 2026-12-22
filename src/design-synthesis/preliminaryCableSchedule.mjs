@@ -75,7 +75,7 @@ export function buildPreliminaryCableSchedule(proposal) {
       numeric(cable.protectiveRequirement?.ampereRatingA), device ? [device.manufacturer || device.vendor, part(device)].filter(Boolean).join(' ') : '',
       numeric(device?.continuousCurrentA), numeric(device?.interruptingRatingKA), numeric(device?.interruptingRatingVoltageVac),
       part(starter?.contactor), part(starter?.overloadRelay), motorShortCircuitPart,
-      motor ? 'motor protection unresolved; candidate only' : 'screening only; coordination and assembly SCCR not established',
+      motor ? cable.motor?.starter ? 'motor starter selected; references not verified by the app' : 'motor protection unresolved; candidate only' : 'screening only; coordination and assembly SCCR not established',
     ];
   });
   return { ok: true, message: null, csv: `\ufeff${[headers, ...result].map(row => row.map(csvCell).join(',')).join('\r\n')}\r\n`, cableCount: cables.length };

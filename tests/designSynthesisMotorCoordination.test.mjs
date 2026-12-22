@@ -84,7 +84,7 @@ test('without a requirement the result is a warning, and with one it blocks but 
     input.criteria.coordinationRequirement = coordinationRequirement;
     input.protectiveDevices = devices.records;
     const proposal = generateDesignProposal(input);
-    assert.deepEqual(blockers(proposal), ['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_COORDINATION_REQUIRED']);
+    assert.deepEqual(blockers(proposal), ['MOTOR_COORDINATION_REQUIRED', 'MOTOR_PROTECTION_UNRESOLVED']);
     assert.equal(reviewProjectEligibility(proposal).ok, true);
   }
 });
