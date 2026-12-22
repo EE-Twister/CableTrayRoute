@@ -180,13 +180,35 @@ describe('power cables the rules used to pass over', () => {
     assert.equal(rule(runDRC({ trays: [slots], cables, trayCableMap: {} }), 'DRC-02').status, 'not-checked');
   });
 
-  it('does not pass conduit fill while a cable is in a ductbank conduit', () => {
-    const ductbanks = [{ tag: 'DB1', conduits: [{ conduit_id: 'DB1-C1', type: 'PVC Sch 40', trade_size: '4' }, { conduit_id: 'DB1-C2', type: 'PVC Sch 40', trade_size: '4' }] }];
-    const cables = [full(), full({ tag: 'C2', raceway_ids: 'DB1-C1' })];
-    const fill = rule(run(cables, { ductbanks }), 'DRC-10');
-    assert.deepEqual([fill.status, fill.missed.map(entry => entry.item)], ['not-checked', ['DB1-C1']]);
-    assert.equal(run(cables, { ductbanks }).summary.passed, false);
-    assert.equal(rule(run([full()], { ductbanks }), 'DRC-10').status, 'none');
+  // NEC Chapter 9, Table 1: one cable may fill 53%. Table 4, PVC Schedule 40: 4 in has 12.554 in2, 1 in has 0.832 in2.
+  // A 1.1 in cable takes 0.950 in2, which is 7.6% of the 4 in conduit and 114% of the 1 in conduit.
+  const bank = (tag, conduits) => ({ tag, conduits: conduits.map(([id, size]) => ({ conduit_id: id, type: 'PVC Sch 40', trade_size: size })) });
+  const copiesOf = ductbanks => ductbanks.flatMap(db => db.conduits.map(conduit => ({ ...conduit, ductbankTag: db.tag, tray_id: `${db.tag}-${conduit.conduit_id}` })));
+  const fillOf = (cables, ductbanks, conduits = []) => rule(run(cables, { ductbanks, conduits }), 'DRC-10');
+
+  it('checks the fill of ductbank conduits, whether or not the conduit list repeats them', () => {
+    const ductbanks = [bank('DB1', [['DB1-C1', '4'], ['DB1-C2', '1'], ['DB1-C3', '']])];
+    for (const conduits of [[], copiesOf(ductbanks)]) {
+      const inside = id => fillOf([full({ raceway_ids: id })], ductbanks, conduits);
+      assert.deepEqual([inside('DB1-C1').status, inside('DB1-C1').checkedItems], ['passed', ['DB1-C1']]);
+      assert.deepEqual([inside('DB1-C2').status, inside('DB1-C2').errors], ['failed', 1]);
+      assert.deepEqual([inside('DB1-C3').status, inside('DB1-C3').missed[0].reason], ['not-checked', 'no listed conduit type and trade size']);
+      assert.equal(inside('T1').missed.length, 3, 'as with other conduits, all of them empty is not checked');
+      const noOd = fillOf([full({ raceway_ids: 'DB1-C1', cable_od: '' })], ductbanks, conduits);
+      assert.deepEqual([noOd.status, noOd.missed.map(entry => entry.item)], ['not-checked', ['DB1-C1']]);
+    }
+  });
+
+  it('keeps conduit C1 of one ductbank apart from C1 of another', () => {
+    const ductbanks = [bank('DB1', [['C1', '4']]), bank('DB2', [['C1', '1']])];
+    for (const conduits of [[], copiesOf(ductbanks)]) {
+      const both = fillOf([full({ raceway_ids: 'DB1-C1' }), full({ tag: 'C2', raceway_ids: 'db2-c1' })], ductbanks, conduits);
+      assert.deepEqual([both.checkedItems, both.errors], [['DB1-C1', 'DB2-C1'], 1]);
+      const unclear = fillOf([full({ raceway_ids: 'C1' })], ductbanks, conduits);
+      assert.deepEqual([unclear.status, unclear.missed.map(entry => entry.item)], ['not-checked', ['C1']]);
+      assert.match(unclear.note, /More than one conduit has this ID/);
+    }
+    assert.equal(fillOf([full({ raceway_ids: 'DB1-C1' })], ductbanks.slice(0, 1)).checked, 1, 'a full name also fits an ID that occurs once');
   });
 
   it('takes the Cable Schedule raceway when the routed tray is no longer in the project', () => {

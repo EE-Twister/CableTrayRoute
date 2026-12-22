@@ -24,7 +24,7 @@
 /** Every rule in the order it is shown, with what to say when the project has nothing of that kind. */
 export const DRC_RULES = Object.freeze([
   { ruleId: 'DRC-01', title: 'Cable tray fill', reference: 'NEC 392.22', none: 'No cable trays in this project.' },
-  { ruleId: 'DRC-10', title: 'Conduit fill', reference: 'NEC Chapter 9, Table 1', none: 'No conduits outside ductbanks. Conduits inside a ductbank are not checked here. Use Conduit Fill for them.' },
+  { ruleId: 'DRC-10', title: 'Conduit fill', reference: 'NEC Chapter 9, Table 1', none: 'No conduits in this project.' },
   { ruleId: 'DRC-03', title: 'Ampacity of power cables in trays', reference: 'NEC 392.80; Table 310.16', none: 'No power cables in this project.' },
   { ruleId: 'DRC-09', title: 'Overcurrent protection of conductors', reference: 'NEC 240.4; 430.22', none: 'No power cables in this project.' },
   { ruleId: 'DRC-04', title: 'Equipment grounding conductors', reference: 'NEC 250.122', none: 'No power cables in this project.' },

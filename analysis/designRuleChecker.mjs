@@ -21,10 +21,10 @@
  */
 
 import {
-  buildConduitCableMap,
   evaluateConduitFill,
   recordId,
 } from './conduitFill.mjs';
+import { assignConduitCables } from './conduitCableAssignments.mjs';
 import {
   NEC_AMPACITY_TABLE,
   bundlingFactor,
@@ -1172,12 +1172,12 @@ function checkOcpdProtection(cables, motorTags, track) {
  * @param {import('./designRuleCoverage.mjs').CoverageRecorder} track
  * @returns {DrcFinding[]}
  */
-function checkConduitFill(conduits, conduitCableMap, track) {
+function checkConduitFill(conduits, conduitCableMap, track, someUnclear = false) {
   /** @type {DrcFinding[]} */
   const findings = [];
   const isEmpty = conduit => !(conduitCableMap.get(recordId(conduit)) ?? []).length;
   // As with trays, a spare conduit beside filled ones needs no check.
-  if (conduits.every(isEmpty)) {
+  if (!someUnclear && conduits.every(isEmpty)) {
     conduits.forEach(conduit => track.miss('DRC-10', recordId(conduit) || '(no ID)', 'no cable is assigned to it'));
   }
 
@@ -1360,7 +1360,7 @@ function checkDataCableSegregation(trayCableMap, track) {
  * @param {object}   input
  * @param {object[]} input.trays        Raceway schedule rows (from dataStore.getTrays()).
  * @param {object[]} [input.conduits]   Conduit rows (from dataStore.getConduits()).
- * @param {object[]} [input.ductbanks]  Ductbank rows. A cable in one of their conduits has a fill that no rule here checks.
+ * @param {object[]} [input.ductbanks]  Ductbank rows. Their conduits are checked like any other, each one once.
  * @param {object[]} input.cables       Cable schedule rows (from dataStore.getCables()).
  * @param {object}   input.trayCableMap Plain object { tray_id: cableObj[] } from routing state.
  * @param {object}   [input.conduitCableMap] Plain object { conduit_id: cableObj[] } from routing state.
@@ -1476,14 +1476,15 @@ const trayIdOf = tray => String(tray?.tray_id ?? tray?.id ?? tray?.tag ?? '').tr
  * Put each cable that has no route result into the trays the Cable Schedule assigns it to. A routed cable keeps
  * the trays the router used, unless the project no longer has any of them.
  * @param {Map<string, object[]>} trayMap changed in place
+ * @param {Set<string>} conduitNames in lower case
  */
-function addScheduleAssignments(trayMap, trays, conduits, cables, routedCableNames) {
+function addScheduleAssignments(trayMap, trays, conduitNames, cables, routedCableNames) {
   const nameOf = cable => String(cable?.name ?? cable?.tag ?? '').trim();
   const trayIds = new Map(trays.map(tray => [trayIdOf(tray).toLowerCase(), trayIdOf(tray)]));
   const placed = new Set([...(routedCableNames || [])].map(name => String(name).trim()));
-  const racewayIds = new Set([...trayIds.values(), ...conduits.map(conduit => recordId(conduit))]);
-  for (const [id, assigned] of trayMap) if (!racewayIds.has(id)) assigned.forEach(cable => placed.delete(nameOf(cable)));
-  for (const [id, assigned] of trayMap) if (racewayIds.has(id)) assigned.forEach(cable => placed.add(nameOf(cable)));
+  const isRaceway = id => trayIds.has(String(id).toLowerCase()) || conduitNames.has(String(id).toLowerCase());
+  for (const [id, assigned] of trayMap) if (!isRaceway(id)) assigned.forEach(cable => placed.delete(nameOf(cable)));
+  for (const [id, assigned] of trayMap) if (isRaceway(id)) assigned.forEach(cable => placed.add(nameOf(cable)));
   cables.forEach(cable => {
     if (!cable || placed.has(nameOf(cable))) return;
     new Set(getCableAssignedRacewayIds(cable).map(id => trayIds.get(id.toLowerCase())).filter(Boolean)).forEach(id => {
@@ -1535,8 +1536,9 @@ export function runDRC(input, options = {}) {
 
   // A copy, because the Cable Schedule's own assignments are added to it.
   const trayMap = new Map(rawMap instanceof Map ? rawMap : Object.entries(rawMap));
-  addScheduleAssignments(trayMap, trays, conduits, cables, routedCableNames);
-  const conduitMap = buildConduitCableMap(conduits, cables, rawConduitMap);
+  const conduitUse = assignConduitCables({ conduits, ductbanks, cables, conduitCableMap: rawConduitMap });
+  addScheduleAssignments(trayMap, trays, conduitUse.names, cables, routedCableNames);
+  const conduitMap = conduitUse.cablesById;
   const routedNames = routedCableNames instanceof Set
     ? new Set(routedCableNames)
     : new Set(routedCableNames ? [...routedCableNames] : []);
@@ -1550,11 +1552,7 @@ export function runDRC(input, options = {}) {
   if (uncheckedTrays.length === trays.length) {
     uncheckedTrays.forEach(id => track.miss('DRC-01', id || '(no ID)', 'no cable is assigned to it'));
   }
-  const listedConduits = new Set(conduits.map(conduit => recordId(conduit)));
-  const inDuctbanks = ductbanks.flatMap(ductbank => ductbank?.conduits ?? []).filter(conduit => !listedConduits.has(recordId(conduit)));
-  buildConduitCableMap(inDuctbanks, cables, rawConduitMap).forEach((held, id) => {
-    if (held.length) track.miss('DRC-10', id, 'inside a ductbank, so check it on Conduit Fill');
-  });
+  conduitUse.unclear.forEach((held, id) => track.miss('DRC-10', id, 'more than one conduit has this ID, so the cables must name the ductbank too'));
   // A rule that is switched off still says what it would have looked at, so it is not taken for a pass.
   const skipped = [];
   const unless = (skip, ruleId, found) => {
@@ -1569,7 +1567,7 @@ export function runDRC(input, options = {}) {
     ...unless(options.skipAmpacity, 'DRC-03', checkAmpacity(cables, trayMap, track)),
     ...unless(options.skipGrounding, 'DRC-04', checkGrounding(cables, motorTags, track)),
     ...unless(options.skipOcpdProtection, 'DRC-09', checkOcpdProtection(cables, motorTags, track)),
-    ...unless(options.skipConduitFill, 'DRC-10', checkConduitFill(conduits, conduitMap, track)),
+    ...unless(options.skipConduitFill, 'DRC-10', checkConduitFill(conduitUse.conduits, conduitMap, track, conduitUse.unclear.size > 0)),
     ...checkUnroutedCables(cables, trayMap, routedNames, track),
     ...checkDataCableSegregation(trayMap, track),
     ...unless(options.skipParallelCheck, 'DRC-07', checkParallelConductors(cables, track)),
