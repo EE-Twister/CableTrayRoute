@@ -35,6 +35,19 @@ The client IP is taken from Express's `trust proxy` setting (`TRUST_PROXY`), whi
 
 Every project and cloud-library save that changes the data writes a new version file. The server keeps the newest `MAX_SAVED_VERSIONS` (default 50, `0` keeps all) per project or library and deletes older files after each successful write. The API only ever reads the latest version.
 
+## Storage limits
+
+A save (including one through an edit link, `POST /shared/:token`) is refused, and nothing is written, when it goes past a limit:
+
+| Status | `code` | Limit | Default |
+|--------|--------|-------|---------|
+| 413 | `REQUEST_TOO_LARGE` | Size of one request body | 1 MB (fixed) |
+| 413 | `SAVE_TOO_LARGE` | Stored size of one project or library, `MAX_PROJECT_BYTES` | 10 MB |
+| 400 | `SAVE_TOO_DEEP` | Nesting of objects and arrays, `MAX_PROJECT_DEPTH` | 100 levels |
+| 507 | `ACCOUNT_STORAGE_FULL` | All saved versions of one account, `MAX_ACCOUNT_BYTES` | 1 GB |
+
+Set a variable to `0` to turn that limit off. Projects already stored above a limit can still be read.
+
 ---
 
 ## Endpoints
@@ -563,8 +576,10 @@ See [layer-management.md](layer-management.md) for full workflow documentation.
 | 403 | Missing or invalid CSRF token, or insufficient role |
 | 404 | Project or library not found |
 | 409 | Version conflict (include `currentVersion` in response) |
+| 413 | Request or project too large (see Storage limits) |
 | 429 | Rate limit exceeded |
 | 500 | Internal server error |
+| 507 | The account's storage is full |
 
 All errors return JSON: `{ "error": "description" }`
 

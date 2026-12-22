@@ -568,8 +568,16 @@ async function serverSaveProject(name, { baseVersion = '' } = {}) {
   if (res.ok) {
     const result = await res.json().catch(() => ({}));
     if (result.version) persistServerRevision(name, auth, result.version);
+    return { attempted: true, ok: true, conflict: false };
   }
-  return { attempted: true, ok: res.ok, conflict: false };
+  // The server says why it refused a save, for example that it is too large.
+  const failure = await res.json().catch(() => ({}));
+  return {
+    attempted: true,
+    ok: false,
+    conflict: false,
+    error: typeof failure?.error === 'string' ? failure.error : '',
+  };
 }
 
 function captureActiveProject() {
@@ -850,7 +858,7 @@ async function saveProject(options = {}) {
     return;
   }
   if (serverError || (attempted && !ok)) {
-    message = `Project "${name}" saved locally. Server sync failed.`;
+    message = `Project "${name}" saved locally. Server sync failed.${serverResult.error ? ` ${serverResult.error}` : ''}`;
     const savedAt = new Date().toISOString();
     writeProjectSaveStatus(name, { localSavedAt: savedAt });
     dispatchProjectSyncStatus({
