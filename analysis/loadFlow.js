@@ -1338,17 +1338,26 @@ function extractPhasePQ(record, phase, balanced) {
   return dividedPQ(total, 3);
 }
 
+/** A bus set as the reference, by its bus type or, in a plain bus list, by its type. */
+function isSlackBus(bus) {
+  return String(bus?.busType || bus?.type || '').toLowerCase() === 'slack';
+}
+
+/** Whether a bus can hold its own part of the network up with no other source. */
+function hasLocalGeneration(bus) {
+  return String(bus?.busType || '').toUpperCase() === 'PV' || isIBRDevice(bus) || sumPQ(bus?.generation).kw > 0;
+}
+
 /**
- * The first bus of each connected part of the network that has no slack bus. A network drawn as
- * several separately fed services needs one reference in each part, or the part without one has no
- * angle reference and the whole solve diverges.
+ * Split the network into the parts its branches connect, in drawing order.
  *
  * @param {any[]} busComps buses with their `connections`
- * @returns {Set<string>} ids of the buses to hold as reference
+ * @returns {any[][]}
  */
-function findStandInReferenceBuses(busComps) {
+function connectedParts(busComps) {
   /** @type {Map<string, Set<string>>} */
   const neighbors = new Map(busComps.map(bus => [bus.id, new Set()]));
+  const byId = new Map(busComps.map(bus => [bus.id, bus]));
   busComps.forEach(bus => (bus.connections || []).forEach(conn => {
     const to = neighbors.get(conn?.target);
     if (!to) return;
@@ -1356,8 +1365,8 @@ function findStandInReferenceBuses(busComps) {
     neighbors.get(bus.id)?.add(conn.target);
   }));
   const seen = new Set();
-  /** @type {Set<string>} */
-  const standIns = new Set();
+  /** @type {any[][]} */
+  const parts = [];
   busComps.forEach(start => {
     if (seen.has(start.id)) return;
     const part = [start.id];
@@ -1369,13 +1378,44 @@ function findStandInReferenceBuses(busComps) {
         part.push(id);
       });
     }
-    // The part's first bus in drawing order stands in when none of its buses is the slack.
-    if (!busComps.some(bus => part.includes(bus.id) && bus.busType === 'slack')) {
-      const first = busComps.find(bus => part.includes(bus.id));
-      if (first) standIns.add(first.id);
-    }
+    const members = new Set(part);
+    parts.push(busComps.filter(bus => members.has(bus.id)).map(bus => byId.get(bus.id)));
   });
-  return standIns;
+  return parts;
+}
+
+/**
+ * How each part of the network is fed. Every part needs one voltage reference or the solve has no angle
+ * to work from. A part with a slack bus has one. A part with only local generation is held at 1.0 pu by
+ * that generation. A part with neither is dead: no voltage is worked out for it. Only a model that has no
+ * slack bus and no source cut off anywhere takes its first bus as the source, as a plain bus list does.
+ *
+ * @param {any[]} busComps
+ * @returns {{ standInIds: Set<string>, heldIds: string[], unsolved: Map<string, 'de-energized' | 'not-solved'> }}
+ */
+function resolveFeeds(busComps) {
+  const sourceKnown = busComps.some(bus => isSlackBus(bus) || bus.deEnergized === true);
+  /** @type {Set<string>} */
+  const standInIds = new Set();
+  /** @type {string[]} */
+  const heldIds = [];
+  /** @type {Map<string, 'de-energized' | 'not-solved'>} */
+  const unsolved = new Map();
+  connectedParts(busComps).forEach(part => {
+    if (part.some(isSlackBus)) return;
+    if (!sourceKnown) {
+      standInIds.add(part[0].id);
+      return;
+    }
+    const generating = part.find(hasLocalGeneration);
+    if (generating) {
+      standInIds.add(generating.id);
+      heldIds.push(generating.id);
+      return;
+    }
+    part.forEach(bus => unsolved.set(bus.id, bus.feedNotModelled === true ? 'not-solved' : 'de-energized'));
+  });
+  return { standInIds, heldIds, unsolved };
 }
 
 /** Whether a branch carries a phase; a phase count such as 3 does not name phases, so it carries all. */
@@ -1385,20 +1425,71 @@ function connectionCarriesPhase(phases, phase) {
   return true;
 }
 
-/** Put what the model builder could not take from the drawing ahead of the solver's own notes. */
-function withModelWarnings(result, model) {
-  const modelWarnings = Array.isArray(model?.warnings) ? model.warnings : [];
-  return modelWarnings.length ? { ...result, warnings: [...modelWarnings, ...(result.warnings || [])] } : result;
+/** Put what the drawing left out or cut off ahead of the solver's own notes. */
+function withModelWarnings(result, warnings) {
+  return warnings.length ? { ...result, warnings: [...warnings, ...(result.warnings || [])] } : result;
 }
 
-/** Say so when a part of the network with no source was held at 1.0 pu so the solve could run. */
-function withReferenceNotice(result, heldIds) {
-  if (!result || !heldIds.length) return result;
-  const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+/** Say so when a part of the network runs on its own generation, held at 1.0 pu so it could be solved. */
+function withReferenceNotice(result, heldLabels) {
+  if (!heldLabels.length) return result;
   return {
     ...result,
-    warnings: [...warnings, `No source is wired to ${heldIds.join(', ')}; ${heldIds.length === 1 ? 'it is' : 'each is'} held at 1.0 pu as a reference so the rest can be solved.`]
+    warnings: [...(result.warnings || []), `No utility or slack source reaches ${heldLabels.join(', ')}; ${heldLabels.length === 1 ? 'it is' : 'each is'} held at 1.0 pu by its local generation.`]
   };
+}
+
+/** The row of a bus with no voltage. It has no `Vm` at all, so it cannot be read as 0 or 1.0 pu. */
+function unsolvedBusRow(bus, status, load) {
+  const name = normalizeIdentifier(bus.name);
+  const label = normalizeIdentifier(bus.label);
+  const ref = normalizeIdentifier(bus.ref);
+  return {
+    id: bus.id,
+    name,
+    label,
+    ref,
+    displayLabel: label || name || ref || bus.id,
+    status,
+    baseKV: resolveBusBaseKV(bus),
+    type: bus.busType || 'PQ',
+    Pd: 0,
+    Qd: 0,
+    Pg: 0,
+    Qg: 0,
+    unservedKW: load.kw,
+    unservedKVAR: load.kvar
+  };
+}
+
+/** Put the buses that were not solved back among the solved ones, in drawing order. */
+function withUnsolvedBuses(result, rows, order) {
+  if (!rows.length) return result;
+  const position = new Map(order.map((id, index) => [id, index]));
+  return {
+    ...result,
+    buses: [...result.buses, ...rows].sort((a, b) => Number(position.get(a.id)) - Number(position.get(b.id))),
+    summary: {
+      ...result.summary,
+      unservedLoadKW: rows.reduce((sum, row) => sum + row.unservedKW, 0),
+      unservedLoadKVAR: rows.reduce((sum, row) => sum + row.unservedKVAR, 0)
+    }
+  };
+}
+
+function unsolvedBusWarnings(busComps, unsolved) {
+  /** @param {'de-energized' | 'not-solved'} status */
+  const list = status => busComps.filter(bus => unsolved.get(bus.id) === status).map(bus => {
+    const { kw } = sumPQ(bus.load);
+    const label = normalizeIdentifier(bus.label) || normalizeIdentifier(bus.name) || normalizeIdentifier(bus.ref) || bus.id;
+    return kw > 0 ? `${label} (${kw.toFixed(1)} kW not served)` : label;
+  }).join(', ');
+  const dead = list('de-energized');
+  const notModelled = list('not-solved');
+  return [
+    ...(dead ? [`De-energized, no closed path from a source: ${dead}.`] : []),
+    ...(notModelled ? [`Not solved: ${notModelled}. The path from the source runs through devices with no bus between them, which load flow cannot model. Draw a bus between those devices.`] : [])
+  ];
 }
 
 /**
@@ -1469,16 +1560,18 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     const usable = model.filter(isUsableComponent);
     busComps = usable;
   }
-  const busIds = busComps.map(b => b.id);
-  // The first bus of a connected part of the network stands in for the source only when none of its
-  // buses is the slack. Treating it as a second slack held its part of the network at 1.0 pu whenever
-  // a load bus was drawn before the source bus. Compared exactly, as the solver below compares bus types.
-  const standInIds = findStandInReferenceBuses(busComps);
-  const heldAtReference = busComps.some(c => c.busType === 'slack') ? [...standInIds] : [];
+  const { standInIds, heldIds, unsolved } = resolveFeeds(busComps);
+  const solvable = busComps.filter(bus => !unsolved.has(bus.id));
+  const busOrder = busComps.map(bus => bus.id);
+  const busIds = solvable.map(b => b.id);
+  const heldLabels = heldIds.map(id => {
+    const bus = busComps.find(item => item.id === id);
+    return normalizeIdentifier(bus?.label) || normalizeIdentifier(bus?.name) || normalizeIdentifier(bus?.ref) || id;
+  });
   const phases = balanced ? ['balanced'] : ['A', 'B', 'C'];
   const phaseResults = {};
   phases.forEach(phase => {
-    const buses = busComps.map((c, idx) => {
+    const buses = solvable.map(c => {
       const loadPQ = extractPhasePQ(c.load, phase, balanced);
       const genPQ = extractPhasePQ(c.generation, phase, balanced);
       const shunt = balanced ? c.shunt : resolvePhaseRecord(c.shunt, phase);
@@ -1491,7 +1584,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
         name,
         label,
         ref,
-        type: c.busType || (standInIds.has(c.id) ? 'slack' : 'PQ'),
+        type: isSlackBus(c) || standInIds.has(c.id) ? 'slack' : c.busType || 'PQ',
         Vm: pickFiniteNumber([c.Vm]) || 1,
         Va: pickFiniteNumber([c.Va]) || 0,
         baseKV: resolveBusBaseKV(c),
@@ -1527,14 +1620,18 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
         }))
       };
     });
-    phaseResults[phase] = solvePhase(buses, baseMVA, {
+    const unsolvedRows = busComps.filter(bus => unsolved.has(bus.id))
+      .map(bus => unsolvedBusRow(bus, unsolved.get(bus.id), extractPhasePQ(bus.load, phase, balanced)));
+    phaseResults[phase] = withUnsolvedBuses(solvePhase(buses, baseMVA, {
       maxIterations,
       phaseCount: balanced ? 3 : 1,
       radialOptimization: balanced && radialOptimization
-    });
+    }), unsolvedRows, busOrder);
   });
 
-  if (balanced) return withModelWarnings(withReferenceNotice(phaseResults['balanced'], heldAtReference), model);
+  const feedWarnings = unsolvedBusWarnings(busComps, unsolved);
+  const finish = result => withModelWarnings(withReferenceNotice(result, heldLabels), [...(model.warnings || []), ...feedWarnings]);
+  if (balanced) return finish(phaseResults['balanced']);
   /** @type {{buses: any[], lines: any[], losses: Object<string, any>, sources: any[], warnings: string[], converged: boolean, iterations: number, maxMismatch: number, maxMismatchKW: number, summary: Object<string, any>}} */
   const combined = {
     buses: [],
@@ -1566,5 +1663,5 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     }
     combined.summary[ph] = res.summary;
   });
-  return withModelWarnings(withReferenceNotice(combined, heldAtReference), model);
+  return finish(combined);
 }

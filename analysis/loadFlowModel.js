@@ -4,6 +4,7 @@ import { calculateTransformerImpedance } from '../utils/transformerImpedance.js'
 import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { isSwitchOpen } from './switchState.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
   { type: 'bus', subtype: 'Bus' }
@@ -891,9 +892,11 @@ function mapIslands(adjacency, busMap) {
   return islandByNode;
 }
 
+const INVERTER_RANK = 2;
+
 /** A utility or other grid source is the reference first, then a generator, and an inverter last. */
 function slackSourceRank(comp) {
-  if (isIBRDevice(comp)) return 2;
+  if (isIBRDevice(comp)) return INVERTER_RANK;
   const type = String(comp?.type || '').toLowerCase();
   const subtype = String(comp?.subtype || '').toLowerCase();
   return type.includes('generator') || subtype.includes('generator') ? 1 : 0;
@@ -1208,18 +1211,34 @@ function describeComponent(comp) {
   return name ? name.trim() : comp?.id;
 }
 
-export function buildLoadFlowModel(oneLine = {}) {
+/** The device types whose open state breaks the circuit, the same ones the short-circuit study opens. */
+const OPENABLE_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
+
+const isSlackBus = bus => String(bus?.busType || bus?.type || '').toLowerCase() === 'slack';
+
+/**
+ * @param {object} [oneLine]
+ * @param {{ operatingState?: string }} [options] the operating state whose switch positions apply
+ */
+export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } = {}) {
   const { sheets } = oneLine;
   const drawn = normalizeSheets(sheets);
   // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
-  const { components, connections } = joinSheetLinks(drawn.components, drawn.connections);
+  const joined = joinSheetLinks(drawn.components, drawn.connections);
+  // An open device is taken out with its wires, so nothing on either side of it is joined through it.
+  const openDevices = joined.components.filter(comp =>
+    OPENABLE_TYPES.has(String(comp?.type || '').toLowerCase()) && isSwitchOpen(comp, operatingState));
+  const openIds = new Set(openDevices.map(comp => comp.id));
+  const components = joined.components.filter(comp => !openIds.has(comp?.id));
+  const connections = joined.connections.filter(link =>
+    !openIds.has(connectionEndpointId(link?.from)) && !openIds.has(connectionEndpointId(link?.to || link?.target)));
   const adjacency = new Map();
 
   components.forEach(comp => {
     const connList = Array.isArray(comp?.connections) ? comp.connections : [];
     connList.forEach(conn => {
       const target = typeof conn === 'string' ? conn : conn?.target;
-      if (!target) return;
+      if (!target || openIds.has(target)) return;
       registerConnection(adjacency, comp.id, target);
       registerConnection(adjacency, target, comp.id);
     });
@@ -1238,40 +1257,58 @@ export function buildLoadFlowModel(oneLine = {}) {
   }
   const busMap = new Map(buses.map(b => [b.id, b]));
   const nearestBusByNode = mapNearestBusIds(adjacency, busMap);
-  const hasExplicitSlack = buses.some(bus => String(bus.busType || bus.type || '').toLowerCase() === 'slack');
-  if (!hasExplicitSlack) {
-    // Each separately fed part of the drawing needs its own reference. Within one, a utility beats a
-    // generator and a generator beats an inverter, whatever order the drawing lists them in.
-    const islandByNode = mapIslands(adjacency, busMap);
-    const referenceByIsland = new Map();
-    components.filter(isGeneratorDevice).forEach(source => {
-      const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
-      const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
-      if (!sourceBus) return;
-      const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
-      const rank = slackSourceRank(source);
-      const held = referenceByIsland.get(island);
-      if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus });
-    });
-    referenceByIsland.forEach(({ bus }) => { bus.busType = 'slack'; });
+  /** Said with the study result: what the drawing did not give the model. */
+  const warnings = [];
+  if (openDevices.length) {
+    warnings.push(`Open in the one-line, so left out of the network: ${openDevices.map(describeComponent).join(', ')}.`);
   }
+  // Each separately fed part of the drawing needs its own reference. A bus set as the slack is the
+  // reference of its part. In a part without one, a utility beats a generator and a generator beats an
+  // inverter, whatever order the drawing lists them in.
+  const islandByNode = mapIslands(adjacency, busMap);
+  const fedIslands = new Set(buses.filter(isSlackBus).map(bus => islandByNode.get(bus.id)));
+  const drawnSources = components.filter(isGeneratorDevice);
+  const sourceDrawn = fedIslands.size > 0 || drawnSources.length > 0;
+  const referenceByIsland = new Map();
+  drawnSources.forEach(source => {
+    const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
+    const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
+    if (!sourceBus) return;
+    const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
+    if (fedIslands.has(island)) return;
+    const rank = slackSourceRank(source);
+    const held = referenceByIsland.get(island);
+    if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus, source });
+  });
+  referenceByIsland.forEach(({ bus, rank, source }, island) => {
+    bus.busType = 'slack';
+    fedIslands.add(island);
+    if (rank === INVERTER_RANK) {
+      warnings.push(`${describeComponent(bus)} has no source but the inverter ${describeComponent(source)}, which is held at 1.0 pu. An inverter that follows the grid shuts down without it, and then this part of the network is de-energized.`);
+    }
+  });
 
+  const cutOffLoads = [];
   components.forEach(comp => {
     if (!comp || isBusComponent(comp) || typeof comp.busType === 'string' && comp.busType) return;
     const busId = findDirectBusId(comp, busMap)
       || nearestBusByNode.get(comp.id)
       || findNearestBusId(comp, busMap, adjacency);
-    if (!busId) return;
-    const bus = busMap.get(busId);
-    if (!bus) return;
+    const bus = busId ? busMap.get(busId) : null;
     const load = extractLoadPQ(comp);
+    if (!bus) {
+      if (load && openIds.size) cutOffLoads.push(describeComponent(comp));
+      return;
+    }
     if (load) bus.load = addPhaseAwarePQ(bus.load, attachPhaseAssignment(load, comp));
     const gen = extractGenerationPQ(comp);
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
   });
 
-  /** Said with the study result: what the drawing did not give the model. */
-  const warnings = [];
+  if (cutOffLoads.length) {
+    warnings.push(`De-energized, with no bus on their side of an open device: ${cutOffLoads.join(', ')}. Their load is not in the study.`);
+  }
+
   const branches = [];
   const explicitCableBranchIds = new Set();
   // Design-synthesis one-line connections are already bus-to-bus circuit
@@ -1519,5 +1556,40 @@ export function buildLoadFlowModel(oneLine = {}) {
     });
   });
 
+  markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn });
   return { buses, branches, warnings };
+}
+
+/**
+ * Tell a bus no closed path reaches from a source (`deEnergized`) from one that is wired to a source
+ * through devices with no bus between them, which this model has no branch for (`feedNotModelled`).
+ * A drawing with no source at all is left alone; the solver then takes its first bus as the source.
+ */
+function markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn }) {
+  if (!sourceDrawn) return;
+  buses.filter(bus => (extractPQ(bus.generation)?.kw || 0) > 0).forEach(bus => fedIslands.add(islandByNode.get(bus.id)));
+  const modelled = new Map();
+  branches.forEach(branch => {
+    registerConnection(modelled, branch.from, branch.to);
+    registerConnection(modelled, branch.to, branch.from);
+  });
+  buses.forEach(bus => (bus.connections || []).forEach(conn => {
+    if (!busMap.has(conn?.target)) return;
+    registerConnection(modelled, bus.id, conn.target);
+    registerConnection(modelled, conn.target, bus.id);
+  }));
+  const references = buses.filter(bus => isSlackBus(bus) || (extractPQ(bus.generation)?.kw || 0) > 0);
+  const reached = new Set(references.map(bus => bus.id));
+  const queue = [...reached];
+  for (let head = 0; head < queue.length; head += 1) {
+    for (const neighbor of modelled.get(queue[head]) || []) {
+      if (reached.has(neighbor)) continue;
+      reached.add(neighbor);
+      queue.push(neighbor);
+    }
+  }
+  buses.forEach(bus => {
+    if (!fedIslands.has(islandByNode.get(bus.id))) bus.deEnergized = true;
+    else if (!reached.has(bus.id)) bus.feedNotModelled = true;
+  });
 }

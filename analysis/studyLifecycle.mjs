@@ -14,6 +14,7 @@ const DERIVED_ONE_LINE_KEYS = new Set([
   'voltage_mag',
   'voltage_angle',
   'voltage_v',
+  'load_flow_status',
   'loading_percent',
   'loading_kw',
   'loading_kW',
