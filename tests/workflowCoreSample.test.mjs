@@ -77,7 +77,11 @@ assert.equal(diagnostics.blockers.filter(item => item.severity === 'warning').le
 assert.equal(diagnostics.designRules.errors, 2);
 // The sample's compartmented trays resolve cables by zone, so DRC-01 evaluates
 // each compartment instead of warning that the assignment is unresolved.
-assert.equal(diagnostics.designRules.warnings, 8);
+// Six warnings: four DRC-09 (500 kcmil on 400 A, 350 kcmil on 350 A, two #2 on 100 A) and
+// two DRC-04, for phase conductors larger than the circuit needs with an EGC that did not
+// grow (NEC 250.122(B)). Circuits over 100 A now use the 75 C column (NEC 110.14(C)(1)),
+// so #1 on 125 A, 1/0 on 150 A and 2/0 on 175 A no longer warn.
+assert.equal(diagnostics.designRules.warnings, 6);
 assert.equal(diagnostics.cableDeliverables.ready, 14);
 assert.equal(diagnostics.readyForDeliverables, false);
 assert.equal(diagnostics.workflowSteps.length, 8);
