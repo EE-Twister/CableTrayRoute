@@ -1,3 +1,4 @@
+import '../site.js';
 import { getAuthContextState, getAuthRole, clearAuthContextState } from '../projectStorage.js';
 import { mountPersistentNavigation } from './components/navigation.js';
 import {

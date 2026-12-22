@@ -1,8 +1,8 @@
-import './components/navigation.js';
+import '../site.js';
 import '../analysis/harmonics.js';
+import './workflowStatus.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initFrequencyScanPanel } from './components/frequencyScanPanel.js';
-import { initStudyLifecycle } from './components/studyLifecycle.js';
 import './harmonics/unbalancedPanel.js';
 
 export {
@@ -18,4 +18,3 @@ export { frequencyScan, runHarmonicsUnbalanced } from '../analysis/harmonics.js'
 
 document.addEventListener('DOMContentLoaded', () => initStudyApprovalPanel('harmonics'));
 document.addEventListener('DOMContentLoaded', () => initFrequencyScanPanel());
-document.addEventListener('DOMContentLoaded', initStudyLifecycle);

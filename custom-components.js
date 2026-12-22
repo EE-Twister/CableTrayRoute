@@ -1,4 +1,4 @@
-import './src/components/navigation.js';
+import './site.js';
 import { getItem as getStoredItem, setItem as setStoredItem } from './dataStore.mjs';
 import { getProjectState, setProjectState } from './projectStorage.js';
 
