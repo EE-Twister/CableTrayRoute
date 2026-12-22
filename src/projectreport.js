@@ -390,7 +390,7 @@ function constructionSectionData(projectData) {
       kind: 'Tray',
       id: firstValue(row, ['tray_id', 'id', 'tag']),
       type: firstValue(row, ['type', 'tray_type']),
-      size: [firstValue(row, ['width']), firstValue(row, ['depth'])].filter(Boolean).join(' × '),
+      size: [firstValue(row, ['inside_width', 'width']), firstValue(row, ['tray_depth', 'depth'])].filter(Boolean).join(' × '),
       material: firstValue(row, ['material']),
       from: firstValue(row, ['from', 'start']),
       to: firstValue(row, ['to', 'end']),

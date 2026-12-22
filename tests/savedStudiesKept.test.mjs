@@ -54,6 +54,17 @@ it('refuses a failed result over a usable one for every study, and nothing else'
   assert.equal(isFailedRunOverSavedResult({ converged: true, buses: [{ Vm: 1 }] }, { converged: true, buses: [{ Vm: 0.9 }] }), false);
 });
 
+it('saves an Arc Flash run that still needs inputs at every location, over an older usable study', async () => {
+  // As in the gallery: an older study with 3.8 cal/cm2 at most. The run gives 9.58 at FDR-MCC-101 and was refused.
+  store.setStudies({ ...store.getStudies(), arcFlash: { 'comp-mcc-101': { incidentEnergy: 3.8, calculationStatus: 'complete', status: 'pass' } } });
+  const { runArcFlashStudy } = await import('../studies/arcFlash.js');
+  const run = await runArcFlashStudy();
+  assert.equal(run.persisted, true);
+  const highest = Math.max(...Object.values(store.getStudies().arcFlash).map(entry => Number(entry?.incidentEnergy) || 0));
+  assert.equal(highest, 9.58);
+  assert.equal(isFailedRunOverSavedResult({ a: { incidentEnergy: 3.8, status: 'pass' } }, { a: { calculationStatus: 'missing-inputs', requiredInputs: ['Gap'] } }), true);
+});
+
 it('stores an empty list of heat trace circuits when the user removes the last one', () => {
   const save = circuits => store.saveStudyResult('heatTraceSizingCircuits', circuits, store.captureStudyRunContext('heatTraceSizingCircuits', { inputs: circuits, options: {} }));
   save([{ id: 'ht-1', name: 'HT-1', result: { status: 'pass', installedWatts: 500 } }]);

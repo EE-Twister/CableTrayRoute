@@ -44,7 +44,10 @@ export async function runArcFlashStudy() {
   const results = await runArcFlash();
   assertStudyRunContextCurrent(runContext);
   try {
-    saveStudyResult('arcFlash', results, runContext);
+    // Nothing is saved when no location could be worked out and an earlier usable study is there.
+    if (!saveStudyResult('arcFlash', results, runContext)) {
+      return { ...results, persisted: false, persistenceWarning: 'Not saved. This run gave no usable result, so the last saved study was kept.' };
+    }
     return { ...results, persisted: true };
   } catch (error) {
     return {
