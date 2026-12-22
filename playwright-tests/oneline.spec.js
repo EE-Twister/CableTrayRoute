@@ -1944,7 +1944,7 @@ test('leaves most of a 1440 by 900 window to the drawing', async ({ page }) => {
   await page.waitForSelector('[data-oneline-ready="1"]');
   const heightOf = async selector => (await page.locator(selector).boundingBox()).height;
   // The two bars used to wrap, which left about 390 px.
-  expect(await heightOf('.oneline-command-header')).toBeLessThan(70);
-  expect(await heightOf('.refined-toolbar')).toBeLessThan(70);
-  expect(await heightOf('.oneline-canvas-scroll')).toBeGreaterThan(540);
+  expect.soft(await heightOf('.oneline-command-header')).toBeLessThan(70);
+  expect.soft(await heightOf('.refined-toolbar')).toBeLessThan(70);
+  expect.soft(await heightOf('.oneline-canvas-scroll')).toBeGreaterThan(540);
 });

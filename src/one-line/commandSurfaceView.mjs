@@ -187,7 +187,11 @@ export function refineCommandSurface(doc, { autoBuildHasChanges }) {
   primaryActions.className = 'primary-action-group';
   const showAutoBuild = autoBuildHasChanges();
   const autoBuildButton = doc.getElementById(AUTO_BUILD_BUTTON_ID);
-  if (autoBuildButton) autoBuildButton.hidden = !showAutoBuild;
+  if (autoBuildButton) {
+    autoBuildButton.hidden = !showAutoBuild;
+    // Left behind, it would keep its old group in the header, and that takes a second line.
+    if (!showAutoBuild) primaryActions.appendChild(autoBuildButton);
+  }
   placeEntries(doc, primaryActions, primaryActionEntries(showAutoBuild));
   primaryActions.appendChild(buildMenu(doc, REVIEW_MENU).details);
   sheetControls.appendChild(primaryActions);

@@ -6153,6 +6153,7 @@ function flashSnapIndicator(x, y) {
 }
 
 let sheetPersistenceController = null;
+let settleCableLengthReview = null;
 
 function getSheetPersistenceController() {
   if (!sheetPersistenceController) {
@@ -6198,7 +6199,7 @@ function getSheetPersistenceController() {
         render();
       },
       persistOneLine: setOneLine,
-      persistDiagramScale: scale => setItem('diagramScale', scale),
+      persistDiagramScale: scale => { setItem('diagramScale', scale); settleCableLengthReview?.(); settleCableLengthReview = null; },
       getDiagramScale: () => diagramScale,
       normalizeDiagramScale,
       synchronizeProjectData: synchronizeProjectDataFromDiagram,
@@ -7628,7 +7629,7 @@ async function __oneline_init() {
     remote.finish();
   };
   document.addEventListener('ctr:remote-applied', () => showStoredDiagram(true));
-  reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale, ask: question => askAboutPixelLengths(openModal, question), tell: message => showAlertModal('Cable lengths to check', message), onCleared: () => showStoredDiagram(false) });
+  reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale, ask: question => askAboutPixelLengths(openModal, question), tell: message => showAlertModal('Cable lengths to check', message), onCleared: () => showStoredDiagram(false), atNextSave: settle => { settleCableLengthReview = settle; } });
 }
 
 bootstrapPage({

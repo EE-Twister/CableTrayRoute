@@ -136,7 +136,8 @@ const REVIEWED_SETTING = 'oneLineCableLengthsReviewed';
  * Ask, once per scenario, what to do with a stored project's pixel lengths.
  * Nothing changes until the person says so: a length that happens to equal
  * the line on the screen can be a real one. Closing the dialog asks again the
- * next time the page opens.
+ * next time the page opens. With nothing to ask, opening the page writes
+ * nothing: the project is marked as reviewed at the next save.
  *
  * @param {object} deps
  * @param {() => any} deps.getOneLine
@@ -151,10 +152,11 @@ const REVIEWED_SETTING = 'oneLineCableLengthsReviewed';
  * @param {(question: string) => Promise<any>} deps.ask answers 'blank', 'keep' or anything else for later
  * @param {(message: string) => void} deps.tell
  * @param {() => void} deps.onCleared called after the stored drawing changed
+ * @param {(settle: () => void) => void} deps.atNextSave runs `settle` once, when the diagram is next saved
  * @returns {Promise<'none' | 'cleared' | 'kept' | 'later'>}
  */
 export async function reviewStoredCableLengths(deps) {
-  const { getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario, scale, ask, tell, onCleared } = deps;
+  const { getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario, scale, ask, tell, onCleared, atNextSave } = deps;
   const stored = getItem(REVIEWED_SETTING, []);
   const reviewed = Array.isArray(stored) ? stored : [];
   if (reviewed.includes(scenario) || !drawnCableLines(getOneLine()?.sheets).length) return 'none';
@@ -162,8 +164,11 @@ export async function reviewStoredCableLengths(deps) {
   const settle = () => keepSavedState(() => setItem(REVIEWED_SETTING, [...reviewed, scenario]));
   const { cleared, check } = find();
   if (!cleared.length) {
-    settle();
-    if (check.length) tell(checkText(check));
+    if (!check.length) atNextSave(settle);
+    else {
+      settle();
+      tell(checkText(check));
+    }
     return 'none';
   }
   const answer = await ask(pixelLengthQuestion({ cleared, check }));

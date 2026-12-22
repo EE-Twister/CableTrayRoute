@@ -373,15 +373,15 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `equipment`
   - analysis/motorStart.js:46 getEquipment()
   - oneline.js:5024 getEquipment()
-  - oneline.js:7438 getEquipment()
-  - oneline.js:7465 getEquipment()
+  - oneline.js:7439 getEquipment()
+  - oneline.js:7466 getEquipment()
   - reports/exportAll.mjs:442 getEquipment()
   - ... 2 more
 - `loadList`
   - analysis/motorStart.js:47 getLoads()
   - oneline.js:5025 getLoads()
-  - oneline.js:7438 getLoads()
-  - oneline.js:7467 getLoads()
+  - oneline.js:7439 getLoads()
+  - oneline.js:7468 getLoads()
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
   - ... 1 more
 - `oneLineDiagram`
@@ -392,8 +392,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:549 getOneLine()
   - ... 23 more
 - `panelSchedule`
-  - oneline.js:7438 getPanels()
-  - oneline.js:7466 getPanels()
+  - oneline.js:7439 getPanels()
+  - oneline.js:7467 getPanels()
   - reports/exportAll.mjs:443 getPanels()
   - src/one-line/propertyDetailView.mjs:592 getPanels()
 - `settings.activeSampleWorkflow`
@@ -418,9 +418,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.manufacturerDefaults`
   - oneline.js:1439 getItem(manufacturerDefaults)
 - `settings.oneLineCableLengthsReviewed`
-  - src/one-line/pixelCableLengths.mjs:158 getItem(oneLineCableLengthsReviewed)
+  - src/one-line/pixelCableLengths.mjs:160 getItem(oneLineCableLengthsReviewed)
 - `settings.oneLineScheduleReconcilePending`
-  - oneline.js:7458 getItem(oneLineScheduleReconcilePending)
+  - oneline.js:7459 getItem(oneLineScheduleReconcilePending)
 - `settings.onelineTemplates`
   - oneline.js:3889 migrateLegacyItem(..., onelineTemplates)
 - `settings.studyProvenance`
@@ -470,28 +470,28 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - oneline.js:2681 setCables()
   - oneline.js:2790 setCables()
-  - oneline.js:7479 setCables()
-  - src/one-line/pixelCableLengths.mjs:173 setCables()
+  - oneline.js:7480 setCables()
+  - src/one-line/pixelCableLengths.mjs:178 setCables()
 - `conduitSchedule`
   - src/one-line/connectionBuilderModel.mjs:306 addRaceway()
   - src/one-line/connectionBuilderModel.mjs:418 addRaceway()
 - `equipment`
   - oneline.js:2683 setEquipment()
-  - oneline.js:7476 setEquipment()
+  - oneline.js:7477 setEquipment()
 - `loadList`
   - oneline.js:2677 setLoads()
-  - oneline.js:7478 setLoads()
+  - oneline.js:7479 setLoads()
 - `oneLineDiagram`
   - oneline.js:3302 setOneLine()
-  - src/one-line/pixelCableLengths.mjs:174 setOneLine()
+  - src/one-line/pixelCableLengths.mjs:179 setOneLine()
 - `panelSchedule`
   - oneline.js:2679 setPanels()
-  - oneline.js:7477 setPanels()
+  - oneline.js:7478 setPanels()
 - `settings.activeSampleWorkflow`
   - src/one-line/eventBindingController.mjs:2088 setItem(activeSampleWorkflow)
 - `settings.diagramScale`
-  - oneline.js:6201 setItem(diagramScale)
-  - oneline.js:7525 setItem(diagramScale)
+  - oneline.js:6202 setItem(diagramScale)
+  - oneline.js:7526 setItem(diagramScale)
 - `settings.diagramTitleBlock`
   - src/one-line/eventBindingController.mjs:2052 setItem(diagramTitleBlock)
 - `settings.labelCounters`
@@ -503,9 +503,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.manufacturerDefaults`
   - oneline.js:3484 setItem(manufacturerDefaults)
 - `settings.oneLineCableLengthsReviewed`
-  - src/one-line/pixelCableLengths.mjs:162 setItem(oneLineCableLengthsReviewed)
+  - src/one-line/pixelCableLengths.mjs:164 setItem(oneLineCableLengthsReviewed)
 - `settings.oneLineScheduleReconcilePending`
-  - oneline.js:7458 setItem(oneLineScheduleReconcilePending)
+  - oneline.js:7459 setItem(oneLineScheduleReconcilePending)
 - `settings.onelineTemplates`
   - oneline.js:3889 migrateLegacyItem(..., onelineTemplates)
   - oneline.js:3897 setItem(onelineTemplates)

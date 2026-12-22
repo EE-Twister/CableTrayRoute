@@ -107,7 +107,7 @@ describe('Pixel lengths in a saved project', () => {
     let shown = 0;
     const answering = answer => ({
       ...store, scenario: store.getCurrentScenario(), scale: noScale, onCleared: () => { shown += 1; },
-      tell: () => assert.fail('nothing else to say'),
+      tell: () => assert.fail('nothing else to say'), atNextSave: () => assert.fail('settled by the answer'),
       ask: async question => {
         asked += 1;
         assert.match(question, /C-1 \(180\.00 ft\)/);
@@ -127,6 +127,21 @@ describe('Pixel lengths in a saved project', () => {
     reset();
     assert.equal(await reviewStoredCableLengths(answering('blank')), 'cleared');
     assert.deepEqual([saved(), shown], [['', undefined], 1]);
+  });
+
+  it('writes nothing when there is nothing to ask, until the diagram is saved', async () => {
+    store.setItem('oneLineCableLengthsReviewed', []);
+    store.setCables([{ tag: 'C-1', length: 450 }]);
+    store.setOneLine({ activeSheet: 0, sheets: [{ name: 'S', components: [symbol({ length: 450 })], connections: [] }] });
+    let settle = null;
+    const deps = {
+      ...store, scenario: store.getCurrentScenario(), scale: noScale, onCleared: () => {},
+      tell: () => assert.fail('nothing to say'), ask: () => assert.fail('nothing to ask'), atNextSave: run => { settle = run; }
+    };
+    assert.equal(await reviewStoredCableLengths(deps), 'none');
+    assert.deepEqual(store.getItem('oneLineCableLengthsReviewed', []), [], 'opening the page changes no project');
+    settle();
+    assert.deepEqual(store.getItem('oneLineCableLengthsReviewed', []), [store.getCurrentScenario()]);
   });
 
   it('shortens a long list', () => {

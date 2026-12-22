@@ -54,7 +54,7 @@ const PRIMARY_ACTIONS = Object.freeze([
   { kind: 'primary', id: 'auto-build-oneline-btn', label: 'Auto-Build' },
   { kind: 'primary', id: 'validate-btn', label: 'Validate' },
   { kind: 'primary', id: 'reconcile-schedules-primary-btn', label: 'Review Schedule Changes' },
-  { kind: 'primary', id: 'history-sidebar-toggle', label: 'Inspector' }
+  { kind: 'primary', id: 'live-telemetry-btn', label: 'Live' }, { kind: 'primary', id: 'history-sidebar-toggle', label: 'Inspector' }
 ]);
 
 export const AUTO_BUILD_BUTTON_ID = 'auto-build-oneline-btn';
