@@ -213,7 +213,7 @@ function extractViolations(result, opts) {
         element: bus.displayLabel || bus.id,
         value: deEnergized
           ? `${(bus.unservedKW || 0).toFixed(1)} kW, no path to a source`
-          : 'no bus between the devices that feed it',
+          : 'path from the source could not be followed',
         magnitude: bus.unservedKW || 0,
       });
       continue;

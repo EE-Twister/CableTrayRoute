@@ -1755,7 +1755,7 @@ export function busesFromSupply(buses) {
 
 /**
  * Tell a bus no closed path reaches from a source (`deEnergized`) from one that is wired to a source
- * through devices with no bus between them, which this model has no branch for (`feedNotModelled`).
+ * by a path this model has no branch for (`feedNotModelled`).
  * A drawing with no source at all is left alone; the solver then takes its first bus as the source.
  */
 function markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn }) {

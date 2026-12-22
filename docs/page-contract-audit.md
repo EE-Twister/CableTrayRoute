@@ -365,7 +365,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/harmonicNetwork.mjs:269 getCables()
-  - analysis/loadFlow.js:1517 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - analysis/shortCircuit.mjs:1545 getCables()
   - oneline.js:2795 getCables()
   - oneline.js:3350 getCables()
@@ -2593,10 +2593,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1517 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - studies/loadFlow.js:12 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1517 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - studies/loadFlow.js:12 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
@@ -2654,11 +2654,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1517 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - analysis/quasiDynamic.mjs:208 getCables()
   - quasidynamic.js:64 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1517 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - analysis/quasiDynamic.mjs:208 getOneLine()
   - quasidynamic.js:64 getOneLine()
 - `settings.designBasis`
@@ -2711,11 +2711,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1517 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - analysis/probabilisticLoadFlow.mjs:311 getCables()
   - probabilisticloadflow.js:62 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1517 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - analysis/probabilisticLoadFlow.mjs:311 getOneLine()
   - probabilisticloadflow.js:62 getOneLine()
 - `settings.designBasis`
@@ -3749,13 +3749,13 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/contingency.mjs:299 getCables()
-  - analysis/loadFlow.js:1517 getCables()
+  - analysis/loadFlow.js:1525 getCables()
   - studies/contingency.js:152 getCables()
   - studies/contingency.js:23 getCables()
   - studies/contingency.js:85 getCables()
 - `oneLineDiagram`
   - analysis/contingency.mjs:298 getOneLine()
-  - analysis/loadFlow.js:1517 getOneLine()
+  - analysis/loadFlow.js:1525 getOneLine()
   - studies/contingency.js:152 getOneLine()
   - studies/contingency.js:23 getOneLine()
   - studies/contingency.js:85 getOneLine()
