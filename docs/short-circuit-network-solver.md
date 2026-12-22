@@ -283,6 +283,9 @@ one exists:
   interrupting rating with the larger of the three-phase, line-to-ground and double-line-to-ground currents
   (`analysis/governingFault.mjs`) and say which governs, including double-line-to-ground. Arc flash still
   uses the three-phase current, and the closed-tie estimate adds three-phase currents only.
+- Arc flash also asks for the current through each protective device (`splitCurrentAt`, solved in
+  `analysis/faultCurrentSplit.mjs`), so a device is timed on its own share. The short-circuit results do
+  not change. See "Several sources feeding one arc" in `docs/calculation-accuracy-review.md`.
 - Prefault load flow is not modelled. Motor decay is IEC-only and needs a pole count; the ANSI result
   is the undecayed first-cycle value, which is conservative for interrupting duty. A UPS contributes
   as a Thevenin source because it has no fault-current rating.
