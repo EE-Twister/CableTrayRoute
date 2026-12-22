@@ -1400,7 +1400,9 @@ export function buildDRCSection(drcResults = [], run = null) {
 /** What the design rule check looked at and what it found, for the top of its report section. */
 function drcSummaryHTML(drc, { esc, fmt }) {
   const text = {
-    passed: 'No errors. Every rule could check everything it applies to.',
+    passed: drc.accepted
+      ? 'No open errors. A reviewer accepted some findings as a risk, and those are not counted as errors.'
+      : 'No errors. Every rule could check everything it applies to.',
     failed: '',
     incomplete: 'No errors in what was checked, but not everything was checked.',
     'not-checked': 'Not checked. No design rule had anything to work with.',

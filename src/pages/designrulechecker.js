@@ -207,6 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'not-checked': coverage.some(rule => rule.notChecked)
         ? 'No design rule could be checked, because data is missing or the checks are switched off. The table shows what each rule needs.'
         : 'There is nothing to check yet. Add cables in the <a href="cableschedule.html">Cable Schedule</a> and trays or conduits in the <a href="racewayschedule.html">Raceway Schedule</a>.',
+      passed: coverage.some(rule => rule.acceptedErrors) ? 'No open errors. The accepted errors listed below still break the rule they name.' : '',
       incomplete: 'No errors were found in what could be checked, but some items were not checked. The table shows what each rule needs.',
     }[summary.status];
     summaryDiv.innerHTML = `

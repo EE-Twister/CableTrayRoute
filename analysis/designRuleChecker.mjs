@@ -1481,7 +1481,7 @@ function addScheduleAssignments(trayMap, trays, conduits, cables, routedCableNam
   const trayIds = new Map(trays.map(tray => [trayIdOf(tray).toLowerCase(), trayIdOf(tray)]));
   const placed = new Set([...(routedCableNames || [])].map(name => String(name).trim()));
   const racewayIds = new Set([...trayIds.values(), ...conduits.map(conduit => recordId(conduit))]);
-  for (const id of trayMap.keys()) if (!racewayIds.has(id)) trayMap.get(id).forEach(cable => placed.delete(nameOf(cable)));
+  for (const [id, assigned] of trayMap) if (!racewayIds.has(id)) assigned.forEach(cable => placed.delete(nameOf(cable)));
   for (const [id, assigned] of trayMap) if (racewayIds.has(id)) assigned.forEach(cable => placed.add(nameOf(cable)));
   cables.forEach(cable => {
     if (!cable || placed.has(nameOf(cable))) return;

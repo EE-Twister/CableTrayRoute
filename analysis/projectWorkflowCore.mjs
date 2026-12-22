@@ -522,6 +522,7 @@ export function buildGuidedWorkflowRunner(project = {}) {
     || (cables.routingReady > 0 && health.routeResults < cables.routingReady)
   );
 
+  const savedStudies = studiesRunItem(project, health.studies);
   const steps = [
     makeRunnerStep(
       'designBasis',
@@ -589,8 +590,8 @@ export function buildGuidedWorkflowRunner(project = {}) {
       'studies',
       workflowOrder.find(step => step.key === 'studies')?.short || 'Studies',
       'demandschedule.html',
-      health.studies > 0 ? 'pass' : 'warn',
-      health.studies > 0 ? `${health.studies} saved study result set(s) found.` : 'No saved study results are available yet.'
+      savedStudies.status,
+      savedStudies.detail
     ),
     makeRunnerStep(
       'deliverables',

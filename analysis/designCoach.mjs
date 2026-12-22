@@ -566,7 +566,7 @@ function coachGaps({ studies, studyAssessments, usableStudies, cables, component
     gaps.push({ area: 'Design rules', reason: 'No cables or raceways to check.', href: 'designrulechecker.html' });
   }
   designRules.coverage
-    .filter(rule => ['not-checked', 'incomplete'].includes(rule.status))
+    .filter(rule => rule.notChecked > 0)
     .forEach(rule => gaps.push({ area: `Design rule: ${rule.title}`, reason: rule.note, href: 'designrulechecker.html' }));
   return gaps;
 }

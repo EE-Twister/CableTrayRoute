@@ -1,4 +1,5 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
+import { savedFaultAt } from './savedStudyValues.mjs';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 
@@ -41,10 +42,8 @@ function findFirstNumber(value, keys, seen = new Set()) {
 export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cableSchedule = [], options = {}) {
   const model = buildLoadFlowModel(oneLine);
   const components = componentsFrom(oneLine);
-  const systemKv = finite(
-    busesFromSupply(model.buses).supplyBus?.baseKV,
-    model.buses[0]?.baseKV
-  );
+  const scannedBus = busesFromSupply(model.buses).supplyBus ?? model.buses[0];
+  const systemKv = finite(scannedBus?.baseKV);
   const scAssessment = options.studyAssessments?.shortCircuit;
   const iecAssessment = options.studyAssessments?.iec60909;
   const shortCircuitReady = studies.shortCircuit
@@ -56,12 +55,15 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   const shortCircuitAssessment = shortCircuitKey ? options.studyAssessments?.[shortCircuitKey] : null;
   const shortCircuit = !shortCircuitAssessment || shortCircuitAssessment.eligible === true
     ? rawShortCircuit : {};
-  const faultKa = findFirstNumber(shortCircuit, [
+  // The level at the scanned bus. A search finds whichever bus was drawn first, so it is only for older and
+  // imported results that name no bus.
+  const atBus = savedFaultAt({ [shortCircuitKey]: shortCircuit }, [scannedBus?.id, scannedBus?.label], { allowUnassessed: true });
+  const faultKa = atBus.kA || findFirstNumber(shortCircuit, [
     'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA', 'threePhaseKA',
   ]);
   const directScMva = findFirstNumber(shortCircuit, ['scMva', 'shortCircuitMva', 'faultMva', 'faultMVA']);
   const scMva = directScMva || (systemKv > 0 && faultKa > 0 ? Math.sqrt(3) * systemKv * faultKa : null);
-  const xrRatio = findFirstNumber(shortCircuit, ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR']) || 10;
+  const xrRatio = atBus.xrRatio || findFirstNumber(shortCircuit, ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR']) || 10;
 
   const capacitorBanks = [];
   const filters = [];

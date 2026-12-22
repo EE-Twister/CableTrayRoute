@@ -114,3 +114,15 @@ it('withholds every value once the source study is out of date, blocked or of an
   assert.equal(elsewhere.kA, null, 'no other location stands in');
   assert.match(elsewhere.reason, /no fault current at MCC-999/);
 });
+
+it('gives Frequency Scan the fault level of the bus it scans, whatever was drawn first', async () => {
+  const { buildFrequencyScanProjectInputs } = await import('../analysis/frequencyScanProjectInputs.mjs');
+  const saved = await runShortCircuitStudy({ method: 'ANSI' });
+  const scan = shortCircuit => buildFrequencyScanProjectInputs(store.getOneLine(), { shortCircuit }, store.getCables()).inputs;
+  const board = saved['comp-swbd-101'];
+  for (const study of [saved, Object.fromEntries(Object.entries(saved).reverse())]) {
+    // 1.732 x 0.48 kV x 26.51 kA = 22.04 MVA. The panel at the end of the list has 4.39 kA and would give 3.65 MVA.
+    near(scan(study).scMva, 22.04, 0.01, 'MVA at the switchboard');
+    assert.equal(scan(study).xrRatio, board.asymXR);
+  }
+});
