@@ -22,7 +22,7 @@
   border-left: 4px solid #f97316;
   color: #7c2d12;
 }
-.route-summary-banner .rs-routed  { color: #16a34a; }
+.route-summary-banner .rs-routed  { color: #15803d; }
 .route-summary-banner .rs-failed  { color: #dc2626; }
 .route-summary-banner .rs-total   { color: inherit; }
 .route-summary-banner .rs-field   { opacity: 0.75; font-weight: 400; }
@@ -239,7 +239,7 @@ body.dark-mode .large-facility-sample-btn {
   opacity: 0.62;
   background: color-mix(in srgb, var(--primary-color, #2563eb) 40%, var(--color-surface, #f8fafc));
   border-color: color-mix(in srgb, var(--primary-color, #2563eb) 28%, var(--color-border, #e2e8f0));
-  color: color-mix(in srgb, var(--button-text, #ffffff) 72%, var(--color-text, #0f172a));
+  color: var(--color-text, #0f172a);
 }
 
 .route-card-heading,
@@ -658,7 +658,7 @@ body.dark-mode .large-facility-sample-btn {
 .pull-group-status { flex: 0 0 auto; max-width: 9.5rem; padding: 0.25rem 0.45rem; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 0.56rem; font-weight: 850; text-align: center; }
 .pull-group-card.is-review .pull-group-status { background: #fef3c7; color: #92400e; }
 .pull-group-card.is-separate .pull-group-status { background: #e2e8f0; color: #475569; }
-.pull-group-card.is-together .pull-group-status { background: #16a34a; color: #ffffff; }
+.pull-group-card.is-together .pull-group-status { background: #15803d; color: #ffffff; }
 
 .pull-group-card-detail { border-top: 1px solid #e2e8f0; background: rgba(255, 255, 255, 0.72); }
 .pull-group-card-detail[hidden] { display: none; }
@@ -965,7 +965,7 @@ button.route-review-kpi:hover {
 button.route-review-kpi:focus-visible {
   position: relative;
   z-index: 1;
-  outline: 3px solid color-mix(in srgb, #e59a16 45%, transparent);
+  outline: 3px solid var(--focus-ring-color);
   outline-offset: -3px;
 }
 
@@ -990,12 +990,12 @@ button.route-review-kpi:focus-visible {
 .route-review-kpi--recommended > i,
 .route-review-kpi--safe > i {
   background: #dcf5e4;
-  color: #178447;
+  color: #126b39;
 }
 
 .route-review-kpi--warning > i {
   background: #fff3d6;
-  color: #c27600;
+  color: #8f5600;
 }
 
 .route-review-kpi > span {
@@ -1749,10 +1749,10 @@ button.route-review-kpi:focus-visible {
   grid-column: 1 / -1;
   border-color: rgba(37, 99, 235, 0.24);
   background: rgba(37, 99, 235, 0.08);
-  color: #1d4ed8;
+  color: var(--color-accent-strong);
 }
 
-.route-inspector-metrics .route-score strong { color: #1d4ed8; font-size: 1.2rem; }
+.route-inspector-metrics .route-score strong { color: var(--color-accent-strong); font-size: 1.2rem; }
 
 .route-inspector-rationale { margin-top: 0.85rem; }
 .route-inspector-rationale h4 { margin: 0 0 0.45rem; font-size: 0.82rem; }
@@ -1983,7 +1983,7 @@ button.route-review-kpi:focus-visible {
 .route-viewer-route-button.is-selected { box-shadow: inset 3px 0 0 var(--primary-color, #2563eb); }
 .route-viewer-route-button strong { overflow: hidden; font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; }
 .route-viewer-route-button span { overflow: hidden; color: var(--color-text-muted, #64748b); font-size: 0.65rem; text-overflow: ellipsis; white-space: nowrap; }
-.route-viewer-route-button em { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: #16a34a; font-size: 0.62rem; font-style: normal; font-weight: 800; }
+.route-viewer-route-button em { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--success-text); font-size: 0.62rem; font-style: normal; font-weight: 800; }
 
 .route-plot-stage .modebar {
   top: 0.65rem;
@@ -2262,7 +2262,7 @@ button.route-review-kpi:focus-visible {
   border: 1px solid #cbd5e1;
   border-radius: 7px;
   background: #ffffff;
-  color: #334155;
+  color: var(--color-text-muted);
 }
 
 .route-screening-toggle:hover,
@@ -2283,7 +2283,7 @@ button.route-review-kpi:focus-visible {
 .route-screening-none span { font-size: 0.67rem; font-weight: 750; }
 .route-screening-toggle small { color: #2563eb; font-size: 0.61rem; font-weight: 800; }
 .route-screening-none { color: #64748b; }
-.route-screening-none strong { color: #16a34a; }
+.route-screening-none strong { color: var(--success-text); }
 
 .route-screening-review {
   overflow: hidden;

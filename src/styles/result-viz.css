@@ -40,7 +40,7 @@
 
 /* Tray fill: numbered steps so the form reads as Tray -> Compartments -> Cables -> Result. */
 .tray-step { position: relative; }
-.tray-step::before { content: attr(data-step-label); position: absolute; top: -0.65rem; right: 1rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--primary-color, #1769e0); color: #fff; font-size: 0.75rem; font-weight: 600; }
+.tray-step::before { content: attr(data-step-label); position: absolute; top: -0.65rem; right: 1rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--button-bg); color: #fff; font-size: 0.75rem; font-weight: 600; }
 #trayParameters::before { content: "Step 1 · " attr(data-step-label); }
 #compartmentConfig::before { content: "Step 2 · " attr(data-step-label); }
 .tray-cable-entry-card::before { content: "Step 3 · " attr(data-step-label); }

@@ -171,7 +171,7 @@ body.dark-mode .auth-description {
 }
 
 .auth-form input {
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 6px;
     padding: 0.75rem 0.85rem;
     font-size: 1rem;
@@ -182,19 +182,18 @@ body.dark-mode .auth-description {
 
 body.dark-mode .auth-form input {
     background: rgba(33, 37, 41, 0.85);
-    border-color: rgba(23, 162, 184, 0.35);
+    border-color: var(--color-control-border);
 }
 
 .auth-form input::placeholder {
-    color: rgba(33, 37, 41, 0.45);
+    color: rgba(33, 37, 41, 0.68);
 }
 
 body.dark-mode .auth-form input::placeholder {
-    color: rgba(248, 249, 250, 0.45);
+    color: rgba(248, 249, 250, 0.6);
 }
 
 .auth-form input:focus {
-    outline: none;
     border-color: var(--primary-color);
     box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
 }
@@ -583,8 +582,8 @@ body.dark-mode .auth-note {
 
 .account-inline-status[data-variant="warning"] {
     border-color: color-mix(in srgb, #8a5a00 28%, var(--color-border));
-    background: color-mix(in srgb, #fff4cc 55%, var(--color-surface-strong));
-    color: #684200;
+    background: color-mix(in srgb, var(--warning-bg) 55%, var(--color-surface-strong));
+    color: var(--warning-text);
 }
 
 .account-session-list {
@@ -655,7 +654,7 @@ body.dark-mode .auth-note {
 
 .account-delete-row input {
     min-width: 0;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: 0.4rem;
     padding: 0.65rem 0.75rem;
     background: var(--color-surface-strong);

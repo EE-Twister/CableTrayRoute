@@ -31,7 +31,7 @@ input[type="number"], input[type="text"], select {
     min-height: var(--control-height);
     padding: var(--control-padding-block) var(--control-padding-inline);
     margin-bottom: var(--space-2);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: var(--control-radius);
     box-sizing: border-box;
 }
@@ -234,7 +234,7 @@ body.compact-mode #palette button .palette-icon {
 }
 
 .fill-btn {
-    background-color: var(--primary-color);
+    background-color: var(--button-bg);
     color: #fff;
     border: none;
     border-radius: 4px;
@@ -293,7 +293,7 @@ body.compact-mode #palette button .palette-icon {
 
 .btn-danger:hover,
 .btn-danger:focus {
-    background: var(--error-text);
+    background: color-mix(in srgb, var(--color-error) 60%, #000);
     color: #fff;
     border-color: var(--error-text);
 }

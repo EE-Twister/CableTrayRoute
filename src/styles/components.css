@@ -634,7 +634,7 @@
 .property-row input,
 .property-row select {
     padding: 0.4rem 0.5rem;
-    border: 1px solid var(--ol-border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: var(--ol-radius);
     font: inherit;
     background: var(--secondary-color);
@@ -706,10 +706,9 @@
 .icon-tool-btn.active,
 .icon-tool-btn:focus-visible,
 .icon-align-btn:focus-visible {
-    outline: none;
-    border-color: var(--primary-color);
-    background: var(--primary-color);
-    color: var(--secondary-color);
+    border-color: var(--button-bg);
+    background: var(--button-bg);
+    color: var(--button-text);
 }
 
 .icon-align-toolbar {
@@ -932,7 +931,7 @@
   font-size: var(--font-size-sm, 0.8rem);
   font-weight: 500;
   background: color-mix(in srgb, var(--color-primary, #2563eb) 15%, transparent);
-  color: var(--color-primary, #2563eb);
+  color: var(--color-accent-strong);
   border: 1px solid color-mix(in srgb, var(--color-primary, #2563eb) 30%, transparent);
   white-space: nowrap;
 }
@@ -1073,8 +1072,8 @@
 }
 
 .catalog-confidence-incomplete {
-  background: color-mix(in srgb, var(--color-error, #dc3545) 15%, transparent);
-  color: var(--color-error, #dc3545);
+  background: var(--error-bg);
+  color: var(--error-text);
   border-color: color-mix(in srgb, var(--color-error, #dc3545) 30%, transparent);
 }
 
@@ -1112,7 +1111,7 @@
 .catalog-filter-input {
   min-width: 140px;
   padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--text-color);
@@ -1518,7 +1517,6 @@ body.dark-mode .cmp-changed { background: #451a03; color: #fcd34d; }
 .template-card:hover,
 .template-card:focus-visible {
   border-color: var(--accent, #2563eb);
-  outline: none;
 }
 
 .template-card.selected {

@@ -108,7 +108,7 @@
   flex: 1;
   padding: 0.4rem 0.6rem;
   border-radius: 0.375rem;
-  border: 1px solid var(--color-border, #333);
+  border: 1px solid var(--color-control-border);
   background: var(--color-surface-2, #2a2a3e);
   color: var(--color-text, #e0e0e0);
   font-size: 0.85rem;
