@@ -1848,7 +1848,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.harmonics`
   - analysis/projectReport.mjs:887 studies.harmonics
 - `studyResults.hazAreaClassification`
-  - analysis/reportSupplementalSections.mjs:356 studies?.hazAreaClassification
+  - analysis/reportSupplementalSections.mjs:357 studies?.hazAreaClassification
 - `studyResults.heatTraceSizing`
   - analysis/projectReport.mjs:359 studies.heatTraceSizing
 - `studyResults.heatTraceSizingCircuits`
@@ -1856,9 +1856,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.iec60909`
   - analysis/projectReport.mjs:688 studies.iec60909
 - `studyResults.insulationCoordination`
-  - analysis/reportSupplementalSections.mjs:472 studies?.insulationCoordination
+  - analysis/reportSupplementalSections.mjs:474 studies?.insulationCoordination
 - `studyResults.lighting`
-  - analysis/reportSupplementalSections.mjs:603 studies?.lighting
+  - analysis/reportSupplementalSections.mjs:605 studies?.lighting
 - `studyResults.loadFlow`
   - analysis/projectReport.mjs:835 studies.loadFlow
 - `studyResults.motorStart`
@@ -3179,15 +3179,15 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/hazareaclassification.js:1341 getStudyAssessments()
+  - src/pages/hazareaclassification.js:1342 getStudyAssessments()
   - src/pages/hazareaclassification.js:530 captureStudyRunContext()
   - src/pages/hazareaclassification.js:549 captureStudyRunContext()
 - `studyResults`
-  - src/pages/hazareaclassification.js:1269 getStudies()
-  - src/pages/hazareaclassification.js:1341 getStudyAssessments()
+  - src/pages/hazareaclassification.js:1270 getStudies()
+  - src/pages/hazareaclassification.js:1342 getStudyAssessments()
   - src/pages/hazareaclassification.js:94 getStudies()
 - `studyResults.hazAreaClassification`
-  - src/pages/hazareaclassification.js:1269 getStudies().hazAreaClassification
+  - src/pages/hazareaclassification.js:1270 getStudies().hazAreaClassification
   - src/pages/hazareaclassification.js:94 getStudies().hazAreaClassification
 
 **Detected Writes**

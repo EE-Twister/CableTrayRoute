@@ -182,8 +182,8 @@ export const NEC_DIV_TO_IEC_ZONE = Object.freeze({
 const GAS_GROUP_RANK = { IIA: 0, IIB: 1, IIC: 2 };
 /** NEC gas group to IEC subgroup equivalent (approximate mapping). */
 const NEC_GAS_TO_IEC = Object.freeze({ A: 'IIC', B: 'IIC', C: 'IIB', D: 'IIA' });
-/** NEC dust group to IEC subgroup equivalent. */
-const NEC_DUST_TO_IEC_III = Object.freeze({ E: 'IIIC', F: 'IIIB', G: 'IIIA' });
+/** NEC dust group to IEC subgroup equivalent. IIIA is flyings only, so grain dust needs IIIB. */
+const NEC_DUST_TO_IEC_III = Object.freeze({ E: 'IIIC', F: 'IIIB', G: 'IIIB' });
 
 export const DEFAULT_HAZAREA_LAYOUT = Object.freeze({
   widthFt: 80,
@@ -207,6 +207,7 @@ const HAZAREA_COLORS = Object.freeze({
 const MARKER_COLORS = Object.freeze({
   PASS: '#16a34a',
   FAIL: '#dc2626',
+  INCOMPLETE: '#d97706',
   WARN: '#d97706',
   INFO: '#2563eb'
 });
@@ -375,6 +376,7 @@ function equipmentMapStatus(checkRow, geometryWarnings = []) {
   }
 
   if (checkRow.pass === false) return 'FAIL';
+  if (checkRow.incomplete) return 'INCOMPLETE';
   if (checkRow.pass === null) return 'WARN';
   if ((checkRow.warnings || []).length || geometryWarnings.length) return 'WARN';
   return 'PASS';
@@ -382,7 +384,7 @@ function equipmentMapStatus(checkRow, geometryWarnings = []) {
 
 function markerShape(status) {
   if (status === 'FAIL') return 'diamond';
-  if (status === 'WARN') return 'triangle';
+  if (status === 'WARN' || status === 'INCOMPLETE') return 'triangle';
   if (status === 'PASS') return 'circle';
   return 'square';
 }
@@ -461,12 +463,13 @@ export function buildHazAreaMapModel(inputs = {}, result = null) {
   const summary = equipment.reduce((acc, item) => {
     if (item.status === 'PASS') acc.pass += 1;
     else if (item.status === 'FAIL') acc.fail += 1;
+    else if (item.status === 'INCOMPLETE') acc.incomplete += 1;
     else if (item.status === 'WARN') acc.warn += 1;
     else acc.info += 1;
     return acc;
-  }, { areas: areas.length, equipment: equipment.length, pass: 0, fail: 0, warn: 0, info: 0 });
+  }, { areas: areas.length, equipment: equipment.length, pass: 0, fail: 0, incomplete: 0, warn: 0, info: 0 });
 
-  summary.status = summary.fail ? 'FAIL' : summary.warn ? 'WARN' : 'PASS';
+  summary.status = summary.fail ? 'FAIL' : summary.incomplete ? 'INCOMPLETE' : summary.warn ? 'WARN' : 'PASS';
 
   return {
     layout,
@@ -479,7 +482,7 @@ export function buildHazAreaMapModel(inputs = {}, result = null) {
       { label: HAZAREA_COLORS.moderate.label, fill: HAZAREA_COLORS.moderate.fill, stroke: HAZAREA_COLORS.moderate.stroke },
       { label: 'Pass equipment', color: MARKER_COLORS.PASS, marker: 'circle' },
       { label: 'Fail equipment', color: MARKER_COLORS.FAIL, marker: 'diamond' },
-      { label: 'Warning equipment', color: MARKER_COLORS.WARN, marker: 'triangle' },
+      { label: 'Warning or incomplete equipment', color: MARKER_COLORS.WARN, marker: 'triangle' },
       { label: 'Unchecked equipment', color: MARKER_COLORS.INFO, marker: 'square' }
     ]
   };
@@ -585,11 +588,15 @@ export function classifyArea(area) {
  * @param {string} [equip.tRating]       — e.g. 'T3'
  * @param {string} [equip.certNumber]    — ATEX/IECEx cert reference
  * @param {object} area                  — normalised HazArea (from classifyArea)
- * @returns {{ pass: boolean, warnings: string[], failures: string[] }}
+ * A missing gas/dust group or temperature class, on the equipment or on the area,
+ * makes the check incomplete (pass: null): what was not compared cannot pass.
+ *
+ * @returns {{ pass: boolean|null, incomplete?: boolean, warnings: string[], failures: string[] }}
  */
 export function checkEquipmentCompatibility(equip, area) {
   const warnings = [];
   const failures = [];
+  const missing = [];
 
   if (!equip.exProtection) {
     warnings.push(`${equip.label}: No Ex protection type declared — cannot verify suitability`);
@@ -647,8 +654,17 @@ export function checkEquipmentCompatibility(equip, area) {
   }
 
   // --- Equipment group check ------------------------------------------------
-  if (equip.exGroup && (area.gasGroup || area.dustGroup)) {
-    const areaGroup = area.gasGroup || area.dustGroup;
+  const areaGroup = area.gasGroup || area.dustGroup;
+  // NEC Class III (fibers and flyings) has no group letters, so it has none to enter.
+  const areaNeedsGroup = !(area.standard === 'NEC' && area.necClass === 'III');
+  if (!IEC_EQUIPMENT_GROUPS.some(g => g.value === equip.exGroup)) {
+    missing.push(`${equip.label}: Incomplete — equipment gas/dust group is not specified${areaGroup ? `; the area is Group ${areaGroup}` : ''}`);
+  }
+  if (areaNeedsGroup && !areaGroup) {
+    missing.push(`${equip.label}: Incomplete — the area's gas/dust group is not specified`);
+  }
+
+  if (equip.exGroup && (areaGroup || !areaNeedsGroup)) {
 
     // IEC group hierarchy: IIC covers IIB and IIA; IIIC covers IIIB and IIIA
     if (['IIA','IIB','IIC'].includes(equip.exGroup) &&
@@ -721,17 +737,24 @@ export function checkEquipmentCompatibility(equip, area) {
         `exceeds area requirement ${area.tRating} (${areaT.maxTempC} °C max); upgrade required`
       );
     }
-  } else if (area.tRating && !equip.tRating) {
-    warnings.push(`${equip.label}: No T-rating declared; area requires ${area.tRating} or better`);
+  }
+  if (!T_RATINGS.some(t => t.value === equip.tRating)) {
+    missing.push(`${equip.label}: Incomplete — equipment T-rating is not specified${area.tRating ? `; the area requires ${area.tRating} or better` : ''}`);
+  }
+  if (!area.tRating) {
+    missing.push(`${equip.label}: Incomplete — the area's minimum T-rating is not specified`);
   }
 
   if (!equip.certNumber) {
     warnings.push(`${equip.label}: No ATEX/IECEx certificate number on record`);
   }
 
+  const incomplete = missing.length > 0;
   return {
-    pass: failures.length === 0,
-    warnings,
+    // A failure stands whatever else is missing.
+    pass: failures.length > 0 ? false : incomplete ? null : true,
+    incomplete,
+    warnings: [...missing, ...warnings],
     failures,
   };
 }
@@ -745,13 +768,14 @@ export function checkEquipmentCompatibility(equip, area) {
  *
  * @param {object[]} equipmentList  — array of equipment descriptors
  * @param {object[]} areas          — array of normalised area descriptors
- * @returns {{ results: object[], passCount: number, failCount: number, warnCount: number }}
+ * @returns {{ results: object[], passCount: number, failCount: number, incompleteCount: number, warnCount: number }}
  */
 export function checkAllEquipment(equipmentList, areas) {
   const areaMap = Object.fromEntries(areas.map(a => [a.id, a]));
   const results = [];
   let passCount = 0;
   let failCount = 0;
+  let incompleteCount = 0;
   let warnCount = 0;
 
   for (const equip of equipmentList) {
@@ -769,21 +793,22 @@ export function checkAllEquipment(equipmentList, areas) {
       continue;
     }
 
-    const { pass, warnings, failures } = checkEquipmentCompatibility(equip, area);
+    const { pass, incomplete = false, warnings, failures } = checkEquipmentCompatibility(equip, area);
     results.push({
       equipId:    equip.id,
       label:      equip.label,
       areaId:     equip.hazAreaId,
       areaLabel:  area.label || area.id,
       pass,
+      incomplete,
       warnings,
       failures,
     });
-    if (pass) passCount++; else failCount++;
+    if (pass) passCount++; else if (pass === null) incompleteCount++; else failCount++;
     if (warnings.length > 0) warnCount++;
   }
 
-  return { results, passCount, failCount, warnCount };
+  return { results, passCount, failCount, incompleteCount, warnCount };
 }
 
 // ---------------------------------------------------------------------------
@@ -803,6 +828,7 @@ export function classificationReport(areas, equipment, checkResult) {
     const areaEquip = equipment.filter(e => e.hazAreaId === area.id);
     const areaResults = checkResult.results.filter(r => r.areaId === area.id);
     const failedInArea = areaResults.filter(r => r.pass === false).length;
+    const incompleteInArea = areaResults.filter(r => r.pass === null).length;
     const passedInArea = areaResults.filter(r => r.pass === true).length;
 
     return {
@@ -820,7 +846,8 @@ export function classificationReport(areas, equipment, checkResult) {
       equipCount:   areaEquip.length,
       passCount:    passedInArea,
       failCount:    failedInArea,
-      status:       failedInArea > 0 ? 'FAIL' : (passedInArea > 0 ? 'PASS' : 'INFO'),
+      incompleteCount: incompleteInArea,
+      status:       failedInArea > 0 ? 'FAIL' : incompleteInArea > 0 ? 'INCOMPLETE' : (passedInArea > 0 ? 'PASS' : 'INFO'),
     };
   });
 
@@ -832,8 +859,10 @@ export function classificationReport(areas, equipment, checkResult) {
       totalEquipment: equipment.length,
       passCount:      checkResult.passCount,
       failCount:      checkResult.failCount,
+      incompleteCount: checkResult.incompleteCount || 0,
       warnCount:      checkResult.warnCount,
       status:         checkResult.failCount > 0 ? 'FAIL'
+                    : checkResult.incompleteCount > 0 ? 'INCOMPLETE'
                     : checkResult.warnCount > 0  ? 'WARN'
                     : 'PASS',
     },
