@@ -19,7 +19,8 @@ function processFrom(index) {
         }
 
         const cable = cables[i];
-        const cableArea = Math.PI * (cable.diameter / 2) ** 2 * getParallelCount(cable.parallel_count);
+        const cableCount = getParallelCount(cable.parallel_count);
+        const cableArea = Math.PI * (cable.diameter / 2) ** 2 * cableCount;
         const routeStart = performance.now();
         const result = system.calculateRoute(
             cable.start,
@@ -28,12 +29,13 @@ function processFrom(index) {
             cable.allowed_cable_group,
             cable.manual_path || '',
             cable.raceway_ids || [],
-            cable.id || cable.name || null
+            cable.id || cable.name || null,
+            cableCount
         );
         const routeMs = performance.now() - routeStart;
 
         if (result.success) {
-            system.updateTrayFill(result.tray_segments, cableArea, cable.allowed_cable_group);
+            system.updateTrayFill(result.tray_segments, cableArea, cable.allowed_cable_group, cableCount);
             system.recordSharedFieldSegments(result.route_segments);
             allRoutes.push({
                 label: cable.name,
@@ -84,7 +86,7 @@ const isOverfilled = tray => tray.slotFills.some(fill => fill > tray.maxFill * (
 
 // Take a cable back out of its trays. Without slot groups the cable went to the
 // emptiest slot when it was added, so take it from the fullest one now.
-function removeTrayFill(system, trayIds, cableArea, cableGroup) {
+function removeTrayFill(system, trayIds, cableArea, cableGroup, cableCount) {
     trayIds.forEach(trayId => {
         const tray = system.trays.get(trayId);
         if (!tray) return;
@@ -92,7 +94,10 @@ function removeTrayFill(system, trayIds, cableArea, cableGroup) {
         if (tray.slotGroups.size === 0) {
             slot = tray.slotFills.reduce((best, fill, i) => (fill > tray.slotFills[best] ? i : best), 0);
         }
-        if (slot >= 0) tray.slotFills[slot] = Math.max(0, tray.slotFills[slot] - cableArea);
+        if (slot < 0) return;
+        tray.slotFills[slot] = Math.max(0, tray.slotFills[slot] - cableArea);
+        tray.cableCount = Math.max(0, tray.cableCount - cableCount);
+        system._refreshMaxFill(tray);
     });
 }
 
@@ -120,10 +125,18 @@ function rebalanceRoutes({ trays, options, routes }, onProgress = () => {}) {
     const routed = routes.filter(r => r && r.routed);
     routed.forEach(route => {
         route.trayIds = routeTrayIds(route);
-        route.area = Math.PI * (route.diameter / 2) ** 2 * getParallelCount(route.parallel_count);
+        route.count = getParallelCount(route.parallel_count);
+        route.area = Math.PI * (route.diameter / 2) ** 2 * route.count;
         // A tray saved without per-slot fill only holds its schedule fill; add the routed cables.
         const missing = route.trayIds.filter(id => unseeded.has(id));
-        if (missing.length) system.updateTrayFill(missing, route.area, route.allowed_cable_group);
+        if (missing.length) system.updateTrayFill(missing, route.area, route.allowed_cable_group, route.count);
+        // Count the cables behind the per-slot fill the batch run left.
+        route.trayIds.forEach(id => {
+            const tray = unseeded.has(id) ? null : system.trays.get(id);
+            if (!tray) return;
+            tray.cableCount += route.count;
+            system._refreshMaxFill(tray);
+        });
         system.recordSharedFieldSegments(route.route_segments || []);
     });
 
@@ -138,7 +151,7 @@ function rebalanceRoutes({ trays, options, routes }, onProgress = () => {}) {
     const rerouted = [];
     const failed = [];
     candidates.forEach((route, i) => {
-        removeTrayFill(system, route.trayIds, route.area, route.allowed_cable_group);
+        removeTrayFill(system, route.trayIds, route.area, route.allowed_cable_group, route.count);
         const result = system.calculateRoute(
             route.start,
             route.end,
@@ -146,14 +159,15 @@ function rebalanceRoutes({ trays, options, routes }, onProgress = () => {}) {
             route.allowed_cable_group,
             '',
             [],
-            route.id || route.name || null
+            route.id || route.name || null,
+            route.count
         );
         if (result.success) {
-            system.updateTrayFill(result.tray_segments, route.area, route.allowed_cable_group);
+            system.updateTrayFill(result.tray_segments, route.area, route.allowed_cable_group, route.count);
             system.recordSharedFieldSegments(result.route_segments);
             rerouted.push({ index: route.index, result });
         } else {
-            system.updateTrayFill(route.trayIds, route.area, route.allowed_cable_group);
+            system.updateTrayFill(route.trayIds, route.area, route.allowed_cable_group, route.count);
             failed.push({ index: route.index, error: result.error || result.message || null });
         }
         onProgress(i + 1, candidates.length);
@@ -189,9 +203,10 @@ self.onmessage = function(e) {
         cancel = false;
         cables.forEach((c, idx) => {
             if (c.locked && Array.isArray(c.route_segments) && c.route_segments.length) {
-                const area = Math.PI * (c.diameter / 2) ** 2 * getParallelCount(c.parallel_count);
+                const count = getParallelCount(c.parallel_count);
+                const area = Math.PI * (c.diameter / 2) ** 2 * count;
                 const traySegs = CableRoutingSystem.trayIdsFromRouteSegments(c.route_segments);
-                system.updateTrayFill(traySegs, area, c.allowed_cable_group);
+                system.updateTrayFill(traySegs, area, c.allowed_cable_group, count);
                 system.recordSharedFieldSegments(c.route_segments);
                 const total = c.route_segments.reduce((s, seg) => s + (seg.length || 0), 0);
                 const fieldLen = c.route_segments.filter(seg => seg.type === 'field').reduce((s, seg) => s + (seg.length || 0), 0);

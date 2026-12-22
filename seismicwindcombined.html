@@ -101,9 +101,12 @@
             <pre>q_z = 0.00256·Kz·Kzt·Ke·V²   (lbs/ft²)
 W = q_z·G·Cf·(width × span) / span   (lbs/ft)</pre>
           </li>
-          <li><strong>LRFD load combinations</strong> per <strong>ASCE 7-22 §2.3.2</strong>:
-            <pre>LC-W1: 1.2D + 1.6W      (wind dominant)
+          <li><strong>LRFD load combinations</strong> per <strong>ASCE 7-22 §2.3</strong>:
+            <pre>LC-D1: 1.4D             (dead load alone)
+LC-G1: 1.2D + 1.0S + 0.5W  (snow dominant)
+LC-W1: 1.2D + 1.6W      (wind dominant)
 LC-W2: 0.9D + 1.0W      (wind + minimum gravity)
+LC-W3: 1.2D + 1.0W + 0.3S  (wind + snow)
 LC-S1: 1.2D + 1.0E + 0.2S  (seismic + snow)
 LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
             The governing (envelope) combination is identified by maximum resultant force.
@@ -112,7 +115,7 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
         <p class="alert warning"><strong>Edition notice:</strong> The seismic module uses the
         ASCE 7-16 component-force equation shown above. The revised ASCE 7-22 seismic
         equation is not implemented; do not treat this result as an ASCE 7-22 seismic design.</p>
-        <p><em>Note:</em> This page uses the §2.3.2 four-combination model.
+        <p><em>Note:</em> This page includes snow and dead load alone.
         For LRFD/ASD toggle with six combinations and capacity utilization checks,
         see the <a href="structuralcombinations.html">Combined Loads (§2.3.1)</a> page.
         Set wind speed to 0 for indoor or sheltered installations — wind combinations
@@ -205,7 +208,7 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
                  value="115" aria-describedby="windSpeedHint" aria-required="true">
           <p id="windSpeedHint" class="field-hint">
             ASCE 7-22 Figure 26.5-1A (Risk Cat II). Set to 0 for indoor or fully
-            sheltered installations — wind combinations (LC-W1, LC-W2) will be marked N/A.
+            sheltered installations — wind combinations (LC-W1, LC-W2, LC-W3) will be marked N/A.
           </p>
         </div>
 
@@ -258,9 +261,11 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
           <input type="number" id="snow-load" min="0" step="0.1"
                  value="0" aria-describedby="snowHint">
           <p id="snowHint" class="field-hint">
-            Applied in LC-S1 only (factor 0.2S). Typically 0 for indoor installations
+            Applied in LC-G1 (1.0S), LC-W3 (0.3S) and LC-S1 (0.2S). Typically 0 for indoor installations
             and sites outside snow regions. Compute from ground snow load × tray width ×
-            exposure/thermal/slope factors (ASCE 7-22 Chapter 7).
+            exposure/thermal/slope factors (ASCE 7-22 Chapter 7). ASCE 7-22 ground snow loads are strength
+            level and use a 1.0 factor. If your ground snow load comes from ASCE 7-16 or
+            earlier, multiply it by 1.6 first.
           </p>
         </div>
       </fieldset>
@@ -306,10 +311,10 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Seismic + Wind Combined Help</h2>
       <p>This tool combines seismic and wind loads on cable tray supports and evaluates
-      all four ASCE 7-22 §2.3.2 LRFD combinations to identify the governing demand.</p>
+      all the ASCE 7-22 §2.3 LRFD combinations to identify the governing demand.</p>
       <p><strong>Single tray mode:</strong> enter site seismic and wind parameters and
       tray weight, then click <em>Calculate Combined Loads</em>. The result table shows
-      all four LRFD combinations with the governing row highlighted.</p>
+      all the LRFD combinations with the governing row highlighted.</p>
       <p><strong>Schedule mode:</strong> reads all trays and cables from the current
       project and evaluates each tray section using the same site parameters.</p>
       <p>Get S<sub>DS</sub> and S<sub>D1</sub> values from the

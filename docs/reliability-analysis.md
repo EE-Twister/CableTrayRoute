@@ -32,8 +32,15 @@ If no Load List service points can be matched, One-Line buses are used as a clea
 
 The topology engine removes eligible components and checks which service points become disconnected from a source:
 
-- N-1 rows identify single component outages that interrupt service.
+- Candidates are the supplies drawn on the One-Line (utility and generators), the in-plant equipment, and the bus or panel that serves each load. A utility on its own is an N-1 outage for every load it feeds; a utility backed by a generator appears as an N-2 pair.
+- N-1 rows identify single component outages that interrupt service. The One-Line and the validation list mark only the in-plant equipment that cuts off something beyond itself, not the supply or a bus that drops only its own load.
 - N-2 rows identify true two-component cut sets; a pair is excluded when either member already causes the same interruption by itself.
+
+The load-weighted outage counts all of these. The outage from in-plant equipment alone is shown beside it, so the plant can be judged without the utility. A sentence under the results says what is counted. If no utility or generator is drawn, the bus that nothing feeds stands in for the supply, and a warning says that utility outages are not counted.
+
+A breakdown of a load itself (a motor or a static load) is not an interruption of its supply and is not counted. Breaker and switch positions are not read: every drawn connection is taken as closed.
+
+Example: a utility (MTBF 4,000 h, MTTR 4 h) feeding a switchgear, breaker, transformer and MCC in series gives 10.7 h of outage a year, of which 2.0 h comes from in-plant equipment.
 
 N-2 screening is bounded to 50 outage candidates. Larger models receive a warning and require a specialized reliability tool or a scoped candidate set.
 

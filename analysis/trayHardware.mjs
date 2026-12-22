@@ -9,7 +9,7 @@
  *   NEMA VE 2 — Cable Tray Installation Guidelines
  */
 
-import { calcMaxSpan, NEMA_LOAD_CLASSES } from './supportSpan.mjs';
+import { calcMaxSpan, missingWeightMessage, NEMA_LOAD_CLASSES } from './supportSpan.mjs';
 import { generateQRDataURL, trayQRPayload } from './pullCards.mjs';
 import { catalogAssignmentForRoute } from './routingCatalog.mjs';
 
@@ -357,7 +357,8 @@ function coverSectionCount(segLength, sectionLen = STANDARD_SECTION_LENGTH) {
  * @param {string} [options.loadClass='16A'] – NEMA load class for support span
  * @param {number} [options.cableLoadPerFt=0] – default cable weight lbs/ft when
  *   per-tray data is unavailable (0 uses rated load for max span)
- * @param {Object} [options.trayWeights] – map of tray_id → cable lbs/ft
+ * @param {Object} [options.trayWeights] – map of tray_id → cable lbs/ft, or a
+ *   trayCableLoad() result, whose missing cable weights are reported
  * @param {boolean} [options.includeCoverSections=true] – include cover sections
  * @param {number} [options.standardSectionLength=12] – straight section length (ft)
  * @returns {{ fittings: Array, supports: Array, sections: Array, summary: Array }}
@@ -404,15 +405,21 @@ export function buildTrayHardwareBOM(trays, options = {}) {
 
     // Determine max support span for this tray
     let maxSpan = defaultMaxSpan;
-    const weight = trayWeights[id] != null ? trayWeights[id] : cableLoadPerFt;
+    const entry = trayWeights[id] != null ? trayWeights[id] : cableLoadPerFt;
+    const weight = typeof entry === 'object' ? entry.loadPerFt : entry;
+    const loadNotes = [];
     if (weight > 0 && cls) {
       try {
         const result = calcMaxSpan(weight, loadClass);
         maxSpan = result.maxSpan;
+        if (result.status === 'OVERLOADED') {
+          loadNotes.push(`Cable load ${weight.toFixed(1)} lb/ft exceeds Class ${loadClass} (${cls.ratedLoad} lb/ft).`);
+        }
       } catch {
         // Fall back to default
       }
     }
+    if (typeof entry === 'object' && entry.missing?.length) loadNotes.push(missingWeightMessage(entry));
 
     const bracketQty = supportBracketCount(len, maxSpan);
 
@@ -425,6 +432,7 @@ export function buildTrayHardwareBOM(trays, options = {}) {
       length_ft: Math.round(len * 100) / 100,
       max_span_ft: maxSpan,
       bracket_qty: bracketQty,
+      ...(loadNotes.length ? { load_note: loadNotes.join(' ') } : {}),
     });
 
     const straightQty = straightSectionCount(len, standardSectionLength);

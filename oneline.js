@@ -7,7 +7,7 @@ import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/cat
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
 import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudySourceSnapshot, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, isRemoteChange } from './dataStore.mjs';
 import { buildStudyProvenance, fingerprintStudyValue, normalizeStudySourceSnapshot } from './analysis/studyLifecycle.mjs';
-import { previewScheduleReconcile, applyScheduleReconcilePreview, synchronizeCanonicalSchedules } from './analysis/scheduleReconcile.mjs';
+import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
@@ -40,6 +40,7 @@ import {
   renderProtectionZoneOverlays,
   renderTitleBlock as drawTitleBlock
 } from './src/one-line/canvasOverlayView.mjs';
+import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -3075,7 +3076,7 @@ function withStudyProvenance(studyKey) {
 
 
 function getComponentLoadFlowState(comp) {
-  return loadFlowState(getFiniteVoltageMagnitudes(comp?.voltage_mag), withStudyProvenance('loadFlow'));
+  return loadFlowState(getFiniteVoltageMagnitudes(comp?.voltage_mag), withStudyProvenance('loadFlow'), comp?.load_flow_status);
 }
 
 
@@ -6227,7 +6228,7 @@ function getSheetPersistenceController() {
       promptDialog,
       confirmDialog,
       showToast,
-      beforeSave: () => editBurst.cancel()
+      beforeSave: () => { editBurst.cancel(); scheduleSync.unlinkRetagged(); }
     });
   }
   return sheetPersistenceController;
@@ -7451,13 +7452,15 @@ function buildScheduleDataFromDiagram() {
   });
 }
 
+const scheduleSync = createScheduleSync({
+  getSheets: () => sheets, buildFromDiagram: buildScheduleDataFromDiagram, getScenario: getCurrentScenario, writeSchedules: setProjectEntityCollections,
+  readSchedules: () => ({ equipment: getEquipment(), panels: getPanels(), loads: getLoads(), cables: getCables() })
+});
+
 function synchronizeProjectDataFromDiagram() {
-  const synchronized = synchronizeCanonicalSchedules({
-    equipment: getEquipment(), panels: getPanels(), loads: getLoads(), cables: getCables()
-  }, buildScheduleDataFromDiagram());
-  if (synchronized.totals.creates || synchronized.totals.updates) setProjectEntityCollections(synchronized.collections);
+  const totals = scheduleSync.synchronize();
   markScheduleReconcilePending(false);
-  return synchronized.totals;
+  return totals;
 }
 
 function markScheduleReconcilePending(pending = false) {
@@ -7483,7 +7486,7 @@ function openScheduleReconcileModal() {
       setPanels(next.panels);
       setLoads(next.loads);
       setCables(next.cables);
-      markScheduleReconcilePending(false);
+      markScheduleReconcilePending(false); scheduleSync.reset();
       if (projectId) saveProject(projectId);
     },
     showToast
@@ -7644,6 +7647,7 @@ async function __oneline_init() {
   ]);
 
   await init();
+  scheduleSync.reset();
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
   document.addEventListener('ctr:remote-applied', () => {
@@ -7657,6 +7661,7 @@ async function __oneline_init() {
       showToast,
       documentRef: document
     });
+    scheduleSync.reset();
     renderSheetTabs(); renderLayerPanel(); renderBgPanel(); renderProtectionZonesPanel(); render();
     remote.finish();
   });

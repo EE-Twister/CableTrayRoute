@@ -210,8 +210,8 @@ describe('Hazardous area visual map model', () => {
   it('adds a warning when equipment is outside its assigned footprint', () => {
     const inputs = {
       layout: { widthFt: 80, heightFt: 50, gridFt: 10 },
-      areas: [{ id: 'z1', standard: 'IEC', iecZone: '2', gasGroup: 'IIB', geometry: { shape: 'circle', xFt: 20, yFt: 20, radiusFt: 5 } }],
-      equipment: [{ id: 'e1', label: 'Panel', hazAreaId: 'z1', exProtection: 'n', exGroup: 'IIB', certNumber: 'IECEx TEST', xFt: 45, yFt: 20 }]
+      areas: [{ id: 'z1', standard: 'IEC', iecZone: '2', gasGroup: 'IIB', tRating: 'T3', geometry: { shape: 'circle', xFt: 20, yFt: 20, radiusFt: 5 } }],
+      equipment: [{ id: 'e1', label: 'Panel', hazAreaId: 'z1', exProtection: 'n', exGroup: 'IIB', tRating: 'T4', certNumber: 'IECEx TEST', xFt: 45, yFt: 20 }]
     };
     const { valid, result } = runHazAreaStudy(inputs);
     assert.ok(valid);
@@ -222,8 +222,8 @@ describe('Hazardous area visual map model', () => {
   it('adds a warning when equipment is above its assigned volume', () => {
     const inputs = {
       layout: { widthFt: 80, heightFt: 50, gridFt: 10, elevationFt: 20 },
-      areas: [{ id: 'z1', standard: 'IEC', iecZone: '2', gasGroup: 'IIB', geometry: { shape: 'circle', xFt: 20, yFt: 20, radiusFt: 8, zMinFt: 0, zMaxFt: 6 } }],
-      equipment: [{ id: 'e1', label: 'Panel', hazAreaId: 'z1', exProtection: 'n', exGroup: 'IIB', certNumber: 'IECEx TEST', xFt: 20, yFt: 20, zFt: 12 }]
+      areas: [{ id: 'z1', standard: 'IEC', iecZone: '2', gasGroup: 'IIB', tRating: 'T3', geometry: { shape: 'circle', xFt: 20, yFt: 20, radiusFt: 8, zMinFt: 0, zMaxFt: 6 } }],
+      equipment: [{ id: 'e1', label: 'Panel', hazAreaId: 'z1', exProtection: 'n', exGroup: 'IIB', tRating: 'T4', certNumber: 'IECEx TEST', xFt: 20, yFt: 20, zFt: 12 }]
     };
     const { valid, result } = runHazAreaStudy(inputs);
     assert.ok(valid);
@@ -310,21 +310,24 @@ describe('classifyArea — IEC', () => {
 
 // ---------------------------------------------------------------------------
 describe('checkEquipmentCompatibility — protection type vs zone', () => {
-  const zone0 = { id: 'z0', standard: 'IEC', iecZone: '0' };
-  const zone1 = { id: 'z1', standard: 'IEC', iecZone: '1' };
-  const zone2 = { id: 'z2', standard: 'IEC', iecZone: '2' };
-  const zone20 = { id: 'z20', standard: 'IEC', dustZone: '20' };
+  const zone0 = { id: 'z0', standard: 'IEC', iecZone: '0', gasGroup: 'IIB', tRating: 'T3' };
+  const zone1 = { id: 'z1', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3' };
+  const zone2 = { id: 'z2', standard: 'IEC', iecZone: '2', gasGroup: 'IIB', tRating: 'T3' };
+  const zone20 = { id: 'z20', standard: 'IEC', dustZone: '20', dustGroup: 'IIIB', tRating: 'T3' };
+  // Group and T-rating are complete here, so only the protection type decides.
+  const gas = { exGroup: 'IIB', tRating: 'T4' };
+  const dust = { exGroup: 'IIIC', tRating: 'T4' };
 
   it('Ex ia passes Zone 0', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Sensor', exProtection: 'ia' }, zone0
+      { id: 'e1', label: 'Sensor', exProtection: 'ia', ...gas }, zone0
     );
     assert.ok(pass);
   });
 
   it('Ex d fails Zone 0 (generic flameproof is not Zone 0 rated)', () => {
     const { pass, failures } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'd' }, zone0
+      { id: 'e1', label: 'Motor', exProtection: 'd', ...gas }, zone0
     );
     assert.ok(!pass);
     assert.ok(failures.length > 0);
@@ -332,7 +335,7 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
 
   it('Ex e fails Zone 0 (not rated for continuous exposure)', () => {
     const { pass, failures } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'JB', exProtection: 'e' }, zone0
+      { id: 'e1', label: 'JB', exProtection: 'e', ...gas }, zone0
     );
     assert.ok(!pass);
     assert.ok(failures.length > 0);
@@ -340,21 +343,21 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
 
   it('Ex e passes Zone 1', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'JB', exProtection: 'e' }, zone1
+      { id: 'e1', label: 'JB', exProtection: 'e', ...gas }, zone1
     );
     assert.ok(pass);
   });
 
   it('Ex n passes Zone 2', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'n' }, zone2
+      { id: 'e1', label: 'Motor', exProtection: 'n', ...gas }, zone2
     );
     assert.ok(pass);
   });
 
   it('Ex n fails Zone 1', () => {
     const { pass, failures } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'n' }, zone1
+      { id: 'e1', label: 'Motor', exProtection: 'n', ...gas }, zone1
     );
     assert.ok(!pass);
     assert.ok(failures.length > 0);
@@ -362,14 +365,14 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
 
   it('Ex t passes Zone 20 (dust)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Enclosure', exProtection: 't' }, zone20
+      { id: 'e1', label: 'Enclosure', exProtection: 't', ...dust }, zone20
     );
     assert.ok(pass);
   });
 
   it('Ex e fails Zone 20 (dust zone — no dust protection)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'JB', exProtection: 'e' }, zone20
+      { id: 'e1', label: 'JB', exProtection: 'e', ...dust }, zone20
     );
     assert.ok(!pass);
   });
@@ -386,19 +389,19 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
 
 // ---------------------------------------------------------------------------
 describe('checkEquipmentCompatibility — equipment group hierarchy', () => {
-  const zone1_iic = { id: 'z1', standard: 'IEC', iecZone: '1', gasGroup: 'IIC' };
-  const zone1_iib = { id: 'z1', standard: 'IEC', iecZone: '1', gasGroup: 'IIB' };
+  const zone1_iic = { id: 'z1', standard: 'IEC', iecZone: '1', gasGroup: 'IIC', tRating: 'T3' };
+  const zone1_iib = { id: 'z1', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3' };
 
   it('Group IIC equipment passes IIC area', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Dev', exProtection: 'ia', exGroup: 'IIC' }, zone1_iic
+      { id: 'e1', label: 'Dev', exProtection: 'ia', exGroup: 'IIC', tRating: 'T4' }, zone1_iic
     );
     assert.ok(pass);
   });
 
   it('Group IIB equipment fails IIC area', () => {
     const { pass, failures } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Dev', exProtection: 'ia', exGroup: 'IIB' }, zone1_iic
+      { id: 'e1', label: 'Dev', exProtection: 'ia', exGroup: 'IIB', tRating: 'T4' }, zone1_iic
     );
     assert.ok(!pass);
     assert.ok(failures.some(f => /IIB.*IIC|IIC.*higher/.test(f)));
@@ -406,7 +409,7 @@ describe('checkEquipmentCompatibility — equipment group hierarchy', () => {
 
   it('Group IIC equipment passes IIB area (higher covers lower)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Dev', exProtection: 'ia', exGroup: 'IIC' }, zone1_iib
+      { id: 'e1', label: 'Dev', exProtection: 'ia', exGroup: 'IIC', tRating: 'T4' }, zone1_iib
     );
     assert.ok(pass);
   });
@@ -414,25 +417,25 @@ describe('checkEquipmentCompatibility — equipment group hierarchy', () => {
 
 // ---------------------------------------------------------------------------
 describe('checkEquipmentCompatibility — T-rating', () => {
-  const zone_t4 = { id: 'z1', standard: 'IEC', iecZone: '1', tRating: 'T4' };
+  const zone_t4 = { id: 'z1', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T4' };
 
   it('T4 equipment passes T4 area requirement', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'e', tRating: 'T4' }, zone_t4
+      { id: 'e1', label: 'Motor', exProtection: 'e', exGroup: 'IIB', tRating: 'T4' }, zone_t4
     );
     assert.ok(pass);
   });
 
   it('T6 equipment (85°C) passes T4 area (135°C) — more restrictive T6 is fine', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'e', tRating: 'T6' }, zone_t4
+      { id: 'e1', label: 'Motor', exProtection: 'e', exGroup: 'IIB', tRating: 'T6' }, zone_t4
     );
     assert.ok(pass);
   });
 
   it('T2 equipment (300°C) fails T4 area (135°C) — surface temp too high', () => {
     const { pass, failures } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Heater', exProtection: 'e', tRating: 'T2' }, zone_t4
+      { id: 'e1', label: 'Heater', exProtection: 'e', exGroup: 'IIB', tRating: 'T2' }, zone_t4
     );
     assert.ok(!pass);
     assert.ok(failures.some(f => /T2/.test(f) && /T4/.test(f)));
@@ -448,26 +451,26 @@ describe('checkEquipmentCompatibility — T-rating', () => {
 
 // ---------------------------------------------------------------------------
 describe('checkEquipmentCompatibility — NEC Division', () => {
-  const necI1 = { id: 'n1', standard: 'NEC', necClass: 'I', necDivision: '1' };
-  const necI2 = { id: 'n2', standard: 'NEC', necClass: 'I', necDivision: '2' };
+  const necI1 = { id: 'n1', standard: 'NEC', necClass: 'I', necDivision: '1', gasGroup: 'D', tRating: 'T3' };
+  const necI2 = { id: 'n2', standard: 'NEC', necClass: 'I', necDivision: '2', gasGroup: 'D', tRating: 'T3' };
 
   it('Ex ia passes NEC Class I Div 1 (equivalent to Zone 0+1)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Sensor', exProtection: 'ia' }, necI1
+      { id: 'e1', label: 'Sensor', exProtection: 'ia', exGroup: 'IIB', tRating: 'T4' }, necI1
     );
     assert.ok(pass);
   });
 
   it('Ex e fails NEC Class I Div 1 (needs Zone 0 coverage)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'JB', exProtection: 'e' }, necI1
+      { id: 'e1', label: 'JB', exProtection: 'e', exGroup: 'IIB', tRating: 'T4' }, necI1
     );
     assert.ok(!pass);
   });
 
   it('Ex n passes NEC Class I Div 2 (equivalent to Zone 2)', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'n' }, necI2
+      { id: 'e1', label: 'Motor', exProtection: 'n', exGroup: 'IIB', tRating: 'T4' }, necI2
     );
     assert.ok(pass);
   });
@@ -507,8 +510,8 @@ describe('checkAllEquipment', () => {
 
 // ---------------------------------------------------------------------------
 describe('classificationReport', () => {
-  const areas = [{ id: 'z1', label: 'Zone 1 Area', standard: 'IEC', iecZone: '1' }];
-  const equipment = [{ id: 'e1', label: 'JB', hazAreaId: 'z1', exProtection: 'e' }];
+  const areas = [{ id: 'z1', label: 'Zone 1 Area', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3' }];
+  const equipment = [{ id: 'e1', label: 'JB', hazAreaId: 'z1', exProtection: 'e', exGroup: 'IIB', tRating: 'T4' }];
 
   it('returns correct summary structure', () => {
     const checkResult = checkAllEquipment(equipment, areas);
@@ -670,8 +673,65 @@ describe('review regressions — group type and newer protection types', () => {
     assert.ok(checkEquipmentCompatibility(equip({ exGroup: 'IIC' }), gasZone1).pass);
   });
   it('Ex py is accepted in Zone 1 and Ex pz only in Zone 2', () => {
-    assert.ok(checkEquipmentCompatibility(equip({ exProtection: 'py' }), gasZone1).pass);
-    assert.ok(!checkEquipmentCompatibility(equip({ exProtection: 'pz' }), gasZone1).pass);
-    assert.ok(checkEquipmentCompatibility(equip({ exProtection: 'pz' }), { ...gasZone1, iecZone: '2' }).pass);
+    assert.ok(checkEquipmentCompatibility(equip({ exProtection: 'py', exGroup: 'IIB' }), gasZone1).pass);
+    assert.ok(!checkEquipmentCompatibility(equip({ exProtection: 'pz', exGroup: 'IIB' }), gasZone1).pass);
+    assert.ok(checkEquipmentCompatibility(equip({ exProtection: 'pz', exGroup: 'IIB' }), { ...gasZone1, iecZone: '2' }).pass);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('missing group or temperature class is incomplete, not a pass', () => {
+  const hydrogen = { id: 'h2', label: 'Hydrogen skid', standard: 'IEC', iecZone: '1', gasGroup: 'IIC', tRating: 'T1' };
+  const motor = { id: 'm1', label: 'Motor', hazAreaId: 'h2', exProtection: 'd', exGroup: 'IIC', tRating: 'T4', certNumber: 'IECEx 1' };
+  const study = (area, equipment) => runHazAreaStudy({ areas: [area], equipment: [equipment] }).result;
+
+  it('a complete, suitable motor still passes', () => {
+    const r = study(hydrogen, motor);
+    assert.strictEqual(r.equipment[0].pass, true);
+    assert.strictEqual(r.summary.status, 'PASS');
+    assert.strictEqual(r.summary.incompleteCount, 0);
+  });
+
+  const gaps = {
+    'equipment group': [hydrogen, { ...motor, exGroup: undefined }, /equipment gas\/dust group is not specified/],
+    'equipment T-rating': [hydrogen, { ...motor, tRating: undefined }, /equipment T-rating is not specified/],
+    'area group': [{ ...hydrogen, gasGroup: undefined }, motor, /area's gas\/dust group is not specified/],
+    'area T-rating': [{ ...hydrogen, tRating: undefined }, motor, /area's minimum T-rating is not specified/],
+  };
+  for (const [name, [area, equipment, message]] of Object.entries(gaps)) {
+    it(`missing ${name} reads INCOMPLETE everywhere`, () => {
+      const r = study(area, equipment);
+      assert.strictEqual(r.equipment[0].pass, null); // was true
+      assert.strictEqual(r.equipment[0].incomplete, true);
+      assert.ok(r.equipment[0].warnings.some(w => message.test(w)), r.equipment[0].warnings.join('; '));
+      assert.strictEqual(r.summary.passCount, 0);
+      assert.strictEqual(r.summary.failCount, 0);
+      assert.strictEqual(r.summary.incompleteCount, 1);
+      assert.strictEqual(r.summary.status, 'INCOMPLETE');
+      assert.strictEqual(r.areas[0].status, 'INCOMPLETE');
+      assert.strictEqual(r.mapModel.equipment[0].status, 'INCOMPLETE');
+      assert.strictEqual(r.mapModel.summary.status, 'INCOMPLETE');
+    });
+  }
+
+  it('a known failure still fails when something else is missing', () => {
+    const r = study(hydrogen, { ...motor, exGroup: 'IIA', tRating: undefined });
+    assert.strictEqual(r.equipment[0].pass, false);
+    assert.strictEqual(r.summary.status, 'FAIL');
+  });
+
+  it('Class III has no NEC group to enter, but the equipment still needs one', () => {
+    const lint = { id: 'l', label: 'Textile room', standard: 'NEC', necClass: 'III', necDivision: '1', tRating: 'T4' };
+    const enclosure = { id: 'e', label: 'Box', hazAreaId: 'l', exProtection: 'ta', tRating: 'T5', certNumber: 'X' };
+    assert.strictEqual(study(lint, { ...enclosure, exGroup: 'IIIA' }).equipment[0].pass, true);
+    assert.strictEqual(study(lint, enclosure).equipment[0].pass, null);
+    assert.strictEqual(study(lint, { ...enclosure, exGroup: 'IIC' }).equipment[0].pass, false);
+  });
+
+  it('Group G grain dust needs IIIB equipment; IIIA covers flyings only', () => {
+    const silo = { id: 's', label: 'Silo', standard: 'NEC', necClass: 'II', necDivision: '2', dustGroup: 'G', tRating: 'T4' };
+    const box = exGroup => ({ id: 'e', label: 'Box', hazAreaId: 's', exProtection: 'tb', exGroup, tRating: 'T5', certNumber: 'X' });
+    assert.strictEqual(study(silo, box('IIIA')).equipment[0].pass, false); // was true
+    assert.strictEqual(study(silo, box('IIIB')).equipment[0].pass, true);
   });
 });

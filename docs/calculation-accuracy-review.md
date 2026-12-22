@@ -88,11 +88,13 @@ parity across 711 differential cases.
 | `analysis/dcShortCircuit.mjs` | The DC model used a nonstandard `2π`/calorie-factor expression, a fixed enclosure multiplier, and counted a one-way cable resistance only once. | Uses the Ammerman open-air `Earc/(4πd²)` and LV-switchgear enclosure `kEarc/(a²+d²)` equations, converts units explicitly, and uses `Rb + 2Rc(one-way) + Rbus`. |
 | `analysis/dcShortCircuit.mjs` | The DC arc voltage was `20 + 0.534·G·I^0.12`, applying the current factor to the gap term only. Stokes–Oppenlander / Ammerman give `R_arc = (20 + 0.534·G)/I^0.88`, so `V_arc = (20 + 0.534·G)·I^0.12`. At 600 V, 0.02 Ω, 25 mm, 100 ms, 455 mm the arc voltage was 65.4 V instead of 112.1 V and the incident energy 1.61 instead of 2.51 cal/cm². The fixed-point iteration could also stop unconverged. | Corrected formula; the operating point is found by bisection (unique root); below the transition current `10 + 0.2·G` the result reports no sustained arc. |
 | `analysis/loadCombinations.mjs` | The seismic stability combination applied vertical earthquake load as `0.9D + Ev`, losing the downward/uplift sign reversal. | LC-S2 now uses `0.9D − Ev`, and the envelope retains minimum and maximum-absolute vertical demand for uplift checks. |
+| `analysis/loadCombinations.mjs` | Snow appeared only as `0.2S` in the seismic case and dead load alone was missing, so snow-loaded tray was checked for far too little vertical load. | Added ASCE 7-22 §2.3.1 combinations LC-D1 `1.4D`, LC-G1 `1.2D + 1.0S + 0.5W` and LC-W3 `1.2D + 1.0W + 0.3S`. The snow input is an ASCE 7-22 strength-level load; the pages say to multiply ASCE 7-16 and earlier ground snow loads by 1.6. |
+| `analysis/seismicBracing.mjs` | The longitudinal brace force was taken as 40 % of `Fp × Wp`. | Longitudinal force per foot is now the full `Fp × Wp`: ASCE 7 §13.3.1 applies Fp independently in each horizontal direction. Brace spacing is still reported separately for each direction. |
 | `analysis/capacitorBank.mjs` | 7th-harmonic detuning rationale text said "shift resonance below h=5" (copy/paste from the 5th-harmonic branch). | Corrected to "below h=7". |
 | `analysis/supportSpan.mjs` and `analysis/productConfig.mjs` | NEMA traditional load classes were decoded incorrectly (for example, `12A` was treated as 12 lb/ft at 12 ft). In the traditional designation, the number is the span in feet and A/B/C represents 50/75/100 lb/ft. | Replaced the class tables with the 8/12/16/20 ft × 50/75/100 lb/ft combinations. Product selection now checks both required span and actual cable weight without cubic load reinterpretation. |
 | `analysis/busDuctSizing.mjs` | Single-phase voltage drop applied a two-conductor loop and then an extra `√3`, overstating the drop by `√3`. | Single-phase now uses `2 I L (R cosφ + X sinφ)`; three-phase retains `√3 I L (R cosφ + X sinφ)`. |
 | `analysis/motorStartCalc.mjs` | Soft-starter input current was scaled by applied voltage squared. The square-law relationship applies to motor torque; supply current during voltage ramp is approximately proportional to voltage for the model used here. | Soft-starter current now scales as `I = I_LR × V_pu`; torque remains proportional to `V_pu²`. |
-| `analysis/windLoad.mjs` | NEMA tray capacity was scaled linearly with inverse span. For the stated L/100 deflection model, allowable uniform load scales with `1/L³`; the linear rule overstated capacity at spans longer than the class reference span. | Capacity normalization now uses `w_actual-span = w_rated × (L_rated/L_actual)³`, and the class table includes all 8/12/16/20 A/B/C combinations. |
+| `analysis/windLoad.mjs` | NEMA tray capacity was scaled linearly with inverse span. For the stated L/100 deflection model, allowable uniform load scales with `1/L³`; the linear rule overstated capacity at spans longer than the class reference span. | Capacity normalization now uses `w_actual-span = w_rated × (L_rated/L_actual)³` (since replaced by the inverse square below the rated span: see [wind-load.md](wind-load.md)), and the class table includes all 8/12/16/20 A/B/C combinations. |
 
 | `analysis/generatorSizing.mjs` | Altitude and ambient-temperature factors were multiplied into the load, which reduced the recommended nameplate rating at adverse sites. The built-in size selector also returned 2,000 kW even when the requirement exceeded that catalog ceiling, and NFPA 110 Type was described as a runtime/application class. | Required nameplate kW now divides site load and motor-step demand by the combined available-capacity factor. Above-range requirements return no selected size and a warning. NFPA 110 Type is limited to restoration time; runtime is identified as a separate Class/project requirement. |
 | `analysis/harmonics.js` and downstream report/coach consumers | Capacitor kVAR was used as if it were susceptance in siemens, making the shunt model 1,000 times too large. The calculation also inferred fundamental current without power factor and downstream UI/report logic presented a single-source screen as IEEE 519 compliance. | Capacitor susceptance now uses `B = kvar × 1000 / V_LL²`, source impedance is derived from three-phase short-circuit MVA with explicit X/R scaling, and current uses direct amperes or three-phase kW/voltage/power factor. Missing bus voltage or short-circuit MVA withholds source-level VTHD. The radial network screen now preserves source results while adding every bus and branch plus vector PCC aggregation and optional current TDD; it remains explicitly screening-only pending frequency-dependent equipment data and field verification. |
@@ -151,6 +153,51 @@ the parts in `calculationInputs.clearingTimeComponents`:
 - **Below the curve.** When the arcing current is below the device curve's
   lowest current, the device may not clear the arc. The energy uses the 2 s
   maximum arc duration and the result stays incomplete.
+- **Above the curve.** An IEC 60255-151 or IEEE C37.112 relay curve is drawn to
+  20 times pickup. Above that the relay time at 20 times pickup is held (plus
+  the breaker opening time) and a note says so. A relay is never slower at a
+  higher current, so this does not understate the energy. A tabulated curve that
+  ends below the arcing current stays a screening result (incomplete), using the
+  longer of 0.2 s and the time at the end of the curve. Coordination does not
+  hold either value: it would overstate the upstream device's delay, so the
+  Auto-Coordinate and CTI results stay "Above curve range" there.
+
+#### Several sources feeding one arc
+
+On a board fed by more than one source, or with running motors, each protective
+device carries only part of the arcing current. `analysis/faultCurrentSplit.mjs`
+reads that part from the solved short-circuit network (two transformers on one
+utility are two paths), and each device is timed on its own share, referred
+through any transformer to the device's voltage.
+
+- **How long the arc lasts.** Until the last device clears. When one opens, the
+  network is solved again without it and the energy adds up step by step, so the
+  second step uses the current the remaining sources really supply. That is more
+  than their first share, because they no longer divide the common supply. A
+  remaining device keeps the longer of its times at the two currents and gets no
+  credit for clearing early. The arc-flash boundary is the distance where the
+  steps together give 1.2 cal/cm².
+- **Motors** feed the arc without passing the main, so the main is timed without
+  them. They stay in the arcing current for the whole arc (no decay), and a motor
+  feeder does not set the duration.
+- **A source path with no linked device** is timed at the 0.2 s screening time
+  and the result is incomplete.
+- **A source left with less than the IEEE 1584-2018 range** (0.5 kA bolted up to
+  600 V, 0.2 kA above) once the others have opened adds no energy, and a note
+  says so.
+- **When the network cannot be solved**, the device is timed on the total current
+  as before, and the result says so and is incomplete.
+
+The result lists the split in `notes`, `calculationInputs.clearingBySource`,
+`calculationInputs.arcStages` and `calculationInputs.motorSharePct`. A location
+with a single source and no motors is calculated exactly as before. A clearing
+time entered on the equipment itself still applies to the whole arc.
+
+Example: two 1500 kVA 13.8/0.48 kV transformers (5.75%) with both mains closed,
+each main set to 0.3 s short time and 16 kA instantaneous. The 33.3 kA arc puts
+16.6 kA through each main, inside the instantaneous pickup tolerance, so each
+clears on short time: 0.36 s and 20.9 cal/cm². Timed on the total current it was
+0.05 s and 2.9 cal/cm².
 
 Example: 13.8 kV switchgear, 20 kA bolted, VCB, 914 mm, cleared by a relay
 instantaneous element. The previous 10 ms clearing gave 0.22 cal/cm²; 1 cycle
@@ -173,7 +220,7 @@ The earlier review checked the aspects listed below. It did not establish correc
 `analysis/iec60287.mjs` (ampacity, thermal resistances, dielectric loss),
 `analysis/windLoad.mjs` (`qz = 0.00256·Kz·Kzt·Ke·V²`, Kz profile),
 `analysis/structuralLoadCombinations.mjs` / `loadCombinations.mjs` (ASCE 7 §2.3/§2.4 combos),
-`analysis/supportSpan.mjs` (5wL⁴/384EI span scaling after the class-table correction),
+`analysis/supportSpan.mjs` (5wL⁴/384EI span scaling after the class-table correction; replaced since, because a class is a strength rating on one span: see [support-span.md](support-span.md)),
 `analysis/cableFaultBracing.mjs` (single- and three-phase electromagnetic force),
 `analysis/conduitFill.mjs` (NEC Chapter 9 fill limits — correctly multiplies by conductor count),
 `analysis/intlCableSize.mjs` (IEC/AS-NZS ampacity tables and correction factors),

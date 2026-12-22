@@ -14,6 +14,7 @@ import { mountScheduleSummary } from "./components/scheduleSummaryMount.js";
 import { mountCrossHighlight } from "./components/crossHighlightMount.js";
 import { start as startTour } from "../tour.js";
 import { parseRevit } from "./importers/revit.mjs";
+import { importCadFile } from "./cadImport.js";
 import { loadProjectManufacturerCatalog } from "../analysis/projectCatalog.mjs";
 import {
   assignCatalogProductToRoute,
@@ -956,11 +957,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (importCadInput) {
     importCadInput.addEventListener('change', async e => {
       const file = e.target.files[0];
-      if (file) {
-        await dataStore.importFromCad(file);
-        emitAsync('imports-ready');
-      }
       e.target.value='';
+      if (!file) return;
+      // Store the edits still waiting, so the import compares with them.
+      flushRacewayTableAutosave();
+      if (!await importCadFile(file, (cadFile, options) => dataStore.importFromCad(cadFile, options))) return;
+      // The tables still show the rows from before the import, and their next
+      // autosave would write those back.
+      window.location.reload();
     });
   }
 

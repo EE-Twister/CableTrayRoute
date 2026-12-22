@@ -212,7 +212,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/voltageModel.mjs': 302,
   'src/one-line/validationIssueModel.mjs': 173,
   'src/one-line/validationIssueView.mjs': 180,
-  'src/one-line/dataStateOverlayModel.mjs': 348,
+  'src/one-line/dataStateOverlayModel.mjs': 357,
   'src/one-line/rightRailPropertiesModel.mjs': 275,
   'src/one-line/rightRailPropertiesView.mjs': 277,
   'src/one-line/historyTimelineModel.mjs': 160,

@@ -135,6 +135,8 @@ In **Choose Devices**, select type **Relay**, then manufacturer **IEEE C37.112**
 
 Auto-coordination varies TD for these relays, and arc-flash studies read the clearing time from the curve at the arcing current, as for the IEC relays.
 
+The curves end at 20× pickup. Above that, arc flash holds the time at 20× pickup, because a relay is never slower at a higher current. The coordination check does not hold it, because that would overstate the delay of an upstream relay: it reports `Above curve range` and does not claim the pair is coordinated.
+
 The SEL settings export writes `51P1C=U1`…`U5` for the U-curves. It writes no curve code for IEEE MI/VI/EI, because no SEL curve code has those constants; set the curve and TD on the relay by hand. The GE export has no verified code for either family and also leaves the curve to be set by hand.
 
 ---

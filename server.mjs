@@ -38,6 +38,14 @@ const DEFAULT_LOGIN_FAILURE_WINDOW_MS = Number.parseInt(
 // Versioned saves kept per project and per cloud library; older versions
 // are deleted after each successful write. 0 keeps every version.
 const DEFAULT_MAX_SAVED_VERSIONS = parseNonNegativeInt(process.env.MAX_SAVED_VERSIONS, 50);
+// Largest JSON body the server reads. A longer save has to go up as patches.
+const REQUEST_BODY_LIMIT_BYTES = 1024 * 1024;
+// What one save may leave on disk. The largest sample project is 48 KB and 9
+// levels deep. 0 turns a limit off.
+const DEFAULT_MAX_PROJECT_BYTES = parseNonNegativeInt(process.env.MAX_PROJECT_BYTES, 10 * 1024 * 1024);
+const DEFAULT_MAX_PROJECT_DEPTH = parseNonNegativeInt(process.env.MAX_PROJECT_DEPTH, 100);
+// Saved versions of all projects plus the cloud library of one account.
+const DEFAULT_MAX_ACCOUNT_BYTES = parseNonNegativeInt(process.env.MAX_ACCOUNT_BYTES, 1024 * 1024 * 1024);
 // AI Copilot spends the server's Anthropic key, so it is limited per account
 // per hour and, optionally, across all accounts per 24 hours (0 = no cap).
 const DEFAULT_COPILOT_USER_LIMIT_PER_HOUR = parseNonNegativeInt(process.env.COPILOT_USER_LIMIT_PER_HOUR, 20);
@@ -294,13 +302,124 @@ function normalizeSaveRequest(body) {
   return { mode: 'replace', data: body };
 }
 
+/** A refused save whose message is safe to send, and useful, to the client. */
+function saveLimitError(status, code, message) {
+  return Object.assign(new Error(message), { status, code, isSaveLimit: true });
+}
+
+function formatBytes(bytes) {
+  const megabytes = bytes / (1024 * 1024);
+  if (megabytes >= 1) return `${Number(megabytes.toFixed(1))} MB`;
+  return bytes >= 1024 ? `${Number((bytes / 1024).toFixed(1))} KB` : `${bytes} bytes`;
+}
+
+/**
+ * Refuse JSON nested deeper than maxDepth objects and arrays. Walks with its own
+ * stack, because the input may be deep enough to overflow a recursive check.
+ */
+function assertJsonDepth(value, maxDepth) {
+  if (!(maxDepth > 0)) return;
+  const pending = [[value, 1]];
+  while (pending.length) {
+    const [node, depth] = pending.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (depth > maxDepth) {
+      throw saveLimitError(400, 'SAVE_TOO_DEEP', `This save has data nested more than ${maxDepth} levels deep, which this server does not store.`);
+    }
+    for (const child of Object.values(node)) {
+      if (child && typeof child === 'object') pending.push([child, depth + 1]);
+    }
+  }
+}
+
+/**
+ * Refuse a save above the per-item size limit. Something already stored above the
+ * limit (the setting was lowered) may still be saved as long as it does not grow.
+ */
+function assertStoredSize(json, currentJson, maxBytes) {
+  const bytes = Buffer.byteLength(json);
+  if (maxBytes > 0 && bytes > maxBytes && bytes > Buffer.byteLength(currentJson)) {
+    throw saveLimitError(413, 'SAVE_TOO_LARGE', `This save is ${formatBytes(bytes)}. This server stores at most ${formatBytes(maxBytes)} per project or library.`);
+  }
+}
+
+/** Total size of the files below dir; 0 when it does not exist. */
+async function directoryBytes(dir) {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    if (err.code === 'ENOENT') return 0;
+    throw err;
+  }
+  let total = 0;
+  for (const entry of entries) {
+    const entryPath = path.join(dir, entry.name);
+    total += entry.isDirectory() ? await directoryBytes(entryPath) : await fileBytes(entryPath);
+  }
+  return total;
+}
+
+async function fileBytes(filePath) {
+  try {
+    return (await fs.stat(filePath)).size;
+  } catch (err) {
+    if (err.code === 'ENOENT') return 0; // pruned since readdir
+    throw err;
+  }
+}
+
+/**
+ * Per-account storage quota, shared by projects and the cloud library. Writes of
+ * one account run one at a time, so two saves cannot both fit in the same space.
+ */
+class AccountQuota {
+  constructor(dataDir, maxBytes) {
+    this.dataDir = dataDir;
+    this.maxBytes = maxBytes;
+    this.queues = new Map();
+  }
+
+  /** Write json as the newest version in dir, then prune, if the account has room. */
+  async writeVersion(username, dir, version, json, keep) {
+    const run = (this.queues.get(username) || Promise.resolve()).catch(() => {}).then(async () => {
+      await this.#assertRoom(username, dir, Buffer.byteLength(json), keep);
+      await fs.mkdir(dir, { recursive: true });
+      await writeFileAtomic(path.join(dir, `${version}.json`), json);
+      await pruneOldVersions(dir, keep);
+    });
+    this.queues.set(username, run);
+    try {
+      await run;
+    } finally {
+      if (this.queues.get(username) === run) this.queues.delete(username);
+    }
+  }
+
+  async #assertRoom(username, dir, bytes, keep) {
+    if (!(this.maxBytes > 0)) return;
+    const used = await directoryBytes(path.join(this.dataDir, username))
+      + await directoryBytes(path.join(this.dataDir, CLOUD_LIBRARY_DIRNAME, username));
+    if (used + bytes <= this.maxBytes) return;
+    // This write also deletes old versions, so a full account can keep saving
+    // projects that do not grow.
+    let freed = 0;
+    for (const name of await excessVersions(dir, keep, 1)) freed += await fileBytes(path.join(dir, name));
+    if (freed > 0 && used - freed + bytes <= Math.max(this.maxBytes, used)) return;
+    throw saveLimitError(507, 'ACCOUNT_STORAGE_FULL', `This account's saved versions fill the ${formatBytes(this.maxBytes)} of storage this server allows. Ask the server administrator to free space or raise the limit.`);
+  }
+}
+
 const PROJECT_CACHE_MAX = 200;
 const LIBRARY_SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 class ProjectStore {
-  constructor(dataDir, { maxVersions = DEFAULT_MAX_SAVED_VERSIONS } = {}) {
+  constructor(dataDir, { maxVersions = DEFAULT_MAX_SAVED_VERSIONS, maxBytes = DEFAULT_MAX_PROJECT_BYTES, maxDepth = DEFAULT_MAX_PROJECT_DEPTH, quota } = {}) {
     this.dataDir = dataDir;
     this.maxVersions = maxVersions;
+    this.maxBytes = maxBytes;
+    this.maxDepth = maxDepth;
+    this.quota = quota;
     this.cache = new Map();
     // A project save is a read/validate/merge/write transaction. Serialize
     // transactions per project so concurrent tabs cannot all validate the
@@ -388,6 +507,7 @@ class ProjectStore {
 
   async #saveUnlocked(username, project, requestBody, { requireBaseVersion = false } = {}) {
     const input = normalizeSaveRequest(requestBody);
+    assertJsonDepth(input.mode === 'patch' ? input.patch : input.data, this.maxDepth);
     const metrics = { loadMs: 0, mergeMs: 0, serializeMs: 0, writeMs: 0, skippedWrite: false };
     let current = { version: null, data: {} };
 
@@ -431,8 +551,9 @@ class ProjectStore {
     metrics.mergeMs = formatDurationMs(mergeStartedAt, mergeDoneAt);
 
     const serializeStartedAt = process.hrtime.bigint();
+    // Stored without indentation: on deeply nested data, indentation can take
+    // hundreds of times the space of the data itself.
     const compactJson = JSON.stringify(nextData ?? {});
-    const prettyJson = `${JSON.stringify(nextData ?? {}, null, 2)}\n`;
     const serializeDoneAt = process.hrtime.bigint();
     metrics.serializeMs = formatDurationMs(serializeStartedAt, serializeDoneAt);
 
@@ -443,17 +564,16 @@ class ProjectStore {
       metrics.skippedWrite = true;
       return { version: current.version ?? null, data: nextData, metrics };
     }
+    assertStoredSize(compactJson, currentJson, this.maxBytes);
 
     const userDir = this.#projectDir(username, project);
-    await fs.mkdir(userDir, { recursive: true });
     const writeStartedAt = process.hrtime.bigint();
     // Date.now() alone can collide when rapid writes are serialized in the
     // same millisecond. The current version is a monotonic lower bound.
     const version = Math.max(Date.now(), Number(current.version) + 1 || 0).toString();
-    await writeFileAtomic(path.join(userDir, `${version}.json`), prettyJson);
+    await this.quota.writeVersion(username, userDir, version, compactJson, this.maxVersions);
     const writeDoneAt = process.hrtime.bigint();
     metrics.writeMs = formatDurationMs(writeStartedAt, writeDoneAt);
-    await pruneOldVersions(userDir, this.maxVersions);
 
     this.#evictIfNeeded();
     this.cache.set(cacheKey, { version, data: nextData, json: compactJson });
@@ -462,9 +582,12 @@ class ProjectStore {
 }
 
 class CloudLibraryStore {
-  constructor(dataDir, { maxVersions = DEFAULT_MAX_SAVED_VERSIONS } = {}) {
+  constructor(dataDir, { maxVersions = DEFAULT_MAX_SAVED_VERSIONS, maxBytes = DEFAULT_MAX_PROJECT_BYTES, maxDepth = DEFAULT_MAX_PROJECT_DEPTH, quota } = {}) {
     this.dataDir = dataDir;
     this.maxVersions = maxVersions;
+    this.maxBytes = maxBytes;
+    this.maxDepth = maxDepth;
+    this.quota = quota;
     this.cache = new Map();
     this.saveQueues = new Map();
   }
@@ -535,6 +658,7 @@ class CloudLibraryStore {
 
   async #saveUnlocked(username, requestBody) {
     const input = normalizeSaveRequest(requestBody);
+    assertJsonDepth(input.mode === 'patch' ? input.patch : input.data, this.maxDepth);
     const metrics = { loadMs: 0, mergeMs: 0, serializeMs: 0, writeMs: 0, skippedWrite: false };
     let current = { version: null, data: {} };
 
@@ -566,8 +690,9 @@ class CloudLibraryStore {
     metrics.mergeMs = formatDurationMs(mergeStartedAt, mergeDoneAt);
 
     const serializeStartedAt = process.hrtime.bigint();
+    // Stored without indentation: on deeply nested data, indentation can take
+    // hundreds of times the space of the data itself.
     const compactJson = JSON.stringify(nextData ?? {});
-    const prettyJson = `${JSON.stringify(nextData ?? {}, null, 2)}\n`;
     const serializeDoneAt = process.hrtime.bigint();
     metrics.serializeMs = formatDurationMs(serializeStartedAt, serializeDoneAt);
 
@@ -577,15 +702,14 @@ class CloudLibraryStore {
       metrics.skippedWrite = true;
       return { version: current.version ?? null, data: nextData, metrics };
     }
+    assertStoredSize(compactJson, currentJson, this.maxBytes);
 
     const libDir = this.#libraryDir(username);
-    await fs.mkdir(libDir, { recursive: true });
     const writeStartedAt = process.hrtime.bigint();
     const version = Math.max(Date.now(), Number(current.version) + 1 || 0).toString();
-    await writeFileAtomic(path.join(libDir, `${version}.json`), prettyJson);
+    await this.quota.writeVersion(username, libDir, version, compactJson, this.maxVersions);
     const writeDoneAt = process.hrtime.bigint();
     metrics.writeMs = formatDurationMs(writeStartedAt, writeDoneAt);
-    await pruneOldVersions(libDir, this.maxVersions);
 
     this.#evictIfNeeded();
     this.cache.set(username, { version, data: nextData, json: compactJson });
@@ -603,21 +727,32 @@ const VERSION_FILE_RE = /^\d+\.json$/;
  * the save. keep <= 0 disables pruning.
  */
 async function pruneOldVersions(dir, keep) {
-  if (!Number.isInteger(keep) || keep <= 0) return;
   try {
-    const versions = (await fs.readdir(dir))
-      .filter(name => VERSION_FILE_RE.test(name))
-      .sort((a, b) => {
-        const diff = Number.parseInt(a, 10) - Number.parseInt(b, 10);
-        return diff || a.localeCompare(b);
-      });
-    const excess = versions.slice(0, Math.max(0, versions.length - keep));
-    for (const name of excess) {
+    for (const name of await excessVersions(dir, keep)) {
       await fs.rm(path.join(dir, name), { force: true });
     }
   } catch (err) {
     console.warn(`[storage] Could not prune old versions in ${dir}: ${err.message}`);
   }
+}
+
+/** Version files in dir past the newest `keep`, once `adding` more are written. */
+async function excessVersions(dir, keep, adding = 0) {
+  if (!Number.isInteger(keep) || keep <= 0) return [];
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  }
+  const versions = names
+    .filter(name => VERSION_FILE_RE.test(name))
+    .sort((a, b) => {
+      const diff = Number.parseInt(a, 10) - Number.parseInt(b, 10);
+      return diff || a.localeCompare(b);
+    });
+  return versions.slice(0, Math.max(0, versions.length + adding - keep));
 }
 
 /**
@@ -782,7 +917,7 @@ class TeamLibraryStore {
       publishedBy: username,
       releaseNotes: String(releaseNotes || '').trim(),
     };
-    await writeFileAtomic(this.#releasePath(version), `${JSON.stringify(record, null, 2)}\n`);
+    await writeFileAtomic(this.#releasePath(version), JSON.stringify(record));
     return { ...record, unchanged: false };
   }
 }
@@ -1377,6 +1512,9 @@ function resolveOptions(options = {}) {
     httpsRedirectHost = process.env.HTTPS_REDIRECT_HOST || '',
     trustProxy = process.env.TRUST_PROXY,
     maxSavedVersions = DEFAULT_MAX_SAVED_VERSIONS,
+    maxProjectBytes = DEFAULT_MAX_PROJECT_BYTES,
+    maxProjectDepth = DEFAULT_MAX_PROJECT_DEPTH,
+    maxAccountBytes = DEFAULT_MAX_ACCOUNT_BYTES,
     copilot = {},
     allowLocalSignup = process.env.ALLOW_LOCAL_SIGNUP
   } = options;
@@ -1413,6 +1551,9 @@ function resolveOptions(options = {}) {
     httpsRedirectHost: String(httpsRedirectHost || '').trim(),
     trustProxy: resolvedTrustProxy,
     maxSavedVersions: parseNonNegativeInt(maxSavedVersions, DEFAULT_MAX_SAVED_VERSIONS),
+    maxProjectBytes: parseNonNegativeInt(maxProjectBytes, DEFAULT_MAX_PROJECT_BYTES),
+    maxProjectDepth: parseNonNegativeInt(maxProjectDepth, DEFAULT_MAX_PROJECT_DEPTH),
+    maxAccountBytes: parseNonNegativeInt(maxAccountBytes, DEFAULT_MAX_ACCOUNT_BYTES),
     // At least one request per hour; 0 would otherwise read as "no limit".
     copilotUserLimitPerHour: Math.max(1, parseNonNegativeInt(userLimitPerHour, DEFAULT_COPILOT_USER_LIMIT_PER_HOUR)),
     copilotDailyLimit: parseNonNegativeInt(dailyLimit, DEFAULT_COPILOT_DAILY_LIMIT),
@@ -1489,6 +1630,9 @@ export async function createApp(options = {}) {
     httpsRedirectHost,
     trustProxy,
     maxSavedVersions,
+    maxProjectBytes,
+    maxProjectDepth,
+    maxAccountBytes,
     copilotUserLimitPerHour,
     copilotDailyLimit,
     allowLocalSignup
@@ -1622,10 +1766,16 @@ export async function createApp(options = {}) {
 
   const sessionStore = new FileSessionStore(sessionsFile, tokenTtlMs);
   await sessionStore.init();
-  const projectStore = new ProjectStore(dataDir, { maxVersions: maxSavedVersions });
+  const storageLimits = {
+    maxVersions: maxSavedVersions,
+    maxBytes: maxProjectBytes,
+    maxDepth: maxProjectDepth,
+    quota: new AccountQuota(dataDir, maxAccountBytes)
+  };
+  const projectStore = new ProjectStore(dataDir, storageLimits);
   const snapshotStore = new SnapshotStore(snapshotsFile, tokenTtlMs);
   await snapshotStore.init();
-  const cloudLibraryStore = new CloudLibraryStore(dataDir, { maxVersions: maxSavedVersions });
+  const cloudLibraryStore = new CloudLibraryStore(dataDir, storageLimits);
   const teamLibraryStore = new TeamLibraryStore(dataDir);
   await teamLibraryStore.init();
   const libraryShareStore = new LibraryShareStore(librarySharesFile);
@@ -1737,7 +1887,7 @@ export async function createApp(options = {}) {
     next();
   });
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: REQUEST_BODY_LIMIT_BYTES }));
   // Express 4's JSON parser always set req.body to {}; Express 5 leaves it
   // undefined when a request carries no JSON. Keep the Express 4 contract so
   // handlers that pass req.body on (project saves) see the same value.
@@ -2797,6 +2947,7 @@ When answering queries:
     csrfProtection,
     asyncHandler(async (req, res) => {
       const normalized = normalizeSaveRequest(req.body);
+      assertJsonDepth(normalized.mode === 'patch' ? normalized.patch : normalized.data, maxProjectDepth);
       const payload = normalized.mode === 'patch'
         ? applyMergePatch(
           (await cloudLibraryStore.loadLatest(req.username).catch(() => ({ data: {} }))).data,
@@ -3300,6 +3451,17 @@ When answering queries:
   // -------------------------------------------------------------------------
 
   app.use((err, req, res, next) => {
+    if (!res.headersSent && err.isSaveLimit) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    if (!res.headersSent && err.type === 'entity.too.large') {
+      res.status(413).json({
+        error: `This request is larger than the ${formatBytes(REQUEST_BODY_LIMIT_BYTES)} this server accepts at once.`,
+        code: 'REQUEST_TOO_LARGE'
+      });
+      return;
+    }
     console.error(err);
     if (res.headersSent) {
       next(err);

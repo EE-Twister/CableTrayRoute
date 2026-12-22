@@ -1,4 +1,9 @@
+import { parseCableThickness, resolveCableOd } from './cableOdEstimate.mjs';
 import { normalizeRacewayPath } from './racewayGeometry.mjs';
+
+export { racewayPlanningCapacity } from './racewayCapacity.mjs';
+export { parseCableThickness };
+
 const normalizeAlias = value => String(value || '').trim().toUpperCase();
 
 export function formatConduitCountText(count, hasSchedule) {
@@ -88,17 +93,6 @@ export function normalizeTraySchedule(trays = []) {
     }));
 }
 
-export function parseCableThickness(value) {
-    if (value === undefined || value === null || value === '') return undefined;
-    if (typeof value === 'number') return value;
-    const text = String(value).trim().toLowerCase();
-    const number = parseFloat(text);
-    if (Number.isNaN(number)) return undefined;
-    if (text.endsWith('mm')) return number / 25.4;
-    if (text.endsWith('cm')) return number / 2.54;
-    return number;
-}
-
 export function normalizeCableSchedule(cables = [], conductorProps = {}, { warningLog = () => {} } = {}) {
     return cables.map(cable => {
         const {
@@ -116,35 +110,13 @@ export function normalizeCableSchedule(cables = [], conductorProps = {}, { warni
             diameter: diameterRaw,
             OD,
             od,
+            diameter_estimate: _previousEstimate,
             ...rest
         } = cable;
-        let diameter = parseFloat(diameterRaw ?? cable_od ?? OD ?? od);
         let weight = parseFloat(rest.weight);
         const size = (rest.conductor_size || '').trim();
         const properties = conductorProps[size];
-        if (!diameter) {
-            let bare = 0.25;
-            if (properties?.area_cm) {
-                bare = Math.sqrt(properties.area_cm) / 1000;
-            } else {
-                warningLog(`Unknown conductor size '${size}' for cable ${tag}; using ${bare} in.`);
-            }
-            let insulation = parseCableThickness(rest.insulation_thickness);
-            if (insulation === undefined) {
-                if (properties?.insulation_thickness !== undefined) {
-                    insulation = properties.insulation_thickness;
-                } else {
-                    insulation = 0.03;
-                    warningLog(`Missing insulation thickness for cable ${tag}; assuming ${insulation} in.`);
-                }
-            }
-            let shielding = parseCableThickness(rest.shielding_jacket);
-            if (rest.shielding_jacket && shielding === undefined) {
-                warningLog(`Unrecognized shielding/jacket value '${rest.shielding_jacket}' for cable ${tag}; assuming 0 in.`);
-            }
-            shielding = shielding || 0;
-            diameter = bare + 2 * (insulation + shielding);
-        }
+        const { diameter, estimate } = resolveCableOd({ ...rest, tag, diameter: diameterRaw, cable_od, OD, od }, properties, warningLog);
         if (Number.isNaN(weight)) {
             if (properties?.area_cm) {
                 const areaSquareInches = properties.area_cm * 7.8539816e-7;
@@ -165,6 +137,7 @@ export function normalizeCableSchedule(cables = [], conductorProps = {}, { warni
             manual_path: '',
             ...rest,
             diameter,
+            ...(estimate ? { diameter_estimate: estimate } : {}),
             weight,
             raceway_ids: Array.isArray(raceway_ids) ? raceway_ids : [],
             locked: 'locked' in rest ? rest.locked : false,

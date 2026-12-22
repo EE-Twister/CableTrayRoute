@@ -115,13 +115,13 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
         <p>Brace force components:</p>
         <ul>
           <li><strong>Lateral</strong> (transverse): <code>Fp × Wp</code></li>
-          <li><strong>Longitudinal</strong>: <code>0.4 × Fp × Wp</code> (ASCE 7 §13.5.6.1)</li>
+          <li><strong>Longitudinal</strong>: <code>Fp × Wp</code> (ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction)</li>
           <li><strong>Vertical</strong>: <code>±0.2 × SDS × Wp</code> (I<sub>p</sub> does not multiply E<sub>v</sub>)</li>
         </ul>
         <p>Maximum brace spacing (SDC C–F): lateral ≤ 12 ft, longitudinal ≤ 40 ft.
         No bracing required for SDC A and B.</p>
         <p>Citations:
-          <a href="docs/standards.html">ASCE 7-16 §13.3.1 and §13.5.6</a>,
+          <a href="docs/standards.html">ASCE 7-16 §13.3.1</a>,
           IBC 2021 §1613, NEMA VE 2-2006.
         </p>
         <p>See also:
@@ -282,7 +282,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Seismic Bracing Help</h2>
       <p>This tool calculates cable tray seismic brace forces and maximum brace
-      spacing using the implemented ASCE 7-16 §13.3.1 and §13.5.6 method.</p>
+      spacing using the implemented ASCE 7-16 §13.3.1 method.</p>
       <p><strong>Single tray mode:</strong> enter site parameters and tray weight,
       then click <em>Calculate Brace Forces</em>.</p>
       <p><strong>Schedule mode:</strong> reads trays and cables from the current

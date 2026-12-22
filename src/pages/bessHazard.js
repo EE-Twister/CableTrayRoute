@@ -2,6 +2,7 @@ import {
   runBessHazardStudy,
   CHEMISTRY_PARAMS,
   EXPOSURE_TYPES,
+  withCurrentVentArea,
 } from '../../analysis/bessHazard.mjs';
 import { getStudies, getStudyAssessments, getEquipment, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -70,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Restore previously saved state
-  const saved = getStudies().bessHazard;
+  const saved = withCurrentVentArea(getStudies().bessHazard);
   if (saved && saved._inputs) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreInputs(saved._inputs);
@@ -126,6 +127,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Input reading / restoring
   // -------------------------------------------------------------------
 
+  /** A blank field is null (not given), never zero. */
+  function optionalNumber(id) {
+    const raw = document.getElementById(id).value.trim();
+    return raw === '' ? null : Number(raw);
+  }
+
   function readInputs() {
     return {
       ratedKwh:           parseFloat(document.getElementById('rated-kwh').value),
@@ -135,6 +142,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ambientC:           parseFloat(document.getElementById('ambient-c').value),
       volumeM3:           parseFloat(document.getElementById('volume-m3').value),
       pstatKpa:           parseFloat(document.getElementById('pstat-kpa').value),
+      predKpa:            optionalNumber('pred-kpa'),
+      kgBarMs:            optionalNumber('kg-barms'),
       providedVentAreaM2: parseFloat(document.getElementById('provided-vent-m2').value),
       exposures:          readExposures(),
     };
@@ -150,6 +159,8 @@ document.addEventListener('DOMContentLoaded', () => {
     set('ambient-c',          inputs.ambientC);
     set('volume-m3',          inputs.volumeM3);
     set('pstat-kpa',          inputs.pstatKpa);
+    set('pred-kpa',           inputs.predKpa);
+    set('kg-barms',           inputs.kgBarMs);
     set('provided-vent-m2',   inputs.providedVentAreaM2);
     // Restore exposure rows
     const container = document.getElementById('exposures-container');
@@ -194,6 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const map = {
       review: ['fill-warn', 'Engineering review'],
       'screening-alert': ['fill-over', 'Screening alert'],
+      incomplete: ['fill-warn', 'Not calculated'],
       pass: ['fill-warn', 'Engineering review'],
       warn: ['fill-warn', 'Engineering review'],
       fail: ['fill-over', 'Screening alert'],
@@ -216,8 +228,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const { summary, separationChecks, propagation, ventArea, providedVentAreaM2, chemistryName } = result;
     const ventProvided = providedVentAreaM2 > 0;
-    const ventStatus = providedVentAreaM2 < ventArea.ventAreaM2
-      ? 'screening-alert' : 'review';
+    const ventCalculated = Number.isFinite(ventArea.ventAreaM2);
+    const ventStatus = !ventCalculated ? 'incomplete'
+      : providedVentAreaM2 < ventArea.ventAreaM2 ? 'screening-alert' : 'review';
     const propagationMeetsScreening = summary.meetsScreeningPropagationThreshold
       ?? propagation.moduleToRack_min >= 30;
     const separationStatus = check => {
@@ -332,12 +345,12 @@ document.addEventListener('DOMContentLoaded', () => {
       <!-- Deflagration vent -->
       <section class="field-group" aria-label="Deflagration vent sizing results" style="margin-bottom:1.5rem">
         <h2>Preliminary Deflagration-Vent Screening</h2>
-        <p class="hint">The equation uses generic chemistry-wide K<sub>G</sub> and P<sub>max</sub> assumptions. Final NFPA 68 design requires project-specific gas data and engineering review.</p>
+        <p class="hint">${ventCalculated ? 'Bartknecht K<sub>G</sub> correlation, preliminary only.' : 'Not calculated. The calculation notes above list what is missing.'} Final NFPA 68 design requires project-specific gas data and engineering review.</p>
         <table class="results-table" aria-label="Vent area sizing table">
           <tbody>
             <tr>
               <td>Screening vent area (A<sub>v</sub>)</td>
-              <td><strong>${ventArea.ventAreaM2} m² (${ventArea.ventAreaFt2} ft²)</strong></td>
+              <td><strong>${ventCalculated ? `${ventArea.ventAreaM2} m² (${ventArea.ventAreaFt2} ft²)` : 'Not calculated'}</strong></td>
               <td></td>
             </tr>
             <tr>
@@ -347,12 +360,12 @@ document.addEventListener('DOMContentLoaded', () => {
             </tr>
             <tr>
               <td>Deflagration index K<sub>G</sub></td>
-              <td>${ventArea.kG_barMs} bar·m/s</td>
+              <td>${ventArea.kG_barMs == null ? 'Not entered' : `${ventArea.kG_barMs} bar·m/s`}</td>
               <td></td>
             </tr>
             <tr>
-              <td>Max unvented pressure P<sub>max</sub></td>
-              <td>${ventArea.pMax_bar} bar</td>
+              <td>Reduced pressure P<sub>red</sub></td>
+              <td>${ventArea.pRed_bar == null ? 'Not entered' : `${(ventArea.pRed_bar * 100).toFixed(1)} kPa (${ventArea.pRed_bar} bar)`}</td>
               <td></td>
             </tr>
             <tr>
@@ -390,7 +403,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -------------------------------------------------------------------
 
   function exportCsv() {
-    const saved = getStudies().bessHazard;
+    const saved = withCurrentVentArea(getStudies().bessHazard);
     if (!saved || !saved.valid) return;
 
     const { separationChecks, propagation, ventArea, providedVentAreaM2, summary, ratedKwh, chemistryName } = saved;
@@ -415,10 +428,10 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Propagation', 'Cell-to-cell', propagation.cellToCell_min, 'min', ''],
       ['Propagation', 'Cell-to-module', propagation.cellToModule_min, 'min', ''],
       ['Propagation', 'Module-to-rack', propagation.moduleToRack_min, 'min', (summary.meetsScreeningPropagationThreshold ?? propagation.moduleToRack_min >= 30) ? 'REVIEW' : 'SCREENING ALERT'],
-      ['Vent', 'Screening vent area', ventArea.ventAreaM2, 'm²', ''],
-      ['Vent', 'Installed vent area', providedVentAreaM2, 'm²', providedVentAreaM2 >= ventArea.ventAreaM2 ? 'REVIEW' : 'SCREENING ALERT'],
-      ['Vent', 'K_G', ventArea.kG_barMs, 'bar·m/s', ''],
-      ['Vent', 'P_max', ventArea.pMax_bar, 'bar', ''],
+      ['Vent', 'Screening vent area', ventArea.ventAreaM2 ?? 'Not calculated', 'm²', ''],
+      ['Vent', 'Installed vent area', providedVentAreaM2, 'm²', ventArea.ventAreaM2 == null ? 'NOT CALCULATED' : providedVentAreaM2 >= ventArea.ventAreaM2 ? 'REVIEW' : 'SCREENING ALERT'],
+      ['Vent', 'K_G', ventArea.kG_barMs ?? 'Not entered', 'bar·m/s', ''],
+      ['Vent', 'P_red', ventArea.pRed_bar ?? 'Not entered', 'bar', ''],
       ['Vent', 'P_stat', saved.pstatKpa, 'kPa', ''],
     );
 

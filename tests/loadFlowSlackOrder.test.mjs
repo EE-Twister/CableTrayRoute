@@ -79,15 +79,19 @@ describe('load flow reference bus choice', () => {
     assert.deepEqual(byId(result), apart);
   });
 
-  it('holds an unsourced section at 1.0 pu and says so, so the rest still solves', () => {
+  it('reports an unsourced section as de-energized, so the rest still solves', () => {
     const spare = [
       { id: 'SP', type: 'bus', subtype: 'Bus', voltage: 480, connections: [wire('SPL')] },
       { id: 'SPL', type: 'load', subtype: 'load', voltage: 480, kw: 10, kvar: 5, connections: [] }
     ];
     const result = solve([...spare, parts.U, parts.B0, parts.XF, parts.B1, parts.LD]);
     assert.equal(result.converged, true);
-    assert.ok(result.warnings.some(text => /No source is wired to SP/.test(text)));
-    assert.deepEqual({ ...byId(result), SP: undefined }, { ...byId(solve([parts.U, parts.B0, parts.XF, parts.B1, parts.LD])), SP: undefined });
+    assert.ok(result.warnings.some(text => /De-energized, no closed path from a source: SP \(10\.0 kW not served\)/.test(text)));
+    const spareBus = result.buses.find(bus => bus.id === 'SP');
+    assert.equal(spareBus.status, 'de-energized');
+    assert.equal('Vm' in spareBus, false);
+    const fed = { ...result, buses: result.buses.filter(bus => bus.id !== 'SP') };
+    assert.deepEqual(byId(fed), byId(solve([parts.U, parts.B0, parts.XF, parts.B1, parts.LD])));
   });
 
   it('solves an unbalanced run when a breaker records its phase count as a number', () => {

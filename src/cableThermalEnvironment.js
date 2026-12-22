@@ -40,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     assumptions: [
       'Steady-state thermal equilibrium (single operating point).',
-      'IEC 60287-2-1 grouping factors applied per cable count.',
+      'Buried groups: mutual heating from cable positions (IEC 60287-2-1 image method); cables share a conduit when they fit.',
+      'Tray groups: screening factor table by cable count.',
       'Identical cables in any group; symmetric duct-bank geometry.',
       'Single-layer tray; touching trefoil for >3-core groups.',
     ],
@@ -251,6 +252,9 @@ function renderComparison(study) {
     if (c.installation === study.comparison?.worstCase) tr.classList.add('ctenv-row--worst');
     const designCurrentA = safeNumber(study.inputs?.designCurrentA);
     const deratedAmpacityA = safeNumber(c.deratedAmpacity_A);
+    // Studies saved before cables in a conduit shared its soil path.
+    const oldConduitGroup = c.installation === 'conduit'
+      && c.iec60287Raw?.groupingMethod === 'table' && c.iec60287Raw?.nCables > 1;
     const margin = designCurrentA != null && deratedAmpacityA != null
       ? (deratedAmpacityA - designCurrentA).toFixed(0)
       : '—';
@@ -258,7 +262,7 @@ function renderComparison(study) {
       <td>${escapeHtml(c.label)}</td>
       <td>${formatNumber(c.baseAmpacity_A)}</td>
       <td><strong>${formatNumber(c.deratedAmpacity_A)}</strong></td>
-      <td>${escapeHtml(c.error ? `Not evaluated: ${c.error}` : (c.waterfall?.limitingFactor || 'None (no derating)'))}</td>
+      <td>${escapeHtml(c.error ? `Not evaluated: ${c.error}` : (c.waterfall?.limitingFactor || 'None (no derating)'))}${oldConduitGroup ? ' — saved with an older grouping factor that rates this too high; run the study again' : ''}</td>
       <td>${formatNumber(c.maxConductorTempC)}</td>
       <td>${margin}</td>
     `;
