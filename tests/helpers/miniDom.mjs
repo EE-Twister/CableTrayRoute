@@ -318,8 +318,14 @@ export class MiniElement extends Listeners {
   get tHead() { return this.children.find(child => child.localName === 'thead') || null; }
   get rows() { return this.querySelectorAll('tr'); }
   get cells() { return this.children.filter(child => /^t[dh]$/.test(child.localName)); }
-  insertRow() { return this.appendChild(new MiniElement('tr', this.ownerDocument)); }
-  insertCell() { return this.appendChild(new MiniElement('td', this.ownerDocument)); }
+  get rowIndex() { return this.closest('table')?.rows.indexOf(this) ?? -1; }
+  get cellIndex() { return this.parentElement?.cells.indexOf(this) ?? -1; }
+  section(tag) { return this.children.find(child => child.localName === tag) || this.appendChild(new MiniElement(tag, this.ownerDocument)); }
+  createTHead() { return this.section('thead'); }
+  createTBody() { return this.appendChild(new MiniElement('tbody', this.ownerDocument)); }
+  insertRow(index = -1) { return this.insertBefore(new MiniElement('tr', this.ownerDocument), index < 0 ? null : this.rows[index]); }
+  insertCell(index = -1) { return this.insertBefore(new MiniElement('td', this.ownerDocument), index < 0 ? null : this.cells[index]); }
+  deleteRow(index) { this.rows.at(index)?.remove(); }
 }
 for (const name of ['id', 'name', 'title', 'href', 'src', 'placeholder', 'htmlFor', 'min', 'max', 'step', 'role', 'download', 'rel', 'target', 'lang']) {
   const attribute = name === 'htmlFor' ? 'for' : name;
