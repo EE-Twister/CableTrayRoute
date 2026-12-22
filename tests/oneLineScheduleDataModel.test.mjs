@@ -5,6 +5,8 @@ import {
   buildScheduleDataFromComponents,
   formatLoadFlowCurrentValue
 } from '../src/one-line/scheduleDataModel.mjs';
+import { applyCableScheduleToSheets } from '../analysis/drawnCableSchedule.mjs';
+import { collectMotorTags, isMotorCircuitCable } from '../analysis/motorCircuit.mjs';
 
 const helpers = {
   getCategory: comp => comp.category || comp.type,
@@ -162,13 +164,31 @@ describe('One-Line cable spec', () => {
     Object.assign(comps[2], { type: 'motor_load', current: 52 });
     const spec = buildCableSpecFromComponent(comps[1], comps, helpers);
     assert.equal(spec.sizing_warning, '');
-    assert.equal(spec.load_type, 'Motor');
+    assert.equal(spec.load_type, undefined, 'the row must not keep Motor when the cable is moved to a panel');
     // The same cable to a load that is not a motor needs #1 for the 150 A breaker.
     const general = loadedDiagram({ conductor_size: '#4 AWG', ocpd_rating: 150 });
     general[2].current = 52;
     const plain = buildCableSpecFromComponent(general[1], general, helpers);
     assert.match(plain.sizing_warning, /^Requires #1 AWG/);
     assert.equal(plain.load_type, undefined);
+  });
+
+  it('gives the breaker check back when a motor cable is moved to a panel, and lets the schedule know the motor', () => {
+    const comps = loadedDiagram({ conductor_size: '#4 AWG', ocpd_rating: 150, tag: 'C-102' });
+    Object.assign(comps[2], { type: 'motor_load', subtype: 'motor_load', category: 'load', current: 52 });
+    const row = { id: 'row-1', ...buildCableSpecFromComponent(comps[1], comps, helpers) };
+    const rowsOf = list => buildScheduleDataFromComponents(list, {
+      getCategory: comp => comp.category, isConductorSegmentComponent: comp => comp.type === 'cable', isBusComponent: () => false,
+      hasStoredPhases: Boolean, buildCableSpecFromComponent: () => null, formatLoadFlowCurrentValue: String, ...helpers
+    });
+    assert.equal(isMotorCircuitCable(row, collectMotorTags(rowsOf(comps).loads)), true, 'read from the Load List row the diagram makes');
+    const starter = [{ id: 's', type: 'motor_starter', subtype: 'fvnr_starter', category: 'equipment', tag: 'M-2', connections: [] }];
+    assert.equal(isMotorCircuitCable(row, collectMotorTags(rowsOf(starter).equipment)), true, 'a cable to a starter feeds one motor');
+    // The schedule row comes back to the drawing, then the cable is moved to a 52 A panel.
+    const [sheet] = applyCableScheduleToSheets([{ components: comps }], [row]);
+    Object.assign(sheet.components[2], { type: 'panel', subtype: 'panel', category: 'panel', tag: 'P-1' });
+    const moved = buildCableSpecFromComponent(sheet.components[1], sheet.components, helpers);
+    assert.match(moved.sizing_warning, /^Requires #1 AWG/, '#4 on a 150 A breaker');
   });
 
   it('keeps the recommendation values for a cable with no size yet', () => {

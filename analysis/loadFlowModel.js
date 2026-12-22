@@ -1442,6 +1442,11 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     if (load) bus.load = addPhaseAwarePQ(bus.load, attachPhaseAssignment(load, comp));
     const gen = extractGenerationPQ(comp);
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
+    const smallerKva = gen && isIBRDevice(comp)
+      ? ['kva', 'rated_kva'].map(key => toNumber(comp[key] ?? comp.props?.[key])).find(kva => kva > 0 && gen.kw > kva * 1.001) : null;
+    if (smallerKva) {
+      warnings.push(`${describeComponent(comp)} is taken as producing ${Number(gen.kw.toFixed(1))} kW, but one of its kVA fields says ${smallerKva} kVA. Correct its rated kW or its kVA.`);
+    }
     if (gen && isBessDevice(comp) && bessOperatingPoint(comp).assumed) {
       warnings.push(`${describeComponent(comp)} is taken as discharging at ${Number(gen.kw.toFixed(1))} kW. Set its battery mode to charge or standby to study it another way.`);
     }

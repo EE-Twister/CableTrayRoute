@@ -50,6 +50,30 @@ function buildAliasMap(records, keys) {
 }
 
 /**
+ * Each bus row with the power that passes through it in `Pd` and `Qd`: its own load plus what leaves it by its
+ * branches. A load drawn on its own cable has a node of its own, so the row of the MCC that feeds it holds none
+ * of its kW, and a feeder read from the row alone would be left without a current or with part of it.
+ * @param {any} loadFlowResult
+ */
+function busesWithThroughPower(loadFlowResult) {
+  const keyOf = (id, phase) => `${phase || ''}|${id}`;
+  const leaving = new Map();
+  const add = (id, phase, kw, kvar) => {
+    if (!(kw > 0)) return;
+    const sum = leaving.get(keyOf(id, phase)) || { kw: 0, kvar: 0 };
+    leaving.set(keyOf(id, phase), { kw: sum.kw + kw, kvar: sum.kvar + (Number(kvar) || 0) });
+  };
+  (Array.isArray(loadFlowResult?.lines) ? loadFlowResult.lines : []).forEach(line => {
+    add(line?.from, line?.phase, Number(line?.fromPowerKW ?? line?.P), line?.fromPowerKvar ?? line?.Q);
+    add(line?.to, line?.phase, Number(line?.toPowerKW), line?.toPowerKvar);
+  });
+  return (Array.isArray(loadFlowResult?.buses) ? loadFlowResult.buses : []).map(bus => {
+    const out = leaving.get(keyOf(bus?.id, bus?.phase));
+    return out ? { ...bus, Pd: (Number(bus.Pd) || 0) + out.kw, Qd: (Number(bus.Qd) || 0) + out.kvar } : bus;
+  });
+}
+
+/**
  * One record per bus. An A/B/C Load Flow result lists each bus once per phase with that phase's kW, so
  * reading one row as the bus total would give a third of the current. `Pd` and `Qd` become the bus total,
  * and `linePd` and `lineQd` the three-phase power whose line current is that of the heaviest phase.
@@ -136,7 +160,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
   const loadMap = buildAliasMap(loads, [
     'id', 'tag', 'ref', 'load_tag', 'equipment_tag', 'name', 'description',
   ]);
-  const flowMap = buildAliasMap(validLoadFlow ? combinePhaseRows(loadFlowResult?.buses) : [], [
+  const flowMap = buildAliasMap(validLoadFlow ? combinePhaseRows(busesWithThroughPower(loadFlowResult)) : [], [
     'id', 'name', 'label', 'ref', 'displayLabel',
   ]);
 
@@ -174,7 +198,8 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     const flowKw = phases === 3 ? flowBus?.linePd ?? flowBus?.Pd : flowBus?.Pd;
     const flowKvar = phases === 3 ? flowBus?.lineQd ?? flowBus?.Qd : flowBus?.Qd;
     const flowPf = powerFactorFromPQ(flowKw, flowKvar, 0.9);
-    const flowCurrent = flowBus
+    // A control or instrument cable that ends at a board does not carry the board's power.
+    const flowCurrent = flowBus && !NON_POWER_CABLE.test(String(cable?.cable_type || ''))
       ? currentFromLoad({
           kw: flowKw,
           voltage,

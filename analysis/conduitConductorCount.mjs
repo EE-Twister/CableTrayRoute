@@ -40,9 +40,10 @@ function setsPerConduit(cable, conduitCount) {
  *   the count to adjust a cable for: its own conductors, or the conduit's when more share it
  */
 export function createConduitConductorCounter(cables, conduitIds) {
-  const known = new Set(conduitIds);
+  // 'c-1' on a cable is conduit 'C-1', as in the raceway assignment checks.
+  const known = new Map([...conduitIds].map(id => [String(id).toLowerCase(), String(id)]));
   /** @param {Record<string, any>} cable */
-  const conduitsOf = cable => extractRacewayIds(cable).filter(id => known.has(id));
+  const conduitsOf = cable => [...new Set(extractRacewayIds(cable).flatMap(id => known.get(id.toLowerCase()) ?? []))];
   /** @type {Map<string, number>} */
   const totals = new Map();
   if (known.size) {

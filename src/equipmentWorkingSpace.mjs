@@ -37,7 +37,7 @@ export const WORKING_SPACE_DEPTH_FT = [
  * @returns {number|null}
  */
 export function equipmentVolts(voltage) {
-  const parts = String(voltage ?? '').split('/');
+  const parts = String(voltage ?? '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').split('/'); // '13,800 V' is 13800
   const unit = /k\s*v/i.test(parts.at(-1)) ? 'kV' : '';
   const volts = parts
     .map(part => {

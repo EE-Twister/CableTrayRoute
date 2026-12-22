@@ -51,7 +51,8 @@ function designRuleSummary(project = {}) {
       conduits: project.conduits || [],
       cables: project.cables || [],
       trayCableMap: routeState.trayCableMap,
-      routedCableNames: new Set(routeState.routedCableNames)
+      routedCableNames: new Set(routeState.routedCableNames),
+      equipment: [...(project.loads || []), ...(project.equipment || [])]
     }).summary;
   } catch (_) {
     return { errors: 0, warnings: 0, info: 0, accepted: 0, total: 0, passed: true, unavailable: true };

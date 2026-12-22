@@ -365,7 +365,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/harmonicNetwork.mjs:269 getCables()
-  - analysis/loadFlow.js:1525 getCables()
+  - analysis/loadFlow.js:1528 getCables()
   - analysis/shortCircuit.mjs:1529 getCables()
   - oneline.js:2780 getCables()
   - oneline.js:3335 getCables()
@@ -1778,72 +1778,72 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `conduitSchedule`
   - src/projectreport.js:299 getConduits()
 - `ductbankSchedule`
-  - src/projectreport.js:316 getDuctbanks()
+  - src/projectreport.js:317 getDuctbanks()
 - `equipment`
-  - src/projectreport.js:1101 getEquipment()
-  - src/projectreport.js:317 getEquipment()
+  - src/projectreport.js:1102 getEquipment()
+  - src/projectreport.js:318 getEquipment()
 - `loadList`
-  - src/projectreport.js:1102 getLoads()
-  - src/projectreport.js:318 getLoads()
+  - src/projectreport.js:1103 getLoads()
+  - src/projectreport.js:319 getLoads()
 - `oneLineDiagram`
-  - src/projectreport.js:1103 getOneLine()
-  - src/projectreport.js:319 getOneLine()
+  - src/projectreport.js:1104 getOneLine()
+  - src/projectreport.js:320 getOneLine()
 - `settings.costEstimateArtifact`
-  - src/projectreport.js:332 getItem(costEstimateArtifact)
+  - src/projectreport.js:333 getItem(costEstimateArtifact)
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:336 getDeliverableArtifacts()
+  - src/projectreport.js:337 getDeliverableArtifacts()
 - `settings.designBasis`
-  - src/projectreport.js:1108 getDesignBasis()
-  - src/projectreport.js:324 getDesignBasis()
+  - src/projectreport.js:1109 getDesignBasis()
+  - src/projectreport.js:325 getDesignBasis()
 - `settings.designGateApprovals`
-  - src/projectreport.js:1109 getDesignGateApprovals()
-  - src/projectreport.js:325 getDesignGateApprovals()
+  - src/projectreport.js:1110 getDesignGateApprovals()
+  - src/projectreport.js:326 getDesignGateApprovals()
 - `settings.designSynthesisReviewDraft`
-  - src/projectreport.js:1110 getItem(designSynthesisReviewDraft)
-  - src/projectreport.js:326 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:1111 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:327 getItem(designSynthesisReviewDraft)
 - `settings.fieldExecutionRecords`
-  - src/projectreport.js:333 getFieldExecutionRecords()
+  - src/projectreport.js:334 getFieldExecutionRecords()
 - `settings.latestRouteResults`
-  - src/projectreport.js:1141 getItem(latestRouteResults)
-  - src/projectreport.js:1170 getItem(latestRouteResults)
-  - src/projectreport.js:1184 getItem(latestRouteResults)
+  - src/projectreport.js:1142 getItem(latestRouteResults)
+  - src/projectreport.js:1171 getItem(latestRouteResults)
+  - src/projectreport.js:1185 getItem(latestRouteResults)
   - src/projectreport.js:293 getItem(latestRouteResults)
-  - src/projectreport.js:328 getItem(latestRouteResults)
+  - src/projectreport.js:329 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/projectreport.js:1065 getLifecyclePackages()
-  - src/projectreport.js:1143 getLifecyclePackages()
-  - src/projectreport.js:1181 getLifecyclePackages()
-  - src/projectreport.js:1341 getLifecyclePackages()
-  - src/projectreport.js:1355 getLifecyclePackages()
+  - src/projectreport.js:1066 getLifecyclePackages()
+  - src/projectreport.js:1144 getLifecyclePackages()
+  - src/projectreport.js:1182 getLifecyclePackages()
+  - src/projectreport.js:1342 getLifecyclePackages()
+  - src/projectreport.js:1356 getLifecyclePackages()
 - `settings.oneLineScheduleReconcilePending`
-  - src/projectreport.js:1187 getItem(oneLineScheduleReconcilePending)
+  - src/projectreport.js:1188 getItem(oneLineScheduleReconcilePending)
 - `settings.procurementRegister`
-  - src/projectreport.js:331 getProcurementRegister()
+  - src/projectreport.js:332 getProcurementRegister()
 - `settings.projectMeta`
   - src/projectreport.js:162 getProjectMeta()
   - src/projectreport.js:183 getProjectMeta()
   - src/projectreport.js:212 getProjectMeta()
 - `settings.pullPlanArtifact`
-  - src/projectreport.js:330 getItem(pullPlanArtifact)
+  - src/projectreport.js:331 getItem(pullPlanArtifact)
 - `settings.reportSnapshots`
-  - src/projectreport.js:1008 getReportSnapshots()
-  - src/projectreport.js:1142 getReportSnapshots()
-  - src/projectreport.js:1180 getReportSnapshots()
-  - src/projectreport.js:973 getReportSnapshots()
+  - src/projectreport.js:1009 getReportSnapshots()
+  - src/projectreport.js:1143 getReportSnapshots()
+  - src/projectreport.js:1181 getReportSnapshots()
+  - src/projectreport.js:974 getReportSnapshots()
 - `settings.studyApprovals`
-  - src/projectreport.js:323 getStudyApprovals()
+  - src/projectreport.js:324 getStudyApprovals()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
-  - src/projectreport.js:321 getStudyProvenance()
-  - src/projectreport.js:322 getStudyAssessments()
-  - src/projectreport.js:703 captureStudyRunContext()
+  - src/projectreport.js:322 getStudyProvenance()
+  - src/projectreport.js:323 getStudyAssessments()
+  - src/projectreport.js:704 captureStudyRunContext()
 - `settings.tccSettings`
-  - src/projectreport.js:1111 getItem(tccSettings)
-  - src/projectreport.js:327 getItem(tccSettings)
+  - src/projectreport.js:1112 getItem(tccSettings)
+  - src/projectreport.js:328 getItem(tccSettings)
 - `studyResults`
-  - src/projectreport.js:320 getStudies()
-  - src/projectreport.js:322 getStudyAssessments()
+  - src/projectreport.js:321 getStudies()
+  - src/projectreport.js:323 getStudyAssessments()
 - `studyResults.arcFlash`
   - analysis/projectReport.mjs:595 studies.arcFlash
 - `studyResults.bessHazard`
@@ -1905,12 +1905,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:1442 upsertDeliverableArtifact()
+  - src/projectreport.js:1443 upsertDeliverableArtifact()
 - `settings.projectMeta`
   - src/projectreport.js:214 setProjectMeta()
 - `settings.reportSnapshots`
-  - src/projectreport.js:1001 deleteReportSnapshot()
-  - src/projectreport.js:1441 setReportSnapshot()
+  - src/projectreport.js:1002 deleteReportSnapshot()
+  - src/projectreport.js:1442 setReportSnapshot()
 - `studyResults.duty`
   - validation/rules.js:707 studies.duty
 
@@ -2601,10 +2601,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1525 getCables()
+  - analysis/loadFlow.js:1528 getCables()
   - studies/loadFlow.js:12 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1525 getOneLine()
+  - analysis/loadFlow.js:1528 getOneLine()
   - studies/loadFlow.js:12 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
@@ -2662,11 +2662,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1525 getCables()
+  - analysis/loadFlow.js:1528 getCables()
   - analysis/quasiDynamic.mjs:208 getCables()
   - quasidynamic.js:65 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1525 getOneLine()
+  - analysis/loadFlow.js:1528 getOneLine()
   - analysis/quasiDynamic.mjs:208 getOneLine()
   - quasidynamic.js:65 getOneLine()
 - `settings.designBasis`
@@ -2719,11 +2719,11 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1525 getCables()
+  - analysis/loadFlow.js:1528 getCables()
   - analysis/probabilisticLoadFlow.mjs:311 getCables()
   - probabilisticloadflow.js:62 getCables()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1525 getOneLine()
+  - analysis/loadFlow.js:1528 getOneLine()
   - analysis/probabilisticLoadFlow.mjs:311 getOneLine()
   - probabilisticloadflow.js:62 getOneLine()
 - `settings.designBasis`
@@ -3763,14 +3763,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/contingency.mjs:299 getCables()
-  - analysis/loadFlow.js:1525 getCables()
+  - analysis/contingency.mjs:301 getCables()
+  - analysis/loadFlow.js:1528 getCables()
   - studies/contingency.js:152 getCables()
   - studies/contingency.js:23 getCables()
   - studies/contingency.js:85 getCables()
 - `oneLineDiagram`
-  - analysis/contingency.mjs:298 getOneLine()
-  - analysis/loadFlow.js:1525 getOneLine()
+  - analysis/contingency.mjs:300 getOneLine()
+  - analysis/loadFlow.js:1528 getOneLine()
   - studies/contingency.js:152 getOneLine()
   - studies/contingency.js:23 getOneLine()
   - studies/contingency.js:85 getOneLine()

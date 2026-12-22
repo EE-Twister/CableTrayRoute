@@ -45,6 +45,8 @@ assert.equal(seen(a, [gear({ y: 0, facing: 'south' })]), 1, 'behind the equipmen
 assert.equal(seen(a, [], { roomWallGrounded: true }), 2);
 assert.equal(seen(a, [], { interiorWalls: [{ rect: { x: 5, y: 15, w: 10, h: 0.2 }, grounded: true }] }), 2);
 assert.equal(seen(a, [], { interiorWalls: [{ rect: { x: 5, y: 15, w: 10, h: 0.2 }, grounded: false }] }), 1);
+assert.equal(workingSpaceDepthFt('13,800 V', 3), 9, 'a thousands comma read as 13 V gave 3 ft');
+assert.equal(workingSpaceDepthFt('2,400/4,160 V', 3), 6);
 console.log('✓ NEC conditions');
 
 const page = readFileSync(new URL('../src/pages/equipmentarrangements.js', import.meta.url), 'utf8');

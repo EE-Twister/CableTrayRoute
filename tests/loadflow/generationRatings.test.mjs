@@ -31,3 +31,25 @@ it('sends 1000 kW of a 1000 kVA inverter back to the utility', () => {
   ] }] }), { baseMVA: 1 });
   assert.ok(Math.abs(result.buses.find(bus => bus.id === 'A').Pg + 1000) < 0.1);
 });
+
+it('gives a drawing without buses the same answer: an inverter puts no kW into the kvar', () => {
+  // 100 kW from a 100 kVA inverter over 200 ft of #2 (0.038 + j0.009 ohm). At full kW it has no kvar to give.
+  // The inverter standing in for a bus was given Q = P + droop, so 100 kvar too much (1500 for a library battery).
+  const cable = target => place('cable', 'C', { length_ft: 200, size_awg_kcmil: '#2 AWG' }, [target]);
+  const rated = { kva: 100, mva: 0.1, rated_kva: 100, rated_kw: 100 };
+  const solve = components => runLoadFlow(buildLoadFlowModel({ sheets: [{ components }] }), { baseMVA: 1 });
+  for (const subtype of ['pv_inverter', 'bess_inverter']) {
+    const source = target => place(subtype, 'PV', { ...rated, voltage: 480, baseKV: 0.48, kV: 0.48 }, target);
+    const plain = solve([placeUtility('U', 0.48, 50, ['C']), cable('PV'), source([])]);
+    const drawn = solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, ['C']), cable('B'), placeBus('B', 0.48), source(['B'])]);
+    const [here, there] = [plain.buses.find(bus => bus.id === 'PV').Vm, drawn.buses.find(bus => bus.id === 'B').Vm];
+    assert.ok(Math.abs(here - there) < 1e-6, `${subtype}: ${here} vs ${there}`);
+    assert.ok(Math.abs(here - 1.0163) < 5e-4, `${subtype}: ${here}`); // V - 1 = P R / V^2 = 100 x 0.038 / 230.4 = 0.0165 less a second-order part
+  }
+});
+
+it('says so when the rated kW is more than a kVA field', () => {
+  const warnings = props => buildLoadFlowModel({ sheets: [{ components: [placeUtility('U', 0.48, 50, ['B']), placeBus('B', 0.48), inverter(props)] }] }).warnings.join(' ');
+  assert.match(warnings({ kva: 100 }), /PV is taken as producing 1000 kW, but one of its kVA fields says 100 kVA/);
+  assert.doesNotMatch(warnings({}), /kVA fields/);
+});

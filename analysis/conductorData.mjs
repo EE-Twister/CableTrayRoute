@@ -63,5 +63,5 @@ export function conductorRecord(size) {
   return result;
 }
 
-/** True for an aluminum material name, code or alloy. @param {unknown} material */
-export const isAluminumName = material => /\bal\b|alum/i.test(String(material ?? ''));
+/** True for an aluminum material name, code or alloy ('Al', 'Alu', 'AL8000'). @param {unknown} material */
+export const isAluminumName = material => /\balu?(?![a-z])|alum/i.test(String(material ?? ''));

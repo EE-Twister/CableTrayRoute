@@ -41,7 +41,7 @@ import { cableRunCount } from './cableScheduleFields.mjs';
 import { isAluminumName } from './conductorData.mjs';
 import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
-import { isMotorCircuitCable } from './motorCircuit.mjs';
+import { collectMotorTags, isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
 
@@ -322,24 +322,25 @@ function cableOcpdRating(cable) {
 
 /**
  * The smallest phase conductor the circuit needs before any increase for voltage drop:
- * for a motor 125% of its load (NEC 430.22), otherwise an ampacity of at least the OCPD
+ * for a motor with a known load 125% of it (NEC 430.22), otherwise an ampacity of at least the OCPD
  * rating. The row's own ambient and conductor count are applied, since 250.122(B) leaves
  * increases for those out. Null when there is not enough on the row to tell.
  * @param {object} cable
  * @param {number} ocpdRating
+ * @param {Set<string>} [motorTags]
  * @returns {string|null}
  */
-function minimumPhaseConductor(cable, ocpdRating) {
-  const motor = isMotorCircuitCable(cable);
+function minimumPhaseConductor(cable, ocpdRating, motorTags) {
+  const motor = isMotorCircuitCable(cable, motorTags);
   const sets = cableRunCount(cable);
   const load = cableDesignCurrent(cable);
-  if (motor && !load) return null;
-  const required = motor ? (load || 0) * 1.25 : Math.max(ocpdRating, load || 0);
+  // Without a load the breaker stands in, which asks for the larger minimum.
+  const required = motor && load ? load * 1.25 : Math.max(ocpdRating, load || 0);
   const ambient = Number.parseFloat(cable.ambient_temp);
   const selected = selectConductorSize(required / sets, cableConductorMaterial(cable), normalizeTemperatureRating(cable.insulation_rating, 90), {
     ambientTempC: Number.isFinite(ambient) ? ambient : 30,
     bundledConductors: cableCurrentCarryingConductors(cable),
-    terminalTempRating: motor
+    terminalTempRating: motor && load
       ? cableTerminalTempRating(cable, required)
       : cableTerminalTempRating(cable, ocpdRating),
     minimumSize: sets > 1 ? '1/0 AWG' : null,
@@ -773,9 +774,10 @@ function checkParallelConductors(cables) {
  * the circuit needs.
  *
  * @param {object[]} cables  Cable schedule rows.
+ * @param {Set<string>} [motorTags]  Tags of the project's motors.
  * @returns {DrcFinding[]}
  */
-function checkGrounding(cables) {
+function checkGrounding(cables, motorTags) {
   /** @type {DrcFinding[]} */
   const findings = [];
   for (const cable of cables) {
@@ -875,7 +877,22 @@ function checkGrounding(cables) {
       continue;
     }
 
-    const minimumPhase = phaseSize ? minimumPhaseConductor(cable, ocpdRating) : null;
+    if (egcMaterial === 'aluminum' && cableConductorMaterial(cable) === 'copper'
+      && conductorCircularMils(egcSize) < conductorCircularMils(tableSize)) {
+      // 250.122(A) compares sizes only, but aluminum of the same size carries less than the copper phases.
+      findings.push({
+        ruleId: 'DRC-04',
+        severity: DRC_SEVERITY.WARNING,
+        location: name,
+        message:
+          `Power cable "${name}" has an aluminum EGC of ${egcSize}, below the NEC Table 250.122 aluminum size of ${tableSize} ` +
+          `for a ${ocpdRating} A OCPD. It is accepted only because it is as large as the ${phaseSize} copper phase conductors (250.122(A)).`,
+        remediation: `Use ${tableSize} aluminum for the EGC of cable "${name}", or confirm that the smaller size is accepted.`,
+        reference: 'NEC 250.122(A)',
+      });
+    }
+
+    const minimumPhase = phaseSize ? minimumPhaseConductor(cable, ocpdRating, motorTags) : null;
     if (!phaseSize || !minimumPhase || conductorCircularMils(phaseSize) <= conductorCircularMils(minimumPhase)) continue;
     const increasedSize = proportionalEgcSize({ baseSize: requiredSize, fromSize: minimumPhase, toSize: phaseSize });
     if (!increasedSize || conductorCircularMils(egcSize) >= conductorCircularMils(increasedSize)) continue;
@@ -899,6 +916,48 @@ function checkGrounding(cables) {
 }
 
 /**
+ * A motor circuit's conductor against 125% of its load (NEC 430.22). The breaker says nothing about
+ * it (NEC 240.4(G)), so without this a #14 on a 52 A motor would pass. With no load entered, only a
+ * conductor that the breaker protects anyway is sure to be large enough.
+ * @returns {DrcFinding[]}
+ */
+function motorConductorFindings(cable, name, conductorSize, load, ocpdRating) {
+  const material = cableConductorMaterial(cable);
+  const sets = cableRunCount(cable);
+  const required = load ? load * 1.25 : ocpdRating;
+  const terminalTempRating = cableTerminalTempRating(cable, required);
+  const perSet = tableAmpacity(conductorSize, material, terminalTempRating);
+  const smallLimit = load ? null : smallConductorMaxOcpd(conductorSize, material);
+  const enough = perSet !== null && perSet * sets >= required - 1e-9 && (smallLimit === null || ocpdRating <= smallLimit);
+  if (enough) return [];
+  if (!load || perSet === null) {
+    return [{
+      notEvaluated: true,
+      ruleId: 'DRC-09',
+      severity: DRC_SEVERITY.WARNING,
+      location: name,
+      message: `Motor cable "${name}" was not checked: ${load ? `NEC Table 310.16 has no ${material} value for ${conductorSize}` : 'no load current is entered'}.`,
+      detail: 'A motor circuit conductor is sized on 125 % of the motor current, not on the breaker.',
+      remediation: load ? 'Check the conductor size and material.' : `Enter the motor current as Est Load (A) for cable "${name}".`,
+      reference: 'NEC 430.22 / 240.4(G)',
+    }];
+  }
+  // Design B, C and D motors may use 75 °C terminals below 100 A (NEC 110.14(C)(1)(a)(4)), so only a
+  // conductor that is too small at 75 °C as well is certainly wrong.
+  const at75 = (tableAmpacity(conductorSize, material, 75) ?? 0) * sets;
+  return [{
+    ruleId: 'DRC-09',
+    severity: at75 < required - 1e-9 ? DRC_SEVERITY.ERROR : DRC_SEVERITY.WARNING,
+    location: name,
+    message:
+      `Motor cable "${name}" ${sets > 1 ? `${sets} sets of ` : ''}${conductorSize} ${material} has ${perSet * sets} A ampacity ` +
+      `at the ${terminalTempRating}C terminal column, below 125 % of its ${load} A load (${Math.round(required * 10) / 10} A).`,
+    remediation: `Use a larger conductor for cable "${name}", or enter the terminal temperature rating if the terminals are marked for a higher one.`,
+    reference: 'NEC 430.22 / 110.14(C)',
+  }];
+}
+
+/**
  * DRC-09 — Conductor overcurrent protection screening.
  * Screens the selected phase conductor size against small-conductor limits,
  * standard OCPD ratings, and the inferred or recorded terminal temperature
@@ -906,9 +965,10 @@ function checkGrounding(cables) {
  * next-size, motor, tap, and equipment-specific rules that still require review.
  *
  * @param {object[]} cables  Cable schedule rows.
+ * @param {Set<string>} [motorTags]  Tags of the project's motors.
  * @returns {DrcFinding[]}
  */
-function checkOcpdProtection(cables) {
+function checkOcpdProtection(cables, motorTags) {
   /** @type {DrcFinding[]} */
   const findings = [];
   for (const cable of cables) {
@@ -954,8 +1014,9 @@ function checkOcpdProtection(cables) {
     }
 
     // NEC 240.4(G): a motor circuit's breaker is sized by 430.52, not by the conductor.
-    if (isMotorCircuitCable(cable)) {
+    if (isMotorCircuitCable(cable, motorTags)) {
       const load = cableDesignCurrent(cable);
+      findings.push(...motorConductorFindings(cable, name, conductorSize, load, ocpdRating));
       const limit = load ? nextStandardOcpd(load * 2.5) : null;
       if (limit !== null && ocpdRating > limit) {
         findings.push({
@@ -1222,6 +1283,8 @@ function checkDataCableSegregation(trayCableMap) {
  * @param {object}   input.trayCableMap Plain object { tray_id: cableObj[] } from routing state.
  * @param {object}   [input.conduitCableMap] Plain object { conduit_id: cableObj[] } from routing state.
  * @param {Set<string>} [input.routedCableNames]  Names of cables that have field routes.
+ * @param {object[]} [input.equipment]  Load List and Equipment List rows. A cable that ends at a motor
+ *   among them is a motor circuit when its own Load Type is blank, as in the Cable Schedule.
  * @param {object}   [options]
  * @param {number}   [options.fillLimit=0.40]   Tray fill fraction limit.
  * @param {boolean}  [options.skipGrounding]    Skip DRC-04 grounding checks.
@@ -1371,7 +1434,9 @@ export function runDRC(input, options = {}) {
     trayCableMap: rawMap = {},
     conduitCableMap: rawConduitMap = {},
     routedCableNames,
+    equipment = [],
   } = input;
+  const motorTags = collectMotorTags(equipment);
 
   // A copy, because the Cable Schedule's own assignments are added to it.
   const trayMap = new Map(rawMap instanceof Map ? rawMap : Object.entries(rawMap));
@@ -1390,8 +1455,8 @@ export function runDRC(input, options = {}) {
     ...checkTrayFill(trays, trayMap, options),
     ...checkSegregation(trays, trayMap),
     ...(options.skipAmpacity ? [] : checkAmpacity(cables, trayMap)),
-    ...(options.skipGrounding ? [] : checkGrounding(cables)),
-    ...(options.skipOcpdProtection ? [] : checkOcpdProtection(cables)),
+    ...(options.skipGrounding ? [] : checkGrounding(cables, motorTags)),
+    ...(options.skipOcpdProtection ? [] : checkOcpdProtection(cables, motorTags)),
     ...(options.skipConduitFill ? [] : checkConduitFill(conduits, conduitMap)),
     ...checkUnroutedCables(cables, trayMap, routedNames),
     ...checkDataCableSegregation(trayMap),
