@@ -76,6 +76,36 @@ export function getCableAssignedRacewayIds(cable) {
   return splitRacewayRefs(cableRaceway(cable));
 }
 
+/** @param {any} segment @returns {string[]} the raceway a route segment runs in, and its conduit and ductbank */
+function segmentRaceways(segment) {
+  if (!segment || normalizedKey(segment.type) === 'field') return [];
+  return ['tray_id', 'trayId', 'raceway_id', 'racewayId', 'conduit_id', 'conduitId', 'ductbankTag', 'ductbank_id']
+    .map(field => normalized(segment[field])).filter(id => id && !/^(field route|n\/a)$/i.test(id));
+}
+
+/** Raceways that Optimal Route put the cable in, from the route saved on it. @param {any} cable @returns {string[]} */
+export function routedRacewayIds(cable) {
+  const segments = Array.isArray(cable?.route_segments) ? cable.route_segments : [];
+  return [...new Set(/** @type {string[]} */ (segments.flatMap(segmentRaceways)))];
+}
+
+/**
+ * Every raceway a cable lies in: those assigned in the Cable Schedule, and those of its saved route.
+ *
+ * A route that uses none of the assigned raceways was made before the assignment was changed, or against it, so
+ * the assignment counts and `conflict` is set.
+ * @param {any} cable
+ * @param {string[]} [assigned] the assigned raceways, where the caller reads more fields than the schedule's own
+ * @returns {{ ids: string[], assigned: string[], routed: string[], source: ''|'Cable Schedule'|'Optimal Route', conflict: boolean }}
+ */
+export function cableRacewayPlaces(cable, assigned = getCableAssignedRacewayIds(cable)) {
+  const routed = routedRacewayIds(cable);
+  const wanted = new Set(assigned.map(normalizedKey));
+  const conflict = assigned.length > 0 && routed.length > 0 && !routed.some(id => wanted.has(normalizedKey(id)));
+  const ids = conflict ? assigned : [...assigned, ...routed.filter(id => !wanted.has(normalizedKey(id)))];
+  return { ids, assigned, routed, source: assigned.length ? 'Cable Schedule' : routed.length ? 'Optimal Route' : '', conflict };
+}
+
 function addRacewayAliases(map, values) {
   values.map(normalized).filter(Boolean).forEach(value => {
     const key = normalizedKey(value);

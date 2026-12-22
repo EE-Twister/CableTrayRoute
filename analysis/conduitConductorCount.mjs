@@ -5,6 +5,7 @@
 // In cable tray the count stays that of the one multiconductor cable (392.80(A)(1)(a)).
 
 import { extractRacewayIds, physicalCableCount } from './conduitFill.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { resolvePhaseCount } from '../utils/cablePhases.js';
 
 /** Cable types taken as carrying no load current, so they add no heat to the conduit. */
@@ -43,7 +44,7 @@ export function createConduitConductorCounter(cables, conduitIds) {
   // 'c-1' on a cable is conduit 'C-1', as in the raceway assignment checks.
   const known = new Map([...conduitIds].map(id => [String(id).toLowerCase(), String(id)]));
   /** @param {Record<string, any>} cable */
-  const conduitsOf = cable => [...new Set(extractRacewayIds(cable).flatMap(id => known.get(id.toLowerCase()) ?? []))];
+  const conduitsOf = cable => [...new Set(cableRacewayPlaces(cable, extractRacewayIds(cable)).ids.flatMap(id => known.get(id.toLowerCase()) ?? []))];
   /** @type {Map<string, number>} */
   const totals = new Map();
   if (known.size) {

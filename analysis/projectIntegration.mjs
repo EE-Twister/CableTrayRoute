@@ -6,6 +6,7 @@ import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 
@@ -734,7 +735,7 @@ function cableRacewayAssignments(cable = {}) {
   const values = [cable.conduit_id, cable.conduit, cable.raceway_id, cable.route_preference];
   if (Array.isArray(cable.raceway_ids)) values.push(...cable.raceway_ids);
   else if (cable.raceway_ids) values.push(...text(cable.raceway_ids).split(','));
-  return values.map(text).filter(Boolean);
+  return cableRacewayPlaces(cable, values.map(value => text(value)).filter(Boolean)).ids;
 }
 
 function projectDuctbankId(ductbank = {}) {

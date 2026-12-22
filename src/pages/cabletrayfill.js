@@ -3,8 +3,8 @@ import { FILTER_ICON_SVG } from '../../tableUtils.mjs';
 import { showAlertModal, openModal } from '../components/modal.js';
 import { createFillGauge } from '../components/fillGauge.js';
 import { start as startTour } from '../../tour.js';
-import { getCableAssignedRacewayIds, summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
-import { evaluateTrayFill, normalizeTrayConstruction, summarizeTrayFillResult, trayFillTableReference } from '../../analysis/trayFill.mjs';
+import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
+import { cablesAssignedToTray, evaluateTrayFill, normalizeTrayConstruction, summarizeTrayFillResult, trayFillTableReference, trayInsideWidthIn, trayUsableDepthIn } from '../../analysis/trayFill.mjs';
 import { buildTrayFillAnalysisRows, TRAY_FILL_ANALYSIS_SHEET } from '../tray-fill/fillAnalysisSheet.mjs';
 import { BLANK_TRAY_PARAM, findTrayById, selectInitialTray, trayIdentity } from '../tray-fill/initialTraySelection.mjs';
 import { trayFillRowFromCable } from '../tray-fill/scheduleCableRow.mjs';
@@ -54,20 +54,16 @@ function readStoredList(reader) {
 }
 
 function normalizeTrayForFill(tray = {}) {
-  const width = parseFloat(tray.width ?? tray.inside_width ?? tray.insideWidth);
-  const height = parseFloat(tray.height ?? tray.tray_depth ?? tray.load_depth ?? tray.depth);
   return {
     ...tray,
     tray_id: trayIdentity(tray),
-    width: Number.isFinite(width) ? width : 12,
-    height: Number.isFinite(height) ? height : 3
+    width: trayInsideWidthIn(tray) ?? 12,
+    height: trayUsableDepthIn(tray) ?? 3
   };
 }
 
 function projectCablesForTray(trayId, projectCables = readStoredList(getCables)) {
-  const normalizedId = String(trayId || '').trim().toLowerCase();
-  return projectCables.filter(cable => getCableAssignedRacewayIds(cable)
-    .some(id => String(id || '').trim().toLowerCase() === normalizedId));
+  return cablesAssignedToTray({ tray_id: trayId }, projectCables);
 }
 
 function renderTrayFillHandoff(context = {}) {

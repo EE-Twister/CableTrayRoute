@@ -21,6 +21,7 @@ import { buildComplianceStatements, complianceRows } from '../../analysis/compli
 import { complianceSectionHtml } from '../components/complianceStatementView.mjs';
 import { summarizeFieldExecution } from '../../analysis/fieldExecution.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
+import { trayFacts } from '../../analysis/scheduleFacts.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -429,17 +430,17 @@ function buildRacewaySection(trays, conduits, ductbanks) {
   let html = `<section class="submittal-section" aria-label="Raceway schedule"><h2>Raceway Schedule</h2>`;
 
   if (trays.length) {
-    const rows = trays.map(t => `
+    const rows = trays.map(t => [t, trayFacts(t)]).map(([t, facts]) => `
       <tr>
-        <td>${esc(t.tray_id)}</td>
-        <td>${esc(t.tray_type || '—')}</td>
-        <td>${esc(t.inside_width || '—')}</td>
-        <td>${esc(t.depth || '—')}</td>
-        <td>${esc(t.material || '—')}</td>
+        <td>${esc(facts.id)}</td>
+        <td>${esc(facts.type || '—')}</td>
+        <td>${esc(facts.widthIn || '—')}</td>
+        <td>${esc(facts.depthIn || '—')}</td>
+        <td>${esc(facts.material || '—')}</td>
         <td>${esc(catalogFields(t).manufacturer)}</td>
         <td>${esc(catalogFields(t).catalogNumber)}</td>
         <td>${esc(approvalLabel(t))}</td>
-        <td>${esc(t.length_ft || '—')}</td>
+        <td>${esc(facts.lengthFt || '—')}</td>
       </tr>`).join('');
     html += `
       <h3>Cable Trays (${trays.length})</h3>
@@ -522,7 +523,7 @@ function buildTrayFillSection(trays, cables) {
     const statusText = empty ? 'No cables' : !evaluated ? 'Incomplete' : result.status === 'pass' ? 'Pass' : 'Fail';
     return `<tr class="${statusClass}">
       <td>${esc(t.tray_id)}</td>
-      <td>${esc(t.inside_width || '—')}</td>
+      <td>${esc(trayFacts(t).widthIn || '—')}</td>
       <td>${assigned.length}</td>
       <td>${evaluated ? esc(result.clause) : '—'}</td>
       <td>${evaluated ? `${result.utilizationPercent.toFixed(1)}%` : empty ? '0.0%' : '—'}</td>
@@ -535,7 +536,7 @@ function buildTrayFillSection(trays, cables) {
     <section class="submittal-section" aria-label="Tray fill summary">
       <h2>Tray Fill Summary</h2>
       <p class="field-hint">Fill evaluated per NEC 392.22(A) with the same method as the Tray Fill study.
-      Cables are matched to trays through their assigned raceway (Route Preference).</p>
+      Cables are matched to trays through the raceways in the Cable Schedule, and through their saved route.</p>
       <table class="result-table submittal-table" aria-label="Tray fill summary">
         <thead>
           <tr>
@@ -686,13 +687,13 @@ function exportXlsx() {
   // Trays
   if (trays.length) {
     const rows = [['Tray ID', 'Type', 'Width (in)', 'Depth (in)', 'Material', 'Manufacturer', 'Catalog No.', 'Approval', 'Length (ft)']];
-    trays.forEach(t => rows.push([
-      t.tray_id || '', t.tray_type || '', t.inside_width || '',
-      t.depth || '', t.material || '',
+    trays.map(t => [t, trayFacts(t)]).forEach(([t, facts]) => rows.push([
+      facts.id, facts.type, facts.widthIn || '',
+      facts.depthIn || '', facts.material,
       catalogFields(t).manufacturer || '',
       catalogFields(t).catalogNumber || '',
       approvalLabel(t),
-      t.length_ft || '',
+      facts.lengthFt || '',
     ]));
     addSheet('Trays', rows);
   }

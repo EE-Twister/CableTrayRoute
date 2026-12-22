@@ -12,6 +12,7 @@
 import { calcMaxSpan, missingWeightMessage, NEMA_LOAD_CLASSES } from './supportSpan.mjs';
 import { generateQRDataURL, trayQRPayload } from './pullCards.mjs';
 import { catalogAssignmentForRoute } from './routingCatalog.mjs';
+import { trayInsideWidthIn } from './trayFill.mjs';
 
 /** Distance threshold (ft) for treating two endpoints as coincident. */
 const COINCIDENCE_TOL = 0.5;
@@ -95,7 +96,7 @@ function trayDirection(tray) {
 }
 
 function trayWidth(tray) {
-  return parseFloat(tray.inside_width) || 0;
+  return trayInsideWidthIn(tray) || 0;
 }
 
 function trayMaterial(tray) {

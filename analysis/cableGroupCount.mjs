@@ -1,17 +1,19 @@
 // @ts-check
 // How many power cables lie together in the raceway of one cable, from the assignments in the Cable Schedule.
 import { cableRunCount } from './cableScheduleFields.mjs';
-import { cableTag, getCableAssignedRacewayIds, normalizedKey } from './racewayAssignments.mjs';
+import { cableRacewayPlaces, cableTag, getCableAssignedRacewayIds, normalizedKey } from './racewayAssignments.mjs';
 
 // These carry too little current to heat their neighbours.
 const NON_POWER_CABLE = /control|signal|instrument|comm|data|fib(er|re)/i;
 
-/** @param {any} cable @returns {Set<string>} every raceway the row names, in any of its fields */
-const racewaysOf = cable => new Set([
+/** @param {any} cable @returns {string[]} every raceway the row names, in any of its fields, and those of its saved route */
+const placesOf = cable => cableRacewayPlaces(cable, [
   ...getCableAssignedRacewayIds(cable),
   ...[cable?.raceway_ids, cable?.raceway_id, cable?.raceway, cable?.route_preference, cable?.conduit_id, cable?.conduit]
     .flatMap(value => (Array.isArray(value) ? value : String(value ?? '').split(/[,;|>\n]+/))),
-].map(normalizedKey).filter(Boolean));
+].map(value => String(value ?? '').trim()).filter(Boolean)).ids;
+/** @param {any} cable @returns {Set<string>} */
+const racewaysOf = cable => new Set(placesOf(cable).map(normalizedKey));
 
 /**
  * @typedef {{ count: number, raceway: string, leftOut: number }} CableGroup
@@ -28,7 +30,7 @@ const racewaysOf = cable => new Set([
  */
 export function powerCablesTogether(cable, cables, raceways = []) {
   const own = racewaysOf(cable);
-  const places = raceways.length ? raceways : [...new Set(getCableAssignedRacewayIds(cable))].map(name => ({ name, ids: [name] }));
+  const places = raceways.length ? raceways : [...new Set(placesOf(cable))].map(name => ({ name, ids: [name] }));
   /** @type {CableGroup} */
   let group = { count: cableRunCount(cable), raceway: '', leftOut: 0 };
   /** @param {any} other the same row, by its id, or by its tag when either has no id */

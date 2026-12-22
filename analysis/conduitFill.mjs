@@ -9,6 +9,7 @@
 
 import { bundleFactor } from '../src/routing/cableOdEstimate.mjs';
 import { parseConductorSize } from '../utils/conductorSize.mjs';
+import { cableRacewayPlaces } from './racewayAssignments.mjs';
 
 /**
  * Conduit bends are slightly oval, which reduces the effective inside
@@ -376,7 +377,7 @@ export function buildConduitCableMap(conduits = [], cables = [], rawMap = null) 
   const idByKey = new Map([...conduitIds].map(id => [id.toLowerCase(), id]));
 
   for (const cable of cables) {
-    const assigned = extractRacewayIds(cable).map(id => (conduitIds.has(id) ? id : idByKey.get(id.toLowerCase())));
+    const assigned = cableRacewayPlaces(cable, extractRacewayIds(cable)).ids.map(id => (conduitIds.has(id) ? id : idByKey.get(id.toLowerCase())));
     for (const racewayId of new Set(assigned)) result.get(racewayId)?.push(cable);
   }
   return result;
