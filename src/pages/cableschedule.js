@@ -34,6 +34,7 @@ import { createImportMergeOptions, describeImportPreview, showImportPreview } fr
 import { createScheduleHistory } from '../cable-schedule/scheduleUndoStep.mjs';
 import { initToolbarMenus } from '../cable-schedule/toolbarMenus.js';
 import { collectPanelOptions, collectRacewayOptions } from '../cable-schedule/optionModel.js';
+import { askBeforeLosingRows, openPracticeProject } from '../replaceWorkPrompt.js';
 import { ensureImportedOption } from '../components/importedOption.js';
 import {
   MAX_TEMPLATE_IMPORT_COUNT,
@@ -2846,17 +2847,26 @@ async function initCableSchedule() {
       } catch (templateError) {
         console.warn('Failed to load sample cable templates', templateError);
       }
-      table.setData(sampleCables); // immediately display the sample rows
-      tableData = sampleCables;
-      table.save();
-      scheduleHistory.replaced(tableData, { outside: true });
-      validateAllRows();
+      const { templates: sampleTypicals } = ensureTemplateIds(sampleTemplates);
+      scheduleEdits.flush();
+      const answer = await askBeforeLosingRows({
+        rows: [[table.getData().length, 'cable']],
+        detail: 'The sample cables take the place of every cable in this project, on all pages. Undo brings yours back until you leave this page. A practice project leaves this project as it is.',
+        practice: true
+      });
+      if (answer === 'practice') {
+        const raceways = await fetch('./examples/sampleRaceways.json').then(response => (response.ok ? response.json() : {})).catch(() => ({}));
+        await openPracticeProject('Sample cables practice', { ...raceways, cables: sampleCables }, { store: () => dataStore.setCableTemplates(sampleTypicals) });
+      }
+      if (answer !== 'go') return;
+      table.setData(sampleCables);
+      scheduleEdits.commitNow();
       markSaved();
       recordCableChange('Loaded sample data', `${sampleCables.length} sample cable${sampleCables.length === 1 ? '' : 's'} loaded`);
-      if (Array.isArray(sampleTemplates) && sampleTemplates.length) {
-        const { templates: normalized } = ensureTemplateIds(sampleTemplates);
-        dataStore.setCableTemplates(normalized);
-      }
+      // The project's own typicals stay. A sample with the name of one of them is left out.
+      const ownNames = new Set(cachedCableTemplates.map(template => template.label));
+      const added = sampleTypicals.filter(template => !ownNames.has(template.label));
+      if (added.length) dataStore.setCableTemplates([...cachedCableTemplates, ...added]);
     } catch (e) {
       console.error('Failed to load sample cables', e);
     }

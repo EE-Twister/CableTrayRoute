@@ -17,7 +17,8 @@ function extendElements() {
   const proto = FakeElement.prototype;
   Object.assign(proto, {
     insertAdjacentElement(_position, child) { return this.appendChild(child); },
-    insertAdjacentHTML: quiet, scrollIntoView: quiet, after: quiet, before: quiet, showModal: quiet, close: quiet,
+    insertAdjacentHTML: quiet, scrollIntoView: quiet, after: quiet, showModal: quiet, close: quiet,
+    before(...nodes) { nodes.forEach(node => this.parentElement?.insertBefore(node, this)); },
     prepend(...nodes) { nodes.forEach(node => this.appendChild(node)); },
     replaceChildren(...nodes) { this.children = []; nodes.forEach(node => this.appendChild(node)); },
     removeChild(child) { child.remove(); return child; },

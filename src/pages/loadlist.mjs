@@ -1,6 +1,7 @@
 import * as dataStore from '../../dataStore.mjs';
 import { escapeHtml as escapeAttr, escapeHtml } from '../htmlUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
+import { askBeforeLosingRows, openPracticeProject } from '../replaceWorkPrompt.js';
 import { nameBatchFields, nameTableControls } from '../components/tableControlNames.mjs';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
 import {
@@ -1791,10 +1792,15 @@ if (typeof window !== 'undefined') {
     });
   }
 
-  function loadStarterLoads() {
-    const existing = getVisibleLoads(dataStore.getLoads());
-    if (existing.length && !confirm('Replace current Load List rows with starter sample loads?')) return;
+  async function loadStarterLoads() {
     const loads = starterLoads.map(load => ({ ...blankLoad, ...load, ...calculateDerived(load) }));
+    const answer = await askBeforeLosingRows({
+      rows: [[getVisibleLoads(dataStore.getLoads()).length, 'load']],
+      detail: 'The sample loads take the place of every load in this project, on all pages. This cannot be undone. A practice project leaves this project as it is.',
+      practice: true
+    });
+    if (answer === 'practice') await openPracticeProject('Sample loads practice', {}, { store: () => dataStore.setLoads(loads) });
+    if (answer !== 'go') return;
     dataStore.setLoads(loads);
     render();
   }

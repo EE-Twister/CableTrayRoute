@@ -44,6 +44,7 @@ const RACEWAY_TOUR_STEPS = [
   { selector: '#export-revit-btn',      message: 'Export tray and conduit data as Revit-compatible JSON for round-trip BIM workflows.' }
 ];
 import { createImportMergeOptions, describeImportPreview, showImportPreview } from "./components/importMergeOptions.js";
+import { askBeforeLosingRows, openPracticeProject, projectRacewayCounts } from "./replaceWorkPrompt.js";
 import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
 import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
@@ -1046,7 +1047,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     onChange:handleChange,
     onSave:markSaved,
     rowCountId:'tray-row-count',
-    beforeDelete:({records})=>reviewRacewayDeletion(racewayNameSync.namesOf('tray',records),dataStore.getProjectEntityDeletionImpact),
+    beforeDelete:({records,type})=>reviewRacewayDeletion(racewayNameSync.namesOf('tray',records),dataStore.getProjectEntityDeletionImpact,{all:type==='all'}),
     onView:(row)=>{
       try{
         trayTable.save();
@@ -1131,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     onChange:handleChange,
     onSave:()=>{markSaved();persistAllConduits();},
     rowCountId:'conduit-row-count',
-    beforeDelete:({records})=>reviewRacewayDeletion(racewayNameSync.namesOf('conduit',records),dataStore.getProjectEntityDeletionImpact),
+    beforeDelete:({records,type})=>reviewRacewayDeletion(racewayNameSync.namesOf('conduit',records),dataStore.getProjectEntityDeletionImpact,{all:type==='all'}),
     onView:(row)=>{
       try{
         const cables=cablesForRaceway(row.conduit_id);
@@ -1287,7 +1288,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!assertTablesReady()) return;
     console.time('raceway:loadSamples');
     try{
-      resetTableLoadState();
       let ductbanks=[],trays=[],conduits=[];
       const sampleData=await fetchDataFile('examples/sampleRaceways.json', null);
       if(sampleData){
@@ -1298,6 +1298,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         conduits=sampleConduits;
       }
       const normalized = normalizeRacewaySampleSets({ ductbanks, trays, conduits });
+      flushBeforeLeaving();
+      const answer = await askBeforeLosingRows({
+        rows: projectRacewayCounts(),
+        detail: 'The sample ductbanks, trays and conduits take the place of every raceway in this project, on all pages. This cannot be undone. Cables stay, but some may then name a raceway that is gone. A practice project leaves this project as it is.',
+        practice: true
+      });
+      if(answer==='practice') await openPracticeProject('Sample raceways practice', { ductbanks: normalized.ductbanks, trays: normalized.trays, conduits: normalized.allConduits });
+      if(answer!=='go') return;
+      resetTableLoadState();
       await renderRacewaySamples({ ductbanks, trays, conduits });
       markSaved();
       showToast(`Loaded samples: ${normalized.ductbanks.length} ductbanks, ${normalized.allConduits.length} conduits, ${normalized.trays.length} trays.`, 'success');

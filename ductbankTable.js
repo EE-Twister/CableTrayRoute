@@ -612,13 +612,13 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   }
 
   // Delete once the user has seen which cables still use the raceways.
-  function reviewThenDelete(names,remove){
+  function reviewThenDelete(names,remove,options={}){
     const run=()=>{
       remove();
       renderDuctbanks();
       saveDuctbanks();
     };
-    const review=reviewRacewayDeletion(names,getProjectEntityDeletionImpact);
+    const review=reviewRacewayDeletion(names,getProjectEntityDeletionImpact,options);
     if(review===true) run();
     else review.then(confirmed=>{if(confirmed) run();});
   }
@@ -645,7 +645,8 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   }
 
   function deleteAllDuctbanks(){
-    reviewThenDelete(ductbanks.flatMap(ductbankNames),()=>{ductbanks=[];});
+    if(!ductbanks.length) return;
+    reviewThenDelete(ductbanks.flatMap(ductbankNames),()=>{ductbanks=[];},{all:true});
   }
 
   function viewDuctbank(i){

@@ -42,7 +42,8 @@ export function confirmProjectEntityDeletion({
     variant: 'danger',
     closeOnBackdrop: false,
     defaultWidth: 'medium',
-    render: body => {
+    render: (body, controls) => {
+      controls.setInitialFocus(controls.secondaryBtn);
       const selectedLabels = impact.records.map(record => record.label).slice(0, 6);
       appendTextElement(body, 'strong', `Selected: ${selectedLabels.join(', ')}${impact.records.length > selectedLabels.length ? ` and ${impact.records.length - selectedLabels.length} more` : ''}`);
 

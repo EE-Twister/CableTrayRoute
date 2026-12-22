@@ -664,11 +664,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ── Schedule mode ────────────────────────────────────────────────────────
-  function parsePositiveNumber(value) {
-    const number = parseFloat(value);
-    return Number.isFinite(number) && number > 0 ? number : null;
-  }
-
   function resolveCableSpacingFromSchedule(cable, conductors, size) {
     const key = `${conductors}C-${size}`;
     const explicitOd = cableOutsideDiameterIn(cable);

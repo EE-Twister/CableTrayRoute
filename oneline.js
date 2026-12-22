@@ -77,6 +77,7 @@ import { exportPDF } from './exporters/pdf.js';
 import { exportImage } from './exporters/image.js';
 import { exportDXF, exportDWG } from './exporters/dxf.js';
 import { ensureFieldAssistiveText, openModal, showAlertModal } from './src/components/modal.js';
+import { askBeforeLosingRows } from './src/replaceWorkPrompt.js';
 import { applyLiveReadings, createLivePollingController, evaluateLiveAlarms, exportLiveTrendCsv, formatLiveReading, formatLiveAlarmRule, getLiveTrendMetrics, getLiveTrendSeries, isLiveReadingStale, normalizeLiveTagConfig, summarizeLiveTrend } from './analysis/liveTagAdapter.mjs';
 import { resolveOneLineProbe } from './src/crossProbe.js';
 import {
@@ -7585,6 +7586,8 @@ async function loadSampleDiagram() {
     const res = await fetch(`${asset('examples/sample_oneline.json')}?v=${Date.now()}`);
     if (!res.ok) throw new Error(res.statusText);
     const data = await res.json();
+    const drawn = (getOneLine().sheets || []).reduce((sum, sheet) => sum + (sheet.components?.length || 0), 0);
+    if (await askBeforeLosingRows({ rows: [[drawn, 'One-Line component']], detail: 'The sample drawing takes the place of every sheet of this project\'s One-Line. Export the drawing first to keep a copy. The Sample Gallery opens samples as projects of their own.' }) !== 'go') return;
     await importDiagram(data);
     arrangeSourceToLoad({ silent: true, componentsToArrange: components });
     setDatablockDensityMode('compact');
