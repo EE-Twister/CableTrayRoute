@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
+import './builtVendorModule.mjs';
 import { MiniDocument, MiniElement, MiniEvent, MiniMutationObserver } from './miniDom.mjs';
 
 const root = new URL('../../', import.meta.url);

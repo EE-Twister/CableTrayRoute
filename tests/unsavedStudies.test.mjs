@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import './helpers/builtVendorModule.mjs';
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }

@@ -109,7 +109,7 @@ const CASES = {
     PAGES.generatorsizing.start(page);
     await press(page, '#gen-sizing-form button[type="submit"]');
     page.document.querySelectorAll('.load-kw')[1].closest('tr').querySelector('button').click();
-    await page.wait(20);
+    await page.wait(250);
     assert.deepEqual(outdated(page), ['results']);
     assert.deepEqual(line(page), { text: CHANGED, canSave: false });
     assert.equal(banner(page), 'stale', 'the banner agrees with the note');

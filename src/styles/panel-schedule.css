@@ -2135,6 +2135,10 @@ body.dark-mode .tcc-crosshair-text {
     font-weight: 600;
 }
 
+.coord-status-summary a {
+    color: inherit;
+}
+
 .coord-status-summary[data-status="ok"] {
     border-color: rgba(21, 128, 61, 0.35);
     background: rgba(21, 128, 61, 0.09);

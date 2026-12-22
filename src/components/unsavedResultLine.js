@@ -10,13 +10,13 @@ import { UNSAVED_STUDIES_EVENT, listUnsavedStudyKeys } from '../unsavedStudies.m
 import { readPageInputs, takePageInputs, writePageInputs } from '../pageInputCarryOver.mjs';
 import { RESULT_FRESHNESS_EVENT } from './resultFreshness.js';
 import { haveStudyInputsChanged, withoutInputTracking } from './studyLifecycle.js';
+import { pageFileName } from '../utils/pageName.js';
 
 const LINE_ID = 'unsaved-result-line';
 const INPUTS_CHANGED = 'Not saved. Inputs changed. Run again before you save.';
 // Where the study pages draw their results, for a result no element claims with data-study-result.
 const RESULT_AREAS = '#results-section,#results,#study-results';
 
-const pageName = () => String(location.pathname || '').split('/').pop() || 'index.html';
 const mainElement = () => document.querySelector('main') || document.body;
 const isShown = element => !element.closest('[hidden],.hidden');
 
@@ -70,7 +70,7 @@ function saveButton() {
     button.disabled = true;
     try {
       await window.projectManager.saveUnsavedStudies({
-        page: pageName(),
+        page: pageFileName(),
         fields: readPageInputs(mainElement()),
       });
       updateUnsavedLine();
@@ -116,7 +116,7 @@ function showSaveProblem(studyKey, problem) {
 
 /** After the reload that opened the project: fill the page in again and say where the result went. */
 function finishSave() {
-  const carried = takePageInputs({ page: pageName(), project: window.currentProjectId || '' });
+  const carried = takePageInputs({ page: pageFileName(), project: window.currentProjectId || '' });
   if (!carried) return;
   withoutInputTracking(() => writePageInputs(mainElement(), carried.fields));
   const line = ensureLine();

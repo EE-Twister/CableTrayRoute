@@ -5,6 +5,7 @@ import {
   hasNamedProjectContext,
   on as onDataStoreChange,
 } from '../../dataStore.mjs';
+import { pageFileName } from '../utils/pageName.js';
 import {
   getStudyLifecycleRoute,
 } from './studyLifecycleRegistry.js';
@@ -28,11 +29,6 @@ const lifecycleState = {
   banner: null,
   lastProvenance: {},
 };
-
-function pageName() {
-  if (typeof location === 'undefined') return '';
-  return String(location.pathname || '').split('/').pop() || 'index.html';
-}
 
 function mainElement() {
   return document.querySelector('main') || document.getElementById('main-content');
@@ -442,8 +438,8 @@ function candidateExportControlsForRoot(route, host) {
 
 export function initStudyLifecycle() {
   if (typeof document === 'undefined') return null;
-  initResultFreshness(pageName());
-  lifecycleState.route = getStudyLifecycleRoute(pageName());
+  initResultFreshness(pageFileName());
+  lifecycleState.route = getStudyLifecycleRoute(pageFileName());
   lifecycleState.dirty = false;
   lifecycleState.dirtyByStudyKey = {};
   lifecycleState.lastInputChangeAtByStudyKey = {};

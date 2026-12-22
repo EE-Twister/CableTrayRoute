@@ -6,14 +6,10 @@ import './commandPalette.js';
 import { buildLink, buildMenu, wireMenus } from './navMenu.js';
 import { NAV_ROUTES, groupRoutes } from './navRoutes.js';
 import { searchTools } from './toolSearch.js';
+import { pageFileName } from '../utils/pageName.js';
 
 // The page list lives in navRoutes.js; importers of this module keep using it from here.
 export { NAV_ROUTES };
-
-function currentPageName() {
-  const raw = window.location.pathname.split('/').pop() || 'index.html';
-  return raw || 'index.html';
-}
 
 function routeForPage(pageName) {
   return NAV_ROUTES.find(route => route.href === pageName);
@@ -444,7 +440,7 @@ function mountPersistentNavigation() {
     topNav.setAttribute('aria-label', 'Primary');
   }
 
-  const pageName = currentPageName();
+  const pageName = pageFileName();
   const currentRoute = routeForPage(pageName);
 
   // Insert brand if not already present

@@ -32,6 +32,7 @@ import {
 } from "./dataStore.mjs";
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
+import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
@@ -182,7 +183,7 @@ function applyPageVisualIdentity(){
   if(typeof document==='undefined') return;
   const body=document.body;
   if(!body) return;
-  const file=(window.location.pathname.split('/').pop()||'index.html').toLowerCase();
+  const file=pageFileName().toLowerCase();
   const visualMap=[
     {match:/schedule|list/,value:'schedule'},
     {match:/route|ductbank|pullcards|supportspan/,value:'routing'},
@@ -1918,7 +1919,7 @@ const WORKFLOW_STEPS=PROJECT_WORKFLOW_STEPS;
 
 function initWorkflowStepNav(){
   if(typeof document==='undefined') return;
-  const page=window.location.pathname.split('/').pop()||'index.html';
+  const page=pageFileName();
   const currentStep=getWorkflowStepForPage(page);
   const idx=currentStep?WORKFLOW_STEPS.findIndex(s=>s.key===currentStep.key):-1;
   if(idx<0) return; // Not a workflow page
@@ -2025,7 +2026,7 @@ function initActiveSampleWorkflowGuide(){
   const workflow=getItem('activeSampleWorkflow');
   const steps=Array.isArray(workflow?.checklist)?workflow.checklist:[];
   if(!workflow?.id||!steps.length) return;
-  const page=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+  const page=pageFileName().toLowerCase();
   const currentIndex=steps.findIndex(step=>(String(step.page||'').split(/[?#]/)[0]||'').toLowerCase()===page);
   if(currentIndex<0) return;
 
@@ -2101,7 +2102,7 @@ globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimShared
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;
-  const pageName=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+  const pageName=pageFileName().toLowerCase();
   if(['battery.html','generatorsizing.html','projectreport.html'].includes(pageName)) return;
   const studyOutputKey=getPageStudyOutputKey(pageName);
   if(studyOutputKey&&getStudies()?.[studyOutputKey]) return;
