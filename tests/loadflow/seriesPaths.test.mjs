@@ -266,6 +266,12 @@ describe('voltage drop fed by a load flow whose loads have their own nodes', () 
     near(feeder.est_load, 107, 1.5, 'amps by hand');
   });
 
+  it('does not give it to a control cable that ends at the same board', () => {
+    // The EV charging sample has a 4-conductor #18 from its control panel to a board: it read 7,410 A.
+    const [control] = resolveCableStudyInputs([{ ...schedule[0], tag: 'CTL', cable_type: 'Control', conductor_size: '4-#18 CU shielded', voltage: 24 }], [], solve(drawn).result);
+    assert.equal(control._voltageDropInputSource.current, 'missing');
+  });
+
   it('does the same phase by phase', () => {
     const { result } = solve(drawn, {}, { balanced: false });
     near(resolveCableStudyInputs(schedule, [], result)[0].est_load, 107, 1.5, 'amps');

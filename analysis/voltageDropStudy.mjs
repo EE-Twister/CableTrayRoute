@@ -198,7 +198,8 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     const flowKw = phases === 3 ? flowBus?.linePd ?? flowBus?.Pd : flowBus?.Pd;
     const flowKvar = phases === 3 ? flowBus?.lineQd ?? flowBus?.Qd : flowBus?.Qd;
     const flowPf = powerFactorFromPQ(flowKw, flowKvar, 0.9);
-    const flowCurrent = flowBus
+    // A control or instrument cable that ends at a board does not carry the board's power.
+    const flowCurrent = flowBus && !NON_POWER_CABLE.test(String(cable?.cable_type || ''))
       ? currentFromLoad({
           kw: flowKw,
           voltage,
