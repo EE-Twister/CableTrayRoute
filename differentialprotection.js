@@ -1,3 +1,4 @@
+import { chartColors, onThemeChange } from './src/components/chartColors.mjs';
 import { showModal } from './src/components/modal.js';
 import { runDifferentialStudy, ZONE_TYPES } from './analysis/differentialProtection.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
@@ -12,6 +13,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initCompactMode();
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
+
+  // Theme changes repaint the last curve with the new theme's colors.
+  let charted = null;
+  onThemeChange(() => { if (charted) renderChart(charted); });
 
   const form = document.getElementById('diff-form');
   const resultsDiv = document.getElementById('results');
@@ -263,6 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderChart(r) {
+    charted = r;
     const canvas = document.getElementById('diff-chart');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -282,12 +288,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Detect dark mode
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
-      || window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const textColor  = isDark ? '#e2e8f0' : '#1e293b';
-    const gridColor  = isDark ? '#334155' : '#e2e8f0';
-    const axisColor  = isDark ? '#64748b' : '#64748b';
+    const colors = chartColors(canvas);
+    const { text: textColor, grid: gridColor, axis: axisColor } = colors;
 
     // Grid lines
     ctx.strokeStyle = gridColor;
@@ -319,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Characteristic boundary (dual-slope)
     ctx.beginPath();
-    ctx.strokeStyle = '#ef4444';
+    ctx.strokeStyle = colors.fail;
     ctx.lineWidth = 2.5;
     charLine.forEach((pt, i) => {
       if (i === 0) ctx.moveTo(scaleX(pt.irst), scaleY(pt.threshold));
@@ -331,7 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const minPu = r.inputs.minPickupPu;
     const bpPu  = r.inputs.breakpointPu;
     ctx.beginPath();
-    ctx.strokeStyle = '#f97316';
+    ctx.strokeStyle = colors.warn;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 3]);
     ctx.moveTo(scaleX(0), scaleY(minPu));
@@ -353,12 +355,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // Operating point
     const ptX = scaleX(r.currents.iRst);
     const ptY = scaleY(r.currents.iOp);
-    const ptColor = r.tripResult.trip ? '#ef4444' : '#22c55e';
+    const ptColor = r.tripResult.trip ? colors.fail : colors.pass;
     ctx.beginPath();
     ctx.arc(ptX, ptY, 7, 0, Math.PI * 2);
     ctx.fillStyle = ptColor;
     ctx.fill();
-    ctx.strokeStyle = isDark ? '#1e293b' : '#fff';
+    ctx.strokeStyle = colors.surface;
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -410,7 +412,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const legX = pad.left + W - 160;
     const legY = pad.top + 10;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#ef4444';
+    ctx.fillStyle = colors.fail;
     ctx.fillRect(legX, legY, 18, 4);
     ctx.fillStyle = textColor;
     ctx.fillText('Trip boundary', legX + 24, legY + 7);

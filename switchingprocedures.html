@@ -15,15 +15,15 @@
     .procedure-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; }
     .procedure-form label { display: grid; gap: .25rem; }
     .procedure-form .wide { grid-column: 1 / -1; }
-    .procedure-validation { border-left: 4px solid #b45309; padding: .7rem .9rem; background: #fffbeb; margin: 1rem 0 .5rem; }
-    .procedure-validation.ready { border-left-color: #15803d; background: #f0fdf4; }
-    .procedure-validation.blocked { border-left-color: #b91c1c; background: #fef2f2; }
-    #procedure-issues .error { color: #b91c1c; } #procedure-issues .warning { color: #92400e; }
+    .procedure-validation { border-left: 4px solid var(--warning-text); padding: .7rem .9rem; background: var(--warning-bg); margin: 1rem 0 .5rem; }
+    .procedure-validation.ready { border-left-color: var(--success-text); background: var(--success-bg); }
+    .procedure-validation.blocked { border-left-color: var(--error-text); background: var(--error-bg); }
+    #procedure-issues .error { color: var(--error-text); } #procedure-issues .warning { color: var(--warning-text); }
     .procedure-table-wrap { overflow-x: auto; }
     .procedure-table { width: 100%; border-collapse: collapse; }
     .procedure-table th, .procedure-table td { border: 1px solid var(--color-border, #d1d5db); padding: .55rem; vertical-align: top; text-align: left; }
     .procedure-table th { background: var(--surface-2, #f3f4f6); }
-    .safety-notice { border: 1px solid #b91c1c; background: #fef2f2; padding: 1rem; border-radius: 6px; }
+    .safety-notice { border: 1px solid var(--error-text); background: var(--error-bg); padding: 1rem; border-radius: 6px; }
     @media (max-width: 680px) { .procedure-page { padding: .75rem; } }
   </style>
 </head>

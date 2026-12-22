@@ -69,3 +69,5 @@ table[data-result-outdated], tbody[data-result-outdated] { display: none !import
 /* The pass and fail counts that resultAutoSummary.js puts above a table go with the table. */
 [data-auto-summary]:has(+ [data-result-outdated], + * > [data-result-outdated]) { display: none !important; }
 .result-outdated { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--warning-text, #664d03); border-left-width: 4px; border-radius: 0.5rem; background: var(--warning-bg, #fff3cd); color: var(--warning-text, #664d03); }
+.fill-gauge { display: inline-grid; justify-items: center; max-width: 11rem; text-align: center; }
+.fill-gauge-caption { margin: .2rem 0 0; color: var(--color-text-muted); font-size: .78rem; line-height: 1.3; }

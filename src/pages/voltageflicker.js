@@ -405,11 +405,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Legend
     const legendY = m.top + iH + 36;
-    [['\u25A0 ≤ 0.8 Pass', '#5cb85c', 0], ['\u25A0 0.8–1.0 Marginal', '#f0ad4e', 130], ['\u25A0 > 1.0 Fail', '#d9534f', 280]].forEach(([text, color, dx]) => {
+    [['\u25A0 ≤ 0.8 Pass', 'var(--chart-pass)', 0], ['\u25A0 0.8–1.0 Marginal', 'var(--chart-warn)', 130], ['\u25A0 > 1.0 Fail', 'var(--chart-fail)', 280]].forEach(([text, color, dx]) => {
       const t = document.createElementNS(ns, 'text');
       t.setAttribute('x', m.left + dx); t.setAttribute('y', legendY);
-      t.setAttribute('font-size', '10'); t.setAttribute('fill', color);
-      t.textContent = text;
+      t.setAttribute('font-size', '10'); t.setAttribute('fill', 'var(--text-color)');
+      const mark = document.createElementNS(ns, 'tspan');
+      mark.setAttribute('fill', color);
+      mark.textContent = text[0];
+      t.append(mark, text.slice(1));
       g.appendChild(t);
     });
 

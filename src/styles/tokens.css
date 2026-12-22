@@ -204,10 +204,12 @@ body.dark-mode {
   --chart-pass: #22c55e; --chart-warn: #fbbf24; --chart-fail: #f87171; --chart-na: #94a3b8;
 }
 
-/* High contrast starts from the light palette (its own block below wins) so an
+/* .paper-sheet: a drawing or report that shows what prints. It keeps the light palette in every theme.
+   High contrast starts from the light palette (its own block below wins) so an
    OS dark preference cannot leak navy surfaces under its black text. */
 body.theme-light,
-body.theme-high-contrast {
+body.theme-high-contrast,
+.paper-sheet {
   --color-primary: #2563eb;
   --color-surface: #f8fafc;
   --color-surface-strong: #ffffff;
@@ -240,6 +242,12 @@ body.theme-high-contrast {
   --chart-pass: #15803d; --chart-warn: #c2690a; --chart-fail: #dc2626; --chart-na: #7b8aa0;
 }
 
+.paper-sheet {
+  --color-heading-accent: #0e7490;
+  background: var(--paper-bg);
+  color: var(--paper-text);
+}
+
 body.theme-high-contrast {
   --color-surface: #ffffff;
   --color-text: #000000;
@@ -264,7 +272,8 @@ body.theme-high-contrast {
    would keep the OS-scheme colour after a body theme class changes the base tokens.
    npm run lint:css fails on any undefined var(--x), so add new names here. */
 :root,
-body {
+body,
+.paper-sheet {
   /* Text */
   --text: var(--color-text);
   --heading-color: var(--color-text);

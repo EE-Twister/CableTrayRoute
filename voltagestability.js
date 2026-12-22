@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportBtn = document.getElementById('export-csv-btn');
   const sourceDiv = document.getElementById('vs-input-source');
   // Chart size, needed below when a saved result is drawn.
-  const SVG_W = 480, SVG_H = 280, PAD = { t: 20, r: 20, b: 50, l: 55 };
+  const SVG_W = 480, SVG_H = 300, PAD = { t: 20, r: 20, b: 70, l: 55 };
   const CW = SVG_W - PAD.l - PAD.r;
   const CH = SVG_H - PAD.t - PAD.b;
   let importedSourceFingerprint = null;
@@ -382,7 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const yMin = Math.max(0, Math.min(...allVm) - 0.05);
     const yMax = Math.min(1.1, Math.max(...allVm) + 0.05);
 
-    const colors = ['#2196f3', '#ff5722', '#4caf50', '#9c27b0', '#ff9800'];
+    const colors = [1, 2, 3, 4, 5, 6].map(slot => `var(--chart-${slot})`);
 
     let paths = '';
     busIds.forEach((id, bi) => {
@@ -401,8 +401,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let collapseMarker = '';
     if (pvCurve.solverLimitEncountered && xVals.length > 0) {
       const lastX = mapX(xVals[xVals.length - 1], xMin, xMax);
-      collapseMarker = `<line x1="${lastX.toFixed(1)}" y1="${PAD.t}" x2="${lastX.toFixed(1)}" y2="${PAD.t + CH}" stroke="#f44336" stroke-dasharray="4,3" stroke-width="1.5"/>
-        <text x="${(lastX + 3).toFixed(1)}" y="${(PAD.t + 10).toFixed(1)}" font-size="10" fill="#f44336">solver boundary</text>`;
+      collapseMarker = `<line x1="${lastX.toFixed(1)}" y1="${PAD.t}" x2="${lastX.toFixed(1)}" y2="${PAD.t + CH}" stroke="var(--chart-fail)" stroke-dasharray="4,3" stroke-width="1.5"/>
+        <text x="${(lastX + 3).toFixed(1)}" y="${(PAD.t + 10).toFixed(1)}" font-size="11" fill="currentColor">solver boundary</text>`;
     }
 
     // Axes
@@ -412,25 +412,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const v = xMin + (i / xTicks) * (xMax - xMin);
       const cx = mapX(v, xMin, xMax);
       xAxis += `<line x1="${cx.toFixed(1)}" y1="${PAD.t + CH}" x2="${cx.toFixed(1)}" y2="${PAD.t + CH + 4}" stroke="currentColor" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="${PAD.t + CH + 16}" text-anchor="middle" font-size="10">${v.toFixed(1)}</text>`;
+        <text x="${cx.toFixed(1)}" y="${PAD.t + CH + 16}" text-anchor="middle" font-size="11">${v.toFixed(1)}</text>`;
     }
     const yTicks = 5;
     for (let i = 0; i <= yTicks; i++) {
       const v = yMin + (i / yTicks) * (yMax - yMin);
       const cy = mapY(v, yMin, yMax);
       yAxis += `<line x1="${PAD.l - 4}" y1="${cy.toFixed(1)}" x2="${PAD.l}" y2="${cy.toFixed(1)}" stroke="currentColor" stroke-width="1"/>
-        <text x="${PAD.l - 6}" y="${cy.toFixed(1)}" dominant-baseline="middle" text-anchor="end" font-size="10">${v.toFixed(2)}</text>`;
+        <text x="${PAD.l - 6}" y="${cy.toFixed(1)}" dominant-baseline="middle" text-anchor="end" font-size="11">${v.toFixed(2)}</text>`;
     }
 
     // Legend
     const legend = busIds.map((id, i) => `<g transform="translate(${PAD.l + i * 80},${SVG_H - 10})">
       <line x1="0" y1="0" x2="20" y2="0" stroke="${colors[i % colors.length]}" stroke-width="2"/>
-      <text x="24" y="4" font-size="10">${escapeHtml(id)}</text></g>`).join('');
+      <text x="24" y="4" font-size="11">${escapeHtml(id)}</text></g>`).join('');
 
     return `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="100%" style="max-width:${SVG_W}px;font-family:inherit" aria-label="P-V sequential load sweep">
       <rect x="${PAD.l}" y="${PAD.t}" width="${CW}" height="${CH}" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
       ${paths}${collapseMarker}${xAxis}${yAxis}
-      <text x="${PAD.l + CW / 2}" y="${SVG_H - 2}" text-anchor="middle" font-size="11">Total Load (MW)</text>
+      <text x="${PAD.l + CW / 2}" y="${PAD.t + CH + 34}" text-anchor="middle" font-size="12">Total Load (MW)</text>
       <text transform="rotate(-90)" x="${-(PAD.t + CH / 2)}" y="14" text-anchor="middle" font-size="11">Voltage (pu)</text>
       ${legend}
     </svg>`;
@@ -458,21 +458,21 @@ document.addEventListener('DOMContentLoaded', () => {
       const v = xMin + (i / xTicks) * (xMax - xMin);
       const cx = mapX(v, xMin, xMax);
       xAxis += `<line x1="${cx.toFixed(1)}" y1="${PAD.t + CH}" x2="${cx.toFixed(1)}" y2="${PAD.t + CH + 4}" stroke="currentColor" stroke-width="1"/>
-        <text x="${cx.toFixed(1)}" y="${PAD.t + CH + 16}" text-anchor="middle" font-size="10">${v.toFixed(0)}</text>`;
+        <text x="${cx.toFixed(1)}" y="${PAD.t + CH + 16}" text-anchor="middle" font-size="11">${v.toFixed(0)}</text>`;
     }
     const yTicks = 5;
     for (let i = 0; i <= yTicks; i++) {
       const v = yMin + (i / yTicks) * (yMax - yMin);
       const cy = mapY(v, yMin, yMax);
       yAxis += `<line x1="${PAD.l - 4}" y1="${cy.toFixed(1)}" x2="${PAD.l}" y2="${cy.toFixed(1)}" stroke="currentColor" stroke-width="1"/>
-        <text x="${PAD.l - 6}" y="${cy.toFixed(1)}" dominant-baseline="middle" text-anchor="end" font-size="10">${v.toFixed(2)}</text>`;
+        <text x="${PAD.l - 6}" y="${cy.toFixed(1)}" dominant-baseline="middle" text-anchor="end" font-size="11">${v.toFixed(2)}</text>`;
     }
 
     return `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="100%" style="max-width:${SVG_W}px;font-family:inherit" aria-label="Q-V curve">
       <rect x="${PAD.l}" y="${PAD.t}" width="${CW}" height="${CH}" fill="none" stroke="currentColor" stroke-width="1" opacity="0.3"/>
-      <path d="${d}" fill="none" stroke="#2196f3" stroke-width="2"/>
+      <path d="${d}" fill="none" stroke="var(--chart-1)" stroke-width="2"/>
       ${xAxis}${yAxis}
-      <text x="${PAD.l + CW / 2}" y="${SVG_H - 2}" text-anchor="middle" font-size="11">Q Injection (MVAR)</text>
+      <text x="${PAD.l + CW / 2}" y="${PAD.t + CH + 34}" text-anchor="middle" font-size="12">Q Injection (MVAR)</text>
       <text transform="rotate(-90)" x="${-(PAD.t + CH / 2)}" y="14" text-anchor="middle" font-size="11">Voltage (pu)</text>
     </svg>`;
   }

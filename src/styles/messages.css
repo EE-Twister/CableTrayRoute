@@ -239,3 +239,21 @@ body.dark-mode .toast { background: var(--secondary-color); color: var(--text-co
         align-items: center;
     }
 }
+
+/* A box of warnings or failed checks inside a result. */
+.warning-panel {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--warning-text);
+    border-radius: var(--radius-sm);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+}
+.warning-panel--error {
+    border-left-color: var(--error-text);
+    background: var(--error-bg);
+    color: var(--error-text);
+}
+.warning-panel a {
+    color: inherit;
+}

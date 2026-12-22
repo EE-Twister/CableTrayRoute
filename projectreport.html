@@ -165,32 +165,10 @@
     .rpt-snapshot-item button { font-size: .75rem; padding: .1rem .4rem; }
 
     /* Report preview area. The preview is the issued document, so it renders as
-       light "paper" in every app theme (print is already light): pin the palette
-       its content consumes instead of inheriting the app theme's tokens. */
+       light "paper" in every app theme (print is already light): the paper-sheet class
+       keeps the light palette (src/styles/tokens.css). */
     .rpt-preview-col { min-width: 0; scroll-margin-top: 11rem; }
     .report-preview {
-      --color-primary: #2563eb;
-      --primary-color: #2563eb;
-      --color-text: #0f172a;
-      --text-color: #0f172a;
-      --heading-color: #0f172a;
-      --color-text-muted: #475569;
-      --text-muted: #475569;
-      --color-muted: #475569;
-      --color-surface: #f8fafc;
-      --color-surface-strong: #ffffff;
-      --secondary-color: #f8fafc;
-      --card-bg: #ffffff;
-      --surface-1: #ffffff;
-      --surface-2: #f5f7fa;
-      --color-surface-2: #f5f7fa;
-      --table-header-bg: #f5f7fa;
-      --table-row-alt-bg: #f4f6fb;
-      --color-border: #e2e8f0;
-      --border-color: #d0d0d0;
-      --color-warning: #b45309;
-      --color-info: #2563eb;
-      --color-error: #dc3545;
       color-scheme: light;
       box-sizing: border-box;
       width: 100%;
@@ -208,8 +186,6 @@
     /* Light-theme headings use --primary-color (pinned above); body.dark-mode
        also recolours h4, which paper keeps as ink. */
     .report-preview h4 { color: inherit; }
-    /* The preview is always a light page, so headings use the dark-on-light teal. */
-    .report-preview { --color-heading-accent: #0e7490; }
     .report-preview .report-section { min-width: 0; }
     .report-preview .report-scroll { max-width: 100%; overflow: visible; }
     .report-preview .report-table { width: 100%; max-width: 100%; table-layout: fixed; font-size: clamp(.62rem, 1.1vw, .78rem); }
@@ -222,13 +198,13 @@
     .report-assumption-group h3 { margin: 0 0 .35rem; font-size: .9rem; }
     .report-assumption-group ul { padding-left: 1.2rem; }
     .report-readiness-note { padding: .45rem .6rem; border-radius: 4px; font-weight: 650; }
-    .report-readiness-note--ready { background: #ecfdf5; color: #166534; }
-    .report-readiness-note--warning { background: #fff7ed; color: #9a3412; }
+    .report-readiness-note--ready { background: var(--success-bg); color: var(--success-text); }
+    .report-readiness-note--warning { background: var(--warning-bg); color: var(--warning-text); }
     .report-readiness-tiers { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
     .report-readiness-tier { padding: .25rem .5rem; border: 1px solid var(--border-color, #d0d0d0); border-radius: 999px; font-size: .78rem; font-weight: 700; }
-    .report-readiness-tier.is-ready { border-color: #86efac; background: #f0fdf4; color: #166534; }
-    .report-readiness-tier.is-unchecked { border-color: #9ca3af; background: #eceff3; color: #374151; }
-    .report-readiness-tier.is-warning { border-color: #fdba74; background: #fff7ed; color: #9a3412; }
+    .report-readiness-tier.is-ready { border-color: #86efac; background: var(--success-bg); color: var(--success-text); }
+    .report-readiness-tier.is-unchecked { border-color: #9ca3af; background: var(--status-na-bg); color: var(--status-na-text); }
+    .report-readiness-tier.is-warning { border-color: #fdba74; background: var(--warning-bg); color: var(--warning-text); }
     .report-summary-list { display: grid; gap: .5rem; margin: .75rem 0; }
     .report-summary-list div { display: grid; grid-template-columns: minmax(10rem, 1fr) 2fr; gap: .75rem; }
     .report-summary-list dt { font-weight: 700; }
@@ -544,7 +520,7 @@
 
         <!-- Right: preview -->
         <div class="rpt-preview-col">
-          <div id="report-preview" class="report-preview" role="region" aria-live="polite" aria-label="Report preview">
+          <div id="report-preview" class="report-preview paper-sheet" role="region" aria-live="polite" aria-label="Report preview">
             <p class="field-hint">Configure the package on the left, then click <strong>Generate Preview</strong>.</p>
           </div>
         </div>

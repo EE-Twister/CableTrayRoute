@@ -48,11 +48,11 @@ export function start(steps, tourKey = null) {
   tooltip.setAttribute('aria-modal', 'false');
   tooltip.setAttribute('aria-labelledby', 'tour-step-counter');
   tooltip.setAttribute('aria-live', 'polite');
-  tooltip.style.cssText = 'position:absolute;background:#fff;padding:0.75em 1em;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.3);max-width:280px;font-size:0.9rem;display:flex;flex-direction:column;gap:0.5em;';
+  tooltip.style.cssText = 'position:absolute;background:var(--color-surface-strong);color:var(--color-text);border:1px solid var(--color-border);padding:0.75em 1em;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.3);max-width:280px;font-size:0.9rem;display:flex;flex-direction:column;gap:0.5em;';
 
   const stepCounter = document.createElement('span');
   stepCounter.id = 'tour-step-counter';
-  stepCounter.style.cssText = 'font-size:0.75rem;color:#6c757d;font-weight:600;';
+  stepCounter.style.cssText = 'font-size:0.75rem;color:var(--color-text-muted);font-weight:600;';
 
   const messageEl = document.createElement('p');
   messageEl.id = 'tour-message';
@@ -63,10 +63,10 @@ export function start(steps, tourKey = null) {
 
   const skipBtn = document.createElement('button');
   skipBtn.textContent = 'Skip tour';
-  skipBtn.style.cssText = 'font-size:0.8rem;background:none;border:none;cursor:pointer;color:#6c757d;padding:0.2em 0.4em;';
+  skipBtn.style.cssText = 'font-size:0.8rem;background:none;border:none;cursor:pointer;color:var(--color-text-muted);padding:0.2em 0.4em;';
 
   const nextBtn = document.createElement('button');
-  nextBtn.style.cssText = 'font-size:0.85rem;background:#0b3954;color:#fff;border:none;border-radius:3px;padding:0.3em 0.8em;cursor:pointer;';
+  nextBtn.style.cssText = 'font-size:0.85rem;background:var(--button-bg);color:var(--button-text);border:none;border-radius:3px;padding:0.3em 0.8em;cursor:pointer;';
 
   btnRow.append(skipBtn, nextBtn);
   tooltip.append(stepCounter, messageEl, btnRow);
@@ -74,7 +74,7 @@ export function start(steps, tourKey = null) {
 
   // --- highlight style ---
   const style = document.createElement('style');
-  style.textContent = '.tour-highlight{position:relative;z-index:1001;box-shadow:0 0 0 4px #ffeb3b;border-radius:4px;}';
+  style.textContent = '.tour-highlight{position:relative;z-index:1001;box-shadow:0 0 0 4px var(--color-warning);border-radius:4px;}';
   document.head.appendChild(style);
   document.body.appendChild(overlay);
 

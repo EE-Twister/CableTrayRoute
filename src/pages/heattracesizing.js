@@ -823,10 +823,10 @@ document.addEventListener('DOMContentLoaded', () => {
       : 'Run analysis for cable rating';
 
     overviewSvg.innerHTML = `
-      <rect x="20" y="30" width="840" height="270" rx="14" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 90%, #dbeafe 10%)" stroke="var(--border-color, #7d8790)" />
-      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="#0f172a" stroke-width="${insulationOuterRadius * 2}" stroke-linecap="round" opacity="0.15" />
-      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="#2563eb" stroke-width="${pipeOuterRadius * 2}" stroke-linecap="round" opacity="0.7" />
-      <path d="M ${startX + 15} ${centerY - pipeOuterRadius - 10} L ${endX - 15} ${centerY - pipeOuterRadius - 10}" stroke="#f97316" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 10" />
+      <rect x="20" y="30" width="840" height="270" rx="14" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
+      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="var(--text-color)" stroke-width="${insulationOuterRadius * 2}" stroke-linecap="round" opacity="0.15" />
+      <line x1="${startX}" y1="${centerY}" x2="${endX}" y2="${centerY}" stroke="var(--chart-1)" stroke-width="${pipeOuterRadius * 2}" stroke-linecap="round" opacity="0.7" />
+      <path d="M ${startX + 15} ${centerY - pipeOuterRadius - 10} L ${endX - 15} ${centerY - pipeOuterRadius - 10}" stroke="var(--chart-2)" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 10" />
       <line x1="${startX + 85}" y1="${centerY + insulationOuterRadius + 24}" x2="${endX - 85}" y2="${centerY + insulationOuterRadius + 24}" stroke="var(--text-color, #1f2b3a)" stroke-width="2" marker-start="url(#overview-arrow)" marker-end="url(#overview-arrow)" />
       <defs>
         <marker id="overview-arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
@@ -1305,9 +1305,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const ambientPoints = achievablePoints.map(point => ({ x: point.x, y: ambientTemp }));
 
     const chartSeries = [
-      { label: `Achievable Pipe Temperature (Steady State)`, color: '#1d6cff', points: achievablePoints },
-      { label: `Set Point (Maintained)`, color: '#8aa7d6', dash: '7 7', points: maintainPoints },
-      { label: `Ambient Temperature`, color: '#98a2b3', dash: '7 7', points: ambientPoints },
+      { label: `Achievable Pipe Temperature (Steady State)`, color: 'var(--chart-1)', points: achievablePoints },
+      { label: `Set Point (Maintained)`, color: 'var(--chart-3)', dash: '7 7', points: maintainPoints },
+      { label: `Ambient Temperature`, color: 'var(--chart-na)', dash: '7 7', points: ambientPoints },
     ];
     renderLineChartSvg(temperatureProfileChart, {
       series: chartSeries,
@@ -1338,17 +1338,17 @@ document.addEventListener('DOMContentLoaded', () => {
       {
         label: `Conduction (Through Insulation)`,
         value: preMarginOutput * conductionShare,
-        color: '#4f8df7',
+        color: 'var(--chart-1)',
       },
       {
         label: result.environment === 'buried' ? `Soil Conduction` : `Convection (External Air)`,
         value: preMarginOutput * filmShare,
-        color: '#86aef4',
+        color: 'var(--chart-3)',
       },
       {
         label: `Design margin and pipe-material allowance (${outputUnit})`,
         value: Math.max(0, requiredOutput - preMarginOutput),
-        color: '#fed36f',
+        color: 'var(--chart-4)',
       },
     ];
 
@@ -1360,7 +1360,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderEmptyChart(svg, message) {
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 98%, #e2e8f0 2%)" stroke="var(--border-color, #7d8790)" />
+      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       <text x="380" y="185" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="15">${escHtml(message)}</text>
     `;
   }
@@ -1391,7 +1391,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
 
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 97%, #dbeafe 3%)" stroke="var(--border-color, #7d8790)" />
+      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       ${yTicks.map(tick => `<line x1="${margin.left}" y1="${tick.y}" x2="${width - margin.right}" y2="${tick.y}" stroke="color-mix(in srgb, var(--border-color, #7d8790) 40%, transparent)" />`).join('')}
       ${xTicks.map(tick => `<line x1="${tick.x}" y1="${margin.top}" x2="${tick.x}" y2="${height - margin.bottom}" stroke="color-mix(in srgb, var(--border-color, #7d8790) 35%, transparent)" />`).join('')}
       <line x1="${margin.left}" y1="${height - margin.bottom}" x2="${width - margin.right}" y2="${height - margin.bottom}" stroke="var(--text-color, #1f2b3a)" stroke-width="1.4"></line>
@@ -1426,9 +1426,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const annotationX = 420;
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 97%, #dbeafe 3%)" stroke="var(--border-color, #7d8790)" />
+      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       ${arcs}
-      <circle cx="${centerX}" cy="${centerY}" r="${innerRadius - 0.5}" fill="color-mix(in srgb, var(--panel-bg, #f8fafc) 98%, #e2e8f0 2%)"></circle>
+      <circle cx="${centerX}" cy="${centerY}" r="${innerRadius - 0.5}" fill="var(--chart-surface)"></circle>
       <text x="${centerX}" y="${centerY - 4}" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="12">Total</text>
       <text x="${centerX}" y="${centerY + 18}" text-anchor="middle" fill="var(--text-color, #1f2b3a)" font-size="16" font-weight="700">${total.toFixed(2)} ${escHtml(valueUnit)}</text>
       ${segments.map((segment, idx) => `

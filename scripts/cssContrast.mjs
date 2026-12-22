@@ -17,9 +17,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const THEME_BLOCKS = {
   light: [':root'],
   dark: [':root', 'body.dark-mode'],
-  'high contrast': [':root', 'body.theme-light, body.theme-high-contrast', 'body.theme-high-contrast']
+  'high contrast': [':root', 'body.theme-light, body.theme-high-contrast, .paper-sheet', 'body.theme-high-contrast']
 };
-const ALIASES = ':root, body';
+const ALIASES = ':root, body, .paper-sheet';
 const NAMED = { white: [255, 255, 255, 1], black: [0, 0, 0, 1], transparent: [0, 0, 0, 0] };
 
 /** Split at a separator outside parentheses. */
@@ -144,6 +144,13 @@ const luminance = color => color.slice(0, 3).map(value => value / 255)
 export function contrast(a, b) {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (light + 0.05) / (dark + 0.05);
+}
+
+/** The rules in the <style> blocks of the app's pages. A page that shows a printed sheet keeps it white. */
+export function pageRules() {
+  return fs.readdirSync(root).filter(file => file.endsWith('.html')).flatMap(file => (
+    [...fs.readFileSync(path.join(root, file), 'utf8').matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+      .flatMap(([, css]) => cssRules(css).map(rule => ({ ...rule, file })))));
 }
 
 /** All rules of style.css and src/styles, with their file. */

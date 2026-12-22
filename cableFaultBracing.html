@@ -22,10 +22,10 @@
   <style>
     .units-toggle { display: inline-flex; gap: 0.5rem; border: 1px solid var(--border-color, #cbd5e1); border-radius: 999px; padding: 0.25rem; }
     .unit-pill { border: 0; border-radius: 999px; padding: 0.4rem 0.9rem; cursor: pointer; background: transparent; color: inherit; font-weight: 600; }
-    .unit-pill[aria-pressed="true"] { background: color-mix(in srgb, var(--primary-color, #2563eb) 22%, white); }
+    .unit-pill[aria-pressed="true"] { background: var(--button-bg); color: var(--button-text); }
     .arrangement-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.25rem; }
     .arrangement-card { border: 1px solid var(--border-color, #cbd5e1); border-radius: 10px; padding: 0.7rem; background: var(--secondary-color, #f8fafc); cursor: pointer; text-align: left; display: grid; justify-items: center; gap: 0.4rem; }
-    .arrangement-card.active { border-color: var(--primary-color, #2563eb); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color, #2563eb) 18%, transparent); background: color-mix(in srgb, var(--primary-color, #2563eb) 8%, var(--secondary-color, #f8fafc)); }
+    .arrangement-card.active { border-color: var(--color-accent-strong); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color, #2563eb) 18%, transparent); background: color-mix(in srgb, var(--primary-color, #2563eb) 8%, var(--secondary-color, #f8fafc)); }
     .arrangement-card svg { width: min(100%, 230px); height: auto; display: block; margin: 0 auto; }
     .phase-label { font-size: 14px; font-weight: 700; }
     .force-vectors { margin-top: 0.5rem; border: 1px solid var(--border-color, #cbd5e1); border-radius: 10px; padding: 0.75rem; background: var(--secondary-color, #f8fafc); }
@@ -37,7 +37,7 @@
     .fault-bracing-review { margin: 1rem 0; padding: 0.9rem; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; background: var(--color-surface-strong, #fff); box-shadow: var(--elevation-sm, 0 1px 2px rgba(15, 23, 42, 0.06)); }
     .fault-bracing-review-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
     .fault-bracing-review-header h2 { margin: 0; font-size: 1rem; }
-    .fault-bracing-mode-badge { display: inline-flex; align-items: center; min-height: 1.7rem; padding: 0.2rem 0.65rem; border: 1px solid color-mix(in srgb, var(--primary-color, #2563eb) 40%, var(--border-color, #cbd5e1)); border-radius: 999px; color: var(--primary-color, #2563eb); background: color-mix(in srgb, var(--primary-color, #2563eb) 9%, transparent); font-size: 0.8rem; font-weight: 700; }
+    .fault-bracing-mode-badge { display: inline-flex; align-items: center; min-height: 1.7rem; padding: 0.2rem 0.65rem; border: 1px solid color-mix(in srgb, var(--primary-color, #2563eb) 40%, var(--border-color, #cbd5e1)); border-radius: 999px; color: var(--color-accent-strong); background: color-mix(in srgb, var(--primary-color, #2563eb) 9%, transparent); font-size: 0.8rem; font-weight: 700; }
     .fault-bracing-review-grid, .fault-bracing-kpi-grid, .fault-bracing-schedule-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.55rem; margin: 0; }
     .fault-bracing-review-grid > div, .fault-bracing-kpi, .fault-bracing-schedule-summary > div { min-width: 0; padding: 0.65rem; border: 1px solid color-mix(in srgb, var(--border-color, #cbd5e1) 82%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--secondary-color, #f8fafc) 88%, transparent); }
     .fault-bracing-review-grid dt, .fault-bracing-kpi span, .fault-bracing-schedule-summary span { display: block; margin-bottom: 0.25rem; color: var(--color-text-muted, #64748b); font-size: 0.72rem; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
@@ -47,35 +47,33 @@
     .fault-bracing-decision span { display: block; margin-bottom: 0.2rem; color: var(--color-text-muted, #64748b); font-size: 0.72rem; font-weight: 800; letter-spacing: 0; text-transform: uppercase; }
     .fault-bracing-decision strong { display: block; color: var(--text-color, #0f172a); font-size: 1.1rem; }
     .fault-bracing-decision p { margin: 0.35rem 0 0; color: var(--color-text-muted, #64748b); }
-    .fault-bracing-decision--pass { border-left-color: #22c55e; }
-    .fault-bracing-decision--fail { border-left-color: #ef4444; }
-    .fault-bracing-decision--info { border-left-color: var(--primary-color, #2563eb); }
+    .fault-bracing-decision--pass { border-left-color: var(--chart-pass); }
+    .fault-bracing-decision--fail { border-left-color: var(--chart-fail); }
+    .fault-bracing-decision--info { border-left-color: var(--color-accent-strong); }
     .fault-bracing-result { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border-color, #cbd5e1); border-top: 4px solid var(--primary-color, #2563eb); border-radius: 8px; background: var(--color-surface-strong, #fff); }
-    .fault-bracing-result--ok { border-top-color: #22c55e; }
-    .fault-bracing-result--fail { border-top-color: #ef4444; }
+    .fault-bracing-result--ok { border-top-color: var(--chart-pass); }
+    .fault-bracing-result--fail { border-top-color: var(--chart-fail); }
     .fault-bracing-kpi-grid { margin-bottom: 0.85rem; }
     .fault-bracing-table-wrap { overflow-x: auto; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; }
     .fault-bracing-table-wrap .result-table { margin: 0; min-width: 820px; }
-    .schedule-source { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: #dbeafe; color: #1e40af; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-    .schedule-source--lookup { background: #dcfce7; color: #166534; }
-    .schedule-source--assumed { background: #fef3c7; color: #92400e; }
-    .schedule-source--error { background: #fee2e2; color: #991b1b; }
-    .schedule-row--assumed td { background: color-mix(in srgb, #fef3c7 42%, transparent); }
-    .schedule-row--error td { background: color-mix(in srgb, #fee2e2 50%, transparent); }
+    .schedule-source { display: inline-flex; align-items: center; min-height: 1.5rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: var(--info-bg); color: var(--link-color); font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+    .schedule-source--lookup { background: var(--success-bg); color: var(--success-text); }
+    .schedule-source--assumed { background: var(--warning-bg); color: var(--warning-text); }
+    .schedule-source--error { background: var(--error-bg); color: var(--error-text); }
+    .schedule-row--assumed td { background: var(--warning-bg); }
+    .schedule-row--error td { background: var(--error-bg); }
     .fault-bracing-preset-row, .fault-bracing-result-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.45rem 0 0.65rem; }
     .fault-bracing-preset-row .field-hint { flex: 1 0 100%; margin: 0 0 0.15rem; }
     .fault-bracing-chip-btn, .fault-bracing-ghost-btn { min-height: 2rem; margin: 0; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
-    .fault-bracing-chip-btn { border: 1px solid color-mix(in srgb, var(--primary-color, #2563eb) 38%, var(--border-color, #cbd5e1)); color: var(--primary-color, #2563eb); background: color-mix(in srgb, var(--primary-color, #2563eb) 7%, var(--color-surface-strong, #fff)); }
+    .fault-bracing-chip-btn { border: 1px solid color-mix(in srgb, var(--primary-color, #2563eb) 38%, var(--border-color, #cbd5e1)); color: var(--color-accent-strong); background: color-mix(in srgb, var(--primary-color, #2563eb) 7%, var(--color-surface-strong, #fff)); }
     .fault-bracing-chip-btn:hover, .fault-bracing-chip-btn:focus-visible { background: color-mix(in srgb, var(--primary-color, #2563eb) 14%, var(--color-surface-strong, #fff)); }
     .fault-bracing-ghost-btn { border: 1px solid var(--border-color, #cbd5e1); color: var(--text-color, #0f172a); background: var(--color-surface-strong, #fff); }
-    .fault-bracing-ghost-btn:hover, .fault-bracing-ghost-btn:focus-visible { border-color: var(--primary-color, #2563eb); color: var(--primary-color, #2563eb); }
+    .fault-bracing-ghost-btn:hover, .fault-bracing-ghost-btn:focus-visible { border-color: var(--color-accent-strong); color: var(--color-accent-strong); }
     .fault-bracing-action-status { min-height: 1.25rem; margin: 0.25rem 0 0; color: var(--color-text-muted, #64748b); font-size: 0.86rem; }
     body.dark-mode .fault-bracing-review, body.dark-mode .fault-bracing-decision, body.dark-mode .fault-bracing-result { background: var(--color-surface-strong, #1e293b); }
     body.dark-mode .fault-bracing-review-grid > div, body.dark-mode .fault-bracing-kpi, body.dark-mode .fault-bracing-schedule-summary > div { background: color-mix(in srgb, var(--color-surface-strong, #1e293b) 86%, transparent); }
     body.dark-mode .fault-bracing-review-grid dd, body.dark-mode .fault-bracing-kpi strong, body.dark-mode .fault-bracing-schedule-summary strong, body.dark-mode .fault-bracing-decision strong { color: var(--text-color, #f8fafc); }
     body.dark-mode .fault-bracing-chip-btn, body.dark-mode .fault-bracing-ghost-btn { background: var(--color-surface-strong, #1e293b); }
-    body.dark-mode .schedule-row--assumed td { background: color-mix(in srgb, #78350f 34%, transparent); }
-    body.dark-mode .schedule-row--error td { background: color-mix(in srgb, #7f1d1d 34%, transparent); }
     @media (max-width: 700px) {
       .fault-bracing-review { padding: 0.75rem; }
       .fault-bracing-review-grid, .fault-bracing-kpi-grid, .fault-bracing-schedule-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -266,14 +264,14 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
           <div class="arrangement-gallery" id="arrangementGallery" role="radiogroup" aria-label="Cable arrangement selector">
             <button class="arrangement-card active" id="arrangementTrefoil" type="button" data-arrangement="trefoil" role="radio" aria-checked="true">
               <svg viewBox="0 0 180 120" aria-hidden="true">
-                <circle cx="90" cy="34" r="20" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"></circle><circle cx="70" cy="68.6" r="20" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"></circle><circle cx="110" cy="68.6" r="20" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"></circle>
+                <circle cx="90" cy="34" r="20" fill="var(--info-bg)" stroke="var(--chart-1)" stroke-width="1.6"></circle><circle cx="70" cy="68.6" r="20" fill="var(--success-bg)" stroke="var(--chart-6)" stroke-width="1.6"></circle><circle cx="110" cy="68.6" r="20" fill="var(--error-bg)" stroke="var(--chart-fail)" stroke-width="1.6"></circle>
                 <text x="90" y="40" text-anchor="middle" class="phase-label">A</text><text x="70" y="74.6" text-anchor="middle" class="phase-label">B</text><text x="110" y="74.6" text-anchor="middle" class="phase-label">C</text>
               </svg>
               <span>Trefoil (touching)</span>
             </button>
             <button class="arrangement-card" id="arrangementFlat" type="button" data-arrangement="flat" role="radio" aria-checked="false">
               <svg viewBox="0 0 180 120" aria-hidden="true">
-                <circle cx="52" cy="62" r="20" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"></circle><circle cx="92" cy="62" r="20" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"></circle><circle cx="132" cy="62" r="20" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"></circle>
+                <circle cx="52" cy="62" r="20" fill="var(--info-bg)" stroke="var(--chart-1)" stroke-width="1.6"></circle><circle cx="92" cy="62" r="20" fill="var(--success-bg)" stroke="var(--chart-6)" stroke-width="1.6"></circle><circle cx="132" cy="62" r="20" fill="var(--error-bg)" stroke="var(--chart-fail)" stroke-width="1.6"></circle>
                 <text x="52" y="68" text-anchor="middle" class="phase-label">A</text><text x="92" y="68" text-anchor="middle" class="phase-label">B</text><text x="132" y="68" text-anchor="middle" class="phase-label">C</text>
               </svg>
               <span>Flat / single-layer</span>

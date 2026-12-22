@@ -344,12 +344,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const barH = rowH - 16;
       const envX = x(d.pmin), envW = x(d.pmax) - x(d.pmin);
       const outW = x(d.output) - padL;
-      const fill = d.atLimit ? '#d9822b' : '#3a7bd5';
+      const fill = d.atLimit ? 'var(--chart-warn)' : 'var(--chart-1)';
       return `
         <g>
           <text x="${padL - 8}" y="${y + barH - 1}" text-anchor="end" font-size="12" fill="currentColor">${escapeHtml(d.name)}</text>
           <rect x="${padL}" y="${y}" width="${x(d.output) - padL}" height="${barH}" fill="${fill}" rx="2"></rect>
-          <rect x="${envX}" y="${y - 2}" width="${envW}" height="${barH + 4}" fill="none" stroke="#888" stroke-dasharray="3 2" rx="2"></rect>
+          <rect x="${envX}" y="${y - 2}" width="${envW}" height="${barH + 4}" fill="none" stroke="var(--chart-axis)" stroke-dasharray="3 2" rx="2"></rect>
           <text x="${x(d.output) + 4}" y="${y + barH - 1}" font-size="11" fill="currentColor">${d.output.toFixed(0)}</text>
         </g>`;
     }).join('');

@@ -1,3 +1,4 @@
+import { chartColors } from '../components/chartColors.mjs';
 import { showModal } from '../components/modal.js';
 import {
   pvArrayOutput,
@@ -519,12 +520,7 @@ function drawPQDiagram(inputs, result) {
   const cy = margin + plotH / 2;
   const scale = Math.min(plotW, plotH) / 2 / S;
 
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
-    || window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const textColor = isDark ? '#e0e0e0' : '#333';
-  const gridColor = isDark ? '#444' : '#ddd';
-  const circleColor = isDark ? '#5588cc' : '#2266aa';
-  const pointColor = '#ff6600';
+  const { text: textColor, axis: gridColor, series: [circleColor, pointColor] } = chartColors(canvas);
 
   // Axes
   ctx.strokeStyle = gridColor;

@@ -9,12 +9,12 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { appRules, contrast, inTheme, over, parseColor, themesOf, themeTokens, tokensFor } from '../scripts/cssContrast.mjs';
+import { appRules, contrast, inTheme, over, pageRules, parseColor, themesOf, themeTokens, tokensFor } from '../scripts/cssContrast.mjs';
 
 const TEXT = 4.5;
 const CONTROL = 3;
 const THEMES = themeTokens();
-const RULES = appRules().filter(rule => !/print/.test(`${rule.file} ${rule.context.join(' ')}`));
+const RULES = [...appRules(), ...pageRules()].filter(rule => !/print/.test(`${rule.file} ${rule.context.join(' ')}`));
 const scoped = Object.fromEntries(Object.entries(THEMES).map(([theme, tokens]) => [theme, new Map([...new Set(RULES.map(rule => rule.file))].map(file => [file, tokensFor(file, tokens, RULES)]))]));
 /** The tokens a rule sees: the theme's, and those its own stylesheet names. */
 const tokensOf = (rule, theme) => scoped[theme].get(rule.file);

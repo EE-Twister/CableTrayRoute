@@ -3266,7 +3266,7 @@ const renderBatchResults = async (results) => {
             endpoints.textContent = [cable.start_tag, cable.end_tag].filter(Boolean).join(' → ') || 'Route endpoints';
             const status = document.createElement('em');
             status.textContent = isRoutedResult(route) ? 'ROUTED' : 'CHECK';
-            if (!isRoutedResult(route)) status.style.color = '#dc2626';
+            if (!isRoutedResult(route)) status.style.color = 'var(--color-error)';
             button.append(name, endpoints, status);
             button.addEventListener('click', () => highlightCableRoute(index));
             elements.routeViewerRouteList.appendChild(button);

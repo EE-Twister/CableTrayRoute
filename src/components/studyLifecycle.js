@@ -114,8 +114,8 @@ function renderBanner(route, aggregate) {
   banner.dataset.studyLifecycle = 'true';
   banner.dataset.studyLifecycleState = state;
   banner.dataset.studyKeys = route.resultKeys.join(',');
-  const color = state === 'current' ? '#16803c' : state === 'stale' ? '#d97706' : '#64748b';
-  const background = state === 'current' ? 'rgba(22,128,60,.08)' : state === 'stale' ? 'rgba(245,158,11,.1)' : 'rgba(100,116,139,.1)';
+  const color = state === 'current' ? 'var(--success-text)' : state === 'stale' ? 'var(--warning-text)' : 'var(--color-text-muted)';
+  const background = state === 'current' ? 'var(--success-bg)' : state === 'stale' ? 'var(--warning-bg)' : 'var(--status-na-bg)';
   banner.style.cssText = `border:1px solid ${color};border-left-width:4px;border-radius:7px;padding:.65rem .8rem;margin:.75rem 0;background:${background}`;
   banner.textContent = bannerText(state, assessments);
 }
