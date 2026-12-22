@@ -237,3 +237,48 @@ describe('runVoltageDropStudy', () => {
   assert.ok(Math.abs(result.currentA - 41.667) < 0.01);
   assert.strictEqual(result.status, 'fail', 'about 5% drop on a 3% branch limit');
 }
+
+// Third review 60: Cable Schedule has no feeder/branch column, so a cable that feeds other circuits is a feeder.
+{
+  const { runVoltageDropStudy } = await import('../analysis/voltageDropStudy.mjs');
+  const cable = (tag, from_tag, to_tag, est_load, conductor_size, length) => ({
+    tag, from_tag, to_tag, est_load, conductor_size, length,
+    cable_type: 'Power', conductor_material: 'Copper', operating_voltage: 480, phases: 3,
+  });
+  const byTag = study => Object.fromEntries(study.results.map(result => [result.tag, result]));
+
+  // MDP -> LP1 at about 2.2%, LP1 -> M1 at about 2.2%: each under 3%, together under 5%. Before, the path
+  // was all "branch", so its limit was 3%, it failed, and the last cable was raised several sizes.
+  const path = [cable('F1', 'MDP', 'LP1', 100, '1/0 AWG', 520), cable('B1', 'LP1', 'M1', 40, '#4 AWG', 520)];
+  const { F1, B1 } = byTag(runVoltageDropStudy(path));
+  assert.strictEqual(F1.circuitType, 'feeder');
+  assert.strictEqual(B1.circuitType, 'branch');
+  assert.ok(F1.dropPct < 3 && B1.dropPct < 3 && B1.combinedDropPct > 3 && B1.combinedDropPct < 5,
+    `path ${F1.dropPct} + ${B1.dropPct}`);
+  assert.strictEqual(B1.combinedLimitPct, 5);
+  assert.notStrictEqual(B1.combinedStatus, 'fail');
+  assert.strictEqual(B1.recommendation, null);
+
+  // The same current carried on through a local disconnect is one branch circuit: 3% for the whole run.
+  const series = byTag(runVoltageDropStudy([
+    cable('M-1A', 'MCC', 'DS1', 40, '#4 AWG', 520), cable('M-1B', 'DS1', 'M1', 40, '#4 AWG', 520),
+  ]));
+  assert.strictEqual(series['M-1A'].circuitType, 'branch');
+  assert.strictEqual(series['M-1B'].combinedLimitPct, 3);
+
+  // Two outgoing circuits make a feeder whatever the currents, and so does a Load List row fed from there.
+  const two = byTag(runVoltageDropStudy([
+    cable('F1', 'MDP', 'LP1', 40, '#4 AWG', 100), cable('B1', 'LP1', 'M1', 40, '#4 AWG', 100), cable('B2', 'LP1', 'M2', 40, '#4 AWG', 100),
+  ]));
+  assert.strictEqual(two.F1.circuitType, 'feeder');
+  const panel = byTag(runVoltageDropStudy([cable('F1', 'MDP', 'LP1', 100, '1/0 AWG', 100)], { loads: [{ tag: 'L1', source: 'LP1', kw: 5 }] }));
+  assert.strictEqual(panel.F1.circuitType, 'feeder');
+
+  // A control cable leaving a motor does not make the motor's cable a feeder, and a stated type wins.
+  const control = byTag(runVoltageDropStudy([
+    cable('P1', 'MCC', 'M1', 40, '#4 AWG', 100), { ...cable('C1', 'M1', 'PLC', 1, '#14 AWG', 100), cable_type: 'Control' },
+  ]));
+  assert.strictEqual(control.P1.circuitType, 'branch');
+  const stated = byTag(runVoltageDropStudy([{ ...path[0], circuit_type: 'branch' }, path[1]]));
+  assert.strictEqual(stated.F1.circuitType, 'branch');
+}

@@ -109,8 +109,11 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
         </ul>
         <p>Feeder and branch results are also accumulated along connected cable paths for the
         combined 5% recommendation. Cables without length, load current, voltage, or conductor-size data are marked
-        <strong>Not Evaluated</strong> but remain listed in the table. Circuit type (feeder/branch) is determined from
-        the <em>Circuit Type</em> or <em>Service Type</em> field in the cable schedule.</p>
+        <strong>Not Evaluated</strong> but remain listed in the table. A cable counts as a
+        feeder when the equipment at its far end feeds other circuits: a Load List row names it as the source, two or
+        more cables leave it, or one cable leaves it with a different current. A cable that only carries on with the
+        same current, for example through a disconnect, stays part of its branch circuit. Imported cables that carry a
+        <em>Circuit Type</em> or <em>Service Type</em> field use that instead.</p>
       </details>
 
       <div id="controls" class="controls-row">
