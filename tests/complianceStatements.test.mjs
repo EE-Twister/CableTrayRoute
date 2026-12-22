@@ -27,6 +27,11 @@ describe('code compliance statements', () => {
     assert.equal(compliance.openErrors.length, 0);
   });
 
+  it('counts trays, and names the compartments beside them', () => {
+    const divided = { trays: [tray('T1', { num_slots: 2 })], cables: [cable('C1', { slot_index: 0 }), cable('C2', { slot_index: 1 })] };
+    assert.match(row(build(divided), 'Cable tray fill').text, /^1 tray with 2 compartments checked\./);
+  });
+
   it('never claims that support spans comply, because the project holds no span check', () => {
     assert.equal(row(build({}), 'Support spans').status, 'not-checked');
     assert.match(row(build({}), 'Support spans').text, /Support Span page/);
