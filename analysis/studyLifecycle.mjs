@@ -30,7 +30,7 @@ const STUDY_KEYS = [
   'batterySizing', 'bessHazard', 'busDuctSizing', 'capacitorBank',
   'cathodicProtection', 'conduitBendSchedule', 'cyberCompliance',
   'dcShortCircuit', 'derInterconnect', 'differentialProtection',
-  'dissimilarMetals', 'frequencyScan', 'generatorSizing',
+  'dissimilarMetals', 'frequencyScan', 'harmonicScan', 'generatorSizing',
   'hazAreaClassification', 'heatTraceSizing', 'heatTraceSizingCircuits',
   'ibr', 'iec60287', 'iec60909', 'insulationCoordination', 'lighting',
   'lightningProtection', 'optimalPowerFlow', 'probabilisticLoadFlow',
@@ -189,6 +189,23 @@ function stripDerivedOneLineFields(value) {
   if (!isObject(value)) return;
   DERIVED_ONE_LINE_KEYS.forEach(key => delete value[key]);
   Object.values(value).forEach(stripDerivedOneLineFields);
+}
+
+/**
+ * The settings a study's result depends on. Short Circuit and Arc Flash read only the trip settings of the
+ * TCC page, so choosing curves, a range or a note there does not put them out of date.
+ * @param {string} studyKey
+ * @param {(key: string) => any} readSetting
+ * @returns {Record<string, any> | undefined}
+ */
+export function selectStudySettings(studyKey, readSetting) {
+  const { settings } = getStudyDefinition(studyKey);
+  if (!settings.length) return undefined;
+  return Object.fromEntries(settings.map(key => {
+    const value = readSetting(key);
+    if (key !== 'tccSettings' || !['shortCircuit', 'arcFlash'].includes(studyKey)) return [key, value];
+    return [key, { settings: value?.settings || {}, componentOverrides: value?.componentOverrides || {} }];
+  }));
 }
 
 export function getStudyDefinition(studyKey) {
@@ -403,6 +420,16 @@ export function assessStudyValidity(result, provenance = null) {
     if (rowEvidence.some(Boolean) && rowEvidence.some(value => !value)) return 'partial';
   }
   return provenance?.validity?.state === 'unknown' ? 'unknown' : 'evaluated';
+}
+
+/**
+ * True when a run that was blocked or failed would take the place of a usable saved result. The saved one is
+ * kept then: it goes on showing its own date, and reads as out of date once its inputs change.
+ * @param {any} saved
+ * @param {any} next
+ */
+export function isFailedRunOverSavedResult(saved, next) {
+  return assessStudyValidity(next) === 'unevaluated' && assessStudyValidity(saved) !== 'unevaluated';
 }
 
 function mergeMetadata(contextValue, resultValue) {

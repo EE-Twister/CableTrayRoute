@@ -37,6 +37,7 @@ export const STUDY_LABELS = {
   generatorSizing: 'Generator Sizing',
   groundGrid: 'Ground Grid',
   harmonics: 'Harmonics',
+  harmonicScan: 'Harmonics Resonance Scan',
   hazAreaClassification: 'Hazardous Area Classification',
   heatTraceSizing: 'Heat Trace Sizing',
   iec60287: 'IEC 60287 Cable Rating',

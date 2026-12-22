@@ -158,7 +158,8 @@ export async function runShortCircuitStudy(opts = {}) {
     modelCounts: { components: model.buses.length, cables: model.cables.length },
     history: [previous, ...existingHistory].filter(Boolean).slice(0, 5)
   };
-  saveStudyResult('shortCircuit', results, runContext);
+  // Nothing is saved when no location could be worked out and an earlier usable study is there.
+  if (!saveStudyResult('shortCircuit', results, runContext)) results._meta.keptSavedStudy = true;
   return results;
 }
 
@@ -371,7 +372,9 @@ function initializeShortCircuitPage() {
         latestStale = false;
         renderResults(latestResults, scope?.value || 'project');
         if (exportButton) exportButton.disabled = !reviewableResults(latestResults);
-        if (status) status.textContent = 'Study complete and saved to the active project. Results now match the current project inputs.';
+        if (status) status.textContent = latestResults._meta?.keptSavedStudy
+          ? 'No fault current could be worked out, so nothing was saved. The last saved study was kept. Reload the page to see it.'
+          : 'Study complete and saved to the active project. Results now match the current project inputs.';
       } catch (error) {
         if (status) status.textContent = `Study blocked: ${error.message}`;
         const output = document.getElementById('shortcircuit-output');

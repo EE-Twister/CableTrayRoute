@@ -152,6 +152,25 @@ test.describe('TCC duty lifecycle producer', () => {
     })).toEqual({ freshness: 'stale', eligible: false });
   });
 
+  test('opening the page leaves the saved Short Circuit study alone and says where its currents come from', async ({ page }) => {
+    await page.goto(staticSite.url('tcc.html?e2e=1&e2e_reset=1'));
+    await page.waitForFunction(() => Boolean(window.dataStore && window.projectStorage));
+    const saveStudy = () => page.evaluate(projectOneLine => {
+      window.projectStorage.setProjectState({ ...window.projectStorage.getProjectState(), name: 'TCC Keeps Study E2E' });
+      window.dataStore.setProjectMeta({ id: 'tcc-keeps-study-e2e', name: 'TCC Keeps Study E2E' });
+      window.dataStore.setOneLine(projectOneLine);
+      const context = window.dataStore.captureStudyRunContext('shortCircuit', { inputs: { method: 'IEC' }, options: { method: 'IEC' } });
+      window.dataStore.saveStudyResult('shortCircuit', { C1: { method: 'IEC', threePhaseKA: 26.46 } }, context);
+      return JSON.stringify(window.dataStore.getStudies().shortCircuit);
+    }, oneLine);
+    const before = await saveStudy();
+    await page.goto(staticSite.url('tcc.html?e2e=1&component=C1'));
+    await expect(page.locator('#tcc-fault-source')).toContainText('from the saved Short Circuit study (IEC)');
+    await page.locator('#plot-btn').click();
+    expect(await page.evaluate(() => JSON.stringify(window.dataStore.getStudies().shortCircuit))).toBe(before);
+    expect(await page.evaluate(() => window.dataStore.getStudyAssessment('shortCircuit').freshness)).toBe('current');
+  });
+
   test('equipment protection checks preserve unknown domain coverage in the review export', async ({ page }, testInfo) => {
     const projectName = 'TCC Equipment Domain E2E';
     await page.goto(staticSite.url('tcc.html?e2e=1&e2e_reset=1'));

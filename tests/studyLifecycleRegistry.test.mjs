@@ -92,7 +92,7 @@ test('heat trace exports distinguish active sizing from branch schedule evidence
 test('multi-result pages bind form edits to the affected result scope', () => {
   const harmonics = STUDY_PAGE_LIFECYCLE_REGISTRY.find(item => item.href === 'harmonics.html');
   assert.deepEqual(harmonics.inputScopes, [
-    { selectors: ['#freq-scan-section'], resultKeys: ['frequencyScan'] },
+    { selectors: ['#freq-scan-section'], resultKeys: ['harmonicScan'] },
     { selectors: ['#unbalanced-section'], resultKeys: ['harmonics'] },
     { selectors: ['#harmonic-network-section'], resultKeys: ['harmonicNetwork'] },
   ]);
@@ -116,6 +116,6 @@ test('embedded harmonic frequency scans persist through lifecycle context', () =
   const header = fs.readFileSync('site.js', 'utf8');
   assert.equal(header.match(/addEventListener\('DOMContentLoaded', ?initStudyLifecycle\)/g)?.length, 1);
   assert.match(controller, /captureStudyRunContext/);
-  assert.match(controller, /saveStudyResult\('frequencyScan'/);
+  assert.match(controller, /saveStudyResult\('harmonicScan'/);
   assert.doesNotMatch(html, /studies\.frequencyScan\s*=\s*\{\s*params,\s*results/);
 });

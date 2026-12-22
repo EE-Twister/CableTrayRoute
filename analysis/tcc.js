@@ -6,6 +6,9 @@ import {
   getOneLine,
   setOneLine,
   getStudies,
+  getStudyAssessment,
+  getStudyProvenance,
+  getProjectInputFingerprint,
   captureStudyRunContext,
   assertStudyRunContextCurrent,
   saveStudyResult,
@@ -14,6 +17,7 @@ import {
   getTrayHardwareCatalogCustomProducts
 } from '../dataStore.mjs';
 import { runShortCircuit } from './shortCircuit.mjs';
+import { NO_FAULT_STUDY, resolveTccFaultStudy, showFaultSource } from './tcc/faultStudySource.mjs';
 import { joinOneLineSheetLinks } from './sheetLinkJoin.mjs';
 import { saveProjectOnChange } from '../src/projectSaveState.js';
 import { scaleCurve, sanitizeCurve } from './tccUtils.js';
@@ -607,6 +611,8 @@ let activeRangePreset = 'full';
 let activeCalloutScope = 'context';
 let activeLegendFocusKey = null;
 let plotRefreshPending = false;
+let faultStudy = NO_FAULT_STUDY;
+let faultStudyBasis = null;
 
 // Fixed purple palette for GFP curves — visually distinct from d3.schemeCategory10
 const GFP_COLOR_PALETTE = ['#7c3aed', '#6d28d9', '#5b21b6', '#4c1d95', '#a78bfa'];
@@ -1281,7 +1287,7 @@ function resolvePlotVoltageReferral(selections) {
   activePlotVoltageReferral = buildTccPlotVoltageReferral(selections, {
     contextId: getActiveComponentId(),
     componentFor: id => componentLookup.get(id)?.component || null,
-    shortCircuit: getStudies().shortCircuit,
+    shortCircuit: faultStudy.results,
     readComponentVoltage: inferVoltage
   });
   return activePlotVoltageReferral;
@@ -1290,11 +1296,11 @@ function resolvePlotVoltageReferral(selections) {
 function getTccWorkflowContext() {
   const componentId = getActiveComponentId();
   const component = componentLookup.get(componentId)?.component;
-  const faultCurrentKA = Number(componentId ? getStudies().shortCircuit?.[componentId]?.threePhaseKA : null);
+  const faultCurrentKA = Number(componentId ? faultStudy.results[componentId]?.threePhaseKA : null);
   return buildTccWorkflowContext(selectedDeviceIds().map(uid => deviceMap.get(uid)).filter(Boolean), {
     componentId,
     faultCurrentA: faultCurrentKA > 0 ? faultCurrentKA * 1000 : null,
-    faultCurrentSource: faultCurrentKA > 0 ? `Short Circuit study — ${componentLabel(component)} (three-phase)` : '',
+    faultCurrentSource: faultCurrentKA > 0 ? `${faultStudy.source === 'saved' ? 'Short Circuit study' : `Worked out on the TCC page (${faultStudy.method}), not a saved study`} — ${componentLabel(component)} (three-phase)` : '',
     coordinationMargin: Number(coordMarginInput?.value) || 0.3,
     coordinationOrder: coordOrderIds,
     rangePreset: activeRangePreset,
@@ -2122,24 +2128,26 @@ function setActiveComponent(componentId, { preserveSelection = false } = {}) {
   }
   return selection;
 }
-async function updateShortCircuitStudy() {
-  const oneLine = getOneLine();
-  const projectDevices = libraryDevices.filter(device => !device.catalogShard);
-  const runContext = captureStudyRunContext('shortCircuit', {
-    inputs: { method: 'ANSI', deviceCatalog: projectDevices },
-    options: { method: 'ANSI' },
-    assumptions: ['Short-circuit source values are refreshed for the active TCC equipment context.'],
+/** Read or work out the fault currents for this page. Nothing is saved: the study belongs to Short Circuit. */
+async function refreshFaultStudy() {
+  const saved = getStudies().shortCircuit;
+  const assessment = getStudyAssessment('shortCircuit');
+  const { settings, componentOverrides } = getItem('tccSettings', null) || {};
+  const basis = JSON.stringify([getProjectInputFingerprint(), assessment.freshness, settings, componentOverrides, saved]);
+  if (faultStudyBasis === basis) return;
+  const next = await resolveTccFaultStudy({
+    saved,
+    assessment,
+    provenance: getStudyProvenance().shortCircuit,
+    calculate: async options => {
+      const projectDevices = libraryDevices.filter(device => !device.catalogShard);
+      const deviceCatalog = await loadReferencedProtectiveDevices(getOneLine(), { catalog: protectiveDeviceCatalog, additionalDevices: projectDevices }).catch(() => projectDevices);
+      return runShortCircuit({ ...options, deviceCatalog });
+    }
   });
-  const deviceCatalog = await loadReferencedProtectiveDevices(oneLine, { catalog: protectiveDeviceCatalog, additionalDevices: projectDevices }).catch(() => projectDevices);
-  assertStudyRunContextCurrent(runContext);
-  const sc = runShortCircuit({ deviceCatalog });
-  saveStudyResult('shortCircuit', sc, runContext);
-  return sc;
-}
-function refreshShortCircuitStudy() {
-  updateShortCircuitStudy().catch(error => {
-    console.warn('[tcc] short-circuit refresh skipped:', error?.message || error);
-  });
+  faultStudy = next;
+  faultStudyBasis = basis;
+  showFaultSource(document.getElementById('tcc-fault-source'), next);
 }
 function refreshProjectCatalogDevices() {
   const projectDevices = (getTrayHardwareCatalogCustomProducts() || [])
@@ -2177,7 +2185,7 @@ async function init() {
     resetSelection: resetToAdjacentContext
   });
   renderOneLinePreview(getActiveComponentId());
-  refreshShortCircuitStudy();
+  await refreshFaultStudy();
 
   if (getActiveComponentId() && deviceSelect && deviceSelect.selectedOptions.length && initialSelection.length) {
     safePlot();
@@ -2185,7 +2193,7 @@ async function init() {
 
   on(STORAGE_KEYS.oneLine, () => {
     const selection = refreshCatalog({ preserveSelection: true });
-    refreshShortCircuitStudy();
+    refreshFaultStudy();
     renderOneLinePreview(getActiveComponentId());
     if (getActiveComponentId() && deviceSelect && deviceSelect.selectedOptions.length && selection.length) {
       safePlot();
@@ -2216,7 +2224,7 @@ async function init() {
     updateCalloutScopeControl();
     refreshProjectCatalogDevices();
     const selection = refreshCatalog({ includeComponentContext: true, includeDeviceParam: true });
-    refreshShortCircuitStudy();
+    refreshFaultStudy();
     renderOneLinePreview(getActiveComponentId());
     if (getActiveComponentId() && deviceSelect && deviceSelect.selectedOptions.length && selection.length) {
       safePlot();
@@ -3901,6 +3909,7 @@ function resolvePlotDomains(devicePlots, overlays, faultCurrentA, allCurrents, a
   });
 }
 async function plot() {
+  await refreshFaultStudy();
   const state = {
     activeCoordMarkerDrawer,
     activeCurvesUpdater,
@@ -3963,6 +3972,7 @@ async function plot() {
       getContextDeviceRelationshipMap,
       getDeviceRelationship,
       getStudies,
+      getFaultResults: () => faultStudy.results,
       GFP_COLOR_PALETTE,
       hideCurveHoverTooltip,
       hydrateProtectiveDevices,
@@ -3988,7 +3998,8 @@ async function plot() {
       selectedDeviceIds,
       setItem,
       setPlotAvailability,
-      saveStudyResult,
+      // A duty check on currents that are not a saved study is shown, not saved.
+      saveStudyResult: faultStudy.source === 'saved' ? saveStudyResult : null,
       assertStudyRunContextCurrent,
       dutyRunContext,
       dutyContextId,

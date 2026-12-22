@@ -43,6 +43,7 @@ export async function renderTccChart(dependencies = {}) {
     getContextDeviceRelationshipMap,
     getDeviceRelationship,
     getStudies,
+    getFaultResults,
     GFP_COLOR_PALETTE,
     hideCurveHoverTooltip,
     hydrateProtectiveDevices,
@@ -229,7 +230,7 @@ export async function renderTccChart(dependencies = {}) {
 
   const studies = getStudies();
   const contextId = getActiveComponentId();
-  const fault = contextId ? studies.shortCircuit?.[contextId]?.threePhaseKA : null;
+  const fault = contextId ? getFaultResults()?.[contextId]?.threePhaseKA : null;
   if (fault) {
     allCurrents.push(fault * 1000);
   }
@@ -1043,7 +1044,7 @@ export async function renderTccChart(dependencies = {}) {
 
   const updateCurves = () => {
     plotted.forEach(entry => { entry.scaled = referDeviceCurve(entry.selection, scaleCurve(entry.selection.baseDevice, entry.overrides)); });
-    const duty = plottedDutyResults(plotted, { contextId: getActiveComponentId(), shortCircuit: getStudies().shortCircuit, voltageReferral });
+    const duty = plottedDutyResults(plotted, { contextId: getActiveComponentId(), shortCircuit: getFaultResults(), voltageReferral });
     plotted.forEach(entry => {
       const envelope = entry.scaled.envelope || [];
       const minCurve = entry.scaled.minCurve || [];

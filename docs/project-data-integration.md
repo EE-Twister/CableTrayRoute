@@ -51,6 +51,14 @@ Saved Battery and Generator results include a `projectLink` envelope containing 
 
 The data store also records a project-wide fingerprint in `settings.studyProvenance` whenever any study result is updated. Study pages display whether their saved result is current, stale, or predates provenance tracking. This project-wide check is intentionally conservative: any change to the shared engineering model can require a study re-run.
 
+### Which page saves a study
+
+A saved study belongs to the page, or the One-Line button, that runs it. Other pages read it and never replace it.
+
+- **Time-Current Curves** uses the fault currents of the saved Short Circuit study while that study matches the project. When it is missing or out of date, the page works the currents out itself, by the same method, and says so above the chart. It doesn't save them, and it doesn't save the duty check until Short Circuit has been run. Choosing curves, a chart range or notes there does not put Short Circuit or Arc Flash out of date. A changed trip setting does.
+- **Harmonics** and **Frequency Scan** each keep their own scan. In an older project, where both shared one record, each page finds its own scan again.
+- A run that is blocked or fails is shown but never stored over a usable result. The earlier result keeps its date, and reads as out of date once its inputs have changed.
+
 ## Entity relationships
 
 The data store assigns stable IDs when schedule records do not already have them:

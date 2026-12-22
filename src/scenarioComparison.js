@@ -26,6 +26,7 @@ const STUDY_PAGE_LINKS = {
   generatorSizing: 'generatorsizing.html',
   groundGrid: 'groundgrid.html',
   harmonics: 'harmonics.html',
+  harmonicScan: 'harmonics.html',
   hazAreaClassification: 'hazareaclassification.html',
   heatTraceSizing: 'heattracesizing.html',
   iec60287: 'iec60287.html',
