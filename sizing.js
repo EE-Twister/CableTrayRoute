@@ -5,6 +5,7 @@ import iec from './codes/iecTables.js';
 import { resolvePhaseCount } from './utils/cablePhases.js';
 import { createCalculationResult } from './analysis/resultContract.mjs';
 import { isAluminumName } from './analysis/conductorData.mjs';
+import { cableLengthFt } from './utils/cableLength.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeKey, conductorSizeLabel, parseConductorSize } from './utils/conductorSize.mjs';
 import {
   meetsParallelRequirement,
@@ -330,7 +331,7 @@ export function summarizeCable(cable, params = {}) {
     ...params,
     material: conductorMaterialOf(cable.conductor_material, cable.conductor_size),
     insulation_rating: cable.insulation_rating,
-    length: cable.length,
+    length: cableLengthFt(cable),
     conductors,
     phases: phaseCount,
     power_factor: cable.power_factor,

@@ -10,6 +10,7 @@ import {
   normalized,
   normalizedKey
 } from './racewayAssignments.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 
 export { getCableAssignedRacewayIds };
 
@@ -47,21 +48,15 @@ function cableSize(cable) {
   return fieldValue(cable, ['conductor_size', 'conductorSize', 'cable_size', 'wire_size', 'size']);
 }
 
-function cableLength(cable) {
-  return fieldValue(cable, ['length', 'length_ft', 'lengthFt', 'estimated_length', 'calculated_length']);
-}
-
 // Single definition of schedule-ready, shared by the Cable Schedule panel, the
 // workflow step header, the KPI strip, and the dashboards (see workflowStatus.js).
 /** @param {import('../types/project').Cable} cable */
 export function isCableScheduleReady(cable) {
-  const length = numericValue(cableLength(cable));
   return hasValue(cableTag(cable))
     && hasValue(cableFrom(cable))
     && hasValue(cableTo(cable))
     && hasValue(cableSize(cable))
-    && length !== null
-    && length > 0;
+    && cableLengthFt(cable) > 0;
 }
 
 export function cableHasRaceway(cable) {
@@ -222,8 +217,7 @@ export function summarizeCableWorkflow(cables = []) {
     const hasTag = hasValue(cableTag(row));
     const hasFromTo = hasValue(cableFrom(row)) && hasValue(cableTo(row));
     const hasSize = hasValue(cableSize(row));
-    const length = numericValue(cableLength(row));
-    const hasLength = length !== null && length > 0;
+    const hasLength = cableLengthFt(row) > 0;
     const scheduleReady = isCableScheduleReady(row);
     const routingReady = scheduleReady && cableHasRaceway(row);
     if (!hasTag) summary.missingTag += 1;

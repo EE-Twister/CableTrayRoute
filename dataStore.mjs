@@ -50,6 +50,8 @@ import {
   buildStudyProvenance,
   captureStudyRunContext as captureLifecycleRunContext,
   fingerprintStudyValue,
+  isFailedRunOverSavedResult,
+  selectStudySettings,
   getStudyDependencies,
   getStudyDefinition,
   normalizeStudySourceSnapshot,
@@ -223,8 +225,7 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
     });
     const saved = studyProvenance?.[studyKey] || {};
     const definition = getStudyDefinition(studyKey);
-    const studySettings = definition.settings.length
-      ? Object.fromEntries(definition.settings.map(key => [key, settings[key]])) : undefined;
+    const studySettings = selectStudySettings(studyKey, key => settings[key]);
     const context = captureLifecycleRunContext(studyKey, {
       inputs: saved.inputsSnapshot === undefined ? null : saved.inputsSnapshot,
       options: saved.optionsSnapshot === undefined ? null : saved.optionsSnapshot,
@@ -1251,9 +1252,7 @@ export function getStudyDependencySnapshots(studyKey, studies = getStudies(), pr
 }
 
 function getStudySettingsSnapshot(studyKey) {
-  const settings = getStudyDefinition(studyKey).settings || [];
-  if (!settings.length) return undefined;
-  return Object.fromEntries(settings.map(key => [key, read(key, null)]));
+  return selectStudySettings(studyKey, key => read(key, null));
 }
 
 /** Canonical source projection used by lifecycle/report consumers. */
@@ -1419,7 +1418,10 @@ export const setStudies = (results, options = {}) => {
 
 export const getStudyProvenance = () => read(EXTRA_KEYS.studyProvenance, {});
 
-/** Save a completed result and the exact pre-run context atomically. */
+/**
+ * Save a completed result and the exact pre-run context atomically. A blocked or failed run never replaces a
+ * usable saved result; null is returned then and nothing changes.
+ */
 export const saveStudyResult = (studyKey, result, context) => {
   if (!context || context.studyKey !== studyKey) {
     throw new Error(`saveStudyResult(${studyKey}) requires a matching pre-run context.`);
@@ -1438,6 +1440,7 @@ export const saveStudyResult = (studyKey, result, context) => {
     throw new Error(`Study ${studyKey} completed for a different project.`);
   }
   const results = getStudies();
+  if (isFailedRunOverSavedResult(results?.[studyKey], result)) return null;
   const provenance = getStudyProvenance();
   const nextResults = { ...(results && !Array.isArray(results) ? results : {}), [studyKey]: result };
   const nextProvenance = {

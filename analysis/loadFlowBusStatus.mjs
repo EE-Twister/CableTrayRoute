@@ -25,6 +25,20 @@ export function isUnsolvedBus(bus) {
 }
 
 /**
+ * True when a load flow converged and solved at least one bus to a believable voltage. Only such a result is
+ * saved or drawn on the One-Line.
+ *
+ * @param {any} result
+ */
+export function isUsableLoadFlowResult(result) {
+  const buses = Array.isArray(result?.buses) ? result.buses : [];
+  const solved = buses.filter((/** @type {any} */ bus) => !isUnsolvedBus(bus));
+  return result?.converged === true
+    && solved.length > 0
+    && solved.every((/** @type {any} */ bus) => Number.isFinite(bus?.Vm) && bus.Vm > 0 && bus.Vm < 2);
+}
+
+/**
  * The buses a study could not solve, for a message: "MCC-2 (de-energized), PNL-4 (not solved)", or ''.
  *
  * @param {readonly any[] | null | undefined} buses

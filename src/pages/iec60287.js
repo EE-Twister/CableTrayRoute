@@ -24,6 +24,7 @@ import {
   bindProjectField,
   renderProjectInputPanel,
   renderProjectScopeSelector,
+  showProjectValueNote,
 } from '../components/projectInputBinding.js';
 import { IEC60287_FIELDS, savedIec60287Inputs } from '../iec60287SavedInputs.mjs';
 import { escapeHtml as escHtml } from '../htmlUtils.mjs';
@@ -88,6 +89,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   initStudyApprovalPanel('iec60287');
 
+  /** Say where the size and the group count come from. A project cable without a size leaves the field blank. */
+  function showProjectNotes() {
+    const sizeMissing = projectInputModel.inputs.sizeMm2 === null && !projectOverrides.has('sizeMm2');
+    if (sizeMissing) sizeMm2Sel.value = '';
+    showProjectValueNote(sizeMm2Sel, sizeMissing ? projectInputModel.sizeNote : '');
+    showProjectValueNote(document.getElementById('n-cables'), projectOverrides.has('nCables') ? '' : projectInputModel.groupNote);
+  }
+
   function applyProjectScope(scopeValue = selectedScopeValue, { force = false } = {}) {
     selectedScopeValue = scopeValue;
     projectInputModel = buildCableThermalProjectInputs(resolveProjectScope(scopeValue, projectData()), projectData());
@@ -106,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
         attachProjectSourceBadge(element, binding.sourceLabel);
       }
     });
+    showProjectNotes();
     tryUpdateDefaultThickness();
     updateInstallFields();
     markResultOutdated();
@@ -125,6 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreForm(saved);
     renderResults(saved);
     projectInputModel = buildCableThermalProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), projectData());
+    updateRestoredProjectValues();
   } else if (selectedScopeValue) {
     applyProjectScope(selectedScopeValue, { force: true });
   } else {
@@ -133,6 +144,18 @@ document.addEventListener('DOMContentLoaded', () => {
       title: 'Cable Schedule input required',
       missing: ['Add a cable record before running a project-linked IEC 60287 study.'],
     });
+  }
+
+  // A result saved before cables in one raceway were counted, or for a cable without a size, keeps its rating
+  // on the page. The form takes today's project values, so the next run uses them.
+  function updateRestoredProjectValues() {
+    if (!saved.projectLink?.scopeValue || saved.projectLink.scopeValue !== selectedScopeValue) return;
+    const { nCables, sizeMm2 } = projectInputModel.inputs;
+    const countField = document.getElementById('n-cables');
+    const countChanged = !projectOverrides.has('nCables') && Number(countField.value) !== nCables;
+    if (countChanged) countField.value = String(nCables);
+    showProjectNotes();
+    if (countChanged || (sizeMm2 === null && !projectOverrides.has('sizeMm2'))) markResultOutdated();
   }
 
   // --- Show/hide burial / conduit fields based on installation method ---
@@ -251,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return null;
     }
     if (!Number.isFinite(sizeMm2) || sizeMm2 <= 0) {
-      showModal('Input Error', 'Conductor cross-section must be a finite positive value.');
+      showModal('Input Error', projectInputModel?.sizeNote && !projectOverrides.has('sizeMm2') ? projectInputModel.sizeNote : 'Choose a conductor size. The cable is not rated without one.');
       return null;
     }
     if (!Number.isFinite(outerSheathMm) || outerSheathMm < 0) {

@@ -1,5 +1,6 @@
 import { captureStudyRunContext, getStudies, saveStudyResult } from '../../dataStore.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
+import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 export function initFrequencyScanPanel() {
@@ -17,8 +18,7 @@ export function initFrequencyScanPanel() {
     inputError.setAttribute('role', 'alert');
     inputError.style.cssText = 'background:var(--color-warning-bg,#fffbeb);border:1px solid var(--color-warning, #d97706);border-radius:4px;padding:0.75rem 1rem;margin-top:0.75rem;color:var(--color-warning,#92400e);';
     runBtn.parentElement.insertBefore(inputError, runBtn);
-    const savedStudies = getStudies();
-    const saved = savedStudies?.frequencyScan || savedStudies?.freqScan;
+    const saved = savedFrequencyScans(getStudies()).harmonicScan;
 
     let rowCount = 0;
 
@@ -49,7 +49,7 @@ export function initFrequencyScanPanel() {
     function markFrequencyScanInputsChanged() {
       // Dynamic rows have no stable input target at the moment they are
       // created or removed. Reuse the scoped control event so the lifecycle
-      // controller marks only frequencyScan dirty.
+      // controller marks only harmonicScan dirty.
       document.getElementById('fs-hmax')?.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
@@ -231,7 +231,7 @@ export function initFrequencyScanPanel() {
       const result = { params, results, timestamp: Date.now() };
       if (!runContext) return;
       try {
-        saveStudyResult('frequencyScan', result, runContext);
+        saveStudyResult('harmonicScan', result, runContext);
       } catch (error) {
         console.warn('[harmonics] frequency scan result was not persisted:', error?.message || error);
       }
@@ -251,7 +251,7 @@ export function initFrequencyScanPanel() {
         };
         // Capture the source context before solving so async or downstream changes
         // cannot be mistaken for the inputs used by this calculation.
-        runContext = captureStudyRunContext('frequencyScan', {
+        runContext = captureStudyRunContext('harmonicScan', {
           inputs: params,
           options: { embedded: true },
           dependencies: [],

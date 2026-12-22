@@ -37,7 +37,7 @@ import {
   tableAmpacity,
 } from './autoSize.mjs';
 import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredEgcSize } from './egcSizing.mjs';
-import { cableRunCount } from './cableScheduleFields.mjs';
+import { cableLengthFt, cableRunCount } from './cableScheduleFields.mjs';
 import { isAluminumName } from './conductorData.mjs';
 import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
@@ -745,8 +745,7 @@ function checkParallelConductors(cables) {
     }
 
     // (b) Length not recorded — cannot verify equal-length compliance
-    const length = parseFloat(cable.length ?? cable.length_ft);
-    if (!(length > 0)) {
+    if (!cableLengthFt(cable)) {
       findings.push({
         ruleId: 'DRC-07',
         severity: DRC_SEVERITY.WARNING,
