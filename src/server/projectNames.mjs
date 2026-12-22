@@ -14,7 +14,6 @@ import crypto from 'node:crypto';
 /** Names that are used as folder names unchanged. */
 const PLAIN_NAME_RE = /^[a-zA-Z0-9_-]{1,100}$/;
 export const MAX_PROJECT_NAME_LENGTH = 200;
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 /** Windows opens a device instead of a file or folder with one of these names. */
 const WINDOWS_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;

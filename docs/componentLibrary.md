@@ -176,7 +176,7 @@ If XLSX runtime is unavailable in the browser, spreadsheet import/export is disa
 
 ### Sharing a Library
 
-Click **Share Library** to generate a 30-day read-only share link. Send the URL to teammates; they can paste it into **Load Shared Library** (or open it directly in their browser) without needing an account.
+On the self-hosted server, saving to the cloud and sharing need the engineer or admin role. Click **Share Library** to generate a 30-day read-only share link. Send the URL to teammates; they can paste it into **Load Shared Library** (or open it directly in their browser) without needing an account.
 
 Share tokens can be revoked at any time via `DELETE /api/v1/library/shares/:shareId`. See [api-reference.md](api-reference.md) for the full REST API.
 
