@@ -4805,7 +4805,7 @@ function scheduleImplicitHistoryUpdate() {
 
 const { assignInheritedVoltage, propagateSourceVoltagesToBuses, applyTransformerVoltages } = createVoltagePropagation({
   getComponentMeta: () => componentMeta,
-  getSheets: () => sheets,
+  getSheets: () => sheets.map((sheet, index) => (index === activeSheet ? { ...sheet, components } : sheet)),
   isSourceComponent,
   isBusComponent,
   scheduleImplicitHistoryUpdate
@@ -5764,7 +5764,7 @@ function render() {
   });
   updateLiveTelemetryControl();
   applyTransformerVoltages();
-  propagateSourceVoltagesToBuses(components);
+  propagateSourceVoltagesToBuses();
   applyDrawingModeClass();
   const engineeringPrint = isEngineeringPrintMode();
   operatingOverlayEnergizedSet = dataStateOverlayMode === 'operating' || showEnergizedState
