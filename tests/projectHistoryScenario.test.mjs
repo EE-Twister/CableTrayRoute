@@ -94,6 +94,14 @@ describe('project-level undo', () => {
     assert.deepEqual(await tab(({ storage }) => storage.getProjectState().trays.map(row => row.tray_id)), ['BASE-T']);
   });
 
+  it('does not take up a setting only the other tab\'s scenario has', async () => {
+    const other = await browser.openTab({ hash: '#P', session: { ctr_tab_scenario_v1: 'option' } });
+    await tab(({ store }) => store.setItem('note', 'base note 2'));
+    await other(({ store }) => store.setItem('note', 'option note'));
+    await history(other, 'undoProjectChange');
+    assert.deepEqual([(await view(other, 'base')).note, (await view(other, 'option')).note], ['base note 2', null]);
+  });
+
   it('keeps scenarios apart in storage an earlier version wrote', async () => {
     // Earlier versions left the previous scenario's records in the project
     // record after a switch, and did not say which scenario it held.

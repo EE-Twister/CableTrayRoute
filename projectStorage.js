@@ -2630,7 +2630,7 @@ export async function initializeProjectStorage() {
             const projectScenario = readProjectScenario() || currentScenarioName;
             forgetEntriesOnlyInProject(projectScenario);
             readEntriesOnlyInProject(project, projectScenario);
-            loadScenarioIntoProject();
+            loadScenarioIntoProject(projectScenario === currentScenarioName ? '' : projectScenario);
           }
           setTrackedSettings(Object.keys(project.settings || {}));
           if (storage) syncDerivedStorage(storage);
