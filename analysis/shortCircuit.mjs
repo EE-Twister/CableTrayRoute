@@ -21,6 +21,7 @@ import {
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
 import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
+import { createFaultCurrentSplit } from './faultCurrentSplit.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
@@ -1767,6 +1768,15 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel, { inverters }),
       { baseMVA: opts.networkBaseMVA, all: opts.solver === 'network' }
     );
+  // Arc flash asks how the current divides among the devices that would clear it (`splitCurrentAt`).
+  const currentSplit = typeof opts.splitCurrentAt === 'function' && network && (network.solutions.size || network.notes.size)
+    ? createFaultCurrentSplit(
+      uniqueComps,
+      createNetworkAdapter(cableResolver, iecCorrections, opts.operatingState || 'normal', motorModel, { inverters }),
+      opts.splitCurrentAt,
+      { baseMVA: opts.networkBaseMVA }
+    )
+    : null;
   // Negative sequence equals positive unless a generator carries its own negative-sequence reactance.
   const negativeNetwork = opts.solver !== 'radial' && uniqueComps.some(comp => comp?.type === 'generator' && (parseNumeric(pickValue(comp, 'x2_pu')) || 0) > 0)
     ? solveShortCircuitNetwork(
@@ -2235,6 +2245,12 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
     }
     if (!entry.warnings?.length) delete entry.warnings;
     if (!entry.requiredInputs?.length) delete entry.requiredInputs;
+    // An impedance or source entered on the component itself is outside the network, so nothing says how it divides.
+    if (currentSplit && !comp.z1 && !sourceList.length && isFiniteNumber(entry.threePhaseKA)) {
+      const totalKA = entry.threePhaseKA;
+      const split = currentSplit(comp.id, totalKA);
+      if (split) entry.faultCurrentSplit = { ...split, afterOpening: openedIds => currentSplit(comp.id, totalKA, openedIds) };
+    }
 
     recordProtectionLetThrough(
       entry,

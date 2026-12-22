@@ -41,12 +41,17 @@ const VOLTAGE_TOLERANCE = 0.005;
  *   isGroundingBank?: (comp: NetworkComponent) => boolean,
  *   currentInjection?: (comp: NetworkComponent) => number | null,
  *   isConverter?: (comp: NetworkComponent) => boolean,
- *   sourceAngleDeg?: (comp: NetworkComponent) => number
+ *   sourceAngleDeg?: (comp: NetworkComponent) => number,
+ *   reportsCurrent?: (comp: NetworkComponent) => boolean,
+ *   onOtherTerminal?: (comp: NetworkComponent, neighbour: NetworkComponent) => boolean
  * }} NetworkAdapter
  * @typedef {{ u: number, d: number, connection: any, reversed: boolean }} RegionEdge
  * @typedef {{ sourceId: string, fraction: number, magnitude: number, kind: 'source' | 'motor' }} SourceShare
  * @typedef {{ sourceId: string, kA: number }} InjectionShare
- * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, sources: number, motors: number, nodes: number, meshed: boolean, convertersOnly: boolean }} NodeSolution
+ * @typedef {Map<string, { fraction: number, injectionKA: number }>} DeviceFlows current through each component the adapter
+ *   asked for (`reportsCurrent`, which needs an own impedance): its share of the Thevenin-driven fault current, plus the
+ *   converter current through it at the voltage of the faulted node
+ * @typedef {{ z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, sources: number, motors: number, nodes: number, meshed: boolean, convertersOnly: boolean, deviceFlows?: DeviceFlows }} NodeSolution
  * @typedef {{ solutions: Map<string, NodeSolution>, notes: Map<string, string>, meshedIds: Set<string> }} NetworkResult
  */
 
@@ -373,7 +378,7 @@ export function assignVoltages(comps, adapter, nodeList, sources, regionEdges) {
  * @param {number[]} [motors] running motors in the region, each a shunt to ground
  * @param {number[]} [injections] current-limited converters in the region, each a fixed current injection
  * @param {number[]} [seeds] nodes whose own voltage level seeds the region (the sources, or the converters when there are none)
- * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number }> | string}
+ * @returns {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, deviceFlows?: DeviceFlows }> | string}
  */
 function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, motors = [], injections = [], seeds = sources) {
   const volts = assignVoltages(comps, adapter, nodeList, seeds, regionEdges);
@@ -443,9 +448,10 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   /** @param {RegionEdge} edge */
   const upTerminal = edge => (three.has(edge.u)
     ? terminalOf(edge.u, portOrDefault(edge.reversed ? edge.connection?.targetPort : edge.connection?.sourcePort, 1))
-    : outOf(edge.u));
+    : adapter.onOtherTerminal?.(comps[edge.u], comps[edge.d]) ? inOf(edge.u) : outOf(edge.u));
   /** @param {RegionEdge} edge */
-  const downTerminal = edge => (three.has(edge.d) ? terminalOf(edge.d, portOrDefault(edge.connection?.targetPort, 0)) : inOf(edge.d));
+  const downTerminal = edge => (three.has(edge.d) ? terminalOf(edge.d, portOrDefault(edge.connection?.targetPort, 0))
+    : adapter.onOtherTerminal?.(comps[edge.d], comps[edge.u]) ? outOf(edge.d) : inOf(edge.d));
   for (const i of nodeList) {
     const comp = comps[i];
     const model = three.get(i);
@@ -521,7 +527,7 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   const inverse = invertComplexMatrix(size, yr, yi);
   if (!inverse) return 'The network equations are singular: part of it has no path to a source.';
 
-  /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number }>} */
+  /** @type {Map<number, { z: Impedance, voltageKV: number, shares: SourceShare[], injections: InjectionShare[], injectionKA: number, emfFactor: number, deviceFlows?: DeviceFlows }>} */
   const out = new Map();
   const angles = shunts.map(shunt => (shunt.kind === 'source' ? Number(adapter.sourceAngleDeg?.(comps[shunt.source])) || 0 : 0));
   const anglesDiffer = angles.some(angle => angle !== 0);
@@ -529,6 +535,10 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
   const injected = injections
     .map(i => ({ i, amps: Number(adapter.currentInjection?.(comps[i])) }))
     .filter(item => Number.isFinite(item.amps) && item.amps > 0);
+  const reported = nodeList.filter(i => adapter.reportsCurrent?.(comps[i]) && !sources.includes(i) && !three.has(i)).map(i => {
+    const own = adapter.ownImpedance(comps[i]);
+    return { id: /** @type {string} */ (comps[i].id), a: row(inOf(i)), b: row(outOf(i)), r: own.r / zBase(i), x: own.x / zBase(i) };
+  }).filter(item => item.a !== item.b);
   for (const i of nodeList) {
     // A three-winding transformer is reported at the terminal it is fed through, like a two-winding one.
     const k = row(three.has(i) ? terminalOf(i, feedPortFor(i)) : outOf(i));
@@ -562,13 +572,38 @@ function solveRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, mo
       const pu = (amps / baseAmps(node)) * (zkk > 0 ? zsk / zkk : 0);
       return { sourceId: /** @type {string} */ (comps[node].id), kA: (pu * baseAmps(i)) / 1000 };
     });
+    /** @type {DeviceFlows | null} */
+    const deviceFlows = reported.length ? new Map() : null;
+    for (const { id, a, b, r, x } of reported) {
+      // The fault draws 1 at node k, so V_i = -Z_ik and the current from a to b is (Z_bk - Z_ak) / z.
+      const flow = (/** @type {number} */ dr, /** @type {number} */ di) => ({ re: (dr * r + di * x) / (r * r + x * x), im: (di * r - dr * x) / (r * r + x * x) });
+      const own = flow(inverse.re[b * size + k] - inverse.re[a * size + k], inverse.im[b * size + k] - inverse.im[a * size + k]);
+      // The part in phase with the fault, as for the sources, so the parts add to one.
+      const fraction = Math.abs(own.re);
+      // A converter's J at node s gives V_i = J (Z_is - Z_ik Z_sk / Z_kk) with the fault holding V_k at zero.
+      let injectionKA = 0;
+      for (const { i: node, amps } of injected) {
+        const s = row(outOf(node));
+        const den = zr * zr + zi * zi;
+        if (!(den > 0)) continue;
+        const skr = inverse.re[s * size + k];
+        const ski = inverse.im[s * size + k];
+        const qr = (skr * zr + ski * zi) / den;
+        const qi = (ski * zr - skr * zi) / den;
+        const direct = flow(inverse.re[a * size + s] - inverse.re[b * size + s], inverse.im[a * size + s] - inverse.im[b * size + s]);
+        const pu = Math.hypot(direct.re + (own.re * qr - own.im * qi), direct.im + (own.re * qi + own.im * qr));
+        injectionKA += (pu * amps / baseAmps(node)) * baseAmps(i) / 1000;
+      }
+      /** @type {DeviceFlows} */ (deviceFlows).set(id, { fraction, injectionKA });
+    }
     out.set(i, {
       z: { r: zr * scale, x: zi * scale },
       voltageKV: /** @type {number} */ (volts.get(i)),
       shares,
       injections: injectionShares,
       injectionKA: injectionShares.reduce((sum, item) => sum + item.kA, 0),
-      emfFactor: anglesDiffer ? Math.hypot(emfRe, emfIm) : 1
+      emfFactor: anglesDiffer ? Math.hypot(emfRe, emfIm) : 1,
+      ...(deviceFlows ? { deviceFlows } : {})
     });
   }
   return out;
