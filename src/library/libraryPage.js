@@ -58,7 +58,9 @@ async function cloudPut(data, baseVersion) {
   if (!res.ok) {
     if (res.status === 400) {
       const details = await res.json().catch(() => ({}));
-      return { validationErrors: details?.details || [] };
+      return details?.details?.length
+        ? { validationErrors: details.details }
+        : { saveError: details?.code ? details.error : '' };
     }
     if (res.status === 409) {
       const details = await res.json().catch(() => ({}));
@@ -67,7 +69,9 @@ async function cloudPut(data, baseVersion) {
         currentVersion: details?.currentVersion || null,
       };
     }
-    return null;
+    const details = await res.json().catch(() => ({}));
+    // Only the storage limits carry a code; their message says what to do.
+    return { saveError: details?.code ? details.error : '' };
   }
   return res.json();
 }
@@ -203,7 +207,7 @@ async function saveLibraryToCloudWithConflictResolution(payload, baseVersion) {
   }
   if (decision === 'merge') {
     attempt = await cloudPut(mergeResult.payload, latest.version || attempt.currentVersion || undefined);
-    if (attempt && !attempt.validationErrors && !attempt.conflict) {
+    if (attempt && attempt.saveError === undefined && !attempt.validationErrors && !attempt.conflict) {
       hydrateStructuredState({
         categories: mergeResult.payload.categories,
         components: mergeResult.payload.components,
@@ -587,7 +591,7 @@ async function saveComponents() {
       if (saved?.reloaded) {
         setStatus('synced', '☁ Synced');
         await showAlertModal('Cloud Version Loaded', 'Loaded the latest cloud version. Review it, then save again if needed.');
-      } else if (saved && !saved.validationErrors && !saved.conflict && !saved.cancelled) {
+      } else if (saved && saved.saveError === undefined && !saved.validationErrors && !saved.conflict && !saved.cancelled) {
         _cloudVersion = saved.version;
         setStatus('synced', '☁ Synced');
         if (saved?.mergeCollisions?.length) {
@@ -605,6 +609,7 @@ async function saveComponents() {
         setStatus('local', '⚠ Conflict unresolved');
       } else {
         setStatus('offline', '⚠ Cloud save failed');
+        if (saved?.saveError) await showAlertModal('Cloud Save Failed', saved.saveError);
       }
     }
 
@@ -956,7 +961,7 @@ async function handleCloudSave() {
     if (saved?.reloaded) {
       setStatus('synced', '☁ Synced');
       await showAlertModal('Cloud Version Loaded', 'Loaded the latest cloud version. Review it, then save again if needed.');
-    } else if (saved && !saved.validationErrors && !saved.conflict && !saved.cancelled) {
+    } else if (saved && saved.saveError === undefined && !saved.validationErrors && !saved.conflict && !saved.cancelled) {
       _cloudVersion = saved.version;
       setStatus('synced', '☁ Synced');
       if (saved?.mergeCollisions?.length) {
@@ -977,7 +982,7 @@ async function handleCloudSave() {
       await showAlertModal('Conflict Unresolved', 'The cloud library changed and no resolution was applied.');
     } else {
       setStatus('offline', '⚠ Cloud save failed');
-      await showAlertModal('Cloud Save Failed', 'Could not save to cloud. Check your connection or log in again.');
+      await showAlertModal('Cloud Save Failed', saved?.saveError || 'Could not save to cloud. Check your connection or log in again.');
     }
   } catch {
     await showAlertModal('Invalid JSON', 'Please check your JSON syntax and try again.');
