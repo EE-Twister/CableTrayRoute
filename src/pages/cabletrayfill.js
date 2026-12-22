@@ -7,6 +7,7 @@ import { getCableAssignedRacewayIds, summarizeCableWorkflow } from '../../analys
 import { evaluateTrayFill, normalizeTrayConstruction, summarizeTrayFillResult, trayFillTableReference } from '../../analysis/trayFill.mjs';
 import { buildTrayFillAnalysisRows, TRAY_FILL_ANALYSIS_SHEET } from '../tray-fill/fillAnalysisSheet.mjs';
 import { BLANK_TRAY_PARAM, findTrayById, selectInitialTray, trayIdentity } from '../tray-fill/initialTraySelection.mjs';
+import { trayFillRowFromCable } from '../tray-fill/scheduleCableRow.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 // Values of the #trayType select, which evaluateTrayFill() reads as tray_type.
@@ -2131,19 +2132,7 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
           compartments = [{ id: 1, width: tray.width, depth: tray.height, label: '' }];
         }
         renderCompartmentUI();
-        cables = storedCables.map(c => ({
-          tag: c.name || c.tag || c.id || '',
-          cableType: c.cable_type || c.cableType || '',
-          count: c.conductors || c.count || '',
-          size: c.conductor_size || c.size || '',
-          rating: c.rating || '',
-          voltage: c.voltage || '',
-          od: (() => { const dia = parseFloat(c.cable_od ?? c.diameter ?? c.OD ?? c.od); return Number.isFinite(dia) ? dia.toFixed(2) : ''; })(),
-          parallelCount: Math.max(1, parseInt(c.parallel_count) || 1),
-          weight: (parseFloat(c.weight) || '').toString(),
-          zone: c.zone || c.cable_zone || 1,
-          circuitGroup: c.circuitGroup || c.circuit_group || ''
-        }));
+        cables = storedCables.map(trayFillRowFromCable);
         renderCableRows();
         // Draw only when every row passes the Draw Tray validation, so opening
         // a tray never raises a validation dialog.

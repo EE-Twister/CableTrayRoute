@@ -151,6 +151,51 @@ the parts in `calculationInputs.clearingTimeComponents`:
 - **Below the curve.** When the arcing current is below the device curve's
   lowest current, the device may not clear the arc. The energy uses the 2 s
   maximum arc duration and the result stays incomplete.
+- **Above the curve.** An IEC 60255-151 or IEEE C37.112 relay curve is drawn to
+  20 times pickup. Above that the relay time at 20 times pickup is held (plus
+  the breaker opening time) and a note says so. A relay is never slower at a
+  higher current, so this does not understate the energy. A tabulated curve that
+  ends below the arcing current stays a screening result (incomplete), using the
+  longer of 0.2 s and the time at the end of the curve. Coordination does not
+  hold either value: it would overstate the upstream device's delay, so the
+  Auto-Coordinate and CTI results stay "Above curve range" there.
+
+#### Several sources feeding one arc
+
+On a board fed by more than one source, or with running motors, each protective
+device carries only part of the arcing current. `analysis/faultCurrentSplit.mjs`
+reads that part from the solved short-circuit network (two transformers on one
+utility are two paths), and each device is timed on its own share, referred
+through any transformer to the device's voltage.
+
+- **How long the arc lasts.** Until the last device clears. When one opens, the
+  network is solved again without it and the energy adds up step by step, so the
+  second step uses the current the remaining sources really supply. That is more
+  than their first share, because they no longer divide the common supply. A
+  remaining device keeps the longer of its times at the two currents and gets no
+  credit for clearing early. The arc-flash boundary is the distance where the
+  steps together give 1.2 cal/cm².
+- **Motors** feed the arc without passing the main, so the main is timed without
+  them. They stay in the arcing current for the whole arc (no decay), and a motor
+  feeder does not set the duration.
+- **A source path with no linked device** is timed at the 0.2 s screening time
+  and the result is incomplete.
+- **A source left with less than the IEEE 1584-2018 range** (0.5 kA bolted up to
+  600 V, 0.2 kA above) once the others have opened adds no energy, and a note
+  says so.
+- **When the network cannot be solved**, the device is timed on the total current
+  as before, and the result says so and is incomplete.
+
+The result lists the split in `notes`, `calculationInputs.clearingBySource`,
+`calculationInputs.arcStages` and `calculationInputs.motorSharePct`. A location
+with a single source and no motors is calculated exactly as before. A clearing
+time entered on the equipment itself still applies to the whole arc.
+
+Example: two 1500 kVA 13.8/0.48 kV transformers (5.75%) with both mains closed,
+each main set to 0.3 s short time and 16 kA instantaneous. The 33.3 kA arc puts
+16.6 kA through each main, inside the instantaneous pickup tolerance, so each
+clears on short time: 0.36 s and 20.9 cal/cm². Timed on the total current it was
+0.05 s and 2.9 cal/cm².
 
 Example: 13.8 kV switchgear, 20 kA bolted, VCB, 914 mm, cleared by a relay
 instantaneous element. The previous 10 ms clearing gave 0.22 cal/cm²; 1 cycle

@@ -22,6 +22,7 @@
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
+import { faultResultRows } from './transformerFaultSides.mjs';
 import {
   assessStudyResult,
   buildStudyContextIndex,
@@ -32,6 +33,7 @@ import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFi
 import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
+import { busStatusLabel } from './loadFlowBusStatus.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -697,13 +699,13 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       if (rowFields.some(field => Object.prototype.hasOwnProperty.call(data, field))) {
         raw = [data];
       } else {
-        raw = Object.entries(data)
+        raw = faultResultRows(Object.entries(data)
           .filter(([id, value]) => !id.startsWith('_')
             && value
             && typeof value === 'object'
             && (rowFields.some(field => Object.prototype.hasOwnProperty.call(value, field))
               || value.validity !== undefined || value.calculationStatus !== undefined
-              || Array.isArray(value.warnings)))
+              || Array.isArray(value.warnings))))
           .map(([id, value]) => ({ id, ...value }));
       }
     }
@@ -845,7 +847,7 @@ export function buildLoadFlowSection(studies = {}, approvals = {}, options = {})
   const withPhase = (label, record) => (record?.phase && record.phase !== 'balanced' ? `${label} (${record.phase})` : label);
   const busRows = busResults.map(b => ({
     id:        withPhase(b.displayLabel || b.label || b.name || b.id || b.busId || '—', b),
-    voltagePu: b.voltagePu ?? b.voltage_pu ?? b.Vm ?? '—',
+    voltagePu: b.voltagePu ?? b.voltage_pu ?? b.Vm ?? (busStatusLabel(b) || '—'),
     voltageKv: b.voltageKv ?? b.voltage_kv ?? b.voltageKV ?? '—',
     angleDeg:  b.angleDeg  ?? b.angle_deg  ?? b.Va ?? '—',
     loadKW:    b.loadKW    ?? b.load_kw    ?? b.Pd ?? '—',

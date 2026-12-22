@@ -25,6 +25,7 @@
 
 import { runLoadFlow } from './loadFlow.js';
 import { buildLoadFlowModel } from './loadFlowModel.js';
+import { describeUnsolvedBuses, isUnsolvedBus } from './loadFlowBusStatus.mjs';
 import { getOneLine } from '../dataStore.mjs';
 
 /** ANSI C84.1 Range A upper voltage limit (pu). */
@@ -220,6 +221,7 @@ export function runQuasiDynamic(baseModel, profiles, opts = {}) {
   let valleyStep = null;
   let totalEnergyLossKwh = 0;
   let convergedCount = 0;
+  let unsolvedBuses = '';
 
   // Hours each step represents: the gap to the next step's `hour`, so a 4-hourly or
   // 2-hourly profile integrates correctly; a single/non-increasing step counts 1 h.
@@ -245,7 +247,9 @@ export function runQuasiDynamic(baseModel, profiles, opts = {}) {
 
     if (converged) convergedCount++;
 
-    const lfBuses = Array.isArray(lfResult.buses) ? lfResult.buses : [];
+    // A bus with no voltage has no place in the envelope; it is named once in the warnings.
+    if (!unsolvedBuses) unsolvedBuses = describeUnsolvedBuses(lfResult.buses);
+    const lfBuses = (Array.isArray(lfResult.buses) ? lfResult.buses : []).filter(bus => !isUnsolvedBus(bus));
     const totalLoadKw   = lfResult.summary?.totalLoadKW  ?? lfBuses.reduce((s, b) => s + (b.Pd ?? 0), 0);
     const totalGenKw    = lfResult.summary?.totalGenKW   ?? 0;
     const totalLossKw   = lfResult.summary?.totalLossKW  ?? 0;
@@ -310,6 +314,9 @@ export function runQuasiDynamic(baseModel, profiles, opts = {}) {
   const divergedCount = timeSeries.length - convergedCount;
   if (divergedCount > 0) {
     warnings.push(`${divergedCount} of ${timeSeries.length} timesteps did not converge — results for those steps are excluded from the voltage envelope.`);
+  }
+  if (unsolvedBuses) {
+    warnings.push(`Left out of the voltage envelope: ${unsolvedBuses}.`);
   }
   if (overVoltageCount > 0) {
     warnings.push(`${overVoltageCount} bus(es) exceeded ${VOLTAGE_HIGH_PU} pu — consider reactive compensation or tap adjustment.`);

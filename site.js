@@ -54,6 +54,7 @@ import {
   getProjectSchemaLoadError,
   setProjectKey,
   setProjectState,
+  refuseOutOfDateWrite,
   onProjectChange,
   getSessionPreferences,
   updateSessionPreferences,
@@ -2288,6 +2289,8 @@ globalThis.document?.addEventListener('DOMContentLoaded',initTableScrollIndicato
 globalThis.document?.addEventListener('DOMContentLoaded',applyPageVisualIdentity);
 
 function downloadProjectAsBlob(precomputedJson){
+  // An out-of-date tab would export another tab's project as this one.
+  if(refuseOutOfDateWrite()) return;
   try{
     const json=typeof precomputedJson==='string'?precomputedJson:JSON.stringify(exportProject(),null,2);
     const blob=new Blob([json],{type:'application/json'});
@@ -2315,6 +2318,7 @@ async function withFileWriteLock(fn){
 
 async function writeProjectToHandle(handle){
   return withFileWriteLock(async()=>{
+    if(refuseOutOfDateWrite()) return false;
     if(!handle){
       downloadProjectAsBlob();
       return false;
