@@ -71,7 +71,10 @@ export function pathMatchingEnds(path, start, end) {
     return near(points.at(-1), start) && near(points[0], end) ? points.reverse() : null;
 }
 
-/** Length of a scheduled raceway: along its bent path when it has one, else end to end. */
+/**
+ * Length of a scheduled raceway: along its bent path when it has one, else end to end.
+ * @returns {number}
+ */
 export function racewayRunLength(path, start, end) {
     const points = pathMatchingEnds(path, start, end);
     return points ? pathStations(points).at(-1) : distance(start, end);
