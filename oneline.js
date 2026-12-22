@@ -42,7 +42,13 @@ import {
   renderProtectionZoneOverlays,
   renderTitleBlock as drawTitleBlock
 } from './src/one-line/canvasOverlayView.mjs';
+import { explicitScheduleLinks } from './analysis/scheduleRowOwners.mjs';
+import { renderOrphanRowsNotice } from './src/one-line/orphanScheduleRowsView.mjs';
+import { shareDiagram as openShareDialog } from './src/one-line/shareDiagram.mjs';
+import { copyShareLink } from './src/projectShareLink.js';
 import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
+import { DEFAULT_DIAGRAM_SCALE, normalizeDiagramScale } from './src/one-line/diagramScale.mjs';
+import { reviewStoredCableLengths } from './src/one-line/pixelCableLengths.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -298,6 +304,7 @@ import { listPrefixSubtypes } from './src/one-line/labelPrefixesModel.mjs';
 import { LABEL_PREFIXES_DIALOG, openLabelPrefixesDialog } from './src/one-line/labelPrefixesView.mjs';
 import { openShortcutSettingsDialog } from './src/one-line/shortcutSettingsView.mjs';
 import { createStudyPanelController } from './src/one-line/studyPanelController.mjs';
+import { keepFocusThrough } from './src/one-line/focusRetention.mjs';
 import { createSheetPersistenceController } from './src/one-line/sheetPersistenceController.mjs';
 import { createDiagramFileController } from './src/one-line/diagramFileController.mjs';
 import { renderComponentNodes } from './src/one-line/componentNodeRenderController.mjs';
@@ -1685,20 +1692,6 @@ let closePropertyEditorUnapplied = null; // closes the open property dialog with
 let rightRailActiveTab = 'properties';
 let rightRailPropertiesView = null;
 let diagramFilterMode = getOneLineViewSetting('oneLineDiagramFilterMode', 'all');
-const DEFAULT_DIAGRAM_SCALE = Object.freeze({ unitPerPx: 1, unit: 'in' });
-const MIN_DIAGRAM_UNIT_PER_PX = 1e-6;
-const MAX_DIAGRAM_UNIT_PER_PX = 1e6;
-
-function normalizeDiagramScale(rawScale) {
-  const fallback = { ...DEFAULT_DIAGRAM_SCALE };
-  if (!rawScale || typeof rawScale !== 'object' || Array.isArray(rawScale)) return fallback;
-  const unitPerPx = Number(rawScale.unitPerPx);
-  if (!Number.isFinite(unitPerPx) || unitPerPx <= 0) return fallback;
-  const clampedUnitPerPx = Math.min(Math.max(unitPerPx, MIN_DIAGRAM_UNIT_PER_PX), MAX_DIAGRAM_UNIT_PER_PX);
-  const unit = typeof rawScale.unit === 'string' && rawScale.unit.trim() ? rawScale.unit.trim() : fallback.unit;
-  return { unitPerPx: clampedUnitPerPx, unit };
-}
-
 let diagramScale = normalizeDiagramScale(getItem('diagramScale', DEFAULT_DIAGRAM_SCALE));
 const DEFAULT_DIAGRAM_ZOOM = 1;
 const MIN_DIAGRAM_ZOOM = 0.25;
@@ -2624,30 +2617,17 @@ function scheduleRecordIdentity(record) {
 
 function findScheduleRecordForComponent(comp, records = []) {
   if (!comp || !Array.isArray(records)) return null;
-  const keys = [
-    comp.scheduleLinks?.equipment,
-    comp.scheduleLinks?.panel,
-    comp.scheduleLinks?.load,
-    comp.scheduleLinks?.cable,
-    comp.equipmentRef,
-    comp.panelRef,
-    comp.loadRef,
-    comp.cableRef,
-    comp.ref,
-    comp.tag,
-    comp.id,
-    getComponentTag(comp)
-  ].map(normalizeScheduleIdentity).filter(Boolean);
-  return records.find(record => {
-    const values = [
-      record.id,
-      record.tag,
-      record.ref,
-      record.name,
-      record.description
-    ].map(normalizeScheduleIdentity).filter(Boolean);
-    return values.some(value => keys.includes(value));
-  }) || null;
+  const find = keys => {
+    const wanted = keys.map(normalizeScheduleIdentity).filter(Boolean);
+    if (!wanted.length) return null;
+    return records.find(record => [record.id, record.tag, record.ref, record.name, record.description]
+      .map(normalizeScheduleIdentity).some(value => value && wanted.includes(value))) || null;
+  };
+  // Another symbol can have the same label, so the row linked by hand or made for this symbol comes first.
+  return find([...explicitScheduleLinks(comp), comp.scheduleLinks?.cable, comp.cableRef])
+    || records.find(record => record.ref && record.ref === comp.id)
+    || find([comp.entityId])
+    || find([comp.ref, comp.tag, comp.id, getComponentTag(comp)]);
 }
 
 function setComponentScheduleLink(comp, key, value) {
@@ -3772,10 +3752,12 @@ function renderRightRailAlerts() {
 }
 
 function renderRightRail() {
-  renderRightRailProperties();
-  renderRightRailValidation();
-  renderRightRailAlerts();
-  setRightRailTab(rightRailActiveTab);
+  keepFocusThrough(document.getElementById('history-sidebar'), () => {
+    renderRightRailProperties();
+    renderRightRailValidation();
+    renderRightRailAlerts();
+    setRightRailTab(rightRailActiveTab);
+  });
 }
 
 function promptCheckpointName(defaultValue = '') {
@@ -5663,7 +5645,7 @@ function assignSelectedToLayer(layerId) {
 function renderLayerPanel() {
   const list = document.getElementById('layer-list');
   if (!list) return;
-  renderLayerPanelRows({
+  keepFocusThrough(list, () => renderLayerPanelRows({
     doc: document,
     list,
     layers,
@@ -5680,7 +5662,7 @@ function renderLayerPanel() {
       onDelete: deleteLayer,
       onRefresh: renderLayerPanel
     }
-  });
+  }));
   // Update the "Assign to layer" dropdown in properties if selection exists
   refreshLayerAssignDropdown();
 }
@@ -6098,8 +6080,9 @@ function exitZoneAssignMode() {
  * Build the protection zones panel list.
  */
 function renderProtectionZonesPanel() {
-  renderProtectionZonePanel({
-    list: document.getElementById('protection-zone-list'),
+  const list = document.getElementById('protection-zone-list');
+  keepFocusThrough(list, () => renderProtectionZonePanel({
+    list,
     zones: getProtectionZones(),
     activeZoneId,
     onColorChange: setZoneColor,
@@ -6111,7 +6094,7 @@ function renderProtectionZonesPanel() {
     },
     onDelete: deleteProtectionZone,
     onRefresh: renderProtectionZonesPanel
-  });
+  }));
 }
 
 function renderFlowAnimations(svg, visible) {
@@ -7229,7 +7212,7 @@ function buildCableSpecFromComponent(comp, allComps) {
     hasImpedance,
     getComponentTag,
     parseCablePhases,
-    unitPerPx: diagramScale.unitPerPx
+    diagramScale
   });
 }
 
@@ -7302,6 +7285,8 @@ function validateDiagram(options = {}) {
     }
   });
 
+  validationIssues.push(...scheduleSync.duplicateLabelIssues(components));
+
   // Run additional validation rules
   const studyAssessments = getStudyAssessments();
   validationIssues.push(...runValidation(components, getStudies(), { assessments: studyAssessments }));
@@ -7313,7 +7298,7 @@ function validateDiagram(options = {}) {
   }
 
   if (lintList && lintPanel) {
-    renderValidationFixList(lintList, validationIssues, { onShow: focusComponent });
+    keepFocusThrough(lintList, () => renderValidationFixList(lintList, validationIssues, { onShow: focusComponent }));
     if (validationIssues.length) {
       if (revealPanel) {
         lintPanel.classList.remove('hidden');
@@ -7455,7 +7440,17 @@ const scheduleSync = createScheduleSync({
 function synchronizeProjectDataFromDiagram() {
   const totals = scheduleSync.synchronize();
   markScheduleReconcilePending(false);
+  showOrphanRows();
   return totals;
+}
+
+function showOrphanRows() {
+  renderOrphanRowsNotice({
+    doc: document,
+    orphans: scheduleSync.orphanRows(),
+    openModal,
+    onSettle: (rows, removeKeys) => { scheduleSync.settleOrphanRows(rows, removeKeys); showOrphanRows(); }
+  });
 }
 
 function markScheduleReconcilePending(pending = false) {
@@ -7516,12 +7511,13 @@ function getDiagramFileController() {
       URLRef: URL,
       BlobCtor: Blob,
       setTimeoutFn: setTimeout,
-      getSheets: () => sheets,
+      getSheets: () => { save(false); return sheets; },
       getScenario: getCurrentScenario,
       getOneLine,
       getStudies,
       diagramVersion: DIAGRAM_VERSION,
       switchScenario,
+      getDiagramScale: () => diagramScale,
       normalizeDiagramScale,
       applyDiagramScale: scale => {
         diagramScale = scale;
@@ -7539,7 +7535,8 @@ function getDiagramFileController() {
       loadSheet,
       renderSheetTabs,
       save,
-      showToast
+      showToast,
+      showNotice: showAlertModal
     });
   }
   return diagramFileController;
@@ -7553,45 +7550,14 @@ function exportOneLineDiagnostics() {
   getDiagramFileController().exportDiagnostics();
 }
 async function shareDiagram() {
-  let storedToken = readAppSetting('gistToken') || '';
-  try { storedToken = JSON.parse(storedToken); } catch { /* Older app values may already be plain strings. */ }
-  if (typeof storedToken !== 'string') storedToken = '';
-  const token = await promptDialog(
-    'Share Diagram',
-    'GitHub personal access token (gist scope)',
-    storedToken,
-    { helperText: 'Create a classic token at github.com/settings/tokens with the gist scope. Stored locally.' }
-  );
-  if (!token) return;
-  writeAppSetting('gistToken', token);
-  const body = {
-    public: true,
-    files: {
-      'oneline.json': {
-        content: JSON.stringify(serializeState(), null, 2)
-      }
-    }
-  };
-  try {
-    const res = await fetch('https://api.github.com/gists', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `token ${token}`
-      },
-      body: JSON.stringify(body)
-    });
-    if (res.ok) {
-      const data = await res.json();
-      await navigator.clipboard.writeText(data.html_url);
-      showToast('Share link copied to clipboard');
-    } else {
-      showToast('Failed to share diagram');
-    }
-  } catch (err) {
-    console.error('Share failed', err);
-    showToast('Share failed');
-  }
+  await openShareDialog({
+    doc: document,
+    openModal,
+    showAlert: showAlertModal,
+    getDiagram: serializeState,
+    exportFile: exportDiagram,
+    copyProjectLink: copyShareLink
+  });
 }
 
 function serializeDiagram() {
@@ -7641,8 +7607,11 @@ async function __oneline_init() {
     loadManufacturerLibrary().catch(e => console.error('loadManufacturerLibrary failed:', e)),
   ]);
 
+  const lengthNotice = reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale });
   await init();
   scheduleSync.reset();
+  showOrphanRows();
+  if (lengthNotice) showAlertModal('Cable lengths to check', lengthNotice);
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
   document.addEventListener('ctr:remote-applied', () => {
@@ -7656,7 +7625,7 @@ async function __oneline_init() {
       showToast,
       documentRef: document
     });
-    scheduleSync.reset();
+    scheduleSync.reset(); showOrphanRows();
     renderSheetTabs(); renderLayerPanel(); renderBgPanel(); renderProtectionZonesPanel(); render();
     remote.finish();
   });

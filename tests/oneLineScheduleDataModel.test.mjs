@@ -91,6 +91,7 @@ describe('One-Line cable spec', () => {
     hasImpedance: holder => Boolean(holder?.impedance),
     getComponentTag: comp => (comp ? comp.tag || comp.id : ''),
     parseCablePhases: source => (typeof source === 'string' ? source.split(',').filter(Boolean) : []),
+    diagramScale: { unitPerPx: 1, unit: 'ft' },
   };
   const diagram = () => [
     { id: 'swbd', type: 'equipment', tag: 'SWBD-1', voltage: 480, connections: [{ target: 'cbl' }] },
@@ -105,7 +106,7 @@ describe('One-Line cable spec', () => {
 
   it('derives endpoints, phases, and the scaled length with slack', () => {
     const comps = diagram();
-    const spec = buildCableSpecFromComponent(comps[1], comps, { ...helpers, unitPerPx: 0.5 });
+    const spec = buildCableSpecFromComponent(comps[1], comps, { ...helpers, diagramScale: { unitPerPx: 0.5, unit: 'ft' } });
     assert.equal(spec.tag, 'C-101');
     assert.equal(spec.from_tag, 'SWBD-1');
     assert.equal(spec.to_tag, 'M-1');

@@ -92,7 +92,7 @@ export const REVIEW_MENU = Object.freeze({
     command('scenario-compare-btn', 'Compare Scenarios'),
     command('revision-btn', 'Revisions'),
     command('studies-panel-btn', 'Studies'), command('transfer-study-btn', 'Transfer Study'),
-    command('tour-btn', 'Tour')
+    command('tour-btn', 'Tour'), command('shortcuts-btn', 'Keyboard Shortcuts')
   ]
 });
 
@@ -111,7 +111,7 @@ export const TOOLBAR_MENUS = Object.freeze([
     key: 'insert',
     label: 'Insert',
     entries: [
-      command('add-shape-btn', 'Add Shape'),
+      command('repeat-last-symbol-btn', 'Repeat Last'), command('add-shape-btn', 'Add Shape'),
       command('layers-panel-toggle', 'Layers Panel'),
       command('protection-zones-panel-toggle', 'Protection Zones')
     ]

@@ -1,6 +1,7 @@
 import { conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
+import { createEntityOwnership } from './scheduleRowOwners.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -421,15 +422,17 @@ export function normalizeProjectEntities({ equipment = [], panels = [], loads = 
 
 export function normalizeOneLineReferences(oneLine = {}, project = {}) {
   const normalized = normalizeProjectEntities(project);
-  const entityIndex = identityIndex([...normalized.equipment, ...normalized.panels, ...normalized.loads]);
+  const entityRows = [...normalized.equipment, ...normalized.panels, ...normalized.loads];
+  const entityIndex = identityIndex(entityRows);
   const circuitIndex = identityIndex(normalized.cables);
   const sheets = Array.isArray(oneLine?.sheets) ? oneLine.sheets : [];
+  const ownership = createEntityOwnership(sheets.flatMap(sheet => (Array.isArray(sheet.components) ? sheet.components : [])), entityRows);
   return {
     ...oneLine,
     sheets: sheets.map(sheet => ({
       ...sheet,
       components: (Array.isArray(sheet.components) ? sheet.components : []).map(component => {
-        const entityId = text(component.entityId) || resolveIdentity(
+        const resolved = text(component.entityId) || resolveIdentity(
           entityIndex,
           component.scheduleLinks?.equipment,
           component.scheduleLinks?.panel,
@@ -440,7 +443,13 @@ export function normalizeOneLineReferences(oneLine = {}, project = {}) {
           component.ref,
           component.tag
         );
-        if (!entityId) return component;
+        // Two symbols can have one label; the row made for one is not the other's.
+        const entityId = ownership.entityFor(component, resolved);
+        if (!entityId) {
+          if (!component.entityId) return component;
+          const { entityId: _shared, ...unlinked } = component;
+          return unlinked;
+        }
         const linked = { ...component, entityId };
         delete linked.orphanedEntityId;
         if (linked.referenceStatus === 'orphaned') delete linked.referenceStatus;

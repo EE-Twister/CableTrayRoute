@@ -53,7 +53,7 @@ Each diagram sheet has its own independent background image. Sheet 1 can have a 
 
 The background image is stored as a [base64 data URI](https://developer.mozilla.org/en-US/docs/Web/HTTP/Basics_of_HTTP/Data_URLs) inside the diagram JSON. This means:
 
-- **Export Diagram** (the JSON export) includes the background image automatically. Importing this JSON on another machine or session restores the background image with no extra steps.
+- **File > Export JSON** includes the background image of every sheet, with the drawing scale and the protection zones. Importing this JSON on another machine or session restores them with no extra steps. Files exported before December 2026 did not hold them.
 - **File size note:** A 1 MB JPEG becomes approximately 1.37 MB as base64. For large site maps consider downscaling the image before import to keep the project file manageable.
 - The background image travels with the project through the **Save Project / Load Project** workflow as well.
 
