@@ -212,6 +212,7 @@ class TableManager {
     // While > 0, addRow skips the per-row row count, select-all state and
     // sort; addRows runs them once when the batch ends.
     this.rowBatchDepth = 0;
+    this.batchRowCount = 0;
     this.sortColumnIndex = null;
     this.sortDirection = 'asc';
     this.sortButtons = [];
@@ -1251,7 +1252,10 @@ class TableManager {
   }
 
   addRow(data = {}) {
-    const tr = this.tbody.insertRow();
+    // Not insertRow(), and no count of the rows during a batch: both make the
+    // browser walk every row again after each one added.
+    const tr = document.createElement('tr');
+    this.tbody.appendChild(tr);
     // Keep a record identity on the row so sorting, filtering, and edits never
     // make us pair visible controls with the wrong engineering record.  Older
     // imports may not have an id; assign one once and carry it through saves.
@@ -1265,7 +1269,7 @@ class TableManager {
     // A copy of a listed cable is another circuit, so it gets its own circuit id.
     if (suppliedId && generatedId !== suppliedId && String(record.circuitId) === String(suppliedId)) delete record.circuitId;
     this.rowRecords.set(tr.dataset.rowId, record);
-    const rowNumber = this.tbody.rows.length;
+    const rowNumber = this.rowBatchDepth ? (this.batchRowCount += 1) : this.tbody.rows.length;
     const rowIdentity = String(data.tag || data.name || data.id || data.ref || '').trim();
     const rowLabel = rowIdentity ? `${rowIdentity}, row ${rowNumber}` : `row ${rowNumber}`;
     tr.tabIndex = 0;
@@ -1657,6 +1661,7 @@ class TableManager {
   // instead of after each row.
   addRows(rows = []) {
     const list = Array.isArray(rows) ? rows : [];
+    if (!this.rowBatchDepth) this.batchRowCount = this.tbody.rows.length;
     this.rowBatchDepth += 1;
     try {
       list.forEach(row => this.addRow(row));
