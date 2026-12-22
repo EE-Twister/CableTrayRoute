@@ -239,7 +239,7 @@
     &.active,
     &[aria-current="page"] {
         font-weight: 600;
-        color: var(--color-primary);
+        color: var(--color-accent-strong);
         background: color-mix(in srgb, var(--color-primary) 14%, transparent);
         box-shadow: inset 3px 0 0 var(--color-primary);
     }
@@ -256,7 +256,7 @@
 }
 
 .nav-dropdown--wide .nav-dropdown-menu li a[aria-current="page"] {
-    color: var(--color-primary);
+    color: var(--color-accent-strong);
 }
 
 /* Tool search rows (src/components/commandPalette.js). */
@@ -584,12 +584,16 @@
         border-right: 1px solid var(--border-color);
         border-bottom: none;
         transform: translateX(-100%);
-        transition: transform 0.25s ease;
+        /* Hidden once it has slid away, so Tab does not go through links nobody can see. */
+        visibility: hidden;
+        transition: transform 0.25s ease, visibility 0s linear 0.25s;
         z-index: 200;
     }
 
     .app-sidebar-nav.sidebar-open {
         transform: translateX(0);
+        visibility: visible;
+        transition: transform 0.25s ease;
     }
 }
 

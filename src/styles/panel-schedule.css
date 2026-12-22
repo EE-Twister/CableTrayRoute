@@ -3861,7 +3861,7 @@ body.dark-mode .custom-curve-remove:focus {
   cursor: pointer;
   font-size: 1rem;
   line-height: 1;
-  color: #5b6478;
+  color: var(--color-text-muted);
   padding: 0.25rem 0.4rem;
   border-radius: 6px;
   min-width: 44px;
@@ -3890,7 +3890,7 @@ body.dark-mode .custom-curve-remove:focus {
 
 .command-palette-hint {
   margin: 0.5rem 0;
-  color: #5b6478;
+  color: var(--color-text-muted);
   font-size: 0.82rem;
   flex-shrink: 0;
 }
@@ -3948,7 +3948,7 @@ body.dark-mode .custom-curve-remove:focus {
 }
 
 .command-palette-empty {
-  color: #5b6478;
+  color: var(--color-text-muted);
 }
 
 /* Small phone adjustments for the command palette */

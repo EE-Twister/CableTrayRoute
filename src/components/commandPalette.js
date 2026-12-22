@@ -44,7 +44,7 @@ function toggleDarkMode() {
  */
 export const COMMANDS = [
   { id: "project:new", label: "New Project", keywords: ["create project", "start project", "blank project"], control: "new-project-btn" },
-  { id: "project:load", label: "Load Project", keywords: ["open project", "saved projects", "switch project"], control: "load-project-btn" },
+  { id: "project:load", label: "Load Project", keywords: ["open project", "saved projects", "switch project", "delete project", "rename project"], control: "load-project-btn" },
   { id: "project:save", label: "Save Project", keywords: ["save work"], control: "save-project-btn" },
   { id: "project:import", label: "Import Project", keywords: ["upload project", "restore backup", "project file"], control: "import-project-btn" },
   { id: "project:export", label: "Export Project", keywords: ["download project", "backup", "project file"], control: "export-project-btn" },
@@ -329,6 +329,12 @@ function createPalette() {
   });
 
   overlay.addEventListener("keydown", event => {
+    if (event.key === "Tab") {
+      // Two controls take the focus. Without this, Tab would go to the page behind the window.
+      event.preventDefault();
+      (document.activeElement === input ? closeBtn : input).focus();
+      return;
+    }
     if (event.key !== "Escape") return;
     event.stopPropagation();
     closePalette();

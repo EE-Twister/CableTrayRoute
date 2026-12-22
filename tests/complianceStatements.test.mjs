@@ -29,7 +29,7 @@ describe('code compliance statements', () => {
 
   it('never claims that support spans comply, because the project holds no span check', () => {
     assert.equal(row(build({}), 'Support spans').status, 'not-checked');
-    assert.match(row(build({}), 'Support spans').text, /Support Span Calculator/);
+    assert.match(row(build({}), 'Support spans').text, /Support Span page/);
   });
 
   it('does not say that something complies because a reviewer accepted the finding', () => {

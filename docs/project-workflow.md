@@ -70,7 +70,7 @@ When an input changes after the run, the line reads "Not saved. Inputs changed. 
 
 Cancelling at any step leaves the result on the page and stores nothing. A result saved into a project whose schedules or drawing differ from the data it ran on reads as out of date until it is run again. If the project uses the other unit system, the page fills its inputs from the saved result instead of from what was typed.
 
-Schedules and the One-Line still need a project before a row or a symbol can be kept. A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Cable Route draws its routes without a project but does not write them to the Cable Schedule.
+Schedules and the One-Line still need a project before a row or a symbol can be kept. A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Route draws its routes without a project but does not write them to the Cable Schedule.
 
 ## Integrated Path
 

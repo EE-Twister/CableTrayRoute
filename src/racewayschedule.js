@@ -1694,7 +1694,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }else{
       detail = `${READINESS_VOCABULARY.ready}: ${summary.assignedRaceways} raceway${summary.assignedRaceways === 1 ? '' : 's'} are assigned to cables. Continue into fill or routing checks.`;
       secondaryHref = 'optimalRoute.html';
-      secondaryText = 'Open Route Planner';
+      secondaryText = 'Open Optimal Route';
     }
 
     host.innerHTML = `
