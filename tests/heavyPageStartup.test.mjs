@@ -42,7 +42,7 @@ describe('One-Line page bundle', () => {
   it('bundles dataStore, the editor, scenarios, and the project manager in the order the page ran them', () => {
     const entry = fs.readFileSync(path.join(root, 'src', 'onelinePage.js'), 'utf8');
     const imports = [...entry.matchAll(/^import '([^']+)';/gm)].map(match => match[1]);
-    assert.deepEqual(imports, ['../dataStore.mjs', '../oneline.js', './scenarios.js', './projectManagerEntry.js']);
+    assert.deepEqual(imports, ['../dataStore.mjs', '../oneline.js', './scenarios.js', './projectManagerEntry.js', './sharedProjectLink.js']);
   });
 
   it('is a Rollup entry with a bundle budget and a startup contract', () => {

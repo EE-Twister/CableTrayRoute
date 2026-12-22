@@ -177,10 +177,11 @@ async function authScenario() {
     });
 
     await check('allows editable snapshot updates and revocation', async () => {
+      const { version } = await (await fetch(`${baseUrl}/shared/${snapshot.edit.token}`)).json();
       const writeAttempt = await fetch(`${baseUrl}/shared/${snapshot.edit.token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value: 9 })
+        body: JSON.stringify({ data: { value: 9 }, baseVersion: version })
       });
       assert.strictEqual(writeAttempt.status, 200);
 
@@ -1313,7 +1314,7 @@ async function loginLockoutScenario() {
   await withServer(async baseUrl => {
     await jsonPost(`${baseUrl}/signup`, { username: 'erin', password });
 
-    await check('locks an account after repeated failures, even for the right password', async () => {
+    await check('locks an address out of an account after repeated failures, even for the right password', async () => {
       for (let i = 0; i < 3; i += 1) {
         const res = await jsonPost(`${baseUrl}/login`, { username: 'erin', password: 'wrong-password' });
         assert.strictEqual(res.status, 401);
@@ -1506,7 +1507,8 @@ async function webSocketPayloadScenario() {
   await check('the collaboration WebSocketServer sets maxPayload to the message limit', async () => {
     const wss = createCollaborationWebSocketServer(WebSocketServer);
     try {
-      assert.strictEqual(COLLAB_MAX_MESSAGE_BYTES, 64 * 1024);
+      // A project that may be saved (10 MB by default) may also be shared.
+      assert.strictEqual(COLLAB_MAX_MESSAGE_BYTES, 10 * 1024 * 1024 + 64 * 1024);
       assert.strictEqual(wss.options.maxPayload, COLLAB_MAX_MESSAGE_BYTES);
     } finally {
       wss.close();

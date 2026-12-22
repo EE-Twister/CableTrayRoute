@@ -1,3 +1,9 @@
+import { randomUUID } from 'node:crypto';
+
+/** How long an empty room keeps its sequence, and how many such rooms. */
+const EMPTY_ROOM_KEEP_MS = 60 * 60 * 1000;
+const EMPTY_ROOMS_KEPT = 1000;
+
 /**
  * attachCollaborationServer — WebSocket collaboration room manager.
  *
@@ -8,7 +14,7 @@
  *   Client → Server:
  *     { type:'join',    projectId, username }
  *     { type:'leave',   projectId, username }
- *     { type:'patch',   projectId, username, patch, baseSeq? }   // JSON Merge Patch
+ *     { type:'patch',   projectId, username, patch, baseSeq?, patchId? }   // whole project
  *     { type:'ping' }
  *
  *   Server → Client(s):
@@ -16,7 +22,7 @@
  *     { type:'patch',    projectId, username, patch }  // broadcast to others
  *     { type:'pong' }
  *     { type:'error',    message }
- *     { type:'sync',     seq }                         // sent to joining client
+ *     { type:'sync',     seq, epoch, lastPatchId, maxMessageBytes }   // sent to joining client
  *     { type:'ack',      seq }                         // sent to patch sender
  *     { type:'conflict', projectId, seq, baseSeq }      // patch refused: stale base
  *
@@ -27,19 +33,62 @@
  *   overwrite the other on the other's screen. A patch without `baseSeq`
  *   (older clients) is relayed as before.
  *
+ *   A sequence counts within one `epoch`, a random name for one run of the
+ *   room. The room keeps both for a while after its last member leaves, so a
+ *   client that lost its connection can tell from `sync` whether it missed a
+ *   save: same epoch and same seq means it did not. `lastPatchId` names the
+ *   save that made `seq`, so a client whose `ack` was lost recognizes its own.
+ *
  * @param {import('http').Server} httpServer
  * @param {object} wss - WebSocketServer instance
+ * @param {object} options
+ * @param {(request: object) => boolean|Promise<boolean>} [options.validateUpgrade]
+ *   Accepts a connection and sets request.collaborationIdentity. Required,
+ *   unless allowUnauthenticated is true (unit tests only): without it anyone
+ *   could join any project.
+ * @param {number} [options.maxMessageBytes]
  */
 export function attachCollaborationServer(httpServer, wss, options = {}) {
   const validateUpgrade = typeof options.validateUpgrade === 'function' ? options.validateUpgrade : null;
+  if (!validateUpgrade && options.allowUnauthenticated !== true) {
+    throw new Error('attachCollaborationServer needs options.validateUpgrade to check who connects.');
+  }
   // Cap incoming frame size so an authenticated client cannot exhaust memory
   // (or amplify a broadcast) with an oversized patch payload.
   const maxMessageBytes = Number(options.maxMessageBytes) > 0 ? Number(options.maxMessageBytes) : 64 * 1024;
   // Authenticated rooms are scoped to the storage owner's account namespace.
   // The public protocol continues to use the unqualified projectId.
   const rooms = new Map();
-  // projectId → monotonically increasing sequence counter
-  const seqCounters = new Map();
+  // Room key → { seq, epoch, lastPatchId, emptySince }. Outlives the room itself.
+  const sequences = new Map();
+
+  function openSequence(roomKey) {
+    const now = Date.now();
+    for (const [key, sequence] of sequences) {
+      if (sequence.emptySince && now - sequence.emptySince > EMPTY_ROOM_KEEP_MS) sequences.delete(key);
+    }
+    let sequence = sequences.get(roomKey);
+    if (!sequence) sequence = { seq: 0, epoch: randomUUID(), lastPatchId: null, emptySince: 0 };
+    sequence.emptySince = 0;
+    sequences.set(roomKey, sequence);
+    return sequence;
+  }
+
+  function closeSequence(roomKey) {
+    const sequence = sequences.get(roomKey);
+    if (!sequence) return;
+    sequence.emptySince = Date.now();
+    // Move it to the end, so the first empty one is the one emptied first.
+    sequences.delete(roomKey);
+    sequences.set(roomKey, sequence);
+    let excess = sequences.size - rooms.size - EMPTY_ROOMS_KEPT;
+    for (const [key, { emptySince }] of sequences) {
+      if (excess <= 0) break;
+      if (!emptySince) continue;
+      sequences.delete(key);
+      excess -= 1;
+    }
+  }
 
   function closeClient(ws, code = 1011, reason = 'Message handling failed') {
     try { ws.close(code, reason); }
@@ -55,6 +104,11 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
       if (client.ws.readyState !== 1) return;
       if (!await client.identity.authorize()) {
         closeClient(client.ws, 1008, 'Session expired');
+        return;
+      }
+      // Messages pile up in memory for a client that does not read them.
+      if (client.ws.bufferedAmount > 4 * maxMessageBytes) {
+        closeClient(client.ws, 1013, 'Too slow');
         return;
       }
       if (client.ws.readyState === 1) client.ws.send(message);
@@ -122,6 +176,7 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
     let authorization = null;
     let incoming = Promise.resolve();
     let pendingMessages = 0;
+    let pendingBytes = 0;
     let closed = false;
     const client = { ws, identity, delivery: Promise.resolve(), username: null, projectId: null };
     const sendMessage = message => sendToClient(client, JSON.stringify(message));
@@ -133,7 +188,7 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
         room.forEach(c => { if (c.ws === ws) room.delete(c); });
         if (room.size === 0) {
           rooms.delete(currentRoomKey);
-          seqCounters.delete(currentRoomKey);
+          closeSequence(currentRoomKey);
         } else broadcastPresence(currentRoomKey);
       }
     }
@@ -178,12 +233,12 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
         currentUsername = requestedUsername;
         currentRoomKey = JSON.stringify([identity?.username || null, currentProjectId]);
         if (!rooms.has(currentRoomKey)) rooms.set(currentRoomKey, new Set());
-        if (!seqCounters.has(currentRoomKey)) seqCounters.set(currentRoomKey, 0);
         client.username = currentUsername;
         client.projectId = currentProjectId;
         rooms.get(currentRoomKey).add(client);
         // Send the current sequence to the joining client so it starts in sync
-        sendMessage({ type: 'sync', seq: seqCounters.get(currentRoomKey) });
+        const { seq, epoch, lastPatchId } = openSequence(currentRoomKey);
+        sendMessage({ type: 'sync', seq, epoch, lastPatchId, maxMessageBytes });
         broadcastPresence(currentRoomKey);
         return;
       }
@@ -205,7 +260,8 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
           sendMessage({ type: 'error', message: 'Join a project first' });
           return;
         }
-        const currentSeq = seqCounters.get(currentRoomKey) || 0;
+        const sequence = sequences.get(currentRoomKey);
+        const currentSeq = sequence.seq;
         if (msg.baseSeq !== undefined) {
           if (!Number.isInteger(msg.baseSeq) || msg.baseSeq < 0) {
             sendMessage({ type: 'error', message: 'Invalid baseSeq' });
@@ -218,7 +274,8 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
         }
         // Assign the next sequence number to this patch
         const seq = currentSeq + 1;
-        seqCounters.set(currentRoomKey, seq);
+        sequence.seq = seq;
+        sequence.lastPatchId = typeof msg.patchId === 'string' && msg.patchId.length <= 64 ? msg.patchId : null;
         // Relay the patch with its sequence number to all other clients in the room
         broadcast(currentRoomKey, ws, {
           type: 'patch',
@@ -245,11 +302,12 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
         return;
       }
       const size = typeof data === 'string' ? Buffer.byteLength(data) : (data?.length ?? 0);
-      if (closed || size > maxMessageBytes || pendingMessages >= 32) {
+      if (closed || size > maxMessageBytes || pendingMessages >= 32 || pendingBytes + size > 2 * maxMessageBytes) {
         closeClient(ws, 1008, 'Message limit exceeded');
         return;
       }
       pendingMessages += 1;
+      pendingBytes += size;
       incoming = incoming.then(async () => {
         if (closed) return;
         authorization = await identity.authorize();
@@ -259,7 +317,7 @@ export function attachCollaborationServer(httpServer, wss, options = {}) {
           return;
         }
         handleMessage(data);
-      }).catch(failConnection).finally(() => { pendingMessages -= 1; });
+      }).catch(failConnection).finally(() => { pendingMessages -= 1; pendingBytes -= size; });
     });
 
     ws.on('close', () => { closed = true; removeFromRoom(); });

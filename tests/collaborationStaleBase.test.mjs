@@ -38,6 +38,7 @@ class BridgedWebSocket extends EventTarget {
   readyState = 1;
   constructor() {
     super();
+    BridgedWebSocket.latest = this;
     this.serverSide = new ServerSocket(this);
     this.sent = [];
     server.wss.emit('connection', this.serverSide, {});
@@ -53,29 +54,51 @@ class BridgedWebSocket extends EventTarget {
     this.dispatchEvent(event);
   }
   close() { this.readyState = 3; }
+  /** The network fails: both ends see the connection close. */
+  drop() {
+    this.readyState = 3;
+    this.serverSide.close();
+    this.dispatchEvent(new Event('close'));
+  }
 }
 globalThis.WebSocket = BridgedWebSocket;
 
 const { CollabClient } = await import('../src/collaboration.js');
 
-function startServer() {
+function startServer(options = {}) {
   const http = new EventEmitter();
   const wss = new EventEmitter();
-  attachCollaborationServer(http, wss);
+  attachCollaborationServer(http, wss, { allowUnauthenticated: true, ...options });
   server = { http, wss };
   network = [];
 }
 
 async function joinClient(username) {
   const client = new CollabClient({ projectId: 'P', username });
-  const state = { client, applied: [], conflicts: [], resolved: [] };
+  const state = { client, applied: [], conflicts: [], resolved: [], notShared: [] };
+  client.onNotShared(detail => state.notShared.push(detail));
   client.onRemotePatch(({ patch }) => state.applied.push(patch.label));
   client.onConflict(detail => state.conflicts.push(detail));
   client.addEventListener('conflictResolved', event => state.resolved.push(event.detail.choice));
   await client.connect();
   await new Promise(resolve => setTimeout(resolve, 0));
   flush();
+  state.socket = BridgedWebSocket.latest;
   return state;
+}
+
+/** Lose the connection; the client's own timer is replaced by reconnect(). */
+function dropConnection(state) {
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = () => 0;
+  try { state.socket.drop(); } finally { globalThis.setTimeout = realSetTimeout; }
+}
+
+async function reconnect(state) {
+  await state.client.connect();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  flush();
+  state.socket = BridgedWebSocket.latest;
 }
 
 describe('collaboration server — stale baseSeq', () => {
@@ -191,5 +214,120 @@ describe('CollabClient — concurrent saves', () => {
     assert.equal(alice.conflicts.length, 0);
     assert.deepEqual(bob.applied, ['A1', 'A3']);
     assert.equal(bob.conflicts.length, 0);
+  });
+});
+
+describe('CollabClient — after a lost connection (114)', () => {
+  it('asks before a save replaces one that was shared meanwhile', async () => {
+    startServer();
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    dropConnection(bob);
+    alice.client.sendPatch({ label: 'A-while-bob-was-away' });
+    flush();
+    await reconnect(bob);
+    assert.deepEqual(bob.conflicts, [{ kind: 'gap', username: '', gap: 1, offline: true }]);
+    bob.client.sendPatch({ label: 'B-from-the-old-version' });
+    flush();
+    // Before: accepted at once, and Alice's save was gone from Alice's screen.
+    assert.deepEqual(alice.applied, []);
+    assert.equal(bob.conflicts.at(-1).kind, 'concurrent');
+    assert.equal(bob.conflicts.at(-1).canUseTheirs, false);
+    assert.equal(bob.client.resolveConflict('mine'), true);
+    flush();
+    assert.deepEqual(alice.applied, ['B-from-the-old-version']);
+  });
+
+  it('also when everyone else has left again', async () => {
+    startServer();
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    dropConnection(bob);
+    alice.client.sendPatch({ label: 'A' });
+    flush();
+    dropConnection(alice);
+    await reconnect(bob);
+    assert.equal(bob.conflicts.at(-1).offline, true);
+  });
+
+  it('a save by someone else after reconnecting brings the client up to date', async () => {
+    startServer();
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    dropConnection(bob);
+    alice.client.sendPatch({ label: 'A1' });
+    flush();
+    await reconnect(bob);
+    alice.client.sendPatch({ label: 'A2' });
+    flush();
+    assert.deepEqual(bob.applied, ['A2']);
+    bob.client.sendPatch({ label: 'B-on-top-of-A2' });
+    flush();
+    assert.deepEqual(alice.applied, ['B-on-top-of-A2']);
+  });
+
+  it('shares the newest save made while disconnected when nothing was missed', async () => {
+    startServer();
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    dropConnection(bob);
+    bob.client.sendPatch({ label: 'B1' });
+    bob.client.sendPatch({ label: 'B2' });
+    await reconnect(bob);
+    assert.deepEqual(alice.applied, ['B2']); // before: neither was ever shared
+    assert.equal(bob.conflicts.length, 0);
+  });
+
+  it('recognizes its own save when only the answer was lost', async () => {
+    startServer();
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    bob.client.sendPatch({ label: 'B1' });
+    network.shift()(); // the server accepts it...
+    network = network.filter(() => false); // ...and nothing it sends arrives
+    dropConnection(bob);
+    network = [];
+    await reconnect(bob);
+    assert.equal(bob.conflicts.length, 0);
+    bob.client.sendPatch({ label: 'B2' });
+    flush();
+    assert.equal(alice.applied.at(-1), 'B2');
+  });
+
+  it('does not share anything after a deliberate disconnect', async () => {
+    startServer();
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    bob.client.disconnect();
+    bob.client.sendPatch({ label: 'B1' });
+    flush();
+    assert.deepEqual(alice.applied, []);
+  });
+});
+
+describe('large saves (114)', () => {
+  it('a 5 MB project is shared with the default limit of the server', async () => {
+    const { COLLAB_MAX_MESSAGE_BYTES } = await import('../server.mjs');
+    startServer({ maxMessageBytes: COLLAB_MAX_MESSAGE_BYTES });
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    alice.client.sendPatch({ label: 'large', notes: 'x'.repeat(5 * 1024 * 1024) });
+    flush();
+    assert.deepEqual(bob.applied, ['large']); // the limit was 64 KB
+  });
+
+  it('a save past the limit is reported, not sent, and does not hold up the next one', async () => {
+    startServer({ maxMessageBytes: 1000 });
+    const alice = await joinClient('alice');
+    const bob = await joinClient('bob');
+    alice.client.sendPatch({ label: 'too large', notes: 'é'.repeat(500) }); // 2 bytes each
+    flush();
+    assert.equal(alice.notShared.length, 1);
+    assert.equal(alice.notShared[0].limit, 1000);
+    assert.ok(alice.notShared[0].bytes > 1000 && alice.notShared[0].bytes < 1300);
+    assert.equal(alice.socket.sent.filter(message => message.type === 'patch').length, 0);
+    alice.client.sendPatch({ label: 'small' });
+    flush();
+    assert.deepEqual(bob.applied, ['small']);
   });
 });

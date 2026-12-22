@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   VALID_ACTIONS,
+  verifyAuditLog,
   computeEntryHash,
   buildEntry,
   appendAuditEntry,
@@ -169,6 +170,38 @@ await checkAsync('after filter excludes older entries', async () => {
 await checkAsync('before filter excludes newer entries', async () => {
   const pastFilter = await queryAuditLog(logPath, { before: Date.now() - 60000 });
   assert.equal(pastFilter.length, 0, 'nothing before past timestamp');
+});
+
+await checkAsync('a changed, removed, reordered or cut line breaks the chain', async () => {
+  const chainPath = path.join(tmpDir, 'chain.ndjson');
+  // A log from before the chain: checked line by line, not reported as broken.
+  const { metadata, ...legacy } = buildEntry({ actor: 'old', action: 'LOGIN' });
+  await fs.writeFile(chainPath, `${JSON.stringify(legacy)}\n`);
+  await Promise.all(Array.from({ length: 6 }, (_, i) => appendAuditEntry(chainPath, {
+    actor: 'eng', action: 'ROLE_CHANGE', entityId: `u${i}`, diff: [{ value: 'admin' }], metadata: { i },
+  })));
+  const text = await fs.readFile(chainPath, 'utf-8');
+  const lines = text.trimEnd().split('\n');
+  assert.deepEqual(lines.slice(1).map(line => JSON.parse(line).entityId), ['u0', 'u1', 'u2', 'u3', 'u4', 'u5'], 'written in call order');
+  const intact = await verifyAuditLog(chainPath);
+  assert.deepEqual({ ok: intact.ok, entries: intact.entries, problems: intact.problems }, { ok: true, entries: 7, problems: [] });
+
+  const check = async changed => {
+    await fs.writeFile(chainPath, `${changed.join('\n')}\n`);
+    return (await verifyAuditLog(chainPath)).problems.map(problem => problem.line);
+  };
+  // The old per-entry hash did not cover the diff, so this change passed.
+  assert.deepEqual(await check(lines.map((line, i) => (i === 2 ? line.replace('"admin"', '"reviewer"') : line))), [3, 4]);
+  assert.deepEqual(await check(lines.filter((_, i) => i !== 3)), [4]);
+  assert.deepEqual(await check([lines[0], lines[1], lines[3], lines[2], ...lines.slice(4)]), [3, 4, 5]);
+  assert.deepEqual(await check([legacy, legacy].map(entry => JSON.stringify(entry)).concat(lines.slice(1))), []);
+
+  // A restart continues the chain, and a line cut short by a crash is closed off.
+  await fs.writeFile(chainPath, `${lines.join('\n')}\n{"id":"cut`);
+  await appendAuditEntry(chainPath, { actor: 'eng', action: 'LOGIN' });
+  const afterCrash = await verifyAuditLog(chainPath);
+  assert.deepEqual(afterCrash.problems, [{ line: 8, id: null, problem: 'not valid JSON' }]);
+  assert.equal(afterCrash.entries, 8);
 });
 
 await teardown();

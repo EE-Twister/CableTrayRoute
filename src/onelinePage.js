@@ -10,3 +10,4 @@ import '../dataStore.mjs';
 import '../oneline.js';
 import './scenarios.js';
 import './projectManagerEntry.js';
+import './sharedProjectLink.js';

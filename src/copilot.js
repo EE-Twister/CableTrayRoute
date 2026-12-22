@@ -26,11 +26,38 @@ function getCopilotEndpoint() {
   return '/api/copilot';
 }
 
+// More rows than the server fits into one prompt; it sends the assistant as
+// many as fit and says how many there are in all.
+const MAX_CABLES_SENT = 500;
+const MAX_TRAYS_SENT = 300;
+
+/** A schedule row without its nested records, so many rows fit in one request. */
+function compactRow(row) {
+  return Object.fromEntries(Object.entries(row || {}).filter(([, value]) => {
+    if (value === '' || value === null || value === undefined) return false;
+    if (Array.isArray(value)) return value.every(item => typeof item !== 'object');
+    return typeof value !== 'object' && !(typeof value === 'string' && value.length > 200);
+  }));
+}
+
+/** "Copilot saw 420 of 800 cables." when the server had to leave rows out. */
+function describeCutData(context) {
+  const parts = ['cables', 'trays', 'violations']
+    .filter(key => context?.[key]?.sent < context?.[key]?.total)
+    .map(key => `${context[key].sent} of ${context[key].total} ${key}`);
+  return parts.length ? `This project is too large to send whole. Copilot saw ${parts.join(' and ')}.` : '';
+}
+
 function getProjectData() {
   try {
     const cables = getCables();
     const trays = getTrays();
-    return { cables: cables.slice(0, 200), trays: trays.slice(0, 100) };
+    return {
+      cables: cables.slice(0, MAX_CABLES_SENT).map(compactRow),
+      trays: trays.slice(0, MAX_TRAYS_SENT).map(compactRow),
+      // Lets the server tell the assistant when it sees only part of the project.
+      totals: { cables: cables.length, trays: trays.length }
+    };
   } catch {
     return {};
   }
@@ -93,9 +120,14 @@ async function submitQuery(query) {
       credentials: isSameOrigin ? 'include' : 'omit',
       body: JSON.stringify({ query: query.trim(), projectData: getProjectData() })
     });
-    if (!res.ok) throw new Error(`Server error ${res.status}`);
-    const { answer } = await res.json();
+    if (!res.ok) {
+      const failure = await res.json().catch(() => ({}));
+      throw new Error(typeof failure.error === 'string' && failure.error ? failure.error : `Server error ${res.status}`);
+    }
+    const { answer, context } = await res.json();
     appendMessage(answer, 'assistant');
+    const cut = describeCutData(context);
+    if (cut) appendMessage(cut, 'note');
   } catch (err) {
     appendMessage('Error: ' + (err.message || 'Request failed'), 'error');
   } finally {
