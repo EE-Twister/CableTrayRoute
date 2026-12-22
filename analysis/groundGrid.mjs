@@ -27,7 +27,7 @@
  *   edition; edition mapping to 2013 remains a qualified-review item.
  */
 
-import { wennerApparentResistivity } from './groundSoilModel.mjs';
+import { buildPolygonGeometry, wennerApparentResistivity } from './groundSoilModel.mjs';
 
 /**
  * Effective uniform resistivity for a fitted two-layer soil.
@@ -110,21 +110,85 @@ export function gridResistance(rho, L, A, h) {
 
 /**
  * Compute the n parameter (geometric mean number of parallel conductors)
- * per the IEEE 80-2000 rectangular-grid relationship (Eq. 85).
+ * per the IEEE 80-2000 relationship for rectangular and irregular grids (Eq. 84 to 88).
  *
- * n = na × nb
- *   na = 2 × L / Lp                  (accounts for conductor density)
- *   nb = √(Lp / (4 × √A))           (accounts for aspect ratio)
+ * n = na × nb × nc × nd
+ *   na = 2 × L / Lp                             (accounts for conductor density)
+ *   nb = √(Lp / (4 × √A))                       (accounts for aspect ratio)
+ *   nc = (Lx × Ly / A)^(0.7 × A / (Lx × Ly))    (1 for square and rectangular grids)
+ *   nd = Dm / √(Lx² + Ly²)                      (1 for square, rectangular and L-shaped grids)
+ *
+ * Shape terms as published with worked use in
+ *   https://ijsea.com/archive/volume3/issue2/IJSEA03021002.pdf (which grids use 1)
+ *   https://www.mathworks.com/matlabcentral/answers/253518-changing-values-until-a-condition-comes-true (nc, nd)
  *
  * @param {number} L   Total buried conductor length (m)
  * @param {number} Lp  Perimeter of the grid (m)
  * @param {number} A   Grid area (m²)
+ * @param {{nc: number, nd: number}} [shape]  From gridShapeFactors(); 1 and 1 for a rectangle
  * @returns {number} n — effective number of parallel conductors
  */
-export function effectiveN(L, Lp, A) {
+export function effectiveN(L, Lp, A, { nc = 1, nd = 1 } = {}) {
   const na = (2 * L) / Lp;
   const nb = Math.sqrt(Lp / (4 * Math.sqrt(A)));
-  return na * nb;
+  return na * nb * nc * nd;
+}
+
+/**
+ * Shape terms nc and nd of the effective number of parallel conductors.
+ *
+ * Lx and Ly are the sides of the smallest box around the grid that lines up with
+ * one of its edges, so turning a rectangle on the plan doesn't change its result.
+ *
+ * @param {Array<{x: number, y: number}>} vertices  Perimeter corners (m)
+ * @param {number} area  Polygon area (m²)
+ * @returns {{nc: number, nd: number, Lx: number, Ly: number, Dm: number}}
+ */
+export function gridShapeFactors(vertices, area) {
+  const edges = vertices
+    .map((v, i) => {
+      const next = vertices[(i + 1) % vertices.length];
+      return { dx: next.x - v.x, dy: next.y - v.y };
+    })
+    .filter(({ dx, dy }) => Math.hypot(dx, dy) > 0);
+  let box = null;
+  for (const { dx, dy } of edges) {
+    const length = Math.hypot(dx, dy);
+    const ux = dx / length, uy = dy / length;
+    const along = vertices.map(v => v.x * ux + v.y * uy);
+    const across = vertices.map(v => v.y * ux - v.x * uy);
+    const Lx = Math.max(...along) - Math.min(...along);
+    const Ly = Math.max(...across) - Math.min(...across);
+    if (!box || Lx * Ly < box.Lx * box.Ly) box = { Lx, Ly };
+  }
+  const { Lx, Ly } = box;
+  let Dm = 0;
+  for (const a of vertices) {
+    for (const b of vertices) Dm = Math.max(Dm, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+
+  // Corners that turn, ignoring extra points placed along a straight side.
+  const corners = edges
+    .map((edge, i) => {
+      const next = edges[(i + 1) % edges.length];
+      const size = Math.hypot(edge.dx, edge.dy) * Math.hypot(next.dx, next.dy);
+      return {
+        sin: (edge.dx * next.dy - edge.dy * next.dx) / size,
+        cos: (edge.dx * next.dx + edge.dy * next.dy) / size,
+      };
+    })
+    .filter(turn => Math.abs(turn.sin) > 1e-6);
+  const rightAngled = corners.every(turn => Math.abs(turn.cos) < 1e-6);
+  const isLShape = rightAngled && corners.length === 6;
+
+  const boxArea = Lx * Ly;
+  const fill = Math.min(area / boxArea, 1);
+  const isRectangle = rightAngled && corners.length === 4;
+  return {
+    nc: isRectangle ? 1 : Math.pow(1 / fill, 0.7 * fill),
+    nd: isRectangle || isLShape ? 1 : Math.min(Dm / Math.hypot(Lx, Ly), 1),
+    Lx, Ly, Dm,
+  };
 }
 
 /**
@@ -264,6 +328,7 @@ export function analyzeGroundGrid(params) {
   if (!(d > 0)) throw new Error('Conductor diameter must be positive');
   if (!(Ig > 0)) throw new Error('Grid current must be positive');
   if (!(tf > 0)) throw new Error('Fault duration must be positive');
+  if (hasRods && !(rodLength > 0)) throw new Error('Enter the ground rod length, or turn the ground rods off');
   if (!Number.isFinite(rodCount) || rodCount < 0) throw new Error('Rod count must be non-negative');
   if (!Number.isFinite(rodLength) || rodLength < 0) throw new Error('Rod length must be non-negative');
 
@@ -333,6 +398,9 @@ export function analyzeGroundGrid(params) {
     Dx,
     Dy,
     n,
+    // Inputs the hazard map needs again
+    Ig,
+    effectiveRho: rho,
     // Correction factors
     Km,
     Ks,
@@ -403,7 +471,9 @@ export function analyzeGroundGridWithSoil(params, soilModel) {
  * @param {50|70}   [params.bw]
  * @param {number}  params.rho  Soil resistivity (Ω·m) — or pass soilModel instead
  * @param {{rho1: number, rho2: number, h: number}|null} [soilModel]
- * @returns {object} Same shape as analyzeGroundGrid() plus {isIrregular, vertices, polygonArea, polygonPerimeter}
+ * @returns {object} Same shape as analyzeGroundGrid() plus {isIrregular, vertices, polygonArea,
+ *   polygonPerimeter, nc, nd}. `effectiveRho` is the resistivity used: the soil model's when one is
+ *   passed, otherwise `params.rho`.
  */
 export function analyzeIrregularGrid(params, soilModel = null) {
   const {
@@ -418,42 +488,14 @@ export function analyzeIrregularGrid(params, soilModel = null) {
   if (!(d > 0)) throw new Error('Conductor diameter must be positive');
   if (!(Ig > 0)) throw new Error('Grid current must be positive');
   if (!(tf > 0)) throw new Error('Fault duration must be positive');
+  if (hasRods && !(rodLength > 0)) throw new Error('Enter the ground rod length, or turn the ground rods off');
   if (!(((soilModel && soilModel.rho1 > 0) ? soilModel.rho1 : params.rho) > 0)) throw new Error('Soil resistivity must be positive');
 
-  // Polygon area via shoelace
-  let area = 0;
-  const n = vertices.length;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    area += vertices[i].x * vertices[j].y - vertices[j].x * vertices[i].y;
-  }
-  area = Math.abs(area) / 2;
-
-  // Perimeter
-  let perimeter = 0;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const dx = vertices[j].x - vertices[i].x;
-    const dy = vertices[j].y - vertices[i].y;
-    perimeter += Math.sqrt(dx * dx + dy * dy);
-  }
-
-  // Approximate bounding box for conductor count estimate
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const v of vertices) {
-    if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
-    if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
-  }
-  const nxEst = Math.max(2, Math.round((maxX - minX) / spacingX) + 1);
-  const nyEst = Math.max(2, Math.round((maxY - minY) / spacingY) + 1);
-
-  // Conductor length: perimeter conductors plus the interior runs. Lines spaced
-  // along x run in y (length ~ bounding-box height) and vice versa; the two outer
-  // lines of each family are the perimeter, so only the interior lines are added.
-  // The fill fraction scales the interior runs to the polygon.
-  const fillFraction = area / ((maxX - minX) * (maxY - minY));
-  const conductorLength = (Math.max(nxEst - 2, 0) * (maxY - minY) + Math.max(nyEst - 2, 0) * (maxX - minX)) * fillFraction +
-                          perimeter;
+  // Same conductors as the page's preview and hazard map: the perimeter plus the
+  // interior runs cut to the polygon.
+  const { area, perimeter, totalConductorLength: conductorLength, bounds: { minX, maxX, minY, maxY } } =
+    buildPolygonGeometry(vertices, { x: spacingX, y: spacingY }, h);
+  if (!(area > 0)) throw new Error('The polygon has no area. List the corners in order around the grid.');
 
   const totalRodLength = hasRods ? rodCount * rodLength : 0;
   const effectiveLength = conductorLength + totalRodLength;
@@ -462,7 +504,8 @@ export function analyzeIrregularGrid(params, soilModel = null) {
   const D = Math.sqrt(spacingX * spacingY);
 
   // Reuse formula functions defined earlier in this module
-  const nEff = effectiveN(conductorLength, perimeter, area);
+  const shape = gridShapeFactors(vertices, area);
+  const nEff = effectiveN(conductorLength, perimeter, area, shape);
   const { Lm, Ls } = effectiveVoltageLengths(conductorLength, totalRodLength, rodLength, Math.hypot(maxX - minX, maxY - minY));
   const Km  = meshFactor(D, h, d, nEff, hasRods);
   const Ks  = stepFactor(D, h, nEff);
@@ -480,10 +523,10 @@ export function analyzeIrregularGrid(params, soilModel = null) {
 
   return {
     A: area, Lp: perimeter, conductorLength, totalRodLength, effectiveLength, Lm, Ls,
-    D, n: nEff, Km, Ks, Ki, Cs, Rg, GPR, Em, Es, Etouch, Estep, surfaceLayerWarning,
+    D, n: nEff, nc: shape.nc, nd: shape.nd, Ig, Km, Ks, Ki, Cs, Rg, GPR, Em, Es, Etouch, Estep, surfaceLayerWarning,
     touchSafe: Em <= Etouch, stepSafe: Es <= Estep, gprExceedsTouch: GPR > Etouch,
     isIrregular: true, vertices,
     polygonArea: area, polygonPerimeter: perimeter,
-    usedTwoLayer: soilModel != null, effectiveRho,
+    usedTwoLayer: Boolean(soilModel && soilModel.rho1 > 0), effectiveRho,
   };
 }

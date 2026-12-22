@@ -548,6 +548,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
   const assessedChecks = rows.length - unassessedChecks;
   let overall = null;
   if (!assessedChecks) overall = 'No checks assessed';
+  else if (data.status === 'incomplete') overall = 'INCOMPLETE';
   else if (typeof data.allPassed === 'boolean') overall = passLabel(data.allPassed);
   const risk = num(li?.risk?.riskOfFailure);
   const summary = {
@@ -612,6 +613,9 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
   const roomLabel = text(inputs.label) || 'Egress area';
 
   const minFc = num(egress?.minFc);
+  // An average alone never shows the minimum, so it isn't a pass (older saves say it is).
+  const averageOnlyPass = egress?.status === 'incomplete' || (egress?.pass === true && minFc == null);
+  const egressResult = averageOnlyPass ? 'INCOMPLETE' : passLabel(egress?.pass);
   const maxFc = num(grid?.maxFc);
   const rows = [{
     label: roomLabel,
@@ -627,7 +631,7 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     basis: calculated
       ? (grid ? `Point-by-point grid (${grid.rows ?? '?'} x ${grid.cols ?? '?'} points)` : 'Lumen-method average only')
       : 'Not calculated (input errors)',
-    status: calculated ? passLabel(egress.pass) : null,
+    status: calculated ? egressResult : null,
   }];
 
   const summary = calculated ? {
@@ -651,7 +655,7 @@ export function buildLightingSection(studies = {}, approvals = {}, options = {})
     'NFPA 101 average criterion (fc)': num(egress.avgThresholdFc),
     'NFPA 101 minimum criterion (fc)': num(egress.minThresholdFc),
     'NFPA 101 max:min ratio limit': `${NFPA_EGRESS_MAX_MIN_RATIO}:1`,
-    'Egress result': passLabel(egress.pass),
+    'Egress result': egressResult,
     'Photometric file': text(data._iesFileName),
   } : {
     'Egress area': roomLabel,

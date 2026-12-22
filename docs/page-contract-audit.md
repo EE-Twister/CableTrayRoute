@@ -1861,7 +1861,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.insulationCoordination`
   - analysis/reportSupplementalSections.mjs:474 studies?.insulationCoordination
 - `studyResults.lighting`
-  - analysis/reportSupplementalSections.mjs:605 studies?.lighting
+  - analysis/reportSupplementalSections.mjs:606 studies?.lighting
 - `studyResults.loadFlow`
   - analysis/projectReport.mjs:836 studies.loadFlow
 - `studyResults.motorStart`
@@ -3258,7 +3258,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/insulationcoordination.js:145 captureStudyRunContext()
+  - src/pages/insulationcoordination.js:146 captureStudyRunContext()
   - src/pages/insulationcoordination.js:70 getStudyAssessments()
 - `studyResults`
   - src/pages/insulationcoordination.js:101 getStudies()
@@ -3274,9 +3274,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/insulationcoordination.js:145 saveStudyResult()
+  - src/pages/insulationcoordination.js:146 saveStudyResult()
 - `studyResults`
-  - src/pages/insulationcoordination.js:145 saveStudyResult()
+  - src/pages/insulationcoordination.js:146 saveStudyResult()
 
 ### Egress Lighting (`lighting.html`)
 
@@ -3307,24 +3307,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/lighting.js:170 captureStudyRunContext()
-  - src/pages/lighting.js:669 getStudyAssessments()
+  - src/pages/lighting.js:177 captureStudyRunContext()
+  - src/pages/lighting.js:679 getStudyAssessments()
 - `studyResults`
-  - src/pages/lighting.js:57 getStudies()
-  - src/pages/lighting.js:626 getStudies()
-  - src/pages/lighting.js:669 getStudyAssessments()
+  - src/pages/lighting.js:636 getStudies()
+  - src/pages/lighting.js:64 getStudies()
+  - src/pages/lighting.js:679 getStudyAssessments()
 - `studyResults.lighting`
-  - src/pages/lighting.js:57 getStudies().lighting
-  - src/pages/lighting.js:626 getStudies().lighting
+  - src/pages/lighting.js:636 getStudies().lighting
+  - src/pages/lighting.js:64 getStudies().lighting
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/lighting.js:179 saveStudyResult()
+  - src/pages/lighting.js:186 saveStudyResult()
 - `studyResults`
-  - src/pages/lighting.js:179 saveStudyResult()
+  - src/pages/lighting.js:186 saveStudyResult()
 
 ### Ground Grid (`groundgrid.html`)
 
@@ -3357,7 +3357,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
-  - src/pages/groundgrid.js:154 captureStudyRunContext()
+  - src/pages/groundgrid.js:158 captureStudyRunContext()
 
 **Detected Writes**
 - None
@@ -3389,26 +3389,26 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1442 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1677 getStudyApprovals()
-  - src/pages/cathodicprotection.js:1878 getStudyApprovals()
-  - src/pages/cathodicprotection.js:913 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1441 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1676 getStudyApprovals()
+  - src/pages/cathodicprotection.js:1877 getStudyApprovals()
+  - src/pages/cathodicprotection.js:912 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1444 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1668 captureStudyRunContext()
+  - src/pages/cathodicprotection.js:1443 getStudyAssessments()
+  - src/pages/cathodicprotection.js:1667 captureStudyRunContext()
 - `studyResults`
-  - src/pages/cathodicprotection.js:1298 getStudies()
-  - src/pages/cathodicprotection.js:1433 getStudies()
-  - src/pages/cathodicprotection.js:1444 getStudyAssessments()
-  - src/pages/cathodicprotection.js:1527 getStudies()
-  - src/pages/cathodicprotection.js:1547 getStudies()
+  - src/pages/cathodicprotection.js:1297 getStudies()
+  - src/pages/cathodicprotection.js:1432 getStudies()
+  - src/pages/cathodicprotection.js:1443 getStudyAssessments()
+  - src/pages/cathodicprotection.js:1526 getStudies()
+  - src/pages/cathodicprotection.js:1546 getStudies()
   - ... 10 more
 - `studyResults.cathodicProtection`
-  - src/pages/cathodicprotection.js:1298 getStudies().cathodicProtection
-  - src/pages/cathodicprotection.js:1434 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1472 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1504 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1506 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1297 getStudies().cathodicProtection
+  - src/pages/cathodicprotection.js:1433 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1471 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1503 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1505 studies.cathodicProtection
   - ... 38 more
 
 **Detected Writes**
@@ -3416,20 +3416,20 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/cathodicprotection.js:1692 saveStudyResult()
+  - src/pages/cathodicprotection.js:1691 saveStudyResult()
 - `studyResults`
-  - src/pages/cathodicprotection.js:1471 setStudies()
-  - src/pages/cathodicprotection.js:1503 setStudies()
-  - src/pages/cathodicprotection.js:1558 setStudies()
-  - src/pages/cathodicprotection.js:1692 saveStudyResult()
-  - src/pages/cathodicprotection.js:844 setStudies()
+  - src/pages/cathodicprotection.js:1470 setStudies()
+  - src/pages/cathodicprotection.js:1502 setStudies()
+  - src/pages/cathodicprotection.js:1557 setStudies()
+  - src/pages/cathodicprotection.js:1691 saveStudyResult()
+  - src/pages/cathodicprotection.js:843 setStudies()
   - ... 4 more
 - `studyResults.cathodicProtection`
-  - src/pages/cathodicprotection.js:1465 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1497 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1552 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:1679 studies.cathodicProtection
-  - src/pages/cathodicprotection.js:838 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1464 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1496 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1551 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:1678 studies.cathodicProtection
+  - src/pages/cathodicprotection.js:837 studies.cathodicProtection
   - ... 4 more
 
 ### Dissimilar Metals (`dissimilarmetals.html`)
@@ -3536,27 +3536,27 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
-  - src/pages/heattracesizing.js:2218 getStudyApprovals()
+  - src/pages/heattracesizing.js:2219 getStudyApprovals()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
-  - src/pages/heattracesizing.js:2079 captureStudyRunContext()
-  - src/pages/heattracesizing.js:2086 captureStudyRunContext()
-  - src/pages/heattracesizing.js:2095 captureStudyRunContext()
+  - src/pages/heattracesizing.js:2080 captureStudyRunContext()
+  - src/pages/heattracesizing.js:2087 captureStudyRunContext()
+  - src/pages/heattracesizing.js:2096 captureStudyRunContext()
   - ... 1 more
 - `settings.trayHardwareCatalogCustomProducts`
-  - src/pages/heattracesizing.js:2311 getTrayHardwareCatalogCustomProducts()
+  - src/pages/heattracesizing.js:2312 getTrayHardwareCatalogCustomProducts()
 - `studyResults`
   - src/pages/heattracesizing.js:112 getStudies()
   - src/pages/heattracesizing.js:113 getStudies()
-  - src/pages/heattracesizing.js:1817 getStudies()
+  - src/pages/heattracesizing.js:1818 getStudies()
   - src/pages/heattracesizing.js:198 getStudies()
-  - src/pages/heattracesizing.js:2206 getStudies()
+  - src/pages/heattracesizing.js:2207 getStudies()
   - ... 4 more
 - `studyResults.heatTraceSizing`
-  - src/pages/heattracesizing.js:1817 getStudies().heatTraceSizing
+  - src/pages/heattracesizing.js:1818 getStudies().heatTraceSizing
   - src/pages/heattracesizing.js:198 getStudies().heatTraceSizing
-  - src/pages/heattracesizing.js:2206 getStudies().heatTraceSizing
+  - src/pages/heattracesizing.js:2207 getStudies().heatTraceSizing
   - src/pages/heattracesizing.js:235 getStudies().heatTraceSizing
   - src/pages/heattracesizing.js:244 getStudies().heatTraceSizing
   - ... 2 more
@@ -3569,10 +3569,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/heattracesizing.js:2090 saveStudyResult()
+  - src/pages/heattracesizing.js:2091 saveStudyResult()
   - src/pages/heattracesizing.js:284 saveStudyResult()
 - `studyResults`
-  - src/pages/heattracesizing.js:2090 saveStudyResult()
+  - src/pages/heattracesizing.js:2091 saveStudyResult()
   - src/pages/heattracesizing.js:284 saveStudyResult()
 
 ### Reliability (`reliability.html`)

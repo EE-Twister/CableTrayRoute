@@ -5,6 +5,8 @@
  * hand-calculated reference values.
  */
 import assert from 'assert';
+import { readFileSync } from 'node:fs';
+import { zeroWindDetail } from '../analysis/windLoad.mjs';
 import {
   calcLoadCombinations,
   findControllingCombination,
@@ -393,6 +395,26 @@ describe('calcLoadCombinations — citation structure', () => {
     combos.forEach(c => {
       assert.ok(typeof c.formula === 'string' && c.formula.length > 0,
         `${c.id}: formula is empty or not a string`);
+    });
+  });
+});
+
+describe('wind speed 0 (indoor or sheltered tray)', () => {
+  it('leaves the wind combinations out and keeps the others', () => {
+    const W = zeroWindDetail().windForce_per_ft;
+    const { combinations, envelope } = evaluateLoadCombinations({ D_lbs_ft: 20, W_lbs_ft: W, E_lat_lbs_ft: 0, E_v_lbs_ft: 0, S_lbs_ft: 0 });
+    ['LC_W1', 'LC_W2', 'LC_W3'].forEach(id => assert.strictEqual(combinations[id].applicable, false, id));
+    // Dead load alone: 1.4 x 20 = 28 lb/ft
+    assert.strictEqual(envelope.controllingId, 'LC-D1');
+    assertClose(envelope.maxResultant_lbs_ft, 28);
+  });
+
+  it('is accepted by both combination pages, and a blank speed is not', () => {
+    ['../loadcombinations.js', '../src/pages/structuralcombinations.js'].forEach(file => {
+      const page = readFileSync(new URL(file, import.meta.url), 'utf8');
+      const name = file.includes('structural') ? 'windSpeed' : 'V';
+      assert.ok(page.includes(`!Number.isFinite(${name}) || ${name} < 0`), `${file} must refuse only blank or negative speeds`);
+      assert.ok(!new RegExp(`\\(!Number\\.isFinite\\(${name}\\) \\|\\| ${name} <= 0`).test(page), `${file} still refuses 0`);
     });
   });
 });

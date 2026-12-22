@@ -375,14 +375,15 @@ export function interpolateCandela(vertAngles, candelas, thetaDeg) {
  * @param {Float32Array|number[]} candelas  Candela values at each vertAngle.
  * @param {number}   roomLengthFt
  * @param {number}   roomWidthFt
- * @param {{ rows?: number, cols?: number }} [options]  Grid resolution (default 10×10).
+ * @param {{ rows?: number, cols?: number, llf?: number }} [options]  Grid resolution
+ *   (default 10×10) and light loss factor (default 1, the initial output in the IES file).
  * @returns {{ grid: Float32Array, rows: number, cols: number,
  *             minFc: number, maxFc: number, avgFc: number }}
  */
 export function pointIlluminanceGrid(
   fixtures, mountingHeightFt, vertAngles, candelas,
   roomLengthFt, roomWidthFt,
-  { rows = 10, cols = 10 } = {},
+  { rows = 10, cols = 10, llf = 1 } = {},
 ) {
   if (!fixtures || fixtures.length === 0) throw new Error('At least one fixture position required');
   if (!(mountingHeightFt > 0)) throw new Error('Mounting height must be > 0');
@@ -410,7 +411,7 @@ export function pointIlluminanceGrid(
         // E = I × cos(θ) / D²  [fc when I in cd, D in ft]
         E += I * cosT / D2;
       }
-      grid[r * cols + c] = E;
+      grid[r * cols + c] = E * llf;
     }
   }
 
@@ -443,13 +444,18 @@ export function pointIlluminanceGrid(
  *   - average illuminance ≥ 1.0 fc along the path of egress
  *   - minimum illuminance ≥ 0.1 fc at any point on the path
  *
- * If `minFc` is null the minimum check is skipped (lumen-method-only mode).
+ *   - the maximum is no more than 40 times the minimum
  *
- * @param {{ avgFc: number, minFc?: number|null }} result
- * @returns {{ pass: boolean, avgFc: number, minFc: number|null,
+ * A room average says nothing about the dark end of a corridor, so without a
+ * minimum the result is 'incomplete', not a pass.
+ *
+ * @param {{ avgFc: number, minFc?: number|null, maxFc?: number|null }} result
+ * @returns {{ status: 'pass'|'fail'|'incomplete', pass: boolean, avgFc: number, minFc: number|null,
  *             avgThresholdFc: number, minThresholdFc: number, violations: string[] }}
  */
 export function egressComplianceCheck({ avgFc, minFc = null, maxFc = null } = {}) {
+  if (!Number.isFinite(avgFc)) throw new Error('Average illuminance could not be calculated');
+  if (!Number.isFinite(minFc)) minFc = null;
   const violations = [];
 
   if (avgFc < NFPA_EGRESS_AVG_FC) {
@@ -472,8 +478,13 @@ export function egressComplianceCheck({ avgFc, minFc = null, maxFc = null } = {}
     );
   }
 
+  let status = 'pass';
+  if (violations.length > 0) status = 'fail';
+  else if (minFc === null) status = 'incomplete';
+
   return {
-    pass:             violations.length === 0,
+    status,
+    pass:             status === 'pass',
     avgFc:            +avgFc.toFixed(4),
     minFc:            minFc !== null ? +minFc.toFixed(4) : null,
     avgThresholdFc:   NFPA_EGRESS_AVG_FC,
@@ -485,6 +496,18 @@ export function egressComplianceCheck({ avgFc, minFc = null, maxFc = null } = {}
 // ---------------------------------------------------------------------------
 // Unified study runner
 // ---------------------------------------------------------------------------
+
+/**
+ * Plain array from an array, a typed array, or the object with keys "0", "1", …
+ * that a typed array becomes once a project has been saved and opened again.
+ *
+ * @param {object|null|undefined} values
+ * @returns {number[]}
+ */
+export function indexedToArray(values) {
+  if (!values || typeof values !== 'object') return [];
+  return Array.isArray(values) ? values : Object.values(values);
+}
 
 function _validateInput(input) {
   const errors = [];
@@ -578,10 +601,17 @@ export function runLightingStudy(input) {
   let pointGrid = null;
   if (fixturePositions && fixturePositions.length > 0 && vertAngles && candelas) {
     // The cosine-cube method needs the fixture height above the workplane, not above the floor.
+    // Points are 2 ft apart or closer up to 100 ft, so the dark end of a corridor isn't
+    // averaged into a 20 ft cell.
+    const points = feet => Math.min(50, Math.max(10, Math.ceil(feet / 2)));
     pointGrid = pointIlluminanceGrid(
-      fixturePositions, mountingHeightFt - workplaneHeightFt, vertAngles, candelas,
+      fixturePositions, mountingHeightFt - workplaneHeightFt,
+      indexedToArray(vertAngles), indexedToArray(candelas),
       roomLengthFt, roomWidthFt,
+      { rows: points(roomWidthFt), cols: points(roomLengthFt), llf },
     );
+    // Plain numbers survive saving; a typed array comes back from storage as an object.
+    pointGrid.grid = Array.from(pointGrid.grid);
     if (fixturePositions.length !== Math.round(numFixtures)) {
       warnings.push(
         `The point-by-point grid uses ${fixturePositions.length} fixture position(s) but the lumen method uses ${numFixtures} fixture(s); ` +
@@ -600,6 +630,9 @@ export function runLightingStudy(input) {
     ? { avgFc: pointGrid.avgFc, minFc: pointGrid.minFc, maxFc: pointGrid.maxFc }
     : { avgFc };
   const egressCheck = egressComplianceCheck(egressInput);
+  if (egressCheck.status === 'incomplete') {
+    warnings.push('The egress check is not complete: the average alone does not show the darkest point. Add an IES file and fixture positions to check the minimum and the 40:1 ratio.');
+  }
 
   if (llf < 0.70) warnings.push('Light loss factor below 0.70 — verify maintenance schedule and cleaning interval.');
   if (rcr > 10) warnings.push(`Room cavity ratio ${rcr.toFixed(1)} is beyond the CU table (0–10); the CU for RCR 10 is used and overstates the light in a tall, narrow space.`);

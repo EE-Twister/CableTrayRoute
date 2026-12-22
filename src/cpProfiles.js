@@ -1,5 +1,6 @@
+import { MAX_ATTENUATION_FACTOR } from './studies/cp/distributionModel.js';
+
 const POTENTIAL_THRESHOLD_MV = -850;
-const DISTRIBUTION_PASS_MIN = 0.75;
 
 function toSeriesRows(profileData = {}, scenarioKey = 'base') {
   return {
@@ -20,14 +21,14 @@ function extent(values = []) {
   return { min: min - pad, max: max + pad };
 }
 
-function passClass(metric, value, currentDemandLimitA) {
+export function passClass(metric, value, currentDemandLimitA) {
   if (metric === 'potential') {
     return value <= POTENTIAL_THRESHOLD_MV ? 'pass' : 'fail';
   }
   if (metric === 'currentDemand') {
     return value <= currentDemandLimitA ? 'pass' : 'fail';
   }
-  return value >= DISTRIBUTION_PASS_MIN ? 'pass' : 'fail';
+  return value <= MAX_ATTENUATION_FACTOR ? 'pass' : 'fail';
 }
 
 function drawBand({ y, h, className }) {
@@ -245,7 +246,7 @@ export function initCpProfiles({
     passDirection: 'less'
   })}
         ${renderMiniChart({
-    title: 'Attenuation / Distribution Factor vs Distance',
+    title: 'Attenuation Factor vs Distance',
     metric: 'attenuation',
     rowsByScenario: {
       base: scenarioRows.base.attenuation,
@@ -253,9 +254,9 @@ export function initCpProfiles({
       optimized: scenarioRows.optimized.attenuation
     },
     yFormatter: (value) => value.toFixed(2),
-    thresholdValue: DISTRIBUTION_PASS_MIN,
-    thresholdLabel: 'Pass at or above 0.75',
-    passDirection: 'greater'
+    thresholdValue: MAX_ATTENUATION_FACTOR,
+    thresholdLabel: `Pass at or below ${MAX_ATTENUATION_FACTOR.toFixed(2)}`,
+    passDirection: 'less'
   })}
       </div>
     `;

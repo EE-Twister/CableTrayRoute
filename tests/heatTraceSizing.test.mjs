@@ -243,6 +243,22 @@ describe('material/environment multipliers influence output directionally', () =
     assert.strictEqual(result.circuitLimitStatus, 'overLimit');
     assert.ok(result.circuitUtilizationRatio > 1);
   });
+
+  it('compares the traced length, not the pipe length, with the circuit limit', () => {
+    const result = runHeatTraceSizingAnalysis({
+      ...baseInputs,
+      pipeMaterial: 'carbonSteel',
+      environment: 'outdoor-sheltered',
+      lineLengthFt: 480,
+      maxCircuitLengthFt: 500,
+      // 10 valves x 5 ft + 7 flange pairs x 2 ft = 64 ft, so 544 ft of cable on a 500 ft limit.
+      componentAllowances: [{ type: 'valve', quantity: 10 }, { type: 'flangePair', quantity: 7 }],
+    });
+    assert.strictEqual(result.effectiveTraceLengthFt, 544);
+    assert.strictEqual(result.circuitLimitStatus, 'overLimit');
+    assert.strictEqual(result.circuitUtilizationRatio, 1.088);
+    assert.ok(result.warnings.some(w => /Long circuit length/.test(w)));
+  });
 });
 
 describe('standard cable rating selection', () => {
@@ -751,6 +767,17 @@ describe('buildHeatTraceBOM', () => {
     const bom = buildHeatTraceBOM(rows);
     const pcKit = bom.find(item => item.item === 'Power connection kit');
     assert.strictEqual(pcKit.quantity, 2);
+  });
+
+  it('carries the entered valve and flange counts into the kits', () => {
+    const circuits = [
+      makeCircuit({ name: 'A', componentAllowances: [{ type: 'valve', quantity: 3 }, { type: 'flangePair', quantity: 2 }] }),
+      makeCircuit({ name: 'B', componentAllowances: [{ type: 'valve', quantity: 1 }, { type: 'support', quantity: 9 }] }),
+    ];
+    const bom = buildHeatTraceBOM(buildLineList(circuits, heatTraceProductCatalog));
+    const quantity = name => bom.find(item => item.item === name).quantity;
+    assert.strictEqual(quantity('Valve insulation kit'), 4);
+    assert.strictEqual(quantity('Flange insulation kit'), 2);
   });
 
   it('throws on non-array input', () => {

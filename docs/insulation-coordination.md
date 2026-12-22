@@ -93,6 +93,17 @@ Required minimum margins:
 
 ---
 
+## Overall result
+
+- **PASS**: every check that is switched on was made and met its limit.
+- **FAIL**: at least one check missed its limit.
+- **INCOMPLETE**: a switched-on check has a blank field, no impulse check was made, or the switching
+  check is off above Um = 245 kV. The warnings list what is missing.
+
+Checks that are switched off, or an arrester MCOV left blank, are listed as not checked.
+
+---
+
 ## Statistical Risk of Failure (IEC 60071-2 Annex A)
 
 A simplified Gaussian convolution approximates the risk of failure per overvoltage event:

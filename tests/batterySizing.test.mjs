@@ -247,27 +247,40 @@ describe('standardBankSize()', () => {
 
 describe('runtimeCurve()', () => {
   it('returns exactly 5 entries', () => {
-    const pts = runtimeCurve(250, 50, 'lead-acid-agm');
+    const pts = runtimeCurve(250, 50, 'lead-acid-agm', 25);
     assert.strictEqual(pts.length, 5);
   });
 
-  it('at 100% load, runtime = (kwhSelected × dod × eta) / loadKw', () => {
-    // 250 kWh, LA-AGM: usable = 250 × 0.80 × 0.85 = 170 kWh
-    // at 100% of 50 kW → runtime = 170/50 = 3.4 h
-    const pts = runtimeCurve(250, 50, 'lead-acid-agm');
+  it('at 100% load, runtime = (kwhSelected × dod × eta × K_temp / aging) / loadKw', () => {
+    // 250 kWh, LA-AGM at 25 °C: usable = 250 × 0.80 × 0.85 × 1 / 1.25 = 136 kWh
+    // at 100% of 50 kW → runtime = 136/50 = 2.72 h
+    const pts = runtimeCurve(250, 50, 'lead-acid-agm', 25);
     const at100 = pts.find(p => p.loadFraction === 1.00);
-    approx(at100.runtimeHours, 3.4, 0.001, '100% load runtime: ');
+    approx(at100.runtimeHours, 2.72, 0.001, '100% load runtime: ');
+  });
+
+  it('a cold room shortens the runtime, and a missing temperature is refused', () => {
+    // 0 °C: K_temp = 1 - 0.008 × 25 = 0.8, so 2.72 × 0.8 = 2.176 h
+    const cold = runtimeCurve(250, 50, 'lead-acid-agm', 0).find(p => p.loadFraction === 1.00);
+    approx(cold.runtimeHours, 2.176, 0.001);
+    assert.throws(() => runtimeCurve(250, 50, 'lead-acid-agm'), /ambientTempC/);
+  });
+
+  it('a bank of exactly the required size gives exactly the required runtime', () => {
+    const cap = designCapacityKwh(400, 'lead-acid-agm', 18, 0);
+    const at100 = runtimeCurve(cap.kwhFinal, 100, 'lead-acid-agm', 18).find(p => p.loadFraction === 1.00);
+    approx(at100.runtimeHours, 4, 0.001);
   });
 
   it('at 50% load, runtime is exactly 2× the runtime at 100% load', () => {
-    const pts = runtimeCurve(200, 80, 'lithium-ion');
+    const pts = runtimeCurve(200, 80, 'lithium-ion', 25);
     const at100 = pts.find(p => p.loadFraction === 1.00);
     const at50  = pts.find(p => p.loadFraction === 0.50);
     approx(at50.runtimeHours, at100.runtimeHours * 2, 0.001);
   });
 
   it('each entry has loadFraction, loadKw, and runtimeHours fields', () => {
-    const pts = runtimeCurve(100, 40, 'nickel-cadmium');
+    const pts = runtimeCurve(100, 40, 'nickel-cadmium', 25);
     pts.forEach(p => {
       assert.ok('loadFraction' in p, 'missing loadFraction');
       assert.ok('loadKw' in p, 'missing loadKw');
@@ -277,7 +290,7 @@ describe('runtimeCurve()', () => {
 
   it('throws on nominalLoadKw <= 0', () => {
     assert.throws(
-      () => runtimeCurve(100, 0, 'lead-acid-agm'),
+      () => runtimeCurve(100, 0, 'lead-acid-agm', 25),
       /nominalLoadKw must be greater than zero/
     );
   });

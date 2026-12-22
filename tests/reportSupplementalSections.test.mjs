@@ -353,7 +353,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(room.minFc, engine.pointGrid.minFc);
   assert.strictEqual(room.maxFc, engine.pointGrid.maxFc);
   assert.ok(Math.abs(room.maxMinRatio - engine.pointGrid.maxFc / engine.pointGrid.minFc) < 1e-9);
-  assert.strictEqual(room.basis, 'Point-by-point grid (10 x 10 points)');
+  assert.strictEqual(room.basis, 'Point-by-point grid (10 x 20 points)');
   assert.strictEqual(room.status, engine.egressCheck.pass ? 'PASS' : 'FAIL');
   assert.strictEqual(sec.summary['Room cavity ratio'], engine.lumenMethod.rcr);
   assert.strictEqual(sec.summary['Grid minimum (fc)'], engine.pointGrid.minFc);
@@ -365,6 +365,11 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(averageSection.rows[0].basis, 'Lumen-method average only');
   assert.strictEqual(averageSection.rows[0].minFc, null, 'no minimum without a point grid');
   assert.strictEqual(averageSection.rows[0].maxFc, null);
+  assert.strictEqual(averageSection.rows[0].status, 'INCOMPLETE', 'the average alone is not a pass');
+  // A study saved before the minimum was required still says pass: true.
+  const oldSave = roundTrip({ ...runLightingStudy(averageOnly), _inputs: averageOnly });
+  oldSave.egressCheck = { pass: true, avgFc: 2, minFc: null, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
+  assert.strictEqual(section('lighting', 'lighting', oldSave).rows[0].status, 'INCOMPLETE');
   assert.ok(averageSection.warnings.some(warning => /Point-by-point grid not computed/.test(warning)));
 
   // lighting.js also saves runs that failed input validation.

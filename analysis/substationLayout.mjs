@@ -93,14 +93,14 @@ export function footprintFor(typeKey) {
   return EQUIPMENT_FOOTPRINTS[typeKey] || EQUIPMENT_FOOTPRINTS.default;
 }
 
-/** Working-clearance setback (ft) for a system voltage (kV). */
+/**
+ * Working-clearance setback (ft) for a system voltage (kV): the first row at or
+ * above it, so 34.5 kV takes the 35 kV row. Above the last row it returns that
+ * row's setback, which is too small; generateLayout() warns about it.
+ */
 export function clearanceForVoltage(kv) {
   const v = Number(kv) || 0;
-  let setback = CLEARANCE_TABLE_FT[0].ft;
-  for (const row of CLEARANCE_TABLE_FT) {
-    if (v >= row.kv) setback = row.ft;
-  }
-  return setback;
+  return (CLEARANCE_TABLE_FT.find(row => v <= row.kv) || CLEARANCE_TABLE_FT.at(-1)).ft;
 }
 
 // ---------------------------------------------------------------------------
@@ -251,6 +251,16 @@ export function generateLayout(equipment, opts = {}) {
   }
   if (voltages.length > 4) {
     warnings.push(`${voltages.length} distinct voltage levels detected — verify the lane grouping matches the intended bus arrangement.`);
+  }
+  const tags = items => items.map(f => f.tag).join(', ');
+  const noVoltage = footprints.filter(f => !(f.voltageKv > 0));
+  if (noVoltage.length) {
+    warnings.push(`No voltage for ${tags(noVoltage)}. The smallest clearance is drawn, which may be too small. Enter the voltage and run again.`);
+  }
+  const maxTableKv = CLEARANCE_TABLE_FT.at(-1).kv;
+  const aboveTable = footprints.filter(f => f.voltageKv > maxTableKv);
+  if (aboveTable.length) {
+    warnings.push(`The clearances here stop at ${maxTableKv} kV. ${tags(aboveTable)} needs more than the ${CLEARANCE_TABLE_FT.at(-1).ft} ft drawn; use the project's own clearances.`);
   }
   const unclassified = footprints.filter(f => f.typeKey === 'default').length;
   if (unclassified > 0) {

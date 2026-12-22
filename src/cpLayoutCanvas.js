@@ -1,4 +1,5 @@
 import { escapeHtml } from './htmlSafety.mjs';
+import { MAX_ATTENUATION_FACTOR, MIN_SEGMENT_EFFECTIVENESS } from './studies/cp/distributionModel.js';
 
 const DEFAULT_VIEW = {
   width: 1200,
@@ -504,16 +505,15 @@ export function initCpLayoutCanvas({
     const demandRatio = toNumber(conservativeDemand[index]?.passMetricValue, 1);
     const potentialMv = toNumber(conservativePotential[index]?.value, toNumber(assessment.measuredInstantOffPotentialMv, -850));
 
-    const attenuationLimit = toNumber(thresholdBands?.attenuation?.passWhenGreaterThanOrEqual, 0.75);
     const demandLimit = toNumber(thresholdBands?.currentDemandRatio?.passWhenLessThanOrEqual, 1);
     const potentialLimit = toNumber(thresholdBands?.potentialMv?.passWhenLessThanOrEqual, -850);
 
-    const attenuationFail = attenuationValue < attenuationLimit;
+    const attenuationFail = attenuationValue > MAX_ATTENUATION_FACTOR;
     const demandFail = demandRatio > demandLimit;
     const potentialFail = potentialMv > potentialLimit;
     const failedCriteria = attenuationFail || demandFail || potentialFail;
 
-    const attenuationRisk = clamp01((attenuationLimit + 0.18 - attenuationValue) / 0.33);
+    const attenuationRisk = clamp01((MIN_SEGMENT_EFFECTIVENESS + 0.18 - (1 / Math.max(attenuationValue, 0.01))) / 0.33);
     const demandRisk = clamp01((demandRatio - 0.82) / 0.55);
     const potentialRisk = clamp01((potentialMv + 900) / 110);
     const interferenceRisk = clamp01(interferenceScore / 20);
@@ -558,7 +558,7 @@ export function initCpLayoutCanvas({
       interferenceScore: roundTo(interferenceScore, 2),
       assumptions: {
         thresholdDemandRatio: demandLimit,
-        thresholdAttenuation: attenuationLimit,
+        thresholdAttenuation: MAX_ATTENUATION_FACTOR,
         thresholdPotentialMv: potentialLimit,
         targetLifeYears: assessment.targetLifeYears
       }
@@ -593,7 +593,7 @@ export function initCpLayoutCanvas({
       <p class="field-hint">Severity: <strong>${segmentAssessment.severityBand.toUpperCase()}</strong> (${segmentAssessment.severityScore.toFixed(2)}).</p>
       <ul>
         <li>Demand ratio: ${segmentAssessment.demandRatio} (limit ≤ ${segmentAssessment.assumptions.thresholdDemandRatio}).</li>
-        <li>Attenuation factor: ${segmentAssessment.attenuationValue} (limit ≥ ${segmentAssessment.assumptions.thresholdAttenuation}).</li>
+        <li>Attenuation factor: ${segmentAssessment.attenuationValue} (limit ≤ ${segmentAssessment.assumptions.thresholdAttenuation}).</li>
         <li>Estimated instant-off potential: ${segmentAssessment.potentialMv} mV (limit ≤ ${segmentAssessment.assumptions.thresholdPotentialMv} mV).</li>
         <li>Interference score contribution: ${segmentAssessment.interferenceScore} / 20.</li>
         <li>Safety margin status: ${segmentAssessment.lowSafetyMargin ? 'Low safety margin flagged.' : 'Safety margin within preferred range.'}</li>

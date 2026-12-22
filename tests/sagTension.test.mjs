@@ -31,6 +31,18 @@ const DRAKE = CONDUCTOR_LIBRARY[0];
   assert.equal(NESC_DISTRICTS.heavy.iceIn, 0.50);
   assert.equal(NESC_DISTRICTS.light.iceIn, 0);
   assert.ok(CONDUCTOR_LIBRARY.length >= 4, 'conductor library populated');
+  // Prysmian TransPowr AAAC data sheet. "AAAC 477 kcmil Greeley" was listed at 0.4452 lb/ft.
+  const greeley = CONDUCTOR_LIBRARY[4];
+  assert.match(greeley.name, /AAAC 927\.2 kcmil Greeley/);
+  assert.deepEqual([greeley.diameter, greeley.area, greeley.weight, greeley.uts], [1.108, 0.7282, 0.8651, 30500]);
+  assert.deepEqual(CONDUCTOR_LIBRARY.find(c => /Cairo/.test(c.name)).weight, 0.4328);
+  // Solid aluminum weighs about 1.17 to 1.20 lb/ft per square inch; steel cores weigh more.
+  CONDUCTOR_LIBRARY.filter(c => /^AA/.test(c.name)).forEach(c => {
+    const density = c.weight / c.area;
+    assert.ok(density > 1.15 && density < 1.25, `${c.name}: ${density.toFixed(3)} lb/ft per sq in`);
+    const kcmil = Number(c.name.match(/([\d.]+) kcmil/)[1]);
+    assert.ok(Math.abs((c.area * 4000) / Math.PI - kcmil) / kcmil < 0.01, `${c.name}: area and size agree`);
+  });
   assert.ok(CONDUCTOR_LIBRARY.every(c => c.uts > 0 && c.weight > 0 && c.e > 0 && c.alpha > 0),
     'library entries have valid physical properties');
 })();

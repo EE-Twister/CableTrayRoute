@@ -103,6 +103,10 @@ I<sub>distribution</sub> = I<sub>area</sub> × F<sub>distribution</sub>
 
 I<sub>required</sub> = I<sub>distribution</sub> / F<sub>avail</sub>
 
+Each segment's attenuation factor is 1 / effectiveness, so a higher factor is worse. The profile chart and
+the hotspot map mark a segment for review when its factor is above 1.333, which is less than 75% effective.
+The 75% is a screening value, not a code limit.
+
 ### 4) Required anode mass for target life
 
 Design hours:
