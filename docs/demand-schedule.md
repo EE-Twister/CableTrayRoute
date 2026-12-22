@@ -1,4 +1,4 @@
-# Demand & Diversity Estimator
+# Demand Schedule
 
 ## Overview
 

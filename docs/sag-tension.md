@@ -1,4 +1,4 @@
-# Overhead Conductor Sag-Tension
+# Conductor Sag-Tension
 
 The Sag-Tension study computes the sag and tension of an overhead conductor across a line section using the ruling-span method, NESC ice/wind loading districts, and the elastic/thermal change-of-state equation. It produces a contractor **stringing table** for the bare conductor over an installation-temperature range, per IEEE 524.
 

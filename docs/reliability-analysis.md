@@ -1,4 +1,4 @@
-# Reliability Analysis
+# Reliability
 
 The Reliability page provides a project-level screening analysis based on the One-Line topology, Load List service points, and governed component MTBF/MTTR inputs.
 

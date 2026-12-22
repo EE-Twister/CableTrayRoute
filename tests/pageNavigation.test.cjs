@@ -45,18 +45,18 @@ describe('page navigation', () => {
   });
 
   it('navigation definitions include heat trace sizing route', () => {
-    const src = fs.readFileSync(path.join(root, 'src/components/navigation.js'), 'utf8');
-    assert.ok(src.includes("href: 'heattracesizing.html'"), 'navigation.js missing heattracesizing.html route');
+    const src = fs.readFileSync(path.join(root, 'src/components/navRoutes.js'), 'utf8');
+    assert.ok(src.includes("href: 'heattracesizing.html'"), 'navRoutes.js missing heattracesizing.html route');
   });
 
   it('navigation definitions include equipment arrangements route', () => {
-    const src = fs.readFileSync(path.join(root, 'src/components/navigation.js'), 'utf8');
-    assert.ok(src.includes("href: 'equipmentarrangements.html'"), 'navigation.js missing equipmentarrangements.html route');
+    const src = fs.readFileSync(path.join(root, 'src/components/navRoutes.js'), 'utf8');
+    assert.ok(src.includes("href: 'equipmentarrangements.html'"), 'navRoutes.js missing equipmentarrangements.html route');
   });
 
   it('navigation definitions include MCC lineups route', () => {
-    const src = fs.readFileSync(path.join(root, 'src/components/navigation.js'), 'utf8');
-    assert.ok(src.includes("href: 'mcclineup.html'"), 'navigation.js missing mcclineup.html route');
+    const src = fs.readFileSync(path.join(root, 'src/components/navRoutes.js'), 'utf8');
+    assert.ok(src.includes("href: 'mcclineup.html'"), 'navRoutes.js missing mcclineup.html route');
   });
 
   it('persistent navigation exposes project actions', () => {

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Optimal Power Flow / Economic Dispatch — find the least-cost generation schedule that meets demand within each unit's limits using equal-incremental-cost (lambda) dispatch of quadratic fuel-cost curves." />
-  <title>Optimal Power Flow / Economic Dispatch — CableTrayRoute</title>
+  <title>Optimal Power Flow — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Optimal Power Flow / Economic Dispatch — CableTrayRoute">
+  <meta property="og:title" content="Optimal Power Flow — CableTrayRoute">
   <meta property="og:description" content="Least-cost generator dispatch via equal-incremental-cost lambda iteration with unit min/max limits, losses, and savings versus naive dispatch.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/optimalpowerflow.js" defer></script>
 </head>
-<body class="optimalpowerflow-page" data-report-title="Optimal Power Flow / Economic Dispatch">
+<body class="optimalpowerflow-page" data-report-title="Optimal Power Flow">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"units":false} -->
   <nav class="top-nav" aria-label="Primary">
@@ -76,7 +76,8 @@
   <div class="container">
     <main id="main-content" class="main-content">
       <header class="page-header">
-        <h1>Optimal Power Flow / Economic Dispatch</h1>
+        <h1>Optimal Power Flow</h1>
+        <p class="page-subtitle">Economic dispatch: share the load between generators at the lowest fuel cost.</p>
       </header>
 
       <details class="method-panel">
@@ -167,7 +168,7 @@ IC_i(P) = b_i + 2·c_i·P            [$/MWh]</pre>
   <div id="help-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
     <div class="modal-content">
       <button id="close-help-btn" class="modal-close" aria-label="Close help">×</button>
-      <h2 id="help-modal-title">Optimal Power Flow / Economic Dispatch Help</h2>
+      <h2 id="help-modal-title">Optimal Power Flow Help</h2>
       <p>This study schedules a fleet of dispatchable generators to meet a system demand at the lowest total fuel cost, respecting each unit's output limits.</p>
       <h3>When to use</h3>
       <ul>

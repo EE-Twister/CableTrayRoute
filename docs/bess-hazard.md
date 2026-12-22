@@ -1,4 +1,4 @@
-# BESS Hazard / Thermal Runaway Screening
+# BESS Hazard / Thermal Runaway
 
 CableTrayRoute provides preliminary engineering screening for battery energy
 storage system layouts, generic thermal-runaway sensitivity, and

@@ -1,4 +1,4 @@
-# Egress & Emergency Lighting Calculator
+# Egress Lighting
 
 **Gap #95 — Photometric / Egress Lighting**
 

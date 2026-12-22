@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Project-wide voltage drop recommendation study. Screens cables against NEC 215.2 / 210.19 informational-note recommendations and flags circuits that exceed selected thresholds." />
-  <title>Voltage Drop Study — CableTrayRoute</title>
+  <title>Voltage Drop — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Voltage Drop Recommendation Study — CableTrayRoute">
+  <meta property="og:title" content="Voltage Drop — CableTrayRoute">
   <meta property="og:description" content="Analyze all project cables against NEC voltage-drop informational-note recommendations in a single report.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/voltagedropstudy.js" defer></script>
 </head>
-<body class="voltagedropstudy-page" data-report-title="Voltage Drop Study">
+<body class="voltagedropstudy-page" data-report-title="Voltage Drop">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -90,7 +90,7 @@
       </nav>
 
       <header class="page-header">
-        <h1>Voltage Drop Recommendation Study</h1>
+        <h1>Voltage Drop</h1>
         <p class="page-subtitle">Resolve operating current from saved Load Flow or the Load List, evaluate individual and feeder-plus-branch paths, and review conductor recommendations.</p>
       </header>
 
@@ -140,7 +140,7 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Voltage Drop Study Help</h2>
+      <h2 id="help-title">Voltage Drop Help</h2>
       <p>Click <em>Run Study</em> to analyze all cables in the current project against NEC
       voltage-drop informational-note recommendations. Cable values are supplemented by a valid
       saved Load Flow result or matching Load List records when needed.</p>

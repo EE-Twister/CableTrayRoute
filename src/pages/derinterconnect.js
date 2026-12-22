@@ -293,7 +293,7 @@ function renderResults(result) {
 function importFromIBR() {
   const ibrStudy = getStudies().ibr;
   if (!ibrStudy) {
-    showModal('No IBR Study', '<p>No saved IBR study found. Run the <a href="ibr.html">IBR Modeling</a> study first, then return here to import settings.</p>', 'info');
+    showModal('No IBR Study', '<p>No saved IBR study found. Run the <a href="ibr.html">Inverter-Based Resources (PV / BESS)</a> study first, then return here to import settings.</p>', 'info');
     return;
   }
 

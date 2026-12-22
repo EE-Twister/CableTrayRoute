@@ -977,7 +977,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     if(!table) return;
     rowContextMenusReady=true;
     const ductbankMenu=new ContextMenu([
-      {label:'View Ductbank Route',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)viewDuctbank(i);}},
+      {label:'Open in Ductbank',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)viewDuctbank(i);}},
       {label:'Expand / Collapse Conduits',action:row=>{const i=ductbankIndexFromRow(row);if(i<0)return;ductbanks[i].expanded=!ductbanks[i].expanded;renderDuctbanks();saveDuctbanks();}},
       {label:'Add Conduit',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)addConduit(i);}},
       {label:'Insert Ductbank Above',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)insertDuctbank(i);}},

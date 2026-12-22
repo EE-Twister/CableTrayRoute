@@ -151,7 +151,7 @@ Example alternative BOM JSON:
 
 ## Report Package Preset
 
-The **Sustainability** preset in the Report Package Builder includes:
+The **Sustainability** preset in the Project Report includes:
 - Cover sheet
 - Table of contents
 - Assumptions / Basis section

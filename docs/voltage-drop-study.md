@@ -1,6 +1,6 @@
-# Voltage Drop Study
+# Voltage Drop
 
-The Voltage Drop Study connects Cable Schedule geometry and conductor data to operating values from the Cable Schedule, a converged Load Flow result, or the Load List.
+The Voltage Drop page connects Cable Schedule geometry and conductor data to operating values from the Cable Schedule, a converged Load Flow result, or the Load List.
 
 ## Input precedence
 

@@ -6,6 +6,7 @@ import {
   countOneLineComponents
 } from './workflowStatus.js';
 import { openModal } from './components/modal.js';
+import { pageLabel } from './components/navRoutes.js';
 import {
   getEquipment, getLoads, getCables, getTrays, getConduits, getDuctbanks, getStudies,
   getStudyAssessments,
@@ -39,33 +40,33 @@ async function ensureReferencedProtectiveDevices() {
   return protectiveDevices;
 }
 
-// Studies tracked in the dashboard with display labels and their storage keys
+// Studies tracked in the dashboard with their storage keys, named as in the menu
 const STUDY_DEFINITIONS = [
-  { key: 'demandSchedule', label: 'Demand Schedule', href: 'demandschedule.html' },
-  { key: 'arcFlash',     label: 'Arc Flash',           href: 'arcFlash.html' },
-  { key: 'shortCircuit', label: 'Short Circuit',        href: 'shortCircuit.html' },
-  { key: 'loadFlow',     label: 'Load Flow',            href: 'loadFlow.html' },
-  { key: 'harmonics',       label: 'Harmonics',            href: 'harmonics.html' },
-  { key: 'voltageFlicker',  label: 'Voltage Flicker',      href: 'voltageflicker.html' },
-  { key: 'motorStart',      label: 'Motor Starting',       href: 'motorStart.html' },
-  { key: 'heatTraceSizing', label: 'Heat Trace Sizing', href: 'heattracesizing.html' },
-  { key: 'busDuctSizing',          label: 'Bus Duct Sizing',        href: 'busdust.html' },
-  { key: 'sustainabilityFootprint', label: 'Sustainability Footprint', href: 'sustainability.html' },
-  { key: 'dissimilarMetals', label: 'Dissimilar Metals', href: 'dissimilarmetals.html' },
-  { key: 'bessHazard', label: 'BESS Hazard Screening', href: 'bessHazard.html' },
-  { key: 'reliability',  label: 'Reliability / N-1',    href: 'reliability.html' },
-  { key: 'contingency',  label: 'N-1 Contingency',      href: 'contingency.html' },
-  { key: 'insulationCoordination', label: 'Insulation Coordination', href: 'insulationcoordination.html' },
-  { key: 'cableThermalEnvironment', label: 'Cable Thermal Environment', href: 'cablethermalenv.html' },
-  { key: 'optimalPowerFlow', label: 'Optimal Power Flow', href: 'optimalpowerflow.html' },
-  { key: 'probabilisticLoadFlow', label: 'Probabilistic Load Flow', href: 'probabilisticloadflow.html' },
-  { key: 'sagTension', label: 'Conductor Sag-Tension', href: 'sagtension.html' },
-  { key: 'lightningProtection', label: 'Lightning Protection', href: 'lightningprotection.html' },
-  { key: 'substationLayout', label: 'Substation Layout', href: 'substationlayout.html' },
-  { key: 'lighting',               label: 'Egress Lighting',         href: 'lighting.html' },
-  { key: 'trustCenter',            label: 'Trust Center',            href: 'trustcenter.html' },
-  { key: 'cyberCompliance',        label: 'Cyber Compliance',        href: 'cybercompliance.html' },
-];
+  { key: 'demandSchedule', href: 'demandschedule.html' },
+  { key: 'arcFlash', href: 'arcFlash.html' },
+  { key: 'shortCircuit', href: 'shortCircuit.html' },
+  { key: 'loadFlow', href: 'loadFlow.html' },
+  { key: 'harmonics', href: 'harmonics.html' },
+  { key: 'voltageFlicker', href: 'voltageflicker.html' },
+  { key: 'motorStart', href: 'motorStart.html' },
+  { key: 'heatTraceSizing', href: 'heattracesizing.html' },
+  { key: 'busDuctSizing', href: 'busdust.html' },
+  { key: 'sustainabilityFootprint', href: 'sustainability.html' },
+  { key: 'dissimilarMetals', href: 'dissimilarmetals.html' },
+  { key: 'bessHazard', href: 'bessHazard.html' },
+  { key: 'reliability', href: 'reliability.html' },
+  { key: 'contingency', href: 'contingency.html' },
+  { key: 'insulationCoordination', href: 'insulationcoordination.html' },
+  { key: 'cableThermalEnvironment', href: 'cablethermalenv.html' },
+  { key: 'optimalPowerFlow', href: 'optimalpowerflow.html' },
+  { key: 'probabilisticLoadFlow', href: 'probabilisticloadflow.html' },
+  { key: 'sagTension', href: 'sagtension.html' },
+  { key: 'lightningProtection', href: 'lightningprotection.html' },
+  { key: 'substationLayout', href: 'substationlayout.html' },
+  { key: 'lighting', href: 'lighting.html' },
+  { key: 'trustCenter', href: 'trustcenter.html' },
+  { key: 'cyberCompliance', href: 'cybercompliance.html' },
+].map(study => ({ ...study, label: pageLabel(study.href) }));
 const DASHBOARD_FOCUS_KEY = 'workflowDashboardFocus';
 
 function getDashboardFocus() {
@@ -1046,7 +1047,7 @@ function renderDesignBasisReviewPanel() {
         <strong>${esc(statusText)}</strong>
         <span>${esc(review.summary.configured ? review.summary.codeLabel : 'Design Basis Wizard has not been saved.')}</span>
       </div>
-      <a class="btn secondary-btn" href="projectreport.html">Report Builder</a>
+      <a class="btn secondary-btn" href="projectreport.html">Project Report</a>
     </div>
     <div class="design-review-grid">
       <section>
@@ -1410,7 +1411,7 @@ function renderPackageHistory(container) {
       <td>${esc(pkg.summary?.cableCount ?? 0)}</td>
       <td>${esc(pkg.summary?.studyCount ?? 0)}</td>
       <td>
-        <a href="projectreport.html?pkg=${esc(pkg.id)}" class="btn btn-sm">Load in Report Builder</a>
+        <a href="projectreport.html?pkg=${esc(pkg.id)}" class="btn btn-sm">Open in Project Report</a>
         <button class="btn btn-sm btn-danger pkg-delete-btn" data-pkg-id="${esc(pkg.id)}" aria-label="Delete package ${esc(pkg.revisionLabel)}">Delete</button>
       </td>`;
     tbody.appendChild(tr);

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Wind load analysis for outdoor cable tray installations per ASCE 7-22. Calculate design wind pressure and lateral forces on exposed cable trays." />
-  <title>Wind Load Analysis — CableTrayRoute</title>
+  <title>Wind Load — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Wind Load Analysis — CableTrayRoute">
+  <meta property="og:title" content="Wind Load — CableTrayRoute">
   <meta property="og:description" content="Calculate design wind pressure and lateral forces on outdoor cable trays per ASCE 7-22.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/windload.js" defer></script>
 </head>
-<body class="windload-page" data-report-title="Wind Load Analysis">
+<body class="windload-page" data-report-title="Wind Load">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,12 +85,13 @@
         <ol class="breadcrumb-trail">
           <li><a href="index.html">Home</a></li>
           <li>Workflow</li>
-          <li aria-current="page">Wind Load Analysis</li>
+          <li aria-current="page">Wind Load</li>
         </ol>
       </nav>
 
       <header class="page-header">
-        <h1>Cable Tray Wind Load Analysis</h1>
+        <h1>Wind Load</h1>
+        <p class="page-subtitle">Calculate wind pressure and side force on outdoor cable tray per ASCE 7-22.</p>
       </header>
 
       <details class="method-panel">
@@ -126,8 +127,8 @@
           See <a href="docs/wind-load.md">Wind Load Assumptions</a> for construction and cover handling.
         </p>
         <p>See also:
-          <a href="supportspan.html">Support Span Calculator</a>,
-          <a href="seismicBracing.html">Seismic Bracing Calculator</a>.
+          <a href="supportspan.html">Support Span</a>,
+          <a href="seismicBracing.html">Seismic Bracing</a>.
         </p>
       </details>
 
@@ -216,7 +217,7 @@
                  value="12" aria-describedby="spanHint" aria-required="true">
           <p id="spanHint" class="field-hint">
             Distance between tray supports. Use the
-            <a href="supportspan.html">Support Span Calculator</a> to determine the
+            <a href="supportspan.html">Support Span</a> to determine the
             appropriate span for your cable load. Typical: 8–20 ft.
           </p>
         </div>
@@ -288,7 +289,7 @@
                  value="0" aria-describedby="cableWeightHint">
           <p id="cableWeightHint" class="field-hint">
             Total vertical cable weight per foot of tray. Use the
-            <a href="supportspan.html">Support Span Calculator</a> to derive this
+            <a href="supportspan.html">Support Span</a> to derive this
             from the cable schedule. Used for NEMA capacity check only.
           </p>
         </div>
@@ -346,7 +347,7 @@
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Wind Load Analysis Help</h2>
+      <h2 id="help-title">Wind Load Help</h2>
       <p>This tool calculates design wind pressure and lateral forces on outdoor
       cable tray installations per ASCE 7-22.</p>
       <p><strong>Single tray mode:</strong> enter wind parameters and tray geometry,

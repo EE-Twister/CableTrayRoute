@@ -2,100 +2,13 @@ import { getAuthRole, getProjectState } from '../../projectStorage.js';
 import { mountProfileControl } from '../authProfileControl.js';
 import { observeMojibake, repairMojibakeDocument } from '../textEncoding.js';
 import './resultAutoSummary.js';
+import './commandPalette.js';
+import { buildLink, buildMenu, wireMenus } from './navMenu.js';
+import { NAV_ROUTES, groupRoutes } from './navRoutes.js';
+import { searchTools } from './toolSearch.js';
 
-export const NAV_ROUTES = [
-  { href: 'index.html', label: 'Home', section: 'Home', icon: 'icons/route.svg' },
-  { href: 'workflowdashboard.html', label: 'Project Dashboard', section: 'Workflow', group: 'Planning', icon: 'icons/toolbar/grid.svg' },
-  { href: 'scenarios.html', label: 'Scenario Comparison', section: 'Workflow', group: 'Planning', icon: 'icons/toolbar/copy.svg' },
-  { href: 'equipmentlist.html', label: 'Equipment List', section: 'Workflow', group: 'Planning', icon: 'icons/equipment.svg' },
-  { href: 'equipmentarrangements.html', label: 'Equipment Arrangements', section: 'Workflow', group: 'Planning', icon: 'icons/equipment.svg' },
-  { href: 'mcclineup.html', label: 'MCC Lineups', section: 'Workflow', group: 'Planning', icon: 'icons/components/MCC.svg' },
-  { href: 'loadlist.html', label: 'Load List', section: 'Workflow', group: 'Planning', icon: 'icons/load.svg' },
-  { href: 'oneline.html', label: 'One-Line', section: 'Workflow', group: 'Planning', icon: 'icons/oneline.svg' },
-  { href: 'datamanager.html', label: 'One-Line Data Manager', section: 'Workflow', group: 'Planning', icon: 'icons/toolbar/grid.svg' },
-  { href: 'switchingprocedures.html', label: 'Switching Procedures', section: 'Workflow', group: 'Planning', icon: 'icons/components/Breaker.svg' },
-  { href: 'demandschedule.html', label: 'Demand Schedule', section: 'Studies', group: 'Equipment Sizing', icon: 'icons/load.svg' },
-  { href: 'cableschedule.html', label: 'Cable Schedule', section: 'Workflow', group: 'Cable', icon: 'icons/cable.svg' },
-  { href: 'panelschedule.html', label: 'Panel Schedule', section: 'Workflow', group: 'Cable', icon: 'icons/panel.svg' },
-  { href: 'racewayschedule.html', label: 'Raceway Schedule', section: 'Workflow', group: 'Raceway', icon: 'icons/raceway.svg' },
-  { href: 'ductbankroute.html', label: 'Ductbank', section: 'Workflow', group: 'Raceway', icon: 'icons/ductbank.svg' },
-  { href: 'cabletrayfill.html', label: 'Tray Fill', section: 'Workflow', group: 'Raceway', icon: 'icons/tray.svg' },
-  { href: 'conduitfill.html', label: 'Conduit Fill', section: 'Workflow', group: 'Raceway', icon: 'icons/conduit.svg' },
-  { href: 'conduitbend.html', label: 'Conduit Bend Schedule', section: 'Workflow', group: 'Raceway', icon: 'icons/conduit.svg' },
-  { href: 'supportspan.html', label: 'Support Span', section: 'Workflow', group: 'Raceway', icon: 'icons/toolbar/dimension.svg' },
-  { href: 'seismicBracing.html', label: 'Seismic Bracing', section: 'Workflow', group: 'Structural', icon: 'icons/toolbar/validate.svg' },
-  { href: 'cableFaultBracing.html', label: 'Fault Cable Bracing', section: 'Workflow', group: 'Cable', icon: 'icons/toolbar/validate.svg' },
-  { href: 'trayhardwarebom.html', label: 'Tray Hardware BOM', section: 'Workflow', group: 'Raceway', icon: 'icons/raceway.svg' },
-  { href: 'clashdetect.html', label: 'Clash Detection', section: 'Workflow', group: 'Validation', icon: 'icons/toolbar/validate.svg' },
-  { href: 'designrulechecker.html', label: 'Design Rule Checker', section: 'Workflow', group: 'Validation', icon: 'icons/toolbar/validate.svg' },
-  { href: 'designcoach.html', label: 'Design Coach', section: 'Workflow', group: 'Validation', icon: 'icons/toolbar/validate.svg' },
-  { href: 'spoolsheets.html', label: 'Spool Sheets', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/copy.svg' },
-  { href: 'windload.html', label: 'Wind Load', section: 'Workflow', group: 'Structural', icon: 'icons/toolbar/validate.svg' },
-  { href: 'structuralcombinations.html', label: 'Combined Loads', section: 'Workflow', group: 'Structural', icon: 'icons/toolbar/validate.svg' },
-  { href: 'seismicwindcombined.html', label: 'Seismic + Wind', section: 'Workflow', group: 'Structural', icon: 'icons/toolbar/validate.svg' },
-  { href: 'loadcombinations.html', label: 'Load Combinations', section: 'Workflow', group: 'Structural', icon: 'icons/toolbar/validate.svg' },
-  { href: 'optimalRoute.html', label: 'Optimal Route', section: 'Workflow', group: 'Optimization', icon: 'icons/route.svg' },
-  { href: 'pullcards.html', label: 'Pull Cards', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/copy.svg' },
-  { href: 'procurementschedule.html', label: 'Procurement Schedule', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/copy.svg' },
-  { href: 'costestimate.html', label: 'Cost Estimate', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'submittal.html', label: 'Submittal Package', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/copy.svg' },
-  { href: 'projectreport.html', label: 'Project Report', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/copy.svg' },
-  { href: 'productconfig.html', label: 'Product Configurator', section: 'Workflow', group: 'Deliverables', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'intlCableSize.html', label: 'Intl Cable Sizing', section: 'Studies', group: 'Cable', icon: 'icons/cable.svg' },
-  { href: 'iec60287.html', label: 'IEC 60287 Ampacity', section: 'Studies', group: 'Cable', icon: 'icons/cable.svg' },
-  { href: 'cablethermalenv.html', label: 'Cable Thermal Environment', section: 'Studies', group: 'Cable', icon: 'icons/cable.svg' },
-  { href: 'directburial.html', label: 'Direct Burial Circuits', section: 'Studies', group: 'Cable', icon: 'icons/cable.svg' },
-  { href: 'tcc.html', label: 'TCC', section: 'Studies', group: 'Protection', icon: 'icons/toolbar/validate.svg' },
-  { href: 'harmonics.html', label: 'Harmonics', section: 'Studies', group: 'Power Quality', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'capacitorbank.html', label: 'Capacitor Bank', section: 'Studies', group: 'Power Quality', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'frequencyscan.html', label: 'Frequency Scan', section: 'Studies', group: 'Power Quality', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'voltageflicker.html', label: 'Voltage Flicker', section: 'Studies', group: 'Power Quality', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'busdust.html', label: 'Bus Duct Sizing', section: 'Studies', group: 'Equipment Sizing', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'sustainability.html', label: 'Sustainability Footprint', section: 'Studies', group: 'Equipment Sizing', icon: 'icons/toolbar/validate.svg' },
-  { href: 'battery.html', label: 'Battery / UPS Sizing', section: 'Studies', group: 'Equipment Sizing', icon: 'icons/components/UPS.svg' },
-  { href: 'generatorsizing.html', label: 'Generator Sizing', section: 'Studies', group: 'Equipment Sizing', icon: 'icons/toolbar/validate.svg' },
-  { href: 'ibr.html', label: 'IBR Modeling (PV/BESS)', section: 'Studies', group: 'Renewable', icon: 'icons/toolbar/validate.svg' },
-  { href: 'derinterconnect.html', label: 'DER Interconnection', section: 'Studies', group: 'Renewable', icon: 'icons/toolbar/validate.svg' },
-  { href: 'motorStart.html', label: 'Motor Start', section: 'Studies', group: 'Motor', icon: 'icons/Motor.svg' },
-  { href: 'loadFlow.html', label: 'Load Flow', section: 'Studies', group: 'Power System', icon: 'icons/load.svg' },
-  { href: 'quasidynamic.html', label: 'Quasi-Dynamic Load Flow', section: 'Studies', group: 'Power System', icon: 'icons/load.svg' },
-  { href: 'optimalpowerflow.html', label: 'Optimal Power Flow / Economic Dispatch', section: 'Studies', group: 'Power System', icon: 'icons/load.svg' },
-  { href: 'probabilisticloadflow.html', label: 'Probabilistic / Monte Carlo Load Flow', section: 'Studies', group: 'Power System', icon: 'icons/load.svg' },
-  { href: 'sagtension.html', label: 'Conductor Sag-Tension', section: 'Studies', group: 'Structural', icon: 'icons/toolbar/validate.svg' },
-  { href: 'substationlayout.html', label: 'Substation Layout Generator', section: 'Studies', group: 'Structural', icon: 'icons/toolbar/grid.svg' },
-  { href: 'voltagestability.html', label: 'Voltage Stability', section: 'Studies', group: 'Power System', icon: 'icons/toolbar/validate.svg' },
-  { href: 'shortCircuit.html', label: 'Short Circuit', section: 'Studies', group: 'Protection', icon: 'icons/components/Breaker.svg' },
-  { href: 'iec60909.html', label: 'IEC 60909 Short-Circuit', section: 'Studies', group: 'Protection', icon: 'icons/components/Breaker.svg' },
-  { href: 'arcFlash.html', label: 'Arc Flash', section: 'Studies', group: 'Protection', icon: 'icons/toolbar/connect.svg' },
-  { href: 'dcshortcircuit.html', label: 'DC Short-Circuit & Arc Flash', section: 'Studies', group: 'Protection', icon: 'icons/components/Breaker.svg' },
-  { href: 'differentialprotection.html', label: 'Differential Protection (87)', section: 'Studies', group: 'Protection', icon: 'icons/components/Breaker.svg' },
-  { href: 'equipmentevaluation.html', label: 'Equipment Evaluation', section: 'Studies', group: 'Protection', icon: 'icons/toolbar/validate.svg' },
-  { href: 'bessHazard.html', label: 'BESS Hazard / Thermal Runaway', section: 'Studies', group: 'Protection', icon: 'icons/components/Breaker.svg' },
-  { href: 'hazareaclassification.html', label: 'Hazardous Area Classification', section: 'Studies', group: 'Protection', icon: 'icons/toolbar/validate.svg' },
-  { href: 'insulationcoordination.html', label: 'Insulation Coordination (BIL/SIL)', section: 'Studies', group: 'Protection', icon: 'icons/toolbar/validate.svg' },
-  { href: 'lighting.html', label: 'Egress Lighting', section: 'Studies', group: 'Safety & Compliance', icon: 'icons/toolbar/validate.svg' },
-  { href: 'groundgrid.html', label: 'Ground Grid', section: 'Studies', group: 'Grounding', icon: 'icons/toolbar/validate.svg' },
-  { href: 'lightningprotection.html', label: 'Lightning & Surge Protection', section: 'Studies', group: 'Grounding', icon: 'icons/toolbar/validate.svg' },
-  { href: 'cathodicprotection.html', label: 'Cathodic Protection', section: 'Studies', group: 'Corrosion Control', icon: 'icons/toolbar/validate.svg' },
-  { href: 'dissimilarmetals.html', label: 'Dissimilar Metals', section: 'Studies', group: 'Corrosion Control', icon: 'icons/toolbar/validate.svg' },
-  { href: 'autosize.html', label: 'Auto-Size', section: 'Studies', group: 'Cable', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'heattracesizing.html', label: 'Heat Trace Sizing', section: 'Studies', group: 'Equipment Sizing', icon: 'icons/toolbar/grid-size.svg' },
-  { href: 'reliability.html', label: 'Reliability', section: 'Studies', group: 'Power System', icon: 'icons/toolbar/validate.svg' },
-  { href: 'emf.html', label: 'EMF Analysis', section: 'Studies', group: 'Power System', icon: 'icons/toolbar/connect.svg' },
-  { href: 'transientstability.html', label: 'Transient Stability', section: 'Studies', group: 'Power System', icon: 'icons/toolbar/validate.svg' },
-  { href: 'contingency.html', label: 'N-1 Contingency', section: 'Studies', group: 'Power System', icon: 'icons/toolbar/validate.svg' },
-  { href: 'voltagedropstudy.html', label: 'Voltage Drop', section: 'Studies', group: 'Cable', icon: 'icons/cable.svg' },
-  { href: 'custom-components.html', label: 'Custom Components', section: 'Library', icon: 'icons/components/TextBox.svg' },
-  { href: 'library.html', label: 'Library Manager', section: 'Library', icon: 'icons/toolbar/grid.svg' },
-  { href: 'trustcenter.html', label: 'Trust Center', section: 'Support', icon: 'icons/toolbar/validate.svg' },
-  { href: 'cybercompliance.html', label: 'Cyber Compliance', section: 'Studies', group: 'Protection', icon: 'icons/toolbar/validate.svg' },
-  { href: 'fieldview.html', label: 'Field View', section: 'Support', icon: 'icons/toolbar/copy.svg' },
-  { href: 'samplegallery.html', label: 'Sample Gallery', section: 'Support', icon: 'icons/toolbar/copy.svg' },
-  { href: 'validation.html', label: 'Validation & Standards', section: 'Support', icon: 'icons/toolbar/validate.svg' },
-  { href: 'help.html', label: 'Help', section: 'Support', icon: 'icons/toolbar/validate.svg' },
-  { href: 'account.html', label: 'Account', section: 'Support', icon: 'icons/toolbar/grid.svg' },
-  { href: 'admin.html', label: 'Admin', section: 'Support', icon: 'icons/toolbar/validate.svg', adminOnly: true }
-];
+// The page list lives in navRoutes.js; importers of this module keep using it from here.
+export { NAV_ROUTES };
 
 function currentPageName() {
   const raw = window.location.pathname.split('/').pop() || 'index.html';
@@ -104,109 +17,6 @@ function currentPageName() {
 
 function routeForPage(pageName) {
   return NAV_ROUTES.find(route => route.href === pageName);
-}
-
-function buildLink(route, currentRoute) {
-  const link = document.createElement('a');
-  link.href = route.href;
-
-  const icon = document.createElement('img');
-  icon.src = route.icon;
-  icon.alt = '';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.className = 'nav-link-icon';
-  icon.loading = 'lazy';
-  icon.decoding = 'async';
-
-  const label = document.createElement('span');
-  label.className = 'nav-link-label';
-  label.textContent = route.label;
-
-  link.appendChild(icon);
-  link.appendChild(label);
-
-  if (currentRoute && currentRoute.href === route.href) {
-    link.classList.add('active');
-    link.setAttribute('aria-current', 'page');
-  }
-  return link;
-}
-
-function buildDropdown(section, routes, currentRoute) {
-  const wrapper = document.createElement('div');
-  wrapper.className = 'nav-dropdown';
-
-  const trigger = document.createElement('button');
-  trigger.className = 'nav-dropdown-trigger';
-  trigger.type = 'button';
-  trigger.textContent = section;
-  trigger.setAttribute('aria-haspopup', 'true');
-  trigger.setAttribute('aria-expanded', 'false');
-
-  if (currentRoute && currentRoute.section === section) {
-    trigger.classList.add('active');
-  }
-
-  const menu = document.createElement('ul');
-  menu.className = 'nav-dropdown-menu';
-  menu.setAttribute('role', 'menu');
-  const groupedRoutes = routes.reduce((acc, route) => {
-    const key = route.group || 'General';
-    if (!acc[key]) {
-      acc[key] = [];
-    }
-    acc[key].push(route);
-    return acc;
-  }, {});
-  const groupNames = Object.keys(groupedRoutes);
-  const sectionGroupOrder = {
-    Workflow: ['Planning', 'Cable', 'Raceway', 'Optimization', 'Structural', 'Validation', 'Deliverables'],
-    Studies: ['Grounding', 'Corrosion Control', 'Cable', 'Protection', 'Power System', 'Power Quality', 'Equipment Sizing', 'Motor', 'Renewable']
-  };
-  const orderedGroupNames = [
-    ...(sectionGroupOrder[section] || []).filter(groupName => groupNames.includes(groupName)),
-    ...groupNames.filter(groupName => !(sectionGroupOrder[section] || []).includes(groupName))
-  ];
-  const hasGroups = groupNames.length > 1;
-  if (!hasGroups && routes.length >= 12) {
-    menu.dataset.cols = '2';
-  }
-
-  orderedGroupNames.forEach((groupName) => {
-    if (hasGroups) {
-      const heading = document.createElement('li');
-      heading.className = 'nav-dropdown-group-heading';
-      heading.textContent = groupName;
-      heading.setAttribute('role', 'presentation');
-      menu.appendChild(heading);
-    }
-    groupedRoutes[groupName].forEach(route => {
-      const item = document.createElement('li');
-      item.setAttribute('role', 'none');
-      const link = buildLink(route, currentRoute);
-      link.setAttribute('role', 'menuitem');
-      item.appendChild(link);
-      menu.appendChild(item);
-    });
-  });
-
-  wrapper.appendChild(trigger);
-  wrapper.appendChild(menu);
-
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isOpen = wrapper.classList.contains('open');
-    document.querySelectorAll('.nav-dropdown.open').forEach(d => {
-      if (d !== wrapper) {
-        d.classList.remove('open');
-        d.querySelector('.nav-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
-      }
-    });
-    wrapper.classList.toggle('open', !isOpen);
-    trigger.setAttribute('aria-expanded', String(!isOpen));
-  });
-
-  return wrapper;
 }
 
 function buildBreadcrumb(currentRoute) {
@@ -654,11 +464,10 @@ function mountPersistentNavigation() {
   const visibleRoutes = NAV_ROUTES.filter(r => !r.adminOnly || isAdmin);
   const navSections = [...new Set(visibleRoutes.map(r => r.section))];
   navSections.forEach(section => {
-    const sectionRoutes = visibleRoutes.filter(r => r.section === section);
     if (section === 'Home') {
-      navLinks.appendChild(buildLink(sectionRoutes[0], currentRoute));
+      navLinks.appendChild(buildLink(visibleRoutes.find(r => r.section === section), currentRoute));
     } else {
-      navLinks.appendChild(buildDropdown(section, sectionRoutes, currentRoute));
+      navLinks.appendChild(buildMenu(section, visibleRoutes, currentRoute));
     }
   });
 
@@ -682,8 +491,9 @@ function mountPersistentNavigation() {
   if (!topNav.querySelector('.nav-search-btn')) {
     const searchBtn = document.createElement('button');
     searchBtn.className = 'nav-search-btn';
-    searchBtn.setAttribute('aria-label', 'Search commands');
-    searchBtn.setAttribute('title', 'Search commands');
+    searchBtn.type = 'button';
+    searchBtn.setAttribute('aria-label', 'Search tools');
+    searchBtn.setAttribute('title', 'Search tools and commands (Ctrl+K)');
     searchBtn.innerHTML = '<span aria-hidden="true">&#8981;</span><span>Search tools</span><kbd>Ctrl K</kbd>';
     searchBtn.addEventListener('click', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
@@ -717,18 +527,23 @@ function mountPersistentNavigation() {
   routeFilter.id = 'sidebar-route-filter';
   routeFilter.className = 'sidebar-route-filter';
   routeFilter.type = 'search';
-  routeFilter.placeholder = 'Search navigation';
+  routeFilter.placeholder = 'Try wire size or NEC 392';
   routeFilter.autocomplete = 'off';
   searchLabel.appendChild(routeFilter);
   sidebar.appendChild(searchLabel);
 
   const scrollRegion = document.createElement('div');
   scrollRegion.className = 'sidebar-nav-scroll';
+  const noMatches = document.createElement('p');
+  noMatches.className = 'sidebar-no-matches';
+  noMatches.setAttribute('role', 'status');
+  noMatches.textContent = 'No page matches. Try another word, or clear the box to see every page.';
+  noMatches.hidden = true;
+  scrollRegion.appendChild(noMatches);
   sidebar.appendChild(scrollRegion);
 
   const sections = [...new Set(visibleRoutes.map(r => r.section))];
   sections.forEach(section => {
-    const sectionRoutes = visibleRoutes.filter(r => r.section === section);
     const sectionGroup = document.createElement('details');
     sectionGroup.className = 'sidebar-section-group';
     sectionGroup.dataset.defaultOpen = String(section === currentRoute?.section || section === 'Home');
@@ -737,29 +552,50 @@ function mountPersistentNavigation() {
     sectionLabel.className = 'sidebar-section-label';
     sectionLabel.textContent = section;
     sectionGroup.appendChild(sectionLabel);
-    const sectionList = document.createElement('ul');
-    sectionList.className = 'sidebar-nav-list';
-    sectionRoutes.forEach(route => {
-      const item = document.createElement('li');
-      item.appendChild(buildLink(route, currentRoute));
-      sectionList.appendChild(item);
+    const groups = groupRoutes(section, visibleRoutes);
+    groups.forEach(({ name, routes }) => {
+      const block = document.createElement('div');
+      block.className = 'sidebar-nav-block';
+      const sectionList = document.createElement('ul');
+      sectionList.className = 'sidebar-nav-list';
+      if (groups.length > 1) {
+        const groupHeading = document.createElement('p');
+        groupHeading.id = `sidebar-group-${section}-${name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        groupHeading.className = 'sidebar-group-heading';
+        groupHeading.textContent = name;
+        sectionList.setAttribute('aria-labelledby', groupHeading.id);
+        block.appendChild(groupHeading);
+      }
+      routes.forEach(route => {
+        const item = document.createElement('li');
+        item.dataset.href = route.href;
+        item.appendChild(buildLink(route, currentRoute));
+        sectionList.appendChild(item);
+      });
+      block.appendChild(sectionList);
+      sectionGroup.appendChild(block);
     });
-    sectionGroup.appendChild(sectionList);
     scrollRegion.appendChild(sectionGroup);
   });
 
   routeFilter.addEventListener('input', () => {
-    const query = routeFilter.value.trim().toLowerCase();
+    const query = routeFilter.value.trim();
+    const found = new Set(searchTools(query, visibleRoutes).map(route => route.href));
     scrollRegion.querySelectorAll('.sidebar-section-group').forEach(sectionGroup => {
       let matches = 0;
-      sectionGroup.querySelectorAll('.sidebar-nav-list li').forEach(item => {
-        const isMatch = !query || item.textContent.toLowerCase().includes(query);
-        item.hidden = !isMatch;
-        if (isMatch) matches += 1;
+      sectionGroup.querySelectorAll('.sidebar-nav-block').forEach(block => {
+        let blockMatches = 0;
+        block.querySelectorAll('li').forEach(item => {
+          item.hidden = !found.has(item.dataset.href);
+          if (!item.hidden) blockMatches += 1;
+        });
+        block.hidden = blockMatches === 0;
+        matches += blockMatches;
       });
       sectionGroup.hidden = matches === 0;
       sectionGroup.open = query ? matches > 0 : sectionGroup.dataset.defaultOpen === 'true';
     });
+    noMatches.hidden = found.size > 0;
   });
 
   const utilities = document.createElement('div');
@@ -768,7 +604,7 @@ function mountPersistentNavigation() {
   const searchAction = document.createElement('button');
   searchAction.type = 'button';
   searchAction.className = 'sidebar-utility-action';
-  searchAction.textContent = 'Search commands';
+  searchAction.textContent = 'Search tools and commands';
   searchAction.addEventListener('click', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
     closeSidebar();
@@ -846,23 +682,7 @@ function mountPersistentNavigation() {
     }
   });
 
-  // Close dropdowns on outside click
-  document.addEventListener('click', () => {
-    document.querySelectorAll('.nav-dropdown.open').forEach(d => {
-      d.classList.remove('open');
-      d.querySelector('.nav-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
-    });
-  });
-
-  // Close dropdowns on Escape
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      document.querySelectorAll('.nav-dropdown.open').forEach(d => {
-        d.classList.remove('open');
-        d.querySelector('.nav-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
-      });
-    }
-  });
+  wireMenus(document);
 
   if (!window.__projectSyncStatusListenerWired) {
     window.__projectSyncStatusListenerWired = true;

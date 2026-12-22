@@ -8,8 +8,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 ## Summary
 
-- Routes audited: 81
-- Contracts: 81
+- Routes audited: 82
+- Contracts: 82
 - Missing contracts: 0
 - Extra contracts: 0
 - Routes without source files: 0
@@ -30,7 +30,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `ampacity.mjs`, `analysis/autoSize.mjs`, `analysis/buriedCableThermal.mjs`, `analysis/cableDamage.mjs`, `analysis/cableFaultEnds.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/cableThermalEnvironment.mjs`, `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designCoach.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentEvaluation.mjs`, `analysis/equipmentRatings.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/iec60287.mjs`, `analysis/interruptingDuty.mjs`, `analysis/lifecyclePackage.mjs`, `analysis/loadWorkflow.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/resultContract.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/trayFill.mjs`, `analysis/voltageDropStudy.mjs`, `analysis/workflowAutomation.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/necTable9.mjs`, `src/performance/performanceMetrics.js`, `src/protectiveDevices/calculationCatalog.mjs`, `src/protectiveDevices/catalogLoader.mjs`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/voltageDrop.js`, `src/workflowDashboard.js`, `utils/cableImpedance.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/finiteNumber.mjs`, `utils/generatorRating.mjs`, `validation/rules.js`
+- Source files: `ampacity.mjs`, `analysis/autoSize.mjs`, `analysis/buriedCableThermal.mjs`, `analysis/cableDamage.mjs`, `analysis/cableFaultEnds.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/cableThermalEnvironment.mjs`, `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designCoach.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentEvaluation.mjs`, `analysis/equipmentRatings.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/iec60287.mjs`, `analysis/interruptingDuty.mjs`, `analysis/lifecyclePackage.mjs`, `analysis/loadWorkflow.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/resultContract.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/trayFill.mjs`, `analysis/voltageDropStudy.mjs`, `analysis/workflowAutomation.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/navRoutes.js`, `src/necTable9.mjs`, `src/performance/performanceMetrics.js`, `src/protectiveDevices/calculationCatalog.mjs`, `src/protectiveDevices/catalogLoader.mjs`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/voltageDrop.js`, `src/workflowDashboard.js`, `utils/cableImpedance.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/conductorSize.mjs`, `utils/csv.mjs`, `utils/finiteNumber.mjs`, `utils/generatorRating.mjs`, `validation/rules.js`
 
 **Undocumented Reads**
 - None
@@ -52,97 +52,97 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/workflowDashboard.js:146 getCables()
-  - src/workflowDashboard.js:1471 getCables()
-  - src/workflowDashboard.js:157 getCables()
-  - src/workflowDashboard.js:171 getCables()
-  - src/workflowDashboard.js:194 getCables()
+  - src/workflowDashboard.js:147 getCables()
+  - src/workflowDashboard.js:1472 getCables()
+  - src/workflowDashboard.js:158 getCables()
+  - src/workflowDashboard.js:172 getCables()
+  - src/workflowDashboard.js:195 getCables()
   - ... 3 more
 - `conduitSchedule`
-  - src/workflowDashboard.js:1473 getConduits()
-  - src/workflowDashboard.js:196 getConduits()
-  - src/workflowDashboard.js:682 getConduits()
-  - src/workflowDashboard.js:808 getConduits()
-  - src/workflowDashboard.js:843 getConduits()
+  - src/workflowDashboard.js:1474 getConduits()
+  - src/workflowDashboard.js:197 getConduits()
+  - src/workflowDashboard.js:683 getConduits()
+  - src/workflowDashboard.js:809 getConduits()
+  - src/workflowDashboard.js:844 getConduits()
 - `ductbankSchedule`
-  - src/workflowDashboard.js:1474 getDuctbanks()
-  - src/workflowDashboard.js:197 getDuctbanks()
-  - src/workflowDashboard.js:683 getDuctbanks()
-  - src/workflowDashboard.js:809 getDuctbanks()
-  - src/workflowDashboard.js:844 getDuctbanks()
+  - src/workflowDashboard.js:1475 getDuctbanks()
+  - src/workflowDashboard.js:198 getDuctbanks()
+  - src/workflowDashboard.js:684 getDuctbanks()
+  - src/workflowDashboard.js:810 getDuctbanks()
+  - src/workflowDashboard.js:845 getDuctbanks()
 - `equipment`
-  - src/workflowDashboard.js:1475 getEquipment()
-  - src/workflowDashboard.js:191 getEquipment()
-  - src/workflowDashboard.js:676 getEquipment()
-  - src/workflowDashboard.js:803 getEquipment()
-  - src/workflowDashboard.js:838 getEquipment()
+  - src/workflowDashboard.js:1476 getEquipment()
+  - src/workflowDashboard.js:192 getEquipment()
+  - src/workflowDashboard.js:677 getEquipment()
+  - src/workflowDashboard.js:804 getEquipment()
+  - src/workflowDashboard.js:839 getEquipment()
   - ... 1 more
 - `loadList`
-  - src/workflowDashboard.js:192 getLoads()
-  - src/workflowDashboard.js:677 getLoads()
-  - src/workflowDashboard.js:804 getLoads()
-  - src/workflowDashboard.js:839 getLoads()
-  - src/workflowDashboard.js:865 getLoads()
+  - src/workflowDashboard.js:193 getLoads()
+  - src/workflowDashboard.js:678 getLoads()
+  - src/workflowDashboard.js:805 getLoads()
+  - src/workflowDashboard.js:840 getLoads()
+  - src/workflowDashboard.js:866 getLoads()
 - `oneLineDiagram`
-  - src/workflowDashboard.js:1488 getOneLine()
-  - src/workflowDashboard.js:170 getOneLine()
-  - src/workflowDashboard.js:193 getOneLine()
-  - src/workflowDashboard.js:37 getOneLine()
-  - src/workflowDashboard.js:680 getOneLine()
+  - src/workflowDashboard.js:1489 getOneLine()
+  - src/workflowDashboard.js:171 getOneLine()
+  - src/workflowDashboard.js:194 getOneLine()
+  - src/workflowDashboard.js:38 getOneLine()
+  - src/workflowDashboard.js:681 getOneLine()
   - ... 2 more
 - `settings.activeSampleWorkflow`
-  - src/workflowDashboard.js:1206 getItem(activeSampleWorkflow)
-  - src/workflowDashboard.js:878 getItem(activeSampleWorkflow)
+  - src/workflowDashboard.js:1207 getItem(activeSampleWorkflow)
+  - src/workflowDashboard.js:879 getItem(activeSampleWorkflow)
 - `settings.costEstimateArtifact`
-  - src/workflowDashboard.js:1486 getItem(costEstimateArtifact)
-  - src/workflowDashboard.js:823 getItem(costEstimateArtifact)
+  - src/workflowDashboard.js:1487 getItem(costEstimateArtifact)
+  - src/workflowDashboard.js:824 getItem(costEstimateArtifact)
 - `settings.designBasis`
-  - src/workflowDashboard.js:1478 getDesignBasis()
-  - src/workflowDashboard.js:183 getDesignBasis()
-  - src/workflowDashboard.js:188 getDesignBasis()
-  - src/workflowDashboard.js:421 getDesignBasis()
-  - src/workflowDashboard.js:818 getDesignBasis()
+  - src/workflowDashboard.js:1479 getDesignBasis()
+  - src/workflowDashboard.js:184 getDesignBasis()
+  - src/workflowDashboard.js:189 getDesignBasis()
+  - src/workflowDashboard.js:422 getDesignBasis()
+  - src/workflowDashboard.js:819 getDesignBasis()
   - ... 1 more
 - `settings.designGateApprovals`
-  - src/workflowDashboard.js:1479 getDesignGateApprovals()
-  - src/workflowDashboard.js:189 getDesignGateApprovals()
-  - src/workflowDashboard.js:819 getDesignGateApprovals()
-  - src/workflowDashboard.js:917 getDesignGateApprovals()
+  - src/workflowDashboard.js:1480 getDesignGateApprovals()
+  - src/workflowDashboard.js:190 getDesignGateApprovals()
+  - src/workflowDashboard.js:820 getDesignGateApprovals()
+  - src/workflowDashboard.js:918 getDesignGateApprovals()
 - `settings.designSynthesisReviewDraft`
-  - src/workflowDashboard.js:1480 getItem(designSynthesisReviewDraft)
-  - src/workflowDashboard.js:190 getItem(designSynthesisReviewDraft)
-  - src/workflowDashboard.js:820 getItem(designSynthesisReviewDraft)
+  - src/workflowDashboard.js:1481 getItem(designSynthesisReviewDraft)
+  - src/workflowDashboard.js:191 getItem(designSynthesisReviewDraft)
+  - src/workflowDashboard.js:821 getItem(designSynthesisReviewDraft)
 - `settings.latestRouteResults`
-  - src/workflowDashboard.js:1484 getItem(latestRouteResults)
-  - src/workflowDashboard.js:200 getItem(latestRouteResults)
-  - src/workflowDashboard.js:801 getItem(latestRouteResults)
-  - src/workflowDashboard.js:845 getItem(latestRouteResults)
+  - src/workflowDashboard.js:1485 getItem(latestRouteResults)
+  - src/workflowDashboard.js:201 getItem(latestRouteResults)
+  - src/workflowDashboard.js:802 getItem(latestRouteResults)
+  - src/workflowDashboard.js:846 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/workflowDashboard.js:1379 getLifecyclePackages()
-  - src/workflowDashboard.js:815 getLifecyclePackages()
+  - src/workflowDashboard.js:1380 getLifecyclePackages()
+  - src/workflowDashboard.js:816 getLifecyclePackages()
 - `settings.procurementRegister`
-  - src/workflowDashboard.js:1485 getProcurementRegister()
+  - src/workflowDashboard.js:1486 getProcurementRegister()
 - `settings.reportSnapshots`
-  - src/workflowDashboard.js:812 getReportSnapshots()
+  - src/workflowDashboard.js:813 getReportSnapshots()
 - `settings.studyApprovals`
-  - src/workflowDashboard.js:1477 getStudyApprovals()
-  - src/workflowDashboard.js:199 getStudyApprovals()
-  - src/workflowDashboard.js:811 getStudyApprovals()
+  - src/workflowDashboard.js:1478 getStudyApprovals()
+  - src/workflowDashboard.js:200 getStudyApprovals()
+  - src/workflowDashboard.js:812 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/workflowDashboard.js:160 getStudyAssessments()
-  - src/workflowDashboard.js:171 getStudyAssessments()
+  - src/workflowDashboard.js:161 getStudyAssessments()
+  - src/workflowDashboard.js:172 getStudyAssessments()
 - `settings.tccSettings`
-  - src/workflowDashboard.js:1481 getItem(tccSettings)
-  - src/workflowDashboard.js:201 getItem(tccSettings)
-  - src/workflowDashboard.js:821 getItem(tccSettings)
+  - src/workflowDashboard.js:1482 getItem(tccSettings)
+  - src/workflowDashboard.js:202 getItem(tccSettings)
+  - src/workflowDashboard.js:822 getItem(tccSettings)
 - `settings.workflowDashboardFocus`
-  - src/workflowDashboard.js:72 getItem(workflowDashboardFocus)
+  - src/workflowDashboard.js:73 getItem(workflowDashboardFocus)
 - `studyResults`
-  - src/workflowDashboard.js:1330 getStudies()
-  - src/workflowDashboard.js:1476 getStudies()
-  - src/workflowDashboard.js:150 getStudies()
-  - src/workflowDashboard.js:159 getStudies()
-  - src/workflowDashboard.js:160 getStudyAssessments()
+  - src/workflowDashboard.js:1331 getStudies()
+  - src/workflowDashboard.js:1477 getStudies()
+  - src/workflowDashboard.js:151 getStudies()
+  - src/workflowDashboard.js:160 getStudies()
+  - src/workflowDashboard.js:161 getStudyAssessments()
   - ... 4 more
 - `studyResults.arcFlash`
   - analysis/equipmentEvaluation.mjs:226 studies?.arcFlash
@@ -158,39 +158,39 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.shortCircuit`
   - analysis/equipmentEvaluation.mjs:225 studies?.shortCircuit
 - `traySchedule`
-  - src/workflowDashboard.js:146 getTrays()
-  - src/workflowDashboard.js:1472 getTrays()
-  - src/workflowDashboard.js:158 getTrays()
-  - src/workflowDashboard.js:195 getTrays()
-  - src/workflowDashboard.js:681 getTrays()
+  - src/workflowDashboard.js:147 getTrays()
+  - src/workflowDashboard.js:1473 getTrays()
+  - src/workflowDashboard.js:159 getTrays()
+  - src/workflowDashboard.js:196 getTrays()
+  - src/workflowDashboard.js:682 getTrays()
   - ... 2 more
 
 **Detected Writes**
 - `cableSchedule`
-  - src/workflowDashboard.js:898 setCables()
+  - src/workflowDashboard.js:899 setCables()
 - `conduitSchedule`
-  - src/workflowDashboard.js:900 setConduits()
+  - src/workflowDashboard.js:901 setConduits()
 - `ductbankSchedule`
-  - src/workflowDashboard.js:901 setDuctbanks()
+  - src/workflowDashboard.js:902 setDuctbanks()
 - `oneLineDiagram`
-  - src/workflowDashboard.js:897 setOneLine()
+  - src/workflowDashboard.js:898 setOneLine()
 - `settings.designBasis`
-  - src/workflowDashboard.js:436 setDesignBasis()
+  - src/workflowDashboard.js:437 setDesignBasis()
 - `settings.designGateApprovals`
-  - src/workflowDashboard.js:981 setDesignGateApprovals()
+  - src/workflowDashboard.js:982 setDesignGateApprovals()
 - `settings.latestRouteResults`
-  - src/workflowDashboard.js:902 setItem(latestRouteResults)
+  - src/workflowDashboard.js:903 setItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/workflowDashboard.js:1428 deleteLifecyclePackage()
-  - src/workflowDashboard.js:1494 addLifecyclePackage()
+  - src/workflowDashboard.js:1429 deleteLifecyclePackage()
+  - src/workflowDashboard.js:1495 addLifecyclePackage()
 - `settings.oneLineScheduleReconcilePending`
-  - src/workflowDashboard.js:903 setItem(oneLineScheduleReconcilePending)
+  - src/workflowDashboard.js:904 setItem(oneLineScheduleReconcilePending)
 - `settings.workflowDashboardFocus`
-  - src/workflowDashboard.js:1514 setItem(workflowDashboardFocus)
+  - src/workflowDashboard.js:1515 setItem(workflowDashboardFocus)
 - `studyResults.duty`
   - validation/rules.js:707 studies.duty
 - `traySchedule`
-  - src/workflowDashboard.js:899 setTrays()
+  - src/workflowDashboard.js:900 setTrays()
 
 ### Scenario Comparison (`scenarios.html`)
 
@@ -1062,7 +1062,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Writes**
 - None
 
-### Fault Cable Bracing (`cableFaultBracing.html`)
+### Cable Fault Bracing (`cableFaultBracing.html`)
 
 - Section: Workflow
 - Group: Cable
@@ -1345,7 +1345,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Writes**
 - None
 
-### Combined Loads (`structuralcombinations.html`)
+### Structural Load Combinations (`structuralcombinations.html`)
 
 - Section: Workflow
 - Group: Structural
@@ -1411,7 +1411,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Writes**
 - None
 
-### Load Combinations (`loadcombinations.html`)
+### LRFD Load Combinations (`loadcombinations.html`)
 
 - Section: Workflow
 - Group: Structural
@@ -1946,7 +1946,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Writes**
 - None
 
-### Intl Cable Sizing (`intlCableSize.html`)
+### International Cable Sizing (`intlCableSize.html`)
 
 - Section: Studies
 - Group: Cable
@@ -1977,7 +1977,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Writes**
 - None
 
-### TCC (`tcc.html`)
+### Time-Current Curves (TCC) (`tcc.html`)
 
 - Section: Studies
 - Group: Protection
@@ -2120,7 +2120,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.harmonicsPhaseInputs`
   - src/harmonics/unbalancedPanel.js:24 studies.harmonicsPhaseInputs
 
-### Capacitor Bank (`capacitorbank.html`)
+### Capacitor Bank Sizing (`capacitorbank.html`)
 
 - Section: Studies
 - Group: Power Quality
@@ -2395,7 +2395,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults`
   - src/pages/generatorsizing.js:139 saveStudyResult()
 
-### IBR Modeling (PV/BESS) (`ibr.html`)
+### Inverter-Based Resources (PV / BESS) (`ibr.html`)
 
 - Section: Studies
 - Group: Renewable
@@ -2513,7 +2513,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults`
   - src/pages/derinterconnect.js:92 saveStudyResult()
 
-### Motor Start (`motorStart.html`)
+### Motor Starting (`motorStart.html`)
 
 - Section: Studies
 - Group: Motor
@@ -2682,7 +2682,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults`
   - quasidynamic.js:171 saveStudyResult()
 
-### Probabilistic / Monte Carlo Load Flow (`probabilisticloadflow.html`)
+### Probabilistic Load Flow (`probabilisticloadflow.html`)
 
 - Section: Studies
 - Group: Power System
@@ -3227,7 +3227,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/hazareaclassification.js:530 saveStudyResult()
   - src/pages/hazareaclassification.js:549 saveStudyResult()
 
-### Insulation Coordination (BIL/SIL) (`insulationcoordination.html`)
+### Insulation Coordination (`insulationcoordination.html`)
 
 - Section: Studies
 - Group: Protection
@@ -3483,7 +3483,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/dissimilarmetals.js:117 saveStudyResult()
   - src/pages/dissimilarmetals.js:98 saveStudyResult()
 
-### Auto-Size (`autosize.html`)
+### Auto-Size Equipment (`autosize.html`)
 
 - Section: Studies
 - Group: Cable
@@ -3635,7 +3635,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults`
   - reliability.js:413 saveStudyResult()
 
-### EMF Analysis (`emf.html`)
+### Magnetic Field (EMF) Analysis (`emf.html`)
 
 - Section: Studies
 - Group: Power System

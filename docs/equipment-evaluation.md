@@ -92,9 +92,9 @@ Compares the assembly SCCR against available fault current. Applies to MCCs (typ
 
 ## Prerequisites
 
-1. **One-Line Diagram:** Add breakers, fuses, switchboards, and cable segments with the relevant rating properties filled in (see below).
-2. **Short Circuit Study:** Run to generate `threePhaseKA` results.
-3. **Arc Flash Study** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or the maximum arc duration when the device may not clear) is not used: the check stays Incomplete and says why. Where Arc Flash limited a slow device to the maximum arc duration, these checks use the device's own longer time. A `clearing_time` entered on the component is used when Arc Flash has none.
+1. **One-Line:** Add breakers, fuses, switchboards, and cable segments with the relevant rating properties filled in (see below).
+2. **Short Circuit:** Run to generate `threePhaseKA` results.
+3. **Arc Flash** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or the maximum arc duration when the device may not clear) is not used: the check stays Incomplete and says why. Where Arc Flash limited a slow device to the maximum arc duration, these checks use the device's own longer time. A `clearing_time` entered on the component is used when Arc Flash has none.
 
 ## Entering Rating Data
 
@@ -121,8 +121,8 @@ A linked protective device (the TCC device chosen in the One-Line, or the older 
 ## Exports
 
 - **CSV:** One row per check per device; click **Export CSV** on the page.
-- **Design Coach:** Failing equipment items are surfaced as Compliance recommendations in the Cross-Study Design Coach.
-- **Dashboard:** The Workflow Dashboard shows an **Equipment Failures** KPI tile.
+- **Design Coach:** Failing equipment items are surfaced as Compliance recommendations in the Design Coach.
+- **Dashboard:** The Project Dashboard shows an **Equipment Failures** KPI tile.
 
 ## Calculation Basis
 

@@ -1,4 +1,4 @@
-# Advanced Ground Grid Analysis — Methodology and Limitations
+# Advanced Ground Grid — Methodology and Limitations
 
 ## Overview
 

@@ -240,7 +240,7 @@ The Design Rule Checker includes **DRC-08 — Hazardous Area Equipment Compatibi
 
 ## Report Package
 
-The **Hazardous Area Report** preset in the Report Package Builder includes:
+The **Hazardous Area Report** preset in the Project Report includes:
 
 - Cover sheet
 - Table of contents

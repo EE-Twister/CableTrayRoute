@@ -1,9 +1,9 @@
-# Harmonic Frequency Scan — Inputs, Equations, and Limits
+# Frequency Scan — Inputs, Equations, and Limits
 
 **Page:** `frequencyscan.html`  
 **Module:** `src/pages/frequencyscan.js` → `analysis/frequencyScan.mjs`
 
-This guide documents the engineering basis used by the Harmonic Frequency Scan study.
+This guide documents the engineering basis used by the Frequency Scan study.
 
 Use **Import Project Source, Banks & Cables** to seed bus voltage from the One-Line, source strength and X/R from the saved Short Circuit result, capacitor/filter data from One-Line components, and cable R/X/length from the Cable Schedule. Missing source strength blocks the import; missing banks or cable impedance is reported as a warning rather than silently filled with demonstration values. Project-derived saved scans are marked stale after a source-data change.
 

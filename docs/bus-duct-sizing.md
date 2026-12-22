@@ -1,4 +1,4 @@
-# Bus Duct / Cable Bus Sizing
+# Bus Duct Sizing
 
 > **Adequacy status:** `selectedBusway.adequate` is true only when the selected catalog rating and its final derated ampacity meet the requested load. The result reports `catalog-exceeded` or `derated-insufficient` when the corresponding condition is unsatisfied and includes an actionable warning.
 

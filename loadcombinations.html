@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="ASCE 7-22 §2.3 LRFD load combinations for cable tray support structures. Combines seismic, wind, dead, and snow loads to find the controlling design case." />
-  <title>Load Combinations — CableTrayRoute</title>
+  <title>LRFD Load Combinations — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Load Combinations Calculator — CableTrayRoute">
+  <meta property="og:title" content="LRFD Load Combinations — CableTrayRoute">
   <meta property="og:description" content="Compute ASCE 7-22 §2.3 LRFD load combinations for cable tray structural support design.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/loadCombinations.js" defer></script>
 </head>
-<body class="loadcombinations-page" data-report-title="Load Combinations">
+<body class="loadcombinations-page" data-report-title="LRFD Load Combinations">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,7 +85,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>LRFD Load Combinations — Cable Tray Support Design</h1>
+        <h1>LRFD Load Combinations</h1>
+        <p class="page-subtitle">Factored load combinations for cable tray support design per ASCE 7-22 §2.3.</p>
       </header>
 
       <details class="method-panel">
@@ -125,9 +126,9 @@
         <p>The controlling combination is the one with the highest resultant force
         √(vertical² + horizontal²). Combinations whose snow, wind or seismic load is zero
         are flagged N/A; 1.4D always applies. See also:
-          <a href="seismicBracing.html">Seismic Bracing Calculator</a>,
-          <a href="windload.html">Wind Load Calculator</a>,
-          <a href="supportspan.html">Support Span Calculator</a>.
+          <a href="seismicBracing.html">Seismic Bracing</a>,
+          <a href="windload.html">Wind Load</a>,
+          <a href="supportspan.html">Support Span</a>.
         </p>
       </details>
 
@@ -143,7 +144,7 @@
                  value="10.0" aria-describedby="deadLoadHint" aria-required="true">
           <p id="deadLoadHint" class="field-hint">
             Sum of tray self-weight and total cable weight per linear foot.
-            Use the <a href="supportspan.html">Support Span Calculator</a> to obtain
+            Use the <a href="supportspan.html">Support Span</a> page to obtain
             the cable weight from the cable schedule. Typical empty ladder tray: 2–6 lbs/ft;
             fully loaded tray: 10–30 lbs/ft.
           </p>
@@ -251,7 +252,7 @@
         <p class="field-hint">
           Wind forces are computed internally via ASCE 7-22 §26 and §29.
           Set wind speed to 0 to exclude wind loads (LC-W1, LC-W2 and LC-W3 will be N/A).
-          See <a href="windload.html">Wind Load Calculator</a> for detailed results.
+          See <a href="windload.html">Wind Load</a> for detailed results.
         </p>
 
         <div class="field-row">
@@ -359,7 +360,7 @@
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Load Combinations Help</h2>
+      <h2 id="help-title">LRFD Load Combinations Help</h2>
       <p>This tool computes ASCE 7-22 §2.3 LRFD load combinations for cable tray
       structural support design. It combines dead load, seismic, wind, and snow loads
       into factored combinations and identifies which governs (controls).</p>

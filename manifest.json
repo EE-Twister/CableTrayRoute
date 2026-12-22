@@ -32,7 +32,7 @@
       "icons": [{ "src": "icons/route.svg", "sizes": "any" }]
     },
     {
-      "name": "One-Line Diagram",
+      "name": "One-Line",
       "short_name": "One-Line",
       "description": "Draw electrical single-line diagrams",
       "url": "./oneline.html",

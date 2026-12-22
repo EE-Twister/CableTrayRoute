@@ -1,4 +1,4 @@
-# Probabilistic / Monte Carlo Load Flow
+# Probabilistic Load Flow
 
 The Probabilistic Load Flow study runs the AC Newton-Raphson solver across many randomized scenarios. Each scenario samples a system load multiplier and a generation multiplier from user-defined probability distributions, solves a single load flow, and records the operating point. Aggregating thousands of scenarios produces **probability statistics** for bus voltages and system losses — percentiles, histograms, and the probability of a voltage-limit violation.
 
@@ -12,7 +12,7 @@ The Probabilistic Load Flow study runs the AC Newton-Raphson solver across many 
 ## Quick Start
 
 1. Open your project and draw the one-line diagram on the **One-Line** page. Bus loads and generator outputs become the base case scaled by each scenario.
-2. Navigate to **Studies → Power System → Probabilistic / Monte Carlo Load Flow**.
+2. Navigate to **Studies → Power System → Probabilistic Load Flow**.
 3. Choose the **load** and **generation** multiplier distributions.
 4. Set the **scenario count** and **random seed**.
 5. Click **Run Monte Carlo**.
