@@ -40,7 +40,9 @@ test.describe('loadlist experience', () => {
         .filter(th => th.getBoundingClientRect().width > 0)
         .map(th => {
           const cell = cells.find(td => td.dataset.column === th.dataset.column);
-          return [th.dataset.column, Math.abs(th.getBoundingClientRect().left - cell.getBoundingClientRect().left) < 2];
+          // Actions is pinned to the right edge, and its cell is as wide as its buttons.
+          const edge = th.dataset.column === 'actions' ? 'right' : 'left';
+          return [th.dataset.column, Math.abs(th.getBoundingClientRect()[edge] - cell.getBoundingClientRect()[edge]) < 2];
         });
     });
     const allAligned = list => list.every(([, aligned]) => aligned);
