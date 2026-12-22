@@ -8,6 +8,7 @@ import { evaluateTrayFill, normalizeTrayConstruction, summarizeTrayFillResult, t
 import { buildTrayFillAnalysisRows, TRAY_FILL_ANALYSIS_SHEET } from '../tray-fill/fillAnalysisSheet.mjs';
 import { BLANK_TRAY_PARAM, findTrayById, selectInitialTray, trayIdentity } from '../tray-fill/initialTraySelection.mjs';
 import { trayFillRowFromCable } from '../tray-fill/scheduleCableRow.mjs';
+import { expandedCableLabel } from '../tray-fill/expandedCableLabel.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 // Values of the #trayType select, which evaluateTrayFill() reads as tray_type.
@@ -1495,22 +1496,14 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
                 const my = rectY + (cl.compDepth - (p.y + p.offsets[mi].y)) * bigScale;
                 const mr = (m.OD / 2) * bigScale;
                 bigSvg += `<circle cx="${mx.toFixed(2)}" cy="${my.toFixed(2)}" r="${mr.toFixed(2)}" fill="${lastColor}" stroke="#0066aa" stroke-width="2"/>`;
-                const fs = Math.min(mr * 0.15, 20);
-                const lbls = [`${m.tag}`, `${m.cableType}`, `${m.count}C ${m.size}`, `OD:${m.OD.toFixed(2)}″`, `${m.weight.toFixed(2)}lb/ft`];
-                const lh = fs * 1.1;
-                let y0 = my - (lbls.length * lh) / 2 + lh / 2;
-                lbls.forEach((ln, li) => { bigSvg += `<text x="${mx.toFixed(2)}" y="${(y0+li*lh).toFixed(2)}" font-size="${fs}px" text-anchor="middle" fill="#000" font-family="Arial,sans-serif" pointer-events="none">${ln}</text>`; });
+                bigSvg += expandedCableLabel(m, { x: mx, y: my, r: mr });
               });
             } else {
               const cx = p.x * bigScale;
               const cy = rectY + (cl.compDepth - p.y) * bigScale;
               const r  = p.r * bigScale;
               bigSvg += `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${r.toFixed(2)}" fill="${lastColor}" stroke="#0066aa" stroke-width="2"/>`;
-              const fs = Math.min(r * 0.15, 20);
-              const lbls = [`${p.tag}`, `${p.cableType}`, `${p.count}C ${p.size}`, `OD:${p.OD.toFixed(2)}″`, `${p.weight.toFixed(2)}lb/ft`];
-              const lh = fs * 1.1;
-              let y0 = cy - (lbls.length * lh) / 2 + lh / 2;
-              lbls.forEach((ln, li) => { bigSvg += `<text x="${cx.toFixed(2)}" y="${(y0+li*lh).toFixed(2)}" font-size="${fs}px" text-anchor="middle" fill="#000" font-family="Arial,sans-serif" pointer-events="none">${ln}</text>`; });
+              bigSvg += expandedCableLabel(p, { x: cx, y: cy, r });
             }
           });
         });
