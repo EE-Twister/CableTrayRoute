@@ -282,6 +282,8 @@ export class MiniElement extends Listeners {
     const path = [];
     for (let up = this.parentElement; up; up = up.parentElement) path.push(up);
     path.push(this.ownerDocument);
+    // As in a browser, the window hears an event of the page last.
+    if (this.ownerDocument.windowTarget && this !== this.ownerDocument.windowTarget) path.push(this.ownerDocument.windowTarget);
     [...path].reverse().forEach(node => { if (!event.stopped) node.hear(event, 'capture'); });
     if (!event.stopped) { this[`on${event.type}`]?.(event); this.hear(event, 'target'); }
     if (event.bubbles) path.forEach(node => { if (!event.stopped) node.hear(event, 'bubble'); });

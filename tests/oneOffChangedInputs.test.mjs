@@ -16,6 +16,8 @@ import { PAGES, pageEntry } from './helpers/oneOffPageList.mjs';
 
 const NOT_SAVED = 'Not saved. This result is lost when you leave this page.';
 const CHANGED = 'Not saved. Inputs changed. Run again before you save.';
+// These work the result out again on every change, so it never differs from the inputs (tests/siteStrip.test.mjs).
+const RECALCULATES = ['seismicBracing', 'structuralcombinations', 'supportspan', 'windload'];
 // These keep the old result in view and mark it themselves.
 const MARKS_ITSELF = ['cathodicprotection', 'heattracesizing', 'iec60287'];
 
@@ -231,7 +233,7 @@ const child = (...parts) => run(process.execPath, [...process.execArgv, self, ..
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ctr-changed-'));
 const only = process.env.ONE_OFF_PAGE?.split(',');
 const checks = [
-  ...Object.keys(PAGES).filter(page => !only || only.includes(page)).map(page => ({
+  ...Object.keys(PAGES).filter(page => !RECALCULATES.includes(page)).filter(page => !only || only.includes(page)).map(page => ({
     title: `${page} saves only a result that matches its inputs`,
     async check() {
       const file = path.join(folder, `${page}.json`);

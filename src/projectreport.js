@@ -34,6 +34,7 @@ import { buildRacewayAssurance } from '../analysis/racewayAssurance.mjs';
 import { buildPullConstructabilityAssurance } from '../analysis/pullConstructability.mjs';
 import { COST_ESTIMATE_CALCULATION_REVISION, assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs';
 import { buildSupplementalStudySections } from '../analysis/reportSupplementalSections.mjs';
+import { buildStructuralSections } from '../analysis/reportStructuralSections.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { DRC_RULE_STATUS_TEXT } from '../analysis/designRuleCoverage.mjs';
 import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
@@ -649,6 +650,7 @@ function availableSectionInputs(projectData) {
     deliverables: projectData.deliverables,
     drcResults: projectData.drcResults,
     drcSummary: projectData.drcRun?.summary || null,
+    siteData: getSiteData(),
   };
 }
 
@@ -678,6 +680,7 @@ function assemblePackage(config, projectData) {
     ...constructionSectionData(projectData),
     ...buildAdvancedStudySections(studies, approvals, studyOptions),
     ...buildSupplementalStudySections(studies, approvals, studyOptions),
+    ...buildStructuralSections(studies, approvals, { ...studyOptions, siteData: getSiteData() }),
   };
 
   return buildReportPackage({
@@ -842,6 +845,10 @@ function exportXLSX(pkg, baseReport) {
       { key: 'hazAreaClass', sheetName: 'HazArea' },
       { key: 'insulationCoord', sheetName: 'InsulationCoord' },
       { key: 'lighting', sheetName: 'Lighting' },
+      { key: 'windLoad', sheetName: 'WindLoad' },
+      { key: 'seismicBracing', sheetName: 'SeismicBracing' },
+      { key: 'supportSpan', sheetName: 'SupportSpan' },
+      { key: 'structuralCombinations', sheetName: 'LoadCombinations' },
     ].map(entry => ({ ...entry, headers: (sections[entry.key]?.headers || []).map(header => header.key) })),
   ].map(section => ({
     ...section,

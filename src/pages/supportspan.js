@@ -104,9 +104,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function makeWeightRow(conductors, size, qty) {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><input type="number" class="row-conductors" min="1" max="61" value="${conductors ?? 3}" aria-label="Conductors"></td>
-      <td><input type="text" class="row-size" list="cableSizeList" value="${size ?? '#4 AWG'}" aria-label="Conductor size"></td>
-      <td><input type="number" class="row-qty" min="1" value="${qty ?? 1}" aria-label="Quantity"></td>
+      <td><input type="number" class="row-conductors" min="1" max="61" value="${esc(conductors ?? 3)}" aria-label="Conductors"></td>
+      <td><input type="text" class="row-size" list="cableSizeList" value="${esc(size ?? '#4 AWG')}" aria-label="Conductor size"></td>
+      <td><input type="number" class="row-qty" min="1" value="${esc(qty ?? 1)}" aria-label="Quantity"></td>
       <td class="row-weight-cell">—</td>
       <td><button type="button" class="remove-row-btn" aria-label="Remove row">✕</button></td>`;
     tr.querySelector('.remove-row-btn').addEventListener('click', () => {
@@ -141,6 +141,10 @@ document.addEventListener('DOMContentLoaded', () => {
     cableWeightInput.value = totalWeight > 0 && !unknownRows ? totalWeight.toFixed(4) : '';
   }
 
+  const readCableRows = () => [...cableEntryBody.querySelectorAll('tr')].map(tr => ({
+    conductors: tr.querySelector('.row-conductors').value, size: tr.querySelector('.row-size').value, qty: tr.querySelector('.row-qty').value,
+  }));
+
   addCableRowBtn.addEventListener('click', () => makeWeightRow(3, '#4 AWG', 1));
 
   // Seed one row on load
@@ -169,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const inputs = { mode: 'single', loadClass, cableWeight_lbs_ft: rawWeight, otherLoad_lbs_ft: common.other, plannedSpan_ft: common.planned };
+    const inputs = { mode: 'single', loadClass, cableWeight_lbs_ft: rawWeight, otherLoad_lbs_ft: common.other, plannedSpan_ft: common.planned, cableRows: readCableRows() };
     const saved = { mode: 'single', inputs, ...result, load_lbs_ft: rawWeight + common.other, status: spanStatus(result, common.planned) };
     renderManualResult({ ...saved, status: result.status }, saved.load_lbs_ft, loadClass);
     saver[save](saved, inputs);
@@ -348,8 +352,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (stored.mode === 'schedule') {
       scheduleResultsDiv.innerHTML = `${answerBoxHtml(describeSupportSpan(stored))}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
     } else {
-      // The saved total stands by itself: the cables it was added up from are not kept.
       cableEntryBody.innerHTML = '';
+      (Array.isArray(stored.inputs.cableRows) ? stored.inputs.cableRows : []).forEach(row => makeWeightRow(row.conductors, row.size, row.qty));
+      // A total typed over the cable list wins, as it did when it was saved.
       cableWeightInput.value = weight;
       renderManualResult({ ...stored, status: stored.utilizationRatio > 1 ? 'OVERLOADED' : 'OK' }, stored.load_lbs_ft, loadClass);
     }
@@ -359,6 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return String(s)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 });
