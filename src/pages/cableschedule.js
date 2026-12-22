@@ -70,6 +70,7 @@ import {
   createCableScheduleColumns,
   createCableSchedulePresets
 } from '../cable-schedule/scheduleConfig.js';
+import { shownValueOf, titleWithUnit } from '../units/unitLayer.mjs';
 import {
   CABLE_LIBRARY_EVIDENCE_STATUS,
   assessCableTypical,
@@ -580,7 +581,7 @@ async function initCableSchedule() {
         if (!cell) return false;
         const field = cell.firstElementChild || cell.firstChild;
         if (field && typeof field.value === 'string') {
-          const value = field.value.toLowerCase();
+          const value = `${field.value} ${shownValueOf(field)}`.toLowerCase();
           if (value.includes(term)) return true;
           if (col.multiple && field.selectedOptions) {
             return Array.from(field.selectedOptions).some(option => option.value.toLowerCase().includes(term));
@@ -713,6 +714,7 @@ async function initCableSchedule() {
       const listId = ensureDatalist(col, tr, rowData, options.modal || editorModal);
       if (listId) field.setAttribute('list', listId);
     }
+    if (col.baseUnit) field.dataset.baseUnit = col.baseUnit;
     field.name = col.key;
     const val = rowData[col.key];
     if (col.multiple) {
@@ -975,7 +977,7 @@ async function initCableSchedule() {
         fieldContainer.className = 'modal-form-field';
         const label = document.createElement('label');
         label.setAttribute('for', fieldId);
-        label.textContent = col.label;
+        label.textContent = titleWithUnit(col.label, col.baseUnit);
         if (col.tooltip) label.title = col.tooltip;
         const field = createEditorField(col, tr);
         field.id = fieldId;
@@ -1618,7 +1620,7 @@ async function initCableSchedule() {
           const label = document.createElement('label');
           const fieldId = `cable-library-${col.key}`;
           label.setAttribute('for', fieldId);
-          label.textContent = col.label;
+          label.textContent = titleWithUnit(col.label, col.baseUnit);
           if (col.tooltip) label.title = col.tooltip;
           const field = this.createField(col, { rowData: templateForFields, modal: this.modal });
           field.id = fieldId;
@@ -2460,9 +2462,10 @@ async function initCableSchedule() {
         tableEl.className = 'quick-add-table';
         const thead = tableEl.createTHead();
         const header = thead.insertRow();
-        ['Tag', 'From', 'To', 'Cable Type', 'Conductor Size', 'Length', 'Raceway(s)'].forEach(label => {
+        ['Tag', 'From', 'To', 'Cable Type', 'Conductor Size', 'Length (ft)', 'Raceway(s)'].forEach(label => {
           const th = document.createElement('th');
           th.textContent = label;
+          if (label.startsWith('Length')) th.dataset.baseUnit = 'ft';
           header.appendChild(th);
         });
         bodyTable = tableEl.createTBody();
@@ -2991,7 +2994,7 @@ async function initCableSchedule() {
           columns.forEach(col => {
             const option = document.createElement('option');
             option.value = col.key;
-            option.textContent = col.label;
+            option.textContent = titleWithUnit(col.label, col.baseUnit);
             select.appendChild(option);
           });
           select.value = resolveImportHeaderKey(header);

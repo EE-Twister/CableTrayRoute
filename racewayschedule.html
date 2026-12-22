@@ -89,7 +89,7 @@
         <h1>Raceway Schedule</h1>
         <p>Centralized tables for managing raceway data.</p>
       </header>
-      <div id="schedule-summary" class="study-chart" aria-live="polite"></div>
+      <div id="schedule-summary" data-units-text="ft" class="study-chart" aria-live="polite"></div>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
       <div id="raceway-toolbar-primary" class="raceway-action-bar loadlist-action-bar mb-1" role="toolbar" aria-label="Raceway schedule actions" data-no-print>
         <div class="toolbar-group">
@@ -321,12 +321,12 @@
                 <th scope="col">From</th>
                 <th scope="col">To</th>
                 <th scope="col">Concrete Encasement</th>
-                <th scope="col">Start X</th>
-                <th scope="col">Start Y</th>
-                <th scope="col">Start Z</th>
-                <th scope="col">End X</th>
-                <th scope="col">End Y</th>
-                <th scope="col">End Z</th>
+                <th scope="col" data-base-unit="ft">Start X (ft)</th>
+                <th scope="col" data-base-unit="ft">Start Y (ft)</th>
+                <th scope="col" data-base-unit="ft">Start Z (ft)</th>
+                <th scope="col" data-base-unit="ft">End X (ft)</th>
+                <th scope="col" data-base-unit="ft">End Y (ft)</th>
+                <th scope="col" data-base-unit="ft">End Z (ft)</th>
               </tr>
             </thead>
             <tbody></tbody>

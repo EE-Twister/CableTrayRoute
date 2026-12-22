@@ -2,6 +2,8 @@
 // Extracted from cableschedule.js so the HTML structure can be unit-tested
 // and reused outside the initCableSchedule closure.
 
+import { titleWithUnit } from '../units/unitLayer.mjs';
+
 function defaultFormatValue(value) {
   if (Array.isArray(value)) return value.join(', ');
   return value == null ? '' : value;
@@ -25,7 +27,7 @@ function defaultFormatDateTime(value) {
  *
  * @param {HTMLElement} host - Container element. Will be cleared.
  * @param {object} options
- * @param {Array<{ key: string, label: string }>} options.columns
+ * @param {Array<{ key: string, label: string, baseUnit?: string }>} options.columns
  * @param {Array<object>} options.rows
  * @param {string} options.modeLabel - Human-readable label for the report mode.
  * @param {Date|string|number} [options.generatedAt] - Generation timestamp; defaults to now.
@@ -68,7 +70,8 @@ export function renderCablePrintReport(host, options = {}) {
   const header = thead.insertRow();
   columns.forEach(col => {
     const th = document.createElement('th');
-    th.textContent = col.label;
+    th.textContent = titleWithUnit(col.label, col.baseUnit);
+    if (col.baseUnit) th.dataset.baseUnit = col.baseUnit;
     header.appendChild(th);
   });
 
@@ -77,7 +80,12 @@ export function renderCablePrintReport(host, options = {}) {
     const tr = tbody.insertRow();
     columns.forEach(col => {
       const td = tr.insertCell();
-      td.textContent = formatValue(row[col.key]);
+      const value = formatValue(row[col.key]);
+      td.textContent = value;
+      // The base value goes with the cell, so the printed number is as exact as the one in the schedule.
+      if (col.baseUnit && value !== '' && Number.isFinite(Number(value))) {
+        Object.assign(td.dataset, { baseUnit: col.baseUnit, baseValue: String(value), unitHidden: '' });
+      }
     });
   });
   if (!rows.length) {

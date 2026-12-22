@@ -245,9 +245,12 @@ function labelHosts(field, column) {
   }
   const next = field.nextElementSibling;
   if (next?.matches('.field-unit,.unit-suffix,.input-unit')) add(next);
-  add(column);
+  add(column && headingOf(column));
   return hosts;
 }
+
+/** A column heading may hold sort and filter buttons. Its own words are in .header-label. */
+const headingOf = th => th.querySelector('.header-label') || th;
 
 /** Text of a label that belongs to the field, not a hint or another field inside the label. */
 const labelNodes = host => textNodes(host).filter(node => {
@@ -281,7 +284,7 @@ function convertField(field, base, other, column, system) {
   const change = text => (unit === base ? text : convertSpokenLabel(text, base, unit));
   showAttribute(field, 'aria-label', change);
   showAttribute(field, 'placeholder', text => (unit === base ? text : convertLabel(text, base, unit) ?? convertText(text, spec, system, { bare: true })));
-  [...(field.getAttribute('aria-describedby') || '').split(/\s+/).map(byId), ...hosts.filter(host => host !== column).flatMap(host => [...host.querySelectorAll('.field-hint')])]
+  [...(field.getAttribute('aria-describedby') || '').split(/\s+/).map(byId), ...hosts.filter(host => host.localName === 'label').flatMap(host => [...host.querySelectorAll('.field-hint')])]
     .filter(hint => hint && !hint.matches(DECLARED) && !hint.matches('[data-units-skip]'))
     .forEach(hint => {
       if (!hintUnits.has(hint)) hintUnits.set(hint, new Set());
@@ -334,22 +337,26 @@ function cellAt(row, column) {
 
 function convertColumn(th, base, other, system) {
   const unit = shownUnit(base, system, other);
-  const nodes = labelNodes(th).filter(node => convertLabel(baseTextOf(node), base, unit) !== null);
+  const nodes = labelNodes(headingOf(th)).filter(node => convertLabel(baseTextOf(node), base, unit) !== null);
   // Cells with a unit of their own can be converted without the heading saying it.
   const column = columnOf(th);
+  const key = th.dataset.columnKey;
   const table = th.closest('table');
   if (!table) return;
   const heading = nodes.length > 0;
   table.querySelectorAll('tbody tr, tfoot tr').forEach(row => {
     if (row.closest('table') !== table) return;
-    const cell = cellAt(row, column);
+    // Headings above a group of columns shift the count, so tables that name their columns go by the name.
+    const cell = key ? [...row.children].find(item => item.dataset.columnKey === key) : cellAt(row, column);
     if (!cell || cell.hasAttribute('data-base-unit') || cell.hasAttribute('data-units-skip')) return;
     const fields = cell.querySelectorAll(FIELDS);
     fields.forEach(field => { if (!field.dataset.baseUnit && !/^(checkbox|radio|button|hidden)$/.test(field.type)) convertField(field, base, other, th, system); });
     if (fields.length) return;
     if (heading || textNodes(cell).some(node => hasUnitWord(baseTextOf(node), base))) convertDeclaredText(cell, base, other, system);
   });
-  nodes.forEach(node => showText(node, text => (unit === base ? text : convertLabel(text, base, unit))));
+  const relabel = text => (unit === base ? text : convertLabel(text, base, unit));
+  nodes.forEach(node => showText(node, relabel));
+  th.querySelectorAll('button[aria-label]').forEach(button => showAttribute(button, 'aria-label', relabel));
 }
 
 // --- Sweep --------------------------------------------------------------
@@ -386,7 +393,7 @@ export function refreshUnits(root = document) {
   declaredIn(root).forEach(element => {
     try { applyTo(element, system); } catch (error) { console.warn('Units: this part keeps its unit.', error); }
   });
-  observer?.takeRecords();
+  observer?.takeRecords?.();
   describeUse();
 }
 
@@ -450,7 +457,7 @@ function handleMutations(records) {
   parts.forEach(element => {
     try { applyTo(element, system); } catch (error) { console.warn('Units: this part keeps its unit.', error); }
   });
-  observer.takeRecords();
+  observer?.takeRecords?.();
   describeUse();
 }
 
@@ -505,6 +512,19 @@ export function chooseUnits(system) {
   const select = byId('unit-select');
   if (select) select.value = getUnitSystem();
   announceUnits();
+}
+
+/** The text a person sees in a field, for filters and prints. Everything else reads field.value. */
+export function shownValueOf(field) {
+  const state = fieldStates.get(field);
+  return state ? state.native.get.call(field) : field?.value ?? '';
+}
+
+/** "Start X" with base unit "ft" is "Start X (ft)". A title that already says the unit stays as it is. */
+export function titleWithUnit(title, base) {
+  if (!title || !base || !isUnit(splitUnit(base).base)) return title;
+  const unit = splitUnit(base).base;
+  return convertLabel(title, unit, unit) === null ? `${title} (${unitOf(unit).label})` : title;
 }
 
 // --- For page scripts -------------------------------------------------------
