@@ -42,6 +42,7 @@ const RACEWAY_TOUR_STEPS = [
   { selector: '#raceway-load-samples',  message: 'Load sample raceway data to see a complete tray network with coordinates already filled in.' },
   { selector: '#export-revit-btn',      message: 'Export tray and conduit data as Revit-compatible JSON for round-trip BIM workflows.' }
 ];
+import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
 import { CONDUIT_INTERNAL_AREA_IN2 } from "../analysis/conduitFill.mjs";
 import {
@@ -1482,10 +1483,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(isZeroLength(tray)) issues.push({message:`Tray ${tray.tray_id || row + 1} has zero length`,table:'tray',row,col:'end_x',code:'geometry'});
       if(parseNumber(tray.inside_width) === null || parseNumber(tray.inside_width) <= 0) issues.push({message:`Tray ${tray.tray_id || row + 1} needs a positive inside width`,table:'tray',row,col:'inside_width',code:'missing'});
       if(parseNumber(tray.tray_depth) === null || parseNumber(tray.tray_depth) <= 0) issues.push({message:`Tray ${tray.tray_id || row + 1} needs a positive depth`,table:'tray',row,col:'tray_depth',code:'missing'});
-      if(String(tray.slot_groups || '').trim()){
-        try { JSON.parse(tray.slot_groups); } catch {
-          issues.push({message:`Tray ${tray.tray_id || row + 1} has invalid slot group JSON`,table:'tray',row,col:'slot_groups',code:'format'});
-        }
+      if(hasUnreadableSlotGroups({num_slots:2,slot_groups:tray.slot_groups})){
+        issues.push({message:tray.slot_groups === '[object Object]'
+          ? `Tray ${tray.tray_id || row + 1} lost its slot groups in an earlier version. Enter them again, for example {"0":"power","1":"instrument"}`
+          : `Tray ${tray.tray_id || row + 1} has invalid slot group JSON`,table:'tray',row,col:'slot_groups',code:'format'});
       }
     });
 

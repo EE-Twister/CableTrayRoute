@@ -148,6 +148,26 @@ export function tableExportCell(value) {
   return value;
 }
 
+/** Text a cell shows for a stored value. An object, such as a tray's slot groups, shows as JSON. */
+function tableCellText(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? JSON.stringify(value) : value;
+}
+
+/**
+ * The value to store for a cell whose text is `text`. A stored object stays an
+ * object: unchanged when its text is, else read from the JSON now in the cell.
+ */
+function tableCellValue(stored, text) {
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return text;
+  if (text === tableCellText(stored)) return stored;
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' ? parsed : text;
+  } catch {
+    return text;
+  }
+}
+
 /** Table value for an imported spreadsheet cell; keeps 0 instead of blanking it. */
 export function tableImportCell(value) {
   return value === null || value === undefined ? '' : value;
@@ -1391,7 +1411,7 @@ class TableManager {
             Array.from(el.options).forEach(o => { o.selected = normalized.includes(o.value); });
           }
         } else {
-          el.value = val;
+          el.value = tableCellText(val);
         }
       } else if (el.tagName === 'SELECT' && el.options.length && !col.multiple) {
         el.value = el.options[0].value;
@@ -1663,7 +1683,7 @@ class TableManager {
         if (col.type === 'number') {
           row[col.key] = value === '' ? '' : (Number.isNaN(Number(value)) ? null : Number(value));
         } else {
-          row[col.key] = value;
+          row[col.key] = tableCellValue(row[col.key], value);
         }
       }
     });
@@ -2065,8 +2085,7 @@ class TableManager {
         }
         el.dispatchEvent(new Event('change', { bubbles: true }));
       } else {
-        const value = rawValue ?? '';
-        el.value = value;
+        el.value = tableCellText(rawValue ?? '');
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
       }

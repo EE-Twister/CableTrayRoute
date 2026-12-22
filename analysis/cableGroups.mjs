@@ -8,3 +8,21 @@
 export function cableGroupKey(group) {
     return String(group ?? '').trim().toUpperCase();
 }
+
+/**
+ * Whether a divided tray holds slot groups that cannot be read, such as the
+ * "[object Object]" older versions wrote over them on any Raceway Schedule
+ * edit. What the slots were for is then unknown, not "any group".
+ * @param {{num_slots?: unknown, slot_groups?: unknown} | null | undefined} tray
+ * @returns {boolean}
+ */
+export function hasUnreadableSlotGroups(tray) {
+    const raw = tray?.slot_groups;
+    if (typeof raw !== 'string' || !raw.trim() || !(Number.parseInt(String(tray?.num_slots), 10) > 1)) return false;
+    try {
+        const parsed = JSON.parse(raw);
+        return !parsed || typeof parsed !== 'object';
+    } catch {
+        return true;
+    }
+}

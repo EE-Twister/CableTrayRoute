@@ -52,6 +52,8 @@ Quick filters help isolate rows that need attention:
 
 The page validates missing IDs, duplicate IDs, missing or zero-length geometry, invalid tray dimensions, invalid slot-group JSON, and illegal conduit type / trade-size combinations.
 
+**Slot Groups** shows and takes JSON, for example `{"0":"power","1":"instrument"}`. Older versions replaced it with `[object Object]` on any edit of the schedule. What was there cannot be recovered from the project, so the page lists each such tray under Validation until the groups are entered again.
+
 ## Field View QR Targets
 
 Tray hardware outputs include a Field View URL for each tray row. The QR payload
