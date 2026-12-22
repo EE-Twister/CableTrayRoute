@@ -1,7 +1,7 @@
 import * as dataStore from '../../dataStore.mjs';
 import { saveProjectOnChange } from '../projectSaveState.js';
 import { openModal } from '../components/modal.js';
-import { workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
+import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
 
 const WALL_TYPES = ['Concrete', 'CMU', 'Gypsum', 'Metal', 'Fire Rated', 'Removable Panel'];
@@ -514,7 +514,8 @@ function setVoltageControl(value) {
   const select = document.getElementById('equipment-voltage');
   if (!select) return;
   const voltage = String(value ?? '').trim();
-  let matching = Array.from(select.options).find(opt => opt.value.toUpperCase() === voltage.toUpperCase());
+  let matching = Array.from(select.options).find(opt => opt.value.toUpperCase() === voltage.toUpperCase()
+    || (voltage && equipmentVolts(opt.value) === equipmentVolts(voltage)));
   if (!matching) {
     // Keep a voltage the list doesn't have, or a blank one, so the clearance isn't
     // taken from whatever was selected before.
@@ -2200,7 +2201,8 @@ function resolveEquipmentVoltage(value) {
   const compact = raw.replace(/\s+/g, '').toUpperCase();
   const match = VOLTAGE_OPTIONS.find(option => (
     option.toUpperCase() === raw.toUpperCase() ||
-    option.replace(/\s+/g, '').toUpperCase() === compact
+    option.replace(/\s+/g, '').toUpperCase() === compact ||
+    (compact && equipmentVolts(option) === equipmentVolts(compact))
   ));
   return match || raw;
 }

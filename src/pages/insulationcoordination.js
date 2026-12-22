@@ -216,7 +216,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // -----------------------------------------------------------------------
   function restoreForm(savedStudy) {
     const inputs = savedStudy?.inputs;
-    if (!inputs) return;
+    if (!inputs || typeof inputs !== 'object') return;
     const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
     set('study-label', inputs.studyLabel);
     set('nominal-kv', inputs.nominalVoltageKv);

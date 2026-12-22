@@ -379,9 +379,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Runtime curve table rows
     // Worked out again so a study saved before temperature and aging were counted reads the same.
-    const runtimePoints = r.selectedBankKwh > 0 && r.averageLoadKw > 0
-      ? runtimeCurve(r.selectedBankKwh, r.averageLoadKw, r.chemistry, r.ambientTempC)
-      : [];
+    let runtimePoints = [];
+    try {
+      runtimePoints = runtimeCurve(r.selectedBankKwh, r.averageLoadKw, r.chemistry, r.ambientTempC);
+    } catch {
+      // A saved result without these inputs has no curve to show.
+    }
     const runtimeRows = runtimePoints.map(pt => {
       const loadFraction = Number(pt?.loadFraction);
       const loadKw = Number(pt?.loadKw);
