@@ -6,21 +6,21 @@
  *
  *   1. Seismic brace forces    — ASCE 7-16 Chapter 13, §13.3.1 (see note below)
  *   2. Wind forces             — ASCE 7-22 Chapters 26 and 29, §29.4
- *   3. LRFD load combinations  — ASCE 7-22 §2.3.2 (four-combination model)
+ *   3. LRFD load combinations  — ASCE 7-22 §2.3 (dead, snow, wind and seismic combinations)
  *
  *   NOTE: The seismic component-force equation (§13.3.1) implemented here is the
  *   ASCE 7-16 form (delegated to seismicBracing.mjs); the revised ASCE 7-22
  *   §13.3.1 equation is not implemented. Wind and load combinations follow
  *   ASCE 7-22 (unchanged from 7-16 for these provisions).
  *
- * This module uses the §2.3.2 four-combination LRFD model (LC-W1 through LC-S2)
+ * This module uses the §2.3 LRFD combinations with snow (LC-D1 through LC-S2)
  * from `loadCombinations.mjs`. It is complementary to `structuralLoadCombinations.mjs`,
  * which uses the more detailed §2.3.1/§2.3.6 six-combination model with LRFD/ASD
  * toggle and capacity utilization checks. Use this module when the primary goal is
- * a side-by-side seismic + wind force breakdown with an ASCE 7-22 §2.3.2 envelope.
+ * a side-by-side seismic + wind force breakdown with an ASCE 7-22 §2.3 envelope.
  *
  * Key references:
- *   ASCE 7-22 §2.3.2    — Basic LRFD load combinations
+ *   ASCE 7-22 §2.3      — Basic LRFD load combinations
  *   ASCE 7-16 §13.3.1   — Seismic design force for nonstructural components (Fp)
  *   ASCE 7-22 §13.5.6.1 — Cable tray brace spacing and force distribution
  *   ASCE 7-22 Chapter 26 — Wind loads: general requirements
@@ -104,7 +104,7 @@ function validateParams(params) {
 
 /**
  * Construct a zero-wind detail object when windSpeed_mph = 0.
- * All forces are zero; the wind combinations (LC-W1, LC-W2) will be N/A.
+ * All forces are zero; the wind combinations (LC-W1, LC-W2, LC-W3) will be N/A.
  *
  * @param {object} params - Validated params object
  * @returns {object}
@@ -120,7 +120,7 @@ function zeroWindDetail(params) {
     windForce_per_ft: 0,
     windPressure_psf: 0,
     note: 'Wind speed = 0: wind load not applied (indoor / sheltered installation). ' +
-          'LC-W1 and LC-W2 are not applicable.',
+          'LC-W1, LC-W2 and LC-W3 are not applicable.',
   };
 }
 
@@ -166,7 +166,7 @@ function zeroWindDetail(params) {
  *   seismicDetail: object,
  *   windDetail: object,
  *   loadCombinationInputs: {D_lbs_ft, E_lat_lbs_ft, E_v_lbs_ft, W_lbs_ft, S_lbs_ft},
- *   combinations: {LC_W1, LC_W2, LC_S1, LC_S2},
+ *   combinations: {LC_D1, LC_G1, LC_W1, LC_W2, LC_W3, LC_S1, LC_S2},
  *   envelope: object|null,
  *   nec: {seismic: object, wind: object, combinations: object},
  * }}
@@ -215,7 +215,7 @@ export function calcSeismicWindCombined(params) {
       })
     : zeroWindDetail({ G });
 
-  // 3. ASCE 7-22 §2.3.2 LRFD load combinations
+  // 3. ASCE 7-22 §2.3 LRFD load combinations
   const loadCombinationInputs = {
     D_lbs_ft:     wp_lbs_ft,
     E_lat_lbs_ft: seismicDetail.lateralForce,
@@ -255,8 +255,11 @@ export function calcSeismicWindCombined(params) {
       combinations: {
         rule:        'ASCE 7-22 Section 2.3.2',
         description: 'LRFD load combinations: ' +
+                     'LC-D1: 1.4D; ' +
+                     'LC-G1: 1.2D + 1.0S + 0.5W; ' +
                      'LC-W1: 1.2D + 1.6W; ' +
                      'LC-W2: 0.9D + 1.0W; ' +
+                     'LC-W3: 1.2D + 1.0W + 0.3S; ' +
                      'LC-S1: 1.2D + 1.0E + 0.2S; ' +
                      'LC-S2: 0.9D + E_h − E_v.',
       },

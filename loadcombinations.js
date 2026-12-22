@@ -198,8 +198,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render results
   // -------------------------------------------------------------------------
   function renderResults({ combinations, envelope }, params) {
-    const { LC_W1, LC_W2, LC_S1, LC_S2 } = combinations;
-    const all = [LC_W1, LC_W2, LC_S1, LC_S2];
+    const all = Object.values(combinations);
 
     function rowClass(combo) {
       if (!combo.applicable) return 'result-na';
@@ -231,8 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
         max horizontal = ${envelope.maxHorizontal_lbs_ft.toFixed(2)} lbs/ft
       </div>` : `
       <div class="result-recommendation">
-        No applicable load combinations — all lateral loads are zero.
-        Check wind speed and seismic parameters.
+        No applicable load combinations.
       </div>`;
 
     const seismicRow = params.seismicResult.bracingRequired
@@ -255,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Snow (S)</th><td>${params.S.toFixed(2)} lbs/ft</td></tr>
           </tbody>
         </table>
-        <p>Load factors per ASCE 7-22 §2.3.2. Seismic forces per §13.3.1.
+        <p>Load factors per ASCE 7-22 §2.3. Seismic forces per §13.3.1.
         Wind forces per §26.10-1 and §29.4. For cable tray, L (live), Lr (roof live),
         and R (rain) loads are omitted per standard practice.</p>
         ${all.map(c => !c.applicable ? '' : `
@@ -267,7 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <div class="result-card${envelope ? ' result-ok' : ''}" role="status" aria-live="polite">
-        <h2>LRFD Load Combinations — ASCE 7-22 §2.3.2</h2>
+        <h2>LRFD Load Combinations — ASCE 7-22 §2.3</h2>
         <table class="result-table" aria-label="Load combination results">
           <thead>
             <tr>
@@ -283,7 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </table>
         ${envelopeSection}
         ${detailSection}
-        <p class="method-note">Per ASCE 7-22 §2.3.2 LRFD Load Combinations.
+        <p class="method-note">Per ASCE 7-22 §2.3 LRFD Load Combinations.
         N/A = combination not applicable (key lateral load is zero).</p>
       </div>`;
   }

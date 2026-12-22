@@ -272,15 +272,15 @@ describe('wind speed = 0 (indoor/sheltered)', () => {
     assert.strictEqual(r.combinations.LC_W1.applicable, false);
   });
 
-  it('envelope is null or seismic-governing when wind=0 and seismic present', () => {
-    // With BASE seismic params (SDC D) and zero wind, seismic combos should govern
-    if (r.envelope) {
-      assert.ok(
-        r.envelope.controllingId === 'LC-S1' || r.envelope.controllingId === 'LC-S2',
-        `Expected seismic to govern with zero wind, got: ${r.envelope.controllingId}`
-      );
-    }
-    // envelope=null is also valid if all forces are zero (shouldn't happen with SDC D)
+  it('1.4D governs the resultant, and seismic still sets the horizontal envelope', () => {
+    // D = 15, SDS = 0.5, z/h = 20/30
+    // Fp/Wp = 0.4 x 0.5 / 2.5 x (1 + 2 x 20/30) = 0.1867 g -> E = 2.80 lbs/ft; Ev = 0.2 x 0.5 x 15 = 1.5 lbs/ft
+    // LC-S1: vertical 1.2 x 15 + 1.5 = 19.5, resultant sqrt(19.5^2 + 2.8^2) = 19.70 lbs/ft
+    // LC-D1: 1.4 x 15 = 21 lbs/ft
+    assertClose(r.combinations.LC_S1.resultant_lbs_ft, 19.7, 0.01);
+    assert.strictEqual(r.envelope.controllingId, 'LC-D1');
+    assertClose(r.envelope.maxResultant_lbs_ft, 21, 0.01);
+    assertClose(r.envelope.maxHorizontal_lbs_ft, 2.8, 0.01);
   });
 });
 
@@ -306,6 +306,18 @@ describe('snow load propagation', () => {
         withoutSnow.combinations.LC_S1.vertical_lbs_ft,
       'LC_S1 vertical must increase when snow is added'
     );
+  });
+
+  it('60 lbs/ft of snow on 20 lbs/ft of tray sets the vertical envelope', () => {
+    // 1.2 x 20 + 1.0 x 60 = 84 lbs/ft. It was 36.8 = 1.2 x 20 + 0.2 x 0.2 x 20 + 0.2 x 60.
+    const site = {
+      wp_lbs_ft: 20, z_ft: 12, h_ft: 30, spanLength_ft: 12, trayWidth_in: 24, sds: 0.2, sd1: 0.05,
+      riskCategory: 'II', windSpeed_mph: 115, windExposure: 'C', fillLevel: 'full', snowLoad_lbs_ft: 60,
+    };
+    assertClose(calcSeismicWindCombined(site).envelope.maxVertical_lbs_ft, 84, 0.01);
+    const calm = calcSeismicWindCombined({ ...site, windSpeed_mph: 0 });
+    assert.strictEqual(calm.envelope.controllingId, 'LC-G1');
+    assertClose(calm.envelope.maxResultant_lbs_ft, 84, 0.01);
   });
 
   it('LC_S2 vertical is not affected by snow load', () => {
