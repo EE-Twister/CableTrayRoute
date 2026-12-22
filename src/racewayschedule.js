@@ -2313,7 +2313,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     overlay.style.zIndex='1000';
     overlay.innerHTML=`<div style="background:#fff;padding:20px;max-width:400px;width:90%;">
         <h3>Add/Import Conduits</h3>
-        <input type="file" id="wizard-conduit-file" aria-label="Conduit file (CSV or XLSX)" accept=".csv,.xlsx">
+        <input type="file" id="wizard-conduit-file" accept=".csv,.xlsx">
         <div style="margin-top:8px;">
           <button id="wizard-load-sample">Load Sample</button>
           <button id="wizard-close">Close</button>
