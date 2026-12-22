@@ -12,6 +12,7 @@
  *   4. SCCR (Short-Circuit Current Rating) for MCC / motor-control equipment
  */
 
+import { parseConductorSize } from '../utils/conductorSize.mjs';
 import {
   DEVICE_INTERRUPTING_FIELDS,
   ENCLOSURE_INTERRUPTING_FIELDS,
@@ -189,22 +190,14 @@ const AWG_TO_MM2 = {
 };
 
 /**
- * Convert AWG or kcmil string to mm².
- * Handles "#4 AWG", "4 AWG", "500 kcmil", "500", "35 mm2", etc.
+ * Conductor cross-section in mm² from an AWG, kcmil or metric size.
+ * Handles "#4 AWG", "4 AWG", "3-#1/0 CU", "500 kcmil", "500", "35 mm2".
  * @param {string|null} sizeStr
  * @returns {number|null}
  */
 export function conductorSizeToMm2(sizeStr) {
-  if (!sizeStr) return null;
-  const s = String(sizeStr).trim();
-
-  // Already in mm²
-  const mm2Match = s.match(/^(\d+(?:\.\d+)?)\s*mm2?$/i);
-  if (mm2Match) return parseFloat(mm2Match[1]);
-
-  // Remove unit suffixes and leading '#'
-  const clean = s.replace(/\s*(kcmil|awg|mcm)\s*$/i, '').replace(/^#/, '').trim();
-  return AWG_TO_MM2[clean] ?? null;
+  const { key, areaMm2 } = parseConductorSize(sizeStr);
+  return AWG_TO_MM2[key] ?? (areaMm2 || null);
 }
 
 /**

@@ -4,7 +4,8 @@ import nec from './codes/necTables.js';
 import iec from './codes/iecTables.js';
 import { resolvePhaseCount } from './utils/cablePhases.js';
 import { createCalculationResult } from './analysis/resultContract.mjs';
-import conductorPropertiesTable from './data/conductor_properties.js';
+import { isAluminumName } from './analysis/conductorData.mjs';
+import { awgSizeProblem, conductorMaterialOf, conductorSizeKey, conductorSizeLabel, parseConductorSize } from './utils/conductorSize.mjs';
 import {
   meetsParallelRequirement,
   nextStandardOcpd,
@@ -14,29 +15,29 @@ import {
 } from './analysis/autoSize.mjs';
 import { isMotorCircuitCable } from './analysis/motorCircuit.mjs';
 
-// Imported statically, not fetched at top level: a top-level await here held
-// back every module after it in a bundle until DOMContentLoaded had passed,
-// and under Node the fetch of a file: URL failed, leaving the table empty.
-const conductorProps = conductorPropertiesTable;
-
 const { sizeToArea } = ampacity;
 const codeLibs = { NEC: nec, IEC: iec };
 
-function normalizeSize(size) {
-  return size
-    ? size.toString().toLowerCase()
-        .replace(/#/,'')
-        .replace(/\s*awg/,'')
-        .replace(/\s*kcmil/,'')
-        .trim()
-    : '';
+// The NEC table is keyed by AWG and kcmil, the IEC one by mm². A size of the other system has no row:
+// #16 AWG is not 16 mm².
+function ampacityTableKey(code, size) {
+  const parsed = parseConductorSize(size);
+  if (code === 'IEC') return parsed.system === 'metric' ? String(parsed.areaMm2) : '';
+  return conductorSizeKey(size);
 }
 
 function lookupAmpacity(code, material, size, rating) {
   const lib = codeLibs[code] || codeLibs.NEC;
-  const mat = (material || 'cu').toLowerCase().includes('al') ? 'al' : 'cu';
-  const key = normalizeSize(size);
-  return lib.ampacity[mat]?.[key]?.[rating] ?? null;
+  const mat = isAluminumName(conductorMaterialOf(material, size)) ? 'al' : 'cu';
+  return lib.ampacity[mat]?.[ampacityTableKey(code, size)]?.[rating] ?? null;
+}
+
+// Every size with a row in the code's ampacity table, smallest first.
+function candidateSizes(code) {
+  const keys = new Set(Object.values(codeLibs[code].ampacity).flatMap(table => Object.keys(table)));
+  return [...keys]
+    .map(key => (code === 'IEC' ? `${key} mm²` : conductorSizeLabel(key)))
+    .sort((a, b) => sizeToArea(a) - sizeToArea(b));
 }
 
 function temperatureFactor(code, ambient, rating) {
@@ -124,7 +125,6 @@ function sizingContract(result, inputs, warnings = []) {
 }
 
 export function sizeConductor(load = {}, params = {}) {
-  const sizes = Object.keys(conductorProps).sort((a, b) => sizeToArea(a) - sizeToArea(b));
   const current = load.current === '' || load.current == null ? 0 : Number(load.current);
   const voltage = load.voltage === '' || load.voltage == null ? 0 : Number(load.voltage);
   const phases = load.phases === '' || load.phases == null ? 0 : Number(load.phases);
@@ -192,7 +192,7 @@ export function sizeConductor(load = {}, params = {}) {
   // The check that rejected the last evaluated size: the rule that governs
   // the returned size when it is not the smallest one in the table.
   let lastRejection = null;
-  for (const sz of sizes) {
+  for (const sz of candidateSizes(code)) {
     const base = lookupAmpacity(code, params.material || 'cu', sz, params.insulation_rating || 90);
     if (!base) continue;
     const tf = temperatureFactor(code, ambient, params.insulation_rating || 90);
@@ -277,7 +277,7 @@ export function sizeConductor(load = {}, params = {}) {
 export function calculateAmpacity(cable, params = {}) {
   const code = (params.code || 'NEC').toUpperCase();
   if (!codeLibs[code]) return null;
-  const base = lookupAmpacity(code, cable.conductor_material || 'cu', cable.conductor_size, cable.insulation_rating || 90);
+  const base = lookupAmpacity(code, cable.conductor_material, cable.conductor_size, cable.insulation_rating || 90);
   if (!base) return null;
   const tf = temperatureFactor(code, params.ambient ?? 30, cable.insulation_rating || 90);
   if (tf === null) return null;
@@ -302,7 +302,7 @@ export function calculateInstalledAmpacity(cable, params = {}) {
     cable.insulation_rating || 90, cable.terminal_temp_rating ?? cable.terminal_rating, cable.conductor_size);
   const terminalAmpacity = termRating == null
     ? null
-    : lookupAmpacity(code, cable.conductor_material || 'cu', cable.conductor_size, termRating);
+    : lookupAmpacity(code, cable.conductor_material, cable.conductor_size, termRating);
   const perSet = terminalAmpacity == null ? derated : Math.min(derated, terminalAmpacity);
   return { total: perSet * parallelCount, perSet, terminalRating: termRating, parallelCount };
 }
@@ -328,7 +328,7 @@ export function summarizeCable(cable, params = {}) {
   };
   const res = sizeConductor(load, {
     ...params,
-    material: cable.conductor_material,
+    material: conductorMaterialOf(cable.conductor_material, cable.conductor_size),
     insulation_rating: cable.insulation_rating,
     length: cable.length,
     conductors,
@@ -390,7 +390,10 @@ export function calculateAmpacityResult(cable = {}, params = {}) {
   const code = (params.code || 'NEC').toUpperCase();
   const ambient = params.ambient ?? 30;
   const warnings = [];
-  if (!Number.isFinite(value)) warnings.push(`Ampacity was not evaluated for ${code}: conductor data or ambient correction is unsupported.`);
+  if (!Number.isFinite(value)) {
+    const problem = code === 'NEC' ? awgSizeProblem(cable.conductor_size) : '';
+    warnings.push(`Ampacity was not evaluated for ${code}: ${problem || 'conductor data or ambient correction is unsupported'}.`);
+  }
   return {
     value: Number.isFinite(value) ? value : null,
     units: 'A',

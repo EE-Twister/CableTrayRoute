@@ -2,6 +2,8 @@
 // Outside diameter of a cable whose OD is blank, estimated from its cores. The
 // result is always reported as an estimate; the manufacturer's OD replaces it.
 
+import { parseConductorSize } from '../../utils/conductorSize.mjs';
+
 /** Diameter of the smallest circle around n equal circles, in core diameters (index = n). */
 const BUNDLE_FACTORS = [
     0, 1, 2, 2.155, 2.414, 2.701, 3, 3, 3.304, 3.613, 3.813,
@@ -77,7 +79,7 @@ export function resolveCableOd(cable, properties, warningLog) {
             warningLog(`Missing insulation thickness for cable ${cable.tag}; assuming ${insulation} in.`);
         }
     }
-    const conductors = parseInt(cable.conductors, 10) || 0;
+    const conductors = parseInt(cable.conductors, 10) || parseConductorSize(cable.conductor_size).conductors || 0;
     const jacket = parseCableThickness(cable.shielding_jacket);
     if (cable.shielding_jacket && jacket === undefined) {
         warningLog(`Unrecognized shielding/jacket value '${cable.shielding_jacket}' for cable ${cable.tag}; assuming ${conductors > 1 ? 'a typical jacket' : '0 in'}.`);

@@ -1,4 +1,4 @@
-import conductorProperties from '../../conductorPropertiesData.mjs';
+import { conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../../utils/conductorSize.mjs';
 
 const CMIL_TO_MM2 = 0.000506707478;
 const DEFAULT_INRUSH_MULTIPLE = 12;
@@ -191,32 +191,13 @@ export function resolveCableInfo(source, target, conn) {
   return null;
 }
 
+/** The app's spelling of an AWG or kcmil size, null when the text isn't one. */
 export function normalizeConductorSize(size) {
-  if (!size) return null;
-  let normalized = String(size).trim().toUpperCase();
-  if (!normalized) return null;
-  normalized = normalized.replace(/MCM$/, 'KCMIL');
-  if (/^#?\d+\s*AWG$/.test(normalized)) {
-    normalized = normalized.startsWith('#') ? normalized : `#${normalized.replace(/\s*AWG$/, '')} AWG`;
-  } else if (/^\d+\s*KCMIL$/.test(normalized)) {
-    normalized = normalized.replace(/\s*KCMIL$/, ' kcmil');
-  } else if (/^\d+\/0$/.test(normalized)) {
-    normalized = `${normalized} AWG`;
-  } else if (/^#\d+$/.test(normalized)) {
-    normalized = `${normalized} AWG`;
-  } else if (/^\d+$/.test(normalized)) {
-    const num = Number(normalized);
-    normalized = num >= 250 ? `${num} kcmil` : `#${normalized} AWG`;
-  }
-  return normalized;
+  return conductorSizeLabel(size) || null;
 }
 
 function areaFromSize(size) {
-  const normalized = normalizeConductorSize(size);
-  if (!normalized) return null;
-  const data = conductorProperties[normalized];
-  if (data?.area_cm) return data.area_cm;
-  return null;
+  return parseConductorSize(size).circularMils || null;
 }
 
 export function parseConductorsDescriptor(descriptor) {
@@ -246,7 +227,7 @@ export function buildCableCurve(cable, phases = 3) {
   const phaseCount = phases || 3;
   const inferredPerPhase = perPhase || (descriptor.count ? Math.max(1, Math.round(descriptor.count / phaseCount)) : 1);
   const effectiveArea = baseArea * inferredPerPhase * parallel;
-  const material = cable.conductor_material || cable.conductorMaterial || cable.material || 'copper';
+  const material = conductorMaterialOf(cable.conductor_material || cable.conductorMaterial || cable.material, size) || 'copper';
   const insulation = Number(cable.insulation_rating || cable.temperature_rating || cable.temp_rating_c || cable.insulation_temp_c || 90);
   const k = getKConstant(material, insulation);
   if (!k) return null;
@@ -258,7 +239,7 @@ export function buildCableCurve(cable, phases = 3) {
   return {
     curve,
     ampacity: Number(cable.ampacity || cable.calc_ampacity || cable.thermal_rating_ampacity || cable.rating || '') || null,
-    materialEstimated: !(cable.conductor_material || cable.conductorMaterial || cable.material),
+    materialEstimated: !conductorMaterialOf(cable.conductor_material || cable.conductorMaterial || cable.material, size),
     insulationEstimated: !(cable.insulation_rating || cable.temperature_rating || cable.temp_rating_c || cable.insulation_temp_c),
     conductorsPerPhase: inferredPerPhase,
     parallel

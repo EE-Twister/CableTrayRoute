@@ -4,6 +4,7 @@ import { installFakeTableDom, addFakeTable } from './helpers/fakeTableDom.mjs';
 
 const document = installFakeTableDom();
 const { createTable } = await import('../tableUtils.mjs');
+const { createCableScheduleColumns } = await import('../src/cable-schedule/scheduleConfig.js');
 
 const COLUMNS = [
   { key: 'tag', label: 'Tag' },
@@ -119,5 +120,26 @@ describe('TableManager input events', () => {
     tag.dispatchEvent({ type: 'input' });
     tag.dispatchEvent({ type: 'input' });
     assert.equal(changes, 2);
+  });
+});
+
+// A list box can't show a value it doesn't offer: it goes blank, and the next save stores the blank.
+describe('saved sizes that are not on the list', () => {
+  it('the Cable Schedule size columns keep them as an extra choice', () => {
+    const id = 'unlisted-size-table';
+    addFakeTable(document, id);
+    const columns = createCableScheduleColumns({ getEquipmentOptions: () => [], getRacewayOptions: () => [], getPanelOptions: () => [] })
+      .filter(col => ['tag', 'conductor_size', 'ground_size'].includes(col.key));
+    const table = createTable({ tableId: id, storageKey: `${id}-rows`, showActionColumn: false, enableHeaderContextMenu: false, columns });
+    table.setData([{ id: 'r1', tag: 'C-1', conductor_size: '3-#1/0 CU', ground_size: '#6 AWG' }, { id: 'r2', tag: 'C-2', conductor_size: '1/0 AWG' }]);
+    const offered = (row, name) => table.tbody.rows[row].querySelector(`[name="${name}"]`).options.map(option => option.value);
+    assert.equal(offered(0, 'conductor_size').includes('3-#1/0 CU'), true);
+    assert.equal(offered(1, 'conductor_size').includes('3-#1/0 CU'), false);
+    assert.equal(offered(0, 'ground_size').filter(value => value === '#6 AWG').length, 1);
+    const RealEvent = globalThis.Event;
+    globalThis.Event = class { constructor(type) { this.type = type; } }; // the stand-in DOM sets event.target
+    try { table.applyValuesToRow(table.tbody.rows[1], { conductor_size: '35 mm²' }, { skipUndefined: true }); } finally { globalThis.Event = RealEvent; }
+    assert.equal(offered(1, 'conductor_size').includes('35 mm²'), true);
+    assert.deepEqual(table.getData().map(row => row.conductor_size), ['3-#1/0 CU', '35 mm²']);
   });
 });

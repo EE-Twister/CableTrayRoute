@@ -1,15 +1,14 @@
 import conductorPropertiesTable from './data/conductor_properties.js';
 // Registers window.loadConductorProperties, which Ductbank Route calls.
 import './conductorProperties.mjs';
+import { conductorRecord, isAluminumName } from './analysis/conductorData.mjs';
+import { conductorMaterialOf, parseConductorSize } from './utils/conductorSize.mjs';
 
 // The same table loadConductorProperties() returns in both the browser and
 // Node, read without a top-level await so the module never delays the rest
 // of a page bundle. window.CONDUCTOR_PROPS is still set, as the loader did.
-const conductorProps = conductorPropertiesTable;
-if (typeof window !== 'undefined') window.CONDUCTOR_PROPS = conductorProps;
+if (typeof window !== 'undefined') window.CONDUCTOR_PROPS = conductorPropertiesTable;
 
-const AWG_AREA = {"22":642,"20":1020,"18":1624,"16":2583,"14":4107,"12":6530,"10":10380,"8":16510,"6":26240,"4":41740,"3":52620,"2":66360,"1":83690,"1/0":105600,"2/0":133100,"3/0":167800,"4/0":211600,"250":250000,"350":350000,"500":500000,"750":750000,"1000":1000000};
-const BASE_RESISTIVITY = { cu: 0.017241, al: 0.028264 };
 const TEMP_COEFF = { cu: 0.00393, al: 0.00403 };
 
 // Tunable model parameters. These may be adjusted by the calibration routine
@@ -25,49 +24,19 @@ const modelParams = {
   // multiplier on IEEE 835 soil thermal resistance formula
   soilThermalResistanceFactor: 8.2
 };
-const RESISTANCE_TABLE = { cu: {}, al: {} };
-for (const sz in AWG_AREA) {
-  const areaMM2 = AWG_AREA[sz] * 0.0005067;
-  RESISTANCE_TABLE.cu[sz] = BASE_RESISTIVITY.cu / areaMM2;
-  RESISTANCE_TABLE.al[sz] = BASE_RESISTIVITY.al / areaMM2;
-}
 
-function normalizeSizeKey(size) {
-  const s = size ? size.toString().trim() : '';
-  if (conductorProps[s]) return s;
-  const alt = s.replace(/^#/, '');
-  if (conductorProps[alt]) return alt;
-  return s;
-}
-
+// Circular mils of any readable size text, 0 when it can't be read. A metric size gives its own area, never
+// the area of the AWG size with the same number.
 function sizeToArea(size) {
-  if (!size) return 0;
-  let s = size.toString().trim();
-  if (conductorProps[s]) return conductorProps[s].area_cm;
-  s = s.replace(/^#/, '');
-  if (/kcmil/i.test(s)) return parseFloat(s) * 1000;
-  const m = s.match(/(\d+(?:\/0)?)/);
-  if (!m) return 0;
-  return AWG_AREA[m[1]] || 0;
+  return parseConductorSize(size).circularMils;
 }
 
+// Ohms per metre, 0 when the size or its material has no published resistance.
 function dcResistance(size, material, temp = 20) {
-  const key = normalizeSizeKey(size);
-  const mat = material && material.toLowerCase().includes('al') ? 'al' : 'cu';
-  let base;
-  const props = conductorProps[key];
-  if (props) {
-    base = mat === 'al' ? props.rdc_al : props.rdc_cu;
-  } else {
-    base = RESISTANCE_TABLE[mat][key];
-    if (base === undefined) {
-      const areaCM = sizeToArea(size);
-      if (!areaCM) return 0;
-      const areaMM2 = areaCM * 0.0005067;
-      base = BASE_RESISTIVITY[mat] / areaMM2;
-    }
-  }
-  return base * (1 + TEMP_COEFF[mat] * (temp - 20));
+  const record = conductorRecord(size);
+  const mat = isAluminumName(conductorMaterialOf(material, size)) ? 'al' : 'cu';
+  const base = record && (mat === 'al' ? record.rdc_al : record.rdc_cu);
+  return base > 0 ? base * (1 + TEMP_COEFF[mat] * (temp - 20)) : 0;
 }
 
 function skinEffect(size) {
@@ -106,8 +75,7 @@ function dielectricRise(voltage) {
 }
 
 function conductorThermalResistance(cable) {
-  const key = normalizeSizeKey(cable.conductor_size);
-  const props = conductorProps[key];
+  const props = conductorRecord(cable.conductor_size);
   if (!props) throw new Error('Invalid conductor size: ' + cable.conductor_size);
   const areaM2 = props.area_cm * 5.067e-10;
   const r = Math.sqrt(areaM2 / Math.PI);
@@ -115,7 +83,7 @@ function conductorThermalResistance(cable) {
   const r_i = r;
   const r_o = r + t;
   const r_ie = r * 0.001;
-  const kCond = cable.conductor_material && cable.conductor_material.toLowerCase().includes('al') ? 237 : 401;
+  const kCond = isAluminumName(conductorMaterialOf(cable.conductor_material, cable.conductor_size)) ? 237 : 401;
   const kIns = parseFloat(cable.insulation_k) || modelParams.insulationThermalConductivity;
   const Rcond = Math.log(r_i / r_ie) / (2 * Math.PI * kCond);
   const Rins = Math.log(r_o / r_i) / (2 * Math.PI * kIns);

@@ -34,6 +34,7 @@ export const ARRANGEMENTS = ['trefoil', 'flat', 'three-core'];
 export const CONDUCTOR_SIZES = [
   { label: '6 AWG', awg: '6', priceKey: '6 AWG' },
   { label: '4 AWG', awg: '4', priceKey: '4 AWG' },
+  { label: '3 AWG', awg: '3', priceKey: '3 AWG' },
   { label: '2 AWG', awg: '2', priceKey: '2 AWG' },
   { label: '1 AWG', awg: '1', priceKey: '1 AWG' },
   { label: '1/0 AWG', awg: '1/0', priceKey: '1/0' },
@@ -41,8 +42,11 @@ export const CONDUCTOR_SIZES = [
   { label: '3/0 AWG', awg: '3/0', priceKey: '3/0' },
   { label: '4/0 AWG', awg: '4/0', priceKey: '4/0' },
   { label: '250 kcmil', awg: '250', priceKey: '250 kcmil' },
+  { label: '300 kcmil', awg: '300', priceKey: '300 kcmil' },
   { label: '350 kcmil', awg: '350', priceKey: '350 kcmil' },
+  { label: '400 kcmil', awg: '400', priceKey: '400 kcmil' },
   { label: '500 kcmil', awg: '500', priceKey: '500 kcmil' },
+  { label: '600 kcmil', awg: '600', priceKey: '600 kcmil' },
   { label: '750 kcmil', awg: '750', priceKey: '750 kcmil' },
   { label: '1000 kcmil', awg: '1000', priceKey: '1000 kcmil' },
 ].map(size => ({ ...size, sizeMm2: AWG_TO_MM2[size.awg] }));

@@ -1,12 +1,11 @@
 import { formatCablePhases } from '../../utils/cablePhases.js';
+import { conductorMaterialOf, parseConductorSize } from '../../utils/conductorSize.mjs';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
 import { isDrawnMotorCable } from '../../analysis/motorCircuit.mjs';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
-import ampacityHelpers from '../../ampacity.mjs';
 import { drawnCableKey } from '../../analysis/drawnCableSchedule.mjs';
 import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
 
-const { sizeToArea } = ampacityHelpers;
 
 /**
  * Derive the equipment, panel, load, and cable schedule rows implied by the
@@ -248,7 +247,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
   };
   const params = {
     length: finalLen,
-    material: spec.conductor_material || 'cu',
+    material: conductorMaterialOf(spec.conductor_material, spec.conductor_size) || 'cu',
     insulation_rating: parseFloat(spec.insulation_rating) || parseFloat(target?.insulation_rating) || 90,
     ambient: parseFloat(spec.ambient_temp) || parseFloat(upstream?.ambient) || 30,
     conductors: parseInt(spec.conductors) || 1,
@@ -271,7 +270,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
       operating_voltage: load.voltage }, finalLen, load.phases).value;
     spec.calc_ampacity = Number.isFinite(installedAmpacity) ? installedAmpacity.toFixed(2) : '';
     spec.voltage_drop_pct = Number.isFinite(installedVoltageDrop) ? installedVoltageDrop.toFixed(2) : '';
-    const undersized = result.size && sizeToArea(installedSize) < sizeToArea(result.size);
+    const undersized = result.size && parseConductorSize(installedSize).circularMils < parseConductorSize(result.size).circularMils;
     const sizingWarning = result.violation || (undersized ? `Requires ${result.size}` : '');
     const dropWarning = Number.isFinite(installedVoltageDrop) && installedVoltageDrop > params.maxVoltageDrop
       ? `selected cable voltage drop ${installedVoltageDrop.toFixed(2)}% exceeds ${params.maxVoltageDrop}%`

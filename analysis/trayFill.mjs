@@ -1,4 +1,5 @@
 // @ts-check
+import { parseConductorSize } from '../utils/conductorSize.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
 import {
   cableAreaIn2,
@@ -246,7 +247,9 @@ export function trayFillTableReference(result = {}) {
 export function cableConductorCount(cable = {}) {
   const raw = firstValue(cable, CONDUCTOR_COUNT_FIELDS);
   const count = Number.parseInt(String(raw).match(/\d+/)?.[0] || '', 10);
-  return Number.isInteger(count) && count > 0 ? count : null;
+  if (Number.isInteger(count) && count > 0) return count;
+  // '3-#1/0 CU' names the count in the size.
+  return parseConductorSize(cableConductorSize(cable)).conductors;
 }
 
 export function cableConductorSize(cable = {}) {
@@ -254,14 +257,8 @@ export function cableConductorSize(cable = {}) {
 }
 
 export function isFourOOrLarger(sizeValue) {
-  const size = text(sizeValue).toUpperCase().replace(/MCM/g, 'KCMIL');
-  if (!size) return null;
-  const aught = size.match(/(^|[^0-9])(\d+)\s*\/\s*0(?:\s*AWG)?/);
-  if (aught) return Number.parseInt(aught[2], 10) >= 4;
-  const kcmil = size.match(/(\d+(?:\.\d+)?)\s*KCMIL/);
-  if (kcmil) return Number.parseFloat(kcmil[1]) >= 250;
-  if (/#\s*\d+/.test(size) || /\d+\s*AWG/.test(size)) return false;
-  return null;
+  const { circularMils } = parseConductorSize(sizeValue);
+  return circularMils ? circularMils >= 211600 : null;
 }
 
 function normalizedCableType(cable = {}) {

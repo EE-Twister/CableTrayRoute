@@ -32,6 +32,7 @@ function sizeToArea(size){
   if(!size) return 0;
   let s=size.toString().trim();
   if(CONDUCTOR_PROPS[s]) return CONDUCTOR_PROPS[s].area_cm;
+  if(/mm|sq/i.test(s)) return 0; // metric: the page sends heat_loss_w_per_m instead
   s=s.replace(/^#/, '');
   if(/kcmil/i.test(s)) return parseFloat(s)*1000;
   const m=s.match(/(\d+(?:\/0)?)/);
@@ -285,7 +286,7 @@ function solve(conduits,cables,params,width,height,gridSize,ductRes,progressCb,h
     const h=heatMap[c.conduit_id];
     if(!h) return;
     const current=parseFloat(c.est_load)||0;
-    const power=cableHeatLoss(c,current);
+    const power=Number.isFinite(c.heat_loss_w_per_m)?c.heat_loss_w_per_m:cableHeatLoss(c,current);
     h.power+=power;
     // Spread the heat over the cells actually used to represent the conduit, so the
     // total injected equals the cable loss whatever the grid resolution

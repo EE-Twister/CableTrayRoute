@@ -29,7 +29,9 @@ function it(name, fn) {
 describe("core thermal functions", () => {
   it("dcResistance matches expected value", () => {
     const r = dcResistance("500 kcmil", "Copper", 90);
-    assert(Math.abs(r - 0.0000893) < 5e-7);
+    // NEC Chapter 9 Table 8: 0.0258 ohm/kft at 75 C = 8.4646e-5 ohm/m. To 90 C with 0.00393 per C at 20 C:
+    // x (1 + 0.00393 x 70) / (1 + 0.00393 x 55) = 1.2751 / 1.21615 -> 8.8749e-5.
+    assert(Math.abs(r - 0.000088749) < 5e-8);
   });
 
   it("skinEffect interpolates correctly", () => {
