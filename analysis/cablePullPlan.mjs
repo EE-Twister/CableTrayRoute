@@ -1,6 +1,8 @@
 import { tracePullTension } from '../src/pullCalc.js';
 import { buildPullConstructabilityEvidence } from './pullConstructability.mjs';
-import { parseConductorSize } from '../utils/conductorSize.mjs';
+import { conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
+import { cableOutsideDiameterIn } from './conduitFill.mjs';
+import { normalizePullCable } from './pullCards.mjs';
 import { pullWeightCorrection } from './pullWeightCorrection.mjs';
 
 const EPSILON = 1e-6;
@@ -146,7 +148,7 @@ export const kcmilSize = size => {
 
 const cablePullProperties = (cable, options) => {
   const conductorSize = String(cable?.conductor_size || cable?.conductorSize || '');
-  const weight = finitePositive(cable?.weight, cable?.weight_lbs_ft, cable?.weightLbsPerFt);
+  const weight = finitePositive(normalizePullCable(cable || {}).weight);
   const cableMaxTension = finitePositive(
     cable?.maxTension,
     cable?.allowableTension,
@@ -175,7 +177,7 @@ const cablePullProperties = (cable, options) => {
       cable?.min_bend_radius_ft,
       finitePositive(cable?.min_bend_radius_in) ? Number(cable.min_bend_radius_in) / 12 : null
     ),
-    conductorMaterial: String(cable?.conductorMaterial || cable?.material || '').toLowerCase().startsWith('al')
+    conductorMaterial: conductorMaterialOf(cable?.conductor_material || cable?.conductorMaterial || cable?.material, conductorSize).toLowerCase().startsWith('al')
       ? 'al'
       : 'cu',
     jacketMaterial: String(cable?.jacketMaterial || cable?.insulation_type || 'XLPE').toUpperCase().includes('PVC')
@@ -183,7 +185,7 @@ const cablePullProperties = (cable, options) => {
       : 'XLPE',
     ambientTempC: Number.isFinite(Number(options.ambientTempC)) ? Number(options.ambientTempC) : 30,
     sizeKcmil: finitePositive(cable?.sizeKcmil, kcmilSize(conductorSize)) || 0,
-    outerDiameterIn: finitePositive(cable?.outerDiameterIn, cable?.diameter, cable?.cable_od) || 0,
+    outerDiameterIn: finitePositive(cableOutsideDiameterIn(cable)) || 0,
     incomingTension: configuredIncoming && configuredIncoming > 0
       ? configuredIncoming
       : (weight ? 25 * weight : 0),

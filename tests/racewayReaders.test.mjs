@@ -71,3 +71,13 @@ it('gives a deliverable what a row made on the schedule page holds', () => {
   const cable = cableFacts({ tag: 'P-1', from_tag: 'A', to_tag: 'B', raceway_ids: ['T-1', 'T-2'], conductor_size: '#4 AWG', conductors: 3, length: '95', cable_od: '0.75' });
   assert.deepEqual([cable.raceways, cable.lengthFt, cable.diameterIn, cable.from], [['T-1', 'T-2'], 95, 0.75, 'A']);
 });
+
+it('plans a pull with the diameter, weight and conductor material that the schedule shows', async () => {
+  const { buildCablePullPlan } = await import('../analysis/cablePullPlan.mjs');
+  const route = [{ type: 'tray', start: [0, 0, 0], end: [100, 0, 0], length: 100 }, { type: 'tray', start: [100, 0, 0], end: [100, 50, 0], length: 50 }];
+  const tension = cable => buildCablePullPlan(route, cable, { defaultBendRadiusFt: 3 }).maxTension;
+  const base = { tag: 'C-1', cable_od: '1.5', diameter: '', weight_lb_ft: 2, max_tension: 5000, conductor_size: '500 kcmil' };
+  assert.ok(tension(base) > 0);
+  assert.equal(tension(base), tension({ ...base, cable_od: undefined, weight_lb_ft: undefined, diameter: 1.5, weight: 2 }), 'under the older names it is the same pull');
+  assert.ok(tension({ ...base, conductor_material: 'Aluminum' }) < tension(base), 'aluminum is less stiff, and was planned as copper');
+});

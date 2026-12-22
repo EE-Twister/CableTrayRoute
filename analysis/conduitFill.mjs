@@ -125,6 +125,7 @@ const CABLE_OD_FIELDS = [
   'cableOD',
   'outside_diameter',
   'outsideDiameter',
+  'outerDiameterIn',
   'diameter',
   'od',
   'OD',
