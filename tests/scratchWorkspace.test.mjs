@@ -73,6 +73,24 @@ describe('work typed with no project open', () => {
     }
   });
 
+  it('keeps a One-Line drawing, and puts it into the project it is saved as', async () => {
+    await tab(({ store }) => {
+      store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Sheet 1', components: [{ id: 'b1', type: 'bus', label: 'BUS-1' }, { id: 'l1', type: 'load', label: 'M-1' }], connections: [] }] });
+    });
+    const drawn = ({ store }) => store.getOneLine().sheets[0].components.map(item => item.label);
+    const next = await browser.openTab();
+    assert.deepEqual(await next(drawn), ['BUS-1', 'M-1']);
+    assert.match(await next(({ store }) => store.scratch.describe().text), /2 One-Line symbols/);
+    await run(next, 'openProjectByName', [], 'P');
+    assert.deepEqual(await next(({ store }) => store.getOneLine().sheets.flatMap(sheet => sheet.components)), []);
+    await run(next, 'closeProject');
+    const back = await browser.openTab();
+    assert.deepEqual(await back(drawn), ['BUS-1', 'M-1']);
+    assert.equal(await back(({ store }) => store.saveScratchAsProject('Drawn')), true);
+    assert.deepEqual(await back(drawn), ['BUS-1', 'M-1']);
+    assert.equal(await nameOf(back), 'Drawn');
+  });
+
   it('does not count blank rows, page preferences or what a page fills in by itself', async () => {
     const texts = await tab(({ store, storage }) => {
       storage.clearWorkingCopy();

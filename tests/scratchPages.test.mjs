@@ -107,7 +107,7 @@ async function runInChild(name, action, storage) {
     askedForProject: document.querySelectorAll('[role="dialog"]').some(element => /Create New Project/.test(element.textContent)),
     name: window.currentProjectId,
     hash: location.hash,
-    savedProjects: Object.keys(JSON.parse(localStorage.getItem('CTR_SAVED_PROJECTS_V1') || '{}')),
+    savedProjects: Object.keys(JSON.parse(globalThis.localStorage.getItem('CTR_SAVED_PROJECTS_V1') || '{}')),
     reloads,
     problems: [...problems, ...page.problems],
     storage: page.storage()

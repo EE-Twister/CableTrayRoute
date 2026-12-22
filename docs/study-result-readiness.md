@@ -41,6 +41,7 @@ No calculator page shows a verdict, chart or export that belongs to other inputs
 - **Studies**, and the other tools with a run button, hide the old result as soon as an input changes and show the same note until the next run. The old result never comes back on its own, because a run may depend on other project data.
 - Labels, notes and filters don't change a result, so editing one hides nothing.
 - Exports of the old result are blocked until the next run. So is **Save to a project**, when no project is open.
+- A result worked out with the **Quick calculation** switch on is not in the project, so the Project Report and other pages do not see it until **Save to project** is pressed.
 
 To add a page, declare its result in `src/components/resultFreshnessRegistry.js`, or call `recalculateOnInput()` from `src/components/resultFreshness.js` when the page is quick enough to calculate while you type. `tests/resultFreshness.test.mjs` fails for a study page that does neither. The banner from `studyLifecycle.js` is separate: it compares the saved study with the project. It also reads as out of date while a result is hidden, so the two never disagree.
 

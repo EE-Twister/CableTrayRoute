@@ -28,6 +28,10 @@ The bare copy (4 above) is no longer written, except for `ctrSession`, `collapse
 
 Tests: `tests/projectStorageBareMirror.test.mjs`.
 
+## Work kept from before a project was opened
+
+What was typed with no project open is the working copy itself, so it adds nothing. When a project is opened over it, it moves to one more key, `CTR_SCRATCH_V1`, which holds a full project record for each workspace kept aside. The key is removed when the last one is brought back, saved as a project or deleted. It can move to IndexedDB like the named saves. If neither store has room, the workspace is not put aside and the project is not opened (`src/scratchStore.mjs`).
+
 ## Projects larger than localStorage (option C, done 2026-12-06)
 
 `localStorage` is still where every value is kept while it fits, so a project under the quota is stored exactly as before. When the browser refuses a write for quota, the value being written and the other large project values move to IndexedDB (`src/storage/overflowStorage.mjs`). Before this change that refusal stopped all saving for the session ("Local storage is full") and a single scenario entry over 2.5 MB was never saved at all; with IndexedDB available neither limit applies.
