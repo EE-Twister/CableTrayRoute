@@ -14,6 +14,7 @@ const DERIVED_ONE_LINE_KEYS = new Set([
   'voltage_mag',
   'voltage_angle',
   'voltage_v',
+  'load_flow_status',
   'loading_percent',
   'loading_kw',
   'loading_kW',
@@ -78,7 +79,7 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
   STUDY_KEYS.map(studyKey => [studyKey, Object.freeze({
     studyKey,
     dependencies: Object.freeze([...(DEPENDENCIES[studyKey] || [])]),
-    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v4' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v3' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v4` : studyKey === 'iec60287' ? 'iec60287-calculation-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
+    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v5' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v4' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v5` : studyKey === 'iec60287' ? 'iec60287-calculation-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
   })])

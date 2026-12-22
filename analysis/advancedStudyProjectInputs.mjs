@@ -36,7 +36,10 @@ function componentName(component, index) {
 
 export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
   const model = buildLoadFlowModel(oneLine);
-  const buses = model.buses.map(bus => ({
+  // A bus nothing feeds has no angle reference and would make the voltage-stability solve singular.
+  const isFed = bus => !bus.deEnergized && !bus.feedNotModelled;
+  const unfed = model.buses.filter(bus => !isFed(bus));
+  const buses = model.buses.filter(isFed).map(bus => ({
     id: bus.id,
     type: String(bus.busType || bus.type || '').toLowerCase() === 'slack' ? 'slack'
       : (bus.generation?.p > 0 ? 'PV' : 'PQ'),
@@ -49,11 +52,13 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
     connections: [],
   }));
   const busMap = new Map(buses.map(bus => [bus.id, bus]));
-  const warnings = [];
+  const warnings = unfed.length
+    ? [`Left out, with no modeled path from a source: ${unfed.map(bus => bus.label || bus.id).join(', ')}.`]
+    : [];
 
   model.branches.forEach(branch => {
     const source = busMap.get(branch.from);
-    if (!source) return;
+    if (!source || !busMap.has(branch.to)) return;
     const r = finite(branch.impedance?.r, branch.r, 0) || 0;
     const x = finite(branch.impedance?.x, branch.x, 0) || 0;
     if (branch.idealTie || (r === 0 && x === 0)) {
@@ -118,7 +123,7 @@ export function buildOpfProjectInputs(oneLine = {}) {
   });
 
   const model = buildLoadFlowModel(oneLine);
-  const demandMW = model.buses.reduce((sum, bus) => sum + (finite(bus.load?.kw, bus.load?.p, bus.Pd, 0) || 0), 0) / 1000;
+  const demandMW = model.buses.filter(bus => !bus.deEnergized).reduce((sum, bus) => sum + (finite(bus.load?.kw, bus.load?.p, bus.Pd, 0) || 0), 0) / 1000;
   const missingCapacity = units.filter(unit => !Number.isFinite(unit.pmax) || unit.pmax <= 0).map(unit => unit.name);
   const warnings = [];
   if (missingCostCurves.length) {

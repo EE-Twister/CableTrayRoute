@@ -66,6 +66,28 @@ Legacy tag, endpoint, and embedded cable fields remain readable during migration
 
 Equipment List rows represent physical assets. Cable termination tags are resolved against equipment, loads, panels, MCC lineups, and linked One-Line components when those records exist, without creating placeholder equipment. Free-form termination tags remain valid Cable Schedule data; unlinked values are reported as warnings and stay editable in the Cable Schedule.
 
+### Cables drawn on the One-Line
+
+The Cable Schedule holds the cable's data, and a cable drawn on the One-Line (a cable symbol, or the cable on a wire) shows it. When the One-Line is opened, each drawn cable takes its size, length, material, ratings and tag from its schedule row. Its From and To, phases and operating voltage still come from the drawing.
+
+Saving the One-Line writes back only what changed on the diagram since it last agreed with the schedules. The same applies to equipment, panels and loads.
+
+- Moving a symbol, switching sheets or adding a component leaves schedule edits alone, also when they were made in another tab after the One-Line was opened.
+- When both sides changed, each keeps its own fields. If the same field changed on both sides, the later edit, the one on the diagram, is written.
+- A value cleared in the cable dialog is cleared in the schedule. A blank schedule cell does not clear the drawn value; **Review Shared Project Data** offers to fill it.
+- A length typed in the schedule replaces the length measured on the drawing. A measured length keeps following the drawing only while the schedule still shows it.
+- When one cable is drawn as several segments with different lengths, each segment keeps its own length and the schedule keeps its total.
+- A cable renamed in the schedule is renamed on the diagram. A cable or equipment item deleted in its schedule stays on the diagram as a drawing; it returns to the schedule only when its data is edited there.
+- A cable given another tag on the diagram becomes another schedule row; the old row stays.
+
+If a typed total impedance was entered on the diagram and the schedule then changes the size or length, the impedance is kept and One-Line validation asks for a check. An Ω/1000 ft resistance override typed in the schedule is not replaced by the diagram's total impedance.
+
+### Impedance of a drawn cable
+
+A cable's length is in feet on every page. When the One-Line cable dialog has Ω/km values and a length but no typed impedance, the impedance is those values times the length in feet, and it is recalculated when the length or the Ω/km values change. The dialog leaves the impedance fields blank in that case; a typed impedance is kept as entered.
+
+Earlier versions read that length as inches, which made the impedance twelve times too low. Saved projects are corrected when they are read, on the One-Line and in the Cable Schedule row, if the stored value equals the Ω/km values times the length in inches. Run studies saved before the correction again. A value that cannot be told from a typed one is left alone, and One-Line validation lists the cable when it is more than twice, or less than half, what its Ω/km values give.
+
 ## Adding another integrated study
 
 1. Add a pure project-input adapter to `analysis/projectIntegration.mjs`.

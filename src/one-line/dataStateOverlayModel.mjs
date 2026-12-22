@@ -5,6 +5,7 @@
 // (fresh, stale, unknown) that study overlays carry. Nothing here touches the
 // DOM or project storage; oneline.js supplies the inputs.
 import { governingFault } from '../../analysis/governingFault.mjs';
+import { busStatusLabel } from '../../analysis/loadFlowBusStatus.mjs';
 
 /**
  * @typedef {{ key: string, label: string, color: string }} OverlayState
@@ -55,6 +56,7 @@ export const DATA_STATE_LEGENDS = Object.freeze({
     { key: 'pass', label: 'Voltage deviation ≤ 5%', color: C.pass },
     { key: 'warn', label: 'Voltage deviation 5–10%', color: C.warn },
     { key: 'fail', label: 'Voltage deviation > 10%', color: C.fail },
+    { key: 'deenergized', label: 'De-energized', color: C.muted },
     { key: 'none', label: 'No load-flow result', color: C.none },
     ...STUDY_FRESHNESS_LEGEND
   ],
@@ -230,9 +232,16 @@ export function validationState(issueCount) {
  *
  * @param {readonly number[]} voltageMagnitudes per-unit
  * @param {ApplyProvenance} applyProvenance
+ * @param {string} [busStatus] why the last run gave the bus no voltage (analysis/loadFlowBusStatus.mjs)
  * @returns {OverlayStateWithProvenance}
  */
-export function loadFlowState(voltageMagnitudes, applyProvenance) {
+export function loadFlowState(voltageMagnitudes, applyProvenance, busStatus) {
+  const unsolved = busStatusLabel({ status: busStatus });
+  if (unsolved) {
+    return applyProvenance(busStatus === 'de-energized'
+      ? { key: 'deenergized', label: unsolved, color: C.muted }
+      : { key: 'warn', label: `${unsolved} by load flow`, color: C.warn });
+  }
   if (!voltageMagnitudes.length) return { key: 'none', label: 'No load-flow result', color: C.none };
   const maxDev = voltageMagnitudes.reduce((max, mag) => Math.max(max, Math.abs(mag - 1) * 100), 0);
   const label = `Voltage deviation ${maxDev.toFixed(1)}%`;

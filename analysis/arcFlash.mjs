@@ -367,6 +367,14 @@ const DEFAULT_INSTANTANEOUS_PICKUP_TOLERANCE = 0.1;
 // the arc. IEEE 1584-2018 practice caps the arc duration at 2 s (the time a
 // worker is expected to move away), so the energy uses that cap.
 const MAX_ARC_DURATION_S = 2;
+const SCREENING_CLEARING_TIME_S = 0.2;
+const NO_DEVICE_CLEARING = Object.freeze({
+  time: SCREENING_CLEARING_TIME_S,
+  source: 'default-assumption',
+  curveStatus: 'not-linked',
+  issue: 'No protective-device curve or explicit clearing time was linked; 0.2 s is only a screening assumption.',
+  domain: null,
+});
 const BREAKER_OPENING_KEYS = [
   'breakerOpeningSeconds',
   'breakerOpeningCycles',
@@ -516,13 +524,7 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
   }
   const deviceComp = protectiveComp || comp;
   if (!deviceComp?.tccId || !isProtectiveComponent(deviceComp)) {
-    return {
-      time: 0.2,
-      source: 'default-assumption',
-      curveStatus: 'not-linked',
-      issue: 'No protective-device curve or explicit clearing time was linked; 0.2 s is only a screening assumption.',
-      domain: null,
-    };
+    return { ...NO_DEVICE_CLEARING };
   }
   const dev = protectiveDevice || devices.find(d => d.id === deviceComp.tccId);
   if (!dev) {
@@ -607,7 +609,11 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
     boundary: 'upper',
     outOfRange: 'reject',
   });
-  if (inToleranceBand && evaluation.status === 'above-domain') {
+  // An IEC 60255-151 or IEEE C37.112 formula relay curve is drawn to 20 times
+  // pickup. The relay still operates above that, and no slower than at 20 times.
+  const heldRelayMaximum = evaluation.status === 'above-domain'
+    && (dev.iec60255 === true || dev.ieeeC37112 === true);
+  if ((inToleranceBand || heldRelayMaximum) && evaluation.status === 'above-domain') {
     // The time-delay curve ends below the arcing current. An inverse curve only
     // gets faster with current, so its last point's time is a safe upper bound.
     evaluation = evaluateTimeCurrentCurve(clearingCurve, currentA, { boundary: 'upper', outOfRange: 'clamp' });
@@ -622,6 +628,23 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
       domain: evaluation.domain,
       components: null,
     };
+  }
+  if (evaluation.status === 'above-domain') {
+    // A tabulated curve that ends below the arcing current says nothing about it, so
+    // the result stays a screening one, but never faster than the curve's last point.
+    const last = evaluateTimeCurrentCurve(clearingCurve, currentA, { boundary: 'upper', outOfRange: 'clamp' });
+    const total = last.time !== null && last.time > 0 ? totalClearingTime(last.time, 'curve', ctx) : null;
+    if (total && total.time > SCREENING_CLEARING_TIME_S) {
+      return {
+        time: total.time,
+        source: 'end-of-curve-assumption',
+        curveStatus: evaluation.status,
+        issue: `Arcing current ${currentA.toFixed(1)} A is above the end of the protective-device curve (${Number(evaluation.domain?.maximumCurrent).toFixed(1)} A); the time at the end of the curve is used and is only a screening assumption.`,
+        readinessIssue,
+        domain: evaluation.domain,
+        components: total.components,
+      };
+    }
   }
   if (!Number.isFinite(evaluation.time) || evaluation.time <= 0) {
     return {
@@ -642,10 +665,171 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
     issue: readinessIssue,
     note: inToleranceBand
       ? `Arcing current ${currentA.toFixed(1)} A is within the +${Math.round(pickupTolerance * 100)}% tolerance of the ${nominalPickup.toFixed(1)} A instantaneous pickup, so the time-delay curve was used.`
-      : null,
+      : heldRelayMaximum
+        ? `Arcing current ${currentA.toFixed(1)} A is above the end of the relay curve (${Number(evaluation.domain?.maximumCurrent).toFixed(1)} A, 20 times pickup), so the relay time at 20 times pickup was used.`
+        : null,
     domain: evaluation.domain,
     components: total.components,
   };
+}
+
+// Bolted current below which IEEE 1584-2018 gives no energy: 0.5 kA up to 600 V, 0.2 kA above.
+const minimumModelCurrentKA = systemKV => (systemKV <= 0.6 ? 0.5 : 0.2);
+const TIME_STEP_S = 1e-6;
+
+/**
+ * Follow an arc fed by several paths until the last one clears.
+ *
+ * Every device is timed on its own share of the arcing current. When one opens, the fault is solved
+ * again without it, so the next step uses the current the others really supply then (which is more
+ * than their first share, because they take over part of the load on the common supply). A device keeps
+ * the longer of its times at the two currents, measured from the start of the arc, so it is never
+ * credited with clearing early. A path with no linked device cannot be opened and stays in the
+ * current for as long as anything else feeds the arc.
+ *
+ * @param {{
+ *   split: Record<string, any>,
+ *   boltedKA: number,
+ *   which: 'full' | 'reduced',
+ *   params: { EC: string, Voc_kV: number, Ibf_kA: number, G_mm: number, D_mm: number },
+ *   box: { height_mm: number, width_mm: number, depth_mm: number },
+ *   timePath: (arcKA: number, path: { deviceId: string | null, share: number }) => Record<string, any>
+ * }} input
+ */
+function followArc({ split, boltedKA, which, params, box, timePath }) {
+  const keyOf = path => path.deviceId || `source:${path.sourceId}`;
+  /** @type {Map<string, Record<string, any>>} */
+  const clearings = new Map();
+  /** @type {string[]} */
+  const opened = [];
+  /** @type {{ params: typeof params, ac: any, start: number, end: number }[]} */
+  const stages = [];
+  let paths = split.paths;
+  let ibf = boltedKA;
+  let start = 0;
+  let feeds = /** @type {Record<string, any>[]} */ ([]);
+  let last = /** @type {Record<string, any>} */ ({});
+  let leftOver = /** @type {Record<string, any> | null} */ (null);
+  for (;;) {
+    const stageParams = { ...params, Ibf_kA: ibf };
+    const ac = arcingCurrents({ ...stageParams, ...box });
+    const live = paths.map(path => {
+      const currentKA = ac[which].iArc * path.share;
+      const clearing = timePath(currentKA, path);
+      const before = clearings.get(keyOf(path));
+      const time = before ? Math.max(before.time, clearing.time) : start + clearing.time;
+      const kept = before && before.time >= clearing.time ? before : { ...clearing, time };
+      clearings.set(keyOf(path), kept);
+      return { path, share: path.share, currentKA, clearing: kept };
+    });
+    if (!stages.length) feeds = live;
+    const pending = live.filter(feed => feed.clearing.time > start + TIME_STEP_S);
+    if (!pending.length) break;
+    const end = Math.min(...pending.map(feed => feed.clearing.time));
+    stages.push({ params: stageParams, ac, start, end });
+    const done = pending.filter(feed => feed.clearing.time <= end + TIME_STEP_S);
+    last = done[0];
+    start = end;
+    if (done.length === pending.length) break;
+    const opening = done.map(feed => feed.path.deviceId).filter(Boolean);
+    if (!opening.length) continue;
+    opened.push(...opening);
+    const next = split.afterOpening(opened);
+    if (!next) break;
+    if (next.reason) {
+      // The rest of the network could not be solved again, so the current is not reduced.
+      paths = paths.filter(path => !opened.includes(path.deviceId));
+      continue;
+    }
+    if (next.totalKA < minimumModelCurrentKA(params.Voc_kV)) {
+      leftOver = next;
+      break;
+    }
+    paths = next.paths;
+    ibf = next.totalKA;
+  }
+  // Several stages: the boundary is where their energies add up to 1.2 cal/cm².
+  const energyAt = distance => stages.reduce((sum, stage) => (
+    sum + incidentEnergy({ ...stage.params, D_mm: distance }, stage.ac, which, stage.end - stage.start).E_cal), 0);
+  const energy = energyAt(params.D_mm);
+  let boundary = 0;
+  if (stages.length === 1) {
+    boundary = incidentEnergy(stages[0].params, stages[0].ac, which, stages[0].end).AFB_mm;
+  } else if (energy > 0) {
+    let near = Math.log(1);
+    let far = Math.log(1e7);
+    for (let step = 0; step < 60; step += 1) {
+      const middle = (near + far) / 2;
+      if (energyAt(Math.exp(middle)) > 1.2) near = middle;
+      else far = middle;
+    }
+    boundary = Math.exp(far);
+  }
+  return {
+    clearing: { ...last.clearing, time: start, lastPath: last.path, feeds, stages, which, leftOver },
+    energy,
+    boundary,
+    iArc: stages[0]?.ac[which].iArc ?? 0,
+  };
+}
+
+/** One path that carries (nearly) all of the current is an ordinary radial result. */
+function isSplit(feeds) {
+  return Array.isArray(feeds) && (feeds.length > 1 || (feeds.length === 1 && feeds[0].share < 0.995));
+}
+
+/** The feeds whose clearing the result depends on: not those left with too little current to count. */
+function settingTheArc(/** @type {Record<string, any>} */ { feeds, leftOver }) {
+  const ignored = new Set((leftOver?.paths || []).map(path => path.deviceId || path.sourceId));
+  return feeds.filter(feed => !ignored.has(feed.path.deviceId || feed.path.sourceId));
+}
+
+/** Say on the result how the arcing current divides and how the end of the arc was taken. */
+function describeFeeds(clearing, motorShare, tagOf, addNote, addRequired) {
+  const { feeds, stages, which, leftOver } = clearing;
+  const percent = share => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
+  const name = path => (path.deviceId ? tagOf(path) : `a path from ${tagOf(path)} with no linked device`);
+  if (isSplit(feeds)) {
+    const parts = feeds.map(feed => `${name(feed.path)} ${feed.currentKA.toFixed(2)} kA (${percent(feed.share)}, ${feed.clearing.time.toFixed(3)} s)`);
+    addNote(`The arcing current is split, and each device was timed on its own share: ${parts.join('; ')}.`);
+    if (stages.length > 1) {
+      const steps = stages.map(stage => `${stage.ac[which].iArc.toFixed(2)} kA to ${stage.end.toFixed(3)} s`);
+      addNote(`The arc lasts until the last of these clears. The energy adds up the arcing current left after each one opens: ${steps.join(', then ')}.`);
+    } else if (feeds.length > 1) {
+      addNote(`The arc lasts until the last of these clears (${clearing.time.toFixed(3)} s), at the full arcing current.`);
+    }
+    if (motorShare >= 0.005) {
+      addNote(`Running motors supply ${percent(motorShare)} of the fault current directly. That part does not pass through the clearing device; it is kept in the arcing current for the whole arc.`);
+    }
+  }
+  if (feeds.length > 1 && settingTheArc(clearing).some(feed => !feed.path.deviceId)) {
+    addRequired('Link a protective-device curve on every source path that feeds this location.');
+  }
+  if (leftOver) {
+    addNote(`After ${clearing.time.toFixed(3)} s only ${leftOver.totalKA.toFixed(2)} kA (bolted) is left, from ${leftOver.paths.map(name).join(' and ') || 'motors'}. That is below the IEEE 1584-2018 range, so no energy is added for it.`);
+  }
+}
+
+/**
+ * Arc flash at a transformer is worked out at each winding, with that winding's fault current and voltage,
+ * and the side with the most incident energy is reported.
+ * @param {{ windings: any[] }} fault
+ * @param {(side: any) => any} evaluate
+ */
+function worstTransformerSide(fault, evaluate) {
+  const evaluated = fault.windings.filter(side => side.threePhaseKA > 0);
+  const sides = (evaluated.length ? evaluated : fault.windings.slice(0, 1)).map(side => ({ side, entry: evaluate(side) }));
+  const { side, entry } = sides.reduce((worst, next) => (next.entry.incidentEnergy > worst.entry.incidentEnergy ? next : worst));
+  entry.transformerSide = side.side;
+  if (sides.length > 1) {
+    entry.notes = [...(entry.notes || []), `Reported for the ${side.side} side, the worst of: ${sides.map(item => `${item.side.side} ${item.side.prefaultKV} kV ${item.entry.incidentEnergy} cal/cm²`).join(', ')}.`];
+  }
+  const missing = fault.windings.filter(item => !(item.threePhaseKA > 0)).flatMap(item => item.requiredInputs || []);
+  if (evaluated.length && missing.length) {
+    entry.requiredInputs = [...new Set([...(entry.requiredInputs || []), ...missing])];
+    entry.calculationStatus = 'incomplete';
+  }
+  return entry;
 }
 
 /**
@@ -658,6 +842,10 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
  * protective-device clearing time, determined at the ARCING current — and the
  * worst-case incident energy is reported, per the standard.
  *
+ * Where several sources feed the arc, or running motors add to it, each device is
+ * timed on the part of the arcing current that passes through it, and the arc
+ * lasts until the last device clears; see followArc().
+ *
  * Inputs and their defaults (each surfaced in the per-result
  * `notes`/`requiredInputs` when missing):
  *   - electrode configuration: VCB (box) / VOA (open air) when not provided
@@ -666,7 +854,9 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
  *   - enclosure size:          508 mm cube when dimensions are not provided
  *   - system voltage:          0.48 kV when not provided
  *   - clearing time:           0.2 s screening assumption when no usable,
- *                              reviewed curve or explicit input is available;
+ *                              reviewed curve or explicit input is available
+ *                              (longer when a tabulated curve ends below the
+ *                              arcing current at a longer time);
  *                              the 2 s maximum arc duration when the arcing
  *                              current is below the device curve
  *   - breaker opening time:    added to relay operate times (IEEE 1584-2018
@@ -705,22 +895,23 @@ export async function runArcFlash(options = {}) {
     ? options.deviceCatalog
     : (Array.isArray(scOptions?.deviceCatalog) ? scOptions.deviceCatalog : []);
   const devices = await loadDevices(deviceIds, providedDevices);
-  const sc = runShortCircuit({ ...scOptions, deviceCatalog: devices });
+  const sc = runShortCircuit({
+    ...scOptions,
+    deviceCatalog: devices,
+    splitCurrentAt: component => Boolean(component?.tccId) && isProtectiveComponent(component),
+  });
+  const componentById = new Map(comps.map(component => [component.id, component]));
   const protection = createProtectiveResolver(comps);
   const studyFrequencyHz = resolveStudyFrequencyHz(options, scOptions, comps);
   const results = {};
-  comps.forEach(comp => {
-    const fault = sc[comp.id];
+  /** @param {any} comp @param {any} fault @param {Record<string, any>} sc @param {number | null} [sideKV] winding voltage when `fault` is one side of a transformer */
+  const evaluateLocation = (comp, fault, sc, sideKV = null) => {
     const shortCircuitAvailable = Number.isFinite(fault?.threePhaseKA) && fault.threePhaseKA > 0;
     const Ibf = shortCircuitAvailable ? fault.threePhaseKA : 0;
-    const protectiveComp = protection.findNearest(comp);
-    const protectiveDevice = protectiveComp && isProtectiveComponent(protectiveComp)
-      ? devices.find(d => d.id === protectiveComp.tccId)
-      : null;
     const compClearing = parseNumeric(pickValue(comp, 'clearing_time'));
-    const upstreamClearing = protectiveComp && protectiveComp !== comp
-      ? parseNumeric(pickValue(protectiveComp, 'clearing_time'))
-      : null;
+    const deviceFor = component => (component && isProtectiveComponent(component)
+      ? devices.find(d => d.id === component.tccId)
+      : null);
     const enclosure = (pickValue(comp, 'enclosure') || 'box').toLowerCase();
     const gapRaw = parseNumeric(pickValue(comp, 'gap'));
     const gap = gapRaw !== null && gapRaw > 0 ? gapRaw : 25;
@@ -737,9 +928,16 @@ export async function runArcFlash(options = {}) {
     const cfg = cfgRaw !== null && ELECTRODE_CONFIGS.includes(cfgRaw) ? cfgRaw : (enclosure === 'open' ? 'VOA' : 'VCB');
     const voltageSettingRaw = firstParsedNumeric(pickValue(comp, 'kV'), pickValue(comp, 'baseKV'), pickValue(comp, 'prefault_voltage'));
     const componentVoltageV = resolveVoltage(comp);
-    const V = voltageSettingRaw !== null && voltageSettingRaw > 0
+    const V = sideKV ?? (voltageSettingRaw !== null && voltageSettingRaw > 0
       ? voltageSettingRaw
-      : (componentVoltageV !== null && componentVoltageV > 0 ? componentVoltageV / 1000 : 0.48);
+      : (componentVoltageV !== null && componentVoltageV > 0 ? componentVoltageV / 1000 : 0.48));
+
+    const split = Array.isArray(fault?.faultCurrentSplit?.paths) && fault.faultCurrentSplit.paths.length ? fault.faultCurrentSplit : null;
+    const componentOf = path => (path?.deviceId ? componentById.get(path.deviceId) : null);
+    const linked = split ? split.paths.map(componentOf).filter(Boolean) : [];
+    // With several devices this is replaced below by the one that clears last.
+    let protectiveComp = split ? (linked[0] ?? null) : protection.findNearest(comp);
+    let protectiveDevice = deviceFor(protectiveComp);
 
     // IEEE 1584-2018 incident-energy model. Evaluate BOTH the maximum (full)
     // and minimum (reduced) arcing-current scenarios — each with its own
@@ -755,36 +953,64 @@ export async function runArcFlash(options = {}) {
     let modelCF = 1;       // enclosure size correction factor
     let modelEES = null;   // equivalent enclosure size, inches
     let governingCase = null;
-    let fullClearing = null;
-    let reducedClearing = null;
+    let fullClearing = /** @type {Record<string, any> | null} */ (null);
+    let reducedClearing = /** @type {Record<string, any> | null} */ (null);
     let afError = null;
     if (Ibf > 0) {
       try {
         const ac = arcingCurrents({ ...afParams, height_mm: h, width_mm: w, depth_mm: de });
         modelCF = ac.CF;
         modelEES = ac.EES;
-        fullClearing = clearingTime(comp, ac.full.iArc, devices, protectiveComp, sc, protectiveDevice, studyFrequencyHz);
-        reducedClearing = clearingTime(comp, ac.reduced.iArc, devices, protectiveComp, sc, protectiveDevice, studyFrequencyHz);
-        const tFull = fullClearing.time;
-        const tReduced = reducedClearing.time;
-        const eFull = incidentEnergy(afParams, ac, 'full', tFull);
-        const eReduced = incidentEnergy(afParams, ac, 'reduced', tReduced);
-        const reducedGoverns = Number.isFinite(eReduced.E_cal) && eReduced.E_cal > eFull.E_cal;
-        const worst = reducedGoverns ? eReduced : eFull;
+        /** @param {'full' | 'reduced'} which @returns {{ clearing: Record<string, any>, energy: number, boundary: number, iArc: number }} */
+        const evaluate = which => {
+          // A clearing time entered on the equipment stands for all of its sources.
+          if (split && compClearing === null) {
+            return followArc({
+              split,
+              boltedKA: Ibf,
+              which,
+              params: afParams,
+              box: { height_mm: h, width_mm: w, depth_mm: de },
+              timePath: (arcKA, path) => {
+                const component = componentOf(path);
+                return component
+                  ? clearingTime(comp, arcKA, devices, component, sc, deviceFor(component), studyFrequencyHz)
+                  : { ...NO_DEVICE_CLEARING };
+              },
+            });
+          }
+          const clearing = clearingTime(comp, ac[which].iArc, devices, protectiveComp, sc, protectiveDevice, studyFrequencyHz);
+          const result = incidentEnergy(afParams, ac, which, clearing.time);
+          return { clearing, energy: result.E_cal, boundary: result.AFB_mm, iArc: result.iArc_kA };
+        };
+        const full = evaluate('full');
+        const reduced = evaluate('reduced');
+        fullClearing = full.clearing;
+        reducedClearing = reduced.clearing;
+        const reducedGoverns = Number.isFinite(reduced.energy) && reduced.energy > full.energy;
+        const worst = reducedGoverns ? reduced : full;
         governingCase = reducedGoverns ? 'reduced (minimum arcing current)' : 'full (maximum arcing current)';
-        time = reducedGoverns ? tReduced : tFull;
-        Ia = Number.isFinite(worst.iArc_kA) ? worst.iArc_kA : 0;
-        energy = Number.isFinite(worst.E_cal) && worst.E_cal > 0 ? worst.E_cal : 0;
-        boundary = Number.isFinite(worst.AFB_mm) && worst.AFB_mm > 0 ? worst.AFB_mm : 0;
+        time = worst.clearing.time;
+        Ia = Number.isFinite(worst.iArc) ? worst.iArc : 0;
+        energy = Number.isFinite(worst.energy) && worst.energy > 0 ? worst.energy : 0;
+        boundary = Number.isFinite(worst.boundary) && worst.boundary > 0 ? worst.boundary : 0;
       } catch (e) {
         afError = e;
       }
     }
+    const governingClearing = /** @type {Record<string, any> | null} */ (governingCase?.startsWith('reduced') ? reducedClearing : fullClearing);
+    if (governingClearing?.feeds) {
+      protectiveComp = componentOf(governingClearing.lastPath);
+      protectiveDevice = deviceFor(protectiveComp);
+    }
+    const upstreamClearing = protectiveComp && protectiveComp !== comp
+      ? parseNumeric(pickValue(protectiveComp, 'clearing_time'))
+      : null;
     // This calculation uses the incident-energy analysis method. NFPA 70E's
     // PPE-category tables are a separate selection method and must not be
     // assigned by mapping calculated energy to category thresholds.
     const minimumArcRating = energy > 1.2 ? Math.ceil(energy * 100) / 100 : 0;
-    const voltage = resolveVoltage(comp);
+    const voltage = sideKV !== null ? sideKV * 1000 : resolveVoltage(comp);
     const approaches = computeApproachDistances(voltage);
     const notes = [];
     const requiredInputs = [];
@@ -794,7 +1020,15 @@ export async function runArcFlash(options = {}) {
     const addRequired = message => {
       if (message && !requiredInputs.includes(message)) requiredInputs.push(message);
     };
-    [fullClearing, reducedClearing].filter(evaluation => evaluation != null).forEach(evaluation => {
+    const motorShare = Number(fault?.faultCurrentSplit?.motorShare) || 0;
+    if (governingClearing?.feeds) describeFeeds(governingClearing, motorShare, path => resolveEquipmentTag(componentById.get(path.deviceId || path.sourceId)), addNote, addRequired);
+    if (fault?.faultCurrentSplit?.reason && compClearing === null) {
+      addNote(`How the fault current divides among the devices feeding this location could not be solved (${fault.faultCurrentSplit.reason}) The device was timed on the total arcing current, which can understate its clearing time.`);
+      addRequired('Resolve the network data so that each device can be timed on its own share of the arcing current.');
+    }
+    [fullClearing, reducedClearing].filter(evaluation => evaluation != null).flatMap(evaluation => (
+      evaluation.feeds ? settingTheArc(evaluation).map(feed => feed.clearing) : [evaluation]
+    )).forEach(evaluation => {
       addNote(evaluation.note);
       addNote(evaluation.issue);
       addNote(evaluation.readinessIssue);
@@ -865,8 +1099,9 @@ export async function runArcFlash(options = {}) {
     if (governingCase) {
       addNote(`Worst-case incident energy governed by the ${governingCase} scenario per IEEE 1584-2018.`);
     }
-    const upstreamDeviceName = formatProtectiveDeviceName(protectiveComp, protectiveDevice);
-    const governingClearing = governingCase?.startsWith('reduced') ? reducedClearing : fullClearing;
+    const upstreamDeviceName = linked.length > 1
+      ? linked.map(resolveEquipmentTag).join(' + ')
+      : formatProtectiveDeviceName(linked[0] || protectiveComp, linked.length ? deviceFor(linked[0]) : protectiveDevice);
     const entry = {
       incidentEnergy: Number(energy.toFixed(2)),
       boundary: Number(boundary.toFixed(1)),
@@ -891,6 +1126,24 @@ export async function runArcFlash(options = {}) {
         clearingCurveStatus: governingClearing?.curveStatus || null,
         clearingCurveDomainA: governingClearing?.domain || null,
         clearingTimeComponents: governingClearing?.components || null,
+        ...(governingClearing && isSplit(governingClearing.feeds) ? {
+          clearingBySource: governingClearing.feeds.map(feed => ({
+            device: feed.path.deviceId ? resolveEquipmentTag(componentOf(feed.path)) : null,
+            source: feed.path.deviceId ? null : resolveEquipmentTag(componentById.get(feed.path.sourceId)),
+            protectiveDeviceId: componentOf(feed.path)?.tccId || null,
+            sharePct: Number((feed.share * 100).toFixed(1)),
+            arcingCurrentKA: Number(feed.currentKA.toFixed(2)),
+            clearingTimeSeconds: Number(feed.clearing.time.toFixed(3)),
+            clearingTimeSource: feed.clearing.source,
+          })),
+          arcStages: governingClearing.stages.map(stage => ({
+            startSeconds: Number(stage.start.toFixed(3)),
+            endSeconds: Number(stage.end.toFixed(3)),
+            boltedFaultCurrentKA: Number(stage.params.Ibf_kA.toFixed(2)),
+            arcingCurrentKA: Number(stage.ac[governingClearing.which].iArc.toFixed(2)),
+          })),
+          motorSharePct: Number((motorShare * 100).toFixed(1)),
+        } : {}),
         protectiveDeviceId: protectiveDevice?.id || protectiveComp?.tccId || null,
         protectiveDeviceLibraryStatus: protectiveDevice
           ? assessProtectiveDeviceLibraryEntry(protectiveDevice).status
@@ -915,7 +1168,13 @@ export async function runArcFlash(options = {}) {
     };
     if (notes.length) entry.notes = notes;
     if (requiredInputs.length) entry.requiredInputs = requiredInputs;
-    results[comp.id] = entry;
+    return entry;
+  };
+  comps.forEach(comp => {
+    const fault = sc[comp.id];
+    results[comp.id] = fault?.windings
+      ? worstTransformerSide(fault, side => evaluateLocation(comp, side, { ...sc, [comp.id]: side }, side.prefaultKV))
+      : evaluateLocation(comp, fault, sc);
   });
   const resultEntries = Object.values(results);
   results._runMetadata = {

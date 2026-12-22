@@ -29,6 +29,7 @@
 
 import { runLoadFlow } from './loadFlow.js';
 import { buildLoadFlowModel } from './loadFlowModel.js';
+import { describeUnsolvedBuses, isUnsolvedBus } from './loadFlowBusStatus.mjs';
 import { getOneLine } from '../dataStore.mjs';
 
 /** ANSI C84.1 Range A upper voltage limit (pu). */
@@ -325,6 +326,7 @@ export function runMonteCarloLoadFlow(baseModel, config = {}, opts = {}) {
   const genScaleValues = [];
   let convergedCount = 0;
   let violationScenarioCount = 0;
+  let unsolvedBuses = '';
 
   // Per-bus voltage accumulators
   const busVm = {};   // id -> number[]
@@ -354,7 +356,9 @@ export function runMonteCarloLoadFlow(baseModel, config = {}, opts = {}) {
     if (!converged) continue;
     convergedCount++;
 
-    const lfBuses = Array.isArray(lf.buses) ? lf.buses : [];
+    // A bus with no voltage is not a sample; it is named once in the warnings.
+    if (!unsolvedBuses) unsolvedBuses = describeUnsolvedBuses(lf.buses);
+    const lfBuses = (Array.isArray(lf.buses) ? lf.buses : []).filter(bus => !isUnsolvedBus(bus));
     const lossKw = lf.summary?.totalLossKW ?? 0;
     lossValues.push(lossKw);
 
@@ -395,6 +399,9 @@ export function runMonteCarloLoadFlow(baseModel, config = {}, opts = {}) {
   const diverged = samples - convergedCount;
   if (diverged > 0) {
     warnings.push(`${diverged} of ${samples} scenarios did not converge and were excluded from the statistics.`);
+  }
+  if (unsolvedBuses) {
+    warnings.push(`Left out of the voltage statistics: ${unsolvedBuses}.`);
   }
   if (convergedCount === 0) {
     warnings.push('No scenarios converged — check the base model, source, and impedance data.');

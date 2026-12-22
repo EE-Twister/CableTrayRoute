@@ -1,6 +1,7 @@
 import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
 import { runLoadFlow } from '../analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from '../analysis/loadFlowResultsRenderer.js';
+import { busStatusLabel, isUnsolvedBus } from '../analysis/loadFlowBusStatus.mjs';
 import { getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
 import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
@@ -35,9 +36,12 @@ export function validateLoadFlowModel(model) {
     if (branch?.from) connected.add(branch.from);
     if (branch?.to) connected.add(branch.to);
   });
-  buses.filter(bus => bus?.id && !connected.has(bus.id)).forEach(bus => {
+  buses.filter(bus => bus?.id && !connected.has(bus.id) && !bus.deEnergized).forEach(bus => {
     errors.push(`Bus ${bus.displayLabel || bus.label || bus.id} is isolated.`);
   });
+  // A bus behind an open device is a valid operating condition; the result lists it as de-energized.
+  const dead = buses.filter(bus => bus?.deEnergized).map(bus => bus.displayLabel || bus.label || bus.id);
+  if (dead.length) warnings.push(`No closed path from a source reaches ${dead.join(', ')}; the study will list ${dead.length === 1 ? 'it' : 'them'} as de-energized.`);
 
   const hasPositiveLoad = value => {
     if (Array.isArray(value)) return value.some(hasPositiveLoad);
@@ -62,9 +66,10 @@ export function validateLoadFlowModel(model) {
 
 export function isUsableLoadFlowResult(result) {
   const buses = Array.isArray(result?.buses) ? result.buses : [];
+  const solved = buses.filter(bus => !isUnsolvedBus(bus));
   return result?.converged === true
-    && buses.length > 0
-    && buses.every(bus => Number.isFinite(bus?.Vm) && bus.Vm > 0 && bus.Vm < 2);
+    && solved.length > 0
+    && solved.every(bus => Number.isFinite(bus?.Vm) && bus.Vm > 0 && bus.Vm < 2);
 }
 
 export function runLoadFlowStudy(opts = {}) {
@@ -149,9 +154,9 @@ export function exportLoadFlowResult(result) {
   const headers = ['bus', 'Vm', 'Va', 'details'];
   const rows = result.buses.map(bus => ({
     bus: bus.displayLabel || bus.id,
-    Vm: Number(bus.Vm.toFixed(4)),
-    Va: Number(bus.Va.toFixed(2)),
-    details: ''
+    Vm: busStatusLabel(bus) || Number(bus.Vm.toFixed(4)),
+    Va: isUnsolvedBus(bus) ? '' : Number(bus.Va.toFixed(2)),
+    details: bus.unservedKW ? `${bus.unservedKW.toFixed(1)} kW not served` : ''
   }));
   (result.lines || []).forEach(line => rows.push({
     bus: `Branch: ${line.from || ''} -> ${line.to || ''}`,

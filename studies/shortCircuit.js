@@ -1,4 +1,5 @@
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
+import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
 import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
@@ -8,6 +9,7 @@ import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { buildShortCircuitExportTable, shortCircuitInputQuality as inputQuality } from './shortCircuitExportTable.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
 
 function projectComponents() {
   const sheets = getOneLine()?.sheets;
@@ -200,8 +202,8 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
   if (!chart) return;
   const ratings = {};
   projectComponents().forEach(component => {
-    const rating = Number(component?.props?.interruptRatingKA);
-    if (component?.id && Number.isFinite(rating) && rating > 0) ratings[component.id] = rating;
+    const rating = enteredInterruptingRatingKA(component);
+    if (component?.id && rating !== null) ratings[component.id] = rating;
   });
   const rows = shortCircuitBarRows(entries, ratings, { readiness: (id, result) => shortCircuitChartReadiness(result, { stale }) });
   if (!rows.length) {
@@ -241,7 +243,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   if (!table || !tbody || !summary || !details || !output) return;
 
   tbody.innerHTML = '';
-  entries.forEach(([id, result]) => {
+  faultResultRows(entries).forEach(([id, result]) => {
     const row = document.createElement('tr');
     [
       result.equipmentTag || id,
@@ -295,13 +297,15 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
     output.textContent = '';
     return;
   }
-  output.textContent = entries.map(([id, result]) => {
+  output.textContent = faultResultRows(entries).map(([id, result]) => {
     const provenance = result.impedanceProvenance || {};
     const segments = Array.isArray(provenance.segments) ? provenance.segments : [];
     const lines = [
       `${result.equipmentTag || id}`,
       `  Method: ${result.method || 'ANSI'} · Status=${result.calculationStatus || 'unknown'} · 3-phase=${formatKA(result.threePhaseKA)} kA · line-ground=${formatKA(result.lineToGroundKA)} kA · line-line=${formatKA(result.lineToLineKA)} kA`,
-      `  Total positive-sequence impedance: R=${Number(provenance.totalR || 0).toFixed(6)} Ω, X=${Number(provenance.totalX || 0).toFixed(6)} Ω`
+      ...(Number.isFinite(provenance.totalR) && Number.isFinite(provenance.totalX)
+        ? [`  Total positive-sequence impedance: R=${provenance.totalR.toFixed(6)} Ω, X=${provenance.totalX.toFixed(6)} Ω`]
+        : [])
     ];
     segments.forEach((segment, index) => {
       const source = segment.source ? ` · ${segment.source}` : '';
