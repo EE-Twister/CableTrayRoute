@@ -22,6 +22,7 @@
 // factor is made up here: the check says it needs that review.
 //   https://law.resource.org/pub/us/cfr/ibr/inc/ieee/ieee.c37.010.2016.pdf
 
+import { ratingVoltageGap } from './equipmentRatings.mjs';
 import { governingFault } from './governingFault.mjs';
 
 /** X/R the ratings of breakers above 1 kV already cover. */
@@ -148,24 +149,30 @@ export function interruptingDuty(shortCircuit, { component = null, device = null
   const xr = systemXR(shortCircuit);
   /** @type {InterruptingDuty} */
   const duty = { dutyKA: governing.kA, faultKA: governing.kA, kind: governing.kind, factor: 1, xr, testXR: null, dutyClass, needsReview: false, note: '' };
+  // A linked device's rating is read at the system voltage; an entered one has only the component's voltage.
+  const voltageGap = component && !device ? ratingVoltageGap(component, studyKV) : '';
+  if (voltageGap) {
+    duty.needsReview = true;
+    duty.note = voltageGap;
+  }
   if (dutyClass === 'other' || !(governing.kA > 0)) return duty;
   if (dutyClass === 'mv-breaker') {
     duty.testXR = MV_RATED_XR;
     if (xr !== null && xr > MV_RATED_XR) {
       duty.needsReview = true;
-      duty.note = `The system X/R ${xrText(xr)} is above the ${MV_RATED_XR} that breaker ratings above 1 kV cover. IEEE C37.010 asks for a review with the manufacturer.`;
+      duty.note = `${voltageGap} The system X/R ${xrText(xr)} is above the ${MV_RATED_XR} that breaker ratings above 1 kV cover. IEEE C37.010 asks for a review with the manufacturer.`.trim();
     }
     return duty;
   }
   duty.testXR = dutyClass === 'ul489-breaker' ? ul489TestXR(ratingKA) : dutyClass === 'power-breaker' ? POWER_BREAKER_TEST_XR : FUSED_TEST_XR;
   if (xr === null) {
-    duty.note = `No X/R is known here, so the rating was not checked against its test X/R of ${duty.testXR}.`;
+    duty.note = `${voltageGap} No X/R is known here, so the rating was not checked against its test X/R of ${duty.testXR}.`.trim();
     return duty;
   }
   duty.factor = xrMultiplyingFactor(dutyClass === 'ul489-breaker' || dutyClass === 'power-breaker' ? 'peak' : 'rms', xr, duty.testXR);
   duty.dutyKA = governing.kA * duty.factor;
   if (duty.factor > 1) {
-    duty.note = `The system X/R ${xrText(xr)} is above the ${duty.testXR} a ${CLASS_LABELS[dutyClass]} of this rating is tested at, so ${governing.kA.toFixed(2)} kA is multiplied by ${duty.factor.toFixed(3)}.`;
+    duty.note = `${voltageGap} The system X/R ${xrText(xr)} is above the ${duty.testXR} a ${CLASS_LABELS[dutyClass]} of this rating is tested at, so ${governing.kA.toFixed(2)} kA is multiplied by ${duty.factor.toFixed(3)}.`.trim();
   }
   return duty;
 }

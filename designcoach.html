@@ -147,13 +147,16 @@
           <dd>Severe arc-flash exposure and ground-grid touch/step voltage violations require immediate engineering review and risk reduction.</dd>
 
           <dt>Compliance</dt>
-          <dd>Voltage drop exceeding NEC recommendations, tray fill over selected thresholds, harmonic THD above IEEE 519 limits, short-circuit warnings, bus voltages outside ANSI C84.1 Range A, GPR exceedance.</dd>
+          <dd>Open errors from the Design Rule Checker, equipment below its fault duty, voltage drop exceeding NEC recommendations (one cable or the whole path), tray fill over selected thresholds, harmonic THD above IEEE 519 limits, short-circuit warnings, bus voltages outside ANSI C84.1 Range A, GPR exceedance.</dd>
 
           <dt>Efficiency</dt>
           <dd>Cables approaching voltage drop recommendations — monitor during final load calculations.</dd>
 
           <dt>Missing Data</dt>
           <dd>Studies with incomplete input data that may produce unreliable results.</dd>
+
+          <dt>Not Checked</dt>
+          <dd>Studies that were not run or are out of date, and cables, equipment and design rules with missing data. Zero recommendations is a clean result only when this list is empty.</dd>
         </dl>
       </details>
 
@@ -175,6 +178,10 @@
           <li class="coach-kpi-card coach-kpi-card--missing">
             <span class="coach-kpi-label">Missing Data</span>
             <span class="coach-kpi-value" id="kpi-missing">—</span>
+          </li>
+          <li class="coach-kpi-card">
+            <span class="coach-kpi-label">Not Checked</span>
+            <span class="coach-kpi-value" id="kpi-not-checked">—</span>
           </li>
         </ul>
       </section>
@@ -200,6 +207,7 @@
 
       <!-- Results -->
       <section id="coach-results" aria-live="polite" aria-atomic="false"></section>
+      <section id="coach-not-checked" class="card coach-not-checked" aria-label="Not checked" hidden></section>
 
     </main>
   </div>
@@ -211,7 +219,7 @@
       project and cross-checks all results for violations and improvement opportunities.</p>
       <p><strong>Prerequisites:</strong> Complete at least some of the electrical studies
       (load flow, short circuit, arc flash, voltage drop, harmonics, ground grid)
-      to get meaningful recommendations. The coach will note any studies with missing data.</p>
+      to get meaningful recommendations. The coach lists every study it had to leave out, and why.</p>
       <p><strong>Accept / Dismiss:</strong> Use Accept to document an engineering basis for
       allowing a known violation. Use Dismiss to hide a recommendation you are not addressing
       in this project. Accepted records include reviewer name, date, and engineering note.</p>

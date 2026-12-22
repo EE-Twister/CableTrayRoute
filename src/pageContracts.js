@@ -100,6 +100,7 @@ const studyApprovalOutput = output('settings.studyApprovals', 'setting', 'Engine
 const coreProjectInputs = [equipment, loads, oneLine, panels, cables, trays, conduits, ductbanks, studies, designBasis];
 const racewayInputs = [cables, trays, conduits, ductbanks, designBasis];
 const powerModelInputs = [equipment, loads, oneLine, cables, studies, tccSettings, designBasis];
+const drcAcceptedFindings = projectInput('settings.drcAcceptedFindings', 'setting', false, 'Accepted design rule findings, so every page counts the same open errors.');
 const deliverableInputs = [equipment, loads, oneLine, panels, cables, trays, conduits, ductbanks, studies, latestRouteResults, pullPlanArtifact, procurementRegister, costEstimateArtifact, fieldExecutionRecords, deliverableArtifacts, designBasis, designGates, approvals];
 
 const ready = (readyWhen, blockers) => ({ readyWhen, blockers });
@@ -111,6 +112,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [
       ...coreProjectInputs,
       approvals,
+      drcAcceptedFindings,
       reportSnapshots,
       lifecyclePackages,
       procurementRegister,
@@ -458,7 +460,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'designcoach.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual coaching run selections, severity/status filters, open-item queue toggle, and recommendation review notes.'],
-    projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, studies, designBasis],
+    projectInputs: [equipment, loads, oneLine, cables, trays, conduits, ductbanks, studies, latestRouteResults, drcAcceptedFindings, designBasis],
     outputs: [
       output('settings.coachAuditTrail', 'setting', 'Design coach recommendation audit records.', ['projectreport.html']),
       exportOnly('Design coach recommendation reports.', ['projectreport.html'])
@@ -575,7 +577,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'submittal.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Package metadata, selected sections, attached exports, and reviewer fields.'],
-    projectInputs: deliverableInputs,
+    projectInputs: [...deliverableInputs, drcAcceptedFindings],
     outputs: [
       output('settings.projectMeta', 'setting', 'Canonical project identity and revision metadata synchronized from the submittal cover.', ['projectreport.html']),
       output('settings.deliverableArtifacts', 'setting', 'Saved submittal manifest with included sections, source fingerprint, revision, status, and transmittal.', ['projectreport.html', 'submittal.html']),
@@ -587,7 +589,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'projectreport.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Report package selections, cover sheet data, revision rows, and manual assumptions.'],
-    projectInputs: [...deliverableInputs, lifecyclePackages, tccSettings, projectMeta, oneLineReconcilePending, designSynthesisReviewDraft],
+    projectInputs: [...deliverableInputs, drcAcceptedFindings, lifecyclePackages, tccSettings, projectMeta, oneLineReconcilePending, designSynthesisReviewDraft],
     outputs: [
       output('settings.projectMeta', 'setting', 'Shared project and report metadata edited from the report builder.', ['battery.html', 'generatorsizing.html', 'projectreport.html']),
       output('settings.reportSnapshots', 'setting', 'Saved report package snapshots.', ['workflowdashboard.html', 'projectreport.html']),

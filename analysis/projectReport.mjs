@@ -19,6 +19,7 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
+import { DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
@@ -297,8 +298,13 @@ function buildClashSection(trays) {
     title: 'Clash Detection',
     clashes,
     stats,
-    severity: overallSeverity(clashes),
+    severity: stats.pairs ? overallSeverity(clashes) : 'not checked',
   };
+}
+
+/** With fewer than two trays that have a start and end point, no pair was compared. */
+function noClashesText(stats) {
+  return stats.pairs ? 'No clashes detected.' : 'Not checked. Clash detection needs two or more trays with a start and end point.';
 }
 
 function buildSpoolSection(trays, cables) {
@@ -335,7 +341,8 @@ function buildValidationSection(cables, trays, conduits) {
   return {
     title: 'Validation',
     warnings,
-    pass: warnings.filter(w => w.severity !== 'info').length === 0,
+    checked: cables.length + trays.length + conduits.length > 0,
+    pass: cables.length + trays.length + conduits.length > 0 && warnings.filter(w => w.severity !== 'info').length === 0,
   };
 }
 
@@ -460,6 +467,7 @@ export function renderReportHTML(report) {
       warning: 'badge-warn',
       fail: 'badge-error',
       info: 'badge-info',
+      'not checked': 'badge-info',
       incomplete: 'badge-warn',
       withinLimit: 'badge-ok',
       overLimit: 'badge-error',
@@ -503,7 +511,7 @@ export function renderReportHTML(report) {
   <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp;
     ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft${esc(uncheckedClashNote(clashes.stats))}</p>
   ${clashes.clashes.length === 0
-    ? '<p class="report-empty">No clashes detected.</p>'
+    ? `<p class="report-empty">${noClashesText(clashes.stats)}</p>`
     : `<div class="report-scroll"><table class="report-table">
     <thead><tr><th>Tray A</th><th>Tray B</th><th>Severity</th><th>Min Gap (ft)</th><th>Description</th></tr></thead>
     <tbody>${clashes.clashes.map(c => `<tr>
@@ -572,7 +580,7 @@ ${heatTrace ? `<section class="report-section" id="rpt-heat-trace">
 <section class="report-section" id="rpt-validation">
   <h2>Validation</h2>
   ${validation.warnings.length === 0
-    ? '<p class="report-empty">No issues found.</p>'
+    ? `<p class="report-empty">${validation.checked ? 'No issues found.' : 'Not checked. The project has no cables, trays or conduits.'}</p>`
     : validation.warnings.map(w => `
   <div class="report-alert report-alert--${w.severity}">
     <strong>${esc(w.severity.toUpperCase())}:</strong> ${esc(w.message)}
@@ -1361,25 +1369,54 @@ export function buildAdvancedStudySections(studies = {}, approvals = {}, options
 /**
  * Build a DRC section from design rule check results.
  * @param {Array} drcResults - array of DRC finding objects from designRuleChecker
+ * @param {{ summary?: any, coverage?: any[] } | null} [run] - the run they came from. Without it the section
+ *   does not say that the rules passed, because what was checked is not known.
  */
-export function buildDRCSection(drcResults = []) {
-  if (!Array.isArray(drcResults) || drcResults.length === 0) {
-    return { key: 'drc', title: 'Design Rule Check', rows: [], pass: true };
-  }
-
-  const rows = drcResults.map(f => ({
+export function buildDRCSection(drcResults = [], run = null) {
+  const findings = Array.isArray(drcResults) ? drcResults : [];
+  const rows = findings.map(f => ({
     rule:        f.rule        || f.ruleId     || '—',
     severity:    f.severity    || '—',
     component:   f.component   || f.location   || f.trayId || f.id || '—',
     message:     f.message     || '—',
     remediation: f.remediation || '—',
-    accepted:    f.accepted    ? 'Yes' : 'No',
+    accepted:    f.isAccepted || f.accepted ? 'Yes' : 'No',
   }));
 
-  const errors   = rows.filter(r => r.severity === 'error').length;
-  const warnings = rows.filter(r => r.severity === 'warning').length;
+  const open     = rows.filter(r => r.accepted === 'No');
+  const errors   = open.filter(r => r.severity === 'error').length;
+  const warnings = open.filter(r => r.severity === 'warning').length;
+  /** @type {'passed'|'failed'|'incomplete'|'not-checked'} */
+  const status   = errors ? 'failed' : (run?.summary?.status ?? (rows.length ? 'incomplete' : 'not-checked'));
 
-  return { key: 'drc', title: 'Design Rule Check', rows, pass: errors === 0, errors, warnings };
+  return {
+    key: 'drc', title: 'Design Rule Check', rows, errors, warnings, status,
+    accepted: rows.length - open.length,
+    pass: status === 'passed',
+    coverage: run?.coverage ?? [],
+  };
+}
+
+/** What the design rule check looked at and what it found, for the top of its report section. */
+function drcSummaryHTML(drc, { esc, fmt }) {
+  const text = {
+    passed: 'No errors. Every rule could check everything it applies to.',
+    failed: '',
+    incomplete: 'No errors in what was checked, but not everything was checked.',
+    'not-checked': 'Not checked. No design rule had anything to work with.',
+  }[drc.status] ?? '';
+  const counts = drc.rows.length
+    ? `<p class="report-note">${fmt(drc.errors)} error(s) &nbsp;·&nbsp; ${fmt(drc.warnings)} warning(s)${drc.accepted ? ` &nbsp;·&nbsp; ${fmt(drc.accepted)} accepted risk(s)` : ''}</p>`
+    : '';
+  const coverage = drc.coverage.length ? `
+  <div class="report-scroll"><table class="report-table">
+    <thead><tr><th>Rule</th><th>Result</th><th>Checked</th><th>Not checked</th><th>What is missing</th></tr></thead>
+    <tbody>${drc.coverage.map(rule => `<tr>
+      <td>${esc(rule.title)} (${esc(rule.ruleId)})</td><td>${esc(DRC_RULE_STATUS_TEXT[rule.status])}</td>
+      <td>${fmt(rule.checked)}</td><td>${fmt(rule.notChecked)}</td><td>${esc(rule.note)}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>` : '';
+  return `${text ? `<p class="report-empty">${text}</p>` : ''}${counts}${coverage}`;
 }
 
 /**
@@ -1445,7 +1482,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     const map = {
       ok: 'badge-ok', near: 'badge-warn', over: 'badge-error',
       pass: 'badge-ok', warning: 'badge-warn', fail: 'badge-error',
-      info: 'badge-info', error: 'badge-error', 'not evaluated': 'badge-info', incomplete: 'badge-warn',
+      info: 'badge-info', error: 'badge-error', 'not evaluated': 'badge-info', 'not checked': 'badge-info', incomplete: 'badge-warn',
     };
     return `<span class="badge ${map[String(s).toLowerCase()] || ''}">${esc(s)}</span>`;
   };
@@ -1632,7 +1669,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 <section class="report-section" id="rpt-clashes">
   <h2>Clash Detection</h2>
   <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp; ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft${esc(uncheckedClashNote(clashes.stats))}</p>
-  ${clashes.clashes.length === 0 ? '<p class="report-empty">No clashes detected.</p>' : `
+  ${clashes.clashes.length === 0 ? `<p class="report-empty">${noClashesText(clashes.stats)}</p>` : `
   <div class="report-scroll"><table class="report-table">
     <thead><tr><th>Tray A</th><th>Tray B</th><th>Severity</th><th>Min Gap (ft)</th><th>Description</th></tr></thead>
     <tbody>${clashes.clashes.map(c => `<tr>
@@ -1670,7 +1707,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-drc">
   <h2>Design Rule Check</h2>
-  ${drc.pass ? '<p class="report-empty">No DRC errors — all rules passed.</p>' : `<p class="report-note">${fmt(drc.errors)} error(s) &nbsp;·&nbsp; ${fmt(drc.warnings)} warning(s)</p>`}
+  ${drcSummaryHTML({ status: 'not-checked', rows: [], coverage: [], ...drc }, { esc, fmt })}
   ${drc.rows && drc.rows.length ? `
   <div class="report-finding-list">
     ${drc.rows.map(r => `<article class="report-finding report-finding--${esc(r.severity)}">

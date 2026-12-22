@@ -377,44 +377,105 @@ export function calcDcArcFlash({
 }
 
 /**
- * Check whether protection devices have adequate interrupt ratings.
+ * Verdict and reasons for one DC protective device.
+ *
+ * A fuse or breaker interrupts a DC fault only up to a stated voltage, current and circuit time constant (L/R):
+ * "A L/R value must always be associated to the voltage and the range of possible fault current levels" and an
+ * AC-rated fuse may be used on DC only where its maker publishes the DC capability. Source: Mersen, Fuse
+ * operation under DC conditions,
+ *   https://www.mersen.com/sites/default/files/files_imported_ep/TT-CPN1-Fuse-Operation-Under-DC-Conditions-EN.pdf
+ * So a rating that is missing leaves the device not checked. A rating known to be too low fails it whatever
+ * else is missing.
+ *
+ * @returns {{ pass: boolean|null, failures: string[], unchecked: string[] }}
+ */
+function judgeDcDevice({ type, interruptA, voltRatingV, ratedLrMs, availableA, systemV, circuitLrMs }) {
+  const known = value => Number.isFinite(value) && value > 0;
+  const failures = [];
+  const unchecked = [];
+
+  if (type === 'disconnect' && !known(interruptA)) {
+    unchecked.push('A disconnect does not clear a fault, so it has no interrupting rating to compare. Check its short-time withstand rating and the device that protects it.');
+  } else if (!known(interruptA)) {
+    unchecked.push('Interrupt rating not provided. Enter the DC interrupt rating from the nameplate.');
+  } else if (availableA > interruptA) {
+    failures.push(`Interrupt rating ${interruptA.toFixed(0)} A is insufficient for available fault current ${availableA.toFixed(0)} A. Replace with a higher-rated device.`);
+  }
+
+  if (!known(voltRatingV)) {
+    unchecked.push('DC voltage rating not provided. Enter the DC voltage rating from the nameplate. An AC rating does not count.');
+  } else if (!known(systemV)) {
+    unchecked.push('DC system voltage not provided, so the voltage rating was not compared.');
+  } else if (voltRatingV < systemV) {
+    failures.push(`DC voltage rating ${voltRatingV.toFixed(0)} V is below the ${systemV.toFixed(0)} V system voltage; the interrupt rating is only valid up to the rated DC voltage.`);
+  }
+
+  if (known(circuitLrMs) && known(interruptA)) {
+    if (!known(ratedLrMs)) {
+      unchecked.push(`The circuit time constant is ${circuitLrMs.toFixed(1)} ms and the device's rated L/R was not provided. Enter the L/R that its DC interrupt rating is based on.`);
+    } else if (circuitLrMs > ratedLrMs) {
+      unchecked.push(`The circuit time constant of ${circuitLrMs.toFixed(1)} ms is above the ${ratedLrMs.toFixed(1)} ms that the interrupt rating is based on, so the rating does not cover this circuit. Ask the manufacturer for a rating at this time constant.`);
+    }
+  }
+
+  return { pass: failures.length ? false : unchecked.length ? null : true, failures, unchecked };
+}
+
+/**
+ * Status of a saved or new device result. Results saved before voltage and L/R ratings were required can say
+ * pass: true without them. They stay as saved, and read as not checked.
+ *
+ * @param {object} dev — one entry of a protectionCheck list
+ * @param {number} [circuitTimeConstantMs] — L/R of the same study's fault current (ms)
+ * @returns {{ pass: boolean|null, note: string }}
+ */
+export function dcDeviceStatus(dev = {}, circuitTimeConstantMs = 0) {
+  const missing = [];
+  if (!(Number(dev.voltageRatingV) > 0)) missing.push('DC voltage rating not provided. Enter the DC voltage rating from the nameplate. An AC rating does not count.');
+  if (Number(circuitTimeConstantMs) > 0 && !(Number(dev.ratedTimeConstantMs) > 0)) missing.push('Rated L/R not provided. Enter the L/R that the DC interrupt rating is based on.');
+  if (dev.pass === true && missing.length) {
+    return { pass: null, note: [...missing, 'Then run the analysis again.', dev.note].filter(Boolean).join(' ') };
+  }
+  return { pass: dev.pass ?? null, note: dev.note || '' };
+}
+
+/**
+ * Check protection devices against the available fault current, the system voltage and the circuit time constant.
  *
  * @param {object} p
  * @param {number} p.availableFaultCurrentA  — available bolted fault current (A)
- * @param {Array}  p.devices                 — array of { tag, type, ratedCurrentA, interruptRatingA, clearingTimeMs }
- * @returns {Array} Per-device assessment results
+ * @param {Array}  p.devices                 — array of { tag, type, ratedCurrentA, interruptRatingA, voltageRatingV, ratedTimeConstantMs, clearingTimeMs }
+ * @param {number} [p.systemVoltageV]        — DC system voltage (V)
+ * @param {number} [p.circuitTimeConstantMs] — circuit L/R (ms); 0 when no inductance was entered
+ * @returns {Array} Per-device results: pass is true, false, or null when a rating is missing
  */
-export function selectDcProtection({ availableFaultCurrentA, devices, systemVoltageV = null }) {
+export function selectDcProtection({ availableFaultCurrentA, devices, systemVoltageV = null, circuitTimeConstantMs = 0 }) {
   const I_avail = Number(availableFaultCurrentA);
   if (!Number.isFinite(I_avail) || I_avail <= 0) throw new Error('availableFaultCurrentA must be a positive number');
   if (!Array.isArray(devices)) throw new Error('devices must be an array');
 
+  const positive = value => (Number(value) > 0 && Number.isFinite(Number(value)) ? Number(value) : null);
+
   return devices.map((dev, idx) => {
     const tag = dev.tag || dev.label || `Device ${idx + 1}`;
-    const interruptA = Number(dev.interruptRatingA);
-    const ratedA = Number(dev.ratedCurrentA);
+    const interruptA = positive(dev.interruptRatingA);
+    const ratedA = positive(dev.ratedCurrentA);
     const clearMs = Number(dev.clearingTimeMs);
+    const voltRatingV = positive(dev.voltageRatingV);
+    const ratedLrMs = positive(dev.ratedTimeConstantMs);
+    const circuitLrMs = Number(circuitTimeConstantMs) || 0;
 
-    if (!Number.isFinite(interruptA) || interruptA <= 0) {
-      return { tag, type: dev.type || 'unknown', pass: null, note: 'Interrupt rating not provided — cannot assess.' };
-    }
+    const { pass, failures, unchecked } = judgeDcDevice({
+      type: dev.type, interruptA, voltRatingV, ratedLrMs, circuitLrMs,
+      availableA: I_avail, systemV: Number(systemVoltageV),
+    });
+    const margin = interruptA === null ? null : interruptA - I_avail;
 
-    const voltRatingV = Number(dev.voltageRatingV);
-    const sysV = Number(systemVoltageV);
-    const voltageOk = !(Number.isFinite(voltRatingV) && voltRatingV > 0 && Number.isFinite(sysV) && sysV > 0)
-      || voltRatingV >= sysV;
-    const pass = I_avail <= interruptA && voltageOk;
-    const margin = interruptA - I_avail;
-    const marginPct = (margin / I_avail) * 100;
-
-    const notes = [];
-    if (!pass) {
-      notes.push(`Interrupt rating ${interruptA.toFixed(0)} A is insufficient for available fault current ${I_avail.toFixed(0)} A. Replace with a higher-rated device.`);
+    const notes = [...failures, ...unchecked];
+    if (pass === true && !(circuitLrMs > 0)) {
+      notes.push('No inductance was entered, so the circuit time constant was not compared with the device rating.');
     }
-    if (!voltageOk) {
-      notes.push(`DC voltage rating ${voltRatingV.toFixed(0)} V is below the ${sysV.toFixed(0)} V system voltage; the interrupt rating is only valid up to the rated DC voltage.`);
-    }
-    if (Number.isFinite(ratedA) && ratedA > 0 && I_avail > ratedA * 10) {
+    if (ratedA && I_avail > ratedA * 10) {
       notes.push(`Available fault current is ${(I_avail / ratedA).toFixed(1)}× the device continuous rating — verify device type is appropriate for DC fault duty.`);
     }
     if (Number.isFinite(clearMs) && clearMs > 100) {
@@ -424,12 +485,13 @@ export function selectDcProtection({ availableFaultCurrentA, devices, systemVolt
     return {
       tag,
       type: dev.type || 'unknown',
-      ratedCurrentA: Number.isFinite(ratedA) ? ratedA : null,
+      ratedCurrentA: ratedA,
       interruptRatingA: interruptA,
-      voltageRatingV: Number.isFinite(voltRatingV) && voltRatingV > 0 ? voltRatingV : null,
+      voltageRatingV: voltRatingV,
+      ratedTimeConstantMs: ratedLrMs,
       pass,
-      marginA: Number(margin.toFixed(0)),
-      marginPct: Number(marginPct.toFixed(1)),
+      marginA: margin === null ? null : Number(margin.toFixed(0)),
+      marginPct: margin === null ? null : Number(((margin / I_avail) * 100).toFixed(1)),
       note: notes.join(' '),
     };
   });
@@ -495,6 +557,7 @@ export function runDcShortCircuitStudy(inputs) {
     result.protectionCheck = selectDcProtection({
       availableFaultCurrentA: faultResult.boltedFaultCurrentA,
       systemVoltageV: faultResult.openCircuitVoltageV,
+      circuitTimeConstantMs: faultResult.timeConstantMs,
       devices,
     });
   }

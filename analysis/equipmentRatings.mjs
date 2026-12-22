@@ -63,6 +63,28 @@ export function componentInterruptingRatingKA(component) {
   return Math.min(first, enteredValues(component, DRAWN_RATING_FIELDS.slice(0, 3))[0] ?? first);
 }
 
+const RATED_KV_FIELDS = Object.freeze(['rated_voltage_kv', 'ac_voltage_kv', 'kV', 'baseKV']);
+const RATED_V_FIELDS = Object.freeze(['rated_voltage', 'voltage']);
+/** Above this ratio of system to rated voltage the device is on the wrong voltage, not on a prefault factor. */
+const OVERVOLTAGE_RATIO = 1.1;
+
+/**
+ * Why an entered interrupting rating or SCCR does not count at the system voltage, or '' when it does. A
+ * rating is given at a voltage, so a rating with no voltage, or a lower one, does not cover this circuit.
+ * @param {any} component
+ * @param {number | null | undefined} systemKV from the Short Circuit study
+ * @returns {string}
+ */
+export function ratingVoltageGap(component, systemKV) {
+  const system = positiveNumber(systemKV);
+  if (system === null) return '';
+  const rated = enteredValues(component, RATED_KV_FIELDS)[0] ?? (enteredValues(component, RATED_V_FIELDS)[0] ?? 0) / 1000;
+  if (!rated) return 'The rated voltage is not entered, and a short-circuit rating holds only up to that voltage.';
+  return system > rated * OVERVOLTAGE_RATIO
+    ? `The device is rated ${rated} kV on a ${system} kV system, so its short-circuit rating does not apply.`
+    : '';
+}
+
 /**
  * The rows of a rating table that apply at the system voltage: those of the lowest rated voltage that
  * covers it. Without a system voltage every AC row applies, and the caller takes the lowest.

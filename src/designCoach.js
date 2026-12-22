@@ -8,14 +8,10 @@ import './workflowStatus.js';
 import '../site.js';
 
 import { runDesignCoach, SEVERITY_ORDER } from '../analysis/designCoach.mjs';
-import {
-  getCables,
-  getTrays,
-  getStudies,
-  getStudyAssessments,
-  getCoachAuditTrail,
-  setCoachAuditTrail,
-} from '../dataStore.mjs';
+import { getCoachAuditTrail, setCoachAuditTrail } from '../dataStore.mjs';
+import { readCoachProject } from './coachProject.js';
+import { createProtectiveDeviceCatalogLoader } from './protectiveDevices/catalogLoader.mjs';
+import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 import { openModal } from './components/modal.js';
 import { buildOneLineProbeUrl } from './crossProbe.js';
 
@@ -33,7 +29,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const statusSummary     = document.getElementById('coach-status-summary');
   const resultsSection    = document.getElementById('coach-results');
 
+  const notCheckedSection = document.getElementById('coach-not-checked');
+  const deviceCatalog = createProtectiveDeviceCatalogLoader();
+
   let lastResult   = null;
+  let runSequence  = 0;
   let auditTrail   = getCoachAuditTrail();
 
   runBtn.addEventListener('click', runAndRender);
@@ -155,15 +155,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  function runAndRender() {
-    const cables  = getCables()  || [];
-    const trays   = getTrays()   || [];
-    const studies = getStudies() || {};
-    const studyAssessments = getStudyAssessments() || {};
-
-    lastResult = runDesignCoach({ cables, trays, studies, studyAssessments });
+  async function runAndRender() {
+    const run = ++runSequence;
+    let devices = [];
+    let catalogFailed = false;
+    try {
+      devices = await loadReferencedProtectiveDevices(readCoachProject().components, { catalog: deviceCatalog });
+    } catch (error) {
+      console.warn('Design Coach: device ratings could not be loaded', error);
+      catalogFailed = true;
+    }
+    if (run !== runSequence) return;
+    lastResult = runDesignCoach(readCoachProject(devices));
+    if (catalogFailed) {
+      lastResult.notChecked.unshift({
+        area: 'Device ratings', reason: 'The device library could not be loaded, so only ratings typed on the One-Line were used.', href: 'equipmentevaluation.html',
+      });
+      lastResult.summary.not_checked += 1;
+    }
     renderKpi(lastResult.summary);
     renderResults(lastResult);
+    renderNotChecked(lastResult.notChecked);
+  }
+
+  function renderNotChecked(gaps) {
+    notCheckedSection.hidden = !gaps.length;
+    notCheckedSection.innerHTML = gaps.length ? `
+      <h2>Not checked (${gaps.length})</h2>
+      <p>The recommendations above do not cover these.</p>
+      <ul>${gaps.map(gap => `<li><a href="${escHtml(gap.href)}">${escHtml(gap.area)}</a>: ${escHtml(gap.reason)}</li>`).join('')}</ul>` : '';
   }
 
   function renderKpi(summary) {
@@ -171,9 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('kpi-compliance').textContent = summary.compliance;
     document.getElementById('kpi-efficiency').textContent = summary.efficiency;
     document.getElementById('kpi-missing').textContent    = summary.missing_data;
+    document.getElementById('kpi-not-checked').textContent = summary.not_checked;
   }
 
-  function renderResults({ recommendations }) {
+  function renderResults({ recommendations, notChecked }) {
     const filterVal   = severityFilter.value;
     const auditMap    = new Map(auditTrail.map(e => [e.id, e]));
 
@@ -201,7 +222,9 @@ document.addEventListener('DOMContentLoaded', () => {
       div.className = 'coach-empty';
       div.textContent = recommendations.length
         ? 'No recommendations match the current filter. Turn off Open items only to review accepted or dismissed recommendations.'
-        : 'No recommendations found. Run studies and refresh to check your project.';
+        : notChecked.length
+          ? 'No problems found in what could be checked. See the list of what was not checked below.'
+          : 'No recommendations found.';
       resultsSection.appendChild(div);
       return;
     }

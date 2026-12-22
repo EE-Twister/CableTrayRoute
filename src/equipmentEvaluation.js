@@ -11,6 +11,7 @@ import {
   evaluateEquipment,
   buildEquipmentReport,
   summariseEvaluation,
+  uncheckedBuses,
   REPORT_HEADERS,
 } from '../analysis/equipmentEvaluation.mjs';
 import {
@@ -169,6 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
       exportCsvBtn.disabled = false;
       renderKpis(lastEvaluations);
       renderTable(lastEvaluations);
+      renderUncheckedBuses(uncheckedBuses(currentInputs.components));
       document.dispatchEvent(new CustomEvent('ctr:study-ephemeral-complete', {
         detail: { href: 'equipmentevaluation.html' },
       }));
@@ -188,6 +190,15 @@ document.addEventListener('DOMContentLoaded', () => {
       runBtn.disabled = false;
       runBtn.textContent = 'Run Evaluation';
     }
+  }
+
+  function renderUncheckedBuses(tags) {
+    const note = document.getElementById('equip-unchecked');
+    if (!note) return;
+    note.hidden = !tags.length;
+    note.textContent = tags.length
+      ? `Not checked: ${tags.length} item${tags.length === 1 ? '' : 's'} drawn as a plain bus (${tags.join(', ')}). Draw a main board as a Switchboard, Panel or MCC with its rating to check it here.`
+      : '';
   }
 
   function renderKpis(evals) {
@@ -319,6 +330,8 @@ function _checkReasonUI(checkName, result) {
     if (checkName === 'aic' && result.ratingKA == null)       return 'Enter interrupt rating in one-line properties.';
     if (checkName === 'aic' && result.faultKA == null)        return 'Run Short Circuit study first.';
     if (checkName === 'aic')                                  return '';
+    if (result.voltageGap)                                    return '';
+    if (result.durationMissing)                               return 'Enter how many cycles the withstand rating is for in one-line properties.';
     if (checkName === 'withstand' && result.ratingKA == null) return 'Enter withstand rating in one-line properties.';
     if (checkName === 'sccr' && result.sccrKA == null)        return 'Enter SCCR in one-line properties.';
     if (checkName === 'thermal' && result.actualMm2 == null)  return 'Specify conductor size in one-line properties.';

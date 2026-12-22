@@ -31,6 +31,7 @@ import {
   calcDcArcFlash,
   calcDcArcingCurrent,
   selectDcProtection,
+  dcDeviceStatus,
   runDcShortCircuitStudy,
   totalCircuitResistance,
   openCircuitVoltage,
@@ -404,8 +405,8 @@ describe('calcDcArcFlash', () => {
 describe('selectDcProtection', () => {
   it('passes device with interrupt rating above fault current', () => {
     const results = selectDcProtection({
-      availableFaultCurrentA: 3000,
-      devices: [{ tag: 'F1', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000, clearingTimeMs: 10 }],
+      availableFaultCurrentA: 3000, systemVoltageV: 125,
+      devices: [{ tag: 'F1', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000, voltageRatingV: 250, clearingTimeMs: 10 }],
     });
     assert.strictEqual(results[0].pass, true);
     assert.ok(results[0].marginA > 0);
@@ -422,9 +423,9 @@ describe('selectDcProtection', () => {
 
   it('handles multiple devices', () => {
     const results = selectDcProtection({
-      availableFaultCurrentA: 4000,
+      availableFaultCurrentA: 4000, systemVoltageV: 125,
       devices: [
-        { tag: 'F1', type: 'fuse', ratedCurrentA: 60, interruptRatingA: 10000 },
+        { tag: 'F1', type: 'fuse', ratedCurrentA: 60, interruptRatingA: 10000, voltageRatingV: 250 },
         { tag: 'CB1', type: 'breaker', ratedCurrentA: 100, interruptRatingA: 3000 },
       ],
     });
@@ -553,9 +554,43 @@ describe('review regressions: parallel strings and DC voltage rating', () => {
     assert.strictEqual(d.pass, false);
     assert.match(d.note, /DC voltage rating 80 V is below the 125 V/);
   });
-  it('a device without a voltage rating is judged on interrupt rating alone', () => {
-    const [d] = selectDcProtection({ availableFaultCurrentA: 1000, systemVoltageV: 125, devices: [{ interruptRatingA: 10000 }] });
-    assert.strictEqual(d.pass, true);
+  it('a device with no DC voltage rating is not checked, and says why', () => {
+    const [d] = selectDcProtection({ availableFaultCurrentA: 1000, systemVoltageV: 125, devices: [{ type: 'fuse', interruptRatingA: 10000 }] });
+    assert.strictEqual(d.pass, null); // was true: a green Pass for a fuse that may only be rated for AC
+    assert.match(d.note, /Enter the DC voltage rating from the nameplate\. An AC rating does not count/);
+  });
+  it('a rating known to be too low fails even when the voltage rating is missing', () => {
+    const [d] = selectDcProtection({ availableFaultCurrentA: 5000, systemVoltageV: 125, devices: [{ type: 'fuse', interruptRatingA: 3000 }] });
+    assert.strictEqual(d.pass, false);
+  });
+  it('a voltage failure does not claim that the interrupt rating is too low', () => {
+    const [d] = selectDcProtection({ availableFaultCurrentA: 1000, systemVoltageV: 125, devices: [{ interruptRatingA: 10000, voltageRatingV: 80 }] });
+    assert.doesNotMatch(d.note, /insufficient/);
+  });
+  it('compares the circuit time constant with the L/R the rating is based on', () => {
+    // R = 20 + 2 x 5 = 30 mOhm; L = 0.6 mH; L/R = 0.6 / 0.030 = 20 ms. I = 125 / 0.030 = 4167 A.
+    const run = ratedTimeConstantMs => runDcShortCircuitStudy({
+      batteryVoltageV: 125, batteryInternalResistanceOhm: 0.020, cableResistanceOhm: 0.005, inductanceMH: 0.6,
+      devices: [{ type: 'fuse', interruptRatingA: 10000, voltageRatingV: 250, ratedTimeConstantMs }],
+    });
+    assert.strictEqual(run(25).faultCurrent.timeConstantMs, 20);
+    assert.strictEqual(run(25).protectionCheck[0].pass, true);
+    assert.strictEqual(run(10).protectionCheck[0].pass, null);
+    assert.match(run(10).protectionCheck[0].note, /20\.0 ms is above the 10\.0 ms/);
+    assert.strictEqual(run(null).protectionCheck[0].pass, null);
+  });
+  it('a disconnect is not passed or failed on an interrupt rating it does not have', () => {
+    const [d] = selectDcProtection({ availableFaultCurrentA: 1000, systemVoltageV: 125, devices: [{ type: 'disconnect', voltageRatingV: 250 }] });
+    assert.strictEqual(d.pass, null);
+    assert.match(d.note, /does not clear a fault/);
+  });
+  it('a pass saved before voltage ratings were required reads as not checked, and is not rewritten', () => {
+    const saved = Object.freeze({ tag: 'F1', type: 'fuse', interruptRatingA: 10000, voltageRatingV: null, pass: true, note: '' });
+    assert.strictEqual(dcDeviceStatus(saved).pass, null);
+    assert.match(dcDeviceStatus(saved).note, /DC voltage rating not provided/);
+    assert.strictEqual(dcDeviceStatus({ ...saved, voltageRatingV: 250 }).pass, true);
+    assert.strictEqual(dcDeviceStatus({ ...saved, voltageRatingV: 250 }, 20).pass, null);
+    assert.strictEqual(dcDeviceStatus({ ...saved, pass: false }).pass, false);
   });
 });
 

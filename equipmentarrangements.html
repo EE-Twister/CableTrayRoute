@@ -177,7 +177,7 @@
             </label>
           </div>
           <button id="add-equipment" class="btn primary-btn">Add Equipment to Layout</button>
-          <p class="small-text">Drag equipment blocks inside the drawing area to reposition them.</p>
+          <p class="small-text">Drag equipment blocks inside the drawing area to reposition them. Positions are measured from the room's corner and stay in this layout. They do not change X and Y in the Equipment List.</p>
 
           <h2>Doorways</h2>
           <div class="grid-2">
@@ -216,6 +216,12 @@
             <li><span class="swatch swatch-doorway"></span>Doorway / egress</li>
           </ul>
           <p id="arrangement-summary" class="equipment-summary" aria-live="polite"></p>
+          <div id="plant-coordinate-notice" class="small-text" role="status" hidden>
+            <p><strong>Check plant coordinates.</strong> An earlier version wrote room positions over X and Y in the Equipment List, and cable lengths are measured from those.</p>
+            <p data-same></p>
+            <p data-inside></p>
+            <p>Correct X and Y in the <a href="equipmentlist.html">Equipment List</a>, or leave them if they are right.</p>
+          </div>
           <div id="clearance-detail-list" class="equipment-clearance-details" aria-live="polite"></div>
         </aside>
 

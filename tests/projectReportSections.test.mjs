@@ -1,5 +1,6 @@
 import assert from 'assert';
 import { buildReportPackage } from '../analysis/reportPackage.mjs';
+import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
 import { buildStudyProvenance, captureStudyRunContext } from '../analysis/studyLifecycle.mjs';
 import {
   buildDRCSection,
@@ -7,6 +8,7 @@ import {
   buildHarmonicsSection,
   buildShortCircuitSection,
   renderPackageHTML,
+  renderReportHTML,
 } from '../analysis/projectReport.mjs';
 
 function lifecycleOptions(studyKey, result) {
@@ -98,6 +100,37 @@ const drcHtml = renderPackageHTML(drcPkg, {});
 assert.match(drcHtml, /report-finding-list/);
 assert.match(drcHtml, /CBL-SWBD-XFMR-101/);
 assert.doesNotMatch(drcHtml, /<th>Remediation<\/th>/);
+assert.doesNotMatch(drcHtml, /all rules passed/);
+
+{
+  const html = section => renderPackageHTML(buildReportPackage({ sections: ['drc'] }, { drc: section }), {});
+  const none = buildDRCSection([]);
+  assert.deepEqual([none.pass, none.status], [false, 'not-checked'], 'no findings and no run is not a pass');
+  assert.match(html(none), /Not checked\. No design rule had anything to work with\./);
+
+  const tray = { tray_id: 'T1', inside_width: 12, tray_depth: 4, tray_type: 'ladder' };
+  const cable = { tag: 'C1', cable_type: 'Power', conductors: 3, conductor_size: '#4 AWG', cable_od: 1.1, ground_size: '#8 AWG', raceway_ids: 'T1', cable_group: 'LV', est_load: 60, ocpd_rating: 70 };
+  const full = runProjectDesignRules({ trays: [tray], cables: [cable] });
+  assert.equal(buildDRCSection(full.findings, full).pass, true);
+  assert.match(html(buildDRCSection(full.findings, full)), /Every rule could check everything it applies to/);
+  const partly = runProjectDesignRules({ trays: [tray], cables: [{ ...cable, ocpd_rating: '' }] });
+  assert.equal(buildDRCSection(partly.findings, partly).pass, false);
+  assert.match(html(buildDRCSection(partly.findings, partly)), /not everything was checked[\s\S]*No breaker or fuse rating is entered: C1\./);
+
+  // An accepted error was printed as "Accepted: No".
+  const project = { trays: [tray], cables: [{ ...cable, est_load: 200 }] };
+  const open = runProjectDesignRules(project).findings.find(finding => finding.severity === 'error');
+  const accepted = runProjectDesignRules(project, { acceptedFindings: [{ key: open.acceptedKey, signature: open.acceptedSignature, note: 'x' }] });
+  const section = buildDRCSection(accepted.findings, accepted);
+  assert.deepEqual([section.errors, section.accepted, section.rows.find(row => row.severity === 'error').accepted], [0, 1, 'Yes']);
+}
+
+{
+  const report = generateProjectReport({});
+  const html = renderReportHTML(report);
+  assert.doesNotMatch(html, /No clashes detected|No issues found/);
+  assert.match(html, /Not checked\. Clash detection needs two or more trays/);
+}
 
 const summaryPkg = buildReportPackage({ sections: ['shortCircuit'] }, { shortCircuit: shortCircuitSummary });
 const summaryHtml = renderPackageHTML(summaryPkg, {});
