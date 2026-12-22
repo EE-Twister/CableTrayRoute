@@ -20,11 +20,11 @@ after(() => browser?.close());
 const limited = async options => {
   const inTab = await browser.openTab(options);
   await inTab((_, quota) => {
-    const write = localStorage.setItem;
-    localStorage.setItem = (key, value) => {
-      const others = [...localStorage.values].reduce((sum, [name, text]) => (name === key ? sum : sum + name.length + text.length), 0);
+    const write = globalThis.localStorage.setItem;
+    globalThis.localStorage.setItem = (key, value) => {
+      const others = [...globalThis.localStorage.values].reduce((sum, [name, text]) => (name === key ? sum : sum + name.length + text.length), 0);
       if (others + key.length + String(value).length > quota) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-      write.call(localStorage, key, value);
+      write.call(globalThis.localStorage, key, value);
     };
   }, QUOTA_CHARACTERS);
   return inTab;

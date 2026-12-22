@@ -74,6 +74,7 @@ import {
   writeScenarioSessionValue,
   removeScenarioValue,
   listScenarioKeysState,
+  listLeftoverScenarioNames,
   clearScenarioStorage,
   cloneScenarioStorage,
   writeSavedProject,
@@ -111,6 +112,9 @@ export function getCurrentScenario() {
 
 export function switchScenario(name) {
   if (!name || refuseOutOfDateWrite()) return;
+  // Records stored under a scenario this project does not have are another
+  // project's.
+  if (!getKnownScenarioNames().includes(name)) clearScenarioStorage(name);
   registerScenario(name);
   setCurrentScenarioNameState(name);
   projectInputFingerprintCache = null;
@@ -2010,7 +2014,7 @@ function clearWorkingCopyForUnversionedProject() {
   const previousScenarios = getKnownScenarioNames();
   switchScenario('base');
   setScenarioListState(['base']);
-  clearOtherScenarios(previousScenarios, new Set(['base']));
+  clearOtherScenarios([...previousScenarios, ...listLeftoverScenarioNames()], new Set(['base']));
   clearScenarioStorage('base');
   clearConduitCache();
 }
@@ -2572,7 +2576,11 @@ export function importProject(obj, options = {}) {
   const importScenarios = meta && Array.isArray(meta.scenarios) ? meta.scenarios : null;
   lastProjectImportError = '';
   if (options.nested || options.keepOtherScenarios) {
-    if (importScenarios) setScenarioListState(importScenarios);
+    if (importScenarios) {
+      const known = new Set(getKnownScenarioNames());
+      importScenarios.filter(name => !known.has(name)).forEach(clearScenarioStorage);
+      setScenarioListState([...known, ...importScenarios]);
+    }
     if (importScenario) switchScenario(importScenario);
   } else {
     const previousScenarios = listScenarios();
@@ -2703,6 +2711,7 @@ export function importProject(obj, options = {}) {
     }
   }
   if (!importSucceeded) return false;
+  if (!options.nested && !options.keepOtherScenarios) listLeftoverScenarioNames().forEach(clearScenarioStorage);
   if (getProjectSchemaLoadError()) {
     removeProjectKey(PROJECT_KEY);
     setProjectState(getProjectState());

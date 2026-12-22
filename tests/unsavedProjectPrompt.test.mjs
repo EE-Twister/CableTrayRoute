@@ -86,10 +86,10 @@ describe('opening another project with unsaved changes', () => {
 
   it('opens nothing when the changes could not be saved', async () => {
     await tab(() => {
-      const write = localStorage.setItem;
-      localStorage.setItem = (key, value) => {
+      const write = globalThis.localStorage.setItem;
+      globalThis.localStorage.setItem = (key, value) => {
         if (/^CTR_SAVED_PROJECTS/.test(key)) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' });
-        write.call(localStorage, key, value);
+        write.call(globalThis.localStorage, key, value);
       };
     });
     const result = await run(tab, 'openProjectByName', [[ASK, 'Save and continue'], ['Save Failed', 'Close']], 'Q');

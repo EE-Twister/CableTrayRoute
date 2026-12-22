@@ -14,6 +14,10 @@ Each browser tab has its own active scenario. A tab keeps it in memory and in `s
 
 Storage from before the project record existed is still read from the bare keys and migrated. If the project record cannot be parsed, the schedules are recovered from the active scenario's copy. A project record from a newer version of the app is refused and nothing is removed.
 
+Project-level undo and redo steps belong to the scenario they were made in and are kept while another scenario is open. They write only the records the step changed. A change from another tab, or opening another project, clears them.
+
+Records stored under a scenario the open project does not list, left by an earlier version, are removed when a project is opened.
+
 ## Failed save rollback
 
 Atomic project workflows capture tracked settings in addition to the main

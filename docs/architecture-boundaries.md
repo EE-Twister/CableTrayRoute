@@ -45,7 +45,9 @@ The largest browser entry points are orchestration layers. New domain, state, an
 | `src/panelSchedule.js` | Panel identity, cloning, and selector model | `src/panel-schedule/panelModel.js` |
 | `src/panelSchedule.js` | Phase, pole, and breaker-span model | `src/panel-schedule/phaseModel.js` |
 | `src/panelSchedule.js` | Breaker layout and phase-load calculations | `src/panel-schedule/breakerLayoutModel.js`, `src/panel-schedule/phaseLoadModel.js` |
-| `site.js` | Canonical project hashing, compression, and share-link codec | `src/projectFileCodec.js` |
+| `site.js` | Canonical project hashing and compression | `src/projectFileCodec.js` |
+| `site.js` | Share links: what a link holds and its size limit, and copying and opening one | `src/projectShareLinkCodec.mjs`, `src/projectShareLink.js` |
+| `site.js` | Which project the page's address names | `src/projectContext.js` |
 | `site.js` | Homepage workflow summary model and autosave scheduler | `src/homepageSummary.js`, `src/autoSaveScheduler.js` |
 | `src/pages/dissimilarmetals.js` | Galvanic compatibility calculation, report, worker dispatch, and fallback contract | `analysis/dissimilarMetalsModel.mjs` |
 

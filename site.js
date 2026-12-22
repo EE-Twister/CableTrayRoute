@@ -888,9 +888,13 @@ function setProjectInAddress(projectName){
 
 async function loadProjectFromHash(){
   if(location.hash.startsWith(SHARE_LINK_PREFIX)){
-    const {opened,projectName}=await openShareLink(location.hash.slice(SHARE_LINK_PREFIX.length));
-    setProjectInAddress(projectName);
-    if(opened) location.reload();
+    // Optimal Route runs this script twice (app.mjs and its bundle); ask once.
+    if(!claimSharedShellFeature('share-link')) return;
+    try{
+      const {opened,projectName}=await openShareLink(location.hash.slice(SHARE_LINK_PREFIX.length));
+      setProjectInAddress(projectName);
+      if(opened) location.reload();
+    }finally{ globalThis[SHARED_SHELL_INIT_KEY]['share-link']=false; }
   } else if(location.hash){
     try{
       const name=projectNameFromHash();

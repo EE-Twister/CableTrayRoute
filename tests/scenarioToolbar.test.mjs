@@ -112,7 +112,7 @@ describe('the save badge of a project nobody has edited', () => {
       const after = otherBundle.getScenarioListState();
       // A write of its own list must not drop the scenario either.
       otherBundle.registerScenario('from-other-bundle');
-      return { before, after, stored: JSON.parse(localStorage.getItem('ctr_scenarios_v1')) };
+      return { before, after, stored: JSON.parse(globalThis.localStorage.getItem('ctr_scenarios_v1')) };
     });
     assert.deepEqual(result.before, ['base', 'option2']);
     assert.deepEqual(result.after, ['base', 'option2', 'added-later']);
@@ -134,10 +134,10 @@ describe('the save badge of a project nobody has edited', () => {
       store.setItem('tccSettings', { rangePreset: 'auto' });
       await wait();
       const whenSaved = [...labels];
-      const write = localStorage.setItem;
-      localStorage.setItem = (key, value) => {
+      const write = globalThis.localStorage.setItem;
+      globalThis.localStorage.setItem = (key, value) => {
         if (/^CTR_SAVED_PROJECTS/.test(key)) throw new Error('refused');
-        write.call(localStorage, key, value);
+        write.call(globalThis.localStorage, key, value);
       };
       store.setItem('tccSettings', { rangePreset: 'fault' });
       await wait();

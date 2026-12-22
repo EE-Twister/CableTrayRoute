@@ -194,15 +194,15 @@ describe('opening a share link', () => {
     const link = await newLink(await senderTab());
     const result = await tab(async ({ load }, encoded) => {
       const { openShareLink } = await load('src/projectShareLink.js');
-      const write = localStorage.setItem;
-      localStorage.setItem = (key, value) => {
+      const write = globalThis.localStorage.setItem;
+      globalThis.localStorage.setItem = (key, value) => {
         if (/^CTR_SAVED_PROJECTS/.test(key) && /SENDER/.test(value)) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' });
-        write.call(localStorage, key, value);
+        write.call(globalThis.localStorage, key, value);
       };
       try {
         return await openShareLink(encoded, { confirmOpen: async () => true, confirmLeave: async () => true, alert: async () => {} });
       } finally {
-        localStorage.setItem = write;
+        globalThis.localStorage.setItem = write;
       }
     }, link);
     assert.equal(result.opened, false);

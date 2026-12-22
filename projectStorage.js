@@ -1089,6 +1089,25 @@ export function getStoredScenarioNames() {
   return Array.isArray(stored) ? stored.map(sanitizeScenarioName).filter(Boolean) : [];
 }
 
+/**
+ * Scenarios that still have records stored but that the open project does not
+ * list: an earlier version left them behind from other projects. Their records
+ * would show up in a scenario of the same name added later.
+ */
+export function listLeftoverScenarioNames() {
+  const listed = new Set(getKnownScenarioNames());
+  const names = new Set();
+  for (const storageKey of getAllStorageKeys()) {
+    const separator = storageKey.indexOf(':');
+    const name = storageKey.slice(0, Math.max(separator, 0));
+    // Older saved projects are stored the same way, under other section names.
+    if (!COLLECTION_FIELDS[storageKey.slice(separator + 1)] && storageKey.slice(separator + 1) !== 'oneLineDiagram') continue;
+    if (storageKey.slice(separator + 1) === 'cableTypicals') continue;
+    if (sanitizeScenarioName(name) === name && name && !listed.has(name)) names.add(name);
+  }
+  return [...names];
+}
+
 export function registerScenario(name) {
   const normalized = sanitizeScenarioName(name);
   if (!normalized) return;
@@ -1660,7 +1679,7 @@ export function removeSavedProject(projectId) {
  */
 export function clearWorkingCopy() {
   if (refuseOutOfDateWrite()) return;
-  const scenarios = getKnownScenarioNames();
+  const scenarios = [...getKnownScenarioNames(), ...listLeftoverScenarioNames()];
   const { session, collapsedGroups, units, theme, onboarding } = project.settings || {};
   const kept = Object.fromEntries(Object.entries({ session, collapsedGroups, units, theme, onboarding })
     .filter(([, value]) => value !== undefined));

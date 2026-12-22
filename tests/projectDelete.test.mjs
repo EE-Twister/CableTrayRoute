@@ -30,13 +30,13 @@ const remove = (inTab, name, title) => inTab(async ({ load, window }, input) => 
 
 /** Fill the browser's storage: from now on a write that needs more room is refused. */
 const fillStorage = inTab => inTab(({ store }) => {
-  const write = localStorage.setItem;
-  const size = () => [...localStorage.values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+  const write = globalThis.localStorage.setItem;
+  const size = () => [...globalThis.localStorage.values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
   const limit = size() + 50;
-  localStorage.setItem = (key, value) => {
-    const growth = String(value).length - (localStorage.getItem(key)?.length ?? -key.length);
+  globalThis.localStorage.setItem = (key, value) => {
+    const growth = String(value).length - (globalThis.localStorage.getItem(key)?.length ?? -key.length);
     if (growth > 0 && size() + growth > limit) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-    write.call(localStorage, key, value);
+    write.call(globalThis.localStorage, key, value);
   };
   // The edit that finds storage full.
   store.setCables([...store.getCables(), { id: 'big', tag: 'BIG', notes: 'x'.repeat(500) }]);
@@ -70,7 +70,7 @@ describe('deleting a project with storage full', () => {
   });
 
   it('says so and keeps the project when the browser refuses even that', async () => {
-    await tab(() => { localStorage.setItem = () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); }; });
+    await tab(() => { globalThis.localStorage.setItem = () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); }; });
     const result = await remove(tab, 'Q', 'Delete Failed');
     assert.equal(result.deleted, false);
     assert.match(result.message, /Project "Q" was not deleted/);
@@ -132,15 +132,15 @@ describe('deleting the open project', () => {
   it('puts everything back when its saved copy cannot be removed', async () => {
     const before = [...browser.stored].sort();
     const outcome = await tab(({ store, storage, window }) => {
-      const write = localStorage.setItem;
+      const write = globalThis.localStorage.setItem;
       window.currentProjectId = 'P';
-      localStorage.setItem = (key, value) => {
+      globalThis.localStorage.setItem = (key, value) => {
         if (/^CTR_SAVED_PROJECTS/.test(key) && !/"P"/.test(value)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
-        write.call(localStorage, key, value);
+        write.call(globalThis.localStorage, key, value);
       };
       let failed = false;
       try { store.deleteLocalProject('P'); } catch { failed = true; }
-      localStorage.setItem = write;
+      globalThis.localStorage.setItem = write;
       return { failed, id: window.currentProjectId, name: storage.getProjectState().name, cables: store.getCables().map(cable => cable.tag), scenarios: store.listScenarios() };
     });
     assert.deepEqual(outcome, { failed: true, id: 'P', name: 'P', cables: ['P-1'], scenarios: ['base', 'future', 'option2'] });

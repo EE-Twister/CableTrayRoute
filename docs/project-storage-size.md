@@ -40,7 +40,9 @@ Tests: `tests/projectStorageBareMirror.test.mjs`.
   - If the index names a value IndexedDB no longer holds (the browser cleared it), the value is dropped, a banner says so, and the project can be saved again.
 - **Leaving a page while a write is committing.** Edge dropped a 13 MB write when the next page opened at once. So the page's own navigations (links, `location` changes, reloads) wait until the moved values have been written (up to 15 s), through the Navigation API. A navigation the page cannot hold (the address bar, or a browser without that API) gets the browser's "leave site?" prompt while a write is pending. Each tab also notes its writes in flight in `sessionStorage`: the next page in that tab finishes a move whose commit the previous page did not get to record, or, if the write never arrived, loads the copy saved before it and says so. Project import (`site.js`) waits for the writes before it reloads, and reports a failed write as an import that was not saved.
 - **Other tabs.** IndexedDB raises no `storage` event, so a change to the index in one tab makes the others read the changed values and pass them to the page as ordinary `storage` events (`dataStore.mjs` and `projectStorage.js` listen for those).
-- **Without IndexedDB** (Node, and private windows that block it) storage behaves exactly as before.
+- **Without IndexedDB** (Node, and private windows that block it) everything stays in `localStorage`, which holds about 5.2 million characters.
+  - An entry over 2.5 MB (about 10,000 cables) does not fit twice, so its only copy is the one inside `CTR_PROJECT_V1`. The next page reads it back from there (`readEntriesOnlyInProject` in `projectStorage.js`). Before December 2026 it did not, and the schedule read as empty after a reload.
+  - `CTR_PROJECT_V1` holds one scenario's records, named in `ctr_project_scenario_v1`. When another scenario is opened, an entry that large has no stored copy, so a notice asks the user to go back to that scenario before leaving the page, or to export the project. A scenario that large cannot be duplicated.
 - **Size.** About 8.3 kB minified in every page bundle that loads a project; `scripts/checkBundleBudgets.mjs` records the budgets this raised.
 
 Tests:
@@ -51,6 +53,7 @@ Tests:
   - a read failure, a value gone from IndexedDB;
   - other tabs, and the late listeners.
 - `tests/largeProjectStorage.test.mjs`: `projectStorage.js` on the overflow, with undo and redo.
+- `tests/largeProjectWithoutIndexedDb.test.mjs`: 12,000 cables in a 5 MB `localStorage`, across reloads.
 - `playwright-tests/large-project-storage.spec.js`, in a real browser:
   - a 50 MB project file imports, reloads from IndexedDB and exports with every cable;
   - a change made as the page is left is on the next page;
