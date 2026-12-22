@@ -9,12 +9,14 @@
  * scripts typically used with cable tray families:
  *   { trays, conduits, cables, metadata }
  *
- * Round-trip fidelity: data imported with parseRevit (src/importers/revit.mjs)
- * and then exported with exportRevit produces a JSON that parseRevit can
- * re-import without loss.
+ * Round-trip fidelity: Import CAD (parseRevit in src/importers/revit.mjs, then
+ * src/importers/cadMerge.mjs) reads this file back to the same trays and
+ * conduits. Coordinates are in feet and tray sizes in inches, as scheduled.
  */
 
 import { buildBomCatalogFields } from '../analysis/manufacturerCatalog.mjs';
+import { cableFrom, cableLengthFt, cableTo } from '../analysis/cableScheduleFields.mjs';
+import { CONDUIT_SCHEDULE_FIELDS, TRAY_SCHEDULE_FIELDS } from '../src/importers/revit.mjs';
 
 const VERSION = '1.0';
 
@@ -38,6 +40,7 @@ export function exportRevit({ trays = [], conduits = [], cables = [], projectNam
       totalTrays: trays.length,
       totalConduits: conduits.length,
       totalCables: cables.length,
+      units: { coordinates: 'ft', section: 'in', length: 'ft' },
     },
     trays: trays.map(trayToRevit),
     conduits: conduits.map(conduitToRevit),
@@ -81,35 +84,52 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+/** First value that is filled in, or ''. */
+function first(...values) {
+  return values.find(value => value !== undefined && value !== null && String(value).trim() !== '') ?? '';
+}
+
+/** End points in feet. One the schedule does not give is null, not a point at 0. */
+function geometry(row) {
+  return {
+    StartX: num(row.start_x),
+    StartY: num(row.start_y),
+    StartZ: num(row.start_z),
+    EndX: num(row.end_x),
+    EndY: num(row.end_y),
+    EndZ: num(row.end_z),
+  };
+}
+
+/** Schedule values Revit has no parameter for, kept as they are so Import CAD can restore them. */
+function scheduleFields(row, fields) {
+  return Object.fromEntries(fields.filter(field => first(row[field]) !== '').map(field => [field, row[field]]));
+}
+
 function trayToRevit(t) {
   const catalog = revitCatalogFields(t);
+  const type = first(t.tray_type, t.type);
   return {
-    // Identity
-    TrayID: t.id ?? t.tray_id ?? t.tag ?? '',
-    Tag: t.tag ?? t.id ?? '',
+    // Identity. `id` is an internal row key on trays the schedule made, so it comes last.
+    TrayID: first(t.tray_id, t.tag, t.id),
+    Tag: first(t.tag, t.tray_id, t.id),
     // Geometry – use Revit field names so the Dynamo script can read directly
-    StartX: num(t.start_x) ?? 0,
-    StartY: num(t.start_y) ?? 0,
-    StartZ: num(t.start_z) ?? 0,
-    EndX: num(t.end_x) ?? 0,
-    EndY: num(t.end_y) ?? 0,
-    EndZ: num(t.end_z) ?? 0,
-    // Section
-    Width: num(t.width) ?? null,
-    Height: num(t.height ?? t.depth) ?? null,
-    TrayType: t.type ?? t.tray_type ?? '',
+    ...geometry(t),
+    // Section, in inches
+    Width: num(first(t.inside_width, t.width)),
+    Height: num(first(t.tray_depth, t.height, t.depth)),
+    TrayType: type,
     // Fill data (informational for Revit)
-    FillPercent: num(t.fill_percent ?? t.fill) ?? null,
+    FillPercent: num(t.fill_percent ?? t.fill),
     Material: t.material ?? '',
     ...catalog.exportFields,
     // CableTrayRoute-specific extras preserved for round-trip fidelity
     _ctr: {
+      ...scheduleFields(t, TRAY_SCHEDULE_FIELDS),
       id: t.id,
       tag: t.tag,
-      tray_type: t.tray_type ?? t.type,
+      bim_guid: t.bim_guid,
       material: t.material,
-      width: t.width,
-      depth: t.depth,
       allowed_groups: t.allowed_groups,
       notes: t.notes,
       catalog: catalog.ctrFields,
@@ -119,50 +139,56 @@ function trayToRevit(t) {
 
 function conduitToRevit(c) {
   const catalog = revitCatalogFields(c);
+  const id = first(c.conduit_id, c.tag, c.id);
   return {
-    ConduitID: c.conduit_id ?? c.id ?? c.tag ?? '',
-    Tag: c.tag ?? c.conduit_id ?? '',
-    ConduitType: c.type ?? c.conduit_type ?? '',
-    TradeSize: c.trade_size ?? c.tradeSize ?? c.size ?? '',
-    StartX: num(c.start_x) ?? 0,
-    StartY: num(c.start_y) ?? 0,
-    StartZ: num(c.start_z) ?? 0,
-    EndX: num(c.end_x) ?? 0,
-    EndY: num(c.end_y) ?? 0,
-    EndZ: num(c.end_z) ?? 0,
-    FillPercent: num(c.fill_percent ?? c.fill) ?? null,
+    ConduitID: id,
+    Tag: first(c.tag, id),
+    ConduitType: first(c.type, c.conduit_type),
+    TradeSize: first(c.trade_size, c.tradeSize, c.size),
+    ...geometry(c),
+    FillPercent: num(c.fill_percent ?? c.fill),
     Material: c.material ?? '',
     ...catalog.exportFields,
     _ctr: {
-      conduit_id: c.conduit_id,
-      type: c.type,
+      ...scheduleFields(c, CONDUIT_SCHEDULE_FIELDS),
+      bim_guid: c.bim_guid,
       material: c.material,
-      trade_size: c.trade_size,
       capacity: c.capacity,
       catalog: catalog.ctrFields,
     },
   };
 }
 
+/** @returns {string[]} IDs of the raceways the cable is assigned to, in route order */
+function cableRaceways(cable) {
+  const assigned = first(cable.raceway_ids, cable.route, cable.route_preference, cable.raceway);
+  const ids = Array.isArray(assigned) ? assigned : String(assigned).split(/[,;|>]+/);
+  return ids.map(id => String(id ?? '').trim()).filter(Boolean);
+}
+
 function cableToRevit(cable) {
   const catalog = revitCatalogFields(cable);
+  const tag = first(cable.tag, cable.cable_tag, cable.Tag, cable.cable_id, cable.id);
+  const route = cableRaceways(cable);
   return {
-    CableTag: cable.tag ?? cable.cable_tag ?? cable.Tag ?? '',
-    CableType: cable.cable_type ?? cable.type ?? '',
-    From: cable.from ?? cable.source ?? '',
-    To: cable.to ?? cable.destination ?? '',
-    Voltage: cable.voltage ?? '',
-    ConductorSize: cable.conductor_size ?? cable.size ?? '',
-    NumConductors: cable.num_conductors ?? cable.conductors ?? null,
-    RouteTrays: Array.isArray(cable.route) ? cable.route.join(', ') : (cable.route ?? ''),
-    Length: num(cable.length ?? cable.route_length) ?? null,
+    CableTag: tag,
+    CableType: first(cable.cable_type, cable.type),
+    From: cableFrom(cable),
+    To: cableTo(cable),
+    Voltage: first(cable.operating_voltage, cable.voltage, cable.cable_rating),
+    ConductorSize: first(cable.conductor_size, cable.size),
+    NumConductors: first(cable.conductors, cable.num_conductors) || null,
+    ParallelRuns: num(cable.parallel_count),
+    RouteTrays: route.join(', '),
+    // One run, in feet
+    Length: cableLengthFt(cable) || null,
     ...catalog.exportFields,
     _ctr: {
-      tag: cable.tag,
+      tag,
       cable_type: cable.cable_type,
-      from: cable.from,
-      to: cable.to,
-      route: cable.route,
+      from: cableFrom(cable),
+      to: cableTo(cable),
+      route,
       catalog: catalog.ctrFields,
     },
   };

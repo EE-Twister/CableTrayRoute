@@ -71,13 +71,14 @@ function num(val) {
   return Number.isFinite(n) ? n : undefined;
 }
 
-// Schedule fields that only this app's own export (Export CAD) has.
+// Schedule fields that only this app's own files have: Export CAD writes them on
+// the row, Export Revit under `_ctr`.
 const CATALOG_FIELDS = [
   "catalog_product", "catalog_identity", "manufacturer", "catalog_number", "approved_part",
   "catalog_source", "catalog_last_verified", "catalog_datasheet_url", "catalog_approval_status",
 ];
-const TRAY_SCHEDULE_FIELDS = ["tray_type", "cover_condition", "num_slots", "slot_groups", "allowed_cable_group", ...CATALOG_FIELDS];
-const CONDUIT_SCHEDULE_FIELDS = ["ductbankTag", "allowed_cable_group", ...CATALOG_FIELDS];
+export const TRAY_SCHEDULE_FIELDS = ["tray_type", "cover_condition", "num_slots", "slot_groups", "allowed_cable_group", ...CATALOG_FIELDS];
+export const CONDUIT_SCHEDULE_FIELDS = ["ductbankTag", "allowed_cable_group", ...CATALOG_FIELDS];
 
 function pickGiven(record, fields) {
   return Object.fromEntries(fields
@@ -85,9 +86,14 @@ function pickGiven(record, fields) {
     .map(field => [field, record[field]]));
 }
 
+/** The type a person can change in Revit; '' is left out so a blank does not hide the schedule's own. */
+const given = (field, value) => (value ? { [field]: value } : {});
+
 function normalizeTray(t = {}) {
   return {
+    ...pickGiven(t._ctr || {}, TRAY_SCHEDULE_FIELDS),
     ...pickGiven(t, TRAY_SCHEDULE_FIELDS),
+    ...given("tray_type", t.tray_type || t.TrayType),
     // The tag a person sees comes before `id`, which is often an internal key.
     id: t.tray_id || t.TrayID || t.tag || t.Tag || t.id || t.name || "",
     bim_guid: t.bim_guid || t.bimGuid || t.globalId || t.GlobalId || t.guid || t.Guid || t._ctr?.bim_guid || "",
@@ -105,19 +111,20 @@ function normalizeTray(t = {}) {
 
 function normalizeConduit(c = {}) {
   return {
+    ...pickGiven(c._ctr || {}, CONDUIT_SCHEDULE_FIELDS),
     ...pickGiven(c, CONDUIT_SCHEDULE_FIELDS),
     conduit_id: c.conduit_id || c.ConduitID || c.tag || c.Tag || c.id || "",
     bim_guid: c.bim_guid || c.bimGuid || c.globalId || c.GlobalId || c.guid || c.Guid || c._ctr?.bim_guid || "",
-    type: c.type || c.conduit_type || c.Type || "",
+    type: c.type || c.conduit_type || c.Type || c.ConduitType || "",
     trade_size: c.trade_size || c.tradeSize || c.size || c.TradeSize || "",
-    start_x: num(c.start_x ?? c.sx ?? c.x1 ?? c.start?.x),
-    start_y: num(c.start_y ?? c.sy ?? c.y1 ?? c.start?.y),
-    start_z: num(c.start_z ?? c.sz ?? c.z1 ?? c.start?.z),
-    end_x: num(c.end_x ?? c.ex ?? c.x2 ?? c.end?.x),
-    end_y: num(c.end_y ?? c.ey ?? c.y2 ?? c.end?.y),
-    end_z: num(c.end_z ?? c.ez ?? c.z2 ?? c.end?.z),
+    start_x: num(c.start_x ?? c.sx ?? c.x1 ?? c.StartX ?? c.start?.x),
+    start_y: num(c.start_y ?? c.sy ?? c.y1 ?? c.StartY ?? c.start?.y),
+    start_z: num(c.start_z ?? c.sz ?? c.z1 ?? c.StartZ ?? c.start?.z),
+    end_x: num(c.end_x ?? c.ex ?? c.x2 ?? c.EndX ?? c.end?.x),
+    end_y: num(c.end_y ?? c.ey ?? c.y2 ?? c.EndY ?? c.end?.y),
+    end_z: num(c.end_z ?? c.ez ?? c.z2 ?? c.EndZ ?? c.end?.z),
     material: c.material || c.Material || c._ctr?.material || "",
-    capacity: num(c.capacity ?? c.fill),
+    capacity: num(c.capacity ?? c._ctr?.capacity ?? c.fill),
   };
 }
 

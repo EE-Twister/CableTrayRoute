@@ -33,6 +33,8 @@ Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, 
 
 A dialog lists what is added and what changes on existing rows, and nothing is stored until you confirm. The page reloads after an import.
 
+**Export Revit** writes the trays, conduits and cables with the IDs, sizes, end points and assigned raceways the schedules show (coordinates in feet, tray width and depth in inches). An end point that has not been entered is left empty. Import CAD reads that file back to the same trays and conduits, and takes a size, type, material or end point changed in Revit. Cables in the file, and a manufacturer or catalog number changed in Revit, are not read back.
+
 ## BIM coordination review
 
 The **CAD / BIM → BIM Coordination** action imports an IFC or Revit JSON file as a **read-only project snapshot**; it does not overwrite the tray or conduit schedule. The review matches route IDs and, when present, IFC/Revit global IDs (GUIDs), then separates matched, geometry-changed, schedule-only, and BIM-only records. It also compares counts and centerline lengths by type, system, voltage, level, and area when those fields are available.
