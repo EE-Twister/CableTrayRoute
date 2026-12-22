@@ -1043,9 +1043,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/seismicBracing.js:168 getCables()
+  - src/pages/seismicBracing.js:171 getCables()
 - `traySchedule`
-  - src/pages/seismicBracing.js:167 getTrays()
+  - src/pages/seismicBracing.js:170 getTrays()
 
 **Detected Writes**
 - None
@@ -1392,9 +1392,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/seismicwindcombined.js:284 getCables()
+  - src/seismicwindcombined.js:285 getCables()
 - `traySchedule`
-  - src/seismicwindcombined.js:283 getTrays()
+  - src/seismicwindcombined.js:284 getTrays()
 
 **Detected Writes**
 - None

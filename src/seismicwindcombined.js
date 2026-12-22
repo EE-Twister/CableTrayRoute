@@ -162,8 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const w = r.windDetail;
     const governingId = r.envelope?.controllingId ?? null;
 
-    const comboRows = [r.combinations.LC_W1, r.combinations.LC_W2,
-                       r.combinations.LC_S1, r.combinations.LC_S2].map(lc => {
+    const comboRows = Object.values(r.combinations).map(lc => {
       const cls      = lcRowClass(lc, governingId);
       const na       = !lc.applicable;
       const govMark  = lc.id === governingId ? ' ★' : '';
@@ -195,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>` : '<p>No applicable load combinations (all loads are zero).</p>';
 
     const windNote = params.windSpeed_mph === 0
-      ? '<p class="field-hint">Wind speed = 0: LC-W1 and LC-W2 are not applicable (sheltered/indoor).</p>'
+      ? '<p class="field-hint">Wind speed = 0: LC-W1, LC-W2 and LC-W3 are not applicable (sheltered/indoor).</p>'
       : '';
 
     const seismicNote = !s.bracingRequired
@@ -236,7 +235,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </section>
 
       <section aria-label="LRFD load combinations">
-        <h3>ASCE 7-22 §2.3.2 LRFD Load Combinations</h3>
+        <h3>ASCE 7-22 §2.3 LRFD Load Combinations</h3>
         <table class="result-table" aria-label="LRFD load combinations">
           <thead>
             <tr>
@@ -250,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>${comboRows}</tbody>
         </table>
         <p class="field-hint">★ = governing combination. N/A = combination not applicable
-        (lateral load is zero).</p>
+        (its snow, wind or seismic load is zero).</p>
       </section>
 
       ${envCard}
@@ -269,8 +268,10 @@ E_v   = ±${s.verticalForce.toFixed(2)} lbs/ft</pre>
     = 0.00256 × ${w.Kz.toFixed(3)} × ${params.K_zt.toFixed(2)} × ${params.windSpeed_mph}²
     = ${w.q_z_psf.toFixed(3)} lbs/ft²
 W   = q_z × G × Cf × width = ${w.windForce_per_ft.toFixed(2)} lbs/ft</pre>
-        <p><strong>LRFD combinations (ASCE 7-22 §2.3.2):</strong></p>
-        <pre>LC-W1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_W1.vertical_lbs_ft.toFixed(2)} lbs/ft
+        <p><strong>LRFD combinations (ASCE 7-22 §2.3):</strong></p>
+        <pre>LC-D1 vertical   = 1.4 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_D1.vertical_lbs_ft.toFixed(2)} lbs/ft
+LC-G1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + 1.0 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_G1.vertical_lbs_ft.toFixed(2)} lbs/ft
+LC-W1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_W1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-W1 horizontal = 1.6 × ${w.windForce_per_ft.toFixed(2)} = ${r.combinations.LC_W1.horizontal_lbs_ft.toFixed(2)} lbs/ft
 LC-S1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + ${s.verticalForce.toFixed(2)} + 0.2 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_S1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.horizontal_lbs_ft.toFixed(2)} lbs/ft</pre>

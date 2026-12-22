@@ -186,11 +186,18 @@ describe('findControllingCombination — envelope selection', () => {
     );
   });
 
-  it('returns null when no load is applicable (pure dead load)', () => {
-    // D only, no W or E — no combinations are applicable
+  it('dead load alone is governed by 1.4D', () => {
+    // 1.4 x 10 = 14 lbs/ft. ASCE 7-22 §2.3.1 combination 1 has no lateral load to wait for.
     const combos = calcLoadCombinations({ D_lbs_ft: 10 });
     const env = findControllingCombination(combos);
-    assert.strictEqual(env, null);
+    assert.strictEqual(env.controllingId, 'LC-D1');
+    assertClose(env.maxVertical_lbs_ft, 14, 0.001);
+    assert.strictEqual(env.maxHorizontal_lbs_ft, 0);
+    assert.deepStrictEqual(Object.values(combos).filter(c => c.applicable).map(c => c.id), ['LC-D1']);
+  });
+
+  it('returns null when nothing is applicable', () => {
+    assert.strictEqual(findControllingCombination({}), null);
   });
 
   it('maxResultant_lbs_ft equals the controlling combination resultant', () => {
@@ -248,8 +255,8 @@ describe('evaluateLoadCombinations — convenience wrapper', () => {
     assert.ok(result.envelope.maxResultant_lbs_ft >= 0);
   });
 
-  it('envelope.controllingId is one of the four combination IDs', () => {
-    const valid = ['LC-W1', 'LC-W2', 'LC-S1', 'LC-S2'];
+  it('envelope.controllingId is one of the combination IDs', () => {
+    const valid = ['LC-D1', 'LC-G1', 'LC-W1', 'LC-W2', 'LC-W3', 'LC-S1', 'LC-S2'];
     assert.ok(valid.includes(result.envelope.controllingId),
       `Unexpected controllingId: ${result.envelope.controllingId}`);
   });
@@ -318,6 +325,41 @@ describe('calcLoadCombinations — combination severity', () => {
     const withSnow = calcLoadCombinations({ D_lbs_ft: 10, E_lat_lbs_ft: 5, E_v_lbs_ft: 2, S_lbs_ft: 10 });
     assert.ok(withSnow.LC_S1.vertical_lbs_ft > noSnow.LC_S1.vertical_lbs_ft, 'Snow should raise LC-S1 vertical');
     assertClose(withSnow.LC_S2.vertical_lbs_ft, noSnow.LC_S2.vertical_lbs_ft, 0.01, 'Snow should not affect LC-S2: ');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Snow and dead load alone (ASCE 7-22 §2.3.1 combinations 1, 3 and 4)
+// ---------------------------------------------------------------------------
+describe('calcLoadCombinations — snow and dead load', () => {
+  it('snow alone: 1.2D + 1.0S governs', () => {
+    // D = 20, S = 60: 1.2 x 20 + 60 = 84 lbs/ft; 1.4 x 20 = 28 lbs/ft
+    const { combinations, envelope } = evaluateLoadCombinations({ D_lbs_ft: 20, S_lbs_ft: 60 });
+    assertClose(combinations.LC_G1.vertical_lbs_ft, 84, 0.001);
+    assertClose(combinations.LC_D1.vertical_lbs_ft, 28, 0.001);
+    assert.strictEqual(envelope.controllingId, 'LC-G1');
+    assertClose(envelope.maxVertical_lbs_ft, 84, 0.001);
+    assert.strictEqual(combinations.LC_W3.applicable, false, 'wind companion case needs wind');
+  });
+
+  it('snow with wind: companion factors 0.5W and 0.3S', () => {
+    // D = 20, S = 60, W = 10
+    // LC-G1: vertical 84, horizontal 0.5 x 10 = 5, resultant sqrt(84^2 + 5^2) = 84.15
+    // LC-W3: vertical 1.2 x 20 + 0.3 x 60 = 42, horizontal 10, resultant sqrt(42^2 + 10^2) = 43.17
+    const c = calcLoadCombinations({ D_lbs_ft: 20, S_lbs_ft: 60, W_lbs_ft: 10 });
+    assertClose(c.LC_G1.horizontal_lbs_ft, 5, 0.001);
+    assertClose(c.LC_G1.resultant_lbs_ft, 84.15, 0.01);
+    assertClose(c.LC_W3.vertical_lbs_ft, 42, 0.001);
+    assertClose(c.LC_W3.horizontal_lbs_ft, 10, 0.001);
+    assertClose(c.LC_W3.resultant_lbs_ft, 43.17, 0.01);
+    assert.strictEqual(c.LC_W3.applicable, true);
+  });
+
+  it('snow combinations are not applicable without snow', () => {
+    const c = calcLoadCombinations({ D_lbs_ft: 20, W_lbs_ft: 10 });
+    assert.strictEqual(c.LC_G1.applicable, false);
+    assert.strictEqual(c.LC_W3.applicable, false);
+    assert.strictEqual(c.LC_D1.applicable, true);
   });
 });
 
