@@ -15,6 +15,7 @@ import {
   getStudies,
   getTrays,
   importProject,
+  keepSavedState,
   loadProject,
   saveProject,
   setItem,
@@ -42,6 +43,7 @@ import {
   sampleProjectToImportPayload,
   getSamplePageLabel
 } from '../analysis/sampleGallery.mjs';
+import { confirmLeaveOpenProject } from './unsavedProjectPrompt.js';
 
 const PROGRESS_KEY_PREFIX = 'ctr_sample_progress_';
 
@@ -280,6 +282,7 @@ function activateSampleWorkflow(sample, projectId) {
 }
 
 async function openSample(sample, { forceNew = false } = {}) {
+  if (!(await confirmLeaveOpenProject('open the sample project'))) return;
   const existingCopies = getSampleProjectCopies(sample.title, listSavedProjects());
   if (!forceNew && existingCopies.length > 0) {
     const projectId = existingCopies[0];
@@ -296,11 +299,8 @@ async function openSample(sample, { forceNew = false } = {}) {
       }
     };
     try {
-      setProjectState({ ...getProjectState(), name: projectId });
-      window.currentProjectId = projectId;
       if (!loadProject(projectId)) throw new Error(`Could not open saved project "${projectId}".`);
-      setProjectState({ ...getProjectState(), name: projectId });
-      activateSampleWorkflow(sample, projectId);
+      keepSavedState(() => activateSampleWorkflow(sample, projectId));
       await globalThis.updateProjectDisplay?.({ name: projectId });
       activeSampleId = sample.id;
       showChecklist(sample);

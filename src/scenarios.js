@@ -1,5 +1,5 @@
-import { listScenarios, getCurrentScenario, switchScenario, cloneScenario, getOneLine, getRevisions, restoreRevision, getCablesForScenario, saveProject } from '../dataStore.mjs';
-import { getProjectState, isValidScenarioName, listSavedProjects } from '../projectStorage.js';
+import { listScenarios, getCurrentScenario, switchScenario, cloneScenario, getOneLine, getRevisions, restoreRevision, getCablesForScenario, keepSavedState, saveProject } from '../dataStore.mjs';
+import { getKnownScenarioNames, getProjectState, isValidScenarioName, listSavedProjects } from '../projectStorage.js';
 import { showAlertModal, openModal } from './components/modal.js';
 import { resolveActiveProjectName } from './projectContext.js';
 
@@ -27,17 +27,19 @@ function saveOpenProjectBeforeReload() {
 }
 
 function ensureDefaults() {
-  const defaults = ['base', 'future', 'emergency'];
   const existing = listScenarios();
-  for (const name of defaults) {
-    if (!existing.includes(name)) {
+  const missing = ['base', 'future', 'emergency'].filter(name => !existing.includes(name));
+  if (!missing.length) return;
+  // Copies the page makes for itself are not the user's changes.
+  keepSavedState(() => {
+    for (const name of missing) {
       try {
         cloneScenario(name);
       } catch (error) {
         console.warn(`Default scenario "${name}" was not created`, error);
       }
     }
-  }
+  });
 }
 
 function populateSelect(select) {
@@ -217,8 +219,20 @@ function initScenarioUI() {
         showAlertModal('Invalid Scenario Name', 'Use 1-64 characters: letters, numbers, hyphen (-), or underscore (_).');
         return;
       }
+      // A copy replaces everything stored under its name. Another tab may have
+      // added a scenario this page does not list yet.
+      const inUse = getKnownScenarioNames().find(entry => entry.toLowerCase() === name.toLowerCase());
+      if (inUse) {
+        showAlertModal('Scenario Name In Use', `This project already has a scenario named "${inUse}". It was not changed. Choose a different name.`);
+        return;
+      }
       const previous = getCurrentScenario();
-      cloneScenario(name);
+      try {
+        cloneScenario(name);
+      } catch (error) {
+        showAlertModal('Scenario Not Duplicated', `${error.message} Nothing was changed.`);
+        return;
+      }
       populateSelect(select);
       select.value = name;
       switchScenario(name);

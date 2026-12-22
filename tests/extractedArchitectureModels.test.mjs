@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
-import {
-  canonicalJSONString,
-  decodeProjectFromUrl,
-  encodeProjectForUrl
-} from '../src/projectFileCodec.js';
+import { canonicalJSONString } from '../src/projectFileCodec.js';
+import { decodeProjectFromUrl, encodeProjectForUrl } from '../src/projectShareLinkCodec.mjs';
 import {
   duplicatePanelDefinition,
   findPanelByIdentifier,

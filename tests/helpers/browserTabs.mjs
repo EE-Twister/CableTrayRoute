@@ -115,7 +115,14 @@ async function runTab() {
   const session = fakeStorage(sessionEntries);
   // The page sits at the repository root, so dist/vendor modules resolve.
   const root = new URL('../../', import.meta.url);
-  const location = { href: `${new URL('index.html', root).href}${hash}`, hash, search: '', hostname: 'app.test', origin: 'https://app.test', pathname: '/index.html', reload() {} };
+  let currentHash = hash;
+  const location = {
+    href: `${new URL('index.html', root).href}${hash}`,
+    get hash() { return currentHash; },
+    // As a browser does, whether or not the "#" is given.
+    set hash(value) { currentHash = value ? `#${String(value).replace(/^#/, '')}` : ''; },
+    search: '', hostname: 'app.test', origin: 'https://app.test', pathname: '/index.html', reload() {}
+  };
   const body = fakeElement('body');
   globalThis.localStorage = local;
   globalThis.sessionStorage = session;

@@ -56,29 +56,3 @@ export async function compressString(value) {
     return new Uint8Array();
   }
 }
-
-export async function decompressBytes(bytes) {
-  try {
-    if (typeof DecompressionStream === 'function' && typeof Blob === 'function') {
-      const stream = new Blob([bytes], { type: 'application/octet-stream' })
-        .stream()
-        .pipeThrough(new DecompressionStream('gzip'));
-      return new TextDecoder().decode(await new Response(stream).arrayBuffer());
-    }
-  } catch {}
-  try {
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return '';
-  }
-}
-
-export async function encodeProjectForUrl(project) {
-  const bytes = await compressString(canonicalJSONString(project));
-  return encodeURIComponent(bytesToBase64(bytes));
-}
-
-export async function decodeProjectFromUrl(encoded) {
-  const bytes = base64ToBytes(decodeURIComponent(encoded));
-  return JSON.parse(await decompressBytes(bytes));
-}
