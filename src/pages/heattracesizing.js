@@ -498,13 +498,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const displaySelectedRating = result.unitSystem === 'metric'
       ? `${wPerFtToWPerM(result.recommendedCableRatingWPerFt).toFixed(2)} W/m`
       : `${result.recommendedCableRatingWPerFt} W/ft`;
+    const tracedLengthFt = result.effectiveTraceLengthFt ?? result.lineLengthFt;
     const lineLengthValue = result.unitSystem === 'metric'
-      ? `${imperialToMetric.lineLengthFt(result.lineLengthFt).toFixed(1)} m`
-      : `${result.lineLengthFt.toFixed(0)} ft`;
+      ? `${imperialToMetric.lineLengthFt(tracedLengthFt).toFixed(1)} m`
+      : `${tracedLengthFt.toFixed(0)} ft`;
     const utilizationRatio = result.recommendedCableRatingWPerFt > 0
       ? (result.requiredWPerFt / result.recommendedCableRatingWPerFt) * 100
       : 0;
-    const circuitCheckPass = result.maxCircuitLengthFt <= 0 || result.lineLengthFt <= result.maxCircuitLengthFt;
+    const circuitCheckPass = result.maxCircuitLengthFt <= 0 || tracedLengthFt <= result.maxCircuitLengthFt;
     const circuitCheckValue = result.maxCircuitLengthFt > 0
       ? `${lineLengthValue} / ${result.unitSystem === 'metric'
           ? `${imperialToMetric.maxCircuitLengthFt(result.maxCircuitLengthFt).toFixed(1)} m`
@@ -763,9 +764,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? (result.unitSystem === 'metric' ? result.ambientTempC : cToF(result.ambientTempC))
         : null;
       const unit = result?.unitSystem === 'metric' ? '&deg;C' : '&deg;F';
-      const utilizationRatio = Number.isFinite(result?.circuitUtilizationRatio)
-        ? result.circuitUtilizationRatio
-        : (result ? result.lineLengthFt / getEffectiveMaxCircuitLengthFt(result) : 0);
+      const utilizationRatio = result
+        ? (result.effectiveTraceLengthFt ?? result.lineLengthFt) / getEffectiveMaxCircuitLengthFt(result)
+        : 0;
       temperatureDetailPanel.innerHTML = !result ? '' : `
         ${renderDetailItem('Maintain target', `${maintainTemp.toFixed(1)} ${unit}`)}
         ${renderDetailItem('Ambient baseline', `${ambientTemp.toFixed(1)} ${unit}`)}

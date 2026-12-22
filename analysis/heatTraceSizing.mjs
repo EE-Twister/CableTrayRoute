@@ -148,7 +148,7 @@ function assertFiniteNonNegative(value, label) {
   }
 }
 
-function classifyCircuitUtilization(utilizationRatio) {
+export function classifyCircuitUtilization(utilizationRatio) {
   assertFiniteComputed(utilizationRatio, 'circuitUtilizationRatio');
   if (utilizationRatio > 1) return 'overLimit';
   if (utilizationRatio >= NEAR_LIMIT_UTILIZATION_THRESHOLD) return 'nearLimit';
@@ -575,14 +575,8 @@ export function calcAccessoryKit(circuit, product) {
 
   const effectiveLengthFt = Number(circuit.effectiveTraceLengthFt) || Number(circuit.lineLengthFt) || 0;
   const traceRunCount = Math.max(1, Number(circuit.traceRunCount) || 1);
-  const componentAllowances = Array.isArray(circuit.componentAllowances) ? circuit.componentAllowances : [];
-
-  const valveCount = componentAllowances
-    .filter(c => c.type === 'valve')
-    .reduce((sum, c) => sum + Math.round(Number(c.quantity) || 0), 0);
-  const flangePairCount = componentAllowances
-    .filter(c => c.type === 'flangePair')
-    .reduce((sum, c) => sum + Math.round(Number(c.quantity) || 0), 0);
+  const valveCount = countComponents(circuit, 'valve');
+  const flangePairCount = countComponents(circuit, 'flangePair');
 
   return {
     powerConnectionKits: 1,
@@ -595,6 +589,14 @@ export function calcAccessoryKit(circuit, product) {
     flangePairKits: flangePairCount,
     note: 'Splice/tee kit count requires project-specific layout; enter manually.',
   };
+}
+
+/** Number of one type of component entered for a circuit. */
+function countComponents(circuit, type) {
+  const allowances = Array.isArray(circuit.componentAllowances) ? circuit.componentAllowances : [];
+  return allowances
+    .filter(item => item.type === type)
+    .reduce((sum, item) => sum + Math.round(Number(item.quantity) || 0), 0);
 }
 
 /**
@@ -638,6 +640,8 @@ export function buildLineList(circuits, catalog) {
       controllerTag: String(circuit.controllerTag || 'HTC-1'),
       panelSource: String(circuit.panelSource || '—'),
       traceRunCount: Number(circuit.traceRunCount) || 1,
+      valveCount: countComponents(circuit, 'valve'),
+      flangePairCount: countComponents(circuit, 'flangePair'),
       startupCurrentA: product
         ? Math.round(((Number(circuit.installedLoadAmps) || 0) * (product.startupCurrentMultiplier || 1)) * 100) / 100
         : 0,
@@ -672,8 +676,8 @@ export function buildHeatTraceBOM(lineListRows) {
       labels: Math.max(1, Math.ceil((Number(row.effectiveLengthFt) || 0) / 50)),
       controllerPoints: 1,
       controllerBreakers: 1,
-      valveKits: 0,
-      flangePairKits: 0,
+      valveKits: Number(row.valveCount) || 0,
+      flangePairKits: Number(row.flangePairCount) || 0,
     };
     Object.keys(totals).forEach(k => { totals[k] += kit[k] || 0; });
   });
@@ -800,7 +804,7 @@ export function runHeatTraceSizingAnalysis(inputs) {
   if (ambientTempC <= -30) {
     warnings.push('Very low ambient temperature detected (≤ -30 °C). Verify startup and control strategy.');
   }
-  if (lineLengthFt >= 500) {
+  if (effectiveTraceLengthFt >= 500) {
     warnings.push('Long circuit length (≥ 500 ft). Check voltage drop and maximum circuit length limits.');
   }
   if (environment === 'outdoor-windy' && windSpeedMph >= 20) {
@@ -844,7 +848,8 @@ export function runHeatTraceSizingAnalysis(inputs) {
     warnings.push('Power-limiting / zone cable selected. Verify zone length, startup current, and manufacturer output tables.');
   }
 
-  const circuitUtilizationRatio = lineLengthFt / maxCircuitLengthFt;
+  // The limit is on the cable, so it applies to the traced length, valve and flange loops included.
+  const circuitUtilizationRatio = effectiveTraceLengthFt / maxCircuitLengthFt;
   const circuitLimitStatus = classifyCircuitUtilization(circuitUtilizationRatio);
   const { profile, achievableTempC } = generatePipeTempProfile({
     lineLengthFt,
