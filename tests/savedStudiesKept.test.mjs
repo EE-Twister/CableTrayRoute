@@ -53,6 +53,13 @@ it('refuses a failed result over a usable one for every study, and nothing else'
   assert.equal(isFailedRunOverSavedResult({ converged: true, buses: [{ Vm: 1 }] }, { converged: true, buses: [{ Vm: 0.9 }] }), false);
 });
 
+it('stores an empty list of heat trace circuits when the user removes the last one', () => {
+  const save = circuits => store.saveStudyResult('heatTraceSizingCircuits', circuits, store.captureStudyRunContext('heatTraceSizingCircuits', { inputs: circuits, options: {} }));
+  save([{ id: 'ht-1', name: 'HT-1', result: { status: 'pass', installedWatts: 500 } }]);
+  assert.ok(save([]), 'the removed circuit came back when the page was opened again');
+  assert.deepEqual(store.getStudies().heatTraceSizingCircuits, []);
+});
+
 it('gives TCC the saved fault currents while they match the project', async () => {
   await runShortCircuitStudy({ method: 'IEC' });
   const saved = JSON.stringify(store.getStudies());
