@@ -2001,7 +2001,7 @@ async function initCableSchedule() {
       title = `${READINESS_VOCABULARY.downstreamHandoff}: Continue to fill and routing checks`;
       detail = `${READINESS_VOCABULARY.ready}: ${CABLE_READINESS_COPY?.readyWhen || 'Every workflow cable row has tag, from/to, conductor size, and length.'} ${summary.routingReady} cable${summary.routingReady === 1 ? '' : 's'} are routing-ready. Review fill or restore/run optimal routes next.`;
       primaryHref = 'optimalRoute.html';
-      primaryText = 'Open Route Planner';
+      primaryText = 'Open Optimal Route';
       secondaryHref = 'cabletrayfill.html';
       secondaryText = 'Run Fill Check';
     }

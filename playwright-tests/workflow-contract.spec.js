@@ -23,7 +23,7 @@ const CONTRACT_HANDOFFS = [
   { label: 'load flow -> deliverables', from: 'loadFlow.html', output: 'studyResults.loadFlow', to: 'projectreport.html', input: 'studyResults' },
   { label: 'short circuit -> deliverables', from: 'shortCircuit.html', output: 'studyResults.shortCircuit', to: 'projectreport.html', input: 'studyResults' },
   { label: 'short circuit -> arc flash', from: 'shortCircuit.html', output: 'studyResults.shortCircuit', to: 'arcFlash.html', input: 'studyResults.shortCircuit' },
-  { label: 'TCC -> deliverables', from: 'tcc.html', output: 'studyResults.tcc', to: 'projectreport.html', input: 'studyResults' },
+  { label: 'TCC -> deliverables', from: 'tcc.html', output: 'studyResults.duty', to: 'projectreport.html', input: 'studyResults' },
   { label: 'arc flash -> deliverables', from: 'arcFlash.html', output: 'studyResults.arcFlash', to: 'projectreport.html', input: 'studyResults' }
 ];
 

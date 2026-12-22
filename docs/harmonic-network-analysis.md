@@ -1,6 +1,6 @@
 # Harmonic Network Analysis
 
-The Harmonic Analysis page preserves the existing per-source screening results and adds a radial network view with results at every modeled bus, every feeder branch, and the selected point of common coupling (PCC).
+The Harmonics page preserves the existing per-source screening results and adds a radial network view with results at every modeled bus, every feeder branch, and the selected point of common coupling (PCC).
 
 ## Result levels
 
@@ -15,7 +15,7 @@ The bus table is sorted by voltage THD. It initially renders at most 100 rows to
 
 Harmonic sources use `harmonics` as `order:percent` pairs or an equivalent object, for example `5:20 7:14 11:9 13:7`. Imported or API-authored project data may provide optional `harmonicAngles` values as `order:degrees`. Missing angles default to zero degrees, so same-order currents add coherently.
 
-The automatically selected slack/utility bus is the PCC. It requires either positive-sequence source impedance (`z1`) or short-circuit MVA plus X/R ratio in the project data. Maximum demand current is required only for current TDD and can be entered directly on the Harmonic Analysis page before recalculating the network.
+The automatically selected slack/utility bus is the PCC. It requires either positive-sequence source impedance (`z1`) or short-circuit MVA plus X/R ratio in the project data. Maximum demand current is required only for current TDD and can be entered directly on the Harmonics page before recalculating the network.
 
 ## Screening model
 

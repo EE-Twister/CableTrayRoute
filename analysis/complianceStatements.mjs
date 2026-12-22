@@ -152,7 +152,7 @@ export function buildComplianceStatements(project = {}, { acceptedFindings = [],
       subject: 'Support spans',
       reference: 'NEMA VE 1',
       status: 'not-checked',
-      text: 'The project does not hold a support span check. Attach the results from the Support Span Calculator for each tray size.',
+      text: 'The project does not hold a support span check. Attach the results from the Support Span page for each tray size.',
     }
     : { subject: 'Support spans', reference: 'NEMA VE 1', status: 'not-checked', text: 'No cable trays in this project.' });
   statements.splice(4, 0, voltageRatingStatement(cables));
