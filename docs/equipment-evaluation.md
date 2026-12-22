@@ -66,9 +66,16 @@ A_min = (I_fault_A × √t) / k   [mm²]
 
 The end temperature follows the insulation, not its continuous rating: every thermoplastic, THHN included, is limited to 150 °C. The constants come from the ICEA P-32-382 equation, so an entered conductor temperature or another rating gives its own value. Insulation that is missing or not recognized is taken as thermoplastic, and the note says so. The TCC cable damage curve uses the same constants.
 
-- **Pass:** `A_actual ≥ A_min`
+A cable drawn on the one-line is checked at both ends, and the worse result is reported:
+
+- **Fed end:** the fault current of the bus, breaker or transformer winding it is wired to, with the clearing time there. A fault just inside this end is not limited by the cable, so it is the larger current.
+- **Far end:** the Short Circuit result on the cable itself, with the cable's own clearing time, which can be longer.
+
+Example: 200 ft of #2 from a 1500 kVA, 480 V transformer sees 6.7 kA at its far end and 31.8 kA at its fed end. At 0.05 s the far end needs 14 mm² and the fed end 68 mm², and #2 has 33.6 mm², so it fails. Where Arc Flash gives no time at the fed end, or the time there was typed on a bus for an arc at that bus, the cable's own time is used. A `clearing_time` entered on the cable applies to both ends.
+
+- **Pass:** `A_actual ≥ A_min` at both ends
 - **Fail:** Upsize conductor or reduce clearing time.
-- **Incomplete:** Conductor size not specified, or no short-circuit data for cable.
+- **Incomplete:** Conductor size not specified, no short-circuit data for the cable or for what it is wired to, or no clearing time.
 
 Applies to: Cable segments on the one-line (`type: 'cable'`) and cable schedule entries (`getCables()`).
 
