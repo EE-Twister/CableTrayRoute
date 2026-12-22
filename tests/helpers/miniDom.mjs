@@ -364,7 +364,7 @@ export class MiniDocument extends Listeners {
     this.baseURI = 'https://app.test/';
     // form.fieldName, which some pages read.
     this.querySelectorAll('form').forEach(form => form.elements.forEach(field => {
-      [field.id, field.name].filter(name => name && !(name in form)).forEach(name => Object.defineProperty(form, name, { get: () => form.elements.namedItem(name) }));
+      [field.id, field.name].filter(name => name && !(name in form)).forEach(name => Object.defineProperty(form, name, { configurable: true, get: () => form.elements.namedItem(name) }));
     }));
   }
   createElement(tag) { return new MiniElement(tag, this); }

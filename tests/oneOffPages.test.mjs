@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import { promisify } from 'node:util';
 
 const rows = (page, selector, values) => {
@@ -61,13 +61,43 @@ const NOTHING_TO_RUN = {
   iec60909: { press: '#iec60909-form', says: /Nothing to calculate yet\. This study reads its network from the One-Line/ }
 };
 
-async function runInChild(name, stage, payload) {
+/** Battery Sizing through the real "Save to a project" dialog: cancel first, then a new project. */
+async function saveThroughDialog(out) {
+  const { openBlankPage } = await import('./helpers/blankPage.mjs');
+  const page = await openBlankPage({ html: 'battery.html', scripts: ['src/battery.js', 'src/projectManager.js'] });
+  const store = await import('../dataStore.mjs');
+  let reloads = 0;
+  location.reload = () => { reloads += 1; };
+  const press = async (root, label) => {
+    root.querySelectorAll('button').find(button => button.textContent.trim() === label).click();
+    await page.wait(300);
+  };
+  const dialog = () => page.document.querySelectorAll('[role="dialog"]').find(element => /Save to a project/.test(element.textContent));
+  page.type('runtime-hours', '3');
+  page.byId('battery-form').requestSubmit();
+  await page.wait(100);
+  await press(page.line(), 'Save to a project');
+  await press(dialog(), 'Cancel');
+  const cancelled = { reloads, line: page.line().textContent, stored: /batterySizing/.test(page.stored()), project: window.currentProjectId };
+  await press(page.line(), 'Save to a project');
+  page.type('save-result-new-name', 'Plant A');
+  await press(dialog(), 'Save');
+  const carried = JSON.parse(sessionStorage.getItem([...sessionStorage.keys()].find(key => /ctrCarriedPageInputs/.test(key))));
+  out({
+    cancelled,
+    saved: {
+      reloads, project: decodeURIComponent(location.hash), stored: /batterySizing/.test(page.stored()), freshness: store.getStudyAssessment('batterySizing').freshness,
+      runtime: carried.fields.find(field => field.key === '#runtime-hours|0').value
+    },
+    problems: page.problems
+  });
+}
+
+async function runInChild(name, stage, payload, out) {
   const { openBlankPage } = await import('./helpers/blankPage.mjs');
   const { readPageInputs, stashPageInputs } = await import('../src/pageInputCarryOver.mjs');
   const { copyUnsavedStudies } = await import('../src/unsavedStudies.mjs');
-  const { default: fs } = await import('node:fs');
   const tool = stage === 'refused' ? NOTHING_TO_RUN[name] : PAGES[name];
-  const out = value => fs.writeSync(1, `${JSON.stringify(value)}\n`);
   const [, script] = fs.readFileSync(new URL('../rollup.config.cjs', import.meta.url), 'utf8').match(new RegExp(`\\b${name}: '([^']+)'`));
   const entry = { html: `${name}.html`, scripts: [script] };
   const resultText = page => {
@@ -131,7 +161,9 @@ if (childStage) {
   let payload = '';
   if (childStage === 'project') for await (const chunk of process.stdin) payload += chunk;
   try {
-    await runInChild(childPage, childStage, payload && JSON.parse(payload));
+    const out = value => fs.writeSync(1, `${JSON.stringify(value)}\n`);
+    if (childStage === 'dialog') await saveThroughDialog(out);
+    else await runInChild(childPage, childStage, payload && JSON.parse(payload), out);
   } catch (error) {
     process.stderr.write(`${error.stack}\n`, () => process.exit(1));
     await new Promise(() => {});
@@ -181,11 +213,19 @@ async function checkRefusal(name) {
   assert.equal(page.line, '', 'there is no result to save');
 }
 
+async function checkDialog() {
+  const { cancelled, saved, problems } = await openInProcess('battery', 'dialog');
+  assert.deepEqual(cancelled, { reloads: 0, line: 'Not saved. This result is lost when you leave this page.Save to a project', stored: false, project: 'default' });
+  assert.deepEqual(saved, { reloads: 1, project: '#Plant A', stored: true, freshness: 'current', runtime: '3' });
+  assert.deepEqual(problems, []);
+}
+
 const only = process.env.ONE_OFF_PAGE;
 const wanted = name => !only || only.split(',').includes(name);
 const checks = [
   ...Object.keys(PAGES).filter(wanted).map(name => ({ title: `${name} runs once with no project, then saves to one`, check: () => checkPage(name) })),
-  ...Object.keys(NOTHING_TO_RUN).filter(wanted).map(name => ({ title: `${name} says what is missing`, check: () => checkRefusal(name) }))
+  ...Object.keys(NOTHING_TO_RUN).filter(wanted).map(name => ({ title: `${name} says what is missing`, check: () => checkRefusal(name) })),
+  ...['battery'].filter(wanted).map(() => ({ title: 'Save to a project can be cancelled, then saves to a new project', check: checkDialog }))
 ];
 let failed = 0;
 const queue = [...checks];

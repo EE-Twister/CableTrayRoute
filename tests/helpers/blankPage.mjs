@@ -20,13 +20,13 @@ registerHooks({
 const chart = new Proxy(quiet, { get: (_target, name) => (name === Symbol.toPrimitive ? () => 0 : name === 'then' ? undefined : chart), apply: () => chart });
 export const wait = ms => new Promise(resolve => { setTimeout(resolve, ms); });
 
-function memoryStorage(record) {
+function memoryStorage() {
   const items = new Map();
   return {
     get length() { return items.size; },
     key: index => [...items.keys()][index] ?? null,
     getItem: key => (items.has(key) ? items.get(key) : null),
-    setItem: (key, value) => { items.set(key, String(value)); record?.push(key); },
+    setItem: (key, value) => { items.set(key, String(value)); },
     removeItem: key => { items.delete(key); },
     clear: () => items.clear(),
     keys: () => [...items.keys()],
@@ -41,12 +41,15 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
   document.addEventListener('ctr:study-unsaved', event => events.push(event), true);
   document.addEventListener('ctr:project-required', event => events.push(event), true);
   const send = windowTarget.dispatchEvent.bind(windowTarget);
-  const location = { search: '', href: `https://app.test/${html}${project && `#${project}`}`, hash: project && `#${project}`, hostname: 'app.test', host: 'app.test', pathname: `/${html}`, origin: 'https://app.test', protocol: 'https:', reload: quiet, assign: quiet, replace: quiet };
+  const location = { search: '', href: `https://app.test/${html}${project && `#${project}`}`, hostname: 'app.test', host: 'app.test', pathname: `/${html}`, origin: 'https://app.test', protocol: 'https:', reload: quiet, assign: quiet, replace: quiet };
+  let hash = project && `#${project}`;
+  Object.defineProperty(location, 'hash', { enumerable: true, get: () => hash, set: text => { hash = text && `#${String(text).replace(/^#/, '')}`; } });
+  const deviceStorage = memoryStorage();
   const define = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   const list = {
     window: globalThis, self: globalThis, document, location, innerWidth: 1200, innerHeight: 800, scrollTo: quiet, scrollY: 0,
     history: { replaceState: quiet, pushState: quiet, state: null },
-    localStorage: memoryStorage(), sessionStorage: memoryStorage(),
+    localStorage: deviceStorage, sessionStorage: memoryStorage(),
     addEventListener: windowTarget.addEventListener.bind(windowTarget), removeEventListener: windowTarget.removeEventListener.bind(windowTarget),
     dispatchEvent: event => { events.push(event); return send(event); },
     requestAnimationFrame: callback => setTimeout(callback, 0), cancelAnimationFrame: clearTimeout,
@@ -97,7 +100,7 @@ export async function openBlankPage({ html, scripts, project = '', before = quie
       if (typeof value === 'boolean') field.checked = value; else field.value = value;
       ['input', 'change'].forEach(type => field.dispatchEvent(new MiniEvent(type, { bubbles: true })));
     },
-    stored: () => localStorage.text(),
+    stored: () => deviceStorage.text(),
     line: () => document.getElementById('unsaved-result-line')
   };
 }

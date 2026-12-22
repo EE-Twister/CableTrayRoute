@@ -25,12 +25,27 @@ Workflow and issue-readiness indicators do not establish engineering accuracy or
 
 Home, the Workflow Dashboard, guided workflow strips, DRC, and the Report Package Builder derive their completion and next-action state from the same core workflow diagnostics. A saved route therefore advances routing consistently on each surface, and active DRC counts remain consistent when moving between them.
 
-CableTrayRoute supports two project-scoped working modes:
+CableTrayRoute supports three ways of working:
 
-- **Focused project:** Create a separate project for a one-off calculation or schedule, then use only the page needed for that work. Its inputs remain isolated from every other project.
+- **One-off calculation:** Open a study page with no project and run it. See [One-off results](#one-off-results).
+- **Focused project:** Create a separate project for one calculation or schedule you want to keep, then use only the page needed for that work. Its inputs remain isolated from every other project.
 - **Integrated project:** Follow the shared project path. Core equipment, panel, load, cable, and raceway records remain the same records regardless of which page edits them:
 
 `Equipment List -> Load List -> One-Line -> Cable Schedule -> Raceway Schedule -> Fill / Routing -> Studies -> Deliverables`
+
+## One-off results
+
+A study can be run with no project open. The result is drawn on the page and a line beside it reads "Not saved. This result is lost when you leave this page." Nothing is stored. The page works as if the result were saved: it says when an input has changed since the run, and the export buttons work.
+
+**Save to a project** on that line saves the result and what was typed:
+
+1. Choose a new project and name it, or pick a project you already have.
+2. If the project already holds a result for that study, the app names it and asks before replacing it.
+3. The project opens on the same page, with the result and the inputs as they were. The line then names the project.
+
+Cancelling at any step leaves the result on the page and stores nothing. A result saved into a project whose schedules or drawing differ from the data it ran on reads as out of date until it is run again. If the project uses the other unit system, the page fills its inputs from the saved result instead of from what was typed.
+
+Schedules and the One-Line still need a project before a row or a symbol can be kept. A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Cable Route draws its routes without a project but does not write them to the Cable Schedule.
 
 ## Integrated Path
 
