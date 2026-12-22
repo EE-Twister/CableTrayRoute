@@ -2,7 +2,7 @@ import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
-import { createTable, NOT_SET_LABEL, readTypedNumbers, STORAGE_KEYS } from '../../tableUtils.mjs';
+import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import '../components/cableScheduleLinksBoot.js';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
@@ -2946,7 +2946,7 @@ async function initCableSchedule() {
         row[key] = parseImportValue(key, source[header]);
       });
       row.last_modified = new Date().toISOString();
-      return readTypedNumbers(row, columns);
+      return readSheetRow(row, columns);
     }).filter(row => Object.entries(row).some(([key, value]) => {
       if (key === 'last_modified') return false;
       return Array.isArray(value) ? value.length > 0 : `${value ?? ''}`.trim() !== '';

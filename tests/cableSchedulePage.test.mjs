@@ -96,6 +96,13 @@ test('the user can take the file\'s values and clear what is blank in it', async
   assert.equal(first.id, 'c-1');
 });
 
+test('an imported tag or rating that the file holds as a number is stored as text, a length as a number', async () => {
+  await importFile([{ 'Cable Tag': 501, 'From Tag': 7, 'Run Length': '42', 'insulation_rating': 90, 'raceway_ids': 101 }]);
+  const added = store.getCables().find(row => `${row.tag}` === '501');
+  assert.deepEqual([added.tag, added.from_tag, added.length, added.insulation_rating, added.raceway_ids], ['501', '7', 42, '90', ['101']]);
+  globalThis.__undoManager.undo();
+});
+
 const plain = rows => JSON.parse(JSON.stringify(rows));
 // What the page works out itself, for every cable, after any edit.
 const CALCULATED = ['calc_ampacity', 'code_reference', 'voltage_drop_pct', 'sizing_warning', 'last_modified'];

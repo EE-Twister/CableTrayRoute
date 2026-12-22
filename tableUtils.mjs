@@ -219,6 +219,22 @@ export function readTypedNumbers(row, columns) {
   return next;
 }
 
+/**
+ * A row read from a spreadsheet as its cells would store it. The file gives a tag such as 501 as a
+ * number, but cables, raceways and equipment find each other by text.
+ *
+ * @param {Record<string, any>} row
+ * @param {Array<{ key: string, type?: string, multiple?: boolean }>} columns
+ * @returns {Record<string, any>}
+ */
+export function readSheetRow(row, columns) {
+  const next = readTypedNumbers(row, columns);
+  columns.forEach(({ key, type, multiple }) => {
+    if (type !== 'number' && !multiple && ['number', 'boolean'].includes(typeof next[key])) next[key] = String(next[key]);
+  });
+  return next;
+}
+
 /** The fields of a row that hold something: not blank text, null or an empty list. */
 function withoutBlanks(row) {
   return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== '' && value !== null && value !== undefined
@@ -2217,7 +2233,7 @@ class TableManager {
           const value = tableImportCell(obj[col.label]);
           if (value !== '') row[col.key] = value;
         });
-        return readTypedNumbers(row, this.columns);
+        return readSheetRow(row, this.columns);
       }));
       this.applyFilters();
       this.save();
