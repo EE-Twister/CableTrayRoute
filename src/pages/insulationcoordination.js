@@ -1,5 +1,6 @@
 import { showModal } from '../components/modal.js';
 import {
+  insulationVerdict,
   runInsulationCoordinationStudy,
   IEC60071_RANGE_I,
   IEC60071_RANGE_II,
@@ -261,7 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Results rendering
   // -----------------------------------------------------------------------
   function renderResults(result) {
-    const { standardRow, atmosphericCorrection, safetyFactor, mcovCheck, tovResult, liResult, siResult, status, notChecked = [], warnings } = result;
+    const { standardRow, atmosphericCorrection, safetyFactor, mcovCheck, tovResult, liResult, siResult, notChecked = [], warnings } = result;
 
     const ok = v => `<span class="result-ok">${v}</span>`;
     const fail = v => `<span class="result-fail">${v}</span>`;
@@ -270,7 +271,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const overall = {
       pass: { label: 'PASS', className: 'result-ok' },
       fail: { label: 'FAIL', className: 'result-fail' },
-    }[status] || { label: 'INCOMPLETE', className: 'result-warn' };
+      'not-fully-checked': { label: 'Not fully checked', className: 'result-na' },
+    }[insulationVerdict(result)] || { label: 'INCOMPLETE', className: 'result-warn' };
 
     const warningHtml = warnings.length
       ? `<ul class="drc-findings">${warnings.map(w =>
@@ -361,6 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <div class="result-card-label">Overall Status</div>
               <div class="result-card-value ${overall.className}">${overall.label}</div>
               <div class="result-card-sub">${result.approach === 'deterministic' ? 'Deterministic' : 'Statistical'} approach — Ks = ${safetyFactor}</div>
+              ${insulationVerdict(result) === 'not-fully-checked' ? '<div class="result-card-sub">No failure was found in the checks that were made.</div>' : ''}
               ${notChecked.length ? `<div class="result-card-sub">Not checked: ${escapeHtml(notChecked.join('; '))}</div>` : ''}
             </div>
             ${mcovHtml}

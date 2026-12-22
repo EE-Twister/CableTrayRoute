@@ -280,7 +280,10 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   assert.strictEqual(sec.summary['Entered Um (kV)'], 15.5);
   assert.strictEqual(sec.summary['IEC 60071-1 range'], 'I');
   assert.strictEqual(sec.summary['Checks assessed'], 3);
-  assert.strictEqual(sec.summary['Overall result'], 'PASS');
+  assert.strictEqual(sec.summary['Overall result'], 'Not fully checked', 'the switching check was not made');
+  assert.match(sec.summary['Checks not made'], /Switching impulse/);
+  const savedAsPass = section('insulationCoord', 'insulationCoordination', { ...engine, status: 'pass', allPassed: true });
+  assert.strictEqual(savedAsPass.summary['Overall result'], 'Not fully checked', 'also for a study saved with the old rule');
   assert.ok(sec.warnings.some(warning => /not a standard value/.test(warning)), 'engine warnings are carried');
 
   const rangeOne = roundTrip(runInsulationCoordinationStudy({
