@@ -62,6 +62,9 @@ export const STUDY_LABELS = {
   voltageFlicker: 'Voltage Flicker',
   voltageStability: 'Voltage Stability',
   windLoad: 'Wind Load',
+  seismicBracing: 'Seismic Bracing',
+  supportSpan: 'Support Span',
+  structuralCombinations: 'Load Combinations',
 };
 
 const STUDY_IMPACT_RULES = {

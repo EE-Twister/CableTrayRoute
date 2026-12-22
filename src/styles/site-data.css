@@ -21,3 +21,30 @@
 .site-tag[data-state="default"] { border-style: dashed; }
 .site-tag[data-state="missing"] { border-color: var(--warning-text); color: var(--warning-text); background: var(--warning-bg); }
 @media print { .site-strip button, .site-strip__form { display: none; } }
+
+/* The answer and the chart of the structural pages (src/components/structuralAnswerBox.mjs, combinationChart.mjs). */
+.structural-answer { margin: 1rem 0; padding: 0.75rem 1rem; border: 1px solid var(--border-color); border-left: 6px solid var(--primary-color); border-radius: 8px; background: var(--surface-color); color: var(--text-color); }
+.structural-answer[data-status="pass"] { border-left-color: var(--success-text); }
+.structural-answer[data-status="fail"] { border-left-color: var(--error-text); }
+.structural-answer[data-status="warn"], .structural-answer[data-status="na"] { border-left-color: var(--warning-text); }
+.structural-answer__headline { margin: 0; font-size: 1.1rem; }
+.structural-answer p { margin: 0.4rem 0 0; }
+.combo-chart { display: block; width: 100%; max-width: 48rem; height: auto; margin: 0.75rem 0; font-size: 13px; }
+.combo-chart text { fill: var(--text-color); }
+.combo-axis { stroke: var(--text-muted); }
+.combo-id { font-weight: 600; }
+.combo-bar--down { fill: var(--primary-color); }
+.combo-bar--side { fill: var(--surface-color); stroke: var(--primary-color); stroke-width: 2; }
+.combo-bar--over { stroke: var(--error-text); stroke-width: 3; }
+.combo-value--governs { font-weight: 700; }
+.combo-limit line { stroke: var(--text-color); stroke-width: 2; stroke-dasharray: 6 4; }
+.combo-limit--side line { stroke-dasharray: 2 4; }
+.combo-limit text { font-weight: 600; font-size: 12px; }
+.lc-governing > td:first-child { font-weight: 700; }
+.lc-governing-cell { font-weight: 700; text-decoration: underline; }
+.lc-na { color: var(--text-muted); }
+.structural-more { margin: 0.5rem 0; }
+.structural-pull { margin: 0 0 1rem; }
+.structural-pull > .btn { margin-top: 0.5rem; }
+.combo-scroll { overflow-x: auto; }
+.combo-scroll > .combo-chart { min-width: 32rem; }

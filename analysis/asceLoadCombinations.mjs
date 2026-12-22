@@ -1,6 +1,6 @@
 /**
- * The one list of ASCE 7-22 load combinations for cable tray supports. Structural Load
- * Combinations, Seismic + Wind and Load Combinations all read it, so one tray gets one answer.
+ * The one list of ASCE 7-22 load combinations for cable tray supports, read by the Load Combinations page
+ * (analysis/structuralLoadCombinations.mjs).
  *
  * Load effects per foot of tray:
  *   D   dead load, down

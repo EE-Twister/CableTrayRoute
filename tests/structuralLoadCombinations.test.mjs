@@ -5,7 +5,7 @@
  * calculations for cable tray supports.
  */
 import assert from 'assert';
-import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
+import { calcStructuralCombinations, evaluateTrayCombinations } from '../analysis/structuralLoadCombinations.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -61,9 +61,10 @@ describe('calcStructuralCombinations — return shape', () => {
     assert.strictEqual(r.deadLoad_lbs_ft, 14.0);
   });
 
-  it('returns 6 LRFD combinations by default', () => {
+  it('returns every LRFD combination, the snow ones as not applicable without snow', () => {
     const r = calcStructuralCombinations(BASE);
-    assert.strictEqual(r.loadCombinations.length, 6);
+    assert.strictEqual(r.loadCombinations.length, 8);
+    assert.deepStrictEqual(r.loadCombinations.filter(lc => !lc.applicable).map(lc => lc.id), ['LC-G1', 'LC-W3']);
   });
 
   it('each combination has required fields', () => {
@@ -197,9 +198,10 @@ describe('Governing lateral combination', () => {
 // ASD mode
 // ---------------------------------------------------------------------------
 describe('ASD design method', () => {
-  it('returns 5 ASD combinations', () => {
+  it('returns every ASD combination, the snow ones as not applicable without snow', () => {
     const r = calcStructuralCombinations({ ...BASE, designMethod: 'ASD' });
-    assert.strictEqual(r.loadCombinations.length, 5);
+    assert.strictEqual(r.loadCombinations.length, 8);
+    assert.deepStrictEqual(r.loadCombinations.filter(lc => !lc.applicable).map(lc => lc.id), ['ASD-6', 'ASD-7', 'ASD-8']);
   });
 
   it('ASD combination IDs start with ASD-', () => {
@@ -306,5 +308,88 @@ describe('Input validation', () => {
       () => calcStructuralCombinations({ ...BASE, spanLength_ft: 0 }),
       /spanLength_ft/,
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What Seismic + Wind and LRFD Load Combinations did, now in this engine. Before those pages were merged, 1,728
+// cases were run through the old engines and this one: every vertical, sideways and resultant load was the same.
+// ---------------------------------------------------------------------------
+const close = (actual, expected, name, tolerance = 0.006) => assert.ok(Math.abs(actual - expected) <= tolerance, `${name}: ${actual}, expected ${expected}`);
+const rowOf = (result, id) => result.loadCombinations.find(row => row.id === id);
+
+describe('Snow, ASD with snow and the resultant', () => {
+  // Hand calculation. D = 14 lb/ft, S = 20 lb/ft.
+  // Kz = 2.01 (20/900)^(2/9.5) = 0.9019, qz = 0.00256 x 0.9019 x 115^2 = 30.53 psf, W = 30.53 x 0.85 x 1.6 x 1 ft = 41.5 lb/ft.
+  // Fp/Wp = 0.4 x 0.5 / 2.5 x (1 + 2 x 20/30) = 0.18667, Eh = 14 x 0.18667 = 2.61 lb/ft, Ev = 0.2 x 0.5 x 14 = 1.40 lb/ft.
+  it('strength design', () => {
+    const r = calcStructuralCombinations({ ...BASE, snow_lbs_ft: 20 });
+    close(r.windLateral_lbs_ft, 41.5, 'W');
+    close(r.seismicLateral_lbs_ft, 2.61, 'Eh');
+    // LC-G1 = 1.2 x 14 + 20 = 36.8 down, 0.5 x 41.5 = 20.75 sideways
+    close(rowOf(r, 'LC-G1').verticalDemand_lbs_ft, 36.8, 'LC-G1 down');
+    close(rowOf(r, 'LC-G1').lateralDemand_lbs_ft, 20.75, 'LC-G1 sideways');
+    // LC-W3 = 16.8 + 0.3 x 20 = 22.8 down with the whole wind. Resultant sqrt(22.8^2 + 41.5^2) = 47.35
+    close(rowOf(r, 'LC-W3').verticalDemand_lbs_ft, 22.8, 'LC-W3 down');
+    close(rowOf(r, 'LC-W3').resultantDemand_lbs_ft, 47.35, 'LC-W3 resultant');
+    // LC-S1 = 16.8 + 1.4 + 0.15 x 20 = 21.2 down
+    close(rowOf(r, 'LC-S1').verticalDemand_lbs_ft, 21.2, 'LC-S1 down');
+    assert.deepStrictEqual([r.governingVertical.id, r.governingLateral.id, r.governingResultant.id], ['LC-G1', 'LC-W1', 'LC-W3']);
+    // LC-S2 = 0.9 x 14 - 1.4 = 11.2 down is the least, so nothing lifts the tray.
+    assert.strictEqual(r.lightest.id, 'LC-S2');
+    close(r.lightest.demand_lbs_ft, 11.2, 'least downward');
+  });
+
+  it('allowable stress design', () => {
+    const r = calcStructuralCombinations({ ...BASE, snow_lbs_ft: 20, designMethod: 'ASD' });
+    // ASD-6 = 14 + 0.7 x 20 = 28. ASD-7 = 14 + 0.525 x 20 = 24.5 with 0.45 x 41.5 = 18.68. ASD-8 = 14 + 0.525 x 1.4 + 0.1 x 20 = 16.74 with 0.525 x 2.61 = 1.37.
+    close(rowOf(r, 'ASD-6').verticalDemand_lbs_ft, 28, 'ASD-6 down');
+    close(rowOf(r, 'ASD-7').verticalDemand_lbs_ft, 24.5, 'ASD-7 down');
+    close(rowOf(r, 'ASD-7').lateralDemand_lbs_ft, 18.68, 'ASD-7 sideways', 0.011);
+    close(rowOf(r, 'ASD-8').verticalDemand_lbs_ft, 16.74, 'ASD-8 down', 0.011);
+    close(rowOf(r, 'ASD-8').lateralDemand_lbs_ft, 1.37, 'ASD-8 sideways');
+    assert.strictEqual(r.governingVertical.id, 'ASD-6');
+  });
+
+  it('no wind and no earthquake: dead load alone governs', () => {
+    const r = calcStructuralCombinations({ ...BASE, windSpeed_mph: 0, sds: 0, sd1: 0 });
+    assert.deepStrictEqual(r.loadCombinations.filter(row => row.applicable).map(row => row.id), ['LC-D1', 'LC-D2']);
+    close(r.governingResultant.demand_lbs_ft, 19.6, '1.4 x 14');
+  });
+
+  it('refuses a height above the roof, a negative snow load and a tray without weight', () => {
+    assert.throws(() => calcStructuralCombinations({ ...BASE, height_ft: 31 }), /cannot exceed roof height/);
+    assert.throws(() => calcStructuralCombinations({ ...BASE, snow_lbs_ft: -1 }), /snow_lbs_ft/);
+    assert.throws(() => calcStructuralCombinations({ ...BASE, trayWeight_lbs_ft: 0, cableWeight_lbs_ft: 0 }));
+  });
+});
+
+describe('The choices of Wind Load, and separate heights and weights', () => {
+  it('a solid cover raises the wind by 2.0 / 1.6, to the value Wind Load gives', () => {
+    // 41.5 x 2.0 / 1.6 = 51.9 lb/ft
+    close(calcStructuralCombinations({ ...BASE, coverCondition: 'solid' }).windLateral_lbs_ft, 51.9, 'W under a solid cover', 0.06);
+    close(calcStructuralCombinations({ ...BASE, trayConstruction: 'solid-bottom' }).windLateral_lbs_ft, 51.9, 'W on a solid bottom', 0.06);
+  });
+  it('the wind height and the seismic weight can differ from the tray height and the dead load', () => {
+    const r = calcStructuralCombinations({ ...BASE, height_ft: 12, windHeight_ft: 20, seismicWeight_lbs_ft: 20 });
+    close(r.windLateral_lbs_ft, 41.5, 'W at 20 ft');
+    // 0.08 x (1 + 2 x 12/30) = 0.144, below the 0.15 minimum: 20 x 0.15 = 3.0 lb/ft. Ev = 0.1 x 20 = 2.0 lb/ft.
+    close(r.seismicLateral_lbs_ft, 3, 'Eh on 20 lb/ft');
+    close(r.seismicVertical_lbs_ft, 2, 'Ev on 20 lb/ft');
+    close(r.deadLoad_lbs_ft, 14, 'D');
+  });
+});
+
+describe('Every tray of the project', () => {
+  it('uses each tray\'s own weight and width', () => {
+    const [first, second] = evaluateTrayCombinations([
+      { tray_id: 'TR-1', trayWeight_lbs_ft: 2, cableWeight_lbs_ft: 12, trayWidth_in: 12 },
+      { tray_id: 'TR-2', trayWeight_lbs_ft: 6, cableWeight_lbs_ft: 22, trayWidth_in: 24 },
+    ], { ...BASE, seismicWeight_lbs_ft: 99 });
+    assert.strictEqual(first.tray_id, 'TR-1');
+    close(first.result.governingVertical.demand_lbs_ft, 19.6, '1.4 x 14');
+    close(second.result.governingVertical.demand_lbs_ft, 39.2, '1.4 x 28');
+    close(second.result.windLateral_lbs_ft, 83, 'twice the width', 0.11);
+    close(second.result.seismicLateral_lbs_ft, 5.23, '28 x 0.18667');
   });
 });

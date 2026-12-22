@@ -59,6 +59,7 @@ const studies = projectInput('studyResults', 'study-result', false, 'Saved study
 const studyProvenance = projectInput('settings.studyProvenance', 'setting', false, 'Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.');
 const projectMeta = projectInput('settings.projectMeta', 'setting', false, 'Canonical project identity, client, site, engineer, revision, and environmental context.');
 const designBasis = projectInput('settings.designBasis', 'setting', false, 'Project code basis, sizing defaults, routing defaults, and study prerequisites.', { audit: { expectRead: false, reason: 'Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.' } });
+const siteData = projectInput('settings.siteData', 'setting', false, 'Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project.');
 const designGates = projectInput('settings.designGateApprovals', 'setting', false, 'Review gate status used before deliverable release.');
 const arcFlashStudySettings = projectInput('settings.studySettings', 'setting', false, 'Maximum arc duration used by the arc flash study.');
 const tccSettings = projectInput('settings.tccSettings', 'setting', false, 'Protective device selections, relay settings, chart options, and coordination context.');
@@ -440,19 +441,19 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'supportspan.html': contract({
     workflowStep: 'fillRouting',
     standaloneInputs: ['Tray dimensions, load class, support span, cable weight, and material assumptions.'],
-    projectInputs: [trays, cables, designBasis],
+    projectInputs: [trays, cables, siteData],
     outputs: [
-      exportOnly('Support span checks and support recommendations.', ['projectreport.html'])
+      output('studyResults.supportSpan', 'study-result', 'Saved longest support span and load class check, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when span, tray class, and applied load values are valid.', ['Missing tray span, unsupported load class, or invalid cable weight.']),
-    downstream: ['trayhardwarebom.html', 'projectreport.html']
+    downstream: ['trayhardwarebom.html', 'structuralcombinations.html', 'projectreport.html']
   }),
   'seismicBracing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Seismic force inputs, brace spacing, tray/equipment weights, and anchorage assumptions.'],
-    projectInputs: [trays, equipment, cables, designBasis],
+    projectInputs: [trays, cables, siteData],
     outputs: [
-      exportOnly('Seismic bracing calculation summaries and reports.', ['structuralcombinations.html', 'projectreport.html'])
+      output('studyResults.seismicBracing', 'study-result', 'Saved brace forces and spacing, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when seismic design values and supported weights are valid.', ['Missing seismic coefficients, support spacing, or tributary weight data.']),
     downstream: ['structuralcombinations.html', 'projectreport.html']
@@ -523,41 +524,26 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'windload.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.'],
-    projectInputs: [trays, cables, designBasis],
+    projectInputs: [trays, cables, siteData],
     outputs: [
-      exportOnly('Tray wind load calculations and schedule-mode reports.', ['structuralcombinations.html', 'projectreport.html'])
+      output('studyResults.windLoad', 'study-result', 'Saved wind pressure and side force, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
     readiness: ready('Ready when wind inputs and tray dimensions are valid.', ['Missing wind speed, exposure, tray width, or span.']),
     downstream: ['structuralcombinations.html', 'projectreport.html']
   }),
   'structuralcombinations.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Dead/live/wind/seismic load cases, factors, and combination selections.'],
-    projectInputs: [equipment, trays, projectInput('studyResults.windLoad', 'study-result', false, 'Wind study results when available.'), designBasis],
-    outputs: [
-      exportOnly('Combined structural load tables and governing case reports.', ['projectreport.html'])
+    standaloneInputs: ['Tray and cable weight, snow, wind, seismic and geometry values, design method, and support capacity.'],
+    projectInputs: [
+      trays, cables, siteData,
+      projectInput('studyResults.windLoad', 'study-result', false, 'Height, span and tray choices of the wind load.'),
+      projectInput('studyResults.seismicBracing', 'study-result', false, 'Tray and roof height of the seismic bracing.'),
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Cable load and span of the support span check.')
     ],
-    readiness: ready('Ready when at least one load case and one combination are defined.', ['Missing load cases, invalid factors, or no selected combinations.']),
-    downstream: ['projectreport.html']
-  }),
-  'seismicwindcombined.html': contract({
-    workflowStep: 'studies',
-    standaloneInputs: ['Seismic and wind forces, load directions, and combined check assumptions.'],
-    projectInputs: [trays, equipment, cables, designBasis],
     outputs: [
-      exportOnly('Seismic plus wind combined load checks.', ['projectreport.html'])
+      output('studyResults.structuralCombinations', 'study-result', 'Saved load combinations, governing cases and support capacity check, for one tray or every tray.', ['projectreport.html'])
     ],
-    readiness: ready('Ready when both seismic and wind inputs are valid for the selected element.', ['Missing seismic force, wind force, or tributary element data.']),
-    downstream: ['projectreport.html']
-  }),
-  'loadcombinations.html': contract({
-    workflowStep: 'studies',
-    standaloneInputs: ['Load case magnitudes, code factors, and combination table selections.'],
-    projectInputs: [equipment, trays, designBasis],
-    outputs: [
-      exportOnly('Load combination summaries and controlling load reports.', ['projectreport.html'])
-    ],
-    readiness: ready('Ready when load cases and factors are defined.', ['Missing load case values or invalid factor sets.']),
+    readiness: ready('Ready when a weight, the wind and seismic values, and the geometry are valid.', ['Missing weight, wind speed, seismic values, or span.']),
     downstream: ['projectreport.html']
   }),
   'optimalRoute.html': contract({
