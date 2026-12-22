@@ -53,8 +53,7 @@ export function renderConnections({
   dataStateOverlayMode,
   formatOverlayMetric,
   getStudyProvenance,
-  resolveConnectionLabelPosition,
-  dropLimitPct = 3
+  resolveConnectionLabelPosition, dropLimitPct = 3
 }) {
   const inboundCounts = countInboundConnections(components);
   const junctions = new Map();

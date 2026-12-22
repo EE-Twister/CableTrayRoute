@@ -45,7 +45,9 @@ const tagOf = comp => String(comp?.props?.tag || comp?.tag || comp?.label || com
 /** @param {ValueProject} project */
 export function createProjectValues(project = {}) {
   const { cables = [], trays = [], loads = [], equipment = [], components = [], studies = {}, studyAssessments = {}, designBasis = null, allowUnassessedStudies = false } = project;
-  const normalized = normalizeProjectEntities({ equipment, loads, cables });
+  /** @type {any} */
+  const records = { equipment, loads, cables };
+  const normalized = normalizeProjectEntities(records);
   const limits = designLimits(designBasis);
   const studyOptions = { allowUnassessed: allowUnassessedStudies };
   const arcFlash = savedStudyResult('arcFlash', studies, studyAssessments, studyOptions);
@@ -62,7 +64,7 @@ export function createProjectValues(project = {}) {
     const [prefix, id] = /^(load|circuit|equipment):/.test(String(wanted)) ? String(wanted).split(/:(.*)/) : [kind, null];
     const list = { load: normalized.loads, circuit: normalized.cables, equipment: normalized.equipment }[/** @type {'load'|'circuit'|'equipment'} */ (prefix)];
     const found = id !== null ? list.find((/** @type {any} */ row) => row.id === id) : list.find((/** @type {any} */ row) => isNamed(row, wanted));
-    return found ? resolveProjectScope(`${prefix}:${found.id}`, { equipment, loads, cables, studies, studyAssessments, allowUnassessedStudies }) : null;
+    return found ? resolveProjectScope(`${prefix}:${found.id}`, { ...records, studies, studyAssessments, allowUnassessedStudies }) : null;
   }
 
   /** @param {ReturnType<typeof savedFaultAt>} fault @param {string} [name] the tag to show for a component id */
@@ -280,7 +282,7 @@ export function createProjectValues(project = {}) {
     plant,
     battery,
     /** For a picker: `{ value: 'circuit:id', label }`, and `value` can be passed to cable() or load(). @param {Array<'load'|'circuit'|'equipment'>} kinds */
-    options: (kinds = ['load', 'circuit', 'equipment']) => buildProjectScopeOptions({ equipment, loads, cables }, kinds),
+    options: (kinds = ['load', 'circuit', 'equipment']) => buildProjectScopeOptions(records, kinds),
     trayOptions: () => trays.map(row => trayFacts(row)).filter(facts => facts.id).map(facts => ({ value: facts.id, label: facts.size ? `${facts.id} (${facts.size} in)` : facts.id })),
     /** The places on the One-Line that a fault or a load can be read at. */
     locationOptions: () => components
