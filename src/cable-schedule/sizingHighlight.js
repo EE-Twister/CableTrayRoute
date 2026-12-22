@@ -85,8 +85,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
     const rawConductors = parseInt(condIn?.value, 10);
     const rawAmbient = parseFloat(ambIn?.value);
     const rawInsulation = parseFloat(insSel?.value);
-    const ownConductors = Number.isFinite(rawConductors) && rawConductors >= 1 ? rawConductors : 1;
-    const shared = countConductors({ ...row, conductors: ownConductors });
+    const shared = countConductors({ ...row, conductors: Number.isFinite(rawConductors) ? rawConductors : '' });
     const conductors = shared.conductors;
     const load = {
       current: Math.max(0, parseFloat(loadIn.value) || 0),

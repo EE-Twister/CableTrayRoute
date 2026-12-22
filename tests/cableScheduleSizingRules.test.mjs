@@ -113,6 +113,15 @@ describe('conductor-count adjustment per conduit (NEC Table 310.15(C)(1))', () =
     assert.deepEqual(count(cables[1]), { conductors: 6, conduitId: 'C-3' });
   });
 
+  it('counts one conductor per phase when a row stands for single-conductor cables', () => {
+    const count = createConduitConductorCounter([
+      { tag: 'A', conductors: 1, phases: 'A,B,C', raceway_ids: ['C-1'] },
+      { tag: 'B', conductors: '', raceway_ids: ['C-1'] },
+      { tag: 'C', conductors: '', operating_voltage: 120, raceway_ids: ['C-1'] }
+    ], ['C-1']);
+    assert.equal(count({ conductors: 3, raceway_ids: ['C-1'] }).conductors, 3 + 3 + 2);
+  });
+
   it('finds conduits inside a ductbank by their schedule id', () => {
     const [first] = highlight(circuits({ raceway_ids: ['DB-1-1'] }), { ductbanks: [{ tag: 'DB-1', conduits: [{ conduit_id: '1' }] }] });
     assert.match(first.warning, /9 conductors in conduit DB-1-1/);

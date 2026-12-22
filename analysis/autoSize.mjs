@@ -559,8 +559,9 @@ export function evaluateConductorOption(requiredAmps, material, tempRating, nPar
     requiredOcpd = nextStandardOcpd(requiredAmps),
     loadAmps = null,
   } = options;
-  // Parallel sets each run in a separate conduit → 3 current-carrying conductors/conduit
-  const bundledConductors = nParallel > 1 ? 3 : (options.bundledConductors ?? 1);
+  // Parallel sets each run in a separate conduit → 3 current-carrying conductors/conduit.
+  // A multiconductor cable in tray keeps the count inside each cable.
+  const bundledConductors = nParallel > 1 && installationType !== 'tray_multiconductor' ? 3 : (options.bundledConductors ?? 1);
 
   const conductor = selectConductorSize(requiredAmps / nParallel, material, tempRating, {
     ambientTempC, bundledConductors, installationType, terminalTempRating, requiredOcpd,

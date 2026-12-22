@@ -5,14 +5,22 @@
 // In cable tray the count stays that of the one multiconductor cable (392.80(A)(1)(a)).
 
 import { extractRacewayIds, physicalCableCount } from './conduitFill.mjs';
+import { resolvePhaseCount } from '../utils/cablePhases.js';
 
 /** Cable types taken as carrying no load current, so they add no heat to the conduit. */
 const NOT_COUNTED = /control|signal|data|fiber|fibre|instrument|communication|network/i;
 
-/** @param {Record<string, any>} cable */
+/**
+ * Current-carrying conductors of one set. A blank Conductors field takes three for a
+ * three-phase circuit and two for a single-phase one. A row marked with one conductor but
+ * several phases stands for one single-conductor cable per phase.
+ * @param {Record<string, any>} cable
+ */
 function conductorsInCable(cable) {
   const count = Number.parseInt(String(cable?.conductors ?? ''), 10);
-  return Number.isFinite(count) && count > 0 ? count : 1;
+  const phase = resolvePhaseCount(cable || {});
+  if (!(Number.isFinite(count) && count > 0)) return phase.count === 1 ? 2 : phase.count || 3;
+  return phase.source === 'entered' ? Math.max(count, phase.count) : count;
 }
 
 /**
