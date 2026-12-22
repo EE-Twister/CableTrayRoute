@@ -108,8 +108,8 @@ document.addEventListener('DOMContentLoaded', () => {
       showAlertModal('Enter a valid cable weight ≥ 0 lbs/ft.');
       return;
     }
-    if (!Number.isFinite(windSpeed) || windSpeed <= 0) {
-      showAlertModal('Enter a valid wind speed > 0 mph.');
+    if (!Number.isFinite(windSpeed) || windSpeed < 0) {
+      showAlertModal('Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.');
       return;
     }
     if (!Number.isFinite(sds) || sds < 0) {

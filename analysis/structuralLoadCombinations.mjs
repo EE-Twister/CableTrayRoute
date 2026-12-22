@@ -15,7 +15,7 @@
  */
 
 import { calcBraceForces } from './seismicBracing.mjs';
-import { calcWindForce } from './windLoad.mjs';
+import { calcWindForce, zeroWindDetail } from './windLoad.mjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -185,7 +185,7 @@ function buildAsdCombinations(D, W, Eh, Ev) {
  * @param {object} params
  * @param {number} params.trayWeight_lbs_ft       - Tray self-weight (lbs/ft), ≥ 0
  * @param {number} params.cableWeight_lbs_ft      - Cable load (lbs/ft), ≥ 0
- * @param {number} params.windSpeed_mph           - Basic wind speed V (mph), > 0
+ * @param {number} params.windSpeed_mph           - Basic wind speed V (mph), 0 for an indoor or sheltered tray
  * @param {string} params.windExposure            - Terrain exposure: 'B', 'C', or 'D'
  * @param {number} [params.windK_zt=1.0]          - Topographic factor K_zt
  * @param {number} [params.windG=0.85]            - Gust factor G
@@ -240,7 +240,7 @@ export function calcStructuralCombinations(params) {
 
   requireFinitePositive(trayWeight_lbs_ft, 'trayWeight_lbs_ft');
   requireFinitePositive(cableWeight_lbs_ft, 'cableWeight_lbs_ft');
-  requireFiniteAbove(windSpeed_mph, 0, 'windSpeed_mph');
+  requireFinitePositive(windSpeed_mph, 'windSpeed_mph');
   requireEnum(windExposure, ['B', 'C', 'D'], 'windExposure');
   requireFinitePositive(sds, 'sds');
   requireFinitePositive(sd1, 'sd1');
@@ -256,16 +256,18 @@ export function calcStructuralCombinations(params) {
   const D = trayWeight_lbs_ft + cableWeight_lbs_ft;
 
   // ---- Wind load ----
-  const windResult = calcWindForce({
-    V: windSpeed_mph,
-    z_ft: height_ft,
-    exposure: windExposure,
-    trayWidth_in,
-    spanLength_ft,
-    fillLevel,
-    K_zt: windK_zt,
-    G: windG,
-  });
+  const windResult = windSpeed_mph > 0
+    ? calcWindForce({
+      V: windSpeed_mph,
+      z_ft: height_ft,
+      exposure: windExposure,
+      trayWidth_in,
+      spanLength_ft,
+      fillLevel,
+      K_zt: windK_zt,
+      G: windG,
+    })
+    : zeroWindDetail({ G: windG });
   const W = windResult.windForce_per_ft;
 
   // ---- Seismic load ----

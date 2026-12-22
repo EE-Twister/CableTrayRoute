@@ -323,6 +323,32 @@ export function calcWindForce(params) {
 }
 
 // ---------------------------------------------------------------------------
+// Zero-wind detail (indoor / sheltered installations)
+// ---------------------------------------------------------------------------
+
+/**
+ * Construct a zero-wind detail object when the wind speed is 0.
+ * All forces are zero; the wind combinations (LC-W1, LC-W2, LC-W3) will be N/A.
+ *
+ * @param {object} params - Same parameters as calcWindForce(); only G is used
+ * @returns {object}
+ */
+export function zeroWindDetail(params = {}) {
+  return {
+    Kz: 0,
+    q_z_psf: 0,
+    Cf: 0,
+    G: params.G ?? 0.85,
+    projectedArea_ft2: 0,
+    windForce_lbs: 0,
+    windForce_per_ft: 0,
+    windPressure_psf: 0,
+    note: 'Wind speed = 0: wind load not applied (indoor / sheltered installation). ' +
+          'LC-W1, LC-W2 and LC-W3 are not applicable.',
+  };
+}
+
+// ---------------------------------------------------------------------------
 // NEMA load class capacity check
 // ---------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 import { showAlertModal } from './src/components/modal.js';
 import { evaluateLoadCombinations } from './analysis/loadCombinations.mjs';
 import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from './analysis/seismicBracing.mjs';
-import { calcWindForce, calcVelocityPressure } from './analysis/windLoad.mjs';
+import { calcWindForce, calcVelocityPressure, zeroWindDetail } from './analysis/windLoad.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -70,8 +70,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const exposure = exposureSel.value;
     const z_ft     = parseFloat(windHeightInput.value);
     const K_zt     = parseFloat(kztInput.value) || 1.0;
-    if (!Number.isFinite(V) || V <= 0 || !Number.isFinite(z_ft) || z_ft < 0) return;
     let preview = document.getElementById('qz-preview');
+    if (!(V > 0) || !(z_ft >= 0)) {
+      if (preview) preview.textContent = V === 0 ? 'No wind load: indoor or sheltered tray.' : '';
+      return;
+    }
     if (!preview) {
       preview = document.createElement('p');
       preview.id = 'qz-preview';
@@ -141,15 +144,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const width_in = parseFloat(trayWidthInput.value);
     const fill     = fillLevelSel.value;
 
-    if (!Number.isFinite(V) || V <= 0) {
-      showAlertModal('Enter a positive basic wind speed (mph), or set to 0 to skip wind.');
+    if (!Number.isFinite(V) || V < 0) {
+      showAlertModal('Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.');
       return;
     }
-    if (!Number.isFinite(z_ft) || z_ft < 0) {
+    if (V > 0 && (!Number.isFinite(z_ft) || z_ft < 0)) {
       showAlertModal('Wind analysis installation height must be ≥ 0 ft.');
       return;
     }
-    if (!Number.isFinite(width_in) || width_in <= 0) {
+    if (V > 0 && (!Number.isFinite(width_in) || width_in <= 0)) {
       showAlertModal('Enter a positive tray width (inches) for wind analysis.');
       return;
     }
@@ -173,7 +176,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      windResult = calcWindForce({ V, z_ft, exposure, trayWidth_in: width_in, spanLength_ft: 10, fillLevel: fill, K_zt });
+      windResult = V > 0
+        ? calcWindForce({ V, z_ft, exposure, trayWidth_in: width_in, spanLength_ft: 10, fillLevel: fill, K_zt })
+        : zeroWindDetail();
     } catch (err) {
       showAlertModal(`Wind calculation error: ${err.message}`);
       return;

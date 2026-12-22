@@ -29,7 +29,7 @@
  */
 
 import { calcBraceForces } from './seismicBracing.mjs';
-import { calcWindForce } from './windLoad.mjs';
+import { calcWindForce, zeroWindDetail } from './windLoad.mjs';
 import { evaluateLoadCombinations } from './loadCombinations.mjs';
 
 // ---------------------------------------------------------------------------
@@ -95,32 +95,6 @@ function validateParams(params) {
       throw new Error('snowLoad_lbs_ft must be a non-negative number when provided.');
     }
   }
-}
-
-// ---------------------------------------------------------------------------
-// Zero-wind detail (indoor / sheltered installations)
-// ---------------------------------------------------------------------------
-
-/**
- * Construct a zero-wind detail object when windSpeed_mph = 0.
- * All forces are zero; the wind combinations (LC-W1, LC-W2, LC-W3) will be N/A.
- *
- * @param {object} params - Validated params object
- * @returns {object}
- */
-function zeroWindDetail(params) {
-  return {
-    Kz: 0,
-    q_z_psf: 0,
-    Cf: 0,
-    G: params.G ?? 0.85,
-    projectedArea_ft2: 0,
-    windForce_lbs: 0,
-    windForce_per_ft: 0,
-    windPressure_psf: 0,
-    note: 'Wind speed = 0: wind load not applied (indoor / sheltered installation). ' +
-          'LC-W1, LC-W2 and LC-W3 are not applicable.',
-  };
 }
 
 // ---------------------------------------------------------------------------
