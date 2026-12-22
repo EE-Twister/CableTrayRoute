@@ -98,11 +98,11 @@ test.describe('shared project data integration', () => {
 
     await page.goto(pageUrl('battery.html'));
     await expect(page.locator('#peak-load-kw')).toHaveValue(String(summary.peakLoadKw));
-    await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Start');
+    await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Starting');
 
     await page.goto(pageUrl('generatorsizing.html'));
     await expect(page.locator('#motor-hp')).toHaveValue('22.9');
-    await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Start');
+    await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Starting');
   });
 
   test('Battery and Generator Sizing reuse project inputs without duplicate entry', async ({ page }) => {

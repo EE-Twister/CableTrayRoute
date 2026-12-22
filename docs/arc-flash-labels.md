@@ -41,9 +41,9 @@ calculation.
 
 ## Workflow
 
-### Step 1 – Run the Arc Flash Study
+### Step 1 – Run Arc Flash
 
-1. Open the **One-Line Diagram** page (`oneline.html`)
+1. Open the **One-Line** page (`oneline.html`)
 2. Open the **Studies** panel (toolbar button or keyboard shortcut)
 3. Click **Arc Flash** — this automatically runs Short Circuit first, then computes IEEE 1584-2018 incident energy for every bus component
 

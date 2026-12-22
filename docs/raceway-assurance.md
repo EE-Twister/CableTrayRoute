@@ -55,7 +55,7 @@ An exceeded allowance or missing input is blocking. An out-of-scope tray arrange
 
 ## Issue and report behavior
 
-The workflow core, Report Package Builder, and dashboard lifecycle-package release path use the same assurance result. Route results, pull cards, reports, report snapshots, print/PDF output, and release packages remain blocked when raceway-assurance blockers exist.
+The workflow core, Project Report, and dashboard lifecycle-package release path use the same assurance result. Route results, pull cards, reports, report snapshots, print/PDF output, and release packages remain blocked when raceway-assurance blockers exist.
 
 The routing report section includes route status, segment count, deterministic signature, resolved internal conduits and assignment bases, assurance state, field-route basis/explanation, route-specific issues, overall assurance counts, and the saved input fingerprint. Lifecycle packages retain route results, the current fingerprint, conduits, and ductbanks for historical review.
 

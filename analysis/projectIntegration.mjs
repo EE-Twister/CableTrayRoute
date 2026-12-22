@@ -201,7 +201,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Start' : `Load List (${linkedLoads.length} loads)` },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : `Load List (${linkedLoads.length} loads)` },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'projectMeta.minAmbientTempC', sourceLabel: 'Project metadata' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
@@ -239,8 +239,8 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       altitudeFt: { sourcePath: 'projectMeta.altitudeFt', sourceLabel: 'Project metadata' },
       ambientC: { sourcePath: 'projectMeta.ambientTempC', sourceLabel: 'Project metadata' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
-      motorPf: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Start' : 'Equipment' },
-      motorEff: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Start' : 'Equipment' }
+      motorPf: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
+      motorEff: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
     },
     missing: linkedLoads.length ? [] : ['Add at least one load with a usable power value.']
   };

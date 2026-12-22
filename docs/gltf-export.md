@@ -22,7 +22,7 @@ This closes the gap with MagiCAD 2026 and Bentley Raceway 2024/2025, which both 
 
 ## Exporting from CableTrayRoute
 
-1. Open **Optimal Cable Route** (`optimalRoute.html`).
+1. Open **Optimal Route** (`optimalRoute.html`).
 2. Add cable trays and run routing (or load an existing project).
 3. In the **3D Route Visualization** section, click **Export 3D Model (.glb)**.
 4. The browser downloads `<project-name>.glb`.

@@ -124,7 +124,7 @@ test.describe('next features integration: cost estimator scenarios and exports',
 
   test('acceptance CE-01 [cost estimator] [AT-CE-01]: baseline fixture renders deterministic rounded totals', async ({ page }) => {
     await setupCEPage(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Project Cost Estimator' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cost Estimate' })).toBeVisible();
 
     await applyCostEstimatorFixture(page, COST_ESTIMATOR_FIXTURES.baselineProject);
     await fillCEInputs(page, { contingencyPct: String(COST_ESTIMATOR_CANONICAL_FIXTURE.expected.contingencyPct) });

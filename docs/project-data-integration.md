@@ -4,7 +4,7 @@ CableTrayRoute uses one project record as the source for schedules, diagrams, st
 
 ## Canonical project metadata
 
-Shared identity and site values are stored in `settings.projectMeta` and edited from the Report Package Builder. The record includes:
+Shared identity and site values are stored in `settings.projectMeta` and edited from the Project Report. The record includes:
 
 - project name and number;
 - client, site, and location;

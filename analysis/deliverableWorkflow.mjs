@@ -353,7 +353,7 @@ export function buildDeliverableReadinessDiagnostics({
   }
 
   if (availableSections.size <= 4) {
-    actions.push(makeAction('Project Report', 'info', 'Add reportable project data', 'The report builder currently only has meta sections available.', 'projectreport.html'));
+    actions.push(makeAction('Project Report', 'info', 'Add reportable project data', 'The Project Report currently has only meta sections available.', 'projectreport.html'));
   }
 
   if (reportSnapshotCount === 0) {

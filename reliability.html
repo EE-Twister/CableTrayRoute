@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="System reliability and N-1 contingency analysis for power distribution systems. Computes MTBF/MTTR availability, expected outage hours, and N-1/N-2 failure impact from your one-line diagram." />
-  <title>Reliability Analysis — CableTrayRoute</title>
+  <title>Reliability — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Reliability Analysis — CableTrayRoute">
+  <meta property="og:title" content="Reliability — CableTrayRoute">
   <meta property="og:description" content="N-1 contingency and MTBF/MTTR system availability analysis for power distribution projects.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/reliability.js" defer></script>
 </head>
-<body class="reliability-page" data-report-title="Reliability Analysis">
+<body class="reliability-page" data-report-title="Reliability">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,12 +85,12 @@
         <ol class="breadcrumb-trail">
           <li><a href="index.html">Home</a></li>
           <li>Studies</li>
-          <li aria-current="page">Reliability Analysis</li>
+          <li aria-current="page">Reliability</li>
         </ol>
       </nav>
 
       <header class="page-header">
-        <h1>Reliability &amp; N-1 Contingency Analysis</h1>
+        <h1>Reliability</h1>
         <p class="page-subtitle">Evaluate load service continuity with traceable MTBF/MTTR inputs, minimal N-1/N-2 cut sets, and load-weighted outage metrics.</p>
       </header>
 
@@ -104,7 +104,7 @@
         <p>System unavailability is computed using minimal cut sets up to N-2 failure
         combinations. Load List records are matched to One-Line service points to calculate
         expected energy not served (EENS), load-weighted service interruption hours, and
-        interruption frequency. Components are loaded from the active One-Line Diagram.</p>
+        interruption frequency. Components are loaded from the active One-Line.</p>
         <p>Outages of the utility and any generator drawn on the One-Line are counted with the in-plant
         equipment, including the bus or panel that serves each load. The result also shows the outage from
         in-plant equipment alone. If no utility or generator is drawn, the result says that utility outages are left out.</p>
@@ -165,9 +165,9 @@
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Reliability Analysis Help</h2>
-      <p>This tool computes system reliability metrics from your One-Line Diagram component data.</p>
-      <p><strong>Requirements:</strong> Components in the One-Line Diagram must have MTBF and MTTR
+      <h2 id="help-title">Reliability Help</h2>
+      <p>This tool computes system reliability metrics from your One-Line component data.</p>
+      <p><strong>Requirements:</strong> Components in the One-Line must have MTBF and MTTR
       values set (in hours). Edit component properties in the One-Line editor.</p>
       <p><strong>Override values:</strong> After loading, adjust MTBF/MTTR and record the supporting
       source and date. These governed inputs persist with the project but do not modify the One-Line component.</p>

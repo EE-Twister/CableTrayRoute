@@ -1,6 +1,6 @@
-# Substation Layout Generator
+# Substation Layout
 
-The Substation Layout Generator auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with electrical working-clearance envelopes per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid perimeter that seeds the **Ground Grid** study.
+The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with electrical working-clearance envelopes per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid perimeter that seeds the **Ground Grid** study.
 
 ## When to Use
 
@@ -10,7 +10,7 @@ The Substation Layout Generator auto-stamps a screening-level 2D physical arrang
 
 ## Quick Start
 
-1. Navigate to **Studies → Structural → Substation Layout Generator**.
+1. Navigate to **Studies → Structural → Substation Layout**.
 2. Build the equipment list:
    - **Import from One-Line** — pulls transformers, breakers, switchgear, and other apparatus from the project diagram (buses and cables are excluded).
    - **Load Sample Yard** — a 138/13.8 kV demonstration substation.

@@ -15,7 +15,7 @@ Engineering software is trusted when its outputs can be independently verified. 
 
 ## Accessing the Trust Center
 
-Navigate to **Support → Trust Center** in the top navigation, or search for "Trust Center" in the command palette.
+Navigate to **Support → Trust Center** in the top navigation, or search for "Trust Center" in the tool search (Ctrl+K).
 
 ## Running Benchmarks
 

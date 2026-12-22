@@ -1,4 +1,4 @@
-# Capacitor Bank Sizing & Power Factor Correction
+# Capacitor Bank Sizing
 
 > **Catalog boundary:** Required compensation above the built-in 2,400 kVAR catalog limit is reported as unavailable. The result keeps the required compensation, returns a null standard-bank recommendation and achieved PF, and asks for engineered staging or a custom bank before resonance analysis.
 

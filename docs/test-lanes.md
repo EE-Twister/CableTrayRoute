@@ -53,7 +53,7 @@ Current command mappings:
 - `npm run e2e:full` -> full Playwright browser lane
 - `npm run visual:regression` -> dedicated Windows Microsoft Edge desktop snapshot lane; the config rejects other platforms
 - `npm run perf:browser` -> deterministic workflow plus Short Circuit, IEC 60909, Arc Flash, TCC, Harmonics, Load Flow, Motor Start, Contingency, Transient Stability, and Library startup/request budgets
-- `npm run check:bundle-budgets` -> built Workflow Dashboard, Equipment Evaluation, Short Circuit, IEC 60909, Arc Flash, TCC, Harmonics, Load Flow, Motor Start, Contingency, Transient Stability, and Library Manager bundle-size limits
+- `npm run check:bundle-budgets` -> built Project Dashboard, Equipment Evaluation, Short Circuit, IEC 60909, Arc Flash, TCC, Harmonics, Load Flow, Motor Start, Contingency, Transient Stability, and Library Manager bundle-size limits
 - `node tests/protectiveDeviceCatalog.test.mjs` -> packed locator schema, sub-1 MB budget, shard hydration/cache, and legacy fallback
 
 On managed Windows environments, a locally installed Playwright Firefox may fail before page creation when the execution host blocks its tab subprocess (`Failed to launch tab subprocess`). That is a browser-runtime failure rather than an application assertion. Run the Firefox lane from a normal local terminal or an appropriately escalated CI runner; do not disable Firefox content sandboxing. The dedicated visual lane uses `playwright.visual.config.cjs`, requires Windows Edge, and remains required alongside the functional Firefox/Edge lane.

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Substation Layout Generator — auto-arrange equipment footprints from the one-line topology into voltage lanes with IEEE 1119 / NESC working clearances, a security fence, and a ground-grid perimeter." />
-  <title>Substation Layout Generator — CableTrayRoute</title>
+  <title>Substation Layout — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Substation Layout Generator — CableTrayRoute">
+  <meta property="og:title" content="Substation Layout — CableTrayRoute">
   <meta property="og:description" content="Auto-generate a 2D substation arrangement from the one-line: equipment footprints, working clearances, fence, and ground-grid perimeter.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/substationlayout.js" defer></script>
 </head>
-<body class="substationlayout-page" data-report-title="Substation Layout Generator">
+<body class="substationlayout-page" data-report-title="Substation Layout">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"units":false} -->
   <nav class="top-nav" aria-label="Primary">
@@ -76,7 +76,8 @@
   <div class="container">
     <main id="main-content" class="main-content">
       <header class="page-header">
-        <h1>Substation Layout Generator</h1>
+        <h1>Substation Layout</h1>
+        <p class="page-subtitle">Generate a first equipment arrangement from the One-Line, with clearances and a fence.</p>
       </header>
 
       <details class="method-panel">
@@ -138,7 +139,7 @@
   <div id="help-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
     <div class="modal-content">
       <button id="close-help-btn" class="modal-close" aria-label="Close help">×</button>
-      <h2 id="help-modal-title">Substation Layout Generator Help</h2>
+      <h2 id="help-modal-title">Substation Layout Help</h2>
       <p>This tool stamps a first-pass physical arrangement from the electrical one-line, so civil, structural, and grounding design can start from a coherent footprint.</p>
       <h3>When to use</h3>
       <ul>

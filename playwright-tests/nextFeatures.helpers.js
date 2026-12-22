@@ -202,7 +202,7 @@ export async function runCEXlsxExport(page) {
 }
 
 export async function assertCESmokeControls(page) {
-  await expect(page.getByRole('heading', { level: 1, name: 'Project Cost Estimator' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cost Estimate' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Generate Estimate' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export XLSX' })).toBeVisible();
 }

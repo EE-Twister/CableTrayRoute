@@ -1,4 +1,4 @@
-# Direct Burial Circuit Sizing
+# Direct Burial Circuits
 
 `directburial.html` answers two questions for cables laid directly in soil, with no conduit or concrete envelope:
 

@@ -85,7 +85,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>Generator Sizing — NFPA 110 / NEC 700–702</h1>
+        <h1>Generator Sizing</h1>
+        <p class="page-subtitle">Size a standby or emergency generator to NFPA 110 and NEC 700 to 702.</p>
       </header>
 
       <div class="alert warning"><strong>Preliminary screening only.</strong> Generic derating, motor-start, and fuel-consumption assumptions must be replaced with selected-manufacturer data before procurement or final design.</div>
@@ -118,7 +119,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
         <p>Default SFC = 0.38 lb/hp-hr (diesel, ~75% load). Diesel density = 6.791 lb/US gal at 60 °F.</p>
 
         <p>Citations: <a href="docs/generator-sizing.md">Generator Sizing Guide</a>.
-        See also: <a href="motorStart.html">Motor Start</a>,
+        See also: <a href="motorStart.html">Motor Starting</a>,
         <a href="loadFlow.html">Load Flow</a>,
         <a href="battery.html">Battery / UPS Sizing</a>.</p>
       </details>
@@ -227,7 +228,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           <p class="field-hint">
             Enter the largest motor connected to the generator. The motor starting current creates
             a step kVA demand that may size the generator larger than the continuous load alone.
-            Leave HP at 0 to skip this check. See the <a href="motorStart.html">Motor Start</a>
+            Leave HP at 0 to skip this check. See the <a href="motorStart.html">Motor Starting</a>
             study for detailed starting analysis.
           </p>
 
@@ -339,7 +340,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="battery.html" class="step-nav-prev">&#8592; Battery / UPS Sizing</a>
-        <a href="motorStart.html" class="step-nav-next">Motor Start &#8594;</a>
+        <a href="motorStart.html" class="step-nav-next">Motor Starting &#8594;</a>
       </nav>
 
     </main>

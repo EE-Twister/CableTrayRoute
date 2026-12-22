@@ -110,7 +110,10 @@ test('editing one cable of the workflow sample writes nothing to the others', as
   const before = entered(store.getCables());
   const row = before.findIndex(entry => entry.tag === 'CBL-MCC-PMP-101');
   await page.type(TABLE, page.cell(TABLE, row, 'length'), '300');
-  assert.deepEqual(entered(store.getCables()), before.map((entry, index) => (index === row ? { ...entry, length: 300 } : entry)));
+  // The edited cable's own older copy of the length (95 ft) goes with the new one.
+  const { length_ft: olderLength, ...edited } = before[row];
+  assert.equal(olderLength, 95);
+  assert.deepEqual(entered(store.getCables()), before.map((entry, index) => (index === row ? { ...edited, length: 300 } : entry)));
   assert.equal(page.cell(TABLE, row, 'insulation_rating').options[0].textContent, 'Not set');
   assert.equal(page.cell(TABLE, row, 'insulation_rating').value, '');
   // THHN stands for 90 °C while the rating itself is not entered.
