@@ -144,11 +144,13 @@ async function checkPage(name) {
   assert.equal(blank.askedForProject, 0, 'no question about a project');
   assert.equal(blank.buttonStuck, false, 'the button can be pressed again');
   assert.deepEqual(blank.unsaved, [key]);
-  assert.match(blank.line, /^Not saved\. This result is lost when you leave this page\.$/);
+  // Cyber compliance runs on assets, which are the project's own records and kept in the browser.
+  const kept = name === 'cybercompliance';
+  assert.equal(blank.line, kept ? 'Not in a project. Kept in this browser with what you typed.' : 'Not saved. This result is lost when you leave this page.');
   assert.equal(blank.offered, 'Save to a project');
   assert.equal(blank.freshness, 'current', 'a result just run matches its inputs');
   assert.doesNotMatch(blank.banner, /stale|unknown/, 'the banner agrees');
-  assert.equal(blank.storesResult, false, 'nothing is stored');
+  assert.equal(blank.storesResult, kept, 'the result is stored only with records that are');
 
   const saved = await openInProcess(name, 'project', { kept: blank.kept, fields: blank.fields });
   assert.deepEqual(saved.problems, [], 'the project opens without errors');
