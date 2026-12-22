@@ -5,6 +5,7 @@
  * reference values from IEEE 80-2013 Appendix B worked examples.
  */
 import assert from 'assert';
+import { readFileSync } from 'node:fs';
 import {
   surfaceLayerFactor,
   gridResistance,
@@ -435,4 +436,28 @@ describe('surface layer credit needs both resistivity and thickness', () => {
       assert.match(r.surfaceLayerWarning, /Enter the surface layer resistivity/);
     });
   }
+});
+
+describe('soil resistivity guidance', () => {
+  // Same 100 x 100 ft grid with 4 in of 3000 ohm-m stone. Em is proportional to rho,
+  // so 50 -> 200 ohm-m (x4) takes 325 V to 1301 V.
+  const grid = {
+    gridLx: 30.48, gridLy: 30.48, nx: 7, ny: 7, h: 0.4572, d: 0.0127, Ig: 2000, tf: 0.5, bw: 70, rhoS: 3000, hs: 0.1016,
+  };
+
+  it('the highest seasonal resistivity is the conservative one', () => {
+    const wet = analyzeGroundGrid({ ...grid, rho: 50 });
+    const dry = analyzeGroundGrid({ ...grid, rho: 200 });
+    approx(wet.Em, 325, 0.002);
+    approx(dry.Em, 1301, 0.002);
+    assert.strictEqual(wet.touchSafe, true);
+    assert.strictEqual(dry.touchSafe, false);
+  });
+
+  it('the page asks for the highest seasonal value', () => {
+    const html = readFileSync(new URL('../groundgrid.html', import.meta.url), 'utf8');
+    const hint = html.match(/id="soil-rho-hint"[^>]*>([\s\S]*?)<\/p>/)[1];
+    assert.match(hint, /highest seasonal value/);
+    assert.doesNotMatch(hint, /lowest/);
+  });
 });

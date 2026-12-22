@@ -27,6 +27,12 @@ resistivity is:
 By repeating the measurement at increasing spacing `a`, deeper soil layers contribute
 more to the reading. A typical field survey covers spacings from 0.5 m to 30 m.
 
+### Seasonal Soil Resistivity
+
+Enter the highest seasonal value, normally dry or frozen soil. Grid resistance, GPR,
+mesh voltage and step voltage all rise in proportion to soil resistivity, so a wet-season
+reading understates them.
+
 ### Surface Layer Credit
 
 A crushed-stone or asphalt surface raises the tolerable touch and step voltages. The
