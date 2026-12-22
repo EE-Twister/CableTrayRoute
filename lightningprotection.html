@@ -100,7 +100,7 @@ Ad = Af + (3H)P + π·(3H)²             (collection area, m²)
 Nd = NSG · Ad · Cd · 1e-6            (direct strikes/yr)
 E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
         <p><strong>Footprints:</strong> Af is plan area and P is plan perimeter. Rectangular and circular modes calculate both values from dimensions; custom mode uses entered area and perimeter. Coverage can use one centered mast or a regular coordinate-based roof array.</p>
-        <p>The required Lightning Protection Level (LPL) is the least-restrictive class whose interception capability meets E: IV=0.84, III=0.91, II=0.97, I=0.99. Requirements above 0.99 need additional risk-reduction measures.</p>
+        <p>The required Lightning Protection Level (LPL) is the least-restrictive class whose protection efficiency meets E: IV=0.80, III=0.90, II=0.95, I=0.98. Requirements above 0.98 need additional risk-reduction measures.</p>
         <p><strong>Rolling sphere (electrogeometric model):</strong> each LPL has a sphere radius R (I=20 m, II=30 m, III=45 m, IV=60 m). A single mast of height h protects an object of height hx out to a radius:</p>
         <pre>rp = √(h(2R − h)) − √(hx(2R − hx))</pre>
         <p>For a roof terminal projecting p above the roof/equipment reference plane, the plane radius is <strong>rp = √(p(2R − p))</strong>. Array mode checks the union of those radii over the complete rectangular or circular reference plane and reports the worst nearest-terminal distance.</p>
@@ -538,7 +538,7 @@ E  = 1 − Nc/Nd  →  LPL I / II / III / IV</pre>
       </ul>
       <h3>Interpreting results</h3>
       <ul>
-        <li><strong>Required LPL</strong> — the least-restrictive class whose nominal interception capability meets the calculated screening efficiency.</li>
+        <li><strong>Required LPL</strong> — the least-restrictive class whose protection efficiency meets the calculated screening efficiency.</li>
         <li><strong>Plan coverage</strong> — checks one centered radius or the combined roof-array coverage and marks the controlling point.</li>
         <li><strong>Elevation coverage</strong> — shows true radius-R envelope arcs from terminal tips to the reference plane, using equal horizontal and vertical scales. Array mode shows one representative terminal row.</li>
         <li><strong>Downconductors</strong> — independent discharge paths, placed at rectangular corners first and then distributed around the perimeter. They are not assigned one-for-one to air terminals.</li>

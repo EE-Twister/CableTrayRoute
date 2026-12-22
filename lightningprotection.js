@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     assumptions: [
       'Rectangular, circular, or entered custom footprint area and perimeter',
-      'LPL selection uses each class declared interception capability',
+      'LPL selection uses the protection efficiency of each class: 0.80, 0.90, 0.95 and 0.98',
       'Single centered mast or regular coordinate-based roof terminal array',
       'Plan and elevation coverage views use equal-axis rolling-sphere geometry',
     ],
@@ -521,7 +521,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : 'annual frequency';
     document.getElementById('lp-kpi-lpl').textContent = levelText;
     document.getElementById('lp-kpi-lpl-note').textContent = r.lpl.required
-      ? `${f(r.lpl.efficiency * 100, 1)}% interception efficiency needed`
+      ? `${f(r.lpl.efficiency * 100, 1)}% protection efficiency needed`
       : 'risk is already below the threshold';
 
     updateLocationMarker(r.inputs.location);

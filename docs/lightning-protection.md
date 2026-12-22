@@ -88,18 +88,20 @@ Nd = NSG · Ad · Cd · 1e-6
 E  = 1 - Nc/Nd
 ```
 
-`Af` is plan footprint area, `P` is plan perimeter, `Ad` is equivalent collection area, `Cd` is the location factor, and `E` is required interception efficiency. For a rectangle, `Af = L·W` and `P = 2(L+W)`. For a circle, `Af = πD²/4` and `P = πD`. Custom mode accepts `Af` and `P` directly and validates that the pair is geometrically possible. IEC 62305-2:2024 uses lightning ground strike-point density `NSG`; direct mapped data should be preferred over the thunderstorm-day estimate.
+`Af` is plan footprint area, `P` is plan perimeter, `Ad` is equivalent collection area, `Cd` is the location factor, and `E` is required protection efficiency. For a rectangle, `Af = L·W` and `P = 2(L+W)`. For a circle, `Af = πD²/4` and `P = πD`. Custom mode accepts `Af` and `P` directly and validates that the pair is geometrically possible. IEC 62305-2:2024 uses lightning ground strike-point density `NSG`; direct mapped data should be preferred over the thunderstorm-day estimate.
 
-The page selects the least restrictive LPL whose nominal interception probability meets the calculated efficiency:
+The page selects the least restrictive LPL whose protection efficiency meets the calculated efficiency:
 
-| LPL | Nominal interception probability |
-| --- | ---: |
-| IV | 84% |
-| III | 91% |
-| II | 97% |
-| I | 99% |
+| LPL | Protection efficiency | Interception probability |
+| --- | ---: | ---: |
+| IV | 80% | 84% |
+| III | 90% | 91% |
+| II | 95% | 97% |
+| I | 98% | 99% |
 
-If the required efficiency exceeds 99%, LPL I alone does not satisfy the calculated target and the page warns that additional risk-reduction measures are needed.
+The efficiency is lower than the interception probability because it also counts strokes above the current the system is sized for. The efficiencies are quoted from IEC 62305-3 in the [Furuno WR2120 manual, page 67](https://www.manualslib.com/manual/1956813/Furuno-Wr2120.html?page=67).
+
+If the required efficiency exceeds 98%, LPL I alone does not satisfy the calculated target and the page warns that additional risk-reduction measures are needed.
 
 The location factor represents the structure surroundings: taller surrounding objects (0.25), equal or shorter surrounding objects (0.5), isolated structure (1.0), or isolated hilltop/knoll (2.0).
 
