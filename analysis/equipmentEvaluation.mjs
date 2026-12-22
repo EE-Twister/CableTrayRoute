@@ -8,7 +8,7 @@
  * Checks performed:
  *   1. Interrupting rating (AIC) vs. available fault current, on the X/R the rating was tested at
  *   2. Short-time withstand vs. fault current × clearing time (I²t rule)
- *   3. Cable short-circuit thermal duty (NEC 110.10 / IEC 60364-5-54)
+ *   3. Cable short-circuit thermal duty (NEC 110.10, ICEA P-32-382 by insulation type)
  *   4. SCCR (Short-Circuit Current Rating) for MCC / motor-control equipment
  */
 
@@ -25,6 +25,7 @@ import {
   governingRating,
   positiveNumber,
 } from './equipmentRatings.mjs';
+import { cableDamageConstant } from './cableDamage.mjs';
 import { governingFault } from './governingFault.mjs';
 import { interruptingDuty } from './interruptingDuty.mjs';
 import { guardSpreadsheetText } from '../utils/csv.mjs';
@@ -33,19 +34,6 @@ export const EVAL_STATUS = {
   PASS:       'pass',
   FAIL:       'fail',
   INCOMPLETE: 'incomplete',
-};
-
-// ---------------------------------------------------------------------------
-// Cable k-factors for I²t thermal duty check
-// IEC 60364-5-54 / NEC Table B.310.15(B)(2)(a) equivalent
-// Units: A·s^0.5 / mm²
-// ---------------------------------------------------------------------------
-export const CABLE_K_FACTORS = {
-  copper_pvc:      115,
-  copper_xlpe:     135,
-  copper_epr:      143,
-  aluminium_pvc:    76,
-  aluminium_xlpe:   87,
 };
 
 // ---------------------------------------------------------------------------
@@ -133,17 +121,15 @@ export function checkWithstand(ratingKA, ratingCycles, faultKA, clearingTimeS) {
 
 /**
  * Check conductor cross-section against the I²t thermal duty at the available fault current.
- * Formula (NEC 110.10 / IEC 60364-5-54):  A_min = (I_fault_A × √t) / k  [mm²]
+ * Formula (NEC 110.10, ICEA P-32-382):  A_min = (I_fault_A × √t) / k  [mm²]
  *
  * @param {number|null} conductorMm2  - actual conductor cross-section in mm²
- * @param {string}      material      - key from CABLE_K_FACTORS
+ * @param {number}      k             - damage constant in A·s^0.5/mm², from cableDamageConstant()
  * @param {number|null} faultKA       - fault current in kA
  * @param {number|null} clearingTimeS - clearing time in seconds
  * @returns {{ status: string, minMm2: number|null, actualMm2: number|null, faultKA: number|null, clearingTimeS: number|null, k: number }}
  */
-export function checkCableThermalDuty(conductorMm2, material, faultKA, clearingTimeS) {
-  const k = CABLE_K_FACTORS[material] ?? CABLE_K_FACTORS.copper_xlpe;
-
+export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS) {
   if (conductorMm2 == null || !Number.isFinite(conductorMm2)) {
     return { status: EVAL_STATUS.INCOMPLETE, minMm2: null, actualMm2: null, faultKA: faultKA ?? null, clearingTimeS: clearingTimeS ?? null, k };
   }
@@ -161,7 +147,7 @@ export function checkCableThermalDuty(conductorMm2, material, faultKA, clearingT
     actualMm2:    Number(conductorMm2.toFixed(1)),
     faultKA:      Number(faultKA.toFixed(2)),
     clearingTimeS: Number(clearingTimeS.toFixed(3)),
-    k,
+    k: Number(k.toFixed(1)),
   };
 }
 
@@ -216,22 +202,6 @@ export function conductorSizeToMm2(sizeStr) {
   // Remove unit suffixes and leading '#'
   const clean = s.replace(/\s*(kcmil|awg|mcm)\s*$/i, '').replace(/^#/, '').trim();
   return AWG_TO_MM2[clean] ?? null;
-}
-
-/**
- * Derive cable k-factor key from cable record fields.
- * @param {object} cable
- * @returns {string}
- */
-export function conductorMaterial(cable) {
-  const mat = (cable.conductor_material ?? cable.material ?? 'copper').toLowerCase();
-  const ins = (cable.insulation_type ?? cable.insulation ?? 'xlpe').toLowerCase();
-  if (mat.startsWith('al')) {
-    return ins.includes('pvc') ? 'aluminium_pvc' : 'aluminium_xlpe';
-  }
-  if (ins.includes('pvc')) return 'copper_pvc';
-  if (ins.includes('epr')) return 'copper_epr';
-  return 'copper_xlpe';
 }
 
 // ---------------------------------------------------------------------------
@@ -365,8 +335,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
 
     const sizeStr  = props.size_awg_kcmil ?? props.conductor_size;
     const mm2      = numOrNull(props.conductor_mm2) ?? conductorSizeToMm2(sizeStr);
-    const matKey   = conductorMaterial(props);
-    const thermal  = { ...checkCableThermalDuty(mm2, matKey, faultKA, clearing.seconds), ..._note(clearing.note) };
+    const damage   = cableDamageConstant(props);
+    const thermal  = { ...checkCableThermalDuty(mm2, damage.k, faultKA, clearing.seconds), ..._note(_cableNote(clearing, damage)) };
 
     const checks = { thermal };
     results.push({
@@ -388,8 +358,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const clearing = _arcFlashClearing(scEntry ? afMap[scEntry._id] : null);
 
     const mm2     = numOrNull(cable.conductor_mm2) ?? conductorSizeToMm2(cable.conductor_size);
-    const matKey  = conductorMaterial(cable);
-    const thermal = { ...checkCableThermalDuty(mm2, matKey, faultKA, clearing.seconds), ..._note(clearing.note) };
+    const damage  = cableDamageConstant(cable);
+    const thermal = { ...checkCableThermalDuty(mm2, damage.k, faultKA, clearing.seconds), ..._note(_cableNote(clearing, damage)) };
 
     const checks = { thermal };
     results.push({
@@ -494,6 +464,11 @@ function _cableFaultKA(comp, sc) {
 
 function _note(text) {
   return text ? { note: text } : {};
+}
+
+/** Says when the insulation, and so the damage temperature, had to be assumed. */
+function _cableNote(clearing, damage) {
+  return [clearing.note, damage.insulationAssumed ? 'Insulation type not entered or not recognised: the thermoplastic limit of 150 °C is used.' : ''].filter(Boolean).join(' ');
 }
 
 /** The protective-device record linked in the One-Line (tccId), or by the older `device` prop. */

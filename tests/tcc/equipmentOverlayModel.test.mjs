@@ -65,6 +65,7 @@ console.log('TCC equipment overlay model');
     conductors: '3 x #2 AWG',
     parallel_count: 2,
     conductor_material: 'copper',
+    insulation_type: 'XHHW-2',
     insulation_rating: 90,
     ampacity: 230
   }, 3);
@@ -77,8 +78,9 @@ console.log('TCC equipment overlay model');
   assert.equal(cable.insulationEstimated, false);
 
   const oneSecondPoint = cable.curve.find(point => point.time === 1);
-  const independentlyCalculatedCurrent = 143 * (66360 * 0.000506707478 * 2);
-  nearlyEqual(oneSecondPoint.current, independentlyCalculatedCurrent, 1e-8);
+  const independentlyCalculatedCurrent = Math.sqrt(0.0297 * Math.log10(484 / 324)) * 66360 * 2; // ICEA P-32-382, 90 to 250 °C, two #2 AWG: 9,550 A
+  nearlyEqual(oneSecondPoint.current, independentlyCalculatedCurrent, 1e-6);
+  nearlyEqual(oneSecondPoint.current, 9550, 1);
   cable.curve.forEach((point, index) => {
     if (!index) return;
     assert.ok(point.current < cable.curve[index - 1].current);
@@ -139,13 +141,23 @@ console.log('TCC equipment overlay model');
 }
 
 {
-  // I = k * A / sqrt(t): 4/0 AWG = 211,600 cmil = 107.2 mm2; k = 143 (Cu 90 C) or 94 (Al 90 C, IEC 60364-5-54)
-  const copper = buildCableCurve({ conductor_size: '4/0 AWG', conductor_material: 'copper', insulation_rating: 90 }, 3);
-  const aluminum = buildCableCurve({ conductor_size: '4/0 AWG', conductor_material: 'aluminum', insulation_rating: 90 }, 3);
-  const at1s = cableCurve => cableCurve.curve.find(point => point.time === 1).current;
-  nearlyEqual(at1s(copper), 143 * 211600 * 0.000506707478, 1e-6);
-  nearlyEqual(at1s(aluminum), 94 * 211600 * 0.000506707478, 1e-6);
-  console.log('  ✓ cable damage curve uses k = 143 (Cu) and 94 (Al) at 90 C');
+  // ICEA P-32-382 with A in circular mils, 4/0 AWG = 211,600:
+  //   XLPE, 90 to 250 °C: copper sqrt(0.0297 log10(484/324)) = 0.071952 x 211600 = 15,225 A for 1 s;
+  //                       aluminum sqrt(0.0125 log10(478/318)) = 0.047037 x 211600 = 9,953 A
+  //   THWN, 75 to 150 °C: copper sqrt(0.0297 log10(384/309)) = 0.052942 x 211600 = 11,203 A (was 12,653)
+  //                       aluminum sqrt(0.0125 log10(378/303)) = 0.034648 x 211600 = 7,332 A (was 9,328)
+  //   THHN, 90 to 150 °C: copper sqrt(0.0297 log10(384/324)) = 0.046814 x 211600 = 9,906 A (was 15,333)
+  const at1s = cable => buildCableCurve({ conductor_size: '4/0 AWG', ...cable }, 3).curve.find(point => point.time === 1).current;
+  nearlyEqual(at1s({ conductor_material: 'copper', insulation_type: 'XLPE' }), 15225, 1);
+  nearlyEqual(at1s({ conductor_material: 'aluminum', insulation_type: 'XHHW-2' }), 9953, 1);
+  nearlyEqual(at1s({ conductor_material: 'copper', insulation_type: 'THWN', insulation_rating: 75 }), 11203, 1);
+  nearlyEqual(at1s({ conductor_material: 'aluminum', insulation_type: 'THWN', insulation_rating: 75 }), 7332, 1);
+  nearlyEqual(at1s({ conductor_material: 'copper', insulation_type: 'THHN', insulation_rating: 90 }), 9906, 1);
+  const unknown = buildCableCurve({ conductor_size: '4/0 AWG', insulation_rating: 90 }, 3);
+  assert.equal(unknown.insulationEstimated, true, 'a temperature rating alone does not say what the insulation is');
+  nearlyEqual(unknown.curve.find(point => point.time === 1).current, 9906, 1);
+  assert.match(unknown.damageBasis, /thermoplastic assumed/);
+  console.log('  ✓ cable damage curve follows ICEA P-32-382 by insulation type');
 }
 
 {

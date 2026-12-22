@@ -1,6 +1,6 @@
 import conductorProperties from '../../conductorPropertiesData.mjs';
+import { CMIL_TO_MM2, cableDamageConstant } from '../cableDamage.mjs';
 
-const CMIL_TO_MM2 = 0.000506707478;
 const DEFAULT_INRUSH_MULTIPLE = 12;
 export const DEFAULT_INRUSH_DURATION = 0.1;
 const CABLE_TIME_POINTS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
@@ -16,10 +16,6 @@ const TRANSFORMER_DAMAGE_TEMPLATE = [
 const MOTOR_START_PRETIME_RATIO = 0.2;
 const MOTOR_START_POSTTIME_RATIO = 1.1;
 const MOTOR_START_MIN_PRETIME = 0.01;
-const K_CONSTANTS = {
-  copper: { 60: 103, 75: 118, 90: 143 },
-  aluminum: { 60: 75, 75: 87, 90: 94 }
-};
 
 export function componentLabel(comp) {
   if (!comp) return 'Component';
@@ -229,13 +225,6 @@ export function parseConductorsDescriptor(descriptor) {
   return { count: null, size: null };
 }
 
-function getKConstant(material, insulation) {
-  const mat = String(material || '').toLowerCase();
-  const table = mat.startsWith('al') ? K_CONSTANTS.aluminum : K_CONSTANTS.copper;
-  const rating = insulation >= 90 ? 90 : insulation >= 75 ? 75 : 60;
-  return table[rating];
-}
-
 export function buildCableCurve(cable, phases = 3) {
   const descriptor = parseConductorsDescriptor(cable.conductors);
   const size = cable.conductor_size || cable.conductorSize || cable.size_awg_kcmil || cable.conductor_size_awg_kcmil || descriptor.size || cable.size || cable.awg;
@@ -246,20 +235,18 @@ export function buildCableCurve(cable, phases = 3) {
   const phaseCount = phases || 3;
   const inferredPerPhase = perPhase || (descriptor.count ? Math.max(1, Math.round(descriptor.count / phaseCount)) : 1);
   const effectiveArea = baseArea * inferredPerPhase * parallel;
-  const material = cable.conductor_material || cable.conductorMaterial || cable.material || 'copper';
-  const insulation = Number(cable.insulation_rating || cable.temperature_rating || cable.temp_rating_c || cable.insulation_temp_c || 90);
-  const k = getKConstant(material, insulation);
-  if (!k) return null;
+  const damage = cableDamageConstant(cable);
   const areaMm2 = effectiveArea * CMIL_TO_MM2;
   const curve = CABLE_TIME_POINTS.map(time => ({
     time,
-    current: (k * areaMm2) / Math.sqrt(time)
+    current: (damage.k * areaMm2) / Math.sqrt(time)
   })).filter(point => Number.isFinite(point.current) && point.current > 0);
   return {
     curve,
     ampacity: Number(cable.ampacity || cable.calc_ampacity || cable.thermal_rating_ampacity || cable.rating || '') || null,
-    materialEstimated: !(cable.conductor_material || cable.conductorMaterial || cable.material),
-    insulationEstimated: !(cable.insulation_rating || cable.temperature_rating || cable.temp_rating_c || cable.insulation_temp_c),
+    materialEstimated: damage.metalAssumed,
+    insulationEstimated: damage.insulationAssumed,
+    damageBasis: damage.basis,
     conductorsPerPhase: inferredPerPhase,
     parallel
   };

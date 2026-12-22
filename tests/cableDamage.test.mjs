@@ -1,0 +1,51 @@
+/**
+ * C17: one ICEA P-32-382 damage limit, by insulation type, for the TCC and Equipment Evaluation.
+ *
+ * Published check (Eaton Bussmann, 10 AWG copper, 75 to 150 °C): 301,994 A²s.
+ * Hand: 10380² x 0.0297 x log10(384 / 309) = 107,744,400 x 0.0028029 = 301,994.
+ */
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { CMIL_TO_MM2, cableDamageConstant, iceaDamageConstant } from '../analysis/cableDamage.mjs';
+import { evaluateEquipment } from '../analysis/equipmentEvaluation.mjs';
+import { buildCableCurve } from '../analysis/tcc/equipmentOverlayModel.mjs';
+
+const near = (actual, expected, tolerance) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} vs ${expected}`);
+
+it('matches the published 10 AWG value', () => {
+  near((iceaDamageConstant('copper', 75, 150) * 10380 * CMIL_TO_MM2) ** 2, 301994, 1);
+});
+
+it('reads the final temperature from the insulation type, not from its rating', () => {
+  const limits = (insulation_type, insulation_rating) => {
+    const { initialC, finalC } = cableDamageConstant({ insulation_type, insulation_rating });
+    return [initialC, finalC];
+  };
+  assert.deepEqual(limits('THHN'), [90, 150]);
+  assert.deepEqual(limits('THHN/THWN-2', '90'), [90, 150]);
+  assert.deepEqual(limits('THWN'), [75, 150]);
+  assert.deepEqual(limits('PVC'), [75, 150]);
+  assert.deepEqual(limits('TW'), [60, 150]);
+  assert.deepEqual(limits('XHHW-2'), [90, 250]);
+  assert.deepEqual(limits('VFD Cable XLPE'), [90, 250]);
+  assert.deepEqual(limits('EPR'), [90, 250]);
+  assert.deepEqual(limits('RHW'), [75, 200]);
+  assert.deepEqual(limits('LSZH'), [90, 150]);
+  assert.equal(cableDamageConstant({ insulation_type: 'LSZH' }).insulationAssumed, true);
+  assert.equal(cableDamageConstant({ insulation_type: 'THHN' }).insulationAssumed, false);
+});
+
+it('gives both pages the same limit', () => {
+  // 4/0 copper THHN at 20 kA for 0.3 s: needs 20000 x sqrt(0.3) / 92.39 = 118.6 mm² and has 107.2, so it
+  // fails. With the 135 used before for every type but PVC it needed 81.1 mm² and passed.
+  const props = { size_awg_kcmil: '4/0 AWG', material: 'copper', insulation_type: 'THHN' };
+  const studies = { shortCircuit: { C: { threePhaseKA: 20 } }, arcFlash: { C: { clearingTime: 0.3, calculationInputs: { clearingTimeSource: 'protective-device-total-clearing-curve' } } } };
+  const thermal = evaluateEquipment([{ id: 'C', type: 'cable', props }], [], studies)[0].checks.thermal;
+  assert.equal(thermal.status, 'fail');
+  assert.equal(thermal.minMm2, 118.6);
+  const curve = buildCableCurve(props, 3).curve;
+  const at200ms = curve.find(point => point.time === 0.2).current;
+  near(at200ms * Math.sqrt(0.2), thermal.k * 107.2, 20);
+  const unknown = evaluateEquipment([{ id: 'C', type: 'cable', props: { ...props, insulation_type: '' } }], [], studies)[0].checks.thermal;
+  assert.match(unknown.note, /150 °C/);
+});
