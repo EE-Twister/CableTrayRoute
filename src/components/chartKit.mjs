@@ -135,21 +135,25 @@ function legend(names, width, top, kind) {
     const needed = 30 + textWidth(text, SMALL) + 14;
     if (x > 0 && x + needed > width) { x = 0; y += 18; }
     const style = `ck-series ck-series--${index % SERIES_STYLES}`;
-    const node = h('g', {}, kind === 'line' ? line(x, y - 4, x + 24, y - 4, `${style} ck-line`) : rect(x + 6, y - 10, 12, 12, `${style} ck-bar`), label(x + 30, y, text, { size: SMALL, title: name }));
+    const node = h('g', {}, h('g', { class: style }, kind === 'line' ? line(x, y - 4, x + 24, y - 4, 'ck-line') : seriesBar(x, y - 11, 24, 14, index)), label(x + 30, y, text, { size: SMALL, title: name }));
     x += needed;
     return node;
   });
   return { nodes, height: y - top + 10 };
 }
 
+/** The bar of one series. The second carries one light line along it, the third two, so color isn't the only sign. @param {number} x @param {number} y @param {number} width @param {number} height @param {number} index */
+const seriesBar = (x, y, width, height, index) => h('g', {}, rect(x, y, width, height, 'ck-bar', { rx: 2 }),
+  Array.from({ length: index % SERIES_STYLES }, (_, row) => line(x + 1, y + (height * (row + 1)) / ((index % SERIES_STYLES) + 1), x + width - 1, y + (height * (row + 1)) / ((index % SERIES_STYLES) + 1), 'ck-stripe')));
+
 // ------------------------------------------------------------------ line chart
 
 /** Where everything stands in a line chart. @param {LineModel} model @param {number} width */
 function lineFrame(model, width) {
   const key = legend(model.series.map(series => series.name), width, 0, 'line');
-  const top = key.height + 20;
-  const height = top + (model.height || Math.round(Math.min(280, Math.max(180, width * 0.42)))) + 42;
-  const bottom = height - 42;
+  const top = key.height + 28;
+  const height = top + (model.height || Math.round(Math.min(280, Math.max(180, width * 0.42)))) + 46;
+  const bottom = height - 46;
   const ys = [
     ...model.series.flatMap(series => series.points.map(point => point[1])),
     ...(model.limits || []).filter(limit => limit.axis !== 'x').map(limit => limit.value),
@@ -181,6 +185,16 @@ function linePath(series, toX, toY) {
   return d;
 }
 
+/** Points along a drawn curve, a few pixels apart, so that names can keep clear of it. @param {Series} series @param {(value: number) => number} toX @param {(value: number) => number} toY @returns {Array<[number, number]>} */
+function curvePixels(series, toX, toY) {
+  const corners = series.points.filter(point => point.every(Number.isFinite)).flatMap(([x, y], index, all) => (series.step && index ? [[toX(x), toY(all[index - 1][1])], [toX(x), toY(y)]] : [[toX(x), toY(y)]]));
+  return corners.flatMap(([x, y], index) => {
+    const [px, py] = corners[index - 1] || [x, y];
+    const count = Math.min(200, Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 5)));
+    return Array.from({ length: count }, (_, step) => /** @type {[number, number]} */ ([px + ((x - px) * (step + 1)) / count, py + ((y - py) * (step + 1)) / count]));
+  });
+}
+
 /** @param {LineModel} model @param {number} width @param {number | null} markerX */
 function lineNode(model, width, markerX) {
   const frame = lineFrame(model, width);
@@ -190,6 +204,8 @@ function lineNode(model, width, markerX) {
   const clampX = value => Math.min(right, Math.max(left, x.at(value)));
   /** @type {import('./svgKit.mjs').Box[]} */
   const taken = [];
+  const curves = model.series.flatMap(series => curvePixels(series, clampX, clampY));
+  const onCurve = box => curves.some(([px, py]) => px > box.x - 3 && px < box.x + box.width + 3 && py > box.y - 2 && py < box.y + box.height + 2);
 
   // Level limits first: their names sit at the right end, above the line unless something is there already.
   const limits = (model.limits || []).filter(limit => limit.value >= (limit.axis === 'x' ? x : y).min && limit.value <= (limit.axis === 'x' ? x : y).max);
@@ -198,11 +214,11 @@ function lineNode(model, width, markerX) {
     if (limit.axis === 'x') {
       const px = x.at(limit.value);
       const rows = [14, 30, 46, 62].flatMap(down => [{ x: px + 5, y: top + down }, { x: px - 5, y: top + down, anchor: /** @type {'end'} */ ('end') }]);
-      return h('g', {}, line(px, top, px, bottom, 'ck-limit'), placeLabel(text, rows, taken, inside, { size: SMALL, halo: true, title: limit.label }));
+      return h('g', {}, line(px, top, px, bottom, 'ck-limit'), placeLabel(text, rows, taken, inside, { size: SMALL, halo: true, title: limit.label }, onCurve));
     }
     const py = y.at(limit.value);
     const places = [right - 5, (left + right) / 2, left + 5].flatMap((px, place) => [py - 5, py + 14].map(baseline => ({ x: px, y: baseline, anchor: /** @type {'end' | 'middle' | 'start'} */ (['end', 'middle', 'start'][place]) })));
-    return h('g', {}, line(left, py, right, py, 'ck-limit'), placeLabel(text, places, taken, inside, { size: SMALL, halo: true, title: limit.label }));
+    return h('g', {}, line(left, py, right, py, 'ck-limit'), placeLabel(text, places, taken, inside, { size: SMALL, halo: true, title: limit.label }, onCurve));
   });
   const bandNodes = (model.bands || []).map(band => {
     const [from, to] = band.axis === 'x' ? [clampX(band.from), clampX(band.to)] : [clampY(band.to), clampY(band.from)];
@@ -210,14 +226,14 @@ function lineNode(model, width, markerX) {
     const text = band.label || '';
     const places = band.axis === 'x' ? [bottom - 8, top + 14].map(py => ({ x: bx + bw / 2, y: py, anchor: /** @type {'middle'} */ ('middle') })) : [{ x: bx + 6, y: by + 14 }, { x: bx + 6, y: by + bh - 5 }];
     const room = band.axis === 'x' ? bw >= textWidth(text, SMALL) : bh >= 16;
-    return h('g', { class: `viz-bar--${band.status || 'na'}` }, rect(bx, by, bw, bh, 'ck-band'), text && room ? placeLabel(text, places, taken, inside, { size: SMALL, halo: true }) : null);
+    return h('g', { class: `viz-bar--${band.status || 'na'}` }, rect(bx, by, bw, bh, 'ck-band'), text && room ? placeLabel(text, places, taken, inside, { size: SMALL, halo: true }, onCurve) : null);
   });
   const pointNodes = (model.points || []).map(point => {
     const [px, py] = [clampX(point.x), clampY(point.y)];
     taken.push({ x: px - 6, y: py - 6, width: 12, height: 12 });
     return { point, px, py };
   }).map(({ point, px, py }) => h('g', { class: point.status ? `viz-bar--${point.status}` : '' }, circle(px, py, 5, 'ck-dot'),
-    placeLabel(point.label, [{ x: px + 9, y: py - 6 }, { x: px - 9, y: py - 6, anchor: 'end' }, { x: px + 9, y: py + 15 }, { x: px - 9, y: py + 15, anchor: 'end' }, { x: px, y: py - 22, anchor: 'middle' }, { x: px, y: py + 30, anchor: 'middle' }], taken, inside, { size: SMALL, halo: true, bold: true })));
+    placeLabel(point.label, [{ x: px + 9, y: py - 6 }, { x: px - 9, y: py - 6, anchor: 'end' }, { x: px + 9, y: py + 15 }, { x: px - 9, y: py + 15, anchor: 'end' }, { x: px, y: py - 22, anchor: 'middle' }, { x: px, y: py + 30, anchor: 'middle' }], taken, inside, { size: SMALL, halo: true, bold: true }, onCurve)));
 
   const xTicks = x.ticks(Math.max(2, Math.floor((right - left) / 80)));
   /** @type {import('./svgKit.mjs').Box | null} */
@@ -225,19 +241,19 @@ function lineNode(model, width, markerX) {
   const xLabels = tickTexts(xTicks, x.log).map((text, index) => {
     const wide = textWidth(text, SMALL) / 2;
     const px = Math.min(width - wide - 1, Math.max(wide + 1, x.at(xTicks[index])));
-    const box = textBox(px, bottom + 16, text, 'middle', SMALL);
+    const box = textBox(px, bottom + 19, text, 'middle', SMALL);
     if (lastTick && boxesOverlap({ ...box, x: box.x - 6 }, lastTick)) return null;
     lastTick = box;
-    return label(px, bottom + 16, text, { anchor: 'middle', size: SMALL, className: 'sk-text--muted' });
+    return label(px, bottom + 19, text, { anchor: 'middle', size: SMALL, className: 'sk-text--muted' });
   });
   return drawing({ width, height: frame.height, title: model.title, description: describeChart(model), links: Boolean(model.marker), className: `ck-chart${model.marker ? ' ck-chart--marker' : ''}` },
     frame.key.nodes,
-    label(0, top - 7, fitText(axisTitle(model.y), width - 4, SMALL), { size: SMALL, className: 'sk-text--muted' }),
+    label(0, top - 14, fitText(axisTitle(model.y), width - 4, SMALL), { size: SMALL, className: 'sk-text--muted' }),
     bandNodes,
     frame.yTicks.map((tick, index) => [line(left, y.at(tick), right, y.at(tick), 'ck-grid'), label(left - 6, y.at(tick) + 4, frame.yTexts[index], { anchor: 'end', size: SMALL, className: 'sk-text--muted' })]),
     line(left, bottom, right, bottom, 'ck-axis'),
     xLabels,
-    label((left + right) / 2, bottom + 34, fitText(axisTitle(model.x), right - left, SMALL), { anchor: 'middle', size: SMALL, className: 'sk-text--muted' }),
+    label((left + right) / 2, bottom + 38, fitText(axisTitle(model.x), right - left, SMALL), { anchor: 'middle', size: SMALL, className: 'sk-text--muted' }),
     limitNodes,
     model.series.map((series, index) => h('g', { class: `ck-series ck-series--${index % SERIES_STYLES}` },
       path(linePath(series, clampX, clampY), 'ck-line'),
@@ -288,7 +304,7 @@ export function buildUpRows(model) {
 
 /** Level bars share one frame: names at the left where there is room, above their bar where there isn't. @param {number} width @param {string[]} names */
 function barColumns(width, names) {
-  const wanted = Math.min(230, Math.max(...names.map(name => textWidth(name)), 60) + 14);
+  const wanted = Math.min(230, Math.max(...names.map(name => textWidth(name, 13, true)), 60) + 14);
   const beside = width >= 520;
   return { beside, left: beside ? Math.min(wanted, width * 0.4) : 0 };
 }
@@ -329,12 +345,17 @@ function buildUpNode(model, width) {
       const kind = row.total ? 'ck-bar--total' : row.value < 0 ? 'ck-bar--less' : 'ck-bar--more';
       return h('g', { class: row.status ? `viz-bar--${row.status} ck-bar--status` : '' },
         h('title', {}, `${row.label}: ${texts[index]}${row.note ? `. ${row.note}` : ''}`),
-        beside ? label(left - 8, y + down + 13, fitText(row.label, left - 12), { anchor: 'end', bold: row.total }) : label(0, y + 16, fitText(row.label, width - 2), { bold: row.total }),
         rect(x1, y + down, Math.max(2, x2 - x1), thick, `ck-bar ${kind}`, { rx: 3 }),
-        index < rows.length - 1 && !rows[index + 1].total ? line(scale.at(row.to), y + down + thick, scale.at(row.to), y + pitch + down, 'ck-joint') : null,
-        label(x2 + 6, y + down + 13, texts[index], { size: SMALL, bold: true, halo: true }));
+        index < rows.length - 1 && !rows[index + 1].total ? line(scale.at(row.to), y + down + thick, scale.at(row.to), y + pitch + down, 'ck-joint') : null);
     }),
-    limits.map(limit => line(scale.at(limit.value), top, scale.at(limit.value), height - 4, 'ck-limit')));
+    limits.map(limit => line(scale.at(limit.value), top, scale.at(limit.value), height - 4, 'ck-limit')),
+    rows.map((row, index) => {
+      const y = top + index * pitch;
+      return [
+        beside ? label(left - 8, y + down + 13, fitText(row.label, left - 12, 13, row.total), { anchor: 'end', bold: row.total }) : label(0, y + 16, fitText(row.label, width - 2, 13, row.total), { bold: row.total, halo: true }),
+        label(scale.at(Math.max(row.from, row.to)) + 6, y + down + 13, texts[index], { size: SMALL, bold: true, halo: true }),
+      ];
+    }));
 }
 
 // ------------------------------------------------------------------ groups of bars
@@ -352,33 +373,40 @@ function barsNode(model, width) {
   const names = limitNames(limits, scale.at, width);
   const [thick, gap] = [14, 3];
   const inner = model.series.length * (thick + gap);
-  const wrapped = model.groups.map(group => wrapText(group.label, beside ? left - 12 : width - 80, 13, beside ? Math.max(1, Math.floor((inner + 10) / 16)) : 2));
+  const wrapped = model.groups.map(group => wrapText(group.label, beside ? (left - 12) / 1.06 : width - 80, 13, beside ? Math.max(1, Math.floor((inner + 10) / 16)) : 2));
   let y = key.height + names.height;
   const top = y;
+  /** @type {import('./svgKit.mjs').SvgChild[]} */
+  const words = [];
+  const zero = scale.at(0);
   const groups = model.groups.map((group, row) => {
     const lines = wrapped[row];
     const start = y + (beside ? 6 : 6 + lines.length * 16);
     const size = Math.max(inner, beside ? lines.length * 16 : 0);
     y = start + size + 8;
     const middle = start + inner / 2 - ((lines.length - 1) * 16) / 2 + 3;
-    return h('g', { class: group.governs ? 'ck-group ck-group--governs' : 'ck-group' },
-      group.governs ? rect(0, start - (beside ? 5 : lines.length * 16 + 3), width, y - start + (beside ? 2 : lines.length * 16), 'ck-governs') : null,
-      lines.map((text, index) => (beside ? label(left - 8, middle + index * 16, text, { anchor: 'end', bold: group.governs, title: group.label }) : label(3, start - (lines.length - 1 - index) * 16 - 5, text, { bold: group.governs, title: group.label }))),
+    lines.forEach((text, index) => words.push(beside
+      ? label(left - 8, middle + index * 16, text, { anchor: 'end', bold: group.governs, title: group.label })
+      : label(3, start - (lines.length - 1 - index) * 16 - 5, text, { bold: group.governs, halo: true, title: group.label })));
+    return h('g', {},
+      group.governs ? rect(1, start - (beside ? 5 : lines.length * 16 + 3), width - 2, y - start + (beside ? 2 : lines.length * 16), 'ck-governs') : null,
       model.series.map((name, index) => {
         const value = group.values[index];
         const by = start + index * (thick + gap);
-        const zero = scale.at(0);
-        if (value === null || value === undefined) return label(zero + 6, by + 11, 'not checked', { size: SMALL, className: 'sk-text--muted' });
+        if (value === null || value === undefined) {
+          words.push(label(zero + 6, by + 11, 'not checked', { size: SMALL, className: 'sk-text--muted', halo: true }));
+          return null;
+        }
         const end = scale.at(value);
-        return h('g', { class: `ck-series ck-series--${index % SERIES_STYLES}` }, h('title', {}, `${group.label}, ${name}: ${texts[row][index]}`),
-          rect(Math.min(zero, end), by, Math.max(2, Math.abs(end - zero)), thick, 'ck-bar', { rx: 2 }),
-          label(value < 0 ? end - 6 : end + 6, by + 11, texts[row][index], { size: SMALL, anchor: value < 0 ? 'end' : 'start', halo: true }));
+        words.push(label(value < 0 ? end - 6 : end + 6, by + 11, texts[row][index], { size: SMALL, anchor: value < 0 ? 'end' : 'start', halo: true }));
+        return h('g', { class: `ck-series ck-series--${index % SERIES_STYLES}` }, h('title', {}, `${group.label}, ${name}: ${texts[row][index]}`), seriesBar(Math.min(zero, end), by, Math.max(2, Math.abs(end - zero)), thick, index));
       }));
   });
   return drawing({ width, height: y, title: model.title, description: describeChart(model), className: 'ck-chart' },
     key.nodes, h('g', { transform: `translate(0 ${key.height})` }, names.nodes), groups,
-    line(scale.at(0), top, scale.at(0), y - 4, 'ck-axis'),
-    limits.map(limit => line(scale.at(limit.value), top, scale.at(limit.value), y - 4, 'ck-limit')));
+    line(zero, top, zero, y - 4, 'ck-axis'),
+    limits.map(limit => line(scale.at(limit.value), top, scale.at(limit.value), y - 4, 'ck-limit')),
+    words);
 }
 
 // ------------------------------------------------------------------ all of them

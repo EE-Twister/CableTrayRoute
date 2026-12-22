@@ -18,6 +18,8 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
 .answer__headline { margin: 0; font-size: 1.2rem; font-weight: 650; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
 .answer__outdated { margin: 0; font-weight: 600; }
 .answer--outdated .answer__measures, .answer--outdated .answer__facts { opacity: 0.72; filter: grayscale(1); }
+/* An old result stays readable, without its verdict colors. */
+.is-outdated { opacity: 0.75; filter: grayscale(1); }
 .answer__measures { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.9rem; }
 .answer-measure__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; }
 .answer-measure__label { font-weight: 600; }
@@ -106,7 +108,7 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
 .ck-band { fill: color-mix(in srgb, var(--viz-bar) 18%, transparent); }
 .ck-joint { stroke: var(--color-text-muted); stroke-width: 1px; }
 .ck-bar { fill: var(--ck, var(--chart-1)); }
-.ck-series--1.ck-bar, .ck-series--1 .ck-bar { stroke: var(--color-surface-strong); stroke-width: 3px; stroke-dasharray: 3 3; }
+.ck-stripe { stroke: var(--color-surface-strong); stroke-width: 1.5px; }
 .ck-bar--total { fill: var(--chart-1); }
 .ck-bar--more { fill: color-mix(in srgb, var(--chart-1) 55%, var(--color-surface-strong)); stroke: var(--chart-1); stroke-width: 1px; }
 .ck-bar--less { fill: color-mix(in srgb, var(--chart-3) 30%, var(--color-surface-strong)); stroke: var(--chart-3); stroke-width: 1px; stroke-dasharray: 4 2; }
@@ -114,7 +116,7 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
 .ck-governs { fill: var(--color-info-bg); stroke: var(--color-primary); stroke-width: 1px; }
 .ck-chart--marker { touch-action: pan-y; cursor: ew-resize; }
 .ck-marker-area { fill: transparent; }
-.ck-marker-line { stroke: var(--color-primary); stroke-width: 2px; }
+.ck-marker-line { stroke: var(--color-text-muted); stroke-width: 1.5px; }
 .ck-marker-grip { fill: var(--color-primary); stroke: var(--color-surface-strong); stroke-width: 2px; }
 .ck-marker:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
 .viz-numbers { margin: 0.35rem 0; font-size: 0.875rem; }
@@ -123,6 +125,24 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
 .viz-numbers table { width: auto; }
 .viz-numbers :is(th, td) { padding: 0.2rem 0.75rem 0.2rem 0; text-align: left; font-variant-numeric: tabular-nums; }
 .viz-bar__track--missing { background: repeating-linear-gradient(135deg, var(--color-progress-track) 0 6px, transparent 6px 12px); outline: 1px dashed var(--color-text-muted); }
+
+/* ---- voltage drop ---- */
+.vd-voltage { fill: none; stroke: var(--viz-bar); stroke-width: 3.5px; stroke-linejoin: round; stroke-linecap: round; }
+.vd-path .sk-part--link:hover .sk-cable { stroke: var(--color-primary); }
+.vd-path-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.5rem; }
+.vd-path-head h2 { margin: 0; font-size: 1.1rem; }
+.vd-path-head label { display: grid; gap: 0.2rem; font-size: 0.875rem; max-width: 100%; }
+.vd-path-head select { max-width: min(24rem, 100%); }
+.vd-legs { margin: 0.5rem 0 0; padding-left: 1.5rem; display: grid; gap: 0.75rem; }
+.vd-leg__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+.vd-leg__head a { font-weight: 600; color: var(--color-accent-strong); }
+.vd-inputs { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.25rem 0 0; font-size: 0.875rem; }
+.vd-inputs dt { color: var(--color-text-muted); font-size: 0.8rem; }
+.vd-inputs dd { margin: 0; }
+.source-tag { display: inline-block; padding: 0 0.4rem; border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); font-size: 0.75rem; line-height: 1.5; white-space: nowrap; color: var(--color-text); }
+.source-tag a { color: inherit; }
+.source-tag--default, .source-tag--missing { border-style: dashed; }
+.source-tag--missing { border-color: var(--color-warning); background: var(--warning-bg); color: var(--warning-text); }
 
 /* ---- a narrow window, forced colors and paper ---- */
 @media (max-width: 640px) {

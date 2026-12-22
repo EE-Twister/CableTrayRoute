@@ -1,8 +1,18 @@
-import { barChartHtml, statusBadgeHtml, statusLegendHtml, voltageDropBarRows } from '../components/resultViz.mjs';
-import { runVoltageDropStudy } from '../../analysis/voltageDropStudy.mjs';
+import { barChartHtml, stackedBarHtml, statusBadgeHtml, statusLegendHtml, voltageDropBarRows } from '../components/resultViz.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { runVoltageDropStudy, voltageDropLimits } from '../../analysis/voltageDropStudy.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import '../../analysis/answers/sizing.mjs';
+import { nothingChecked, withUnit } from '../../analysis/answerModel.mjs';
+import { cableGaps, cableScheduleLink } from '../../analysis/answers/voltageDropAnswer.mjs';
+import { mountVoltagePath } from '../voltage-drop/pathPanel.mjs';
+import { limitRecord } from '../voltage-drop/inputRecords.mjs';
+import { sourceTagHtml } from '../voltage-drop/sourceTag.mjs';
 import {
   getCables,
+  getDesignBasis,
   getLoads,
+  getOneLine,
   getStudies,
   setCables,
   captureStudyRunContext,
@@ -38,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const readinessEl = document.getElementById('voltage-drop-readiness');
   let lastStudy = null;
   let lastStudyStale = false;
+  const pathPanel = mountVoltagePath(document.getElementById('voltage-path'));
 
   function esc(value) {
     return String(value ?? '')
@@ -75,8 +86,9 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>`;
   }
 
+  /** A result with cables left out can be exported too: it says how many, and marks each of them. */
   function resultUsable(study) {
-    return study?.runMetadata?.valid === true && !lastStudyStale;
+    return study?.summary?.evaluated > 0 && !lastStudyStale;
   }
 
   function updateActions() {
@@ -86,28 +98,50 @@ document.addEventListener('DOMContentLoaded', () => {
     applyBtn.disabled = selected === 0;
   }
 
-  function renderSummary(summary, sourceCounts = {}) {
-    const totalWithData = summary.evaluated || 0;
+  const savedFreshness = () => getStudyAssessment('voltageDropStudy')?.freshness || 'unknown';
+
+  function projectComponents() {
+    return (getOneLine()?.sheets || []).flatMap(sheet => (Array.isArray(sheet?.components) ? sheet.components : []));
+  }
+
+  function goToSizes() {
+    const first = resultsEl.querySelector('.vd-recommendation-check');
+    first?.scrollIntoView({ block: 'center' });
+    first?.focus();
+  }
+
+  function renderSummary(study) {
+    const { summary, sourceCounts = {} } = study;
+    // The run that was just made has nothing newer to be held against.
+    const assessment = lastStudyStale ? { ...getStudyAssessment('voltageDropStudy'), freshness: savedFreshness() === 'unknown' ? 'unknown' : 'stale' } : null;
     summaryEl.hidden = false;
-    summaryEl.innerHTML = `
-      <div class="result-grid">
-        <div class="result-card"><span class="result-label">Evaluated</span><span class="result-value">${summary.evaluated} / ${summary.total}</span></div>
-        <div class="result-card result-pass"><span class="result-label">Within Recommendation</span><span class="result-value">${summary.pass}</span></div>
-        <div class="result-card result-warn"><span class="result-label">Near Recommendation</span><span class="result-value">${summary.warn}</span></div>
-        <div class="result-card result-fail"><span class="result-label">Individual Failures</span><span class="result-value">${summary.fail}</span></div>
-        <div class="result-card result-fail"><span class="result-label">Combined Path Failures</span><span class="result-value">${summary.combinedFail}</span></div>
-        <div class="result-card"><span class="result-label">Not Evaluated</span><span class="result-value">${summary.notEvaluated}</span></div>
-        <div class="result-card"><span class="result-label">Max Individual Drop</span><span class="result-value">${summary.maxDropPct.toFixed(2)} %</span></div>
-        <div class="result-card"><span class="result-label">Max Combined Drop</span><span class="result-value">${summary.maxCombinedDropPct.toFixed(2)} %</span></div>
-        <div class="result-card"><span class="result-label">Average Drop</span><span class="result-value">${totalWithData ? summary.avgDropPct.toFixed(2) : '—'} %</span></div>
-      </div>
-      <p class="field-hint">Current sources: ${Object.entries(sourceCounts).map(([source, count]) => `${esc(source)} ${count}`).join(' · ') || 'none'}.</p>`;
+    summaryEl.innerHTML = `<div id="voltage-drop-answer"></div>
+      ${stackedBarHtml([
+        { label: 'Within the limit', count: summary.pass, status: 'pass' },
+        { label: 'Near the limit', count: summary.warn, status: 'warn' },
+        { label: 'Above the limit', count: summary.fail, status: 'fail' },
+        { label: 'Not checked', count: summary.notEvaluated, status: 'na' },
+      ], { ariaLabel: 'Cables by result' })}
+      <p class="field-hint">Limit for one cable: ${esc(withUnit(limitRecord(study).value, '%'))} ${sourceTagHtml(limitRecord(study))}
+        Currents: ${Object.entries(sourceCounts).map(([source, count]) => `${count} ${source === 'missing' ? 'missing' : `from ${esc(source)}`}`).join(', ') || 'none'}.</p>`;
+    renderAnswer(document.getElementById('voltage-drop-answer'), describeStudyAnswer('voltageDropStudy', study, { assessment }), {
+      onAction: action => { if (action === 'sizes') goToSizes(); },
+    });
   }
 
   function statusClass(status) {
     if (status === 'fail') return 'row-fail';
     if (status === 'warn') return 'row-warn';
     return '';
+  }
+
+  const badge = status => statusBadgeHtml(status === 'not-evaluated' ? 'na' : status, status === 'not-evaluated' ? 'Not checked' : undefined);
+
+  function barRows(results) {
+    return [
+      ...voltageDropBarRows(results),
+      ...results.filter(result => !result.evaluated).map(result => ({ label: result.tag, value: null, missing: true, status: 'na', note: `Not checked: ${cableGaps(result).join(', ')}` })),
+    ];
   }
 
   function renderTable(results) {
@@ -119,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const rows = results
       .slice()
-      .sort((a, b) => b.combinedDropPct - a.combinedDropPct)
+      .sort((a, b) => b.combinedDropPct - a.combinedDropPct || b.dropPct - a.dropPct)
       .map(result => {
         const recommendation = result.recommendation;
         const recommendationHtml = recommendation
@@ -130,7 +164,15 @@ document.addEventListener('DOMContentLoaded', () => {
           : '—';
         return `
           <tr class="${statusClass(result.combinedStatus === 'fail' ? 'fail' : result.status)}">
-            <td>${esc(result.tag)}</td>
+            <th scope="row"><a href="${esc(cableScheduleLink([result.tag]))}">${esc(result.tag)}</a></th>
+            <td class="status-cell status-${result.status}">${badge(result.status)}</td>
+            <td class="num">${result.evaluated ? result.dropPct.toFixed(2) : '—'}</td>
+            <td class="num">${esc(withUnit(result.limitPct ?? result.limit))}</td>
+            <td>${recommendationHtml}</td>
+            <td class="status-cell status-${result.combinedStatus}">${badge(result.combinedStatus)}</td>
+            <td class="num">${result.pathEvaluated ? result.combinedDropPct.toFixed(2) : '—'}</td>
+            <td class="num">${result.combinedLimitPct.toFixed(1)}</td>
+            <td>${result.pathTags.map(esc).join(' → ') || '—'}</td>
             <td>${esc(result.from)}</td>
             <td>${esc(result.to)}</td>
             <td>${esc(result.conductorSize)} ${esc(result.material)}</td>
@@ -138,39 +180,33 @@ document.addEventListener('DOMContentLoaded', () => {
             <td class="num">${result.currentA > 0 ? result.currentA.toFixed(1) : '—'}</td>
             <td>${esc(result.inputSource?.current || 'missing')}</td>
             <td class="num">${result.voltageV > 0 ? result.voltageV.toFixed(0) : '—'}</td>
-            <td class="num">${result.evaluated ? result.dropPct.toFixed(2) : '—'}</td>
-            <td class="status-cell status-${result.status}">${statusBadgeHtml(result.status === 'not-evaluated' ? 'na' : result.status)}</td>
-            <td>${result.pathTags.map(esc).join(' → ') || '—'}</td>
-            <td class="num">${result.pathEvaluated ? result.combinedDropPct.toFixed(2) : '—'}</td>
-            <td class="num">${result.combinedLimitPct.toFixed(1)}</td>
-            <td class="status-cell status-${result.combinedStatus}">${statusBadgeHtml(result.combinedStatus === 'not-evaluated' ? 'na' : result.combinedStatus)}</td>
-            <td>${recommendationHtml}</td>
           </tr>`;
       }).join('');
 
     resultsEl.innerHTML = `
-      <h3 class="study-chart__title">Voltage drop vs. limit (worst first)</h3>
-      ${barChartHtml(voltageDropBarRows(results), { unit: '%', ariaLabel: 'Voltage drop per cable against its limit' })}
-      ${statusLegendHtml()}
-      <p class="field-hint">The vertical tick on each bar marks that cable's allowed drop. Full details are in the table below.</p>
+      <h2 class="study-chart__title">Every cable against its limit, worst first</h2>
+      ${barChartHtml(barRows(results), { unit: '%', ariaLabel: 'Voltage drop per cable against its limit' })}
+      ${statusLegendHtml(results.some(result => !result.evaluated) ? ['pass', 'warn', 'fail', 'na'] : undefined)}
+      <p class="field-hint">The upright line on each bar marks the drop that cable is allowed. The table below has the details. Press a cable to open it in the Cable Schedule.</p>
       <div class="table-scroll">
         <table class="results-table" aria-label="Voltage drop recommendation results">
           <thead><tr>
             <th scope="col">Cable</th>
+            <th scope="col">Cable status</th>
+            <th scope="col" class="num">Drop (%)</th>
+            <th scope="col" class="num">Limit (%)</th>
+            <th scope="col">Larger size</th>
+            <th scope="col">Path status</th>
+            <th scope="col" class="num">Path drop (%)</th>
+            <th scope="col" class="num">Path limit (%)</th>
+            <th scope="col">Path from the source</th>
             <th scope="col">From</th>
             <th scope="col">To</th>
             <th scope="col">Conductor</th>
             <th scope="col" class="num">Length (ft)</th>
             <th scope="col" class="num">Current (A)</th>
-            <th scope="col">Current Source</th>
+            <th scope="col">Current from</th>
             <th scope="col" class="num">Voltage (V)</th>
-            <th scope="col" class="num">Individual Drop (%)</th>
-            <th scope="col">Individual Status</th>
-            <th scope="col">Connected Path</th>
-            <th scope="col" class="num">Combined Drop (%)</th>
-            <th scope="col" class="num">Combined Limit (%)</th>
-            <th scope="col">Combined Status</th>
-            <th scope="col">Recommendation</th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>
@@ -184,16 +220,29 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderStudy(study, options = {}) {
     lastStudy = study;
     lastStudyStale = Boolean(options.stale);
-    renderSummary(study.summary, study.sourceCounts);
+    renderSummary(study);
+    pathPanel.show(study, { components: projectComponents(), loads: getLoads() });
     renderTable(study.results);
+    [document.getElementById('voltage-path'), resultsEl].forEach(element => element.classList.toggle('is-outdated', lastStudyStale));
+    const { evaluated, total } = study.summary;
     if (options.stale) {
-      setReadiness('warn', 'Saved result is stale', 'Cable, load, or Load Flow inputs changed after this result was saved.', 'Rerun before export or report use.');
+      setReadiness('warn', 'Out of date', 'Cable, load or Load Flow inputs changed after this result was saved.', 'Run the study again before you export it or use it in a report.');
+    } else if (!evaluated) {
+      setReadiness('warn', 'Nothing to save yet', 'No cable has everything this study needs. The list below says what each one lacks.', study.loadFlowUse);
     } else if (study.runMetadata?.valid === true) {
-      setReadiness('ok', 'Complete current result', 'All cables were evaluated. The result is saved and available to Scenario Comparison and Project Report.', study.loadFlowUse);
+      setReadiness('ok', 'Complete', 'Every cable and every path was checked. Scenario Comparison and the Project Report can use the result.', study.loadFlowUse);
     } else {
-      setReadiness('warn', 'Input review required', 'The partial result is shown but was not saved.', `${study.warnings?.join(' ') || 'Complete every cable input and rerun.'} ${study.loadFlowUse || ''}`.trim());
+      setReadiness('info', `Partial result: ${evaluated} of ${total} cables`, 'You can export it. The Project Report holds it back until every cable and path is checked.', `${(study.warnings || []).join(' ')} ${study.loadFlowUse || ''}`.trim());
     }
     updateActions();
+  }
+
+  function renderNoCables() {
+    pathPanel.hide();
+    resultsEl.innerHTML = '';
+    summaryEl.hidden = false;
+    renderAnswer(summaryEl, nothingChecked('There are no cables to check.', [{ label: 'Add cables in the Cable Schedule', href: 'cableschedule.html' }]));
+    if (readinessEl) readinessEl.innerHTML = '';
   }
 
   function describeLoadFlowUse(source, counts = {}) {
@@ -207,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function runStudy() {
     const source = currentSource();
     if (!source.cables.length) {
-      showAlertModal('No Data', 'No cables found in the Cable Schedule. Add cables first.');
+      renderNoCables();
       return;
     }
 
@@ -216,6 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
       study = runVoltageDropStudy(source.cables, {
         loads: source.loads,
         loadFlow: source.loadFlow,
+        limits: voltageDropLimits(getDesignBasis()),
       });
       study.loadFlowUse = describeLoadFlowUse(source, study.sourceCounts);
     } catch (error) {
@@ -256,7 +306,8 @@ document.addEventListener('DOMContentLoaded', () => {
         },
       ),
     };
-    if (complete) {
+    // A project is incomplete for most of its life. What was checked is kept, and says itself that it is partial.
+    if (study.summary.evaluated > 0) {
       saveStudyResult('voltageDropStudy', study, captureStudyRunContext('voltageDropStudy', { inputs: study.inputs || {}, options: {}, ...(source.loadFlow ? {} : { dependencies: [] }) }));
     }
     renderStudy(study);
@@ -341,7 +392,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Study Options': lifecycle.studyOptions,
       Provenance: lifecycle.provenance,
     }));
-    downloadCSV(headers, rows, 'voltage-drop-study.csv');
+    const { evaluated, total } = lastStudy.summary;
+    downloadCSV(headers, rows, evaluated < total ? `voltage-drop-study-${evaluated}-of-${total}-cables.csv` : 'voltage-drop-study.csv');
   }
 
   runBtn.addEventListener('click', runStudy);
@@ -349,12 +401,14 @@ document.addEventListener('DOMContentLoaded', () => {
   applyBtn.addEventListener('click', applyRecommendations);
 
   const saved = getStudies().voltageDropStudy;
-  if (saved?.results?.length) {
+  if (!saved?.results?.length && !getCables().length) {
+    renderNoCables();
+  } else if (saved?.results?.length) {
     const source = currentSource();
     renderStudy(saved, {
-      stale: isStudyResultStale(saved, source.sourceFingerprint),
+      stale: isStudyResultStale(saved, source.sourceFingerprint) || savedFreshness() !== 'current',
     });
   } else {
-    setReadiness('info', 'Ready to evaluate', 'Run the study after completing cable lengths and conductor sizes.', 'Current and voltage can be resolved from Load Flow or the Load List.');
+    setReadiness('info', 'Ready to run', 'Each cable needs a length and a conductor size.', 'A missing current or voltage is taken from Load Flow or the Load List.');
   }
 });

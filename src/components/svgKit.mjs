@@ -130,21 +130,22 @@ export const boxInside = (box, frame) => box.x >= frame.x && box.y >= frame.y
 
 /**
  * Puts a text at the first place that is free, and marks that place as taken. Gives null when none is.
+ * `avoid` names places that are only used when there is no better one, such as on top of a curve.
  * @param {string} text
  * @param {Array<{ x: number, y: number, anchor?: 'start' | 'middle' | 'end' }>} places
  * @param {Box[]} taken
  * @param {Box} frame
  * @param {{ size?: number, bold?: boolean, className?: string, halo?: boolean, title?: string }} [options]
+ * @param {((box: Box) => boolean) | null} [avoid]
  * @returns {SvgNode | null}
  */
-export function placeLabel(text, places, taken, frame, options = {}) {
-  for (const { x, y, anchor = 'start' } of places) {
-    const box = textBox(x, y, text, anchor, options.size, options.bold);
-    if (!boxInside(box, frame) || taken.some(other => boxesOverlap(box, other))) continue;
-    taken.push(box);
-    return label(x, y, text, { ...options, anchor });
-  }
-  return null;
+export function placeLabel(text, places, taken, frame, options = {}, avoid = null) {
+  const free = places.map(({ x, y, anchor = /** @type {'start'} */ ('start') }) => ({ x, y, anchor, box: textBox(x, y, text, anchor, options.size, options.bold) }))
+    .filter(({ box }) => boxInside(box, frame) && !taken.some(other => boxesOverlap(box, other)));
+  const place = (avoid && free.find(({ box }) => !avoid(box))) || free[0];
+  if (!place) return null;
+  taken.push(place.box);
+  return label(place.x, place.y, text, { ...options, anchor: place.anchor });
 }
 
 /**

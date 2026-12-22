@@ -21,6 +21,20 @@ export const NEC_LIMITS = {
   combined: 5,
 };
 
+/** @typedef {{ feeder: number, branch: number, combined: number, source?: 'project' | 'default' }} VoltageDropLimits */
+
+/**
+ * The limits a study uses. The voltage drop limit of the project's design basis (Dashboard) holds for one cable.
+ * The 5% for a whole path is raised with it when it is higher, since a path can't be allowed less than its one cable.
+ * @param {any} designBasis the saved design basis, or null when none was saved
+ * @returns {VoltageDropLimits}
+ */
+export function voltageDropLimits(designBasis) {
+  const limit = finiteNumber(designBasis?.sizingDefaults?.voltageDropLimitPct);
+  if (!(limit > 0)) return { ...NEC_LIMITS, source: 'default' };
+  return { feeder: limit, branch: limit, combined: Math.max(NEC_LIMITS.combined, limit), source: 'project' };
+}
+
 function finiteNumber(...values) {
   for (const value of values) {
     if (value === '' || value == null) continue;
@@ -295,7 +309,14 @@ function statusForDrop(dropPct, limit, evaluated) {
   return 'pass';
 }
 
-export function evaluateCable(cable, lengthFt) {
+/** The power factor the drop is worked out with, and whether the cable holds it or 0.9 is taken. @param {any} cable */
+function powerFactorOf(cable) {
+  const entered = Number.parseFloat(cable?.power_factor);
+  return entered > 0 && entered <= 1 ? { powerFactor: entered, source: 'Cable Schedule' } : { powerFactor: 0.9, source: 'assumed' };
+}
+
+/** @param {any} cable @param {number} [lengthFt] @param {VoltageDropLimits} [limits] */
+export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
   const len = lengthFt == null ? cableLengthFt(cable) : finiteNumber(lengthFt);
   const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases ?? cable);
   // A missing phase is read from the conductor count or voltage, else three-phase; an
@@ -315,7 +336,8 @@ export function evaluateCable(cable, lengthFt) {
   const calculatedFinite = typeof calculated === 'number' && Number.isFinite(calculated);
   const dropPct = calculatedFinite ? calculated : 0;
   const circuitType = classifyCircuit(cable);
-  const limit = NEC_LIMITS[circuitType];
+  const limit = limits[circuitType];
+  const { powerFactor, source: powerFactorSource } = powerFactorOf(cable);
   const evaluated = len > 0 && currentA > 0 && voltageV > 0 && Boolean(conductorSize)
     && calculatedFinite && calculated >= 0;
   const tag = cable?.cable_tag || cable?.tag || cable?.id || '';
@@ -354,9 +376,13 @@ export function evaluateCable(cable, lengthFt) {
     limitPct: limit,
     status: statusForDrop(dropPct, limit, evaluated),
     evaluated,
-    inputSource: cable?._voltageDropInputSource || {
-      current: currentA > 0 ? 'Cable Schedule' : 'missing',
-      voltage: voltageV > 0 ? 'Cable Schedule' : 'missing',
+    powerFactor,
+    inputSource: {
+      ...(cable?._voltageDropInputSource || {
+        current: currentA > 0 ? 'Cable Schedule' : 'missing',
+        voltage: voltageV > 0 ? 'Cable Schedule' : 'missing',
+      }),
+      powerFactor: powerFactorSource,
     },
     basis: `NEC 2023 voltage-drop informational-note recommendation; ${describeVoltageDropBasis(normalizedCable)}`,
     resultContract: createCalculationResult({
@@ -400,7 +426,8 @@ function buildPathForResult(result, resultByDestination) {
   return { path: reversed.reverse(), cycle, ambiguous };
 }
 
-export function addCombinedPathResults(results = []) {
+/** @param {any[]} [results] @param {VoltageDropLimits} [limits] */
+export function addCombinedPathResults(results = [], limits = NEC_LIMITS) {
   const resultByDestination = new Map();
   results.forEach(result => {
     if (!result.toKey) return;
@@ -424,7 +451,7 @@ export function addCombinedPathResults(results = []) {
       : 0;
     const types = new Set(path.map(item => item.circuitType));
     const combinedLimitPct = types.has('feeder') && types.has('branch')
-      ? NEC_LIMITS.combined
+      ? limits.combined
       : result.limit;
     const upstreamDropPct = Math.max(0, combinedDropPct - result.dropPct);
     return {
@@ -484,8 +511,9 @@ export function recommendConductorForDrop(cable, targetDropPct) {
 }
 
 export function runVoltageDropStudy(cables = [], options = {}) {
+  const limits = options.limits || NEC_LIMITS;
   const resolvedCables = resolveCableStudyInputs(cables, options.loads, options.loadFlow, options.source);
-  let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable)));
+  let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable, undefined, limits)), limits);
   results = results.map((result, index) => {
     if (!result.evaluated || !result.pathEvaluated || result.topologyStatus !== 'radial'
       || (result.status !== 'fail' && result.combinedStatus !== 'fail')) {
@@ -545,6 +573,7 @@ export function runVoltageDropStudy(cables = [], options = {}) {
     results,
     summary,
     sourceCounts,
+    limits,
     warnings,
   };
 }
