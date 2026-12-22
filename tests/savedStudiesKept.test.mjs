@@ -10,6 +10,7 @@ import { resolveTccFaultStudy } from '../analysis/tcc/faultStudySource.mjs';
 import { persistDutyPlotResult } from '../analysis/tcc/dutyLifecycle.mjs';
 import { savedFrequencyScans } from '../analysis/savedFrequencyScans.mjs';
 import { isFailedRunOverSavedResult, selectStudySettings } from '../analysis/studyLifecycle.mjs';
+import { buildTccSettingsSnapshot } from '../analysis/tcc/persistenceModel.mjs';
 import { runBusDuctStudy } from '../analysis/busDuctSizing.mjs';
 import { createStudyExecutionController } from '../src/one-line/studyExecutionController.mjs';
 import { openCoreSample } from './helpers/coreSampleProject.mjs';
@@ -74,6 +75,16 @@ it('does not put Short Circuit out of date when curves are chosen on TCC, only w
   const stored = store.getItem('tccSettings');
   store.setItem('tccSettings', { ...stored, devices: ['component:x'], viewOptions: ['metrics'], rangePreset: 'full', annotations: [{ id: 1 }] });
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current');
+  // Update Plot with one library breaker chosen, the page's own choice in this sample.
+  const plotted = overrides => buildTccSettingsSnapshot({
+    saved: stored, selectedIds: ['abb_tmax_160'],
+    entryOverrides: [{ entry: { kind: 'library', baseDeviceId: 'abb_tmax_160', baseDevice: { settings: { pickup: 160 } } }, overrides }],
+  }).snapshot;
+  store.setItem('tccSettings', plotted({}));
+  assert.deepEqual(store.getItem('tccSettings').settings['MAIN-SWBD-101'], stored.settings['MAIN-SWBD-101'], 'devices off the plot keep their settings');
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current', 'plotting a curve changes no study');
+  store.setItem('tccSettings', plotted({ pickup: 125 }));
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
   store.setItem('tccSettings', { ...stored, componentOverrides: { 'comp-fuse-main': { pickup: 100 } } });
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
   store.setItem('tccSettings', stored);
