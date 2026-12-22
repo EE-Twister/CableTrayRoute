@@ -397,6 +397,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function formatConductorArea(areaMm2) {
+    if (areaMm2 == null) return 'not listed';
     if (unitSystem === 'metric') return `${areaMm2} mm²`;
     return `${areaMm2} mm² (${(areaMm2 / 645.16).toFixed(3)} in²)`;
   }
@@ -707,7 +708,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const downLayout = r.downConductorLayout;
     const conductorBasis = r.designCompliance?.standard?.startsWith('NFPA')
       ? `Use UL 96 Listed ${r.designCompliance.componentClass} ${r.downConductorMaterial} main lightning conductor and compatible listed fittings.`
-      : `Minimum conductor area is ${formatConductorArea(r.downConductorMinAreaMm2)}.`;
+      : '';
+    const conductorSize = `Minimum conductor area is ${formatConductorArea(r.downConductorMinAreaMm2)}. ${escapeHtml(r.downConductorSizeNote || '')}`;
     const downPlacement = downLayout
       ? `${downLayout.cornerCount ? `${downLayout.cornerCount} corner routes plus ${downLayout.intermediateCount} intermediate routes` : `${downLayout.count} uniformly distributed routes`}; achieved maximum spacing ${f(lengthForDisplay(downLayout.achievedMaxSpacingM), 1)} ${unit}.`
       : `Distribute routes around the ${f(lengthForDisplay(r.perimeterM), 0)} ${unit} perimeter.`;
@@ -730,7 +732,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </article>
       <article class="lp-guidance-item">
         <span aria-hidden="true">3</span>
-        <div><strong>${r.lpl.required ? `${r.downConductorCount} independent downconductors` : 'No down-conductor layout generated'}</strong><p>${r.lpl.required ? `The air terminals share one roof grid; there is not one downconductor per terminal. ${downPlacement} ${conductorBasis} Keep routes short and direct; the UL-style bend reference is ${f(bendRadius, unit === 'ft' ? 2 : 3)} ${unit} (8 in) minimum radius with no turn sharper than 90°.` : 'Bonding and surge protection still require project-specific review.'}</p></div>
+        <div><strong>${r.lpl.required ? `${r.downConductorCount} independent downconductors` : 'No down-conductor layout generated'}</strong><p>${r.lpl.required ? `The air terminals share one roof grid; there is not one downconductor per terminal. ${downPlacement} ${conductorBasis} ${conductorSize} Keep routes short and direct; the UL-style bend reference is ${f(bendRadius, unit === 'ft' ? 2 : 3)} ${unit} (8 in) minimum radius with no turn sharper than 90°.` : 'Bonding and surge protection still require project-specific review.'}</p></div>
       </article>
       <article class="lp-guidance-item">
         <span aria-hidden="true">4</span>
@@ -1243,7 +1245,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="lp-result-card"><span>Footprint</span><strong>${escapeHtml(r.footprint?.label || 'Rectangular')}</strong><small>${f(areaForDisplay(r.footprintAreaM2 ?? (r.inputs.length * r.inputs.width)), 0)} ${areaUnit()} plan area · ${f(lengthForDisplay(r.perimeterM), 1)} ${unit} perimeter</small></div>
             <div class="lp-result-card"><span>Air termination</span><strong>${r.lpl.required ? isArray ? `${terminalCount} terminals · LPL ${r.lpl.level}` : `LPL ${r.lpl.level}` : 'Not required'}</strong><small>${r.lpl.required ? `${f(lengthForDisplay(r.rollingSphereRadius), 0)} ${unit} rolling sphere · ${f(lengthForDisplay(r.terminalProtectiveRadiusM ?? r.mastProtectiveRadiusM), 1)} ${unit} ${isArray ? 'per-terminal' : 'single-mast'} radius` : 'No LPL geometry generated'}</small></div>
             <div class="lp-result-card"><span>${isArray ? 'Roof-array coverage' : 'Plan coverage'}</span><strong>${!r.lpl.required ? 'Not generated' : r.coverageComplete == null ? 'Update required' : r.coverageComplete ? isArray ? 'Complete reference plane' : 'Reaches footprint' : isArray ? 'Exposed points remain' : 'Short of footprint'}</strong><small>${r.lpl.required && Number.isFinite(r.requiredCoverageRadiusM) ? `${f(lengthForDisplay(r.requiredCoverageRadiusM), 1)} ${unit} ${isArray ? 'worst nearest-terminal distance' : 'to farthest point'} · ${r.coverageComplete ? '+' : '−'}${f(lengthForDisplay(Math.abs(r.coverageMarginM)), 1)} ${unit} margin` : 'Save the updated study to run the footprint check'}</small></div>
-            <div class="lp-result-card"><span>Down path</span><strong>${r.lpl.required ? `${r.downConductorCount} conductors` : 'Not generated'}</strong><small>${r.lpl.required ? r.designCompliance?.standard?.startsWith('NFPA') ? `UL 96 Listed ${escapeHtml(r.designCompliance.componentClass)} ${escapeHtml(r.downConductorMaterial)} component basis · ${f(lengthForDisplay(r.perimeterM), 0)} ${unit} perimeter` : `${escapeHtml(r.downConductorMaterial)} · minimum ${formatConductorArea(r.downConductorMinAreaMm2)} · ${f(lengthForDisplay(r.perimeterM), 0)} ${unit} perimeter` : 'Bonding still requires project review'}</small></div>
+            <div class="lp-result-card"><span>Down path</span><strong>${r.lpl.required ? `${r.downConductorCount} conductors` : 'Not generated'}</strong><small>${r.lpl.required ? r.designCompliance?.standard?.startsWith('NFPA') ? `UL 96 Listed ${escapeHtml(r.designCompliance.componentClass)} ${escapeHtml(r.downConductorMaterial)} component basis · minimum ${formatConductorArea(r.downConductorMinAreaMm2)} · ${f(lengthForDisplay(r.perimeterM), 0)} ${unit} perimeter` : `${escapeHtml(r.downConductorMaterial)} · minimum ${formatConductorArea(r.downConductorMinAreaMm2)} · ${f(lengthForDisplay(r.perimeterM), 0)} ${unit} perimeter` : 'Bonding still requires project review'}</small></div>
             <div class="lp-result-card"><span>Stroke model</span><strong>${r.lpl.required ? `≥ ${f(r.minStrikeCurrentKa, 0)} kA` : 'Not applicable'}</strong><small>${r.lpl.required ? `${f(lengthForDisplay(r.minStrikeDistanceM), 1)} ${unit} minimum striking distance` : 'Screening is below the tolerable frequency'}</small></div>
           </div>
         </div>
@@ -1337,7 +1339,8 @@ document.addEventListener('DOMContentLoaded', () => {
       lines.push(`Coverage margin (${csvLengthUnit}),${lengthForDisplay(r.coverageMarginM).toFixed(2)}`);
       lines.push(`${r.protectionMethod === 'roof-array' ? 'Roof-array reference-plane coverage' : 'Centered single-mast footprint coverage'},${r.coverageComplete ? 'reaches footprint' : 'short of footprint'}`);
       lines.push(`Down-conductors,${r.downConductorCount}`);
-      lines.push(`Down-conductor min area (mm2),${r.downConductorMinAreaMm2}`);
+      lines.push(`Down-conductor min area (mm2),${r.downConductorMinAreaMm2 ?? 'not listed'}`);
+      if (r.downConductorSizeNote) lines.push(`Down-conductor size note,"${r.downConductorSizeNote}"`);
     } else {
       lines.push('Structural LPS,not indicated by screening');
       lines.push(`Rolling sphere radius (${csvLengthUnit}),n/a`);

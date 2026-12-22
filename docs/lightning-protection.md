@@ -154,7 +154,15 @@ For rectangular structures, the preliminary layout starts with all four corners 
 
 The count calculation includes a small numerical tolerance so switching between Metric and Imperial cannot add a spurious conductor at an exact spacing boundary. The plan view distinguishes corner routes from intermediate routes and shows them separately from the roof terminal grid.
 
-The screening uses minimum material cross-sections of copper 16 mm², aluminium 25 mm², and steel 50 mm². Keep lightning-current paths short and direct. The page carries an 8 in (203 mm) minimum bend-radius coordination reference with no turn sharper than 90 degrees where UL 96A / NFPA 780-style requirements govern. Confirm the adopted standard, listed system instructions, conductor class, routing, corrosion compatibility, bonds, test joints, separation distance, and local requirements during detailed design.
+The minimum down-conductor cross-section follows the selected design standard:
+
+| Standard | Copper | Aluminum | Steel |
+|---|---|---|---|
+| IEC 62305-3 Table 6 | 50 mm² | 50 mm², or 70 mm² for solid tape | 50 mm², or 70 mm² for stranded stainless steel |
+| NFPA 780 Class I (up to 75 ft) | 29 mm² (57,400 cmil) | 50 mm² (98,600 cmil) | not listed |
+| NFPA 780 Class II (above 75 ft) | 58 mm² (115,000 cmil) | 97 mm² (192,000 cmil) | not listed |
+
+In the NFPA 780 workflow, a material without a listed size is an open design check. Keep lightning-current paths short and direct. The page carries an 8 in (203 mm) minimum bend-radius coordination reference with no turn sharper than 90 degrees where UL 96A / NFPA 780-style requirements govern. Confirm the adopted standard, listed system instructions, conductor class, routing, corrosion compatibility, bonds, test joints, separation distance, and local requirements during detailed design.
 
 ## Grid Protection Bill of Materials
 

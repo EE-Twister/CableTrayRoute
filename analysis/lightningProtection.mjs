@@ -15,7 +15,7 @@
  *      table (IEC 61024-1 / 62305): E = 1 − Nc/Nd.
  *   5. Rolling-sphere radius for the LPL and single-mast protective radius
  *      (electrogeometric model, IEEE 998 / IEC 62305-3:2024 Annex D).
- *   6. Down-conductor count and minimum cross-section (IEC 62305-3).
+ *   6. Down-conductor count and minimum cross-section (IEC 62305-3, or NFPA 780 in that mode).
  *   7. Surge-arrester continuous operating voltage (MCOV) and rated voltage.
  *
  * Units: metres, kA, kV, m²; areas in m², frequencies per year.
@@ -43,8 +43,26 @@ export const LPL_TABLE = {
   IV:  { label: 'IV',  radius: 60, iMin: 16, downSpacing: 20, interception: 0.84 },
 };
 
-/** Minimum down-conductor cross-section by material (mm²), IEC 62305-3 Table 6. */
-export const DOWN_CONDUCTOR_MIN_MM2 = { copper: 16, aluminum: 25, steel: 50 };
+/**
+ * Minimum down-conductor cross-section by material (mm²), IEC 62305-3 Table 6.
+ * The smaller 16 / 25 mm² values in that standard are for bonding conductors.
+ */
+export const DOWN_CONDUCTOR_MIN_MM2 = { copper: 50, aluminum: 50, steel: 50 };
+
+/** Forms that need more than the material minimum, IEC 62305-3 Table 6. */
+const DOWN_CONDUCTOR_FORM_NOTES = {
+  aluminum: 'Solid aluminum tape needs 70 mm².',
+  steel: 'Stranded stainless steel needs 70 mm².',
+};
+
+/**
+ * Main conductor cross-section by component class, NFPA 780 Tables 4.1.1.1.1 and
+ * 4.1.1.1.2. The tables list copper and aluminum only.
+ */
+export const NFPA_780_MAIN_CONDUCTOR_MIN = {
+  'Class I': { copper: { areaMm2: 29, circularMils: 57400 }, aluminum: { areaMm2: 50, circularMils: 98600 } },
+  'Class II': { copper: { areaMm2: 58, circularMils: 115000 }, aluminum: { areaMm2: 97, circularMils: 192000 } },
+};
 
 /** UL 96A / NFPA 780-style installation coordination reference. */
 export const LIGHTNING_CONDUCTOR_MIN_BEND_RADIUS_M = 0.2032;
@@ -399,6 +417,42 @@ export function generateNfpaUlTerminalArray(footprint) {
   });
 }
 
+function componentClassForHeight(heightM) {
+  return heightM > NFPA_UL_CLASS_II_HEIGHT_M ? 'Class II' : 'Class I';
+}
+
+/**
+ * Minimum down-conductor cross-section for the selected design standard.
+ * @param {string} designStandard
+ * @param {'copper'|'aluminum'|'steel'} material
+ * @param {number} heightM - Structure height (m), which sets the NFPA 780 class
+ * @returns {{areaMm2:(number|null), basis:string, note:string}} areaMm2 is null
+ *   when the standard gives no size for the material.
+ */
+export function downConductorMinimum(designStandard, material, heightM) {
+  if (designStandard !== 'nfpa-ul') {
+    return {
+      areaMm2: DOWN_CONDUCTOR_MIN_MM2[material],
+      basis: 'IEC 62305-3 Table 6',
+      note: DOWN_CONDUCTOR_FORM_NOTES[material] || '',
+    };
+  }
+  const componentClass = componentClassForHeight(heightM);
+  const size = NFPA_780_MAIN_CONDUCTOR_MIN[componentClass][material];
+  if (!size) {
+    return {
+      areaMm2: null,
+      basis: `NFPA 780 ${componentClass}`,
+      note: `NFPA 780 lists no ${material} main conductor size. Select copper or aluminum.`,
+    };
+  }
+  return {
+    areaMm2: size.areaMm2,
+    basis: `NFPA 780 ${componentClass}`,
+    note: `${size.circularMils.toLocaleString('en-US')} circular mils.`,
+  };
+}
+
 function buildDesignCompliance({
   designStandard,
   footprint,
@@ -409,6 +463,7 @@ function buildDesignCompliance({
   downConductorLayout,
   bomAssumptions,
   heightM,
+  downConductorSize,
 }) {
   if (designStandard !== 'nfpa-ul') {
     return {
@@ -480,6 +535,14 @@ function buildDesignCompliance({
       detail: `${downConductorLayout?.count || 0} distributed down paths are generated.`,
     },
     {
+      id: 'conductor-material',
+      label: 'Down-conductor material has an NFPA 780 main conductor size',
+      pass: downConductorSize.areaMm2 != null,
+      detail: downConductorSize.areaMm2 != null
+        ? `Minimum ${downConductorSize.areaMm2} mm². ${downConductorSize.note}`
+        : downConductorSize.note,
+    },
+    {
       id: 'perimeter-network',
       label: 'Roof perimeter network is included',
       pass: includePerimeterRing,
@@ -507,7 +570,7 @@ function buildDesignCompliance({
     },
   ];
   const failed = criteria.filter(item => !item.pass);
-  const componentClass = heightM > NFPA_UL_CLASS_II_HEIGHT_M ? 'Class II' : 'Class I';
+  const componentClass = componentClassForHeight(heightM);
   return {
     standard: 'NFPA 780 / UL 96A design workflow',
     componentClass,
@@ -934,7 +997,7 @@ export function runLightningProtection(config = {}) {
     : null;
   const downCount = downConductorLayout?.count ?? 0;
   const material = DOWN_CONDUCTOR_MIN_MM2[config.downConductorMaterial] ? config.downConductorMaterial : 'copper';
-  const downMinArea = DOWN_CONDUCTOR_MIN_MM2[material];
+  const downConductorSize = downConductorMinimum(designStandard, material, H);
 
   // Surge arrester (optional)
   let arrester = null;
@@ -1031,7 +1094,9 @@ export function runLightningProtection(config = {}) {
     downConductorCount: downCount,
     downConductorLayout,
     downConductorMaterial: material,
-    downConductorMinAreaMm2: downMinArea,
+    downConductorMinAreaMm2: downConductorSize.areaMm2,
+    downConductorSizeBasis: downConductorSize.basis,
+    downConductorSizeNote: downConductorSize.note,
     lightningConductorMinBendRadiusM: LIGHTNING_CONDUCTOR_MIN_BEND_RADIUS_M,
     arrester,
     warnings,
@@ -1046,6 +1111,7 @@ export function runLightningProtection(config = {}) {
     downConductorLayout,
     bomAssumptions: config.bomAssumptions,
     heightM: H,
+    downConductorSize,
   });
   result.bom = buildLightningProtectionBom(result, config.bomAssumptions);
   return result;
