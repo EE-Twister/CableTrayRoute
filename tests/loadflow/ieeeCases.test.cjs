@@ -102,8 +102,9 @@ function caseToDiagram(data){
       const res = runLoadFlow();
       const buses = Array.isArray(res?.buses) ? res.buses : res;
       assert(Array.isArray(buses));
-      assert.strictEqual(buses.length, 1);
-      assert.strictEqual(buses[0].id, 'bus-1');
+      // The motor is not a bus. The 0.01 + j0.05 ohm on its wire gives it terminals of its own.
+      assert.deepStrictEqual(buses.map(bus => bus.id), ['bus-1', 'motor-1~terminals']);
+      assert.deepStrictEqual(buses[1].terminalOf, ['motor-1']);
     });
 
     it('creates impedance links when buses are joined by non-bus equipment', () => {

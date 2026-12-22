@@ -5,7 +5,8 @@ import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
-import { createCableScheduleResolver, isConductorSegment } from './drawnCableImpedance.mjs';
+import { createCableScheduleResolver, hasImpedance, isConductorSegment, toImpedance } from './drawnCableImpedance.mjs';
+import { joinSeriesPaths } from './loadFlowSeriesPaths.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
   { type: 'bus', subtype: 'Bus' }
@@ -1299,6 +1300,51 @@ const OPENABLE_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contac
 
 const isSlackBus = bus => String(bus?.busType || bus?.type || '').toLowerCase() === 'slack';
 
+const typeText = comp => `${comp?.type || ''} ${comp?.subtype || ''}`.toLowerCase();
+
+/** Equipment that belongs in the path of the current: a transformer, a cable or a switching device. */
+function isSeriesDevice(comp) {
+  if (isTransformerComponent(comp) || isConductorSegment(comp)) return true;
+  const text = typeText(comp);
+  if (/load|source|motor|switchboard|switchgear|sheet_link/.test(text) || isGeneratorDevice(comp)) return false;
+  return OPENABLE_TYPES.has(String(comp?.type || '').toLowerCase()) || BRANCH_KEYWORDS.some(keyword => text.includes(keyword));
+}
+
+/** What stands in for a bus on a drawing with none: everything but the series devices with a wire on both sides. */
+function standInBuses(components) {
+  const neighbors = new Map(components.map(comp => [comp?.id, new Set()]));
+  components.forEach(comp => (Array.isArray(comp?.connections) ? comp.connections : []).forEach(conn => {
+    const target = typeof conn === 'string' ? conn : conn?.target;
+    if (!neighbors.has(target)) return;
+    neighbors.get(target).add(comp.id);
+    neighbors.get(comp.id).add(target);
+  }));
+  const standIns = components.filter(comp => !isConductorSegment(comp) && !(isSeriesDevice(comp) && neighbors.get(comp?.id).size > 1));
+  return standIns.length ? standIns : components.filter(comp => !isConductorSegment(comp));
+}
+
+const WINDINGS = ['primary', 'secondary', 'tertiary'];
+const carriesPower = pq => Boolean(pq) && (Boolean(pq.phases) || Math.abs(pq.kw || 0) > 0 || Math.abs(pq.kvar || 0) > 0);
+
+/** How joinSeriesPaths reads the equipment on the drawing. */
+function seriesPathReaders(cableReader) {
+  return {
+    seriesOhms: comp => {
+      if (!isSeriesDevice(comp)) return null;
+      return isConductorSegment(comp) ? cableReader.symbol(comp) : extractImpedance(comp);
+    },
+    // A cable or transformer copies its own ohms to its outgoing wire, so those are not a second impedance.
+    wireOhms: (conn, upstream, downstream) => cableReader.wire(conn, upstream, downstream)
+      || (!isConductorSegment(upstream) && !isTransformerComponent(upstream) && hasImpedance(conn?.impedance) ? toImpedance(conn.impedance) : null),
+    isTransformer: isTransformerComponent,
+    windingKV: (comp, side) => getTransformerSideVoltage(comp, WINDINGS[side]),
+    ownKV: resolveBusBaseKV,
+    isSource: isGeneratorDevice,
+    hasDuty: comp => isGeneratorDevice(comp) || carriesPower(extractLoadPQ(comp)) || carriesPower(extractGenerationPQ(comp)),
+    describe: describeComponent
+  };
+}
+
 /**
  * @param {object} [oneLine]
  * @param {{ operatingState?: string, cables?: any[] }} [options] the operating state whose switch positions
@@ -1313,9 +1359,20 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
   const openDevices = joined.components.filter(comp =>
     OPENABLE_TYPES.has(String(comp?.type || '').toLowerCase()) && isSwitchOpen(comp, operatingState));
   const openIds = new Set(openDevices.map(comp => comp.id));
-  const components = joined.components.filter(comp => !openIds.has(comp?.id));
-  const connections = joined.connections.filter(link =>
+  const closed = joined.components.filter(comp => !openIds.has(comp?.id));
+  const closedLinks = joined.connections.filter(link =>
     !openIds.has(connectionEndpointId(link?.from)) && !openIds.has(connectionEndpointId(link?.to || link?.target)));
+  // With no bus drawn, the equipment at the ends stands in for buses, and what is in series stays a branch.
+  const busesDrawn = closed.some(isBusComponent);
+  const drawnBusIds = new Set((busesDrawn ? closed.filter(isBusComponent) : standInBuses(closed)).map(comp => comp.id));
+  const cableReader = createCableReader(cables);
+  const { components, links: connections } = joinSeriesPaths({
+    components: closed,
+    links: closedLinks,
+    busIds: drawnBusIds,
+    standIns: !busesDrawn,
+    read: seriesPathReaders(cableReader)
+  });
   const adjacency = new Map();
 
   components.forEach(comp => {
@@ -1335,11 +1392,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     registerConnection(adjacency, to, from);
   });
 
-  let buses = components.filter(isBusComponent).map(cloneBusComponent);
-  if (buses.length === 0) {
-    // With no bus drawn, every device stands in for one, but a cable stays the branch between two of them.
-    buses = components.filter(comp => !isConductorSegment(comp)).map(cloneBusComponent);
-  }
+  const buses = components.filter(comp => drawnBusIds.has(comp?.id) || comp?.internalNode).map(cloneBusComponent);
   const busMap = new Map(buses.map(b => [b.id, b]));
   const nearestBusByNode = mapNearestBusIds(adjacency, busMap);
   /** Said with the study result: what the drawing did not give the model. */
@@ -1398,7 +1451,6 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     warnings.push(`De-energized, with no bus on their side of an open device: ${cutOffLoads.join(', ')}. Their load is not in the study.`);
   }
 
-  const cableReader = createCableReader(cables);
   const componentById = new Map(components.map(comp => [comp?.id, comp]));
   // A cable can be set on a wire between two buses, with no cable symbol.
   buses.forEach(bus => (bus.connections || []).forEach(conn => {
@@ -1560,7 +1612,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
       // read only when there is no nameplate to work from.
       const nameplateImpedance = deriveTransformerImpedance(comp, fromSide, toSide, fromBus);
       const readsAsCable = !isTransformerComponent(comp) && isConductorSegment(comp);
-      let impedance = cloneData(nameplateImpedance || (readsAsCable ? cableReader.symbol(comp) : extractImpedance(comp)));
+      let impedance = cloneData(nameplateImpedance || comp.seriesOhms || (readsAsCable ? cableReader.symbol(comp) : extractImpedance(comp)));
       let zeroImpedance = isZeroImpedance(impedance);
       if (isTransformerComponent(comp) && !nameplateImpedance && !zeroImpedance) {
         warnings.push(`Transformer ${describeComponent(comp)} has no %Z and kVA, so its entered ohms are used as ${fromBus.baseKV} kV side ohms. Enter %Z and kVA to be sure of the voltage drop.`);
@@ -1670,6 +1722,35 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
   warnings.push(...cableReader.warnings());
   markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn });
   return { buses, branches, warnings };
+}
+
+/**
+ * The buses of a model from its supply bus down, for a study that starts at a drawn bus and brings its own
+ * source impedance. Nodes the model added between the source and the first drawn bus are left out. The supply
+ * bus is null where the reference is not behind a drawn bus.
+ * @param {any[]} buses
+ * @returns {{ supplyBus: any, buses: any[] }}
+ */
+export function busesFromSupply(buses) {
+  const slack = buses.find(isSlackBus);
+  if (!slack?.internalNode) return { supplyBus: slack || null, buses };
+  const byId = new Map(buses.map(bus => [bus.id, bus]));
+  const neighbors = new Map();
+  buses.forEach(bus => (bus.connections || []).forEach(conn => {
+    if (!byId.has(conn?.target)) return;
+    registerConnection(neighbors, bus.id, conn.target);
+    registerConnection(neighbors, conn.target, bus.id);
+  }));
+  const ahead = new Set([slack.id]);
+  let supplyBus = null;
+  for (const id of ahead) {
+    for (const next of neighbors.get(id) || []) {
+      const bus = byId.get(next);
+      if (!bus.internalNode) supplyBus = supplyBus || bus;
+      else if (!bus.load) ahead.add(next);
+    }
+  }
+  return supplyBus ? { supplyBus, buses: buses.filter(bus => !ahead.has(bus.id)) } : { supplyBus: slack, buses };
 }
 
 /**

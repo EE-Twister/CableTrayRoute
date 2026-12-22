@@ -147,6 +147,11 @@ function hasExplicitFiniteImpedance(conn = {}) {
   return explicit(impedance?.r) && explicit(impedance?.x);
 }
 
+/** What marks a point the model added: `terminalOf` lists the equipment whose terminals it is. */
+function nodeFields(bus) {
+  return bus.internalNode ? { internalNode: true, ...(bus.terminalOf ? { terminalOf: bus.terminalOf } : {}) } : {};
+}
+
 /** Basic complex number helpers used by the load-flow solver */
 function toComplex(re = 0, im = 0) {
   return { re, im };
@@ -713,6 +718,7 @@ function solvePhase(buses, baseMVA, options = {}) {
     const displayLabel = label || name || ref || b.id;
     return {
       id: b.id,
+      ...nodeFields(b),
       name,
       label,
       ref,
@@ -1446,6 +1452,7 @@ function unsolvedBusRow(bus, status, load) {
   const ref = normalizeIdentifier(bus.ref);
   return {
     id: bus.id,
+    ...nodeFields(bus),
     name,
     label,
     ref,
@@ -1488,7 +1495,7 @@ function unsolvedBusWarnings(busComps, unsolved) {
   const notModelled = list('not-solved');
   return [
     ...(dead ? [`De-energized, no closed path from a source: ${dead}.`] : []),
-    ...(notModelled ? [`Not solved: ${notModelled}. The path from the source runs through devices with no bus between them, which load flow cannot model. Draw a bus between those devices.`] : [])
+    ...(notModelled ? [`Not solved: ${notModelled}. Load flow could not follow the path from the source. Check that each transformer on it has a wire on its primary and one on its secondary, or draw a bus on either side of it.`] : [])
   ];
 }
 
@@ -1581,6 +1588,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
       const ibrProfile = isIBRDevice(c) ? deriveIBRProfile(c) : null;
       return {
         id: c.id,
+        ...nodeFields(c),
         name,
         label,
         ref,

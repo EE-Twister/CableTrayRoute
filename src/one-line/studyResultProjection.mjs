@@ -15,16 +15,21 @@ export function applyLoadFlowResultsToDiagram(oneLineData, result) {
     });
   });
   const buses = Array.isArray(result?.buses) ? result.buses : Array.isArray(result) ? result : [];
-  buses.forEach(bus => {
-    const component = diagram.find(candidate => candidate.id === bus.id);
+  // A load or source behind a cable or transformer has its own row, at its terminals. One that no longer has
+  // a row would keep the voltage of an earlier run.
+  const byId = new Map(diagram.map(component => [component.id, component]));
+  if (buses.length) {
+    diagram.forEach(component => {
+      ['voltage_mag', 'voltage_angle', 'voltage_kv', 'voltage_v', 'load_flow_status'].forEach(field => { delete component[field]; });
+    });
+  }
+  const rows = buses.flatMap(bus => (bus.terminalOf || [bus.id]).map(id => ({ bus, component: byId.get(id) })));
+  rows.forEach(({ bus, component }) => {
     if (!component) return;
     if (isUnsolvedBus(bus)) {
-      // Drop the last run's voltage too, or the bus would keep looking live.
-      ['voltage_mag', 'voltage_angle', 'voltage_kv', 'voltage_v'].forEach(field => { delete component[field]; });
       component.load_flow_status = bus.status;
       return;
     }
-    delete component.load_flow_status;
     if (!Number.isFinite(bus.Vm)) return;
     const kv = Number.isFinite(bus.voltageKV) ? bus.voltageKV : Number.isFinite(bus.baseKV) ? bus.baseKV * bus.Vm : null;
     if (bus.phase) {
@@ -36,7 +41,8 @@ export function applyLoadFlowResultsToDiagram(oneLineData, result) {
       component.voltage_mag = Number(bus.Vm.toFixed(4));
       component.voltage_angle = Number(bus.Va.toFixed(4));
     }
-    if (Number.isFinite(kv)) {
+    // On a load, volts would read as its nameplate voltage, so it gets only the per-unit result.
+    if (Number.isFinite(kv) && !bus.terminalOf) {
       component.voltage_kv = Number(kv.toFixed(4));
       component.voltage_v = Number((kv * 1000).toFixed(1));
     }
