@@ -71,7 +71,7 @@ function nameChange(change) {
   if (change.kind === 'order') return named(`The order of the ${many} in the ${where} changed.`);
   if (change.kind === 'changed' && change.also) return named(`${capital(name)} has another change, and its old value was not kept.`);
   if (change.kind === 'changed') return named(name ? `${capital(name)} changed in the ${where}.` : `The ${where} changed.`);
-  const { field, before, after } = change;
+  const { field, before, after } = /** @type {import('./studyInputRecord.mjs').FieldChange} */ (change);
   if (field.endsWith('.#')) {
     const { label } = describeInputField(`${field.slice(0, -2)}.tag`);
     const item = label.replace(/ tag$/, '');

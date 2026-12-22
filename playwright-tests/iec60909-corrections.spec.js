@@ -143,7 +143,7 @@ test('IEC 60909 missing impedance is explicitly incomplete', async ({ page }) =>
   await expect(page.locator('#results-tbody')).toContainText('unknown');
   await expect(page.locator('.study-global-freshness')).toHaveCount(1);
   await expect(page.locator('.study-global-freshness')).toHaveAttribute('data-study-lifecycle-state', 'incomplete');
-  await expect(page.locator('.study-global-freshness')).toContainText('incomplete');
+  await expect(page.locator('.study-global-freshness')).toContainText('Not complete');
 });
 
 test('IEC 60909 restores saved row options, excludes metadata from exports, and preserves saved data on invalid options', async ({ page }) => {
