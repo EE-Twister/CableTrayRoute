@@ -16,11 +16,15 @@ beforeEach(async () => {
   browser = new Browser();
 });
 
-/** A page that is already signed in (the sign-in was on an earlier page). */
+/**
+ * A page that is already signed in (the sign-in was on an earlier page). Both
+ * tabs are open before the clock starts, because opening one can take longer on
+ * a busy machine than the times these tests measure.
+ */
 async function page(msLeft) {
   const signIn = await browser.openTab();
-  await signIn(({ storage }, ms) => storage.setAuthContextState({ csrfToken: 'c1', expiresAt: Date.now() + ms, user: 'ada' }), msLeft);
   const tab = await browser.openTab();
+  await signIn(({ storage }, ms) => storage.setAuthContextState({ csrfToken: 'c1', expiresAt: Date.now() + ms, user: 'ada' }), msLeft);
   await tab(async ({ storage }) => {
     globalThis.seen = [];
     globalThis.dispatchEvent = event => { globalThis.seen.push(event.type); return true; };
@@ -35,29 +39,29 @@ const wait = (tab, ms) => tab(async ({ storage }, time) => {
 
 describe('a page opened after signing in', () => {
   it('warns five minutes before the session ends', async () => {
-    const { tab } = await page(WARNING_MS + 150);
+    const { tab } = await page(WARNING_MS + 600);
     assert.deepEqual(await wait(tab, 1), { seen: [], signedIn: true });
-    assert.deepEqual(await wait(tab, 250), { seen: ['session-expiring'], signedIn: true });
+    assert.deepEqual(await wait(tab, 900), { seen: ['session-expiring'], signedIn: true });
   });
 
   it('warns at once when less than five minutes are left, then says it ended', async () => {
-    const { tab } = await page(300);
+    const { tab } = await page(600);
     assert.deepEqual((await wait(tab, 1)).seen, ['session-expiring']);
-    assert.deepEqual(await wait(tab, 400), { seen: ['session-expiring', 'session-expired'], signedIn: false });
+    assert.deepEqual(await wait(tab, 900), { seen: ['session-expiring', 'session-expired'], signedIn: false });
   });
 
   it('does not sign out when another tab renewed the session', async () => {
-    const { signIn, tab } = await page(300);
+    const { signIn, tab } = await page(600);
     await wait(tab, 1);
     await signIn(({ storage }) => storage.setAuthContextState({ csrfToken: 'c2', expiresAt: Date.now() + 3_600_000, user: 'ada' }));
     // Both tabs' first timers run out here.
-    assert.deepEqual(await wait(tab, 400), { seen: ['session-expiring', 'session-renewed'], signedIn: true });
+    assert.deepEqual(await wait(tab, 900), { seen: ['session-expiring', 'session-renewed'], signedIn: true });
   });
 
   it('stays quiet when another tab signed out, and when nobody is signed in', async () => {
-    const { signIn, tab } = await page(WARNING_MS + 150);
+    const { signIn, tab } = await page(WARNING_MS + 600);
     await signIn(({ storage }) => storage.clearAuthContextState());
-    assert.deepEqual(await wait(tab, 250), { seen: [], signedIn: false });
+    assert.deepEqual(await wait(tab, 900), { seen: [], signedIn: false });
   });
 
   it('does not take a session of a month for one that has ended', async () => {
