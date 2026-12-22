@@ -84,6 +84,7 @@ function buildMotorRows(components, savedCasesById = new Map()) {
       <td><input class="motor-inertia" type="number" min="0" step="0.01" value="${escapeHtml(valueOrBlank(input.inertia))}" aria-label="Combined inertia for ${escapeHtml(input.label)}"></td>
       <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(input.label)}">${options}</select></td>
       <td><input class="motor-setting" type="number" min="0.01" step="0.01" value="${escapeHtml(setting)}" aria-label="Starter setting for ${escapeHtml(input.label)}"></td>
+      <td><input class="motor-limit" type="number" min="0.1" step="0.1" value="${escapeHtml(valueOrBlank(input.softStartCurrentLimitPu ?? 0))}" aria-label="Soft-start current limit for ${escapeHtml(input.label)}"></td>
       <td><input class="motor-time" type="number" min="0.1" step="0.1" value="${escapeHtml(time)}" aria-label="Starter time for ${escapeHtml(input.label)}"></td>
     </tr>`;
   }).join('');
@@ -108,6 +109,7 @@ function readMotorInput(row, source) {
     inertia: readNumber(row, '.motor-inertia'),
     starter_type: starterType,
     vfd_current_limit_pu: setting,
+    current_limit_pu: row.querySelector('.motor-limit').value,
     initial_voltage_pu: setting,
     autotransformer_tap: setting,
     ramp_time_s: time,
@@ -192,10 +194,10 @@ if (typeof document !== 'undefined') {
         return;
       }
       inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table">
-        <thead><tr><th>Use</th><th>Motor</th><th>Project sources</th><th>HP</th><th>V</th><th>PF</th><th>Eff.</th><th>LRC × FLA</th><th>Rth (Ω)</th><th>Xth (Ω)</th><th>Inertia</th><th>Method</th><th>Setting (pu)</th><th>Time (s)</th></tr></thead>
+        <thead><tr><th>Use</th><th>Motor</th><th>Project sources</th><th>HP</th><th>V</th><th>PF</th><th>Eff.</th><th>LRC × FLA</th><th>Rth (Ω)</th><th>Xth (Ω)</th><th>Inertia</th><th>Method</th><th>Setting (pu)</th><th>Soft-start limit (× FLA)</th><th>Time (s)</th></tr></thead>
         <tbody>${buildMotorRows(motors)}</tbody>
       </table></div>
-      <p class="field-hint">Green-edged fields remain linked to the displayed project sources. Editing a field marks it as a local study override. Defaults of 0.90 power factor, 0.90 efficiency, and 6× locked-rotor current remain screening assumptions where project values are unavailable.</p>`;
+      <p class="field-hint">Green-edged fields remain linked to the displayed project sources. Editing a field marks it as a local study override. Defaults of 0.90 power factor, 0.90 efficiency, and 6× locked-rotor current remain screening assumptions where project values are unavailable. Rth and Xth are at the motor terminals, so include the motor's own cable. A soft starter with no current limit is taken at full locked-rotor current, because its ramp ends at full voltage.</p>`;
       inputs.querySelectorAll('tbody tr').forEach(row => {
         const binding = projectInputModel.bindingsById[row.dataset.id];
         row.querySelectorAll('input, select').forEach((element, index) => {

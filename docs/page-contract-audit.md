@@ -425,8 +425,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:548 captureStudyRunContext()
   - analysis/harmonics.js:553 captureStudyRunContext()
   - analysis/harmonics.js:586 captureStudyRunContext()
-  - analysis/motorStart.js:242 captureStudyRunContext()
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:244 captureStudyRunContext()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - ... 20 more
 - `settings.studySettings`
   - oneline.js:1744 getItem(studySettings)
@@ -437,7 +437,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.transferStudySteps`
   - src/one-line/transferStudyController.mjs:23 getTransferStudySteps()
 - `studyResults`
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - analysis/motorStart.js:48 getStudies()
   - exporters/image.js:123 getStudies()
   - oneline.js:1969 getStudies()
@@ -508,7 +508,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:563 saveStudyResult()
   - analysis/harmonics.js:564 saveStudyResult()
   - analysis/harmonics.js:586 saveStudyResult()
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
   - oneline.js:3358 saveStudyResult()
 - `settings.studySettings`
   - oneline.js:2027 setItem(studySettings)
@@ -518,7 +518,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonics.js:563 saveStudyResult()
   - analysis/harmonics.js:564 saveStudyResult()
   - analysis/harmonics.js:586 saveStudyResult()
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
   - oneline.js:3328 setStudies()
   - ... 1 more
 - `studyResults.duty`
@@ -2539,18 +2539,18 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/motorStart.js:47 getLoads()
 - `oneLineDiagram`
   - analysis/motorStart.js:45 getOneLine()
-  - analysis/motorStartCalc.mjs:259 getOneLine()
+  - analysis/motorStartCalc.mjs:298 getOneLine()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/motorStart.js:242 captureStudyRunContext()
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:244 captureStudyRunContext()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:350 getStudyProvenance()
   - src/components/studyLifecycle.js:406 getStudyProvenance()
   - ... 1 more
 - `studyResults`
-  - analysis/motorStart.js:277 getStudyAssessments()
+  - analysis/motorStart.js:279 getStudyAssessments()
   - analysis/motorStart.js:48 getStudies()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:63 getStudyAssessment()
@@ -2562,9 +2562,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
 - `studyResults`
-  - analysis/motorStart.js:263 saveStudyResult()
+  - analysis/motorStart.js:265 saveStudyResult()
 
 ### Load Flow (`loadFlow.html`)
 
