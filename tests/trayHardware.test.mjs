@@ -14,6 +14,7 @@ import {
   angleDeg,
   COINCIDENCE_TOL,
 } from '../analysis/trayHardware.mjs';
+import { trayCableLoad } from '../analysis/supportSpan.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -395,13 +396,17 @@ describe('buildTrayHardwareBOM — custom options', () => {
     });
   });
 
-  it('notes an overloaded tray', () => {
+  it('notes an overloaded tray and cables without a weight', () => {
     const run = [{ tray_id: 'T1', start_x: 0, start_y: 0, start_z: 0, end_x: 120, end_y: 0, end_z: 0, inside_width: 12 }];
     const over = buildTrayHardwareBOM(run, { loadClass: '16A', trayWeights: { T1: 100 } }).supports[0];
     // 16 × √(50/100) = 11.31 ft → 11 spans → 12 brackets
     assert.strictEqual(over.max_span_ft, 11.31);
     assert.strictEqual(over.bracket_qty, 12);
     assert.match(over.load_note, /exceeds Class 16A/);
+    const load = trayCableLoad([{ tag: 'MV-1', conductors: 3, conductor_size: '95 mm²' }]);
+    const unknown = buildTrayHardwareBOM(run, { loadClass: '16A', trayWeights: { T1: load } }).supports[0];
+    assert.strictEqual(unknown.bracket_qty, 9);
+    assert.match(unknown.load_note, /Weight missing for MV-1/);
   });
 });
 

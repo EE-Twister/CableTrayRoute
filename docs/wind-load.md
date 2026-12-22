@@ -40,5 +40,9 @@ A span longer than the class is rated for is reported as **Beyond rated span**,
 never as OK. The capacity shown there uses the lower L/100 deflection figure
 (`wL³` constant) for comparison only.
 
+In schedule mode the cable load comes from the cables assigned to each tray. See
+[Support Span and Cable Weights](support-span.md) for the weights used and how a
+missing weight is reported.
+
 This normalization is a screening approximation; the selected manufacturer's
 load table governs final capacity.

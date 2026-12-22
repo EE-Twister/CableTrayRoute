@@ -10,7 +10,8 @@ import {
   NEMA_LOAD_CLASSES,
 } from '../../analysis/windLoad.mjs';
 import { getTrays, getCables } from '../../dataStore.mjs';
-import { CABLE_WEIGHT_LB_FT } from '../../analysis/supportSpan.mjs';
+import { missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
+import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -249,29 +250,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Accumulate cable weight per tray
-      const trayWeightMap = Object.create(null);
-      trays.forEach(t => {
-        const trayId = t?.tray_id;
-        if (typeof trayId === 'string' && trayId.length > 0) {
-          trayWeightMap[trayId] = 0;
-        }
-      });
-      cables.forEach(cable => {
-        const trayId = cable.route_preference;
-        if (typeof trayId === 'string' && Object.hasOwn(trayWeightMap, trayId)) {
-          let w = 0;
-          if (cable.weight_lb_ft != null) {
-            w = parseFloat(cable.weight_lb_ft) || 0;
-          } else {
-            const conductors = cable.conductors != null ? String(cable.conductors) : '3';
-            const size = cable.conductor_size || cable.size || '';
-            w = CABLE_WEIGHT_LB_FT[`${conductors}C-${size}`] || 0;
-          }
-          trayWeightMap[trayId] += w;
-        }
-      });
-
       const rows = trays.map(tray => {
         const trayWidth = parseFloat(tray.inside_width) || 12;
         const aerodynamicInputs = scheduleAerodynamicInputs(tray, aerodynamicDefaults);
@@ -287,15 +265,15 @@ document.addEventListener('DOMContentLoaded', () => {
             ...aerodynamicInputs,
           });
         } catch { /* skip trays with invalid data */ }
-        const rawCableWeight = Object.hasOwn(trayWeightMap, tray.tray_id) ? trayWeightMap[tray.tray_id] : 0;
-        const cableWeight = Number.isFinite(rawCableWeight) ? rawCableWeight : 0;
+        const load = trayCableLoad(cablesAssignedToTray(tray, cables));
+        const cableWeight = load.loadPerFt;
         const capacity = result ? checkNemaCapacity({
           cableWeight_lbs_ft: cableWeight,
           windForce_per_ft: result.windForce_per_ft,
           nemaClass,
           spanLength_ft: spanLength,
         }) : null;
-        return { tray, trayWidth, result, capacity, cableWeight, aerodynamicInputs };
+        return { tray, trayWidth, result, capacity, cableWeight, load, aerodynamicInputs };
       });
 
       renderScheduleResults(rows, { V, z_ft, exposure, spanLength, nemaClass });
@@ -303,7 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderScheduleResults(rows, params) {
-    const tableRows = rows.map(({ tray, trayWidth, result, capacity, cableWeight }) => {
+    const tableRows = rows.map(({ tray, trayWidth, result, capacity, cableWeight, load }) => {
       if (!result) {
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
@@ -311,7 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td colspan="9">—</td>
         </tr>`;
       }
-      const status = capacityStatus(capacity);
+      const status = capacityStatus(capacity, load);
       const rowClass = status === 'OK' || status === '—' ? 'result-ok' : 'result-fail';
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
@@ -322,11 +300,14 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${formatCf(result.Cf)}</td>
         <td>${result.q_z_psf.toFixed(2)}</td>
         <td>${result.windForce_per_ft.toFixed(1)}</td>
-        <td>${cableWeight.toFixed(1)}</td>
+        <td>${load.missing.length ? 'over ' : ''}${cableWeight.toFixed(1)}</td>
         <td>${capacity ? capacity.verticalCapacity_lbs_ft.toFixed(1) : '—'}</td>
         <td class="status-badge ${rowClass}" title="${esc(result.forceCoefficientSource)}">${status}</td>
       </tr>`;
     }).join('');
+
+    const missingWeights = rows.filter(row => row.load.missing.length)
+      .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
     scheduleResultsDiv.innerHTML = `
       <h2>Tray Wind Load Results — V=${esc(String(params.V))} mph, Exp. ${esc(params.exposure)}</h2>
@@ -350,13 +331,15 @@ document.addEventListener('DOMContentLoaded', () => {
       </table>
       <p class="method-note">Wind force per ASCE 7-22 §29.4 at z = ${esc(String(params.z_ft))} ft, span = ${esc(String(params.spanLength))} ft.
       Construction is inferred from Raceway Schedule tray type; cover is read from Raceway Schedule when present and otherwise uses the page default.
-      Vertical cable load from conductor size lookup; verify with cable data sheets.</p>`;
+      Vertical cable load is the entered cable weights, or published 600 V copper cable weights by conductor count and size, for the cables assigned to each tray; verify with cable data sheets.</p>
+      ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }
 
-  // A span the class isn't rated for is not an OK.
-  function capacityStatus(capacity) {
+  // A cable without a weight, or a span the class isn't rated for, is not an OK.
+  function capacityStatus(capacity, load) {
     if (!capacity) return '—';
     if (capacity.overCapacity) return 'Over';
+    if (load.missing.length) return 'Weight missing';
     if (capacity.beyondRatedSpan) return 'Beyond rated span';
     return 'OK';
   }

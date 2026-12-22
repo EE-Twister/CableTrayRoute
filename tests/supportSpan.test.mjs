@@ -9,9 +9,13 @@ import {
   NEMA_LOAD_CLASSES,
   CABLE_WEIGHT_LB_FT,
   calcMaxSpan,
+  cableUnitWeight,
+  estimateTraySelfWeight,
   sumCableWeights,
+  trayCableLoad,
   evaluateTrays,
 } from '../analysis/supportSpan.mjs';
+import { cablesAssignedToTray } from '../analysis/trayFill.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -85,8 +89,8 @@ describe('calcMaxSpan — hand-calculated reference values (Class 16A)', () => {
   });
 
   it('never exceeds the rated span, however light the load', () => {
-    // 0.41 lb/ft is the page's default row, one 3/C #4 (was 79.34 ft).
-    assert.strictEqual(calcMaxSpan(0.41, '16A').maxSpan, 16);
+    // 0.613 lb/ft is the page's default row, one 3/C #4 (was 79.34 ft at 0.41 lb/ft).
+    assert.strictEqual(calcMaxSpan(0.613, '16A').maxSpan, 16);
     Object.entries(NEMA_LOAD_CLASSES).forEach(([cls, def]) => {
       [0.01, 0.41, 5, def.ratedLoad / 2].forEach(load => {
         assert.strictEqual(calcMaxSpan(load, cls).maxSpan, def.ratedSpan, `${cls} at ${load} lb/ft`);
@@ -204,6 +208,86 @@ describe('CABLE_WEIGHT_LB_FT', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Cable weights against bare copper
+// ---------------------------------------------------------------------------
+describe('cable weights', () => {
+  // Copper: 0.3213 lb/in³ × 12 in × π/4 × 10⁻³ in² per kcmil = 0.003028 lb/ft per kcmil.
+  const LB_FT_PER_KCMIL = 0.3213 * 12 * Math.PI / 4 / 1000;
+  const KCMIL = {
+    '#18 AWG': 1.62, '#16 AWG': 2.58, '#14 AWG': 4.11, '#12 AWG': 6.53, '#10 AWG': 10.38, '#8 AWG': 16.51,
+    '#6 AWG': 26.24, '#4 AWG': 41.74, '#3 AWG': 52.62, '#2 AWG': 66.36, '#1 AWG': 83.69,
+    '1/0 AWG': 105.6, '2/0 AWG': 133.1, '3/0 AWG': 167.8, '4/0 AWG': 211.6,
+  };
+  const copper = (conductors, size) => conductors * (KCMIL[size] ?? parseFloat(size)) * LB_FT_PER_KCMIL;
+
+  it('every published entry is heavier than its bare copper', () => {
+    Object.entries(CABLE_WEIGHT_LB_FT).forEach(([key, weight]) => {
+      const [, conductors, size] = key.match(/^(\d+)C-(.*)$/);
+      const bare = copper(Number(conductors), size);
+      assert.ok(weight > bare, `${key}: ${weight} lb/ft is under the bare copper, ${bare.toFixed(3)}`);
+    });
+  });
+
+  it('every estimate is heavier than its bare copper and rises with size and count', () => {
+    const sizes = [...Object.keys(KCMIL), '250 kcmil', '300 kcmil', '350 kcmil', '400 kcmil', '500 kcmil',
+      '600 kcmil', '700 kcmil', '750 kcmil', '1000 kcmil'];
+    [2, 3, 4, 5, 6, 7, 9, 12, 19, 24, 37, 50].forEach(conductors => {
+      let previous = 0;
+      sizes.forEach(size => {
+        const { weightLbFt } = cableUnitWeight({ conductors, conductor_size: size });
+        assert.ok(weightLbFt > copper(conductors, size), `${conductors}/C ${size}: ${weightLbFt}`);
+        assert.ok(weightLbFt > previous, `${conductors}/C ${size} is not heavier than the size below it`);
+        previous = weightLbFt;
+      });
+    });
+  });
+
+  it('uses the published 3/C 500 kcmil weight, with other size spellings', () => {
+    ['500 kcmil', '500 MCM', '500'].forEach(size => {
+      assert.deepStrictEqual(cableUnitWeight({ conductors: 3, conductor_size: size }),
+        { weightLbFt: 5.728, basis: 'published', note: '' });
+    });
+  });
+
+  it('marks a size between two listed ones as an estimate', () => {
+    // 3/C 300 kcmil, half way between 250 (2.939) and 350 (4.088): 3.5135 lb/ft.
+    const unit = cableUnitWeight({ conductors: 3, conductor_size: '300 kcmil' });
+    assert.ok(Math.abs(unit.weightLbFt - 3.5135) < 1e-9);
+    assert.strictEqual(unit.basis, 'estimate');
+  });
+
+  it('has no weight for a cable over 2000 V, a metric size or an unlisted small size', () => {
+    [
+      { conductors: 3, conductor_size: '500 kcmil', cable_rating: '15 kV' },
+      { conductors: 3, conductor_size: '95 mm²' },
+      { conductors: 2, conductor_size: '#22 AWG' },
+      { conductors: 3 },
+    ].forEach(cable => {
+      const unit = cableUnitWeight(cable);
+      assert.strictEqual(unit.weightLbFt, null);
+      assert.strictEqual(unit.basis, 'missing');
+      assert.ok(unit.note);
+    });
+  });
+
+  it('prefers the weight on the cable record, under either field name', () => {
+    assert.strictEqual(cableUnitWeight({ conductors: 3, conductor_size: '500 kcmil', weight: '6.4' }).weightLbFt, 6.4);
+    assert.strictEqual(cableUnitWeight({ conductors: 3, conductor_size: '500 kcmil', weight_lb_ft: 6.2, weight: 6.4 }).weightLbFt, 6.2);
+    // 0 and blank mean not entered.
+    assert.strictEqual(cableUnitWeight({ conductors: 3, conductor_size: '500 kcmil', weight_lb_ft: '', weight: 0 }).weightLbFt, 5.728);
+  });
+});
+
+describe('estimateTraySelfWeight', () => {
+  it('uses the published 24 in weights and scales wider trays', () => {
+    assert.strictEqual(estimateTraySelfWeight({ inside_width: 24, material: 'Steel' }), 5.93);
+    assert.strictEqual(estimateTraySelfWeight({ inside_width: 12, material: 'Aluminum' }), 3.34);
+    // 5.93 × 36/24 = 8.895
+    assert.ok(Math.abs(estimateTraySelfWeight({ inside_width: 36 }) - 8.895) < 1e-9);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // sumCableWeights
 // ---------------------------------------------------------------------------
 describe('sumCableWeights', () => {
@@ -241,9 +325,9 @@ describe('sumCableWeights', () => {
       `Expected ${expected}, got ${sumCableWeights(cables)}`);
   });
 
-  it('returns 0 weight for unknown cable (graceful degradation)', () => {
-    const cables = [{ conductors: 99, size: 'UNKNOWN', quantity: 1 }];
-    assert.strictEqual(sumCableWeights(cables), 0);
+  it('refuses a total for an unknown cable instead of counting it as 0', () => {
+    const cables = [{ tag: 'P-1', conductors: 99, size: 'UNKNOWN', quantity: 1 }];
+    assert.throws(() => sumCableWeights(cables), /Weight missing for P-1/);
   });
 
   it('defaults quantity to 1 when omitted', () => {
@@ -292,6 +376,51 @@ describe('evaluateTrays', () => {
     ];
     const results = evaluateTrays(trays, '16A');
     assert.strictEqual(results.length, 2);
+  });
+
+  it('rejects 12 cables of 3/C 500 kcmil in a 20A tray', () => {
+    // 12 × 5.728 = 68.7 lb/ft against 50 lb/ft. Bare copper alone is
+    // 12 × 3 × 500 × 0.003028 = 54.5 lb/ft. The old table gave 35.3 lb/ft, OK.
+    const trays = [{ tray_id: 'T1', inside_width: 24, cables: [{ conductors: 3, size: '500 kcmil', quantity: 12 }] }];
+    const [r] = evaluateTrays(trays, '20A');
+    assert.ok(Math.abs(r.loadPerFt - 68.736) < 1e-9);
+    assert.strictEqual(r.result.status, 'OVERLOADED');
+    // 20 × √(50/68.736) = 17.06 ft
+    assert.strictEqual(r.result.maxSpan, 17.06);
+  });
+
+  it('counts cables assigned only through raceway_ids, and parallel cables', () => {
+    const tray = { tray_id: 'TR-1', inside_width: 24 };
+    const cables = [
+      { tag: 'A', conductors: 4, conductor_size: '500 kcmil', raceway_ids: ['TR-1'], parallel_count: 3 },
+      { tag: 'B', conductors: 3, conductor_size: '#2 AWG', route_preference: 'TR-1' },
+      { tag: 'C', conductors: 3, conductor_size: '#2 AWG', raceway_ids: ['TR-2'] },
+    ];
+    const [r] = evaluateTrays([{ ...tray, cables: cablesAssignedToTray(tray, cables) }], '16A');
+    // 3 × 7.324 + 0.923 = 22.895 lb/ft
+    assert.ok(Math.abs(r.loadPerFt - 22.895) < 1e-9, `got ${r.loadPerFt}`);
+    assert.strictEqual(r.cableCount, 4);
+    assert.strictEqual(r.result.status, 'OK');
+  });
+
+  it('withholds OK and the span while a cable weight is missing', () => {
+    const trays = [{ tray_id: 'T1', cables: [
+      { tag: 'P-1', conductors: 3, size: '#12 AWG' },
+      { tag: 'MV-1', conductors: 3, size: '500 kcmil', cable_rating: 15000 },
+    ] }];
+    const [r] = evaluateTrays(trays, '12B');
+    assert.strictEqual(r.result.status, 'INCOMPLETE');
+    assert.strictEqual(r.result.maxSpan, 0);
+    assert.match(r.result.recommendation, /MV-1/);
+    assert.deepStrictEqual(trayCableLoad(trays[0].cables).missing.map(entry => entry.cable), ['MV-1']);
+  });
+
+  it('stays OVERLOADED when the known weights alone exceed the class', () => {
+    const trays = [{ tray_id: 'T1', cables: [
+      { conductors: 3, size: '500 kcmil', quantity: 12 },
+      { conductors: 3, size: '95 mm²' },
+    ] }];
+    assert.strictEqual(evaluateTrays(trays, '20A')[0].result.status, 'OVERLOADED');
   });
 
   it('returns OK status with rated span for a tray with no cables', () => {

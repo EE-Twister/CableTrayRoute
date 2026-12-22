@@ -196,11 +196,13 @@
       <!-- Schedule mode section -->
       <section id="scheduleSection" hidden aria-label="Schedule evaluation">
         <p>This mode reads trays from the Raceway Schedule and estimates cable weight
-        per tray from cables assigned via their <em>Route Preference</em> field.</p>
-        <p><strong>Note:</strong> Cable weights are looked up from built-in NEMA/ICEA
-        tables. For cables not in the table the weight will show as 0. You can add an
-        explicit <code>weight_lb_ft</code> value to a cable in the Cable Schedule to
-        override the lookup.</p>
+        per tray from the cables assigned to it through <em>Raceway(s)</em> or
+        <em>Route Preference</em>, counting parallel cables.</p>
+        <p><strong>Note:</strong> A cable's own weight (<code>weight_lb_ft</code> or
+        <code>weight</code>) is used when it has one. Otherwise the weight comes from published
+        600 V copper tray cable data, or an estimate from it that is listed below the
+        results. A tray with a cable whose weight isn't known shows
+        <strong>WEIGHT MISSING</strong> and gets no span.</p>
         <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
         <div id="scheduleResults" role="region" aria-live="polite"
              aria-label="Schedule evaluation results"></div>

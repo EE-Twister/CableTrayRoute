@@ -1,5 +1,6 @@
 import { showAlertModal } from '../components/modal.js';
-import { calcMaxSpan, NEMA_LOAD_CLASSES, CABLE_WEIGHT_LB_FT, sumCableWeights } from '../../analysis/supportSpan.mjs';
+import { calcMaxSpan, cableUnitWeight, evaluateTrays, missingWeightMessage, NEMA_LOAD_CLASSES, CABLE_WEIGHT_LB_FT } from '../../analysis/supportSpan.mjs';
+import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
 import { getTrays, getCables } from '../../dataStore.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -80,20 +81,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateRowWeights() {
     let totalWeight = 0;
+    let unknownRows = 0;
     cableEntryBody.querySelectorAll('tr').forEach(tr => {
       const conductors = tr.querySelector('.row-conductors').value.trim();
       const size = tr.querySelector('.row-size').value.trim();
       const qty = parseFloat(tr.querySelector('.row-qty').value) || 1;
-      const key = `${conductors}C-${size}`;
-      const unitWeight = CABLE_WEIGHT_LB_FT[key] || 0;
-      const rowWeight = unitWeight * qty;
+      const unit = cableUnitWeight({ conductors, size });
+      const rowWeight = (unit.weightLbFt ?? 0) * qty;
       const cell = tr.querySelector('.row-weight-cell');
-      cell.textContent = unitWeight > 0
-        ? (rowWeight).toFixed(3) + ' lbs/ft'
-        : '— (unknown)';
+      cell.textContent = unit.weightLbFt === null
+        ? '— (unknown)'
+        : `${rowWeight.toFixed(3)} lbs/ft${unit.basis === 'estimate' ? ' (estimate)' : ''}`;
+      if (unit.weightLbFt === null) unknownRows += 1;
       totalWeight += rowWeight;
     });
-    cableWeightInput.value = totalWeight > 0 ? totalWeight.toFixed(4) : '';
+    // A partial sum would pass as the tray's load, so leave the total to the user.
+    cableWeightInput.value = totalWeight > 0 && !unknownRows ? totalWeight.toFixed(4) : '';
   }
 
   addCableRowBtn.addEventListener('click', () => makeWeightRow(3, '#4 AWG', 1));
@@ -110,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (!Number.isFinite(rawWeight) || rawWeight <= 0) {
-      showAlertModal('Enter a positive cable weight per foot, or add cable rows to compute it.');
+      showAlertModal('Enter a positive cable weight per foot, or add cable rows to compute it. The total stays blank while a row has an unknown weight.');
       return;
     }
 
@@ -176,27 +179,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const loadClass = loadClassSel.value;
 
-    const rows = trays.map(tray => {
-      const trayCables = cables.filter(cable => cable.route_preference === tray.tray_id);
-      let actualLoad = 0;
-      let result;
-
-      try {
-        actualLoad = sumCableWeights(trayCables);
-      } catch (err) {
-        result = { status: 'INVALID', recommendation: err.message };
-      }
-
-      if (!result && actualLoad > 0) {
-        try {
-          result = calcMaxSpan(actualLoad, loadClass);
-        } catch (err) {
-          result = { status: 'INVALID', recommendation: err.message };
-        }
-      }
-
-      return { tray, actualLoad, result };
-    });
+    const evaluated = evaluateTrays(
+      trays.map(tray => ({ ...tray, cables: cablesAssignedToTray(tray, cables) })),
+      loadClass,
+    );
+    const rows = trays.map((tray, index) => ({ tray, ...evaluated[index] }));
 
     renderScheduleResults(rows, loadClass);
   });
@@ -207,8 +194,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const tableRows = rows.map(({ tray, actualLoad, result }) => {
-      if (!result) {
+    const tableRows = rows.map(({ tray, loadPerFt: actualLoad, cableCount, load, result }) => {
+      if (!cableCount && !load.missing.length) {
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
           <td>${esc(tray.tray_type || '—')}</td>
@@ -219,15 +206,16 @@ document.addEventListener('DOMContentLoaded', () => {
           <td class="status-badge result-ok">NO CABLES</td>
         </tr>`;
       }
-      if (result.status === 'INVALID') {
+      if (result.status === 'INVALID' || result.status === 'INCOMPLETE') {
+        const known = load.missing.length && actualLoad > 0 ? `over ${actualLoad.toFixed(3)}` : '—';
         return `<tr class="result-fail">
           <td>${esc(tray.tray_id)}</td>
           <td>${esc(tray.tray_type || '—')}</td>
           <td>${esc(String(tray.inside_width ?? '—'))}</td>
-          <td>${Number.isFinite(actualLoad) ? actualLoad.toFixed(3) : '—'}</td>
+          <td>${known}</td>
           <td>—</td>
           <td>—</td>
-          <td class="status-badge result-fail">INVALID DATA</td>
+          <td class="status-badge result-fail">${result.status === 'INVALID' ? 'INVALID DATA' : 'WEIGHT MISSING'}</td>
         </tr>`;
       }
       const statusClass = result.status === 'OK' ? 'result-ok' : 'result-fail';
@@ -259,8 +247,19 @@ document.addEventListener('DOMContentLoaded', () => {
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
+      ${scheduleWeightNotes(rows)}
       <p class="method-note">Spans are limited to the NEMA VE 1 rated span and reduced above the rated load.
-      Cable weights derived from conductor size and type where available.</p>`;
+      Cable weights are the entered weights, or published 600 V copper cable weights by conductor count and size.
+      The tray's own weight is not part of the rated load; add it when you size the supports.</p>`;
+  }
+
+  function scheduleWeightNotes(rows) {
+    const missing = rows.filter(row => row.load.missing.length)
+      .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(row.load.missing[0].invalid ? row.result.recommendation : missingWeightMessage(row.load))}</li>`);
+    const estimated = rows.filter(row => row.load.estimated.length)
+      .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(row.load.estimated.map(entry => `${entry.cable} (${entry.note})`).join(', '))}</li>`);
+    return `${missing.length ? `<h3>Cable weights to enter</h3><ul>${missing.join('')}</ul>` : ''}
+      ${estimated.length ? `<h3>Estimated cable weights</h3><ul>${estimated.join('')}</ul>` : ''}`;
   }
 
   function esc(s) {
