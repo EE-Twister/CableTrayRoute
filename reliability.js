@@ -367,7 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
     persistInputs();
     loadedComponents = getDiagramComponents();
     if (!loadedComponents.length) {
-      showAlertModal('No Components', 'No components found in the One-Line Diagram. Create a one-line diagram first.');
+      showAlertModal('No Components', 'No components found in the One-Line. Create a one-line diagram first.');
       return;
     }
     buildOverrideTable(loadedComponents);

@@ -1,4 +1,4 @@
-# Generator Sizing — NFPA 110 / NEC 700–702
+# Generator Sizing
 
 **Page:** `generatorsizing.html`  
 **Module:** `analysis/generatorSizing.mjs`  

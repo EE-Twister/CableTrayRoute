@@ -1,6 +1,6 @@
-# Prefabrication Spool Sheets
+# Spool Sheets
 
-The Prefabrication Spool Sheets page turns Raceway Schedule tray segments into workshop spool assemblies. It uses tray start/end coordinates, tray width, elevation, and the current spool parameters to show how each input changes the grouping result before the printable tables are generated.
+The Spool Sheets page turns Raceway Schedule tray segments into workshop spool assemblies. It uses tray start/end coordinates, tray width, elevation, and the current spool parameters to show how each input changes the grouping result before the printable tables are generated.
 
 ## Live Preview
 
@@ -44,7 +44,7 @@ The visual export buttons download the current preview as either SVG or PNG. The
 
 The page includes a spool readiness strip above the planner. It reports whether Raceway Schedule tray geometry is available, how many trays have start/end coordinates, how many spool groups are currently previewable, and how many saved route results are available for downstream deliverables.
 
-The strip links back to Raceway Schedule when tray geometry is missing, triggers **Generate Spool Sheets** when inputs are ready, and links onward to Pull Cards and the Report Package Builder. This keeps the module usable by itself while making the integrated path explicit.
+The strip links back to Raceway Schedule when tray geometry is missing, triggers **Generate Spool Sheets** when inputs are ready, and links onward to Pull Cards and the Project Report. This keeps the module usable by itself while making the integrated path explicit.
 
 ## Reference Basis
 

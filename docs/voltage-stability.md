@@ -1,4 +1,4 @@
-# Voltage Stability Analysis
+# Voltage Stability
 
 Provides preliminary P-V and Q-V sensitivity sweeps using sequential Newton-Raphson power flows. Solver nonconvergence is reported as a numerical boundary only; it is not treated as a physical voltage-collapse nose. The Q-V sweep records voltage response to reactive injection but does not claim a reactive margin.
 

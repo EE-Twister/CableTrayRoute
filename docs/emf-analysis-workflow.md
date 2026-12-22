@@ -1,4 +1,4 @@
-# EMF Analysis Workflow and Validation Contract
+# Magnetic Field (EMF) Analysis Workflow and Validation Contract
 
 ## Overview
 

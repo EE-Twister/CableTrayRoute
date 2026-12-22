@@ -283,6 +283,48 @@ export const PAGE_CONTRACTS_BY_HREF = {
     downstream: ['oneline.html', 'loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html'],
     notes: ['This is a controlled tabular editor for common component data. It does not create topology, edit connections, or approve calculations.']
   }),
+  'designsynthesis.html': contract({
+    standaloneInputs: ['Loads, motors, supply limits, equipment locations, permitted corridors, and explicit design criteria typed on the page or loaded from its samples.'],
+    projectInputs: [
+      projectInput('equipment', 'schedule', false, 'Existing project equipment that the proposal may reuse.'),
+      projectInput('loadList', 'schedule', false, 'Project loads copied into the draft.'),
+      projectInput('cableSchedule', 'schedule', false, 'Existing cables checked before a proposal is applied.'),
+      projectInput('traySchedule', 'schedule', false, 'Existing trays that proposed routes may use.'),
+      projectInput('conduitSchedule', 'schedule', false, 'Existing conduits checked before a proposal is applied.'),
+      projectInput('oneLineDiagram', 'model', false, 'Existing one-line checked before a proposal is applied.'),
+      panels,
+      projectMeta,
+      designBasis,
+      latestRouteResults,
+      studyProvenance,
+      projectInput('settings.designSynthesisDraft', 'setting', false, 'The draft typed on this page.'),
+      projectInput('settings.designSynthesisLastApplied', 'setting', false, 'Record of the proposal last applied, used to update or undo it.'),
+      projectInput('settings.designSynthesisCableCatalogSource', 'setting', false, 'Cable catalog source of the applied proposal.'),
+      projectInput('settings.designSynthesisDeviceEvidence', 'setting', false, 'Protective-device evidence of the applied proposal.'),
+      projectInput('settings.designSynthesisDeviceFaultValidation', 'setting', false, 'Device fault check of the applied proposal.'),
+      projectInput('settings.designSynthesisFaultStudyValidation', 'setting', false, 'Fault study check of the applied proposal.')
+    ],
+    outputs: [
+      output('settings.designSynthesisDraft', 'setting', 'The draft typed on this page.', ['designsynthesis.html']),
+      output('oneLineDiagram', 'model', 'One-line of the applied proposal.', ['oneline.html']),
+      output('traySchedule', 'schedule', 'Trays of the applied proposal.', ['racewayschedule.html']),
+      output('conduitSchedule', 'schedule', 'Conduits of the applied proposal.', ['racewayschedule.html']),
+      output('settings.latestRouteResults', 'setting', 'Cable routes of the applied proposal.', ['optimalRoute.html', 'pullcards.html']),
+      output('settings.designSynthesisLastApplied', 'setting', 'Record of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisInputEvidence', 'setting', 'Input evidence kept with the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisInputSignature', 'setting', 'Input signature that shows when the applied proposal is out of date.', ['designsynthesis.html']),
+      output('settings.designSynthesisCableCatalogSource', 'setting', 'Cable catalog source of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisDeviceEvidence', 'setting', 'Protective-device evidence of the applied proposal.', ['tcc.html']),
+      output('settings.designSynthesisLoadFlowValidation', 'setting', 'Load flow check of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisFaultScenarioValidation', 'setting', 'Fault scenario check of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisFaultStudyValidation', 'setting', 'Fault study check of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisDeviceFaultValidation', 'setting', 'Device fault check of the applied proposal.', ['designsynthesis.html']),
+      exportOnly('Preliminary one-line, cable, panel, and raceway exports of the proposal.')
+    ],
+    readiness: ready('Ready when loads, a supply, and permitted corridors are entered and every required criterion is stated.', ['No loads, no supply limits, no permitted corridor, or a required criterion left blank.']),
+    downstream: ['oneline.html', 'cableschedule.html', 'racewayschedule.html', 'panelschedule.html'],
+    notes: ['Preliminary proposal for qualified human review; it is not an issued design.', 'Applying a proposal also updates the Equipment List, Load List, Cable Schedule, and Panel Schedule.']
+  }),
   'switchingprocedures.html': contract({
     workflowStep: 'oneLineDiagram',
     standaloneInputs: ['Proposed step types, preparation notes, reviewer identity, and authorized site procedure context.'],

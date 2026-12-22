@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Cable fault bracing calculator — determine the tensile strength required of cable cleats or securing components in a raceway during a short-circuit fault condition." />
-  <title>Fault Cable Bracing — CableTrayRoute</title>
+  <title>Cable Fault Bracing — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Fault Cable Bracing Calculator — CableTrayRoute">
+  <meta property="og:title" content="Cable Fault Bracing — CableTrayRoute">
   <meta property="og:description" content="Calculate required cleat tensile strength for cables in raceways during short-circuit fault conditions per IEC 61914.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -87,7 +87,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/cableFaultBracing.js" defer></script>
 </head>
-<body class="cablefaultbracing-page" data-report-title="Fault Cable Bracing" data-onboarding="manual">
+<body class="cablefaultbracing-page" data-report-title="Cable Fault Bracing" data-onboarding="manual">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -150,7 +150,7 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>Cable Fault Bracing Calculator</h1>
+        <h1>Cable Fault Bracing</h1>
         <p>Check the cleat strength needed to restrain cables during a short-circuit event, then compare the result against a selected cleat rating or the project Cable Schedule.</p>
       </header>
 
@@ -194,9 +194,9 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
           IEC 61914:2015 — Cable cleats for electrical installations.
         </p>
         <p>See also:
-          <a href="seismicBracing.html">Seismic Bracing Calculator</a>,
-          <a href="supportspan.html">Support Span Calculator</a>,
-          <a href="shortCircuit.html">Short Circuit Study</a>.
+          <a href="seismicBracing.html">Seismic Bracing</a>,
+          <a href="supportspan.html">Support Span</a>,
+          <a href="shortCircuit.html">Short Circuit</a>.
         </p>
       </details>
 
@@ -455,7 +455,7 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Fault Cable Bracing Help</h2>
+      <h2 id="help-title">Cable Fault Bracing Help</h2>
       <p>This calculator determines the tensile strength required of cable cleats
       or securing ties in a raceway during a short-circuit fault event.</p>
       <p><strong>Single cable mode:</strong> enter the fault system parameters and
@@ -463,7 +463,7 @@ Three-phase:    F = √3×10⁻⁷ × i_peak² / d  [N/m]</pre>
       <p><strong>Schedule mode:</strong> reads cables from the current project and
       evaluates each cable using the same fault current and X/R ratio.</p>
       <p>Obtain the fault current (I<sub>sc</sub>) and X/R ratio from a short-circuit
-      study — use the <a href="shortCircuit.html">Short Circuit Study</a> page.
+      study — use the <a href="shortCircuit.html">Short Circuit</a> page.
       Select a cleat whose IEC 61914 rated strength meets or exceeds the
       calculated required strength.</p>
       <p><button class="helpBtn" data-doc="docs/standards.html">Standards Reference</button></p>

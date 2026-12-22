@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Probabilistic / Monte Carlo Load Flow — sample stochastic load and renewable-generation distributions across many AC load-flow runs to produce voltage and loss probability statistics and the probability of a voltage-limit violation." />
-  <title>Probabilistic / Monte Carlo Load Flow — CableTrayRoute</title>
+  <title>Probabilistic Load Flow — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Probabilistic / Monte Carlo Load Flow — CableTrayRoute">
+  <meta property="og:title" content="Probabilistic Load Flow — CableTrayRoute">
   <meta property="og:description" content="Monte Carlo load flow over stochastic load and renewable generation. Voltage/loss percentiles, histograms, and probability-of-violation per bus.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/probabilisticloadflow.js" defer></script>
 </head>
-<body class="probabilisticloadflow-page" data-report-title="Probabilistic / Monte Carlo Load Flow">
+<body class="probabilisticloadflow-page" data-report-title="Probabilistic Load Flow">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell {"units":false} -->
   <nav class="top-nav" aria-label="Primary">
@@ -76,7 +76,8 @@
   <div class="container">
     <main id="main-content" class="main-content">
       <header class="page-header">
-        <h1>Probabilistic / Monte Carlo Load Flow</h1>
+        <h1>Probabilistic Load Flow</h1>
+        <p class="page-subtitle">Monte Carlo load flow: run many random load and generation cases and see how often limits are passed.</p>
       </header>
 
       <details class="method-panel">
@@ -255,7 +256,7 @@ genScale  ~ genDist      Pg = Pg_base × genScale</pre>
   <div id="help-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="help-modal-title" hidden>
     <div class="modal-content">
       <button id="close-help-btn" class="modal-close" aria-label="Close help">×</button>
-      <h2 id="help-modal-title">Probabilistic / Monte Carlo Load Flow Help</h2>
+      <h2 id="help-modal-title">Probabilistic Load Flow Help</h2>
       <p>This study quantifies how uncertain load and renewable generation affect bus voltages and system losses by running thousands of randomized load-flow scenarios.</p>
       <h3>When to use</h3>
       <ul>

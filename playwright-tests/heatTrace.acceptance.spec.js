@@ -35,7 +35,8 @@ test.describe('heat trace sizing acceptance', () => {
     await page.keyboard.press('Control+K');
     await expect(page.locator('.command-palette-overlay')).toBeVisible();
     await page.locator('.command-palette-input').fill('heat trace');
-    await expect(page.locator('.command-palette-item')).toContainText('Go to Heat Trace Sizing');
+    await expect(page.locator('.command-palette-item.is-active')).toContainText('Heat Trace Sizing');
+    await expect(page.locator('.command-palette-item.is-active')).toContainText('Studies › Equipment Sizing');
 
     await navigateWorkflowDashboard(page);
     await expect(page.locator('#studies-summary .dash-study-name[href="heattracesizing.html"]')).toHaveText('Heat Trace Sizing');

@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pageUrl = file => 'file://' + path.join(__dirname, '..', file);
 
-test('Switching Procedure Planner builds a checked read-only procedure from One-Line devices', async ({ page }) => {
+test('Switching Procedures builds a checked read-only procedure from One-Line devices', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('base:oneLineDiagram', JSON.stringify({
       activeSheet: 0,
@@ -14,7 +14,7 @@ test('Switching Procedure Planner builds a checked read-only procedure from One-
     }));
   });
   await page.goto(pageUrl('switchingprocedures.html'));
-  await expect(page.getByRole('heading', { name: 'Switching Procedure Planner' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Switching Procedures' })).toBeVisible();
   await page.getByRole('button', { name: 'New Procedure' }).click();
   await page.locator('#procedure-title').fill('Isolate main feeder');
   await page.locator('#procedure-status').selectOption('reviewed');

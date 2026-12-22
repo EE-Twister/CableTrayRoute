@@ -1,6 +1,6 @@
-# Switching Procedure Planner
+# Switching Procedures
 
-The Switching Procedure Planner records a proposed sequence of operations, verification hold points, and protective-grounding steps using switchable devices available on the project One-Line. It stores procedure drafts with the project and exports a CSV planning record.
+The Switching Procedures page records a proposed sequence of operations, verification hold points, and protective-grounding steps using switchable devices available on the project One-Line. It stores procedure drafts with the project and exports a CSV planning record.
 
 ## Safety boundary
 

@@ -1,4 +1,4 @@
-# Cathodic Protection (CP) Sizing — Inputs, Equations, and Limits
+# Cathodic Protection — Inputs, Equations, and Limits
 
 **Page:** `cathodicprotection.html`  
 **Module:** `src/pages/cathodicprotection.js`

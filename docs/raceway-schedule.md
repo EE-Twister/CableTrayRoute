@@ -13,7 +13,7 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 - A list field shows **Not set** until you choose a value, and nothing is stored for it. A change to one cell stores that cell only.
 - Use **Add Ductbank**, **Add Tray**, or **Add Conduit** to enter the common fields in a guided form.
 - Ductbank conduits are created inside ductbank rows. Standalone conduits remain in the Conduit Schedule.
-- A ductbank row with no tag gets one back when the schedule opens, from its conduits' ductbank tag or a `DB01-`-style conduit ID (the Underground Ductbank sample also restores its endpoints and concrete encasement). The restored tag is saved with the project, so Ductbank Route, Conduit Fill and routing find the ductbank under the tag the schedule shows.
+- A ductbank row with no tag gets one back when the schedule opens, from its conduits' ductbank tag or a `DB01-`-style conduit ID (the Underground Ductbank sample also restores its endpoints and concrete encasement). The restored tag is saved with the project, so Ductbank, Conduit Fill and routing find the ductbank under the tag the schedule shows.
 - Older versions stored a ductbank's conduits twice: with the ductbank and in the conduit list. When the schedule opens, blanks in the ductbank's rows are filled from the other copy. Where both hold a value and they differ, the ductbank's value is kept and a **Conduits Stored Twice** notice names each other value, so you can enter it if it is the right one.
 - A conduit type, size or material that the lists do not offer, such as `PVC` for the type, stays on the row as it was stored.
 - Tray and conduit rows include **Material** so procurement, BIM export, and downstream BOM outputs can distinguish steel, aluminum, PVC, stainless steel, and fiberglass raceways.
@@ -30,7 +30,7 @@ Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, 
 ## Renaming and deleting raceways
 
 - When you change a tray, conduit or ductbank ID and leave the cell, the cables follow: their raceway assignment, manual path and saved route take the new ID, and a message says how many changed. Two raceways can exchange IDs. While two raceways have the same ID, or the ID is blank, the cables stay with the old one; they follow once the ID is unique again.
-- Deleting a raceway that cables use first shows those cables. They keep the old ID until you change it, and the Workflow Dashboard lists it under **Data Links**. A single raceway that no cable uses is deleted without a question.
+- Deleting a raceway that cables use first shows those cables. They keep the old ID until you change it, and the Project Dashboard lists it under **Data Links**. A single raceway that no cable uses is deleted without a question.
 - Optimal Route results saved before the change are marked out of date. Run routing again.
 
 ## Add/Import Conduits

@@ -1,4 +1,4 @@
-# IEEE 1547-2018 DER Interconnection Study
+# DER Interconnection
 
 **Module:** `analysis/derInterconnect.mjs`  
 **UI page:** `derinterconnect.html`  
@@ -10,7 +10,7 @@
 
 This tool evaluates the six mandatory screening criteria defined by **IEEE 1547-2018** (Standard for Interconnection and Interoperability of Distributed Energy Resources with Associated Electric Power Systems Interfaces, as amended by **IEEE 1547a-2020**) for US utility distribution interconnection of distributed energy resources (DER) including solar PV, battery energy storage systems (BESS), and wind turbines.
 
-US utilities require all six criteria to be satisfied before issuing an interconnection agreement. The study integrates with the IBR Modeling tool (Gap #61) — inverter ratings can be imported directly.
+US utilities require all six criteria to be satisfied before issuing an interconnection agreement. The study integrates with the Inverter-Based Resources (PV / BESS) page — inverter ratings can be imported directly.
 
 ---
 
@@ -195,14 +195,14 @@ Returns: `{ pcc_voltage, fault_impact, anti_islanding, ride_through, harmonics, 
 
 ---
 
-## Integration with IBR Modeling
+## Integration with Inverter-Based Resources
 
 The **Import from IBR Study** button on `derinterconnect.html` reads the saved IBR study (`studies.ibr`) and pre-populates:
 - Inverter apparent power rating (from fault contribution inputs)
 - PCC voltage level
 - Current limit factor k_limit
 
-See [IBR Modeling Guide](ibr-modeling.md) for the IBR study workflow.
+See [Inverter-Based Resources guide](ibr-modeling.md) for the IBR study workflow.
 
 ---
 

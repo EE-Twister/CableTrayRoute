@@ -116,10 +116,10 @@ function actionLabelForHref(href = '') {
     'oneline.html': 'Open One-Line',
     'cableschedule.html': 'Open Cable Schedule',
     'racewayschedule.html': 'Open Raceway Schedule',
-    'cabletrayfill.html': 'Open Fill Review',
-    'optimalRoute.html': 'Open Routing',
+    'cabletrayfill.html': 'Open Tray Fill',
+    'optimalRoute.html': 'Open Optimal Route',
     'demandschedule.html': 'Open Studies',
-    'projectreport.html': 'Open Report Builder'
+    'projectreport.html': 'Open Project Report'
   };
   return labels[page] || 'Open Step';
 }

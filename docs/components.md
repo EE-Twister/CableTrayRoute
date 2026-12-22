@@ -147,6 +147,8 @@ Use this checklist when shipping UI updates so layout and component styling stay
 
 ## Command palette rollout slices
 
+Tool search now takes its pages from `src/components/navRoutes.js`; see [the page list](page-shell.md#the-page-list-names-menu-and-search). The slices below record how it was first built.
+
 To keep command-palette delivery incremental and easy to validate, ship it in the following slices:
 
 1. **Slice 1: Trigger + shell**
