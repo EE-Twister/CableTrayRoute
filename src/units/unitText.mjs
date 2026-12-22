@@ -13,16 +13,18 @@ const FRACTION = String.raw`(?:\d+[- ])?\d+\/(?:2|4|8|16|32|64)(?![\d/])`;
 const VALUE = `(?:${FRACTION}|${NUMBER})`;
 // "4 to 40 ft", "2–5 in", "12 × 4 in", "4, 6, 9 in": every number shares the unit at the end.
 const JOIN = String.raw`(?:\s*(?:–|—|to|and|or|by|×|x|\/|-)\s*|,\s+(?:(?:and|or)\s+)?)`;
+// '2" conduit' is a trade size: a name, not a width.
+const NOT_TRADE = String.raw`(?!\s*-?\s*(?:trade|conduit|EMT|RMC|IMC|ENT|PVC|NPS|pipe)\b)`;
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 // "in" is also a word. As a unit it follows a number and is followed by an end, a mark or one of these.
-const AFTER_IN = String.raw`(?=\s*(?:$|[)\],;:.×/–—<]|(?:x|wide|deep|high|thick|long|tall|diameter|dia|od|id|radius|cover|spacing|clear|clearance|ice|inside|outside|of|and|or|to|by|below|above|from|apart|is|are|at|on|per|under|over|with|minus|plus|max|min|maximum|minimum|trade)\b))`;
+const AFTER_IN = String.raw`(?=\s*(?:$|[)\],;:.×/–—<]|(?:x|wide|deep|high|thick|long|tall|diameter|dia|od|id|radius|cover|spacing|clear|clearance|ice|inside|outside|of|and|or|to|by|below|above|from|apart|is|are|at|on|per|under|over|with|minus|plus|max|min|maximum|minimum)\b))`;
 
 /** @param {string} alias */
 function aliasPattern(alias) {
   const text = escapeRegExp(alias);
-  if (alias === 'in') return `in\\b${AFTER_IN}`;
-  if (alias === '"' || alias === '″') return text;
+  if (alias === 'in') return `in\\b${NOT_TRADE}${AFTER_IN}`;
+  if (alias === '"' || alias === '″') return `${text}${NOT_TRADE}`;
   // Not part of a longer unit: "ft" must not match in "ft²", "ft-lb" or "lb" in "lb/ft".
   return `${text}(?![\\w²³^·/°]|[-·]\\w)`;
 }

@@ -95,6 +95,7 @@ describe('shown text', () => {
   });
   it('knows "in" the word from "in" the unit', () => {
     assert.equal(metric('5 in the tray, 5 in wide, 6 in', 'in'), '5 in the tray, 127 mm wide, 152 mm');
+    assert.equal(metric('mark 6" from the end for 1" conduit', 'in'), 'mark 152 mm from the end for 1" conduit');
   });
   it('does not convert a value twice when units are nested', () => {
     assert.equal(metric('10 ft at 10 lb/ft', 'ft lb/ft'), '3.05 m at 14.9 kg/m');
