@@ -662,6 +662,7 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   const place = fault.location ? ` at ${fault.location}` : '';
   // A value the project doesn't have stays null, so a typed one is kept.
   return {
+    // Null where the project has no value, so the page keeps the typed one.
     inputs: {
       nominalVoltageKv: primary?.voltageV > 0 ? primary.voltageV / 1000 : null,
       systemKva: systemKva ? Number(systemKva.toFixed(1)) : null,
@@ -860,7 +861,8 @@ export function buildBessHazardProjectInputs(project = {}) {
   );
   return {
     inputs: {
-      ratedKwh,
+      // Null with no battery in the project, so the page keeps the typed value.
+      ratedKwh: ratedKwh || null,
       chemistry: hasBatterySource ? chemistry : null,
       cellsPerModule: hasBatterySource && Number.isFinite(cellsPerModule) ? Math.max(1, Math.round(cellsPerModule)) : null,
       modulesPerRack: hasBatterySource && Number.isFinite(modulesPerRack) ? Math.max(1, Math.round(modulesPerRack)) : null,

@@ -240,8 +240,10 @@ export function captureStudyRunContext(studyKey, options = {}) {
   const projectSnapshot = options.projectSnapshot === undefined
     ? null
     : normalizeStudySourceSnapshot(options.projectSnapshot);
-  const inputs = options.inputs === undefined ? null : options.inputs;
-  const studyOptions = options.options === undefined ? null : options.options;
+  // Fingerprint what is stored: an undefined field is dropped when saved, and
+  // must not make the result read as run on other inputs when it is read back.
+  const inputs = options.inputs === undefined ? null : cloneJsonValue(options.inputs);
+  const studyOptions = options.options === undefined ? null : cloneJsonValue(options.options);
   const dependencies = normalizeDependencies(options.dependencies);
   const projectIdentity = options.projectIdentity || null;
   const scenario = options.scenario || null;
@@ -263,8 +265,8 @@ export function captureStudyRunContext(studyKey, options = {}) {
     manualInputFingerprint: inputs === null && studyOptions === null
       ? null
       : fingerprintStudyValue({ inputs, options: studyOptions }),
-    inputsSnapshot: inputs === null ? null : cloneJsonValue(inputs),
-    optionsSnapshot: studyOptions === null ? null : cloneJsonValue(studyOptions),
+    inputsSnapshot: inputs,
+    optionsSnapshot: studyOptions,
     inputSourcesSnapshot: options.inputSources === undefined ? null : cloneJsonValue(options.inputSources),
     settingsSnapshot: options.settings === undefined ? null : cloneJsonValue(options.settings),
     settingsFingerprint: options.settings === undefined ? null : fingerprintStudyValue(options.settings),

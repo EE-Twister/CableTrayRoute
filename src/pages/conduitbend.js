@@ -6,7 +6,8 @@ import {
   normalizePullBoxPosition
 } from '../../analysis/conduitBendVisualModel.mjs';
 import { sizePullBox, STANDARD_BOX_SIZES, parseTradeSizeList } from '../../analysis/pullBoxSizing.mjs';
-import { getStudies, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { csvCell } from '../../utils/csv.mjs';
@@ -309,10 +310,9 @@ document.addEventListener('DOMContentLoaded', () => {
       _inputs: runInputs,
     };
 
-    saveStudyResult('conduitBendSchedule', result, runContext);
-
     renderResults(result);
     exportBtn.disabled = false;
+    saveShownStudy('conduitBendSchedule', result, runContext);
   }
 
   // -------------------------------------------------------------------

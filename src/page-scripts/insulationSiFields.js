@@ -3,6 +3,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const siCheck = document.getElementById('si-enabled');
   const siFields = document.getElementById('si-fields');
   if (siCheck && siFields) {
-    siCheck.addEventListener('change', () => { siFields.hidden = !siCheck.checked; });
+    const showFields = () => { siFields.hidden = !siCheck.checked; };
+    siCheck.addEventListener('change', showFields);
+    // The page has already ticked the box again for a saved study.
+    showFields();
   }
 });

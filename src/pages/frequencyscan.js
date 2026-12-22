@@ -1,6 +1,7 @@
 import { runFrequencyScan } from '../../analysis/frequencyScan.mjs';
 import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, setStudies, saveStudyResult } from '../../dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, setStudies } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -137,9 +138,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const scans = savedFrequencyScans(getStudies());
       // Give an older project's Harmonics scan its own record before this page saves in its place.
       if (scans.sharedRecord) setStudies({ ...getStudies(), harmonicScan: scans.harmonicScan });
-      saveStudyResult('frequencyScan', result, runContext);
-
       renderResults(result);
+      saveShownStudy('frequencyScan', result, runContext);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to run frequency scan.';
       const sourceChanged = /changed while the study was running|run context|project inputs changed|study dependencies changed|scenario changed/i.test(msg)

@@ -1,5 +1,6 @@
 import { runVoltageStabilityStudy } from './analysis/voltageStability.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
@@ -21,6 +22,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const errorsDiv = document.getElementById('calc-errors');
   const exportBtn = document.getElementById('export-csv-btn');
   const sourceDiv = document.getElementById('vs-input-source');
+  // Chart size, needed below when a saved result is drawn.
+  const SVG_W = 480, SVG_H = 280, PAD = { t: 20, r: 20, b: 50, l: 55 };
+  const CW = SVG_W - PAD.l - PAD.r;
+  const CH = SVG_H - PAD.t - PAD.b;
   let importedSourceFingerprint = null;
   let busCounter = 0;
   let branchCounter = 0;
@@ -86,15 +91,14 @@ document.addEventListener('DOMContentLoaded', () => {
       { valid, convergedCount: valid ? 2 : 0, totalCount: 2 },
       { source: importedSourceFingerprint ? 'project-one-line' : 'manual', persisted: valid }
     );
-    if (valid) {
-      saveStudyResult('voltageStability', result, captureStudyRunContext('voltageStability', { inputs, options: {} }));
-    } else {
+    if (!valid) {
       errorsDiv.hidden = false;
       errorsDiv.textContent = 'The base P-V or Q-V operating point did not converge. This result was not saved or enabled for export.';
     }
 
     renderResults(result);
     exportBtn.hidden = !valid;
+    if (valid) saveShownStudy('voltageStability', result, captureStudyRunContext('voltageStability', { inputs, options: {} }));
   });
 
   exportBtn.addEventListener('click', () => {
@@ -363,10 +367,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // ---------------------------------------------------------------------------
   // SVG chart helpers
   // ---------------------------------------------------------------------------
-  const SVG_W = 480, SVG_H = 280, PAD = { t: 20, r: 20, b: 50, l: 55 };
-  const CW = SVG_W - PAD.l - PAD.r;
-  const CH = SVG_H - PAD.t - PAD.b;
-
   function mapX(v, min, max) { return PAD.l + ((v - min) / (max - min || 1)) * CW; }
   function mapY(v, min, max) { return PAD.t + CH - ((v - min) / (max - min || 1)) * CH; }
 

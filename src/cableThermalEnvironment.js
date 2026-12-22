@@ -11,7 +11,8 @@ import {
   runThermalEnvironment,
   INSTALLATION_KEYS,
 } from '../analysis/cableThermalEnvironment.mjs';
-import { getStudies, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
+import { getStudies, captureStudyRunContext } from '../dataStore.mjs';
+import { saveShownStudy } from './saveShownStudy.mjs';
 import { showAlertModal } from './components/modal.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
@@ -82,8 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const study = runThermalEnvironment(rawInputs);
       lastStudy = study;
-      saveStudyResult(STUDY_KEY, study, runContext);
       renderAll(study);
+      saveShownStudy(STUDY_KEY, study, runContext);
     } catch (err) {
       showAlertModal('Cable Thermal Environment', err.message);
     }
