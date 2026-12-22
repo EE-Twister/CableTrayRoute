@@ -27,9 +27,10 @@ import { renderProjectInputPanel } from './components/projectInputBinding.js';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
 import { buildDeliverableReadinessDiagnostics } from '../analysis/deliverableWorkflow.mjs';
 import { normalizeRouteResultState } from '../analysis/routeResults.mjs';
+import { countPullsWithoutWeightCorrection } from '../analysis/pullCards.mjs';
 import { buildRacewayAssurance } from '../analysis/racewayAssurance.mjs';
 import { buildPullConstructabilityAssurance } from '../analysis/pullConstructability.mjs';
-import { assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs';
+import { COST_ESTIMATE_CALCULATION_REVISION, assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs';
 import { buildSupplementalStudySections } from '../analysis/reportSupplementalSections.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { runDRC } from '../analysis/designRuleChecker.mjs';
@@ -421,6 +422,7 @@ function constructionSectionData(projectData) {
     })),
   ];
   const pullRows = sectionRows(projectData.pullPlans);
+  const outdatedPulls = countPullsWithoutWeightCorrection(projectData.pullPlans);
   const routeState = normalizeRouteResultState(projectData.routeResults || {}, { cables: projectData.cables });
   const assurance = buildRacewayAssurance({
     routeResults: projectData.routeResults || [],
@@ -528,7 +530,10 @@ function constructionSectionData(projectData) {
       key: 'pullPlans',
       title: 'Pull Plans',
       rows: pullRows,
-      summary: { 'Saved pull records': pullRows.length },
+      summary: {
+        'Saved pull records': pullRows.length,
+        ...(outdatedPulls ? { 'Pulls to recalculate': `${outdatedPulls} saved before the weight correction for several cables; save the pull plan again before issue` } : {}),
+      },
     },
     procurement: {
       key: 'procurement',
@@ -578,6 +583,9 @@ function constructionSectionData(projectData) {
 /** Compare a saved cost estimate's input fingerprint with the current project inputs. */
 function costEstimateFreshness(estimate, currentInputFingerprint) {
   if (!estimate || typeof estimate !== 'object') return 'Not generated';
+  if (estimate.routeCostAssurance?.calculationRevision !== COST_ESTIMATE_CALCULATION_REVISION) {
+    return 'Stale — made before parallel runs were counted; regenerate before issue';
+  }
   const saved = String(estimate.inputFingerprint || estimate.routeCostAssurance?.inputFingerprint || '').trim();
   const current = String(currentInputFingerprint || '').trim();
   if (!saved || !current) return 'Not recorded — regenerate the estimate to confirm it matches current inputs';

@@ -816,6 +816,12 @@ export function buildPullTable(routeResults = [], cableList = [], options = {}) 
   };
 }
 
+/** Saved pulls of several cables whose tension was worked out before the weight correction for several cables existed. */
+export function countPullsWithoutWeightCorrection(artifact) {
+  const pulls = artifact?.pulls && typeof artifact.pulls === 'object' ? Object.values(artifact.pulls) : [];
+  return pulls.filter(pull => (pull?.cableTags?.length || 0) > 1 && pull.results && pull.results.weightCorrection === undefined).length;
+}
+
 /**
  * Build the serializable, scenario-aware artifact saved through projectStorage.
  * The keyed shape allows assumptions to survive re-sorting and pull renumbering.
@@ -851,7 +857,7 @@ export function createPullPlanArtifact(pulls = [], metadata = {}) {
           allowableSidewallPressureLbfFt: pull.allowable_sidewall_pressure,
           sidewallStatus: pull.sidewall_status,
           jamCheck: pull.jam_check,
-          weightCorrection: pull.weight_correction,
+          weightCorrection: pull.weight_correction ?? null,
         },
         coverageWarnings: [...(pull.coverage_warnings || [])],
         constructabilityEvidence: deepClonePullEvidence(pull.constructability_evidence),

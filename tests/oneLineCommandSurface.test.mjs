@@ -35,8 +35,8 @@ describe('One-Line command surface model', () => {
     assert.equal(autoBuildHasChanges({ missingLoads: [{}] }), true);
     assert.equal(autoBuildHasChanges({ createsSource: false, missingEquipment: [], missingLoads: [] }), false);
     assert.equal(autoBuildHasChanges({}), false);
-    assert.deepEqual(primaryActionEntries(true).map(entry => entry.label), ['Auto-Build', 'Validate', 'Review Schedule Changes', 'Inspector']);
-    assert.deepEqual(primaryActionEntries(false).map(entry => entry.label), ['Validate', 'Review Schedule Changes', 'Inspector']);
+    assert.deepEqual(primaryActionEntries(true).map(entry => entry.label), ['Auto-Build', 'Validate', 'Review Schedule Changes', 'Live', 'Inspector']);
+    assert.deepEqual(primaryActionEntries(false).map(entry => entry.label), ['Validate', 'Review Schedule Changes', 'Live', 'Inspector']);
   });
 
   it('builds menu classes and fallback labels', () => {
@@ -179,7 +179,7 @@ function buildPage() {
   const sheetControls = el(doc, 'div', { className: 'sheet-controls' }, [
     el(doc, 'div', { className: 'scenario-controls' }),
     el(doc, 'div', { id: 'sheet-tabs' }),
-    el(doc, 'div', { className: 'sheet-action-group' }, [button('add-sheet-btn', '+'), button('rename-sheet-btn'), button('delete-sheet-btn')]),
+    el(doc, 'div', { className: 'sheet-action-group' }, [button('add-sheet-btn', '+'), button('rename-sheet-btn'), button('delete-sheet-btn'), button('auto-build-oneline-btn', 'Build it'), button('live-telemetry-btn', 'Live')]),
     el(doc, 'div', { className: 'scenario-action-group' }, [button('scenario-diff-btn', 'Diff')])
   ]);
   const toolbar = el(doc, 'div', { className: 'toolbar' }, [
@@ -201,7 +201,7 @@ function buildPage() {
     ]),
     el(doc, 'div', { className: 'toolbar-group', attrs: { 'aria-label': 'Empty' } }, [el(doc, 'span', { text: 'label only' })])
   ]);
-  doc.body.append(sheetControls, toolbar, button('auto-build-oneline-btn', 'Build it'));
+  doc.body.append(sheetControls, toolbar);
   return { doc, sheetControls, toolbar };
 }
 
@@ -228,10 +228,11 @@ describe('One-Line command surface view', () => {
     assert.equal(sheetControls.querySelector('.scenario-action-group'), null, 'emptied scenario actions are removed');
 
     const primary = sheetControls.querySelector('.primary-action-group');
-    assert.deepEqual(primary.children.map(child => child.id || menuLabel(child)), ['validate-btn', 'Review']);
+    assert.deepEqual(primary.children.map(child => child.id || menuLabel(child)), ['auto-build-oneline-btn', 'validate-btn', 'live-telemetry-btn', 'Review']);
+    assert.equal(sheetControls.children.length, 3, 'one grid cell each for the context, the sheets and the actions');
     assert.equal(doc.getElementById('validate-btn').className, 'btn primary-command-btn');
     assert.equal(doc.getElementById('auto-build-oneline-btn').hidden, true);
-    assert.equal(primary.children[1].className, 'command-menu command-menu-right');
+    assert.equal(primary.children[3].className, 'command-menu command-menu-right');
 
     const toolbarChildren = toolbar.children.map(child => child.tagName === 'details' ? menuLabel(child) : child.attrs['aria-label']);
     assert.deepEqual(toolbarChildren, ['Edit', 'Build', 'Insert', 'Arrange', 'View', 'Grid', 'Zoom 100%', 'File', 'Find devices']);

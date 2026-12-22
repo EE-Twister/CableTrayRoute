@@ -82,12 +82,15 @@ test.describe('calculation selection and validation corrections', () => {
       await page.locator('#iec60287-form').waitFor();
       await page.locator('#iec60287-form button[type="submit"]').click();
       await expect(page.locator('#results')).toContainText('IEC 60287 Ampacity Results');
-      const validText = await page.locator('#results').innerText();
+      const outdated = page.locator('#iec60287-outdated');
+      await expect(outdated).toBeHidden();
+      const validText = await page.locator('#results').textContent();
 
       await page.locator('#burial-depth-mm').fill('1');
       await page.locator('#iec60287-form button[type="submit"]').click();
       await expect(page.locator('.component-modal[role="dialog"]')).toContainText(/burial depth|geometry/i);
       await expect(page.locator('#results')).toHaveText(validText);
+      await expect(outdated).toBeVisible();
       const closeModal = page.locator('.component-modal[role="dialog"]').getByRole('button', { name: 'Close', exact: true });
       await closeModal.click();
       await expect(page.locator('.component-modal[role="dialog"]')).toBeHidden();
@@ -97,6 +100,7 @@ test.describe('calculation selection and validation corrections', () => {
         await page.locator('#iec60287-form button[type="submit"]').click();
         await expect(page.locator('.component-modal[role="dialog"]')).toContainText(/burial depth|positive/i);
         await expect(page.locator('#results')).toHaveText(validText);
+        await expect(outdated).toBeVisible();
         await page.locator('.component-modal[role="dialog"]').getByRole('button', { name: 'Close', exact: true }).click();
         await expect(page.locator('.component-modal[role="dialog"]')).toBeHidden();
       }

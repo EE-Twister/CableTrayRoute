@@ -73,7 +73,9 @@ describe('Pixel lengths in a saved project', () => {
   it('finds it after the Cable Schedule saved it as a number, after the line moved, and one save behind', () => {
     const lengthOf = result => [result.sheets[0].components[0].cable.length, result.cables[0].length];
     assert.deepEqual(lengthOf(clearPixelCableLengths(project([symbol({ length: '180.00' })], [{ tag: 'C-1', length: 180 }]))), [undefined, '']);
-    assert.deepEqual(lengthOf(clearPixelCableLengths(project([symbol({ length: '180.00' }, 240)], [{ tag: 'C-1', length: '180.00' }]))), [undefined, '']);
+    // Redrawn since, or synced from a real 180 ft in the schedule: kept, and listed to check.
+    const redrawn = clearPixelCableLengths(project([symbol({ length: '180.00' }, 240)], [{ tag: 'C-1', length: '180.00' }]));
+    assert.deepEqual([lengthOf(redrawn), redrawn.check], [['180.00', '180.00'], [{ tag: 'C-1', length: '180.00' }]]);
     // The schedule already shows the 240 px line; read back, the drawing takes that as a typed length.
     assert.deepEqual(lengthOf(clearPixelCableLengths(project([symbol({ length: '240.00', manual_length: true }, 240)], [{ tag: 'C-1', length: '240.00' }]))), [undefined, '']);
   });
@@ -94,16 +96,52 @@ describe('Pixel lengths in a saved project', () => {
     assert.deepEqual(clearPixelCableLengths(input).cleared, []);
   });
 
-  it('is done once per scenario on the stored project, and says so', () => {
-    store.setCables([{ tag: 'C-1', length: '180.00' }]);
-    store.setOneLine({ activeSheet: 0, sheets: [{ name: 'S', components: [symbol({ length: '180.00' })], connections: [] }] });
-    const deps = { ...store, scenario: store.getCurrentScenario(), scale: noScale };
-    assert.match(reviewStoredCableLengths(deps), /now blank: C-1 \(180\.00 ft\)\. Enter the real lengths in the Cable Schedule/);
-    assert.equal(store.getCables()[0].length, '');
-    assert.equal(store.getOneLine().sheets[0].components[0].cable.length, undefined);
-    store.setCables([{ tag: 'C-1', length: 180 }]);
-    assert.equal(reviewStoredCableLengths(deps), '');
-    assert.equal(store.getCables()[0].length, 180);
+  it('asks about the stored project and changes nothing until told to', async () => {
+    const saved = () => [store.getCables()[0].length, store.getOneLine().sheets[0].components[0].cable.length];
+    const reset = () => {
+      store.setItem('oneLineCableLengthsReviewed', []);
+      store.setCables([{ tag: 'C-1', length: '180.00' }]);
+      store.setOneLine({ activeSheet: 0, sheets: [{ name: 'S', components: [symbol({ length: '180.00' })], connections: [] }] });
+    };
+    let asked = 0;
+    let shown = 0;
+    const answering = answer => ({
+      ...store, scenario: store.getCurrentScenario(), scale: noScale, onCleared: () => { shown += 1; },
+      tell: () => assert.fail('nothing else to say'), atNextSave: () => assert.fail('settled by the answer'),
+      ask: async question => {
+        asked += 1;
+        assert.match(question, /C-1 \(180\.00 ft\)/);
+        assert.deepEqual(saved(), ['180.00', '180.00'], 'nothing changed before the answer');
+        return answer;
+      }
+    });
+
+    reset();
+    assert.equal(await reviewStoredCableLengths(answering(null)), 'later');
+    assert.deepEqual(saved(), ['180.00', '180.00']);
+    assert.equal(await reviewStoredCableLengths(answering('keep')), 'kept');
+    assert.deepEqual(saved(), ['180.00', '180.00']);
+    assert.equal(await reviewStoredCableLengths(answering('blank')), 'none', 'not asked again after an answer');
+    assert.deepEqual([asked, shown], [2, 0]);
+
+    reset();
+    assert.equal(await reviewStoredCableLengths(answering('blank')), 'cleared');
+    assert.deepEqual([saved(), shown], [['', undefined], 1]);
+  });
+
+  it('writes nothing when there is nothing to ask, until the diagram is saved', async () => {
+    store.setItem('oneLineCableLengthsReviewed', []);
+    store.setCables([{ tag: 'C-1', length: 450 }]);
+    store.setOneLine({ activeSheet: 0, sheets: [{ name: 'S', components: [symbol({ length: 450 })], connections: [] }] });
+    let settle = null;
+    const deps = {
+      ...store, scenario: store.getCurrentScenario(), scale: noScale, onCleared: () => {},
+      tell: () => assert.fail('nothing to say'), ask: () => assert.fail('nothing to ask'), atNextSave: run => { settle = run; }
+    };
+    assert.equal(await reviewStoredCableLengths(deps), 'none');
+    assert.deepEqual(store.getItem('oneLineCableLengthsReviewed', []), [], 'opening the page changes no project');
+    settle();
+    assert.deepEqual(store.getItem('oneLineCableLengthsReviewed', []), [store.getCurrentScenario()]);
   });
 
   it('shortens a long list', () => {
