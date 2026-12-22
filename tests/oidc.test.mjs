@@ -194,7 +194,14 @@ const { server: appServer, port: appPort } = await startServer({
 const appBase = `http://127.0.0.1:${appPort}`;
 process.env.OIDC_REDIRECT_URI = `${appBase}/auth/oidc/callback`;
 
-let relayUrl = null;
+let firstSessionCookie = null;
+async function readSession(base, headers) {
+  const cookie = getSetCookieValue(headers, 'ctr_auth');
+  const res = await fetch(`${base}/session`, { headers: { Cookie: `ctr_auth=${cookie}` } });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  return res.json();
+}
 let capturedState = null;
 let oidcCookie = '';
 
@@ -218,14 +225,15 @@ await check('/auth/oidc/callback with valid code provisions user and redirects t
   const r = await fetchNoFollow(callbackUrl, { headers: { Cookie: oidcCookie } });
   assert.ok([301, 302, 303, 307, 308].includes(r.status), `expected redirect, got ${r.status}`);
   const location = r.headers.get('location');
-  assert.ok(location.includes('oidc-relay.html'), `expected relay redirect, got ${location}`);
-  const relayUrlObj = new URL(location, appBase);
-  assert.ok(!relayUrlObj.searchParams.get('token'), 'session token must not be relayed via URL');
-  assert.ok(relayUrlObj.searchParams.get('csrfToken'), 'csrfToken in relay URL');
-  assert.ok(relayUrlObj.searchParams.get('user'), 'user in relay URL');
-  assert.equal(relayUrlObj.searchParams.get('role'), 'reviewer', 'JIT user defaults to reviewer role');
+  // Nothing about the session goes in the URL; the page reads GET /session.
+  assert.equal(location, '/oidc-relay.html');
   assert.ok(getSetCookieValue(r.headers, 'ctr_auth'), 'ctr_auth cookie set on callback');
-  relayUrl = location;
+  const session = await readSession(appBase, r.headers);
+  assert.match(session.csrfToken, /^[0-9a-f]{64}$/);
+  assert.ok(session.expiresAt > Date.now());
+  assert.equal(session.role, 'reviewer', 'JIT user defaults to reviewer role');
+  assert.equal(session.token, undefined, 'the session token stays in the cookie');
+  firstSessionCookie = r.headers;
 });
 
 await check('PKCE code_verifier was sent to token endpoint', async () => {
@@ -237,9 +245,7 @@ await check('PKCE code_verifier was sent to token endpoint', async () => {
 // Test JIT provisioning: second login reuses same username
 let firstUsername = null;
 await check('second OIDC login for same sub reuses existing account', async () => {
-  // Get first login's username from relay URL
-  const relayParams = new URL(relayUrl, appBase).searchParams;
-  firstUsername = relayParams.get('user');
+  firstUsername = (await readSession(appBase, firstSessionCookie)).user;
   assert.ok(firstUsername, 'username captured from first login');
 
   // Perform second login flow
@@ -250,9 +256,7 @@ await check('second OIDC login for same sub reuses existing account', async () =
   const r3 = await fetchNoFollow(`${appBase}/auth/oidc/callback?code=stub_auth_code_abc123&state=${state2}`, {
     headers: { Cookie: cookie2 },
   });
-  const location3 = r3.headers.get('location');
-  const secondUsername = new URL(location3, appBase).searchParams.get('user');
-  assert.equal(secondUsername, firstUsername, 'same username on re-login');
+  assert.equal((await readSession(appBase, r3.headers)).user, firstUsername, 'same username on re-login');
 });
 
 await check('JIT-provisioned user appears in admin users list', async () => {

@@ -114,13 +114,18 @@ describe('stored project size', () => {
     });
   });
 
-  it('answers a body over 1 MB with 413 and a reason', async () => {
-    await withServer({}, async ({ request, login }) => {
+  it('answers a body that is too long with 413 and a reason', async () => {
+    await withServer({ maxProjectBytes: 2 * 1024 * 1024 }, async ({ request, login }) => {
       const headers = await login('eng');
-      const tooLong = await request('POST', '/projects/p', headers, { data: { a: 'x'.repeat(1024 * 1024) } });
+      // A save may be as large as a project may be (2 MB here), plus 64 KB.
+      const tooLong = await request('POST', '/projects/p', headers, { data: { a: 'x'.repeat(2.1 * 1024 * 1024) } });
       assert.equal(tooLong.status, 413); // was 500 "Internal server error"
       assert.equal(tooLong.body.code, 'REQUEST_TOO_LARGE');
-      assert.match(tooLong.body.error, /1 MB/);
+      assert.match(tooLong.body.error, /2\.1 MB/);
+      // Any other request: 1 MB.
+      const other = await request('POST', '/account/deletion-request', headers, { confirmation: 'x'.repeat(1024 * 1024) });
+      assert.equal(other.status, 413);
+      assert.match(other.body.error, /1 MB/);
     });
   });
 });

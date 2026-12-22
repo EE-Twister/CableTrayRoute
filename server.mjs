@@ -9,12 +9,11 @@ import { fileURLToPath } from 'url';
 import { attachCollaborationServer } from './src/collaborationServer.mjs';
 import { validateLibraryPayload } from './src/validation/librarySchema.mjs';
 import { appendAuditEntry, queryAuditLog } from './analysis/auditLog.mjs';
-import {
-  assessCanonicalStudy,
-  getCanonicalProjectInputFingerprint,
-  getCanonicalStudyProvenance,
-  validateAndNormalizeCanonicalProject,
-} from './src/canonicalProject.mjs';
+import { PROJECT_NAME_RULE, isPlainName, isWindowsDeviceName, normalizeProjectName, projectFolderName } from './src/server/projectNames.mjs';
+import { clientAddressKey } from './src/server/clientAddress.mjs';
+import { buildCopilotContext } from './src/server/copilotContext.mjs';
+import { DEFAULT_STUDY_MAX_CONCURRENT, DEFAULT_STUDY_TIMEOUT_MS, createStudyRunner } from './src/server/studyRunner.mjs';
+import { isProjectStudy } from './src/server/projectStudies.mjs';
 
 const scrypt = promisify(crypto.scrypt);
 
@@ -38,8 +37,18 @@ const DEFAULT_LOGIN_FAILURE_WINDOW_MS = Number.parseInt(
 // Versioned saves kept per project and per cloud library; older versions
 // are deleted after each successful write. 0 keeps every version.
 const DEFAULT_MAX_SAVED_VERSIONS = parseNonNegativeInt(process.env.MAX_SAVED_VERSIONS, 50);
-// Largest JSON body the server reads. A longer save has to go up as patches.
+// Largest JSON body the server reads, except for saves (see saveBodyLimit).
 const REQUEST_BODY_LIMIT_BYTES = 1024 * 1024;
+// Room in a save request for the { data, baseVersion } around the project.
+const SAVE_BODY_OVERHEAD_BYTES = 64 * 1024;
+// Largest save request when MAX_PROJECT_BYTES is 0 (no limit on what is stored).
+const UNLIMITED_SAVE_BODY_BYTES = 100 * 1024 * 1024;
+
+/** Largest save request: anything that may be stored must also fit in a request. */
+function saveBodyLimit(maxProjectBytes) {
+  if (!(maxProjectBytes > 0)) return UNLIMITED_SAVE_BODY_BYTES;
+  return Math.max(REQUEST_BODY_LIMIT_BYTES, maxProjectBytes + SAVE_BODY_OVERHEAD_BYTES);
+}
 // What one save may leave on disk. The largest sample project is 48 KB and 9
 // levels deep. 0 turns a limit off.
 const DEFAULT_MAX_PROJECT_BYTES = parseNonNegativeInt(process.env.MAX_PROJECT_BYTES, 10 * 1024 * 1024);
@@ -50,6 +59,9 @@ const DEFAULT_MAX_ACCOUNT_BYTES = parseNonNegativeInt(process.env.MAX_ACCOUNT_BY
 // per hour and, optionally, across all accounts per 24 hours (0 = no cap).
 const DEFAULT_COPILOT_USER_LIMIT_PER_HOUR = parseNonNegativeInt(process.env.COPILOT_USER_LIMIT_PER_HOUR, 20);
 const DEFAULT_COPILOT_DAILY_LIMIT = parseNonNegativeInt(process.env.COPILOT_DAILY_LIMIT, 500);
+// Studies run in worker threads: how long one may take, and how many at once.
+const STUDY_TIMEOUT_MS = parseNonNegativeInt(process.env.STUDY_TIMEOUT_MS, DEFAULT_STUDY_TIMEOUT_MS);
+const STUDY_MAX_CONCURRENT = parseNonNegativeInt(process.env.STUDY_MAX_CONCURRENT, DEFAULT_STUDY_MAX_CONCURRENT);
 // Largest collaboration WebSocket frame accepted, enforced both by the ws
 // library (maxPayload) and by the collaboration server itself.
 export const COLLAB_MAX_MESSAGE_BYTES = 64 * 1024;
@@ -67,6 +79,9 @@ function parseNonNegativeInt(value, fallback) {
 function formatDurationMs(startNs, endNs = process.hrtime.bigint()) {
   return Number(endNs - startNs) / 1e6;
 }
+
+// Folders the server creates are for its own user only, like the files in them.
+const PRIVATE_DIR = Object.freeze({ recursive: true, mode: 0o700 });
 
 const ATOMIC_RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
@@ -190,14 +205,12 @@ async function readNewestVersionFile(dir) {
   throw new Error('not-found');
 }
 
-// Only allow alphanumeric, dashes, and underscores to prevent path traversal.
-const VALID_NAME_RE = /^[a-zA-Z0-9_-]{1,100}$/;
-function isValidName(name) {
-  return typeof name === 'string' && VALID_NAME_RE.test(name);
-}
+// Usernames are folder names: only alphanumeric, dashes, and underscores, to
+// prevent path traversal. Project names are freer; see projectNames.mjs.
+const isValidName = isPlainName;
 
 // Per-user cloud libraries live under this folder. The dot keeps it outside
-// the username namespace: VALID_NAME_RE never matches a name with a dot, so a
+// the username namespace: isPlainName never accepts a name with a dot, so a
 // user's project folder (dataDir/<username>) can never be this folder.
 const CLOUD_LIBRARY_DIRNAME = 'cloud-libraries.d';
 // Before that, libraries lived at dataDir/libraries/<username>, which a user
@@ -207,7 +220,7 @@ const LEGACY_CLOUD_LIBRARY_DIRNAME = 'libraries';
 // Usernames that may not be created, compared case-insensitively because the
 // data folder may sit on a case-insensitive filesystem (macOS, Windows).
 // Projects are stored at dataDir/<username>, so any top-level folder the
-// server writes into dataDir with a name VALID_NAME_RE accepts must be listed
+// server writes into dataDir with a name isPlainName accepts must be listed
 // here. (users.json, sessions.json and the other dotted files cannot collide.)
 const RESERVED_USERNAMES = new Set([
   LEGACY_CLOUD_LIBRARY_DIRNAME,
@@ -262,6 +275,8 @@ function logicalDistAssetPathForRequest(requestPath) {
   return `/dist/${match[1]}${match[2]}`;
 }
 
+const UNSAFE_PATCH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function applyMergePatch(target, patch) {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
     return patch;
@@ -269,11 +284,14 @@ function applyMergePatch(target, patch) {
 
   const base = target && typeof target === 'object' && !Array.isArray(target) ? { ...target } : {};
   for (const [key, value] of Object.entries(patch)) {
+    // Assigning to "__proto__" would set the result's prototype instead of a
+    // property: a check of the result would then see data that is never stored.
+    if (UNSAFE_PATCH_KEYS.has(key)) continue;
     if (value === null) {
       delete base[key];
       continue;
     }
-    base[key] = applyMergePatch(base[key], value);
+    base[key] = applyMergePatch(hasOwn(base, key) ? base[key] : undefined, value);
   }
   return base;
 }
@@ -381,13 +399,26 @@ class AccountQuota {
   }
 
   /** Write json as the newest version in dir, then prune, if the account has room. */
-  async writeVersion(username, dir, version, json, keep) {
-    const run = (this.queues.get(username) || Promise.resolve()).catch(() => {}).then(async () => {
+  writeVersion(username, dir, version, json, keep) {
+    return this.#inOrder(username, async () => {
       await this.#assertRoom(username, dir, Buffer.byteLength(json), keep);
-      await fs.mkdir(dir, { recursive: true });
+      await fs.mkdir(dir, PRIVATE_DIR);
       await writeFileAtomic(path.join(dir, `${version}.json`), json);
       await pruneOldVersions(dir, keep);
     });
+  }
+
+  /** Write one other file that counts toward the account, if it has room. */
+  writeFile(username, filePath, json) {
+    return this.#inOrder(username, async () => {
+      await this.#assertRoom(username, path.dirname(filePath), Buffer.byteLength(json), 0);
+      await fs.mkdir(path.dirname(filePath), PRIVATE_DIR);
+      await writeFileAtomic(filePath, json);
+    });
+  }
+
+  async #inOrder(username, write) {
+    const run = (this.queues.get(username) || Promise.resolve()).catch(() => {}).then(write);
     this.queues.set(username, run);
     try {
       await run;
@@ -399,7 +430,8 @@ class AccountQuota {
   async #assertRoom(username, dir, bytes, keep) {
     if (!(this.maxBytes > 0)) return;
     const used = await directoryBytes(path.join(this.dataDir, username))
-      + await directoryBytes(path.join(this.dataDir, CLOUD_LIBRARY_DIRNAME, username));
+      + await directoryBytes(path.join(this.dataDir, CLOUD_LIBRARY_DIRNAME, username))
+      + await directoryBytes(path.join(this.dataDir, SHARED_COPIES_DIRNAME, username));
     if (used + bytes <= this.maxBytes) return;
     // This write also deletes old versions, so a full account can keep saving
     // projects that do not grow.
@@ -442,12 +474,12 @@ class ProjectStore {
     // Defense in depth: a reserved name (for example an account named
     // "libraries" created before names were reserved) would map onto a
     // server-owned folder, so it never gets a project folder.
-    if (!isValidUsername(username) || !isValidName(project)) {
+    if (!isValidUsername(username) || normalizeProjectName(project) !== project) {
       const err = new Error('not-found');
       err.code = 'ENOENT';
       throw err;
     }
-    return path.join(this.dataDir, username, project);
+    return path.join(this.dataDir, username, projectFolderName(project));
   }
 
   async loadLatest(username, project) {
@@ -462,6 +494,7 @@ class ProjectStore {
       return {
         version: cached.version,
         data: cached.data,
+        json: cached.json,
         metrics: { readMs: 0, parseMs: 0, cacheHit: true }
       };
     }
@@ -481,12 +514,24 @@ class ProjectStore {
     return {
       version: entry.version,
       data: entry.data,
+      json: entry.json,
       metrics: {
         readMs: formatDurationMs(startedAt, readDoneAt),
         parseMs: formatDurationMs(readDoneAt, parseDoneAt),
         cacheHit: false
       }
     };
+  }
+
+  /** Data of one saved version, or null when it is no longer kept. */
+  async loadVersion(username, project, version) {
+    if (!/^\d+$/.test(String(version))) return null;
+    try {
+      return JSON.parse(await fs.readFile(path.join(this.#projectDir(username, project), `${version}.json`), 'utf-8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    }
   }
 
   async save(username, project, requestBody, options = {}) {
@@ -577,7 +622,7 @@ class ProjectStore {
 
     this.#evictIfNeeded();
     this.cache.set(cacheKey, { version, data: nextData, json: compactJson });
-    return { version, data: nextData, metrics };
+    return { version, created: !current.version, data: nextData, metrics };
   }
 }
 
@@ -643,11 +688,12 @@ class CloudLibraryStore {
     };
   }
 
-  async save(username, requestBody) {
+  /** validate(data) runs on exactly the data about to be stored and throws to refuse it. */
+  async save(username, requestBody, { validate = null } = {}) {
     const previous = this.saveQueues.get(username) || Promise.resolve();
     const transaction = previous
       .catch(() => {})
-      .then(() => this.#saveUnlocked(username, requestBody));
+      .then(() => this.#saveUnlocked(username, requestBody, validate));
     this.saveQueues.set(username, transaction);
     try {
       return await transaction;
@@ -656,7 +702,7 @@ class CloudLibraryStore {
     }
   }
 
-  async #saveUnlocked(username, requestBody) {
+  async #saveUnlocked(username, requestBody, validate) {
     const input = normalizeSaveRequest(requestBody);
     assertJsonDepth(input.mode === 'patch' ? input.patch : input.data, this.maxDepth);
     const metrics = { loadMs: 0, mergeMs: 0, serializeMs: 0, writeMs: 0, skippedWrite: false };
@@ -688,6 +734,7 @@ class CloudLibraryStore {
     const nextData = input.mode === 'patch' ? applyMergePatch(current.data, input.patch ?? {}) : input.data ?? {};
     const mergeDoneAt = process.hrtime.bigint();
     metrics.mergeMs = formatDurationMs(mergeStartedAt, mergeDoneAt);
+    validate?.(nextData);
 
     const serializeStartedAt = process.hrtime.bigint();
     // Stored without indentation: on deeply nested data, indentation can take
@@ -713,7 +760,7 @@ class CloudLibraryStore {
 
     this.#evictIfNeeded();
     this.cache.set(username, { version, data: nextData, json: compactJson });
-    return { version, data: nextData, metrics };
+    return { version, created: !current.version, data: nextData, metrics };
   }
 }
 
@@ -817,7 +864,7 @@ async function migrateLegacyCloudLibraries(dataDir, users, log = console) {
     } catch (err) {
       if (err.code !== 'ENOENT') throw err;
     }
-    await fs.mkdir(newRoot, { recursive: true });
+    await fs.mkdir(newRoot, PRIVATE_DIR);
     await fs.rename(source, target);
     moved.push(name);
   }
@@ -846,7 +893,7 @@ class TeamLibraryStore {
   }
 
   async init() {
-    await fs.mkdir(this.releaseDir, { recursive: true });
+    await fs.mkdir(this.releaseDir, PRIVATE_DIR);
   }
 
   #releasePath(version) {
@@ -924,6 +971,25 @@ class TeamLibraryStore {
 
 // A share or snapshot link's lastAccessAt is written to disk at most this often.
 const LAST_ACCESS_PERSIST_INTERVAL_MS = 60 * 1000;
+// An expired or revoked link stays in its owner's list this long, then goes.
+const ENDED_LINK_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** When a link stopped working, or Infinity while it still works. */
+function linkEndedAt(entry, now = Date.now()) {
+  if (entry.revokedAt) return Number(entry.revokedAt) || 0;
+  return entry.expiresAt <= now ? Number(entry.expiresAt) || 0 : Infinity;
+}
+
+/** Remove links that ended more than ENDED_LINK_KEEP_MS ago; true if any did. */
+function dropEndedLinks(links, now = Date.now()) {
+  let dropped = false;
+  for (const [id, entry] of links) {
+    if (linkEndedAt(entry, now) > now - ENDED_LINK_KEEP_MS) continue;
+    links.delete(id);
+    dropped = true;
+  }
+  return dropped;
+}
 
 class LibraryShareStore {
   #write;
@@ -939,7 +1005,7 @@ class LibraryShareStore {
   }
 
   async init() {
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    await fs.mkdir(path.dirname(this.filePath), PRIVATE_DIR);
     const data = await readStoreFileOrQuarantine(this.filePath, 'library share links');
     if (Array.isArray(data)) {
       data.forEach(item => {
@@ -947,6 +1013,7 @@ class LibraryShareStore {
         this.shares.set(item.id, item);
       });
     }
+    dropEndedLinks(this.shares);
     this.ready = true;
     await this.#persist();
   }
@@ -983,6 +1050,7 @@ class LibraryShareStore {
       lastAccessAt: null,
       tokenHash
     };
+    dropEndedLinks(this.shares);
     this.shares.set(id, entry);
     await this.#persist();
     return { entry, token };
@@ -1019,6 +1087,19 @@ class LibraryShareStore {
     return true;
   }
 
+  /** Revoke every working link of one account; returns how many there were. */
+  async revokeAll(username) {
+    const now = Date.now();
+    let count = 0;
+    for (const entry of this.shares.values()) {
+      if (entry.owner !== username || linkEndedAt(entry, now) !== Infinity) continue;
+      entry.revokedAt = now;
+      count += 1;
+    }
+    if (count) await this.#persist();
+    return count;
+  }
+
   async findByToken(token) {
     if (!token || typeof token !== 'string') return null;
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -1046,13 +1127,22 @@ class LibraryShareStore {
   }
 }
 
+// Read-only links show the project as it was when the link was made, so each
+// has its own copy at dataDir/shared-copies.d/<username>/<link id>.json. The dot
+// keeps the folder outside the username namespace, as for cloud-libraries.d.
+const SHARED_COPIES_DIRNAME = 'shared-copies.d';
+
 class SnapshotStore {
   #write;
   #accessPersistedAt;
+  /** Ids of ended links whose copy is already deleted. */
+  #copyRemoved = new Set();
 
-  constructor(filePath, ttlMs) {
+  constructor(filePath, ttlMs, { copiesDir, quota }) {
     this.filePath = filePath;
     this.ttlMs = ttlMs;
+    this.copiesDir = copiesDir;
+    this.quota = quota;
     this.snapshots = new Map();
     this.ready = false;
     this.#write = createSerializedFileWriter(filePath, () => this.#serialize());
@@ -1061,7 +1151,7 @@ class SnapshotStore {
   }
 
   async init() {
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    await fs.mkdir(path.dirname(this.filePath), PRIVATE_DIR);
     const data = await readStoreFileOrQuarantine(this.filePath, 'snapshot links');
     if (Array.isArray(data)) {
       data.forEach(item => {
@@ -1069,8 +1159,56 @@ class SnapshotStore {
         this.snapshots.set(item.id, item);
       });
     }
+    dropEndedLinks(this.snapshots);
     this.ready = true;
     await this.#persist();
+    await this.#removeUnusedCopies();
+  }
+
+  #copyPath(entry) {
+    return path.join(this.copiesDir, entry.owner, `${entry.id}.json`);
+  }
+
+  /** At startup: delete every file here that is not the copy of a working link. */
+  async #removeUnusedCopies() {
+    const now = Date.now();
+    try {
+      const owners = await fs.readdir(this.copiesDir, { withFileTypes: true });
+      for (const owner of owners.filter(item => item.isDirectory())) {
+        const dir = path.join(this.copiesDir, owner.name);
+        for (const file of await fs.readdir(dir)) {
+          const entry = this.snapshots.get(path.basename(file, '.json'));
+          if (entry && entry.owner === owner.name && linkEndedAt(entry, now) === Infinity) continue;
+          await fs.rm(path.join(dir, file), { force: true });
+        }
+      }
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.warn(`[storage] Could not remove old shared copies: ${err.message}`);
+    }
+  }
+
+  /** While running: delete the copies of links that ended since the last call. */
+  async #removeEndedCopies() {
+    const now = Date.now();
+    for (const [id, entry] of this.snapshots) {
+      if (entry.mode === 'edit' || this.#copyRemoved.has(id) || linkEndedAt(entry, now) === Infinity) continue;
+      this.#copyRemoved.add(id);
+      await fs.rm(this.#copyPath(entry), { force: true })
+        .catch(err => console.warn(`[storage] Could not remove an old shared copy: ${err.message}`));
+    }
+  }
+
+  /**
+   * The project as it was when a read-only link was made, or null when there is
+   * no copy (a link from before copies were kept).
+   */
+  async readCopy(entry) {
+    try {
+      return JSON.parse(await fs.readFile(this.#copyPath(entry), 'utf-8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    }
   }
 
   async #persist() {
@@ -1091,7 +1229,8 @@ class SnapshotStore {
     return !entry || entry.expiresAt <= now;
   }
 
-  async create({ username, project, mode, version }) {
+  /** `json` is the project as shared; only a read-only link keeps it. */
+  async create({ username, project, mode, version, json }) {
     const createdAt = Date.now();
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -1108,6 +1247,11 @@ class SnapshotStore {
       lastAccessAt: null,
       tokenHash
     };
+    await this.#removeEndedCopies();
+    if (dropEndedLinks(this.snapshots)) {
+      for (const removed of this.#copyRemoved) if (!this.snapshots.has(removed)) this.#copyRemoved.delete(removed);
+    }
+    if (entry.mode === 'read') await this.quota.writeFile(username, this.#copyPath(entry), json);
     this.snapshots.set(id, entry);
     await this.#persist();
     return { entry, token };
@@ -1143,8 +1287,25 @@ class SnapshotStore {
       entry.revokedAt = Date.now();
       this.snapshots.set(entry.id, entry);
       await this.#persist();
+      await this.#removeEndedCopies();
     }
     return true;
+  }
+
+  /** Revoke every working link of one account; returns how many there were. */
+  async revokeAll(username) {
+    const now = Date.now();
+    let count = 0;
+    for (const entry of this.snapshots.values()) {
+      if (entry.owner !== username || linkEndedAt(entry, now) !== Infinity) continue;
+      entry.revokedAt = now;
+      count += 1;
+    }
+    if (count) {
+      await this.#persist();
+      await this.#removeEndedCopies();
+    }
+    return count;
   }
 
   async findByToken(token) {
@@ -1216,7 +1377,16 @@ function createWindowCounter(windowMs) {
     clear(key) {
       entries.delete(key);
     },
+    /** Take back one hit. */
+    uncount(key) {
+      const entry = entries.get(key);
+      if (entry && entry.count > 0) entry.count -= 1;
+    },
   };
+}
+
+function requestAddress(req) {
+  return clientAddressKey(req.ip || req.socket?.remoteAddress);
 }
 
 // Keyed on req.ip, which honors the app's 'trust proxy' setting: with the
@@ -1228,7 +1398,7 @@ function createRateLimiter({ windowMs, max, keyGenerator = null }) {
 
   return (req, res, next) => {
     const now = Date.now();
-    const key = keyGenerator ? keyGenerator(req) : (req.ip || req.socket?.remoteAddress || 'unknown');
+    const key = keyGenerator ? keyGenerator(req) : requestAddress(req);
     const limit = Math.max(1, max);
     const entry = counter.hit(key, now);
     const remaining = Math.max(0, limit - entry.count);
@@ -1263,7 +1433,8 @@ class FileSessionStore {
 
   constructor(filePath, ttlMs, maxLifetimeMs = DEFAULT_SESSION_MAX_LIFETIME_MS) {
     this.filePath = filePath;
-    this.ttlMs = ttlMs;
+    // A session never outlives the absolute cap, whatever AUTH_TOKEN_TTL_MS is.
+    this.ttlMs = Math.min(ttlMs, maxLifetimeMs);
     this.maxLifetimeMs = maxLifetimeMs;
     this.sessions = new Map();
     this.ready = false;
@@ -1274,7 +1445,7 @@ class FileSessionStore {
   }
 
   async init() {
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    await fs.mkdir(path.dirname(this.filePath), PRIVATE_DIR);
     // A corrupt file only signs everyone out; it must not stop the server.
     const data = await readStoreFileOrQuarantine(this.filePath, 'sessions');
     if (data && typeof data === 'object') {
@@ -1283,10 +1454,12 @@ class FileSessionStore {
         if (session && session.expiresAt && session.expiresAt > now) {
           const issuedAt = Number(session.issuedAt) || (Number(session.expiresAt) - this.ttlMs);
           const absoluteExpiresAt = Number(session.absoluteExpiresAt) || (issuedAt + this.maxLifetimeMs);
+          const expiresAt = Math.min(Number(session.expiresAt), absoluteExpiresAt);
+          if (expiresAt <= now) return;
           // Files written before session keys were hashed hold the raw
           // bearer token as the key; hash it so the rewrite below drops it.
           const key = storedKey.startsWith(SESSION_KEY_PREFIX) ? storedKey : sessionKey(storedKey);
-          this.sessions.set(key, { ...session, issuedAt, absoluteExpiresAt });
+          this.sessions.set(key, { ...session, expiresAt, issuedAt, absoluteExpiresAt });
         }
       });
     }
@@ -1399,6 +1572,12 @@ class FileSessionStore {
   }
 }
 
+// What an SSO sign-in without a user ID was stored under before it was refused.
+const UNUSABLE_OIDC_SUBJECTS = new Set(['', 'undefined', 'null', '[object Object]']);
+
+// How long an address stays known for an account after a sign-in from it.
+const KNOWN_LOGIN_ADDRESS_MS = 30 * 24 * 60 * 60 * 1000;
+
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 class ResetTokenStore {
@@ -1506,6 +1685,7 @@ function resolveOptions(options = {}) {
     dataDir = DEFAULT_DATA_DIR,
     staticRoot = process.cwd(),
     tokenTtlMs = DEFAULT_TOKEN_TTL_MS,
+    sessionMaxLifetimeMs = DEFAULT_SESSION_MAX_LIFETIME_MS,
     rateLimit = {},
     loginLockout = {},
     enforceHttps = process.env.NODE_ENV === 'production',
@@ -1516,6 +1696,7 @@ function resolveOptions(options = {}) {
     maxProjectDepth = DEFAULT_MAX_PROJECT_DEPTH,
     maxAccountBytes = DEFAULT_MAX_ACCOUNT_BYTES,
     copilot = {},
+    studies = {},
     allowLocalSignup = process.env.ALLOW_LOCAL_SIGNUP
   } = options;
 
@@ -1543,6 +1724,7 @@ function resolveOptions(options = {}) {
     dataDir: path.resolve(dataDir),
     staticRoot: path.resolve(staticRoot),
     tokenTtlMs: Number(tokenTtlMs) || DEFAULT_TOKEN_TTL_MS,
+    sessionMaxLifetimeMs: Number(sessionMaxLifetimeMs) || DEFAULT_SESSION_MAX_LIFETIME_MS,
     rateLimitWindowMs: Number(windowMs) || DEFAULT_RATE_LIMIT_WINDOW_MS,
     rateLimitMax: Number(max) || DEFAULT_RATE_LIMIT_MAX,
     loginFailureMax: Number(maxFailures) || DEFAULT_LOGIN_FAILURE_MAX,
@@ -1557,6 +1739,8 @@ function resolveOptions(options = {}) {
     // At least one request per hour; 0 would otherwise read as "no limit".
     copilotUserLimitPerHour: Math.max(1, parseNonNegativeInt(userLimitPerHour, DEFAULT_COPILOT_USER_LIMIT_PER_HOUR)),
     copilotDailyLimit: parseNonNegativeInt(dailyLimit, DEFAULT_COPILOT_DAILY_LIMIT),
+    studyTimeoutMs: Math.max(1, parseNonNegativeInt(studies.timeoutMs, STUDY_TIMEOUT_MS) || DEFAULT_STUDY_TIMEOUT_MS),
+    studyMaxConcurrent: Math.max(1, parseNonNegativeInt(studies.maxConcurrent, STUDY_MAX_CONCURRENT)),
     // undefined = decide per request: open unless SSO (OIDC) is configured.
     allowLocalSignup: parseBooleanSetting(allowLocalSignup)
   };
@@ -1608,6 +1792,29 @@ async function realpathOrNull(p) {
   }
 }
 
+/**
+ * Older versions created the store files readable by every account on the
+ * machine. Close those to all but the server's user, and the folders of
+ * projects, libraries and links, which covers the files inside. A file without
+ * access for "others" had its mode set on purpose (say, a backup group): kept.
+ */
+async function restrictStoreModes(dataDir) {
+  if (process.platform === 'win32') return;
+  for (const entry of await fs.readdir(dataDir, { withFileTypes: true })) {
+    const isStoreFolder = entry.isDirectory()
+      && (isValidName(entry.name) || [CLOUD_LIBRARY_DIRNAME, SHARED_COPIES_DIRNAME].includes(entry.name));
+    const isStoreFile = entry.isFile() && /^(?:users|sessions|snapshots|library-shares|account-deletion-requests)\.json(?:\.corrupt-\d+)?$|^auditLog\.ndjson$/.test(entry.name);
+    if (!isStoreFolder && !isStoreFile) continue;
+    const entryPath = path.join(dataDir, entry.name);
+    try {
+      const { mode } = await fs.stat(entryPath);
+      if (mode & 0o007) await fs.chmod(entryPath, isStoreFolder ? 0o700 : 0o600);
+    } catch (err) {
+      console.warn(`[storage] Could not restrict who can read ${entryPath}: ${err.message}`);
+    }
+  }
+}
+
 // Windows ignores trailing dots and spaces in a path segment ("server_data."
 // opens "server_data") and accepts an 8.3 short name ("SERVER~1") for a long
 // one, so a request can name the data folder without spelling it.
@@ -1622,6 +1829,7 @@ export async function createApp(options = {}) {
     dataDir,
     staticRoot,
     tokenTtlMs,
+    sessionMaxLifetimeMs,
     rateLimitWindowMs,
     rateLimitMax,
     loginFailureMax,
@@ -1635,10 +1843,12 @@ export async function createApp(options = {}) {
     maxAccountBytes,
     copilotUserLimitPerHour,
     copilotDailyLimit,
+    studyTimeoutMs,
+    studyMaxConcurrent,
     allowLocalSignup
   } = resolveOptions(options);
 
-  await fs.mkdir(dataDir, { recursive: true });
+  await fs.mkdir(dataDir, PRIVATE_DIR);
 
   // The data folder holds users.json (password hashes) and sessions.json, so
   // the static file server must never return anything inside it. Paths are
@@ -1681,6 +1891,7 @@ export async function createApp(options = {}) {
   const librarySharesFile = path.join(dataDir, 'library-shares.json');
   const accountDeletionRequestsFile = path.join(dataDir, 'account-deletion-requests.json');
   const auditLogFile = path.join(dataDir, 'auditLog.ndjson');
+  await restrictStoreModes(dataDir);
 
   // In-memory store for OIDC authorization code flows (state → flow data).
   // Entries expire after 10 minutes and are cleaned up on each new login.
@@ -1756,15 +1967,29 @@ export async function createApp(options = {}) {
    * matches an existing account ignoring case (those would share one project
    * folder on a case-insensitive filesystem).
    */
+  // Lower-cased names of sign-ups whose password is still being hashed.
+  const pendingUsernames = new Set();
   function isUsernameUnavailable(name) {
-    if (isReservedUsername(name)) return true;
+    // Windows cannot make a project folder for a user named "con" or "nul".
+    if (isReservedUsername(name) || isWindowsDeviceName(name)) return true;
     const lower = name.toLowerCase();
+    if (pendingUsernames.has(lower)) return true;
     return Object.keys(users).some(existing => existing.toLowerCase() === lower);
   }
 
   await migrateLegacyCloudLibraries(dataDir, users);
 
-  const sessionStore = new FileSessionStore(sessionsFile, tokenTtlMs);
+  for (const [name, record] of Object.entries(users)) {
+    if (record && UNUSABLE_OIDC_SUBJECTS.has(record.oidcSub)) {
+      console.warn(`[oidc] Account "${name}" was made by an SSO sign-in without a user ID, so several people may have shared it. `
+        + 'It can no longer be used to sign in; review its projects.');
+    }
+  }
+
+  const sessionStore = new FileSessionStore(sessionsFile, tokenTtlMs, sessionMaxLifetimeMs);
+  if (tokenTtlMs > sessionMaxLifetimeMs) {
+    console.warn(`AUTH_TOKEN_TTL_MS (${tokenTtlMs}) is longer than AUTH_SESSION_MAX_LIFETIME_MS (${sessionMaxLifetimeMs}); sessions end after the shorter time.`);
+  }
   await sessionStore.init();
   const storageLimits = {
     maxVersions: maxSavedVersions,
@@ -1773,7 +1998,10 @@ export async function createApp(options = {}) {
     quota: new AccountQuota(dataDir, maxAccountBytes)
   };
   const projectStore = new ProjectStore(dataDir, storageLimits);
-  const snapshotStore = new SnapshotStore(snapshotsFile, tokenTtlMs);
+  const snapshotStore = new SnapshotStore(snapshotsFile, tokenTtlMs, {
+    copiesDir: path.join(dataDir, SHARED_COPIES_DIRNAME),
+    quota: storageLimits.quota
+  });
   await snapshotStore.init();
   const cloudLibraryStore = new CloudLibraryStore(dataDir, storageLimits);
   const teamLibraryStore = new TeamLibraryStore(dataDir);
@@ -1813,17 +2041,29 @@ export async function createApp(options = {}) {
     return run;
   }
 
+  /** Record an event. A log that cannot be written never fails the request. */
+  function audit(fields) {
+    appendAuditEntry(auditLogFile, fields).catch(err => {
+      console.warn(`[audit] Could not write ${auditLogFile}: ${err.message}`);
+    });
+  }
+
   const app = express();
 
   // See resolveOptions: a hop count or address list, never a blanket `true`
   // unless an operator configures it explicitly.
   if (trustProxy !== false) {
     app.set('trust proxy', trustProxy);
+  } else if (enforceHttps) {
+    console.warn('WARNING: HTTPS is enforced but TRUST_PROXY is off, so a TLS proxy in front of this server is not believed '
+      + 'and every request through it is refused. Set TRUST_PROXY to the number of proxies in front of the server.');
   }
 
   if (enforceHttps) {
     app.use((req, res, next) => {
-      if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      // req.secure reads X-Forwarded-Proto only from a trusted proxy, so a
+      // client cannot claim HTTPS by sending the header itself.
+      if (req.secure) {
         next();
         return;
       }
@@ -1887,13 +2127,32 @@ export async function createApp(options = {}) {
     next();
   });
 
-  app.use(express.json({ limit: REQUEST_BODY_LIMIT_BYTES }));
   // Express 4's JSON parser always set req.body to {}; Express 5 leaves it
   // undefined when a request carries no JSON. Keep the Express 4 contract so
   // handlers that pass req.body on (project saves) see the same value.
+  function jsonBodyParser(limit) {
+    const parse = express.json({ limit });
+    return (req, res, next) => {
+      parse(req, res, err => {
+        if (req.body === undefined) req.body = {};
+        next(err);
+      });
+    };
+  }
+  // A save may be as large as a project may be. Its routes read the body
+  // themselves (parseSaveBody), after they know the caller may save, so that
+  // nobody else can make the server read that much.
+  const parseSaveBody = jsonBodyParser(saveBodyLimit(maxProjectBytes));
+  const parseSmallBody = jsonBodyParser(REQUEST_BODY_LIMIT_BYTES);
+  const isSaveRequest = req => (req.method === 'POST' && /^\/(?:projects|shared)\/[^/]+\/?$/i.test(req.path))
+    || (req.method === 'PUT' && /^\/api\/v1\/(?:team-)?library\/?$/i.test(req.path));
   app.use((req, res, next) => {
-    if (req.body === undefined) req.body = {};
-    next();
+    if (isSaveRequest(req)) {
+      req.body = {};
+      next();
+      return;
+    }
+    parseSmallBody(req, res, next);
   });
   app.use(compression({
     filter(req, res) {
@@ -1962,6 +2221,13 @@ export async function createApp(options = {}) {
     res.sendFile(fallbackPath);
   });
 
+  // Everything below is the API: account and project data that no browser or
+  // proxy may keep a copy of.
+  app.use((req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   const rateLimiter = createRateLimiter({ windowMs: rateLimitWindowMs, max: rateLimitMax });
   app.use('/projects', rateLimiter);
   app.use('/shared', rateLimiter);
@@ -2014,33 +2280,73 @@ export async function createApp(options = {}) {
     }
     return null;
   }
-  function isRequestSecure(req) {
-    return Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
-  }
-  function setAuthCookie(req, res, token, ttlMs) {
-    res.setHeader('Set-Cookie', serializeCookie(AUTH_COOKIE_NAME, token, {
+  function setAuthCookie(req, res, session) {
+    res.setHeader('Set-Cookie', serializeCookie(AUTH_COOKIE_NAME, session.token, {
       path: '/',
-      maxAge: Math.floor((ttlMs || sessionStore.ttlMs) / 1000),
+      maxAge: Math.max(0, Math.ceil((session.expiresAt - Date.now()) / 1000)),
       httpOnly: true,
-      secure: isRequestSecure(req),
+      secure: req.secure,
       sameSite: 'Lax',
     }));
+  }
+  /**
+   * Session details for the JSON reply. Scripts get the bearer token there. A
+   * browser has it in the HttpOnly cookie, and must not find it in the reply,
+   * or script injected into a page could read and send off what HttpOnly
+   * hides. Browsers add these headers themselves and page script cannot
+   * remove them, so their absence means the caller is not a page.
+   */
+  function sessionReply(req, session) {
+    const { token, ...details } = session;
+    const fromBrowser = req.headers.origin !== undefined || req.headers['sec-fetch-site'] !== undefined;
+    return fromBrowser ? details : { token, ...details };
   }
   function clearAuthCookie(req, res) {
     res.setHeader('Set-Cookie', serializeCookie(AUTH_COOKIE_NAME, '', {
       path: '/',
       maxAge: 0,
       httpOnly: true,
-      secure: isRequestSecure(req),
+      secure: req.secure,
       sameSite: 'Lax',
     }));
   }
 
-  // Failed sign-ins per account (lower-cased username), across all addresses.
+  // Failed sign-ins are counted per account (lower-cased username) and address,
+  // so someone guessing at an account locks out only themselves. Guesses at one
+  // account from many addresses are capped too, but an address that has signed
+  // in to the account recently is let past that cap: its owner can still get in.
   const loginFailures = createWindowCounter(loginFailureWindowMs);
-  function loginLockedUntil(key) {
-    const entry = loginFailures.peek(key);
-    return entry && entry.count >= loginFailureMax ? entry.resetTime : 0;
+  const accountLoginFailures = createWindowCounter(loginFailureWindowMs);
+  const accountLoginFailureMax = loginFailureMax * 10;
+  const knownLoginAddresses = createWindowCounter(KNOWN_LOGIN_ADDRESS_MS);
+  function loginAttempt(req, username) {
+    const account = username.toLowerCase();
+    const key = `${account}|${requestAddress(req)}`;
+    return {
+      lockedUntil() {
+        const own = loginFailures.peek(key);
+        if (own && own.count >= loginFailureMax) return own.resetTime;
+        const all = accountLoginFailures.peek(account);
+        return all && all.count >= accountLoginFailureMax && !knownLoginAddresses.peek(key) ? all.resetTime : 0;
+      },
+      count() {
+        loginFailures.hit(key);
+        accountLoginFailures.hit(account);
+      },
+      succeeded() {
+        loginFailures.clear(key);
+        accountLoginFailures.uncount(account);
+        knownLoginAddresses.clear(key); // restart its window
+        knownLoginAddresses.hit(key);
+        passwordCheckFailures.clear(account);
+      },
+    };
+  }
+  // Wrong current passwords given to change-password, per account.
+  const passwordCheckFailures = createWindowCounter(loginFailureWindowMs);
+  function sendLockedReply(res, lockedUntil, error) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000))));
+    res.status(429).json({ error, code: 'TOO_MANY_ATTEMPTS' });
   }
 
   app.use('/login', authRateLimiter);
@@ -2048,6 +2354,7 @@ export async function createApp(options = {}) {
   app.use('/session/refresh', authRateLimiter);
   app.use('/forgot-password', authRateLimiter);
   app.use('/reset-password', authRateLimiter);
+  app.use('/account/change-password', createRateLimiter({ windowMs: rateLimitWindowMs, max: 20 }));
   app.use('/ws/ticket', wsTicketRateLimiter);
 
   function isSsoConfigured() {
@@ -2082,7 +2389,7 @@ export async function createApp(options = {}) {
         return;
       }
       // Reserved names map onto folders the server itself writes in dataDir.
-      if (!isValidUsername(trimmedUser)) {
+      if (!isValidUsername(trimmedUser) || isWindowsDeviceName(trimmedUser)) {
         res.status(400).json({ error: 'Invalid username' });
         return;
       }
@@ -2098,13 +2405,22 @@ export async function createApp(options = {}) {
         res.status(409).json({ error: 'User exists' });
         return;
       }
-      const hashed = await hashPassword(password);
-      users[trimmedUser] = {
-        password: hashed,
-        createdAt: new Date().toISOString(),
-        ...(isSsoConfigured() ? { role: SSO_DEFAULT_ROLE } : {})
-      };
+      // Hashing takes a while: hold the name so that a second sign-up for it
+      // (in any case) that arrives meanwhile is refused, not merged.
+      const reservedName = trimmedUser.toLowerCase();
+      pendingUsernames.add(reservedName);
+      try {
+        const hashed = await hashPassword(password);
+        users[trimmedUser] = {
+          password: hashed,
+          createdAt: new Date().toISOString(),
+          ...(isSsoConfigured() ? { role: SSO_DEFAULT_ROLE } : {})
+        };
+      } finally {
+        pendingUsernames.delete(reservedName);
+      }
       await saveUsers();
+      audit({ actor: trimmedUser, action: 'CREATE', entityType: 'user', entityId: trimmedUser, metadata: { via: 'signup', role: getUserRole(trimmedUser) } });
       res.status(201).json({ message: 'User created' });
     })
   );
@@ -2122,20 +2438,18 @@ export async function createApp(options = {}) {
         res.status(401).json({ error: 'Invalid credentials' });
         return;
       }
-      // Per-account lockout, independent of the source address. Unknown
-      // usernames are counted the same way so a 429 never reveals whether an
-      // account exists. Checked before the password so a locked account
-      // gives no signal about a correct guess.
-      const failureKey = trimmedUser.toLowerCase();
-      const lockedUntil = loginLockedUntil(failureKey);
+      // Unknown usernames are counted the same way so a 429 never reveals
+      // whether an account exists. Checked before the password so a locked
+      // account gives no signal about a correct guess.
+      const attempt = loginAttempt(req, trimmedUser);
+      const lockedUntil = attempt.lockedUntil();
       if (lockedUntil) {
-        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000))));
-        res.status(429).json({ error: 'Too many failed sign-in attempts. Try again later.' });
+        sendLockedReply(res, lockedUntil, 'Too many failed sign-in attempts. Try again later.');
         return;
       }
       // Count the attempt before the (async) password check so parallel
       // requests cannot all slip past the limit; a success clears it.
-      loginFailures.hit(failureKey);
+      attempt.count();
       const record = getUser(trimmedUser);
       // An unknown account (or an SSO-only one, which has no password) still
       // runs one scrypt verification, so response time does not reveal
@@ -2147,7 +2461,7 @@ export async function createApp(options = {}) {
         res.status(401).json({ error: 'Invalid credentials' });
         return;
       }
-      loginFailures.clear(failureKey);
+      attempt.succeeded();
       if (verification.needsUpgrade) {
         users[trimmedUser].password = await hashPassword(password);
         await saveUsers();
@@ -2157,9 +2471,9 @@ export async function createApp(options = {}) {
       await saveUsers();
 
       const session = await sessionStore.createSession(trimmedUser);
-      setAuthCookie(req, res, session.token, sessionStore.ttlMs);
-      appendAuditEntry(auditLogFile, { actor: trimmedUser, action: 'LOGIN', entityType: 'session' }).catch(() => {});
-      res.json({ ...session, role: getUserRole(trimmedUser) });
+      setAuthCookie(req, res, session);
+      audit({ actor: trimmedUser, action: 'LOGIN', entityType: 'session' });
+      res.json({ ...sessionReply(req, session), role: getUserRole(trimmedUser) });
     })
   );
 
@@ -2196,34 +2510,40 @@ export async function createApp(options = {}) {
     next();
   });
 
+  // The code tells this 403 (sign in again) from ROLE_NOT_ALLOWED (signing in
+  // again does not help).
+  function rejectCsrf(res) {
+    res.status(403).json({ error: 'Invalid CSRF token. Sign in again.', code: 'CSRF_INVALID' });
+  }
+
   const csrfProtection = (req, res, next) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
       next();
       return;
     }
     if (!req.session) {
-      res.status(403).json({ error: 'Invalid CSRF token' });
+      rejectCsrf(res);
       return;
     }
     const header = req.headers['x-csrf-token'];
     if (typeof header !== 'string') {
-      res.status(403).json({ error: 'Invalid CSRF token' });
+      rejectCsrf(res);
       return;
     }
     if (!/^[0-9a-fA-F]+$/.test(header)) {
-      res.status(403).json({ error: 'Invalid CSRF token' });
+      rejectCsrf(res);
       return;
     }
     let provided;
     try {
       provided = Buffer.from(header, 'hex');
     } catch {
-      res.status(403).json({ error: 'Invalid CSRF token' });
+      rejectCsrf(res);
       return;
     }
     const expected = Buffer.from(req.session.csrfToken, 'hex');
     if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) {
-      res.status(403).json({ error: 'Invalid CSRF token' });
+      rejectCsrf(res);
       return;
     }
     next();
@@ -2238,14 +2558,23 @@ export async function createApp(options = {}) {
     return ROLE_LEVELS[raw] !== undefined ? raw : 'engineer';
   }
 
+  function hasRole(username, minRole) {
+    return ROLE_LEVELS[getUserRole(username)] >= ROLE_LEVELS[minRole];
+  }
+
   // Middleware factory: require at least minRole.
   // Must be used after the `auth` middleware so req.username is populated.
-  function requireRole(minRole) {
+  // `action` completes "The <role> role cannot ..." in the reply.
+  function requireRole(minRole, action = 'do this') {
     return (req, res, next) => {
-      const userLevel = ROLE_LEVELS[getUserRole(req.username)] ?? ROLE_LEVELS.engineer;
-      const requiredLevel = ROLE_LEVELS[minRole] ?? 0;
-      if (userLevel < requiredLevel) {
-        res.status(403).json({ error: 'Insufficient permissions' });
+      if (!hasRole(req.username, minRole)) {
+        const role = getUserRole(req.username);
+        res.status(403).json({
+          error: `Your account has the ${role} role, which cannot ${action} on this server. Ask an administrator for the ${minRole} role.`,
+          code: 'ROLE_NOT_ALLOWED',
+          role,
+          requiredRole: minRole
+        });
         return;
       }
       req.userRole = getUserRole(req.username);
@@ -2254,8 +2583,7 @@ export async function createApp(options = {}) {
   }
 
   // Middleware: block write operations for read-only and reviewer roles.
-  const requireEngineer = requireRole('engineer');
-
+  const requireEngineer = requireRole('engineer', 'save projects');
 
   app.post(
     '/session/refresh',
@@ -2268,9 +2596,24 @@ export async function createApp(options = {}) {
         res.status(401).json({ error: 'Session not eligible for refresh' });
         return;
       }
-      setAuthCookie(req, res, newSession.token, sessionStore.ttlMs);
-      res.json(newSession);
+      setAuthCookie(req, res, newSession);
+      res.json(sessionReply(req, newSession));
     })
+  );
+
+  // The signed-in account and its CSRF token, for a page that has the session
+  // cookie but no details yet (after SSO). Other sites cannot read the reply.
+  app.get(
+    '/session',
+    auth,
+    (req, res) => {
+      res.json({
+        user: req.username,
+        role: getUserRole(req.username),
+        csrfToken: req.session.csrfToken,
+        expiresAt: req.session.expiresAt
+      });
+    }
   );
 
   // Local-account logout: revoke this session and clear the auth cookie.
@@ -2281,7 +2624,7 @@ export async function createApp(options = {}) {
     asyncHandler(async (req, res) => {
       await sessionStore.revokeSession(req.authToken);
       clearAuthCookie(req, res);
-      appendAuditEntry(auditLogFile, { actor: req.username, action: 'LOGOUT', entityType: 'session' }).catch(() => {});
+      audit({ actor: req.username, action: 'LOGOUT', entityType: 'session' });
       res.json({ loggedOut: true });
     })
   );
@@ -2293,7 +2636,7 @@ export async function createApp(options = {}) {
     asyncHandler(async (req, res) => {
       await sessionStore.revokeUserSessions(req.username);
       clearAuthCookie(req, res);
-      appendAuditEntry(auditLogFile, { actor: req.username, action: 'LOGOUT', entityType: 'session' }).catch(() => {});
+      audit({ actor: req.username, action: 'LOGOUT', entityType: 'session' });
       res.json({ loggedOut: true });
     })
   );
@@ -2373,8 +2716,10 @@ export async function createApp(options = {}) {
       }
       users[username].password = await hashPassword(newPassword);
       await saveUsers();
-      // Invalidate any active sessions for this user
+      // Invalidate any active sessions and project share links of this user
       await sessionStore.revokeUserSessions(username);
+      const revokedLinks = await snapshotStore.revokeAll(username);
+      audit({ actor: username, action: 'PASSWORD_RESET', entityType: 'user', entityId: username, metadata: { revokedLinks } });
       res.json({ message: 'Password reset successfully. You may now sign in.' });
     })
   );
@@ -2402,16 +2747,32 @@ export async function createApp(options = {}) {
         res.status(401).json({ error: 'Unauthorized' });
         return;
       }
-      const verification = await verifyPassword(currentPassword, record.password);
+      // Someone holding a stolen session must not be able to guess the password
+      // here without limit. Counted before the check, as in /login.
+      const failureKey = req.username.toLowerCase();
+      const failures = passwordCheckFailures.peek(failureKey);
+      if (failures && failures.count >= loginFailureMax) {
+        sendLockedReply(res, failures.resetTime, 'Too many wrong passwords. Try again later.');
+        return;
+      }
+      passwordCheckFailures.hit(failureKey);
+      const verification = currentPassword.length > 1000
+        ? { valid: false }
+        : await verifyPassword(currentPassword, record.password);
       if (!verification.valid) {
         res.status(401).json({ error: 'Current password is incorrect' });
         return;
       }
+      passwordCheckFailures.clear(failureKey);
       users[req.username].password = await hashPassword(newPassword);
       await saveUsers();
       const session = await sessionStore.createSession(req.username);
-      setAuthCookie(req, res, session.token, sessionStore.ttlMs);
-      res.json({ message: 'Password changed successfully.', ...session });
+      // Someone who knew the old password may have made links to the projects.
+      const revokedLinks = await snapshotStore.revokeAll(req.username);
+      audit({ actor: req.username, action: 'PASSWORD_CHANGE', entityType: 'user', entityId: req.username, metadata: { revokedLinks } });
+      setAuthCookie(req, res, session);
+      const linkNote = revokedLinks ? ` ${revokedLinks === 1 ? 'One project share link was' : `${revokedLinks} project share links were`} revoked.` : '';
+      res.json({ message: `Password changed successfully.${linkNote}`, revokedLinks, ...sessionReply(req, session) });
     })
   );
 
@@ -2457,71 +2818,127 @@ export async function createApp(options = {}) {
         requests[req.username] = next;
         return next;
       });
-      appendAuditEntry(auditLogFile, { actor: req.username, action: 'CREATE', entityType: 'account_deletion_request', entityId: req.username }).catch(() => {});
+      audit({ actor: req.username, action: 'CREATE', entityType: 'account_deletion_request', entityId: req.username });
       res.status(201).json({ request });
     })
   );
 
+  /**
+   * The link behind a share token, or null after a 404. A link works only while
+   * its owner has an account whose role may share projects.
+   */
+  async function findProjectLink(req, res) {
+    const link = await snapshotStore.findByToken(req.params.token);
+    if (link && linkEndedAt(link) === Infinity && getUser(link.owner) && hasRole(link.owner, 'engineer')) return link;
+    res.status(404).json({ error: 'This link has expired or was revoked. Ask the person who shared it for a new one.', code: 'SHARE_NOT_FOUND' });
+    return null;
+  }
+
+  // A read-only link gives the project as it was when the link was made. An
+  // edit link gives the live project, with the version a save must start from.
   app.get(
     '/shared/:token',
     asyncHandler(async (req, res) => {
-      const snapshot = await snapshotStore.findByToken(req.params.token);
-      if (!snapshot || snapshot.revokedAt || snapshot.expiresAt <= Date.now()) {
-        res.status(404).json({ error: 'Not found' });
-        return;
+      const link = await findProjectLink(req, res);
+      if (!link) return;
+      let { version } = link;
+      let data;
+      if (link.mode === 'edit') {
+        ({ version, data } = await projectStore.loadLatest(link.owner, link.project));
+      } else {
+        // Links made before copies were kept: the version may still be on disk.
+        data = await snapshotStore.readCopy(link) ?? await projectStore.loadVersion(link.owner, link.project, version);
+        if (data === null) {
+          res.status(410).json({ error: 'The version this link showed is no longer kept. Ask the person who shared it for a new link.', code: 'SHARE_VERSION_GONE' });
+          return;
+        }
       }
-      const latest = await projectStore.loadLatest(snapshot.owner, snapshot.project);
-      await snapshotStore.touch(snapshot.id);
+      await snapshotStore.touch(link.id);
       res.json({
         snapshot: {
-          id: snapshot.id,
-          project: snapshot.project,
-          mode: snapshot.mode,
-          version: snapshot.version,
-          createdAt: snapshot.createdAt,
-          expiresAt: snapshot.expiresAt,
-          revokedAt: snapshot.revokedAt
+          id: link.id,
+          project: link.project,
+          mode: link.mode,
+          version: link.version,
+          createdAt: link.createdAt,
+          expiresAt: link.expiresAt,
+          revokedAt: link.revokedAt
         },
-        data: latest.data
+        version,
+        data
       });
     })
   );
 
   app.post(
     '/shared/:token',
+    asyncHandler(async (req, res, next) => {
+      const link = await findProjectLink(req, res);
+      if (!link) return;
+      if (link.mode !== 'edit') {
+        res.status(403).json({ error: 'This link is read-only.', code: 'SHARE_READ_ONLY' });
+        return;
+      }
+      req.projectLink = link;
+      next();
+    }),
+    parseSaveBody,
     asyncHandler(async (req, res) => {
-      const snapshot = await snapshotStore.findByToken(req.params.token);
-      if (!snapshot || snapshot.revokedAt || snapshot.expiresAt <= Date.now()) {
-        res.status(404).json({ error: 'Not found' });
-        return;
+      const link = req.projectLink;
+      try {
+        const saved = await projectStore.save(link.owner, link.project, req.body, { requireBaseVersion: true });
+        await snapshotStore.touch(link.id);
+        if (!saved.metrics.skippedWrite) {
+          audit({
+            actor: 'share-link',
+            action: 'UPDATE',
+            entityType: 'project',
+            entityId: link.project,
+            projectId: link.project,
+            metadata: { owner: link.owner, linkId: link.id, version: saved.version }
+          });
+        }
+        res.json({ version: saved.version, unchanged: saved.metrics.skippedWrite });
+      } catch (err) {
+        if (!sendVersionConflict(res, err)) throw err;
       }
-      if (snapshot.mode !== 'edit') {
-        res.status(403).json({ error: 'Read-only snapshot' });
-        return;
-      }
-      const saved = await projectStore.save(snapshot.owner, snapshot.project, req.body);
-      await snapshotStore.touch(snapshot.id);
-      res.json({ version: saved.version, unchanged: saved.metrics.skippedWrite });
     })
   );
 
   app.use('/projects', auth, csrfProtection);
 
+  /** Answer a save refused for its baseVersion; false for any other error. */
+  function sendVersionConflict(res, err) {
+    if (err.code === 'VERSION_CONFLICT') {
+      res.status(409).json({ error: 'Version conflict', code: err.code, currentVersion: err.currentVersion });
+      return true;
+    }
+    if (err.code === 'VERSION_REQUIRED') {
+      res.status(409).json({ error: 'Base version required for project update', code: err.code, currentVersion: err.currentVersion });
+      return true;
+    }
+    return false;
+  }
+
+  /** The project named in the URL, or null after a 400 that says what is wrong. */
+  function readProjectName(req, res) {
+    const project = normalizeProjectName(req.params.project);
+    if (project && isValidUsername(req.username)) return project;
+    res.status(400).json({ error: `Invalid project name. ${PROJECT_NAME_RULE}`, code: 'INVALID_PROJECT_NAME' });
+    return null;
+  }
+
   // Write operations on projects require at least engineer role.
-  app.post('/projects/:project', requireEngineer);
+  app.post('/projects/:project', requireEngineer, parseSaveBody);
   app.delete('/projects/:project', requireEngineer);
-  app.post('/projects/:project/snapshots', requireEngineer);
-  app.delete('/projects/:project/snapshots/:snapshotId', requireEngineer);
+  app.post('/projects/:project/snapshots', requireRole('engineer', 'share projects'));
 
   app.post(
     '/projects/:project',
     asyncHandler(async (req, res) => {
-      const project = req.params.project;
       const username = req.username;
-      if (!isValidName(project) || !isValidUsername(username)) {
-        res.status(400).json({ error: 'Invalid project name' });
-        return;
-      }
+      const project = readProjectName(req, res);
+      if (!project) return;
       const persistStartedAt = process.hrtime.bigint();
       try {
         const saved = await projectStore.save(username, project, req.body, { requireBaseVersion: true });
@@ -2534,29 +2951,21 @@ export async function createApp(options = {}) {
         appendServerTiming(res, 'project.total', persistMs);
 
         if (!saved.metrics.skippedWrite) {
-          const action = saved.metrics.loadMs === 0 ? 'CREATE' : 'UPDATE';
-          appendAuditEntry(auditLogFile, {
+          audit({
             actor: username,
-            action,
+            action: saved.created ? 'CREATE' : 'UPDATE',
             entityType: 'project',
             entityId: project,
             projectId: project,
-          }).catch(() => {});
+            metadata: { version: saved.version }
+          });
         }
         res.json({
           version: saved.version,
           unchanged: saved.metrics.skippedWrite
         });
       } catch (err) {
-        if (err.code === 'VERSION_CONFLICT') {
-          res.status(409).json({ error: 'Version conflict', currentVersion: err.currentVersion });
-          return;
-        }
-        if (err.code === 'VERSION_REQUIRED') {
-          res.status(409).json({ error: 'Base version required for project update', currentVersion: err.currentVersion });
-          return;
-        }
-        throw err;
+        if (!sendVersionConflict(res, err)) throw err;
       }
     })
   );
@@ -2564,12 +2973,9 @@ export async function createApp(options = {}) {
   app.get(
     '/projects/:project',
     asyncHandler(async (req, res) => {
-      const project = req.params.project;
       const username = req.username;
-      if (!isValidName(project) || !isValidUsername(username)) {
-        res.status(400).json({ error: 'Invalid project name' });
-        return;
-      }
+      const project = readProjectName(req, res);
+      if (!project) return;
       const loadStartedAt = process.hrtime.bigint();
       try {
         const latest = await projectStore.loadLatest(username, project);
@@ -2587,11 +2993,9 @@ export async function createApp(options = {}) {
   app.get(
     '/projects/:project/snapshots',
     asyncHandler(async (req, res) => {
-      if (!isValidName(req.params.project) || !isValidUsername(req.username)) {
-        res.status(400).json({ error: 'Invalid project name' });
-        return;
-      }
-      const rows = await snapshotStore.listByOwner(req.username, req.params.project);
+      const project = readProjectName(req, res);
+      if (!project) return;
+      const rows = await snapshotStore.listByOwner(req.username, project);
       res.json({ snapshots: rows });
     })
   );
@@ -2599,29 +3003,33 @@ export async function createApp(options = {}) {
   app.post(
     '/projects/:project/snapshots',
     asyncHandler(async (req, res) => {
-      const project = req.params.project;
-      if (!isValidName(project) || !isValidUsername(req.username)) {
-        res.status(400).json({ error: 'Invalid project name' });
-        return;
-      }
+      const project = readProjectName(req, res);
+      if (!project) return;
       const mode = req.body?.mode === 'edit' ? 'edit' : 'read';
-      let latestVersion = null;
+      let latest;
       try {
-        const latest = await projectStore.loadLatest(req.username, project);
-        latestVersion = latest.version;
+        latest = await projectStore.loadLatest(req.username, project);
       } catch {
-        res.status(404).json({ error: 'Project not found' });
+        res.status(404).json({ error: 'Save the project to the server before sharing it.', code: 'PROJECT_NOT_FOUND' });
         return;
       }
       const created = await snapshotStore.create({
         username: req.username,
         project,
         mode,
-        version: latestVersion
+        version: latest.version,
+        json: latest.json
+      });
+      audit({
+        actor: req.username,
+        action: 'SHARE_CREATE',
+        entityType: 'project_share',
+        entityId: created.entry.id,
+        projectId: project,
+        metadata: { mode, version: latest.version, expiresAt: created.entry.expiresAt }
       });
       const host = req.get('host');
-      const protocol = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-      const url = host ? `${protocol}://${host}/oneline.html?snapshotToken=${created.token}` : null;
+      const url = host ? `${req.protocol}://${host}/oneline.html?snapshotToken=${created.token}` : null;
       res.status(201).json({
         id: created.entry.id,
         project: created.entry.project,
@@ -2639,15 +3047,14 @@ export async function createApp(options = {}) {
   app.delete(
     '/projects/:project/snapshots/:snapshotId',
     asyncHandler(async (req, res) => {
-      if (!isValidName(req.params.project) || !isValidUsername(req.username)) {
-        res.status(400).json({ error: 'Invalid project name' });
-        return;
-      }
-      const ok = await snapshotStore.revoke(req.username, req.params.project, req.params.snapshotId);
+      const project = readProjectName(req, res);
+      if (!project) return;
+      const ok = await snapshotStore.revoke(req.username, project, req.params.snapshotId);
       if (!ok) {
         res.status(404).json({ error: 'Not found' });
         return;
       }
+      audit({ actor: req.username, action: 'SHARE_REVOKE', entityType: 'project_share', entityId: req.params.snapshotId, projectId: project });
       res.status(204).end();
     })
   );
@@ -2709,31 +3116,30 @@ export async function createApp(options = {}) {
       const systemPrompt = `You are an AI assistant for CableTrayRoute, an electrical design platform.
 You help electrical engineers query and analyze their project data.
 
-Project data schema:
-- cables: array of { id, from, to, size, type, length, trayId, voltage, ampacity }
-- trays: array of { id, width, depth, fill, capacity, utilization }
-- violations: array of { rule, severity, message, trayId, cableId }
+The project data is given as tables: a line that says how many rows are shown, a header line, then one row per line with values separated by "|". An empty value means the project does not have it. Units are in the column names.
 
 When answering queries:
+- If a table shows only the first rows of a longer list, say that your answer covers those rows only, and never give a total, a maximum or "none" for the whole project from it
 - Be concise and specific
 - Format lists as markdown tables when appropriate
 - Focus on actionable insights
 - If data is empty or missing, say so clearly`;
 
-      const dataContext = JSON.stringify(projectData || {}, null, 2).slice(0, 8000);
+      const projectContext = buildCopilotContext(projectData);
 
       const message = await client.messages.create({
         model: 'claude-haiku-4-5-20251001',
         max_tokens: 1024,
         messages: [{
           role: 'user',
-          content: `Project data:\n${dataContext}\n\nQuery: ${query}`
+          content: `Project data:\n${projectContext.text}\n\nQuery: ${query}`
         }],
         system: systemPrompt
       });
 
       const answer = message.content[0]?.type === 'text' ? message.content[0].text : 'No response';
-      res.json({ answer });
+      // Row counts, so the page can say when the answer covers part of the project.
+      res.json({ answer, context: projectContext.sent });
     })
   );
 
@@ -2766,7 +3172,7 @@ When answering queries:
       try {
         const latest = await cloudLibraryStore.loadLatest(entry.owner);
         await libraryShareStore.touch(entry.id);
-        res.json({ version: latest.version, data: latest.data, owner: entry.owner });
+        res.json({ version: latest.version, data: latest.data });
       } catch {
         res.status(404).json({ error: 'Library not found' });
       }
@@ -2784,36 +3190,26 @@ When answering queries:
 
   app.use('/api/v1', apiRateLimiter, auth, cookieCsrfProtection);
 
-  /** Load project data or send 404. */
-  async function loadProjectData(req, res) {
-    const project = req.params.project;
-    const username = req.username;
-    if (!isValidName(project) || !isValidUsername(username)) {
-      res.status(400).json({ error: 'Invalid project name' });
-      return null;
-    }
+  /** Load the project named in the URL, or send 400/404 and return null. */
+  async function loadRequestedProject(req, res) {
+    const project = readProjectName(req, res);
+    if (!project) return null;
     try {
-      const latest = await projectStore.loadLatest(username, project);
-      return latest.data || {};
+      const { data, json } = await projectStore.loadLatest(req.username, project);
+      return { project, data: data || {}, json };
     } catch {
       res.status(404).json({ error: 'Project not found' });
       return null;
     }
   }
 
-  /**
-   * Build request-scoped study inputs from a saved project snapshot. Solvers
-   * receive these explicitly so concurrent requests never share mutable
-   * storage, and the API sees the same normalized one-line, Cable Schedule,
-   * and TCC settings that the browser studies use.
-   * @param {object} projectData  Raw project data blob from storage.
-   */
   // GET /api/v1/projects/:project/cables
   app.get(
     '/api/v1/projects/:project/cables',
     asyncHandler(async (req, res) => {
-      const data = await loadProjectData(req, res);
-      if (!data) return;
+      const loaded = await loadRequestedProject(req, res);
+      if (!loaded) return;
+      const { data } = loaded;
       const cables = Array.isArray(data.cables) ? data.cables : [];
       res.json({ cables, count: cables.length });
     })
@@ -2823,103 +3219,46 @@ When answering queries:
   app.get(
     '/api/v1/projects/:project/trays',
     asyncHandler(async (req, res) => {
-      const data = await loadProjectData(req, res);
-      if (!data) return;
+      const loaded = await loadRequestedProject(req, res);
+      if (!loaded) return;
+      const { data } = loaded;
       const trays = Array.isArray(data.raceways) ? data.raceways :
         (Array.isArray(data.trays) ? data.trays : []);
       res.json({ trays, count: trays.length });
     })
   );
 
-  // POST /api/v1/projects/:project/studies/short-circuit
+  // POST /api/v1/projects/:project/studies/{short-circuit,motor-start,voltage-drop}
+  // The solvers take seconds to minutes on a large one-line, so they run in
+  // worker threads (src/server/studyRunner.mjs) and never hold up the server.
+  const studyRunner = createStudyRunner({ timeoutMs: studyTimeoutMs, maxConcurrent: studyMaxConcurrent });
   app.post(
-    '/api/v1/projects/:project/studies/short-circuit',
-    asyncHandler(async (req, res) => {
-      const data = await loadProjectData(req, res);
-      if (!data) return;
-      const canonical = validateAndNormalizeCanonicalProject(data);
-      const { runShortCircuit } = await import('./analysis/shortCircuit.mjs');
-      const oneLine = canonical.oneLine;
-      const result = runShortCircuit({
-        oneLine,
-        cables: canonical.cables,
-        tccSettings: data.settings?.tccSettings || data.tccSettings || {},
-      });
-      res.json({ shortCircuit: result });
-    })
-  );
-
-  // POST /api/v1/projects/:project/studies/motor-start
-  app.post(
-    '/api/v1/projects/:project/studies/motor-start',
-    asyncHandler(async (req, res) => {
-      const data = await loadProjectData(req, res);
-      if (!data) return;
-      const canonical = validateAndNormalizeCanonicalProject(data);
-      // analysis/motorStart.js imports d3 from a CDN URL which fails in Node.js.
-      // Import the pure calculation module (motorStartCalc.mjs) for server-side use.
-      let runMotorStart;
-      try {
-        ({ runMotorStart } = await import('./analysis/motorStartCalc.mjs'));
-      } catch {
-        // Fall back to the browser module — may fail if d3 CDN import is attempted
-        try {
-          ({ runMotorStart } = await import('./analysis/motorStart.js'));
-        } catch (err) {
-          if (err.code === 'ERR_UNSUPPORTED_ESM_URL_SCHEME') {
-            res.json({ motorStart: {}, note: 'Motor start analysis requires browser environment' });
-            return;
-          }
-          throw err;
-        }
+    '/api/v1/projects/:project/studies/:study',
+    asyncHandler(async (req, res, next) => {
+      const { study } = req.params;
+      if (!isProjectStudy(study)) {
+        next();
+        return;
       }
-      const oneLine = canonical.oneLine;
+      const loaded = await loadRequestedProject(req, res);
+      if (!loaded) return;
+      const abort = new AbortController();
+      res.on('close', () => abort.abort());
       try {
-        const result = runMotorStart({ oneLine });
-        res.json({ motorStart: result });
+        const json = await studyRunner.run(req.username, {
+          study,
+          projectJson: loaded.json,
+          projectName: loaded.project,
+          signal: abort.signal
+        });
+        res.type('json').send(json);
       } catch (err) {
-        if (err.code === 'MOTOR_START_WORK_LIMIT' || err.code === 'MOTOR_START_CURVE_INVALID') {
-          res.status(422).json({ error: err.message, code: err.code });
-          return;
-        }
-        throw err;
+        if (err.code === 'STUDY_CANCELLED') return; // nobody is waiting for the reply
+        const isInputLimit = err.code === 'MOTOR_START_WORK_LIMIT' || err.code === 'MOTOR_START_CURVE_INVALID';
+        if (!err.isStudyLimit && !isInputLimit) throw err;
+        if (err.retryAfterSeconds) res.setHeader('Retry-After', String(err.retryAfterSeconds));
+        res.status(err.isStudyLimit ? err.status : 422).json({ error: err.message, code: err.code });
       }
-    })
-  );
-
-  // POST /api/v1/projects/:project/studies/voltage-drop
-  app.post(
-    '/api/v1/projects/:project/studies/voltage-drop',
-    asyncHandler(async (req, res) => {
-      const data = await loadProjectData(req, res);
-      if (!data) return;
-      const canonical = validateAndNormalizeCanonicalProject(data);
-      const { runVoltageDropStudy } = await import('./analysis/voltageDropStudy.mjs');
-      const cables = canonical.cables;
-      // Canonical project exports persist study results under settings. Keep
-      // legacy shapes as a compatibility fallback for older saved projects.
-      const canonicalLoadFlow = canonical.settings?.studyResults?.loadFlow
-        || canonical.studies?.loadFlow
-        || canonical.studyResults?.loadFlow
-        || null;
-      const studyProvenance = getCanonicalStudyProvenance(canonical, 'loadFlow');
-      const studyAssessment = assessCanonicalStudy(canonical, 'loadFlow', {
-        projectName: req.params.project,
-      });
-      // Lifecycle v2 is the authority for cached Load Flow data. Legacy,
-      // missing, stale, or unevaluated provenance is withheld and the study
-      // falls back to direct cable/load inputs below.
-      const loadFlow = studyAssessment.eligible ? canonicalLoadFlow : null;
-      const result = runVoltageDropStudy(cables, {
-        loads: canonical.loads,
-        loadFlow,
-        source: {
-          inputHash: getCanonicalProjectInputFingerprint(canonical),
-          studyProvenance,
-          studyAssessment,
-        },
-      });
-      res.json({ voltageDrop: result });
     })
   );
 
@@ -2945,27 +3284,33 @@ When answering queries:
     '/api/v1/library',
     auth,
     csrfProtection,
+    requireRole('engineer', 'save a cloud library'),
+    parseSaveBody,
     asyncHandler(async (req, res) => {
-      const normalized = normalizeSaveRequest(req.body);
-      assertJsonDepth(normalized.mode === 'patch' ? normalized.patch : normalized.data, maxProjectDepth);
-      const payload = normalized.mode === 'patch'
-        ? applyMergePatch(
-          (await cloudLibraryStore.loadLatest(req.username).catch(() => ({ data: {} }))).data,
-          normalized.patch ?? {},
-        )
-        : normalized.data ?? {};
-      const validation = validateLibraryPayload(payload);
-      if (!validation.valid) {
-        res.status(400).json({
-          error: 'Library payload validation failed',
-          details: validation.errors,
-        });
-        return;
-      }
       try {
-        const saved = await cloudLibraryStore.save(req.username, req.body);
+        const saved = await cloudLibraryStore.save(req.username, req.body, {
+          validate(data) {
+            const validation = validateLibraryPayload(data);
+            if (!validation.valid) {
+              throw Object.assign(new Error('Library payload validation failed'), { code: 'LIBRARY_INVALID', details: validation.errors });
+            }
+          }
+        });
+        if (!saved.metrics.skippedWrite) {
+          audit({
+            actor: req.username,
+            action: saved.created ? 'CREATE' : 'UPDATE',
+            entityType: 'library',
+            entityId: req.username,
+            metadata: { version: saved.version }
+          });
+        }
         res.json({ version: saved.version, unchanged: saved.metrics.skippedWrite });
       } catch (err) {
+        if (err.code === 'LIBRARY_INVALID') {
+          res.status(400).json({ error: err.message, details: err.details });
+          return;
+        }
         if (err.code === 'VERSION_CONFLICT') {
           res.status(409).json({ error: 'Version conflict', currentVersion: err.currentVersion });
           return;
@@ -2990,8 +3335,10 @@ When answering queries:
     '/api/v1/library/shares',
     auth,
     csrfProtection,
+    requireRole('engineer', 'create library share links'),
     asyncHandler(async (req, res) => {
       const { entry, token } = await libraryShareStore.create(req.username);
+      audit({ actor: req.username, action: 'SHARE_CREATE', entityType: 'library_share', entityId: entry.id, metadata: { expiresAt: entry.expiresAt } });
       res.status(201).json({
         id: entry.id,
         token,
@@ -3011,6 +3358,7 @@ When answering queries:
         res.status(404).json({ error: 'Share not found' });
         return;
       }
+      audit({ actor: req.username, action: 'SHARE_REVOKE', entityType: 'library_share', entityId: req.params.shareId });
       res.json({ revoked: true });
     })
   );
@@ -3041,7 +3389,8 @@ When answering queries:
   app.put(
     '/api/v1/team-library',
     csrfProtection,
-    requireRole('admin'),
+    requireRole('admin', 'publish the team library'),
+    parseSaveBody,
     asyncHandler(async (req, res) => {
       const { data, baseVersion, releaseNotes } = req.body || {};
       if (typeof releaseNotes === 'string' && releaseNotes.length > 500) {
@@ -3060,13 +3409,13 @@ When answering queries:
           baseVersion,
           releaseNotes,
         });
-        appendAuditEntry(auditLogFile, {
+        audit({
           actor: req.username,
           action: release.unchanged ? 'TEAM_LIBRARY_REVIEW' : 'TEAM_LIBRARY_PUBLISH',
           entityType: 'team_library_release',
           entityId: release.version,
           metadata: { releaseNotes: release.releaseNotes, unchanged: release.unchanged },
-        }).catch(() => {});
+        });
         res.json(release);
       } catch (err) {
         if (err.code === 'VERSION_CONFLICT') {
@@ -3085,7 +3434,7 @@ When answering queries:
   app.get(
     '/api/v1/admin/users',
     auth,
-    requireRole('admin'),
+    requireRole('admin', 'use the admin page'),
     asyncHandler(async (req, res) => {
       const list = Object.entries(users).map(([username, record]) => ({
         username,
@@ -3102,7 +3451,7 @@ When answering queries:
   app.get(
     '/api/v1/admin/account-deletion-requests',
     auth,
-    requireRole('admin'),
+    requireRole('admin', 'use the admin page'),
     asyncHandler(async (req, res) => {
       const { status, limit } = req.query;
       const parsedLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
@@ -3119,7 +3468,7 @@ When answering queries:
     '/api/v1/admin/account-deletion-requests/:username/status',
     auth,
     csrfProtection,
-    requireRole('admin'),
+    requireRole('admin', 'use the admin page'),
     asyncHandler(async (req, res) => {
       const VALID_STATUSES = ['requested', 'reviewing', 'completed', 'denied'];
       const { status } = req.body || {};
@@ -3145,13 +3494,13 @@ When answering queries:
         res.status(404).json({ error: 'Deletion request not found' });
         return;
       }
-      appendAuditEntry(auditLogFile, {
+      audit({
         actor: req.username,
         action: 'UPDATE',
         entityType: 'account_deletion_request',
         entityId: target,
         diff: [{ op: 'replace', path: '/status', from: previousStatus, value: status }],
-      }).catch(() => {});
+      });
       res.json({ request });
     })
   );
@@ -3160,7 +3509,7 @@ When answering queries:
     '/api/v1/admin/users/:username/role',
     auth,
     csrfProtection,
-    requireRole('admin'),
+    requireRole('admin', 'use the admin page'),
     asyncHandler(async (req, res) => {
       const VALID_ROLES = ['read-only', 'reviewer', 'engineer', 'admin'];
       const { role } = req.body || {};
@@ -3177,13 +3526,20 @@ When answering queries:
       const prevRole = users[target].role ?? 'engineer';
       users[target].role = role;
       await saveUsers();
-      appendAuditEntry(auditLogFile, {
+      // Links let others read or edit on the owner's behalf, so they end with
+      // the role that may create them.
+      let revokedLinks = 0;
+      if (!hasRole(target, 'engineer')) {
+        revokedLinks = await snapshotStore.revokeAll(target) + await libraryShareStore.revokeAll(target);
+      }
+      audit({
         actor: req.username,
         action: 'ROLE_CHANGE',
         entityType: 'user',
         entityId: target,
         diff: [{ op: 'replace', path: '/role', from: prevRole, value: role }],
-      }).catch(() => {});
+        ...(revokedLinks ? { metadata: { revokedLinks } } : {}),
+      });
       res.json({ username: target, role });
     })
   );
@@ -3191,7 +3547,7 @@ When answering queries:
   app.get(
     '/api/v1/admin/audit-log',
     auth,
-    requireRole('admin'),
+    requireRole('admin', 'use the admin page'),
     asyncHandler(async (req, res) => {
       const { actor, action, entityType, after, before, limit } = req.query;
       const parsedLimit = Math.min(Number(limit) || 200, 500);
@@ -3210,6 +3566,13 @@ When answering queries:
   // -------------------------------------------------------------------------
   // OIDC — authorization code flow with PKCE
   // -------------------------------------------------------------------------
+
+  /** The user's ID at the identity provider, or '' when it sent none that can be used. */
+  function readOidcSubject(userInfo) {
+    const { sub } = userInfo && typeof userInfo === 'object' ? userInfo : {};
+    const text = typeof sub === 'string' ? sub.trim() : (Number.isSafeInteger(sub) ? String(sub) : '');
+    return UNUSABLE_OIDC_SUBJECTS.has(text) ? '' : text;
+  }
 
   function base64urlEncode(buf) {
     return buf.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -3231,8 +3594,7 @@ When answering queries:
     const configured = (process.env.OIDC_REDIRECT_URI || '').trim();
     if (configured) return configured;
     if (enforceHttps) return null;
-    const protocol = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-    return `${protocol}://${req.get('host')}/auth/oidc/callback`;
+    return `${req.protocol}://${req.get('host')}/auth/oidc/callback`;
   }
 
   const authRateLimiterOidc = createRateLimiter({ windowMs: rateLimitWindowMs, max: 20 });
@@ -3278,7 +3640,7 @@ When answering queries:
         maxAge: Math.floor(OIDC_STATE_TTL_MS / 1000),
         httpOnly: true,
         sameSite: 'Lax',
-        secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
+        secure: req.secure,
       }));
 
       const params = new URLSearchParams({
@@ -3323,7 +3685,7 @@ When answering queries:
           maxAge: 0,
           httpOnly: true,
           sameSite: 'Lax',
-          secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
+          secure: req.secure,
         }));
         res.redirect('/login.html?error=oidc_state_invalid');
         return;
@@ -3334,7 +3696,7 @@ When answering queries:
         maxAge: 0,
         httpOnly: true,
         sameSite: 'Lax',
-        secure: req.secure || req.headers['x-forwarded-proto'] === 'https',
+        secure: req.secure,
       }));
 
       const issuer = process.env.OIDC_ISSUER;
@@ -3389,7 +3751,14 @@ When answering queries:
         return;
       }
 
-      const sub = String(userInfo.sub);
+      // The user ID is what tells one SSO user from another. Without it every
+      // such user would share one account, so nobody is signed in.
+      const sub = readOidcSubject(userInfo);
+      if (!sub) {
+        console.warn('[oidc] Sign-in refused: the identity provider sent no user ID (the "sub" claim).');
+        res.redirect('/login.html?error=oidc_no_user_id');
+        return;
+      }
       const email = typeof userInfo.email === 'string' ? userInfo.email : sub;
 
       // JIT provisioning: find existing user by OIDC subject, or create one.
@@ -3420,19 +3789,13 @@ When answering queries:
       await saveUsers();
 
       const session = await sessionStore.createSession(username);
-      setAuthCookie(req, res, session.token, sessionStore.ttlMs);
-      appendAuditEntry(auditLogFile, { actor: username, action: 'LOGIN', entityType: 'session' }).catch(() => {});
+      setAuthCookie(req, res, session);
+      audit({ actor: username, action: 'LOGIN', entityType: 'session', metadata: { via: 'sso' } });
 
-      // Relay the non-secret session metadata (csrfToken, expiresAt, user, role)
-      // through a minimal HTML page. The session token itself rides in the
-      // HttpOnly cookie set above, so it never enters the URL.
-      const relayParams = new URLSearchParams({
-        csrfToken: session.csrfToken,
-        expiresAt: String(session.expiresAt),
-        user: username,
-        role: getUserRole(username),
-      });
-      res.redirect(`/oidc-relay.html?${relayParams}`);
+      // The page asks GET /session who is signed in. Nothing goes in the URL:
+      // it would stay in logs and history, and anyone could make a link that
+      // puts another role or CSRF token into the page.
+      res.redirect('/oidc-relay.html');
     })
   );
 
@@ -3441,7 +3804,7 @@ When answering queries:
     auth,
     csrfProtection,
     asyncHandler(async (req, res) => {
-      appendAuditEntry(auditLogFile, { actor: req.username, action: 'LOGOUT', entityType: 'session' }).catch(() => {});
+      audit({ actor: req.username, action: 'LOGOUT', entityType: 'session' });
       await sessionStore.revokeUserSessions(req.username);
       clearAuthCookie(req, res);
       res.json({ loggedOut: true });
@@ -3457,12 +3820,24 @@ When answering queries:
     }
     if (!res.headersSent && err.type === 'entity.too.large') {
       res.status(413).json({
-        error: `This request is larger than the ${formatBytes(REQUEST_BODY_LIMIT_BYTES)} this server accepts at once.`,
+        error: `This request is larger than the ${formatBytes(err.limit || REQUEST_BODY_LIMIT_BYTES)} this server accepts at once.`,
         code: 'REQUEST_TOO_LARGE'
       });
       return;
     }
-    console.error(err);
+    // A body or URL the client got wrong. A JSON parse error carries the whole
+    // body, and its message quotes part of it: on /login that is the password,
+    // so neither is logged.
+    const status = Number(err.status);
+    if (!res.headersSent && status >= 400 && status < 500 && (err.type || err instanceof URIError)) {
+      res.status(status).json({
+        error: err.type === 'entity.parse.failed' ? 'The request body is not valid JSON.' : 'The request could not be read.',
+        code: 'BAD_REQUEST'
+      });
+      return;
+    }
+    // The stack only: other properties of an error can hold request data.
+    console.error(`[server] ${req.method} ${req.path}: ${err?.stack || err}`);
     if (res.headersSent) {
       next(err);
       return;
