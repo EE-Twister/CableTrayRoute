@@ -898,7 +898,10 @@ function solvePhase(buses, baseMVA, options = {}) {
   }), { P: 0, Q: 0 });
   losses.branches = branchLosses;
 
+  // A point the model added at a load's terminals is no source, only solver round-off.
+  const addsNoPower = bus => bus.internalNode && bus.type === 'PQ' && !bus.Pg && !bus.Qg;
   const sources = outputWorking.map((bus, i) => {
+    if (addsNoPower(bus)) return null;
     const meta = busMetaById.get(bus.id);
     const name = normalizeIdentifier(meta?.name ?? bus.name);
     const label = normalizeIdentifier(meta?.label ?? bus.label);
@@ -919,7 +922,7 @@ function solvePhase(buses, baseMVA, options = {}) {
       voltageKV: bus.baseKV * outputVm[i],
       voltageV: bus.baseKV * outputVm[i] * 1000
     };
-  }).filter(src => Math.abs(src.Pg) > 1e-6 || Math.abs(src.Qg) > 1e-6 || (src.type || '').toLowerCase() === 'slack');
+  }).filter(src => src && (Math.abs(src.Pg) > 1e-6 || Math.abs(src.Qg) > 1e-6 || (src.type || '').toLowerCase() === 'slack'));
 
   const summary = {
     totalLoadKW: outputWorking.reduce((sum, bus) => sum + (bus.Pd || 0), 0),
