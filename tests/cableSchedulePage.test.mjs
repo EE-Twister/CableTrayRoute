@@ -1,0 +1,95 @@
+// The Cable Schedule page itself: Undo while cables change elsewhere, Insert
+// Row, and the choices of a merge import.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { openFakePage } from './helpers/fakePage.mjs';
+
+const cable = (id, extra = {}) => ({ id, tag: id.toUpperCase(), from_tag: 'MCC-1', to_tag: 'P-1', length: '100', conductor_size: '#4 AWG', ...extra });
+const page = await openFakePage({
+  html: 'cableschedule.html', script: 'src/pages/cableschedule.js',
+  before: store => {
+    store.setEquipment([{ id: 'mcc-1', tag: 'MCC-1' }, { id: 'mcc-2', tag: 'MCC-2' }]);
+    store.setCables([cable('c-1', { notes: 'keep' }), cable('c-2', { route_segments: [{ type: 'tray', tray_id: 'T-1' }] })]);
+  }
+});
+const { store } = page;
+const TABLE = 'cableScheduleTable';
+const tags = () => store.getCables().map(row => row.tag);
+const button = (text, root = page.document) => root.querySelectorAll('button').find(entry => entry.textContent === text);
+const rowButton = (row, name) => page.body(TABLE).rows[row].querySelector(`.${name}`);
+
+test('undo on the page takes back only its own change', async () => {
+  assert.deepEqual(page.problems.map(error => error.stack), []);
+  await page.type(TABLE, page.cell(TABLE, 0, 'from_tag'), 'MCC-2');
+  assert.equal(store.getCables()[0].sourceEquipmentId, 'mcc-2');
+  // A collaborator's save adds a cable.
+  store.setCables([...store.getCables(), cable('c-3')]);
+  page.fire('ctr:remote-applied', {});
+  assert.equal(page.body(TABLE).rows.length, 3);
+  globalThis.__undoManager.undo();
+  assert.deepEqual(tags(), ['C-1', 'C-2', 'C-3']);
+  assert.equal(store.getCables()[0].from_tag, 'MCC-1');
+  assert.equal(store.getCables()[0].sourceEquipmentId, 'mcc-1');
+  assert.equal(page.cell(TABLE, 0, 'from_tag').value, 'MCC-1');
+});
+
+test('Insert Row on the page starts an empty cable', async () => {
+  rowButton(0, 'insertBelowBtn').click();
+  await page.type(TABLE, page.cell(TABLE, 1, 'tag'), 'C-NEW');
+  const inserted = store.getCables()[1];
+  assert.equal(inserted.tag, 'C-NEW');
+  assert.equal(inserted.circuitId, inserted.id);
+  assert.equal(inserted.route_segments, undefined);
+  assert.equal(inserted.targetEquipmentId, undefined);
+  globalThis.__undoManager.undo();
+  assert.deepEqual(tags(), ['C-1', 'C-2', 'C-3']);
+});
+
+async function importFile(rows, choose = {}) {
+  globalThis.XLSX = { read: () => ({ SheetNames: ['S'], Sheets: { S: {} } }), utils: { sheet_to_json: () => rows } };
+  await page.document.getElementById(TABLE) && globalThis.cableScheduleTable.importXlsx({ arrayBuffer: async () => new ArrayBuffer(0) });
+  await page.wait(5);
+  Object.entries(choose).forEach(([id, value]) => {
+    const select = page.document.getElementById(id);
+    select.value = value;
+    select.dispatchEvent({ type: 'change' });
+  });
+  const preview = page.document.body.querySelectorAll('.import-preview-list').at(-1).children.map(line => line.textContent);
+  button('Import Rows').click();
+  await page.wait(5);
+  return preview;
+}
+
+const FILE = [
+  { 'Cable Tag': 'C-1', 'Run Length': 120, Notes: '' },
+  { 'Cable Tag': 'C-9', 'Run Length': 30, Notes: '' },
+  { 'Cable Tag': 'c-9', 'Run Length': '', Notes: 'second line' }
+];
+
+test('a merge import keeps the schedule\'s values unless asked, and makes one row of a repeated new tag', async () => {
+  const preview = await importFile(FILE);
+  assert.deepEqual(preview, [
+    'Preview: 1 create, 1 update, 1 conflict, 0 unchanged.',
+    '2 existing rows not in the file stay.',
+    '1 row repeats a new ID from the file and will be merged into one row.',
+    '1 value in the file differs and will not be used:',
+    'C-1, Length (ft): 100 stays, not 120'
+  ]);
+  assert.deepEqual(tags(), ['C-1', 'C-2', 'C-3', 'C-9']);
+  const [first, , , added] = store.getCables();
+  assert.deepEqual([Number(first.length), first.notes], [100, 'keep']);
+  assert.deepEqual([Number(added.length), added.notes], [30, 'second line']);
+});
+
+test('the user can take the file\'s values and clear what is blank in it', async () => {
+  const preview = await importFile(FILE.slice(0, 1), { 'import-conflict-mode': 'file', 'import-blank-mode': 'clear' });
+  assert.deepEqual(preview, [
+    'Preview: 0 create, 1 update, 0 conflict, 0 unchanged.',
+    '3 existing rows not in the file stay.',
+    '1 value on the schedule will be replaced by the file.',
+    '1 value on the schedule will be cleared.'
+  ]);
+  const [first] = store.getCables();
+  assert.deepEqual([Number(first.length), first.notes, first.from_tag], [120, '', 'MCC-1'], 'a column the file does not have is untouched');
+  assert.equal(first.id, 'c-1');
+});

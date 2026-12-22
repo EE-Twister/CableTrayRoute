@@ -64,7 +64,8 @@ The Cable Schedule page is optimized for fast entry first, with deeper routing a
 ## Import, Export, and Print
 
 - XLSX import opens a mapping and preview step so spreadsheet headers can be matched to Cable Schedule fields before rows are imported.
-- Import mode defaults to **Merge with existing rows**. Matching cable tags update blank fields, conflicting non-empty values are shown in the preview and preserved, and unmatched existing rows are not deleted unless **Replace current schedule** is selected.
+- Import mode defaults to **Merge with existing rows**. Matching cable tags fill blank fields, and existing rows that are not in the file are not deleted unless **Replace current schedule** is selected. A new tag that the file repeats becomes one row.
+- With **Merge**, you choose what happens **when the file and the schedule differ** (keep the schedule's value, the default, or use the file's) and what **blank cells in the file** do (leave the schedule as it is, the default, or clear the value). The preview counts what will be replaced or cleared and lists the values that will not be used. The Raceway Schedule's Excel imports ask the same.
 - **Report Options** supports visible-column, full-schedule, routing-ready, and missing-data XLSX/print outputs.
 - The print action creates a read-only report table so printed schedules do not depend on inline form controls.
 
@@ -72,8 +73,10 @@ The Cable Schedule page is optimized for fast entry first, with deeper routing a
 
 - **Edit** opens the full cable details form for an existing row.
 - **Insert** adds a blank row below the current row for quick inline entry.
-- **Copy** duplicates a row and assigns a unique tag when possible.
+- **Copy** duplicates a row, assigns a unique tag when possible and gives the copy its own circuit ID.
 - **Delete** removes the row.
+- **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z) take back only the rows and values a step changed. Cables another browser tab, a collaborator or the One-Line added stay, and a value they changed since keeps their entry.
+- Changing **From Tag** or **To Tag** also moves the cable's link to the equipment, so the MCC it left no longer lists it as a feeder.
 
 ## Change Tracking
 

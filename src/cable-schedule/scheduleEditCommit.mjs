@@ -22,29 +22,23 @@ export const SCHEDULE_EDIT_COMMIT_DELAY_MS = 300;
 
 /**
  * Merge the rows read from the table with the stored cables, keeping stored
- * fields that have no table column. A row is matched to its stored cable by
- * id, then by tag, then by position, as before; the lookups are indexed once
- * so the merge is O(n) instead of a `find` per row (O(n²)).
+ * fields that have no table column. A row is matched to its stored cable by id
+ * only: a row inserted above another is a new cable, and must not take the
+ * circuit id, target or route of the cable that was in its place. The lookup is
+ * indexed once, so the merge is O(n).
  *
  * @param {Array<Record<string, any>>} visibleRows rows from TableManager.getData()
  * @param {Array<Record<string, any>> | null | undefined} storedRows the stored cables
  * @returns {Array<Record<string, any>>}
  */
 export function mergeScheduleRows(visibleRows, storedRows) {
-  const stored = Array.isArray(storedRows) ? storedRows : [];
   /** @type {Map<any, Record<string, any>>} */
   const byId = new Map();
-  /** @type {Map<any, Record<string, any>>} */
-  const byTag = new Map();
-  stored.forEach(entry => {
+  (Array.isArray(storedRows) ? storedRows : []).forEach(entry => {
     if (entry?.id && !byId.has(entry.id)) byId.set(entry.id, entry);
-    if (entry?.tag && !byTag.has(entry.tag)) byTag.set(entry.tag, entry);
   });
-  return (Array.isArray(visibleRows) ? visibleRows : []).map((row, index) => {
-    const storedRow = (row.id ? byId.get(row.id) : undefined)
-      || (row.tag ? byTag.get(row.tag) : undefined)
-      || stored[index]
-      || {};
+  return (Array.isArray(visibleRows) ? visibleRows : []).map(row => {
+    const storedRow = (row.id ? byId.get(row.id) : undefined) || {};
     const next = { ...storedRow, ...row };
     if (row.impedance !== undefined) {
       if (row.impedance === '' || row.impedance == null) delete next.impedance_per_1000ft;

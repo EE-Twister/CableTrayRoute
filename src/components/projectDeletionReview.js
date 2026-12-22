@@ -4,7 +4,8 @@ const COLLECTION_LABELS = {
   equipment: 'Equipment',
   panels: 'Panel',
   loads: 'Load',
-  cables: 'Cable'
+  cables: 'Cable',
+  raceways: 'Raceway'
 };
 
 const DEPENDENCY_LABELS = {
@@ -60,7 +61,7 @@ export function confirmProjectEntityDeletion({
       Object.entries(DEPENDENCY_LABELS).forEach(([key, label]) => {
         const dependencyTotal = impact.counts[key] || 0;
         if (!dependencyTotal) return;
-        appendTextElement(summary, 'li', `${dependencyTotal} ${label}${dependencyTotal === 1 ? '' : 's'}`);
+        appendTextElement(summary, 'li', `${dependencyTotal} ${collection === 'raceways' ? 'cable assignment or route' : label}${dependencyTotal === 1 ? '' : 's'}`);
       });
       body.appendChild(summary);
 

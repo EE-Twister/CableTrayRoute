@@ -46,6 +46,21 @@ describe('TableManager batch row loading', () => {
     assert.equal(data[0].tag, 'C-299');
   });
 
+  it('reads the list of rows a fixed number of times, however many rows are added', () => {
+    const readsFor = total => {
+      const table = createSortedTable(`row-reads-${total}`);
+      const { tbody } = table;
+      const rowsOf = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(tbody), 'rows').get;
+      let reads = 0;
+      Object.defineProperty(tbody, 'rows', { get() { reads += 1; return rowsOf.call(tbody); } });
+      tbody.insertRow = () => { throw new Error('insertRow counts the rows'); };
+      table.setData(Array.from({ length: total }, (_, i) => ({ id: `r${i}`, tag: `C-${i}`, length: i })));
+      assert.equal(rowsOf.call(tbody).at(-1).querySelector('[name="tag"]').getAttribute('aria-label'), `Tag, C-${total - 1}, row ${total}`);
+      return reads;
+    };
+    assert.equal(readsFor(200), readsFor(20));
+  });
+
   it('keeps a stable order for equal sort keys, as sorting after each row did', () => {
     const table = createSortedTable('stable-sort-table');
     table.setData([

@@ -33,6 +33,7 @@ import {
   importBimIssueExchange,
   reconcileBimSnapshot
 } from "../analysis/bimReconciliation.mjs";
+import { csvRow, parseDelimitedRows } from "../utils/csv.mjs";
 
 const RACEWAY_TOUR_STEPS = [
   { selector: '#add-tray-btn',          message: 'Add a Cable Tray — enter width, depth, start/end 3D coordinates, and tray type (ladder, solid bottom, wire mesh).' },
@@ -41,6 +42,11 @@ const RACEWAY_TOUR_STEPS = [
   { selector: '#raceway-load-samples',  message: 'Load sample raceway data to see a complete tray network with coordinates already filled in.' },
   { selector: '#export-revit-btn',      message: 'Export tray and conduit data as Revit-compatible JSON for round-trip BIM workflows.' }
 ];
+import { createImportMergeOptions, describeImportPreview, showImportPreview } from "./components/importMergeOptions.js";
+import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
+import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
+import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
+import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
 import { CONDUIT_INTERNAL_AREA_IN2 } from "../analysis/conduitFill.mjs";
 import {
@@ -69,7 +75,6 @@ function downloadBimJson(payload, filename) {
 }
 
 function downloadBimCsv(rows, filename) {
-  const escape = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
   const headers = ['status', 'type', 'schedule_or_bim_id', 'ifc_guid', 'length_delta'];
   const content = [headers, ...rows.map(row => [
     row.status,
@@ -77,7 +82,7 @@ function downloadBimCsv(rows, filename) {
     row.id || row.bim?.id || '',
     row.sourceGuid || '',
     row.lengthDelta ?? ''
-  ])].map(values => values.map(escape).join(',')).join('\n');
+  ])].map(values => csvRow(values)).join('\n');
   const blob = new Blob([content], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -928,6 +933,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     tableAutosaveTimer = setTimeout(flushRacewayTableAutosave, TABLE_AUTOSAVE_DELAY_MS);
   }
 
+  let settleRacewayNames = () => {};
   let importInProgress = false;
   let importType = null;
   const handleChange = () => {
@@ -943,8 +949,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  window.addEventListener('pagehide', flushRacewayTableAutosave);
-  window.addEventListener('beforeunload', flushRacewayTableAutosave);
+  const flushBeforeLeaving = () => {
+    settleRacewayNames();
+    flushRacewayTableAutosave();
+  };
+  window.addEventListener('pagehide', flushBeforeLeaving);
+  window.addEventListener('beforeunload', flushBeforeLeaving);
 
   ['import-tray-xlsx-input','import-conduit-xlsx-input'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
@@ -960,7 +970,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       e.target.value='';
       if (!file) return;
       // Store the edits still waiting, so the import compares with them.
-      flushRacewayTableAutosave();
+      flushBeforeLeaving();
       if (!await importCadFile(file, (cadFile, options) => dataStore.importFromCad(cadFile, options))) return;
       // The tables still show the rows from before the import, and their next
       // autosave would write those back.
@@ -972,7 +982,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initDuctbankTable();
     const dbTable=document.getElementById('ductbankTable');
     if(dbTable){
-      dbTable.addEventListener('input',markUnsaved);
+      dbTable.addEventListener('input',()=>{markUnsaved();scheduleRacewayTableAutosave();});
       dbTable.addEventListener('click',e=>{if(e.target.tagName==='BUTTON'&&(['Add Conduit','Delete'].includes(e.target.textContent))) markUnsaved();});
     }
     ['add-ductbank-btn','delete-ductbank-btn'].forEach(id=>{const el=document.getElementById(id);if(el) el.addEventListener('click',markUnsaved);});
@@ -1037,6 +1047,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     onChange:handleChange,
     onSave:markSaved,
     rowCountId:'tray-row-count',
+    beforeDelete:({records})=>reviewRacewayDeletion(racewayNameSync.namesOf('tray',records),dataStore.getProjectEntityDeletionImpact),
     onView:(row)=>{
       try{
         trayTable.save();
@@ -1047,11 +1058,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.location.href='cabletrayfill.html';
     }
   });
+  const setTrayTableData=trayTable.setData.bind(trayTable);
   trayTable.setData=function(rows){
-    this.tbody.innerHTML='';
-    (rows||[]).forEach(r=>this.addRow(r));
-    this.updateRowCount?.();
-    this.applyFilters?.();
+    setTrayTableData(rows||[]);
     tableLoadState.trays = true;
     checkSamplesLoaded();
   };
@@ -1107,6 +1116,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     onChange:handleChange,
     onSave:()=>{markSaved();persistAllConduits();},
     rowCountId:'conduit-row-count',
+    beforeDelete:({records})=>reviewRacewayDeletion(racewayNameSync.namesOf('conduit',records),dataStore.getProjectEntityDeletionImpact),
     onView:(row)=>{
       try{
         const cables=cablesForRaceway(row.conduit_id);
@@ -1115,11 +1125,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.location.href='conduitfill.html';
     }
   });
+  const setConduitTableData=conduitTable.setData.bind(conduitTable);
   conduitTable.setData=function(rows){
-    this.tbody.innerHTML='';
-    (rows||[]).forEach(r=>this.addRow(r));
-    this.updateRowCount?.();
-    this.applyFilters?.();
+    setConduitTableData(rows||[]);
     tableLoadState.conduits = true;
     checkSamplesLoaded();
   };
@@ -1156,36 +1164,68 @@ document.addEventListener('DOMContentLoaded', async () => {
       material: 'material'
     }
   });
-  function reconcileConduitOwnershipOnLoad(){
+  // The project stores every conduit in one list. The ones inside a ductbank
+  // show in its row, so the standalone table leaves them out.
+  function showStoredConduits(){
     const ductbanks = tables.ductbanks?.getData?.() || [];
-    if(!ductbanks.length) return;
     const byTag = new Map(ductbanks.map(db => [normalize(db.tag), db]));
     const standalone = [];
     let moved = false;
-    conduitTable.getData().forEach(conduit => {
-      const target = byTag.get(normalize(conduit.ductbankTag || conduit.ductbank_tag));
-      if(target){
-        target.conduits = target.conduits || [];
-        if(!target.conduits.some(existing => normalize(existing.conduit_id) === normalize(conduit.conduit_id))){
-          target.conduits.push({ ...conduit, ductbankTag: target.tag });
-          moved = true;
-        }
-      }else{
+    dataStore.getConduits().forEach(conduit => {
+      const target = normalize(conduit.ductbankTag || conduit.ductbank_tag) && byTag.get(normalize(conduit.ductbankTag || conduit.ductbank_tag));
+      if(!target){
         standalone.push(conduit);
+        return;
       }
+      target.conduits = target.conduits || [];
+      if(target.conduits.some(existing => normalize(existing.conduit_id) === normalize(conduit.conduit_id))) return;
+      target.conduits.push({ ...conduit, ductbankTag: target.tag });
+      moved = true;
     });
+    conduitTable.setData(standalone);
     if(!moved) return;
     dataStore.setDuctbanks(ductbanks);
     tables.ductbanks.setData?.(ductbanks);
-    conduitTable.setData(standalone);
     const embedded = ductbanks.flatMap(db => db.conduits || []);
     dataStore.setConduits([...embedded, ...standalone]);
   }
-  reconcileConduitOwnershipOnLoad();
+  conduitTable.load=showStoredConduits;
+  conduitTable.save=function(){
+    this.validateAll();
+    persistAllConduits();
+  };
+  showStoredConduits();
+
+  const racewayNameSync=createRacewayNameSync({
+    trayTable,
+    conduitTable,
+    getDuctbanks:()=>tables.ductbanks?.getData?.() || [],
+    saveDuctbanks:()=>window.saveDuctbanks?.({rerender:false}),
+    renameInCables:dataStore.renameRacewaysInCables,
+    onRenamed:({renames,cables})=>{
+      scheduleRacewayTableAutosave();
+      flushRacewayTableAutosave();
+      if(!cables) return;
+      dataStore.saveProject(projectId);
+      const change=renames.length===1 ? `${renames[0].from.id} is now ${renames[0].to.id}` : `${renames.length} raceway IDs changed`;
+      showToast(`${change}: ${cables} cable${cables===1?'':'s'} updated.`);
+    }
+  });
+  settleRacewayNames=()=>{racewayNameSync.settle();};
+  // Cables follow an ID once its cell is left, not while it is being typed.
+  const isRacewayIdField=field=>field?.tagName==='INPUT'&&(field.closest('#ductbankTable')||['tray_id','conduit_id'].includes(field.name));
+  ['trayTable','conduitTable','ductbankTable'].forEach(id=>{
+    const element=document.getElementById(id);
+    element?.addEventListener('focusin',e=>{if(isRacewayIdField(e.target)) racewayNameSync.observe();});
+    element?.addEventListener('change',e=>{if(isRacewayIdField(e.target)) racewayNameSync.settle();});
+  });
+  ['load-tray-btn','load-conduit-btn','load-ductbank-btn'].forEach(id=>{
+    document.getElementById(id)?.addEventListener('click',()=>racewayNameSync.reset());
+  });
 
   if(typeof window.saveDuctbanks==='function'){
     const origSave=window.saveDuctbanks;
-    window.saveDuctbanks=()=>{origSave();persistAllConduits();};
+    window.saveDuctbanks=options=>{origSave(options);persistAllConduits();};
   }
 
   function showToast(msg,type='success'){
@@ -1326,6 +1366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
         return next;
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
+      const mergeOptions = createImportMergeOptions(() => refreshPreview());
       const refreshPreview = () => {
         if (!previewPanel) return;
         const mappings = resolveMappings();
@@ -1335,14 +1376,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         const importedRows = buildRows(mappings);
         const mode = modeSelect?.value || 'merge';
+        mergeOptions.setMode(mode);
         const preview = previewRecordImport(table.getData(), importedRows, {
           mode,
-          identityFields: options.identityFields || ['id', 'tag', 'ref']
+          identityFields: options.identityFields || ['id', 'tag', 'ref'],
+          ...mergeOptions.read()
         });
-        previewPanel.innerHTML = `
-          <p><strong>Preview:</strong> ${preview.creates} create, ${preview.updates} update, ${preview.conflicts} conflict, ${preview.unchanged} unchanged.</p>
-          <p>${preview.preserved} existing rows preserved${preview.removed ? `, ${preview.removed} removed by replace mode` : ''}. Conflicts preserve existing non-empty raceway values.</p>
-        `;
+        showImportPreview(previewPanel, describeImportPreview(preview, key => columns.find(col => col.key === key)?.label || key));
       };
 
       openModal({
@@ -1394,7 +1434,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           modeLabel.appendChild(modeSelect);
           previewPanel = document.createElement('div');
           previewPanel.className = 'import-preview-list';
-          body.append(wrapper, modeLabel, previewPanel);
+          body.append(wrapper, modeLabel, ...mergeOptions.elements, previewPanel);
           refreshPreview();
           return wrapper.querySelector('select');
         },
@@ -1412,7 +1452,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           const mode = modeSelect?.value || 'merge';
           const nextRows = applyRecordImport(table.getData(), importedRows, {
             mode,
-            identityFields: options.identityFields || ['id', 'tag', 'ref']
+            identityFields: options.identityFields || ['id', 'tag', 'ref'],
+            ...mergeOptions.read()
           });
           table.setData(nextRows);
           table.save();
@@ -1482,10 +1523,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(isZeroLength(tray)) issues.push({message:`Tray ${tray.tray_id || row + 1} has zero length`,table:'tray',row,col:'end_x',code:'geometry'});
       if(parseNumber(tray.inside_width) === null || parseNumber(tray.inside_width) <= 0) issues.push({message:`Tray ${tray.tray_id || row + 1} needs a positive inside width`,table:'tray',row,col:'inside_width',code:'missing'});
       if(parseNumber(tray.tray_depth) === null || parseNumber(tray.tray_depth) <= 0) issues.push({message:`Tray ${tray.tray_id || row + 1} needs a positive depth`,table:'tray',row,col:'tray_depth',code:'missing'});
-      if(String(tray.slot_groups || '').trim()){
-        try { JSON.parse(tray.slot_groups); } catch {
-          issues.push({message:`Tray ${tray.tray_id || row + 1} has invalid slot group JSON`,table:'tray',row,col:'slot_groups',code:'format'});
-        }
+      if(hasUnreadableSlotGroups({num_slots:2,slot_groups:tray.slot_groups})){
+        issues.push({message:tray.slot_groups === '[object Object]'
+          ? `Tray ${tray.tray_id || row + 1} lost its slot groups in an earlier version. Enter them again, for example {"0":"power","1":"instrument"}`
+          : `Tray ${tray.tray_id || row + 1} has invalid slot group JSON`,table:'tray',row,col:'slot_groups',code:'format'});
       }
     });
 
@@ -2268,28 +2309,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     whenPresent(DUCTBANK_ROW_SELECTOR, () => emitSticky('samples-loaded','samplesLoaded'));
   });
 
-  function attachConduitsToDuctbanks(rows){
-    const banks=(typeof window.getDuctbanks==='function'?window.getDuctbanks():[]);
-    const tags=new Set(banks.map(db=>normalize(db.tag)));
-    const map={};
-    rows.forEach(r=>{
-      const tag=normalize(r.ductbankTag||r.ductbank_tag);
-      if(tags.has(tag)){(map[tag] ||= []).push(r);r._unmapped=false;}
-      else{r._unmapped=true;}
-    });
-    globalThis.conduitsByDb=map;
-    return map;
-  }
-
   function parseCsv(txt){
-    const lines=txt.trim().split(/\r?\n/);
-    const headers=lines.shift().split(',').map(h=>h.trim());
-    return lines.filter(Boolean).map(line=>{
-      const cols=line.split(',');
-      const obj={};
-      headers.forEach((h,i)=>obj[h]=(cols[i]||'').trim());
-      return obj;
-    });
+    const [headers=[],...lines]=parseDelimitedRows(txt);
+    return lines.map(cols=>Object.fromEntries(headers.map((h,i)=>[h,cols[i]||''])));
   }
 
   async function parseConduitFile(file){
@@ -2301,56 +2323,75 @@ document.addEventListener('DOMContentLoaded', async () => {
     return XLSX.utils.sheet_to_json(sheet);
   }
 
+  async function addConduitList(rows){
+    settleRacewayNames();
+    const plan=planConduitListImport(rows.map(row=>({...normalizeConduitRow(row),ductbank_id:row.ductbank_id})), {
+      ductbanks:tables.ductbanks?.getData?.() || [],
+      conduits:conduitTable.getData()
+    });
+    await tables.ductbanks?.setData(plan.ductbanks);
+    conduitTable.setData(plan.conduits);
+    conduitTable.save();
+    racewayNameSync.reset();
+    handleChange();
+    return plan;
+  }
+
   function showConduitsWizard(){
-    const overlay=document.createElement('div');
-    overlay.id='conduits-wizard';
-    overlay.style.position='fixed';
-    overlay.style.top=0;overlay.style.left=0;overlay.style.right=0;overlay.style.bottom=0;
-    overlay.style.background='rgba(0,0,0,0.5)';
-    overlay.style.display='flex';
-    overlay.style.alignItems='center';
-    overlay.style.justifyContent='center';
-    overlay.style.zIndex='1000';
-    overlay.innerHTML=`<div style="background:#fff;padding:20px;max-width:400px;width:90%;">
-        <h3>Add/Import Conduits</h3>
-        <input type="file" id="wizard-conduit-file" accept=".csv,.xlsx">
-        <div style="margin-top:8px;">
-          <button id="wizard-load-sample">Load Sample</button>
-          <button id="wizard-close">Close</button>
-        </div>
-        <table id="wizard-conduit-table" style="margin-top:10px;width:100%;border-collapse:collapse;">
-          <thead><tr><th>Ductbank Tag</th><th>Conduit ID</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>`;
-    const close=()=>overlay.remove();
-    overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
-    document.body.appendChild(overlay);
-    overlay.querySelector('#wizard-close').addEventListener('click',close);
-    const processRows=rows=>{
-      attachConduitsToDuctbanks(rows);
-      persistConduits({ductbanks: typeof window.getDuctbanks==='function'?window.getDuctbanks():[], conduits: rows});
-      const tbody=overlay.querySelector('#wizard-conduit-table tbody');
-      tbody.innerHTML='';
-      rows.forEach(r=>{
-        const tr=document.createElement('tr');
-        if(r._unmapped) tr.classList.add('missing-tag-row');
-        const td1=document.createElement('td');td1.textContent=r.ductbankTag||'';
-        const td2=document.createElement('td');td2.textContent=r.conduit_id||'';
-        tr.appendChild(td1);tr.appendChild(td2);
-        tbody.appendChild(tr);
+    const fileInput=document.createElement('input');
+    fileInput.type='file';
+    fileInput.id='wizard-conduit-file';
+    fileInput.accept='.csv,.xlsx';
+    const sampleBtn=document.createElement('button');
+    sampleBtn.type='button';
+    sampleBtn.id='wizard-load-sample';
+    sampleBtn.className='btn';
+    sampleBtn.textContent='Load Sample';
+    const status=document.createElement('p');
+    status.id='wizard-status';
+    status.setAttribute('role','status');
+    const table=document.createElement('table');
+    table.id='wizard-conduit-table';
+    const addRow=(parent,tag,values,className='')=>{
+      const tr=document.createElement('tr');
+      if(className) tr.className=className;
+      values.forEach(value=>{
+        const cell=document.createElement(tag);
+        cell.textContent=value;
+        tr.appendChild(cell);
       });
+      parent.appendChild(tr);
     };
-    overlay.querySelector('#wizard-conduit-file').addEventListener('change',async e=>{
-      const f=e.target.files[0];if(f){const rows=await parseConduitFile(f);processRows(rows);} });
-    overlay.querySelector('#wizard-load-sample').addEventListener('click',async()=>{
+    addRow(table.createTHead(),'th',['Ductbank Tag','Conduit ID']);
+    const tbody=table.createTBody();
+    const importRows=async read=>{
       try{
-        const res=await fetch('examples/ductbank_schedule_conduits.csv');
-        if(!res.ok) throw new Error(`HTTP ${res.status}`);
-        const txt=await res.text();
-        processRows(parseCsv(txt));
+        const plan=await addConduitList(await read());
+        status.textContent=describeConduitListImport(plan);
+        tbody.innerHTML='';
+        plan.rows.forEach(r=>addRow(tbody,'td',[r.ductbankTag,r.conduit_id],['no-ductbank','no-id'].includes(r.status)?'missing-tag-row':''));
       }catch(err){
-        console.warn('Failed to load sample conduits CSV',err);
+        console.error('Failed to import conduits',err);
+        status.textContent='The conduits could not be read. Nothing was added.';
+      }
+    };
+    fileInput.addEventListener('change',()=>{
+      const file=fileInput.files?.[0];
+      if(file) importRows(()=>parseConduitFile(file));
+    });
+    sampleBtn.addEventListener('click',()=>importRows(async()=>{
+      const res=await fetch('examples/ductbank_schedule_conduits.csv');
+      if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      return parseCsv(await res.text());
+    }));
+    openModal({
+      title:'Add/Import Conduits',
+      description:'Choose a CSV or XLSX file with the columns ductbankTag, conduit_id, type, material and trade_size. The conduits are added to the schedule as soon as the file is read.',
+      primaryText:'Close',
+      secondaryText:null,
+      render(body){
+        body.append(createModalField('Conduit list',fileInput),sampleBtn,status,table);
+        return fileInput;
       }
     });
   }
@@ -2450,12 +2491,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   setReadyWhen('#raceway-load-samples', 'data-raceway-ready', 'raceway-ready-beacon');
 
   // Reload all three tables whenever a remote collaborator's patch is applied
-  document.addEventListener('ctr:remote-applied', async () => {
-    await renderRacewaySamples({
-      ductbanks: dataStore.getDuctbanks ? dataStore.getDuctbanks() : [],
-      trays:     dataStore.getTrays    ? dataStore.getTrays()     : [],
-      conduits:  dataStore.getConduits ? dataStore.getConduits()  : [],
-    });
+  document.addEventListener('ctr:remote-applied', () => {
+    // Show the stored rows as they are: reading them as sample data would drop
+    // the fields samples do not have, such as slots and catalog products.
+    window.loadDuctbanks?.();
+    ensureDuctbankRows();
+    trayTable.setData(dataStore.getTrays());
+    showStoredConduits();
+    racewayNameSync.reset();
+    updateRacewayExperience();
   });
 
   // --- Tour ---

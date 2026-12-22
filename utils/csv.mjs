@@ -42,3 +42,71 @@ export function stripCsvFormulaGuard(value) {
   if (typeof value !== 'string') return value;
   return /^'[\s]*[=+\-@\t\r]/.test(value) && !PLAIN_NUMBER.test(value.slice(1)) ? value.slice(1) : value;
 }
+
+/**
+ * Join values into one line of a delimited file. Every value goes through
+ * `csvCell`; a value holding another delimiter (a tab in clipboard text) is
+ * quoted as well.
+ *
+ * @param {unknown[]} values
+ * @param {string} [delimiter]
+ * @returns {string}
+ */
+export function csvRow(values, delimiter = ',') {
+  return values.map(value => {
+    const cell = csvCell(value);
+    return delimiter !== ',' && cell.includes(delimiter) && !cell.startsWith('"') ? `"${cell}"` : cell;
+  }).join(delimiter);
+}
+
+/**
+ * Read delimited text into rows of trimmed cells. A quoted cell can hold the
+ * delimiter, quotes and line breaks. A quote inside an unquoted cell is an inch
+ * mark, not the start of a quoted part; two in a row are one, as older Load
+ * List exports wrote them (`12"" pump`). Rows with no text are left out.
+ *
+ * @param {unknown} text
+ * @param {string} [delimiter]
+ * @returns {string[][]}
+ */
+export function parseDelimitedRows(text, delimiter = ',') {
+  const source = String(text ?? '');
+  /** @type {string[][]} */
+  const rows = [];
+  /** @type {string[]} */
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  const endCell = () => {
+    row.push(/** @type {string} */ (stripCsvFormulaGuard(cell.trim())));
+    cell = '';
+  };
+  const endRow = () => {
+    endCell();
+    if (row.some(value => value !== '')) rows.push(row);
+    row = [];
+  };
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    const doubled = ch === '"' && source[i + 1] === '"';
+    if (inQuotes) {
+      if (ch !== '"') cell += ch;
+      else if (doubled) {
+        cell += '"';
+        i += 1;
+      } else inQuotes = false;
+    } else if (ch === '"' && cell.trim() === '') {
+      cell = '';
+      inQuotes = true;
+    } else if (ch === '"') {
+      cell += '"';
+      if (doubled) i += 1;
+    } else if (ch === delimiter) endCell();
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && source[i + 1] === '\n') i += 1;
+      endRow();
+    } else cell += ch;
+  }
+  endRow();
+  return rows;
+}

@@ -36,6 +36,7 @@ The Load List page is designed for fast load entry first, with deeper engineerin
 
 - **Import CSV** opens a mapping step when headers are present so non-native column names can be matched to Load List fields.
 - **Import JSON** accepts native load data and can also map non-native object keys.
+- Text comes back as typed: inch marks, commas and line breaks are quoted, and text that a spreadsheet would run as a formula gets a leading apostrophe, which the import removes. Plain negative numbers stay numbers.
 - Imports show replace and merge counts before changes are applied. Merge matches by `ref`, `id`, `tag`, or description and does not delete existing rows absent from the import.
 - **Export CSV**, **Export JSON**, and **Copy Table** preserve HP, MCC unit type, starter type, control scheme, breaker trip amperes, and breaker frame amperes, and include calculated kVA, current, demand kVA, and demand kW.
 - Legacy imported `quantity`, `qty`, or `count` values are discarded because one Load List row represents one tagged load.

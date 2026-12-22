@@ -1,7 +1,15 @@
+import { cableRacewayUses, listRacewayNames, racewayLabel } from './racewayReferences.mjs';
+import { findMissingRacewayAssignments } from './racewayAssignments.mjs';
+
 const ENTITY_COLLECTIONS = new Set(['equipment', 'panels', 'loads']);
 const LOAD_REFERENCE_FIELDS = ['source', 'panelId', 'equipmentRef'];
 const CABLE_SOURCE_FIELDS = ['from', 'from_tag', 'fromTag', 'source', 'source_tag', 'sourceTag'];
 const CABLE_TARGET_FIELDS = ['to', 'to_tag', 'toTag', 'target', 'destination', 'load', 'load_tag', 'loadTag'];
+// The names one cable end can be stored under, the one the schedule shows first.
+const CABLE_ENDS = [
+  { tags: ['from_tag', 'fromTag', 'from', 'source_tag', 'sourceTag', 'source'], link: 'sourceEquipmentId' },
+  { tags: ['to_tag', 'toTag', 'to', 'load_tag', 'loadTag', 'target', 'destination'], link: 'targetEquipmentId' }
+];
 const CABLE_REFERENCE_FIELDS = [...CABLE_SOURCE_FIELDS, ...CABLE_TARGET_FIELDS];
 const COMPONENT_LINK_KEYS = {
   equipment: { scheduleKey: 'equipment', directKey: 'equipmentRef' },
@@ -284,6 +292,46 @@ export function propagateProjectEntityLifecycle({
   };
 }
 
+/**
+ * Follow a cable end that was moved to other equipment. The older field names
+ * of that end take the new tag, and the stored link to the previous equipment
+ * is dropped unless that record goes by the new tag as well, so the cable is no
+ * longer listed as a feeder of the equipment it left. The link to the new
+ * equipment is made from its tag when the cables are stored.
+ *
+ * @param {object[]} previousCables the stored cables
+ * @param {object[]} nextCables the cables about to be stored
+ * @param {{equipment?: object[], panels?: object[], loads?: object[]}} [entities]
+ * @returns {object[]}
+ */
+export function relinkMovedCableEnds(previousCables, nextCables, { equipment = [], panels = [], loads = [] } = {}) {
+  if (!Array.isArray(nextCables)) return nextCables;
+  const previousById = new Map((Array.isArray(previousCables) ? previousCables : [])
+    .filter(cable => stableId(cable)).map(cable => [token(cable.id), cable]));
+  const entityById = new Map([equipment, panels, loads]
+    .flatMap(records => (Array.isArray(records) ? records : []))
+    .filter(record => stableId(record)).map(record => [token(record.id), record]));
+  return nextCables.map(cable => {
+    const previous = previousById.get(token(cable?.id));
+    if (!previous) return cable;
+    let next = cable;
+    CABLE_ENDS.forEach(({ tags, link }) => {
+      const shown = tags.find(field => text(cable[field]) || text(previous[field]));
+      const before = tags.map(field => token(previous[field])).find(Boolean) || '';
+      const after = shown ? token(cable[shown]) : '';
+      if (after === before) return;
+      if (next === cable) next = { ...cable };
+      tags.forEach(field => {
+        if (field !== shown && before && token(next[field]) === before) next[field] = cable[shown] ?? '';
+      });
+      if (!text(next[link]) || token(next[link]) !== token(previous[link])) return;
+      const linked = entityById.get(token(next[link]));
+      if (!linked || !recordTokens(linked).has(after)) delete next[link];
+    });
+    return next;
+  });
+}
+
 function identitySet(records = []) {
   const values = new Set();
   (Array.isArray(records) ? records : []).forEach(record => {
@@ -318,13 +366,49 @@ function pushDependency(dependencies, dependency) {
   });
 }
 
+const RACEWAY_USES = {
+  raceway_ids: 'its assignment to',
+  manual_path: 'a manual path through',
+  route_segments: 'a saved route through'
+};
+
+/** Cables that use the raceways about to be deleted. `records` are raceway names. */
+function racewayDeletionImpact({ records, cables, trays, conduits, ductbanks }) {
+  const dependencies = [];
+  const allNames = listRacewayNames({ trays, conduits, ductbanks });
+  (Array.isArray(cables) ? cables : []).forEach((cable, index) => {
+    const recordId = displayIdentity(cable) || `cable-${index + 1}`;
+    // A ductbank is deleted with its conduits: name the cable once, by the conduit it uses.
+    const uses = cableRacewayUses(cable, records, allNames);
+    const listed = uses.some(use => use.name.kind !== 'ductbank') ? uses.filter(use => use.name.kind !== 'ductbank') : uses;
+    listed.forEach(({ name, field }) => pushDependency(dependencies, {
+      collection: 'cables',
+      recordId,
+      field,
+      deletedRecordId: racewayLabel(name),
+      deletedLabel: racewayLabel(name),
+      message: `Cable ${recordId} will keep ${RACEWAY_USES[field]} ${racewayLabel(name)} until you change it.`
+    }));
+  });
+  return {
+    collection: 'raceways',
+    records: records.map(name => ({ id: racewayLabel(name), label: racewayLabel(name) })),
+    dependencies,
+    counts: { total: dependencies.length, loads: 0, cables: dependencies.length, oneLine: 0 }
+  };
+}
+
 export function getProjectEntityDeletionImpact({
   collection,
   records = [],
   loads = [],
   cables = [],
+  trays = [],
+  conduits = [],
+  ductbanks = [],
   oneLine = { activeSheet: 0, sheets: [] }
 } = {}) {
+  if (collection === 'raceways') return racewayDeletionImpact({ records, cables, trays, conduits, ductbanks });
   const selected = (Array.isArray(records) ? records : [])
     .filter(record => record && typeof record === 'object')
     .map(record => ({
@@ -420,7 +504,7 @@ export function getProjectEntityDeletionImpact({
   return { collection, records: selected, dependencies, counts };
 }
 
-export function getProjectReferenceDiagnostics({ equipment = [], panels = [], loads = [], cables = [], oneLine = {} } = {}) {
+export function getProjectReferenceDiagnostics({ equipment = [], panels = [], loads = [], cables = [], trays = [], conduits = [], ductbanks = [], oneLine = {} } = {}) {
   const issues = [];
   const equipmentIds = identitySet(equipment);
   const panelIds = identitySet(panels);
@@ -442,6 +526,14 @@ export function getProjectReferenceDiagnostics({ equipment = [], panels = [], lo
       if (!text(cable[field]) || entityIds.has(token(cable[field]))) return;
       pushIssue(issues, { code: 'orphan-cable-endpoint', collection: 'cables', recordId, field, value: cable[field], href: dependencyRoute('cables', recordId), actionLabel: 'Review Cable Schedule', message: `Cable ${recordId} references missing endpoint ${cable[field]}.` });
     });
+  });
+  // Assignments made on the schedule; a route preference is free text.
+  const assignments = (Array.isArray(cables) ? cables : []).map((cable, index) => ({
+    tag: displayIdentity(cable) || `cable-${index + 1}`,
+    raceway_ids: cable?.raceway_ids ?? cable?.racewayIds ?? cable?.raceway_id
+  }));
+  findMissingRacewayAssignments({ cables: assignments, trays, conduits, ductbanks }).forEach(({ cable, raceway }) => {
+    pushIssue(issues, { code: 'orphan-cable-raceway', collection: 'cables', recordId: cable, field: 'raceway_ids', value: raceway, href: dependencyRoute('cables', cable), actionLabel: 'Review Cable Schedule', message: `Cable ${cable} is assigned to ${raceway}, which is not on the Raceway Schedule.` });
   });
   (Array.isArray(oneLine?.sheets) ? oneLine.sheets : []).forEach((sheet, sheetIndex) => {
     (Array.isArray(sheet.components) ? sheet.components : []).forEach((component, componentIndex) => {

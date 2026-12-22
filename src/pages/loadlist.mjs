@@ -11,6 +11,7 @@ import {
   rejectedLoadEntries,
   summarizeLoadValidation
 } from '../../analysis/loadWorkflow.mjs';
+import { csvRow, parseDelimitedRows } from '../../utils/csv.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import {
   READINESS_VOCABULARY,
@@ -104,6 +105,76 @@ export function aggregateLoadsBySource(loads) {
 }
 
 // Inline load list editor
+// Load rows as delimited text: a comma for the CSV file, a tab for the clipboard.
+export function loadsToCSV(loads, delimiter = ',') {
+  const header = [
+    'source',
+    'tag',
+    'description',
+    'manufacturer',
+    'model',
+    'voltage',
+    'loadType',
+    'mccUnitType',
+    'starterType',
+    'controlScheme',
+    'breakerTripA',
+    'breakerFrameA',
+    'duty',
+    'kw',
+    'hp',
+    'powerFactor',
+    'loadFactor',
+    'efficiency',
+    'demandFactor',
+    'phases',
+    'circuit',
+    'notes',
+    'panelId',
+    'breaker',
+    'kva',
+    'current',
+    'demandKva',
+    'demandKw'
+  ].join(delimiter);
+  const lines = loads.map(l => {
+    const base = { source: '', manufacturer: '', model: '', notes: '', panelId: '', breaker: '', duty: '', hp: '', controlScheme: '', breakerTripA: '', breakerFrameA: '', ...l };
+    const full = { ...base, ...calculateDerived(base) };
+    const vals = [
+      full.source,
+      full.tag,
+      full.description,
+      full.manufacturer,
+      full.model,
+      full.voltage,
+      full.loadType,
+      full.mccUnitType,
+      full.starterType,
+      full.controlScheme,
+      full.breakerTripA,
+      full.breakerFrameA,
+      full.duty,
+      full.kw,
+      full.hp,
+      full.powerFactor,
+      full.loadFactor,
+      full.efficiency,
+      full.demandFactor,
+      full.phases,
+      full.circuit,
+      full.notes,
+      full.panelId,
+      full.breaker,
+      full.kva,
+      full.current,
+      full.demandKva,
+      full.demandKw
+    ];
+    return csvRow(vals, delimiter);
+  });
+  return [header, ...lines].join('\n');
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => {
     const projectId = window.currentProjectId;
@@ -1074,111 +1145,6 @@ if (typeof window !== 'undefined') {
     render();
   });
 
-  function loadsToCSV(loads, delimiter = ',') {
-    const header = [
-      'source',
-      'tag',
-      'description',
-      'manufacturer',
-      'model',
-      'voltage',
-      'loadType',
-      'mccUnitType',
-      'starterType',
-      'controlScheme',
-      'breakerTripA',
-      'breakerFrameA',
-      'duty',
-      'kw',
-      'hp',
-      'powerFactor',
-      'loadFactor',
-      'efficiency',
-      'demandFactor',
-      'phases',
-      'circuit',
-      'notes',
-      'panelId',
-      'breaker',
-      'kva',
-      'current',
-      'demandKva',
-      'demandKw'
-    ].join(delimiter);
-    const lines = loads.map(l => {
-      const base = { source: '', manufacturer: '', model: '', notes: '', panelId: '', breaker: '', duty: '', hp: '', controlScheme: '', breakerTripA: '', breakerFrameA: '', ...l };
-      const full = { ...base, ...calculateDerived(base) };
-      const vals = [
-        full.source,
-        full.tag,
-        full.description,
-        full.manufacturer,
-        full.model,
-        full.voltage,
-        full.loadType,
-        full.mccUnitType,
-        full.starterType,
-        full.controlScheme,
-        full.breakerTripA,
-        full.breakerFrameA,
-        full.duty,
-        full.kw,
-        full.hp,
-        full.powerFactor,
-        full.loadFactor,
-        full.efficiency,
-        full.demandFactor,
-        full.phases,
-        full.circuit,
-        full.notes,
-        full.panelId,
-        full.breaker,
-        full.kva,
-        full.current,
-        full.demandKva,
-        full.demandKw
-      ].map(v => {
-        v = String(v ?? '').replace(/"/g, '""');
-        return v.includes(delimiter) ? `"${v}"` : v;
-      });
-      return vals.join(delimiter);
-    });
-    return [header, ...lines].join('\n');
-  }
-
-  function parseDelimitedRows(text, delimiter = ',') {
-    const rows = [];
-    let row = [];
-    let cell = '';
-    let inQuotes = false;
-    for (let i = 0; i < text.length; i += 1) {
-      const ch = text[i];
-      const next = text[i + 1];
-      if (ch === '"') {
-        if (inQuotes && next === '"') {
-          cell += '"';
-          i += 1;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (ch === delimiter && !inQuotes) {
-        row.push(cell.trim());
-        cell = '';
-      } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
-        if (ch === '\r' && next === '\n') i += 1;
-        row.push(cell.trim());
-        if (row.some(value => value !== '')) rows.push(row);
-        row = [];
-        cell = '';
-      } else {
-        cell += ch;
-      }
-    }
-    row.push(cell.trim());
-    if (row.some(value => value !== '')) rows.push(row);
-    return rows;
-  }
-
   function inferImportMapping(headers) {
     const normalized = headers.map(normalizeHeader);
     return loadFields.reduce((mapping, field) => {
@@ -1379,14 +1345,11 @@ if (typeof window !== 'undefined') {
   }
 
   function csvToLoads(text, delimiter = ',') {
-    const lines = text.trim().split(/\r?\n/);
-    if (!lines.length) return [];
-    const first = lines[0].toLowerCase();
-    if (first.includes('description') && (first.includes('kw') || first.includes('power'))) lines.shift();
-    return lines.map(line => {
-      const cols = line
-        .split(delimiter)
-        .map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
+    const rows = parseDelimitedRows(text, delimiter);
+    if (!rows.length) return [];
+    const first = rows[0].join(delimiter).toLowerCase();
+    if (first.includes('description') && (first.includes('kw') || first.includes('power'))) rows.shift();
+    return rows.map(cols => {
       let load;
       if (cols.length === 13 || cols.length === 14 || cols.length === 16 || cols.length === 17) {
         let source = '';
