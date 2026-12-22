@@ -346,6 +346,34 @@ describe('parseRevit - IFC STEP input', () => {
 });
 
 // ---------------------------------------------------------------------------
+describe('parseRevit - IFC length units and types', () => {
+  const file = (unit, type = 'CABLETRAYSEGMENT') => `ISO-10303-21;
+#1=${unit}
+#2=IFCCARTESIANPOINT((0.,0.,3048.));
+#3=IFCCARTESIANPOINT((6096.,0.,3048.));
+#4=IFCPOLYLINE((#2,#3));
+#5=IFCCABLECARRIERSEGMENT('0GUID',$,'TR-9',$,$,#6,#7,$,.${type}.);`;
+  it('reads millimetres and metres into feet', () => {
+    // 6096 mm / 304.8 = 20 ft and 3048 mm = 10 ft. In a file in metres, 3048 m / 0.3048 = 10000 ft.
+    const [mm] = parseRevit(file('IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);')).trays;
+    assert.deepStrictEqual([mm.start_z, mm.end_x], [10, 20]);
+    const [m] = parseRevit(file('IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);')).trays;
+    assert.deepStrictEqual([m.start_z, m.end_x], [10000, 20000]);
+  });
+  it('keeps feet, reads inches, and takes a file without a unit as feet', () => {
+    const endX = unit => parseRevit(file(unit)).trays[0].end_x;
+    const metre = 'IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);';
+    assert.strictEqual(endX(`IFCCONVERSIONBASEDUNIT(#9,.LENGTHUNIT.,'FOOT',#8);\n#8=${metre}`), 6096);
+    assert.strictEqual(endX(`IFCCONVERSIONBASEDUNIT(#9,.LENGTHUNIT.,'INCH',#8);\n#8=${metre}`), 508); // 6096 / 12
+    assert.strictEqual(endX('IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);'), 6096);
+  });
+  it('reads the IFC4 segment types: a cable tray and a ladder are trays, a conduit is not', () => {
+    const kinds = ['CABLETRAYSEGMENT', 'CABLELADDERSEGMENT', 'CONDUITSEGMENT']
+      .map(type => { const { trays, conduits } = parseRevit(file('IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);', type)); return [trays.length, conduits.length]; });
+    assert.deepStrictEqual(kinds, [[1, 0], [1, 0], [0, 1]]);
+  });
+});
+
 describe('exportToIFC4 — output content', () => {
   it('produces a valid ISO-10303-21 header', () => {
     const step = exportToIFC4({ trays: [], conduits: [] });
@@ -361,17 +389,17 @@ describe('exportToIFC4 — output content', () => {
     });
     assert.ok(step.includes('IFCCABLECARRIERSEGMENT'), 'must contain IFCCABLECARRIERSEGMENT');
     assert.ok(step.includes("'TR-1'"), 'must embed tray id');
-    assert.ok(step.includes('.CABLETRAY.'), 'must mark tray type');
+    assert.ok(step.includes('.CABLETRAYSEGMENT.'), 'must mark tray type');
   });
 
-  it('includes IFCCABLECARRIERSEGMENT for each conduit with .CONDUIT. type', () => {
+  it('includes IFCCABLECARRIERSEGMENT for each conduit with .CONDUITSEGMENT. type', () => {
     const step = exportToIFC4({
       trays: [],
       conduits: [{ conduit_id: 'CD-1', start_x: 0, start_y: 0, start_z: 0, end_x: 3, end_y: 0, end_z: 0 }]
     });
     assert.ok(step.includes('IFCCABLECARRIERSEGMENT'));
     assert.ok(step.includes("'CD-1'"));
-    assert.ok(step.includes('.CONDUIT.'));
+    assert.ok(step.includes('.CONDUITSEGMENT.'));
   });
 
   it('embeds IFCCARTESIANPOINT coordinates in output', () => {
@@ -380,9 +408,17 @@ describe('exportToIFC4 — output content', () => {
       conduits: []
     });
     assert.ok(step.includes('IFCCARTESIANPOINT'));
-    assert.ok(step.includes('1.5'), 'start_x must appear');
-    assert.ok(step.includes('2.5'), 'start_y must appear');
-    assert.ok(step.includes('3.5'), 'start_z must appear');
+    // The file declares millimetres: 1.5 ft x 304.8 = 457.2, 2.5 ft = 762, 3.5 ft = 1066.8.
+    assert.ok(step.includes('IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)'));
+    assert.ok(step.includes('IFCCARTESIANPOINT((457.2,762.,1066.8))'), 'start point in millimetres');
+    assert.ok(step.includes('IFCCARTESIANPOINT((3048.,0.,0.))'), '10 ft in millimetres');
+  });
+
+  it('refers only to entities that are in the file', () => {
+    const step = exportToIFC4({ trays: [{ id: 'T1', end_x: 10 }], conduits: [{ conduit_id: 'C1', end_x: 10 }] });
+    const defined = new Set([...step.matchAll(/^#(\d+)=/gm)].map(match => match[1]));
+    const missing = [...step.matchAll(/#(\d+)/g)].map(match => match[1]).filter(id => !defined.has(id));
+    assert.deepStrictEqual(missing, []);
   });
 
   it('produces empty data section for no trays and no conduits', () => {

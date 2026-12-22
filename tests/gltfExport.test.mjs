@@ -280,6 +280,47 @@ describe('exportToGLTF2 — large project', () => {
 
 });
 
+// The scene came out in feet with the app's Z up, but a glTF scene is in metres with
+// Y up, so a viewer showed a 100 ft tray 100 m long and the whole plant on its side.
+describe('exportToGLTF2 — units and axes', () => {
+
+  /** Where a point of a node lands in the scene: scale, then turn, as glTF nodes do. */
+  function inScene(point, { scale, rotation: [x, y, z, w] }) {
+    const p = point.map((value, i) => value * scale[i]);
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const t = cross([x, y, z], p).map(value => 2 * value);
+    const u = cross([x, y, z], t);
+    return p.map((value, i) => +(value + w * t[i] + u[i]).toFixed(4) + 0);
+  }
+
+  it('places east on +X, up on +Y and north on -Z, in metres', () => {
+    const json = readGLBJson(exportToGLTF2({ trays: [makeTray('T')] }));
+    const root = json.nodes[json.scenes[0].nodes[0]];
+    // 100 ft = 30.48 m, 50 ft = 15.24 m, 10 ft = 3.048 m.
+    assert.deepStrictEqual(inScene([100, 0, 0], root), [30.48, 0, 0]);
+    assert.deepStrictEqual(inScene([0, 0, 10], root), [0, 3.048, 0]);
+    assert.deepStrictEqual(inScene([100, 50, 10], root), [30.48, 3.048, -15.24]);
+  });
+
+  it('gives a 100 ft tray its size in metres', () => {
+    // 24 in by 6 in, 10 ft up: x 0 to 30.48 m, y 3.048 +/- 0.0762 m, z +/- 0.3048 m.
+    const json = readGLBJson(exportToGLTF2({ trays: [makeTray('T', { start_z: 10, end_x: 100, end_z: 10 })] }));
+    const root = json.nodes[json.scenes[0].nodes[0]];
+    const { min, max } = json.accessors[json.meshes[0].primitives[0].attributes.POSITION];
+    const [low, high] = [inScene(min, root), inScene(max, root)];
+    assert.deepStrictEqual(low.map((value, i) => +Math.abs(high[i] - value).toFixed(4)), [30.48, 0.1524, 0.6096]);
+    assert.strictEqual(+((low[1] + high[1]) / 2).toFixed(4), 3.048);
+  });
+
+  it('states the bounds of every position accessor, as glTF requires', () => {
+    const json = readGLBJson(exportToGLTF2({ trays: [makeTray('T')], cables: [makeCable('C', { ex: 5, ez: 2 })] }));
+    const positions = json.meshes.map(mesh => json.accessors[mesh.primitives[0].attributes.POSITION]);
+    assert.ok(positions.every(accessor => accessor.min.length === 3 && accessor.max.length === 3));
+    assert.deepStrictEqual([positions[1].min, positions[1].max], [[0, 0, 0], [5, 0, 2]]);
+  });
+
+});
+
 describe('packGLB', () => {
 
   it('produces valid GLB header for empty JSON and no BIN', () => {

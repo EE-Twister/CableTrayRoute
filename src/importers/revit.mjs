@@ -163,6 +163,23 @@ function normalizeSupport(item = {}) {
   };
 }
 
+const SI_PREFIX = { "": 1, KILO: 1000, DECI: 0.1, CENTI: 0.01, MILLI: 0.001 };
+
+/**
+ * Feet in one length unit of the file. IFC gives lengths in the project's unit,
+ * mostly millimetres or metres; the schedules are in feet. A file that names no
+ * unit this reads is taken as feet.
+ * @param {string} text
+ */
+function ifcFeetPerUnit(text) {
+  const named = text.match(/IFCCONVERSIONBASEDUNIT\([^;]*?\.LENGTHUNIT\.\s*,\s*'([^']*)'/i)?.[1] || "";
+  if (/^inch/i.test(named)) return 1 / 12;
+  if (named) return 1;
+  const si = text.match(/IFCSIUNIT\([^;]*?\.LENGTHUNIT\.\s*,\s*(?:\.(\w+)\.|\$)\s*,\s*\.METRE\./i);
+  const metres = si && SI_PREFIX[(si[1] || "").toUpperCase()];
+  return metres ? metres / 0.3048 : 1;
+}
+
 /**
  * Extremely small IFC STEP parser. It looks for entities that contain an
  * `IFCPOLYLINE` with two points – the start and end of a segment. If the
@@ -185,6 +202,9 @@ function parseIFC(text) {
   const equipment = [];
   const supports = [];
 
+  const toFeet = ifcFeetPerUnit(text);
+  const point = values => values.split(",").map((v) => +(parseFloat(v.trim()) * toFeet).toFixed(6));
+
   // --- Pass 1: inline simplified format (existing behaviour) ---
   const segRegex =
     /#\d+=IFC([^;]*?)SEGMENT[^;]*?IFCPOLYLINE\(\(([^)]+)\),\(([^)]+)\)\)/gi;
@@ -192,8 +212,8 @@ function parseIFC(text) {
   let i = 0;
   while ((match = segRegex.exec(text))) {
     const kind = match[1] || "";
-    const start = match[2].split(",").map((v) => parseFloat(v));
-    const end = match[3].split(",").map((v) => parseFloat(v));
+    const start = point(match[2]);
+    const end = point(match[3]);
     const seg = {
       id: `SEG-${i++}`,
       start_x: start[0],
@@ -219,8 +239,7 @@ function parseIFC(text) {
   const ptRegex = /#(\d+)=IFCCARTESIANPOINT\(\(([^)]+)\)\)/gi;
   let ptMatch;
   while ((ptMatch = ptRegex.exec(text))) {
-    const coords = ptMatch[2].split(",").map(v => parseFloat(v.trim()));
-    cartesianPoints.set(ptMatch[1], coords);
+    cartesianPoints.set(ptMatch[1], point(ptMatch[2]));
   }
 
   // Parse IFCPOLYLINE(( #id1, #id2 ));
@@ -242,8 +261,10 @@ function parseIFC(text) {
     const nameMatch = body.match(/'([^']*)'/g);
     const segGuid = nameMatch && nameMatch[0] ? nameMatch[0].replace(/'/g, '') : '';
     const segName = nameMatch && nameMatch[1] ? nameMatch[1].replace(/'/g, '') : `SEG-${j}`;
-    // Determine type: .CABLETRAY. or .CONDUIT.
-    const isTray = /\.CABLETRAY\./i.test(body);
+    // IFC4 names them .CABLETRAYSEGMENT., .CABLELADDERSEGMENT., .CABLETRUNKINGSEGMENT. and
+    // .CONDUITSEGMENT.; this app's files said .CABLETRAY. and .CONDUIT. before.
+    // https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcelectricaldomain/lexical/ifccablecarriersegmenttypeenum.htm
+    const isTray = /\.CABLE(TRAY|LADDER|TRUNKING)(SEGMENT)?\./i.test(body);
 
     // Find the first IFCPOLYLINE entity referenced anywhere in this segment's geometry chain.
     // Rather than fully tracing the shape graph, we find the polyline closest before this segment.

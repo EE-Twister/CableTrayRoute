@@ -40,7 +40,8 @@ Study result CSVs (`<study>_analysis.csv`) contain one row per result record:
 The diagram editor can export basic CAD data:
 
 - **DXF** – generated with `buildDXF()` and available via the **Export DXF**
-  button.
+  button. It has no drawing unit (a one-line is not to scale) and is the same way
+  up as the sheet.
 - **DWG** – a lightweight placeholder produced from the same DXF data via the
   **Export DWG** button for quick sharing with DWG‑based tools.
 

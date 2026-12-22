@@ -84,7 +84,7 @@ Voltage-drop metadata is optional for routing. If a cable has missing or unsuppo
 
 Routing merges calculated segments and voltage-drop metadata into the matching Cable Schedule records. Existing tags, terminations, coordinates, engineering inputs, and custom fields survive recalculation and reload. Explicit edits to project cables in the routing table update only the edited fields; built-in routing samples remain isolated from the project schedule. Locking a route returns to Routing Setup after rendering finishes so **Run Routing** remains available.
 
-Route CSV and workbook downloads include a row for each calculated segment, with its raceway identity, endpoint coordinates, length, and cumulative length. The workbook also contains cable summaries. Route JSON and DXF exports retain the calculated geometry.
+Route CSV and workbook downloads include a row for each calculated segment, with its raceway identity, endpoint coordinates, length, and cumulative length. The workbook also contains cable summaries. Route JSON and DXF exports retain the calculated geometry, in feet with Z up.
 
 `route_data.csv` and `route_data.xlsx` always write lengths and coordinates in **feet**, the routing model's unit, even when the page displays metres. The length headers say so: `Length (ft)` and `Cumulative Length (ft)` on the Segments sheet and in the CSV, and `Total Length (ft)` and `Field Length (ft)` on the Summary sheet. The coordinate columns keep the names `start_x` … `end_z`, which Pull Cards needs to read them, and are also in feet. Pull Cards imports both files directly.
 
@@ -92,7 +92,7 @@ The BOM workbook includes cable and raceway quantities from fresh routing result
 
 **Export Trays CSV** writes one value under each of its 15 headers, including `num_slots` and `slot_groups` (written as JSON text, for example `{"0":"power","1":"control"}`). Re-importing the file restores slot counts, slot groups, `allowed_cable_group`, and `shape`. Every exported CSV cell is quoted when needed. Text that starts with `=`, `+`, `-` or `@` is prefixed with an apostrophe so spreadsheets do not run it as a formula, and the tray and cable importers remove that apostrophe again. This applies to the tray list, cable options, and route data CSVs.
 
-The GLB export includes named tray, conduit, and ductbank nodes plus every calculated route segment. Cable bends and field jumps are preserved instead of being collapsed into a straight start-to-end chord.
+The GLB export is in metres with Y up, as glTF requires (see `docs/gltf-export.md`). It includes named tray, conduit, and ductbank nodes plus every calculated route segment. Cable bends and field jumps are preserved instead of being collapsed into a straight start-to-end chord.
 
 ## Fallback behavior
 
