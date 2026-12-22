@@ -122,6 +122,12 @@ describe('conductor-count adjustment per conduit (NEC Table 310.15(C)(1))', () =
     assert.equal(count({ conductors: 3, raceway_ids: ['C-1'] }).conductors, 3 + 3 + 2);
   });
 
+  it('counts a cable that writes the conduit in other capitals', () => {
+    const cables = [{ tag: 'A', conductors: 3, raceway_ids: ['C-1'] }, { tag: 'B', conductors: 3, raceway_ids: 'c-1' }];
+    const count = createConduitConductorCounter(cables, ['C-1']);
+    assert.deepEqual(cables.map(count), [{ conductors: 6, conduitId: 'C-1' }, { conductors: 6, conduitId: 'C-1' }]);
+  });
+
   it('finds conduits inside a ductbank by their schedule id', () => {
     const [first] = highlight(circuits({ raceway_ids: ['DB-1-1'] }), { ductbanks: [{ tag: 'DB-1', conduits: [{ conduit_id: '1' }] }] });
     assert.match(first.warning, /9 conductors in conduit DB-1-1/);

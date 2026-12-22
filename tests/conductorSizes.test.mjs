@@ -41,6 +41,25 @@ describe('conductor size text', () => {
     });
   });
 
+  it('refuses "12-3", which is sold as #12 with three conductors but would read as #3', () => {
+    ['12-3', '14-2', '10-3 AWG', '6-4', '4-3'].forEach(text => {
+      assert.equal(parseConductorSize(text).system, '', text);
+      assert.match(parseConductorSize(text).problem, /can mean/, text);
+    });
+    assert.match(parseConductorSize('12-3').problem, /write it as "3-#12" or "12-#3"/);
+    Object.entries({ '3-12': '#12 AWG', '3-#12': '#12 AWG', '12-#3': '#3 AWG', '3-4': '#4 AWG', '3-2 AWG': '#2 AWG', '4-4': '#4 AWG', '4-2 AWG': '#2 AWG', '12-14': '#14 AWG' })
+      .forEach(([text, label]) => assert.equal(parseConductorSize(text).label, label, text));
+  });
+
+  it('reads the same aluminum names in the sizing and the Auto-Size tables', () => {
+    // 500 kcmil at 75 C: 310 A aluminum, 380 A copper.
+    ['Al', 'AL', 'Alu', 'Aluminium', 'AL8000', 'AL-8000'].forEach(name => {
+      assert.equal(tableAmpacity('500 kcmil', name), 310, name);
+      assert.equal(calculateAmpacity({ conductor_size: '500 kcmil', conductor_material: name, insulation_rating: 75 }), 310, name);
+    });
+    assert.equal(calculateAmpacity({ conductor_size: '500 kcmil', conductor_material: 'Copper', insulation_rating: 75 }), 380);
+  });
+
   it('keeps metric sizes metric', () => {
     // 2.5 mm² / 0.000506707 = 4934 cmil. It was read as #2 AWG (66360 cmil), and 16 mm² as #16.
     [['2.5 mm²', 2.5], ['2,5 mm2', 2.5], ['16 mm2', 16], ['3x35 mm²', 35], ['95 sq mm', 95]].forEach(([text, area]) => {

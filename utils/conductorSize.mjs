@@ -89,6 +89,11 @@ function parse(value) {
   if (/(?:AWG|KCMIL|MCM|KCM)/.test(text)) text = text.replace(/\(\s*[\d.,]+\s*(?:MM\s*(?:\^?2|²)|SQ\.?\s*MM\.?)\s*\)/, '').trim();
   // '8 PR #16' and '4 TRIAD #18' count groups of two and three conductors.
   const group = text.match(/^(\d{1,3})\s*[-–—]?\s*(PR|PAIRS?|TRIADS?|TR)\b\s*[-–—,X×]?\s*(?=[#\d])/);
+  // '12-3' is how a #12 cable with three conductors is sold, and also '12 conductors, #3'. '3-12' has one reading.
+  const ambiguous = text.match(/^(\d{1,2})\s*[-–—]\s*([2-5])\s*(AWG)?$/);
+  if (ambiguous && ambiguous[1] !== ambiguous[2] && [6, 8, 10, 12, 14, 16, 18, ...(ambiguous[3] ? [] : [4])].includes(Number(ambiguous[1]))) {
+    return unreadable(`"${original}" can mean #${ambiguous[1]} with ${ambiguous[2]} conductors or #${ambiguous[2]} with ${ambiguous[1]}; write it as "${ambiguous[2]}-#${ambiguous[1]}" or "${ambiguous[1]}-#${ambiguous[2]}"`);
+  }
   const { count, rest } = group
     ? { count: Number(group[1]) * (group[2].startsWith('P') ? 2 : 3), rest: text.slice(group[0].length) }
     : leadingCount(text);

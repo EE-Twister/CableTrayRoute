@@ -86,6 +86,11 @@ describe('conduit fill helpers', () => {
     assert.strictEqual(sets.fillLimit, 0.40);
   });
 
+  it('finds the conduit when the cable writes its ID in other capitals', () => {
+    const map = buildConduitCableMap([{ conduit_id: 'CND-1' }], [{ name: 'C-1', raceway_ids: 'cnd-1' }, { name: 'C-2', raceway_ids: ['CND-1', 'cnd-1'] }]);
+    assert.deepStrictEqual(map.get('CND-1').map(cable => cable.name), ['C-1', 'C-2']);
+  });
+
   it('counts loose conductors when the OD can only be one of them', () => {
     // #12 is 0.0808 in bare; three need at least 2.155 x 0.0808 = 0.174 in, so 0.13 in is one THHN conductor.
     assert.strictEqual(looseConductorCount({ conductors: 3, conductor_size: '#12 AWG', od: 0.13 }), 3);

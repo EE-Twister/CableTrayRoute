@@ -251,7 +251,6 @@ export function buildCableSpecFromComponent(comp, allComps, {
     conduit_material: spec.conduit_material,
     terminal_rating: spec.terminal_temp_rating, ocpd_rating: spec.ocpd_rating, motor: isDrawnMotorCable(spec, target)
   };
-  if (params.motor && !spec.load_type) spec.load_type = 'Motor'; // the Cable Schedule then sizes it as one too
   const result = sizeConductor(load, params);
   const installedSize = String(spec.conductor_size ?? '').trim();
   if (installedSize) {

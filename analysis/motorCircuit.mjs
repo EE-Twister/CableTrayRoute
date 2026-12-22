@@ -7,6 +7,12 @@
 
 import { indicatesDesignSynthesisMotor } from './designSynthesisMotorClassification.mjs';
 
+// Load types that are not motors even on a starter (a heater or lighting contactor in an MCC).
+const NOT_A_MOTOR = /\bheat(?:er|ing)?\b|light|recept|\bups\b|charger|\bspare\b/;
+
+// Starter symbols of the one-line ('fvnr_starter'), whose schedule rows keep only the subtype.
+const STARTER = /starter$/;
+
 const TAG_FIELDS = ['tag', 'ref', 'load_tag', 'equipment_tag'];
 
 /** @param {unknown} value */
@@ -32,7 +38,8 @@ export function collectMotorTags(records) {
   /** @type {Set<string>} */
   const tags = new Set();
   (Array.isArray(records) ? records : []).forEach(record => {
-    if (!record || !indicatesDesignSynthesisMotor(record)) return;
+    if (!record || NOT_A_MOTOR.test(token(record.loadType ?? record.load_type))) return;
+    if (!indicatesDesignSynthesisMotor(record) && !STARTER.test(token(record.subCategory ?? record.subtype))) return;
     const names = TAG_FIELDS.map(field => token(record[field])).filter(Boolean);
     (names.length ? names : [token(record.id)].filter(Boolean)).forEach(name => tags.add(name));
   });
