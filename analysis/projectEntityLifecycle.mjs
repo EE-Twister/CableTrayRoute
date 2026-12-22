@@ -1,5 +1,5 @@
 import { cableRacewayUses, listRacewayNames, racewayLabel } from './racewayReferences.mjs';
-import { findMissingRacewayAssignments } from './scheduleWorkflow.mjs';
+import { findMissingRacewayAssignments } from './racewayAssignments.mjs';
 
 const ENTITY_COLLECTIONS = new Set(['equipment', 'panels', 'loads']);
 const LOAD_REFERENCE_FIELDS = ['source', 'panelId', 'equipmentRef'];
