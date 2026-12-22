@@ -604,6 +604,32 @@ class CableRoutingSystem {
         return this.distance(p, q) < JOINT_TOLERANCE ? [p, q] : null;
     }
 
+    // Where a cable passes from one tray to the next: the point on each, at the
+    // joint nearest to `from`; null when the two do not meet.
+    _trayJoint(trayA, trayB, from) {
+        const [a, b] = [trayA, trayB].map(tray => [[tray.start_x, tray.start_y, tray.start_z], [tray.end_x, tray.end_y, tray.end_z]]);
+        const pairs = [
+            ...a.map(end => [end, this.projectPointOnSegment(end, ...b)]),
+            ...b.map(end => [this.projectPointOnSegment(end, ...a), end])
+        ].filter(([p, q]) => this.distance(p, q) <= JOINT_TOLERANCE);
+        const crossing = isOpenTray(trayA) && isOpenTray(trayB) ? this._trayCrossing(...a, ...b) : null;
+        if (crossing) pairs.push(crossing);
+        const reach = pair => this.distance(pair[0], from) || 0;
+        return pairs.reduce((best, pair) => (!best || reach(pair) < reach(best) ? pair : best), null);
+    }
+
+    // Where a cable end joins the first or last raceway of a path that goes on to
+    // `other`: the nearest point of an open tray, but an end of a conduit. A cable
+    // end without coordinates takes the raceway's far end.
+    _accessPoint(tray, ends, point, other) {
+        const located = point.every(Number.isFinite);
+        if (located && isOpenTray(tray)) return this.projectPointOnSegment(point, ...ends);
+        const away = other ? ends.filter(end => this.distance(end, other) > JOINT_TOLERANCE) : ends;
+        const choices = away.length ? away : ends;
+        const rank = located ? end => this.distance(end, point) : end => (other ? -this.distance(end, other) : 0);
+        return choices.reduce((best, end) => (rank(end) < rank(best) ? end : best));
+    }
+
     prepareBaseGraph() {
         // taps: every node on each tray, in order along it.
         const graph = { nodes: {}, edges: {}, taps: new Map() };
@@ -906,6 +932,60 @@ class CableRoutingSystem {
         });
     }
 
+    // Shortest route over the assigned raceways, in either direction and from any
+    // point along them. Field length costs 1000 times tray length, so the cable
+    // stays in its raceways wherever they lead; the field between two that do not
+    // touch, or from a distant cable end, is still bridged.
+    _searchAssigned(ids, startPoint, endPoint) {
+        const network = new CableRoutingSystem({
+            fieldPenalty: 1000, sharedPenalty: 1, proximityThreshold: Infinity,
+            maxFieldEdge: Infinity, maxFieldNeighbors: Infinity, includeDuctbankOutlines: true
+        });
+        ids.forEach(id => network.trays.set(id, this.trays.get(id)));
+        network.prepareBaseGraph();
+        const result = network._searchRoute(network.baseGraph, startPoint, endPoint, [], true);
+        return result.success ? result : { tray_segments: [] };
+    }
+
+    // Every assigned raceway at full length, for a cable whose ends have no coordinates.
+    _wholeRaceways(ids) {
+        const route_segments = ids.map(id => {
+            const tray = this.trays.get(id);
+            const start = [tray.start_x, tray.start_y, tray.start_z];
+            const end = [tray.end_x, tray.end_y, tray.end_z];
+            return { type: 'tray', start, end, length: this.distance(start, end), tray_id: id, conduit_id: tray.conduit_id, ductbankTag: tray.ductbankTag };
+        });
+        const total_length = route_segments.reduce((sum, seg) => sum + seg.length, 0);
+        return { route_segments, tray_segments: ids, total_length, field_routed_length: 0, coordinatesMissing: true };
+    }
+
+    // Screening records for the field runs an assignment leaves: between two
+    // raceways that do not touch, or from a cable end beyond the proximity limit.
+    _assignedGaps(segments) {
+        const records = [];
+        let field = 0;
+        let from = null;
+        const note = to => {
+            if (field > JOINT_TOLERANCE && from && to) {
+                records.push({ tray_id: to, reason: 'raceway_gap', message: `Assigned raceways ${from} and ${to} do not meet: ${formatDist(field)} between them is field-routed` });
+            } else if (field > this.proximityThreshold) {
+                const end = from ? 'end' : 'start';
+                records.push({ tray_id: from || to, reason: `${end}_beyond_proximity`, message: `Assigned raceways leave ${formatDist(field)} to the cable's ${end} > Max ${formatDist(this.proximityThreshold)}` });
+            }
+        };
+        segments.forEach(seg => {
+            if (seg.type === 'field') {
+                field += seg.length;
+                return;
+            }
+            note(seg.tray_id);
+            from = seg.tray_id;
+            field = 0;
+        });
+        note(null);
+        return records;
+    }
+
     recordSharedFieldSegments(segments) {
         segments.forEach(s => {
             if (s.type === 'field') {
@@ -933,9 +1013,7 @@ class CableRoutingSystem {
         if (!path) return null;
         if (/[a-zA-Z]/.test(path)) {
             const trayIds = path.split(/[>\s]+/).filter(Boolean);
-            const segments = [];
-            const traySegments = [];
-            let prev = startPoint.slice();
+            const pathTrays = [];
             for (const id of trayIds) {
                 const tray = this.trays.get(id);
                 if (!tray) return { success: false, manual: true, manual_raceway: false, message: `Tray ${id} not found`, error: { tray_id: id, reason: 'not_found' } };
@@ -959,26 +1037,36 @@ class CableRoutingSystem {
                         error: { tray_id: id, reason: 'over_capacity', conduit_id: tray.conduit_id, ductbank_tag: tray.ductbankTag, filter },
                     };
                 }
-                const a = [tray.start_x, tray.start_y, tray.start_z];
-                const b = [tray.end_x, tray.end_y, tray.end_z];
-                if (segments.length === 0) {
-                    if (this.distance(prev, a) > 0) {
-                        segments.push({ start: prev, end: a, length: this.distance(prev, a), type: 'field' });
-                    }
-                } else {
-                    const last = segments[segments.length - 1].end;
-                    if (this.distance(last, a) > 0.1) {
-                        return { success: false, manual: true, manual_raceway: false, message: `Tray sequence mismatch at ${id}`, error: { tray_id: id, reason: 'sequence_mismatch' } };
-                    }
-                }
-                const len = this.distance(a, b);
-                segments.push({ start: a, end: b, length: len, type: 'tray', tray_id: id });
-                traySegments.push(id);
-                prev = b;
+                pathTrays.push(tray);
             }
-            if (this.distance(prev, endPoint) > 0) {
-                segments.push({ start: prev, end: endPoint, length: this.distance(prev, endPoint), type: 'field' });
+            // Follow each tray from where the cable joins it to where it leaves,
+            // whichever way the tray was drawn.
+            const ends = pathTrays.map(tray => [[tray.start_x, tray.start_y, tray.start_z], [tray.end_x, tray.end_y, tray.end_z]]);
+            const joints = [];
+            for (let i = 1; i < pathTrays.length; i++) {
+                const joint = this._trayJoint(pathTrays[i - 1], pathTrays[i], i > 1 ? joints[i - 2][1] : startPoint);
+                if (!joint) return { success: false, manual: true, manual_raceway: false, message: `Tray sequence mismatch at ${trayIds[i]}`, error: { tray_id: trayIds[i], reason: 'sequence_mismatch' } };
+                joints.push(joint);
             }
+            const last = pathTrays.length - 1;
+            let enter = this._accessPoint(pathTrays[0], ends[0], startPoint, last ? joints[0][0] : null);
+            let leave = this._accessPoint(pathTrays[last], ends[last], endPoint, last ? joints[last - 1][1] : enter);
+            if (!last && !isOpenTray(pathTrays[0])) {
+                // One conduit is always run end to end: take the direction with the shorter field legs.
+                const legs = (from, to) => (this.distance(startPoint, from) + this.distance(endPoint, to)) || 0;
+                [enter, leave] = legs(...ends[0]) <= legs(ends[0][1], ends[0][0]) ? ends[0] : [ends[0][1], ends[0][0]];
+            }
+            const segments = [];
+            const addField = (from, to) => {
+                if (this.distance(from, to) > 0) segments.push({ start: from, end: to, length: this.distance(from, to), type: 'field' });
+            };
+            addField(startPoint.slice(), enter);
+            pathTrays.forEach((tray, i) => {
+                const from = i ? joints[i - 1][1] : enter;
+                const to = i < last ? joints[i][0] : leave;
+                segments.push({ start: from, end: to, length: this.distance(from, to), type: 'tray', tray_id: trayIds[i] });
+            });
+            addField(leave, endPoint);
             const total = segments.reduce((s, seg) => s + seg.length, 0);
             const fieldLen = segments.filter(seg => seg.type === 'field').reduce((s, seg) => s + seg.length, 0);
             return {
@@ -986,7 +1074,7 @@ class CableRoutingSystem {
                 manual: true,
                 manual_raceway: false,
                 route_segments: segments,
-                tray_segments: traySegments,
+                tray_segments: trayIds,
                 total_length: total,
                 field_routed_length: fieldLen,
                 exclusions: [],
@@ -1049,9 +1137,6 @@ class CableRoutingSystem {
         if (resolvedIds.length === 0) {
             return { success: false, manual: true, manual_raceway: true, exclusions, fallback: true };
         }
-        const segments = [];
-        const traySegments = [];
-        let prev = startPoint.slice();
         for (const id of resolvedIds) {
             const tray = this.trays.get(id);
             const segment = tray.ductbankTag ? `conduit ${tray.conduit_id} in ductbank ${tray.ductbankTag}` : `tray ${id}`;
@@ -1072,29 +1157,33 @@ class CableRoutingSystem {
                 this.mismatchedRecords.push(record);
                 return { success: false, manual: true, manual_raceway: true, message: `${segment} over capacity`, exclusions, mismatched_records: this._formatMismatchedRecords() };
             }
-            const a = [tray.start_x, tray.start_y, tray.start_z];
-            const b = [tray.end_x, tray.end_y, tray.end_z];
-            if (this.distance(prev, a) > 0) {
-                segments.push({ start: prev, end: a, length: this.distance(prev, a), type: 'field' });
-            }
-            const len = this.distance(a, b);
-            segments.push({ start: a, end: b, length: len, type: 'tray', tray_id: id });
-            traySegments.push(id);
-            prev = b;
         }
-        if (this.distance(prev, endPoint) > 0) {
-            segments.push({ start: prev, end: endPoint, length: this.distance(prev, endPoint), type: 'field' });
+        // The assignment is a set, not a sequence: search a network of those raceways alone.
+        const ids = [...new Set(resolvedIds)];
+        const list = names => `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}`;
+        const result = [...startPoint, ...endPoint].every(Number.isFinite)
+            ? this._searchAssigned(ids, startPoint, endPoint)
+            : this._wholeRaceways(ids);
+        const used = new Set(result.tray_segments);
+        ids.filter(id => !used.has(id)).forEach(id => exclusions.push({
+            tray_id: id, reason: 'raceway_unused', message: `${id} is assigned but not on the way between the cable's ends`
+        }));
+        if (!used.size) {
+            return { success: false, manual: true, manual_raceway: true, message: `Assigned raceways (${list(ids)}) do not lead from the cable's start to its end`, exclusions, mismatched_records: this._formatMismatchedRecords() };
         }
-        const total = segments.reduce((s, seg) => s + seg.length, 0);
-        const fieldLen = segments.filter(seg => seg.type === 'field').reduce((s, seg) => s + seg.length, 0);
+        if (result.coordinatesMissing) {
+            exclusions.push({ tray_id: ids[0], reason: 'coordinates_missing', message: 'Cable start or end coordinates are missing: the length is the full length of the assigned raceways, without the runs to them' });
+        } else {
+            this._assignedGaps(result.route_segments).forEach(gap => exclusions.push(gap));
+        }
         return {
             success: true,
             manual: true,
             manual_raceway: true,
-            route_segments: segments,
-            tray_segments: traySegments,
-            total_length: total,
-            field_routed_length: fieldLen,
+            route_segments: result.route_segments,
+            tray_segments: result.tray_segments,
+            total_length: result.total_length,
+            field_routed_length: result.field_routed_length,
             exclusions,
             mismatched_records: this._formatMismatchedRecords(),
         };
@@ -1188,6 +1277,13 @@ class CableRoutingSystem {
             }
         }
 
+        return this._searchRoute(graph, startPoint, endPoint, exclusions);
+    }
+
+    // Shortest route between two points over a prepared graph, which it extends
+    // with the points themselves. For assigned raceways the route must use one,
+    // and a conduit is entered at an end.
+    _searchRoute(graph, startPoint, endPoint, exclusions = [], assigned = false) {
         const addNode = (id, point, type = 'generic', owner = null) => {
             // owner is the tray a node belongs to; replaces parsing the node id, which
             // broke for tray ids containing '_' (TR_1 and TR_2 looked like one tray).
@@ -1226,7 +1322,7 @@ class CableRoutingSystem {
 
         const segSE = { start: startPoint, end: endPoint };
         const penSE = this._isSharedSegment(segSE) ? this.fieldPenalty * this.sharedPenalty : this.fieldPenalty;
-        addEdge('start', 'end', this.manhattanDistance(startPoint, endPoint) * penSE, 'field');
+        if (!assigned) addEdge('start', 'end', this.manhattanDistance(startPoint, endPoint) * penSE, 'field');
         
         // Add projection nodes for start/end points onto trays. A tray out of an
         // endpoint's reach is not a real candidate, so it is not recorded per tray;
@@ -1239,6 +1335,7 @@ class CableRoutingSystem {
         this.trays.forEach(tray => {
             const startId = `${tray.tray_id}_start`;
             if (!graph.nodes[startId]) return; // Skip if tray was full
+            if (assigned && !isOpenTray(tray)) return;
             
             const a = graph.nodes[startId].point;
             const b = graph.nodes[`${tray.tray_id}_end`].point;
