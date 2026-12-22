@@ -1,4 +1,4 @@
-import { createNewProject, getConduits, getDuctbanks, getLastProjectImportError, getTrays, saveProject } from '../dataStore.mjs';
+import { createNewProject, getLastProjectImportError, saveProject } from '../dataStore.mjs';
 import { getProjectState, listSavedProjects } from '../projectStorage.js';
 import { normalizeActiveProjectName, uniqueProjectName } from './projectContext.js';
 import { confirmLeaveOpenProject } from './unsavedProjectPrompt.js';
@@ -14,19 +14,6 @@ import { openModal, showAlertModal } from './components/modal.js';
 export function describeRows(counts) {
   const parts = counts.filter(([count]) => count > 0).map(([count, name]) => `${count} ${name}${count === 1 ? '' : 's'}`);
   return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-}
-
-/**
- * The raceways of the open project. A conduit in a ductbank is stored in its ductbank and in the
- * list of conduits, and counts once.
- * @returns {RowCount[]}
- */
-export function projectRacewayCounts() {
-  const ductbanks = getDuctbanks();
-  const parent = conduit => String(conduit.ductbankTag || conduit.ductbank_tag || '').trim();
-  const conduits = ductbanks.reduce((sum, ductbank) => sum + (ductbank.conduits?.length || 0), 0)
-    + getConduits().filter(conduit => !parent(conduit)).length;
-  return [[getTrays().length, 'tray'], [conduits, 'conduit'], [ductbanks.length, 'ductbank']];
 }
 
 /**

@@ -44,7 +44,8 @@ const RACEWAY_TOUR_STEPS = [
   { selector: '#export-revit-btn',      message: 'Export tray and conduit data as Revit-compatible JSON for round-trip BIM workflows.' }
 ];
 import { createImportMergeOptions, describeImportPreview, showImportPreview } from "./components/importMergeOptions.js";
-import { askBeforeLosingRows, openPracticeProject, projectRacewayCounts } from "./replaceWorkPrompt.js";
+import { askBeforeLosingRows, openPracticeProject } from "./replaceWorkPrompt.js";
+import { projectRacewayCounts } from "./projectRacewayCounts.js";
 import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
 import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
