@@ -27,6 +27,15 @@ function extendElements() {
     toggleAttribute: quiet, getContext: () => null, matches(selector) { return /^\w+$/.test(selector) && this.tagName === selector.toUpperCase(); },
     getClientRects: () => [{}], checkValidity: () => true, reportValidity: () => true, setCustomValidity: quiet
   });
+  // The page's elements are not nested here, so "#id" inside one is looked up in the page.
+  const { querySelector } = proto;
+  if (!proto.findsIds) {
+    proto.findsIds = true;
+    proto.querySelector = function find(selector) {
+      const [, id] = String(selector).match(/^#([\w-]+)$/) || [];
+      return id ? this.ownerDocument.getElementById(id) : querySelector.call(this, selector);
+    };
+  }
   Object.defineProperty(proto, 'tHead', { configurable: true, get() { return this.children.find(child => child.tagName === 'THEAD') || null; } });
 }
 
