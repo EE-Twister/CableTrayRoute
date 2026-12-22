@@ -1,3 +1,6 @@
+import { cableRacewayUses, listRacewayNames, racewayLabel } from './racewayReferences.mjs';
+import { findMissingRacewayAssignments } from './scheduleWorkflow.mjs';
+
 const ENTITY_COLLECTIONS = new Set(['equipment', 'panels', 'loads']);
 const LOAD_REFERENCE_FIELDS = ['source', 'panelId', 'equipmentRef'];
 const CABLE_SOURCE_FIELDS = ['from', 'from_tag', 'fromTag', 'source', 'source_tag', 'sourceTag'];
@@ -363,13 +366,49 @@ function pushDependency(dependencies, dependency) {
   });
 }
 
+const RACEWAY_USES = {
+  raceway_ids: 'its assignment to',
+  manual_path: 'a manual path through',
+  route_segments: 'a saved route through'
+};
+
+/** Cables that use the raceways about to be deleted. `records` are raceway names. */
+function racewayDeletionImpact({ records, cables, trays, conduits, ductbanks }) {
+  const dependencies = [];
+  const allNames = listRacewayNames({ trays, conduits, ductbanks });
+  (Array.isArray(cables) ? cables : []).forEach((cable, index) => {
+    const recordId = displayIdentity(cable) || `cable-${index + 1}`;
+    // A ductbank is deleted with its conduits: name the cable once, by the conduit it uses.
+    const uses = cableRacewayUses(cable, records, allNames);
+    const listed = uses.some(use => use.name.kind !== 'ductbank') ? uses.filter(use => use.name.kind !== 'ductbank') : uses;
+    listed.forEach(({ name, field }) => pushDependency(dependencies, {
+      collection: 'cables',
+      recordId,
+      field,
+      deletedRecordId: racewayLabel(name),
+      deletedLabel: racewayLabel(name),
+      message: `Cable ${recordId} will keep ${RACEWAY_USES[field]} ${racewayLabel(name)} until you change it.`
+    }));
+  });
+  return {
+    collection: 'raceways',
+    records: records.map(name => ({ id: racewayLabel(name), label: racewayLabel(name) })),
+    dependencies,
+    counts: { total: dependencies.length, loads: 0, cables: dependencies.length, oneLine: 0 }
+  };
+}
+
 export function getProjectEntityDeletionImpact({
   collection,
   records = [],
   loads = [],
   cables = [],
+  trays = [],
+  conduits = [],
+  ductbanks = [],
   oneLine = { activeSheet: 0, sheets: [] }
 } = {}) {
+  if (collection === 'raceways') return racewayDeletionImpact({ records, cables, trays, conduits, ductbanks });
   const selected = (Array.isArray(records) ? records : [])
     .filter(record => record && typeof record === 'object')
     .map(record => ({
@@ -465,7 +504,7 @@ export function getProjectEntityDeletionImpact({
   return { collection, records: selected, dependencies, counts };
 }
 
-export function getProjectReferenceDiagnostics({ equipment = [], panels = [], loads = [], cables = [], oneLine = {} } = {}) {
+export function getProjectReferenceDiagnostics({ equipment = [], panels = [], loads = [], cables = [], trays = [], conduits = [], ductbanks = [], oneLine = {} } = {}) {
   const issues = [];
   const equipmentIds = identitySet(equipment);
   const panelIds = identitySet(panels);
@@ -487,6 +526,14 @@ export function getProjectReferenceDiagnostics({ equipment = [], panels = [], lo
       if (!text(cable[field]) || entityIds.has(token(cable[field]))) return;
       pushIssue(issues, { code: 'orphan-cable-endpoint', collection: 'cables', recordId, field, value: cable[field], href: dependencyRoute('cables', recordId), actionLabel: 'Review Cable Schedule', message: `Cable ${recordId} references missing endpoint ${cable[field]}.` });
     });
+  });
+  // Assignments made on the schedule; a route preference is free text.
+  const assignments = (Array.isArray(cables) ? cables : []).map((cable, index) => ({
+    tag: displayIdentity(cable) || `cable-${index + 1}`,
+    raceway_ids: cable?.raceway_ids ?? cable?.racewayIds ?? cable?.raceway_id
+  }));
+  findMissingRacewayAssignments({ cables: assignments, trays, conduits, ductbanks }).forEach(({ cable, raceway }) => {
+    pushIssue(issues, { code: 'orphan-cable-raceway', collection: 'cables', recordId: cable, field: 'raceway_ids', value: raceway, href: dependencyRoute('cables', cable), actionLabel: 'Review Cable Schedule', message: `Cable ${cable} is assigned to ${raceway}, which is not on the Raceway Schedule.` });
   });
   (Array.isArray(oneLine?.sheets) ? oneLine.sheets : []).forEach((sheet, sheetIndex) => {
     (Array.isArray(sheet.components) ? sheet.components : []).forEach((component, componentIndex) => {

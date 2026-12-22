@@ -71,8 +71,10 @@ The Cable Schedule page is optimized for fast entry first, with deeper routing a
 
 - **Edit** opens the full cable details form for an existing row.
 - **Insert** adds a blank row below the current row for quick inline entry.
-- **Copy** duplicates a row and assigns a unique tag when possible.
+- **Copy** duplicates a row, assigns a unique tag when possible and gives the copy its own circuit ID.
 - **Delete** removes the row.
+- **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z) take back only the rows and values a step changed. Cables another browser tab, a collaborator or the One-Line added stay, and a value they changed since keeps their entry.
+- Changing **From Tag** or **To Tag** also moves the cable's link to the equipment, so the MCC it left no longer lists it as a feeder.
 
 ## Change Tracking
 

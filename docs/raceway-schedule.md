@@ -23,6 +23,16 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 
 Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, BIM Export, and Full Detail. The choice is saved with the project settings.
 
+## Renaming and deleting raceways
+
+- When you change a tray, conduit or ductbank ID and leave the cell, the cables follow: their raceway assignment, manual path and saved route take the new ID, and a message says how many changed. Two raceways can exchange IDs. While two raceways have the same ID, or the ID is blank, the cables stay with the old one; they follow once the ID is unique again.
+- Deleting a raceway that cables use first shows those cables. They keep the old ID until you change it, and the Workflow Dashboard lists it under **Data Links**. A raceway no cable uses is deleted without a question.
+- Optimal Route results saved before the change are marked out of date. Run routing again.
+
+## Add/Import Conduits
+
+The **Fix** link on Optimal Route, for ductbanks without conduits, opens **Add/Import Conduits**. A CSV or XLSX list with `ductbankTag`, `conduit_id`, `type`, `material` and `trade_size` is added to the project as soon as it is read. A conduit goes into the ductbank its row names and takes the ductbank's coordinates where the row gives none. A row without a ductbank, or with one that is not on the schedule, is added as a standalone conduit. A conduit already on the schedule keeps its values; only blanks are filled.
+
 ## Import CAD
 
 **Import CAD** reads trays and conduits from a Revit JSON file, an IFC file or this app's own **Export CAD** file and merges them into the schedules by ID (conduits by ductbank and ID):

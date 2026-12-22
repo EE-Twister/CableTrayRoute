@@ -1,4 +1,4 @@
-import { cableGroupKey, hasUnreadableSlotGroups } from '../../analysis/cableGroups.mjs';
+import { cableGroupKey, describeUnreadableSlotGroups } from '../../analysis/cableGroups.mjs';
 import { buildRoutingReadinessDiagnostics } from '../../analysis/scheduleWorkflow.mjs';
 import { getEstimatedOdWarnings } from './cableOdEstimate.mjs';
 import { describeTrayNecAdvisories, getTrayNecAdvisories } from './trayNecAdvisory.mjs';
@@ -83,8 +83,7 @@ export function buildRoutingReadiness(state = {}, { fillLimitPercent = 40 } = {}
     if (diagnostics.coordinateReady > 0 && diagnostics.coordinateReady < diagnostics.cableSummary.total) {
         warnings.push(`${diagnostics.cableSummary.total - diagnostics.coordinateReady} cable row(s) are missing start/end coordinates for auto-routing.`);
     }
-    const unreadableSlots = counts.trays.filter(hasUnreadableSlotGroups).map(tray => tray.tray_id);
-    if (unreadableSlots.length) warnings.push(`The slot groups of ${unreadableSlots.join(', ')} cannot be read, so cables are not routed there. Enter them again on the Raceway Schedule.`);
+    warnings.push(...describeUnreadableSlotGroups(counts.trays));
     if (groupWarnings.length) warnings.push(`No matching raceway group for ${groupWarnings.join(', ')}.`);
     if (overLimit.length) warnings.push(`${overLimit.length} tray(s) already exceed the selected fill limit.`);
     warnings.push(...describeTrayNecAdvisories(necAdvisories));

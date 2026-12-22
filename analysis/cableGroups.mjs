@@ -26,3 +26,12 @@ export function hasUnreadableSlotGroups(tray) {
         return true;
     }
 }
+
+/**
+ * @param {Array<{tray_id?: unknown, num_slots?: unknown, slot_groups?: unknown}>} trays
+ * @returns {string[]} a note naming the divided trays whose slot groups cannot be read
+ */
+export function describeUnreadableSlotGroups(trays) {
+    const ids = trays.filter(hasUnreadableSlotGroups).map(tray => tray.tray_id);
+    return ids.length ? [`The slot groups of ${ids.join(', ')} cannot be read, so cables are not routed there. Enter them again on the Raceway Schedule.`] : [];
+}

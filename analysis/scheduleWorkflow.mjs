@@ -448,6 +448,21 @@ function collectRacewayAliases({ ductbanks = [], trays = [], conduits = [] } = {
 }
 
 /**
+ * Raceway assignments that name no raceway on the schedule.
+ * @param {{cables?: Object[], trays?: Object[], conduits?: Object[], ductbanks?: Object[]}} [records]
+ * @returns {Array<{ cable: string, raceway: string }>}
+ */
+export function findMissingRacewayAssignments({ cables = [], trays = [], conduits = [], ductbanks = [] } = {}) {
+  const racewayAliases = collectRacewayAliases({ ductbanks, trays, conduits });
+  return meaningfulRecords(cables).flatMap(cable => {
+    const cableId = normalized(cableTag(cable)) || normalized(cable.name) || '(untagged cable)';
+    return getCableAssignedRacewayIds(cable)
+      .filter(racewayRef => !racewayAliases.has(normalizedKey(racewayRef)))
+      .map(raceway => ({ cable: cableId, raceway }));
+  });
+}
+
+/**
  * @param {{cables?: Object[], trays?: Object[], conduits?: Object[], ductbanks?: Object[]}} [records]
  */
 export function buildRoutingReadinessDiagnostics({ cables = [], trays = [], conduits = [], ductbanks = [] } = {}) {
@@ -455,18 +470,8 @@ export function buildRoutingReadinessDiagnostics({ cables = [], trays = [], cond
   const cableSummary = summarizeCableWorkflow(cableRows);
   const assignedIds = new Set(cableRows.flatMap(getCableAssignedRacewayIds));
   const racewaySummary = summarizeRacewayWorkflow({ ductbanks, trays, conduits, assignedIds });
-  const racewayAliases = collectRacewayAliases({ ductbanks, trays, conduits });
   const coordinateReady = cableRows.filter(cableHasRoutingCoordinates).length;
-  const invalidAssignedRefs = [];
-
-  cableRows.forEach(cable => {
-    const cableId = normalized(cableTag(cable)) || normalized(cable.name) || '(untagged cable)';
-    getCableAssignedRacewayIds(cable).forEach(racewayRef => {
-      if (!racewayAliases.has(normalizedKey(racewayRef))) {
-        invalidAssignedRefs.push({ cable: cableId, raceway: racewayRef });
-      }
-    });
-  });
+  const invalidAssignedRefs = findMissingRacewayAssignments({ cables: cableRows, trays, conduits, ductbanks });
 
   const blockers = [];
   const warnings = [];
