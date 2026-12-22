@@ -131,7 +131,7 @@
     --secondary-color: #343a40;
     --border-color: #495057;
     --text-color: #f8f9fa;
-    --table-row-alt-bg: rgba(255, 255, 255, 0.08);
+    --table-row-alt-bg: #27344a;
     --success-bg: #1a3a2a;
     --success-text: #4ade80;
     --warning-bg: #3a2e00;
@@ -179,7 +179,7 @@ body.dark-mode {
   --secondary-color: #343a40;
   --border-color: #495057;
   --text-color: #f8f9fa;
-  --table-row-alt-bg: rgba(255, 255, 255, 0.08);
+  --table-row-alt-bg: #27344a;
   --success-bg: #1a3a2a;
   --success-text: #4ade80;
   --warning-bg: #3a2e00;
@@ -310,7 +310,7 @@ body,
   --ol-card-bg: var(--secondary-color);
   /* Primary-tinted surfaces */
   --color-info-bg: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-strong));
-  --info-bg: var(--color-info-bg);
+  --info-bg: var(--color-info-bg); --info-text: var(--color-info-dark);
   --accent-subtle: var(--color-info-bg);
   --color-primary-subtle: var(--color-info-bg);
   --color-surface-raised: var(--color-info-bg);
