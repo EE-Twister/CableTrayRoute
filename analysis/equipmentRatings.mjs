@@ -65,6 +65,8 @@ export function componentInterruptingRatingKA(component) {
 
 const RATED_KV_FIELDS = Object.freeze(['rated_voltage_kv', 'ac_voltage_kv', 'kV', 'baseKV']);
 const RATED_V_FIELDS = Object.freeze(['rated_voltage', 'voltage']);
+/** A smaller number in a volts field is a voltage in kV, which the kV fields hold as well. */
+const MIN_RATED_V = 50;
 /** Above this ratio of system to rated voltage the device is on the wrong voltage, not on a prefault factor. */
 const OVERVOLTAGE_RATIO = 1.1;
 
@@ -78,8 +80,9 @@ const OVERVOLTAGE_RATIO = 1.1;
 export function ratingVoltageGap(component, systemKV) {
   const system = positiveNumber(systemKV);
   if (system === null) return '';
-  const rated = enteredValues(component, RATED_KV_FIELDS)[0] ?? (enteredValues(component, RATED_V_FIELDS)[0] ?? 0) / 1000;
-  if (!rated) return 'The rated voltage is not entered, and a short-circuit rating holds only up to that voltage.';
+  // A symbol holds the voltage under several names, and the drawn system voltage can sit beside a lower rating.
+  const rated = Math.min(...enteredValues(component, RATED_KV_FIELDS), ...enteredValues(component, RATED_V_FIELDS).filter(volts => volts >= MIN_RATED_V).map(volts => volts / 1000));
+  if (!Number.isFinite(rated)) return 'The rated voltage is not entered, and a short-circuit rating holds only up to that voltage.';
   return system > rated * OVERVOLTAGE_RATIO
     ? `The device is rated ${rated} kV on a ${system} kV system, so its short-circuit rating does not apply.`
     : '';

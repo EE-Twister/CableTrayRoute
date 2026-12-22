@@ -6,6 +6,9 @@ import { DEVICE_INTERRUPTING_FIELDS, deviceInterruptingRating, enteredValues, go
 import { interruptingDuty } from '../interruptingDuty.mjs';
 import { sameVoltage } from './voltageReferralModel.mjs';
 
+/** Device types that clear a fault themselves, so a missing rating is worth saying. A relay trips a breaker. */
+const CLEARS_FAULTS = /^(breaker|fuse|recloser)$/i;
+
 /**
  * @param {{ selection?: any, scaled?: any }} entry a plotted device
  * @param {{ contextId?: string | null, shortCircuit?: Record<string, any> | null, voltageReferral?: any, componentFor?: (id: any) => any }} context
@@ -31,7 +34,14 @@ export function plottedDeviceDuty(entry, { contextId = null, shortCircuit = null
   const systemKV = Number(result.prefaultKV) > 0 ? Number(result.prefaultKV) : null;
   const { ratingKA } = governingRating(enteredValues(component, DEVICE_INTERRUPTING_FIELDS), deviceInterruptingRating(scaled, systemKV));
   const duty = interruptingDuty(result, { component: component || { type: scaled.type }, device: scaled, ratingKA, systemKV });
-  if (ratingKA === null || !duty || duty.dutyKA <= ratingKA) return none;
+  if (!duty) return none;
+  if (ratingKA === null) {
+    return CLEARS_FAULTS.test(String(component?.type || scaled.type || ''))
+      ? { violation: null, unchecked: `${name}: interrupting rating not checked, because no rating is known at this voltage.` } : none;
+  }
+  if (duty.dutyKA <= ratingKA) {
+    return duty.needsReview ? { violation: null, unchecked: `${name}: interrupting rating not checked. ${duty.note}` } : none;
+  }
   const adjusted = duty.factor > 1 ? ` (${Number(duty.dutyKA.toFixed(2))}kA at the X/R the rating was tested at)` : '';
   return { violation: `${name} interrupt rating ${ratingKA}kA < fault ${duty.faultKA}kA${adjusted}`, unchecked: null };
 }

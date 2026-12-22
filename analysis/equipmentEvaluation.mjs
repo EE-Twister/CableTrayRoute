@@ -258,9 +258,9 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const sccrKA = enteredValues(comp, SCCR_FIELDS)[0] ?? positiveNumber(cat?.sccr);
 
     const duty = interruptingDuty(compSc, { component: comp, device: cat, ratingKA: interrupting.ratingKA, systemKV });
-    // A linked device's own rating is already read at the system voltage.
-    const voltageGap = cat ? '' : ratingVoltageGap(comp, compSc.prefaultKV);
-    const aic       = { ...checkInterruptingRating(interrupting.ratingKA, faultKA, duty), ..._note([interrupting.note, duty?.note].filter(Boolean).join(' ')) };
+    // An SCCR typed on the drawing holds at the component's rated voltage, whatever device is linked.
+    const voltageGap = enteredValues(comp, SCCR_FIELDS).length ? ratingVoltageGap(comp, compSc.prefaultKV) : '';
+    const aic       = { ...checkInterruptingRating(interrupting.ratingKA, faultKA, duty), ..._note([...new Set([interrupting.note, duty?.note])].filter(Boolean).join(' ')) };
     const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
     const sccr      = sccrKA != null ? _withVoltageGap(checkSccr(sccrKA, faultKA), voltageGap) : null;
 
