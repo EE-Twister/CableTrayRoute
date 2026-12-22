@@ -1,4 +1,4 @@
-import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, exportProject, importProject } from '../dataStore.mjs';
+import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, exportProject, importProject, deleteLocalProject } from '../dataStore.mjs';
 import { PROJECT_TEMPLATES } from './projectTemplates.js';
 import {
   getProjectState,
@@ -11,7 +11,6 @@ import {
   writeSavedProject,
   renameSavedProject,
   readSavedProject,
-  removeSavedProject,
   readProjectSessionValue,
   writeProjectSessionValue,
   removeProjectSessionValue,
@@ -22,7 +21,10 @@ import {
   writeProjectSaveStatus,
   getProjectSaveStatusPresentation,
   claimWorkingCopy,
-  getOutOfDateTabMessage
+  getOutOfDateTabMessage,
+  getProjectNameFromOtherTab,
+  watchSessionExpiry,
+  whenProjectStorageSettled
 } from '../projectStorage.js';
 import { openModal, showAlertModal, ensureFieldAssistiveText } from './components/modal.js';
 import { projectNameFromHash, resolveActiveProjectName } from './projectContext.js';
@@ -39,6 +41,8 @@ import {
   supabaseSaveProject
 } from './supabaseBackend.js';
 import { escapeHtml } from './htmlSafety.mjs';
+import { describeProjectNameProblem } from './projectNameRule.mjs';
+import { confirmLeaveOpenProject } from './unsavedProjectPrompt.js';
 
 // Server revisions live beside the local snapshot they describe. Keeping the
 // account with the token prevents a token from one signed-in user being reused
@@ -273,8 +277,8 @@ function getAuthContext() {
 
 function validateProjectName(name, existingNames, { allowExisting = true, currentName = '' } = {}) {
   const trimmed = name.trim();
-  if (!trimmed) return 'Project name is required.';
-  if (trimmed.includes(':')) return 'Project name cannot include the ":" character.';
+  const problem = describeProjectNameProblem(trimmed);
+  if (problem) return problem;
   const lower = trimmed.toLowerCase();
   const currentLower = currentName.trim().toLowerCase();
   if (!allowExisting && existingNames.some(n => n.toLowerCase() === lower && n.toLowerCase() !== currentLower)) {
@@ -475,6 +479,7 @@ async function selectProjectTemplate() {
 }
 
 async function newProject() {
+  if (!(await confirmLeaveOpenProject('create a new project'))) return false;
   const name = await promptProjectName({
     title: 'Create New Project',
     confirmLabel: 'Create',
@@ -531,6 +536,39 @@ function renameProject(name) {
   return trimmed;
 }
 
+/**
+ * Why the self-hosted server refused a request, in words the user can act on.
+ * Ends the session here only when the server has ended it: a role that may
+ * not save used to sign the user out.
+ * @param {{status: number, json: () => Promise<any>}} res
+ * @param {string} [name] The project the request was for.
+ * @returns {Promise<string>}
+ */
+async function explainServerRefusal(res, name = '') {
+  const body = await res.json().catch(() => ({}));
+  const reason = typeof body?.error === 'string' ? body.error.trim() : '';
+  if (res.status === 401 || (res.status === 403 && /csrf/i.test(reason))) {
+    clearAuthContext();
+    return 'You are no longer signed in. Sign in again.';
+  }
+  if (res.status === 403 && /^insufficient permissions\.?$/i.test(reason)) {
+    return "Your account's role can view projects on this server but not change them. Ask an administrator to change your role.";
+  }
+  if (res.status === 400 && /^invalid project name\.?$/i.test(reason)) {
+    return `The server cannot store a project named "${name}". ${describeProjectNameProblem(name) || 'Rename the project and save again.'}`;
+  }
+  if (reason) return reason;
+  if (res.status === 413) return 'The project is larger than the server accepts.';
+  if (res.status === 429) return 'The server received too many requests. Try again in a few minutes.';
+  return `The server answered with error ${res.status}.`;
+}
+
+/** A request that got no usable answer. */
+function describeRequestFailure(error) {
+  // fetch() reports a failed connection as a TypeError.
+  return error?.message && !(error instanceof TypeError) ? error.message : 'The server could not be reached.';
+}
+
 async function serverSaveProject(name, { baseVersion = '' } = {}) {
   const auth = getAuthContext();
   if (!auth) {
@@ -561,7 +599,6 @@ async function serverSaveProject(name, { baseVersion = '' } = {}) {
     },
     body: JSON.stringify(payload)
   });
-  if (res.status === 401 || res.status === 403) clearAuthContext();
   if (res.status === 409) {
     const conflict = await res.json().catch(() => ({}));
     return {
@@ -576,14 +613,7 @@ async function serverSaveProject(name, { baseVersion = '' } = {}) {
     if (result.version) persistServerRevision(name, auth, result.version);
     return { attempted: true, ok: true, conflict: false };
   }
-  // The server says why it refused a save, for example that it is too large.
-  const failure = await res.json().catch(() => ({}));
-  return {
-    attempted: true,
-    ok: false,
-    conflict: false,
-    error: typeof failure?.error === 'string' ? failure.error : '',
-  };
+  return { attempted: true, ok: false, conflict: false, error: await explainServerRefusal(res, name) };
 }
 
 function captureActiveProject() {
@@ -724,11 +754,11 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
         'X-CSRF-Token': auth.csrfToken
       }
     });
-    if (res.status === 401 || res.status === 403) {
-      clearAuthContext();
+    if (!res.ok) {
+      const reason = await explainServerRefusal(res, name);
+      if (res.status !== 404) console.warn(`[projectManager] "${name}" was not opened from the server: ${reason}`);
       return false;
     }
-    if (!res.ok) return false;
     const payload = await res.json();
     ({ data } = payload);
     version = typeof payload.version === 'string' ? payload.version : '';
@@ -869,7 +899,7 @@ async function saveProject(options = {}) {
     return;
   }
   if (serverError || (attempted && !ok)) {
-    message = `Project "${name}" saved locally. Server sync failed.${serverResult.error ? ` ${serverResult.error}` : ''}`;
+    message = `Project "${name}" saved locally. Server sync failed. ${serverResult.error || describeRequestFailure(serverError)}`;
     const savedAt = new Date().toISOString();
     writeProjectSaveStatus(name, { localSavedAt: savedAt });
     dispatchProjectSyncStatus({
@@ -900,6 +930,11 @@ async function saveProject(options = {}) {
   await showAlertModal('Project Saved', message);
 }
 
+/** How the unsaved-changes question describes opening `name`. */
+function openingAction(name) {
+  return name === currentProjectName() ? 'reload its saved version' : `open "${name}"`;
+}
+
 async function loadProject() {
   const projects = await listAvailableProjects();
   const storageError = getSavedProjectsError();
@@ -910,6 +945,7 @@ async function loadProject() {
   }
   const name = await promptLoadProject(projects);
   if (!name) return;
+  if (!(await confirmLeaveOpenProject(openingAction(name)))) return;
   const previous = captureActiveProject();
   setProjectHash(name);
   let loaded = false;
@@ -942,6 +978,7 @@ async function loadProject() {
 async function openProjectByName(name) {
   const trimmed = normalizeProjectName(name);
   if (!trimmed) return false;
+  if (!(await confirmLeaveOpenProject(openingAction(trimmed)))) return false;
   const previous = captureActiveProject();
   setProjectHash(trimmed);
   let loaded = false;
@@ -964,15 +1001,23 @@ async function openProjectByName(name) {
 async function deleteProject(name) {
   const trimmed = normalizeProjectName(name);
   if (!trimmed) return false;
+  if (normalizeProjectName(getProjectNameFromOtherTab()) === trimmed) {
+    await showAlertModal('Delete Failed', `Project "${trimmed}" is open in another tab. Reload this tab, then delete it.`);
+    return false;
+  }
+  const isOpen = normalizeProjectName(getProjectState()?.name) === trimmed;
   const confirmed = typeof window === 'undefined' || typeof window.confirm !== 'function'
     ? true
-    : window.confirm(`Delete "${trimmed}" from your saved projects? This cannot be undone.`);
+    : window.confirm(isOpen
+      ? `Delete "${trimmed}"? It is the project you have open, so it also closes and its data is cleared from this browser. This cannot be undone.`
+      : `Delete "${trimmed}" from your saved projects? This cannot be undone.`);
   if (!confirmed) return false;
   let cloudFailed = false;
   try {
-    removeSavedProject(trimmed);
+    if (!deleteLocalProject(trimmed)) throw new Error('This browser refused to change its storage.');
+    if (!(await whenProjectStorageSettled())) throw new Error('This browser could not store the change.');
   } catch (err) {
-    await showAlertModal('Delete Failed', err?.message || 'The local project could not be deleted.');
+    await showAlertModal('Delete Failed', `Project "${trimmed}" was not deleted. ${err?.message || ''}`.trim());
     return false;
   }
   const auth = getAuthContext();
@@ -993,6 +1038,11 @@ async function deleteProject(name) {
       ? `Project "${trimmed}" was deleted locally, but cloud deletion failed. Try again after reconnecting.`
       : `Project "${trimmed}" was deleted.`
   );
+  if (isOpen) {
+    // The page still names the project in its address and may show its rows.
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    location.reload();
+  }
   return true;
 }
 
@@ -1150,8 +1200,7 @@ async function requestSnapshotList(projectName) {
       'X-CSRF-Token': auth.csrfToken
     }
   });
-  if (res.status === 401 || res.status === 403) clearAuthContext();
-  if (!res.ok) throw new Error('Could not load snapshots.');
+  if (!res.ok) throw new Error(`Could not load snapshots. ${await explainServerRefusal(res, projectName)}`);
   const payload = await res.json();
   return Array.isArray(payload.snapshots) ? payload.snapshots : [];
 }
@@ -1167,8 +1216,7 @@ async function createSnapshot(projectName, mode) {
     },
     body: JSON.stringify({ mode })
   });
-  if (res.status === 401 || res.status === 403) clearAuthContext();
-  if (!res.ok) throw new Error('Could not create share link.');
+  if (!res.ok) throw new Error(`Could not create share link. ${await explainServerRefusal(res, projectName)}`);
   return res.json();
 }
 
@@ -1181,8 +1229,7 @@ async function revokeSnapshot(projectName, snapshotId) {
       'X-CSRF-Token': auth.csrfToken
     }
   });
-  if (res.status === 401 || res.status === 403) clearAuthContext();
-  if (!res.ok) throw new Error('Could not revoke share link.');
+  if (!res.ok) throw new Error(`Could not revoke share link. ${await explainServerRefusal(res, projectName)}`);
 }
 
 function renderSnapshotRows(container, snapshots, projectName, refresh) {
@@ -1412,8 +1459,9 @@ function initProjectManagerControls() {
 
   if (!window.__projectManagerSessionListenersWired) {
     window.__projectManagerSessionListenersWired = true;
-    window.addEventListener('session-expiring', () => {
-      showSessionBanner('Your session expires in 5 minutes. Unsaved server changes may be lost.', [
+    window.addEventListener('session-expiring', event => {
+      const minutes = Math.max(1, Math.round((event.detail.expiresAt - Date.now()) / 60000));
+      showSessionBanner(`Your session expires in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}. Changes saved after that stay in this browser only until you sign in again.`, [
         {
           label: 'Stay Logged In',
           onClick: async () => {
@@ -1438,6 +1486,8 @@ function initProjectManagerControls() {
         { label: 'Dismiss', onClick: dismissSessionBanner }
       ]);
     });
+    window.addEventListener('session-renewed', dismissSessionBanner);
+    watchSessionExpiry();
   }
 }
 

@@ -78,7 +78,11 @@ import {
   cloneScenarioStorage,
   writeSavedProject,
   readSavedProject,
+  removeSavedProject,
   listSavedProjects,
+  listAppSettingKeys,
+  clearWorkingCopy,
+  clearProjectHistory,
   readAppSetting,
   writeAppSetting,
   wasSavedProjectMigrated,
@@ -1823,6 +1827,22 @@ export function getProjectSaveState(projectId, scenario = getCurrentScenarioName
   return { state: saved ? 'saved' : 'unsaved', projectName, hasSavedVersion };
 }
 
+/**
+ * Run a change the page makes for itself, such as adding the default
+ * scenarios, without the project showing "Unsaved changes" for it. Only for
+ * changes the page would make again: they are not in the saved version, and a
+ * project that already had unsaved changes keeps showing them.
+ * @template T
+ * @param {() => T} change
+ * @returns {T}
+ */
+export function keepSavedState(change) {
+  const { state, projectName } = getProjectSaveState();
+  const result = change();
+  if (state === 'saved') recordProjectSaveBaseline(projectName, getCurrentScenarioNameState());
+  return result;
+}
+
 export function saveProject(requestedId, scenario = getCurrentScenarioNameState()) {
   const projectId = projectHeldInsteadOf(requestedId);
   if (!projectId) return false;
@@ -1872,6 +1892,24 @@ function clearOtherScenarios(previousScenarios, scenariosToKeep) {
   });
 }
 
+function emptyProjectSnapshot() {
+  return {
+    schemaVersion: PROJECT_SCHEMA_VERSION,
+    meta: { version: 1, scenario: 'base', scenarios: ['base'] },
+    ductbanks: [],
+    conduits: [],
+    trays: [],
+    cables: [],
+    cableTypicals: [],
+    panels: [],
+    equipment: [],
+    loads: [],
+    oneLine: { activeSheet: 0, sheets: [] },
+    mccLineups: [],
+    settings: {}
+  };
+}
+
 /**
  * Replace the working copy with a new, empty project named `projectId` and
  * store that as the project's saved version. The empty project is written as
@@ -1890,19 +1928,11 @@ export function createNewProject(projectId, starter = {}) {
   if (!projectName) return false;
   const rows = list => (Array.isArray(list) ? list.map(row => ({ ...row })) : []);
   const snapshot = {
-    schemaVersion: PROJECT_SCHEMA_VERSION,
-    meta: { version: 1, scenario: 'base', scenarios: ['base'] },
+    ...emptyProjectSnapshot(),
     ductbanks: rows(starter?.ductbanks),
     conduits: rows(starter?.conduits),
     trays: rows(starter?.trays),
-    cables: rows(starter?.cables),
-    cableTypicals: [],
-    panels: [],
-    equipment: [],
-    loads: [],
-    oneLine: { activeSheet: 0, sheets: [] },
-    mccLineups: [],
-    settings: {}
+    cables: rows(starter?.cables)
   };
   return createProjectFromSnapshot(projectName, snapshot, { replace: true });
 }
@@ -1938,6 +1968,36 @@ export function createProjectFromSnapshot(projectId, snapshot, { replace = false
     if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
     return false;
   }
+}
+
+/**
+ * Delete a project from this browser. When it is the one that is open, the
+ * working copy is emptied and left without a name: it used to keep the
+ * deleted project's name and records, so the next autosave stored it again.
+ * @param {string} projectId
+ * @returns {boolean} Whether it was deleted; nothing changes when it was not.
+ */
+export function deleteLocalProject(projectId) {
+  const projectName = resolveActiveProjectName(projectId);
+  if (!projectName || refuseOutOfDateWrite()) return false;
+  const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
+  const isOpen = resolveActiveProjectName(getProjectState()?.name) === projectName;
+  const transaction = captureProjectTransactionSnapshot();
+  try {
+    if (isOpen) {
+      clearWorkingCopy();
+      if (typeof window !== 'undefined') window.currentProjectId = 'default';
+    }
+    removeSavedProject(projectName);
+  } catch (e) {
+    console.error('Failed to delete project', e);
+    restoreProjectTransactionSnapshot(transaction);
+    if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
+    throw e;
+  }
+  projectsNotOpened.add(projectName);
+  listAppSettingKeys('ctrProjectSaveBaseline|').filter(key => key.endsWith(`|${projectName}`)).forEach(key => writeAppSetting(key, null));
+  return true;
 }
 
 // An unversioned saved project (written before schemaVersion existed) lists
@@ -1990,6 +2050,7 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
         if (typeof window !== 'undefined') window.currentProjectId = activeProjectName;
       }
       recordProjectSaveBaseline(activeProjectName || projectId, getCurrentScenarioNameState());
+      if (!sameProject) clearProjectHistory();
       return true;
     }
     const equipment = payload.equipment;
@@ -2061,6 +2122,7 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     }
     if (migrated) saveProject(projectId, scenario);
     recordProjectSaveBaseline(resolveActiveProjectName(projectId) || projectId, scenario);
+    if (!sameProject) clearProjectHistory();
     return !!rawPayload;
   } catch (e) {
     console.error('Failed to load project', e);

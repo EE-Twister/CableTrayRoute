@@ -2084,8 +2084,8 @@ export async function initializeOneLineEvents(context, state) {
     if (layoutVersion < 2 && arrangeDuctbankSampleLayout(state.components)) {
       pushHistory();
       render();
-      save();
       setItem('activeSampleWorkflow', { ...activeSampleWorkflow, layoutVersion: 2 });
+      save();
     }
     requestAnimationFrame(() => requestAnimationFrame(() => zoomToFit({ pad: 120, maxZoom: 1.1 })));
   }

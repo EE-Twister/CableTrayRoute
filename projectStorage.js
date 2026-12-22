@@ -19,6 +19,9 @@ const CURRENT_SCENARIO_KEY = 'ctr_current_scenario_v1';
 // sessionStorage (so a reload keeps it). CURRENT_SCENARIO_KEY in localStorage
 // only says which scenario a newly opened tab starts on.
 const TAB_SCENARIO_KEY = 'ctr_tab_scenario_v1';
+// PROJECT_KEY holds one scenario's records at a time: the scenario of the tab
+// that wrote it last, named here.
+const PROJECT_SCENARIO_KEY = 'ctr_project_scenario_v1';
 const SAVED_PROJECTS_KEY = 'CTR_SAVED_PROJECTS_V1';
 const CONDUIT_CACHE_KEY = 'CTR_CONDUITS';
 const AUTH_TOKEN_KEY = 'authToken';
@@ -382,7 +385,12 @@ const STALE_TAB_BANNER_CLASS = 'ctr-stale-tab-banner';
 let quotaWarningShown = false;
 const sessionOnlyProjectKeys = new Set();
 const MAX_SCENARIO_ENTRY_SIZE = 2.5 * 1024 * 1024;
-const scenarioSizeWarnings = new Set();
+// Entries too large to be stored twice (without IndexedDB): the only stored
+// copy is the one inside PROJECT_KEY, so they are kept only while it holds
+// their scenario.
+/** @type {Set<string>} Shared by the page's bundles, as the storage cache is. */
+const entriesOnlyInProject = globalThis[Symbol.for('cabletrayroute.entriesOnlyInProject')] || new Set();
+globalThis[Symbol.for('cabletrayroute.entriesOnlyInProject')] = entriesOnlyInProject;
 let scenarioListCache = ['base'];
 let currentScenarioName = 'base';
 let conduitCacheState = null;
@@ -435,6 +443,30 @@ function trimHistory(stack, byteState) {
 
 function wrapHistoryPatch(patch) {
   return { patch, __ctrBytes: estimatePatchBytes(patch) };
+}
+
+// Undo steps are differences from the scenario they were made in, so each
+// scenario keeps its own while another one is open.
+const otherScenarioHistory = new Map();
+
+function switchProjectHistory(fromScenario, toScenario) {
+  otherScenarioHistory.set(fromScenario, { undo: undoStack.splice(0), redo: redoStack.splice(0), undoBytes: undoHistoryBytes, redoBytes: redoHistoryBytes });
+  const kept = otherScenarioHistory.get(toScenario);
+  otherScenarioHistory.delete(toScenario);
+  undoStack.push(...(kept?.undo || []));
+  redoStack.push(...(kept?.redo || []));
+  undoHistoryBytes = kept?.undoBytes || 0;
+  redoHistoryBytes = kept?.redoBytes || 0;
+  undoCoalesceState = null;
+}
+
+/** Forget the undo and redo steps, when they no longer describe the data they would change. */
+export function clearProjectHistory() {
+  otherScenarioHistory.clear();
+  undoStack.length = 0;
+  undoHistoryBytes = 0;
+  undoCoalesceState = null;
+  clearRedoHistory();
 }
 
 function clearRedoHistory() {
@@ -843,22 +875,123 @@ function scenarioStorageKey(scenario, key) {
   return `${scenario}:${key}`;
 }
 
+const COLLECTION_FIELDS = {
+  cableSchedule: 'cables',
+  traySchedule: 'trays',
+  conduitSchedule: 'conduits',
+  ductbankSchedule: 'ductbanks',
+  cableTypicals: 'cableTypicals'
+};
+// Kept per browser or per project, never per scenario.
+const UNSCOPED_SETTINGS = new Set(['session', 'ctrSession', 'collapsedGroups', 'units', 'theme']);
+
+/**
+ * Make the in-memory project hold the current scenario's records. After a
+ * scenario switch it still held the previous scenario's, so the next edit was
+ * stored beside them and undoing it wrote them into the current scenario.
+ * @param {string} [previousScenario] The scenario being left. A setting it
+ *   stored belongs to it, so the setting is dropped when the current scenario
+ *   has none.
+ */
+function loadScenarioIntoProject(previousScenario = '') {
+  const settings = project.settings && typeof project.settings === 'object' ? { ...project.settings } : {};
+  const next = { ...project, settings };
+  if (previousScenario) {
+    for (const key of listScenarioKeysState(previousScenario)) {
+      if (COLLECTION_FIELDS[key]) next[COLLECTION_FIELDS[key]] = [];
+      else if (!UNSCOPED_SETTINGS.has(key)) delete settings[key];
+    }
+  }
+  for (const key of listScenarioKeysState(currentScenarioName)) {
+    if (UNSCOPED_SETTINGS.has(key)) continue;
+    const value = safeParse(readScenarioRaw(currentScenarioName, key), undefined);
+    if (value === undefined) continue;
+    if (COLLECTION_FIELDS[key]) next[COLLECTION_FIELDS[key]] = value;
+    else settings[key] = value;
+  }
+  project = next;
+}
+
+/**
+ * Read back the entries whose only stored copy is inside PROJECT_KEY. They
+ * used to read as empty after a reload, and the next Save stored that.
+ */
+function readEntriesOnlyInProject(storedProject, scenario) {
+  if (browserStorage || !scenario || !storedProject) return;
+  const settings = storedProject.settings && typeof storedProject.settings === 'object' ? storedProject.settings : {};
+  const values = Object.entries(COLLECTION_FIELDS).map(([key, field]) => [key, storedProject[field]]);
+  values.push(...Object.entries(settings).filter(([key]) => isProjectSettingKey(key) && !UNSCOPED_SETTINGS.has(key)));
+  for (const [key, value] of values) {
+    if (value === undefined || value === null) continue;
+    const serialized = JSON.stringify(value);
+    if (serialized.length <= MAX_SCENARIO_ENTRY_SIZE) continue;
+    // A copy under the scenario's own key is from before the entry grew.
+    const storageKey = scenarioStorageKey(scenario, key);
+    memoryStorage.set(storageKey, serialized);
+    missingStorageKeys.delete(storageKey);
+    entriesOnlyInProject.add(storageKey);
+  }
+}
+
+/** Which scenario the stored PROJECT_KEY holds. */
+function readProjectScenario() {
+  const stored = readRawStorage(PROJECT_SCENARIO_KEY);
+  return sanitizeScenarioName(typeof stored === 'string' ? stored : '');
+}
+
+/** Another bundle of this page may have written them since this one read the project. */
+function takeEntriesOnlyInProject() {
+  const prefix = `${currentScenarioName}:`;
+  for (const storageKey of entriesOnlyInProject) {
+    if (!storageKey.startsWith(prefix)) continue;
+    const key = storageKey.slice(prefix.length);
+    const value = safeParse(memoryStorage.get(storageKey), undefined);
+    if (value === undefined) continue;
+    if (COLLECTION_FIELDS[key]) project[COLLECTION_FIELDS[key]] = value;
+    else project.settings = { ...project.settings, [key]: value };
+  }
+}
+
+function warnAboutScenarioLeft(scenario) {
+  const prefix = `${scenario}:`;
+  if (![...entriesOnlyInProject].some(key => key.startsWith(prefix))) return;
+  showStorageBanner(`Scenario "${scenario}" is too large for this browser to keep while another scenario is open. Go back to it before you reload or close this page, or export the project to a file.`);
+}
+
 // Undo/redo operates on the authoritative project object. Study readers also
 // use the scenario-prefixed cache, so keep the two study entries synchronized
 // after a history operation. This makes the result and its provenance sidecar
 // one atomic history unit without changing any established result shape.
-function syncCurrentScenarioStudyStorage() {
+function syncCurrentScenarioStudyStorage(previousProject) {
   const settings = project.settings && typeof project.settings === 'object' ? project.settings : {};
   for (const key of ['studyResults', 'studyProvenance']) {
     const value = settings[key];
+    if (sameStoredValue(value, previousProject.settings?.[key])) continue;
     writeScenarioRaw(currentScenarioName, key, value === undefined ? null : JSON.stringify(value));
   }
 }
 
+function sameStoredValue(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 // History operations update the authoritative project object directly. Keep
 // the active scenario-prefixed mirrors aligned so dataStore readers observe
-// the same state after undo/redo as they did before it.
-function syncCurrentScenarioStorage(previousProject = null) {
+// the same state after undo/redo as they did before it. Only what the
+// operation changed is written: the rest is stored already, possibly by
+// another tab since.
+function syncCurrentScenarioStorage(previousProject) {
+  const before = {
+    equipment: previousProject.settings?.equipment,
+    panelSchedule: previousProject.settings?.panelSchedule,
+    loadList: previousProject.settings?.loadList,
+    cableSchedule: previousProject.cables,
+    traySchedule: previousProject.trays,
+    conduitSchedule: previousProject.conduits,
+    ductbankSchedule: previousProject.ductbanks,
+    cableTypicals: previousProject.cableTypicals,
+    oneLineDiagram: previousProject.settings?.oneLineDiagram,
+  };
   const values = {
     equipment: project.settings?.equipment,
     panelSchedule: project.settings?.panelSchedule,
@@ -871,21 +1004,17 @@ function syncCurrentScenarioStorage(previousProject = null) {
     oneLineDiagram: project.settings?.oneLineDiagram,
   };
   for (const [key, value] of Object.entries(values)) {
+    if (sameStoredValue(value, before[key])) continue;
     writeScenarioRaw(currentScenarioName, key, value === undefined ? null : JSON.stringify(value));
   }
-  const previousSettings = previousProject?.settings || {};
+  const previousSettings = previousProject.settings || {};
   const settingKeys = new Set([...Object.keys(previousSettings), ...Object.keys(project.settings || {})]);
   for (const key of settingKeys) {
     if (!isProjectSettingKey(key)) continue;
     const value = project.settings?.[key];
     if (key === 'session' || key === 'collapsedGroups' || key === 'units' || key === 'theme' || key in values) continue;
+    if (sameStoredValue(value, previousSettings[key])) continue;
     writeScenarioRaw(currentScenarioName, key, value === undefined ? null : JSON.stringify(value));
-  }
-  // Design-synthesis apply stores these settings in the active scenario. If
-  // history restores a project predating synthesis, remove the introduced
-  // mirrors rather than leaving stale proposal output visible to readers.
-  for (const key of ['designSynthesisLastApplied', 'designSynthesisInputSignature', 'latestRouteResults']) {
-    if (!Object.prototype.hasOwnProperty.call(project.settings || {}, key)) writeScenarioRaw(currentScenarioName, key, null);
   }
 }
 
@@ -893,8 +1022,13 @@ function readScenarioRaw(scenario, key) {
   return readRawStorage(scenarioStorageKey(scenario, key));
 }
 
-function writeScenarioRaw(scenario, key, value, options) {
-  return writeRawStorage(scenarioStorageKey(scenario, key), value, options);
+function writeScenarioRaw(scenario, key, value) {
+  const storageKey = scenarioStorageKey(scenario, key);
+  // With IndexedDB the entry is stored like any other: a quota refusal moves it there.
+  const tooLarge = !browserStorage && typeof value === 'string' && value.length > MAX_SCENARIO_ENTRY_SIZE;
+  if (tooLarge) entriesOnlyInProject.add(storageKey);
+  else entriesOnlyInProject.delete(storageKey);
+  return writeRawStorage(storageKey, value, tooLarge ? { skipLocalStorage: true } : undefined);
 }
 
 function getAllStorageKeys() {
@@ -915,7 +1049,21 @@ function getAllStorageKeys() {
 }
 
 export function getScenarioListState() {
+  readScenarioList();
   return [...scenarioListCache];
+}
+
+/**
+ * Take the stored scenario list. Page scripts are separate bundles, each with
+ * its own copy of the list: a scenario one of them added was missing from what
+ * another saved. The list of a tab that is out of date is another project's.
+ */
+function readScenarioList() {
+  if (isWorkingCopyOutOfDate()) return;
+  const stored = getStoredScenarioNames();
+  if (!stored.length) return;
+  scenarioListCache = ensureScenarioList(stored);
+  if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
 }
 
 export function setScenarioListState(list) {
@@ -944,6 +1092,7 @@ export function getStoredScenarioNames() {
 export function registerScenario(name) {
   const normalized = sanitizeScenarioName(name);
   if (!normalized) return;
+  readScenarioList();
   if (!scenarioListCache.includes(normalized)) {
     if (refuseOutOfDateWrite()) return;
     scenarioListCache.push(normalized);
@@ -958,9 +1107,15 @@ export function getCurrentScenarioNameState() {
 export function setCurrentScenarioNameState(name) {
   if (refuseOutOfDateWrite()) return;
   const normalized = sanitizeScenarioName(name) || 'base';
+  const previousScenario = currentScenarioName;
+  readScenarioList();
   currentScenarioName = normalized;
   if (!scenarioListCache.includes(normalized)) scenarioListCache.push(normalized);
   persistScenarioState();
+  if (previousScenario === normalized) return;
+  switchProjectHistory(previousScenario, normalized);
+  loadScenarioIntoProject(previousScenario);
+  warnAboutScenarioLeft(previousScenario);
 }
 
 export function readScenarioValue(key, fallback, scenario = currentScenarioName) {
@@ -1004,22 +1159,14 @@ export function writeScenarioValue(key, value, scenario = currentScenarioName, o
             || (target === currentScenarioName && !canReplaceUnsupportedDeviceEvidence(project.settings?.[key], value, options)))) {
       throw new Error('Unsupported or damaged device evidence cannot be replaced automatically.');
     }
-    // With IndexedDB the entry is stored like any other: a quota refusal moves it there.
-    if (serialized.length > MAX_SCENARIO_ENTRY_SIZE && !browserStorage) {
-      writeScenarioRaw(target, key, serialized, { skipLocalStorage: true });
-      if (target === currentScenarioName) {
-        setProjectKey(key, serialized, { skipLocalStorage: true, captureUndo: options.captureUndo, allowUnsupportedDeviceEvidenceReplacement: options.allowUnsupportedDeviceEvidenceReplacement });
-      }
-      if (!scenarioSizeWarnings.has(storageKey)) {
-        scenarioSizeWarnings.add(storageKey);
-        const limitMb = (MAX_SCENARIO_ENTRY_SIZE / (1024 * 1024)).toFixed(1);
-        console.warn(`Scenario entry "${storageKey}" exceeds ${limitMb}MB. Data will persist for this tab only; use Save Project to keep a copy.`);
-      }
-      return true;
-    }
     writeScenarioRaw(target, key, serialized);
     if (target === currentScenarioName) {
       setProjectKey(key, serialized, { captureUndo: options.captureUndo, allowUnsupportedDeviceEvidenceReplacement: options.allowUnsupportedDeviceEvidenceReplacement });
+    } else {
+      otherScenarioHistory.delete(target);
+      // The open scenario's entry is also stored inside PROJECT_KEY and read
+      // back from there (readEntriesOnlyInProject); this one is not.
+      if (entriesOnlyInProject.has(storageKey)) warnAboutScenarioLeft(target);
     }
     return true;
   } catch (e) {
@@ -1061,6 +1208,8 @@ export function removeScenarioValue(key, scenario = currentScenarioName, options
   writeScenarioRaw(target, key, null);
   if (target === currentScenarioName) {
     removeProjectKey(key, options);
+  } else {
+    otherScenarioHistory.delete(target);
   }
 }
 
@@ -1103,6 +1252,7 @@ export function cloneScenarioStorage(from, to, options = {}) {
   const source = sanitizeScenarioName(from) || currentScenarioName;
   const target = sanitizeScenarioName(to);
   if (!target || refuseOutOfDateWrite()) return;
+  otherScenarioHistory.delete(target);
   const keys = listScenarioKeysState(source);
   const entries = keys.map(key => [key, readScenarioRaw(source, key)])
     .filter(([, raw]) => raw !== null && raw !== undefined);
@@ -1154,6 +1304,9 @@ export function cloneScenarioStorage(from, to, options = {}) {
   try {
     for (const [key, raw] of entries) {
       const written = writeScenarioRaw(target, key, raw);
+      if (target !== currentScenarioName && entriesOnlyInProject.has(scenarioStorageKey(target, key))) {
+        throw new Error('This scenario is too large for this browser to keep a second copy of.');
+      }
       if (hadPersistentStorage && !written) throw new Error('Scenario clone could not be written to storage.');
       if (target === currentScenarioName) {
         setProjectKey(key, raw, options);
@@ -1474,10 +1627,62 @@ export function removeSavedProject(projectId) {
   ensureSavedProjectsCache();
   if (savedProjectsError) throw savedProjectsError;
   reloadSavedProjectsBeforeWrite();
-  if (!(name in savedProjectsCache)) return;
+  if (!Object.prototype.hasOwnProperty.call(savedProjectsCache, name)) return;
+  const removed = savedProjectsCache[name];
+  const rawBefore = savedProjectsCacheRaw;
+  // Removing a project makes the record smaller, so it is written even after
+  // the browser has refused other saves for lack of room.
+  const wasBlocked = storageWriteBlocked;
+  storageWriteBlocked = false;
   delete savedProjectsCache[name];
-  migratedSavedProjects.delete(name);
-  persistSavedProjects();
+  try {
+    persistSavedProjects();
+    migratedSavedProjects.delete(name);
+  } catch (error) {
+    savedProjectsCache[name] = removed;
+    if (rawBefore === null) {
+      memoryStorage.delete(SAVED_PROJECTS_KEY);
+      missingStorageKeys.add(SAVED_PROJECTS_KEY);
+    } else {
+      memoryStorage.set(SAVED_PROJECTS_KEY, rawBefore);
+      missingStorageKeys.delete(SAVED_PROJECTS_KEY);
+    }
+    throw error;
+  } finally {
+    // Earlier changes are still only in memory; the notice about them stands.
+    storageWriteBlocked = storageWriteBlocked || wasBlocked;
+  }
+}
+
+/**
+ * Empty the working copy and leave it without a name, for when the open
+ * project is deleted. Display preferences stay.
+ */
+export function clearWorkingCopy() {
+  if (refuseOutOfDateWrite()) return;
+  const scenarios = getKnownScenarioNames();
+  const { session, collapsedGroups, units, theme, onboarding } = project.settings || {};
+  const kept = Object.fromEntries(Object.entries({ session, collapsedGroups, units, theme, onboarding })
+    .filter(([, value]) => value !== undefined));
+  // Everything written here is smaller than what it replaces, so try even
+  // after the browser has refused other saves.
+  storageWriteBlocked = false;
+  projectSchemaLoadError = null;
+  const empty = defaultProject();
+  // The unnamed project is stored first: other tabs are out of date from then
+  // on and cannot save what is removed below.
+  setProjectState({ ...empty, settings: { ...empty.settings, ...kept } }, { captureUndo: false, allowUnsupportedDeviceEvidenceReplacement: true });
+  for (const scenario of scenarios) {
+    for (const key of listRemovableScenarioKeys(scenario)) {
+      writeScenarioRaw(scenario, key, null);
+    }
+  }
+  clearConduitCache();
+  currentScenarioName = 'base';
+  scenarioListCache = ['base'];
+  persistScenarioState();
+  clearProjectHistory();
+  if (storageWriteBlocked) throw new Error('The browser refused to clear the open project from its storage.');
 }
 
 export function wasSavedProjectMigrated(projectId) {
@@ -1633,16 +1838,25 @@ function clearSessionTimers() {
   }
 }
 
+/** The expiry now stored, which another tab may have moved by refreshing the session. */
+function readStoredSessionExpiry() {
+  const storage = getStorage();
+  const raw = storage ? safeGet(storage, AUTH_EXPIRES_KEY) : readRawStorage(AUTH_EXPIRES_KEY);
+  const expiresAt = Number.parseInt(raw, 10);
+  return Number.isFinite(expiresAt) ? expiresAt : null;
+}
+
 function scheduleSessionTimers(expiresAt) {
   clearSessionTimers();
   if (typeof dispatchEvent === 'undefined') return;
-  const now = Date.now();
-  const msUntilExpiry = expiresAt - now;
-  if (msUntilExpiry <= 0) return;
+  const msUntilExpiry = expiresAt - Date.now();
+  // setTimeout runs at once for a delay beyond about 24.8 days.
+  if (msUntilExpiry <= 0 || msUntilExpiry > 0x7fffffff) return;
 
   const msUntilWarning = msUntilExpiry - SESSION_WARNING_MS;
   if (msUntilWarning > 0) {
     _expiryWarningTimer = setTimeout(() => {
+      if (followMovedExpiry(expiresAt)) return;
       dispatchEvent(new CustomEvent('session-expiring', { detail: { expiresAt } }));
     }, msUntilWarning);
   } else {
@@ -1651,9 +1865,38 @@ function scheduleSessionTimers(expiresAt) {
   }
 
   _expiryTimer = setTimeout(() => {
+    if (followMovedExpiry(expiresAt)) return;
     clearAuthContextState();
     dispatchEvent(new CustomEvent('session-expired'));
   }, msUntilExpiry);
+}
+
+/** When another tab has renewed or ended the session, act on that instead. */
+function followMovedExpiry(scheduledFor) {
+  const stored = readStoredSessionExpiry();
+  if (stored !== null && stored <= scheduledFor) return false;
+  clearSessionTimers();
+  if (stored !== null) scheduleSessionTimers(stored);
+  return true;
+}
+
+/**
+ * Warn before the signed-in session ends, on every page. The timers were set
+ * only by the sign-in itself, whose page is left at once, so no page warned.
+ * Call once the page listens for `session-expiring` and `session-expired`.
+ */
+export function watchSessionExpiry() {
+  const auth = getAuthContextState();
+  if (auth) scheduleSessionTimers(auth.expiresAt);
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  window.addEventListener('storage', event => {
+    if (event.key !== AUTH_EXPIRES_KEY) return;
+    const expiresAt = Number.parseInt(event.newValue, 10);
+    clearSessionTimers();
+    if (!Number.isFinite(expiresAt)) return;
+    dispatchEvent(new CustomEvent('session-renewed', { detail: { expiresAt } }));
+    scheduleSessionTimers(expiresAt);
+  });
 }
 
 export function setAuthContextState({ provider = 'server', csrfToken, accessToken, refreshToken, expiresAt, user, email, pendingEmail, userId, role } = {}) {
@@ -2023,6 +2266,7 @@ function isProjectTransactionStorageKey(key) {
   return key === PROJECT_KEY
     || key === SCENARIOS_KEY
     || key === CURRENT_SCENARIO_KEY
+    || key === PROJECT_SCENARIO_KEY
     || key === SAVED_PROJECTS_KEY
     || key === CONDUIT_CACHE_KEY
     || key === 'activeSampleWorkflow'
@@ -2128,6 +2372,7 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
   const startedAt = getNowMs();
   const storage = getStorage();
   let syncStats = { writes: 0, skips: 0 };
+  takeEntriesOnlyInProject();
   if (storage && !storageWriteBlocked) {
     // Commit the authoritative project record first. If that write is
     // rejected (for example by quota), derived legacy keys must remain
@@ -2145,6 +2390,7 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
         // this cache over the backend.
         memoryStorage.set(PROJECT_KEY, serializedProject);
         missingStorageKeys.delete(PROJECT_KEY);
+        if (readProjectScenario() !== currentScenarioName) writeRawStorage(PROJECT_SCENARIO_KEY, currentScenarioName);
       } catch (e) { handleStorageWriteError('project save failed', e); }
     }
     if (!storageWriteBlocked) {
@@ -2320,6 +2566,10 @@ export async function initializeProjectStorage() {
         try {
           project = migrateProject(JSON.parse(event.newValue));
           projectSchemaLoadError = null;
+          // The other tab may be on another scenario, and its write is not a
+          // step this tab can undo.
+          clearProjectHistory();
+          if (!isWorkingCopyOutOfDate()) loadScenarioIntoProject();
           setTrackedSettings(Object.keys(project.settings || {}));
           if (storage) syncDerivedStorage(storage);
           notifyChange();
@@ -2633,7 +2883,7 @@ export function undoProjectChange() {
     project = migrateProject(result);
     workingCopy.tabProject = project.name || '';
     syncCurrentScenarioStorage(previousProject);
-    syncCurrentScenarioStudyStorage();
+    syncCurrentScenarioStudyStorage(previousProject);
     persistProject({ mutationType: 'undoProjectChange' });
   } catch (e) {
     console.warn('undo failed', e);
@@ -2662,7 +2912,7 @@ export function redoProjectChange() {
     project = migrateProject(result);
     workingCopy.tabProject = project.name || '';
     syncCurrentScenarioStorage(previousProject);
-    syncCurrentScenarioStudyStorage();
+    syncCurrentScenarioStudyStorage(previousProject);
     persistProject({ mutationType: 'redoProjectChange' });
   } catch (e) {
     console.warn('redo failed', e);
@@ -2850,6 +3100,7 @@ export function restoreProjectTransactionSnapshot(snapshot) {
   savedProjectsError = snapshot.savedProjectsError || null;
   migratedSavedProjects.clear();
   (snapshot.migratedSavedProjects || []).forEach(name => migratedSavedProjects.add(name));
+  otherScenarioHistory.clear();
   undoStack.length = 0;
   undoStack.push(...(snapshot.undoStack || []));
   redoStack.length = 0;
@@ -2885,6 +3136,12 @@ primeRawStorageCache();
 loadExistingProject();
 if (workingCopy.tabProject === null) workingCopy.tabProject = project.name || '';
 loadScenarioState();
+if (!projectSchemaLoadError) {
+  // Storage from before PROJECT_SCENARIO_KEY holds the last scenario opened.
+  const projectScenario = readProjectScenario() || readSharedScenario() || currentScenarioName;
+  readEntriesOnlyInProject(project, projectScenario);
+  if (projectScenario !== currentScenarioName) loadScenarioIntoProject(projectScenario);
+}
 watchWorkingCopy();
 
 const api = {
@@ -2925,6 +3182,7 @@ const api = {
   writeSavedProject,
   readSavedProject,
   removeSavedProject,
+  clearWorkingCopy,
   wasSavedProjectMigrated,
   getSessionPreferences,
   readProjectSessionValue,
