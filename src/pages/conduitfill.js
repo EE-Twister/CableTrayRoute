@@ -2,7 +2,7 @@ import { getItem, removeItem, getCables, getConduits, getDuctbanks } from '../..
 import { showAlertModal } from '../components/modal.js';
 import { createFillGauge } from '../components/fillGauge.js';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
-import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR, conduitFillLimit, looseConductorCount, physicalCableCount } from '../../analysis/conduitFill.mjs';
+import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR, conduitFillLimit, cableOutsideDiameterIn, looseConductorCount, physicalCableCount } from '../../analysis/conduitFill.mjs';
 import { buildProjectConduitFillContext, listProjectConduits } from '../conduitFillProjectAdapter.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
@@ -471,7 +471,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
             tableBody.innerHTML = '';
             cables.forEach(c => {
               const row = createCableRow();
-              const od = parseFloat(c.cable_od ?? c.diameter ?? c.od ?? c.OD);
+              const od = cableOutsideDiameterIn(c);
               fillRow(row, {
                 tag: c.name || c.tag || '',
                 cable_type: c.cable_type || '',
@@ -479,7 +479,7 @@ checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway 
                 quantity: String(physicalCableCount(c)),
                 conductors: c.conductors || '',
                 conductor_size: c.conductor_size || '',
-                od: Number.isFinite(od) ? od.toFixed(3) : '',
+                od: od ? od.toFixed(3) : '',
               });
               tableBody.appendChild(row);
             });

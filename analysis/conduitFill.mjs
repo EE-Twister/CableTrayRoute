@@ -240,16 +240,25 @@ export function conduitFillLimit(cableCount) {
   return 0.40;
 }
 
+/**
+ * Outside diameter of a cable in inches, or null. The Cable Schedule's own field comes first. A blank
+ * one never hides a diameter stored under an older name.
+ */
+export function cableOutsideDiameterIn(cable) {
+  for (const field of CABLE_OD_FIELDS) {
+    const diameter = parsePositiveNumber(cable?.[field]);
+    if (diameter) return diameter;
+  }
+  return null;
+}
+
 export function cableAreaIn2(cable) {
   for (const field of CABLE_AREA_FIELDS) {
     const area = parsePositiveNumber(cable?.[field]);
     if (area) return area;
   }
-  for (const field of CABLE_OD_FIELDS) {
-    const diameter = parsePositiveNumber(cable?.[field]);
-    if (diameter) return Math.PI * (diameter / 2) ** 2;
-  }
-  return null;
+  const diameter = cableOutsideDiameterIn(cable);
+  return diameter ? Math.PI * (diameter / 2) ** 2 : null;
 }
 
 export function physicalCableCount(cable) {

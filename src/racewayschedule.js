@@ -49,7 +49,7 @@ import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
 import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
-import { CONDUIT_INTERNAL_AREA_IN2 } from "../analysis/conduitFill.mjs";
+import { CONDUIT_INTERNAL_AREA_IN2, cableOutsideDiameterIn } from "../analysis/conduitFill.mjs";
 import {
   normalizeDuctbankRow,
   normalizeConduitRow,
@@ -874,12 +874,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           return Array.isArray(ids)&&ids.includes(id);
         })
         .map(c=>{
-          const rawOd=c.cable_od??c.OD??c.od??c.diameter;
-          const od=parseFloat(rawOd);
-          const val=Number.isFinite(od)?od:undefined;
+          const val=cableOutsideDiameterIn(c)??undefined;
           return {
             ...c,
-            cable_od:c.cable_od??val,
+            cable_od:val,
             OD:c.OD??val,
             od:c.od??val,
             diameter:c.diameter??val,
