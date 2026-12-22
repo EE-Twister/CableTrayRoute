@@ -97,13 +97,16 @@ The automated test suite validates the dedicated underground ampacity solver usi
 values from IEEE Std 835. A key benchmark is a **500 kcmil Copper conductor**
 with a 90 °C insulation rating installed 36 inches deep in average soil
 (90 °C·cm/W). IEEE 835 lists an ampacity of roughly **392 A** for this
-configuration. The dedicated Neher‑McGrath implementation and the finite‑element solver
-are calibrated so that the predicted ampacity and resulting conductor
-temperature are within ±5 % of these values.
+configuration. The dedicated Neher‑McGrath implementation (`ampacity.mjs`) is
+calibrated so that the predicted ampacity is within ±5 % of this value.
 
-The Ductbank Route page also displays a separate simplified steady-state
-screening estimate. That page-level value is an arithmetic screening aid and
-is not covered by the ±5% IEEE 835 benchmark claim. It must remain labeled as
+The Ductbank Route page displays two figures of its own: a simplified
+steady-state screening estimate, and an ampacity found with the
+finite-difference solver described below. The two agree with each other within
+3 % for one loaded conduit, but neither is covered by the ±5% IEEE 835
+benchmark claim. For a three-conductor 500 kcmil copper cable in one 4 in PVC
+conduit at the depth and soil above, both come out near 435 A, about 11 % above
+the 392 A figure. The estimate is an arithmetic screening aid. It must remain labeled as
 screening until a page-model fixture with the exact cable construction,
 conductor arrangement, conduit geometry, and benchmark source is reconciled.
 

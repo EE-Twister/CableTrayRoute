@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { createDuctbankAmpacityModel } from '../src/ductbank-route/ampacityModel.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workerSource = fs.readFileSync(path.join(root, 'thermalWorker.js'), 'utf8');
@@ -107,6 +108,42 @@ describe('cable-to-duct air gap is added to each conduit', () => {
     const without = solve(conduits, [cable], base, 2 * R * 40, 2 * R * 40, 20, 0, null, []).conduitTemps.C1;
     const withGap = solve(conduits, [cable], { ...base, ductGapByConduit: { C1: 0.8 } }, 2 * R * 40, 2 * R * 40, 20, 0, null, []).conduitTemps.C1;
     assert.ok(Math.abs(withGap - without - P * 0.8) < 1e-6);
+  });
+});
+
+describe('the two ampacities the page shows', () => {
+  // The page's screening estimate and its solver search describe the same single conduit, so they
+  // must agree. This replaces checks that ran on a private copy of an older solver in test.cjs.
+  it('agree within 3% for a three-conductor cable in one conduit', () => {
+    const properties = JSON.parse(fs.readFileSync(path.join(root, 'data', 'conductor_properties.json'), 'utf8'));
+    const conduit = { conduit_id: 'C1', conduit_type: 'PVC Sch 40', trade_size: '4', x: 0, y: 0 };
+    const model = createDuctbankAmpacityModel({
+      getConductorProperties: () => properties,
+      findConduit: () => conduit,
+      getConductorRating: () => 90,
+      normalizeConduitId: value => String(value),
+      ductResistanceTable: { PVC: { '4': 0.08 }, steel: { '4': 0.055 }, concrete: { '4': 0.075 } }
+    });
+    const cable = {
+      conduit_id: 'C1', conductor_size: '500 kcmil', conductor_material: 'Copper', insulation_type: 'THHN',
+      insulation_rating: '90', voltage_rating: '600V', conductors: 3
+    };
+    const params = { soilResistivity: 90, ductbankDepth: 36, earthTemp: 20, airTemp: 20, moistureContent: 0 };
+    const width = 2 * radiusIn('4') * 40;
+    const conductorTemperature = current => {
+      const loaded = { ...cable, est_load: current };
+      const ductGapByConduit = { C1: model.ductAirGapResistance(conduit, [loaded]) };
+      const { conduitTemps } = solve([conduit], [loaded], { ...params, ductGapByConduit }, width, width, 20, 0, null, []);
+      return model.cableConductorTemperature(loaded, conduitTemps.C1, current);
+    };
+    let low = 0;
+    let high = 1000;
+    for (let i = 0; i < 16; i += 1) {
+      const middle = (low + high) / 2;
+      if (conductorTemperature(middle) > 90) high = middle; else low = middle;
+    }
+    const estimate = model.estimateAmpacity(cable, params).ampacity;
+    assert.ok(Math.abs(low / estimate - 1) < 0.03, `solver ${low.toFixed(0)} A, estimate ${estimate.toFixed(0)} A`);
   });
 });
 

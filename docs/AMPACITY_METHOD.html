@@ -80,7 +80,8 @@
     <p>The original Neher‑McGrath paper provides additional discussion on how soil conditions influence ampacity.</p>
 
     <h2 id="ieee-835-underground-benchmarks">IEEE 835 Underground Benchmarks</h2>
-    <p>The automated test suite validates underground calculations using published values from IEEE Std 835. A key benchmark is a <strong>500 kcmil Copper conductor</strong> with a 90 °C insulation rating installed 36 inches deep in average soil (90 °C·cm/W). IEEE 835 lists an ampacity of roughly <strong>392 A</strong> for this configuration. The Neher‑McGrath implementation and the finite‑element solver are calibrated so that the predicted ampacity and resulting conductor temperature are within ±5 % of these values.</p>
+    <p>The automated test suite validates underground calculations using published values from IEEE Std 835. A key benchmark is a <strong>500 kcmil Copper conductor</strong> with a 90 °C insulation rating installed 36 inches deep in average soil (90 °C·cm/W). IEEE 835 lists an ampacity of roughly <strong>392 A</strong> for this configuration. The Neher‑McGrath implementation is calibrated so that the predicted ampacity is within ±5 % of this value.</p>
+    <p>The Ductbank Route page displays two figures of its own, a steady‑state screening estimate and an ampacity from its finite‑difference solver. They agree with each other within 3 % for one loaded conduit, but the ±5 % benchmark does not cover them. For a three‑conductor 500 kcmil copper cable in one 4 in PVC conduit at the depth and soil above, both come out near 435 A, about 11 % above the 392 A figure.</p>
 
     <h2 id="references">References</h2>
     <ul>
