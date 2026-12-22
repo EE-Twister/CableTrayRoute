@@ -795,3 +795,5 @@ main svg:not([fill]) {
 #diagram {
     color: var(--color-text);
 }
+/* An example in an empty box can be read, and is quieter than a value. */
+::placeholder { color: var(--color-text-muted); opacity: 1; }
