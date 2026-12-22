@@ -3,7 +3,8 @@
  *
  * For each branch (line/cable/transformer) in the one-line model, this module
  * removes that element and re-runs load flow to detect:
- *   - Loss of convergence (island or severe voltage collapse)
+ *   - Load left with no path to a source (interrupted)
+ *   - Loss of convergence (severe voltage collapse)
  *   - Bus voltage violations (< 0.95 pu or > 1.05 pu by default)
  *   - Branch overloads (loading > 100% of rating)
  *
@@ -16,6 +17,7 @@
 import { getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, cloneData } from './loadFlowModel.js';
 import { runLoadFlow } from './loadFlow.js';
+import { isUnsolvedBus } from './loadFlowBusStatus.mjs';
 import { simulateSwingEquation, initialRotorAngle } from './transientStability.mjs';
 
 const DEFAULT_OPTS = {
@@ -76,6 +78,18 @@ function buildContingencyModel(baseModel, removedBranchId) {
     branches: (baseModel.branches || []).filter(b => b.id !== removedBranchId),
   };
   return model;
+}
+
+/**
+ * Fix the base case's reference buses in the model. A model with no slack bus takes its first bus as the
+ * source; without this, the part an outage cuts off would take its own first bus as a new source.
+ */
+function withFixedReferences(model, baseResult) {
+  const references = new Set((baseResult?.buses || []).filter(bus => bus.type === 'slack').map(bus => bus.id));
+  return {
+    ...model,
+    buses: (model.buses || []).map(bus => (references.has(bus.id) ? { ...bus, busType: 'slack' } : bus)),
+  };
 }
 
 /**
@@ -187,6 +201,20 @@ function extractViolations(result, opts) {
   }
 
   for (const bus of (result.buses || [])) {
+    if (isUnsolvedBus(bus)) {
+      const deEnergized = bus.status === 'de-energized';
+      // An outage that only kills an unloaded bus interrupts nothing.
+      if (deEnergized && !(Math.hypot(bus.unservedKW || 0, bus.unservedKVAR || 0) > 0)) continue;
+      violations.push({
+        type: deEnergized ? 'interrupted load' : 'not solved',
+        element: bus.displayLabel || bus.id,
+        value: deEnergized
+          ? `${(bus.unservedKW || 0).toFixed(1)} kW, no path to a source`
+          : 'no bus between the devices that feed it',
+        magnitude: bus.unservedKW || 0,
+      });
+      continue;
+    }
     const vm = bus.Vm ?? bus.vm ?? bus.voltage;
     const status = voltageStatus(vm, opts.voltageMinPu, opts.voltageMaxPu);
     if (status !== 'normal' && status !== 'unknown') {
@@ -224,7 +252,7 @@ function extractViolations(result, opts) {
 export function isPreExisting(violation, baseViolations) {
   const match = baseViolations.find(b => b.type === violation.type && b.element === violation.element);
   if (!match) return false;
-  if (violation.type === 'convergence') return true;
+  if (['convergence', 'interrupted load', 'not solved'].includes(violation.type)) return true;
   if (!Number.isFinite(violation.magnitude) || !Number.isFinite(match.magnitude)) return true;
   if (violation.type === 'voltage') return Math.abs(violation.magnitude - 1) - Math.abs(match.magnitude - 1) <= 0.01;
   return violation.magnitude - match.magnitude <= 5;
@@ -248,6 +276,8 @@ export function isPreExisting(violation, baseViolations) {
  *     converged: boolean,
  *     violations: Array,
  *     critical: boolean,
+ *     interruptedLoadKW: number,
+ *     deEnergizedBuses: string[],
  *     transientStability: {checked:boolean, stable:boolean|null, deltaMax_deg:number|null, cct_s:null}
  *   }>,
  *   summary: {
@@ -270,6 +300,9 @@ export function runContingency(inputModel = null, userOpts = {}) {
 
   const baseViolations = extractViolations(baseResult, opts);
 
+  const contingencyBase = withFixedReferences(baseModel, baseResult);
+  const deadInBase = new Set((baseResult.buses || []).filter(isUnsolvedBus).map(bus => bus.id));
+
   // Enumerate all removable branches
   const branches = collectBranches(baseModel);
 
@@ -280,7 +313,7 @@ export function runContingency(inputModel = null, userOpts = {}) {
 
   const contingencies = [];
   for (const branch of branches) {
-    const contingencyModel = buildContingencyModel(baseModel, branch.id);
+    const contingencyModel = buildContingencyModel(contingencyBase, branch.id);
     let result;
     try {
       result = runLoadFlow(contingencyModel, { baseMVA: opts.baseMVA });
@@ -319,6 +352,8 @@ export function runContingency(inputModel = null, userOpts = {}) {
       violations,
       preExistingViolations,
       critical: violations.length > 0,
+      interruptedLoadKW: violations.reduce((sum, v) => sum + (v.type === 'interrupted load' ? v.magnitude : 0), 0),
+      deEnergizedBuses: (result.buses || []).filter(bus => isUnsolvedBus(bus) && !deadInBase.has(bus.id)).map(bus => bus.displayLabel || bus.id),
       transientStability,
     });
   }

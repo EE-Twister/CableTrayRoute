@@ -1,7 +1,10 @@
 import componentLibrary from '../componentLibrary.json' with { type: 'json' };
 import { normalizeVoltageToVolts, toBaseKV } from '../utils/voltage.js';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
+import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
+import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { isSwitchOpen } from './switchState.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
   { type: 'bus', subtype: 'Bus' }
@@ -172,8 +175,33 @@ function getTransformerKva(comp, role) {
 }
 
 function getTransformerXr(comp) {
-  const xr = parseNumeric(pickNestedValue(comp, 'xr_ratio'));
-  return xr !== null ? xr : null;
+  return parseNumeric(pickNestedValue(comp, 'xr_ratio')) ?? parseNumeric(pickNestedValue(comp, 'xr'));
+}
+
+const threeWindingPairPercentKeys = {
+  'primary-secondary': 'z_hv_lv_percent',
+  'primary-tertiary': 'z_hv_tv_percent',
+  'secondary-tertiary': 'z_lv_tv_percent'
+};
+
+/**
+ * Nameplate %Z between two windings and the kVA it is on. A three-winding nameplate gives one %Z per
+ * winding pair, on the smaller of the two ratings, as the short-circuit study reads it.
+ */
+function getTransformerPairRating(comp, fromRole, toRole) {
+  const roles = [fromRole, toRole].filter(Boolean);
+  const pair = ['primary', 'secondary', 'tertiary'].filter(role => roles.includes(role));
+  const pairKey = threeWindingPairPercentKeys[(pair.length === 2 ? pair : ['primary', 'secondary']).join('-')];
+  const pairPercent = parseNumeric(pickNestedValue(comp, pairKey));
+  if (pairPercent !== null) {
+    const ratings = (pair.length === 2 ? pair : ['primary', 'secondary'])
+      .map(role => getTransformerKva(comp, role))
+      .filter(kva => kva !== null && kva > 0);
+    if (ratings.length) return { percent: pairPercent, kva: Math.min(...ratings) };
+  }
+  const rolePriority = [...new Set([...roles, 'primary', 'secondary', 'tertiary'])];
+  const first = read => rolePriority.map(role => read(comp, role)).find(value => value !== null) ?? null;
+  return { percent: first(getTransformerPercent), kva: first(getTransformerKva) };
 }
 
 function isZeroImpedance(impedance) {
@@ -208,42 +236,32 @@ function getTransformerRatedKva(comp) {
   return undefined;
 }
 
-function deriveTransformerImpedance(comp, fromRole, toRole, fromBus, toBus) {
+/** A winding rated within this ratio of the bus it is on counts as that bus's winding. */
+const WINDING_VOLTAGE_MATCH = 1.25;
+
+/**
+ * Series ohms of a transformer branch from its nameplate %Z, on the from-bus side, which is the side the
+ * solver puts branch ohms in per unit on. The winding is picked by voltage, not by field order: the
+ * one-line stores its own ohms on the low side, and a 480 V value read as 13.8 kV ohms is 827 times too small.
+ */
+function deriveTransformerImpedance(comp, fromRole, toRole, fromBus) {
   if (!isTransformerComponent(comp)) return null;
-  const rolePriority = [];
-  if (fromRole) rolePriority.push(fromRole);
-  if (toRole && !rolePriority.includes(toRole)) rolePriority.push(toRole);
-  rolePriority.push('primary', 'secondary', 'tertiary');
-  let percent = null;
-  for (const role of rolePriority) {
-    percent = getTransformerPercent(comp, role);
-    if (percent !== null) break;
-  }
-  if (percent === null) return null;
-  let kva = null;
-  for (const role of rolePriority) {
-    kva = getTransformerKva(comp, role);
-    if (kva !== null) break;
-  }
-  if (kva === null || kva === 0) return null;
+  const { percent, kva } = getTransformerPairRating(comp, fromRole, toRole);
+  if (percent === null || !kva) return null;
+  const windings = ['primary', 'secondary', 'tertiary']
+    .map(role => getTransformerSideVoltage(comp, role))
+    .filter(kv => kv > 0);
+  const busKV = Number(fromBus?.baseKV);
   let kv = null;
-  for (const role of rolePriority) {
-    kv = getTransformerSideVoltage(comp, role);
-    if (kv) break;
-  }
-  if (!kv) {
-    const busCandidates = [fromBus, toBus];
-    for (const bus of busCandidates) {
-      if (bus && Number.isFinite(bus.baseKV) && bus.baseKV > 0) {
-        kv = bus.baseKV;
-        break;
-      }
-    }
+  if (busKV > 0) {
+    const mismatch = value => Math.max(value / busKV, busKV / value);
+    const nearest = windings.reduce((best, value) => (best === null || mismatch(value) < mismatch(best) ? value : best), null);
+    kv = nearest !== null && mismatch(nearest) <= WINDING_VOLTAGE_MATCH ? nearest : busKV;
+  } else {
+    kv = (fromRole && getTransformerSideVoltage(comp, fromRole)) || Math.max(0, ...windings);
   }
   if (!kv) return null;
-  const xr = getTransformerXr(comp);
-  const impedance = calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: xr });
-  return impedance || null;
+  return calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: getTransformerXr(comp) }) || null;
 }
 
 function toNumber(value, scale = 1) {
@@ -874,9 +892,11 @@ function mapIslands(adjacency, busMap) {
   return islandByNode;
 }
 
+const INVERTER_RANK = 2;
+
 /** A utility or other grid source is the reference first, then a generator, and an inverter last. */
 function slackSourceRank(comp) {
-  if (isIBRDevice(comp)) return 2;
+  if (isIBRDevice(comp)) return INVERTER_RANK;
   const type = String(comp?.type || '').toLowerCase();
   const subtype = String(comp?.subtype || '').toLowerCase();
   return type.includes('generator') || subtype.includes('generator') ? 1 : 0;
@@ -1035,32 +1055,41 @@ export function cloneData(value) {
   return root;
 }
 
+function firstNumber(containers, keys, accepts) {
+  for (const container of containers) {
+    for (const key of keys) {
+      if (container[key] === null || container[key] === undefined || container[key] === '') continue;
+      const value = Number(container[key]);
+      if (Number.isFinite(value) && accepts(value)) return value;
+    }
+  }
+  return null;
+}
+
+/** Ohms of a cable, busway or feeder from its length and unit impedance, divided over its parallel sets. */
 function deriveLinearSegmentImpedance(comp) {
   if (!comp || typeof comp !== 'object') return null;
   const containers = [comp, comp.props, comp.parameters, comp.cable].filter(v => v && typeof v === 'object');
-  let lengthFt = null;
-  let rPerKft = null;
-  let xPerKft = null;
-  for (const container of containers) {
-    if (lengthFt === null) {
-      const val = Number(container.length_ft ?? container.lengthFt ?? container.length);
-      if (Number.isFinite(val) && val > 0) lengthFt = val;
-    }
-    if (rPerKft === null) {
-      const val = Number(container.r_ohm_per_kft);
-      if (Number.isFinite(val) && val >= 0) rPerKft = val;
-    }
-    if (xPerKft === null) {
-      const val = Number(container.x_ohm_per_kft);
-      if (Number.isFinite(val) && val >= 0) xPerKft = val;
-    }
+  const positive = value => value > 0;
+  const nonNegative = value => value >= 0;
+  const sets = firstNumber(containers, ['parallel_sets', 'parallelSets', 'parallel_count', 'parallelCount'], positive) ?? 1;
+
+  const lengthFt = firstNumber(containers, ['length_ft', 'lengthFt', 'length'], positive);
+  const rPerKft = firstNumber(containers, ['r_ohm_per_kft'], nonNegative);
+  const xPerKft = firstNumber(containers, ['x_ohm_per_kft'], nonNegative);
+  if (lengthFt !== null && rPerKft !== null && xPerKft !== null) {
+    return { r: (rPerKft * lengthFt) / 1000 / sets, x: (xPerKft * lengthFt) / 1000 / sets };
   }
-  if (!Number.isFinite(lengthFt) || lengthFt <= 0) return null;
-  if (!Number.isFinite(rPerKft) || !Number.isFinite(xPerKft)) return null;
-  return normalizeImpedance({
-    r: (rPerKft * lengthFt) / 1000,
-    x: (xPerKft * lengthFt) / 1000
-  });
+
+  const resistancePerKm = firstNumber(containers, ['r_ohm_per_km', 'resistance_per_km'], nonNegative);
+  const reactancePerKm = firstNumber(containers, ['x_ohm_per_km', 'reactance_per_km'], nonNegative);
+  if (resistancePerKm === null || reactancePerKm === null) return null;
+  const lengthM = firstNumber(containers, ['length_m', 'lengthMeters'], positive);
+  const unit = containers.map(container => container.length_unit ?? container.lengthUnit).find(Boolean);
+  const perKm = lengthM !== null
+    ? computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthM, unit: 'm' })
+    : computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthFt, unit: unit || 'ft' });
+  return perKm ? { r: perKm.r / sets, x: perKm.x / sets } : null;
 }
 
 function extractImpedance(comp) {
@@ -1072,15 +1101,35 @@ function extractImpedance(comp) {
     comp?.props?.impedance,
     comp?.parameters?.impedance
   ];
+  // The one-line gives every new symbol an impedance of 0 + j0, so a zero there means nothing was
+  // entered. It stands only when the symbol has no other impedance and no length to work one out from.
   for (const cand of candidates) {
-    if (cand && typeof cand === 'object' && ['r', 'x', 'y', 'g', 'b'].some(key => cand[key] !== undefined)) return normalizeImpedance(cand);
+    if (!cand || typeof cand !== 'object') continue;
+    const impedance = normalizeImpedance(cand);
+    if (impedance.r !== 0 || impedance.x !== 0) return impedance;
   }
   if (comp?.y === undefined && (typeof comp?.r === 'number' || typeof comp?.x === 'number')) {
-    return normalizeImpedance({ r: comp.r, x: comp.x });
+    const direct = normalizeImpedance({ r: comp.r, x: comp.x });
+    if (direct.r !== 0 || direct.x !== 0) return direct;
   }
-  const derived = deriveLinearSegmentImpedance(comp);
-  if (derived) return derived;
-  return { r: 0, x: 0 };
+  return deriveLinearSegmentImpedance(comp) || { r: 0, x: 0 };
+}
+
+/**
+ * A cable's size and its ohms per 1000 ft are separate fields, so changing one leaves the other behind.
+ * Load flow uses the ohms; say so when they are far from what NEC Table 9 gives for the size.
+ */
+function cableSizeMismatchWarning(comp) {
+  if (String(comp?.type || '').toLowerCase() !== 'cable') return null;
+  const containers = [comp, comp.props].filter(v => v && typeof v === 'object');
+  const text = keys => containers.flatMap(container => keys.map(key => container[key])).find(value => typeof value === 'string' && value.trim());
+  const size = text(['size_awg_kcmil', 'conductor_size']);
+  const entered = firstNumber(containers, ['r_ohm_per_kft'], value => value > 0);
+  const table = table9Impedance(size, text(['material', 'conductor_material']) || 'copper', '');
+  if (!table || entered === null) return null;
+  const expected = table.R * 304.8;
+  if (Math.max(expected / entered, entered / expected) <= 1.5) return null;
+  return `Cable ${describeComponent(comp)} is ${size.trim()} but carries ${entered} ohm per 1000 ft; NEC Table 9 gives about ${Number(expected.toPrecision(2))}. The study used ${entered}, so check the size and the resistance.`;
 }
 
 function normalizeSheets(sheets = []) {
@@ -1156,18 +1205,40 @@ function connectionEndpointId(endpoint) {
   return endpoint.component || endpoint.componentId || endpoint.id || null;
 }
 
-export function buildLoadFlowModel(oneLine = {}) {
+/** What a message calls a component: its label, tag, name or reference before its id. */
+function describeComponent(comp) {
+  const name = [comp?.label, comp?.tag, comp?.name, comp?.ref].find(value => typeof value === 'string' && value.trim());
+  return name ? name.trim() : comp?.id;
+}
+
+/** The device types whose open state breaks the circuit, the same ones the short-circuit study opens. */
+const OPENABLE_TYPES = new Set(['breaker', 'fuse', 'recloser', 'switch', 'contactor', 'disconnect']);
+
+const isSlackBus = bus => String(bus?.busType || bus?.type || '').toLowerCase() === 'slack';
+
+/**
+ * @param {object} [oneLine]
+ * @param {{ operatingState?: string }} [options] the operating state whose switch positions apply
+ */
+export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal' } = {}) {
   const { sheets } = oneLine;
   const drawn = normalizeSheets(sheets);
   // An off-page link pair is one point, so a drawing split across sheets is studied as one network.
-  const { components, connections } = joinSheetLinks(drawn.components, drawn.connections);
+  const joined = joinSheetLinks(drawn.components, drawn.connections);
+  // An open device is taken out with its wires, so nothing on either side of it is joined through it.
+  const openDevices = joined.components.filter(comp =>
+    OPENABLE_TYPES.has(String(comp?.type || '').toLowerCase()) && isSwitchOpen(comp, operatingState));
+  const openIds = new Set(openDevices.map(comp => comp.id));
+  const components = joined.components.filter(comp => !openIds.has(comp?.id));
+  const connections = joined.connections.filter(link =>
+    !openIds.has(connectionEndpointId(link?.from)) && !openIds.has(connectionEndpointId(link?.to || link?.target)));
   const adjacency = new Map();
 
   components.forEach(comp => {
     const connList = Array.isArray(comp?.connections) ? comp.connections : [];
     connList.forEach(conn => {
       const target = typeof conn === 'string' ? conn : conn?.target;
-      if (!target) return;
+      if (!target || openIds.has(target)) return;
       registerConnection(adjacency, comp.id, target);
       registerConnection(adjacency, target, comp.id);
     });
@@ -1186,37 +1257,57 @@ export function buildLoadFlowModel(oneLine = {}) {
   }
   const busMap = new Map(buses.map(b => [b.id, b]));
   const nearestBusByNode = mapNearestBusIds(adjacency, busMap);
-  const hasExplicitSlack = buses.some(bus => String(bus.busType || bus.type || '').toLowerCase() === 'slack');
-  if (!hasExplicitSlack) {
-    // Each separately fed part of the drawing needs its own reference. Within one, a utility beats a
-    // generator and a generator beats an inverter, whatever order the drawing lists them in.
-    const islandByNode = mapIslands(adjacency, busMap);
-    const referenceByIsland = new Map();
-    components.filter(isGeneratorDevice).forEach(source => {
-      const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
-      const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
-      if (!sourceBus) return;
-      const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
-      const rank = slackSourceRank(source);
-      const held = referenceByIsland.get(island);
-      if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus });
-    });
-    referenceByIsland.forEach(({ bus }) => { bus.busType = 'slack'; });
+  /** Said with the study result: what the drawing did not give the model. */
+  const warnings = [];
+  if (openDevices.length) {
+    warnings.push(`Open in the one-line, so left out of the network: ${openDevices.map(describeComponent).join(', ')}.`);
   }
+  // Each separately fed part of the drawing needs its own reference. A bus set as the slack is the
+  // reference of its part. In a part without one, a utility beats a generator and a generator beats an
+  // inverter, whatever order the drawing lists them in.
+  const islandByNode = mapIslands(adjacency, busMap);
+  const fedIslands = new Set(buses.filter(isSlackBus).map(bus => islandByNode.get(bus.id)));
+  const drawnSources = components.filter(isGeneratorDevice);
+  const sourceDrawn = fedIslands.size > 0 || drawnSources.length > 0;
+  const referenceByIsland = new Map();
+  drawnSources.forEach(source => {
+    const sourceBusId = nearestBusByNode.get(source.id) || findNearestBusId(source, busMap, adjacency);
+    const sourceBus = sourceBusId ? busMap.get(sourceBusId) : null;
+    if (!sourceBus) return;
+    const island = islandByNode.has(source.id) ? islandByNode.get(source.id) : islandByNode.get(sourceBusId);
+    if (fedIslands.has(island)) return;
+    const rank = slackSourceRank(source);
+    const held = referenceByIsland.get(island);
+    if (!held || rank < held.rank) referenceByIsland.set(island, { rank, bus: sourceBus, source });
+  });
+  referenceByIsland.forEach(({ bus, rank, source }, island) => {
+    bus.busType = 'slack';
+    fedIslands.add(island);
+    if (rank === INVERTER_RANK) {
+      warnings.push(`${describeComponent(bus)} has no source but the inverter ${describeComponent(source)}, which is held at 1.0 pu. An inverter that follows the grid shuts down without it, and then this part of the network is de-energized.`);
+    }
+  });
 
+  const cutOffLoads = [];
   components.forEach(comp => {
     if (!comp || isBusComponent(comp) || typeof comp.busType === 'string' && comp.busType) return;
     const busId = findDirectBusId(comp, busMap)
       || nearestBusByNode.get(comp.id)
       || findNearestBusId(comp, busMap, adjacency);
-    if (!busId) return;
-    const bus = busMap.get(busId);
-    if (!bus) return;
+    const bus = busId ? busMap.get(busId) : null;
     const load = extractLoadPQ(comp);
+    if (!bus) {
+      if (load && openIds.size) cutOffLoads.push(describeComponent(comp));
+      return;
+    }
     if (load) bus.load = addPhaseAwarePQ(bus.load, attachPhaseAssignment(load, comp));
     const gen = extractGenerationPQ(comp);
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
   });
+
+  if (cutOffLoads.length) {
+    warnings.push(`De-energized, with no bus on their side of an open device: ${cutOffLoads.join(', ')}. Their load is not in the study.`);
+  }
 
   const branches = [];
   const explicitCableBranchIds = new Set();
@@ -1359,9 +1450,14 @@ export function buildLoadFlowModel(oneLine = {}) {
       const toPortIndex = toDetail.portIndex;
       const fromSide = getTransformerPortRole(comp, fromPortIndex);
       const toSide = getTransformerPortRole(comp, toPortIndex);
-      const baseImpedance = extractImpedance(comp);
-      let impedance = cloneData(baseImpedance);
+      // A transformer's stored ohms are on its low side, so its nameplate always comes first. They are
+      // read only when there is no nameplate to work from.
+      const nameplateImpedance = deriveTransformerImpedance(comp, fromSide, toSide, fromBus);
+      let impedance = cloneData(nameplateImpedance || extractImpedance(comp));
       let zeroImpedance = isZeroImpedance(impedance);
+      if (isTransformerComponent(comp) && !nameplateImpedance && !zeroImpedance) {
+        warnings.push(`Transformer ${describeComponent(comp)} has no %Z and kVA, so its entered ohms are used as ${fromBus.baseKV} kV side ohms. Enter %Z and kVA to be sure of the voltage drop.`);
+      }
       if (zeroImpedance) {
         const connectionImpedanceCandidates = [
           fromConnectionEntry?.impedance,
@@ -1375,17 +1471,16 @@ export function buildLoadFlowModel(oneLine = {}) {
         ];
         for (const candidate of connectionImpedanceCandidates) {
           if (!candidate || typeof candidate !== 'object') continue;
-          impedance = normalizeImpedance(candidate);
-          zeroImpedance = isZeroImpedance(impedance);
-          if (!zeroImpedance) break;
+          const wireImpedance = normalizeImpedance(candidate);
+          if (isZeroImpedance(wireImpedance)) continue;
+          impedance = wireImpedance;
+          zeroImpedance = false;
+          break;
         }
       }
-      if (isTransformerComponent(comp) && zeroImpedance) {
-        const derived = deriveTransformerImpedance(comp, fromSide, toSide, fromBus, toBus);
-        if (derived) {
-          impedance = cloneData(derived);
-          zeroImpedance = isZeroImpedance(impedance);
-        }
+      if (!nameplateImpedance && isZeroImpedance(comp.impedance)) {
+        const mismatch = cableSizeMismatchWarning(comp);
+        if (mismatch) warnings.push(mismatch);
       }
       const explicitTie = zeroImpedance;
       const electricalExtras = transformerElectricalExtras(comp, fromBus);
@@ -1461,5 +1556,40 @@ export function buildLoadFlowModel(oneLine = {}) {
     });
   });
 
-  return { buses, branches };
+  markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn });
+  return { buses, branches, warnings };
+}
+
+/**
+ * Tell a bus no closed path reaches from a source (`deEnergized`) from one that is wired to a source
+ * through devices with no bus between them, which this model has no branch for (`feedNotModelled`).
+ * A drawing with no source at all is left alone; the solver then takes its first bus as the source.
+ */
+function markUnsolvedBuses({ buses, branches, busMap, islandByNode, fedIslands, sourceDrawn }) {
+  if (!sourceDrawn) return;
+  buses.filter(bus => (extractPQ(bus.generation)?.kw || 0) > 0).forEach(bus => fedIslands.add(islandByNode.get(bus.id)));
+  const modelled = new Map();
+  branches.forEach(branch => {
+    registerConnection(modelled, branch.from, branch.to);
+    registerConnection(modelled, branch.to, branch.from);
+  });
+  buses.forEach(bus => (bus.connections || []).forEach(conn => {
+    if (!busMap.has(conn?.target)) return;
+    registerConnection(modelled, bus.id, conn.target);
+    registerConnection(modelled, conn.target, bus.id);
+  }));
+  const references = buses.filter(bus => isSlackBus(bus) || (extractPQ(bus.generation)?.kw || 0) > 0);
+  const reached = new Set(references.map(bus => bus.id));
+  const queue = [...reached];
+  for (let head = 0; head < queue.length; head += 1) {
+    for (const neighbor of modelled.get(queue[head]) || []) {
+      if (reached.has(neighbor)) continue;
+      reached.add(neighbor);
+      queue.push(neighbor);
+    }
+  }
+  buses.forEach(bus => {
+    if (!fedIslands.has(islandByNode.get(bus.id))) bus.deEnergized = true;
+    else if (!reached.has(bus.id)) bus.feedNotModelled = true;
+  });
 }

@@ -4,6 +4,7 @@ import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { getCables, getOneLine, getStudies, captureStudyRunContext, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
 import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
+import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -97,7 +98,7 @@ function renderResults(res) {
     `Voltage factor mode: ${sampleEntry.studyOptions?.cMode === 'max' ? 'Maximum (c_max)' : 'Minimum (c_min)'} | ` +
     `Status: ${sampleEntry.calculationStatus || 'screening-only'} | Freshness: ${resultFreshness(sampleEntry)}${sampleEntry.inputFingerprint && sampleEntry.inputFingerprint !== buildInputFingerprint() ? ' | STALE INPUTS' : ''}`;
 
-  for (const [id, r] of entries) {
+  for (const [id, r] of faultResultRows(entries)) {
     const tr = document.createElement('tr');
     const values = [
       id,
@@ -224,7 +225,7 @@ setInterval(() => {
 
 pdfBtn.addEventListener('click', () => {
   if (!lastResults) return;
-  const exportResults = Object.fromEntries(Object.entries(lastResults).filter(([id, result]) => !id.startsWith('_') && isFaultResult(result)).map(([id, result]) => [id, { ...result, currentInputFingerprint: buildInputFingerprint(), freshness: resultFreshness(result) }]));
+  const exportResults = Object.fromEntries(faultResultRows(Object.entries(lastResults).filter(([id, result]) => !id.startsWith('_') && isFaultResult(result))).map(([id, result]) => [id, { ...result, currentInputFingerprint: buildInputFingerprint(), freshness: resultFreshness(result) }]));
   downloadIEC60909PDF(exportResults).catch(error => { metaEl.textContent = `IEC 60909 PDF export failed: ${error.message}`; });
 });
 
@@ -232,7 +233,7 @@ csvBtn.addEventListener('click', () => {
   if (!lastResults) return;
   const cols = ['bus', 'prefaultKV', 'cFactor', 'kappa', 'threePhaseKA_kA', 'lineToGroundKA_kA', 'lineToLineKA_kA', 'doubleLineGroundKA_kA', 'doubleLineGroundPhaseBKA_kA', 'doubleLineGroundPhaseCKA_kA', 'doubleLineGroundEarthKA_kA', 'ip_kA', 'mu', 'Ib_kA', 'Ith_kA', 'validity', 'calculationStatus', 'requiredInputs', 'warnings', 'provenance', 'modelLimits', 'studyOptions', 'inputFingerprint', 'currentInputFingerprint', 'freshness', 'calculatedAt'];
   const lines = [cols.map(csvCell).join(',')];
-  for (const [id, r] of Object.entries(lastResults).filter(([key, value]) => !key.startsWith('_') && isFaultResult(value))) {
+  for (const [id, r] of faultResultRows(Object.entries(lastResults).filter(([key, value]) => !key.startsWith('_') && isFaultResult(value)))) {
     lines.push([id, r.prefaultKV, r.cFactor, r.kappa,
                 r.threePhaseKA, r.lineToGroundKA, r.lineToLineKA, r.doubleLineGroundKA,
                 r.doubleLineGroundPhaseBKA, r.doubleLineGroundPhaseCKA, r.doubleLineGroundEarthKA,

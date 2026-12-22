@@ -51,12 +51,13 @@ export function isArcFlashLabelEligible(info = {}) {
 }
 
 // Clearing-time sources that are assumptions rather than device evidence.
-// analysis/arcFlash.mjs writes 'default-assumption' and
+// analysis/arcFlash.mjs writes 'default-assumption', 'end-of-curve-assumption' and
 // 'maximum-arc-duration-assumption'; 'default-screening-assumption' is kept for
 // results saved under that name.
 const ASSUMED_CLEARING_SOURCES = new Set([
   'default-assumption',
   'default-screening-assumption',
+  'end-of-curve-assumption',
   'maximum-arc-duration-assumption',
   'unavailable',
 ]);
@@ -120,6 +121,7 @@ export function formatArcFlashClearingBasis(result = {}) {
     'upstream-explicit': 'Upstream equipment input',
     'default-assumption': '0.2 s screening assumption',
     'default-screening-assumption': '0.2 s screening assumption',
+    'end-of-curve-assumption': 'Screening assumption: time at the end of the device curve',
     'maximum-arc-duration-assumption': '2 s maximum arc duration (device may not clear)',
     unavailable: 'Unavailable',
   };
