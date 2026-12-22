@@ -164,21 +164,22 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
    * @param {Terminal} to
    */
   function feederRoute(from, to) {
+    // Searched from the far end, through devices in line only: a cable does not run through a board or a transformer.
+    const inLine = (/** @type {any} */ comp) => comp.type !== 'transformer' && (neighbours.get(comp.id) ?? []).length <= 2;
     /** @type {Map<string, any>} */
-    const previous = new Map([[from.comp.id, null]]);
-    const queue = [from.comp];
-    while (queue.length && !previous.has(to.comp.id)) {
+    const next = new Map([[to.comp.id, null]]);
+    const queue = [to.comp];
+    while (queue.length && !next.has(from.comp.id)) {
       const comp = queue.shift();
-      for (const { comp: next } of neighbours.get(comp.id) ?? []) {
-        if (previous.has(next.id)) continue;
-        previous.set(next.id, comp);
-        queue.push(next);
+      for (const { comp: other } of neighbours.get(comp.id) ?? []) {
+        if (next.has(other.id)) continue;
+        next.set(other.id, comp);
+        if (inLine(other)) queue.push(other);
       }
     }
-    if (!previous.has(to.comp.id)) return null;
-    const path = [to.comp];
-    for (let comp = previous.get(to.comp.id); comp; comp = previous.get(comp.id)) path.unshift(comp);
-    if (path.length < 2) return null;
+    if (!next.get(from.comp.id)) return null;
+    const path = [from.comp];
+    for (let comp = next.get(from.comp.id); comp; comp = next.get(comp.id)) path.push(comp);
     const portAt = (/** @type {any} */ comp, /** @type {any} */ seenFrom) => (neighbours.get(seenFrom.id) ?? []).find(item => item.comp === comp)?.port ?? null;
     const startKA = faultKAOf(sc[from.comp.id]);
     let device = isProtective(from.comp) ? from.comp : null;
