@@ -76,16 +76,33 @@ const STUDY_SETTINGS = {
  * Raising the revision makes those saved results read as out of date.
  */
 const CORRECTED_CALCULATION_REVISIONS = {
-  shortCircuit: 'short-circuit-calculation-v2',
-  iec60909: 'iec60909-calculation-v2',
-  duty: 'duty-calculation-v2',
-  arcFlash: 'arc-flash-calculation-v2',
-  reliability: 'reliability-calculation-v2',
-  groundGrid: 'ground-grid-calculation-v2',
+  shortCircuit: 'short-circuit-calculation-v3',
+  iec60909: 'iec60909-calculation-v3',
+  duty: 'duty-calculation-v3',
+  tcc: 'tcc-calculation-v2',
+  arcFlash: 'arc-flash-calculation-v3',
+  reliability: 'reliability-calculation-v3',
+  groundGrid: 'ground-grid-calculation-v3',
   hazAreaClassification: 'hazardous-area-calculation-v2',
-  lightningProtection: 'lightning-protection-calculation-v2',
+  lightningProtection: 'lightning-protection-calculation-v3',
   windLoad: 'wind-load-calculation-v2',
-  harmonicNetwork: 'harmonic-network-calculation-v2',
+  harmonicNetwork: 'harmonic-network-calculation-v3',
+  harmonics: 'harmonics-calculation-v2',
+  motorStart: 'motor-start-calculation-v2',
+  voltageStability: 'voltage-stability-calculation-v2',
+  busDuctSizing: 'bus-duct-calculation-v2',
+  voltageDropStudy: 'voltage-drop-calculation-v2',
+  sustainabilityFootprint: 'sustainability-calculation-v2',
+  conduitBendSchedule: 'conduit-bend-calculation-v2',
+  demandSchedule: 'demand-schedule-calculation-v2',
+  insulationCoordination: 'insulation-coordination-calculation-v2',
+  lighting: 'lighting-calculation-v2',
+  substationLayout: 'substation-layout-calculation-v2',
+  heatTraceSizing: 'heat-trace-calculation-v2',
+  heatTraceSizingCircuits: 'heat-trace-circuits-calculation-v2',
+  sagTension: 'sag-tension-calculation-v2',
+  batterySizing: 'battery-calculation-v2',
+  cathodicProtection: 'cathodic-protection-calculation-v2',
 };
 
 /**
@@ -96,7 +113,7 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
   STUDY_KEYS.map(studyKey => [studyKey, Object.freeze({
     studyKey,
     dependencies: Object.freeze([...(DEPENDENCIES[studyKey] || [])]),
-    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v6' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v5' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v6` : studyKey === 'iec60287' ? 'iec60287-calculation-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
+    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v7' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v6' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v7` : studyKey === 'iec60287' ? 'iec60287-calculation-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
     ...(CORRECTED_CALCULATION_REVISIONS[studyKey]

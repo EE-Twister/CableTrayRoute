@@ -78,7 +78,7 @@ const groundProvenance = buildStudyProvenance('groundGrid', groundResult, ground
 const groundAssessment = assessStudyResult('groundGrid', groundResult, groundProvenance, groundCurrentContext);
 assert.equal(groundAssessment.freshness, 'current');
 assert.equal(groundAssessment.eligible, true);
-assert.equal(groundAssessment.provenance.calculationRevision, 'ground-grid-calculation-v2');
+assert.equal(groundAssessment.provenance.calculationRevision, 'ground-grid-calculation-v3');
 assert.equal(groundAssessment.provenance.modelRevision, 'study-model-v1');
 assert.equal(groundAssessment.provenance.capturedAt, '2026-09-17T12:00:00.000Z');
 

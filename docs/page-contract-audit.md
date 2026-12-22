@@ -229,8 +229,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/scenarioComparison.js:371 listScenarios()
   - src/scenarioComparison.js:77 listScenarios()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
 - `studyResults.filter`
   - analysis/scenarioComparison.mjs:465 studies.filter
 - `studyResults.forEach`
@@ -564,8 +564,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/pages/demandschedule.js:299 getLoads()
   - src/pages/demandschedule.js:97 getLoads()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/pages/demandschedule.js:86 captureStudyRunContext()
 
 **Detected Writes**
@@ -1773,77 +1773,77 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/projectreport.js:292 getCables()
-  - src/projectreport.js:296 getCables()
+  - src/projectreport.js:293 getCables()
+  - src/projectreport.js:297 getCables()
 - `conduitSchedule`
-  - src/projectreport.js:298 getConduits()
+  - src/projectreport.js:299 getConduits()
 - `ductbankSchedule`
-  - src/projectreport.js:315 getDuctbanks()
+  - src/projectreport.js:316 getDuctbanks()
 - `equipment`
-  - src/projectreport.js:1093 getEquipment()
-  - src/projectreport.js:316 getEquipment()
+  - src/projectreport.js:1101 getEquipment()
+  - src/projectreport.js:317 getEquipment()
 - `loadList`
-  - src/projectreport.js:1094 getLoads()
-  - src/projectreport.js:317 getLoads()
+  - src/projectreport.js:1102 getLoads()
+  - src/projectreport.js:318 getLoads()
 - `oneLineDiagram`
-  - src/projectreport.js:1095 getOneLine()
-  - src/projectreport.js:318 getOneLine()
+  - src/projectreport.js:1103 getOneLine()
+  - src/projectreport.js:319 getOneLine()
 - `settings.costEstimateArtifact`
-  - src/projectreport.js:331 getItem(costEstimateArtifact)
+  - src/projectreport.js:332 getItem(costEstimateArtifact)
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:335 getDeliverableArtifacts()
+  - src/projectreport.js:336 getDeliverableArtifacts()
 - `settings.designBasis`
-  - src/projectreport.js:1100 getDesignBasis()
-  - src/projectreport.js:323 getDesignBasis()
+  - src/projectreport.js:1108 getDesignBasis()
+  - src/projectreport.js:324 getDesignBasis()
 - `settings.designGateApprovals`
-  - src/projectreport.js:1101 getDesignGateApprovals()
-  - src/projectreport.js:324 getDesignGateApprovals()
+  - src/projectreport.js:1109 getDesignGateApprovals()
+  - src/projectreport.js:325 getDesignGateApprovals()
 - `settings.designSynthesisReviewDraft`
-  - src/projectreport.js:1102 getItem(designSynthesisReviewDraft)
-  - src/projectreport.js:325 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:1110 getItem(designSynthesisReviewDraft)
+  - src/projectreport.js:326 getItem(designSynthesisReviewDraft)
 - `settings.fieldExecutionRecords`
-  - src/projectreport.js:332 getFieldExecutionRecords()
+  - src/projectreport.js:333 getFieldExecutionRecords()
 - `settings.latestRouteResults`
-  - src/projectreport.js:1133 getItem(latestRouteResults)
-  - src/projectreport.js:1162 getItem(latestRouteResults)
-  - src/projectreport.js:1176 getItem(latestRouteResults)
-  - src/projectreport.js:292 getItem(latestRouteResults)
-  - src/projectreport.js:327 getItem(latestRouteResults)
+  - src/projectreport.js:1141 getItem(latestRouteResults)
+  - src/projectreport.js:1170 getItem(latestRouteResults)
+  - src/projectreport.js:1184 getItem(latestRouteResults)
+  - src/projectreport.js:293 getItem(latestRouteResults)
+  - src/projectreport.js:328 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/projectreport.js:1057 getLifecyclePackages()
-  - src/projectreport.js:1135 getLifecyclePackages()
-  - src/projectreport.js:1173 getLifecyclePackages()
-  - src/projectreport.js:1333 getLifecyclePackages()
-  - src/projectreport.js:1347 getLifecyclePackages()
+  - src/projectreport.js:1065 getLifecyclePackages()
+  - src/projectreport.js:1143 getLifecyclePackages()
+  - src/projectreport.js:1181 getLifecyclePackages()
+  - src/projectreport.js:1341 getLifecyclePackages()
+  - src/projectreport.js:1355 getLifecyclePackages()
 - `settings.oneLineScheduleReconcilePending`
-  - src/projectreport.js:1179 getItem(oneLineScheduleReconcilePending)
+  - src/projectreport.js:1187 getItem(oneLineScheduleReconcilePending)
 - `settings.procurementRegister`
-  - src/projectreport.js:330 getProcurementRegister()
+  - src/projectreport.js:331 getProcurementRegister()
 - `settings.projectMeta`
-  - src/projectreport.js:161 getProjectMeta()
-  - src/projectreport.js:182 getProjectMeta()
-  - src/projectreport.js:211 getProjectMeta()
+  - src/projectreport.js:162 getProjectMeta()
+  - src/projectreport.js:183 getProjectMeta()
+  - src/projectreport.js:212 getProjectMeta()
 - `settings.pullPlanArtifact`
-  - src/projectreport.js:329 getItem(pullPlanArtifact)
+  - src/projectreport.js:330 getItem(pullPlanArtifact)
 - `settings.reportSnapshots`
-  - src/projectreport.js:1000 getReportSnapshots()
-  - src/projectreport.js:1134 getReportSnapshots()
-  - src/projectreport.js:1172 getReportSnapshots()
-  - src/projectreport.js:965 getReportSnapshots()
+  - src/projectreport.js:1008 getReportSnapshots()
+  - src/projectreport.js:1142 getReportSnapshots()
+  - src/projectreport.js:1180 getReportSnapshots()
+  - src/projectreport.js:973 getReportSnapshots()
 - `settings.studyApprovals`
-  - src/projectreport.js:322 getStudyApprovals()
+  - src/projectreport.js:323 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
-  - src/projectreport.js:320 getStudyProvenance()
-  - src/projectreport.js:321 getStudyAssessments()
-  - src/projectreport.js:695 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
+  - src/projectreport.js:321 getStudyProvenance()
+  - src/projectreport.js:322 getStudyAssessments()
+  - src/projectreport.js:703 captureStudyRunContext()
 - `settings.tccSettings`
-  - src/projectreport.js:1103 getItem(tccSettings)
-  - src/projectreport.js:326 getItem(tccSettings)
+  - src/projectreport.js:1111 getItem(tccSettings)
+  - src/projectreport.js:327 getItem(tccSettings)
 - `studyResults`
-  - src/projectreport.js:319 getStudies()
-  - src/projectreport.js:321 getStudyAssessments()
+  - src/projectreport.js:320 getStudies()
+  - src/projectreport.js:322 getStudyAssessments()
 - `studyResults.arcFlash`
   - analysis/projectReport.mjs:595 studies.arcFlash
 - `studyResults.bessHazard`
@@ -1901,16 +1901,16 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.voltageStability`
   - analysis/projectReport.mjs:1160 studies.voltageStability
 - `traySchedule`
-  - src/projectreport.js:297 getTrays()
+  - src/projectreport.js:298 getTrays()
 
 **Detected Writes**
 - `settings.deliverableArtifacts`
-  - src/projectreport.js:1434 upsertDeliverableArtifact()
+  - src/projectreport.js:1442 upsertDeliverableArtifact()
 - `settings.projectMeta`
-  - src/projectreport.js:213 setProjectMeta()
+  - src/projectreport.js:214 setProjectMeta()
 - `settings.reportSnapshots`
-  - src/projectreport.js:1433 setReportSnapshot()
-  - src/projectreport.js:993 deleteReportSnapshot()
+  - src/projectreport.js:1001 deleteReportSnapshot()
+  - src/projectreport.js:1441 setReportSnapshot()
 - `studyResults.duty`
   - validation/rules.js:707 studies.duty
 
@@ -2202,8 +2202,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/pages/frequencyscan.js:113 captureStudyRunContext()
   - src/pages/frequencyscan.js:33 getStudySourceSnapshot()
   - src/pages/frequencyscan.js:35 getStudyProvenance()
@@ -2427,8 +2427,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/pages/ibr.js:149 captureStudyRunContext()
   - src/pages/ibr.js:187 captureStudyRunContext()
   - src/pages/ibr.js:278 captureStudyRunContext()
@@ -2609,8 +2609,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/components/studyLifecycle.js:301 getStudyAssessment()
   - src/components/studyLifecycle.js:350 getStudyProvenance()
   - src/components/studyLifecycle.js:406 getStudyProvenance()
@@ -2839,8 +2839,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - studies/shortCircuit.js:142 captureStudyRunContext()
   - studies/shortCircuit.js:170 getStudyAssessments()
   - studies/shortCircuit.js:354 getStudyAssessments()
@@ -2955,8 +2955,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - studies/arcFlash.js:241 getStudyAssessments()
   - studies/arcFlash.js:285 getStudyAssessments()
   - studies/arcFlash.js:39 captureStudyRunContext()
@@ -3116,8 +3116,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/equipmentEvaluation.js:159 getOneLine()
   - ... 1 more
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/equipmentEvaluation.js:103 captureStudyRunContext()
   - src/equipmentEvaluation.js:148 captureStudyRunContext()
   - src/equipmentEvaluation.js:164 getStudyAssessments()
@@ -3374,8 +3374,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/pages/groundgrid.js:158 captureStudyRunContext()
 
 **Detected Writes**
@@ -3557,8 +3557,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/components/studyApproval.js:213 getStudyApprovals()
   - src/pages/heattracesizing.js:2220 getStudyApprovals()
 - `settings.studyProvenance`
-  - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
-  - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:221 captureStudyRunContext()
+  - analysis/studyLifecycle.mjs:422 captureStudyRunContext()
   - src/pages/heattracesizing.js:2081 captureStudyRunContext()
   - src/pages/heattracesizing.js:2088 captureStudyRunContext()
   - src/pages/heattracesizing.js:2097 captureStudyRunContext()

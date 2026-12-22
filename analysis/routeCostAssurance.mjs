@@ -8,6 +8,12 @@ import { cableRunCount, racewayLengthFt } from './cableScheduleFields.mjs';
 
 const EPSILON = 1e-6;
 
+/**
+ * Raised when a correction changes what an estimate adds up to, so that a saved one reads as out of date.
+ * 2: every parallel run and bent raceway length is counted.
+ */
+export const COST_ESTIMATE_CALCULATION_REVISION = 2;
+
 const text = value => String(value ?? '').trim();
 
 function finiteNonnegative(value, fallback = null) {
@@ -674,6 +680,7 @@ export function buildRouteCostAssurance({
   };
   return {
     schemaVersion: 1,
+    calculationRevision: COST_ESTIMATE_CALCULATION_REVISION,
     applicable: quantityLedger.summary.routes > 0,
     status: blockingIssues.length ? 'blocked' : 'pass',
     classification: 'Screening only',
@@ -711,6 +718,9 @@ export function assessSavedRouteCostArtifact(artifact, currentInputFingerprint =
   const savedFingerprint = text(saved.inputFingerprint || artifact.inputFingerprint);
   if (current && (!savedFingerprint || savedFingerprint !== current)) {
     issues.push(issue('ROUTE-COST-ASSURANCE-STALE', 'The saved route cost estimate does not match the current cable and raceway inputs. Regenerate it.'));
+  }
+  if (saved.calculationRevision !== COST_ESTIMATE_CALCULATION_REVISION) {
+    issues.push(issue('ROUTE-COST-CALCULATION-CHANGED', 'The saved cost estimate was made before parallel runs were counted. Regenerate it.'));
   }
   const blockingIssues = issues.filter(item => item.blocking);
   return {
