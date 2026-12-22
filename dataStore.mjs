@@ -550,7 +550,8 @@ export const setCables = (cables, options = {}) => {
   const scenario = options.scenario || getCurrentScenarioNameState();
   const normalized = normalizeProjectEntities({
     equipment: getEquipment(),
-    loads: getLoads(),
+    // Not getLoads(), which rewrites the stored loads in the page's own shape.
+    loads: read(KEYS.loads, [], scenario),
     cables,
   }).cables;
   return writeCanonicalCollection('cables', KEYS.cables, read(KEYS.cables, [], scenario), normalized, scenario, options);

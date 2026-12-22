@@ -157,3 +157,15 @@ describe('opening a project', () => {
     assert.deepEqual(ends(dataStore.getCables()), ['C1:MCC-1->MCC-7']);
   });
 });
+
+describe('opening a project', () => {
+  it('stores its load rows as they were saved', () => {
+    savePlant();
+    const file = JSON.parse(JSON.stringify(dataStore.exportProject()));
+    file.loads = [{ id: 'l1', tag: 'P-101', source: 'MCC-1', quantity: '2' }];
+    assert.equal(dataStore.importProject(file), true);
+    // Storing the cables after the loads must not rewrite the loads.
+    const stored = JSON.parse(globalThis.localStorage.getItem('base:loadList'));
+    assert.equal(stored[0].quantity, '2');
+  });
+});
