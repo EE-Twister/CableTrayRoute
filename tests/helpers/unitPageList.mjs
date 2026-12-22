@@ -1,0 +1,31 @@
+/**
+ * The pages that follow the Units setting, for unitsBothWays.test.mjs. Add yours here.
+ *   type     field id (or selector): [what a person types in US units, the same thing in metric]
+ *   press    what runs the page: one selector or several, in order
+ *   start    prepares the page, such as adding a row
+ *   regions  ids of the elements the result is drawn in (default "results")
+ *   shows    text that must be on the metric page; work it out by hand
+ *   neverShows  text that must not be there, such as a leftover unit
+ *   script   the page's script, when it is not in rollup.config.cjs under the page's name
+ *   project  fills a project first; without it the page opens with none
+ */
+export const UNIT_PAGES = {
+  windload: {
+    press: '#calc-btn',
+    type: { 'wind-speed': ['120', '53.6448'], 'tray-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'cable-weight': ['25', '37.2040985892'] },
+    // 120 mph = 53.6 m/s; 10 ft = 3.05 m; A = 2 ft x 10 ft = 20 ft² = 1.858 m²; 25 lb/ft = 37.2 kg/m
+    shows: [/Basic Wind Speed53\.6 m\/s/, /Installation Height9\.14 m/, /Base Projected Area1\.858 m²/, /Vertical Load \(cable weight\) ?37\.20 kg\/m/, /at 3\.05 m span/, /Wind Force per Length[\d.]+ N\/m/],
+    neverShows: [/Installation Height[^|]*\bft\b[^|]*K z/, /psf/]
+  },
+  seismicBracing: {
+    press: '#calcBtn',
+    type: { trayHeight: ['20', '6.096'], buildingHeight: ['40', '12.192'], wpPerFt: ['20', '29.7632788714'] },
+    // The most that braces may be apart, 12 ft and 40 ft, is 3.66 m and 12.2 m.
+    shows: [/Max Lateral Brace Spacing ?3\.66 m/, /Max Longitudinal Brace Spacing ?12\.2 m/, /Component Weight \(Wp\) ?29\.76 kg\/m/, /Lateral Brace Force ?[\d.]+ N\/m/]
+  },
+  supportspan: {
+    press: '#calcBtn',
+    type: { cableWeightPerFt: ['60', '89.2898366142'] },
+    shows: [/Max Support Span ?[\d.]+ m/, /Actual Cable Load ?89\.290 kg\/m/]
+  }
+};

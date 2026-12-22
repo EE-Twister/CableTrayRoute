@@ -13,6 +13,7 @@ import {
 import { getTrays, getCables } from '../../dataStore.mjs';
 import { missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
 import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
+import { inUnits } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -64,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
         preview = document.createElement('p');
         preview.id = 'qz-preview';
         preview.className = 'field-hint';
+        preview.dataset.unitsText = 'mph ft psf';
         document.getElementById('exposure').closest('fieldset').appendChild(preview);
       }
       preview.textContent =
@@ -135,19 +137,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const nemaClass   = document.getElementById('nema-class').value;
 
     if (!Number.isFinite(V) || V <= 0) {
-      fail('Input Error', 'Basic wind speed V must be a positive value (mph).');
+      fail('Input Error', inUnits('Basic wind speed V must be a positive value (mph).', 'mph'));
       return;
     }
     if (!Number.isFinite(z_ft) || z_ft < 0) {
-      fail('Input Error', 'Installation height must be ≥ 0 ft.');
+      fail('Input Error', inUnits('Installation height must be ≥ 0 ft.', 'ft'));
       return;
     }
     if (!Number.isFinite(trayWidth) || trayWidth <= 0) {
-      fail('Input Error', 'Tray width must be a positive value (inches).');
+      fail('Input Error', inUnits('Tray width must be a positive value (inches).', 'in'));
       return;
     }
     if (!Number.isFinite(spanLength) || spanLength <= 0) {
-      fail('Input Error', 'Span length must be a positive value (ft).');
+      fail('Input Error', inUnits('Span length must be a positive value (ft).', 'ft'));
       return;
     }
 
@@ -204,19 +206,19 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Projected Area Factor</th><td>${r.projectedAreaFactor.toFixed(2)}</td></tr>
             <tr><th scope="row">Effective Projected Area</th><td>${r.projectedArea_ft2.toFixed(2)} ft²</td></tr>
             <tr><th scope="row">Total Wind Force (per span)</th><td><strong>${r.windForce_lbs.toFixed(1)} lbs</strong></td></tr>
-            <tr><th scope="row">Wind Force per Linear Foot</th><td><strong>${r.windForce_per_ft.toFixed(1)} lbs/ft</strong></td></tr>
+            <tr><th scope="row">Wind Force per Length</th><td><strong>${r.windForce_per_ft.toFixed(1)} lbs/ft</strong></td></tr>
             ${cap.verticalCapacity_lbs_ft != null ? `
             <tr><th scope="row">NEMA ${esc(params.nemaClass)} Capacity (at ${esc(String(params.spanLength))} ft span)</th>
-                <td>${cap.verticalCapacity_lbs_ft.toFixed(1)} lbs/ft</td></tr>
+                <td data-base-unit="lb/ft">${cap.verticalCapacity_lbs_ft.toFixed(1)} lbs/ft</td></tr>
             <tr><th scope="row">Vertical Load (cable weight)</th>
-                <td class="status-badge ${overload ? 'result-fail' : 'result-ok'}">${cap.verticalLoad_lbs_ft.toFixed(1)} lbs/ft
+                <td data-base-unit="lb/ft" class="status-badge ${overload ? 'result-fail' : 'result-ok'}">${cap.verticalLoad_lbs_ft.toFixed(1)} lbs/ft
                 (${((cap.verticalUtilization || 0) * 100).toFixed(1)}% utilized)</td></tr>` : ''}
           </tbody>
         </table>
         <div class="result-recommendation">${esc(cap.note)}</div>
-        <details class="method-note">
+        <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
-          <p>Per ASCE 7-22 Eq. 26.10-1:</p>
+          <p>Per ASCE 7-22 Eq. 26.10-1:<span data-units-only="metric"> (worked in US units, as this equation is written)</span></p>
           <pre>q_z = 0.00256 × K_z × K_zt × K_e × V²
     = 0.00256 × ${r.Kz.toFixed(4)} × 1.0 × 1.0 × ${params.V}²
     = ${r.q_z_psf.toFixed(2)} lbs/ft²</pre>
@@ -224,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <pre>F = q_z × G × C_f × A_f
   = ${r.q_z_psf.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} × ${r.projectedArea_ft2.toFixed(2)}
   = ${r.windForce_lbs.toFixed(1)} lbs</pre>
-          <p>Force per linear foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lbs/ft</p>
+          <p>Force per foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lbs/ft</p>
         </details>
       </div>`;
   }
@@ -253,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (!Number.isFinite(spanLength) || spanLength <= 0) {
-        fail('Input Error', 'Span length must be a positive value (ft).');
+        fail('Input Error', inUnits('Span length must be a positive value (ft).', 'ft'));
         return;
       }
 
@@ -329,10 +331,10 @@ document.addEventListener('DOMContentLoaded', () => {
             <th scope="col">Cover</th>
             <th scope="col">Fill</th>
             <th scope="col">C<sub>f</sub></th>
-            <th scope="col">q<sub>z</sub> (lbs/ft²)</th>
-            <th scope="col">Wind Force (lbs/ft)</th>
-            <th scope="col">Cable Load (lbs/ft)</th>
-            <th scope="col">NEMA ${esc(params.nemaClass)} Cap. (lbs/ft)</th>
+            <th scope="col" data-base-unit="psf">q<sub>z</sub> (lbs/ft²)</th>
+            <th scope="col" data-base-unit="lbf/ft">Wind Force (lbs/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">Cable Load (lbs/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">NEMA ${esc(params.nemaClass)} Cap. (lbs/ft)</th>
             <th scope="col">Status</th>
           </tr>
         </thead>

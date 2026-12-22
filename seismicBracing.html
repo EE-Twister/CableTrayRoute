@@ -203,7 +203,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
             <button class="helpBtn" data-doc="docs/standards.html#seismic-height"
                     aria-label="Help — attachment height">?</button>
           </label>
-          <input type="number" id="trayHeight" min="0" step="0.5"
+          <input type="number" id="trayHeight" data-base-unit="ft" min="0" step="0.5"
                  value="12" aria-describedby="trayHeightHint" aria-required="true">
           <p id="trayHeightHint" class="field-hint">
             Height of the tray support attachment to the structure above the building
@@ -217,7 +217,7 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
             <button class="helpBtn" data-doc="docs/standards.html#seismic-height"
                     aria-label="Help — building height">?</button>
           </label>
-          <input type="number" id="buildingHeight" min="1" step="0.5"
+          <input type="number" id="buildingHeight" data-base-unit="ft" min="1" step="0.5"
                  value="30" aria-describedby="buildingHeightHint" aria-required="true">
           <p id="buildingHeightHint" class="field-hint">
             Average height of the roof or highest supported floor above the building
@@ -227,11 +227,11 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
 
         <div class="field-row">
           <label for="wpPerFt">
-            W<sub>p</sub> — Tray + cable operating weight per linear foot (lbs/ft)
+            W<sub>p</sub> — Tray + cable operating weight per length (lbs/ft)
             <button class="helpBtn" data-doc="docs/standards.html#cable-weights"
                     aria-label="Help — component weight">?</button>
           </label>
-          <input type="number" id="wpPerFt" min="0.1" step="0.1"
+          <input type="number" id="wpPerFt" data-base-unit="lb/ft" min="0.1" step="0.1"
                  value="10.0" aria-describedby="wpPerFtHint" aria-required="true">
           <p id="wpPerFtHint" class="field-hint">
             Sum of tray self-weight and total cable weight per foot of tray.
@@ -259,14 +259,14 @@ Fp_max = 1.6 × SDS × Ip × Wp</pre>
         <button id="calcBtn" type="button">Calculate Brace Forces</button>
       </div>
 
-      <div id="results" role="region" aria-live="polite" aria-label="Seismic bracing results"></div>
+      <div id="results" data-units-text="ft lbf/ft lbf" role="region" aria-live="polite" aria-label="Seismic bracing results"></div>
 
       <!-- Schedule mode section -->
       <section id="scheduleSection" hidden aria-label="Schedule evaluation">
         <p>This mode reads trays from the Raceway Schedule and combines their
         cable weights with tray self-weight to evaluate every tray section.</p>
         <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
+        <div id="scheduleResults" data-units-text="ft" role="region" aria-live="polite"
              aria-label="Schedule seismic evaluation results"></div>
       </section>
 

@@ -7,6 +7,8 @@
  *   <th data-base-unit="lb/ft">Load (lb/ft)</th> a column: its heading, cells and fields
  *   <td data-base-unit="ft">12.5 ft</td>         shown text with one unit
  *   <p data-units-text="ft psf">...</p>          a sentence: numbers followed by those units
+ *   <pre data-units-skip>                        left as written, such as a worked formula
+ *   <p data-units-only="metric">                 shown in one system only
  *
  * Why calculations can't see a converted number: a converted field gets its own `value`, `min`, `max`
  * and `valueAsNumber`, which read and take base units. Page scripts, the study lifecycle, saved
@@ -24,7 +26,7 @@ export const UNITS_CHANGED_EVENT = 'ctr:units-changed';
 
 const DECLARED = '[data-base-unit],[data-units-text]';
 const FIELDS = 'input,select,textarea';
-const NOT_TEXT = 'button,select,textarea,script,style,.helpBtn,.help-icon,.tooltip,[data-units-skip]';
+const NOT_TEXT = 'button,select,textarea,script,style,.helpBtn,.help-icon,.tooltip,[data-units-skip],[data-units-only]';
 const LIMITS = ['min', 'max'];
 
 /** @type {WeakMap<object, any>} */
@@ -101,7 +103,7 @@ function convertDeclaredText(element, base, other, system) {
 }
 
 function convertSentence(element, list, system) {
-  textNodes(element).forEach(node => showText(node, text => convertText(text, list, system)));
+  textNodes(element).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
 }
 
 // --- Fields -------------------------------------------------------------
@@ -371,6 +373,14 @@ function declaredIn(root) {
 const isAsWritten = (element, system) => untouched && [element.dataset.baseUnit, ...(element.dataset.unitsText || '').split(/\s+/)]
   .filter(Boolean).map(splitUnit).every(({ base, other }) => isUnit(base) && shownUnit(base, system, other) === base);
 
+const ONLY = '[data-units-only]';
+/** A note about units may belong to one system. */
+function showForSystem(root, system) {
+  const parts = [...root.querySelectorAll(ONLY)];
+  if (root.nodeType === 1 && root.matches(ONLY)) parts.push(root);
+  parts.forEach(part => { part.hidden = part.dataset.unitsOnly !== system; });
+}
+
 function applyTo(element, system) {
   if (isAsWritten(element, system)) return;
   untouched = false;
@@ -390,6 +400,7 @@ function applyTo(element, system) {
 export function refreshUnits(root = document) {
   const system = getUnitSystem();
   shownSystem = system;
+  showForSystem(root, system);
   declaredIn(root).forEach(element => {
     try { applyTo(element, system); } catch (error) { console.warn('Units: this part keeps its unit.', error); }
   });
@@ -450,7 +461,10 @@ function handleMutations(records) {
     const label = element.closest('label');
     const field = label && ((label.getAttribute('for') && byId(label.getAttribute('for'))) || label.querySelector('[data-base-unit]'));
     if (field?.dataset?.baseUnit) parts.add(field);
-    [...addedNodes].filter(node => node.nodeType === 1).forEach(node => declaredIn(node).forEach(item => parts.add(item)));
+    [...addedNodes].filter(node => node.nodeType === 1).forEach(node => {
+      showForSystem(node, system);
+      declaredIn(node).forEach(item => parts.add(item));
+    });
     element.closest('table')?.querySelectorAll('th[data-base-unit]').forEach(th => parts.add(th));
   }
   if (!parts.size) return;

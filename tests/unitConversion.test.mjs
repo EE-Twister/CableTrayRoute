@@ -85,6 +85,13 @@ describe('shown text', () => {
   it('shares the unit at the end of a range', () => {
     assert.equal(metric('Between 4 and 40 ft', 'ft'), 'Between 1.22 and 12.2 m');
     assert.equal(metric('18–36 in cover', 'in'), '457–914 mm cover');
+    assert.equal(metric('Widths: 4, 6, 9, 12 inches.', 'in'), 'Widths: 102, 152, 229, 305 mm.');
+    assert.equal(metric('A/B/C are 50/75/100 lbs/ft', 'lb/ft'), 'A/B/C are 74.4/112/149 kg/m');
+    assert.equal(metric('Zone 3, 12 ft', 'ft'), 'Zone 3, 12 ft', 'it may not be a list, so it keeps its unit');
+  });
+  it('leaves a unit with no number alone in running text', () => {
+    assert.equal(metric('Load (lb/ft)', 'lb/ft', { labels: false }), 'Load (lb/ft)');
+    assert.equal(metric('Must be positive (ft).', 'ft'), 'Must be positive (m).');
   });
   it('knows "in" the word from "in" the unit', () => {
     assert.equal(metric('5 in the tray, 5 in wide, 6 in', 'in'), '5 in the tray, 127 mm wide, 152 mm');

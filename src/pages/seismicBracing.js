@@ -4,6 +4,7 @@ import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from '../
 import { getTrays, getCables } from '../../dataStore.mjs';
 import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
 import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
+import { inUnits } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -51,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
       preview = document.createElement('p');
       preview.id = 'sdc-preview';
       preview.className = 'field-hint sdc-preview';
+      preview.dataset.unitsText = 'ft';
       riskCatSel.closest('fieldset').appendChild(preview);
     }
     if (spacing.required) {
@@ -86,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (!Number.isFinite(z) || z < 0) {
-      fail('Tray attachment height must be ≥ 0 ft.');
+      fail(inUnits('Tray attachment height must be ≥ 0 ft.', 'ft'));
       return;
     }
     if (!Number.isFinite(h) || h <= 0) {
@@ -98,7 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     if (!Number.isFinite(wp) || wp <= 0) {
-      fail('Enter a positive tray + cable weight per foot (lbs/ft).');
+      fail(inUnits('Enter a positive tray + cable weight per length (lbs/ft).', 'lb/ft'));
       return;
     }
 
@@ -145,13 +147,14 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Vertical Force</th>
                 <td>±${r.verticalForce.toFixed(2)} lbs/ft</td></tr>
             <tr><th scope="row">Component Weight (W<sub>p</sub>)</th>
-                <td>${params.wp.toFixed(2)} lbs/ft</td></tr>
+                <td data-base-unit="lb/ft">${params.wp.toFixed(2)} lbs/ft</td></tr>
           </tbody>
         </table>
         <div class="result-recommendation">${esc(r.recommendation)}</div>
         ${r.bracingRequired ? `
-        <details class="method-note">
+        <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
+          <p data-units-only="metric">Worked in US units.</p>
           <p>Per the implemented ASCE 7-16 §13.3.1 method, the design seismic force is:</p>
           <pre>Fp = (0.4 × ap × SDS × Wp) / (Rp / Ip) × (1 + 2z/h)
    = (0.4 × 1.0 × ${params.sds.toFixed(3)} × Wp) / (2.5 / ${params.ip ?? 1.0}) × (1 + 2×${params.z}/${params.h})
@@ -250,9 +253,9 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr>
             <th scope="col">Tray ID</th>
             <th scope="col">Type</th>
-            <th scope="col">W<sub>p</sub> (lbs/ft)</th>
-            <th scope="col">Lateral Force (lbs/ft)</th>
-            <th scope="col">Long. Force (lbs/ft)</th>
+            <th scope="col" data-base-unit="lb/ft">W<sub>p</sub> (lbs/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Lateral Force (lbs/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Long. Force (lbs/ft)</th>
             <th scope="col">Bracing</th>
           </tr>
         </thead>

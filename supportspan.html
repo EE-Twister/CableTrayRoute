@@ -122,8 +122,8 @@
           <button class="helpBtn" data-doc="docs/standards.html#nema-load-classes"
                   aria-label="Help — NEMA load classes">?</button>
         </label>
-        <select id="loadClass" aria-describedby="loadClassHint"></select>
-        <p id="loadClassHint" class="field-hint">
+        <select id="loadClass" data-units-text="lb/ft" aria-describedby="loadClassHint"></select>
+        <p id="loadClassHint" class="field-hint" data-units-text="ft lb/ft">
           Select the load class stamped on the tray or specified by the manufacturer.
           In traditional NEMA classes, the number is the rated span and A/B/C
           correspond to 50/75/100 lbs/ft. For example, 12A is 50 lbs/ft at 12 ft.
@@ -160,7 +160,7 @@
                           aria-label="Help — conductor sizes">?</button>
                 </th>
                 <th scope="col">Quantity</th>
-                <th scope="col">Weight (lbs/ft)</th>
+                <th scope="col" data-base-unit="lb/ft">Weight (lbs/ft)</th>
                 <th scope="col">Remove</th>
               </tr>
             </thead>
@@ -174,11 +174,11 @@
         <fieldset>
           <legend><strong>Total Cable Weight</strong></legend>
           <label for="cableWeightPerFt">
-            Cable weight per linear foot of tray (lbs/ft)
+            Cable weight per length of tray (lbs/ft)
             <button class="helpBtn" data-doc="docs/standards.html#cable-weights"
                     aria-label="Help — cable weights">?</button>
           </label>
-          <input type="number" id="cableWeightPerFt" min="0.001" step="0.001"
+          <input type="number" id="cableWeightPerFt" data-base-unit="lb/ft" min="0.001" step="0.001"
                  placeholder="e.g. 4.5"
                  aria-describedby="weightHint">
           <p id="weightHint" class="field-hint">
@@ -191,7 +191,7 @@
           <button id="calcBtn" type="button">Calculate Span</button>
         </div>
 
-        <div id="results" role="region" aria-live="polite" aria-label="Span results"></div>
+        <div id="results" data-units-text="ft lb/ft" role="region" aria-live="polite" aria-label="Span results"></div>
       </section>
 
       <!-- Schedule mode section -->
@@ -205,7 +205,7 @@
         results. A tray with a cable whose weight isn't known shows
         <strong>WEIGHT MISSING</strong> and gets no span.</p>
         <button type="button" id="loadScheduleBtn">Evaluate Trays from Schedule</button>
-        <div id="scheduleResults" role="region" aria-live="polite"
+        <div id="scheduleResults" data-units-text="ft lb/ft" role="region" aria-live="polite"
              aria-label="Schedule evaluation results"></div>
       </section>
 

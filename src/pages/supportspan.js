@@ -143,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Status</th>
                 <td class="status-badge ${statusClass}">${result.status}</td></tr>
             <tr><th scope="row">Max Support Span</th>
-                <td><strong>${result.maxSpan} ft</strong> (${(result.maxSpan * 0.3048).toFixed(2)} m)</td></tr>
+                <td><strong>${result.maxSpan} ft</strong> <span data-units-only="imperial">(${(result.maxSpan * 0.3048).toFixed(2)} m)</span></td></tr>
             <tr><th scope="row">Actual Cable Load</th>
                 <td>${actualLoad.toFixed(3)} lbs/ft</td></tr>
             <tr><th scope="row">Rated Load (Class ${loadClass})</th>
@@ -153,8 +153,9 @@ document.addEventListener('DOMContentLoaded', () => {
           </tbody>
         </table>
         <div class="result-recommendation">${result.recommendation}</div>
-        <details class="method-note">
+        <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
+          <p data-units-only="metric">Worked in US units, as the class is defined.</p>
           <p>A NEMA VE 1 class is the working load on one support span: the load
           that breaks the tray on that span, divided by 1.5. It doesn't cover a
           longer span, so the span is never more than the rated one. Above the
@@ -243,9 +244,9 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr>
             <th scope="col">Tray ID</th>
             <th scope="col">Type</th>
-            <th scope="col">Width (in)</th>
-            <th scope="col">Cable Load (lbs/ft)</th>
-            <th scope="col">Max Span (ft)</th>
+            <th scope="col" data-base-unit="in">Width (in)</th>
+            <th scope="col" data-base-unit="lb/ft">Cable Load (lbs/ft)</th>
+            <th scope="col" data-base-unit="ft">Max Span (ft)</th>
             <th scope="col">Utilization</th>
             <th scope="col">Status</th>
           </tr>

@@ -142,9 +142,9 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-speed"
                     aria-label="Help — basic wind speed">?</button>
           </label>
-          <input type="number" id="wind-speed" min="40" max="300" step="1"
+          <input type="number" id="wind-speed" data-base-unit="mph" min="40" max="300" step="1"
                  value="115" aria-describedby="windSpeedHint" aria-required="true">
-          <p id="windSpeedHint" class="field-hint">
+          <p id="windSpeedHint" class="field-hint" data-units-text="mph ft">
             From ASCE 7-22 Fig. 26.5-1A (Risk Category II, 3-second gust at 33 ft).
             Typical values: coastal US 130–160 mph, inland US 90–115 mph.
             Use the
@@ -191,7 +191,7 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-height"
                     aria-label="Help — installation height">?</button>
           </label>
-          <input type="number" id="tray-height" min="0" step="0.5"
+          <input type="number" id="tray-height" data-base-unit="ft" min="0" step="0.5"
                  value="20" aria-describedby="trayHeightHint" aria-required="true">
           <p id="trayHeightHint" class="field-hint">
             Centerline height of the tray above grade. Minimum 15 ft applied per
@@ -203,7 +203,7 @@
           <label for="tray-width">
             Tray Inside Width (inches)
           </label>
-          <input type="number" id="tray-width" min="4" max="48" step="2"
+          <input type="number" id="tray-width" data-base-unit="in" min="4" max="48" step="2"
                  value="12" aria-describedby="trayWidthHint" aria-required="true">
           <p id="trayWidthHint" class="field-hint">
             Standard widths: 4, 6, 9, 12, 18, 24, 30, 36 inches.
@@ -215,7 +215,7 @@
           <label for="span-length">
             Support Span Length (ft)
           </label>
-          <input type="number" id="span-length" min="1" max="30" step="0.5"
+          <input type="number" id="span-length" data-base-unit="ft" min="1" max="30" step="0.5"
                  value="12" aria-describedby="spanHint" aria-required="true">
           <p id="spanHint" class="field-hint">
             Distance between tray supports. Use the
@@ -287,7 +287,7 @@
           <label for="cable-weight">
             Cable Load (lbs/ft of tray)
           </label>
-          <input type="number" id="cable-weight" min="0" step="0.5"
+          <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="0.5"
                  value="0" aria-describedby="cableWeightHint">
           <p id="cableWeightHint" class="field-hint">
             Total vertical cable weight per foot of tray. Use the
@@ -326,7 +326,7 @@
         <button id="calc-btn" type="button">Calculate Wind Load</button>
       </div>
 
-      <div id="results" role="region" aria-live="polite" aria-label="Wind load results"></div>
+      <div id="results" data-units-text="mph ft in lbf/ft lbf psf ft2" role="region" aria-live="polite" aria-label="Wind load results"></div>
 
       <!-- Schedule mode section -->
       <section id="schedule-section" hidden aria-label="Schedule evaluation">
@@ -334,7 +334,7 @@
         Schedule where available. Cable weights come from the cable schedule.
         Fill condition and engineering overrides use the defaults entered above.</p>
         <button type="button" id="schedule-btn">Evaluate Trays from Schedule</button>
-        <div id="schedule-results" role="region" aria-live="polite"
+        <div id="schedule-results" data-units-text="mph ft in" role="region" aria-live="polite"
              aria-label="Schedule wind load results"></div>
       </section>
 

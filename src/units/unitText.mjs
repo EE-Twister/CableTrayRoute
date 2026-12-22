@@ -8,10 +8,11 @@
 import { UNITS, convert, isUnit, kindOf, scaleOf, shownUnit, unitOf } from './unitTable.mjs';
 
 const NUMBER = String.raw`[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+|(?<=\d)\.?)(?:[eE][-+]?\d+)?`;
-const FRACTION = String.raw`(?:\d+[- ])?\d+\/\d+`;
+// Half, quarter and so on. "50/75/100 lb/ft" is three numbers.
+const FRACTION = String.raw`(?:\d+[- ])?\d+\/(?:2|4|8|16|32|64)(?![\d/])`;
 const VALUE = `(?:${FRACTION}|${NUMBER})`;
-// "4 to 40 ft", "2–5 in", "12 × 4 in": every number shares the unit at the end.
-const JOIN = String.raw`(?:\s*(?:–|—|to|and|or|by|×|x|\/|-)\s*)`;
+// "4 to 40 ft", "2–5 in", "12 × 4 in", "4, 6, 9 in": every number shares the unit at the end.
+const JOIN = String.raw`(?:\s*(?:–|—|to|and|or|by|×|x|\/|-)\s*|,\s+(?:(?:and|or)\s+)?)`;
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 // "in" is also a word. As a unit it follows a number and is followed by an end, a mark or one of these.
@@ -37,7 +38,7 @@ function patternsFor(key) {
       withNumber: new RegExp(`(?<![\\w.,/])(${VALUE}(?:${JOIN}${VALUE})*)(\\s*-?\\s*)(${any})`, 'g'),
       // The unit alone: the whole text, in brackets, or last after a comma.
       whole: new RegExp(`^(\\s*)(${any})(\\s*)$`),
-      bracket: new RegExp(`(\\(\\s*)(${any})(?=\\s*[),;])|(\\([^()]*,\\s*)(${any})(?=\\s*\\))`, 'g'),
+      bracket: new RegExp(`(\\(\\s*)(${any})(?=\\s*[),;]|\\s+(?:of|per|each|from|at|above|below)\\b)|(\\([^()]*,\\s*)(${any})(?=\\s*\\))`, 'g'),
       last: new RegExp(`([,·:]\\s*)(${any})(\\s*)$`),
       // Words that can't be anything else, for labels read aloud: "Run start X in feet".
       spelled: new RegExp(`(?<![\\w])(${words.filter(word => /^[a-z]{4,}$/i.test(word)).map(escapeRegExp).join('|') || '(?!)'})(?![\\w])`, 'g')
@@ -132,9 +133,10 @@ export function convertSpokenLabel(text, from, to) {
  * @param {string} text
  * @param {string|string[]} units base units the text is written in
  * @param {string} system 'imperial' or 'metric': what to show
- * @param {{ bare?: boolean }} [options]
+ * @param {{ bare?: boolean, labels?: boolean }} [options] `labels: false` leaves a unit alone when no number
+ *   stands before it, for text whose number may be somewhere else, as in a table heading
  */
-export function convertText(text, units, system, { bare = false } = {}) {
+export function convertText(text, units, system, { bare = false, labels = true } = {}) {
   let next = String(text);
   // Longer units first, and each converted part is set aside so it can't be converted twice.
   const done = [];
@@ -145,11 +147,13 @@ export function convertText(text, units, system, { bare = false } = {}) {
     const target = shownUnit(base, system, other);
     if (target === base) continue;
     const p = patternsFor(base);
-    next = next.replace(p.withNumber, (_all, numbers, gap, _unit) => {
+    next = next.replace(p.withNumber, (whole, numbers, gap) => {
+      // "Zone 3, 12 ft" may be a list or not, so it stays as it is. "4, 6, 9 in" is one.
+      if (/,\s/.test(numbers) && (numbers.match(numbersIn) || []).length < 3) return keep(whole);
       found = true;
       return keep(`${mapNumbers(numbers, base, target)}${gap.includes('-') ? gap : ' '}${unitOf(target).label}`);
     });
-    const labelled = convertLabel(next, base, target);
+    const labelled = labels ? convertLabel(next, base, target) : null;
     if (labelled !== null) next = labelled;
   }
   if (bare && !found && list.length === 1) {
