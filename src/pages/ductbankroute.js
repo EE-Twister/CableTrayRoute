@@ -52,6 +52,7 @@ import {
   resolveCableTemperatureRating
 } from '../ductbank-route/thermalPrimitives.js';
 import { createDuctbankAmpacityModel } from '../ductbank-route/ampacityModel.js';
+import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
 import {
   buildDuctbankIssueContext,
   conduitFillLimit,
@@ -1319,10 +1320,6 @@ function dcResistance(size,material,temp=20){
   return ductbankAmpacityModel.dcResistance(size,material,temp);
 }
 
-function sizeToArea(size){
- return ductbankAmpacityModel.sizeToArea(size);
-}
-
 function skinEffect(size){
   return ductbankAmpacityModel.skinEffect(size);
 }
@@ -1372,40 +1369,14 @@ function conduitTemperatureLimit(conduitId,cables){
  return ductbankAmpacityModel.conduitTemperatureLimit(conduitId,cables);
 }
 
-// Iterative ampacity search using Neher‑McGrath temps
-// See docs/AMPACITY_METHOD.md#equation
-async function calcFiniteAmpacity(cable, conduits, cables, params){
- const cd=conduits.find(d=>d.conduit_id===cable.conduit_id);
- if(!cd) return NaN;
- const rating=cableTemperatureRating(cable);
- const original=cable.est_load;
- let low=0;
- let high=Math.max(parseFloat(original)||1,1);
- let temp=Number.isFinite(params.earthTemp)?params.earthTemp:20;
- // increase upper bound until temperature exceeds rating or limit reached
- for(let i=0;i<6;i++){
-   cable.est_load=high;
-  const res=await solveDuctbankTemperaturesWorker(conduits,cables,params);
-   const conduitTemp=res.conduitTemps[cable.conduit_id]??temp;
-   temp=cableConductorTemperature(cable,conduitTemp,high);
-   if(temp>=rating||high>=2000) break;
-   low=high;
-   high*=2;
- }
- for(let i=0;i<12;i++){
-   const mid=(low+high)/2;
-   cable.est_load=mid;
-   const res=await solveDuctbankTemperaturesWorker(conduits,cables,params);
-   const conduitTemp=res.conduitTemps[cable.conduit_id]??temp;
-   temp=cableConductorTemperature(cable,conduitTemp,mid);
-   if(Math.abs(temp-rating)<=0.5){
-     low=high=mid;
-     break;
-   }
-   if(temp>rating) high=mid; else low=mid;
- }
- cable.est_load=original;
- return (low+high)/2;
+// A size or resistance the thermal model can't use. Such a cable adds no heat, so the bank would look cooler.
+const conductorProblem=cable=>ductbankAmpacityModel.conductorProblem(cable);
+const reportNumber=(value,digits)=>Number.isFinite(value)?value.toFixed(digits):'N/A';
+
+function unratedCablesMessage(cables){
+ const unrated=cables.map(cable=>[cable.tag,conductorProblem(cable)]).filter(([,problem])=>problem);
+ if(!unrated.length) return '';
+ return `Not rated, and their heat is left out of every temperature: ${unrated.map(([tag,problem])=>`${tag||'unnamed'} (${problem})`).join('; ')}. Correct the conductor size and run again.`;
 }
 
 function updateAmpacityReport(scroll=false){
@@ -1438,7 +1409,7 @@ function updateAmpacityReport(scroll=false){
  cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
  const rows=cables.map(c=>{
  const d=ampacityDetails(c,params,countMap[c.conduit_id],total);
- const neher=isFinite(d.ampacity)?d.ampacity.toFixed(0):'N/A';
+ const neher=reportNumber(d.ampacity,0);
  const finite=window.finiteAmpacity?window.finiteAmpacity[c.tag]||'N/A':'N/A';
  const load=parseFloat(c.est_load)||0;
  const neherNum=parseFloat(neher);
@@ -1447,13 +1418,15 @@ function updateAmpacityReport(scroll=false){
              (isFinite(finiteNum)&&load>finiteNum);
  if(window.cableOverLimit) window.cableOverLimit[c.tag]=over;
  return `<tr class="${over?'over-limit-row':''}"><td>${escapeHtml(c.tag)}</td>`+
-        `<td>${d.Rdc.toFixed(4)}</td><td>${d.Yc.toFixed(3)}</td><td>${d.deltaTd.toFixed(2)}</td>`+
-        `<td>${d.Rcond.toFixed(3)}</td><td>${d.Rins.toFixed(3)}</td><td>${d.Rduct.toFixed(3)}</td>`+
-        `<td>${d.Rsoil.toFixed(3)}</td><td>${d.Rca.toFixed(3)}</td>`+
-        `<td>${d.rating.toFixed(0)}</td><td>${d.conductorFactor.toFixed(0)}</td>`+
-        `<td>${neher}</td><td>${finite}</td><td>${over?'Yes':''}</td></tr>`;
+        `<td>${reportNumber(d.Rdc,6)}</td><td>${reportNumber(d.Yc,3)}</td><td>${reportNumber(d.deltaTd,2)}</td>`+
+        `<td>${reportNumber(d.Rcond,3)}</td><td>${reportNumber(d.Rins,3)}</td><td>${reportNumber(d.Rduct,3)}</td>`+
+        `<td>${reportNumber(d.Rsoil,3)}</td><td>${reportNumber(d.Rca,3)}</td>`+
+        `<td>${reportNumber(d.rating,0)}</td><td>${reportNumber(d.conductorFactor,0)}</td>`+
+        `<td>${neher}</td><td>${finite}</td><td>${d.problem?'Not checked':(over?'Yes':'')}</td></tr>`;
 }).join('');
+const unrated=unratedCablesMessage(cables);
 document.getElementById('ampacityReport').innerHTML=
+   (unrated?`<div class="message warning">${escapeHtml(unrated)}</div>`:'')+
    `<div class="ampacity-container"><table class="db-table ampacity-table"><thead><tr>`+
    `<th>Cable</th><th>Rdc</th><th>Yc</th><th>&Delta;Td</th><th>Rcond</th><th>Rins</th><th>Rduct</th>`+
    `<th>Rsoil</th><th>Rca</th><th>Tc</th><th>Cond.</th><th>Screening (A)</th><th>Finite (A)</th><th>Over</th></tr>`+
@@ -2795,7 +2768,7 @@ function solveDuctbankTemperatures(conduits,cables,params,progress){
     const Rin=Math.sqrt(CONDUIT_SPECS[cd.conduit_type][cd.trade_size]/Math.PI);
     const cx=(cd.x+Rin)*0.0254,cy=(cd.y+Rin)*0.0254;
     const current=parseFloat(c.est_load)||0;
-    const power=cableHeatLoss(c,current);
+    const power=Number.isFinite(c.heat_loss_w_per_m)?c.heat_loss_w_per_m:cableHeatLoss(c,current);
     if(!heatMap[c.conduit_id]){
       heatMap[c.conduit_id]={cx,cy,r:Rin*0.0254,power:0};
     }
@@ -2913,21 +2886,26 @@ function ductGapResistances(conduits,cables){
   return gaps;
 }
 
-function solveDuctbankTemperaturesWorker(conduits,cables,rawParams,progress){
+function solveDuctbankTemperaturesWorker(conduits,scheduledCables,rawParams,progress){
+  // The worker can't import the size parser, so it gets each cable's loss instead of working it out again.
+  const cables=scheduledCables.map(c=>({heat_loss_w_per_m:cableHeatLoss(c),...c}));
   const params={...rawParams,ductGapByConduit:ductGapResistances(conduits,cables)};
   const svg=document.getElementById('grid');
   const width=Math.round(parseFloat(svg.getAttribute('width'))||svg.clientWidth);
   const height=Math.round(parseFloat(svg.getAttribute('height'))||svg.clientHeight);
-  return new Promise(resolve=>{
+  return new Promise((resolve,reject)=>{
+    const solveHere=err=>{
+      console.warn('Worker failed, running solver on main thread',err);
+      solveDuctbankTemperatures(conduits,cables,{...params,width,height},progress).then(resolve,reject);
+    };
     let worker;
     try{
       worker=new Worker(`thermalWorker.js?v=${encodeURIComponent(CTR_VERSION)}`);
     }catch(err){
-      console.warn('Worker failed, running solver on main thread',err);
-      solveDuctbankTemperatures(conduits,cables,{...params,width,height},progress)
-        .then(resolve);
+      solveHere(err);
       return;
     }
+    worker.onerror=event=>{worker.terminate();solveHere(event.message);};
     worker.onmessage=e=>{
       const data=e.data;
       if(data.type==='progress'){
@@ -2944,7 +2922,33 @@ function solveDuctbankTemperaturesWorker(conduits,cables,rawParams,progress){
   });
 }
 
+let thermalAnalysisRunning=false;
 async function runFiniteThermalAnalysis(){
+ if(thermalAnalysisRunning) return;
+ thermalAnalysisRunning=true;
+ const button=document.getElementById('thermalBtn');
+ const progressBox=document.getElementById('analysis-progress-container');
+ const showProgress=(pct,label)=>{
+  const bar=document.getElementById('analysis-progress-bar');
+  progressBox.style.display='block';
+  bar.style.width=pct+'%';
+  bar.setAttribute('aria-valuenow',String(pct));
+  document.getElementById('analysis-progress-label').textContent=label;
+ };
+ button.disabled=true;
+ try{
+  await solveDuctbankThermal(showProgress);
+ }catch(err){
+  console.error('Duct bank thermal analysis failed',err);
+  showAlertModal('Thermal Analysis Stopped','The thermal analysis could not finish, so no new temperatures or ratings are shown. Check the conduits and cables, then run it again.');
+ }finally{
+  thermalAnalysisRunning=false;
+  button.disabled=false;
+  progressBox.style.display='none';
+ }
+}
+
+async function solveDuctbankThermal(showProgress){
   heatVisible=true;
   drawGrid();
   const conduits=getAllConduits();
@@ -2988,20 +2992,11 @@ const params={
   solverReferenceHeight:Math.max(360,height-(drawingContext.showContext ? Math.max(0,drawingContext.skyHeight+drawingContext.soilPad+drawingContext.bottomSoilPx-DUCTBANK_DRAWING_MARGIN) : 0))
  };
 
- const pc=document.getElementById('analysis-progress-container');
- const pb=document.getElementById('analysis-progress-bar');
- const pl=document.getElementById('analysis-progress-label');
- pc.style.display='block';
- pb.style.width='0%';
- pb.setAttribute('aria-valuenow','0');
- pl.textContent='Solving...';
- const result=await solveDuctbankTemperaturesWorker(conduits,cables,params,(it,max)=>{
-  const pct=Math.round(it/max*100);
-  pb.style.width=pct+'%';
-  pb.setAttribute('aria-valuenow',pct);
-  pl.textContent=`Solving (${it}/${max})`;
- });
- pc.style.display='none';
+ // The temperatures are one solve; the ratings are one more for each conduit with cables.
+ const share=1/(1+new Set(cables.map(c=>c.conduit_id)).size);
+ showProgress(0,'Solving temperatures at the entered loads');
+ const result=await solveDuctbankTemperaturesWorker(conduits,cables,params,(it,max)=>
+  showProgress(Math.round(it/max*share*100),`Solving temperatures at the entered loads (${it} sweeps)`));
  const residual = result.residual !== undefined ? result.residual : result.diff;
  document.getElementById('solver-info').textContent =
   `Iterations: ${result.iter}  Residual: ${Number(residual).toFixed(3)}`;
@@ -3022,20 +3017,22 @@ if(heatVisible) drawHeatMap(grid,conduitTemps,conduits,ambientRes);
  window.finiteAmpacity = {};
  window.cableOverLimit = {};
  window.cableThermalTemps = {};
- for(const c of cables){
-  const areaCM=sizeToArea(c.conductor_size);
-  if(!areaCM){
-    window.finiteAmpacity[c.tag]='N/A';
-    window.cableOverLimit[c.tag]=false;
-    window.cableThermalTemps[c.tag]=NaN;
-    continue;
-  }
-  const conductorTemp=cableConductorTemperature(c,conduitTemps[c.conduit_id],finiteNumber(c.est_load,0));
+ const ampacities=await solveFiniteAmpacities({
+  cables,
+  present:result,
+  solve:heated=>solveDuctbankTemperaturesWorker(conduits,heated,params),
+  heatLoss:cableHeatLoss,
+  selfResistance:cableSelfThermalResistance,
+  rating:cableTemperatureRating,
+  onProgress:(done,count)=>showProgress(Math.round((share+(1-share)*done/Math.max(1,count))*100),`Rating cables: conduit ${done} of ${count} done`)
+ });
+ cables.forEach((c,index)=>{
+  const amp=ampacities[index];
+  const conductorTemp=conductorProblem(c)?NaN:cableConductorTemperature(c,conduitTemps[c.conduit_id],finiteNumber(c.est_load,0));
   window.cableThermalTemps[c.tag]=conductorTemp;
-  const amp=await calcFiniteAmpacity(c,conduits,cables,params);
   window.finiteAmpacity[c.tag]=isFinite(amp)?amp.toFixed(0):'N/A';
   window.cableOverLimit[c.tag]=(isFinite(amp)&&parseFloat(c.est_load)>amp) || conductorTemp>cableTemperatureRating(c);
- }
+ });
  updateAmpacityReport();
  updateCableRowStyles();
  scheduleDuctbankExperienceUpdate();
@@ -3973,7 +3970,7 @@ function conductorSizeEntryOptions(){
  const values=Array.from(document.querySelectorAll('#sizeList option'))
    .map(option=>option.value)
    .filter(Boolean);
- return values.length ? values : Object.keys(AWG_AREA).map(size=>size.includes('/') || /^\d+$/.test(size) ? `#${size} AWG` : `${size} kcmil`);
+ return values.length ? values : Object.keys(CONDUCTOR_PROPS);
 }
 
 async function ensureDuctbankConductorProperties(){
@@ -4631,8 +4628,8 @@ function buildCalcReport(){
   const finiteStr=isNaN(finite)?'N/A':finite.toFixed(1);
   const load=parseFloat(c.est_load)||0;
   const over=(load>(isNaN(d.ampacity)?Infinity:d.ampacity))||(load>(isNaN(finite)?Infinity:finite));
-  lines.push(`${(c.tag||'').padEnd(16)}${load.toFixed(1).padStart(5)} ${d.rating.toFixed(0).padStart(3)} ${d.conductorFactor.toFixed(0).padStart(5)} ${(d.ampacity.toFixed(1)).padStart(6)} ${finiteStr.padStart(7)} ${over?'Yes':'No'}`);
-  lines.push(`  Rdc=${d.Rdc.toFixed(4)}, Yc=${d.Yc.toFixed(3)}, \u0394Td=${d.deltaTd.toFixed(2)}, Rcond=${d.Rcond.toFixed(3)}, Rins=${d.Rins.toFixed(3)}, Rduct=${d.Rduct.toFixed(3)}, Rsoil=${d.Rsoil.toFixed(3)}, Rca=${d.Rca.toFixed(3)}`);
+  lines.push(`${(c.tag||'').padEnd(16)}${load.toFixed(1).padStart(5)} ${reportNumber(d.rating,0).padStart(3)} ${reportNumber(d.conductorFactor,0).padStart(5)} ${reportNumber(d.ampacity,1).padStart(6)} ${finiteStr.padStart(7)} ${d.problem?'Not checked':(over?'Yes':'No')}`);
+  lines.push(d.problem?`  ${d.problem}`:`  Rdc=${d.Rdc.toFixed(6)}, Yc=${d.Yc.toFixed(3)}, \u0394Td=${d.deltaTd.toFixed(2)}, Rcond=${d.Rcond.toFixed(3)}, Rins=${d.Rins.toFixed(3)}, Rduct=${d.Rduct.toFixed(3)}, Rsoil=${d.Rsoil.toFixed(3)}, Rca=${d.Rca.toFixed(3)}`);
  });
  lines.push('');
  lines.push('The page-level ampacity value uses a simplified Neher-McGrath-style steady-state screening relation with cable-specific temperature ratings and current-carrying conductor count. It is not a standards-compliance result. Formulas for Yc and \u0394Td appear in the AC Resistance Correction documentation. Rdc, Rcond, Rins, Rduct, Rsoil and Rca are defined in Variable Definitions.');
@@ -4734,22 +4731,24 @@ const children=[];
    rows.push(new docx.TableRow({children:[
      new docx.TableCell({children:[new docx.Paragraph(c.tag||'')]}),
      new docx.TableCell({children:[new docx.Paragraph(load.toFixed(1))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.rating.toFixed(0))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.conductorFactor.toFixed(0))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Rdc.toFixed(4))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Yc.toFixed(3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.deltaTd.toFixed(2))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Rcond.toFixed(3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Rins.toFixed(3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Rduct.toFixed(3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Rsoil.toFixed(3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.Rca.toFixed(3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.ampacity.toFixed(1))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.rating,0))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.conductorFactor,0))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rdc,6))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Yc,3))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.deltaTd,2))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rcond,3))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rins,3))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rduct,3))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rsoil,3))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rca,3))]}),
+     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.ampacity,1))]}),
      new docx.TableCell({children:[new docx.Paragraph(finiteStr)]}),
-     new docx.TableCell({children:[new docx.Paragraph(over?'Yes':'No')]})
+     new docx.TableCell({children:[new docx.Paragraph(d.problem?'Not checked':(over?'Yes':'No'))]})
    ]}));
   });
   children.push(new docx.Table({rows}));
+  const unrated=unratedCablesMessage(cables);
+  if(unrated) children.push(new docx.Paragraph(unrated));
 
  children.push(new docx.Paragraph(''));
  children.push(new docx.Paragraph('The page-level ampacity value uses a simplified Neher-McGrath-style steady-state screening relation with cable-specific temperature ratings and current-carrying conductor count. It is not a standards-compliance result:'));
