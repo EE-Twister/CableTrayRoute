@@ -49,6 +49,7 @@ import { copyShareLink } from './src/projectShareLink.js';
 import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
 import { DEFAULT_DIAGRAM_SCALE, normalizeDiagramScale } from './src/one-line/diagramScale.mjs';
 import { reviewStoredCableLengths } from './src/one-line/pixelCableLengths.mjs';
+import { askAboutPixelLengths } from './src/one-line/pixelCableLengthsView.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -7627,7 +7628,7 @@ async function __oneline_init() {
     remote.finish();
   };
   document.addEventListener('ctr:remote-applied', () => showStoredDiagram(true));
-  reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale, openModal, onCleared: () => showStoredDiagram(false) });
+  reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale, ask: question => askAboutPixelLengths(openModal, question), tell: message => showAlertModal('Cable lengths to check', message), onCleared: () => showStoredDiagram(false) });
 }
 
 bootstrapPage({

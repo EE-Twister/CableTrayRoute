@@ -121,6 +121,15 @@ export function pixelLengthMessage({ cleared, check }) {
   ].filter(Boolean).join(' ');
 }
 
+/** @param {{ cleared: CableLength[], check: CableLength[] }} found */
+export function pixelLengthQuestion({ cleared, check }) {
+  return [
+    `${SOURCE} Studies that use them are wrong: ${listLengths(cleared)}.`,
+    'Blank them, then enter the real lengths in the Cable Schedule. Keep them if they are real.',
+    checkText(check)
+  ].filter(Boolean).join(' ');
+}
+
 const REVIEWED_SETTING = 'oneLineCableLengthsReviewed';
 
 /**
@@ -139,12 +148,13 @@ const REVIEWED_SETTING = 'oneLineCableLengthsReviewed';
  * @param {(change: () => void) => void} deps.keepSavedState
  * @param {string} deps.scenario
  * @param {any} deps.scale
- * @param {(options: Record<string, any>) => Promise<any>} deps.openModal
+ * @param {(question: string) => Promise<any>} deps.ask answers 'blank', 'keep' or anything else for later
+ * @param {(message: string) => void} deps.tell
  * @param {() => void} deps.onCleared called after the stored drawing changed
  * @returns {Promise<'none' | 'cleared' | 'kept' | 'later'>}
  */
 export async function reviewStoredCableLengths(deps) {
-  const { getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario, scale, openModal, onCleared } = deps;
+  const { getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario, scale, ask, tell, onCleared } = deps;
   const stored = getItem(REVIEWED_SETTING, []);
   const reviewed = Array.isArray(stored) ? stored : [];
   if (reviewed.includes(scenario) || !drawnCableLines(getOneLine()?.sheets).length) return 'none';
@@ -153,28 +163,10 @@ export async function reviewStoredCableLengths(deps) {
   const { cleared, check } = find();
   if (!cleared.length) {
     settle();
-    if (check.length) openModal({ title: 'Cable lengths to check', message: checkText(check), primaryText: 'Close', secondaryText: null });
+    if (check.length) tell(checkText(check));
     return 'none';
   }
-  const answer = await openModal({
-    title: 'Blank these cable lengths?',
-    description: [
-      `${SOURCE} Studies that use them are wrong: ${listLengths(cleared)}.`,
-      'Blank them, then enter the real lengths in the Cable Schedule. Keep them if they are real.',
-      checkText(check)
-    ].filter(Boolean).join(' '),
-    primaryText: 'Blank Lengths',
-    secondaryText: 'Decide Later',
-    onSubmit: () => 'blank',
-    render: (/** @type {HTMLElement} */ container, /** @type {any} */ controller) => {
-      const keep = container.ownerDocument.createElement('button');
-      keep.type = 'button';
-      keep.className = 'btn';
-      keep.textContent = 'Keep Lengths';
-      keep.addEventListener('click', () => controller.close('keep'));
-      container.appendChild(keep);
-    }
-  });
+  const answer = await ask(pixelLengthQuestion({ cleared, check }));
   if (answer !== 'blank' && answer !== 'keep') return 'later';
   if (answer === 'blank') {
     const now = find();

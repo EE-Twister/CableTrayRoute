@@ -107,9 +107,10 @@ describe('Pixel lengths in a saved project', () => {
     let shown = 0;
     const answering = answer => ({
       ...store, scenario: store.getCurrentScenario(), scale: noScale, onCleared: () => { shown += 1; },
-      openModal: async options => {
+      tell: () => assert.fail('nothing else to say'),
+      ask: async question => {
         asked += 1;
-        assert.match(options.description, /C-1 \(180\.00 ft\)/);
+        assert.match(question, /C-1 \(180\.00 ft\)/);
         assert.deepEqual(saved(), ['180.00', '180.00'], 'nothing changed before the answer');
         return answer;
       }
