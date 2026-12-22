@@ -1,27 +1,3 @@
-/** Imperial-to-metric factor of each length field on the page (ft to m, in to mm, in to m). */
-export const GROUND_GRID_LENGTH_FIELDS = {
-  'grid-lx': 0.3048,
-  'grid-ly': 0.3048,
-  'burial-depth': 0.3048,
-  'conductor-diameter': 25.4,
-  'rod-length': 0.3048,
-  'rod-spacing-x': 0.3048,
-  'rod-spacing-y': 0.3048,
-  'surface-hs': 0.0254,
-};
-
-/**
- * Convert the text of one length field to the other unit system. Blank or
- * unreadable text is returned as it is.
- */
-export function convertGroundGridField(id, text, toUnits) {
-  const factor = GROUND_GRID_LENGTH_FIELDS[id];
-  const value = String(text ?? '').trim() === '' ? NaN : Number(text);
-  if (!factor || !Number.isFinite(value)) return text;
-  const converted = toUnits === 'metric' ? value * factor : value / factor;
-  return String(Number(converted.toPrecision(7)));
-}
-
 function normalizeRodSpacing(value) {
   if (!Number.isFinite(value) || value <= 0) {
     return 0;

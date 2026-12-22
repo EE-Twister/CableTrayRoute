@@ -1,12 +1,12 @@
 /**
- * The pages that follow the Units setting, for unitsBothWays.test.mjs. Add yours here.
+ * The pages that follow the Units setting, for unitsBothWays.test.mjs. Add yours here, under the page's
+ * name in rollup.config.cjs. A page with two calculators has two entries: 'groundgrid', 'groundgrid#irregular'.
  *   type     field id (or selector): [what a person types in US units, the same thing in metric]
  *   press    what runs the page: one selector or several, in order
  *   start    prepares the page, such as adding a row
  *   regions  ids of the elements the result is drawn in (default "results")
  *   shows    text that must be on the metric page; work it out by hand
  *   neverShows  text that must not be there, such as a leftover unit
- *   script   the page's script, when it is not in rollup.config.cjs under the page's name
  *   project  fills a project first; without it the page opens with none
  */
 export const UNIT_PAGES = {
@@ -66,5 +66,23 @@ export const UNIT_PAGES = {
     regions: ['results', 'svgContainer', 'trayFillInfo'],
     // Area = pi/4 x 1.25² = 1.227 in² = 792 mm². The tray is 24 in x 4 in = 610 x 102 mm. 1.5 lb/ft = 2.23 kg/m.
     shows: [/Total Cable Weight: 2\.23 kg\/m/, /610 x 102 mm|610 mm x 102 mm/, /Cross-Sectional Area: 792 mm²/, /OD: 31\.8 mm Wt: 2\.23 kg\/m/]
+  },
+  groundgrid: {
+    press: '#ground-grid-form',
+    type: {
+      'grid-lx': ['200', '60.96'], 'grid-ly': ['100', '30.48'], 'burial-depth': ['2', '0.6096'], 'conductor-diameter': ['0.5', '12.7'],
+      'has-rods': true, 'rod-length': ['10', '3.048'], 'surface-rho': '3000', 'surface-hs': ['6', '0.1524']
+    },
+    regions: ['results', 'grid-preview-summary'],
+    // 60.96 m x 30.48 m = 1858.1 m²; 7 runs of 200 ft and 7 of 100 ft = 2100 ft = 640.1 m
+    shows: [/Grid Area \(A\)1858\.1 m²/, /Total Conductor Length \(L\)640\.1 m/, /Lx: 61\.0 m • Ly: 30\.5 m/, /hs: 0\.15 m/]
+  },
+  'groundgrid#irregular': {
+    press: '#irregular-analyze-btn',
+    // This tab keeps metres: 4.572 m is 15 ft and 0.6096 m is 2 ft.
+    type: { 'irr-spacing-x': ['15', '4.572'], 'irr-depth': ['2', '0.6096'], 'irr-diameter': ['0.5', '0.0127'] },
+    regions: ['irr-kpi-row', 'irr-geometry-summary'],
+    // The page's own 30 m x 25 m grid
+    shows: [/Area750\.0 m²/, /Perimeter: 110\.0 m/]
   }
 };

@@ -301,6 +301,7 @@ export class MiniElement extends Listeners {
   select() {}
   scrollIntoView() {}
   getContext() { return new Proxy({}, { get: (_t, name) => (name === 'measureText' ? () => ({ width: 0 }) : name === 'canvas' ? this : () => ({ addColorStop() {} })), set: () => true }); }
+  toDataURL() { return 'data:image/png;base64,'; }
   getBoundingClientRect() { return { top: 0, left: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0 }; }
   getClientRects() { return [this.getBoundingClientRect()]; }
   get width() { return Number(this.getAttribute('width')) || 800; }
