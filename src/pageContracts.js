@@ -51,6 +51,7 @@ const loads = projectInput('loadList', 'schedule', true, 'Load tags, source rela
 const oneLine = projectInput('oneLineDiagram', 'model', true, 'One-line components, connections, sheets, layers, and linked schedule references.');
 const panels = projectInput('panelSchedule', 'schedule', false, 'Panel and circuit records used for load, cable, and one-line handoffs.');
 const cables = projectInput('cableSchedule', 'schedule', true, 'Cable tags, endpoints, conductor details, lengths, and raceway assignments.');
+const networkCables = projectInput('cableSchedule', 'schedule', false, 'Size, length and ohms of the cables linked to the One-Line.');
 const trays = projectInput('traySchedule', 'schedule', true, 'Tray IDs, dimensions, fill limits, material, and route geometry.');
 const conduits = projectInput('conduitSchedule', 'schedule', true, 'Conduit IDs, trade sizes, fill limits, material, and route geometry.');
 const ductbanks = projectInput('ductbankSchedule', 'schedule', false, 'Ductbank segments, conduit groups, geometry, and underground routing metadata.');
@@ -678,7 +679,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'harmonics.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Harmonic source data, impedance assumptions, bus selections, and chart settings.'],
-    projectInputs: [oneLine, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), designBasis, approvals],
     outputs: [
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),
@@ -835,7 +836,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'quasidynamic.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Time-series load, generation profile, timestep settings, and voltage criteria.'],
-    projectInputs: [oneLine, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals],
     outputs: [
       output('studyResults.quasiDynamic', 'study-result', 'Saved quasi-dynamic load flow time-series result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -859,7 +860,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'probabilisticloadflow.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Load and generation multiplier distributions, scenario count, and random seed.'],
-    projectInputs: [oneLine, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base load flow model and operating point.'), designBasis, approvals],
     outputs: [
       output('studyResults.probabilisticLoadFlow', 'study-result', 'Saved Monte Carlo voltage/loss statistics and per-bus violation probabilities.', ['projectreport.html']),
       studyApprovalOutput,
@@ -907,7 +908,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'voltagestability.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['PV/QV curve inputs, selected bus, load scaling, and solver settings.'],
-    projectInputs: [oneLine, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base case load-flow solution.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Base case load-flow solution.'), designBasis, approvals],
     outputs: [
       output('studyResults.voltageStability', 'study-result', 'Saved sequential PV/QV screening sweeps and numerical solver-boundary context; no physical stability margin is established.', ['projectreport.html']),
       studyApprovalOutput,

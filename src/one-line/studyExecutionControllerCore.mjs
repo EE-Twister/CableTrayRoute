@@ -53,7 +53,8 @@ export function createStudyExecutionController({
     const runContext = beginStudy('loadFlow', { oneLine: solverInput, settings: settings.loadFlow }, settings.loadFlow);
     const result = await runLoadFlow(solverInput, {
       baseMVA: settings.loadFlow.baseMVA, balanced: settings.loadFlow.balanced,
-      maxIterations: settings.loadFlow.maxIterations
+      maxIterations: settings.loadFlow.maxIterations,
+      ...(typeof getCables === 'function' ? { cables: getCables() } : {})
     });
     const current = assertSheetsUnchanged(revision, 'Load flow');
     assertRunContextUnchanged('loadFlow', runContext);

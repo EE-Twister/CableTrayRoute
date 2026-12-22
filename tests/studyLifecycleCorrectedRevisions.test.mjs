@@ -3,9 +3,10 @@ import test from 'node:test';
 import { assessStudyResult, buildStudyProvenance, captureStudyRunContext } from '../analysis/studyLifecycle.mjs';
 
 // Results saved before the review 3 corrections carry 'calculation-v1'.
+// Network harmonics does since it reads the size of a drawn cable.
 const corrected = [
   'shortCircuit', 'iec60909', 'duty', 'arcFlash', 'reliability',
-  'groundGrid', 'hazAreaClassification', 'lightningProtection', 'windLoad',
+  'groundGrid', 'hazAreaClassification', 'lightningProtection', 'windLoad', 'harmonicNetwork',
 ];
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },

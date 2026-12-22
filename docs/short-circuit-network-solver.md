@@ -49,7 +49,8 @@ the One-Line uses the same field to store a value it worked out:
 
 ## Drawn cables
 
-`createCableScheduleResolver` in `analysis/shortCircuit.mjs` gives a drawn cable one impedance, in this order:
+`createCableScheduleResolver` in `analysis/drawnCableImpedance.mjs` gives a drawn cable one impedance, in this
+order. Load flow uses the same resolver.
 
 1. The Cable Schedule row picked under **Cable Record**. If that row is missing, or has no size, material or
    length, every current past the cable is withheld and the result names what to enter.

@@ -35,7 +35,8 @@ function componentName(component, index) {
 }
 
 export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
-  const model = buildLoadFlowModel(oneLine);
+  const cables = Array.isArray(options.cables) ? options.cables : [];
+  const model = buildLoadFlowModel(oneLine, { cables });
   // A bus nothing feeds has no angle reference and would make the voltage-stability solve singular.
   const isFed = bus => !bus.deEnergized && !bus.feedNotModelled;
   const unfed = model.buses.filter(bus => !isFed(bus));
@@ -85,7 +86,7 @@ export function buildVoltageStabilityProjectInputs(oneLine = {}, options = {}) {
     ready: buses.length >= 2 && model.branches.length >= 1 && buses.some(bus => bus.type === 'slack'),
     warnings,
     counts: { buses: buses.length, branches: model.branches.length },
-    sourceFingerprint: fingerprintStudySource({ oneLine }),
+    sourceFingerprint: fingerprintStudySource({ oneLine, cables }),
   };
 }
 

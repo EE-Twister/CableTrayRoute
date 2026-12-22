@@ -2043,6 +2043,7 @@ Coverage: 81 contracts for 81 navigation routes.
 
 **Project Inputs**
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
+- `cableSchedule` (schedule, optional): Size, length and ohms of the cables linked to the One-Line.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `studyResults.loadFlow` (study-result, optional): Operating bus values used for harmonic context.
 - `studyResults.frequencyScan` (study-result, optional): Previously saved resonance sweep restored by the embedded frequency-scan panel.
@@ -2328,6 +2329,7 @@ Coverage: 81 contracts for 81 navigation routes.
 
 **Project Inputs**
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
+- `cableSchedule` (schedule, optional): Size, length and ohms of the cables linked to the One-Line.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `studyResults.loadFlow` (study-result, optional): Base load flow model and operating point.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -2390,6 +2392,7 @@ Coverage: 81 contracts for 81 navigation routes.
 
 **Project Inputs**
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
+- `cableSchedule` (schedule, optional): Size, length and ohms of the cables linked to the One-Line.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `studyResults.loadFlow` (study-result, optional): Base load flow model and operating point.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
@@ -2422,6 +2425,7 @@ Coverage: 81 contracts for 81 navigation routes.
 
 **Project Inputs**
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
+- `cableSchedule` (schedule, optional): Size, length and ohms of the cables linked to the One-Line.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `studyResults.loadFlow` (study-result, optional): Base case load-flow solution.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.

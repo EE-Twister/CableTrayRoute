@@ -28,9 +28,9 @@ export const BUNDLE_BUDGETS = Object.freeze({
   // Lossless storage and its preservation guards add roughly 10 kB to these
   // entries; keeping the codec inline preserves their single startup request.
   'harmonics.js': 246_000, // was 233_000 before the Dec 22 2026 third-review fixes; earlier 222_000 (IndexedDB storage)
-  'loadFlow.js': 399_000, // was 372_000 before the Dec 22 2026 third-review fixes; earlier 365_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
+  'loadFlow.js': 411_000, // was 399_000 before load flow read cable sizes (analysis/drawnCableImpedance.mjs, about 10 kB); earlier 372_000 before the Dec 22 2026 third-review fixes; earlier 365_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 345_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
   'motorStart.js': 260_000, // was 244_000 before the Dec 22 2026 third-review fixes; earlier 236_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 225_000 (IndexedDB storage)
-  'contingency.js': 394_000, // was 367_000 before the Dec 22 2026 third-review fixes; earlier 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
+  'contingency.js': 406_000, // was 394_000 before load flow read cable sizes; earlier 367_000 before the Dec 22 2026 third-review fixes; earlier 360_000 before the Dec 21 2026 deep-review fixes (#1951-#1974); earlier 340_000 (IndexedDB storage, subsystems, a reference bus per separately fed part)
   'transientstability.js': 422_000, // was 405_000 before the Dec 22 2026 third-review fixes; earlier 401_000; Dec 21 2026 deep-review fixes (#1951-#1974); earlier 390_000 (IndexedDB storage)
   'equipmentevaluation.js': 391_000, // was 371_000 before the Dec 22 2026 third-review fixes; earlier 360_000 (IndexedDB storage)
 });

@@ -6,7 +6,7 @@ import {
   isStudyResultStale,
   validatePowerFlowStudyModel
 } from '../analysis/studyResultReadiness.mjs';
-import { getOneLine, getStudies, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyAssessment } from '../dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyAssessment } from '../dataStore.mjs';
 import { studyLifecycleMetadataLines } from '../analysis/studyExportMetadata.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 
@@ -20,7 +20,7 @@ import { escapeHtml } from '../src/htmlSafety.mjs';
  * @returns {object} contingency results
  */
 export function runContingencyStudy(opts = {}, inputModel = null, inputReadiness = null) {
-  const model = inputModel || buildLoadFlowModel(getOneLine());
+  const model = inputModel || buildLoadFlowModel(getOneLine(), { cables: getCables() });
   const readiness = inputReadiness || validatePowerFlowStudyModel(model);
   if (!readiness.ready) {
     return {
@@ -82,7 +82,7 @@ if (typeof document !== 'undefined') {
     readinessEl.innerHTML = `${html}</div>`;
   };
 
-  const initialModel = buildLoadFlowModel(getOneLine());
+  const initialModel = buildLoadFlowModel(getOneLine(), { cables: getCables() });
   const initialReadiness = validatePowerFlowStudyModel(initialModel);
   const saved = getStudies().contingency;
   const savedOptions = getStudyProvenance()?.contingency?.optionsSnapshot;
@@ -149,7 +149,7 @@ if (typeof document !== 'undefined') {
 
       let results;
       try {
-        const model = buildLoadFlowModel(getOneLine());
+        const model = buildLoadFlowModel(getOneLine(), { cables: getCables() });
         const readiness = validatePowerFlowStudyModel(model);
         renderReadiness(readiness);
         results = runContingencyStudy({

@@ -2,14 +2,14 @@ import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
 import { runLoadFlow } from '../analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from '../analysis/loadFlowResultsRenderer.js';
 import { busStatusLabel, isUnsolvedBus } from '../analysis/loadFlowBusStatus.mjs';
-import { getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
 import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 
 export function buildModel() {
-  return buildLoadFlowModel(getOneLine());
+  return buildLoadFlowModel(getOneLine(), { cables: getCables() });
 }
 
 export function validateLoadFlowModel(model) {

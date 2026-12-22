@@ -1,4 +1,4 @@
-import { getOneLine } from '../dataStore.mjs';
+import { getCables, getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, isBusComponent } from './loadFlowModel.js';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
@@ -265,7 +265,9 @@ function unsupported(reason, topology = {}) {
 export function runNetworkHarmonics(options = {}) {
   const oneLine = options.oneLine || getOneLine();
   const components = normalizeOneLineComponents(oneLine);
-  const model = buildLoadFlowModel(oneLine);
+  // A drawing passed in brings its own Cable Schedule; the project's belongs to the project's drawing.
+  const cables = options.cables || (options.oneLine ? [] : getCables());
+  const model = buildLoadFlowModel(oneLine, { cables });
   const buses = Array.isArray(model?.buses) ? model.buses.filter(bus => isBusComponent(bus) && !bus.deEnergized) : [];
   if (!buses.length) return unsupported('Add at least one bus to run network harmonic screening.');
 

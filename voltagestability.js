@@ -1,5 +1,5 @@
 import { runVoltageStabilityStudy } from './analysis/voltageStability.mjs';
-import { getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('add-branch-btn').addEventListener('click', () => addBranchRow());
   document.getElementById('import-oneline-btn').addEventListener('click', () => {
     const imported = buildVoltageStabilityProjectInputs(getOneLine(), {
+      cables: getCables(),
       baseMVA: parseFloat(document.getElementById('base-mva').value) || 100,
     });
     if (!imported.ready) {
@@ -50,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreForm(saved.inputs);
     renderResults(saved);
     const stale = saved.runMetadata?.sourceFingerprint
-      ? isStudyResultStale(saved, buildVoltageStabilityProjectInputs(getOneLine()).sourceFingerprint)
+      ? isStudyResultStale(saved, buildVoltageStabilityProjectInputs(getOneLine(), { cables: getCables() }).sourceFingerprint)
       : false;
     exportBtn.hidden = saved.runMetadata?.valid !== true || stale;
     sourceDiv.className = stale ? 'result-warn' : 'field-hint';

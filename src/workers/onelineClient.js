@@ -23,7 +23,7 @@ const client = createWorkerClient({
   fallback: {
     runLoadFlow(oneLineData, opts) {
       const normalized = normalizeOneLineStudyInput(oneLineData, opts);
-      const model = buildLoadFlowModel(normalized.oneLine);
+      const model = buildLoadFlowModel(normalized.oneLine, { cables: normalized.options.cables });
       return runLoadFlowSync(model, normalized.options);
     },
     runShortCircuit(oneLineData, opts) {

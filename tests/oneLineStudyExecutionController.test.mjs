@@ -75,6 +75,32 @@ describe('One-Line study execution controller', () => {
     assert.deepEqual(applyShortCircuitResultsToDiagram({ sheets: [] }, {}), { diagram: [], sheets: [] });
   });
 
+  it('sends the Cable Schedule to the load-flow worker and keeps it out of the saved run options', async () => {
+    const oneLine = { activeSheet: 0, sheets: [{ components: [] }] };
+    const seen = {};
+    const controller = createStudyExecutionController({
+      buttons: {},
+      getOneLine: () => oneLine,
+      setOneLine: () => {},
+      getStudies: () => ({}),
+      setStudies: () => {},
+      captureStudyRunContext: (_key, context) => { seen.context = context; return null; },
+      getStudySettings: () => ({ loadFlow: { baseMVA: 10, balanced: true, maxIterations: 30 } }),
+      getCables: () => [{ tag: 'C1' }],
+      runLoadFlow: async (_oneLine, options) => { seen.options = options; return { buses: [], lines: [] }; },
+      assertSheetsUnchanged: () => oneLine,
+      getSheetsRevision: () => 'revision',
+      updateCableOperatingVoltages: () => {},
+      markScheduleReconcilePending: () => {},
+      renderStudyResults: () => {},
+      renderLoadFlowResults: () => {},
+      render: () => {}
+    });
+    await controller.runLoadFlowStudy();
+    assert.deepEqual(seen.options, { baseMVA: 10, balanced: true, maxIterations: 30, cables: [{ tag: 'C1' }] });
+    assert.equal(JSON.stringify(seen.context).includes('C1'), false);
+  });
+
   it('rejects a load-flow completion when a manual source edit occurs during the solve', async () => {
     const oneLine = { activeSheet: 0, sheets: [{ components: [{ id: 'bus', voltage_kv: 0.48, connections: [] }] }] };
     let finish;

@@ -14,7 +14,7 @@
  *   const results = runContingency(model);     // explicit load-flow model
  */
 
-import { getOneLine } from '../dataStore.mjs';
+import { getCables, getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, cloneData } from './loadFlowModel.js';
 import { runLoadFlow } from './loadFlow.js';
 import { isUnsolvedBus } from './loadFlowBusStatus.mjs';
@@ -293,7 +293,7 @@ export function runContingency(inputModel = null, userOpts = {}) {
 
   // Build base model
   const oneLine = getOneLine();
-  const baseModel = inputModel || buildLoadFlowModel(oneLine);
+  const baseModel = inputModel || buildLoadFlowModel(oneLine, { cables: getCables() });
 
   // Run base-case load flow
   const baseResult = runLoadFlow(cloneData(baseModel), { baseMVA: opts.baseMVA });

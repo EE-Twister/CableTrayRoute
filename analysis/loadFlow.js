@@ -1,5 +1,5 @@
 // @ts-check
-import { getOneLine } from '../dataStore.mjs';
+import { getCables, getOneLine } from '../dataStore.mjs';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 import { buildLoadFlowModel, cloneData, isBusComponent, isIBRDevice, deriveIBRProfile } from './loadFlowModel.js';
 import { ibrPQCapability } from './ibrModeling.mjs';
@@ -1507,7 +1507,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     model = null;
   }
   if (!model) {
-    model = buildLoadFlowModel(getOneLine());
+    model = buildLoadFlowModel(getOneLine(), { cables: getCables() });
   }
   const {
     baseMVA = 100,

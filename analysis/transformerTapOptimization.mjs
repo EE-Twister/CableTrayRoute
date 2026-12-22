@@ -341,15 +341,18 @@ export async function evaluateTransformerTapOptimization(oneLine, {
   minVoltagePu = null,
   maxVoltagePu = null,
   transformerId = null,
+  cables = [],
   runStudy
 } = {}) {
   if (typeof runStudy !== 'function') throw new TypeError('runStudy must be a function');
   const { buildLoadFlowModel } = await import('./loadFlowModel.js');
-  const model = buildLoadFlowModel(oneLine || {});
+  const model = buildLoadFlowModel(oneLine || {}, { cables });
   const modeledBusIds = new Set((model?.buses || []).map(bus => bus?.id).filter(Boolean));
   const transformers = flattenComponents(oneLine).filter(component => isTransformer(component));
   const selected = transformerId ? transformers.filter(component => component.id === transformerId) : transformers;
   const studyOptions = { baseMVA, balanced, maxIterations };
+  // The review is saved with its options, so the Cable Schedule goes only to the solver.
+  const solverOptions = { ...studyOptions, cables };
   const records = [];
 
   for (const transformer of selected) {
@@ -403,7 +406,7 @@ export async function evaluateTransformerTapOptimization(oneLine, {
 
     const currentTapRatio = constraints.currentTapRatio;
     const currentSnapshot = applyTapRatioToOneLine(oneLine, transformer.id, currentTapRatio) || cloneData(oneLine);
-    const currentResult = await runStudy(currentSnapshot, studyOptions);
+    const currentResult = await runStudy(currentSnapshot, solverOptions);
     const currentSummary = summarizeStudyResult(
       currentResult,
       controlledBusId,
@@ -422,7 +425,7 @@ export async function evaluateTransformerTapOptimization(oneLine, {
     for (const tapRatio of permittedRatios) {
       if (Math.abs(tapRatio - currentTapRatio) <= EPSILON) continue;
       const snapshot = applyTapRatioToOneLine(oneLine, transformer.id, tapRatio);
-      const result = await runStudy(snapshot, studyOptions);
+      const result = await runStudy(snapshot, solverOptions);
       const summary = summarizeStudyResult(
         result,
         controlledBusId,
