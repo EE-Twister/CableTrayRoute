@@ -71,6 +71,65 @@ export function invalidLoadFields(load = {}) {
   };
 }
 
+/** NEC continuous and motor loads are taken at 125%, which is also the page's own motor default. */
+export const MAX_DEMAND_FACTOR_PCT = 125;
+
+const NUMERIC_ENTRY_FIELDS = Object.freeze({
+  voltage: { label: 'Voltage' },
+  kw: { label: 'kW' },
+  hp: { label: 'HP', min: 0 },
+  breakerTripA: { label: 'Breaker Trip (A)', min: 0 },
+  breakerFrameA: { label: 'Breaker Frame (A)', min: 0 },
+  powerFactor: { label: 'Power Factor', min: 0, max: 1 },
+  loadFactor: { label: 'Load Factor (%)', min: 0, max: 100 },
+  efficiency: { label: 'Efficiency (%)', min: 0, max: 100 },
+  demandFactor: { label: 'Demand Factor (%)', min: 0, max: MAX_DEMAND_FACTOR_PCT },
+  phases: { label: 'Phases' }
+});
+
+/**
+ * Values typed in a Load List row that cannot be saved, as field → message.
+ * The other fields of the row are still saved.
+ * @param {Record<string, any>} load
+ * @param {string[]} [unreadable] number fields holding text the browser cannot read
+ * @returns {Record<string, string>}
+ */
+export function rejectedLoadEntries(load = {}, unreadable = []) {
+  /** @type {Record<string, string>} */
+  const rejected = {};
+  Object.entries(NUMERIC_ENTRY_FIELDS).forEach(([field, { label, min, max }]) => {
+    if (!unreadable.includes(field) && !hasValue(load[field])) return;
+    const value = Number(String(load[field]).trim());
+    if (unreadable.includes(field) || !Number.isFinite(value)) rejected[field] = `${label} must be a number.`;
+    else if (max !== undefined && (value < min || value > max)) rejected[field] = `${label} must be between ${min} and ${max}.`;
+    else if (min !== undefined && value < min) rejected[field] = `${label} must be zero or greater.`;
+  });
+  const { breakerTripA: trip, breakerFrameA: frame } = load;
+  if (!rejected.breakerTripA && !rejected.breakerFrameA && hasValue(trip) && hasValue(frame) && Number(trip) > Number(frame)) {
+    rejected.breakerTripA = 'Breaker Trip (A) cannot exceed Breaker Frame (A).';
+    rejected.breakerFrameA = rejected.breakerTripA;
+  }
+  return rejected;
+}
+
+/**
+ * What to tell the user about a row that was not saved completely.
+ * @param {Record<string, string>} rejected from `rejectedLoadEntries`
+ * @param {Record<string, any>} typed
+ * @param {Record<string, any>} stored the row the project holds
+ * @returns {string}
+ */
+export function rejectedEntriesMessage(rejected, typed = {}, stored = {}) {
+  const fields = Object.keys(rejected);
+  if (!fields.length) return '';
+  const reasons = [...new Set(Object.values(rejected))].join(' ');
+  const kept = fields
+    .filter(field => String(typed[field] ?? '').trim() !== String(stored[field] ?? '').trim())
+    .map(field => `${NUMERIC_ENTRY_FIELDS[field]?.label || field} ${hasValue(stored[field]) ? `stays ${stored[field]}` : 'stays blank'}`);
+  const name = String(typed.tag || typed.description || '').trim() || 'This load';
+  return `${name}: ${reasons} ${kept.length ? `Not saved: ${kept.join(', ')} in the project. ` : ''}The other values in the row are saved.`;
+}
+
 export function summarizeLoadValidation(loads = []) {
   const meaningful = Array.isArray(loads) ? loads.filter(isMeaningfulLoad) : [];
   const summary = {
