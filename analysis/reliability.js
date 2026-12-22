@@ -2,7 +2,9 @@ import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 const VISUAL_TYPES = new Set(['dimension', 'annotation']);
 const CONNECTOR_TYPE_KEYWORDS = ['link', 'cable', 'feeder', 'conductor', 'tap', 'splice'];
-const SOURCE_TYPES = new Set(['source', 'utility', 'generator', 'swing']);
+// The One-Line draws the utility as type `utility_source`.
+const SOURCE_TYPES = new Set(['source', 'utility', 'utility_source', 'generator', 'swing']);
+const LOAD_TYPES = new Set(['load', 'static_load', 'motor_load']);
 const MAX_N2_CANDIDATES = 50;
 
 function isVisualComponent(component) {
@@ -82,8 +84,12 @@ function identifySources(components, adjacency) {
   const sourceIds = components
     .filter(component => SOURCE_TYPES.has(`${component?.type || ''}`.toLowerCase()))
     .map(component => component.id);
-  if (sourceIds.length) return sourceIds;
+  if (sourceIds.length) return { sourceIds, drawn: true };
+  return { sourceIds: impliedSourceBuses(components, adjacency), drawn: false };
+}
 
+/** With no utility or generator drawn, the bus nothing feeds stands in for the supply. */
+function impliedSourceBuses(components, adjacency) {
   const busIds = components.filter(component => component.type === 'bus').map(component => component.id);
   const inbound = new Map(busIds.map(id => [id, 0]));
   components.forEach(component => (component.connections || []).forEach(connection => {
@@ -148,8 +154,21 @@ function resolveServicePoints(components, loads = []) {
     }));
 }
 
-function impactedServicePoints(servicePoints, connected, failedIds) {
-  return servicePoints.filter(point => !failedIds.has(point.nodeId) && !connected.has(point.nodeId));
+// A load is out when its node is cut off from every source or has itself failed. A load's own
+// breakdown is not an interruption of its supply.
+function impactedServicePoints(servicePoints, connected, failedIds, loadNodeIds) {
+  return servicePoints.filter(point => !connected.has(point.nodeId)
+    && !(failedIds.has(point.nodeId) && loadNodeIds.has(point.nodeId)));
+}
+
+/** What the outage figures count, in words, for the page and the reports. */
+function outageScope(sourceLabels, impliedLabels) {
+  const inPlant = 'in-plant equipment, including the bus or panel that serves each load';
+  const left = 'Cables and other connectors, breaker and switch positions, and breakdowns of the loads themselves are not counted.';
+  if (sourceLabels.length) {
+    return `Counts outages of the supply (${sourceLabels.join(', ')}) and of ${inPlant}. ${left}`;
+  }
+  return `Counts outages of ${inPlant}. Utility outages are not counted: no utility or generator is drawn${impliedLabels.length ? `, so the supply to ${impliedLabels.join(', ')} is taken as always available` : ''}. ${left}`;
 }
 
 function impactRecord(failed, impacted, probability, componentStats) {
@@ -273,7 +292,7 @@ export function runReliability(components = [], options = {}) {
   const calculatedOutage = Object.values(componentStats).reduce((sum, stat) => sum + stat.downtime, 0);
   const diagramComponents = diagram.filter(component => component?.id);
   const baselineAdjacency = buildAdjacency(diagramComponents);
-  const sourceIds = identifySources(diagramComponents, baselineAdjacency);
+  const { sourceIds, drawn: sourcesDrawn } = identifySources(diagramComponents, baselineAdjacency);
   let servicePoints = resolveServicePoints(diagramComponents, options.loads);
   const usingBusFallback = servicePoints.some(point => point.basis === 'one-line-bus-fallback');
   if (usingBusFallback) {
@@ -285,7 +304,9 @@ export function runReliability(components = [], options = {}) {
       ? downstream
       : servicePoints.filter(point => !sourceIds.includes(point.nodeId));
   }
-  const servicePointNodeIds = new Set(servicePoints.map(point => point.nodeId));
+  const loadNodeIds = new Set(diagramComponents
+    .filter(component => LOAD_TYPES.has(`${component.type || ''}`.toLowerCase()))
+    .map(component => component.id));
   const baseProduct = Object.values(availabilityMap).reduce((product, value) => product * value.p, 1) || 1;
   const n1Failures = [];
   const n2Failures = [];
@@ -294,11 +315,12 @@ export function runReliability(components = [], options = {}) {
   const n1FailureDetails = {};
   const individualImpactByFailure = new Map();
 
-  const outageCandidates = eligible.filter(component => (
-    component?.id
-    && !sourceIds.includes(component.id)
-    && !servicePointNodeIds.has(component.id)
-  ));
+  const isSupply = component => sourcesDrawn && sourceIds.includes(component.id);
+  const candidates = eligible.filter(component => component?.id);
+  // N-2 screening is limited, so a drawing over the limit keeps its supplies among the pairs.
+  const outageCandidates = candidates.length > MAX_N2_CANDIDATES
+    ? [...candidates.filter(isSupply), ...candidates.filter(component => !isSupply(component))]
+    : candidates;
 
   if (sourceIds.length) {
     outageCandidates.forEach(component => {
@@ -307,11 +329,15 @@ export function runReliability(components = [], options = {}) {
         sourceIds.filter(id => !failedIds.has(id)),
         buildAdjacency(diagramComponents, failedIds),
       );
-      const impacted = impactedServicePoints(servicePoints, connected, failedIds);
+      const impacted = impactedServicePoints(servicePoints, connected, failedIds, loadNodeIds);
       if (!impacted.length) return;
-      n1Failures.push(component.id);
       individualImpactByFailure.set(component.id, new Set(impacted.map(point => point.id)));
-      n1FailureDetails[component.id] = { isolatedLoads: impacted.map(point => point.id) };
+      // The One-Line marks these as single points of failure, so the supply itself and a bus that
+      // only drops its own load are counted in the figures but not marked.
+      if (!sourceIds.includes(component.id) && impacted.some(point => point.nodeId !== component.id)) {
+        n1Failures.push(component.id);
+        n1FailureDetails[component.id] = { isolatedLoads: impacted.map(point => point.id) };
+      }
       const componentAvailability = availabilityMap[component.id] || { p: 1, q: 0 };
       const probability = (componentAvailability.q / Math.max(componentAvailability.p, 1e-12))
         * baseProduct;
@@ -328,7 +354,7 @@ export function runReliability(components = [], options = {}) {
           sourceIds.filter(id => !failedIds.has(id)),
           buildAdjacency(diagramComponents, failedIds),
         );
-        const impacted = impactedServicePoints(servicePoints, connected, failedIds)
+        const impacted = impactedServicePoints(servicePoints, connected, failedIds, loadNodeIds)
           .filter(point => (
             !individualImpactByFailure.get(firstId)?.has(point.id)
             && !individualImpactByFailure.get(secondId)?.has(point.id)
@@ -347,6 +373,13 @@ export function runReliability(components = [], options = {}) {
   }
 
   const serviceMetrics = summarizeServiceMetrics(servicePoints, n1Impacts, n2Impacts);
+  const withoutSupply = impacts => impacts.filter(impact => !sourcesDrawn || !impact.failed.some(id => sourceIds.includes(id)));
+  const inPlant = summarizeServiceMetrics(servicePoints, withoutSupply(n1Impacts), withoutSupply(n2Impacts));
+  const labelOf = id => {
+    const component = diagramComponents.find(item => item.id === id);
+    return component?.tag || component?.name || component?.label || id;
+  };
+  const scope = outageScope(sourcesDrawn ? sourceIds.map(labelOf) : [], sourcesDrawn ? [] : sourceIds.map(labelOf));
   const cutSetUnavailability = Math.min(1, [...n1Impacts, ...n2Impacts]
     .reduce((sum, impact) => sum + impact.probability, 0));
   const systemAvailability = ready
@@ -358,6 +391,9 @@ export function runReliability(components = [], options = {}) {
   }
   if (outageCandidates.length > MAX_N2_CANDIDATES) {
     warnings.push(`N-2 screening was limited to the first ${MAX_N2_CANDIDATES} eligible outage candidates.`);
+  }
+  if (ready && !sourcesDrawn) {
+    warnings.push('No utility or generator is drawn on the One-Line, so utility outages are not counted.');
   }
   if (Array.isArray(options.loads) && options.loads.length && usingBusFallback) {
     warnings.push('Load List records could not be matched to One-Line service points.');
@@ -382,9 +418,13 @@ export function runReliability(components = [], options = {}) {
     n2Impacts,
     n1FailureDetails,
     ...serviceMetrics,
+    supplyIncluded: sourcesDrawn,
+    inPlantInterruptionHours: inPlant.serviceInterruptionHours,
+    inPlantInterruptionsPerYear: inPlant.expectedInterruptionsPerYear,
     method: {
       type: 'minimal-cut-set-screening',
       maximumOrder: 2,
+      outageScope: scope,
       n2CandidateLimit: MAX_N2_CANDIDATES,
       servicePointBasis: usingBusFallback
         ? 'One-Line bus fallback'

@@ -3584,19 +3584,19 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `loadList`
   - reliability.js:106 getLoads()
-  - reliability.js:372 getLoads()
-  - reliability.js:398 getLoads()
+  - reliability.js:376 getLoads()
+  - reliability.js:402 getLoads()
 - `oneLineDiagram`
   - reliability.js:105 getOneLine()
   - reliability.js:86 getOneLine()
 - `settings.reliabilityInputs`
   - reliability.js:44 getItem(reliabilityInputs)
 - `settings.studyProvenance`
-  - reliability.js:409 captureStudyRunContext()
-  - reliability.js:441 getStudyAssessments()
+  - reliability.js:413 captureStudyRunContext()
+  - reliability.js:447 getStudyAssessments()
 - `studyResults`
   - reliability.js:43 getStudies()
-  - reliability.js:441 getStudyAssessments()
+  - reliability.js:447 getStudyAssessments()
 - `studyResults.reliability`
   - reliability.js:43 getStudies().reliability
 
@@ -3605,9 +3605,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - reliability.js:100 setItem(reliabilityInputs)
   - reliability.js:50 setItem(reliabilityInputs)
 - `settings.studyProvenance`
-  - reliability.js:409 saveStudyResult()
+  - reliability.js:413 saveStudyResult()
 - `studyResults`
-  - reliability.js:409 saveStudyResult()
+  - reliability.js:413 saveStudyResult()
 
 ### EMF Analysis (`emf.html`)
 
