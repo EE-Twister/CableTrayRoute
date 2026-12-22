@@ -15,7 +15,6 @@ import {
   getLastProjectImportError,
   getOneLine,
   getStudies,
-  getProjectInputFingerprint,
   openProject,
   getDuctbanks,
   getConduits,
@@ -27,8 +26,6 @@ import {
   getReportSnapshots,
   getProjectMeta,
   getDesignBasis,
-  getDesignGateApprovals,
-  getStudyApprovals,
   getItem,
   removeItem,
   applyRemoteSnapshot
@@ -981,18 +978,12 @@ function collectHomepageSummary(){
       getStudies,
       getLifecyclePackages,
       getReportSnapshots,
-      getReconcilePending:()=>getItem('oneLineScheduleReconcilePending',false),
-      getRouteResults:()=>getItem('latestRouteResults',null),
-      getDesignBasis,
-      getDesignGateApprovals,
-      getDesignSynthesisReviewDraft:()=>getItem('designSynthesisReviewDraft',null),
-      getStudyApprovals,
-      getProjectInputFingerprint
+      getReconcilePending:()=>getItem('oneLineScheduleReconcilePending',false)
     },
     services:{
       getCableReadiness,
       countOneLineComponents,
-      buildWorkflowCoreDiagnostics:homepageWorkflowDiagnostics,
+      buildWorkflowDiagnostics:homepageWorkflowDiagnostics,
       getStepStatus
     },
     workflowSteps:PROJECT_WORKFLOW_STEPS

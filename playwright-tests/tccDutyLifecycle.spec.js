@@ -155,20 +155,26 @@ test.describe('TCC duty lifecycle producer', () => {
   test('opening the page leaves the saved Short Circuit study alone and says where its currents come from', async ({ page }) => {
     await page.goto(staticSite.url('tcc.html?e2e=1&e2e_reset=1'));
     await page.waitForFunction(() => Boolean(window.dataStore && window.projectStorage));
-    const saveStudy = () => page.evaluate(projectOneLine => {
+    const tripSettings = { settings: { 'FDR-OFF-PLOT': { ratingA: 400 } }, componentOverrides: { 'CB-OFF-PLOT': { pickup: 90 } } };
+    const saveStudy = () => page.evaluate(({ projectOneLine, settings }) => {
+      // The app names the open project here. A study keeps the project it was run in.
+      window.currentProjectId = 'TCC Keeps Study E2E';
       window.projectStorage.setProjectState({ ...window.projectStorage.getProjectState(), name: 'TCC Keeps Study E2E' });
       window.dataStore.setProjectMeta({ id: 'tcc-keeps-study-e2e', name: 'TCC Keeps Study E2E' });
       window.dataStore.setOneLine(projectOneLine);
+      window.dataStore.setItem('tccSettings', { devices: [], ...settings });
       const context = window.dataStore.captureStudyRunContext('shortCircuit', { inputs: { method: 'IEC' }, options: { method: 'IEC' } });
       window.dataStore.saveStudyResult('shortCircuit', { C1: { method: 'IEC', threePhaseKA: 26.46 } }, context);
       return JSON.stringify(window.dataStore.getStudies().shortCircuit);
-    }, oneLine);
+    }, { projectOneLine: oneLine, settings: tripSettings });
     const before = await saveStudy();
     await page.goto(staticSite.url('tcc.html?e2e=1&component=C1'));
     await expect(page.locator('#tcc-fault-source')).toContainText('from the saved Short Circuit study (IEC)');
     await page.locator('#plot-btn').click();
     expect(await page.evaluate(() => JSON.stringify(window.dataStore.getStudies().shortCircuit))).toBe(before);
     expect(await page.evaluate(() => window.dataStore.getStudyAssessment('shortCircuit').freshness)).toBe('current');
+    // Settings of devices that are not on the plot stay in the project.
+    expect(await page.evaluate(() => window.dataStore.getItem('tccSettings'))).toMatchObject(tripSettings);
   });
 
   test('equipment protection checks preserve unknown domain coverage in the review export', async ({ page }, testInfo) => {

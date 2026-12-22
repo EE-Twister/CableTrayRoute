@@ -117,10 +117,8 @@ import {
   escapeHtml
 } from './tcc/reportMarkupModel.mjs';
 import { renderDeviceDetailsView } from './tcc/deviceDetailView.mjs';
-import {
-  buildTccSettingsSnapshot,
-  reconcileComponentOverrides
-} from './tcc/persistenceModel.mjs';
+import { buildTccSettingsSnapshot, reconcileComponentOverrides } from './tcc/persistenceModel.mjs';
+import { componentTripSettings, keepDeviceDefaults, refreshComponentEntries } from './tcc/tripSettingsModel.mjs';
 import { renderTccSettings } from './tcc/settingsView.mjs';
 import {
   buildEquipmentOverlayAriaLabel,
@@ -169,7 +167,6 @@ import {
   getNumericValue,
   getTransformerVoltageCandidates,
   inferVoltage,
-  mergeOverrides,
   parseConductorsDescriptor,
   parseNumeric,
   parsePhases,
@@ -2473,10 +2470,7 @@ function buildComponentEntries() {
     if (!(isProtectiveType(component.type) || isProtectiveType(component.subtype)) || !component.tccId) return;
     const base = libraryDevices.find(dev => dev.id === component.tccId);
     if (!base) return;
-    const overrides = snapOverridesToOptions(
-      base,
-      mergeOverrides(component.tccOverrides, saved.componentOverrides?.[component.id])
-    );
+    const overrides = snapOverridesToOptions(base, componentTripSettings(component, saved));
     const vendor = getComponentVendor(component);
     const entry = {
       uid: `component:${component.id}`,
@@ -2509,7 +2503,7 @@ function buildComponentDisplayEntries() {
   componentRecords.forEach(({ component, sheetName }) => {
     if (!component || existing.has(component.id)) return;
     const base = component.tccId ? libraryDevices.find(dev => dev.id === component.tccId) : null;
-    const mergedOverrides = mergeOverrides(component.tccOverrides, saved.componentOverrides?.[component.id]);
+    const mergedOverrides = componentTripSettings(component, saved);
     const overrides = base ? snapOverridesToOptions(base, mergedOverrides) : { ...mergedOverrides };
     const vendor = getComponentVendor(component);
     const plotDisabledReason = describeComponentPlotAvailability(component, base);
@@ -3544,13 +3538,15 @@ function persistSettings() {
   });
   saved = persisted.snapshot;
   setItem('tccSettings', saved);
-  syncComponentOverrides(persisted.componentSettings);
+  const refreshed = refreshComponentEntries(deviceEntries, persisted.changedDevices, saved, snapOverridesToOptions);
+  if (refreshed.some(uid => selected.includes(uid))) renderSettings();
+  if (Object.keys(persisted.changedComponents).length) syncComponentOverrides(persisted.changedComponents);
 }
 
-function syncComponentOverrides(componentSettings) {
+function syncComponentOverrides(changedComponents) {
   const result = reconcileComponentOverrides(
     getOneLine(),
-    componentSettings,
+    changedComponents,
     libraryDevices,
     { isProtectiveType, snapOverrides: snapOverridesToOptions }
   );
@@ -3572,7 +3568,7 @@ function updateComponentAssignment(componentId, deviceId, overrides = {}, { auto
     return { updatedEntry: null, selection: selectedDeviceIds() };
   }
   const baseDevice = deviceId ? libraryDevices.find(dev => dev.id === deviceId) : null;
-  const sanitizedOverrides = snapOverridesToOptions(baseDevice, overrides || {});
+  const sanitizedOverrides = snapOverridesToOptions(baseDevice, keepDeviceDefaults(baseDevice, saved.settings?.[deviceId], overrides || {}));
   const previousSelection = replaceSelection ? new Set() : new Set(selectedDeviceIds());
   const data = getOneLine();
   let updated = false;

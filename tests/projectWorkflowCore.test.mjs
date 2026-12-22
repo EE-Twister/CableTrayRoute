@@ -451,6 +451,6 @@ console.log('✓ nothing to check is not ready');
   }).steps.find(entry => entry.id === 'studies');
   assert.equal(step('current').status, 'pass');
   assert.equal(step('stale').status, 'warn');
-  assert.match(step('stale').detail, /1 out of date or not complete: loadFlow/);
+  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: loadFlow/);
 }
 console.log('✓ out-of-date studies in the guided workflow');

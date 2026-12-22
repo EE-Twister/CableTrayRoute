@@ -5,6 +5,7 @@ import {
   getCableReadiness,
   countOneLineComponents
 } from './workflowStatus.js';
+import { readWorkflowProject } from './workflowProject.js';
 import { openModal } from './components/modal.js';
 import { pageLabel } from './components/navRoutes.js';
 import {
@@ -128,7 +129,7 @@ function studyHasResults(studyResult) {
 }
 
 function getWorkflowMetrics() {
-  const diagnostics = buildWorkflowCoreDiagnostics(currentDashboardProject());
+  const diagnostics = buildWorkflowCoreDiagnostics(readWorkflowProject());
   const statusByKey = new Map(diagnostics.workflowSteps.map(status => [status.key, status]));
   const steps = workflowOrder.map(step => ({
     step,
@@ -800,41 +801,12 @@ function renderProjectSummary(container) {
   container.appendChild(list);
 }
 
-function currentDashboardProject() {
-  const latestRouteResults = getItem('latestRouteResults', null);
-  return {
-    equipment: getEquipment(),
-    loads: getLoads(),
-    oneLine: getOneLine(),
-    cables: getCables(),
-    trays: getTrays(),
-    conduits: getConduits(),
-    ductbanks: getDuctbanks(),
-    studies: getStudies(),
-    studyAssessments: getStudyAssessments(),
-    studyApprovals: getStudyApprovals(),
-    reportSnapshots: getReportSnapshots(),
-    fieldObservations: getFieldObservations(),
-    fieldObservationQueue: getFieldObservationQueue(),
-    deliverables: getLifecyclePackages(),
-    routeResults: latestRouteResults,
-    latestRouteResults,
-    designBasis: getDesignBasis(),
-    designGateApprovals: getDesignGateApprovals(),
-    designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
-    tccSettings: getItem('tccSettings', null),
-    currentInputFingerprint: getProjectInputFingerprint(),
-    costEstimateArtifact: getItem('costEstimateArtifact', null),
-    reconcilePending: false
-  };
-}
-
 function currentCoreDiagnostics() {
-  return buildWorkflowCoreDiagnostics(currentDashboardProject());
+  return buildWorkflowCoreDiagnostics(readWorkflowProject());
 }
 
 function currentGuidedWorkflow() {
-  return buildGuidedWorkflowRunner(currentDashboardProject());
+  return buildGuidedWorkflowRunner(readWorkflowProject());
 }
 
 function currentProjectForAutomation() {

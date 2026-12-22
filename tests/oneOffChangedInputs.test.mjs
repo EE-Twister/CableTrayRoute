@@ -176,6 +176,13 @@ const CASES = {
     page.byId('cp-form').requestSubmit();
     await page.wait(300);
     assert.equal(page.byId('cp-stale-results-alert').hidden, true);
+    // The line below the button went on saying that the results are current after the next edit.
+    const status = () => page.byId('cp-calculation-status').textContent;
+    assert.match(status(), /Results are current for the displayed inputs/);
+    page.type('soil-resistivity', '56');
+    assert.match(status(), /^Inputs changed after the last calculation/);
+    page.type('soil-resistivity', '55');
+    assert.match(status(), /Results are current for the displayed inputs/);
   },
   async 'IEC 60909 does not put the old table back under an error'() {
     const { openBlankPage } = await import('./helpers/blankPage.mjs');

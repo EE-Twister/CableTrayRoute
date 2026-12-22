@@ -9,6 +9,7 @@ import {
   temporaryOvervoltage,
   selectStandardBil,
   statisticalRiskOfFailure,
+  insulationVerdict,
   runInsulationCoordinationStudy,
   IEC60071_RANGE_I,
   IEC60071_RANGE_II,
@@ -311,8 +312,9 @@ import {
   assert.ok(result.tovResult, 'TOV result present for Range I');
   assert.ok(result.tovResult.selectedPfwvKv != null, 'PFWV selected');
 
-  // allPassed
-  assert.equal(result.allPassed, true, 'all checks passed');
+  // No standard switching level exists at Um = 145 kV, so nothing failed but not everything was checked.
+  assert.equal(result.status, 'not-fully-checked');
+  assert.equal(result.allPassed, false, 'a check that was not made is not a pass');
 
   console.log('✓ runInsulationCoordinationStudy — 138 kV base case');
 })();
@@ -453,9 +455,22 @@ import {
   const done = runInsulationCoordinationStudy({
     ...base, lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: 340 },
   });
-  assert.equal(done.status, 'pass');
+  assert.equal(done.status, 'not-fully-checked', 'an overall pass stood above "Not checked: Surge arrester MCOV"');
   assert.deepEqual(done.inputs.lightningImpulse, { representativeKvPeak: 416, arresterResidualKvPeak: 340 });
   assert.ok(done.notChecked.some(c => /MCOV/.test(c)));
+  // A study saved with the old rule keeps its values, but no longer reads as a pass.
+  assert.equal(insulationVerdict({ ...done, status: 'pass', allPassed: true }), 'not-fully-checked');
+  assert.equal(insulationVerdict({ ...done, status: 'pass', notChecked: undefined, mcovCheck: null }), 'not-fully-checked');
+
+  // Above 245 kV every check has a standard level. Ucw = 900 x 1.15 = 1035 -> BIL 1050 kV, 1035/750 - 1 = 38 %;
+  // switching 700 x 1.15 = 805 -> SIL 850 kV, 805/600 - 1 = 34 %.
+  const every = runInsulationCoordinationStudy({
+    ...base, nominalVoltageKv: 345, umKv: 362, surgeArresterMcovKv: 220,
+    lightningImpulse: { representativeKvPeak: 900, arresterResidualKvPeak: 750 },
+    switchingImpulse: { representativeKvPeak: 700, arresterResidualKvPeak: 600 },
+  });
+  assert.deepEqual([every.status, every.allPassed, every.notChecked], ['pass', true, []]);
+  assert.equal(insulationVerdict(every), 'pass');
 
   // The page's run handler used `inputs` outside the block that declared it, so
   // pressing Run raised a ReferenceError before anything was saved or shown.

@@ -70,31 +70,10 @@ export function collectHomepageSummary({ readers, services, workflowSteps, onRea
   const lifecyclePackages = read(readers.getLifecyclePackages, []);
   const reportSnapshots = read(readers.getReportSnapshots, {});
   const reconcilePending = Boolean(read(readers.getReconcilePending, false));
-  const routeResults = read(readers.getRouteResults, null);
   const cableReadiness = services.getCableReadiness(cables);
   const oneLineComponents = services.countOneLineComponents(oneLine);
   const raceways = trays.length + conduits.length + ductbanks.length;
-  const workflowDiagnostics = services.buildWorkflowCoreDiagnostics({
-    equipment,
-    loads,
-    oneLine,
-    cables,
-    trays,
-    conduits,
-    ductbanks,
-    studies,
-    routeResults,
-    latestRouteResults: routeResults,
-    lifecyclePackages,
-    deliverables: lifecyclePackages,
-    reportSnapshots,
-    designBasis: read(readers.getDesignBasis, {}),
-    designGateApprovals: read(readers.getDesignGateApprovals, {}),
-    designSynthesisReviewDraft: readers.getDesignSynthesisReviewDraft ? read(readers.getDesignSynthesisReviewDraft, null) : null,
-    studyApprovals: read(readers.getStudyApprovals, {}),
-    currentInputFingerprint: read(readers.getProjectInputFingerprint, ''),
-    reconcilePending
-  });
+  const workflowDiagnostics = services.buildWorkflowDiagnostics();
   const workflowStatusByKey = new Map(workflowDiagnostics.workflowSteps.map(status => [status.key, status]));
   const stepStatuses = workflowSteps.map(step => ({
     ...step,

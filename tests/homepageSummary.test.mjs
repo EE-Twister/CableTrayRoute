@@ -34,18 +34,12 @@ describe('homepage summary model', () => {
         getStudies: () => ({ shortCircuit: { status: 'saved' }, empty: null }),
         getLifecyclePackages: () => [{ id: 'PKG-1' }],
         getReportSnapshots: () => ({ issued: {} }),
-        getReconcilePending: () => true,
-        getRouteResults: () => ({ status: 'complete' }),
-        getDesignBasis: () => ({}),
-        getDesignGateApprovals: () => ({}),
-        getStudyApprovals: () => ({}),
-        getProjectInputFingerprint: () => 'fingerprint'
+        getReconcilePending: () => true
       },
       services: {
         getCableReadiness: cables => ({ total: cables.length, scheduleReady: 1, routingReady: 0 }),
         countOneLineComponents: oneLine => oneLine.sheets[0].components.length,
-        buildWorkflowCoreDiagnostics: input => ({
-          input,
+        buildWorkflowDiagnostics: () => ({
           workflowSteps: [{ key: 'basis', complete: true }],
           designRules: { errors: 0, warnings: 1 },
           trayFill: { checked: 2, over: 1, averagePercent: 40 },
@@ -66,7 +60,6 @@ describe('homepage summary model', () => {
     assert.equal(summary.reportCount, 2);
     assert.equal(summary.completeCount, 1);
     assert.equal(summary.nextStep.key, 'schedule');
-    assert.equal(summary.workflowDiagnostics.input.currentInputFingerprint, 'fingerprint');
   });
 
   it('does not call an unchecked project clean', () => {

@@ -16,6 +16,7 @@
  */
 
 import { assessStudyResult, decorateStudyRows } from './studyResultContext.mjs';
+import { insulationVerdict } from './insulationCoordination.mjs';
 import { NFPA_EGRESS_MAX_MIN_RATIO } from './lighting.mjs';
 
 const SECTION_TITLES = {
@@ -549,6 +550,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
   let overall = null;
   if (!assessedChecks) overall = 'No checks assessed';
   else if (data.status === 'incomplete') overall = 'INCOMPLETE';
+  else if (insulationVerdict(data) === 'not-fully-checked') overall = 'Not fully checked';
   else if (typeof data.allPassed === 'boolean') overall = passLabel(data.allPassed);
   const risk = num(li?.risk?.riskOfFailure);
   const summary = {
@@ -565,6 +567,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
     'Atmospheric correction Ka (impulse)': num(correction.kaLI),
     'Atmospheric correction Ka (power frequency)': num(correction.kaPF),
     'Checks assessed': assessedChecks,
+    'Checks not made': list(data.notChecked).join('; ') || null,
     'Overall result': overall,
     'LI risk of failure per event': risk,
     'Calculation status': humanize(data.calculationStatus),
