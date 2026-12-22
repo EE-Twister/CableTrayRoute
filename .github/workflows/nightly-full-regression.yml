@@ -9,7 +9,26 @@ concurrency:
   group: nightly-full-regression
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  # Fails on every known high or critical advisory, also one that was published
+  # after the last change. ci.yml stops only the changes that bring one in.
+  security-audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: npm audit
+        run: npm audit --package-lock-only --audit-level=high
+
   full-regression:
     name: Full unit + E2E regression
     runs-on: ubuntu-latest

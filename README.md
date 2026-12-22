@@ -101,7 +101,7 @@ For static hosting, set Cloudflare Pages to run `npm run build:cloudflare` and p
 
 Cloudflare Pages serves the security headers in the root `_headers` file (CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS). They mirror the Express server's headers, with Supabase (`https://*.supabase.co`) added to `connect-src`; `tests/staticHeaders.test.mjs` keeps the two in step. GitHub Pages ignores `_headers` and cannot set response headers, so that copy of the site runs without them.
 
-GitHub Pages deployments use `.github/workflows/deploy-pages.yml`. The workflow runs the production build and publishes the generated `dist/` bundles with the tracked static files; serving the repository root directly is unsupported because `dist/` is intentionally excluded from source control.
+GitHub Pages deployments use `.github/workflows/deploy-pages.yml`. It starts when the CI workflow has passed on `main` and publishes the commit CI tested, so the site changes about 20 minutes after a merge and not at all when CI fails. If `main` has moved on by then, the newer commit deploys after its own CI run. **Run workflow** in the Actions tab publishes `main` at once, without waiting for CI. The workflow runs the production build and publishes the generated `dist/` bundles with the tracked static files; serving the repository root directly is unsupported because `dist/` is intentionally excluded from source control.
 
 
 ## Static Asset Caching & Compression

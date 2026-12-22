@@ -3,25 +3,25 @@ name: cableschedule bundle check
 on:
   push:
     paths:
-      - 'cableschedule.js'
+      - 'src/cableschedule.js'
+      - 'src/pages/cableschedule.js'
       - 'sizing.js'
       - 'src/voltageDrop.js'
-      - 'rollup.config.js'
-      - 'dist/cableschedule.js'
+      - 'rollup.config.cjs'
   pull_request:
     paths:
-      - 'cableschedule.js'
+      - 'src/cableschedule.js'
+      - 'src/pages/cableschedule.js'
       - 'sizing.js'
       - 'src/voltageDrop.js'
-      - 'rollup.config.js'
-      - 'dist/cableschedule.js'
+      - 'rollup.config.cjs'
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci
