@@ -4,14 +4,17 @@
  * project and back. dataStore.mjs makes one, since only it can take a snapshot
  * of the working copy or replace it.
  */
-import { readKeptScratch, writeKeptScratch, writeSavedProject } from '../projectStorage.js';
+import { parseAppSettingObject, readAppSetting, readKeptScratch, writeAppSetting, writeKeptScratch, writeSavedProject } from '../projectStorage.js';
 import { createImportableProjectSnapshot } from './projectSnapshot.js';
-import { describeWork } from './scratchWorkspace.mjs';
+import { describeWork, filledSchedules } from './scratchWorkspace.mjs';
 import { giveStudiesTo } from './studyIdentity.mjs';
 
 /** Shared by the page's bundles: the work the user agreed to lose, by its fingerprint. */
 const DISCARD_SYMBOL = Symbol.for('cabletrayroute.scratchToDiscard');
 const shared = /** @type {any} */ (globalThis);
+
+/** Fingerprints of the rows pages filled in by themselves, such as the first MCC lineup, by schedule. */
+const OWN_WRITES_KEY = 'ctrScratchOwnWrites';
 
 /** A snapshot whose study results belong to the project `name`. */
 function snapshotForProject(snapshot, name) {
@@ -33,15 +36,34 @@ function snapshotForProject(snapshot, name) {
  * }} host `isOpen` says whether the working copy holds scratch work: it has no name.
  */
 export function createScratchStore({ isOpen, snapshot, fingerprint, importSnapshot }) {
+  const isOwnWrite = (collection, rows) => parseAppSettingObject(readAppSetting(OWN_WRITES_KEY))?.[collection] === fingerprint(rows);
   const keep = () => {
     const work = isOpen() ? snapshot() : null;
-    return work && describeWork(work) ? work : null;
+    return work && describeWork(work, isOwnWrite) ? work : null;
   };
 
   return {
     /** What was typed with no project open, or null when a project is open or nothing was typed. */
     describe() {
-      return isOpen() ? describeWork(snapshot()) : null;
+      return isOpen() ? describeWork(snapshot(), isOwnWrite) : null;
+    },
+
+    /**
+     * Run a change a page makes for itself. Rows it adds to an empty schedule do not count as work.
+     * @template T
+     * @param {() => T} change
+     * @returns {T}
+     */
+    withoutCounting(change) {
+      if (!isOpen()) return change();
+      const before = filledSchedules(snapshot());
+      const result = change();
+      Object.entries(filledSchedules(snapshot())).forEach(([collection, rows]) => {
+        if (before[collection] && !isOwnWrite(collection, before[collection])) return;
+        const own = parseAppSettingObject(readAppSetting(OWN_WRITES_KEY)) || {};
+        writeAppSetting(OWN_WRITES_KEY, JSON.stringify({ ...own, [collection]: fingerprint(rows) }));
+      });
+      return result;
     },
 
     /**

@@ -25,6 +25,7 @@ import {
   getLifecyclePackages,
   getReportSnapshots,
   getProjectMeta,
+  scratch,
   getDesignBasis,
   getItem,
   removeItem,
@@ -34,6 +35,7 @@ import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
 import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
+import { initWorkspaceLine } from "./src/components/workspaceLine.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
@@ -901,7 +903,10 @@ async function loadProjectFromHash(){
       if(!name||openProject(name)) return;
       // Not saved here: the address names the project that is open instead.
       const heldName=getProjectState()?.name;
-      if(heldName&&heldName!==name&&!getProjectNameFromOtherTab()) setProjectInAddress(heldName);
+      if(getProjectNameFromOtherTab()) return;
+      if(heldName&&heldName!==name) setProjectInAddress(heldName);
+      // Work typed with no project open is not taken for the project of an old address.
+      else if(!heldName&&scratch.describe()){ window.currentProjectId='default'; setProjectInAddress(''); }
     }catch(e){console.error('hash load failed',e);}
   }
 }
@@ -2099,6 +2104,7 @@ globalThis.document?.addEventListener('DOMContentLoaded',initActiveSampleWorkflo
 
 globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('workspace-line')) initWorkspaceLine(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;

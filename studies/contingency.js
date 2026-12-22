@@ -9,6 +9,7 @@ import {
 import { getCables, getOneLine, getStudies, getStudyProvenance, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyAssessment } from '../dataStore.mjs';
 import { studyLifecycleMetadataLines } from '../analysis/studyExportMetadata.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { describeWhereSaved } from '../src/saveShownStudy.mjs';
 
 /**
  * Run N-1 contingency analysis and store results.
@@ -182,7 +183,7 @@ if (typeof document !== 'undefined') {
 
       lastValidResult = results;
       exportBtn.disabled = false;
-      if (statusEl) statusEl.textContent = 'Valid result saved to this project.';
+      if (statusEl) statusEl.textContent = `Valid result. ${describeWhereSaved()}`;
 
       const { summary, contingencies } = results;
       if (summaryEl) {

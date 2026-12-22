@@ -1380,7 +1380,7 @@ function currentProjectSummary() {
 
 function renderProjectEmptyState(container) {
   const current = currentProjectSummary();
-  const prompt = resolveEmptyProjectPrompt(current.counts);
+  const prompt = resolveEmptyProjectPrompt(current.counts, { typedWithoutProject: scratch.describe() !== null });
   container.dataset.emptyKind = prompt.kind;
   container.innerHTML = `
     <div class="project-workspace-empty">
@@ -1424,6 +1424,7 @@ function renderProjectRows(container, summaries) {
             </div>
             <div class="project-workspace-row__actions">
               <button type="button" class="btn btn-sm" data-project-open="${escapeHtml(summary.name)}">${isCurrent ? 'Reload' : 'Open'}</button>
+              ${isCurrent ? '<button type="button" class="btn btn-sm" data-project-close>Close</button>' : ''}
               <button type="button" class="btn btn-sm btn-danger" data-project-delete="${escapeHtml(summary.name)}">Delete</button>
             </div>
           </article>
@@ -1482,6 +1483,10 @@ function mountProjectWorkspace() {
       const target = event.target instanceof Element ? event.target : null;
       const openButton = target?.closest('[data-project-open]');
       const deleteButton = target?.closest('[data-project-delete]');
+      if (target?.closest('[data-project-close]')) {
+        closeProject().catch(console.error);
+        return;
+      }
       const actionButton = target?.closest('[data-project-action]');
       if (openButton) {
         openProjectByName(openButton.getAttribute('data-project-open')).catch(console.error);

@@ -35,6 +35,7 @@ import {
   withUnsavedProvenance,
   withUnsavedStudies
 } from './src/unsavedStudies.mjs';
+import { endQuickCalculation, hold, holdsWrites, listHeld, mergeHeld, readHeld, withStoredProject } from './src/quickCalculation.mjs';
 import { createScratchStore } from './src/scratchStore.mjs';
 import { giveStudiesTo } from './src/studyIdentity.mjs';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
@@ -465,6 +466,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 function read(key, fallback, scenario = getCurrentScenarioNameState()) {
+  const held = readHeld(scenario, key);
+  if (held) return held.value === undefined ? fallback : held.value;
   const stored = readScenarioValue(key, fallback, scenario);
   return isCompactSynthesisKey(key) ? unpackDeviceEvidence(stored) : stored;
 }
@@ -491,9 +494,25 @@ export function hasNamedProjectContext() {
   return Boolean(projectId);
 }
 
+/** Drop what was worked out from a value that has changed. */
+function forgetDerived(key, scenario) {
+  if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
+  if (ONE_LINE_VIEW_INPUT_KEYS.has(key)) oneLineProjectViewCache.delete(scenario);
+}
+
+/** In a quick calculation the page keeps the value to itself (src/quickCalculation.mjs). */
+function holdValue(key, value, scenario) {
+  const stored = withStoredProject(() => read(key, undefined, scenario));
+  if (!hold(scenario, key, value, stored)) return false;
+  forgetDerived(key, scenario);
+  emit(key, value ?? null);
+  return true;
+}
+
 function write(key, value, scenario = getCurrentScenarioNameState(), options = {}) {
   try {
     const visible = isCompactSynthesisKey(key) ? unpackDeviceEvidence(value) : value;
+    if (holdsWrites(key)) return holdValue(key, visible, scenario);
     if (isCompactSynthesisKey(key)) {
       const current = unpackDeviceEvidence(readScenarioValue(key, null, scenario));
       if (isDeviceEvidenceEnvelope(visible) || isDeviceEvidenceEnvelope(current)) {
@@ -503,8 +522,7 @@ function write(key, value, scenario = getCurrentScenarioNameState(), options = {
     const stored = isCompactSynthesisKey(key) ? packDeviceEvidence(visible) : visible;
     const changed = writeScenarioValue(key, stored, scenario, options);
     if (!changed) return false;
-    if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
-    if (ONE_LINE_VIEW_INPUT_KEYS.has(key)) oneLineProjectViewCache.delete(scenario);
+    forgetDerived(key, scenario);
     emit(key, visible);
     return true;
   } catch (e) {
@@ -516,6 +534,12 @@ function write(key, value, scenario = getCurrentScenarioNameState(), options = {
 // Opening a project replaces the records of the one that was open. A record
 // with the same id is not that record renamed, so nothing is carried over.
 const REPLACES_PROJECT = Object.freeze({ replacesProject: true });
+
+/** A getter that tidies stored records is not a change the user made. */
+function tidyOnRead(key, records) {
+  if (readHeld(getCurrentScenarioNameState(), key)) write(key, records);
+  else withStoredProject(() => write(key, records));
+}
 
 function writeCanonicalCollection(collection, key, previousRecords, nextRecords, scenario, options = {}) {
   if (options.replacesProject === true) return write(key, nextRecords, scenario, options);
@@ -564,7 +588,7 @@ export const getCables = () => {
     loads: getLoads(),
     cables: raw,
   }).cables;
-  if (JSON.stringify(raw) !== JSON.stringify(normalized)) write(KEYS.cables, normalized);
+  if (JSON.stringify(raw) !== JSON.stringify(normalized)) tidyOnRead(KEYS.cables, normalized);
   return normalized;
 };
 /** Every edit of a cable is stored here, so a changed size takes the old cable's hidden diameter along everywhere. */
@@ -957,7 +981,7 @@ export const getEquipment = () => {
   const raw = read(KEYS.equipment, []);
   const withFields = raw.map(ensureEquipmentFields);
   const normalized = normalizeProjectEntities({ equipment: withFields }).equipment;
-  if (JSON.stringify(raw) !== JSON.stringify(normalized)) write(KEYS.equipment, normalized);
+  if (JSON.stringify(raw) !== JSON.stringify(normalized)) tidyOnRead(KEYS.equipment, normalized);
   return normalized;
 };
 /**
@@ -1682,7 +1706,7 @@ export const getLoads = () => {
     loads: raw.map(ensureLoadFields),
   }).loads;
   if (JSON.stringify(raw) !== JSON.stringify(loads)) {
-    write(KEYS.loads, loads);
+    tidyOnRead(KEYS.loads, loads);
   }
   return loads;
 };
@@ -1826,12 +1850,17 @@ export const setSessionItem = (key, value, scenario = getCurrentScenarioNameStat
   if (refuseOutOfDateWrite()) return false;
   const visible = isCompactSynthesisKey(key) ? unpackDeviceEvidence(value) : value;
   if (isCompactSynthesisKey(key) && isDeviceEvidenceEnvelope(visible)) return false;
+  if (holdsWrites(key)) return holdValue(key, visible, scenario);
   const stored = isCompactSynthesisKey(key) ? packDeviceEvidence(visible) : visible;
   if (writeScenarioSessionValue(key, stored, scenario) === false && isCompactSynthesisKey(key)) return false;
   emit(key, visible);
 };
 export const removeItem = (key, scenario = getCurrentScenarioNameState(), options = {}) => {
   if (refuseOutOfDateWrite()) return;
+  if (holdsWrites(key)) {
+    holdValue(key, undefined, scenario);
+    return;
+  }
   try {
     if (PROJECT_INPUT_KEYS.has(key)) projectInputFingerprintCache = null;
     removeScenarioValue(key, scenario, options);
@@ -1948,12 +1977,16 @@ export function getProjectSaveState(projectId, scenario = getCurrentScenarioName
  */
 export function keepSavedState(change) {
   const { state, projectName } = getProjectSaveState();
-  const result = change();
+  const result = scratch.withoutCounting(change);
   if (state === 'saved') recordProjectSaveBaseline(projectName, getCurrentScenarioNameState());
   return result;
 }
 
 export function saveProject(requestedId, scenario = getCurrentScenarioNameState()) {
+  return withStoredProject(() => saveWorkingCopy(requestedId, scenario));
+}
+
+function saveWorkingCopy(requestedId, scenario) {
   const projectId = projectHeldInsteadOf(requestedId);
   if (!projectId) return false;
   try {
@@ -2039,9 +2072,48 @@ export function closeProject() {
   if (typeof window !== 'undefined') window.currentProjectId = 'default';
   projectsNotOpened.add(projectName);
   discardUnsavedStudies();
+  endQuickCalculation();
   // When it cannot be stored now it stays aside, where the page offers it (src/components/workspaceLine.js).
   scratch.bringBack();
   return true;
+}
+
+/**
+ * Write what a quick calculation held to the project, and switch it off. A
+ * project whose changes were all saved stays that way.
+ * @returns {{saved: boolean, conflicts: string[]}} Nothing is written unless `saved`. `conflicts` are the
+ *   lists another tab changed meanwhile, by storage key: they stay as that tab left them.
+ */
+export function saveQuickCalculation() {
+  if (refuseOutOfDateWrite()) return { saved: false, conflicts: [] };
+  const held = listHeld();
+  const { state, projectName } = getProjectSaveState();
+  const transaction = captureProjectTransactionSnapshot();
+  const conflicts = [];
+  const written = withStoredProject(() => {
+    const ownsEventBatch = !deferredEvents;
+    if (ownsEventBatch) beginEventBatch();
+    beginProjectMutationBatch();
+    try {
+      held.forEach(entry => {
+        const { value, conflict } = mergeHeld(entry, read(entry.key, undefined, entry.scenario));
+        if (conflict) conflicts.push(entry.key);
+        else if (value === undefined) removeItem(entry.key, entry.scenario);
+        else write(entry.key, value, entry.scenario);
+      });
+    } finally {
+      endProjectMutationBatch();
+      if (ownsEventBatch) flushEventBatch();
+    }
+    return getProjectStorageDiagnostics().persistentStorageAvailable;
+  });
+  if (!written) {
+    restoreProjectTransactionSnapshot(transaction);
+    return { saved: false, conflicts: [] };
+  }
+  endQuickCalculation();
+  if (state === 'saved') saveProject(projectName);
+  return { saved: true, conflicts };
 }
 
 /**
@@ -2225,6 +2297,12 @@ function clearWorkingCopyForUnversionedProject() {
 }
 
 export function loadProject(projectId, scenario = getCurrentScenarioNameState()) {
+  const loaded = withStoredProject(() => loadSavedProject(projectId, scenario));
+  if (loaded) endQuickCalculation();
+  return loaded;
+}
+
+function loadSavedProject(projectId, scenario) {
   if (!projectId) return false;
   let releaseWorkingCopy = () => {};
   try {
@@ -2603,12 +2681,10 @@ function exportScenarioProject(scenario = getCurrentScenarioNameState()) {
 
 /** Export a complete, versioned project envelope including every scenario. */
 export function exportProject(scenario = getCurrentScenarioNameState()) {
-  const current = exportScenarioProject(scenario);
-  const scenarioData = {};
-  listScenarios().forEach(name => {
-    scenarioData[name] = exportScenarioProject(name);
-  });
-  return { ...current, scenarioData };
+  return withStoredProject(() => ({
+    ...exportScenarioProject(scenario),
+    scenarioData: Object.fromEntries(listScenarios().map(name => [name, exportScenarioProject(name)]))
+  }));
 }
 
 function beginEventBatch() {
@@ -2754,6 +2830,12 @@ export function exportToCad(fileType = 'json') {
  * @returns {boolean} success
  */
 export function importProject(obj, options = {}) {
+  const imported = withStoredProject(() => importSnapshot(obj, options));
+  if (imported && !options.nested && !options.keepOtherScenarios) endQuickCalculation();
+  return imported;
+}
+
+function importSnapshot(obj, options) {
   const finishMeasurement = startPerformanceMeasurement('ctr.project-import', {
     schemaVersion: Number(obj?.schemaVersion) || null,
   });
