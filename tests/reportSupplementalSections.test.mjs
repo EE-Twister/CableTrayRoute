@@ -221,6 +221,16 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   }).result);
   const noEquipmentSection = section('hazAreaClass', 'hazAreaClassification', noEquipment);
   assert.strictEqual(noEquipmentSection.summary['Overall status'], 'No equipment checked', 'an empty check is not a pass');
+
+  const incomplete = roundTrip(runHazAreaStudy({
+    areas: [{ id: 'z1', label: 'Hydrogen skid', standard: 'IEC', iecZone: '1', gasGroup: 'IIC', tRating: 'T1' }],
+    equipment: [{ id: 'M-1', label: 'Motor', hazAreaId: 'z1', exProtection: 'd', tRating: 'T4', certNumber: 'IECEx 1' }],
+  }).result);
+  const incompleteSection = section('hazAreaClass', 'hazAreaClassification', incomplete);
+  assert.strictEqual(incompleteSection.rows[0].status, 'INCOMPLETE', 'a missing equipment group is not reported as a pass');
+  assert.match(incompleteSection.rows[0].issues, /group is not specified/);
+  assert.strictEqual(incompleteSection.summary['Overall status'], 'INCOMPLETE');
+  assert.strictEqual(incompleteSection.summary['Equipment incomplete'], 1);
   console.log('✓ hazardous area section joins areas and equipment');
 })();
 
