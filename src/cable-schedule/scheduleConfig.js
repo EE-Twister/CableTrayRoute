@@ -1,5 +1,4 @@
-/** Rated temperature (°C) that an insulation type name stands for. */
-export const INSULATION_TEMP_LIMIT = {
+export const INSULATION_TEMP_LIMIT = { // °C
   THHN: 90,
   XLPE: 90,
   PVC: 75,

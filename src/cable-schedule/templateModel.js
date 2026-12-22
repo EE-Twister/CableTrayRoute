@@ -140,18 +140,16 @@ export function mergeTemplateValues(templateValues, existingValues = {}, options
   const preserveKeys = new Set(options.preserveKeys || []);
   const skipUndefined = options.skipUndefined !== undefined ? options.skipUndefined : true;
   const overwriteExisting = options.overwriteExisting || false;
+  // A typical's blank field says nothing about the cable, so the cable keeps its own value.
+  const isBlank = value => value === "" || (Array.isArray(value) && !value.length) || (value == null && skipUndefined);
   const merged = { ...existingValues };
   Object.entries(templateValues || {}).forEach(([key, value]) => {
-    if (key === "label" || key === "template_id" || preserveKeys.has(key)) return;
-    if ((value === undefined || value === null) && skipUndefined) return;
-    // A typical with a blank field says nothing about it, so the cable keeps its own value.
-    if (value === "" || (Array.isArray(value) && !value.length)) return;
+    if (key === "label" || key === "template_id" || preserveKeys.has(key) || isBlank(value)) return;
     if (!overwriteExisting) {
       const existing = merged[key];
       const isArrayEmpty = Array.isArray(existing) && existing.length === 0;
       const isStringEmpty = typeof existing === "string" && existing.trim() === "";
-      const hasExisting = !(existing === undefined || existing === null || isArrayEmpty || isStringEmpty);
-      if (hasExisting) return;
+      if (!(existing === undefined || existing === null || isArrayEmpty || isStringEmpty)) return;
     }
     merged[key] = Array.isArray(value) ? value.map(item => (item != null ? `${item}` : item)) : value;
   });
