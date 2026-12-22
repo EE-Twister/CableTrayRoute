@@ -46,6 +46,7 @@ function getProjectInputModel() {
     equipment: getEquipment(),
     loads: getLoads(),
     studies: getStudies(),
+    studyAssessments: getStudyAssessments(),
   });
 }
 

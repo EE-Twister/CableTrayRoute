@@ -42,7 +42,8 @@ assert.ok(projectInputs.motors.some(motor => motor.tag === 'P-202'), 'equipment 
 assert.equal(projectInputs.motors.find(motor => motor.tag === 'P-202').voltage, 480, 'blank load fields must not erase populated equipment values');
 assert.ok(projectInputs.motors.some(motor => motor.tag === 'FAN-303'), 'load-only motors should remain available');
 assert.equal(projectInputs.sourceCounts.loadFlow, 1, 'available Load Flow context should be disclosed');
-assert.equal(projectInputs.missing.length, 0);
+assert.deepEqual(projectInputs.missing, ['Source R and X for P-202, FAN-303. No Short Circuit study is saved. Run Short Circuit, or enter the available fault current.'],
+  'names the motors with no source impedance, not the one that has it');
 
 const empty = buildMotorStartProjectInputs();
 assert.deepEqual(empty.motors, []);

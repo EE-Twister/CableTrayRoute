@@ -1,4 +1,6 @@
+import { KW_PER_HP, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { isMotorComponent } from './motorStartCalc.mjs';
+import { savedFaultAt } from './savedStudyValues.mjs';
 
 function text(value) {
   return String(value ?? '').trim();
@@ -105,11 +107,39 @@ function sourceBinding(id, sources) {
 }
 
 /**
+ * Locked-rotor current as a multiple of full-load current, from the nameplate currents of the Equipment List.
+ * Without a nameplate full-load current it is compared with the one worked out from the motor's power.
+ */
+function lockedRotorMultiple(record) {
+  const lockedRotorA = finite(record.motorLockedRotorCurrentA);
+  if (!(lockedRotorA > 0)) return null;
+  const fullLoadA = finite(record.motorNameplateCurrentA) || finite(record.motorFullLoadCurrentA)
+    || loadCurrent(record, { volts: finite(record.motorRatedVoltageV) || undefined }).amps;
+  return fullLoadA > 0 ? Number((lockedRotorA / fullLoadA).toFixed(2)) : null;
+}
+
+/** The path from the source to the motor, in ohms, from the saved Short Circuit study. */
+function supplyImpedance(record, studies, assessments) {
+  const fault = savedFaultAt(studies, [record.id, record.tag, record.ref, record.label], { assessments, allowUnassessed: !assessments });
+  return fault.supplyR !== null && fault.supplyX !== null ? fault : { ...fault, supplyR: null, supplyX: null };
+}
+
+/** One sentence per reason, naming the motors. @param {Array<{ tag: string, reason: string }>} motors */
+function describeMissingSupply(motors) {
+  const byReason = new Map();
+  motors.forEach(({ tag, reason }) => {
+    const key = reason.replace(tag, 'the motor');
+    byReason.set(key, [...(byReason.get(key) || []), tag]);
+  });
+  return [...byReason].map(([reason, tags]) => `Source R and X for ${tags.join(', ')}. ${reason}`);
+}
+
+/**
  * Merge motor records from the One-Line, Equipment List, and Load List.
  * One-Line values have final precedence, while schedule records fill missing
  * electrical fields. Schedule-only motors remain available for study setup.
  */
-export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loads = [], studies = {} } = {}) {
+export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loads = [], studies = {}, studyAssessments = null } = {}) {
   const oneLineMotors = flattenOneLine(oneLine).filter(motorLike);
   const equipmentRecords = Array.isArray(equipment) ? equipment : [];
   const loadRecords = Array.isArray(loads) ? loads : [];
@@ -121,16 +151,35 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
   const motors = [];
   const bindingsById = {};
 
-  const appendMotor = (record, sources) => {
+  /** @type {Array<{ tag: string, reason: string }>} */
+  const withoutSupply = [];
+  const appendMotor = (record, sources, loadRecord) => {
     const id = uniqueId(record, motors.length, usedIds);
     const existingHp = finite(record.hp ?? record.horsepower ?? record.motorHp ?? record.props?.hp ?? record.props?.rated_hp);
-    const powerKw = finite(record.kw ?? record.powerKw ?? record.power);
-    const efficiencyRaw = finite(record.efficiency ?? record.eff ?? record.props?.efficiency ?? record.props?.eff);
-    const efficiency = efficiencyRaw > 1 ? efficiencyRaw / 100 : (efficiencyRaw || 0.9);
-    const inferredHp = !existingHp && powerKw > 0 ? Number((powerKw * efficiency / 0.746).toFixed(1)) : 0;
-    const merged = { ...record, ...(inferredHp ? { hp: inferredHp } : {}), id, projectSources: sources };
+    // The Load List kW is what the motor delivers; the Equipment List kW is what it draws.
+    const listed = loadPower(loadRecord || {}).outputKw;
+    const drawn = { ...record, efficiency: record.efficiency ?? record.eff ?? record.props?.efficiency ?? record.props?.eff ?? 0.9 };
+    const outputKw = listed || loadPower({ ...drawn, kw: record.kw ?? record.powerKw ?? record.power }, { basis: 'input' }).outputKw;
+    const inferredHp = !existingHp && outputKw > 0 ? Number((outputKw / KW_PER_HP).toFixed(1)) : 0;
+    const powerFactor = enteredPowerFactor(record);
+    const inrushMultiple = lockedRotorMultiple(record);
+    const hasInrush = [record.inrushMultiple, record.lr_current_pu, record.props?.inrushMultiple, record.props?.lr_current_pu].some(value => finite(value) > 0);
+    const hasThevenin = [record.thevenin_r, record.thevenin_x, record.theveninR, record.theveninX, record.props?.thevenin_r, record.props?.thevenin_x].some(value => finite(value) > 0);
+    const fault = hasThevenin ? null : supplyImpedance(record, studies, studyAssessments);
+    const used = [...sources];
+    if (fault?.supplyR != null) used.push({ path: `studyResults.${fault.studyKey}`, label: fault.studyName });
+    else if (fault) withoutSupply.push({ tag: text(record.tag || record.label || record.id) || 'a motor', reason: fault.reason || 'The study has no single path from the source to it.' });
+    const merged = {
+      ...record,
+      ...(inferredHp ? { hp: inferredHp } : {}),
+      ...(powerFactor ? { pf: powerFactor } : {}),
+      ...(inrushMultiple && !hasInrush ? { inrushMultiple } : {}),
+      ...(fault?.supplyR != null ? { thevenin_r: Number(fault.supplyR.toFixed(5)), thevenin_x: Number(fault.supplyX.toFixed(5)) } : {}),
+      id,
+      projectSources: used,
+    };
     motors.push(merged);
-    bindingsById[id] = sourceBinding(id, sources);
+    bindingsById[id] = sourceBinding(id, used);
   };
 
   oneLineMotors.forEach(component => {
@@ -147,7 +196,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
       ...(loadRecord ? [{ path: `loadList.${text(loadRecord.id || loadRecord.tag || 'motor')}`, label: 'Load List' }] : []),
       { path: `oneLineDiagram.${text(component.id || 'motor')}`, label: 'One-Line' },
     ];
-    appendMotor(mergeMotorRecords(loadRecord, equipmentRecord, component), sources);
+    appendMotor(mergeMotorRecords(loadRecord, equipmentRecord, component), sources, loadRecord);
   });
 
   equipmentMotors.forEach(equipmentRecord => {
@@ -159,7 +208,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     appendMotor(mergeMotorRecords(loadRecord, equipmentRecord), [
       { path: `equipment.${text(equipmentRecord.id || equipmentRecord.tag || 'motor')}`, label: 'Equipment List' },
       ...(loadRecord ? [{ path: `loadList.${text(loadRecord.id || loadRecord.tag || 'motor')}`, label: 'Load List' }] : []),
-    ]);
+    ], loadRecord);
   });
 
   loadMotors.forEach(loadRecord => {
@@ -170,7 +219,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     appendMotor(mergeMotorRecords(equipmentRecord, loadRecord), [
       ...(equipmentRecord ? [{ path: `equipment.${text(equipmentRecord.id || equipmentRecord.tag || 'motor')}`, label: 'Equipment List' }] : []),
       { path: `loadList.${text(loadRecord.id || loadRecord.tag || 'motor')}`, label: 'Load List' },
-    ]);
+    ], loadRecord);
   });
 
   const loadFlow = studies && typeof studies === 'object' ? studies.loadFlow : null;
@@ -190,7 +239,7 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
       loads: { sourcePath: 'loadList', sourceLabel: `Load List (${sourceCounts.loads} motors)` },
       ...(sourceCounts.loadFlow ? { loadFlow: { sourcePath: 'studyResults.loadFlow', sourceLabel: 'Load Flow' } } : {}),
     },
-    missing: motors.length ? [] : ['Add a motor with horsepower to the One-Line, Equipment List, or Load List.'],
+    missing: motors.length ? describeMissingSupply(withoutSupply) : ['Add a motor with horsepower to the One-Line, Equipment List, or Load List.'],
   };
 }
 

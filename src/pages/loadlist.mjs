@@ -14,6 +14,7 @@ import {
   rejectedLoadEntries,
   summarizeLoadValidation
 } from '../../analysis/loadWorkflow.mjs';
+import { currentFromInputKw, loadPower } from '../../analysis/loadPower.mjs';
 import { csvRow, parseDelimitedRows } from '../../utils/csv.mjs';
 import { openOneLineProbe } from '../crossProbe.js';
 import {
@@ -75,22 +76,17 @@ class ContextMenu {
 }
 
 export function calculateDerived(load) {
-  const voltage = parseFloat(load.voltage);
-  const kw = parseFloat(load.kw);
-  const pf = parseFloat(load.powerFactor);
-  const lf = parseFloat(load.loadFactor);
-  const eff = parseFloat(load.efficiency);
-  const df = parseFloat(load.demandFactor);
-  const phases = parseInt(load.phases, 10);
-  const totalKw = isNaN(kw) ? 0 : kw;
-  const lfKw = isNaN(lf) ? totalKw : totalKw * (lf / 100);
-  const effKw = isNaN(eff) || eff === 0 ? lfKw : lfKw / (eff / 100);
-  const kVA = pf ? effKw / pf : effKw;
-  const phaseFactor = phases === 1 || phases === 2 ? 1 : Math.sqrt(3); // two phases is single-phase line to line
-  const current = voltage ? (kVA * 1000) / (phaseFactor * voltage) : 0;
-  const demandKW = effKw * (isNaN(df) ? 1 : df / 100);
-  const demandKVA = pf ? demandKW / pf : demandKW;
-  return { kva: kVA, current, demandKw: demandKW, demandKva: demandKVA };
+  // HP is kept beside the kW and is not turned into it here.
+  const power = loadPower({ ...load, hp: '', kva: '' }, { defaultPowerFactor: 1 });
+  const current = currentFromInputKw({
+    inputKw: power.runningKw, volts: parseFloat(load.voltage), phases: load.phases, powerFactor: power.usedPowerFactor
+  });
+  return {
+    kva: power.runningKw / power.usedPowerFactor,
+    current,
+    demandKw: power.demandKw,
+    demandKva: power.demandKw / power.usedPowerFactor
+  };
 }
 
 export function aggregateLoadsBySource(loads) {
