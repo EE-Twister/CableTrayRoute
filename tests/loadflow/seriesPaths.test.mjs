@@ -164,6 +164,32 @@ describe('the cable to a load', () => {
   });
 });
 
+describe('many loads behind cables', () => {
+  const plant = (count, kw) => {
+    const ids = Array.from({ length: count }, (_, index) => index);
+    return buildLoadFlowModel(drawing([
+      placeUtility('U', 13.8, 500, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ids.map(id => `C${id}`)),
+      ...ids.flatMap(id => [cable(`C${id}`, `L${id}`, { length_ft: 100 + id }), load(`L${id}`, kw, kw / 2)])
+    ]));
+  };
+
+  it('uses the fast radial solver across a transformer, with the Newton-Raphson answer', () => {
+    const model = plant(40, 20);
+    const fast = runLoadFlow(model, { baseMVA: 1 });
+    const newton = runLoadFlow(model, { baseMVA: 1, radialOptimization: false });
+    assert.deepEqual([fast.solver, newton.solver], ['radial-backward-forward-sweep', 'newton-raphson']);
+    fast.buses.forEach((row, index) => near(row.Vm, newton.buses[index].Vm, 1e-6, row.id));
+    near(fast.losses.P, newton.losses.P, 0.01, 'kW lost');
+  });
+
+  it('goes back to Newton-Raphson where the radial solver does not settle', () => {
+    const model = plant(40, 130);
+    const result = runLoadFlow(model, { baseMVA: 1 });
+    assert.equal(result.solver, 'newton-raphson');
+    assert.equal(result.converged, true);
+  });
+});
+
 describe('a drawing with no bus', () => {
   it('keeps the transformer impedance and the cable', () => {
     const { volts, bus, flow } = solve([placeUtility('U', 13.8, 500, ['CB1']), breaker('CB1', 'T1'), unit('T1', 'CB2'), breaker('CB2', 'C'), cable('C', 'L'), { ...load('L'), volts: 460 }]);
