@@ -60,6 +60,11 @@ const CONDUIT_TYPE_ALIASES = new Map([
   ['rigid metal conduit', 'RMC'],
   ['rigid metallic conduit', 'RMC'],
   ['rigid conduit', 'RMC'],
+  // Trade names of galvanized rigid metal conduit; the app's own samples say RGS.
+  ['rgs', 'RMC'],
+  ['grc', 'RMC'],
+  ['rigid galvanized steel', 'RMC'],
+  ['galvanized rigid conduit', 'RMC'],
   ['pvc', 'PVC Sch 40'],
   ['pvc sch 40', 'PVC Sch 40'],
   ['pvc schedule 40', 'PVC Sch 40'],
