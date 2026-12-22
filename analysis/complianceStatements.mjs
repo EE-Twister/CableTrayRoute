@@ -2,7 +2,6 @@
  * What a project's own checks say about code compliance, one statement per subject. A statement says that
  * something complies only when every item of that kind was checked and none failed.
  */
-import { isPowerCable } from './designRuleChecker.mjs';
 import { missedText } from './designRuleCoverage.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { cableVoltageRatingV, evaluateProjectTrayFill, summarizeTrayFillResult } from './trayFill.mjs';
@@ -19,8 +18,6 @@ export const COMPLIANCE_STATUS_TEXT = Object.freeze({
 
 /** The edition whose tables and rules the Design Rule Checker uses. */
 export const CHECKED_NEC_EDITION = '2023';
-/** Ampacities come from NEC Table 310.16, which is for a 30 °C ambient. */
-const TABLE_AMBIENT_C = 30;
 const LISTED = 8;
 
 const RULE_STATEMENTS = [
@@ -32,6 +29,8 @@ const RULE_STATEMENTS = [
   { ruleId: 'DRC-02', subject: 'Separation of cable groups', items: 'tray with two or more cables', ok: 'free of mixed cable groups without a barrier' },
   { ruleId: 'DRC-07', subject: 'Parallel conductors', items: 'cable with parallel sets', ok: 'of 1/0 AWG or larger, as NEC 310.10 asks' },
 ];
+
+const RACEWAY_RULES = new Set(['DRC-01', 'DRC-10', 'DRC-02']);
 
 const plural = (count, noun) => {
   if (count === 1) return `${count} ${noun}`;
@@ -47,6 +46,9 @@ function findingText(finding) {
   return named ? finding.message : `${finding.location}: ${finding.message}`;
 }
 
+/** The information that some trays are empty says nothing about the trays that hold cables. */
+const isEmptyTrayNote = finding => finding.ruleId === 'DRC-01' && finding.notEvaluated && finding.severity === 'info';
+
 /** The first few texts, with a count of the rest. */
 function firstTexts(texts) {
   return [...texts.slice(0, LISTED), ...(texts.length > LISTED ? [`${texts.length - LISTED} more.`] : [])].join(' ');
@@ -55,14 +57,15 @@ function firstTexts(texts) {
 /**
  * @param {import('./designRuleCoverage.mjs').RuleCoverage} rule
  * @param {{ subject: string, items: string, ok: string }} wording
- * @param {{ missed: import('./designRuleCoverage.mjs').MissedItem[], failures: string[], findings: any[] }} extra
+ * @param {{ notCounted: string[], failures: string[], findings: any[] }} extra `notCounted` is the cables that
+ *   are in no raceway, for a rule about raceways
  */
-function ruleStatement(rule, wording, { missed: moreMissed, failures, findings }) {
+function ruleStatement(rule, wording, { notCounted, failures, findings }) {
   const own = findings.filter(finding => finding.ruleId === rule.ruleId);
   const errors = own.filter(finding => finding.severity === 'error' && !finding.isAccepted).map(findingText);
   const accepted = own.filter(finding => finding.severity === 'error' && finding.isAccepted);
   const warnings = own.filter(finding => finding.severity === 'warning' && !finding.isAccepted && !finding.notEvaluated && !finding.nearLimit).map(findingText);
-  const missed = [...rule.missed, ...moreMissed];
+  const { missed } = rule;
   const base = { subject: wording.subject, reference: rule.reference };
   const notChecked = missed.length ? `Not checked for ${missed.length}. ${missedText(missed, LISTED)}` : '';
   const failed = [...failures, ...errors];
@@ -83,6 +86,19 @@ function ruleStatement(rule, wording, { missed: moreMissed, failures, findings }
       ...base,
       status: warnings.length ? 'not-confirmed' : 'not-checked',
       text: [warnings.length ? `Open warnings: ${firstTexts(warnings)}` : `No error in the ${rule.checked} that could be checked.`, notChecked].filter(Boolean).join(' '),
+    };
+  }
+  // Accepting a warning, or a check that could not run, settles it for the reviewer. It proves nothing.
+  const acceptedOpen = own.filter(finding => finding.isAccepted && !finding.nearLimit && !isEmptyTrayNote(finding)).map(findingText);
+  if (acceptedOpen.length || notCounted.length) {
+    return {
+      ...base,
+      status: 'not-confirmed',
+      text: [
+        `No open error in the ${rule.checked} that could be checked.`,
+        acceptedOpen.length ? `Accepted by a reviewer, not confirmed by the app: ${firstTexts(acceptedOpen)}` : '',
+        notCounted.length ? `Not counted, because ${notCounted.length === 1 ? 'it has' : 'they have'} no raceway: ${listed(notCounted)}.` : '',
+      ].filter(Boolean).join(' '),
     };
   }
   const near = own.filter(finding => finding.nearLimit && !finding.isAccepted).map(finding => finding.location);
@@ -112,17 +128,6 @@ function voltageRatingStatement(cables) {
   return { ...base, status: 'complies', text: `${plural(cables.length, 'cable')} checked. Each is rated for its operating voltage or more.` };
 }
 
-/** Power cables that the tray ampacity rule leaves out, or whose ambient its 30 °C table does not cover. */
-function ampacityGaps(cables, rule) {
-  const covered = new Set([...rule.checkedItems, ...rule.missed.map(({ item }) => item)].map(item => item.split(' @ ')[0]));
-  return cables.filter(isPowerCable).flatMap((cable, index) => {
-    const item = cableName(cable) || `power cable ${index + 1}`;
-    if (!covered.has(item)) return [{ item, reason: 'not in a tray, so its ampacity is not checked here' }];
-    const ambient = Number.parseFloat(cable.ambient_temp);
-    return ambient > TABLE_AMBIENT_C ? [{ item, reason: `ambient above ${TABLE_AMBIENT_C} °C, which this check does not correct for` }] : [];
-  });
-}
-
 /**
  * @param {{ trays?: any[], conduits?: any[], cables?: any[], loads?: any[], equipment?: any[], routeResults?: any }} project
  * @param {{ acceptedFindings?: object[], necEdition?: string }} [options]
@@ -139,12 +144,14 @@ export function buildComplianceStatements(project = {}, { acceptedFindings = [],
     .filter(({ tray, result }) => result.status === 'fail' && !reported.some(location => location === tray.tray_id || location.startsWith(`${tray.tray_id} (`)))
     .map(({ tray, result }) => `${tray.tray_id}: with the cables that the Cable Schedule puts in it, ${summarizeTrayFillResult(result)}`);
 
+  // A cable that is in no raceway yet adds to the fill and the grouping of the one it will go in.
+  const notCounted = (rules.get('DRC-05')?.missed ?? []).map(({ item }) => item);
   const statements = RULE_STATEMENTS.map(wording => {
     const rule = rules.get(wording.ruleId);
     return ruleStatement(rule, wording, {
       findings,
       failures: wording.ruleId === 'DRC-01' ? trayFailures : [],
-      missed: wording.ruleId === 'DRC-03' ? ampacityGaps(cables, rule) : [],
+      notCounted: RACEWAY_RULES.has(wording.ruleId) ? notCounted : [],
     });
   });
   statements.splice(2, 0, trays.length

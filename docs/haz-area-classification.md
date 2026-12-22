@@ -173,7 +173,7 @@ The device's declared T-rating (maximum surface temperature) must be ≤ the are
 
 ### Missing data
 
-A check that could not be made is not a pass. If the equipment or the area has no gas/dust group or no T-rating, the device, its area and the overall status read **INCOMPLETE**, and the issue list names what to enter. A failure found from the data that is there still reads **FAIL**. NEC Class III areas have no group letters, so only the equipment group is needed there.
+A check that could not be made is not a pass. If the equipment or the area has no gas/dust group or no T-rating, the device, its area and the overall status read **INCOMPLETE**, and the issue list names what to enter. A failure found from the data that is there still reads **FAIL**. NEC Class III areas have no group letters, so only the equipment group is needed there. In a Class III area the protection type is compared with NEC 503.6: Division 1 takes equipment made for Zone 20 and Division 2 takes Zone 20, 21 or 22. Any other type reads **INCOMPLETE**. A study with areas and no equipment reads **NOT CHECKED**.
 
 ---
 

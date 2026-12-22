@@ -79,6 +79,8 @@ const DESIGN_CURRENT_FIELDS = ['design_current', 'load_amps', 'est_load'];
 // autoSize.mjs) for the cable's conductor material, used when the cable
 // record has no explicit ampacity.
 const BASELINE_AMPACITY_TEMP_C = 75;
+/** Ambient temperature that NEC Table 310.16 is for. */
+const TABLE_AMBIENT_C = 30;
 
 const EGC_MATERIAL_FIELDS = [
   'ground_material',
@@ -377,9 +379,13 @@ function normalizedCableType(cable) {
   return (cable.cable_type ?? cable.type ?? '').toLowerCase();
 }
 
+// Types whose conductors carry no load. Any other name counts as power, also ones from imported files such as
+// "VFD Power" or "MV Power", so that a name the app does not know is never left out of the power cable rules.
+const NON_POWER_TYPE = /control|signal|instrument|comm|data|fib(er|re)|coax|telephone|alarm|thermocouple|ground|bonding/;
+
 export function isPowerCable(cable) {
-  const cableType = normalizedCableType(cable);
-  return cableType === '' || cableType === 'power' || cableType === 'pwr';
+  const cableType = normalizedCableType(cable).trim();
+  return /power|pwr/.test(cableType) || !NON_POWER_TYPE.test(cableType);
 }
 
 // ---------------------------------------------------------------------------
@@ -552,7 +558,7 @@ function checkSegregation(trays, trayCableMap, track) {
       if (name && !groupNames.has(cableGroupKey(name))) groupNames.set(cableGroupKey(name), name);
     });
     const groups = new Set(groupNames.keys());
-    if (groups.size < 2 && cables.some(c => !cableGroupKey(c.allowed_cable_group ?? c.cable_group))) {
+    if (cables.some(c => !cableGroupKey(c.allowed_cable_group ?? c.cable_group))) {
       track.miss('DRC-02', String(tray.tray_id), 'some cables have no cable group');
     } else {
       track.check('DRC-02', String(tray.tray_id));
@@ -625,12 +631,20 @@ function checkAmpacity(cables, trayCableMap, track) {
     }
   }
 
-  for (const cable of cables) {
-    const name = cable.name ?? cable.tag;
-    if (!name) continue;
-
+  for (const [index, cable] of cables.entries()) {
     // Only check power cables (not control/signal — those are not ampacity-rated)
     if (!isPowerCable(cable)) continue;
+    const name = cable.name ?? cable.tag;
+    if (!name) {
+      track.miss('DRC-03', `row ${index + 1}`, 'the cable has no tag');
+      continue;
+    }
+    // This rule looks at trays only, so a cable in a conduit or with no raceway is not checked by it.
+    if (!cableTrayMap.has(name)) {
+      track.miss('DRC-03', String(name), 'not in a tray, so its ampacity is not checked here');
+      continue;
+    }
+    const isHot = Number.parseFloat(cable.ambient_temp) > TABLE_AMBIENT_C;
 
     const ratedAmpacity =
       parseFloat(cable.ampacity) ||
@@ -679,6 +693,7 @@ function checkAmpacity(cables, trayCableMap, track) {
     const trayIds = cableTrayMap.get(name) ?? [];
     for (const trayId of trayIds) {
       if (designCurrent === null) track.miss('DRC-03', `${name} @ ${trayId}`, 'no load current is entered');
+      else if (isHot) track.miss('DRC-03', `${name} @ ${trayId}`, `ambient above ${TABLE_AMBIENT_C} °C, which this check does not correct for`);
       else track.check('DRC-03', `${name} @ ${trayId}`);
       if (designCurrent !== null && designCurrent > adjustedAmpacity) {
         findings.push({
@@ -1458,14 +1473,16 @@ const trayIdOf = tray => String(tray?.tray_id ?? tray?.id ?? tray?.tag ?? '').tr
 
 /**
  * Put each cable that has no route result into the trays the Cable Schedule assigns it to. A routed cable keeps
- * the trays the router used.
+ * the trays the router used, unless the project no longer has any of them.
  * @param {Map<string, object[]>} trayMap changed in place
  */
-function addScheduleAssignments(trayMap, trays, cables, routedCableNames) {
+function addScheduleAssignments(trayMap, trays, conduits, cables, routedCableNames) {
   const nameOf = cable => String(cable?.name ?? cable?.tag ?? '').trim();
   const trayIds = new Map(trays.map(tray => [trayIdOf(tray).toLowerCase(), trayIdOf(tray)]));
   const placed = new Set([...(routedCableNames || [])].map(name => String(name).trim()));
-  for (const assigned of trayMap.values()) assigned.forEach(cable => placed.add(nameOf(cable)));
+  const racewayIds = new Set([...trayIds.values(), ...conduits.map(conduit => recordId(conduit))]);
+  for (const [id, assigned] of trayMap) if (!racewayIds.has(id)) assigned.forEach(cable => placed.delete(nameOf(cable)));
+  for (const [id, assigned] of trayMap) if (racewayIds.has(id)) assigned.forEach(cable => placed.add(nameOf(cable)));
   cables.forEach(cable => {
     if (!cable || placed.has(nameOf(cable))) return;
     new Set(getCableAssignedRacewayIds(cable).map(id => trayIds.get(id.toLowerCase())).filter(Boolean)).forEach(id => {
@@ -1516,7 +1533,7 @@ export function runDRC(input, options = {}) {
 
   // A copy, because the Cable Schedule's own assignments are added to it.
   const trayMap = new Map(rawMap instanceof Map ? rawMap : Object.entries(rawMap));
-  addScheduleAssignments(trayMap, trays, cables, routedCableNames);
+  addScheduleAssignments(trayMap, trays, conduits, cables, routedCableNames);
   const conduitMap = buildConduitCableMap(conduits, cables, rawConduitMap);
   const routedNames = routedCableNames instanceof Set
     ? new Set(routedCableNames)

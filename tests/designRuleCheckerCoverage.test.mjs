@@ -148,6 +148,48 @@ describe('what each rule could look at', () => {
   });
 });
 
+// #4 copper carries 85 A at 75 °C and 30 °C ambient (NEC Table 310.16).
+describe('power cables the rules used to pass over', () => {
+  const full = (extra = {}) => cable('C1', { raceway_ids: 'T1', conductors: 3, conductor_size: '#4 AWG', conductor_material: 'Copper', cable_od: 1.1, ground_size: '#8 AWG', cable_group: 'P', est_load: 60, ocpd_rating: 70, ...extra });
+  const run = (cables, extra = {}) => runDRC({ trays: [tray('T1')], cables, trayCableMap: {}, ...extra });
+  const rule = (result, id) => result.coverage.find(entry => entry.ruleId === id);
+
+  it('checks a power cable whatever its type is called', () => {
+    assert.equal(run([full()]).summary.status, 'passed');
+    for (const type of ['VFD Power', 'MV Power', 'Feeder', '']) {
+      assert.equal(rule(run([full(), full({ tag: 'C2', cable_type: type, est_load: 900 })]), 'DRC-03').errors, 1, type);
+    }
+    for (const type of ['Control', 'Signal', 'Instrument', 'Data', 'Fiber', 'Communication']) {
+      assert.equal(rule(run([full({ cable_type: type, est_load: 900 })]), 'DRC-03').status, 'none', type);
+    }
+  });
+
+  it('does not pass the ampacity of a cable it did not look at', () => {
+    // 85 A x 0.75 at 50 °C is 64 A (NEC Table 310.15(B)(1)(1)), less than the 80 A load.
+    const hot = run([full({ ambient_temp: 50, est_load: 80 })]);
+    assert.deepEqual([rule(hot, 'DRC-03').status, hot.summary.passed], ['not-checked', false]);
+    const conduit = run([full(), full({ tag: 'C2', raceway_ids: 'K1', est_load: 900 })], { conduits: [{ conduit_id: 'K1', type: 'EMT', trade_size: '3' }] });
+    assert.deepEqual([rule(conduit, 'DRC-03').status, conduit.summary.passed], ['incomplete', false]);
+    assert.match(rule(conduit, 'DRC-03').note, /Not in a tray.*C2/);
+  });
+
+  it('does not pass a barrier between two groups while a third cable has no group', () => {
+    const slots = tray('T1', { num_slots: 2, slot_groups: '{"0":"A","1":"B"}' });
+    const cables = [full({ cable_group: 'A' }), full({ tag: 'C2', cable_group: 'B' }), full({ tag: 'C3', cable_group: '', slot_index: 0 })];
+    assert.equal(rule(runDRC({ trays: [slots], cables: cables.slice(0, 2), trayCableMap: {} }), 'DRC-02').status, 'passed');
+    assert.equal(rule(runDRC({ trays: [slots], cables, trayCableMap: {} }), 'DRC-02').status, 'not-checked');
+  });
+
+  it('takes the Cable Schedule raceway when the routed tray is no longer in the project', () => {
+    const cables = [full(), full({ tag: 'C2' })];
+    const removed = run(cables, { trayCableMap: { GONE: [cables[1]] }, routedCableNames: new Set(['C2']) });
+    // Two cables in T1, so the separation rule has something to look at.
+    assert.equal(rule(removed, 'DRC-02').checked, 1);
+    const elsewhere = run(cables, { trays: [tray('T1'), tray('T2')], trayCableMap: { T2: [cables[1]] }, routedCableNames: new Set(['C2']) });
+    assert.equal(rule(elsewhere, 'DRC-02').status, 'none');
+  });
+});
+
 describe('the page and its table', () => {
   it('shows not checked in grey, never as a pass', () => {
     const { coverage, summary } = runDRC({ trays: [tray('T1')], cables: [cable('C1', { raceway_ids: 'T1' })], trayCableMap: {} });
