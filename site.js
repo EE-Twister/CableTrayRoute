@@ -35,6 +35,7 @@ import {
 } from "./dataStore.mjs";
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
+import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
@@ -2105,6 +2106,7 @@ function initActiveSampleWorkflowGuide(){
 globalThis.document?.addEventListener('DOMContentLoaded',initActiveSampleWorkflowGuide);
 
 globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;

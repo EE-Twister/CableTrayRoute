@@ -4,7 +4,8 @@ import {
   EXPOSURE_TYPES,
   withCurrentVentArea,
 } from '../../analysis/bessHazard.mjs';
-import { getStudies, getStudyAssessments, getEquipment, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getEquipment, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
@@ -190,11 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const snapshot = createStudyInputSnapshot('bessHazard', inputs, projectInputModel.bindings, projectOverrides);
     const toStore = withStudyProvenance({ ...result, _inputs: inputs }, snapshot);
-    saveStudyResult('bessHazard', toStore, runContext);
-
     renderResults(toStore);
     exportBtn.disabled = !result.valid;
     exportBtn.removeAttribute('aria-disabled');
+    saveShownStudy('bessHazard', toStore, runContext);
   }
 
   // -------------------------------------------------------------------

@@ -3,7 +3,8 @@ import {
   runLightningProtection,
   LOCATION_FACTORS,
 } from './analysis/lightningProtection.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext, hasNamedProjectContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -175,14 +176,13 @@ document.addEventListener('DOMContentLoaded', () => {
     errorsDiv.hidden = true;
     errorsDiv.textContent = '';
 
-    saveStudyResult('lightningProtection', result, captureStudyRunContext('lightningProtection', { inputs: result.inputs || {}, options: {} }));
-
-    renderResults(result);
-    updateLiveVisual(result);
-    setStudyStatus('saved');
-    exportBtn.hidden = false;
     runBtn.disabled = false;
     runBtn.textContent = 'Save Assessment';
+    renderResults(result);
+    updateLiveVisual(result);
+    exportBtn.hidden = false;
+    const saved = saveShownStudy('lightningProtection', result, captureStudyRunContext('lightningProtection', { inputs: result.inputs || {}, options: {} }));
+    setStudyStatus(saved && hasNamedProjectContext() ? 'saved' : 'unsaved');
   });
 
   exportBtn.addEventListener('click', () => {
@@ -468,6 +468,12 @@ document.addEventListener('DOMContentLoaded', () => {
       studyStatus.innerHTML = `
         <span class="lp-status-icon" aria-hidden="true">✓</span>
         <div><strong>Assessment saved</strong><span>The project contains the current lightning-protection study.</span></div>`;
+      return;
+    }
+    if (state === 'unsaved') {
+      studyStatus.innerHTML = `
+        <span class="lp-status-icon" aria-hidden="true">↗</span>
+        <div><strong>Assessment complete</strong><span>It is on this page only. It is not saved in a project.</span></div>`;
       return;
     }
     studyStatus.innerHTML = `
@@ -1235,10 +1241,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Saved assessment details</h2>
+        <h2 id="results-heading">Assessment details</h2>
         <div class="lp-saved-banner">
           <span aria-hidden="true">✓</span>
-          <div><strong>Protection concept saved to the project</strong><p>The live preview and these design values now represent the saved study state.</p></div>
+          <div><strong>Protection concept worked out</strong><p>These design values are for the inputs you ran.</p></div>
         </div>
         <div class="result-group">
           <div class="lp-result-grid">

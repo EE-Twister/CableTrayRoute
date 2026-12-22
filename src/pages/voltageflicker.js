@@ -5,7 +5,8 @@ import {
   PLT_LIMIT,
   PST_PASS_THRESHOLD,
 } from '../../analysis/voltageFlicker.mjs';
-import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -137,13 +138,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const sourceStudy = ['systemKva', 'xrRatio'].filter(fieldName => !projectOverrides.has(fieldName))
       .map(fieldName => projectInputModel?.bindings?.[fieldName]?.sourcePath || '')
       .find(path => path.startsWith('studyResults.'))?.split('.')[1];
-    saveStudyResult('voltageFlicker', result, captureStudyRunContext('voltageFlicker', {
+    const runContext = captureStudyRunContext('voltageFlicker', {
       inputs: result.inputs || {},
       options: {},
       dependencies: sourceStudy ? getStudyDependencySnapshots('voltageFlicker', getStudies(), getStudyProvenance(), [sourceStudy]) : [],
-    }));
+    });
 
     renderResults(result);
+    saveShownStudy('voltageFlicker', result, runContext);
   });
 
   // -----------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import './site.js';
 import * as dataStore from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import {
   deriveCyberAssets,
   normalizeCyberAsset,
@@ -76,6 +77,11 @@ function renderResults(result) {
   }));
 }
 
+function assetListChanged(result) {
+  const assessed = (result.assessments || []).map(assessment => normalizeCyberAsset(assessment.asset));
+  return JSON.stringify(assessed) !== JSON.stringify(readAssets());
+}
+
 function exportCsv() {
   if (!study) return;
   const lines = [['asset', 'standard', 'control', 'status', 'detail']];
@@ -86,8 +92,10 @@ function exportCsv() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  study = dataStore.getStudies()?.[STUDY_KEY] || null;
   const stored = dataStore.getItem(ASSET_KEY, []);
-  renderAssets(Array.isArray(stored) ? stored : []);
+  // An assessment saved into a project from a page with none brings its own assets.
+  renderAssets(Array.isArray(stored) && stored.length ? stored : (study?.assessments || []).map(assessment => assessment.asset));
   document.getElementById('add-cyber-asset-btn').addEventListener('click', () => {
     document.querySelector('#cyber-assets tbody').appendChild(assetRow());
   });
@@ -98,13 +106,18 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('run-cyber-study-btn').addEventListener('click', () => {
     persistAssets();
     const inputs = readAssets();
+    if (!inputs.length) {
+      document.getElementById('cyber-summary').textContent = 'Nothing to assess yet. Add an asset with an ID, then run the assessment.';
+      return;
+    }
     const context = dataStore.captureStudyRunContext(STUDY_KEY, { inputs, options: {} });
     study = runCyberComplianceStudy(inputs);
-    dataStore.saveStudyResult(STUDY_KEY, study, context);
     renderResults(study);
+    saveShownStudy(STUDY_KEY, study, context);
   });
   document.getElementById('export-cyber-csv-btn').addEventListener('click', exportCsv);
-  const studies = dataStore.getStudies();
-  study = studies?.[STUDY_KEY] || null;
   renderResults(study);
+  if (study && assetListChanged(study)) {
+    document.getElementById('cyber-summary').textContent += ' The asset list has changed since. Run the assessment again.';
+  }
 });

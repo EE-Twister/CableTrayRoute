@@ -220,6 +220,8 @@ assert.equal(flickerInputs.inputs.loadSteps.length, 1);
 assert.equal(flickerInputs.inputs.loadSteps[0].repetitionsPerHour, 6);
 assert.equal(flickerInputs.inputs.nominalVoltageKv, 0.48);
 assert.ok(flickerInputs.inputs.systemKva > 18000);
+const blankFlickerInputs = buildVoltageFlickerProjectInputs({}).inputs;
+assert.deepEqual([blankFlickerInputs.systemKva, blankFlickerInputs.nominalVoltageKv, blankFlickerInputs.xrRatio], [null, null, null]);
 
 const cableScope = resolveProjectScope(scopeOptions.find(option => option.kind === 'circuit').value, scopedProject);
 const thermalInputs = buildCableThermalProjectInputs(cableScope, scopedProject);
@@ -275,6 +277,8 @@ const missingBessInputs = buildBessHazardProjectInputs({
   studyAssessments: {},
 });
 assert.equal(missingBessInputs.inputs.chemistry, null);
+// No battery in the project is no value, not zero: the page keeps what is typed.
+assert.equal(missingBessInputs.inputs.ratedKwh, null);
 assert.equal(missingBessInputs.inputs.cellsPerModule, null);
 assert.equal(missingBessInputs.inputs.modulesPerRack, null);
 

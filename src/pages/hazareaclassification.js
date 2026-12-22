@@ -12,7 +12,8 @@ import {
   buildHazAreaMapModel,
   normalizeHazAreaLayout,
 } from '../../analysis/hazAreaClassification.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
@@ -533,7 +534,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderEquipResults(result);
     renderMapPreview(result);
     enableExport();
-    saveStudyResult('hazAreaClassification', result, captureStudyRunContext('hazAreaClassification', { inputs, options: {} }));
+    saveShownStudy('hazAreaClassification', result, captureStudyRunContext('hazAreaClassification', { inputs, options: {} }));
   }
 
   function checkEquipment() {
@@ -552,7 +553,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderEquipResults(result);
     renderMapPreview(result);
     enableExport();
-    saveStudyResult('hazAreaClassification', result, captureStudyRunContext('hazAreaClassification', { inputs, options: {} }));
+    saveShownStudy('hazAreaClassification', result, captureStudyRunContext('hazAreaClassification', { inputs, options: {} }));
   }
 
   function statusBadge(status) {

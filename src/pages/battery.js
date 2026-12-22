@@ -1,7 +1,8 @@
 import { showModal } from '../components/modal.js';
 import { runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
 import { buildBatteryRackLayoutModel } from '../../analysis/batteryRackLayout.mjs';
-import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
   buildBatteryProjectInputs,
@@ -178,10 +179,8 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Persist
-    saveStudyResult('batterySizing', result, runContext);
-
     renderResults(result);
+    saveShownStudy('batterySizing', result, runContext);
   });
 
   // --------------------------------------------------------------------------

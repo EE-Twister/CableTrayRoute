@@ -2,6 +2,7 @@ import {
   STORAGE_KEYS,
   getStudyAssessment,
   getStudyProvenance,
+  hasNamedProjectContext,
   on as onDataStoreChange,
 } from '../../dataStore.mjs';
 import {
@@ -82,7 +83,9 @@ function bannerText(state, assessments) {
   if (state === 'unknown') return 'Saved result freshness is unknown. Re-run this study to link it to the current project inputs and options.';
   const capturedAt = assessments.find(item => item.assessment?.provenance?.capturedAt)?.assessment?.provenance?.capturedAt;
   const when = capturedAt ? new Date(capturedAt).toLocaleString() : '';
-  return `Result is current with the linked project inputs${when ? ` (run ${when})` : ''}.`;
+  const run = when ? ` (run ${when})` : '';
+  if (!hasNamedProjectContext()) return `Result matches the inputs on this page${run}.`;
+  return `Result is current with the linked project inputs${run}.`;
 }
 
 function ensureBanner() {
@@ -266,7 +269,13 @@ function refreshStudyLifecycle() {
   const aggregate = lifecycleState.route.mode === 'ephemeral'
     ? ephemeralAssessment(lifecycleState.route)
     : aggregateAssessments(lifecycleState.route);
-  renderBanner(lifecycleState.route, aggregate);
+  // With no project open there is no saved result to call unknown: say only
+  // whether the studies run on this page still match its inputs.
+  const shown = lifecycleState.route.mode === 'ephemeral' || hasNamedProjectContext()
+    ? aggregate
+    : summarizeStudyAssessments(aggregate.assessments
+      .filter(({ assessment }) => assessment?.present && assessment.validity.state !== 'unevaluated'));
+  renderBanner(lifecycleState.route, shown);
   setExportEligibility(lifecycleState.route, aggregate.state, aggregate.ephemeralInvalid === true);
   return aggregate;
 }
@@ -289,8 +298,33 @@ function resultKeysForInput(target, route) {
   return scope?.resultKeys?.length ? scope.resultKeys : route.resultKeys;
 }
 
+let inputTrackingPaused = false;
+
+/** Fill in page inputs without the result on the page reading as out of date. */
+export function withoutInputTracking(change) {
+  inputTrackingPaused = true;
+  try {
+    return change();
+  } finally {
+    inputTrackingPaused = false;
+  }
+}
+
+/** Study keys whose inputs were changed on this page after the result was worked out. */
+export const listStudiesWithChangedInputs = () => Object.keys(lifecycleState.dirtyByStudyKey)
+  .filter(studyKey => lifecycleState.dirtyByStudyKey[studyKey]);
+
+export function markStudyInputsChanged(studyKeys) {
+  studyKeys.forEach(studyKey => {
+    lifecycleState.dirtyByStudyKey[studyKey] = true;
+    lifecycleState.lastInputChangeAtByStudyKey[studyKey] = Date.now();
+  });
+  lifecycleState.dirty = Object.values(lifecycleState.dirtyByStudyKey).some(Boolean);
+  refreshStudyLifecycle();
+}
+
 function handleInputChange(event) {
-  if (!lifecycleState.route || !isPageInput(event.target)) return;
+  if (inputTrackingPaused || !lifecycleState.route || !isPageInput(event.target)) return;
   if (lifecycleState.route.mode === 'ephemeral') {
     lifecycleState.ephemeralDirty = true;
     refreshStudyLifecycle();

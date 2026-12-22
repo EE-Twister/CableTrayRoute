@@ -1,4 +1,5 @@
-import { captureStudyRunContext, getStudies, saveStudyResult } from '../../dataStore.mjs';
+import { captureStudyRunContext, getStudies } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
 import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
@@ -227,14 +228,31 @@ export function initFrequencyScanPanel() {
       });
     }
 
-    function saveResults(params, results, runContext) {
-      const result = { params, results, timestamp: Date.now() };
-      if (!runContext) return;
-      try {
-        saveStudyResult('harmonicScan', result, runContext);
-      } catch (error) {
-        console.warn('[harmonics] frequency scan result was not persisted:', error?.message || error);
+    function showScan(sweep, resonances, hMax) {
+      renderFreqChart(sweep, resonances, hMax);
+
+      // Populate results table
+      resultsTbody.innerHTML = '';
+      const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
+      if (!safeResonances.length) {
+        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#666);">
+          No resonance peaks detected in the sweep range.</td></tr>`;
+      } else {
+        safeResonances.forEach(r => {
+          const riskStyle = `color:${riskColor(r.risk)};font-weight:600`;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${r.hOrder.toFixed(1)}</td>
+            <td>${r.zPu.toFixed(3)}</td>
+            <td>${escapeHtml(r.type)}</td>
+            <td style="${riskStyle}">${escapeHtml(r.risk.toUpperCase())}</td>
+            <td style="max-width:30rem;">${r.detuneRecommendation || '—'}</td>`;
+          resultsTbody.appendChild(tr);
+        });
       }
+
+      dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
+      resultsDiv.hidden = false;
     }
 
     runBtn.addEventListener('click', () => {
@@ -269,33 +287,10 @@ export function initFrequencyScanPanel() {
         clearFrequencyScanOutput(error?.message || 'Frequency scan could not be calculated.');
         return;
       }
-      saveResults(params, { sweep, resonances }, runContext);
       inputError.hidden = true;
 
-      renderFreqChart(sweep, resonances, params.hMax);
-
-      // Populate results table
-      resultsTbody.innerHTML = '';
-      const safeResonances = Array.isArray(resonances) ? resonances.filter(isValidResonance) : [];
-      if (!safeResonances.length) {
-        resultsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-muted,#666);">
-          No resonance peaks detected in the sweep range.</td></tr>`;
-      } else {
-        safeResonances.forEach(r => {
-          const riskStyle = `color:${riskColor(r.risk)};font-weight:600`;
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td>${r.hOrder.toFixed(1)}</td>
-            <td>${r.zPu.toFixed(3)}</td>
-            <td>${escapeHtml(r.type)}</td>
-            <td style="${riskStyle}">${escapeHtml(r.risk.toUpperCase())}</td>
-            <td style="max-width:30rem;">${r.detuneRecommendation || '—'}</td>`;
-          resultsTbody.appendChild(tr);
-        });
-      }
-
-      dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
-      resultsDiv.hidden = false;
+      showScan(sweep, resonances, params.hMax);
+      saveShownStudy('harmonicScan', { params, results: { sweep, resonances }, timestamp: Date.now() }, runContext);
     });
 
     // Restore the exact saved controls before showing the historical chart.
@@ -308,7 +303,7 @@ export function initFrequencyScanPanel() {
       });
     }
     if (saved?.results?.sweep?.length) {
-      renderFreqChart(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
+      showScan(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
     }
   
 }
