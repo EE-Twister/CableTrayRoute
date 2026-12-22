@@ -162,7 +162,10 @@ document.addEventListener('DOMContentLoaded', () => {
    = ${(r.fpFactor * 100).toFixed(3)}% × Wp lbs</pre>
           <p>Subject to: Fp_min = 0.3 × SDS × Ip × Wp, Fp_max = 1.6 × SDS × Ip × Wp</p>
           <p>Lateral force = Fp × Wp = ${r.lateralForce.toFixed(2)} lbs/ft</p>
-          <p>Longitudinal force = 0.4 × Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.5.6.1)</p>
+          <p>Longitudinal force = Fp × Wp = ${r.longitudinalForce.toFixed(2)} lbs/ft (ASCE 7 §13.3.1 applies the full Fp in each horizontal direction)</p>
+          <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
+            at the maximum spacing, ${(r.lateralForce * r.maxLateralSpacing).toFixed(0)} lbs lateral (${r.maxLateralSpacing} ft)
+            and ${(r.longitudinalForce * r.maxLongSpacing).toFixed(0)} lbs longitudinal (${r.maxLongSpacing} ft).</p>
           <p>Vertical force = ±0.2 × SDS × Wp = ±${r.verticalForce.toFixed(2)} lbs/ft</p>
         </details>` : ''}
       </div>`;
