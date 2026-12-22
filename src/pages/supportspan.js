@@ -203,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <td>0.000</td>
           <td>—</td>
           <td>—</td>
-          <td class="status-badge result-ok">NO CABLES</td>
+          <td class="status-badge result-na">No cables</td>
         </tr>`;
       }
       if (result.status === 'INVALID' || result.status === 'INCOMPLETE') {
