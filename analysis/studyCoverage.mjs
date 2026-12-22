@@ -153,3 +153,13 @@ function missingForDrop(cable, rows) {
   const missing = [!(row.lengthFt > 0) && 'length', !(row.currentA > 0) && 'load current', !(row.voltageV > 0) && 'voltage', !row.conductorSize && 'conductor size'].filter(Boolean);
   return missing.length ? `has no ${missing.join(' or ')}` : 'has a value that could not be read';
 }
+
+/**
+ * The same in the shape that the answer strip takes: `{ done, total, unit, missed: [{ label, reason }] }`.
+ * @param {Coverage|null|undefined} coverage
+ */
+export function answerCoverage(coverage) {
+  if (!coverage) return null;
+  const round = (/** @type {number} */ value) => Number(value.toFixed(1));
+  return { done: round(coverage.included), total: round(coverage.total), unit: coverage.unit, missed: coverage.left.map(item => ({ label: item.tag, reason: item.reason })) };
+}

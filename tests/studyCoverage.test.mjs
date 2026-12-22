@@ -1,6 +1,6 @@
 /** What a study took in and what it left out, on the gallery sample and on small cases. */
 import assert from 'node:assert/strict';
-import { studyCoverage } from '../analysis/studyCoverage.mjs';
+import { answerCoverage, studyCoverage } from '../analysis/studyCoverage.mjs';
 import { runVoltageDropStudy } from '../analysis/voltageDropStudy.mjs';
 import { openCoreSample } from './helpers/coreSampleProject.mjs';
 
@@ -13,6 +13,7 @@ const [load, cables] = studyCoverage('loadFlow', project);
 assert.equal(load.sentence, "145.4 of 164.1 kW included. 18.7 kW isn't drawn on the One-Line.");
 assert.equal(load.detail, 'Left out: LTG-101, REC-101, LTG-102, REC-102, DOOR-101.');
 assert.equal(load.complete, false);
+assert.deepEqual({ ...answerCoverage(load), missed: answerCoverage(load).missed.length }, { done: 145.4, total: 164.1, unit: 'kW', missed: 5 });
 assert.equal(cables.sentence, 'All 12 power cables in the schedule are drawn on the One-Line.', 'the two control cables carry no load');
 assert.deepEqual(studyCoverage('shortCircuit', project).map(row => row.what), ['cables'], 'a fault study is not decided by the Load List');
 assert.deepEqual(studyCoverage('windLoad', project), []);
