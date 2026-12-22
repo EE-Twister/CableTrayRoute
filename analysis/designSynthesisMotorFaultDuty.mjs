@@ -114,16 +114,16 @@ function suppliedStudies(proposal) {
  */
 export function evaluateMotorFaultDuty(proposal) {
   const motorIds = (proposal?.loads || []).filter((/** @type {any} */ load) => load.motor).map((/** @type {any} */ load) => String(load.id));
-  const studies = suppliedStudies(proposal);
-  const evaluated = studies.length > 0 && studies.every((/** @type {any} */ item) => item.faultStatus === 'evaluated');
-  const studyStatus = !studies.length ? 'missing' : evaluated ? 'evaluated' : 'blocked';
+  const faultStudies = suppliedStudies(proposal);
+  const evaluated = faultStudies.length > 0 && faultStudies.every((/** @type {any} */ item) => item.faultStatus === 'evaluated');
+  const studyStatus = !faultStudies.length ? 'missing' : evaluated ? 'evaluated' : 'blocked';
   // A motor modeled as off in every study adds nothing to the fault, so the peak could be understated.
-  const motorsWithoutContribution = evaluated ? motorIds.filter((/** @type {string} */ id) => !studies.some((/** @type {any} */ item) =>
+  const motorsWithoutContribution = evaluated ? motorIds.filter((/** @type {string} */ id) => !faultStudies.some((/** @type {any} */ item) =>
     item.study.sources.some((/** @type {any} */ source) => source.equipmentId === id && source.inService))) : [];
 
   /** @type {any[]} */
   const cases = [];
-  if (evaluated) for (const { scenarioId, study, device } of studies) {
+  if (evaluated) for (const { scenarioId, study, device } of faultStudies) {
     const placements = device?.placements || [];
     /** @type {string[]} */
     const busIds = [...new Set(/** @type {string[]} */ (placements.map((/** @type {any} */ row) => row.proposedLocation.fromBusId)))];
