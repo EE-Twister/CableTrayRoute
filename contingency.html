@@ -115,9 +115,10 @@
         <summary>Method &amp; Assumptions</summary>
         <p>For each branch (cable, transformer, or tie) in the one-line diagram, the branch is removed and a Newton–Raphson load flow is re-solved. Violations are flagged when:</p>
         <ul>
+          <li>A bus with load is left with no path to a source; its load is counted as interrupted</li>
           <li>Bus voltage departs from the configured per-unit bounds (default 0.95–1.05 pu)</li>
           <li>A branch loading exceeds the configurable threshold (default 100% of rating)</li>
-          <li>The modified network fails to converge (indicates an island or severe overload)</li>
+          <li>The modified network fails to converge (indicates severe overload)</li>
         </ul>
         <p>When "Check rotor angle stability" is enabled, a classical one-machine infinite-bus (OMIB) swing equation is solved for each generator-connected bus. Pre-fault and post-fault maximum power transfer are estimated from the 30° operating-angle assumption and the post-contingency voltage ratio. If the rotor angle exceeds 180° before re-synchronisation, the contingency is flagged as transient instability.</p>
         <p>Results are stored in the project's Studies object and can be referenced by other tools.</p>

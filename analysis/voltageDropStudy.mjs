@@ -48,6 +48,35 @@ function buildAliasMap(records, keys) {
   return map;
 }
 
+/**
+ * One record per bus. An A/B/C Load Flow result lists each bus once per phase with that phase's kW, so
+ * reading one row as the bus total would give a third of the current. `Pd` and `Qd` become the bus total,
+ * and `linePd` and `lineQd` the three-phase power whose line current is that of the heaviest phase.
+ * @param {any[]} buses
+ */
+function combinePhaseRows(buses) {
+  const records = new Map();
+  (Array.isArray(buses) ? buses : []).forEach((bus, index) => {
+    const phase = String(bus?.phase || '').toUpperCase();
+    const key = ['A', 'B', 'C'].includes(phase) ? String(bus.id) : `row-${index}`;
+    if (!records.has(key)) records.set(key, []);
+    records.get(key).push(bus);
+  });
+  return [...records.values()].map(rows => {
+    if (rows.length === 1) return rows[0];
+    const kva = row => Math.hypot(Number(row.Pd) || 0, Number(row.Qd) || 0);
+    const heaviest = rows.reduce((worst, row) => (kva(row) > kva(worst) ? row : worst));
+    const total = field => rows.reduce((sum, row) => sum + (Number(row[field]) || 0), 0);
+    return {
+      ...heaviest,
+      Pd: total('Pd'),
+      Qd: total('Qd'),
+      linePd: 3 * (Number(heaviest.Pd) || 0),
+      lineQd: 3 * (Number(heaviest.Qd) || 0),
+    };
+  });
+}
+
 function powerFactorFromPQ(kw, kvar, fallback = 0.9) {
   const p = Math.abs(Number(kw) || 0);
   const q = Math.abs(Number(kvar) || 0);
@@ -106,7 +135,7 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
   const loadMap = buildAliasMap(loads, [
     'id', 'tag', 'ref', 'load_tag', 'equipment_tag', 'name', 'description',
   ]);
-  const flowMap = buildAliasMap(validLoadFlow ? loadFlowResult?.buses : [], [
+  const flowMap = buildAliasMap(validLoadFlow ? combinePhaseRows(loadFlowResult?.buses) : [], [
     'id', 'name', 'label', 'ref', 'displayLabel',
   ]);
 
@@ -136,10 +165,12 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     const flowVoltage = finiteNumber(flowBus?.voltageV, Number(flowBus?.baseKV) * 1000);
     const loadVoltage = finiteNumber(load?.voltage, load?.voltageV, load?.nominal_voltage);
     const voltage = explicitVoltage || flowVoltage || loadVoltage || ratingVoltage;
-    const flowPf = powerFactorFromPQ(flowBus?.Pd, flowBus?.Qd, 0.9);
+    const flowKw = phases === 3 ? flowBus?.linePd ?? flowBus?.Pd : flowBus?.Pd;
+    const flowKvar = phases === 3 ? flowBus?.lineQd ?? flowBus?.Qd : flowBus?.Qd;
+    const flowPf = powerFactorFromPQ(flowKw, flowKvar, 0.9);
     const flowCurrent = flowBus
       ? currentFromLoad({
-          kw: flowBus.Pd,
+          kw: flowKw,
           voltage,
           phases,
           powerFactor: flowPf,

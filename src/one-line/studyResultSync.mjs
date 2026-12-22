@@ -2,7 +2,7 @@
 // copy of the components, and the next edit saves that copy back, so the copy
 // must take the new results or the next edit would put the old ones back.
 const COMPONENT_RESULT_FIELDS = Object.freeze([
-  'voltage_mag', 'voltage_angle', 'voltage_kv', 'voltage_v', 'shortCircuit', 'arcFlash'
+  'voltage_mag', 'voltage_angle', 'voltage_kv', 'voltage_v', 'load_flow_status', 'shortCircuit', 'arcFlash'
 ]);
 const CONNECTION_RESULT_FIELDS = Object.freeze([
   'loading_kW', 'loading_amps', 'voltage_drop_pct', 'voltage_from_kv', 'voltage_to_kv',
