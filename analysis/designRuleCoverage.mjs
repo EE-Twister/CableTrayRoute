@@ -12,7 +12,7 @@
  * @typedef {{
  *   ruleId: string, title: string, reference: string, status: RuleStatus,
  *   checked: number, notChecked: number, errors: number, warnings: number, nearLimit: number,
- *   accepted: number, acceptedErrors: number, missed: MissedItem[], note: string,
+ *   accepted: number, acceptedErrors: number, checkedItems: string[], missed: MissedItem[], note: string,
  * }} RuleCoverage
  * @typedef {{
  *   check: (ruleId: string, item: string) => void,
@@ -94,10 +94,10 @@ export function summarizeRuleCoverage(recorder, findings, { skipped = [] } = {})
         .filter(([item]) => !acceptedItems.has(item))
         .map(([item, reason]) => ({ item, reason }));
       const missedItems = new Set(missed.map(({ item }) => item));
-      const checked = [...(entry?.checked ?? [])].filter(item => !missedItems.has(item)).length;
+      const checkedItems = [...(entry?.checked ?? [])].filter(item => !missedItems.has(item));
       const open = own.filter(finding => !finding.isAccepted);
       const counts = {
-        checked,
+        checked: checkedItems.length,
         notChecked: missed.length,
         errors: open.filter(finding => finding.severity === 'error').length,
         warnings: open.filter(finding => finding.severity === 'warning' && !finding.notEvaluated && !finding.nearLimit).length,
@@ -112,6 +112,7 @@ export function summarizeRuleCoverage(recorder, findings, { skipped = [] } = {})
         reference: rule.reference,
         status,
         ...counts,
+        checkedItems,
         missed,
         note: coverageNote(rule, status, missed),
       };

@@ -377,7 +377,7 @@ function normalizedCableType(cable) {
   return (cable.cable_type ?? cable.type ?? '').toLowerCase();
 }
 
-function isPowerCable(cable) {
+export function isPowerCable(cable) {
   const cableType = normalizedCableType(cable);
   return cableType === '' || cableType === 'power' || cableType === 'pwr';
 }
