@@ -23,15 +23,20 @@
  *
  *   Brace forces:
  *     Lateral (transverse):    Fp_lateral    = Fp × Wp
- *     Longitudinal:            Fp_long       = 0.4 × Fp × Wp   (ASCE 7 §13.5.6.1)
+ *     Longitudinal:            Fp_long       = Fp × Wp         (ASCE 7 §13.3.1: Fp acts
+ *                                                               independently in each
+ *                                                               horizontal direction)
  *     Vertical:                Fv            = ±0.2 × SDS × Wp  (ASCE 7 §12.4.2.2,
  *                                                                no Ip on Ev)
+ *   These are forces per foot of tray. The load on one brace is the force times the
+ *   length of tray that brace restrains, so the longer longitudinal spacing gives a
+ *   longitudinal brace a larger load than a transverse one.
  *
  *   Maximum brace spacing:
  *     SDC A/B: bracing not required
  *     SDC C–F: lateral at ≤ 12 ft, longitudinal at ≤ 40 ft
  *     NOTE: The 12 ft / 40 ft spacings are NEMA VE 2 trapeze-support guidance
- *     values, not literal ASCE 7 §13.5.6.1 limits. ASCE 7 prescribes the design
+ *     values, not literal ASCE 7 limits. ASCE 7 prescribes the design
  *     force and connection requirements; verify spacing with the support
  *     manufacturer and the AHJ.
  *
@@ -193,7 +198,7 @@ export function calcComponentForceFactor(params) {
  *   fpFactor:          number,  // Fp/Wp ratio (dimensionless g)
  *   wpPerFt:           number,  // lbs/ft
  *   lateralForce:      number,  // lbs per linear foot of tray
- *   longitudinalForce: number,  // lbs per linear foot (= 0.4 × lateral per ASCE 7)
+ *   longitudinalForce: number,  // lbs per linear foot (= lateral, ASCE 7 §13.3.1)
  *   verticalForce:     number,  // lbs per linear foot (±0.2 × SDS × Wp)
  *   maxLateralSpacing: number|null,  // ft
  *   maxLongSpacing:    number|null,  // ft
@@ -230,7 +235,8 @@ export function calcBraceForces(params) {
 
   const { fp } = calcComponentForceFactor({ sds, z, h, ap: params.ap, rp: params.rp, ip });
   const lateralForce      = Math.round(fp * wp * 100) / 100;    // lbs/ft
-  const longitudinalForce = Math.round(0.4 * fp * wp * 100) / 100;  // ASCE 7 §13.5.6.1
+  // ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction.
+  const longitudinalForce = lateralForce;
   // Vertical seismic load effect Ev = 0.2·SDS·D (ASCE 7 §12.4.2.2). The
   // importance factor Ip is NOT applied to Ev — it only scales the horizontal
   // component force Fp. Matches the no-bracing branch above.
@@ -241,7 +247,7 @@ export function calcBraceForces(params) {
     `longitudinal at ≤ ${spacing.longitudinal} ft. ` +
     `Lateral force = ${lateralForce.toFixed(2)} lbs/ft, ` +
     `longitudinal = ${longitudinalForce.toFixed(2)} lbs/ft, ` +
-    `vertical = ±${verticalForce.toFixed(2)} lbs/ft (per ASCE 7-16 §13.3.1 & §13.5.6).`;
+    `vertical = ±${verticalForce.toFixed(2)} lbs/ft (per ASCE 7-16 §13.3.1).`;
 
   return {
     sdc,

@@ -5,10 +5,13 @@
  * case for cable tray structural support design.
  *
  * Applicable combinations for cable tray (no live load L, no roof live load Lr,
- * no rain load R — per ASCE 7-22 §2.3.2):
+ * no rain load R):
  *
+ *   LC-D1:  1.4D                    Dead load alone
+ *   LC-G1:  1.2D + 1.0S + 0.5W      Snow dominant, with companion wind
  *   LC-W1:  1.2D + 1.6W             Wind dominant
  *   LC-W2:  0.9D + 1.0W             Wind + minimum gravity
+ *   LC-W3:  1.2D + 1.0W + 0.3S      Wind dominant, with companion snow
  *   LC-S1:  1.2D + 1.0E + 0.2S     Seismic + snow (vertical E_v included in E)
  *   LC-S2:  0.9D + E_h - E_v         Seismic + minimum gravity (adverse E_v sign)
  *
@@ -18,14 +21,16 @@
  *        (from windLoad.calcWindForce → windForce_per_ft)
  *   E  = seismic force, resolved into lateral (E_lat) and vertical (E_v) components
  *        (from seismicBracing.calcBraceForces → lateralForce, verticalForce)
- *   S  = snow load per linear foot of tray, lbs/ft
+ *   S  = snow load per linear foot of tray, lbs/ft, from the strength-level ground
+ *        snow loads of ASCE 7-22. Its 1.0 factor is too low for the 50-year ground
+ *        snow loads of ASCE 7-16 and earlier, which carry a 1.6 factor.
  *
  * The seismic vertical force (E_v = ±0.2 × SDS × D per ASCE 7-22 §12.4.2) is
  * passed in as the magnitude already computed by seismicBracing.mjs (verticalForce).
  * The downward LC-S1 case adds E_v; the uplift LC-S2 case subtracts E_v.
  *
  * References:
- *   ASCE 7-22 — Minimum Design Loads, §2.3.2 (LRFD combinations)
+ *   ASCE 7-22 — Minimum Design Loads, §2.3 (LRFD combinations)
  *   ASCE 7-22 — §12.4.2 (seismic load effect E definition)
  */
 
@@ -33,10 +38,13 @@
 // Constants
 // ---------------------------------------------------------------------------
 
-/** LRFD load factors per ASCE 7-22 §2.3.2. */
+/** LRFD load factors per ASCE 7-22 §2.3. */
 const FACTORS = {
+  LC_D1: { D: 1.4 },
+  LC_G1: { D: 1.2, S: 1.0, W: 0.5 },
   LC_W1: { D: 1.2, W: 1.6 },
   LC_W2: { D: 0.9, W: 1.0 },
+  LC_W3: { D: 1.2, W: 1.0, S: 0.3 },
   LC_S1: { D: 1.2, E: 1.0, S: 0.2 },
   LC_S2: { D: 0.9, E: 1.0 },
 };
@@ -78,7 +86,7 @@ function validateInputs(inputs) {
 // ---------------------------------------------------------------------------
 
 /**
- * Compute the four ASCE 7-22 §2.3.2 LRFD load combinations for cable tray.
+ * Compute the ASCE 7-22 §2.3 LRFD load combinations for cable tray.
  *
  * @param {object} inputs
  * @param {number} inputs.D_lbs_ft          Dead load per linear foot (lbs/ft), required > 0
@@ -89,22 +97,25 @@ function validateInputs(inputs) {
  * @param {number} [inputs.W_lbs_ft=0]      Wind lateral force (lbs/ft) — from
  *   windLoad.calcWindForce().windForce_per_ft
  * @param {number} [inputs.S_lbs_ft=0]      Snow load per linear foot of tray (lbs/ft).
- *   = ground snow load × tray width × Ce × Ct × Cs × I_s. Use 0 for indoor/warm sites.
+ *   = ASCE 7-22 ground snow load × tray width × Ce × Ct × Cs. Use 0 for indoor/warm sites.
  * @returns {{
+ *   LC_D1: CombinationResult,
+ *   LC_G1: CombinationResult,
  *   LC_W1: CombinationResult,
  *   LC_W2: CombinationResult,
+ *   LC_W3: CombinationResult,
  *   LC_S1: CombinationResult,
  *   LC_S2: CombinationResult,
  * }}
  *
  * @typedef {object} CombinationResult
- * @property {string}  id                  Identifier: 'LC-W1' | 'LC-W2' | 'LC-S1' | 'LC-S2'
+ * @property {string}  id                  Identifier, such as 'LC-W1'
  * @property {string}  label               Human-readable name
  * @property {string}  formula             Literal combination formula string
  * @property {number}  vertical_lbs_ft     Net factored vertical force (lbs/ft, downward positive)
  * @property {number}  horizontal_lbs_ft   Net factored horizontal force (lbs/ft)
  * @property {number}  resultant_lbs_ft    √(vertical² + horizontal²)
- * @property {boolean} applicable          false when key lateral load (W or E) is zero
+ * @property {boolean} applicable          false when a load the combination is built around is zero
  * @property {object}  nec                 Code citation
  * @property {string}  nec.rule
  * @property {string}  nec.description
@@ -120,9 +131,44 @@ export function calcLoadCombinations(inputs) {
 
   const windApplicable    = W > 0;
   const seismicApplicable = E_l > 0 || E_v > 0;
+  const snowApplicable    = S > 0;
 
   function round2(v) { return Math.round(v * 100) / 100; }
   function resultant(v, h) { return round2(Math.sqrt(v * v + h * h)); }
+
+  // LC-D1: 1.4D
+  const d1_v = round2(FACTORS.LC_D1.D * D);
+  const LC_D1 = {
+    id:               'LC-D1',
+    label:            'Dead Load Alone (1.4D)',
+    formula:          '1.4D',
+    vertical_lbs_ft:  d1_v,
+    horizontal_lbs_ft: 0,
+    resultant_lbs_ft: d1_v,
+    applicable:       true,
+    nec: {
+      rule:        'ASCE 7-22 Section 2.3.1',
+      description: 'LRFD combination with dead load alone, factored 1.4D.',
+    },
+  };
+
+  // LC-G1: 1.2D + 1.0S + 0.5W
+  const g1_v = round2(FACTORS.LC_G1.D * D + FACTORS.LC_G1.S * S);
+  const g1_h = round2(FACTORS.LC_G1.W * W);
+  const LC_G1 = {
+    id:               'LC-G1',
+    label:            'Snow Governing (1.2D + 1.0S + 0.5W)',
+    formula:          '1.2D + 1.0S + 0.5W',
+    vertical_lbs_ft:  g1_v,
+    horizontal_lbs_ft: g1_h,
+    resultant_lbs_ft: resultant(g1_v, g1_h),
+    applicable:       snowApplicable,
+    nec: {
+      rule:        'ASCE 7-22 Section 2.3.1',
+      description: 'LRFD combination with snow as the dominant load. ' +
+                   'Factored dead load 1.2D plus strength-level snow 1.0S and companion wind 0.5W.',
+    },
+  };
 
   // LC-W1: 1.2D + 1.6W
   const w1_v = round2(FACTORS.LC_W1.D * D);
@@ -157,6 +203,24 @@ export function calcLoadCombinations(inputs) {
       rule:        'ASCE 7-22 Section 2.3.2',
       description: 'LRFD combination with minimum gravity and wind. ' +
                    'Minimum factored dead 0.9D plus unfactored wind 1.0W.',
+    },
+  };
+
+  // LC-W3: 1.2D + 1.0W + 0.3S
+  const w3_v = round2(FACTORS.LC_W3.D * D + FACTORS.LC_W3.S * S);
+  const w3_h = round2(FACTORS.LC_W3.W * W);
+  const LC_W3 = {
+    id:               'LC-W3',
+    label:            'Wind + Snow (1.2D + 1.0W + 0.3S)',
+    formula:          '1.2D + 1.0W + 0.3S',
+    vertical_lbs_ft:  w3_v,
+    horizontal_lbs_ft: w3_h,
+    resultant_lbs_ft: resultant(w3_v, w3_h),
+    applicable:       windApplicable && snowApplicable,
+    nec: {
+      rule:        'ASCE 7-22 Section 2.3.1',
+      description: 'LRFD combination with wind as the dominant load. ' +
+                   'Factored dead load 1.2D plus wind 1.0W and companion snow 0.3S.',
     },
   };
 
@@ -200,7 +264,7 @@ export function calcLoadCombinations(inputs) {
     },
   };
 
-  return { LC_W1, LC_W2, LC_S1, LC_S2 };
+  return { LC_D1, LC_G1, LC_W1, LC_W2, LC_W3, LC_S1, LC_S2 };
 }
 
 // ---------------------------------------------------------------------------
@@ -210,10 +274,9 @@ export function calcLoadCombinations(inputs) {
 /**
  * Identify the controlling (envelope) load combination by maximum resultant force.
  *
- * Only applicable combinations are considered. Returns null if no combination is
- * applicable (all lateral loads are zero).
+ * Only applicable combinations are considered. Returns null if none is applicable.
  *
- * @param {{ LC_W1: CombinationResult, LC_W2: CombinationResult, LC_S1: CombinationResult, LC_S2: CombinationResult }} combinations
+ * @param {Record<string, CombinationResult>} combinations  Result of calcLoadCombinations
  * @returns {{
  *   controllingId:           string,
  *   controllingLabel:        string,
@@ -226,14 +289,7 @@ export function calcLoadCombinations(inputs) {
  * } | null}
  */
 export function findControllingCombination(combinations) {
-  const all = [
-    combinations.LC_W1,
-    combinations.LC_W2,
-    combinations.LC_S1,
-    combinations.LC_S2,
-  ];
-
-  const applicable = all.filter(c => c.applicable);
+  const applicable = Object.values(combinations).filter(c => c.applicable);
   if (!applicable.length) return null;
 
   const controlling = applicable.reduce((best, c) =>
@@ -263,7 +319,7 @@ export function findControllingCombination(combinations) {
       `minimum vertical = ${minVertical.toFixed(2)} lbs/ft ` +
       `(downward positive; a negative value denotes uplift), ` +
       `max horizontal = ${maxHorizontal.toFixed(2)} lbs/ft. ` +
-      `Per ASCE 7-22 §2.3.2.`,
+      `Per ASCE 7-22 §2.3.`,
   };
 }
 
