@@ -16,11 +16,14 @@ const fail = message => ({ ok: false, message });
 const key = value => value == null ? '' : String(value).trim();
 const marker = (record, collection) => ({ ...record, _designSynthesis: { identity: key(record.id || record.ref || record.tag), collection, source: 'design-synthesis' } });
 
+/** Open motor requirements a review project may carry, so the result can be reviewed before they are met. */
+const REVIEWABLE_BLOCKERS = ['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED', 'MOTOR_COORDINATION_REQUIRED'];
+
 /** The separate review project is not an authorization to apply or issue. */
 export function reviewProjectEligibility(proposal) {
   if (proposal?.status !== 'blocked' || !Array.isArray(proposal.issues) || !Array.isArray(proposal.loads) || !proposal.loads.some(load => load?.motor)) return fail('A generated motor proposal is required.');
   const blockers = proposal.issues.filter(issue => issue?.severity === 'blocking');
-  if (!blockers.length || blockers.some(issue => issue.code !== 'MOTOR_PROTECTION_UNRESOLVED')) return fail('Resolve the other blocking proposal issues before creating a review project.');
+  if (!blockers.length || blockers.some(issue => !REVIEWABLE_BLOCKERS.includes(issue.code))) return fail('Resolve the other blocking proposal issues before creating a review project.');
   const original = proposal.inputs?.original;
   if (!original || !key(proposal.inputSignature)) return fail('The proposal must retain its original input and signature.');
   if (original.projectTrayAdoption || (Array.isArray(original.corridors?.edges) && original.corridors.edges.some(edge => Object.prototype.hasOwnProperty.call(edge || {}, 'existingTray')))) {

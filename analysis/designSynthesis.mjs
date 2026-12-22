@@ -1,3 +1,7 @@
+import { coordinatedFeederDevices, evaluateMotorCoordination } from './designSynthesisMotorCoordination.mjs';
+import { evaluateMotorFaultDuty } from './designSynthesisMotorFaultDuty.mjs';
+import { evaluateMotorOverloadLimits } from './designSynthesisMotorOverloadLimit.mjs';
+import { evaluateMotorBreakerRideThrough } from './designSynthesisMotorBreakerRideThrough.mjs';
 import { NEC_AMPACITY_TABLE, ampacityColumn } from './autoSize.mjs';
 import { selectProtectiveDevice } from './designSynthesisProtection.mjs';
 import bundledDeviceSnapshot from '../data/designSynthesisDevices.json' with { type: 'json' };
@@ -663,7 +667,11 @@ function generateDesignProposalInternal(input = {}, internalOptions = {}) {
       const feederRequiredAmpacity = Math.max(feederCurrent * 1.25, feederOperatingFloor * 1.25, feederDesignAmpacity);
       const inheritedFeederFloor = group.loads.map(load => feederFloorByLoad[String(load.id)]).filter(Boolean)
         .reduce((floor, candidate) => !floor || NEC_AMPACITY_TABLE.findIndex(row => row.size === candidate) > NEC_AMPACITY_TABLE.findIndex(row => row.size === floor) ? candidate : floor, null);
-      const feederCriteria = { ...criteria, minimumConductorSize: conductorSizeFloors[`F-${panel.id}`] || inheritedFeederFloor || undefined, minimumConductorAmpacity: Math.max(feederRequiredAmpacity, minimumProtectedAmpacity(feederRequiredAmpacity, groupSupply, protectionDevices, deviceVoltageApplicabilityById)) };
+      const motorBreakers = group.loads.filter(load => load.motor).map(load => motorBranchBreakerAdapter(motorBranchBreakerEvaluations.get(String(load.id))?.candidate, load.id));
+      const coordinatedDevices = input.protectiveDevices ? [] : coordinatedFeederDevices({ devices: bundledDeviceSnapshot.coordinationRecords, motorBreakers, requirement: criteria.coordinationRequirement, sourceFaultKA: groupSupply.availableFaultCurrentKA });
+      // Keep the general list when no coordinated breaker has the rating this feeder needs.
+      const feederDevices = minimumProtectedAmpacity(feederRequiredAmpacity, groupSupply, coordinatedDevices) ? coordinatedDevices : protectionDevices;
+      const feederCriteria = { ...criteria, minimumConductorSize: conductorSizeFloors[`F-${panel.id}`] || inheritedFeederFloor || undefined, minimumConductorAmpacity: Math.max(feederRequiredAmpacity, minimumProtectedAmpacity(feederRequiredAmpacity, groupSupply, feederDevices, deviceVoltageApplicabilityById)) };
       const transformerNode = transformerFed ? graph.nodes.get(transformer.routeNodeId) : null;
       const feederFrom = transformerFed ? { ...transformer, x: transformerNode.x, y: transformerNode.y, z: transformerNode.z, id: transformer.secondaryBusId, tag: transformer.tag } : source;
       const panelRouteSelection = buildFeasibleRoute(graph, feederFrom, locationDecision.effectiveLocation, finite(criteria.maxEndpointAttachmentFt) ? n(criteria.maxEndpointAttachmentFt) : 25, issues, `panel.${panel.id}`, { current: feederCurrent, designAmpacityA: feederDesignAmpacity, voltage: group.voltage, phases: group.phases, powerFactor: pf, duty: 'continuous' }, feederCriteria, feederCriteria.minimumConductorAmpacity, capacityReservations);
@@ -684,7 +692,8 @@ function generateDesignProposalInternal(input = {}, internalOptions = {}) {
       cables.push(feeder); oneLine.panels.push(panel.id); oneLine.feeders.push(feeder.id);
       reserveCapacityRoute(capacityReservations, panelRoute, selectedFeederSize.size, feeder.id);
       if (Number(operatingCurrentFloors[feeder.id]) > 0) feeder.protectiveRequirement.ampereRatingA = Math.max(feeder.protectiveRequirement.ampereRatingA || 0, Number(operatingCurrentFloors[feeder.id]) * 1.25);
-      { const protection = selectProtectiveDevice({ cable: feeder, supply: groupSupply, basis: transformerFed ? { operatingVoltageVac: group.voltage, phases: 3, frequencyHz: Number(source.frequencyHz || 60), requiredCurrentA: feeder.protectiveRequirement.ampereRatingA, conductorAmpacityA: feeder.ampacityA, availableFaultCurrentKA: groupSupply.availableFaultCurrentKA, faultBasis: transformer.secondaryFault.method, faultTypes: transformer.secondaryFault.faultTypes, provenance: transformer.secondaryFault.provenance } : undefined, deviceVoltageApplicabilityById, devices: protectionDevices }); feeder.protectiveDevice = protection.selected; feeder.protectiveDeviceCandidates = protection.candidates; if (protection.issues.length) issues.push(...protection.issues.map(item => ({ ...item, path: feeder.id }))); }
+      { const protection = selectProtectiveDevice({ cable: feeder, supply: groupSupply, basis: transformerFed ? { operatingVoltageVac: group.voltage, phases: 3, frequencyHz: Number(source.frequencyHz || 60), requiredCurrentA: feeder.protectiveRequirement.ampereRatingA, conductorAmpacityA: feeder.ampacityA, availableFaultCurrentKA: groupSupply.availableFaultCurrentKA, faultBasis: transformer.secondaryFault.method, faultTypes: transformer.secondaryFault.faultTypes, provenance: transformer.secondaryFault.provenance } : undefined, deviceVoltageApplicabilityById, devices: feederDevices }); feeder.protectiveDevice = protection.selected; feeder.protectiveDeviceCandidates = protection.candidates; if (protection.issues.length) issues.push(...protection.issues.map(item => ({ ...item, path: feeder.id }))); }
+      if (feederDevices !== protectionDevices && feeder.protectiveDevice) decisions.push(`Feeder ${feeder.id} uses ${feeder.protectiveDevice.catalogNumber} because the project requires breaker coordination and Siemens publishes how it coordinates with the motor breakers on ${panel.id}. The feeder conductor is sized for that breaker.`);
       const routeLoads = [...group.loads].sort((left, right) => (routePriority.get(String(left.id)) ?? Number.MAX_SAFE_INTEGER) - (routePriority.get(String(right.id)) ?? Number.MAX_SAFE_INTEGER));
       for (const load of routeLoads) {
         const loadCurrent = current(load.kw, load.voltage, load.phases, load.powerFactor);
@@ -1149,12 +1158,16 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
       ? 'The separate Siemens contactor/overload/3VA51 or 3VA52 breaker routes are research candidates only. Exact branch breaker identity affects conductor ampacity screening; the remaining motor fault, starting withstand, installation and coordination evidence is unresolved.'
       : 'Research alternative to the standalone overload-range candidates; no complete starter is selected for Apply. Complete branch protection, starting withstand, motor fault contributions and coordination remain unresolved.',
   };
-  proposal.checks = proposal.checks.filter(item => !['loadFlow', 'motorStarting', 'sourceFaultConsistency', 'motorStarterAssembly', 'motorProtection'].includes(item.id));
+  proposal.motorBreakerRideThrough = evaluateMotorBreakerRideThrough(proposal);
+  proposal.motorOverloadLimits = evaluateMotorOverloadLimits(proposal, input.criteria);
+  proposal.checks = proposal.checks.filter(item => !['loadFlow', 'motorStarting', 'sourceFaultConsistency', 'motorStarterAssembly', 'motorBreakerRideThrough', 'motorOverloadLimit', 'motorProtection'].includes(item.id));
   proposal.checks.push(
     { id: 'loadFlow', status: study?.status === 'pass' ? 'pass' : 'fail', evidence: study?.final || { status: study?.status || 'unevaluated', issues: study?.issues || [] } },
     { id: 'motorStarting', status: startResult.status === 'pass' ? 'pass' : 'fail', evidence: proposal.motorStartingValidation },
     { id: 'sourceFaultConsistency', status: proposal.sourceFaultConsistency.status === 'pass' ? 'pass' : 'fail', evidence: proposal.sourceFaultConsistency },
     { id: 'motorStarterAssembly', status: 'fail', evidence: { status: 'blocked', candidateCount: starterCases.filter(item => item.candidate).length, motorCount: starterCases.length, method: proposal.motorStarterCandidates.method, limitation: proposal.motorStarterCandidates.limitation } },
+    { id: 'motorBreakerRideThrough', status: proposal.motorBreakerRideThrough.status, evidence: proposal.motorBreakerRideThrough },
+    { id: 'motorOverloadLimit', status: proposal.motorOverloadLimits.status, evidence: proposal.motorOverloadLimits },
     { id: 'motorProtection', status: 'fail', evidence: { status: 'unresolved', motorCount: proposal.loads.filter(load => load.motor).length } },
   );
   const failures = [...validateDesignSynthesisMotorInputs(input).studyIssues, ...(startResult.issues || []), ...(startResult.cases || []).flatMap(item => item.issues || [])];
@@ -1166,6 +1179,13 @@ function finalizeMotorRevision(proposal, input, study, startResult, history, sto
   if (startResult.status !== 'pass' && !failures.length) failures.push(issue('MOTOR_STARTING_LIMIT_FAILED', 'Motor starting voltage has not passed the supplied criterion.', 'blocking', 'motorStarting'));
   if (stopReason && startResult.status !== 'pass') failures.push(issue('MOTOR_STARTING_REVISION_EXHAUSTED', `Motor starting revision stopped: ${stopReason}.`, 'blocking', 'motorStarting'));
   if (study?.status !== 'pass') failures.push(issue('MOTOR_START_REVISION_OPERATING_STUDY_FAILED', 'The selected motor design has no passing operating load-flow study.', 'blocking', 'studyValidation'));
+  for (const item of proposal.motorBreakerRideThrough.cases) if (item.status === 'fail') {
+    // A warning, not a second blocker: motor Apply is already blocked, and a review project must still be able to show this result.
+    failures.push(issue('MOTOR_BREAKER_MAY_TRIP_ON_START', `${item.motorId}: ${item.message}`, 'warning', `motorBreakerRideThrough.${item.motorId}`));
+  }
+  for (const item of proposal.motorOverloadLimits.cases) if (item.status === 'fail') {
+    failures.push(issue('MOTOR_OVERLOAD_TRIP_LIMIT_EXCEEDED', `${item.motorId}: ${item.message}`, 'warning', `motorOverloadLimits.${item.motorId}`));
+  }
   failures.push(issue('MOTOR_PROTECTION_UNRESOLVED', 'Motor overload protection, short-circuit/ground-fault coordination, starting withstand and motor fault contributions remain unevaluated.', 'blocking', 'motorProtection'));
   proposal.issues.push(...failures.filter((item, index, all) => all.findIndex(other => other.code === item.code && other.path === item.path) === index));
   proposal.status = 'blocked';
@@ -1624,7 +1644,7 @@ function proposalPhysicalReady(proposal, input) {
   if (acceleration && acceleration.status !== 'not-requested' && (acceleration.status === 'blocked' || accelerationNeedsRevision(acceleration).length)) return false;
   if (input?.faultStudy !== undefined && proposal.faultStudyValidation?.status !== 'evaluated') return false;
   if (input?.faultEvolution !== undefined && proposal.faultEvolutionValidation?.status !== 'evaluated') return false;
-  return !(proposal.issues || []).some(item => item?.severity === 'blocking' && !['CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED', 'MOTOR_PROTECTION_UNRESOLVED'].includes(item.code));
+  return !(proposal.issues || []).some(item => item?.severity === 'blocking' && !['CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED', 'MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED', 'MOTOR_COORDINATION_REQUIRED'].includes(item.code));
 }
 
 function proposalIsTrialable(proposal, input) {
@@ -1633,7 +1653,7 @@ function proposalIsTrialable(proposal, input) {
     && proposalPhysicalReady(proposal, input);
 }
 
-function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
+function generateScreenedDesignProposal(input = {}, internalOptions = {}) {
   const { proposal } = generateDesignProposalWithDistributionPartition(input, internalOptions);
   proposal.cableCatalogSource = structuredClone(SOUTHWIRE_MC_SOURCE);
   const accelerationShape = validateDesignSynthesisMotorAccelerationInputs({ equipment: input?.equipment, criteria: input?.criteria || {} });
@@ -1825,6 +1845,32 @@ function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
   return proposal;
 }
 
+function generateDesignProposalCandidate(input = {}, internalOptions = {}) {
+  const proposal = generateScreenedDesignProposal(input, internalOptions);
+  if (!proposal.loads?.some(load => load.motor)) return proposal;
+  proposal.motorFaultDuty = evaluateMotorFaultDuty(proposal);
+  proposal.checks = (proposal.checks || []).filter(item => item.id !== 'motorFaultDuty');
+  proposal.checks.push({ id: 'motorFaultDuty', status: proposal.motorFaultDuty.status, evidence: proposal.motorFaultDuty });
+  proposal.motorCoordination = evaluateMotorCoordination(proposal, input.criteria);
+  proposal.checks = proposal.checks.filter(item => item.id !== 'motorCoordination');
+  proposal.checks.push({ id: 'motorCoordination', status: proposal.motorCoordination.status, evidence: proposal.motorCoordination });
+  proposal.issues.push(
+    ...proposal.motorFaultDuty.issues.map(item => issue(item.code, item.message, 'blocking', item.path)),
+    ...proposal.motorCoordination.issues.map(item => issue(item.code, item.message, item.severity, item.path)),
+  );
+  if (![...proposal.motorFaultDuty.issues, ...proposal.motorCoordination.issues].some(item => item.severity !== 'warning')) return proposal;
+  proposal.status = 'blocked';
+  proposal.distributionBaseline = null;
+  const disposition = buildDesignSynthesisLoadDispositions(input, { issues: proposal.issues });
+  proposal.loadDispositions = disposition.loadDispositions;
+  proposal.globalBlockingIssues = disposition.globalBlockingIssues;
+  if (proposal.summary) {
+    proposal.summary.generatedLoadCount = 0;
+    proposal.summary.blockedCount = proposal.issues.filter(item => item.severity === 'blocking').length;
+  }
+  return proposal;
+}
+
 export function generateDesignProposal(input = {}, options = {}) {
   let projectTrayReuseEligible = false;
   if (input?.projectTrayAdoption && options?.projectTraySource) {
@@ -1880,7 +1926,7 @@ export function generateDesignProposal(input = {}, options = {}) {
     });
     const entry = revisionEntry({ kind: 'conductor-candidate', revision: candidateRevision, previous, proposal: candidate,
       requestedConductorFloors: floors, requestedFeederFloors: feederFloors,
-      reason: candidate.issues?.find(item => item.severity === 'blocking' && !['MOTOR_PROTECTION_UNRESOLVED', 'CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED'].includes(item.code))?.message || null });
+      reason: candidate.issues?.find(item => item.severity === 'blocking' && !['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED', 'MOTOR_COORDINATION_REQUIRED', 'CABLE_FAULT_WITHSTAND_LIMIT_EXCEEDED'].includes(item.code))?.message || null });
     history.push(entry);
     current = candidate;
     outerOperatingCurrentFloors = mergeOperatingCurrentFloors(outerOperatingCurrentFloors, retainedOperatingCurrentFloors(current));

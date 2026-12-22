@@ -68,7 +68,8 @@ projects. These bounded comparisons do not complete motor protection or enable A
 
 The current screening model is limited to 60 Hz, one- or three-phase supply/load combinations, feet coordinates, inch corridor dimensions, and supported 60 °C or 75 °C conductor/terminal tables. A known available-fault-current basis is required before protective interrupting ratings can be screened. The bundled sample includes a research library catalog, so proposals may show candidate manufacturer records with source/status metadata; a candidate remains a research/screening result and is not an approved procurement or coordination selection.
 
-An optional top-level `faultStudy` enables the [explicit initial fault-network
+A proposal with motors needs a top-level `faultStudy` or `faultScenarios`; it is
+optional otherwise. `faultStudy` enables the [explicit initial fault-network
 screen](design-synthesis-fault-network.md) for supported three-phase proposals.
 Use **Load motor fault network sample** and **Advanced fault network JSON** to
 try explicitly synthetic utility/motor equivalents. The study uses final routes
@@ -149,7 +150,8 @@ initial DOL network screen. Starting-voltage failures can drive bounded conducto
 and transformer trials within the operating-study revision budget. The review and
 text/JSON reports retain results and unresolved requirements. Motor designs remain
 blocked from Apply because overload selection, starting withstand, motor fault
-contributions and coordination are not yet completed.
+contributions and coordination are not yet completed. The
+[motor Apply requirements](design-synthesis-motor-apply-requirements.md) list each gap.
 
 Generation also proposes manufacturer-backed overload relay current ranges from
 44 Siemens 3RU2 catalog records. It uses explicit motor nameplate current for the
@@ -208,7 +210,8 @@ Transformer profiles are restricted to the sourced March 2020 Schneider/Square D
 Every edit invalidates the displayed proposal and disables its downloads. A generated result is only downloadable while its source signature matches the current draft. Blocked results and issues remain visible for diagnosis. Generic protective requirements are calculation requirements for review; they are not selected manufacturer devices, settings, or approval. The result is screening information and requires qualified human review, field verification, applicable standards evidence, and coordination before procurement or construction.
 
 **Create separate review project** saves a new local project from a current
-motor proposal when its only blocking issue is unresolved motor protection and
+motor proposal when its only blocking issues are unresolved motor protection and
+a missing fault study, and
 its panel assignments, one-line, raceways, and routes are complete and
 consistent. The source project remains open and unchanged; open the new
 `PRELIMINARY REVIEW` project from the project manager to work with its equipment,

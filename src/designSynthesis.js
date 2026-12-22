@@ -27,9 +27,11 @@ const TRAY_CONGESTION_SAMPLE_URL = 'samples/design-synthesis-tray-congestion.jso
 const EXISTING_TRAY_SAMPLE_URL = 'samples/design-synthesis-existing-tray.json';
 const FAULT_SCENARIOS_SAMPLE_REFERENCE = 'Synthetic source scenarios for UI acceptance; not manufacturer or field data.';
 const fields = ['supply', 'criteria', 'equipment', 'corridors'];
+const COORDINATION_LABELS = { 'not-required': 'Not required', '0.1-seconds': 'To 0.1 s (health care, NEC 517)', selective: 'Selective (NEC 620, 645, 695, 700, 701, 708)' };
 const starterBasisControls = [
   { id: 'branchProtectionMethod', path: ['criteria', 'motorStarter', 'branchProtectionMethod'], label: 'Motor branch protection method', options: ['manual-controller', 'inverse-time-breaker'] },
   { id: 'instantaneousPickupA', path: ['criteria', 'motorStarter', 'instantaneousPickupA'], label: 'Proposed TM230 instantaneous pickup (A)', options: SUPPORTED_MOTOR_BREAKER_PICKUPS, type: 'number' },
+  { id: 'coordinationRequirement', path: ['criteria', 'coordinationRequirement'], label: 'Breaker coordination the code requires', options: Object.keys(COORDINATION_LABELS) },
   { id: 'connection', path: ['supply', 'voltageSystem', 'connection'], label: 'Source connection', options: ['wye', 'delta'] },
   { id: 'grounding', path: ['supply', 'voltageSystem', 'grounding'], label: 'Source grounding', options: ['solid', 'resistance', 'ungrounded'] },
   { id: 'lineToGroundVoltageV', path: ['supply', 'voltageSystem', 'lineToGroundVoltageV'], label: 'Source line-to-ground voltage (V)', type: 'number' },
@@ -196,7 +198,7 @@ function renderInputControls(draft) {
     const unsupportedOption = item.options && value !== '' && !item.options.some(option => String(value) === String(option))
       ? `<option value="${esc(String(value))}" selected>Unsupported value: ${esc(String(value))}</option>`
       : '';
-    const editor = item.options ? `<select data-starter-basis-control="${item.id}"><option value="" ${value === '' ? 'selected' : ''}>Not specified</option>${unsupportedOption}${item.options.map(option => `<option value="${option}" ${String(value) === String(option) ? 'selected' : ''}>${option === 'manual-controller' ? 'Manual controller (legacy default)' : option === 'inverse-time-breaker' ? 'Inverse-time breaker research route' : option}</option>`).join('')}</select>` : `<input data-starter-basis-control="${item.id}" type="${item.type}" ${item.type === 'number' ? 'step="any"' : ''} value="${esc(value)}">`;
+    const editor = item.options ? `<select data-starter-basis-control="${item.id}"><option value="" ${value === '' ? 'selected' : ''}>Not specified</option>${unsupportedOption}${item.options.map(option => `<option value="${option}" ${String(value) === String(option) ? 'selected' : ''}>${COORDINATION_LABELS[option] || (option === 'manual-controller' ? 'Manual controller (legacy default)' : option === 'inverse-time-breaker' ? 'Inverse-time breaker research route' : option)}</option>`).join('')}</select>` : `<input data-starter-basis-control="${item.id}" type="${item.type}" ${item.type === 'number' ? 'step="any"' : ''} value="${esc(value)}">`;
     return `<label>${item.label}${editor}</label>`;
   }).join('')}<p class="field-hint">The inverse-time breaker option screens limited Siemens contactor, overload and 3VA51 or 3VA52 combinations. The project pickup is inherited unless an individual motor overrides or suppresses it. The 70 A and 35–60 A project temperature bases are independent referenced enclosure conditions, not cable ambient. Each applies only to its exact breaker candidates. Settings are proposals, not verified installed values. Protection remains blocked.</p></fieldset>`;
   const motorNameplates = document.getElementById('synthesis-motor-nameplates');
@@ -208,10 +210,10 @@ function renderInputControls(draft) {
       const invalidOption = pickup && pickup !== 'none' && !SUPPORTED_MOTOR_BREAKER_PICKUPS.some(value => String(value) === pickup) ? `<option value="${esc(pickup)}" selected>Unsupported value: ${esc(pickup)}</option>` : '';
       const ambient = row.motor.breakerAmbientTemperatureC === null ? 'none' : row.motor.breakerAmbientTemperatureC === undefined ? (row.motor.breakerAmbientReference !== undefined ? 'missing' : '') : String(row.motor.breakerAmbientTemperatureC);
       const ambientInvalid = ambient && ambient !== 'none' && ![40, 45, 50, 55, 60, 65, 70].some(value => String(value) === ambient) ? `<option value="${esc(ambient)}" selected>Unsupported or incomplete value: ${esc(ambient)}</option>` : '';
-      return [`<tr data-motor-nameplate-index="${index}"><th scope="row">${esc(row.id || row.tag || index + 1)}</th><td>${esc(row.motor.nameplateCurrentA ?? '—')} A</td>${[['nameplateHorsepower', 'Motor nameplate horsepower'], ['nameplateFrequencyHz', 'Motor nameplate frequency (Hz)']].map(([key, label]) => `<td><input type="number" step="any" data-motor-nameplate-field="${key}" aria-label="${label} ${index + 1}" value="${esc(row.motor[key] ?? '')}"></td>`).join('')}<td><select data-motor-nameplate-field="rotorType" aria-label="Motor rotor type ${index + 1}"><option value="">Not specified</option>${[['squirrel-cage', 'Squirrel cage'], ['wound-rotor', 'Wound rotor'], ['synchronous', 'Synchronous']].map(([value, label]) => `<option value="${value}" ${row.motor.rotorType === value ? 'selected' : ''}>${label}</option>`).join('')}</select></td><td><select data-motor-nameplate-field="instantaneousPickupA" aria-label="Motor proposed instantaneous pickup ${index + 1}"><option value="" ${pickup === '' ? 'selected' : ''}>Inherit project</option><option value="none" ${pickup === 'none' ? 'selected' : ''}>No proposed setting</option>${invalidOption}${SUPPORTED_MOTOR_BREAKER_PICKUPS.map(value => `<option value="${value}" ${pickup === String(value) ? 'selected' : ''}>${value} A</option>`).join('')}</select></td><td><select data-motor-nameplate-field="breakerAmbientTemperatureC" aria-label="Motor breaker enclosure temperature ${index + 1}"><option value="" ${ambient === '' ? 'selected' : ''}>Inherit project</option><option value="none" ${ambient === 'none' ? 'selected' : ''}>Not specified for this motor</option>${ambientInvalid}${[40, 45, 50, 55, 60, 65, 70].map(value => `<option value="${value}" ${ambient === String(value) ? 'selected' : ''}>${value} °C</option>`).join('')}</select></td><td><input type="text" data-motor-nameplate-field="breakerAmbientReference" aria-label="Motor breaker enclosure temperature reference ${index + 1}" value="${esc(row.motor.breakerAmbientReference ?? '')}"></td></tr>`];
+      return [`<tr data-motor-nameplate-index="${index}"><th scope="row">${esc(row.id || row.tag || index + 1)}</th><td>${esc(row.motor.nameplateCurrentA ?? '—')} A</td>${[['nameplateHorsepower', 'Motor nameplate horsepower'], ['nameplateFrequencyHz', 'Motor nameplate frequency (Hz)'], ['serviceFactor', 'Motor service factor'], ['temperatureRiseC', 'Motor temperature rise (°C)']].map(([key, label]) => `<td><input type="number" step="any" data-motor-nameplate-field="${key}" aria-label="${label} ${index + 1}" value="${esc(row.motor[key] ?? '')}"></td>`).join('')}<td><select data-motor-nameplate-field="rotorType" aria-label="Motor rotor type ${index + 1}"><option value="">Not specified</option>${[['squirrel-cage', 'Squirrel cage'], ['wound-rotor', 'Wound rotor'], ['synchronous', 'Synchronous']].map(([value, label]) => `<option value="${value}" ${row.motor.rotorType === value ? 'selected' : ''}>${label}</option>`).join('')}</select></td><td><select data-motor-nameplate-field="instantaneousPickupA" aria-label="Motor proposed instantaneous pickup ${index + 1}"><option value="" ${pickup === '' ? 'selected' : ''}>Inherit project</option><option value="none" ${pickup === 'none' ? 'selected' : ''}>No proposed setting</option>${invalidOption}${SUPPORTED_MOTOR_BREAKER_PICKUPS.map(value => `<option value="${value}" ${pickup === String(value) ? 'selected' : ''}>${value} A</option>`).join('')}</select></td><td><select data-motor-nameplate-field="breakerAmbientTemperatureC" aria-label="Motor breaker enclosure temperature ${index + 1}"><option value="" ${ambient === '' ? 'selected' : ''}>Inherit project</option><option value="none" ${ambient === 'none' ? 'selected' : ''}>Not specified for this motor</option>${ambientInvalid}${[40, 45, 50, 55, 60, 65, 70].map(value => `<option value="${value}" ${ambient === String(value) ? 'selected' : ''}>${value} °C</option>`).join('')}</select></td><td><input type="text" data-motor-nameplate-field="breakerAmbientReference" aria-label="Motor breaker enclosure temperature reference ${index + 1}" value="${esc(row.motor.breakerAmbientReference ?? '')}"></td></tr>`];
     });
     motorNameplates.hidden = motorRows.length === 0;
-    motorNameplates.innerHTML = motorRows.length ? `<h3>Motor nameplate basis for starter selection</h3><p class="field-hint">Horsepower is shaft output from the nameplate; equipment kW remains electrical input. Each proposed pickup overrides the project setting; available values depend on the selected breaker and do not establish starting suitability. The per-motor enclosure basis overrides the applicable project basis for 35, 50, 60 or 70 A research candidates and requires its own reference. Other breaker candidates do not use these tables.</p><div class="synthesis-table-wrap"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Nameplate current</th><th>Nameplate hp</th><th>Nameplate Hz</th><th>Rotor type</th><th>Proposed pickup</th><th>Breaker enclosure °C</th><th>Enclosure temperature reference</th></tr></thead><tbody>${motorRows.join('')}</tbody></table></div>` : '';
+    motorNameplates.innerHTML = motorRows.length ? `<h3>Motor nameplate basis for starter selection</h3><p class="field-hint">Horsepower is shaft output from the nameplate; equipment kW remains electrical input. Service factor and temperature rise set the overload trip limit. Each proposed pickup overrides the project setting; available values depend on the selected breaker and do not establish starting suitability. The per-motor enclosure basis overrides the applicable project basis for 35, 50, 60 or 70 A research candidates and requires its own reference. Other breaker candidates do not use these tables.</p><div class="synthesis-table-wrap"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Nameplate current</th><th>Nameplate hp</th><th>Nameplate Hz</th><th>Service factor</th><th>Temp. rise °C</th><th>Rotor type</th><th>Proposed pickup</th><th>Breaker enclosure °C</th><th>Enclosure temperature reference</th></tr></thead><tbody>${motorRows.join('')}</tbody></table></div>` : '';
   }
   const thermalEl = document.getElementById('synthesis-thermal-controls');
   if (thermalEl) thermalEl.innerHTML = `${control('criteria', 'ambientTempC', 'Global ambient (°C)', 'number')} ${control('criteria', 'bundledConductors', 'Global grouped conductors', 'number')}<label>Global solid cover length (ft)<input data-thermal-global="solidCoverContinuousLengthFt" type="number" step="any" value="${esc(criteria.thermal?.solidCoverContinuousLengthFt ?? '')}"></label><label>Endpoint installation<select data-endpoint-installation="method"><option value="">Not specified</option><option value="dedicated-emt" ${criteria.endpointInstallation?.method === 'dedicated-emt' ? 'selected' : ''}>Dedicated EMT</option></select></label><label>Maximum endpoint EMT size<select data-endpoint-installation="maximumTradeSize">${['1/2','3/4','1','1-1/4','1-1/2','2','2-1/2','3','3-1/2','4'].map(size => `<option value="${size}" ${(criteria.endpointInstallation?.maximumTradeSize ?? '4') === size ? 'selected' : ''}>${size}</option>`).join('')}</select></label><p class="field-hint">Endpoint conduit screening requires an explicit installation method when positive field legs exist.</p>`;
@@ -355,7 +357,7 @@ function renderProjectEquipmentPicker(draft = state.draft || {}) {
   const rows = rowModels.map(row => `<tr><td><input type="checkbox" data-project-equipment-select="${esc(row.id)}" aria-label="Select project equipment ${esc(row.id)}" ${selected.has(row.id) ? 'checked' : ''} ${row.excluded ? 'disabled' : ''}></td><th scope="row">${esc(row.id || '(missing ID)')}</th><td>${esc(row.tag)}</td><td>${esc(row.description)}</td><td>${esc(row.loadStatus)}</td></tr>`).join('');
   const pending = state.pendingProjectEquipmentAdoption;
   const issueRows = pending?.issues?.map(item => `<li>${esc(item.code)}: ${esc(item.message)}</li>`).join('') || '';
-  const previewRows = (pending?.selectedRows || []).map(row => `<tr><td>${esc(row.projectEquipmentId)}</td><td>${esc(row.projectLoadId)}</td><td>${esc(row.kw)} kW</td><td>${esc(row.voltage)} V · ${esc(row.phases)} phase(s)${row.frequencyHz !== undefined ? ` · ${esc(row.frequencyHz)} Hz` : ' · frequency inherited from project'}</td><td>${esc(`${row.x}, ${row.y}, ${row.z}`)} ft</td><td>${row.motor ? `Rated ${esc(row.motor.ratedVoltageV)} V; design FLC ${esc(row.motor.fullLoadCurrentA)} A (${esc(row.motor.fullLoadCurrentBasis?.reference || 'no reference')}); nameplate ${esc(row.motor.nameplateCurrentA)} A; locked rotor ${esc(row.motor.lockedRotorCurrentA)} A / PF ${esc(row.motor.lockedRotorPowerFactor)}; ${esc(row.motor.starterType)}${row.motor.nameplateHorsepower <= 40 ? `<br>Breaker enclosure: ${row.motor.breakerAmbientTemperatureC === null ? 'explicitly not specified' : row.motor.breakerAmbientTemperatureC !== undefined ? `${esc(row.motor.breakerAmbientTemperatureC)} °C (${esc(row.motor.breakerAmbientReference || 'reference missing')})` : 'inherits project basis'}.` : ''}${row.motorOperatingBasis ? `<br>Typical 100%-rated-load ${esc(row.motorOperatingBasis.model)} operating basis at 460 V; not guaranteed or verified installed. Constant-power screening at ${esc(row.voltage)} V is an assumption.` : ''}` : '—'}</td></tr>`).join('');
+  const previewRows = (pending?.selectedRows || []).map(row => `<tr><td>${esc(row.projectEquipmentId)}</td><td>${esc(row.projectLoadId)}</td><td>${esc(row.kw)} kW</td><td>${esc(row.voltage)} V · ${esc(row.phases)} phase(s)${row.frequencyHz !== undefined ? ` · ${esc(row.frequencyHz)} Hz` : ' · frequency inherited from project'}</td><td>${esc(`${row.x}, ${row.y}, ${row.z}`)} ft</td><td>${row.motor ? `Rated ${esc(row.motor.ratedVoltageV)} V; design FLC ${esc(row.motor.fullLoadCurrentA)} A (${esc(row.motor.fullLoadCurrentBasis?.reference || 'no reference')}); nameplate ${esc(row.motor.nameplateCurrentA)} A${row.motor.serviceFactor === undefined ? '' : `; service factor ${esc(row.motor.serviceFactor)}`}${row.motor.temperatureRiseC === undefined ? '' : `; ${esc(row.motor.temperatureRiseC)} °C rise`}; locked rotor ${esc(row.motor.lockedRotorCurrentA)} A / PF ${esc(row.motor.lockedRotorPowerFactor)}; ${esc(row.motor.starterType)}${row.motor.nameplateHorsepower <= 40 ? `<br>Breaker enclosure: ${row.motor.breakerAmbientTemperatureC === null ? 'explicitly not specified' : row.motor.breakerAmbientTemperatureC !== undefined ? `${esc(row.motor.breakerAmbientTemperatureC)} °C (${esc(row.motor.breakerAmbientReference || 'reference missing')})` : 'inherits project basis'}.` : ''}${row.motorOperatingBasis ? `<br>Typical 100%-rated-load ${esc(row.motorOperatingBasis.model)} operating basis at 460 V; not guaranteed or verified installed. Constant-power screening at ${esc(row.voltage)} V is an assumption.` : ''}` : '—'}</td></tr>`).join('');
   const pendingMarkup = pending ? `<section data-project-equipment-pending aria-live="polite"><h4>Mapping review</h4>${issueRows ? `<ul>${issueRows}</ul>` : `<p>${pending.selectedRows.length} selected pair(s) map without missing or contradictory fields.</p><div class="synthesis-table-wrap"><table class="synthesis-table"><thead><tr><th>Equipment ID</th><th>Load ID</th><th>Rating</th><th>Voltage/phases</th><th>Coordinates</th><th>Motor inputs</th></tr></thead><tbody>${previewRows}</tbody></table></div><button type="button" class="btn btn-accent" data-project-equipment-copy ${pending.ok ? '' : 'disabled'}>Use reviewed equipment in draft</button>`}</section>` : '';
   const structure = signature({ projectId: context.projectId, scenario: context.scenario || 'default', rows: rowModels });
   if (host.dataset.equipmentStructure === structure && host.querySelector('[data-project-equipment-review]')) {
@@ -442,7 +444,7 @@ function mutateStarterBasis(target) {
 function mutateMotorNameplate(target) {
   const index = Number(target.closest('[data-motor-nameplate-index]')?.dataset.motorNameplateIndex);
   const key = target.dataset.motorNameplateField;
-  if (!Number.isInteger(index) || !['nameplateHorsepower', 'nameplateFrequencyHz', 'rotorType', 'instantaneousPickupA', 'breakerAmbientTemperatureC', 'breakerAmbientReference'].includes(key)) return;
+  if (!Number.isInteger(index) || !['nameplateHorsepower', 'nameplateFrequencyHz', 'serviceFactor', 'temperatureRiseC', 'rotorType', 'instantaneousPickupA', 'breakerAmbientTemperatureC', 'breakerAmbientReference'].includes(key)) return;
   const draft = readDraft();
   if (!draft.equipment?.[index]?.motor) return;
   const equipment = draft.equipment.map((row, rowIndex) => {
@@ -816,6 +818,83 @@ function motorStarterReview(proposal) {
   }).join('');
   return `<section id="synthesis-motor-starter-review"><h3>Motor starter assembly research candidates</h3><p>These exact-part combinations are screening research candidates only. Conditional ratings apply only to their listed combinations and conditions; they are not an assembled-panel SCCR or complete fault-duty approval. Candidate relay dial, any sourced nominal trip calibration, proposed instantaneous pickup, and any installed setting are separate values. ${branchBreakerMode ? 'Motor branch-breaker research protection remains unresolved; the candidate does not establish overload, fault-duty, installation, or coordination approval.' : 'No candidate completes motor protection.'} Apply remains disabled.</p>${rows}${evidenceDetails("Complete starter-candidate source records and field provenance", () => (section))}</section>`;
 }
+const overloadLimitStatus = item => ({ pass: 'Pass', fail: 'Over the limit' })[item.status] || 'Not established';
+function motorOverloadLimitReview(proposal) {
+  const screen = proposal.motorOverloadLimits;
+  if (!screen?.cases?.some(item => item.relayCatalogNumber)) return '';
+  const amps = value => Number.isFinite(value) ? `${displayNumber(value, 2)} A` : '—';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId)}</th><td>${esc(item.relayCatalogNumber || 'None')}</td><td>${esc(item.serviceFactor ?? '—')}</td><td>${item.temperatureRiseC == null ? '—' : `${esc(item.temperatureRiseC)} °C`}</td><td>${amps(item.dialSettingA)}</td><td>${amps(item.nominalTripA)}</td><td>${Number.isFinite(item.limitA) ? `${amps(item.limitA)} (${item.limitPercent}%)` : '—'}</td><td><strong>${esc(overloadLimitStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  return `<section id="synthesis-motor-overload-limit-review"><h3>Motor overload trip limit</h3><p>Compares the relay's nominal trip current with the NEC 430.32(A)(1) limit for motors above 1 hp. A pass does not complete motor protection, and motor Apply remains blocked.</p><div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Relay</th><th>Service factor</th><th>Temp. rise</th><th>Dial</th><th>Nominal trip</th><th>Limit</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>${evidenceDetails('Overload limit sources and limits', () => screen)}</section>`;
+}
+function motorOverloadLimitReport(proposal) {
+  const screen = proposal.motorOverloadLimits;
+  if (!screen?.cases?.length) return '';
+  return ['Motor overload trip limit:',
+    ...screen.cases.map(item => `- ${item.motorId}: ${overloadLimitStatus(item)}. ${item.message}`),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
+const rideThroughStatus = item => ({ pass: 'Pass', fail: 'May trip on start' })[item.status] || 'Not established';
+const faultDutyStatus = item => ({ pass: 'Pass', fail: item.outcome === 'peak-exceeded' ? 'Above the tested peak' : 'Above the rating' })[item.status] || 'Not established';
+const faultDutyStudyMessage = screen => ({
+  missing: 'No fault study is supplied. Enter the utility and every motor under Motor fault network, then generate again.',
+  blocked: 'The supplied fault study did not evaluate, so no breaker was checked. Resolve its issues, then generate again.',
+})[screen.studyStatus] || '';
+function motorFaultDutyReview(proposal) {
+  const screen = proposal.motorFaultDuty;
+  if (!screen) return '';
+  const intro = '<p>Compares the first peak of the fault current at each proposed breaker with the peak at which its interrupting rating was tested. A pass does not complete motor protection, and motor Apply remains blocked.</p>';
+  const value = (number, unit) => Number.isFinite(number) ? `${displayNumber(number, 1)}${unit}` : '—';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId ? `Motor ${item.motorId}` : item.placementId)}</th><td>${esc(item.scenarioId || '—')}</td><td>${esc(item.breakerCatalogNumber || 'None')}</td><td>${value(item.faultCurrentKA, ' kA')}</td><td>${value(item.xr, '')}</td><td>${value(item.peakKA, ' kA')}</td><td>${value(item.testedPeakKA, ' kA')}</td><td><strong>${esc(faultDutyStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  const body = rows
+    ? `<div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Breaker location</th><th>Scenario</th><th>Breaker</th><th>Fault current (RMS)</th><th>X/R</th><th>Fault peak</th><th>Tested peak</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p><strong>${esc(faultDutyStudyMessage(screen) || 'No breaker locations were returned.')}</strong></p>`;
+  return `<section id="synthesis-motor-fault-duty-review"><h3>Peak fault current at each breaker</h3>${intro}${body}${evidenceDetails('Peak fault assumptions, sources and limits', () => screen)}</section>`;
+}
+function motorFaultDutyReport(proposal) {
+  const screen = proposal.motorFaultDuty;
+  if (!screen) return '';
+  return ['Peak fault current at each breaker:',
+    ...(screen.cases.length ? screen.cases.map(item => `- ${item.motorId ? `Motor ${item.motorId}` : item.placementId}${item.scenarioId ? `, scenario ${item.scenarioId}` : ''}, ${item.breakerCatalogNumber || 'no breaker'}: ${faultDutyStatus(item)}. ${item.message}`) : [`- ${faultDutyStudyMessage(screen) || 'No breaker locations were returned.'}`]),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
+const coordinationStatus = item => ({ pass: 'Coordinated', fail: 'Not coordinated' })[item.status] || 'Not established';
+const coordinationBasis = screen => ({
+  'not-required': 'The project is marked as not requiring coordination, so a failure is a warning.',
+  'not-specified': 'The project does not say whether the code requires coordination, so a failure is a warning.',
+  '0.1-seconds': 'The project requires coordination to 0.1 s. Every pair must pass.',
+  selective: 'The project requires selective coordination. Every pair must pass.',
+})[screen.requirement] || '';
+function motorCoordinationReview(proposal) {
+  const screen = proposal.motorCoordination;
+  if (!screen?.cases?.length) return '';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId)}</th><td>${esc(item.breakerCatalogNumber || 'None')}</td><td>${esc(item.upstreamCatalogNumber || 'None')}</td><td>${item.faultCurrentA == null ? '—' : `${displayNumber(item.faultCurrentA / 1000, 1)} kA`}</td><td><strong>${esc(coordinationStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  return `<section id="synthesis-motor-coordination-review"><h3>Coordination with upstream breakers</h3><p>Checks whether only the motor breaker trips for a fault on its circuit. ${esc(coordinationBasis(screen))}</p><div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Motor breaker</th><th>Upstream breaker</th><th>Fault current (RMS)</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>${evidenceDetails('Coordination assumptions, sources and limits', () => screen)}</section>`;
+}
+function motorCoordinationReport(proposal) {
+  const screen = proposal.motorCoordination;
+  if (!screen?.cases?.length) return '';
+  return [`Coordination with upstream breakers: ${coordinationBasis(screen)}`,
+    ...screen.cases.map(item => `- ${item.motorId}: ${coordinationStatus(item)}. ${item.message}`),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
+function motorBreakerRideThroughReview(proposal) {
+  const screen = proposal.motorBreakerRideThrough;
+  if (!screen?.cases?.some(item => item.breakerCatalogNumber)) return '';
+  const amps = value => Number.isFinite(value) ? `${displayNumber(value, 1)} A` : '—';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId)}</th><td>${esc(item.breakerCatalogNumber || 'None')}</td><td>${amps(item.instantaneousPickupA)}</td><td>${amps(item.lowestTripCurrentA)}</td><td>${amps(item.calculatedPeakEquivalentA)}</td><td>${amps(item.fullOffsetPeakEquivalentA)}</td><td>${amps(item.smallestPassingSettingA)}</td><td><strong>${esc(rideThroughStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  return `<section id="synthesis-motor-ride-through-review"><h3>Breaker instantaneous trip during motor starting</h3><p>Compares the lowest current at which each proposed instantaneous setting could trip with the motor's first starting peak. Peaks are shown as RMS equivalents (peak ÷ √2). A pass does not complete motor protection, and motor Apply remains blocked.</p><div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Breaker</th><th>Setting</th><th>Lowest trip</th><th>Calculated peak</th><th>Fully offset peak</th><th>Smallest listed setting that passes</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>${evidenceDetails('Starting-peak assumptions, sources and limits', () => screen)}</section>`;
+}
+function motorBreakerRideThroughReport(proposal) {
+  const screen = proposal.motorBreakerRideThrough;
+  if (!screen?.cases?.length) return '';
+  return ['Breaker instantaneous trip during motor starting (RMS-equivalent peaks):',
+    ...screen.cases.map(item => `- ${item.motorId}: ${rideThroughStatus(item)}. ${item.message}`),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
 function invalidate(message = 'Proposal is stale. Generate again after changing inputs.') {
   state.generationToken += 1;
   state.proposal = null; state.oneLinePreview = null; state.signature = ''; state.engineSignature = ''; state.previewContext = null;
@@ -951,6 +1030,10 @@ function renderOutput(proposal, preview = null) {
     ${curveSourceReview(proposal)}
     ${motorOverloadReview(proposal)}
     ${motorStarterReview(proposal)}
+    ${motorFaultDutyReview(proposal)}
+    ${motorCoordinationReview(proposal)}
+    ${motorOverloadLimitReview(proposal)}
+    ${motorBreakerRideThroughReview(proposal)}
     ${adoptionSection}${trayAdoptionSection}
     ${motorAccelerationReview(proposal)}
     ${motorProtectionTimingReview(proposal)}
@@ -1630,7 +1713,7 @@ function reportText(proposal) {
       ...sources,
     ];
   }).join('\n');
-  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.'].filter(Boolean).join('\n');
+  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.', motorFaultDutyReport(proposal), motorCoordinationReport(proposal), motorOverloadLimitReport(proposal), motorBreakerRideThroughReport(proposal)].filter(Boolean).join('\n');
   const units = Object.entries(proposal.inputEvidence?.units || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
   const evidence = [...(proposal.inputEvidence?.records?.supply ? [proposal.inputEvidence.records.supply] : []), ...(proposal.inputEvidence?.records?.equipment || [])].map(record => `- ${record.id || 'record'}: ${record.classification}; ${Object.entries(record.values || {}).map(([key, value]) => `${key}=${typeof value.value === 'object' && value.value !== null ? JSON.stringify(value.value) : value.value} (${value.basis}${value.source ? ` from ${value.source}` : ''})`).join(', ')}; references ${(record.sourceDocuments || record.references || []).length ? 'retained as provided' : 'none supplied'}`).join('\n');
   const criteriaReportRows = designCriteriaEntries(suppliedCriteria(proposal)).map(item => `- ${item.key}: ${item.value === null ? 'null' : item.value}${item.unit ? ` ${item.unit}` : ''}`);
@@ -1738,7 +1821,7 @@ async function loadMotorStarterSample({ branchBreaker = false, manufacturerMotor
     draft.equipment = draft.equipment.slice(0, 25).map(row => ({ ...row, kw: 2 }));
     draft.equipment[0] = { ...draft.equipment[0], kw: 9, phases: 3, voltage: 480, powerFactor: 0.86, duty: 'continuous', ratingsBasis: 'electrical-input-kW', motor: {
       ratedVoltageV: 460, fullLoadCurrentA: 14, fullLoadCurrentBasis: { reference: 'Synthetic design current for this example; not a selected manufacturer motor.' },
-      nameplateCurrentA: 12.8, nameplateHorsepower: 10, nameplateFrequencyHz: 60, lockedRotorCurrentA: 90, lockedRotorPowerFactor: 0.3, starterType: 'dol', ...(branchBreaker || accelerationSample || motorThermalSample || protectionTimingSample || protectionTimingRangeSample ? { rotorType: 'squirrel-cage' } : {}),
+      nameplateCurrentA: 12.8, nameplateHorsepower: 10, nameplateFrequencyHz: 60, serviceFactor: 1.15, lockedRotorCurrentA: 90, lockedRotorPowerFactor: 0.3, starterType: 'dol', ...(branchBreaker || accelerationSample || motorThermalSample || protectionTimingSample || protectionTimingRangeSample ? { rotorType: 'squirrel-cage' } : {}),
       ...(motorThermalSample ? { rem610Thermal: {
         reference: 'Synthetic REM610 setting-screen input set; not a relay or motor installation.',
         currentScalingFactor: 1,

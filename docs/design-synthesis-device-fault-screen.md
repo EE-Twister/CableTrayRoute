@@ -131,8 +131,12 @@ The small-motor combination record names the declared external value
 `sourceAvailableFaultCurrentKA`. It is a source-only input, not a calculated
 local fault current; the optional network result is reported separately.
 
+For proposals with motors, a separate
+[peak fault check](design-synthesis-motor-apply-requirements.md#fault-study-requirement-and-peak-fault-check)
+compares the first peak with each breaker's tested peak.
+
 Known gaps include maximum/minimum operating cases and voltage factors, motor
-decay, contact-parting time, asymmetrical/peak duty, ground faults and grounding,
+decay, contact-parting time, interrupting asymmetry, ground faults and grounding,
 thermal withstand, clearing times, TCC coordination, installation/reverse-feed
 qualification, and full assembly SCCR. The sourced device library remains
 screening evidence. Inventory completeness is supplied metadata and remains

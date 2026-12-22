@@ -143,8 +143,11 @@ conductor ampacity equal to the breaker rating.
 
 Both parts have the discrete instantaneous pickup choices **150, 180, 210,
 240, 270, 300 A**. A value such as 151 A is invalid. An omitted pickup remains
-unspecified; a supplied value is a proposed setting only. Its ability to ride
-through starting and coordinate with upstream devices is unevaluated.
+unspecified; a supplied value is a proposed setting only. The
+[ride-through check](design-synthesis-motor-apply-requirements.md#breaker-ride-through-check)
+compares it with the motor's first starting peak. The
+[coordination check](design-synthesis-motor-apply-requirements.md#coordination-with-upstream-breakers)
+compares the breaker with the breakers above it.
 The workspace offers these choices in a dropdown and preserves imported
 unsupported values with an explicit label so they can be corrected. A supplied
 TM230 pickup with the manual-controller method blocks generation instead of

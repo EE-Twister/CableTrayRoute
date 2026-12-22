@@ -49,6 +49,8 @@ const MOTOR_EQUIPMENT_FIELDS = {
   motorNameplateCurrentA: 'nameplateCurrentA',
   motorNameplateHorsepower: 'nameplateHorsepower',
   motorNameplateFrequencyHz: 'nameplateFrequencyHz',
+  motorServiceFactor: 'serviceFactor',
+  motorTemperatureRiseC: 'temperatureRiseC',
   motorLockedRotorCurrentA: 'lockedRotorCurrentA',
   motorLockedRotorPowerFactor: 'lockedRotorPowerFactor',
   motorStarterType: 'starterType',

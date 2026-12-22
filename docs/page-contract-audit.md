@@ -277,24 +277,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `equipment`
-  - src/pages/equipmentlist.js:83 getEquipment()
-  - src/pages/equipmentlist.js:98 TableUtils.createTable(equipment)
+  - src/pages/equipmentlist.js:100 TableUtils.createTable(equipment)
+  - src/pages/equipmentlist.js:85 getEquipment()
 - `oneLineDiagram`
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
 - `settings.equipmentColumns`
-  - src/pages/equipmentlist.js:98 TableUtils.createTable(settings.equipmentColumns)
+  - src/pages/equipmentlist.js:100 TableUtils.createTable(settings.equipmentColumns)
 - `settings.equipmentFilterPresets`
-  - src/pages/equipmentlist.js:180 getEquipmentFilterPresets()
+  - src/pages/equipmentlist.js:182 getEquipmentFilterPresets()
 
 **Detected Writes**
 - `equipment`
-  - src/pages/equipmentlist.js:98 TableUtils.createTable(equipment)
+  - src/pages/equipmentlist.js:100 TableUtils.createTable(equipment)
 - `settings.equipmentColumns`
-  - src/pages/equipmentlist.js:98 TableUtils.createTable(settings.equipmentColumns)
+  - src/pages/equipmentlist.js:100 TableUtils.createTable(settings.equipmentColumns)
 - `settings.equipmentFilterPresets`
-  - src/pages/equipmentlist.js:727 setEquipmentFilterPresets()
+  - src/pages/equipmentlist.js:731 setEquipmentFilterPresets()
 
 ### Load List (`loadlist.html`)
 

@@ -48,7 +48,21 @@ test('proposed device fault screen separates location, through-current, and cond
   await expect(review).toContainText('unevaluated');
   await expect(page.locator('#synthesis-apply')).toBeDisabled();
 
+  const peakDuty = page.locator('#synthesis-motor-fault-duty-review');
+  await expect(peakDuty).toContainText(`Motor ${motorId}`);
+  await expect(peakDuty).toContainText('Tested peak');
+  await peakDuty.screenshot({ path: testInfo.outputPath('motor-fault-duty-review.png') });
+
+  const coordination = page.locator('#synthesis-motor-coordination-review');
+  await expect(coordination).toContainText('does not say whether the code requires coordination');
+  await expect(coordination).toContainText('Not coordinated');
+  await coordination.screenshot({ path: testInfo.outputPath('motor-coordination-review.png') });
+  await expect(page.getByRole('combobox', { name: 'Breaker coordination the code requires', exact: true })).toHaveValue('');
+
   const first = await downloadJson(page);
+  expect(first.motorFaultDuty.studyStatus).toBe('evaluated');
+  expect(first.motorFaultDuty.status).toBe('pass');
+  expect(first.issues.some(row => row.code === 'MOTOR_FAULT_STUDY_REQUIRED')).toBe(false);
   const validation = first.deviceFaultValidation;
   expect(validation).toBeTruthy();
   expect(validation.scope).toBe('initial-symmetrical-rms-only');
@@ -109,5 +123,24 @@ test('proposed device fault screen separates location, through-current, and cond
   expect(incomplete.deviceFaultValidation.coverage.status).toBe('incomplete');
   expect(incomplete.deviceFaultValidation.issues.some(row => row.code === 'DEVICE_FAULT_SCREEN_FAULT_COVERAGE_INCOMPLETE')).toBe(true);
   expect(incomplete.deviceFaultValidation.placements.every(row => row.comparisons.maximumThroughDeviceInitialRms.status === 'not-compared')).toBe(true);
+  await expect(page.locator('#synthesis-apply')).toBeDisabled();
+});
+
+test('requiring coordination proposes a Siemens feeder breaker that passes', async ({ page }) => {
+  await page.goto(server.url('designsynthesis.html'));
+  await page.evaluate(() => window.localStorage.clear());
+  await page.reload();
+  await page.getByRole('button', { name: 'Load motor fault network sample', exact: true }).click();
+  await expect(page.locator('#synthesis-status')).toContainText('Synthetic motor fault network sample loaded');
+  await page.getByRole('combobox', { name: 'Breaker coordination the code requires', exact: true }).selectOption('selective');
+  await page.locator('#synthesis-generate').click();
+
+  const coordination = page.locator('#synthesis-motor-coordination-review');
+  await expect(coordination).toContainText('The project requires selective coordination');
+  await expect(coordination).toContainText('3VA6210-6HL31-0AA0');
+  await expect(coordination).not.toContainText('Not coordinated');
+  const proposal = await downloadJson(page);
+  expect(proposal.motorCoordination.status).toBe('pass');
+  expect(proposal.issues.some(row => row.code === 'MOTOR_COORDINATION_REQUIRED')).toBe(false);
   await expect(page.locator('#synthesis-apply')).toBeDisabled();
 });
