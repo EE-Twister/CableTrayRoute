@@ -73,9 +73,16 @@ A cable drawn on the one-line is checked at both ends, and the worse result is r
 
 Example: 200 ft of #2 from a 1500 kVA, 480 V transformer sees 6.7 kA at its far end and 31.8 kA at its fed end. At 0.05 s the far end needs 14 mm² and the fed end 68 mm², and #2 has 33.6 mm², so it fails. Where Arc Flash gives no time at the fed end, or the time there was typed on a bus for an arc at that bus, the cable's own time is used. A `clearing_time` entered on the cable applies to both ends.
 
+A Cable Schedule row is found on the one-line first, then checked in the same way:
+
+1. The cable symbol or the wire that names the row.
+2. Otherwise the equipment its **From Tag** and **To Tag** name. Where a breaker or fuse is drawn between the two, it is taken as the cable's own device.
+
+A row whose From Tag is missing, not on the one-line, or there more than once is Incomplete, and the note says which. It is never given another place's fault current or clearing time. The far end is checked only where Arc Flash has a time for the cable's own device there. A breaker at the far end has a time of its own, which is not used. The note says when the far end was left out.
+
 - **Pass:** `A_actual ≥ A_min` at both ends
 - **Fail:** Upsize conductor or reduce clearing time.
-- **Incomplete:** Conductor size not specified, no short-circuit data for the cable or for what it is wired to, or no clearing time.
+- **Incomplete:** Conductor size not specified, no short-circuit data for the cable or for what it is wired to, no clearing time, or a schedule row that can't be found on the one-line.
 
 Applies to: Cable segments on the one-line (`type: 'cable'`) and cable schedule entries (`getCables()`).
 
@@ -130,4 +137,4 @@ A linked protective device (the TCC device chosen in the One-Line, or the older 
 
 - The interrupting check allows for asymmetry through the X/R factor above, always with the three-phase X/R. Peak (close-and-latch) ratings, and fuses above 1 kV, are not checked for asymmetry.
 - Clearing times come from the Arc Flash study; if no arc flash data and no entered clearing time are available, withstand and cable thermal checks are marked Incomplete.
-- Cable schedule entries (`getCables()`) use the worst-case fault current from the source bus; conservative but may show Incomplete if no bus mapping exists.
+- Cable schedule entries (`getCables()`) need their From equipment on the one-line. A board with no feeder breaker drawn gives the time of the device upstream of the board, which also clears a fault on the cable.
