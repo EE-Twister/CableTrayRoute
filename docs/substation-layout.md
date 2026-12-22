@@ -30,14 +30,17 @@ Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage:
 
 | Voltage (kV) | Clearance setback (ft) |
 |--------------|------------------------|
-| ≤ 15 | 3 |
-| 35 | 4 |
-| 69 | 6 |
-| 115 | 8 |
-| 138 | 9 |
-| 230 | 13 |
-| 345 | 18 |
-| 500 | 25 |
+| Up to 15 | 3 |
+| Up to 35 | 4 |
+| Up to 69 | 6 |
+| Up to 115 | 8 |
+| Up to 138 | 9 |
+| Up to 161 | 10 |
+| Up to 230 | 13 |
+| Up to 345 | 18 |
+| Up to 500 | 25 |
+
+A voltage between two rows takes the larger row, so 34.5 kV uses 4 ft. The study warns when an item has no voltage or is above 500 kV, because the clearance drawn may be too small.
 
 The **security fence** is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft. The **ground-grid perimeter** extends 3 ft beyond the fence — these dimensions carry directly into the Ground Grid study.
 
