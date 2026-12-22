@@ -90,23 +90,32 @@
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
-        <p>Clash detection uses Axis-Aligned Bounding Box (AABB) tests to check
+        <p>Clash detection treats each tray as a box along its run and checks
         for interference between every pair of tray segments defined in the
         <a href="racewayschedule.html">Raceway Schedule</a>.</p>
 
-        <p><strong>Hard Clash</strong> — The 3D bounding envelopes of two trays
+        <p><strong>Hard Clash</strong> — The boxes of two trays
         physically overlap. This is a definite routing conflict that must be
         resolved before installation.</p>
 
         <p><strong>Soft Clash / Clearance Violation</strong> — Two trays are
-        separated by less than the minimum clearance distance. Per NEMA VE 2
+        less than the minimum clearance apart, measured as the shortest 3D distance
+        between them. Per NEMA VE 2
         §8.4, a minimum 3-inch (0.25 ft) clear space is recommended between
         adjacent runs for maintenance access and future cable pulling.</p>
 
-        <p>Each tray envelope is computed as a box centred on the run axis:
-        ½ × width in the plan axes and full depth in the vertical axis. Trays
+        <p><strong>Joined trays</strong> — Where an end of one tray meets another,
+        within 0.1 ft, the room their elbow or tee takes up is left out. The rest
+        of both trays is still checked, so two trays that share an end and then
+        overlap are reported. Fittings are taken to turn or branch at 45° or more.
+        Trays that cross between their ends are a clash; if they are meant to meet
+        in a cross fitting, end them at the crossing.</p>
+
+        <p>Each tray reaches ½ × width either side of its run and its full depth
+        above it. A riser is given its full width in both directions. Trays
         must have start/end coordinates (X, Y, Z), inside width, and tray depth
-        populated in the Raceway Schedule.</p>
+        populated in the Raceway Schedule; one without both end points is listed
+        as not checked. A missing width is taken as 12 in and a missing depth as 4 in.</p>
 
         <p>References: NEMA VE 2-2013 §8.4 (Clearances), IEC 61537 §8.3.</p>
         <p>See also:
