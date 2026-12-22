@@ -196,7 +196,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const motorPf = getFloat('motor-pf') || 0.85;
     const motorEff = getFloat('motor-eff') || 0.92;
     const lrcMultiplier = getFloat('lrc-multiplier') || 6;
-    const xdPrimePct = getFloat('xd-prime') || 25;
+    const xdPrimePct = getFloat('xd-prime');
+    if (motorHp > 0 && !(xdPrimePct > 0 && xdPrimePct < 100)) {
+      showModal('Input Error', '<p>Enter the generator transient reactance X\'d (%), between 0 and 100. The motor-start voltage dip depends on it.</p>', 'error');
+      return null;
+    }
     const voltageDipLimitPct = getFloat('voltage-dip-limit') || 35;
     const fuelCapGal = getFloat('fuel-cap-gal') || 0;
     const sfcLbPerHpHr = getFloat('sfc') || 0.38;
@@ -233,6 +237,8 @@ document.addEventListener('DOMContentLoaded', () => {
     set('motor-hp', r.motorHp);
     set('motor-pf', r.motorPf);
     set('motor-eff', r.motorEff);
+    set('xd-prime', r.xdPrimePct);
+    set('lrc-multiplier', r.lrcMultiplier);
     set('voltage-dip-limit', r.voltageDip?.limit);
     set('fuel-cap-gal', r.fuelCapGal || '');
 

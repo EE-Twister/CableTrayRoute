@@ -180,7 +180,7 @@ export function stepLoadGeneratorKw({ startingKva, xdPrimePct = 25, limitPct = 3
  * Simplified model per IEEE 446 §5.4 and generator manufacturer application guides:
  *   dip% = (stepLoadKva / genKva) × X'd%
  *
- * where X'd is the generator subtransient reactance (typically 20–30%).
+ * where X'd is the generator transient reactance (typically 20–30%).
  * The default 35% limit is a preliminary screening criterion, not an NFPA 110
  * universal acceptance limit. Final acceptance must use the connected loads'
  * contactor, relay, drive, and control ride-through requirements.
@@ -188,7 +188,7 @@ export function stepLoadGeneratorKw({ startingKva, xdPrimePct = 25, limitPct = 3
  * @param {object} params
  * @param {number} params.stepLoadKva   Starting kVA of the largest motor (from largestMotorStepLoad)
  * @param {number} params.genKva        Generator nameplate kVA (genKw / 0.8 if 0.8 pf rated)
- * @param {number} params.xdPrimePct    Subtransient reactance X'd in % (default 25%)
+ * @param {number} params.xdPrimePct    Transient reactance X'd in % (default 25%)
  * @param {number} [params.limitPct=35] Project voltage-dip screening limit (%)
  * @returns {{ dipPct: number, acceptable: boolean, limit: number }}
  */
@@ -306,7 +306,7 @@ export function selectStandardSize(requiredKw) {
  * @param {number}  [inputs.motorPf=0.85]         Largest motor running power factor
  * @param {number}  [inputs.motorEff=0.92]        Largest motor full-load efficiency
  * @param {number}  [inputs.lrcMultiplier=6]      Motor locked-rotor current multiplier
- * @param {number}  [inputs.xdPrimePct=25]        Generator subtransient reactance X'd (%)
+ * @param {number}  [inputs.xdPrimePct=25]        Generator transient reactance X'd (%)
  * @param {number}  [inputs.voltageDipLimitPct=35] Project-specific voltage-dip screening limit (%)
  * @param {number}  [inputs.fuelCapGal=0]         Fuel tank capacity (gal), 0 = skip
  * @param {number}  [inputs.sfcLbPerHpHr=0.38]   Specific fuel consumption
@@ -462,6 +462,11 @@ export function runGeneratorSizingAnalysis(inputs) {
     tempNote: tempResult.note,
     siteCapacityFactor: Math.round(siteCapacityFactor * 10000) / 10000,
     siteDeratedKw,
+    motorHp,
+    motorPf,
+    motorEff,
+    lrcMultiplier,
+    xdPrimePct,
     stepLoad,
     stepRequiredKw,
     voltageDip,
