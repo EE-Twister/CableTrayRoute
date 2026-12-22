@@ -61,7 +61,7 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   ]);
   const directScMva = findFirstNumber(shortCircuit, ['scMva', 'shortCircuitMva', 'faultMva', 'faultMVA']);
   const scMva = directScMva || (systemKv > 0 && faultKa > 0 ? Math.sqrt(3) * systemKv * faultKa : null);
-  const xrRatio = findFirstNumber(shortCircuit, ['xrRatio', 'xOverR', 'x_r_ratio']) || 10;
+  const xrRatio = findFirstNumber(shortCircuit, ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR']) || 10;
 
   const capacitorBanks = [];
   const filters = [];

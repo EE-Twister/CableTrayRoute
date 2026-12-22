@@ -3,6 +3,8 @@ import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
+import { cableEndpoint } from './drawnCableImpedance.mjs';
+import { savedFaultAt } from './savedStudyValues.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -523,40 +525,6 @@ function voltageV(value) {
   return source.includes('kv') ? parsed * 1000 : parsed;
 }
 
-function scopedFaultCurrent(studies = {}, identities = [], studyAssessments = {}, allowUnassessedStudies = false) {
-  const selectedKey = studyIsEligible(studyAssessments, 'shortCircuit', allowUnassessedStudies)
-    ? 'shortCircuit'
-    : studyIsEligible(studyAssessments, 'iec60909', allowUnassessedStudies) ? 'iec60909' : '';
-  if (!selectedKey) return null;
-  const shortCircuit = studies?.[selectedKey] || {};
-  const direct = topLevelNumber(shortCircuit, [
-    'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA'
-  ]);
-  if (direct) return direct;
-  const keys = identities.filter(Boolean).map(value => String(value).toLowerCase());
-  const visit = value => {
-    if (!value || typeof value !== 'object') return null;
-    if (Array.isArray(value)) {
-      for (const entry of value) {
-        const found = visit(entry);
-        if (found) return found;
-      }
-      return null;
-    }
-    const identity = text(value.id || value.ref || value.tag || value.label).toLowerCase();
-    if (!keys.length || keys.includes(identity)) {
-      const result = topLevelNumber(value, ['availableFaultKa', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA']);
-      if (result) return result;
-    }
-    for (const entry of Object.values(value)) {
-      const found = visit(entry);
-      if (found) return found;
-    }
-    return null;
-  };
-  return visit(shortCircuit) || null;
-}
-
 export function buildProjectScopeOptions({ equipment = [], loads = [], cables = [] } = {}, kinds = ['load', 'circuit', 'equipment']) {
   const normalized = normalizeProjectEntities({ equipment, loads, cables });
   const options = [];
@@ -616,7 +584,12 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
   const kw = loadRow?.kw || finite(item?.kw || item?.powerKw || cable?.load_kw, 0);
   const current = finite(cable?.current || cable?.current_a || cable?.load_current, 0)
     || (voltage > 0 && kw > 0 ? kw * 1000 / ((phases === 3 ? Math.sqrt(3) : 1) * voltage * pf) : 0);
-  const identities = [load?.id, load?.tag, item?.id, item?.tag, cable?.id, cable?.tag];
+  // A run is braced for the fault where it is fed from, which is higher than at its far end. That bus is also
+  // where a load's starts are felt by the others.
+  const supply = [cable ? cableEndpoint(cable, 'from') : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
+  const fault = savedFaultAt(studies, supply.length ? supply : [item?.tag, item?.id, load?.tag, load?.id], {
+    assessments: studyAssessments, allowUnassessed: allowUnassessedStudies,
+  });
   return {
     scopeValue,
     kind,
@@ -630,7 +603,8 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     loadKw: kw,
     currentA: Number(current.toFixed(2)),
     lengthFt: cableLengthFt(cable),
-    faultCurrentKA: scopedFaultCurrent(studies, identities, studyAssessments, allowUnassessedStudies),
+    faultCurrentKA: fault.kA,
+    fault,
   };
 }
 
@@ -655,14 +629,17 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
       lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule' },
       ambientC: { sourcePath: 'projectMeta.maxAmbientTempC', sourceLabel: 'Maximum ambient' },
       faultCurrentKA: {
-        sourcePath: faultCurrentLinked ? 'studyResults.shortCircuit' : 'manual.faultCurrentKA',
-        sourceLabel: faultCurrentLinked ? 'Short Circuit' : 'Manual fault current',
+        sourcePath: faultCurrentLinked ? `studyResults.${scope.fault?.studyKey || 'shortCircuit'}` : 'manual.faultCurrentKA',
+        sourceLabel: faultCurrentLinked ? scope.fault?.studyName || 'Short Circuit' : 'Manual fault current',
       },
     },
+    faultNote: faultCurrentLinked
+      ? `From the saved ${scope.fault?.studyName || 'Short Circuit'} study${scope.fault?.location ? `, at ${scope.fault.location}, where this run is fed from` : ''}.`
+      : scope.fault?.reason || '',
     missing: [
       ...(!scope.voltageV ? ['Voltage is missing.'] : []),
       ...(!scope.currentA ? ['Load current could not be derived.'] : []),
-      ...(!scope.faultCurrentKA ? ['Run Short Circuit or enter available fault current.'] : []),
+      ...(!scope.faultCurrentKA ? [scope.fault?.reason || 'Run Short Circuit or enter available fault current.'] : []),
     ],
   };
 }
@@ -674,15 +651,20 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
     scope.load?.loadType, scope.load?.description, scope.equipment?.category, scope.equipment?.subCategory
   ].filter(Boolean).join(' ')));
   const selected = disturbanceScopes.length ? disturbanceScopes : scopes;
-  const primary = selected[0] || { voltageV: 0, faultCurrentKA: 0 };
-  const systemKva = primary.voltageV > 0 && primary.faultCurrentKA > 0
-    ? Math.sqrt(3) * (primary.voltageV / 1000) * primary.faultCurrentKA * 1000
-    : 0;
+  const primary = selected[0] || null;
+  const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
+  const reportedKva = primary?.voltageV > 0 && fault.kA ? Math.sqrt(3) * primary.voltageV * fault.kA : null;
+  // Running motors feed a fault but don't hold the voltage up when another load steps, so they are left out.
+  const systemKva = fault.supplyKva || reportedKva;
+  const xrRatio = fault.supplyKva ? fault.supplyXr || fault.xrRatio : fault.xrRatio;
+  const studyKey = fault.studyKey || 'shortCircuit';
+  const place = fault.location ? ` at ${fault.location}` : '';
+  // A value the project doesn't have stays null, so a typed one is kept.
   return {
     inputs: {
-      nominalVoltageKv: primary.voltageV / 1000,
-      systemKva: Number(systemKva.toFixed(1)),
-      xrRatio: finite(project.studies?.shortCircuit?.xrRatio || project.studies?.shortCircuit?.xOverR, 10),
+      nominalVoltageKv: primary?.voltageV > 0 ? primary.voltageV / 1000 : null,
+      systemKva: systemKva ? Number(systemKva.toFixed(1)) : null,
+      xrRatio: xrRatio ? Number(xrRatio.toFixed(2)) : null,
       loadSteps: selected.map(scope => ({
         label: scope.label,
         loadKw: scope.loadKw,
@@ -691,13 +673,17 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       })).filter(step => step.loadKw > 0),
     },
     bindings: {
-      systemKva: { sourcePath: 'studyResults.shortCircuit', sourceLabel: 'Short Circuit' },
-      xrRatio: { sourcePath: 'studyResults.shortCircuit.xrRatio', sourceLabel: 'Short Circuit' },
-      nominalVoltageKv: { sourcePath: primary.scopeValue || 'loadList', sourceLabel: 'Selected project load' },
+      systemKva: { sourcePath: `studyResults.${studyKey}`, sourceLabel: fault.studyName || 'Short Circuit' },
+      xrRatio: { sourcePath: `studyResults.${studyKey}.asymXR`, sourceLabel: fault.studyName || 'Short Circuit' },
+      nominalVoltageKv: { sourcePath: primary?.scopeValue || 'loadList', sourceLabel: 'Selected project load' },
       loadSteps: { sourcePath: 'loadList', sourceLabel: `Load List (${selected.length} disturbances)` },
     },
+    faultNote: !systemKva ? fault.reason
+      : fault.supplyKva && fault.supplyKva < 0.99 * (reportedKva || 0)
+        ? `From the saved ${fault.studyName} study${place}: the supply alone, without the running motors that are part of its ${fault.kA} kA.`
+        : `From the saved ${fault.studyName} study${place}, ${fault.kA} kA.`,
     missing: [
-      ...(!primary.faultCurrentKA ? ['Run Short Circuit to establish PCC strength.'] : []),
+      ...(!systemKva ? [fault.reason || 'Run Short Circuit to establish PCC strength.'] : []),
       ...(!selected.length ? ['Add a motor, furnace, welder, wind, or other load step.'] : []),
     ],
   };

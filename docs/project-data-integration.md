@@ -29,11 +29,14 @@ Import validation checks required collections, row object types, One-Line sheet 
 
 Specialized project-scope selectors are available where a study must target a particular record:
 
-- **Bus Duct Sizing** selects a load or circuit and derives voltage, phases, load current, cable-route length, maximum ambient, and Short Circuit duty.
-- **Voltage Flicker** derives PCC strength and X/R from Short Circuit and builds disturbance rows from matching project loads such as motors, furnaces, welders, and wind resources.
+- **Bus Duct Sizing** selects a load or circuit and derives voltage, phases, load current, cable-route length, maximum ambient, and the Short Circuit current at the equipment the run is fed from.
+- **Voltage Flicker** derives the supply strength and X/R from Short Circuit, at the bus that feeds the largest disturbance and without the contribution of running motors, and builds disturbance rows from matching project loads such as motors, furnaces, welders, and wind resources.
 - **IEC 60287** selects a cable and derives conductor size/material, insulation basis, core count, installation method, operating voltage, and maximum ambient.
 - **BESS Hazard** reuses the selected Battery Sizing bank energy, chemistry, rack layout, equipment context, and maximum ambient.
 - **Insulation Coordination** selects equipment or a circuit and derives the study label, nominal voltage, IEC highest-voltage class, site altitude, and arrester MCOV where available.
+- **Voltage Drop** takes the current of a cable from the Cable Schedule, then from Load Flow, then from the Load List, and says how many cables used Load Flow.
+
+A value from another study is used only while that study matches the project. When it is missing, out of date or incomplete, the field stays blank and the page says which study to run.
 
 Changing the selected scope refreshes linked fields. An engineer can edit any linked field to create a study-specific override.
 

@@ -180,6 +180,7 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#length-ft')).toHaveValue('95');
     await expect(page.locator('#ambient-c')).toHaveValue('46');
     await expect(page.locator('#fault-ka')).toHaveValue('22.4');
+    await expect(page.locator('#fault-ka-project-note')).toContainText('From the saved Short Circuit study');
 
     await page.goto(pageUrl('voltageflicker.html'));
     await expect(page.locator('#nominal-kv')).toHaveValue('0.48');
