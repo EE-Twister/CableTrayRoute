@@ -96,5 +96,16 @@ export const UNIT_PAGES = {
     },
     regions: ['results', 'heattrace-circuit-detail', 'heattrace-temperature-detail'],
     shows: [/76\.2 m/, /121\.9 m/, /40\.0 °C/, /-10\.0 °C/, /W\/m/]
+  },
+  cathodicprotection: {
+    press: '#cp-form',
+    type: {
+      'surface-area-mode': 'manual', 'surface-area': ['500', '46.451520'], 'anode-spacing': ['100', '30.48'],
+      'anode-distance-to-structure': ['10', '3.048'], 'anode-burial-depth': ['5', '1.524'], 'installed-mass': ['500', '226.796185'], 'pipe-od': ['12', '304.8']
+    },
+    regions: ['results', 'cp-layout-canvas-panel'],
+    // 500 ft² x 0.2 of the coating bare = 100 ft² = 9.290 m²; 100 ft = 30.48 m; 10 ft = 3.048 m; 5 ft = 1.524 m
+    shows: [/Exposed area ?9\.290 m²/, /Anode spacing ?30\.480 m/, /Anode distance to structure ?3\.048 m/, /Anode burial depth ?1\.524 m/, /Anode spacing ≈ 30\.48 m/],
+    neverShows: [/\d ft²? /, /\d lb /]
   }
 };

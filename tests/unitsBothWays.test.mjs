@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import { promisify } from 'node:util';
 import { UNIT_PAGES } from './helpers/unitPageList.mjs';
 
-const clean = text => text.replace(/\s+/g, ' ').trim();
+const clean = text => text.replace(/\s+/g, ' ').replace(/\b\d{1,2}:\d{2}:\d{2}( [AP]M)?/g, '(clock)').trim();
 
 async function runInChild(name, system, out) {
   const { openBlankPage } = await import('./helpers/blankPage.mjs');
