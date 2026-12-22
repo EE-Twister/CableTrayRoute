@@ -260,7 +260,7 @@ export function sizeConductor(load = {}, params = {}) {
       lastRejection = 'voltage drop';
       continue;
     }
-    return sizingContract({ size: sz, ampacity: available, voltageDrop: vd, codeRef: code, report, violation: null }, { ...load, ...params, phases }, notes);
+    return sizingContract({ size: sz, ampacity: available, totalAmpacity: available * parallelCount, voltageDrop: vd, codeRef: code, report, violation: null }, { ...load, ...params, phases }, notes);
   }
   return sizingContract({
     size: null,
@@ -360,7 +360,8 @@ export function summarizeCable(cable, params = {}) {
     baseAmpacity: res.report?.baseAmpacity,
     tempFactor: res.report?.tempFactor,
     adjustFactor: res.report?.adjustFactor,
-    availableAmpacity: res.report?.available,
+    // For all parallel sets together, like selectedAmpacity.
+    availableAmpacity: res.report ? res.report.available * res.report.parallelCount : undefined,
     selectedAmpacity: selectedAmpacityResult.value,
     // Keep installed-cable performance separate from the sizing candidate.
     voltageDrop: Number.isFinite(selectedVoltageDrop) ? selectedVoltageDrop : null,

@@ -278,7 +278,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
       : '';
     spec.sizing_warning = [sizingWarning, dropWarning].filter(Boolean).join('; ');
   } else {
-    spec.calc_ampacity = result.ampacity ? result.ampacity.toFixed(2) : spec.calc_ampacity || '';
+    spec.calc_ampacity = result.totalAmpacity ? result.totalAmpacity.toFixed(2) : spec.calc_ampacity || '';
     spec.voltage_drop_pct = result.voltageDrop ? result.voltageDrop.toFixed(2) : spec.voltage_drop_pct || '';
     spec.sizing_warning = result.violation || spec.sizing_warning || '';
   }
