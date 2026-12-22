@@ -45,6 +45,29 @@ the One-Line uses the same field to store a value it worked out:
   impedance. That is what the motor draws, not something between it and the bus, so it is never in the
   path. The motor feeds a fault through its subtransient impedance (below).
 
+- **Cable, busway, feeder.** See the next section; one resolver works out their impedance.
+
+## Drawn cables
+
+`createCableScheduleResolver` in `analysis/shortCircuit.mjs` gives a drawn cable one impedance, in this order:
+
+1. The Cable Schedule row picked under **Cable Record**. If that row is missing, or has no size, material or
+   length, every current past the cable is withheld and the result names what to enter.
+2. The row that has the cable's own tag or label (the One-Line keeps one for each drawn cable). Gaps in the
+   row are filled from the drawing. The length of the line on the drawing is not taken as a cable length
+   where the symbol has `length_ft`.
+3. What is entered on the drawn cable itself.
+
+From that record the study uses an R and X entered as totals, else ohms per km or per 1000 ft times length,
+else NEC Table 9 by conductor size, material and raceway times length. Per-length and Table 9 values are for
+one set, so parallel sets divide them; an entered total is taken as the total for all sets, and the result
+says so. The library puts 0.0216 + j0.015 ohm per 1000 ft on a new cable symbol and does not change it with
+the size, so while the symbol still has those values the size decides. A stored total that is only the
+per-length values times some length (the cable chooser saves one) is worked out again from the current
+length. A size that is not in Table 9, such as a mm² size, needs its ohms entered.
+
+The cable chooser also writes a drawn cable's data onto its outgoing connection; that copy is not added again.
+
 ## Generator rating
 
 A generator's impedance is kV² / rating × X″d, worked out on every run. The rating is read from `rated_mva`,
