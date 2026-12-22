@@ -14,18 +14,25 @@ export const UNIT_PAGES = {
     press: '#calc-btn',
     type: { 'wind-speed': ['120', '53.6448'], 'tray-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'cable-weight': ['25', '37.2040985892'] },
     // 120 mph = 53.6 m/s; 10 ft = 3.05 m; A = 2 ft x 10 ft = 20 ft² = 1.858 m²; 25 lb/ft = 37.2 kg/m
-    shows: [/Basic Wind Speed53\.6 m\/s/, /Installation Height9\.14 m/, /Base Projected Area1\.858 m²/, /Vertical Load \(cable weight\) ?37\.20 kg\/m/, /at 3\.05 m span/, /Wind Force per Length[\d.]+ N\/m/],
+    shows: [/Basic Wind Speed53\.6 m\/s/, /Installation Height9\.14 m/, /Base Projected Area1\.858 m²/, /Vertical Load \(cable weight\) ?37\.2 kg\/m/, /at 3\.05 m span/, /Wind Force per Length[\d.]+ N\/m/],
     neverShows: [/Installation Height[^|]*\bft\b[^|]*K z/, /psf/]
   },
   seismicBracing: {
     press: '#calcBtn',
     type: { trayHeight: ['20', '6.096'], buildingHeight: ['40', '12.192'], wpPerFt: ['20', '29.7632788714'] },
     // The most that braces may be apart, 12 ft and 40 ft, is 3.66 m and 12.2 m.
-    shows: [/Max Lateral Brace Spacing ?3\.66 m/, /Max Longitudinal Brace Spacing ?12\.2 m/, /Component Weight \(Wp\) ?29\.76 kg\/m/, /Lateral Brace Force ?[\d.]+ N\/m/]
+    shows: [/Max Lateral Brace Spacing ?3\.66 m/, /Max Longitudinal Brace Spacing ?12\.2 m/, /Component Weight \(Wp\) ?29\.8 kg\/m/, /Lateral Brace Force ?[\d.]+ N\/m/]
   },
   supportspan: {
     press: '#calcBtn',
     type: { cableWeightPerFt: ['60', '89.2898366142'] },
-    shows: [/Max Support Span ?[\d.]+ m/, /Actual Cable Load ?89\.290 kg\/m/]
+    shows: [/Max Support Span ?[\d.]+ m/, /Actual Cable Load ?89\.29 kg\/m/]
+  },
+  sagtension: {
+    press: '#st-form',
+    type: { spans: ['500, 600, 550', '152.4, 182.88, 167.64'], 'temp-min': ['14', '-10'], 'temp-max': ['104', '40'], 'temp-step': ['18', '10'] },
+    // Ruling span = sqrt((500³ + 600³ + 550³) / 1650) = 554.5 ft = 169.0 m
+    shows: [/Ruling span ?169\.0 ?m/, /Temp \(°C\)Horiz\. tension \(kN\)Support tension \(kN\)Sag \(m\)/, /District ?Temp \(°C\)Unit load \(N\/m\)/, /Stringing Table.*-10 56\.3/, /at 15\.6 °C is 29\.7% of UTS/],
+    neverShows: [/\(ft\)|\(lb\)/]
   }
 };

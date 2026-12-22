@@ -63,7 +63,7 @@ describe('unit layer', () => {
     assert.equal(span.max, '30');
     assert.equal(span.getAttribute('max'), '9.144'); // 30 x 0.3048
     assert.equal(span.getAttribute('step'), 'any');
-    assert.equal(byId('hint').textContent, 'Usually 2.44 to 6.1 m. Zone 3 needs 12.');
+    assert.equal(byId('hint').textContent, 'Usually 2.44 to 6.10 m. Zone 3 needs 12.');
     assert.equal(native(byId('dia')), '12.7');
     assert.equal(byId('dia').getAttribute('placeholder'), 'e.g. 38.1');
     assert.match(byId('dia').parentElement.textContent, /Diameter \(mm\) Over 50.8 mm is heavy/);
@@ -137,17 +137,17 @@ describe('unit layer', () => {
     byId('rows').innerHTML = '<tr><td>1</td><td>100.0</td><td><input type="number" class="len" value="1000"></td></tr>';
     assert.equal(document.querySelector('.len').value, '1000', 'before the page is swept the field is still a base field');
     await turn();
-    assert.equal(byId('rows').children[0].children[1].textContent, '148.8');
+    assert.equal(byId('rows').children[0].children[1].textContent, '149');
     assert.equal(native(document.querySelector('.len')), '304.8');
     assert.equal(document.querySelector('.len').value, '1000');
   });
 
   it('converts declared text again when the page writes it again', async () => {
     metric();
-    assert.equal(byId('out').textContent, 'q = 0.9576 kPa at 3.66 m, Zone 3');
+    assert.equal(byId('out').textContent, 'q = 0.958 kPa at 3.66 m, Zone 3');
     byId('out').textContent = 'q = 40.00 lbs/ft² at 20 ft';
     await turn();
-    assert.equal(byId('out').textContent, 'q = 1.9152 kPa at 6.1 m');
+    assert.equal(byId('out').textContent, 'q = 1.915 kPa at 6.10 m');
     assert.equal(byId('skip').textContent, '12 ft');
     layer.chooseUnits('imperial');
     assert.equal(byId('out').textContent, 'q = 40.00 lbs/ft² at 20 ft');

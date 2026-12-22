@@ -50,14 +50,14 @@ function patternsFor(key) {
 const decimalsOf = text => (/\.(\d+)/.exec(text)?.[1].length || 0);
 
 /**
- * Decimals for a converted number: no coarser than the number it came from, and at least three
- * digits that mean something, so 12 ft is 3.66 m and not 3.7 m.
+ * Decimals for a converted number. No finer than the number it came from, because its last digit was
+ * already rounded, but at least three digits that mean something, so 12 ft is 3.66 m and not 3.7 m.
  * @param {number} value the converted value @param {number} decimals of the number it came from
  * @param {string} from @param {string} to
  */
 export function decimalsFor(value, decimals, from, to) {
-  if (value === 0) return decimals ? Math.max(0, Math.ceil(decimals - Math.log10(scaleOf(from, to)) - 1e-9)) : 0;
-  const sameStep = Math.max(0, Math.ceil(decimals - Math.log10(scaleOf(from, to)) - 1e-9));
+  const sameStep = Math.max(0, Math.floor(decimals - Math.log10(scaleOf(from, to)) + 1e-9));
+  if (value === 0) return decimals ? sameStep : 0;
   if (unitOf(from).offset) return Math.max(decimals, 1);
   const threeDigits = Math.max(0, 2 - Math.floor(Math.log10(Math.abs(value))));
   return Math.min(12, Math.max(decimals ? sameStep : 0, threeDigits));
@@ -77,8 +77,8 @@ function convertNumber(text, from, to) {
   const next = convert(value, from, to);
   const decimals = decimalsOf(text);
   let shown = next.toFixed(decimalsFor(next, decimals, from, to));
-  // A whole number keeps no zeros it doesn't need: 100 ft is 30.5 m, 1000 ft is 305 m.
-  if (!decimals && shown.includes('.')) shown = shown.replace(/\.?0+$/, '');
+  // A whole number that is exact keeps no zeros it doesn't need: 0 ft is 0 m, 50 °F is 10 °C.
+  if (!decimals && shown.includes('.') && Math.abs(Number(shown) - next) < 1e-9) shown = shown.replace(/\.?0+$/, '');
   if (text.includes(',')) shown = shown.replace(/^(-?\d+)/, whole => whole.replace(/\B(?=(\d{3})+$)/g, ','));
   return /^-0(\.0+)?$/.test(shown) ? shown.slice(1) : shown;
 }

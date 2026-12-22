@@ -22,7 +22,7 @@
 </head>
 <body class="sagtension-page" data-report-title="Conductor Sag-Tension">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"units":false} -->
+  <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -45,6 +45,12 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
+    <label for="unit-select">Units
+      <select id="unit-select">
+        <option value="imperial">Imperial</option>
+        <option value="metric">Metric</option>
+      </select>
+    </label>
     <button id="help-btn" class="btn" aria-expanded="false" title="Show help">
       <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Site Help</span>
@@ -109,7 +115,7 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
           <legend><strong>Span Geometry</strong></legend>
           <div class="field-row">
             <label for="spans">Spans</label>
-            <input type="text" id="spans" value="500, 600, 550" placeholder="comma-separated, ft" required aria-describedby="spans-hint">
+            <input type="text" id="spans" data-base-unit="ft" data-base-list value="500, 600, 550" placeholder="comma-separated, ft" required aria-describedby="spans-hint">
             <span class="field-unit">ft</span>
             <p id="spans-hint" class="field-hint">Enter each span length in the section. The ruling span is computed automatically. For a single span, enter one value.</p>
           </div>
@@ -119,7 +125,7 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
           <legend><strong>Design Condition</strong></legend>
           <div class="field-row">
             <label for="district">NESC loading district</label>
-            <select id="district">
+            <select id="district" data-units-text="in psf degF">
               <option value="heavy" selected>Heavy (0.50 in ice, 4 psf, 0 °F)</option>
               <option value="medium">Medium (0.25 in ice, 4 psf, 15 °F)</option>
               <option value="light">Light (no ice, 9 psf, 30 °F)</option>
@@ -129,7 +135,7 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
             <label for="design-pct">Design tension</label>
             <input type="number" id="design-pct" min="1" max="99" step="any" value="50" required aria-describedby="design-hint">
             <span class="field-unit">% UTS</span>
-            <p id="design-hint" class="field-hint">Maximum tension at the support as a percentage of rated strength under the selected NESC loading (NESC limit: 60%). The study also checks the unloaded 60 °F tension against the usual 35% / 25% limits.</p>
+            <p id="design-hint" data-units-text="degF" class="field-hint">Maximum tension at the support as a percentage of rated strength under the selected NESC loading (NESC limit: 60%). The study also checks the unloaded 60 °F tension against the usual 35% / 25% limits.</p>
           </div>
         </fieldset>
 
@@ -137,13 +143,13 @@ Catenary sag  D = (H/w)·(cosh(w·S / 2H) − 1)</pre>
           <legend><strong>Stringing Temperature Range</strong></legend>
           <div class="field-row">
             <label for="temp-min">Min</label>
-            <input type="number" id="temp-min" step="any" value="0">
+            <input type="number" id="temp-min" data-base-unit="degF" step="any" value="0">
             <span class="field-unit">°F</span>
             <label for="temp-max">Max</label>
-            <input type="number" id="temp-max" step="any" value="120">
+            <input type="number" id="temp-max" data-base-unit="degF" step="any" value="120">
             <span class="field-unit">°F</span>
             <label for="temp-step">Step</label>
-            <input type="number" id="temp-step" min="1" step="any" value="20">
+            <input type="number" id="temp-step" data-base-unit="degF-diff" min="1" step="any" value="20">
             <span class="field-unit">°F</span>
           </div>
         </fieldset>
