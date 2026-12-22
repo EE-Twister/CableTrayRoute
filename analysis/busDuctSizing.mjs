@@ -256,8 +256,9 @@ export function voltageDropBusDuct(params) {
   const Vll = parseFloat(systemVoltageV) || 480;
 
   // Total impedance over run length (Ω)
-  const rOhmTotal = round4((R1 * L) / 1000);  // mΩ/ft × ft / 1000 = Ω
-  const xOhmTotal = round4((X1 * L) / 1000);
+  // Kept unrounded: a short run is a few tenths of a milliohm, so four decimals would change the drop.
+  const rOhmTotal = (R1 * L) / 1000;  // mΩ/ft × ft / 1000 = Ω
+  const xOhmTotal = (X1 * L) / 1000;
 
   const sinPhi = Math.sqrt(Math.max(0, 1 - PF * PF));
   const zDrop  = rOhmTotal * PF + xOhmTotal * sinPhi;  // effective impedance (Ω)
@@ -266,27 +267,27 @@ export function voltageDropBusDuct(params) {
   let vdLineToLineV;
   if (phases === 1) {
     // Single-phase: two conductors carry the current (forward + return)
-    vdLineToLineV = round4(I * 2 * zDrop);
+    vdLineToLineV = I * 2 * zDrop;
     vdLineToNeutralV = vdLineToLineV;
   } else {
     // Three-phase: line-to-neutral drop
-    vdLineToNeutralV = round4(I * zDrop);
-    vdLineToLineV = round4(vdLineToNeutralV * Math.sqrt(3));
+    vdLineToNeutralV = I * zDrop;
+    vdLineToLineV = vdLineToNeutralV * Math.sqrt(3);
   }
 
-  const vdPercent     = round4((vdLineToLineV / Vll) * 100);
+  const vdPercent     = (vdLineToLineV / Vll) * 100;
 
   const NEC_VD_PCT = 3;  // NEC 215.2(A)(4) feeders: 3% recommendation
   const passNec    = vdPercent <= NEC_VD_PCT;
 
   return {
-    vdLineToNeutralV,
-    vdLineToLineV,
-    vdPercent,
+    vdLineToNeutralV: round4(vdLineToNeutralV),
+    vdLineToLineV: round4(vdLineToLineV),
+    vdPercent: round4(vdPercent),
     passNec,
     necThresholdPct: NEC_VD_PCT,
-    rOhmTotal,
-    xOhmTotal,
+    rOhmTotal: round7(rOhmTotal),
+    xOhmTotal: round7(xOhmTotal),
   };
 }
 
@@ -641,3 +642,4 @@ export function runBusDuctStudy(inputs) {
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function round4(n) { return Math.round(n * 10000) / 10000; }
+function round7(n) { return Math.round(n * 1e7) / 1e7; }
