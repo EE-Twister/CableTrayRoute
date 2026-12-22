@@ -220,7 +220,9 @@ export function buildRoutingRacewayData({
 } = {}) {
     const trayData = manualTrays.map(tray => ({ ...tray }));
     const geometryWarnings = { ductbanks: [], conduits: [] };
-    (ductbankData.ductbanks || []).forEach(ductbank => {
+    // A project with no ductbank has null here, not an empty list.
+    const ductbanks = ductbankData?.ductbanks || [];
+    ductbanks.forEach(ductbank => {
         const hasOutline = Array.isArray(ductbank.outline) && ductbank.outline.length >= 2;
         const start = hasOutline
             ? ductbank.outline[0]
@@ -310,7 +312,7 @@ export function buildRoutingRacewayData({
         geometryWarnings,
         conduitCount: trayData.filter(row => row.raceway_type === 'conduit').length,
         hasSchedule: Boolean(
-            (ductbankData.ductbanks || []).some(ductbank => (ductbank.conduits || []).length)
+            ductbanks.some(ductbank => (ductbank.conduits || []).length)
             || conduitData.length
         )
     };

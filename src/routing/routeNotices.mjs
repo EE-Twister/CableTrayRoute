@@ -54,6 +54,9 @@ export function localizeBreakdown(breakdown, units) {
 /** `(x, y, z)` in the units in use. */
 export const pointText = (point, toDisplay = value => value) => `(${point.map(value => toDisplay(Number(value)).toFixed(1)).join(', ')})`;
 
+/** A raceway's end as entered, in feet; one with a coordinate missing is named instead of shown as NaN. */
+export const enteredPointText = point => (point.every(value => Number.isFinite(value)) ? `(${point.join(', ')})` : 'not entered');
+
 /**
  * How much of a route lies in raceways, in words. A route with any run in the
  * field never reads "100%", however short that run is.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  containedText, countFieldJumps, describeRouteNotices, localizeBreakdown, localizeDistances, pointText, routingOutcomeText
+  containedText, countFieldJumps, describeRouteNotices, enteredPointText, localizeBreakdown, localizeDistances, pointText, routingOutcomeText
 } from '../src/routing/routeNotices.mjs';
 
 const metric = {
@@ -57,4 +57,9 @@ test('the route breakdown shows points and lengths in one unit, and keeps its ke
   assert.equal(row.to, '(30.5, 0.0, 0.0)');
   assert.equal(row.segment_key, '(0.0, 0.0, 0.0)|(100.0, 0.0, 0.0)');
   assert.equal(pointText([1, 2, 3]), '(1.0, 2.0, 3.0)');
+});
+
+test('a raceway end with a coordinate missing is named, not shown as NaN', () => {
+  assert.equal(enteredPointText([0, 10.5, -2]), '(0, 10.5, -2)');
+  assert.equal(enteredPointText([0, NaN, 2]), 'not entered');
 });
