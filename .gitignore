@@ -16,3 +16,4 @@ playwright-report/
 .playwright-cli/
 output/
 .tmp-*
+__pycache__/
