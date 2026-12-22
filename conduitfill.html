@@ -94,8 +94,9 @@
           <li>A_cable – cross-sectional area of each cable</li>
           <li>A_conduit – internal area of the conduit</li>
         </ul>
+        <p>The Cables column is how many cables of that kind are in the conduit, and each counts once, whatever number of conductors it holds. Parallel sets from the Cable Schedule are all counted in the one conduit; lower the number if they are spread over several. For loose single conductors, enter how many there are under Cables and the OD of one.</p>
         <p>Citations: <a href="docs/standards.html">NEC Chapter 9</a></p>
-        <p>Applicability: circular conduits with fill up to 40%.</p>
+        <p>Applicability: circular conduits, filled to 53% with one cable, 31% with two and 40% with three or more (Table 1).</p>
         <p>See also: <a href="docs/load_calculation_formulas.html">Load Calculation Formulas</a>, <a href="docs/cable_fill_rules.html">Cable Fill Rules</a>, <a href="docs/routing_assumptions.html">Routing Assumptions</a>.</p>
       </details>
 
@@ -119,7 +120,8 @@
         <tr>
           <th scope="col">Tag</th>
           <th scope="col">Cable Type</th>
-          <th scope="col">Conductors</th>
+          <th scope="col">Cables</th>
+          <th scope="col">Conductors per Cable</th>
           <th scope="col">Conductor Size <button class="helpBtn" data-doc="docs/nec_reference.html#ampacity-adjustments">?</button></th>
           <th scope="col">OD (in) <button class="helpBtn" data-doc="docs/nec_reference.html#derating-factors">?</button></th>
           <th scope="col">Duplicate</th>
@@ -139,6 +141,7 @@
       <option value="#8 AWG"></option>
       <option value="#6 AWG"></option>
       <option value="#4 AWG"></option>
+      <option value="#3 AWG"></option>
       <option value="#2 AWG"></option>
       <option value="#1 AWG"></option>
       <option value="1/0 AWG"></option>
@@ -146,8 +149,11 @@
       <option value="3/0 AWG"></option>
       <option value="4/0 AWG"></option>
       <option value="250 kcmil"></option>
+      <option value="300 kcmil"></option>
       <option value="350 kcmil"></option>
+      <option value="400 kcmil"></option>
       <option value="500 kcmil"></option>
+      <option value="600 kcmil"></option>
       <option value="750 kcmil"></option>
       <option value="1000 kcmil"></option>
     </datalist>

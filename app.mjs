@@ -1425,7 +1425,7 @@ const openConduitFill = (cables) => {
         return c;
     }).filter(Boolean);
     const spec = CONDUIT_SPECS[conduitType] || {};
-    const count = cableObjs.length;
+    const count = cableObjs.reduce((sum, c) => sum + getParallelCount(c.parallel_count), 0);
     const totalArea = cableObjs.reduce((s, c) => s + Math.PI * Math.pow(c.diameter / 2, 2) * getParallelCount(c.parallel_count), 0);
     /* NEC Chapter 9 Table 1 fill limits (see docs/standards.md) */
     const fillPct = count === 1 ? 0.53 : count === 2 ? 0.31 : 0.40;

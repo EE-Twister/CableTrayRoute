@@ -1,3 +1,5 @@
+import { normalizeConduitType as listedConduitType, normalizeTradeSize } from '../analysis/conduitFill.mjs';
+
 function text(value) {
   return String(value ?? '').trim();
 }
@@ -12,6 +14,8 @@ function ductbankId(ductbank = {}) {
 
 function normalizeConduitType(conduit = {}) {
   const value = text(conduit.conduit_type || conduit.type || conduit.material);
+  const listed = listedConduitType(value);
+  if (listed) return listed;
   const normalized = value.toLowerCase().replace(/[-_]+/g, ' ');
   if (normalized.includes('pvc') && normalized.includes('80')) return 'PVC Sch 80';
   if (normalized.includes('pvc')) return 'PVC Sch 40';
@@ -69,13 +73,13 @@ export function buildProjectConduitFillContext({ conduits = [], ductbanks = [], 
     conduitId: id,
     ductbankId: text(selected.ductbank_id),
     type: normalizeConduitType(selected),
-    tradeSize: text(selected.trade_size || selected.size),
+    tradeSize: normalizeTradeSize(selected.trade_size || selected.size, normalizeConduitType(selected)),
     cables: cablesByConduit.get(id) || [],
     availableConduits: availableConduits.map(conduit => ({
       id: conduitId(conduit),
       ductbankId: text(conduit.ductbank_id),
       type: normalizeConduitType(conduit),
-      tradeSize: text(conduit.trade_size || conduit.size),
+      tradeSize: normalizeTradeSize(conduit.trade_size || conduit.size, normalizeConduitType(conduit)),
       cableCount: (cablesByConduit.get(conduitId(conduit)) || []).length,
     })),
   };

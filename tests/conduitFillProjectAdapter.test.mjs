@@ -20,6 +20,12 @@ describe('conduit fill project adapter', () => {
     assert.equal(conduits.length, 6);
   });
 
+  it('keeps every listed conduit type and reads decimal trade sizes', () => {
+    const open = (type, size) => buildProjectConduitFillContext({ conduits: [{ conduit_id: 'C1', type, trade_size: size }] });
+    assert.deepEqual([open('PVC Type EB', '1.25').type, open('LFMC', '1.25').tradeSize], ['PVC Type EB', '1-1/4']);
+    assert.equal(open('steel', '2').type, 'RMC');
+  });
+
   it('opens a requested conduit with its assigned cable', () => {
     const context = buildProjectConduitFillContext({
       conduits: sample.raceways.conduits,
