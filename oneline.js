@@ -42,6 +42,7 @@ import {
   renderTitleBlock as drawTitleBlock
 } from './src/one-line/canvasOverlayView.mjs';
 import { explicitScheduleLinks } from './analysis/scheduleRowOwners.mjs';
+import { renderOrphanRowsNotice } from './src/one-line/orphanScheduleRowsView.mjs';
 import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
 import { DEFAULT_DIAGRAM_SCALE, normalizeDiagramScale } from './src/one-line/diagramScale.mjs';
 import { reviewStoredCableLengths } from './src/one-line/pixelCableLengths.mjs';
@@ -300,6 +301,7 @@ import { listPrefixSubtypes } from './src/one-line/labelPrefixesModel.mjs';
 import { LABEL_PREFIXES_DIALOG, openLabelPrefixesDialog } from './src/one-line/labelPrefixesView.mjs';
 import { openShortcutSettingsDialog } from './src/one-line/shortcutSettingsView.mjs';
 import { createStudyPanelController } from './src/one-line/studyPanelController.mjs';
+import { keepFocusThrough } from './src/one-line/focusRetention.mjs';
 import { createSheetPersistenceController } from './src/one-line/sheetPersistenceController.mjs';
 import { createDiagramFileController } from './src/one-line/diagramFileController.mjs';
 import { renderComponentNodes } from './src/one-line/componentNodeRenderController.mjs';
@@ -3743,10 +3745,12 @@ function renderRightRailAlerts() {
 }
 
 function renderRightRail() {
-  renderRightRailProperties();
-  renderRightRailValidation();
-  renderRightRailAlerts();
-  setRightRailTab(rightRailActiveTab);
+  keepFocusThrough(document.getElementById('history-sidebar'), () => {
+    renderRightRailProperties();
+    renderRightRailValidation();
+    renderRightRailAlerts();
+    setRightRailTab(rightRailActiveTab);
+  });
 }
 
 function promptCheckpointName(defaultValue = '') {
@@ -5634,7 +5638,7 @@ function assignSelectedToLayer(layerId) {
 function renderLayerPanel() {
   const list = document.getElementById('layer-list');
   if (!list) return;
-  renderLayerPanelRows({
+  keepFocusThrough(list, () => renderLayerPanelRows({
     doc: document,
     list,
     layers,
@@ -5651,7 +5655,7 @@ function renderLayerPanel() {
       onDelete: deleteLayer,
       onRefresh: renderLayerPanel
     }
-  });
+  }));
   // Update the "Assign to layer" dropdown in properties if selection exists
   refreshLayerAssignDropdown();
 }
@@ -6069,8 +6073,9 @@ function exitZoneAssignMode() {
  * Build the protection zones panel list.
  */
 function renderProtectionZonesPanel() {
-  renderProtectionZonePanel({
-    list: document.getElementById('protection-zone-list'),
+  const list = document.getElementById('protection-zone-list');
+  keepFocusThrough(list, () => renderProtectionZonePanel({
+    list,
     zones: getProtectionZones(),
     activeZoneId,
     onColorChange: setZoneColor,
@@ -6082,7 +6087,7 @@ function renderProtectionZonesPanel() {
     },
     onDelete: deleteProtectionZone,
     onRefresh: renderProtectionZonesPanel
-  });
+  }));
 }
 
 function renderFlowAnimations(svg, visible) {
@@ -7286,7 +7291,7 @@ function validateDiagram(options = {}) {
   }
 
   if (lintList && lintPanel) {
-    renderValidationFixList(lintList, validationIssues, { onShow: focusComponent });
+    keepFocusThrough(lintList, () => renderValidationFixList(lintList, validationIssues, { onShow: focusComponent }));
     if (validationIssues.length) {
       if (revealPanel) {
         lintPanel.classList.remove('hidden');
@@ -7428,7 +7433,17 @@ const scheduleSync = createScheduleSync({
 function synchronizeProjectDataFromDiagram() {
   const totals = scheduleSync.synchronize();
   markScheduleReconcilePending(false);
+  showOrphanRows();
   return totals;
+}
+
+function showOrphanRows() {
+  renderOrphanRowsNotice({
+    doc: document,
+    orphans: scheduleSync.orphanRows(),
+    openModal,
+    onSettle: (rows, removeKeys) => { scheduleSync.settleOrphanRows(rows, removeKeys); showOrphanRows(); }
+  });
 }
 
 function markScheduleReconcilePending(pending = false) {
@@ -7619,6 +7634,7 @@ async function __oneline_init() {
   const lengthNotice = reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale });
   await init();
   scheduleSync.reset();
+  showOrphanRows();
   if (lengthNotice) showAlertModal('Cable lengths to check', lengthNotice);
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
@@ -7633,7 +7649,7 @@ async function __oneline_init() {
       showToast,
       documentRef: document
     });
-    scheduleSync.reset();
+    scheduleSync.reset(); showOrphanRows();
     renderSheetTabs(); renderLayerPanel(); renderBgPanel(); renderProtectionZonesPanel(); render();
     remote.finish();
   });

@@ -1,4 +1,5 @@
 import { reuseLiveComponents } from './persistedComponentIdentity.mjs';
+import { renderSheetTabButtons } from './sheetTabsView.mjs';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 
@@ -50,20 +51,8 @@ export function createSheetPersistenceController({
   beforeSave = () => {}
 }) {
   const renderTabs = () => {
-    const tabs = documentRef.getElementById('sheet-tabs');
-    if (!tabs) return;
-    tabs.innerHTML = '';
     const { sheets, activeSheet } = getState();
-    sheets.forEach((sheet, index) => {
-      const tab = documentRef.createElement('button');
-      tab.textContent = sheet.name || `Sheet ${index + 1}`;
-      tab.className = `sheet-tab${index === activeSheet ? ' active' : ''}`;
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-selected', String(index === activeSheet));
-      tab.tabIndex = index === activeSheet ? 0 : -1;
-      tab.addEventListener('click', () => load(index));
-      tabs.appendChild(tab);
-    });
+    renderSheetTabButtons({ doc: documentRef, sheets, activeSheet, onOpen: index => load(index) });
   };
 
   const save = (notify = true) => {

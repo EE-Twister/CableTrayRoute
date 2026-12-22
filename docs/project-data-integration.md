@@ -72,6 +72,10 @@ Each equipment, panel and load symbol on the One-Line has a schedule row of its 
 
 Earlier versions matched on the label, so the second symbol overwrote the first one's row. In such a project the missing row is made at the next One-Line save; check its values, since the earlier ones may have been overwritten.
 
+### Rows whose symbol is gone
+
+Deleting a symbol, or undoing the step that added it, keeps its Equipment, Panel or Load List row, and a load still counts in the load and demand totals. The One-Line then shows a notice above the drawing with **Remove Rows…** and **Keep Rows**. The dialog lists every row. Rows the One-Line made itself are ticked; a row that was entered in a schedule, or completed there, is not. No row is removed without that answer. A kept row becomes an ordinary schedule row and is not asked about again. Rows left behind by earlier versions are listed when the One-Line is opened. Cable Schedule rows are always kept.
+
 ### Cables drawn on the One-Line
 
 The Cable Schedule holds the cable's data, and a cable drawn on the One-Line (a cable symbol, or the cable on a wire) shows it. When the One-Line is opened, each drawn cable takes its size, length, material, ratings and tag from its schedule row. Its From and To, phases and operating voltage still come from the drawing.

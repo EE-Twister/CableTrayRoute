@@ -4,6 +4,7 @@
 
 import { captureScheduleBaseline, synchronizeCanonicalSchedules } from '../../analysis/scheduleReconcile.mjs';
 import { assignScheduleRows, duplicateLabels } from '../../analysis/scheduleRowOwners.mjs';
+import { createOrphanRowTracker, settleOrphanRows } from './orphanScheduleRows.mjs';
 import { createCableRowFinder, drawnCableKey, drawnCableTag } from '../../analysis/drawnCableSchedule.mjs';
 
 /** What each collection calls one of its records. */
@@ -31,6 +32,7 @@ export function createScheduleSync({ getSheets, buildFromDiagram, readSchedules,
   let baseline = null;
   let scenario = null;
   let duplicates = [];
+  const orphans = createOrphanRowTracker();
 
   // The link lets a drawn cable follow a new tag given in the Cable Schedule.
   const linkCables = cables => {
@@ -43,7 +45,8 @@ export function createScheduleSync({ getSheets, buildFromDiagram, readSchedules,
     });
   };
 
-  const accept = (incoming, schedules) => {
+  const accept = (incoming, schedules, options) => {
+    orphans.update(incoming, schedules, options);
     baseline = captureScheduleBaseline(incoming, schedules);
     scenario = getScenario();
     linkCables(schedules.cables);
@@ -56,6 +59,14 @@ export function createScheduleSync({ getSheets, buildFromDiagram, readSchedules,
   return {
     /** The diagram was just read from the project: it already shows the schedules' values. */
     reset() {
+      accept(buildFromDiagram(), readSchedules(), { restart: true });
+    },
+    /** Rows whose symbol was deleted or undone; see orphanScheduleRows.mjs. */
+    orphanRows: () => orphans.rows(readSchedules()),
+    /** Remove the chosen rows and keep the others as ordinary schedule rows. */
+    settleOrphanRows(rows, removeKeys) {
+      writeSchedules(settleOrphanRows(readSchedules(), rows, removeKeys));
+      orphans.forget(rows.map(row => row.key));
       accept(buildFromDiagram(), readSchedules());
     },
     /**
@@ -92,7 +103,7 @@ export function createScheduleSync({ getSheets, buildFromDiagram, readSchedules,
       const synchronized = synchronizeCanonicalSchedules(current, incoming, { baseline: known || {} });
       const changed = synchronized.totals.creates + synchronized.totals.updates > 0;
       if (changed) writeSchedules(synchronized.collections);
-      accept(incoming, changed ? readSchedules() : current);
+      accept(incoming, changed ? readSchedules() : current, { restart: !known });
       return synchronized.totals;
     }
   };
