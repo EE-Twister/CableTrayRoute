@@ -4,6 +4,7 @@ import {
   routeResultSucceeded,
   routeResultTag,
 } from './routeResults.mjs';
+import { cableRunCount, racewayLengthFt } from './cableScheduleFields.mjs';
 
 const EPSILON = 1e-6;
 
@@ -33,32 +34,8 @@ function point(value) {
   return normalized.every(Number.isFinite) ? normalized : null;
 }
 
-function geometryLength(record = {}) {
-  const start = point(record.start) || point([
-    record.start_x,
-    record.start_y,
-    record.start_z,
-  ]);
-  const end = point(record.end) || point([
-    record.end_x,
-    record.end_y,
-    record.end_z,
-  ]);
-  if (!start || !end) return null;
-  return Math.hypot(
-    end[0] - start[0],
-    end[1] - start[1],
-    end[2] - start[2]
-  );
-}
-
-function recordLength(record = {}) {
-  return finitePositive(
-    record.length_ft,
-    record.lengthFt,
-    record.length,
-    geometryLength(record)
-  );
+function recordLength(record) {
+  return racewayLengthFt(record) || null;
 }
 
 function stableHash(value) {
@@ -128,17 +105,6 @@ function cableMap(cables = []) {
     aliases.map(value => text(value).toLowerCase()).filter(Boolean).forEach(alias => map.set(alias, cable));
   });
   return map;
-}
-
-function cableRunCount(cable = {}) {
-  return Math.max(1, Math.trunc(finitePositive(
-    cable.parallel_sets,
-    cable.parallelSets,
-    cable.parallel_runs,
-    cable.parallelRuns,
-    cable.quantity,
-    cable.qty
-  ) || 1));
 }
 
 function conductorCount(cable = {}) {

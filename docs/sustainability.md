@@ -15,6 +15,12 @@ screening-library factors are not confused with product-specific EPD data.
 
 ---
 
+## Quantities
+
+The material list is built from the project schedules. A cable counts conductors × length × parallel runs, using the Cable Schedule's length. Trays and conduits use their typed length, or the distance between their start and end points. Sizes may be written as in the schedule (`#4 AWG`, `1/0`, `500 kcmil`); a size that is not in the factor table uses the next larger band by conductor area.
+
+---
+
 ## Scope Boundaries
 
 | Scope | Description | Included |
@@ -164,7 +170,7 @@ listed in the Skipped Items panel. Common causes:
 | Cable size not recognised | Use AWG (e.g. `"4 AWG"`) or mm² number (e.g. `25`) |
 | Conductor material unrecognised | Use `Cu` or `Al` (or `copper`/`aluminum`/`aluminium`) |
 | Equipment category not found | Set `co2eKgPerUnit` override or use a supported `category` key |
-| Zero length item | Check `length_ft` or `route_length` field in cable/tray/conduit data |
+| Zero length item | Enter the cable length in the Cable Schedule, or the tray or conduit start and end points in the Raceway Schedule |
 
 ---
 
