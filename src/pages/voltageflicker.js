@@ -5,7 +5,8 @@ import {
   PLT_LIMIT,
   PST_PASS_THRESHOLD,
 } from '../../analysis/voltageFlicker.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { initStudyBasisPanel } from '../components/studyBasis.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -19,6 +20,7 @@ import {
   attachProjectSourceBadge,
   bindProjectField,
   renderProjectInputPanel,
+  showProjectValueNote,
 } from '../components/projectInputBinding.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -82,6 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
         attachProjectSourceBadge(element, binding.sourceLabel);
       }
     });
+    showProjectValueNote(document.getElementById('system-kva'), projectOverrides.has('systemKva') ? '' : projectInputModel.faultNote);
     if ((!projectOverrides.has('loadSteps') || force) && projectInputModel.inputs.loadSteps.length) {
       if (force) projectOverrides.delete('loadSteps');
       document.getElementById('load-steps-list').innerHTML = '';
@@ -132,17 +135,17 @@ document.addEventListener('DOMContentLoaded', () => {
     errorsDiv.hidden = true;
     errorsDiv.textContent = '';
 
-    const usesShortCircuit = ['systemKva', 'xrRatio'].some(fieldName => (
-      !projectOverrides.has(fieldName)
-      && projectInputModel?.bindings?.[fieldName]?.sourcePath?.startsWith('studyResults.shortCircuit')
-    ));
-    saveStudyResult('voltageFlicker', result, captureStudyRunContext('voltageFlicker', {
+    const sourceStudy = ['systemKva', 'xrRatio'].filter(fieldName => !projectOverrides.has(fieldName))
+      .map(fieldName => projectInputModel?.bindings?.[fieldName]?.sourcePath || '')
+      .find(path => path.startsWith('studyResults.'))?.split('.')[1];
+    const runContext = captureStudyRunContext('voltageFlicker', {
       inputs: result.inputs || {},
       options: {},
-      ...(usesShortCircuit ? {} : { dependencies: [] }),
-    }));
+      dependencies: sourceStudy ? getStudyDependencySnapshots('voltageFlicker', getStudies(), getStudyProvenance(), [sourceStudy]) : [],
+    });
 
     renderResults(result);
+    saveShownStudy('voltageFlicker', result, runContext);
   });
 
   // -----------------------------------------------------------------------

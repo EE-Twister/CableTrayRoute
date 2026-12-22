@@ -1,3 +1,4 @@
+import { pageFileName } from '../utils/pageName.js';
 import { recordStartupMeasurement } from '../performance/performanceMetrics.js';
 
 /**
@@ -150,7 +151,7 @@ export function bootstrapPage(opts = {}) {
         window.dispatchEvent(new Event(readyEvent));
       }
       recordStartupMeasurement({
-        page: typeof location !== 'undefined' ? location.pathname.split('/').pop() : '',
+        page: typeof location !== 'undefined' ? pageFileName() : '',
       });
     }
 

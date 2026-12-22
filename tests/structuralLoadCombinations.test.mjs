@@ -91,15 +91,15 @@ describe('Gravity-only case (W≈0, E=0)', () => {
     sd1: 0.0,
   };
 
-  it('LC-1 governs vertical demand at 1.4D', () => {
+  it('LC-D1 governs vertical demand at 1.4D', () => {
     const r = calcStructuralCombinations(gravityParams);
     const D = gravityParams.trayWeight_lbs_ft + gravityParams.cableWeight_lbs_ft; // 14
-    const lc1 = r.loadCombinations.find(lc => lc.id === 'LC-1');
-    assert.ok(lc1, 'LC-1 not found');
+    const lc1 = r.loadCombinations.find(lc => lc.id === 'LC-D1');
+    assert.ok(lc1, 'LC-D1 not found');
     // 1.4 × 14 = 19.6
     assert.ok(Math.abs(lc1.verticalDemand_lbs_ft - 1.4 * D) < 0.01,
-      `LC-1 vertical demand expected ${1.4 * D}, got ${lc1.verticalDemand_lbs_ft}`);
-    assert.strictEqual(lc1.governingVertical, true, 'LC-1 should govern vertical');
+      `LC-D1 vertical demand expected ${1.4 * D}, got ${lc1.verticalDemand_lbs_ft}`);
+    assert.strictEqual(lc1.governingVertical, true, 'LC-D1 should govern vertical');
   });
 
   it('lateral demands are all near zero', () => {
@@ -115,24 +115,24 @@ describe('Gravity-only case (W≈0, E=0)', () => {
 // LRFD combination values
 // ---------------------------------------------------------------------------
 describe('LRFD combination values', () => {
-  it('LC-5 vertical = (1.2 + 0.2·SDS)·D', () => {
+  it('LC-S1 vertical = (1.2 + 0.2·SDS)·D', () => {
     const r   = calcStructuralCombinations(BASE);
     const D   = r.deadLoad_lbs_ft;        // 14.0
     const Ev  = r.seismicVertical_lbs_ft; // 0.2 × 0.5 × 14 = 1.4
-    const lc5 = r.loadCombinations.find(lc => lc.id === 'LC-5');
+    const lc5 = r.loadCombinations.find(lc => lc.id === 'LC-S1');
     const expected = 1.2 * D + Ev;
     assert.ok(Math.abs(lc5.verticalDemand_lbs_ft - expected) < 0.01,
-      `LC-5 vertical: expected ${expected.toFixed(2)}, got ${lc5.verticalDemand_lbs_ft}`);
+      `LC-S1 vertical: expected ${expected.toFixed(2)}, got ${lc5.verticalDemand_lbs_ft}`);
   });
 
-  it('LC-6 vertical = (0.9 − 0.2·SDS)·D', () => {
+  it('LC-S2 vertical = (0.9 − 0.2·SDS)·D', () => {
     const r   = calcStructuralCombinations(BASE);
     const D   = r.deadLoad_lbs_ft;
     const Ev  = r.seismicVertical_lbs_ft;
-    const lc6 = r.loadCombinations.find(lc => lc.id === 'LC-6');
+    const lc6 = r.loadCombinations.find(lc => lc.id === 'LC-S2');
     const expected = 0.9 * D - Ev;
     assert.ok(Math.abs(lc6.verticalDemand_lbs_ft - expected) < 0.01,
-      `LC-6 vertical: expected ${expected.toFixed(2)}, got ${lc6.verticalDemand_lbs_ft}`);
+      `LC-S2 vertical: expected ${expected.toFixed(2)}, got ${lc6.verticalDemand_lbs_ft}`);
   });
 
   it('seismicVertical = 0.2 × SDS × D', () => {
@@ -142,13 +142,13 @@ describe('LRFD combination values', () => {
       `seismicVertical expected ${expected}, got ${r.seismicVertical_lbs_ft}`);
   });
 
-  it('LC-3 and LC-4 lateral demands equal wind lateral', () => {
+  it('LC-W1 and LC-W2 lateral demands equal wind lateral', () => {
     const r   = calcStructuralCombinations(BASE);
     const W   = r.windLateral_lbs_ft;
-    const lc3 = r.loadCombinations.find(lc => lc.id === 'LC-3');
-    const lc4 = r.loadCombinations.find(lc => lc.id === 'LC-4');
-    assert.ok(Math.abs(lc3.lateralDemand_lbs_ft - W) < 0.01, 'LC-3 lateral should equal W');
-    assert.ok(Math.abs(lc4.lateralDemand_lbs_ft - W) < 0.01, 'LC-4 lateral should equal W');
+    const lc3 = r.loadCombinations.find(lc => lc.id === 'LC-W1');
+    const lc4 = r.loadCombinations.find(lc => lc.id === 'LC-W2');
+    assert.ok(Math.abs(lc3.lateralDemand_lbs_ft - W) < 0.01, 'LC-W1 lateral should equal W');
+    assert.ok(Math.abs(lc4.lateralDemand_lbs_ft - W) < 0.01, 'LC-W2 lateral should equal W');
   });
 });
 
@@ -164,8 +164,8 @@ describe('Governing lateral combination', () => {
       sd1: 0.02,
     });
     const govId = r.governingLateral.id;
-    assert.ok(['LC-3', 'LC-4'].includes(govId),
-      `Expected wind combination (LC-3 or LC-4) to govern, got ${govId}`);
+    assert.ok(['LC-W1', 'LC-W2'].includes(govId),
+      `Expected wind combination (LC-W1 or LC-W2) to govern, got ${govId}`);
   });
 
   it('high seismic, low wind → seismic combination governs lateral', () => {
@@ -176,8 +176,8 @@ describe('Governing lateral combination', () => {
       sd1: 1.0,
     });
     const govId = r.governingLateral.id;
-    assert.ok(['LC-5', 'LC-6'].includes(govId),
-      `Expected seismic combination (LC-5 or LC-6) to govern, got ${govId}`);
+    assert.ok(['LC-S1', 'LC-S2'].includes(govId),
+      `Expected seismic combination (LC-S1 or LC-S2) to govern, got ${govId}`);
   });
 
   it('exactly one combination flagged governingLateral=true', () => {

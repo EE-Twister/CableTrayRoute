@@ -667,9 +667,10 @@ describe('DRC-05 Unrouted Cables', () => {
 // Summary and overall pass/fail
 // ---------------------------------------------------------------------------
 describe('Summary', () => {
-  it('passed=true when no errors', () => {
+  it('an empty project is not checked, not passed', () => {
     const { summary } = runDRC({ trays: [], cables: [], trayCableMap: {} });
-    assert.strictEqual(summary.passed, true);
+    assert.strictEqual(summary.passed, false);
+    assert.strictEqual(summary.status, 'not-checked');
     assert.strictEqual(summary.errors, 0);
   });
 
@@ -701,10 +702,10 @@ describe('Summary', () => {
 // formatDrcReport
 // ---------------------------------------------------------------------------
 describe('formatDrcReport()', () => {
-  it('includes PASSED in output when no errors', () => {
-    const result = runDRC({ trays: [], cables: [], trayCableMap: {} });
-    const report = formatDrcReport(result);
-    assert.ok(report.includes('PASSED'), 'Report should include PASSED');
+  it('does not say PASSED for an empty project', () => {
+    const report = formatDrcReport(runDRC({ trays: [], cables: [], trayCableMap: {} }));
+    assert.match(report, /Status: NOT CHECKED/);
+    assert.ok(!/PASSED|All checks passed/.test(report));
   });
 
   it('includes FAILED when errors present', () => {
@@ -795,9 +796,10 @@ describe('runDRC — accepted findings', () => {
     assert.strictEqual(finding.acceptanceNote, 'Approved per EE-001');
   });
 
-  it('summary.passed is true when all errors are accepted', () => {
+  it('summary.passed is true when all errors are accepted and everything else could be checked', () => {
     const trays = [makeTray('T1', 15, 12, 4)];
-    const assigned = makeFillCable('C1', 15);
+    // #2 copper is 95 A at 60 °C: a 60 A load and a 90 A breaker with a #8 EGC pass.
+    const assigned = makeFillCable('C1', 15, { design_current: 60, ground_size: '#8 AWG', ocpd_rating: 90 });
     const input = { trays, cables: [assigned], trayCableMap: { T1: [assigned] } };
     const result = runDRC(input, {
       acceptedFindings: [acceptanceFor(input, 'OK')],

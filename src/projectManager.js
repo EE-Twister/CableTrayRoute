@@ -1,4 +1,4 @@
-import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, exportProject, importProject, deleteLocalProject } from '../dataStore.mjs';
+import { saveProject as dsSaveProject, loadProject as dsLoadProject, createNewProject as dsCreateNewProject, exportProject, getStudies, importProject, deleteLocalProject, storeUnsavedStudies } from '../dataStore.mjs';
 import { PROJECT_TEMPLATES } from './projectTemplates.js';
 import {
   getProjectState,
@@ -20,7 +20,9 @@ import {
   parseAppSettingObject,
   writeProjectSaveStatus,
   getProjectSaveStatusPresentation,
+  captureProjectTransactionSnapshot,
   claimWorkingCopy,
+  restoreProjectTransactionSnapshot,
   getOutOfDateTabMessage,
   getProjectNameFromOtherTab,
   watchSessionExpiry,
@@ -43,6 +45,9 @@ import {
 import { escapeHtml } from './htmlSafety.mjs';
 import { describeProjectNameProblem } from './projectNameRule.mjs';
 import { confirmLeaveOpenProject } from './unsavedProjectPrompt.js';
+import { copyUnsavedStudies, restoreUnsavedStudies } from './unsavedStudies.mjs';
+import { stashPageInputs } from './pageInputCarryOver.mjs';
+import { STUDY_ROUTE_METADATA } from './components/studyLifecycleMetadata.js';
 
 // Server revisions live beside the local snapshot they describe. Keeping the
 // account with the token prevents a token from one signed-in user being reused
@@ -975,6 +980,199 @@ async function loadProject() {
   location.reload();
 }
 
+/**
+ * Ask which project a result worked out with no project open goes into.
+ * @param {string[]} existing Projects the user can add it to.
+ * @returns {Promise<{name: string, isNew: boolean}|null>} null when cancelled.
+ */
+async function promptResultProject(existing) {
+  let choice = null;
+  let readChoice = () => null;
+  await openModal({
+    title: 'Save to a project',
+    description: 'The result and what you entered are saved in the project, and it opens on this page.',
+    primaryText: 'Save',
+    onSubmit() {
+      choice = readChoice();
+      return choice !== null;
+    },
+    render(container, controls) {
+      const doc = container.ownerDocument;
+      const form = doc.createElement('form');
+      form.className = 'modal-form';
+      const field = (labelText, control, id) => {
+        const label = doc.createElement('label');
+        label.setAttribute('for', id);
+        label.textContent = labelText;
+        control.id = id;
+        label.appendChild(control);
+        return label;
+      };
+      const nameInput = doc.createElement('input');
+      nameInput.type = 'text';
+      nameInput.name = 'projectName';
+      nameInput.autocomplete = 'off';
+      nameInput.spellcheck = false;
+      const nameLabel = field(existing.length ? 'New project name' : 'Project name', nameInput, 'save-result-new-name');
+      const select = doc.createElement('select');
+      select.name = 'existingProject';
+      existing.forEach(name => {
+        const option = doc.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+      const selectLabel = field('Project', select, 'save-result-existing');
+      let target = null;
+      if (existing.length) {
+        target = doc.createElement('select');
+        target.name = 'saveTarget';
+        [['new', 'A new project'], ['existing', 'A project I already have']].forEach(([value, text]) => {
+          const option = doc.createElement('option');
+          option.value = value;
+          option.textContent = text;
+          target.appendChild(option);
+        });
+        form.appendChild(field('Save in', target, 'save-result-target'));
+        form.appendChild(selectLabel);
+      }
+      form.appendChild(nameLabel);
+      container.appendChild(form);
+      const assistive = ensureFieldAssistiveText(nameInput, {
+        helperText: 'Example: Building A - Phase 2.',
+        errorClass: 'modal-error'
+      });
+      const isNew = () => !target || target.value === 'new';
+      const nameProblem = () => validateProjectName(nameInput.value, existing, { allowExisting: false });
+      const refresh = () => {
+        nameLabel.style.display = isNew() ? '' : 'none';
+        selectLabel.style.display = isNew() ? 'none' : '';
+        controls.setPrimaryDisabled(isNew() && !nameInput.value.trim());
+      };
+      target?.addEventListener('change', refresh);
+      nameInput.addEventListener('input', () => {
+        assistive?.setError(nameInput.value.trim() ? nameProblem() : '');
+        refresh();
+      });
+      readChoice = () => {
+        if (!isNew()) return select.value ? { name: select.value, isNew: false } : null;
+        const problem = nameProblem();
+        assistive?.setError(problem);
+        if (problem) {
+          nameInput.focus();
+          return null;
+        }
+        return { name: nameInput.value.trim(), isNew: true };
+      };
+      controls.registerForm(form);
+      controls.setInitialFocus(target || nameInput);
+      refresh();
+      return target || nameInput;
+    }
+  });
+  return choice;
+}
+
+/** Names of the unsaved studies `saved` already holds a different result for. */
+function replacedStudyNames(saved, unsaved) {
+  return Object.keys(unsaved)
+    .filter(studyKey => saved?.[studyKey] !== undefined && JSON.stringify(saved[studyKey]) !== JSON.stringify(unsaved[studyKey]))
+    .map(studyKey => STUDY_ROUTE_METADATA.find(route => route.resultKeys.includes(studyKey))?.label || studyKey)
+    .filter((label, index, labels) => labels.indexOf(label) === index);
+}
+
+async function confirmReplaceResults(projectName, studyNames) {
+  if (!studyNames.length) return true;
+  const list = studyNames.join(' and ');
+  const answer = await openModal({
+    title: `Replace the saved ${list} result?`,
+    description: `Project "${projectName}" already has a saved ${list} result. Saving puts the result from this page in its place.`,
+    primaryText: 'Replace',
+    onSubmit: () => true
+  });
+  return answer === true;
+}
+
+/** Put the saved copy of `name`, from the account or this browser, in the working copy. */
+async function openSavedCopy(name) {
+  let loaded = false;
+  try { loaded = await serverLoadProject(name); } catch (e) { console.error(e); }
+  if (!loaded) {
+    persistServerRevision(name, getAuthContext(), '');
+    loaded = dsLoadProject(name) || loadLocalProjectWithoutEnvelopeMetadata(name);
+  }
+  if (loaded) applyProjectStateName(name);
+  return loaded === true;
+}
+
+/**
+ * Save the results this page worked out with no project open. The project is
+ * opened, given the results and saved in one step, and only then does the page
+ * reload in it, so a cancel or a failure on the way changes nothing.
+ * @param {{page: string, fields: object[]}} pageInputs What the user typed, to fill in again after the reload.
+ * @param {{chooseProject?: typeof promptResultProject, confirmReplace?: typeof confirmReplaceResults}} [prompts]
+ * @returns {Promise<boolean>} Whether the results were saved.
+ */
+async function saveUnsavedStudies(pageInputs, { chooseProject = promptResultProject, confirmReplace = confirmReplaceResults } = {}) {
+  const unsaved = copyUnsavedStudies();
+  const studyKeys = Object.keys(unsaved.studies);
+  if (!studyKeys.length) return false;
+  const choice = await chooseProject(sortProjectNames(await listAvailableProjects()));
+  if (!choice) return false;
+  const { name, isNew } = choice;
+  let replaceConfirmed = false;
+  if (!isNew) {
+    const names = replacedStudyNames(readSavedProject(name)?.settings?.studyResults, unsaved.studies);
+    if (!(await confirmReplace(name, names))) return false;
+    replaceConfirmed = names.length > 0;
+  }
+  if (!(await confirmLeaveOpenProject(isNew ? 'create a new project' : openingAction(name)))) return false;
+
+  const unitsInUse = () => getProjectState()?.settings?.units || 'imperial';
+  const typedUnits = unitsInUse();
+  const previousProjectId = window.currentProjectId;
+  const transaction = captureProjectTransactionSnapshot();
+  const releaseWorkingCopy = claimWorkingCopy();
+  const putBack = () => {
+    restoreProjectTransactionSnapshot(transaction);
+    releaseWorkingCopy();
+    window.currentProjectId = previousProjectId;
+    restoreUnsavedStudies(unsaved);
+  };
+  let problem = '';
+  try {
+    const opened = isNew ? dsCreateNewProject(name) : await openSavedCopy(name);
+    if (!opened) problem = `Project "${name}" could not be ${isNew ? 'created' : 'opened'}.`;
+    // The account's copy can hold a result this browser's copy does not.
+    else if (!replaceConfirmed && !(await confirmReplace(name, replacedStudyNames(getStudies(), unsaved.studies)))) {
+      putBack();
+      return false;
+    } else {
+      // A new project starts in feet and inches, whatever the numbers were typed in.
+      if (isNew && unitsInUse() !== typedUnits) {
+        const state = getProjectState();
+        setProjectState({ ...state, settings: { ...state.settings, units: typedUnits } }, { captureUndo: false });
+      }
+      if (!storeUnsavedStudies(unsaved) || !dsSaveProject(name)) problem = `The result could not be stored in project "${name}".`;
+    }
+  } catch (error) {
+    console.error('Saving the result to a project failed', error);
+    problem = `The result could not be stored in project "${name}".`;
+  }
+  if (problem) {
+    putBack();
+    await showAlertModal('Result Not Saved', `${problem} The result is still on this page.`);
+    return false;
+  }
+  writeProjectSaveStatus(name, { localSavedAt: new Date().toISOString() });
+  // In a project with the other units the page converts its saved inputs itself.
+  const fields = unitsInUse() === typedUnits ? pageInputs.fields : [];
+  stashPageInputs({ ...pageInputs, fields, project: name, studyKeys });
+  setProjectHash(name);
+  location.reload();
+  return true;
+}
+
 async function openProjectByName(name) {
   const trimmed = normalizeProjectName(name);
   if (!trimmed) return false;
@@ -1502,6 +1700,7 @@ if (typeof window !== 'undefined') {
     listProjectSummaries,
     newProject,
     renameProject,
+    saveUnsavedStudies,
     saveProject,
     loadProject,
     openProjectByName,
@@ -1520,4 +1719,4 @@ if (typeof window !== 'undefined') {
 }
 
 // Exposed for unit tests of the cloud open/save conflict handling.
-export { serverLoadProject, saveProject, openProjectByName };
+export { serverLoadProject, saveProject, openProjectByName, saveUnsavedStudies };

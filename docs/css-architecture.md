@@ -26,9 +26,9 @@ The app has four themes: light (`:root`), dark (the `prefers-color-scheme: dark`
   - White text goes on `--button-bg`, not on `--primary-color` or `--color-primary`, which are lighter in the dark theme.
   - Text on a tint of the primary colour uses `--color-accent-strong`. Status text on a status background uses `--success-text`, `--warning-text` or `--error-text`.
   - A focus style may add to the shared `:focus-visible` outline in `base.css` but not remove it.
-- **Issued-document previews are paper, not app chrome.** The Report Package Builder preview (`.report-preview` in `projectreport.html`) pins its own light palette, including the aliases its content reads. It looks the same in every app theme and matches print and export output.
+- **Issued-document previews are paper, not app chrome.** The Project Report preview (`.report-preview` in `projectreport.html`) pins its own light palette, including the aliases its content reads. It looks the same in every app theme and matches print and export output.
 
-`playwright-tests/a11y.spec.ts` runs axe on each audited page twice, once with the light colour scheme and once with the dark one. In the dark pass it waits for `body.dark-mode` before scanning. On the Report Package Builder it generates the preview first, so the paper surface and the builder controls are both checked.
+`playwright-tests/a11y.spec.ts` runs axe on each audited page twice, once with the light colour scheme and once with the dark one. In the dark pass it waits for `body.dark-mode` before scanning. On the Project Report it generates the preview first, so the paper surface and the builder controls are both checked.
 
 ## Desktop screenshot contract
 
@@ -36,7 +36,7 @@ The app has four themes: light (`:root`), dark (the `prefers-color-scheme: dark`
 
 - Homepage command center;
 - populated Cable Schedule;
-- Ductbank Route engineering workspace; and
+- Ductbank engineering workspace; and
 - Panel Schedule workspace.
 
 The suite fixes the viewport, light theme, font family, reduced-motion preference, animations, and volatile status UI. Baselines live in `playwright-tests/visual-baselines/` and are enforced in a Windows Edge CI lane after critical E2E, matching the platform used to approve the reference images.

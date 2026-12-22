@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="N-1 Contingency Analysis — automatically remove each branch and check for violations.">
-  <title>N-1 Contingency Analysis — CableTrayRoute</title>
+  <title>N-1 Contingency — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="N-1 Contingency Analysis — CableTrayRoute">
+  <meta property="og:title" content="N-1 Contingency — CableTrayRoute">
   <meta property="og:description" content="Automated N-1 contingency analysis: remove each branch one at a time and identify voltage violations and overloads.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -45,7 +45,7 @@
   </style>
   <script type="module" src="dist/contingency.js" defer></script>
 </head>
-<body data-report-title="N-1 Contingency Analysis">
+<body data-report-title="N-1 Contingency">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -107,7 +107,7 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>N-1 Contingency Analysis</h1>
+        <h1>N-1 Contingency</h1>
         <p>Automatically remove each branch in the one-line model and check for voltage violations and branch overloads.</p>
       </header>
 
@@ -122,7 +122,7 @@
         </ul>
         <p>When "Check rotor angle stability" is enabled, a classical one-machine infinite-bus (OMIB) swing equation is solved for each generator-connected bus. Pre-fault and post-fault maximum power transfer are estimated from the 30° operating-angle assumption and the post-contingency voltage ratio. If the rotor angle exceeds 180° before re-synchronisation, the contingency is flagged as transient instability.</p>
         <p>Results are stored in the project's Studies object and can be referenced by other tools.</p>
-        <p>Prerequisites: Define buses and branches in the <a href="oneline.html">One-Line Diagram</a> editor and run a base-case <a href="loadFlow.html">Load Flow</a> study first.</p>
+        <p>Prerequisites: Define buses and branches in the <a href="oneline.html">One-Line</a> editor and run a base-case <a href="loadFlow.html">Load Flow</a> study first.</p>
       </details>
 
       <section class="card">

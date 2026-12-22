@@ -30,7 +30,7 @@ const DOC_NAV = [
       { href: "cable_fill_rules.html", title: "Cable Fill Rules" },
       { href: "routing_assumptions.html", title: "Routing Assumptions" },
       { href: "heat-trace-sizing.md", title: "Heat Trace Sizing" },
-      { href: "cathodic_protection.md", title: "Cathodic Protection Sizing" },
+      { href: "cathodic_protection.md", title: "Cathodic Protection" },
     ],
   },
   {
@@ -40,7 +40,7 @@ const DOC_NAV = [
       { href: "nec_reference.html", title: "NEC Reference Tables" },
       { href: "iec-60909.html", title: "IEC 60909 Short-Circuit" },
       { href: "heat-trace-sizing.md", title: "Heat Trace Sizing (IEEE 515 Context)" },
-      { href: "cathodic_protection.md", title: "Cathodic Protection Sizing (AMPP/NACE/ISO Context)" },
+      { href: "cathodic_protection.md", title: "Cathodic Protection (AMPP/NACE/ISO Context)" },
     ],
   },
   {

@@ -1,9 +1,10 @@
 // Alias storage helpers to avoid name conflicts with local functions
 import { getDuctbanks as readStoredDuctbanks, getProjectEntityDeletionImpact, setDuctbanks, setItem, getItem } from './dataStore.mjs';
-import { ContextMenu, FILTER_ICON_SVG } from './tableUtils.mjs';
+import { ContextMenu, FILTER_ICON_SVG, NOT_SET_LABEL } from './tableUtils.mjs';
 import { openModal, showAlertModal } from './src/components/modal.js';
 import { reviewRacewayDeletion } from './src/components/racewayDeletionReview.js';
 import { applyRecordImport, previewRecordImport } from './analysis/scheduleWorkflow.mjs';
+import { normalizeTradeSize } from './analysis/conduitFill.mjs';
 import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
 
 (function(){
@@ -68,16 +69,48 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     return /PVC|ENT|LFNC/i.test(String(type)) ? 'PVC' : 'Steel';
   }
 
-  function populateMaterialOptions(select, value){
+  // Fill a list box and select the stored value. A conduit without one shows "Not set": the first
+  // choice of the list would look like a value someone entered, and the next save stored it.
+  function fillConduitSelect(select, values, value){
     select.innerHTML = '';
-    CONDUIT_MATERIAL_OPTIONS.forEach(material => {
+    [['', NOT_SET_LABEL], ...values.map(entry => [entry, entry])].forEach(([entry, label]) => {
       const opt = document.createElement('option');
-      opt.value = material;
-      opt.textContent = material;
+      opt.value = entry;
+      opt.textContent = label;
       select.appendChild(opt);
     });
-    select.value = CONDUIT_MATERIAL_OPTIONS[0];
+    select.value = '';
     selectStoredValue(select, value);
+  }
+
+  function tradeSizes(type){
+    const specs = globalThis.CONDUIT_SPECS || {};
+    return Object.keys(specs[type]||{}).sort((a,b)=>parseSize(a)-parseSize(b));
+  }
+
+  /** The size a conduit keeps under another type, as that type spells it, or '' when it has to be chosen again. */
+  function sizeUnderType(size, type){
+    const spelled = normalizeTradeSize(size, type);
+    return tradeSizes(type).includes(spelled) ? spelled : '';
+  }
+
+  const COLUMN_KEYS = ['toggle','tag','from','to','concrete_encasement','start_x','start_y','start_z','end_x','end_y','end_z'];
+  let visibleColumns = null;
+
+  // Headings stay and rows are drawn again on many edits, so both are hidden here, after each draw.
+  function hideColumns(){
+    const table = document.getElementById('ductbankTable');
+    if(!table) return;
+    [...Array.from(table.tHead?.rows || []), ...getDuctbankRows()].forEach(row => {
+      COLUMN_KEYS.forEach((key, index) => {
+        row.cells[index]?.classList.toggle('column-hidden', Boolean(visibleColumns && !visibleColumns.includes(key)));
+      });
+    });
+  }
+
+  function setVisibleColumns(keys){
+    visibleColumns = Array.isArray(keys) ? keys : null;
+    hideColumns();
   }
 
   // Select a stored value, also one the list does not offer ("PVC" from an
@@ -383,40 +416,29 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
         // Type select
         cell=r.insertCell();
         const typeSel=document.createElement('select');
-        Object.keys(specs).forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;typeSel.appendChild(o);});
-        typeSel.value=Object.keys(specs)[0];
-        selectStoredValue(typeSel,c.type);
-        c.type=typeSel.value;
+        fillConduitSelect(typeSel,Object.keys(specs),c.type);
         const typeRules=['required'];
         cell.appendChild(typeSel);
 
         // Material select
         cell=r.insertCell();
         const materialSel=document.createElement('select');
-        const initialMaterial=c.material||defaultConduitMaterial(c.type);
-        populateMaterialOptions(materialSel, initialMaterial);
-        c.material=materialSel.value;
+        fillConduitSelect(materialSel,CONDUIT_MATERIAL_OPTIONS,c.material);
         cell.appendChild(materialSel);
 
         // Trade size select
         cell=r.insertCell();
         const sizeSel=document.createElement('select');
-        function populateSizes(){
-          sizeSel.innerHTML='';
-          Object.keys(specs[typeSel.value]||{}).sort((a,b)=>parseSize(a)-parseSize(b)).forEach(sz=>{const o=document.createElement('option');o.value=sz;o.textContent=sz;sizeSel.appendChild(o);});
-        }
-        populateSizes();
-        sizeSel.value=sizeSel.options[0]?.value||'';
-        selectStoredValue(sizeSel,c.trade_size);
-        c.trade_size=sizeSel.value;
+        fillConduitSelect(sizeSel,tradeSizes(typeSel.value),c.trade_size);
         const sizeRules=['required'];
         cell.appendChild(sizeSel);
 
         typeSel.addEventListener('change',e=>{
           const previousDefault=defaultConduitMaterial(c.type);
           c.type=e.target.value;
-          populateSizes();
-          c.trade_size=sizeSel.value;
+          // A size the new type also comes in stays. Otherwise the size has to be chosen again.
+          c.trade_size=sizeUnderType(c.trade_size,c.type);
+          fillConduitSelect(sizeSel,tradeSizes(c.type),c.trade_size);
           if(!c.material||c.material===previousDefault){
             c.material=defaultConduitMaterial(c.type);
             materialSel.value=c.material;
@@ -442,6 +464,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     });
     const rc=document.getElementById('ductbank-row-count');
     if(rc) rc.textContent=`Rows: ${ductbanks.length}`;
+    hideColumns();
     applyFilters();
   }
 
@@ -467,7 +490,6 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     };
     next.conduits.forEach(c=>{
       if(c.ductbankTag===undefined) c.ductbankTag=next.tag;
-      if(c.material===undefined) c.material=defaultConduitMaterial(c.type);
     });
     return next;
   }
@@ -483,7 +505,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     return {
       conduit_id:data.conduit_id || '',
       type:data.type || '',
-      material:data.material || defaultConduitMaterial(data.type || ''),
+      material:data.material || '',
       trade_size:data.trade_size || '',
       allowed_cable_group:data.allowed_cable_group || '',
       ductbankTag:db.tag,
@@ -542,8 +564,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
           conduit.trade_size=value;
         }else if(field==='type'){
           conduit.type=value;
-          const sizes=Object.keys(specs[value]||{}).sort((a,b)=>parseSize(a)-parseSize(b));
-          conduit.trade_size=sizes[0]||conduit.trade_size||'';
+          if(tradeSizes(value).length) conduit.trade_size=sizeUnderType(conduit.trade_size,value);
           if(!conduit.material) conduit.material=defaultConduitMaterial(value);
         }else if(field){
           conduit[field]=value;
@@ -597,13 +618,13 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   }
 
   // Delete once the user has seen which cables still use the raceways.
-  function reviewThenDelete(names,remove){
+  function reviewThenDelete(names,remove,options={}){
     const run=()=>{
       remove();
       renderDuctbanks();
       saveDuctbanks();
     };
-    const review=reviewRacewayDeletion(names,getProjectEntityDeletionImpact);
+    const review=reviewRacewayDeletion(names,getProjectEntityDeletionImpact,options);
     if(review===true) run();
     else review.then(confirmed=>{if(confirmed) run();});
   }
@@ -630,7 +651,8 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   }
 
   function deleteAllDuctbanks(){
-    reviewThenDelete(ductbanks.flatMap(ductbankNames),()=>{ductbanks=[];});
+    if(!ductbanks.length) return;
+    reviewThenDelete(ductbanks.flatMap(ductbankNames),()=>{ductbanks=[];},{all:true});
   }
 
   function viewDuctbank(i){
@@ -699,9 +721,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       ['start_x','start_y','start_z','end_x','end_y','end_z'].forEach(k=>{if(db[k]===undefined) db[k]='';});
       db.conduits.forEach(c=>{
         ['start_x','start_y','start_z','end_x','end_y','end_z'].forEach(k=>{if(c[k]===undefined) c[k]=db[k];});
-        if(c.allowed_cable_group===undefined) c.allowed_cable_group='';
         if(c.ductbankTag===undefined) c.ductbankTag=db.tag;
-        if(c.material===undefined) c.material=defaultConduitMaterial(c.type);
       });
     });
     renderDuctbanks();
@@ -741,21 +761,24 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   }
 
   function parseImportedDuctbanks(dbJson,cJson){
+    // A coordinate of 0 is a value. A number read as a tag or ID becomes text, as cables name it.
+    const given=(value,fallback)=>(value===''||value===null||value===undefined?fallback:value);
+    const label=value=>String(given(value,'')).trim();
     const mapByTag={};
     const mapById={};
     const imported=dbJson.map(r=>{
       const db={
         id:readImportField(r,['ductbank_id','id'])||Date.now()+Math.random(),
-        tag:readImportField(r,['tag'])||'',
+        tag:label(readImportField(r,['tag'])),
         from:readImportField(r,['from'])||'',
         to:readImportField(r,['to'])||'',
         concrete_encasement:['1','true','yes'].includes(String(readImportField(r,['concrete_encasement'])).trim().toLowerCase())||readImportField(r,['concrete_encasement'])===true,
-        start_x:readImportField(r,['start_x'])||'',
-        start_y:readImportField(r,['start_y'])||'',
-        start_z:readImportField(r,['start_z'])||'',
-        end_x:readImportField(r,['end_x'])||'',
-        end_y:readImportField(r,['end_y'])||'',
-        end_z:readImportField(r,['end_z'])||'',
+        start_x:given(readImportField(r,['start_x']),''),
+        start_y:given(readImportField(r,['start_y']),''),
+        start_z:given(readImportField(r,['start_z']),''),
+        end_x:given(readImportField(r,['end_x']),''),
+        end_y:given(readImportField(r,['end_y']),''),
+        end_z:given(readImportField(r,['end_z']),''),
         conduits:[],
         expanded:false
       };
@@ -769,18 +792,18 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       const parent=mapByTag[normalizeImportTag(ductbankTag)]||mapById[String(ductbankId)];
       if(parent){
         parent.conduits.push({
-          conduit_id:readImportField(r,['conduit_id','id'])||'',
+          conduit_id:label(readImportField(r,['conduit_id','id'])),
           type:readImportField(r,['type'])||'',
           material:readImportField(r,['material','Material'])||defaultConduitMaterial(readImportField(r,['type'])||''),
-          trade_size:readImportField(r,['trade_size'])||'',
+          trade_size:String(readImportField(r,['trade_size'])||''),
           allowed_cable_group:readImportField(r,['allowed_cable_group'])||'',
-          ductbankTag:ductbankTag||parent.tag,
-          start_x:readImportField(r,['start_x'])||parent.start_x,
-          start_y:readImportField(r,['start_y'])||parent.start_y,
-          start_z:readImportField(r,['start_z'])||parent.start_z,
-          end_x:readImportField(r,['end_x'])||parent.end_x,
-          end_y:readImportField(r,['end_y'])||parent.end_y,
-          end_z:readImportField(r,['end_z'])||parent.end_z
+          ductbankTag:label(ductbankTag)||parent.tag,
+          start_x:given(readImportField(r,['start_x']),parent.start_x),
+          start_y:given(readImportField(r,['start_y']),parent.start_y),
+          start_z:given(readImportField(r,['start_z']),parent.start_z),
+          end_x:given(readImportField(r,['end_x']),parent.end_x),
+          end_y:given(readImportField(r,['end_y']),parent.end_y),
+          end_z:given(readImportField(r,['end_z']),parent.end_z)
         });
       }
     });
@@ -977,7 +1000,7 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     if(!table) return;
     rowContextMenusReady=true;
     const ductbankMenu=new ContextMenu([
-      {label:'View Ductbank Route',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)viewDuctbank(i);}},
+      {label:'Open in Ductbank',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)viewDuctbank(i);}},
       {label:'Expand / Collapse Conduits',action:row=>{const i=ductbankIndexFromRow(row);if(i<0)return;ductbanks[i].expanded=!ductbanks[i].expanded;renderDuctbanks();saveDuctbanks();}},
       {label:'Add Conduit',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)addConduit(i);}},
       {label:'Insert Ductbank Above',action:row=>{const i=ductbankIndexFromRow(row);if(i>=0)insertDuctbank(i);}},
@@ -1183,5 +1206,6 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
   window.getDuctbanks=getDuctbanks;
   window.addDuctbankRow=addDuctbank;
   window.applyDuctbankBatchEdit=applyDuctbankBatchEdit;
+  window.setDuctbankVisibleColumns=setVisibleColumns;
 })();
 

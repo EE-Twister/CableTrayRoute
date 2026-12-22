@@ -16,7 +16,7 @@ import { buildClosedTieDuty } from '../analysis/closedTieDuty.mjs';
 import { nextStandardRatingKA } from '../analysis/alertFixProposals.mjs';
 
 const near = (actual, expected, tolerance, label) => assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
-const breaker = (rating, extra = {}) => ({ id: 'CB', type: 'breaker', subtype: 'lv_cb', tag: 'CB', interrupt_rating_ka: rating, connections: [], ...extra });
+const breaker = (rating, extra = {}) => ({ id: 'CB', type: 'breaker', subtype: 'lv_cb', tag: 'CB', interrupt_rating_ka: rating, rated_voltage_kv: 0.48, connections: [], ...extra });
 const fault = (threePhaseKA, asymXR, extra = {}) => ({ threePhaseKA, asymXR, prefaultKV: 0.48, ...extra });
 
 describe('X/R multiplying factors', () => {
@@ -104,13 +104,53 @@ describe('every duty check gives the same answer', () => {
   });
 
   it('asks for a review above X/R 17 on a medium-voltage breaker, and fails one over its rating', () => {
-    const mv = { ...breaker(25), subtype: 'mv_cb' };
+    const mv = { ...breaker(25), subtype: 'mv_cb', rated_voltage_kv: 15 };
     const at = (kA, xr) => ({ threePhaseKA: kA, asymXR: xr, prefaultKV: 13.8 });
     assert.equal(evaluate(mv, at(20, 15)).status, 'pass');
     assert.equal(evaluate(mv, at(20, 25)).status, 'incomplete');
     assert.match(evaluate(mv, at(20, 25)).note, /C37\.010/);
     assert.equal(colour(mv, 25, at(20, 25)).key, 'warn');
     assert.equal(evaluate(mv, at(26, 25)).status, 'fail');
+  });
+
+  it('does not pass a rating that has no voltage, or a lower one than the system', () => {
+    for (const [volts, note] of [[null, /rated voltage is not entered/], [0.24, /rated 0\.24 kV on a 0\.48 kV system/]]) {
+      const component = breaker(65, { rated_voltage_kv: volts });
+      const aic = evaluate(component, fault(10, 3));
+      assert.equal(aic.status, 'incomplete');
+      assert.match(aic.note, note);
+      assert.equal(colour(component, 65, fault(10, 3)).key, 'warn');
+      assert.equal(evaluate(component, fault(80, 3)).status, 'fail', 'over the rating is still a failure');
+    }
+    assert.equal(evaluate(breaker(65, { rated_voltage_kv: 0.6 }), fault(10, 3)).status, 'pass');
+    assert.equal(evaluate(breaker(65, { rated_voltage_kv: null, voltage: 480 }), fault(10, 3)).status, 'pass', 'volts count too');
+  });
+
+  it('does not pass on a lower rated voltage held beside the system voltage', () => {
+    const aic = evaluate(breaker(65, { rated_voltage_kv: null, kV: 0.48, rated_voltage: 240 }), fault(10, 3));
+    assert.equal(aic.status, 'incomplete');
+    assert.match(aic.note, /rated 0\.24 kV/);
+  });
+
+  it('does not let a linked device without a rating at this voltage stand for one', () => {
+    const at240 = { id: 'D', type: 'breaker', interruptingRatings: [{ voltageVac: 240, currentKA: 100 }] };
+    const linked = (extra, device) => evaluateEquipment([{ ...breaker(65, extra), tccId: 'D' }], [], { shortCircuit: { CB: fault(10, 3) } }, [device])[0].checks;
+    // 65 kA is typed on the drawing, and the library lists the linked breaker up to 240 V only.
+    assert.equal(linked({ rated_voltage_kv: 0.48 }, at240).aic.status, 'incomplete');
+    assert.match(linked({ rated_voltage_kv: 0.48 }, at240).aic.note, /no interrupting rating at this voltage/);
+    // A linked record with no rating at all leaves the typed one, which is for 240 V.
+    assert.equal(linked({ rated_voltage_kv: 0.24 }, { id: 'D', type: 'breaker' }).aic.status, 'incomplete');
+    const at480 = { id: 'D', type: 'breaker', interruptingRatings: [{ voltageVac: 480, currentKA: 65 }] };
+    assert.equal(linked({ rated_voltage_kv: null }, at480).aic.status, 'pass');
+    // A typed SCCR has only the drawing's rated voltage behind it.
+    assert.equal(linked({ rated_voltage_kv: null, sccr_ka: 65 }, at480).sccr.status, 'incomplete');
+  });
+
+  it('does not pass a tight rating when the X/R is not known', () => {
+    // Rated over 20 kA, so tested at X/R 4.9. The largest factor, with no resistance: 2 / (1 + e^(-pi/4.9)) = 1.310.
+    // 20 kA x 1.310 = 26.2 kA, so 25 kA is not proven and 30 kA is.
+    assert.equal(evaluate(breaker(25), fault(20, null)).status, 'incomplete');
+    assert.equal(evaluate(breaker(30), fault(20, null)).status, 'pass');
   });
 
   it('applies the factor to a closed tie and to the proposed rating', () => {

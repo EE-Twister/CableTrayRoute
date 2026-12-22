@@ -100,6 +100,7 @@ const studyApprovalOutput = output('settings.studyApprovals', 'setting', 'Engine
 const coreProjectInputs = [equipment, loads, oneLine, panels, cables, trays, conduits, ductbanks, studies, designBasis];
 const racewayInputs = [cables, trays, conduits, ductbanks, designBasis];
 const powerModelInputs = [equipment, loads, oneLine, cables, studies, tccSettings, designBasis];
+const drcAcceptedFindings = projectInput('settings.drcAcceptedFindings', 'setting', false, 'Accepted design rule findings, so every page counts the same open errors.');
 const deliverableInputs = [equipment, loads, oneLine, panels, cables, trays, conduits, ductbanks, studies, latestRouteResults, pullPlanArtifact, procurementRegister, costEstimateArtifact, fieldExecutionRecords, deliverableArtifacts, designBasis, designGates, approvals];
 
 const ready = (readyWhen, blockers) => ({ readyWhen, blockers });
@@ -111,6 +112,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [
       ...coreProjectInputs,
       approvals,
+      drcAcceptedFindings,
       reportSnapshots,
       lifecyclePackages,
       procurementRegister,
@@ -280,6 +282,48 @@ export const PAGE_CONTRACTS_BY_HREF = {
     readiness: ready('Ready when the project has at least one One-Line component available for review.', ['The One-Line diagram is empty.']),
     downstream: ['oneline.html', 'loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html'],
     notes: ['This is a controlled tabular editor for common component data. It does not create topology, edit connections, or approve calculations.']
+  }),
+  'designsynthesis.html': contract({
+    standaloneInputs: ['Loads, motors, supply limits, equipment locations, permitted corridors, and explicit design criteria typed on the page or loaded from its samples.'],
+    projectInputs: [
+      projectInput('equipment', 'schedule', false, 'Existing project equipment that the proposal may reuse.'),
+      projectInput('loadList', 'schedule', false, 'Project loads copied into the draft.'),
+      projectInput('cableSchedule', 'schedule', false, 'Existing cables checked before a proposal is applied.'),
+      projectInput('traySchedule', 'schedule', false, 'Existing trays that proposed routes may use.'),
+      projectInput('conduitSchedule', 'schedule', false, 'Existing conduits checked before a proposal is applied.'),
+      projectInput('oneLineDiagram', 'model', false, 'Existing one-line checked before a proposal is applied.'),
+      panels,
+      projectMeta,
+      designBasis,
+      latestRouteResults,
+      studyProvenance,
+      projectInput('settings.designSynthesisDraft', 'setting', false, 'The draft typed on this page.'),
+      projectInput('settings.designSynthesisLastApplied', 'setting', false, 'Record of the proposal last applied, used to update or undo it.'),
+      projectInput('settings.designSynthesisCableCatalogSource', 'setting', false, 'Cable catalog source of the applied proposal.'),
+      projectInput('settings.designSynthesisDeviceEvidence', 'setting', false, 'Protective-device evidence of the applied proposal.'),
+      projectInput('settings.designSynthesisDeviceFaultValidation', 'setting', false, 'Device fault check of the applied proposal.'),
+      projectInput('settings.designSynthesisFaultStudyValidation', 'setting', false, 'Fault study check of the applied proposal.')
+    ],
+    outputs: [
+      output('settings.designSynthesisDraft', 'setting', 'The draft typed on this page.', ['designsynthesis.html']),
+      output('oneLineDiagram', 'model', 'One-line of the applied proposal.', ['oneline.html']),
+      output('traySchedule', 'schedule', 'Trays of the applied proposal.', ['racewayschedule.html']),
+      output('conduitSchedule', 'schedule', 'Conduits of the applied proposal.', ['racewayschedule.html']),
+      output('settings.latestRouteResults', 'setting', 'Cable routes of the applied proposal.', ['optimalRoute.html', 'pullcards.html']),
+      output('settings.designSynthesisLastApplied', 'setting', 'Record of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisInputEvidence', 'setting', 'Input evidence kept with the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisInputSignature', 'setting', 'Input signature that shows when the applied proposal is out of date.', ['designsynthesis.html']),
+      output('settings.designSynthesisCableCatalogSource', 'setting', 'Cable catalog source of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisDeviceEvidence', 'setting', 'Protective-device evidence of the applied proposal.', ['tcc.html']),
+      output('settings.designSynthesisLoadFlowValidation', 'setting', 'Load flow check of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisFaultScenarioValidation', 'setting', 'Fault scenario check of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisFaultStudyValidation', 'setting', 'Fault study check of the applied proposal.', ['designsynthesis.html']),
+      output('settings.designSynthesisDeviceFaultValidation', 'setting', 'Device fault check of the applied proposal.', ['designsynthesis.html']),
+      exportOnly('Preliminary one-line, cable, panel, and raceway exports of the proposal.')
+    ],
+    readiness: ready('Ready when loads, a supply, and permitted corridors are entered and every required criterion is stated.', ['No loads, no supply limits, no permitted corridor, or a required criterion left blank.']),
+    downstream: ['oneline.html', 'cableschedule.html', 'racewayschedule.html', 'panelschedule.html'],
+    notes: ['Preliminary proposal for qualified human review; it is not an issued design.', 'Applying a proposal also updates the Equipment List, Load List, Cable Schedule, and Panel Schedule.']
   }),
   'switchingprocedures.html': contract({
     workflowStep: 'oneLineDiagram',
@@ -458,7 +502,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'designcoach.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual coaching run selections, severity/status filters, open-item queue toggle, and recommendation review notes.'],
-    projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, studies, designBasis],
+    projectInputs: [equipment, loads, oneLine, cables, trays, conduits, ductbanks, studies, latestRouteResults, drcAcceptedFindings, designBasis],
     outputs: [
       output('settings.coachAuditTrail', 'setting', 'Design coach recommendation audit records.', ['projectreport.html']),
       exportOnly('Design coach recommendation reports.', ['projectreport.html'])
@@ -575,7 +619,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'submittal.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Package metadata, selected sections, attached exports, and reviewer fields.'],
-    projectInputs: deliverableInputs,
+    projectInputs: [...deliverableInputs, drcAcceptedFindings],
     outputs: [
       output('settings.projectMeta', 'setting', 'Canonical project identity and revision metadata synchronized from the submittal cover.', ['projectreport.html']),
       output('settings.deliverableArtifacts', 'setting', 'Saved submittal manifest with included sections, source fingerprint, revision, status, and transmittal.', ['projectreport.html', 'submittal.html']),
@@ -587,7 +631,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'projectreport.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Report package selections, cover sheet data, revision rows, and manual assumptions.'],
-    projectInputs: [...deliverableInputs, lifecyclePackages, tccSettings, projectMeta, oneLineReconcilePending, designSynthesisReviewDraft],
+    projectInputs: [...deliverableInputs, drcAcceptedFindings, lifecyclePackages, tccSettings, projectMeta, oneLineReconcilePending, designSynthesisReviewDraft],
     outputs: [
       output('settings.projectMeta', 'setting', 'Shared project and report metadata edited from the report builder.', ['battery.html', 'generatorsizing.html', 'projectreport.html']),
       output('settings.reportSnapshots', 'setting', 'Saved report package snapshots.', ['workflowdashboard.html', 'projectreport.html']),
@@ -673,8 +717,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     outputs: [
       output('settings.tccSettings', 'setting', 'Protective device selections, settings, annotations, chart options, and assignments.', ['shortCircuit.html', 'arcFlash.html', 'projectreport.html']),
       output('oneLineDiagram', 'model', 'One-line protection zone and context updates from TCC review flows.', ['oneline.html']),
-      output('studyResults.shortCircuit', 'study-result', 'Short-circuit result generated from TCC short-circuit helper flows.', ['arcFlash.html', 'equipmentevaluation.html']),
-      output('studyResults.tcc', 'study-result', 'Coordination analysis snapshots when saved from TCC review flows.', ['projectreport.html'])
+      output('studyResults.duty', 'study-result', 'Interrupting duty of the plotted devices, saved when the fault currents come from a current Short Circuit study.', ['oneline.html'])
     ],
     readiness: ready('Ready when at least two protective devices or a selected one-line context can be plotted.', ['No devices selected, missing settings, or no usable fault current context.']),
     downstream: ['shortCircuit.html', 'arcFlash.html', 'equipmentevaluation.html', 'projectreport.html']
@@ -682,11 +725,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'harmonics.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Harmonic source data, impedance assumptions, bus selections, and chart settings.'],
-    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals],
     outputs: [
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),
-      output('studyResults.frequencyScan', 'study-result', 'Saved embedded frequency-scan points and resonance warnings.', ['frequencyscan.html', 'projectreport.html']),
+      output('studyResults.harmonicScan', 'study-result', 'Saved embedded frequency-scan points and resonance warnings.', ['harmonics.html']),
       // Saved with the study results but not a result: no lifecycle assessment.
       output('studyResults.harmonicsPhaseInputs', 'study-input', 'Per-phase harmonic current inputs kept by the unbalanced panel and restored on reload.', ['harmonics.html']),
       studyApprovalOutput,
@@ -716,12 +759,13 @@ export const PAGE_CONTRACTS_BY_HREF = {
       projectInput('studyResults.capacitorBank', 'study-result', false, 'Capacitor bank sizing used as scan context.'),
       projectInput('studyResults.shortCircuit', 'study-result', false, 'System fault strength used for impedance estimates.'),
       projectInput('studyResults.iec60909', 'study-result', false, 'IEC short-circuit result used as a source-strength fallback.'),
+      projectInput('studyResults.harmonicScan', 'study-result', false, 'Scan of the Harmonics page, kept under its own name when an older project shared one record.'),
       projectMeta,
       designBasis,
       approvals
     ],
     outputs: [
-      output('studyResults.frequencyScan', 'study-result', 'Saved frequency scan points and resonance warnings.', ['harmonics.html', 'projectreport.html']),
+      output('studyResults.frequencyScan', 'study-result', 'Saved frequency scan points and resonance warnings.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Frequency scan plot and report exports.', ['projectreport.html'])
     ],
@@ -755,7 +799,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'sustainability.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Material quantities, conductor types, route lengths, EPA eGRID subregion or documented custom grid factor, and carbon factor assumptions.'],
-    projectInputs: [cables, trays, conduits, iec60287Study, designBasis, approvals],
+    projectInputs: [cables, trays, conduits, ductbanks, iec60287Study, designBasis, approvals],
     outputs: [
       output('studyResults.sustainabilityFootprint', 'study-result', 'Saved material and carbon footprint summary with factor provenance and EPD coverage.', ['projectreport.html']),
       studyApprovalOutput,

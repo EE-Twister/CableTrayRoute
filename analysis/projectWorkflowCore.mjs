@@ -1,9 +1,10 @@
 import { summarizeEquipment } from './equipmentWorkflow.mjs';
 import { summarizeLoadValidation } from './loadWorkflow.mjs';
 import { buildDeliverableReadinessDiagnostics } from './deliverableWorkflow.mjs';
-import { normalizeRouteResultState } from './routeResults.mjs';
-import { buildDesignBasisReview } from './designBasis.mjs';
-import { runDRC } from './designRuleChecker.mjs';
+import { buildDesignBasisReview, hasProtectiveDeviceSettings } from './designBasis.mjs';
+import { evaluateProjectTrayFill } from './trayFill.mjs';
+import { conduitsOutsideDuctbanks } from './projectConduits.mjs';
+import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
 import { runValidation } from '../validation/rules.js';
 
@@ -41,21 +42,10 @@ function cableDeliverableReadiness(cables = []) {
 }
 
 function designRuleSummary(project = {}) {
-  const routeState = normalizeRouteResultState(
-    project.routeResults || project.latestRouteResults || {},
-    { cables: project.cables || [] }
-  );
   try {
-    return runDRC({
-      trays: project.trays || [],
-      conduits: project.conduits || [],
-      cables: project.cables || [],
-      trayCableMap: routeState.trayCableMap,
-      routedCableNames: new Set(routeState.routedCableNames),
-      equipment: [...(project.loads || []), ...(project.equipment || [])]
-    }).summary;
+    return runProjectDesignRules(project).summary;
   } catch (_) {
-    return { errors: 0, warnings: 0, info: 0, accepted: 0, total: 0, passed: true, unavailable: true };
+    return { errors: 0, warnings: 0, info: 0, accepted: 0, total: 0, passed: false, status: 'not-checked', unavailable: true };
   }
 }
 
@@ -74,9 +64,10 @@ function racewayId(record = {}, type = '') {
 }
 
 function buildRacewayIntegrity({ trays = [], conduits = [], ductbanks = [] } = {}) {
+  // An older project lists the conduits of its ductbanks a second time. Those copies are no duplicates.
   const records = [
     ...meaningfulRecords(trays).map(row => ({ type: 'tray', row })),
-    ...meaningfulRecords(conduits).map(row => ({ type: 'conduit', row })),
+    ...meaningfulRecords(conduitsOutsideDuctbanks(conduits, ductbanks)).map(row => ({ type: 'conduit', row })),
     ...meaningfulRecords(ductbanks).map(row => ({ type: 'ductbank', row })),
     ...meaningfulRecords(ductbanks).flatMap(ductbank => meaningfulRecords(ductbank.conduits)
       .map(row => ({ type: 'conduit', row })))
@@ -127,10 +118,10 @@ function actionLabelForHref(href = '') {
     'oneline.html': 'Open One-Line',
     'cableschedule.html': 'Open Cable Schedule',
     'racewayschedule.html': 'Open Raceway Schedule',
-    'cabletrayfill.html': 'Open Fill Review',
-    'optimalRoute.html': 'Open Routing',
+    'cabletrayfill.html': 'Open Tray Fill',
+    'optimalRoute.html': 'Open Optimal Route',
     'demandschedule.html': 'Open Studies',
-    'projectreport.html': 'Open Report Builder'
+    'projectreport.html': 'Open Project Report'
   };
   return labels[page] || 'Open Step';
 }
@@ -152,6 +143,7 @@ function matrixItem(id, status, label, detail, href = '') {
 function groupStatus(items = []) {
   if (items.some(item => item.status === 'fail')) return 'fail';
   if (items.some(item => item.status === 'warn')) return 'warn';
+  if (items.some(item => item.status === 'not-checked')) return 'not-checked';
   return 'pass';
 }
 
@@ -165,16 +157,88 @@ function matrixGroup(id, label, items = []) {
 }
 
 function summarizeMatrix(groups = []) {
-  const summary = { pass: 0, warn: 0, fail: 0, total: 0 };
+  const summary = { pass: 0, warn: 0, fail: 0, notChecked: 0, total: 0 };
   groups.forEach(group => {
     group.items.forEach(item => {
       summary.total += 1;
       if (item.status === 'fail') summary.fail += 1;
       else if (item.status === 'warn') summary.warn += 1;
+      else if (item.status === 'not-checked') summary.notChecked += 1;
       else summary.pass += 1;
     });
   });
   return summary;
+}
+
+/** Whether a study result is saved, and whether it still matches the project. */
+function savedStudyState(project, studyKey) {
+  const result = project.studies?.[studyKey];
+  if (!hasValue(result)) return 'missing';
+  const assessment = project.studyAssessments?.[studyKey];
+  if (!assessment) return 'unknown';
+  if (assessment.eligible === true) return 'current';
+  return assessment.freshness === 'stale' ? 'stale' : assessment.freshness === 'current' ? 'incomplete' : 'unknown';
+}
+
+const STUDY_STATE_ITEM = {
+  missing: ['not-checked', 'No arc-flash study is saved.'],
+  current: ['pass', 'An arc-flash study is saved and matches the project.'],
+  stale: ['warn', 'The saved arc-flash study is out of date. Run it again.'],
+  incomplete: ['warn', 'The saved arc-flash study is not complete. Open it to see what is missing.'],
+  unknown: ['warn', 'An arc-flash study is saved, but the app cannot tell whether it still matches the project. Run it again.']
+};
+
+const PROTECTION_LABEL = 'Protective-device settings confirmed';
+const ARC_FLASH_LABEL = 'Arc-flash prerequisites confirmed';
+
+/** A reviewed gate is worth naming, but it does not stand in for a result that is missing. */
+function reviewedGateNote(designReview, gateId) {
+  const gate = (designReview.gates || []).find(item => item.id === gateId && item.status === 'reviewed');
+  return gate ? ` The review gate was cleared by ${gate.approval?.reviewedBy || 'a reviewer'}.` : '';
+}
+
+/** Protective-device settings and arc flash: an open gate blocks, otherwise the saved data decides. */
+function protectionItems(project, designReview) {
+  const isOpen = id => (designReview.openGates || []).some(gate => gate.id === id);
+  const [arcStatus, arcDetail] = STUDY_STATE_ITEM[savedStudyState(project, 'arcFlash')];
+  const hasSettings = hasProtectiveDeviceSettings(project);
+  return [
+    isOpen('protective-device-settings')
+      ? matrixItem('protective-settings', 'fail', PROTECTION_LABEL, 'TCC settings or device settings still require confirmation.', 'tcc.html')
+      : matrixItem(
+        'protective-settings',
+        hasSettings ? 'pass' : 'not-checked',
+        PROTECTION_LABEL,
+        hasSettings ? 'Protective devices with settings are saved.' : `No protective-device settings are saved.${reviewedGateNote(designReview, 'protective-device-settings')}`,
+        'tcc.html'
+      ),
+    isOpen('arc-flash-inputs')
+      ? matrixItem('arc-flash-inputs', 'fail', ARC_FLASH_LABEL, 'Arc-flash inputs still require confirmation.', 'arcFlash.html')
+      : matrixItem('arc-flash-inputs', arcStatus, ARC_FLASH_LABEL, `${arcDetail}${reviewedGateNote(designReview, 'arc-flash-inputs')}`, 'arcFlash.html')
+  ];
+}
+
+/** Saved study results count as ready only while every one of them is known to match the project. */
+function studiesRunItem(project, count) {
+  const outOfDate = Object.keys(project.studies || {}).filter(key => !key.startsWith('_'))
+    .filter(key => ['stale', 'incomplete', 'unknown'].includes(savedStudyState(project, key)));
+  const detail = !count
+    ? 'No saved study results are available yet.'
+    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.join(', ')}.` : ''}`;
+  return matrixItem('studies-run', count > 0 && !outOfDate.length ? 'pass' : 'warn', 'Study results saved', detail, 'demandschedule.html');
+}
+
+/** Tray fill over the whole project; a tray that could not be evaluated is counted apart. */
+function trayFillSummary(project) {
+  const rows = evaluateProjectTrayFill(project.trays || [], project.cables || []).filter(row => row.assigned.length);
+  const evaluated = rows.filter(row => row.result.evaluable === true);
+  const percents = evaluated.map(row => row.result.utilizationPercent ?? 0);
+  return {
+    checked: evaluated.length,
+    notChecked: rows.length - evaluated.length,
+    over: rows.filter(row => row.result.status === 'fail').length,
+    averagePercent: percents.length ? Math.round(percents.reduce((sum, value) => sum + value, 0) / percents.length) : null
+  };
 }
 
 function makeRunnerStep(id, label, href, status, detail, actionLabel = actionLabelForHref(href)) {
@@ -261,6 +325,7 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
   const cables = diagnostics.cables || {};
   const health = diagnostics.health || {};
   const deliverables = diagnostics.deliverables || {};
+  const canReconcile = health.oneLineComponents > 0 && health.equipment + health.loads + health.cableRows > 0;
 
   const groups = [
     matrixGroup('basis', 'Design Basis', [
@@ -303,18 +368,18 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
       ),
       matrixItem(
         'equipment-tags',
-        equipment.missingTags > 0 || equipment.duplicateTags > 0 ? 'fail' : 'pass',
+        !equipment.total ? 'not-checked' : equipment.missingTags > 0 || equipment.duplicateTags > 0 ? 'fail' : 'pass',
         'Equipment tags unique',
         equipment.missingTags > 0 || equipment.duplicateTags > 0
           ? `${equipment.missingTags || 0} missing tag(s), ${equipment.duplicateTags || 0} duplicate tag(s).`
-          : 'Equipment tags are present and unique.',
+          : equipment.total ? 'Equipment tags are present and unique.' : 'There is no equipment to check yet.',
         'equipmentlist.html'
       ),
       matrixItem(
         'equipment-voltage',
-        equipment.missingVoltage > 0 ? 'warn' : 'pass',
+        !equipment.total ? 'not-checked' : equipment.missingVoltage > 0 ? 'warn' : 'pass',
         'Equipment voltage ratings populated',
-        equipment.missingVoltage > 0 ? `${equipment.missingVoltage} equipment record(s) need voltage ratings.` : 'Equipment voltage ratings are populated.',
+        equipment.missingVoltage > 0 ? `${equipment.missingVoltage} equipment record(s) need voltage ratings.` : equipment.total ? 'Equipment voltage ratings are populated.' : 'There is no equipment to check yet.',
         'equipmentlist.html'
       ),
       matrixItem(
@@ -342,16 +407,16 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
       ),
       matrixItem(
         'one-line-reconcile',
-        health.reconcilePending ? 'warn' : 'pass',
+        health.reconcilePending ? 'warn' : canReconcile ? 'pass' : 'not-checked',
         'One-Line schedule reconciliation clear',
-        health.reconcilePending ? 'One-Line changes are pending explicit schedule reconciliation.' : 'No one-line schedule reconcile is pending.',
+        health.reconcilePending ? 'One-Line changes are pending explicit schedule reconciliation.' : canReconcile ? 'No one-line schedule reconcile is pending.' : 'There is no one-line and schedule to compare yet.',
         'oneline.html'
       ),
       matrixItem(
         'one-line-validation',
-        health.oneLineIssues > 0 ? 'fail' : 'pass',
+        health.oneLineIssues > 0 ? 'fail' : health.oneLineComponents > 0 ? 'pass' : 'not-checked',
         'One-Line validation clear',
-        health.oneLineIssues > 0 ? `${health.oneLineIssues} one-line validation issue(s) remain.` : 'No one-line validation issues are open.',
+        health.oneLineIssues > 0 ? `${health.oneLineIssues} one-line validation issue(s) remain.` : health.oneLineComponents > 0 ? 'No one-line validation issues are open.' : 'There is no one-line to check yet.',
         'oneline.html'
       ),
       matrixItem(
@@ -379,9 +444,9 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
       ),
       matrixItem(
         'raceway-integrity',
-        health.racewayIssues > 0 ? 'fail' : 'pass',
+        health.racewayIssues > 0 ? 'fail' : health.raceways > 0 ? 'pass' : 'not-checked',
         'Raceway IDs and ductbank parents complete',
-        health.racewayIssues > 0 ? `${health.racewayIssues} raceway integrity issue(s) remain.` : 'Raceway IDs are unique and ductbank parent endpoints are complete.',
+        health.racewayIssues > 0 ? `${health.racewayIssues} raceway integrity issue(s) remain.` : health.raceways > 0 ? 'Raceway IDs are unique and ductbank parent endpoints are complete.' : 'There are no raceways to check yet.',
         'racewayschedule.html'
       ),
       matrixItem(
@@ -404,27 +469,8 @@ export function buildComplianceMatrix(project = {}, diagnostics = buildWorkflowC
       )
     ]),
     matrixGroup('studies', 'Studies / Protection', [
-      matrixItem(
-        'studies-run',
-        health.studies > 0 ? 'pass' : 'warn',
-        'Study results saved',
-        health.studies > 0 ? `${health.studies} saved study result set(s) found.` : 'No saved study results are available yet.',
-        'demandschedule.html'
-      ),
-      matrixItem(
-        'protective-settings',
-        (designReview.openGates || []).some(gate => gate.id === 'protective-device-settings') ? 'fail' : 'pass',
-        'Protective-device settings confirmed',
-        (designReview.openGates || []).some(gate => gate.id === 'protective-device-settings') ? 'TCC settings or device settings still require confirmation.' : 'Protective-device settings gate is clear.',
-        'tcc.html'
-      ),
-      matrixItem(
-        'arc-flash-inputs',
-        (designReview.openGates || []).some(gate => gate.id === 'arc-flash-inputs') ? 'fail' : 'pass',
-        'Arc-flash prerequisites confirmed',
-        (designReview.openGates || []).some(gate => gate.id === 'arc-flash-inputs') ? 'Arc-flash inputs still require confirmation.' : 'Arc-flash prerequisite gate is clear.',
-        'arcFlash.html'
-      )
+      studiesRunItem(project, health.studies),
+      ...protectionItems(project, designReview)
     ]),
     matrixGroup('deliverables', 'Deliverables', [
       matrixItem(
@@ -479,6 +525,7 @@ export function buildGuidedWorkflowRunner(project = {}) {
     || (cables.routingReady > 0 && health.routeResults < cables.routingReady)
   );
 
+  const savedStudies = studiesRunItem(project, health.studies);
   const steps = [
     makeRunnerStep(
       'designBasis',
@@ -546,8 +593,8 @@ export function buildGuidedWorkflowRunner(project = {}) {
       'studies',
       workflowOrder.find(step => step.key === 'studies')?.short || 'Studies',
       'demandschedule.html',
-      health.studies > 0 ? 'pass' : 'warn',
-      health.studies > 0 ? `${health.studies} saved study result set(s) found.` : 'No saved study results are available yet.'
+      savedStudies.status,
+      savedStudies.detail
     ),
     makeRunnerStep(
       'deliverables',
@@ -613,9 +660,10 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     ductbanks: project.ductbanks || []
   });
   const raceways = meaningfulRecords(project.trays).length
-    + meaningfulRecords(project.conduits).length
+    + meaningfulRecords(conduitsOutsideDuctbanks(project.conduits, project.ductbanks)).length
     + meaningfulRecords(project.ductbanks).length;
   const studies = countObjectRecords(project.studies);
+  const savedStudies = studiesRunItem(project, studies);
   const deliverables = countObjectRecords(project.reportSnapshots) + countObjectRecords(project.deliverables);
   const deliverableDiagnostics = buildDeliverableReadinessDiagnostics({
     loads: project.loads || [],
@@ -786,9 +834,9 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     },
     {
       key: 'studies',
-      complete: studies > 0,
+      complete: savedStudies.status === 'pass',
       label: `${studies} study result set(s)`,
-      hint: blockers.find(item => item.step === 'Studies')?.detail || null
+      hint: savedStudies.status === 'pass' ? null : savedStudies.detail
     },
     {
       key: 'deliverables',
@@ -839,6 +887,7 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     cables: cableReadiness,
     cableDeliverables,
     designRules,
+    trayFill: trayFillSummary(project),
     oneLineValidationIssues,
     racewayIntegrity,
     deliverables: deliverableDiagnostics,

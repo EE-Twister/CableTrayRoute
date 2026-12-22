@@ -98,7 +98,17 @@
         </ul>
         <p><strong>Equipment compatibility checks (IEC 60079-0):</strong> Three rules are verified for each device in a classified area:</p>
         <ol>
-          <li><strong>Protection type vs. zone:</strong> Ex d (flameproof) and Ex ia (intrinsic safety Cat ia) are rated for Zone 0; Ex e (increased safety) requires Zone 1 or 2; Ex n/nA are Zone 2 only. Dust protection types (Ex t, Ex tb) apply to dust zones only.</li>
+          <li><strong>Protection type vs. zone:</strong>
+            Only Ex ia (intrinsic safety) and Ex ma (encapsulation) suit Zone 0. Ex d (flameproof) and Ex e (increased safety) suit Zones 1 and 2, not Zone 0. Ex n, nA, nC, ic, mc and pz suit Zone 2 only.
+            For dust, Zone 20 needs Ex ia, ma or ta. Zone 21 also takes ib, mb, tb, px and py. Zone 22 also takes ic, mc, tc and pz. Ex d, e, n, o and q have no dust protection.
+            Ex t and Ex p with no level letter count for Zones 22 and 2 only, until you select the level on the nameplate.
+            <div class="table-scroll-x">
+            <table class="data-table" data-no-auto-summary aria-label="Protection types and zones">
+              <thead><tr><th scope="col">Protection type</th><th scope="col">Gas zones</th><th scope="col">Dust zones</th></tr></thead>
+              <tbody id="protection-zone-rows"></tbody>
+            </table>
+            </div>
+            Source: <a href="https://hsa.ie/eng/topics/atex/atex_delivery_guide/organisational_measures" rel="noopener">Health and Safety Authority (Ireland), protection concepts and zones</a>.</li>
           <li><strong>Equipment group vs. gas/dust group:</strong> An equipment group must cover the area's hazard severity. Group IIC covers IIB and IIA; Group IIIC covers IIIB and IIIA.</li>
           <li><strong>T-rating (maximum surface temperature):</strong> Equipment T-rating must be ≤ the area's required T-class (T6 = 85 °C is the most restrictive; T1 = 450 °C is least restrictive).</li>
         </ol>
@@ -187,7 +197,7 @@
         <div id="warnings-panel" hidden aria-live="polite"></div>
 
         <!-- Area map summary table (rendered after study run) -->
-        <section id="area-results" hidden aria-label="Area classification results"></section>
+        <section id="area-results" data-study-result="hazAreaClassification" hidden aria-label="Area classification results"></section>
 
       </div>
 
@@ -212,7 +222,7 @@
           <button type="button" id="check-equip-btn" class="btn btn--primary">Check Equipment</button>
         </div>
 
-        <section id="equipment-results" hidden aria-label="Equipment compatibility results"></section>
+        <section id="equipment-results" data-study-result="hazAreaClassification" hidden aria-label="Equipment compatibility results"></section>
 
       </div>
 
@@ -252,7 +262,7 @@
       <h3>Equipment Checker Tab</h3>
       <ul>
         <li><strong>Area ID:</strong> Must match an Area ID defined on the Classified Areas tab.</li>
-        <li><strong>Ex Protection Type:</strong> IEC 60079 protection method (d = flameproof, e = increased safety, ia/ib = intrinsic safety, t = dust enclosure, etc.).</li>
+        <li><strong>Ex Protection Type:</strong> IEC 60079 protection method (d = flameproof, e = increased safety, ia/ib = intrinsic safety, ta/tb/tc = dust enclosure, etc.). Method &amp; Standards lists the zones each type suits.</li>
         <li><strong>Equipment Group:</strong> IEC group stamped on the nameplate (IIA/IIB/IIC for gas; IIIA/IIIB/IIIC for dust).</li>
         <li><strong>T-Rating:</strong> Maximum surface temperature class stamped on the nameplate (T1–T6). Must be ≤ area requirement.</li>
         <li><strong>Cert Number:</strong> ATEX, IECEx, or NEC listing certificate reference for traceability.</li>
@@ -261,6 +271,8 @@
       <ul>
         <li><strong>PASS:</strong> All checks satisfied — equipment is suitable for the assigned area.</li>
         <li><strong>FAIL:</strong> One or more compatibility failures — do not install without resolution.</li>
+        <li><strong>INCOMPLETE:</strong> Something needed for the check is missing, so it is not a pass. The issue list names it.</li>
+        <li><strong>NOT CHECKED:</strong> No equipment is assigned to an area yet.</li>
         <li><strong>WARN:</strong> Missing data (no cert number, no T-rating declared) — verify before installation.</li>
       </ul>
       <button id="close-help-btn" class="btn">Close</button>

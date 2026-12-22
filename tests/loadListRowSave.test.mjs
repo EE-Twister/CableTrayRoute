@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { MAX_DEMAND_FACTOR_PCT, rejectedEntriesMessage, rejectedLoadEntries } from '../analysis/loadWorkflow.mjs';
+import { MAX_DEMAND_FACTOR_PCT, loadRowEntries, rejectedEntriesMessage, rejectedLoadEntries } from '../analysis/loadWorkflow.mjs';
 import { calculateDerived } from '../src/pages/loadlist.mjs';
 
 const pageSource = fs.readFileSync(new URL('../src/pages/loadlist.mjs', import.meta.url), 'utf8');
@@ -52,4 +52,14 @@ test('a value that cannot be saved does not stop the row', () => {
   assert.equal(/if \(!valid\) return/.test(saveRow), false);
   assert.match(saveRow, /setRowSaveMessage\(idx, message\)/);
   assert.match(fs.readFileSync(new URL('../loadlist.html', import.meta.url), 'utf8'), /id="load-save-message"[^>]*role="alert"/);
+});
+
+test('leaving a row keeps the stored values its cells cannot show', () => {
+  const stored = { tag: 'LP-1', voltage: '480/277', duty: 'Cyclic', kw: 15 };
+  // A number cell shows nothing for "480/277", and the duty list has no "Cyclic".
+  const cells = [{ name: 'tag', value: 'LP-1', shown: 'LP-1' }, { name: 'voltage', value: '', shown: '' }, { name: 'duty', value: '', shown: '' }, { name: 'notes', value: '', shown: '' }];
+  assert.deepEqual(loadRowEntries([...cells, { name: 'kw', value: ' 20 ', shown: '15' }], stored), { tag: 'LP-1', voltage: '480/277', duty: 'Cyclic', notes: '', kw: '20' });
+  assert.equal(loadRowEntries([{ name: 'kw', value: '', shown: '15' }], stored).kw, '', 'a cleared cell is a change');
+  const page = pageSource.slice(pageSource.indexOf('function saveRow(tr)'), pageSource.indexOf('function insertLoad('));
+  assert.match(page, /updateLoad\(idx, load\)[\s\S]*rememberRow\(tr, rejected\)/, 'a saved row is remembered, a rejected value is not');
 });

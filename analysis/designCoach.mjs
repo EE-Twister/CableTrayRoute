@@ -11,9 +11,10 @@
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { conductorSizeLabel } from '../utils/conductorSize.mjs';
 import { runVoltageDropStudy, NEC_LIMITS } from './voltageDropStudy.mjs';
-import { trayFillPercent } from './designRuleChecker.mjs';
+import { DRC_SEVERITY, trayFillPercent } from './designRuleChecker.mjs';
+import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
-import { evaluateEquipment, EVAL_STATUS } from './equipmentEvaluation.mjs';
+import { evaluateEquipment, EVAL_STATUS, uncheckedBuses } from './equipmentEvaluation.mjs';
 import { extractThermalEnvRecs } from './cableThermalEnvironment.mjs';
 
 /**
@@ -59,14 +60,26 @@ export function nextLargerConductor(currentSize) {
  * Voltage-drop recommendations from cable schedule.
  * Calls runVoltageDropStudy internally — caller passes raw cables array.
  * @param {object[]} cables
+ * @param {object[]} [results] results of runVoltageDropStudy, when the caller has them
  * @returns {Recommendation[]}
  */
-export function extractVoltageDropRecs(cables) {
-  if (!Array.isArray(cables) || !cables.length) return [];
-  const { results } = runVoltageDropStudy(cables);
+export function extractVoltageDropRecs(cables, results = Array.isArray(cables) && cables.length ? runVoltageDropStudy(cables).results : []) {
   const recs = [];
 
   for (const r of results) {
+    if (r.status !== 'fail' && r.combinedStatus === 'fail') {
+      const tag = r.tag || r.id || 'unknown';
+      recs.push({
+        id: `vd-path:${tag}`,
+        sourceStudy: 'voltageDropStudy',
+        severity: 'compliance',
+        title: `Reduce the voltage drop on the path to cable ${tag} (${r.combinedDropPct.toFixed(1)}%)`,
+        detail: `Feeder and branch together drop ${r.combinedDropPct.toFixed(1)}%, above the NEC recommendation of ${r.combinedLimitPct}%. Path: ${r.pathTags.join(', ')}.`,
+        location: tag,
+        studyPage: 'voltagedropstudy.html',
+        safe_to_apply: false,
+      });
+    }
     if (r.status === 'fail') {
       const next = nextLargerConductor(r.conductorSize);
       const tag = r.tag || r.cable_id || 'unknown';
@@ -111,17 +124,19 @@ export function extractVoltageDropRecs(cables) {
  */
 export function extractArcFlashRecs(arcFlashResults) {
   if (!arcFlashResults) return [];
-  const entries = Array.isArray(arcFlashResults) ? arcFlashResults
-    : Object.values(arcFlashResults);
+  // The engine stores results under the bus id, with the tag in equipmentTag.
+  const entries = Array.isArray(arcFlashResults) ? arcFlashResults.map(entry => ['', entry]) : Object.entries(arcFlashResults);
   const recs = [];
 
-  for (const entry of entries) {
-    const busId = entry.busId || entry.id || entry.bus || 'unknown';
+  for (const [key, entry] of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const id = entry.busId || entry.id || entry.bus || key || 'unknown';
+    const busId = entry.equipmentTag || id;
     const ie = Number(entry.incidentEnergy);
 
     if (Number.isFinite(ie) && ie > 40) {
       recs.push({
-        id: `af:${busId}`,
+        id: `af:${id}`,
         sourceStudy: 'arcFlash',
         severity: 'safety',
         title: `Reduce arc flash exposure at ${busId} (${ie.toFixed(1)} cal/cm²)`,
@@ -138,7 +153,7 @@ export function extractArcFlashRecs(arcFlashResults) {
       entry.requiredInputs.forEach(msg => {
         const msgKey = msg.replace(/\W+/g, '-').slice(0, 30);
         recs.push({
-          id: `af-data:${busId}:${msgKey}`,
+          id: `af-data:${id}:${msgKey}`,
           sourceStudy: 'arcFlash',
           severity: 'missing_data',
           title: `Arc flash at ${busId} needs additional input`,
@@ -418,12 +433,19 @@ function sortRecommendations(recs) {
  */
 export function extractEquipmentEvalRecs(components, cables, studies, catalog = []) {
   if (!Array.isArray(components) || components.length === 0) return [];
-  let evals;
+  return equipmentEvalRecs(safeEvaluations(components, cables, studies, catalog) ?? []);
+}
+
+/** Null when the evaluation itself failed, so that is not read as "nothing to check". */
+function safeEvaluations(components, cables, studies, catalog) {
   try {
-    evals = evaluateEquipment(components, cables, studies, catalog);
+    return evaluateEquipment(components, cables, studies, catalog);
   } catch (_) {
-    return [];
+    return null;
   }
+}
+
+function equipmentEvalRecs(evals) {
   const recs = [];
   for (const entry of evals) {
     for (const [checkName, result] of Object.entries(entry.checks)) {
@@ -463,6 +485,93 @@ function buildFailDetail(checkName, result, entry) {
 }
 
 // ---------------------------------------------------------------------------
+// Design rule errors, and what the coach could not look at
+// ---------------------------------------------------------------------------
+
+/** Open errors of the Design Rule Checker. A tray already listed for its fill is not listed twice. */
+export function extractDesignRuleRecs(findings = [], trayFillRecs = []) {
+  const listedTrays = new Set(trayFillRecs.map(rec => rec.location));
+  return findings
+    .filter(finding => finding.severity === DRC_SEVERITY.ERROR && !finding.isAccepted)
+    .filter(finding => !(finding.ruleId === 'DRC-01' && listedTrays.has(finding.location.replace(/ \(.*\)$/, ''))))
+    .map(finding => ({
+      id: `drc:${finding.acceptedKey}`,
+      sourceStudy: 'designRuleChecker',
+      severity: 'compliance',
+      title: `Design rule error ${finding.ruleId} at ${finding.location}`,
+      detail: [finding.message, finding.remediation].filter(Boolean).join(' '),
+      location: finding.location.split(' @ ')[0],
+      studyPage: 'designrulechecker.html',
+      safe_to_apply: false,
+    }));
+}
+
+const COACH_STUDIES = [
+  ['arcFlash', 'Arc Flash', 'arcFlash.html'],
+  ['shortCircuit', 'Short Circuit', 'shortCircuit.html'],
+  ['loadFlow', 'Load Flow', 'loadFlow.html'],
+  ['harmonics', 'Harmonics', 'harmonics.html'],
+  ['groundGrid', 'Ground Grid', 'groundgrid.html'],
+  ['cableThermalEnvironment', 'Cable Thermal Environment', 'cablethermalenv.html'],
+];
+
+const withCount = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+const firstFew = (labels, limit = 5) => `${labels.slice(0, limit).join(', ')}${labels.length > limit ? ` and ${labels.length - limit} more` : ''}`;
+
+function studyGapReason(studies, assessments, key) {
+  if (studies[key] == null) return 'No saved result.';
+  const assessment = assessments[key];
+  if (assessment?.freshness === 'stale') return 'The saved result is out of date. Run the study again.';
+  if (assessment?.freshness === 'current') return 'The saved result is not complete.';
+  return 'The app cannot tell whether the saved result still matches the project. Run the study again.';
+}
+
+/** @returns {{ area: string, reason: string, href: string }[]} what the recommendations below do not cover */
+function coachGaps({ studies, studyAssessments, usableStudies, cables, components, voltageDrops, evaluations, designRules }) {
+  const gaps = COACH_STUDIES
+    .filter(([key]) => usableStudies[key] == null)
+    .map(([key, area, href]) => ({ area, reason: studyGapReason(studies, studyAssessments, key), href }));
+
+  const noDrop = voltageDrops.filter(result => !result.evaluated);
+  if (!cables.length) gaps.push({ area: 'Voltage Drop', reason: 'No cables in the Cable Schedule.', href: 'cableschedule.html' });
+  else if (noDrop.length) {
+    gaps.push({
+      area: 'Voltage Drop',
+      reason: `${withCount(noDrop.length, 'cable')} of ${cables.length} not checked, because the current, voltage, length or size is missing: ${firstFew(noDrop.map(result => result.tag || '(no tag)'))}.`,
+      href: 'voltagedropstudy.html',
+    });
+  }
+
+  const incomplete = (evaluations ?? []).filter(entry => entry.status === EVAL_STATUS.INCOMPLETE);
+  if (!evaluations) gaps.push({ area: 'Equipment ratings', reason: 'The equipment evaluation could not run on this data.', href: 'equipmentevaluation.html' });
+  else if (!evaluations.length) gaps.push({ area: 'Equipment ratings', reason: 'No equipment to check on the One-Line.', href: 'oneline.html' });
+  else if (incomplete.length) {
+    gaps.push({
+      area: 'Equipment ratings',
+      reason: `${withCount(incomplete.length, 'item')} of ${evaluations.length} not fully checked, because a rating, a fault current or a clearing time is missing: ${firstFew(incomplete.map(entry => entry.label))}.`,
+      href: 'equipmentevaluation.html',
+    });
+  }
+
+  const buses = uncheckedBuses(components);
+  if (buses.length) {
+    gaps.push({
+      area: 'Buses',
+      reason: `${withCount(buses.length, 'item')} drawn as a plain bus, which has no rating check: ${firstFew(buses)}. Draw a main board as a Switchboard, Panel or MCC with its rating.`,
+      href: 'equipmentevaluation.html',
+    });
+  }
+
+  if (designRules.summary.status === 'not-checked' && !designRules.summary.rules.notChecked) {
+    gaps.push({ area: 'Design rules', reason: 'No cables or raceways to check.', href: 'designrulechecker.html' });
+  }
+  designRules.coverage
+    .filter(rule => rule.notChecked > 0)
+    .forEach(rule => gaps.push({ area: `Design rule: ${rule.title}`, reason: rule.note, href: 'designrulechecker.html' }));
+  return gaps;
+}
+
+// ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
 
@@ -481,11 +590,17 @@ function buildFailDetail(checkName, result, entry) {
  *     loadFlow?: object,
  *   },
  *   deviceCatalog?: object[],
+ *   studyAssessments?: object,
+ *   loads?: object[], equipment?: object[], conduits?: object[], routeResults?: any,
+ *   acceptedFindings?: object[],
  * }} projectData
- * @returns {{ recommendations: Recommendation[], summary: object }}
+ * @returns {{ recommendations: Recommendation[], summary: object, notChecked: { area: string, reason: string, href: string }[] }}
  */
 export function runDesignCoach(projectData = {}) {
-  const { cables = [], trays = [], components = [], studies = {}, studyAssessments = {}, deviceCatalog = [] } = projectData;
+  const {
+    cables = [], trays = [], components = [], studies = {}, studyAssessments = {}, deviceCatalog = [], loads = [],
+    acceptedFindings = [],
+  } = projectData;
   const usableStudies = { ...studies };
   Object.entries(studyAssessments || {}).forEach(([studyKey, assessment]) => {
     const validity = assessment?.validity?.state || assessment?.validity;
@@ -494,20 +609,30 @@ export function runDesignCoach(projectData = {}) {
     }
   });
 
+  const voltageDrops = cables.length
+    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null }).results
+    : [];
+  const evaluations = safeEvaluations(components, cables, usableStudies, deviceCatalog);
+  const designRules = runProjectDesignRules(projectData, { acceptedFindings });
+  const trayFillRecs = extractTrayFillRecs(trays, cables);
+
   const all = [
-    ...extractVoltageDropRecs(cables),
+    ...extractVoltageDropRecs(cables, voltageDrops),
+    ...extractDesignRuleRecs(designRules.findings, trayFillRecs),
     ...extractArcFlashRecs(usableStudies.arcFlash),
     ...extractShortCircuitRecs(usableStudies.shortCircuit),
-    ...extractTrayFillRecs(trays, cables),
+    ...trayFillRecs,
     ...extractHarmonicsRecs(usableStudies.harmonics),
     ...extractGroundGridRecs(usableStudies.groundGrid),
     ...extractLoadFlowRecs(usableStudies.loadFlow),
-    ...extractEquipmentEvalRecs(components, cables, usableStudies, deviceCatalog),
+    ...equipmentEvalRecs(evaluations ?? []),
     ...extractThermalEnvRecs(usableStudies.cableThermalEnvironment),
   ];
 
   const unique = suppressDuplicates(all);
   const recommendations = sortRecommendations(unique);
+
+  const notChecked = coachGaps({ studies, studyAssessments: studyAssessments || {}, usableStudies, cables, components, voltageDrops, evaluations, designRules });
 
   const summary = {
     total: recommendations.length,
@@ -515,7 +640,8 @@ export function runDesignCoach(projectData = {}) {
     compliance: recommendations.filter(r => r.severity === 'compliance').length,
     efficiency: recommendations.filter(r => r.severity === 'efficiency').length,
     missing_data: recommendations.filter(r => r.severity === 'missing_data').length,
+    not_checked: notChecked.length,
   };
 
-  return { recommendations, summary };
+  return { recommendations, summary, notChecked };
 }

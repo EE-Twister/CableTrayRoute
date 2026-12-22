@@ -4,7 +4,8 @@ import {
   EXPOSURE_TYPES,
   withCurrentVentArea,
 } from '../../analysis/bessHazard.mjs';
-import { getStudies, getStudyAssessments, getEquipment, getProjectMeta, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, getEquipment, getProjectMeta, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
@@ -190,11 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const snapshot = createStudyInputSnapshot('bessHazard', inputs, projectInputModel.bindings, projectOverrides);
     const toStore = withStudyProvenance({ ...result, _inputs: inputs }, snapshot);
-    saveStudyResult('bessHazard', toStore, runContext);
-
     renderResults(toStore);
     exportBtn.disabled = !result.valid;
     exportBtn.removeAttribute('aria-disabled');
+    saveShownStudy('bessHazard', toStore, runContext);
   }
 
   // -------------------------------------------------------------------
@@ -287,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </tbody>
         </table>
         ${summary.issues.length ? `
-          <div class="warning-panel" role="alert" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fffbe6)">
+          <div class="warning-panel" role="alert" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
             <strong>Engineering Review Notes</strong>
             <ul>${summary.issues.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
           </div>` : ''}
@@ -392,7 +392,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (w.length === 0) { el.hidden = true; return; }
     el.hidden = false;
     el.innerHTML = `
-      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fffbe6)">
+      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
         <strong>⚠ Calculation Notes</strong>
         <ul>${w.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
       </div>`;

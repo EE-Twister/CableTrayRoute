@@ -165,6 +165,7 @@ export function getAvailableSections({
   fieldObservations = [],
   deliverables = [],
   drcResults = [],
+  drcSummary = null,
 } = {}) {
   const available = new Set();
 
@@ -187,7 +188,7 @@ export function getAvailableSections({
   if (Array.isArray(fieldObservations) && fieldObservations.length > 0) available.add('fieldObservations');
   if (Array.isArray(deliverables) && deliverables.length > 0) available.add('deliverables');
   if (trays.length > 0)  { available.add('fill'); available.add('clashes'); available.add('spools'); }
-  if (drcResults.length > 0) available.add('drc');
+  if (drcResults.length > 0 || (drcSummary && drcSummary.status !== 'not-checked')) available.add('drc');
 
   // Studies — available when the study key exists and is non-null
   for (const def of SECTION_REGISTRY) {

@@ -1,6 +1,7 @@
 
 import { showModal } from '../components/modal.js';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 // Worker-routed entry points for user-initiated calculate / export actions.
@@ -95,8 +96,8 @@ if (typeof document !== 'undefined') {
       if (refreshedSavedResult) {
         applyInputValues(refreshedSavedResult.input);
         updateAreaRoleGuidance();
-        saveStudyResult('dissimilarMetals', refreshedSavedResult, captureStudyRunContext('dissimilarMetals', { inputs: refreshedSavedResult.input, options: {} }));
         renderResults(refreshedSavedResult, resultsEl);
+        saveShownStudy('dissimilarMetals', refreshedSavedResult, captureStudyRunContext('dissimilarMetals', { inputs: refreshedSavedResult.input, options: {} }));
       }
     }
 
@@ -114,10 +115,10 @@ if (typeof document !== 'undefined') {
       const inputs = readFormInput();
       const runContext = captureStudyRunContext('dissimilarMetals', { inputs, options: {} });
       const result = await estimateDissimilarMetalsRiskOffMain(inputs);
-        saveStudyResult('dissimilarMetals', result, runContext);
       errorsEl.hidden = true;
       errorsEl.textContent = '';
       renderResults(result, resultsEl);
+      saveShownStudy('dissimilarMetals', result, runContext);
     }
   });
 }

@@ -66,6 +66,13 @@ The saved record also fingerprints the result itself. A run cannot save into
 a different active project or scenario. Result and provenance changes share
 the same undo/redo operation and event batch.
 
+With no project open, `saveStudyResult()` keeps the result and its record in
+the page's memory (`src/unsavedStudies.mjs`) and returns normally. Nothing is
+stored, exported or shared, and it is dropped when a project opens. Pages draw
+the result first and then call `saveShownStudy()` (`src/saveShownStudy.mjs`),
+which never throws: a result that cannot be stored stays on the page and the
+line beside it says why. See [One-off results](project-workflow.md#one-off-results).
+
 `setStudies()` is for bulk restoration and historical metadata changes. It
 does not certify a calculation run. Changed payloads without their original
 provenance become unknown. Reopening, importing, or cloning an old result does

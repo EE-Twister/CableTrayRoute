@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Combined cable tray support scenario using an ASCE 7-16 seismic equation with ASCE 7-22 wind and LRFD combinations." />
-  <title>Seismic + Wind Combined — CableTrayRoute</title>
+  <title>Seismic + Wind — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Seismic + Wind Combined — CableTrayRoute">
+  <meta property="og:title" content="Seismic + Wind — CableTrayRoute">
   <meta property="og:description" content="Combined ASCE 7-16 seismic and ASCE 7-22 wind/load-combination scenario for cable tray supports.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/seismicwindcombined.js" defer></script>
 </head>
-<body class="seismicwindcombined-page" data-report-title="Seismic + Wind Combined">
+<body class="seismicwindcombined-page" data-report-title="Seismic + Wind">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,7 +85,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>Seismic + Wind Combined Load Scenario</h1>
+        <h1>Seismic + Wind</h1>
+        <p class="page-subtitle">Calculate seismic and wind loads together and find the combination that governs.</p>
       </header>
 
       <details class="method-panel">
@@ -102,13 +103,14 @@
 W = q_z·G·Cf·(width × span) / span   (lbs/ft)</pre>
           </li>
           <li><strong>LRFD load combinations</strong> per <strong>ASCE 7-22 §2.3</strong>:
-            <pre>LC-D1: 1.4D             (dead load alone)
-LC-G1: 1.2D + 1.0S + 0.5W  (snow dominant)
-LC-W1: 1.2D + 1.6W      (wind dominant)
-LC-W2: 0.9D + 1.0W      (wind + minimum gravity)
-LC-W3: 1.2D + 1.0W + 0.3S  (wind + snow)
-LC-S1: 1.2D + 1.0E + 0.2S  (seismic + snow)
-LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
+            <pre>LC-D1: 1.4D                (dead load alone)
+LC-D2: 1.2D + 0.3S         (gravity)
+LC-G1: 1.2D + 1.0S + 0.5W  (snow governing)
+LC-W1: 1.2D + 1.0W         (wind governing)
+LC-W2: 0.9D + 1.0W         (wind with minimum gravity)
+LC-W3: 1.2D + 1.0W + 0.3S  (wind with companion snow)
+LC-S1: 1.2D + Ev + Eh + 0.15S  (seismic, pushing down)
+LC-S2: 0.9D − Ev + Eh      (seismic, lifting up; a negative vertical load is uplift)</pre>
             The governing (envelope) combination is identified by maximum resultant force.
           </li>
         </ol>
@@ -116,14 +118,14 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
         ASCE 7-16 component-force equation shown above. The revised ASCE 7-22 seismic
         equation is not implemented; do not treat this result as an ASCE 7-22 seismic design.</p>
         <p><em>Note:</em> This page includes snow and dead load alone.
-        For LRFD/ASD toggle with six combinations and capacity utilization checks,
-        see the <a href="structuralcombinations.html">Combined Loads (§2.3.1)</a> page.
+        The three load combination pages use the same list. For allowable stress design and capacity checks,
+        see the <a href="structuralcombinations.html">Structural Load Combinations</a> page.
         Set wind speed to 0 for indoor or sheltered installations — wind combinations
         will be marked N/A.</p>
         <p>See also:
           <a href="seismicBracing.html">Seismic Bracing</a>,
           <a href="windload.html">Wind Load</a>,
-          <a href="loadcombinations.html">Load Combinations</a>.
+          <a href="loadcombinations.html">LRFD Load Combinations</a>.
         </p>
       </details>
 
@@ -138,7 +140,7 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
                  value="15.0" aria-describedby="wpHint" aria-required="true">
           <p id="wpHint" class="field-hint">
             Sum of tray self-weight and total cable weight per foot of tray.
-            Use the <a href="supportspan.html">Support Span Calculator</a> for
+            Use the <a href="supportspan.html">Support Span</a> page for
             guidance. Typical empty ladder tray: 2–6 lbs/ft. Full tray: 10–30 lbs/ft.
           </p>
         </div>
@@ -209,6 +211,8 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
           <p id="windSpeedHint" class="field-hint">
             ASCE 7-22 Figure 26.5-1A (Risk Cat II). Set to 0 for indoor or fully
             sheltered installations — wind combinations (LC-W1, LC-W2, LC-W3) will be marked N/A.
+            ASCE 7-10 and later speeds are strength level and take a 1.0 factor. If your speed comes
+            from ASCE 7-05 or earlier, multiply it by 1.26 (√1.6) first.
           </p>
         </div>
 
@@ -261,7 +265,7 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
           <input type="number" id="snow-load" min="0" step="0.1"
                  value="0" aria-describedby="snowHint">
           <p id="snowHint" class="field-hint">
-            Applied in LC-G1 (1.0S), LC-W3 (0.3S) and LC-S1 (0.2S). Typically 0 for indoor installations
+            Applied in LC-G1 (1.0S), LC-W3 (0.3S) and LC-S1 (0.15S). Typically 0 for indoor installations
             and sites outside snow regions. Compute from ground snow load × tray width ×
             exposure/thermal/slope factors (ASCE 7-22 Chapter 7). ASCE 7-22 ground snow loads are strength
             level and use a 1.0 factor. If your ground snow load comes from ASCE 7-16 or
@@ -299,7 +303,7 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
       </section>
 
       <nav class="step-nav" aria-label="Workflow navigation">
-        <a href="loadcombinations.html" class="step-nav-prev">&#8592; Load Combinations</a>
+        <a href="loadcombinations.html" class="step-nav-prev">&#8592; LRFD Load Combinations</a>
         <a href="optimalRoute.html" class="step-nav-next">Optimal Route &#8594;</a>
       </nav>
     </main>
@@ -309,7 +313,7 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Seismic + Wind Combined Help</h2>
+      <h2 id="help-title">Seismic + Wind Help</h2>
       <p>This tool combines seismic and wind loads on cable tray supports and evaluates
       all the ASCE 7-22 §2.3 LRFD combinations to identify the governing demand.</p>
       <p><strong>Single tray mode:</strong> enter site seismic and wind parameters and
@@ -320,8 +324,8 @@ LC-S2: 0.9D + E_h − E_v  (negative net vertical demand denotes uplift)</pre>
       <p>Get S<sub>DS</sub> and S<sub>D1</sub> values from the
       <a href="https://seismicmaps.org" target="_blank" rel="noopener">USGS Seismic Design Maps</a>.
       Get basic wind speed from ASCE 7-22 Figure 26.5-1.</p>
-      <p>For LRFD/ASD six-combination analysis with capacity utilization checks,
-      use the <a href="structuralcombinations.html">Combined Loads (§2.3.1)</a> page.</p>
+      <p>For allowable stress design and capacity checks,
+      use the <a href="structuralcombinations.html">Structural Load Combinations</a> page.</p>
       <p><button class="helpBtn" data-doc="docs/standards.html">Standards Reference</button></p>
     </div>
   </div>

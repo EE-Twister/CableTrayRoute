@@ -1,6 +1,7 @@
 import { showModal } from '../components/modal.js';
 import { runCapacitorBankAnalysis } from '../../analysis/capacitorBank.mjs';
-import { getStudies, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyProvenance, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -18,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Restore previous results from project store ---
   const saved = getStudies().capacitorBank;
   if (saved) {
+    restoreFormInputs(getStudyProvenance().capacitorBank?.inputsSnapshot);
     renderResults(saved);
   }
 
@@ -37,13 +39,26 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Persist
-    saveStudyResult('capacitorBank', result, runContext);
-
     renderResults(result);
+    saveShownStudy('capacitorBank', result, runContext);
   });
 
   // --------------------------------------------------------------------------
+
+  /** The result holds no form values; the record of its run does. */
+  function restoreFormInputs(inputs) {
+    if (!inputs) return;
+    const fields = {
+      'bus-label': inputs.busLabel, 'p-kw': inputs.pKw, 'pf-existing': inputs.pfExisting,
+      'pf-target': inputs.pfTarget, 'voltage-kv': inputs.voltageKv, 'kva-sc-mva': inputs.kvaScMva || '',
+    };
+    Object.entries(fields).forEach(([id, value]) => {
+      if (value !== null && value !== undefined) document.getElementById(id).value = value;
+    });
+    document.querySelectorAll('.harmonic-cb').forEach(checkbox => {
+      checkbox.checked = (inputs.dominantHarmonics || []).includes(parseInt(checkbox.value, 10));
+    });
+  }
 
   function readFormInputs() {
     const get = id => document.getElementById(id);

@@ -30,7 +30,7 @@ const STUDY_KEYS = [
   'batterySizing', 'bessHazard', 'busDuctSizing', 'capacitorBank',
   'cathodicProtection', 'conduitBendSchedule', 'cyberCompliance',
   'dcShortCircuit', 'derInterconnect', 'differentialProtection',
-  'dissimilarMetals', 'frequencyScan', 'generatorSizing',
+  'dissimilarMetals', 'frequencyScan', 'harmonicScan', 'generatorSizing',
   'hazAreaClassification', 'heatTraceSizing', 'heatTraceSizingCircuits',
   'ibr', 'iec60287', 'iec60909', 'insulationCoordination', 'lighting',
   'lightningProtection', 'optimalPowerFlow', 'probabilisticLoadFlow',
@@ -76,23 +76,27 @@ const STUDY_SETTINGS = {
  * Raising the revision makes those saved results read as out of date.
  */
 const CORRECTED_CALCULATION_REVISIONS = {
-  shortCircuit: 'short-circuit-calculation-v3',
-  iec60909: 'iec60909-calculation-v3',
-  duty: 'duty-calculation-v3',
+  shortCircuit: 'short-circuit-calculation-v4',
+  iec60909: 'iec60909-calculation-v4',
+  duty: 'duty-calculation-v4',
   tcc: 'tcc-calculation-v2',
-  arcFlash: 'arc-flash-calculation-v3',
+  arcFlash: 'arc-flash-calculation-v4',
   reliability: 'reliability-calculation-v3',
   groundGrid: 'ground-grid-calculation-v3',
-  hazAreaClassification: 'hazardous-area-calculation-v2',
+  hazAreaClassification: 'hazardous-area-calculation-v3',
   lightningProtection: 'lightning-protection-calculation-v3',
   windLoad: 'wind-load-calculation-v2',
-  harmonicNetwork: 'harmonic-network-calculation-v3',
+  harmonicNetwork: 'harmonic-network-calculation-v4',
   harmonics: 'harmonics-calculation-v2',
   motorStart: 'motor-start-calculation-v2',
-  voltageStability: 'voltage-stability-calculation-v2',
-  busDuctSizing: 'bus-duct-calculation-v2',
-  voltageDropStudy: 'voltage-drop-calculation-v2',
-  sustainabilityFootprint: 'sustainability-calculation-v2',
+  voltageStability: 'voltage-stability-calculation-v3',
+  busDuctSizing: 'bus-duct-calculation-v3',
+  voltageDropStudy: 'voltage-drop-calculation-v3',
+  voltageFlicker: 'voltage-flicker-calculation-v2',
+  frequencyScan: 'frequency-scan-calculation-v2',
+  dcShortCircuit: 'dc-short-circuit-calculation-v2',
+  derInterconnect: 'der-interconnection-calculation-v2',
+  sustainabilityFootprint: 'sustainability-calculation-v3',
   conduitBendSchedule: 'conduit-bend-calculation-v2',
   demandSchedule: 'demand-schedule-calculation-v2',
   insulationCoordination: 'insulation-coordination-calculation-v2',
@@ -113,7 +117,7 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
   STUDY_KEYS.map(studyKey => [studyKey, Object.freeze({
     studyKey,
     dependencies: Object.freeze([...(DEPENDENCIES[studyKey] || [])]),
-    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v7' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v6' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v7` : studyKey === 'iec60287' ? 'iec60287-calculation-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
+    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v8' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v7' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v8` : studyKey === 'iec60287' ? 'iec60287-calculation-v3' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
     ...(CORRECTED_CALCULATION_REVISIONS[studyKey]
@@ -191,6 +195,23 @@ function stripDerivedOneLineFields(value) {
   Object.values(value).forEach(stripDerivedOneLineFields);
 }
 
+/**
+ * The settings a study's result depends on. Short Circuit and Arc Flash read only the trip settings of the
+ * TCC page, so choosing curves, a range or a note there does not put them out of date.
+ * @param {string} studyKey
+ * @param {(key: string) => any} readSetting
+ * @returns {Record<string, any> | undefined}
+ */
+export function selectStudySettings(studyKey, readSetting) {
+  const { settings } = getStudyDefinition(studyKey);
+  if (!settings.length) return undefined;
+  return Object.fromEntries(settings.map(key => {
+    const value = readSetting(key);
+    if (key !== 'tccSettings' || !['shortCircuit', 'arcFlash'].includes(studyKey)) return [key, value];
+    return [key, { settings: value?.settings || {}, componentOverrides: value?.componentOverrides || {} }];
+  }));
+}
+
 export function getStudyDefinition(studyKey) {
   return STUDY_LIFECYCLE_REGISTRY[studyKey] || {
     studyKey,
@@ -223,8 +244,10 @@ export function captureStudyRunContext(studyKey, options = {}) {
   const projectSnapshot = options.projectSnapshot === undefined
     ? null
     : normalizeStudySourceSnapshot(options.projectSnapshot);
-  const inputs = options.inputs === undefined ? null : options.inputs;
-  const studyOptions = options.options === undefined ? null : options.options;
+  // Fingerprint what is stored: an undefined field is dropped when saved, and
+  // must not make the result read as run on other inputs when it is read back.
+  const inputs = options.inputs === undefined ? null : cloneJsonValue(options.inputs);
+  const studyOptions = options.options === undefined ? null : cloneJsonValue(options.options);
   const dependencies = normalizeDependencies(options.dependencies);
   const projectIdentity = options.projectIdentity || null;
   const scenario = options.scenario || null;
@@ -246,8 +269,8 @@ export function captureStudyRunContext(studyKey, options = {}) {
     manualInputFingerprint: inputs === null && studyOptions === null
       ? null
       : fingerprintStudyValue({ inputs, options: studyOptions }),
-    inputsSnapshot: inputs === null ? null : cloneJsonValue(inputs),
-    optionsSnapshot: studyOptions === null ? null : cloneJsonValue(studyOptions),
+    inputsSnapshot: inputs,
+    optionsSnapshot: studyOptions,
     inputSourcesSnapshot: options.inputSources === undefined ? null : cloneJsonValue(options.inputSources),
     settingsSnapshot: options.settings === undefined ? null : cloneJsonValue(options.settings),
     settingsFingerprint: options.settings === undefined ? null : fingerprintStudyValue(options.settings),
@@ -403,6 +426,30 @@ export function assessStudyValidity(result, provenance = null) {
     if (rowEvidence.some(Boolean) && rowEvidence.some(value => !value)) return 'partial';
   }
   return provenance?.validity?.state === 'unknown' ? 'unknown' : 'evaluated';
+}
+
+/**
+ * True when a study worked out a value at one location or more. Arc Flash can ask for inputs at every location
+ * and still give an energy there, which is newer than the saved one and can be higher.
+ * @param {any} result
+ */
+function hasLocationValues(result) {
+  const locations = unwrapStudyResult(result);
+  return isObject(locations) && !Array.isArray(locations) && Object.entries(locations).some(([key, location]) => !key.startsWith('_')
+    && ['incidentEnergy', 'threePhaseKA', 'lineToGroundKA'].some(field => Number.isFinite(location?.[field])));
+}
+
+/**
+ * True when a run that was blocked or failed would take the place of a usable saved result. The saved one is
+ * kept then: it goes on showing its own date, and reads as out of date once its inputs change. An empty list
+ * is not a failed run: the Heat Trace page saves its list of circuits here, and the user removed them all.
+ * @param {any} saved
+ * @param {any} next
+ */
+export function isFailedRunOverSavedResult(saved, next) {
+  if (Array.isArray(next) && !next.length) return false;
+  if (hasLocationValues(next)) return false;
+  return assessStudyValidity(next) === 'unevaluated' && assessStudyValidity(saved) !== 'unevaluated';
 }
 
 function mergeMetadata(contextValue, resultValue) {

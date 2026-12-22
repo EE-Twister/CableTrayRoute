@@ -1,4 +1,4 @@
-# IBR Modeling — PV / BESS / Inverter-Based Resource Analysis
+# Inverter-Based Resources (PV / BESS)
 
 **Module:** `analysis/ibrModeling.mjs`  
 **UI Page:** `ibr.html`  

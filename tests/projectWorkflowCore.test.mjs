@@ -396,3 +396,61 @@ const repeated = buildMinimalDesignAutomation({
 assert.equal(repeated.changed, false);
 
 console.log('✓ project workflow core');
+
+{
+  // Arc flash and protective devices read "Ready" in any project without a design basis, since the gates that
+  // would hold them back exist only once a design basis is saved.
+  const item = (project, id) => buildComplianceMatrix(project).groups.flatMap(group => group.items).find(entry => entry.id === id);
+  const base = {
+    equipment: [{ tag: 'MCC-1', voltage: '480' }],
+    loads: [{ source: 'MCC-1', tag: 'P-1', kw: '18.6', voltage: '480', powerFactor: '0.85', phases: '3' }]
+  };
+  for (const id of ['arc-flash-inputs', 'protective-settings', 'one-line-validation', 'raceway-integrity']) {
+    assert.equal(item({}, id).status, 'not-checked', id);
+    assert.equal(item(base, id).status, 'not-checked', id);
+  }
+  assert.equal(item({}, 'equipment-tags').status, 'not-checked');
+  assert.equal(item(base, 'equipment-tags').status, 'pass');
+
+  const studies = { arcFlash: { B1: { incidentEnergy: 4 } } };
+  const saved = assessment => item({ ...base, studies, studyAssessments: assessment && { arcFlash: assessment } }, 'arc-flash-inputs');
+  assert.equal(saved({ eligible: true, freshness: 'current' }).status, 'pass');
+  assert.deepEqual([saved({ eligible: false, freshness: 'stale' }).status, /out of date/.test(saved({ eligible: false, freshness: 'stale' }).detail)], ['warn', true]);
+  assert.equal(saved({ eligible: false, freshness: 'current' }).status, 'warn');
+  assert.equal(saved(null).status, 'warn', 'without an assessment the app cannot say it is current');
+  const runItem = item({ ...base, studies, studyAssessments: { arcFlash: { eligible: false, freshness: 'stale' } } }, 'studies-run');
+  assert.deepEqual([runItem.status, /out of date.*arcFlash/.test(runItem.detail)], ['warn', true]);
+  assert.equal(item({ ...base, tccSettings: { devices: ['d1'] } }, 'protective-settings').status, 'pass');
+
+  // The review gates decide as before: open is blocking, cleared is not, and neither turns into a result.
+  const gated = {
+    ...base,
+    designBasis: { ...savedDesignBasis, studyPrerequisites: { ...savedDesignBasis.studyPrerequisites, requireArcFlashInputs: true } }
+  };
+  assert.equal(item(gated, 'arc-flash-inputs').status, 'fail');
+  const review = { status: 'reviewed', reviewedBy: 'J. Smith' };
+  const cleared = item({ ...gated, designGateApprovals: { 'arc-flash-inputs': review } }, 'arc-flash-inputs');
+  assert.deepEqual([cleared.status, /cleared by J\. Smith/.test(cleared.detail)], ['not-checked', true]);
+
+  const matrix = buildComplianceMatrix({});
+  assert.equal(matrix.summary.pass + matrix.summary.warn + matrix.summary.fail + matrix.summary.notChecked, matrix.summary.total);
+  assert.ok(matrix.summary.notChecked >= 5);
+  assert.equal(matrix.groups.find(group => group.id === 'studies').status, 'warn');
+
+  const diagnostics = buildWorkflowCoreDiagnostics({});
+  assert.deepEqual([diagnostics.designRules.status, diagnostics.designRules.passed], ['not-checked', false]);
+  assert.deepEqual(diagnostics.trayFill, { checked: 0, notChecked: 0, over: 0, averagePercent: null });
+}
+console.log('✓ nothing to check is not ready');
+
+// Saved studies that no longer match the project do not complete the studies step.
+{
+  const step = freshness => buildGuidedWorkflowRunner({
+    studies: { loadFlow: { converged: true } },
+    studyAssessments: { loadFlow: { eligible: freshness === 'current', freshness, validity: { state: 'evaluated' } } },
+  }).steps.find(entry => entry.id === 'studies');
+  assert.equal(step('current').status, 'pass');
+  assert.equal(step('stale').status, 'warn');
+  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: loadFlow/);
+}
+console.log('✓ out-of-date studies in the guided workflow');

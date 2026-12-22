@@ -1,5 +1,7 @@
 import { runFrequencyScan } from '../../analysis/frequencyScan.mjs';
-import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult } from '../../dataStore.mjs';
+import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
+import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, getStudySourceSnapshot, captureStudyRunContext, assertStudyRunContextCurrent, setStudies } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -70,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Restore saved result
-  const saved = getStudies().frequencyScan;
+  const saved = savedFrequencyScans(getStudies()).frequencyScan;
   if (saved) {
     restoreForm(saved.inputs);
     if (saved.runMetadata?.source === 'project-data') {
@@ -93,6 +95,10 @@ document.addEventListener('DOMContentLoaded', () => {
   } else {
     // Default one cap bank row
     addCapBankRow(600, 'Cap Bank 1');
+    if (savedFrequencyScans(getStudies()).harmonicScan) {
+      sourceDiv.className = 'field-hint';
+      sourceDiv.textContent = 'This project has a scan from the Harmonics page. It is kept there. Run a scan here to save one for this page.';
+    }
   }
 
   form.addEventListener('submit', e => {
@@ -129,9 +135,11 @@ document.addEventListener('DOMContentLoaded', () => {
           persisted: true,
         }
       );
-      saveStudyResult('frequencyScan', result, runContext);
-
+      const scans = savedFrequencyScans(getStudies());
+      // Give an older project's Harmonics scan its own record before this page saves in its place.
+      if (scans.sharedRecord) setStudies({ ...getStudies(), harmonicScan: scans.harmonicScan });
       renderResults(result);
+      saveShownStudy('frequencyScan', result, runContext);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to run frequency scan.';
       const sourceChanged = /changed while the study was running|run context|project inputs changed|study dependencies changed|scenario changed/i.test(msg)
@@ -295,7 +303,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `<ul class="drc-findings">${warnings.map(w =>
           `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`
         ).join('')}</ul>`
-      : '<p class="field-hint">No warnings.</p>';
+      : points.length ? '<p class="field-hint">No warnings.</p>' : '';
 
     const resonanceHtml = resonances.length
       ? `<table class="data-table" aria-label="Resonance summary">
@@ -320,7 +328,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }).join('')}
           </tbody>
         </table>`
-      : '<p class="field-hint">No resonances detected in the scanned range.</p>';
+      : points.length ? '<p class="field-hint">No resonances detected in the scanned range.</p>'
+        : '<p class="field-hint">Not checked: this result has no scan points. Run the scan again.</p>';
 
     resultsDiv.innerHTML = `
       <section class="results-panel" aria-labelledby="results-heading">

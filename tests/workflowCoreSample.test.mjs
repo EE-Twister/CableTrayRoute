@@ -77,15 +77,18 @@ assert.equal(diagnostics.blockers.filter(item => item.severity === 'warning').le
 assert.equal(diagnostics.designRules.errors, 2);
 // The sample's compartmented trays resolve cables by zone, so DRC-01 evaluates
 // each compartment instead of warning that the assignment is unresolved.
-// Six warnings: four DRC-09 (500 kcmil on 400 A, 350 kcmil on 350 A, two #2 on 100 A) and
+// Seven warnings: four DRC-09 (500 kcmil on 400 A, 350 kcmil on 350 A, two #2 on 100 A) and
 // two DRC-04, for phase conductors larger than the circuit needs with an EGC that did not
 // grow (NEC 250.122(B)). Circuits over 100 A now use the 75 C column (NEC 110.14(C)(1)),
 // so #1 on 125 A, 1/0 on 150 A and 2/0 on 175 A no longer warn. The #2 to VFD-101 is a motor
-// circuit with no load entered, so its warning says it was not checked (NEC 430.22).
-assert.equal(diagnostics.designRules.warnings, 6);
+// circuit with no load entered, so its warning says it was not checked (NEC 430.22). The seventh is
+// the same for the cable from the drive to PMP-102, whose type is "VFD Power".
+assert.equal(diagnostics.designRules.warnings, 7);
 assert.equal(diagnostics.cableDeliverables.ready, 14);
 assert.equal(diagnostics.readyForDeliverables, false);
 assert.equal(diagnostics.workflowSteps.length, 8);
-assert.equal(diagnostics.workflowSteps.filter(step => step.complete).length, 6);
+// The sample's studies do not record the inputs they were run with, so the studies step is not done yet.
+assert.equal(diagnostics.workflowSteps.filter(step => step.complete).length, 5);
+assert.equal(diagnostics.workflowSteps.find(step => step.key === 'studies').complete, false);
 
 console.log('✓ workflow core sample');

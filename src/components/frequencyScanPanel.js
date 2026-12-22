@@ -1,5 +1,7 @@
-import { captureStudyRunContext, getStudies, saveStudyResult } from '../../dataStore.mjs';
+import { captureStudyRunContext, getStudies } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { frequencyScan } from '../../analysis/harmonics.js';
+import { savedFrequencyScans } from '../../analysis/savedFrequencyScans.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 export function initFrequencyScanPanel() {
@@ -17,8 +19,7 @@ export function initFrequencyScanPanel() {
     inputError.setAttribute('role', 'alert');
     inputError.style.cssText = 'background:var(--color-warning-bg,#fffbeb);border:1px solid var(--color-warning, #d97706);border-radius:4px;padding:0.75rem 1rem;margin-top:0.75rem;color:var(--color-warning,#92400e);';
     runBtn.parentElement.insertBefore(inputError, runBtn);
-    const savedStudies = getStudies();
-    const saved = savedStudies?.frequencyScan || savedStudies?.freqScan;
+    const saved = savedFrequencyScans(getStudies()).harmonicScan;
 
     let rowCount = 0;
 
@@ -49,7 +50,7 @@ export function initFrequencyScanPanel() {
     function markFrequencyScanInputsChanged() {
       // Dynamic rows have no stable input target at the moment they are
       // created or removed. Reuse the scoped control event so the lifecycle
-      // controller marks only frequencyScan dirty.
+      // controller marks only harmonicScan dirty.
       document.getElementById('fs-hmax')?.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
@@ -227,52 +228,8 @@ export function initFrequencyScanPanel() {
       });
     }
 
-    function saveResults(params, results, runContext) {
-      const result = { params, results, timestamp: Date.now() };
-      if (!runContext) return;
-      try {
-        saveStudyResult('frequencyScan', result, runContext);
-      } catch (error) {
-        console.warn('[harmonics] frequency scan result was not persisted:', error?.message || error);
-      }
-    }
-
-    runBtn.addEventListener('click', () => {
-      inputError.hidden = true;
-      let params;
-      let runContext;
-      try {
-        params = {
-          busVoltageKv: readRequiredNumber('fs-bus-kv', 'Bus voltage (kV)'),
-          scMVA: readRequiredNumber('fs-sc-mva', 'Short-circuit MVA'),
-          fBase: readRequiredNumber('fs-fbase', 'Fundamental frequency (Hz)'),
-          hMax: readRequiredNumber('fs-hmax', 'Maximum harmonic order', { min: 4, max: 50, integer: true }),
-          capacitorBanks: collectBanks()
-        };
-        // Capture the source context before solving so async or downstream changes
-        // cannot be mistaken for the inputs used by this calculation.
-        runContext = captureStudyRunContext('frequencyScan', {
-          inputs: params,
-          options: { embedded: true },
-          dependencies: [],
-        });
-      } catch (error) {
-        clearFrequencyScanOutput(error?.message || 'Frequency scan inputs require review.');
-        return;
-      }
-
-      let sweep;
-      let resonances;
-      try {
-        ({ sweep, resonances } = frequencyScan(params));
-      } catch (error) {
-        clearFrequencyScanOutput(error?.message || 'Frequency scan could not be calculated.');
-        return;
-      }
-      saveResults(params, { sweep, resonances }, runContext);
-      inputError.hidden = true;
-
-      renderFreqChart(sweep, resonances, params.hMax);
+    function showScan(sweep, resonances, hMax) {
+      renderFreqChart(sweep, resonances, hMax);
 
       // Populate results table
       resultsTbody.innerHTML = '';
@@ -296,6 +253,44 @@ export function initFrequencyScanPanel() {
 
       dangerBanner.hidden = !safeResonances.some(r => r.risk === 'danger');
       resultsDiv.hidden = false;
+    }
+
+    runBtn.addEventListener('click', () => {
+      inputError.hidden = true;
+      let params;
+      let runContext;
+      try {
+        params = {
+          busVoltageKv: readRequiredNumber('fs-bus-kv', 'Bus voltage (kV)'),
+          scMVA: readRequiredNumber('fs-sc-mva', 'Short-circuit MVA'),
+          fBase: readRequiredNumber('fs-fbase', 'Fundamental frequency (Hz)'),
+          hMax: readRequiredNumber('fs-hmax', 'Maximum harmonic order', { min: 4, max: 50, integer: true }),
+          capacitorBanks: collectBanks()
+        };
+        // Capture the source context before solving so async or downstream changes
+        // cannot be mistaken for the inputs used by this calculation.
+        runContext = captureStudyRunContext('harmonicScan', {
+          inputs: params,
+          options: { embedded: true },
+          dependencies: [],
+        });
+      } catch (error) {
+        clearFrequencyScanOutput(error?.message || 'Frequency scan inputs require review.');
+        return;
+      }
+
+      let sweep;
+      let resonances;
+      try {
+        ({ sweep, resonances } = frequencyScan(params));
+      } catch (error) {
+        clearFrequencyScanOutput(error?.message || 'Frequency scan could not be calculated.');
+        return;
+      }
+      inputError.hidden = true;
+
+      showScan(sweep, resonances, params.hMax);
+      saveShownStudy('harmonicScan', { params, results: { sweep, resonances }, timestamp: Date.now() }, runContext);
     });
 
     // Restore the exact saved controls before showing the historical chart.
@@ -308,7 +303,7 @@ export function initFrequencyScanPanel() {
       });
     }
     if (saved?.results?.sweep?.length) {
-      renderFreqChart(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
+      showScan(saved.results.sweep, saved.results.resonances || [], clampHMax(saved.params?.hMax));
     }
   
 }

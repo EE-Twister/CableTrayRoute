@@ -1,6 +1,7 @@
 import { repairMojibake, repairMojibakeDeep } from '../src/textEncoding.js';
 import { removeLegacyCableEndpointEquipment } from './equipmentWorkflow.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 
 /**
  * Sample Project Gallery registry and utilities for Gap #81.
@@ -20,18 +21,18 @@ export const SAMPLE_PAGE_LABELS = Object.freeze({
   'racewayschedule.html': 'Raceway Schedule',
   'workflowdashboard.html': 'Project Dashboard',
   'projectreport.html': 'Project Report',
-  'shortCircuit.html': 'Short Circuit Study',
-  'arcFlash.html': 'Arc Flash Study',
-  'loadFlow.html': 'Load Flow Study',
-  'motorStart.html': 'Motor Start Study',
-  'voltagedropstudy.html': 'Voltage Drop Study',
-  'groundgrid.html': 'Ground Grid Study',
+  'shortCircuit.html': 'Short Circuit',
+  'arcFlash.html': 'Arc Flash',
+  'loadFlow.html': 'Load Flow',
+  'motorStart.html': 'Motor Starting',
+  'voltagedropstudy.html': 'Voltage Drop',
+  'groundgrid.html': 'Ground Grid',
   'heattracesizing.html': 'Heat Trace Sizing',
   'cabletrayfill.html': 'Tray Fill',
   'conduitfill.html': 'Conduit Fill',
   'ductbankroute.html': 'Ductbank',
   'optimalRoute.html': 'Optimal Route',
-  'tcc.html': 'Time-Current Curves',
+  'tcc.html': 'Time-Current Curves (TCC)',
   'iec60287.html': 'IEC 60287 Ampacity',
 });
 
@@ -717,7 +718,7 @@ function deriveSampleRouteResults(cables = [], settings = {}) {
     .filter(cable => cable.route_preference || cable.raceway_ids?.length)
     .map(cable => {
       const racewayId = cable.route_preference || cable.raceway_ids[0];
-      const length = Number(cable.length_ft ?? cable.length ?? 0);
+      const length = cableLengthFt(cable);
       return {
         cable: cable.tag || cable.id || cable.name,
         status: 'Routed',

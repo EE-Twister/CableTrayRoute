@@ -3,9 +3,11 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
+import { statusBadgeHtml } from './src/components/resultViz.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
 import {
   buildBusDuctProjectInputs,
@@ -20,6 +22,7 @@ import {
   bindProjectField,
   renderProjectInputPanel,
   renderProjectScopeSelector,
+  showProjectValueNote,
 } from './src/components/projectInputBinding.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -43,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
   calculateBtn.addEventListener('click', calculate);
   exportBtn.addEventListener('click', exportCsv);
 
-  function applyProjectScope(scopeValue = selectedScopeValue, { force = false } = {}) {
+  function applyProjectScope(scopeValue = selectedScopeValue, { force = false, fresh = force } = {}) {
     selectedScopeValue = scopeValue;
     const scope = resolveProjectScope(scopeValue, projectData());
     projectInputModel = buildBusDuctProjectInputs(scope, getProjectMeta());
@@ -59,6 +62,11 @@ document.addEventListener('DOMContentLoaded', () => {
         attachProjectSourceBadge(element, binding.sourceLabel);
       }
     });
+    const faultField = document.getElementById('fault-ka');
+    // The example value on the empty form says nothing about a run picked from the project.
+    if (fresh && !projectInputModel.inputs.faultCurrentKA && !projectOverrides.has('faultCurrentKA')
+        && faultField.value === faultField.defaultValue) faultField.value = '';
+    showProjectValueNote(faultField, projectOverrides.has('faultCurrentKA') ? '' : projectInputModel.faultNote);
   }
 
   const inputSection = calculateBtn.closest('section') || calculateBtn.parentElement;
@@ -81,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResults({ ...saved, ...restoredResult, _inputs: saved._inputs });
     exportBtn.disabled = !restoredResult.valid;
   } else if (selectedScopeValue) {
-    applyProjectScope(selectedScopeValue);
+    applyProjectScope(selectedScopeValue, { fresh: true });
   } else {
     renderProjectInputPanel({
       container: inputSection,
@@ -99,21 +107,20 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (!projectInputModel) projectInputModel = { bindings: {} };
     const inputs = readInputs();
     const usesShortCircuit = !projectOverrides.has('faultCurrentKA')
-      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath === 'studyResults.shortCircuit';
+      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath?.startsWith('studyResults.');
     const runContext = captureStudyRunContext('busDuctSizing', {
       inputs,
       options: inputs,
-      ...(usesShortCircuit ? {} : { dependencies: [] }),
+      dependencies: usesShortCircuit ? getStudyDependencySnapshots('busDuctSizing', getStudies(), getStudyProvenance(), [projectInputModel.bindings.faultCurrentKA.sourcePath.split('.')[1]]) : [],
     });
     const result = runBusDuctStudy(inputs);
 
     const snapshot = createStudyInputSnapshot('busDuctSizing', inputs, projectInputModel?.bindings || {}, projectOverrides);
     snapshot.scopeValue = selectedScopeValue;
     const toStore = withStudyProvenance({ ...result, _inputs: inputs }, snapshot);
-    saveStudyResult('busDuctSizing', toStore, runContext);
-
     renderResults(toStore);
     exportBtn.disabled = !result.valid;
+    saveShownStudy('busDuctSizing', toStore, runContext);
   }
 
   // -------------------------------------------------------------------
@@ -152,6 +159,9 @@ document.addEventListener('DOMContentLoaded', () => {
     set('fault-ka',      inputs.faultCurrentKA);
     set('spacing-in',    inputs.conductorSpacingIn);
     set('span-ft',       inputs.supportSpanFt);
+    // A blank saved with the study stays blank. The page's starting value would look like something they entered.
+    if ('conductorSpacingIn' in inputs && !(inputs.conductorSpacingIn > 0)) document.getElementById('spacing-in').value = '';
+    if ('supportSpanFt' in inputs && !(inputs.supportSpanFt > 0)) document.getElementById('span-ft').value = '';
     const fieldIds = {
       label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
       currentA: 'current-a', lengthFt: 'length-ft', ambientC: 'ambient-c', faultCurrentKA: 'fault-ka',
@@ -189,7 +199,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const utilClass = a.utilizationPct > 100 ? 'fill-over' : a.utilizationPct > 80 ? 'fill-warn' : 'fill-ok';
     const vdClass   = vd.passNec ? 'fill-ok' : 'fill-over';
-    const spanClass = fs.spanPass ? 'fill-ok' : 'fill-over';
+    const known = (value, unit) => (value === null || value === undefined ? 'Not entered' : `${value} ${unit}`);
+    const spanBadge = fs.spanPass === null
+      ? `${statusBadgeHtml('na', 'Not checked')} ${escapeHtml(fs.spanUnchecked || '')}`
+      : `<span class="fill-badge ${fs.spanPass ? 'fill-ok' : 'fill-over'}">${fs.spanPass ? '✓ Pass' : '✗ Exceeds max span'}</span>`;
     const adequacyClass = sb.adequate ? 'fill-ok' : 'fill-over';
     const adequacyLabel = sb.adequate
       ? '✓ Adequate after derating'
@@ -198,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
     el.hidden = false;
     el.innerHTML = `
       <h2>${escapeHtml(result.label)}</h2>
-      <div class="warning-panel" role="alert" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fffbe6)">
+      <div class="warning-panel" role="alert" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
         <strong>Screening only.</strong> Generic impedance, derating, and mechanical values cannot establish a final busway product selection. Manufacturer-certified data governs.
       </div>
 
@@ -251,15 +264,20 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>
             <tr>
               <td>Support span check</td>
-              <td>${fs.installedSpanFt} ft installed vs. ${fs.maxSupportSpanFt} ft max</td>
-              <td><span class="fill-badge ${spanClass}">${fs.spanPass ? '✓ Pass' : '✗ Exceeds max span'}</span></td>
+              <td>${fs.spanPass === null ? '—' : `${fs.installedSpanFt} ft installed vs. ${fs.maxSupportSpanFt} ft max`}</td>
+              <td>${spanBadge}</td>
+            </tr>
+            <tr>
+              <td>Short-circuit rating</td>
+              <td>${fs.faultCurrentKA} kA available</td>
+              <td>${statusBadgeHtml('na', 'Not checked')} Compare it with the short-circuit rating on the manufacturer's data sheet.</td>
             </tr>
             <tr><td>Fault current</td><td>${fs.faultCurrentKA} kA (sym. RMS)</td><td></td></tr>
-            <tr><td>Conductor spacing</td><td>${fs.conductorSpacingIn} in</td><td></td></tr>
-            <tr><td>Force per foot</td><td>${fs.forcePerFt} lbf/ft</td><td></td></tr>
+            <tr><td>Conductor spacing</td><td>${known(fs.conductorSpacingIn, 'in')}</td><td></td></tr>
+            <tr><td>Force per foot</td><td>${fs.forcePerFt === null ? '—' : `${fs.forcePerFt} lbf/ft`}</td><td></td></tr>
             <tr><td>Allowable stress</td><td>${fs.allowableStressPsi.toLocaleString()} psi (${escapeHtml(sb.material)})</td><td></td></tr>
             <tr><td>Section modulus Z</td><td>${fs.sectionModulusIn3} in³</td><td></td></tr>
-            <tr><td>Max support span (IEEE 605)</td><td>${fs.maxSupportSpanFt} ft</td><td></td></tr>
+            <tr><td>Max support span (IEEE 605)</td><td>${fs.maxSupportSpanFt === null ? '—' : `${fs.maxSupportSpanFt} ft`}</td><td></td></tr>
           </tbody>
         </table>
         <p class="hint" style="font-size:.8em">Factory-assembled busway enclosures typically withstand higher structural loads than bare conductors alone. Verify the selected product's short-time withstand and support span ratings with the manufacturer.</p>
@@ -275,7 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     el.hidden = false;
     el.innerHTML = `
-      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fffbe6)">
+      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
         <strong>⚠ Sizing Warnings</strong>
         <ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
       </div>`;
@@ -326,7 +344,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Fault Stress', 'Allowable stress',     fs.allowableStressPsi, 'psi',  ''],
       ['Fault Stress', 'Section modulus Z',    fs.sectionModulusIn3,  'in³',  ''],
       ['Fault Stress', 'Max support span',     fs.maxSupportSpanFt,   'ft',   ''],
-      ['Fault Stress', 'Installed span',       fs.installedSpanFt,    'ft',   fs.spanPass ? 'Pass' : 'FAIL'],
+      ['Fault Stress', 'Installed span',       fs.installedSpanFt,    'ft',   fs.spanPass === null ? `Not checked. ${fs.spanUnchecked || ''}`.trim() : fs.spanPass ? 'Pass' : 'FAIL'],
+      ['Fault Stress', 'Short-circuit rating', '',                    'kA',   "Not checked. Compare the fault current with the manufacturer's short-circuit rating."],
     ];
 
     if (saved.warnings && saved.warnings.length) {

@@ -21,9 +21,20 @@ import { parseRevit } from './src/importers/revit.mjs';
 import { planCadImport } from './src/importers/cadMerge.mjs';
 import { csvRow } from './utils/csv.mjs';
 import { renameCableRaceways } from './analysis/racewayReferences.mjs';
+import { listEveryConduit } from './analysis/projectConduits.mjs';
+import { withoutReplacedDimensions } from './utils/cableDimensions.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
+import {
+  announceUnsavedStudies,
+  asStored,
+  discardUnsavedStudies,
+  hasUnsavedStudies,
+  keepUnsavedStudies,
+  withUnsavedProvenance,
+  withUnsavedStudies
+} from './src/unsavedStudies.mjs';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
 import {
   createImportableProjectSnapshot,
@@ -50,6 +61,8 @@ import {
   buildStudyProvenance,
   captureStudyRunContext as captureLifecycleRunContext,
   fingerprintStudyValue,
+  isFailedRunOverSavedResult,
+  selectStudySettings,
   getStudyDependencies,
   getStudyDefinition,
   normalizeStudySourceSnapshot,
@@ -223,8 +236,7 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
     });
     const saved = studyProvenance?.[studyKey] || {};
     const definition = getStudyDefinition(studyKey);
-    const studySettings = definition.settings.length
-      ? Object.fromEntries(definition.settings.map(key => [key, settings[key]])) : undefined;
+    const studySettings = selectStudySettings(studyKey, key => settings[key]);
     const context = captureLifecycleRunContext(studyKey, {
       inputs: saved.inputsSnapshot === undefined ? null : saved.inputsSnapshot,
       options: saved.optionsSnapshot === undefined ? null : saved.optionsSnapshot,
@@ -477,7 +489,7 @@ export function hasNamedProjectContext() {
 function write(key, value, scenario = getCurrentScenarioNameState(), options = {}) {
   try {
     if (NAMED_PROJECT_WRITE_KEYS.has(key) && options.allowUnnamedProject !== true && !hasNamedProjectContext()) {
-      if (typeof document !== 'undefined') {
+      if (typeof document !== 'undefined' && options.askForProject !== false) {
         document.dispatchEvent(new CustomEvent('ctr:project-required', { detail: { key } }));
       }
       return false;
@@ -505,6 +517,10 @@ function write(key, value, scenario = getCurrentScenarioNameState(), options = {
 // Opening a project replaces the records of the one that was open. A record
 // with the same id is not that record renamed, so nothing is carried over.
 const REPLACES_PROJECT = Object.freeze({ replacesProject: true });
+
+// A getter that tidies stored records is not an edit, so it never asks for a project.
+const TIDY_ON_READ = Object.freeze({ askForProject: false });
+const tidyOnRead = (key, records) => write(key, records, getCurrentScenarioNameState(), TIDY_ON_READ);
 
 function writeCanonicalCollection(collection, key, previousRecords, nextRecords, scenario, options = {}) {
   if (options.replacesProject === true) return write(key, nextRecords, scenario, options);
@@ -553,9 +569,15 @@ export const getCables = () => {
     loads: getLoads(),
     cables: raw,
   }).cables;
-  if (JSON.stringify(raw) !== JSON.stringify(normalized)) write(KEYS.cables, normalized);
+  if (JSON.stringify(raw) !== JSON.stringify(normalized)) tidyOnRead(KEYS.cables, normalized);
   return normalized;
 };
+/** Every edit of a cable is stored here, so a changed size takes the old cable's hidden diameter along everywhere. */
+function dropReplacedDimensions(previous, cables) {
+  const before = new Map((previous || []).filter(cable => cable?.id).map(cable => [cable.id, cable]));
+  return Array.isArray(cables) ? cables.map(cable => withoutReplacedDimensions(before.get(cable?.id), cable)) : cables;
+}
+
 /**
  * @param {Cable[]} cables
  */
@@ -570,7 +592,7 @@ export const setCables = (cables, options = {}) => {
     loads,
     cables: options.replacesProject === true
       ? cables
-      : relinkMovedCableEnds(previous, cables, { equipment, panels: read(KEYS.panels, [], scenario), loads }),
+      : relinkMovedCableEnds(previous, dropReplacedDimensions(previous, cables), { equipment, panels: read(KEYS.panels, [], scenario), loads }),
   }).cables;
   return writeCanonicalCollection('cables', KEYS.cables, previous, normalized, scenario, options);
 };
@@ -820,6 +842,9 @@ export const getConduits = () => read(KEYS.conduits, []);
  */
 export const setConduits = conduits => write(KEYS.conduits, conduits);
 
+/** Every conduit once: the ones in ductbanks, then the others. For lists and exports, not for writing back. */
+export const getEveryConduit = () => listEveryConduit({ conduits: getConduits(), ductbanks: getDuctbanks() });
+
 /**
  * Append a raceway record. If the object contains `tray_id` it is stored
  * with trays; otherwise it is assumed to be a conduit.
@@ -937,7 +962,7 @@ export const getEquipment = () => {
   const raw = read(KEYS.equipment, []);
   const withFields = raw.map(ensureEquipmentFields);
   const normalized = normalizeProjectEntities({ equipment: withFields }).equipment;
-  if (JSON.stringify(raw) !== JSON.stringify(normalized)) write(KEYS.equipment, normalized);
+  if (JSON.stringify(raw) !== JSON.stringify(normalized)) tidyOnRead(KEYS.equipment, normalized);
   return normalized;
 };
 /**
@@ -1222,11 +1247,20 @@ export const setOneLine = (data, scenario = getCurrentScenarioNameState(), optio
   write(KEYS.oneLine, payload, scenario);
 };
 
+// With no project open there is nowhere to store a study, so its result stays
+// in this page's memory (src/unsavedStudies.mjs) until the user saves it.
+const noProjectForStudies = () => typeof window !== 'undefined' && !hasNamedProjectContext();
+const showsUnsavedStudies = () => hasUnsavedStudies() && noProjectForStudies();
+
 /**
- * Retrieve persisted study results.
+ * Retrieve persisted study results, or the ones this page worked out while no
+ * project is open.
  * @returns {Object}
  */
-export const getStudies = () => read(KEYS.studies, {});
+export const getStudies = () => {
+  const stored = read(KEYS.studies, {});
+  return showsUnsavedStudies() ? withUnsavedStudies(stored) : stored;
+};
 
 export function getStudyProjectIdentity() {
   const meta = getProjectMeta();
@@ -1251,9 +1285,7 @@ export function getStudyDependencySnapshots(studyKey, studies = getStudies(), pr
 }
 
 function getStudySettingsSnapshot(studyKey) {
-  const settings = getStudyDefinition(studyKey).settings || [];
-  if (!settings.length) return undefined;
-  return Object.fromEntries(settings.map(key => [key, read(key, null)]));
+  return selectStudySettings(studyKey, key => read(key, null));
 }
 
 /** Canonical source projection used by lifecycle/report consumers. */
@@ -1377,6 +1409,20 @@ function makeUnknownBulkRestoreProvenance(studyKey, previous = null) {
   };
 }
 
+/** Keep the results that differ from `previous` in this page's memory and tell the page, as a stored write would. */
+function keepStudyStateUnsaved(previous, results, provenance) {
+  const previousProvenance = getStudyProvenance();
+  const differs = (before, after, studyKey) => JSON.stringify(before?.[studyKey]) !== JSON.stringify(after[studyKey]);
+  const changed = [...new Set([...Object.keys(previous || {}), ...Object.keys(results)])]
+    .filter(studyKey => differs(previous, results, studyKey) || differs(previousProvenance, provenance, studyKey));
+  if (!changed.length) return;
+  const pick = source => Object.fromEntries(changed.map(studyKey => [studyKey, asStored(source[studyKey])]));
+  keepUnsavedStudies({ studies: pick(results), provenance: pick(provenance) });
+  emit(KEYS.studies, getStudies());
+  emit(EXTRA_KEYS.studyProvenance, getStudyProvenance());
+  announceUnsavedStudies();
+}
+
 function writeStudyState(results, provenance, scenario = getCurrentScenario()) {
   const changedResults = write(KEYS.studies, results, scenario);
   const changedProvenance = write(EXTRA_KEYS.studyProvenance, provenance, scenario);
@@ -1406,6 +1452,10 @@ export const setStudies = (results, options = {}) => {
       ? previousProvenance[studyKey]
       : makeUnknownBulkRestoreProvenance(studyKey, previousProvenance?.[studyKey]);
   });
+  if (noProjectForStudies()) {
+    keepStudyStateUnsaved(previous, next, provenance);
+    return;
+  }
   const ownsEventBatch = !deferredEvents;
   if (ownsEventBatch) beginEventBatch();
   beginProjectMutationBatch();
@@ -1417,9 +1467,16 @@ export const setStudies = (results, options = {}) => {
   }
 };
 
-export const getStudyProvenance = () => read(EXTRA_KEYS.studyProvenance, {});
+export const getStudyProvenance = () => {
+  const stored = read(EXTRA_KEYS.studyProvenance, {});
+  return showsUnsavedStudies() ? withUnsavedProvenance(stored) : stored;
+};
 
-/** Save a completed result and the exact pre-run context atomically. */
+/**
+ * Save a completed result and the exact pre-run context atomically. A blocked or failed run never replaces a
+ * usable saved result; null is returned then and nothing changes. With no project open the result stays in this
+ * page's memory instead, and the page offers to save it (src/components/unsavedResultLine.js).
+ */
 export const saveStudyResult = (studyKey, result, context) => {
   if (!context || context.studyKey !== studyKey) {
     throw new Error(`saveStudyResult(${studyKey}) requires a matching pre-run context.`);
@@ -1438,12 +1495,16 @@ export const saveStudyResult = (studyKey, result, context) => {
     throw new Error(`Study ${studyKey} completed for a different project.`);
   }
   const results = getStudies();
+  if (isFailedRunOverSavedResult(results?.[studyKey], result)) return null;
   const provenance = getStudyProvenance();
-  const nextResults = { ...(results && !Array.isArray(results) ? results : {}), [studyKey]: result };
-  const nextProvenance = {
-    ...provenance,
-    [studyKey]: buildStudyProvenance(studyKey, result, context),
-  };
+  const kept = asStored(result);
+  const record = buildStudyProvenance(studyKey, kept, context);
+  if (noProjectForStudies()) {
+    keepStudyStateUnsaved(results, { ...results, [studyKey]: kept }, { ...provenance, [studyKey]: record });
+    return record;
+  }
+  const nextResults = { ...(results && !Array.isArray(results) ? results : {}), [studyKey]: kept };
+  const nextProvenance = { ...provenance, [studyKey]: record };
   const resultChanged = JSON.stringify(results) !== JSON.stringify(nextResults);
   const provenanceChanged = JSON.stringify(provenance) !== JSON.stringify(nextProvenance);
   if (typeof window !== 'undefined'
@@ -1469,6 +1530,25 @@ export const saveStudyResult = (studyKey, result, context) => {
   }
   return nextProvenance[studyKey];
 };
+
+/**
+ * Store results that were worked out with no project open in the project that
+ * is open now. Each keeps the fingerprint of the project data it ran on, so it
+ * reads out of date when this project's data differs.
+ * @param {{studies: Object<string, any>, provenance: Object<string, any>}} set See copyUnsavedStudies.
+ * @returns {boolean} Whether every result is now stored.
+ */
+export function storeUnsavedStudies({ studies, provenance }) {
+  const studyKeys = Object.keys(studies || {});
+  if (!studyKeys.length || noProjectForStudies()) return false;
+  const projectIdentity = getStudyProjectIdentity();
+  const scenario = getCurrentScenario();
+  const records = Object.fromEntries(Object.entries(provenance || {})
+    .map(([studyKey, record]) => [studyKey, { ...record, projectIdentity, scenario }]));
+  setStudies({ ...getStudies(), ...studies }, { provenance: records });
+  const stored = getStudies();
+  return studyKeys.every(studyKey => JSON.stringify(stored[studyKey]) === JSON.stringify(studies[studyKey]));
+}
 
 function getCurrentAssessmentContext(studyKey, options = {}) {
   const saved = getStudyProvenance()?.[studyKey];
@@ -1602,7 +1682,7 @@ export const getLoads = () => {
     loads: raw.map(ensureLoadFields),
   }).loads;
   if (JSON.stringify(raw) !== JSON.stringify(loads)) {
-    write(KEYS.loads, loads);
+    tidyOnRead(KEYS.loads, loads);
   }
   return loads;
 };
@@ -2065,8 +2145,11 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     const previousName = getProjectState()?.name || '';
     const openedName = resolveActiveProjectName(projectId);
     const sameProject = resolveActiveProjectName(previousName) === openedName;
+    if (openedName) projectsNotOpened.delete(openedName);
+    const stayWithPrevious = sameProject ? () => {} : leaveProject(previousName);
     releaseWorkingCopy = () => {
       if (openedName && previousName !== openedName) setProjectState({ ...getProjectState(), name: previousName }, { captureUndo: false });
+      stayWithPrevious();
       release();
     };
     // Name the working copy before its data changes, so another tab knows it is
@@ -2158,6 +2241,7 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
       endProjectMutationBatch();
       flushEventBatch();
     }
+    discardUnsavedStudies();
     if (migrated) saveProject(projectId, scenario);
     recordProjectSaveBaseline(resolveActiveProjectName(projectId) || projectId, scenario);
     if (!sameProject) clearProjectHistory();
@@ -2177,6 +2261,21 @@ const NOT_OPENED_SYMBOL = Symbol.for('cabletrayroute.projectsNotOpened');
 /** @type {Set<string>} */
 const projectsNotOpened = globalThis[NOT_OPENED_SYMBOL] instanceof Set ? globalThis[NOT_OPENED_SYMBOL] : new Set();
 globalThis[NOT_OPENED_SYMBOL] = projectsNotOpened;
+
+/**
+ * Call before the working copy is given to another project. The Raceway
+ * Schedule and the Load List save on every change under the name they were
+ * opened with, so opening a sample there stored it over the open project's
+ * saved copy. Their saves now go to the project the working copy holds.
+ * @param {string} projectName the project being left
+ * @returns {() => void} call it when that project stays open after all
+ */
+function leaveProject(projectName) {
+  const name = resolveActiveProjectName(projectName);
+  if (!name || projectsNotOpened.has(name)) return () => {};
+  projectsNotOpened.add(name);
+  return () => { projectsNotOpened.delete(name); };
+}
 
 /** The project a page's save under `projectId` is really for. */
 function projectHeldInsteadOf(projectId) {
@@ -2462,8 +2561,8 @@ export async function importFromCad(file, { confirm } = {}) {
   try {
     result.applied = [
       !changes(plan.trays) || setTrays(plan.trays.rows),
-      !changes(plan.conduits) || setConduits(plan.conduits.rows),
       // Storing a list that is already the same reports no change.
+      !changes(plan.conduits) || JSON.stringify(plan.conduits.rows) === JSON.stringify(getConduits()) || setConduits(plan.conduits.rows),
       !plan.ductbanks || JSON.stringify(plan.ductbanks) === JSON.stringify(getDuctbanks()) || setDuctbanks(plan.ductbanks)
     ].every(Boolean);
   } finally {
@@ -2488,7 +2587,7 @@ export async function importFromCad(file, { confirm } = {}) {
  * @returns {string} serialized content
  */
 export function exportToCad(fileType = 'json') {
-  const data = { trays: getTrays(), conduits: getConduits() };
+  const data = { trays: getTrays(), conduits: getEveryConduit() };
   let mime = 'application/json';
   let ext = 'json';
   let content = JSON.stringify(data, null, 2);
@@ -2745,6 +2844,7 @@ export function importProject(obj, options = {}) {
     }
   }
   if (!importSucceeded) return false;
+  discardUnsavedStudies();
   if (!options.nested && !options.keepOtherScenarios) listLeftoverScenarioNames().forEach(clearScenarioStorage);
   if (getProjectSchemaLoadError()) {
     removeProjectKey(PROJECT_KEY);
@@ -2806,6 +2906,7 @@ if (typeof window !== 'undefined') {
     captureStudyRunContext,
     assertStudyRunContextCurrent,
     saveStudyResult,
+    storeUnsavedStudies,
     getStudyAssessment,
     getStudyAssessments,
     getEligibleStudies,

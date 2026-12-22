@@ -1,8 +1,8 @@
-# Conduit Bend & Pull-Box Schedule
+# Conduit Bend Schedule
 
 ## Purpose
 
-The Conduit Bend & Pull-Box Schedule tool calculates the geometry of conduit bends
+The Conduit Bend Schedule tool calculates the geometry of conduit bends
 (90°, offset, kick, 3-bend saddle) and validates NEC 358.26 cumulative bend limits
 between pull points. It also sizes pull boxes and junction boxes per NEC 314.28(A).
 

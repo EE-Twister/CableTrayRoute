@@ -8,7 +8,7 @@ The DC short-circuit and arc flash module (`analysis/dcShortCircuit.mjs`) calcul
 
 1. **Bolted DC fault current** (IEEE 946-2004 / IEC 61660-1) — the maximum prospective short-circuit current available at a fault point in a DC distribution system.
 2. **DC arcing current and arc flash incident energy** (NFPA 70E-2024 Annex D.8.1, Ammerman method) — the energy a worker may be exposed to during a DC arc flash event.
-3. **Protection device interrupt rating check** — verifies that fuses and breakers have adequate DC interrupt ratings for the available fault current.
+3. **Protection device interrupt rating check** — verifies that fuses and breakers have adequate DC interrupt, voltage and time constant ratings for the available fault current.
 
 Typical applications: battery rooms, UPS DC buses, PV string/combiner boxes, telecom power plants, DC switchgear (125 V / 250 V station batteries).
 
@@ -162,18 +162,35 @@ import { selectDcProtection } from './analysis/dcShortCircuit.mjs';
 
 const checks = selectDcProtection({
   availableFaultCurrentA: 4808,
+  systemVoltageV: 125,
+  circuitTimeConstantMs: 0,
   devices: [
-    { tag: 'F1', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000, clearingTimeMs: 8 },
+    { tag: 'F1', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000, voltageRatingV: 250, clearingTimeMs: 8 },
     { tag: 'CB1', type: 'breaker', ratedCurrentA: 100, interruptRatingA: 3000 },
+    { tag: 'F2', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000 },
   ],
 });
-// checks[0].pass === true (10 kA fuse passes)
-// checks[1].pass === false (3 kA breaker fails — insufficient for 4808 A fault)
+// checks[0].pass === true (10 kA, 250 V DC fuse passes)
+// checks[1].pass === false (3 kA breaker fails: insufficient for 4808 A fault)
+// checks[2].pass === null (no DC voltage rating: the page shows Not checked)
 ```
 
-Each device may also carry `voltageRatingV` (its DC voltage rating). When the `systemVoltageV`
-argument is supplied and a device's DC rating is lower than the system voltage, the device fails,
-since a DC interrupt rating is only valid up to the rated DC voltage.
+Each check has three outcomes:
+
+| Status | When |
+|--------|------|
+| Fail | The fault current is above the interrupt rating, or the DC voltage rating is below the system voltage. A known failure stays a failure whatever else is missing. |
+| Not checked | The interrupt rating or DC voltage rating is missing. Or the circuit has an inductance and the device's rated L/R (`ratedTimeConstantMs`) is missing or lower than the circuit's. |
+| Pass | Every rating that applies was entered and is high enough. |
+
+A DC interrupt rating holds only up to a stated voltage and time constant, and an AC-rated fuse may be used on
+DC only where its maker publishes the DC capability
+([Mersen, Fuse operation under DC conditions](https://www.mersen.com/sites/default/files/files_imported_ep/TT-CPN1-Fuse-Operation-Under-DC-Conditions-EN.pdf)).
+If no inductance is entered, a pass carries a note that the time constant was not compared.
+
+A disconnect does not clear a fault. With no interrupt rating it reads Not checked, and the note asks for its
+withstand rating to be checked instead. Studies saved before these rules keep their saved result, and a device
+with no DC voltage rating reads Not checked when the study is opened.
 
 ### `runDcShortCircuitStudy(inputs)`
 
@@ -191,7 +208,7 @@ const result = runDcShortCircuitStudy({
   gapMm: 25,
   workingDistanceMm: 455,
   enclosureType: 'open_air',
-  devices: [{ tag: 'F1', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000 }],
+  devices: [{ tag: 'F1', type: 'fuse', ratedCurrentA: 100, interruptRatingA: 10000, voltageRatingV: 250 }],
   studyLabel: '125 V Station Battery — Room 101',
 });
 ```
@@ -205,6 +222,7 @@ const result = runDcShortCircuitStudy({
 Fuses and circuit breakers have **separate** AC and DC interrupt ratings. The DC interrupt rating is typically lower than the AC rating because a DC arc does not self-extinguish at a current zero. Always verify:
 - The device is rated for the DC system voltage
 - The DC interrupt rating ≥ available DC fault current
+- The rating's L/R ≥ the circuit's time constant
 
 ### Arc Flash Mitigation for DC Systems
 

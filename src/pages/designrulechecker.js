@@ -5,9 +5,10 @@
  * raceway data and displays findings grouped by severity.
  */
 import { stackedBarHtml } from '../components/resultViz.mjs';
+import { ruleCoverageTableHtml, ruleOutcomeBarHtml } from '../components/ruleCoverageView.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { runDRC, formatDrcReport, DRC_SEVERITY, DRC_STATUS_TEXT } from '../../analysis/designRuleChecker.mjs';
-import { getTrays, getConduits, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
+import { getTrays, getConduits, getDuctbanks, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
 import { openModal } from '../components/modal.js';
 import { buildOneLineProbeUrl } from '../crossProbe.js';
 import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
@@ -173,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     try {
       result = runDRC(
-        { trays, conduits, cables, trayCableMap, routedCableNames, equipment: [...getLoads(), ...getEquipment()] },
+        { trays, conduits, ductbanks: getDuctbanks(), cables, trayCableMap, routedCableNames, equipment: [...getLoads(), ...getEquipment()] },
         {
           fillLimit,
           skipGrounding:   skipGndChk.checked,
@@ -189,40 +190,49 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     lastResult = result;
-    renderSummary(result.summary);
-    renderFindings(result.findings);
+    renderSummary(result);
+    renderFindings(result);
     exportBtn.disabled = false;
     clearAcceptedBtn.disabled = acceptedFindings.length === 0;
   }
 
-  function renderSummary(summary) {
+  function renderSummary({ summary, coverage }) {
     const accepted   = summary.accepted ?? 0;
-    const statusClass = { passed: 'result-ok', failed: 'result-fail', incomplete: 'result-warn' }[summary.status];
+    const statusClass = { passed: 'result-ok', failed: 'result-fail', incomplete: 'result-na', 'not-checked': 'result-na' }[summary.status];
     const statusText  = DRC_STATUS_TEXT[summary.status];
     const acceptedText = accepted > 0
       ? `, ${accepted} accepted risk${accepted !== 1 ? 's' : ''}`
       : '';
-    const incompleteText = summary.status === 'incomplete'
-      ? `<p>No errors were found, but ${summary.notEvaluated} check${summary.notEvaluated === 1 ? '' : 's'} could not run for lack of data. See the findings marked NOT CHECKED.</p>`
-      : '';
+    const explanation = {
+      'not-checked': coverage.some(rule => rule.notChecked)
+        ? 'No design rule could be checked, because data is missing or the checks are switched off. The table shows what each rule needs.'
+        : 'There is nothing to check yet. Add cables in the <a href="cableschedule.html">Cable Schedule</a> and trays or conduits in the <a href="racewayschedule.html">Raceway Schedule</a>.',
+      passed: coverage.some(rule => rule.acceptedErrors) ? 'No open errors. The accepted errors listed below still break the rule they name.' : '',
+      incomplete: 'No errors were found in what could be checked, but some items were not checked. The table shows what each rule needs.',
+    }[summary.status];
     summaryDiv.innerHTML = `
       <div class="drc-status ${statusClass}">
         <strong>${statusText}</strong>
         &mdash; ${summary.errors} error${summary.errors !== 1 ? 's' : ''},
                 ${summary.warnings} warning${summary.warnings !== 1 ? 's' : ''},
                 ${summary.info} info${acceptedText}
-        ${incompleteText}
+        ${explanation ? `<p>${explanation}</p>` : ''}
       </div>
       ${stackedBarHtml([
         { label: 'Errors', count: summary.errors, status: 'fail' },
         { label: 'Warnings', count: summary.warnings, status: 'warn' },
         { label: 'Info', count: summary.info, status: 'info' },
-      ], { ariaLabel: 'Findings by severity' })}`;
+      ], { ariaLabel: 'Findings by severity' })}
+      ${ruleOutcomeBarHtml(summary.rules)}
+      ${ruleCoverageTableHtml(coverage)}`;
   }
 
-  function renderFindings(findings) {
+  function renderFindings({ findings, summary }) {
     if (findings.length === 0) {
-      resultsDiv.innerHTML = '<p class="drc-no-findings">No findings. All checks passed.</p>';
+      resultsDiv.innerHTML = `<p class="drc-no-findings">${{
+        passed: 'No findings.',
+        'not-checked': 'No findings, because nothing was checked.',
+      }[summary.status] ?? 'No findings in what could be checked.'}</p>`;
       return;
     }
 
@@ -269,7 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
                        : f.severity === DRC_SEVERITY.WARNING ? 'badge-warn'
                        : 'badge-info';
       const badge = `<span class="drc-badge ${badgeClass}">${f.severity.toUpperCase()}</span>`
-        + (f.notEvaluated ? ' <span class="drc-badge badge-info">NOT CHECKED</span>' : '');
+        + (f.notEvaluated ? ' <span class="drc-badge badge-na">NOT CHECKED</span>' : '');
       const ref   = f.reference
         ? `<span class="drc-ref">${escapeHtml(f.reference)}</span>`
         : '';

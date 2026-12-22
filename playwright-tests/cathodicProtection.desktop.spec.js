@@ -326,6 +326,7 @@ test.describe('Cathodic protection desktop buildout', () => {
     await page.fill('#coating-breakdown', '0.42');
     await expect(page.locator('#cp-stale-results-alert')).toBeVisible();
     await expect(calculateButton).toHaveText('Recalculate Updated Inputs');
+    await expect(page.locator('#cp-calculation-status')).toHaveText('Inputs changed after the last calculation. Calculate again for the new inputs.');
 
     await page.locator('.cp-results-nav a[href="#cp-sensitivity-results"]').click();
     await expect(page.locator('#cp-sensitivity-results')).toHaveAttribute('open', '');
@@ -333,6 +334,7 @@ test.describe('Cathodic protection desktop buildout', () => {
 
     await page.getByRole('button', { name: 'Revert to last calculated inputs' }).click();
     await expect(page.locator('#cp-stale-results-alert')).toBeHidden();
+    await expect(page.locator('#cp-calculation-status')).toContainText('Results are current for the displayed inputs.');
     await expect(page.locator('#coating-breakdown')).toHaveValue('0.20');
 
     await page.fill('#coating-breakdown', '0.37');

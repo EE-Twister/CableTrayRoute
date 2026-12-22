@@ -2,6 +2,7 @@ import * as dataStore from '../../dataStore.mjs';
 import { saveProjectOnChange } from '../projectSaveState.js';
 import { openModal } from '../components/modal.js';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
+import { equipmentListPatch, possiblyOverwrittenCoordinates } from '../roomPlacement.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
 
 const WALL_TYPES = ['Concrete', 'CMU', 'Gypsum', 'Metal', 'Fire Rated', 'Removable Panel'];
@@ -1718,7 +1719,7 @@ function showContextMenu(clientX, clientY, eq) {
   const apply = action => {
     pushHistory();
     targets.forEach(action);
-    targets.forEach(t => { if (t.listTag) syncEquipmentPosition(t); });
+    syncEquipmentListForItems(targets);
     render();
   };
 
@@ -1788,6 +1789,19 @@ function updateSummary() {
       : 'Add equipment to start layout checks.';
 }
 
+/** Point out plant coordinates that look like room positions. The page changes none of them. */
+function renderCoordinateNotice() {
+  const notice = document.getElementById('plant-coordinate-notice');
+  if (!notice) return;
+  const items = possiblyOverwrittenCoordinates(state.arrangements, dataStore.getEquipment());
+  const named = match => items.filter(item => item.match === match).map(item => `${item.tag} (X ${item.x}, Y ${item.y}, ${item.arrangement})`).join('; ');
+  const same = named('same');
+  const inside = named('inside');
+  notice.hidden = !items.length;
+  notice.querySelector('[data-same]').textContent = same ? `X and Y in the Equipment List equal the room position: ${same}.` : '';
+  notice.querySelector('[data-inside]').textContent = inside ? `X and Y are small enough to be a room position: ${inside}.` : '';
+}
+
 function render() {
   evaluateViolations();
   renderArrangementControls();
@@ -1827,9 +1841,7 @@ function render() {
 // ── State mutations ──────────────────────────────────────────────────────────
 
 function syncEquipmentListForItems(items) {
-  items
-    .filter(eq => eq.listTag)
-    .forEach(eq => syncEquipmentPosition(eq));
+  items.forEach(eq => syncEquipmentToList(eq));
 }
 
 function clampEquipmentPosition(eq) {
@@ -2439,9 +2451,11 @@ function autoLayoutEquipment() {
   pushHistory();
   state.equipment = equipment;
   state.selectedIds.clear();
-  state.equipment
-    .filter(eq => eq.listTag)
-    .forEach(eq => syncEquipmentPosition(eq));
+  const listFacing = new Map(dataStore.getEquipment().map(item => [item.tag, item.facing]));
+  state.equipment.forEach(eq => {
+    const before = sourceEquipment.find(source => source.id === eq.id);
+    syncEquipmentToList(eq, seededFromList ? { ...before, facing: listFacing.get(eq.listTag) } : before);
+  });
   render();
 
   const verb = seededFromList ? (assignedToActive.length ? 'Loaded assigned equipment and laid out' : 'Loaded and laid out') : 'Laid out';
@@ -2464,6 +2478,7 @@ function addEquipment() {
   let name = 'Equipment';
   let listTag = null;
   let lineup = '';
+  let listBlock = null;
   let mccLineupId = '';
   if (source === 'equipment-list') {
     const index = Number.parseInt(presetSelect.value, 10);
@@ -2471,6 +2486,7 @@ function addEquipment() {
     if (!item) return;
     name = item.tag || item.description || `Equipment-${state.equipment.length + 1}`;
     listTag = item.tag || null;
+    listBlock = { ...equipmentFromCatalogItem(item, index), facing: item.facing };
     lineup = String(item.lineup || '').trim();
     if (listTag && state.equipment.some(e => e.listTag === listTag)) {
       showArrangementAlert(`"${name}" is already on the canvas. Each equipment item can only be placed once.`);
@@ -2499,7 +2515,7 @@ function addEquipment() {
   state.equipment.push(newEq);
   state.selectedIds.clear();
   state.selectedIds.add(id);
-  if (listTag) syncEquipmentPosition(newEq);
+  syncEquipmentToList(newEq, listBlock);
   render();
 }
 
@@ -2549,20 +2565,18 @@ function addDoorway() {
   render();
 }
 
-function syncEquipmentPosition(eq) {
-  const list = dataStore.getEquipment();
-  const idx = list.findIndex(item => item.tag === eq.listTag);
-  if (idx === -1) return;
-  dataStore.updateEquipment(idx, {
-    width: String(Math.round(eq.width * 100) / 100),
-    depth: String(Math.round(eq.depth * 100) / 100),
-    height: String(Math.round(equipmentHeightFromSource(eq) * 100) / 100),
-    baseElevation: String(Math.round(equipmentBaseElevationFromSource(eq) * 100) / 100),
-    lineup: String(eq.lineup || ''),
-    facing: eq.facing || '',
-    x: String(Math.round(eq.x * 100) / 100),
-    y: String(Math.round(eq.y * 100) / 100)
-  });
+/** Write what an action changed back to the Equipment List. A block's position stays in the layout. */
+function syncEquipmentToList(eq, before = lastSavedBlock(eq.id)) {
+  if (!eq.listTag) return;
+  const patch = equipmentListPatch(eq, before);
+  if (!Object.keys(patch).length) return;
+  const idx = dataStore.getEquipment().findIndex(item => item.tag === eq.listTag);
+  if (idx !== -1) dataStore.updateEquipment(idx, patch);
+}
+
+/** The block as it was before the current action. */
+function lastSavedBlock(id) {
+  return state.history[state.history.length - 1]?.equipment.find(item => item.id === id);
 }
 
 function pickEquipmentAtPoint(xFt, yFt) {
@@ -2781,9 +2795,6 @@ function bindCanvasInteractions() {
       return;
     }
     if (state.drag) {
-      state.equipment
-        .filter(eq => state.selectedIds.has(eq.id) && eq.listTag)
-        .forEach(eq => syncEquipmentPosition(eq));
       if (syncElevationWallToSelectedEquipment()) {
         state.drag = null;
         render();
@@ -2915,6 +2926,7 @@ function initialize() {
   bindCanvasInteractions();
   window.addEventListener('beforeunload', persistArrangements);
   render();
+  renderCoordinateNotice();
 }
 
 if (typeof window !== 'undefined') {

@@ -1,4 +1,4 @@
-# Motor Starting Study
+# Motor Starting
 
 The Motor Starting page is a deliberate study workflow. It automatically assembles candidate motors from the current project, but it does not calculate or save results merely because the page was opened.
 

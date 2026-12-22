@@ -19,6 +19,7 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
+import { checkedCountText, DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
@@ -29,12 +30,15 @@ import {
   buildStudyContextIndex,
   decorateStudyRows,
 } from './studyResultContext.mjs';
-import { buildConduitCableMap, evaluateConduitFill, recordId as conduitRecordId } from './conduitFill.mjs';
+import { evaluateConduitFill, recordId as conduitRecordId } from './conduitFill.mjs';
+import { assignConduitCables } from './conduitCableAssignments.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from './trayFill.mjs';
 import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
+import { savedFrequencyScans } from './savedFrequencyScans.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -52,7 +56,7 @@ function buildSummarySection(cables, trays, conduits, ductbanks, projectName) {
       conduits:  conduits.length,
       ductbanks: ductbanks.length,
     },
-    totalCableLengthFt: cables.reduce((s, c) => s + (parseFloat(c.length) || parseFloat(c.length_ft) || 0), 0),
+    totalCableLengthFt: cables.reduce((s, c) => s + cableLengthFt(c), 0),
   };
 }
 
@@ -82,7 +86,7 @@ function buildCableSection(cables, routeResults = null) {
     const tag = c.tag || c.name || c.cable_id || c.id || '—';
     const key = String(tag).trim().toLowerCase();
     const assignment = c.route_preference || c.raceway || (Array.isArray(c.raceway_ids) ? c.raceway_ids.join(', ') : c.raceway_ids) || '';
-    const lengthFt = positiveNumber(c.length) ?? positiveNumber(c.length_ft) ?? 0;
+    const lengthFt = cableLengthFt(c);
     const route = routeByCable.get(key) || null;
     const routed = routeState ? routedNames.has(key) : false;
     const routedLengthFt = routed ? positiveNumber(route?.total_length ?? route?.totalLength ?? route?.length) : null;
@@ -218,17 +222,18 @@ function buildTrayFillRow(tray, cables) {
   };
 }
 
-function buildFillSection(trays, conduits, cables) {
+function buildFillSection(trays, conduits, cables, ductbanks = []) {
   const trayRows = trays.map(tray => buildTrayFillRow(tray, cables));
 
   // Same NEC Chapter 9 area table and 53/31/40 % limits the Conduit Fill page uses,
   // so the report cannot disagree with the page it summarizes.
   // The cable schedule names the assigned raceway in route_preference or raceway.
-  const conduitCableMap = buildConduitCableMap(
+  const { conduits: namedConduits, cablesById: conduitCableMap } = assignConduitCables({
     conduits,
-    cables.map(c => ({ ...c, raceway: c.raceway || c.route_preference }))
-  );
-  const conduitRows = conduits.map(c => {
+    ductbanks,
+    cables: cables.map(c => ({ ...c, raceway: c.raceway || c.route_preference }))
+  });
+  const conduitRows = namedConduits.map(c => {
     const id       = c.conduit_id || c.id || '—';
     const evaluation = evaluateConduitFill(c, conduitCableMap.get(conduitRecordId(c)) || []);
     const parsedTrade = parseTradeSize(c.trade_size);
@@ -296,8 +301,13 @@ function buildClashSection(trays) {
     title: 'Clash Detection',
     clashes,
     stats,
-    severity: overallSeverity(clashes),
+    severity: stats.pairs ? overallSeverity(clashes) : 'not checked',
   };
+}
+
+/** With fewer than two trays that have a start and end point, no pair was compared. */
+function noClashesText(stats) {
+  return stats.pairs ? 'No clashes detected.' : 'Not checked. Clash detection needs two or more trays with a start and end point.';
 }
 
 function buildSpoolSection(trays, cables) {
@@ -326,7 +336,7 @@ function buildValidationSection(cables, trays, conduits) {
   }
 
   // Cables with missing length
-  const noLength = cables.filter(c => !parseFloat(c.length || c.length_ft || 0));
+  const noLength = cables.filter(c => !cableLengthFt(c));
   if (noLength.length > 0) {
     warnings.push({ severity: 'warning', message: `${noLength.length} cable(s) have no length specified.`, items: noLength.map(c => c.id || c.tag || '?') });
   }
@@ -334,7 +344,8 @@ function buildValidationSection(cables, trays, conduits) {
   return {
     title: 'Validation',
     warnings,
-    pass: warnings.filter(w => w.severity !== 'info').length === 0,
+    checked: cables.length + trays.length + conduits.length > 0,
+    pass: cables.length + trays.length + conduits.length > 0 && warnings.filter(w => w.severity !== 'info').length === 0,
   };
 }
 
@@ -432,7 +443,7 @@ export function generateProjectReport({
     generatedAt: new Date().toISOString(),
     summary:    buildSummarySection(cables, trays, conduits, ductbanks, projectName),
     cables:     buildCableSection(cables, routeResults),
-    fill:       buildFillSection(trays, conduits, cables),
+    fill:       buildFillSection(trays, conduits, cables, ductbanks),
     clashes:    buildClashSection(trays),
     spools:     buildSpoolSection(trays, cables),
     heatTrace:  buildHeatTraceSection(studies, projectName, approvals.heatTraceSizing || null, { assessHeatTraceCase }),
@@ -459,6 +470,7 @@ export function renderReportHTML(report) {
       warning: 'badge-warn',
       fail: 'badge-error',
       info: 'badge-info',
+      'not checked': 'badge-info',
       incomplete: 'badge-warn',
       withinLimit: 'badge-ok',
       overLimit: 'badge-error',
@@ -502,7 +514,7 @@ export function renderReportHTML(report) {
   <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp;
     ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft${esc(uncheckedClashNote(clashes.stats))}</p>
   ${clashes.clashes.length === 0
-    ? '<p class="report-empty">No clashes detected.</p>'
+    ? `<p class="report-empty">${noClashesText(clashes.stats)}</p>`
     : `<div class="report-scroll"><table class="report-table">
     <thead><tr><th>Tray A</th><th>Tray B</th><th>Severity</th><th>Min Gap (ft)</th><th>Description</th></tr></thead>
     <tbody>${clashes.clashes.map(c => `<tr>
@@ -571,7 +583,7 @@ ${heatTrace ? `<section class="report-section" id="rpt-heat-trace">
 <section class="report-section" id="rpt-validation">
   <h2>Validation</h2>
   ${validation.warnings.length === 0
-    ? '<p class="report-empty">No issues found.</p>'
+    ? `<p class="report-empty">${validation.checked ? 'No issues found.' : 'Not checked. The project has no cables, trays or conduits.'}</p>`
     : validation.warnings.map(w => `
   <div class="report-alert report-alert--${w.severity}">
     <strong>${esc(w.severity.toUpperCase())}:</strong> ${esc(w.message)}
@@ -1158,7 +1170,8 @@ export function buildAdvancedStudySections(studies = {}, approvals = {}, options
   const probabilistic = studies.probabilisticLoadFlow;
   const contingency = studies.contingency;
   const voltage = studies.voltageStability;
-  const frequency = studies.frequencyScan;
+  // An older project can hold the Harmonics page's scan here, whose resonances this section would count as 0.
+  const { frequencyScan: frequency } = savedFrequencyScans(studies);
   const transient = studies.transientStability;
   const opf = studies.optimalPowerFlow;
   const cyber = studies.cyberCompliance;
@@ -1360,25 +1373,56 @@ export function buildAdvancedStudySections(studies = {}, approvals = {}, options
 /**
  * Build a DRC section from design rule check results.
  * @param {Array} drcResults - array of DRC finding objects from designRuleChecker
+ * @param {{ summary?: any, coverage?: any[] } | null} [run] - the run they came from. Without it the section
+ *   does not say that the rules passed, because what was checked is not known.
  */
-export function buildDRCSection(drcResults = []) {
-  if (!Array.isArray(drcResults) || drcResults.length === 0) {
-    return { key: 'drc', title: 'Design Rule Check', rows: [], pass: true };
-  }
-
-  const rows = drcResults.map(f => ({
+export function buildDRCSection(drcResults = [], run = null) {
+  const findings = Array.isArray(drcResults) ? drcResults : [];
+  const rows = findings.map(f => ({
     rule:        f.rule        || f.ruleId     || '—',
     severity:    f.severity    || '—',
     component:   f.component   || f.location   || f.trayId || f.id || '—',
     message:     f.message     || '—',
     remediation: f.remediation || '—',
-    accepted:    f.accepted    ? 'Yes' : 'No',
+    accepted:    f.isAccepted || f.accepted ? 'Yes' : 'No',
   }));
 
-  const errors   = rows.filter(r => r.severity === 'error').length;
-  const warnings = rows.filter(r => r.severity === 'warning').length;
+  const open     = rows.filter(r => r.accepted === 'No');
+  const errors   = open.filter(r => r.severity === 'error').length;
+  const warnings = open.filter(r => r.severity === 'warning').length;
+  /** @type {'passed'|'failed'|'incomplete'|'not-checked'} */
+  const status   = errors ? 'failed' : (run?.summary?.status ?? (rows.length ? 'incomplete' : 'not-checked'));
 
-  return { key: 'drc', title: 'Design Rule Check', rows, pass: errors === 0, errors, warnings };
+  return {
+    key: 'drc', title: 'Design Rule Check', rows, errors, warnings, status,
+    accepted: rows.length - open.length,
+    pass: status === 'passed',
+    coverage: run?.coverage ?? [],
+  };
+}
+
+/** What the design rule check looked at and what it found, for the top of its report section. */
+function drcSummaryHTML(drc, { esc, fmt }) {
+  const text = {
+    passed: drc.accepted
+      ? 'No open errors. A reviewer accepted some findings as a risk, and those are not counted as errors.'
+      : 'No errors. Every rule could check everything it applies to.',
+    failed: '',
+    incomplete: 'No errors in what was checked, but not everything was checked.',
+    'not-checked': 'Not checked. No design rule had anything to work with.',
+  }[drc.status] ?? '';
+  const counts = drc.rows.length
+    ? `<p class="report-note">${fmt(drc.errors)} error(s) &nbsp;·&nbsp; ${fmt(drc.warnings)} warning(s)${drc.accepted ? ` &nbsp;·&nbsp; ${fmt(drc.accepted)} accepted risk(s)` : ''}</p>`
+    : '';
+  const coverage = drc.coverage.length ? `
+  <div class="report-scroll"><table class="report-table">
+    <thead><tr><th>Rule</th><th>Result</th><th>Checked</th><th>Not checked</th><th>What is missing</th></tr></thead>
+    <tbody>${drc.coverage.map(rule => `<tr>
+      <td>${esc(rule.title)} (${esc(rule.ruleId)})</td><td>${esc(DRC_RULE_STATUS_TEXT[rule.status])}</td>
+      <td>${esc(checkedCountText(rule))}</td><td>${fmt(rule.notChecked)}</td><td>${esc(rule.note)}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>` : '';
+  return `${text ? `<p class="report-empty">${text}</p>` : ''}${counts}${coverage}`;
 }
 
 /**
@@ -1444,7 +1488,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     const map = {
       ok: 'badge-ok', near: 'badge-warn', over: 'badge-error',
       pass: 'badge-ok', warning: 'badge-warn', fail: 'badge-error',
-      info: 'badge-info', error: 'badge-error', 'not evaluated': 'badge-info', incomplete: 'badge-warn',
+      info: 'badge-info', error: 'badge-error', 'not evaluated': 'badge-info', 'not checked': 'badge-info', incomplete: 'badge-warn',
     };
     return `<span class="badge ${map[String(s).toLowerCase()] || ''}">${esc(s)}</span>`;
   };
@@ -1631,7 +1675,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 <section class="report-section" id="rpt-clashes">
   <h2>Clash Detection</h2>
   <p class="report-note">Overall severity: ${statusBadge(clashes.severity)} &nbsp;·&nbsp; ${fmt(clashes.stats.hardClashes)} hard &nbsp;·&nbsp; ${fmt(clashes.stats.softClashes)} soft${esc(uncheckedClashNote(clashes.stats))}</p>
-  ${clashes.clashes.length === 0 ? '<p class="report-empty">No clashes detected.</p>' : `
+  ${clashes.clashes.length === 0 ? `<p class="report-empty">${noClashesText(clashes.stats)}</p>` : `
   <div class="report-scroll"><table class="report-table">
     <thead><tr><th>Tray A</th><th>Tray B</th><th>Severity</th><th>Min Gap (ft)</th><th>Description</th></tr></thead>
     <tbody>${clashes.clashes.map(c => `<tr>
@@ -1669,7 +1713,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     html += `
 <section class="report-section" id="rpt-drc">
   <h2>Design Rule Check</h2>
-  ${drc.pass ? '<p class="report-empty">No DRC errors — all rules passed.</p>' : `<p class="report-note">${fmt(drc.errors)} error(s) &nbsp;·&nbsp; ${fmt(drc.warnings)} warning(s)</p>`}
+  ${drcSummaryHTML({ status: 'not-checked', rows: [], coverage: [], ...drc }, { esc, fmt })}
   ${drc.rows && drc.rows.length ? `
   <div class="report-finding-list">
     ${drc.rows.map(r => `<article class="report-finding report-finding--${esc(r.severity)}">

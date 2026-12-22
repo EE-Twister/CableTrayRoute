@@ -6,7 +6,8 @@ import {
   normalizePullBoxPosition
 } from '../../analysis/conduitBendVisualModel.mjs';
 import { sizePullBox, STANDARD_BOX_SIZES, parseTradeSizeList } from '../../analysis/pullBoxSizing.mjs';
-import { getStudies, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { csvCell } from '../../utils/csv.mjs';
@@ -309,10 +310,9 @@ document.addEventListener('DOMContentLoaded', () => {
       _inputs: runInputs,
     };
 
-    saveStudyResult('conduitBendSchedule', result, runContext);
-
     renderResults(result);
     exportBtn.disabled = false;
+    saveShownStudy('conduitBendSchedule', result, runContext);
   }
 
   // -------------------------------------------------------------------
@@ -411,7 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     el.hidden = false;
     el.innerHTML = `
-      <div class="warning-panel" style="border-left:4px solid var(--color-error,#c00);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fff3f3)">
+      <div class="warning-panel" style="border-left:4px solid var(--color-error,#c00);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
         <strong>NEC 358.26 Violations</strong>
         <ul>
           ${fail.map(r => `<li>${escapeHtml(r.label)}: ${escapeHtml(r.nec358_24Message)}</li>`).join('')}

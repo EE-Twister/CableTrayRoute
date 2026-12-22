@@ -13,7 +13,7 @@ Typical use cases:
 
 ## Loading a Background Image
 
-1. Open the **One-Line Diagram** page.
+1. Open the **One-Line** page.
 2. In the toolbar, find the **View** group and click **Background**.
 3. A file picker opens. Select a JPEG, PNG, GIF, or SVG file from your computer.
 4. The image appears immediately beneath all diagram components at 40% opacity.

@@ -134,6 +134,24 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
   return true;
 }
 
+/** One line under a field that says where its value comes from, or why there is none. */
+export function showProjectValueNote(element, message) {
+  if (!element || typeof document === 'undefined') return;
+  const holder = element.closest('label') || element.parentElement;
+  let note = holder?.querySelector(':scope > [data-project-value-note]');
+  if (!note) {
+    if (!message) return;
+    note = document.createElement('span');
+    note.className = 'field-hint';
+    note.dataset.projectValueNote = 'true';
+    note.setAttribute('role', 'status');
+    note.id = `${element.id}-project-note`;
+    element.setAttribute('aria-describedby', `${element.getAttribute('aria-describedby') || ''} ${note.id}`.trim());
+    holder?.append(note);
+  }
+  note.textContent = message || '';
+}
+
 export function renderStudyStaleBanner(container, staleness, onRefresh = null) {
   if (!container || !staleness?.stale || typeof document === 'undefined') return null;
   ensureStyles();

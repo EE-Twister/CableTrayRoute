@@ -186,7 +186,7 @@ After saving branch `HT-A101`, `Export Package (.xlsx)` downloads a workbook nam
 2. User clicks **Calculate Field** or **Field Profile**.
 3. System blocks calculation and shows modal input error.
 
-**Acceptance goal:** specific error messaging, no stale/incorrect result card update.
+**Acceptance goal:** specific error messaging. The result of the earlier current is hidden, with the note "Inputs changed. Run again."
 
 ---
 
@@ -425,7 +425,7 @@ This table maps each existing smoke test in the two targeted describe blocks to 
 - `AT-EMF-01`: Baseline numeric field check
 - `AT-EMF-02`: ICNIRP boundary crossing labels
 - `AT-EMF-03`: Profile chart domain render
-- `AT-EMF-04`: Invalid-current modal contract
+- `AT-EMF-04`: Invalid-current modal contract, with the earlier result hidden
 - `AT-HT-01`: Heat Trace controls, navigation, and catalog breadth
 - `AT-HT-02`: Heat Trace deterministic sizing outputs
 - `AT-HT-03`: Heat Trace persistence, reload, and workflow dashboard completion

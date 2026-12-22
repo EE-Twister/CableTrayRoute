@@ -32,6 +32,7 @@ import {
 } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
+import { listEveryConduit } from '../../analysis/projectConduits.mjs';
 import { normalizeRouteResults } from '../../analysis/routeResults.mjs';
 import { buildRouteCostAssurance, buildRouteQuantityLedger } from '../../analysis/routeCostAssurance.mjs';
 
@@ -343,8 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cableIds = new Set(quantityLedger.rows.filter(row => row.type === 'cable').map(row => row.id.toLowerCase()));
     const trayQuantities = new Map(quantityLedger.rows.filter(row => row.type === 'tray').map(row => [row.id.toLowerCase(), row.quantity]));
     const conduitQuantities = new Map(quantityLedger.rows.filter(row => row.type === 'conduit').map(row => [row.id.toLowerCase(), row.quantity]));
-    const ductbankConduits = ductbanks.flatMap(ductbank => Array.isArray(ductbank.conduits) ? ductbank.conduits : []);
-    const allConduits = [...conduits, ...ductbankConduits];
+    const allConduits = listEveryConduit({ conduits, ductbanks });
     const routeScoped = quantityLedger.status === 'pass' && quantityLedger.summary.routes > 0;
     const scopedCables = routeScoped
       ? cables.filter(cable => cableIds.has(String(cable.cable_tag || cable.tag || cable.name || cable.id || '').toLowerCase()))
@@ -364,7 +364,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const scopedConduits = routeScoped
       ? allConduits.filter(conduit => conduitQuantities.has(String(conduit.conduit_id || conduit.id || conduit.tag || '').toLowerCase()))
         .map(conduit => ({ ...conduit, length_ft: conduitQuantities.get(String(conduit.conduit_id || conduit.id || conduit.tag || '').toLowerCase()) }))
-      : conduits;
+      : allConduits;
 
     const cableItems   = estimateCableCosts(scopedCables, routeResults, prices);
     const trayItems    = estimateTrayCosts(scopedTrays, prices);

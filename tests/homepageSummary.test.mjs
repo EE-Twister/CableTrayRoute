@@ -6,8 +6,8 @@ import {
   homeCableSize,
   homeCableTag,
   homeCableTo,
-  meaningfulHomeRecords,
-  numericPercent
+  homeDesignRuleText,
+  meaningfulHomeRecords
 } from '../src/homepageSummary.js';
 
 describe('homepage summary model', () => {
@@ -18,7 +18,6 @@ describe('homepage summary model', () => {
     assert.equal(homeCableFrom(cable), 'SW-1');
     assert.equal(homeCableTo(cable), 'M-1');
     assert.equal(homeCableSize(cable), '4/0');
-    assert.equal(numericPercent({ fillPercent: '42%' }, ['fillPercent']), 42);
   });
 
   it('builds workflow totals from injected canonical readers', () => {
@@ -35,20 +34,15 @@ describe('homepage summary model', () => {
         getStudies: () => ({ shortCircuit: { status: 'saved' }, empty: null }),
         getLifecyclePackages: () => [{ id: 'PKG-1' }],
         getReportSnapshots: () => ({ issued: {} }),
-        getReconcilePending: () => true,
-        getRouteResults: () => ({ status: 'complete' }),
-        getDesignBasis: () => ({}),
-        getDesignGateApprovals: () => ({}),
-        getStudyApprovals: () => ({}),
-        getProjectInputFingerprint: () => 'fingerprint'
+        getReconcilePending: () => true
       },
       services: {
         getCableReadiness: cables => ({ total: cables.length, scheduleReady: 1, routingReady: 0 }),
         countOneLineComponents: oneLine => oneLine.sheets[0].components.length,
-        buildWorkflowCoreDiagnostics: input => ({
-          input,
+        buildWorkflowDiagnostics: () => ({
           workflowSteps: [{ key: 'basis', complete: true }],
           designRules: { errors: 0, warnings: 1 },
+          trayFill: { checked: 2, over: 1, averagePercent: 40 },
           readyForDeliverables: false,
           nextAction: { label: 'Continue' }
         }),
@@ -61,12 +55,17 @@ describe('homepage summary model', () => {
     assert.deepEqual(readErrors, ['unavailable']);
     assert.equal(summary.loads.length, 0);
     assert.equal(summary.raceways, 2);
-    assert.equal(summary.averageFill, 40);
-    assert.equal(summary.routeWarnings, 1);
+    assert.deepEqual(summary.trayFill, { checked: 2, over: 1, averagePercent: 40 }, 'from the fill calculation, not a typed field');
     assert.equal(summary.studyCount, 1);
     assert.equal(summary.reportCount, 2);
     assert.equal(summary.completeCount, 1);
     assert.equal(summary.nextStep.key, 'schedule');
-    assert.equal(summary.workflowDiagnostics.input.currentInputFingerprint, 'fingerprint');
+  });
+
+  it('does not call an unchecked project clean', () => {
+    assert.equal(homeDesignRuleText({ errors: 0, warnings: 0, status: 'not-checked' }), 'Not checked');
+    assert.equal(homeDesignRuleText({ errors: 0, warnings: 2, status: 'incomplete' }), '2 warning(s), partly checked');
+    assert.equal(homeDesignRuleText({ errors: 0, warnings: 0, status: 'passed' }), '0 warning(s)');
+    assert.equal(homeDesignRuleText({ errors: 1, warnings: 2, status: 'failed' }), '1 error(s)');
   });
 });

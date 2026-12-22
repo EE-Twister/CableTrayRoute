@@ -1,4 +1,5 @@
 // @ts-check
+import { cableOutsideDiameterIn } from '../../analysis/conduitFill.mjs';
 import { cableVoltageRatingV } from '../../analysis/trayFill.mjs';
 
 /**
@@ -22,7 +23,7 @@ function volts(value) {
  */
 export function trayFillRowFromCable(cable = {}) {
   const c = cable || {};
-  const od = parseFloat(c.cable_od ?? c.diameter ?? c.OD ?? c.od);
+  const od = cableOutsideDiameterIn(c);
   return {
     tag: c.name || c.tag || c.id || '',
     cableType: c.cable_type || c.cableType || '',
@@ -33,7 +34,7 @@ export function trayFillRowFromCable(cable = {}) {
     // rule check read the same rating.
     rating: cableVoltageRatingV(c) ?? volts(c.rating) ?? '',
     voltage: volts(c.operating_voltage) ?? volts(c.voltage) ?? '',
-    od: Number.isFinite(od) ? od.toFixed(2) : '',
+    od: od ? od.toFixed(2) : '',
     parallelCount: Math.max(1, parseInt(c.parallel_count) || 1),
     weight: (parseFloat(c.weight) || '').toString(),
     zone: c.zone || c.cable_zone || 1,

@@ -6,6 +6,7 @@ import {
   ICNIRP_LIMITS,
 } from '../../analysis/emf.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -14,8 +15,19 @@ document.addEventListener('DOMContentLoaded', () => {
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
 
-  document.getElementById('calc-btn').addEventListener('click', calculate);
-  document.getElementById('profile-btn').addEventListener('click', runProfile);
+  const resultsDiv = document.getElementById('results');
+  const profileContainer = document.getElementById('profile-container');
+  document.getElementById('calc-btn').addEventListener('click', () => calculate());
+  document.getElementById('profile-btn').addEventListener('click', () => runProfile());
+  recalculateOnInput({
+    regions: ['results', 'profile-container'],
+    run: ['calc-btn', 'profile-btn'],
+    recalculate: fail => {
+      const withProfile = !profileContainer.hidden;
+      if (resultsDiv.childElementCount) calculate(fail);
+      if (withProfile) runProfile(fail);
+    },
+  });
 
   function getInputs() {
     const read = id => {
@@ -47,11 +59,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function inToM(v) { return v * 0.0254; }
 
-  function calculate() {
+  function calculate(fail = showAlertModal) {
     const inp = getInputs();
     const errors = validateInputs(inp);
     if (errors.length) {
-      showAlertModal('Input Error', errors.join(' '));
+      fail('Input Error', errors.join(' '));
       return;
     }
 
@@ -66,14 +78,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const measurePoint = { x: trayWidthM / 2 + distanceM, y: inToM(24) }; // 24 in above tray floor
       result = fieldFromConductorArray(conductors, measurePoint);
     } catch (err) {
-      document.getElementById('results').innerHTML =
+      resultsDiv.innerHTML =
         `<p class="result-fail">Calculation error: ${esc(err.message)}</p>`;
       return;
     }
 
     const compliance = checkCompliance(result.bRms_uT, inp.frequency);
     renderResult(result, compliance, inp);
-    document.getElementById('profile-container').hidden = true;
+    profileContainer.hidden = true;
   }
 
   function renderResult(result, compliance, inp) {
@@ -91,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </tr>`;
     }).join('');
 
-    document.getElementById('results').innerHTML = `
+    resultsDiv.innerHTML = `
       <div class="result-card ${overallClass}" role="status">
         <h2>Field Calculation Results</h2>
         <table class="result-table" aria-label="Field calculation results">
@@ -152,11 +164,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document._emfFreq = inp.frequency;
   }
 
-  function runProfile() {
+  function runProfile(fail = showAlertModal) {
     const inp = getInputs();
     const errors = validateInputs(inp);
     if (errors.length) {
-      showAlertModal('Input Error', errors.join(' '));
+      fail('Input Error', errors.join(' '));
       return;
     }
 
@@ -168,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const distancesM = Array.from({ length: 121 }, (_, i) => inToM(i));
     const profile = fieldProfile(conductors, trayWidthM, distancesM);
 
-    document.getElementById('profile-container').hidden = false;
+    profileContainer.hidden = false;
     renderProfileChart(profile, inp.frequency);
   }
 

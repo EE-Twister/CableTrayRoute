@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="IEC 60287 cable ampacity calculator — first-principles thermal circuit model for current rating of power cables in direct burial, conduit, cable tray, and free air installations." />
-  <title>IEC 60287 Cable Ampacity — CableTrayRoute</title>
+  <title>IEC 60287 Ampacity — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="IEC 60287 Cable Ampacity — CableTrayRoute">
+  <meta property="og:title" content="IEC 60287 Ampacity — CableTrayRoute">
   <meta property="og:description" content="IEC 60287-1-1 thermal circuit model for cable current rating in any installation condition.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/iec60287.js" defer></script>
 </head>
-<body class="iec60287-page" data-report-title="IEC 60287 Cable Ampacity">
+<body class="iec60287-page" data-report-title="IEC 60287 Ampacity">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -83,7 +83,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>IEC 60287 Cable Ampacity — Thermal Circuit Model</h1>
+        <h1>IEC 60287 Ampacity</h1>
+        <p class="page-subtitle">Cable current rating from the IEC 60287 thermal circuit model.</p>
       </header>
 
       <details class="method-panel">
@@ -114,8 +115,8 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         share its air gap, wall and soil path when they fit in it; otherwise each gets its own conduit.
         Groups in tray or free air use a screening factor table.</p>
 
-        <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Cable Ampacity Guide</a>.
-        See also: <a href="autosize.html">Auto-Size (NEC)</a>,
+        <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Ampacity Guide</a>.
+        See also: <a href="autosize.html">Auto-Size Equipment</a> (NEC),
         <a href="intlCableSize.html">International Cable Sizing</a>,
         <a href="shortCircuit.html">Short Circuit</a>.</p>
       </details>
@@ -132,6 +133,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               <button type="button" class="helpBtn" aria-label="Help — conductor size">?</button>
             </label>
             <select id="size-mm2" aria-describedby="size-hint">
+              <option value="">Choose a size</option>
               <optgroup label="Small (≤ 35 mm²)">
                 <option value="1.5">1.5 mm²</option>
                 <option value="2.5">2.5 mm²</option>
@@ -388,10 +390,11 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               Number of cables in group
               <button type="button" class="helpBtn" aria-label="Help — cable grouping">?</button>
             </label>
-            <input type="number" id="n-cables" min="1" max="20" step="1" value="1"
+            <input type="number" id="n-cables" min="1" max="200" step="1" value="1"
                    aria-describedby="ncables-hint">
             <p id="ncables-hint" class="field-hint">
               Total number of cables sharing the same installation route (e.g. same trench or tray).
+              For a project cable it is counted from the raceways in the Cable Schedule, and you can change it.
               Buried groups are rated from the cable positions, depth and soil.
               Cables in a conduit share it when they fit, and otherwise get one conduit each.
             </p>
@@ -434,7 +437,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="shortCircuit.html" class="step-nav-prev">&#8592; Short Circuit</a>
-        <a href="autosize.html" class="step-nav-next">Auto-Size &#8594;</a>
+        <a href="autosize.html" class="step-nav-next">Auto-Size Equipment &#8594;</a>
       </nav>
 
     </main>
@@ -444,7 +447,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">IEC 60287 Cable Ampacity Help</h2>
+      <h2 id="help-title">IEC 60287 Ampacity Help</h2>
       <p>This tool calculates the steady-state current rating of a power cable using the
       <strong>IEC 60287-1-1:2023</strong> thermal circuit model.</p>
 
@@ -484,7 +487,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         </tbody>
       </table>
 
-      <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Cable Ampacity Guide</a>.</p>
+      <p>See full documentation: <a href="docs/iec60287.md">IEC 60287 Ampacity Guide</a>.</p>
     </div>
   </div>
 

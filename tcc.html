@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Time-current curve plotting tool.">
-  <title>Time-Current Curves — CableTrayRoute</title>
+  <title>Time-Current Curves (TCC) — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Time-Current Curves — CableTrayRoute">
+  <meta property="og:title" content="Time-Current Curves (TCC) — CableTrayRoute">
   <meta property="og:description" content="Plot and analyze time-current curves for overcurrent protective device coordination.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -27,13 +27,13 @@
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Home", "item": "index.html" },
-      { "@type": "ListItem", "position": 2, "name": "Time-Current Curves", "item": "tcc.html" }
+      { "@type": "ListItem", "position": 2, "name": "Time-Current Curves (TCC)", "item": "tcc.html" }
     ]
   }
   </script>
   <script type="module" src="dist/tcc.js" defer></script>
 </head>
-<body data-report-title="Time-Current Curves">
+<body data-report-title="Time-Current Curves (TCC)">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -95,7 +95,7 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>Time-Current Curves</h1>
+        <h1>Time-Current Curves (TCC)</h1>
         <p>Review protective-device operation, equipment limits, and coordination margins.</p>
       </header>
       <section id="tcc-context-banner" class="tcc-context-banner hidden" aria-live="polite">
@@ -186,6 +186,9 @@
           </dl>
           <button id="tcc-readiness-action" type="button" class="btn secondary-btn">Choose devices</button>
         </section>
+        <div id="tcc-fault-source" class="coord-status-summary" role="status" aria-live="polite" hidden>
+          <span data-fault-source-text></span> <a href="shortCircuit.html">Run Short Circuit</a>
+        </div>
         <div id="coord-status-summary" class="coord-status-summary" role="status" aria-live="polite">Choose devices and update the plot.</div>
         <div class="tcc-visualization">
           <div class="tcc-chart-container">

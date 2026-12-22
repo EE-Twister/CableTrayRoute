@@ -13,9 +13,9 @@
  * ───────────────
  * 1. checkPCCVoltage()        — ANSI C84.1 steady-state voltage impact at PCC
  * 2. checkFaultImpact()       — Fault current contribution vs. device interrupting capacity
- * 3. checkAntiIslanding()     — IEEE 1547-2018 §8.1 unintentional islanding trip time
- * 4. checkRideThrough()       — IEEE 1547-2018 Table 3 / Table 5 V & f ride-through
- * 5. checkHarmonicsCompliance() — IEEE 1547-2018 Table 2 harmonic current limits
+ * 3. checkAntiIslanding()     — IEEE 1547-2018 §8.1 unintentional islanding clearing time
+ * 4. checkRideThrough()       — IEEE 1547-2018 Tables 14 to 16 and 19 V & f ride-through
+ * 5. checkHarmonicsCompliance() — IEEE 1547-2018 Tables 26 and 27 harmonic current limits
  * 6. runDERInterconnectStudy() — Unified study entry point (all five criteria)
  */
 
@@ -34,29 +34,35 @@ export const ANSI_C84_1 = {
 };
 
 /**
- * IEEE 1547-2018 §8.1 — maximum intentional island clearing time by DER category.
- * Category A: ≤ 2.0 s
- * Category B: ≤ 1.0 s
- * Category C (formerly "high fault current contribution"): ≤ 0.16 s
+ * IEEE 1547-2018 clause 8.1: every DER must detect an unintentional island, cease to energize
+ * and trip within 2 s. The utility (Area EPS operator) and the DER operator may agree on a longer
+ * clearing time, up to 5 s. There is one limit for all units. Categories A and B are about
+ * voltage regulation, and there is no Category C.
+ *
+ * Sources (summaries; not checked against the paid standard):
+ *   NREL, https://www.nrel.gov/docs/fy20osti/75184.pdf
+ *     "must cease to energize and trip within 2 seconds"; "may be extended to as much as 5 seconds"
+ *   NRECA, https://www.cooperative.com/programs-services/bts/Documents/Reports/NRECA-Guide-to-IEEE-1547-2018-March-2019.pdf
+ *     "within 2 s"
+ *   IEEE Nashville section, https://ewh.ieee.org/r3/nashville/events/2022/IEEEChapter%20Presentation%20Tennessee%20Chapter%20100422%20Final%20Rev.pptx.pdf
+ *     "detect, trip, and clear within 2 seconds", which the utility "can extend ... to 5 seconds"
+ *
+ * (An earlier table allowed 2 s, 1 s and 0.16 s for "Categories A, B and C", so units that comply
+ * were rejected.)
  */
-export const ISLANDING_TRIP_TIME_LIMITS_S = {
-  A: 2.0,
-  B: 1.0,
-  C: 0.16,
-};
+export const ISLANDING_CLEARING_TIME_S = 2;
+export const ISLANDING_EXTENDED_CLEARING_TIME_S = 5;
 
 /**
- * IEEE 1547-2018 Table 3 — Voltage ride-through requirements (low/high voltage pu).
- * Each category has momentary cessation and must-trip zones; these are the
- * continuous / mandatory ride-through band boundaries.
+ * Voltage window a DER must keep operating through (pu), IEEE 1547-2018 Tables 14, 15 and 16.
+ *   v_lo — bottom of the mandatory operation region
+ *   v_hi — top of continuous operation (I, II) or of momentary cessation (III)
+ * Each step has its own minimum time, which this screening does not check.
  *
- * Simplified to the "shall remain connected" (ride-through) outer boundary:
- *   - Momentary Cessation (MC) zone: trip permitted for very low voltages
- *   - Ride-Through (RT) zone: must stay connected
- *
- * Values represent the outer continuous operating zone edges:
- *   v_lo — minimum voltage for continuous ride-through (pu)
- *   v_hi — maximum voltage for continuous ride-through (pu)
+ * Values as listed in the EGSA slides, https://egsa.org/Portals/0/IEEE%20US%20Grid%20Code.pdf:
+ *   I:   0.70 to 0.88 mandatory, 0.88 to 1.10 continuous, above it permissive
+ *   II:  0.65 to 0.88 mandatory, 0.88 to 1.10 continuous, above it permissive
+ *   III: 0.50 to 0.88 mandatory, 0.88 to 1.10 continuous, 1.10 to 1.20 momentary cessation
  */
 export const VOLTAGE_RIDE_THROUGH = {
   I:   { v_lo: 0.70, v_hi: 1.10 },
@@ -65,22 +71,27 @@ export const VOLTAGE_RIDE_THROUGH = {
 };
 
 /**
- * IEEE 1547-2018 Table 5 — Frequency ride-through (Hz).
- * Minimum/maximum frequency for continuous ride-through.
+ * Frequency window a DER must keep operating through (Hz, 60 Hz system), IEEE 1547-2018
+ * Table 19. It is the same for all three categories: continuous operation from 58.8 to 61.2 Hz,
+ * and at least 299 s from 57.0 to 58.8 Hz and from 61.2 to 61.8 Hz.
+ *   EGSA, https://egsa.org/Portals/0/IEEE%20US%20Grid%20Code.pdf (ranges and times)
+ *   PJM, https://ftp.pjm.com/-/media/planning/plan-standards/pjm-guideline-for-ride-through-performance.ashx
+ *     (mandatory operation above 57.0 Hz and below 61.8 Hz)
+ *   NRECA guide above ("the same for all three Categories")
+ *
+ * (An earlier table asked for 58.5 to 61.5, 57.0 to 62.0 and 56.5 to 63.0 Hz by category. It
+ * passed Category I units that trip too early, and failed Category II and III units that comply.)
  */
-export const FREQUENCY_RIDE_THROUGH = {
-  I:   { f_lo: 58.5, f_hi: 61.5 },
-  II:  { f_lo: 57.0, f_hi: 62.0 },
-  III: { f_lo: 56.5, f_hi: 63.0 },
-};
+const FREQUENCY_WINDOW = Object.freeze({ f_lo: 57.0, f_hi: 61.8 });
+export const FREQUENCY_RIDE_THROUGH = { I: FREQUENCY_WINDOW, II: FREQUENCY_WINDOW, III: FREQUENCY_WINDOW };
 
 /**
- * IEEE 1547-2018 Table 2 — maximum harmonic current distortion, % of the DER rated current
+ * IEEE 1547-2018 Tables 26 and 27 — maximum harmonic current distortion, % of the DER rated current
  * capability, by harmonic band (odd harmonics). Even harmonics are limited to 25% of the odd
  * limit of the band. Total rated-current distortion (TDD) limit: 5%.
  *
  * (An earlier table listed per-harmonic values such as 3% at h = 3, 0.5% at h = 9 and 0.3% at
- * h = 15 that do not appear in Table 2, so compliant units were reported as violations.)
+ * h = 15 that do not appear in Table 26, so compliant units were reported as violations.)
  */
 export const HARMONIC_BANDS_PCT = [
   { from: 3,  to: 10, limit: 4.0 },   // h < 11
@@ -245,19 +256,16 @@ export function checkFaultImpact({
 // ---------------------------------------------------------------------------
 
 /**
- * Verify that the DER trip settings comply with IEEE 1547-2018 §8.1 anti-islanding
- * requirements.
- *
- * IEEE 1547-2018 §8.1 requires DER to detect unintentional islanding and cease
- * energizing the area EPS within the time limits in ISLANDING_TRIP_TIME_LIMITS_S.
+ * Check the DER's island clearing time against IEEE 1547-2018 clause 8.1. See
+ * ISLANDING_CLEARING_TIME_S for the limit and its sources.
  *
  * @param {object} p
- * @param {string} p.category                DER category: 'A', 'B', or 'C'
- * @param {number} p.trip_time_s             Configured island detection trip time (s)
+ * @param {number} p.trip_time_s             Configured clearing time: detect, cease to energize and trip (s)
+ * @param {number} [p.agreed_limit_s=2]      Clearing time agreed with the utility (s), 2 to 5
  * @param {string} [p.monitoring_type='active'] Detection method: 'active', 'passive', or 'none'
  * @returns {{
- *   category: string,
  *   limit_s: number,
+ *   extended: boolean,
  *   trip_time_s: number,
  *   trip_time_compliant: boolean,
  *   monitoring_method_valid: boolean,
@@ -265,28 +273,26 @@ export function checkFaultImpact({
  * }}
  */
 export function checkAntiIslanding({
-  category,
   trip_time_s,
+  agreed_limit_s = ISLANDING_CLEARING_TIME_S,
   monitoring_type = 'active',
 }) {
-  const cat = String(category).toUpperCase();
-  if (!['A', 'B', 'C'].includes(cat)) {
-    throw new Error(`category must be 'A', 'B', or 'C'; got '${category}'`);
-  }
-
   const t = Number(trip_time_s);
   if (!Number.isFinite(t) || t < 0) throw new Error('trip_time_s must be ≥ 0');
 
-  const limit = ISLANDING_TRIP_TIME_LIMITS_S[cat];
+  const limit = Number(agreed_limit_s);
+  if (!(limit >= ISLANDING_CLEARING_TIME_S && limit <= ISLANDING_EXTENDED_CLEARING_TIME_S)) {
+    throw new Error(`The clearing time agreed with the utility must be from ${ISLANDING_CLEARING_TIME_S} to ${ISLANDING_EXTENDED_CLEARING_TIME_S} s.`);
+  }
   const trip_time_compliant = t <= limit;
 
-  // IEEE 1547-2018 §8.1.3: passive methods alone are acceptable but active methods
-  // (frequency shift, impedance measurement) provide higher confidence. 'none' is non-compliant.
+  // Passive methods alone are accepted; active methods (frequency shift, impedance
+  // measurement) give more confidence. 'none' does not comply.
   const monitoring_method_valid = monitoring_type !== 'none';
 
   return {
-    category: cat,
     limit_s: limit,
+    extended: limit > ISLANDING_CLEARING_TIME_S,
     trip_time_s: t,
     trip_time_compliant,
     monitoring_method_valid,
@@ -299,8 +305,8 @@ export function checkAntiIslanding({
 // ---------------------------------------------------------------------------
 
 /**
- * Verify that the DER ride-through settings meet IEEE 1547-2018 Table 3 (voltage)
- * and Table 5 (frequency) requirements for the specified category.
+ * Verify that the DER ride-through settings meet IEEE 1547-2018 Tables 14 to 16 (voltage)
+ * and Table 19 (frequency) requirements for the specified category.
  *
  * The DER must remain connected within the continuous operating region:
  *   v_rt_lo_pu ≤ V ≤ v_rt_hi_pu  (voltage)
@@ -374,7 +380,7 @@ export function checkRideThrough({
 // ---------------------------------------------------------------------------
 
 /**
- * Verify that the DER harmonic current injection meets IEEE 1547-2018 Table 2 limits.
+ * Verify that the DER harmonic current injection meets IEEE 1547-2018 Table 26 and 27 limits.
  *
  * @param {object} p
  * @param {number} p.thd_pct                 Total Harmonic Distortion (%), based on fundamental
@@ -405,7 +411,7 @@ export function checkHarmonicsCompliance({
     const actual = Number(h.pct);
     if (!Number.isFinite(order) || !Number.isFinite(actual)) continue;
 
-    // Table 2 band limit; even harmonics are 25% of the odd limit. Orders outside 2-50 are not limited.
+    // Band limit; even harmonics are 25% of the odd limit. Orders outside 2-50 are not limited.
     const limit = harmonicLimitPct(order);
     if (limit === null) continue;
 

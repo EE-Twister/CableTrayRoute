@@ -1,6 +1,6 @@
-# Ductbank Route Plan/Profile
+# Ductbank Plan/Profile
 
-The Ductbank Route page supports a planning-level station model in addition to
+The Ductbank page supports a planning-level station model in addition to
 its cross-section editor. The route model is stored with the selected ductbank
 in the project when **Save to Project** is selected and is also retained in the
 scenario's ductbank working session.

@@ -4,7 +4,8 @@
 // Short circuit and load flow both take a cable's ohms from here, so the same drawing gives both studies
 // the same cable. docs/short-circuit-network-solver.md ("Drawn cables") lists what counts, and in which order.
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
-import { computeImpedanceFromPerKm, lengthToKilometers } from '../utils/cableImpedance.js';
+import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
+import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 import { awgSizeProblem, conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { isAluminumName } from './conductorData.mjs';
@@ -28,40 +29,22 @@ export function toImpedance(value) {
   };
 }
 
-export function deriveLinearSegmentImpedance(comp) {
+/**
+ * Ohms of a cable, busway or feeder from its length and its ohms per 1000 ft or per km, for one set.
+ * @param {any} comp a drawn symbol, or a cable record when `readLength` is cableLengthFt
+ * @param {(record: any) => number} [readLength] how to read the length of `comp` itself
+ */
+export function deriveLinearSegmentImpedance(comp, readLength = drawnSymbolLengthFt) {
   if (!comp || typeof comp !== 'object') return null;
+  const chosen = [comp.props?.cable, comp.cable];
   const containers = [comp, comp.props, comp.props?.cable, comp.parameters, comp.cable].filter(v => v && typeof v === 'object');
-  let lengthFt = null;
-  let lengthForPerKm = null;
-  let lengthUnit = null;
+  let lengthFt = 0;
   let rPerKft = null;
   let xPerKft = null;
   let rPerKm = null;
   let xPerKm = null;
   for (const container of containers) {
-    if (lengthFt === null) {
-      const val = Number(container.length_ft ?? container.lengthFt);
-      if (isFiniteNumber(val) && val > 0) lengthFt = val;
-    }
-    if (lengthForPerKm === null) {
-      const ft = Number(container.length_ft ?? container.lengthFt);
-      const meters = Number(container.length_m ?? container.lengthMeters);
-      const km = Number(container.length_km ?? container.lengthKilometers);
-      const generic = Number(container.length);
-      if (isFiniteNumber(km) && km > 0) {
-        lengthForPerKm = km;
-        lengthUnit = 'km';
-      } else if (isFiniteNumber(meters) && meters > 0) {
-        lengthForPerKm = meters;
-        lengthUnit = 'm';
-      } else if (isFiniteNumber(ft) && ft > 0) {
-        lengthForPerKm = ft;
-        lengthUnit = 'ft';
-      } else if (isFiniteNumber(generic) && generic > 0) {
-        lengthForPerKm = generic;
-        lengthUnit = container.length_unit || container.lengthUnit || container.unit || 'ft';
-      }
-    }
+    if (!lengthFt) lengthFt = chosen.includes(container) ? cableLengthFt(container) : readLength(container);
     if (rPerKft === null) {
       const val = Number(container.r_ohm_per_kft);
       if (isFiniteNumber(val) && val >= 0) rPerKft = val;
@@ -79,18 +62,19 @@ export function deriveLinearSegmentImpedance(comp) {
       if (isFiniteNumber(val) && val >= 0) xPerKm = val;
     }
   }
-  if (isFiniteNumber(lengthFt) && isFiniteNumber(rPerKft) && isFiniteNumber(xPerKft)) {
+  if (!lengthFt) return null;
+  if (isFiniteNumber(rPerKft) && isFiniteNumber(xPerKft)) {
     return {
       r: (rPerKft * lengthFt) / 1000,
       x: (xPerKft * lengthFt) / 1000
     };
   }
-  if (isFiniteNumber(lengthForPerKm) && (isFiniteNumber(rPerKm) || isFiniteNumber(xPerKm))) {
+  if (isFiniteNumber(rPerKm) || isFiniteNumber(xPerKm)) {
     const derived = computeImpedanceFromPerKm({
       resistancePerKm: rPerKm,
       reactancePerKm: xPerKm,
-      length: lengthForPerKm,
-      unit: lengthUnit
+      length: lengthFt,
+      unit: 'ft'
     });
     if (derived) {
       return {
@@ -178,16 +162,6 @@ function firstPositive(record, fields) {
   return null;
 }
 
-/** Length of one cable record in feet; a plain `length` is feet unless the record names a unit. */
-function cableLengthFt(record) {
-  const feet = firstPositive(record, ['length_ft', 'lengthFt']);
-  if (feet) return feet;
-  const km = firstPositive(record, ['length_km', 'lengthKilometers'])
-    ?? lengthToKilometers(firstPositive(record, ['length_m', 'lengthMeters']), 'm')
-    ?? lengthToKilometers(positiveNumber(record?.length), record?.length_unit || record?.lengthUnit || record?.unit || 'ft');
-  return km ? km / 0.0003048 : null;
-}
-
 /**
  * The cable chooser stores its ohm-per-km values times the length as a total. That copy goes stale when the
  * length changes, and older ones took feet for inches, so a total in the same R to X proportion as the
@@ -209,7 +183,7 @@ function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
   const parallelCount = firstPositive(cable, PARALLEL_FIELDS) || 1;
   const lengthFt = cableLengthFt(cable);
   const stored = storedImpedance(cable);
-  const oneSet = toImpedance(deriveLinearSegmentImpedance(cable));
+  const oneSet = toImpedance(deriveLinearSegmentImpedance(cable, cableLengthFt));
   if (hasImpedance(stored) && !(hasImpedance(oneSet) && isStoredProduct(stored, oneSet))) {
     return {
       impedance: stored,
@@ -323,13 +297,13 @@ function drawnCableRecord(comp) {
     : { r_ohm_per_kft: symbol.r_ohm_per_kft, x_ohm_per_kft: symbol.x_ohm_per_kft, r_ohm_per_km: symbol.r_ohm_per_km ?? symbol.resistance_per_km, x_ohm_per_km: symbol.x_ohm_per_km ?? symbol.reactance_per_km };
   const stored = [storedImpedance(comp), storedImpedance(outbound?.cable), toImpedance(outbound?.impedance)].find(hasImpedance);
   const chooserLength = cableLengthFt(chooser);
-  const symbolLength = cableLengthFt({ ...symbol, length: typeof symbol.length === 'object' ? null : symbol.length });
+  const symbolLength = drawnSymbolLengthFt(symbol);
   return withoutBlanks({
     tag: chooser.tag || componentIdentity(comp),
     conductor_size: size,
     conductor_material: firstIdentity(chooser, MATERIAL_FIELDS) || firstIdentity(symbol, MATERIAL_FIELDS),
     raceway_material: firstIdentity(chooser, RACEWAY_FIELDS) || firstIdentity(symbol, RACEWAY_FIELDS),
-    length_ft: (hasDrawnLineLength(comp) ? null : chooserLength) ?? symbolLength ?? chooserLength,
+    length_ft: (hasDrawnLineLength(comp) ? 0 : chooserLength) || symbolLength || chooserLength || null,
     parallel_count: firstPositive(chooser, PARALLEL_FIELDS) ?? firstPositive(symbol, PARALLEL_FIELDS),
     ...perLength,
     impedance: stored
@@ -382,14 +356,15 @@ export function createCableScheduleResolver(cables = []) {
     const fromRow = withoutBlanks({
       conductor_material: firstIdentity(row, MATERIAL_FIELDS),
       raceway_material: firstIdentity(row, RACEWAY_FIELDS),
-      length_ft: drawnLineLength ? null : cableLengthFt(row),
+      length_ft: drawnLineLength ? null : cableLengthFt(row) || null,
       parallel_count: firstPositive(row, PARALLEL_FIELDS)
     });
     const rowNamesConductor = firstIdentity(row, SIZE_FIELDS) || hasImpedance(storedImpedance(row))
       || ['resistance_per_km', 'r_ohm_per_km', 'r_ohm_per_kft'].some(field => positiveNumber(row[field]));
     if (!rowNamesConductor) return { ...drawn, ...fromRow };
     const { conductor_material, raceway_material, length_ft, parallel_count } = drawn;
-    return { ...row, ...withoutBlanks({ conductor_material, raceway_material, length_ft, parallel_count }), ...fromRow };
+    // The length chosen above is the only one, so the row's own fields do not decide again.
+    return { ...row, length: null, ...withoutBlanks({ conductor_material, raceway_material, length_ft, parallel_count }), ...fromRow };
   }
 
   const segmentCache = new Map();

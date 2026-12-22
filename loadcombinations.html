@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="ASCE 7-22 §2.3 LRFD load combinations for cable tray support structures. Combines seismic, wind, dead, and snow loads to find the controlling design case." />
-  <title>Load Combinations — CableTrayRoute</title>
+  <title>LRFD Load Combinations — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Load Combinations Calculator — CableTrayRoute">
+  <meta property="og:title" content="LRFD Load Combinations — CableTrayRoute">
   <meta property="og:description" content="Compute ASCE 7-22 §2.3 LRFD load combinations for cable tray structural support design.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -22,7 +22,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/loadCombinations.js" defer></script>
 </head>
-<body class="loadcombinations-page" data-report-title="Load Combinations">
+<body class="loadcombinations-page" data-report-title="LRFD Load Combinations">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -85,7 +85,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>LRFD Load Combinations — Cable Tray Support Design</h1>
+        <h1>LRFD Load Combinations</h1>
+        <p class="page-subtitle">Factored load combinations for cable tray support design per ASCE 7-22 §2.3.</p>
       </header>
 
       <details class="method-panel">
@@ -104,30 +105,31 @@
           </thead>
           <tbody>
             <tr><td>LC-D1</td><td><code>1.4D</code></td><td>Dead load alone</td></tr>
-            <tr><td>LC-G1</td><td><code>1.2D + 1.0S + 0.5W</code></td><td>Snow dominant</td></tr>
-            <tr><td>LC-W1</td><td><code>1.2D + 1.6W</code></td><td>Wind dominant</td></tr>
-            <tr><td>LC-W2</td><td><code>0.9D + 1.0W</code></td><td>Wind + minimum gravity</td></tr>
-            <tr><td>LC-W3</td><td><code>1.2D + 1.0W + 0.3S</code></td><td>Wind + snow</td></tr>
-            <tr><td>LC-S1</td><td><code>1.2D + 1.0E + 0.2S</code></td><td>Seismic + snow</td></tr>
-            <tr><td>LC-S2</td><td><code>0.9D + 1.0E</code></td><td>Seismic + minimum gravity</td></tr>
+            <tr><td>LC-D2</td><td><code>1.2D + 0.3S</code></td><td>Gravity</td></tr>
+            <tr><td>LC-G1</td><td><code>1.2D + 1.0S + 0.5W</code></td><td>Snow</td></tr>
+            <tr><td>LC-W1</td><td><code>1.2D + 1.0W</code></td><td>Wind</td></tr>
+            <tr><td>LC-W2</td><td><code>0.9D + 1.0W</code></td><td>Wind with minimum gravity</td></tr>
+            <tr><td>LC-W3</td><td><code>1.2D + 1.0W + 0.3S</code></td><td>Wind with companion snow</td></tr>
+            <tr><td>LC-S1</td><td><code>1.2D + Ev + Eh + 0.15S</code></td><td>Seismic, pushing down</td></tr>
+            <tr><td>LC-S2</td><td><code>0.9D − Ev + Eh</code></td><td>Seismic, lifting up</td></tr>
           </tbody>
         </table>
 
         <p>where:</p>
         <ul>
           <li><strong>D</strong> = dead load: tray self-weight + cable weight (lbs/ft)</li>
-          <li><strong>W</strong> = design wind force per linear foot (ASCE 7-22 §29.4)</li>
-          <li><strong>E</strong> = seismic force per ASCE 7-22 §13.3.1, resolved into
-            lateral (E_lat) and vertical (E_v = ±0.2 × SDS × D) components</li>
+          <li><strong>W</strong> = design wind force per linear foot (ASCE 7-22 §29.4), strength level</li>
+          <li><strong>Eh</strong> and <strong>Ev</strong> = sideways and vertical seismic force. Eh uses the
+            ASCE 7-16 §13.3.1 equation, because the revised ASCE 7-22 one is not implemented. Ev = 0.2 × SDS × D</li>
           <li><strong>S</strong> = snow load per linear foot of tray, from ASCE 7-22 strength-level ground snow loads</li>
         </ul>
 
         <p>The controlling combination is the one with the highest resultant force
         √(vertical² + horizontal²). Combinations whose snow, wind or seismic load is zero
-        are flagged N/A; 1.4D always applies. See also:
-          <a href="seismicBracing.html">Seismic Bracing Calculator</a>,
-          <a href="windload.html">Wind Load Calculator</a>,
-          <a href="supportspan.html">Support Span Calculator</a>.
+        are flagged N/A; the dead load combinations always apply. Seismic + Wind and Structural Load Combinations use the same list. See also:
+          <a href="seismicBracing.html">Seismic Bracing</a>,
+          <a href="windload.html">Wind Load</a>,
+          <a href="supportspan.html">Support Span</a>.
         </p>
       </details>
 
@@ -143,7 +145,7 @@
                  value="10.0" aria-describedby="deadLoadHint" aria-required="true">
           <p id="deadLoadHint" class="field-hint">
             Sum of tray self-weight and total cable weight per linear foot.
-            Use the <a href="supportspan.html">Support Span Calculator</a> to obtain
+            Use the <a href="supportspan.html">Support Span</a> page to obtain
             the cable weight from the cable schedule. Typical empty ladder tray: 2–6 lbs/ft;
             fully loaded tray: 10–30 lbs/ft.
           </p>
@@ -154,7 +156,7 @@
       <fieldset>
         <legend><strong>Seismic Parameters (E)</strong></legend>
         <p class="field-hint">
-          Seismic forces are computed internally via ASCE 7-22 §13.3.1.
+          Seismic forces are computed internally with the ASCE 7-16 §13.3.1 equation.
           Set S<sub>DS</sub> = 0 to exclude seismic loads (LC-S1 and LC-S2 will be N/A).
           See <a href="seismicBracing.html">Seismic Bracing</a> for detailed results.
         </p>
@@ -239,7 +241,7 @@
           <input type="number" id="wpPerFt" min="0.1" step="0.1"
                  value="10.0" aria-describedby="wpPerFtHint" aria-required="true">
           <p id="wpPerFtHint" class="field-hint">
-            Used to compute the seismic force E per ASCE 7-22 §13.3.1.
+            Used to compute the seismic force E with the ASCE 7-16 §13.3.1 equation.
             Should equal the Dead Load (D) entered above.
           </p>
         </div>
@@ -251,7 +253,7 @@
         <p class="field-hint">
           Wind forces are computed internally via ASCE 7-22 §26 and §29.
           Set wind speed to 0 to exclude wind loads (LC-W1, LC-W2 and LC-W3 will be N/A).
-          See <a href="windload.html">Wind Load Calculator</a> for detailed results.
+          See <a href="windload.html">Wind Load</a> for detailed results.
         </p>
 
         <div class="field-row">
@@ -265,6 +267,8 @@
           <p id="windSpeedHint" class="field-hint">
             From ASCE 7-22 Figures 26.5-1A/B/C for the project location.
             Typical U.S. values: 85–180 mph. Set to 0 for indoor or fully sheltered installations.
+            ASCE 7-10 and later speeds are strength level and take a 1.0 factor. If your speed comes
+            from ASCE 7-05 or earlier, multiply it by 1.26 (√1.6) first.
           </p>
         </div>
 
@@ -359,7 +363,7 @@
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Load Combinations Help</h2>
+      <h2 id="help-title">LRFD Load Combinations Help</h2>
       <p>This tool computes ASCE 7-22 §2.3 LRFD load combinations for cable tray
       structural support design. It combines dead load, seismic, wind, and snow loads
       into factored combinations and identifies which governs (controls).</p>

@@ -1,7 +1,7 @@
 import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
 import { runLoadFlow } from '../analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from '../analysis/loadFlowResultsRenderer.js';
-import { busStatusLabel, isUnsolvedBus } from '../analysis/loadFlowBusStatus.mjs';
+import { busStatusLabel, isUnsolvedBus, isUsableLoadFlowResult } from '../analysis/loadFlowBusStatus.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, getStudyProvenance, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
 import { downloadPDF } from '../reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from '../analysis/studyExportMetadata.mjs';
@@ -64,13 +64,7 @@ export function validateLoadFlowModel(model) {
   };
 }
 
-export function isUsableLoadFlowResult(result) {
-  const buses = Array.isArray(result?.buses) ? result.buses : [];
-  const solved = buses.filter(bus => !isUnsolvedBus(bus));
-  return result?.converged === true
-    && solved.length > 0
-    && solved.every(bus => Number.isFinite(bus?.Vm) && bus.Vm > 0 && bus.Vm < 2);
-}
+export { isUsableLoadFlowResult };
 
 export function runLoadFlowStudy(opts = {}) {
   let model;
@@ -89,12 +83,6 @@ export function runLoadFlowStudy(opts = {}) {
     // budget needed by generated 30/50-load cases.
     maxIterations: Number.isFinite(requestedIterations) && requestedIterations > 0 ? Math.max(1, Math.floor(requestedIterations)) : 60,
   };
-  const runContext = captureStudyRunContext('loadFlow', {
-    inputs: effectiveOptions,
-    options: effectiveOptions,
-    assumptions: ['Balanced positive-sequence load-flow model when the balanced option is selected.'],
-    warnings: inputReadiness.warnings,
-  });
   const baseMVA = Number(effectiveOptions.baseMVA);
   if (!inputReadiness.ready || !Number.isFinite(baseMVA) || baseMVA <= 0) {
     const result = {
@@ -116,14 +104,14 @@ export function runLoadFlowStudy(opts = {}) {
           : inputReadiness.errors,
       },
     };
-    try {
-      saveStudyResult('loadFlow', result, runContext);
-    } catch (error) {
-      result.persistenceWarning = `Study was not saved: ${error.message || error}`;
-      result.warnings = [...result.warnings, result.persistenceWarning];
-    }
     return result;
   }
+  const runContext = captureStudyRunContext('loadFlow', {
+    inputs: effectiveOptions,
+    options: effectiveOptions,
+    assumptions: ['Balanced positive-sequence load-flow model when the balanced option is selected.'],
+    warnings: inputReadiness.warnings,
+  });
   const rawResult = runLoadFlow(model, effectiveOptions);
   const usable = isUsableLoadFlowResult(rawResult);
   const result = {
@@ -194,6 +182,9 @@ if (typeof document !== 'undefined') {
     readiness.innerHTML = `${html}</div>`;
   };
 
+  // A blocked or failed run is never saved, so say that the earlier result is still there.
+  const keptResultNote = () => (isUsableLoadFlowResult(getStudies()?.loadFlow) ? ' The last saved result was kept. Reload the page to see it.' : '');
+
   if (form && output) {
     const saved = getStudies()?.loadFlow;
     const savedOptions = getStudyProvenance()?.loadFlow?.optionsSnapshot;
@@ -224,7 +215,7 @@ if (typeof document !== 'undefined') {
         const invalidResult = runLoadFlowStudy({ baseMVA: null, balanced });
         const invalid = invalidResult.inputReadiness;
         renderReadiness(invalid);
-        output.innerHTML = '<div class="result-card result-warn"><strong>Input review required.</strong><p>Enter a valid positive base MVA before running the study.</p></div>';
+        output.innerHTML = `<div class="result-card result-warn"><strong>Input review required.</strong><p>Enter a valid positive base MVA before running the study.${keptResultNote()}</p></div>`;
         lastValidResult = null;
         if (exportBtn) exportBtn.disabled = true;
         return;
@@ -240,7 +231,7 @@ if (typeof document !== 'undefined') {
         return;
       }
       renderReadiness(result.inputReadiness);
-      output.innerHTML = renderLoadFlowResultsHtml(result);
+      output.innerHTML = renderLoadFlowResultsHtml(result) + (isUsableLoadFlowResult(result) || !keptResultNote() ? '' : `<p class="field-hint">${keptResultNote().trim()}</p>`);
       lastValidResult = result.persisted === true && isUsableLoadFlowResult(result) ? result : null;
       if (exportBtn) exportBtn.disabled = !lastValidResult;
     });

@@ -1,3 +1,5 @@
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
+
 export function hasWorkflowValue(value) {
   if (Array.isArray(value)) return value.some(hasWorkflowValue);
   if (value && typeof value === 'object') return Object.keys(value).length > 0;
@@ -50,23 +52,13 @@ export function stripWorkflowNumber(label) {
   return String(label || '').replace(/^\d+\.\s*/, '');
 }
 
-export function numericPercent(record, names) {
-  for (const name of names) {
-    const raw = record?.[name];
-    if (raw === null || raw === undefined || raw === '') continue;
-    const value = Number(String(raw).replace('%', ''));
-    if (Number.isFinite(value)) return value;
-  }
-  return null;
+/** What Home says about the design rules. A check that had nothing to look at is not "0 warnings". */
+export function homeDesignRuleText({ errors = 0, warnings = 0, status } = {}) {
+  if (errors) return `${errors} error(s)`;
+  if (status === 'not-checked') return 'Not checked';
+  return `${warnings} warning(s)${status === 'incomplete' ? ', partly checked' : ''}`;
 }
 
-export function averageHomeFill(records) {
-  const values = records
-    .map(record => numericPercent(record, ['fill_pct', 'fillPercent', 'percent_fill', 'percentFill', 'fill', 'tray_fill_pct', 'conduit_fill_pct']))
-    .filter(value => Number.isFinite(value));
-  if (!values.length) return null;
-  return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
-}
 export function collectHomepageSummary({ readers, services, workflowSteps, onReadError }) {
   const read = (getter, fallback) => safeReadHomeData(getter, fallback, onReadError);
   const equipment = meaningfulHomeRecords(read(readers.getEquipment, []));
@@ -74,37 +66,16 @@ export function collectHomepageSummary({ readers, services, workflowSteps, onRea
   const oneLine = read(readers.getOneLine, { activeSheet: 0, sheets: [] });
   const cables = meaningfulHomeRecords(read(readers.getCables, []));
   const trays = meaningfulHomeRecords(read(readers.getTrays, []));
-  const conduits = meaningfulHomeRecords(read(readers.getConduits, []));
   const ductbanks = meaningfulHomeRecords(read(readers.getDuctbanks, []));
+  const conduits = conduitsOutsideDuctbanks(meaningfulHomeRecords(read(readers.getConduits, [])), ductbanks);
   const studies = read(readers.getStudies, {});
   const lifecyclePackages = read(readers.getLifecyclePackages, []);
   const reportSnapshots = read(readers.getReportSnapshots, {});
   const reconcilePending = Boolean(read(readers.getReconcilePending, false));
-  const routeResults = read(readers.getRouteResults, null);
   const cableReadiness = services.getCableReadiness(cables);
   const oneLineComponents = services.countOneLineComponents(oneLine);
   const raceways = trays.length + conduits.length + ductbanks.length;
-  const workflowDiagnostics = services.buildWorkflowCoreDiagnostics({
-    equipment,
-    loads,
-    oneLine,
-    cables,
-    trays,
-    conduits,
-    ductbanks,
-    studies,
-    routeResults,
-    latestRouteResults: routeResults,
-    lifecyclePackages,
-    deliverables: lifecyclePackages,
-    reportSnapshots,
-    designBasis: read(readers.getDesignBasis, {}),
-    designGateApprovals: read(readers.getDesignGateApprovals, {}),
-    designSynthesisReviewDraft: readers.getDesignSynthesisReviewDraft ? read(readers.getDesignSynthesisReviewDraft, null) : null,
-    studyApprovals: read(readers.getStudyApprovals, {}),
-    currentInputFingerprint: read(readers.getProjectInputFingerprint, ''),
-    reconcilePending
-  });
+  const workflowDiagnostics = services.buildWorkflowDiagnostics();
   const workflowStatusByKey = new Map(workflowDiagnostics.workflowSteps.map(status => [status.key, status]));
   const stepStatuses = workflowSteps.map(step => ({
     ...step,
@@ -132,11 +103,7 @@ export function collectHomepageSummary({ readers, services, workflowSteps, onRea
     cableReadiness,
     raceways,
     routeRecords,
-    averageFill: averageHomeFill(routeRecords),
-    routeWarnings: routeRecords.filter(record => {
-      const percent = numericPercent(record, ['fill_pct', 'fillPercent', 'percent_fill', 'percentFill', 'fill']);
-      return Number.isFinite(percent) && percent > 40;
-    }).length,
+    trayFill: workflowDiagnostics.trayFill || { checked: 0, over: 0, averagePercent: null },
     workflowDiagnostics,
     stepStatuses,
     completeCount,

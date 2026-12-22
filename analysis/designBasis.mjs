@@ -148,7 +148,7 @@ function hasEquipmentCoordinates(equipment = []) {
   return rows.every(row => Number.isFinite(Number(row.x)) && Number.isFinite(Number(row.y)));
 }
 
-function hasProtectiveDeviceSettings(project = {}) {
+export function hasProtectiveDeviceSettings(project = {}) {
   const settings = project.tccSettings || project.settings?.tccSettings || {};
   if (Array.isArray(settings.devices) && settings.devices.length > 0) return true;
   if (settings.settings && typeof settings.settings === 'object' && Object.keys(settings.settings).length > 0) return true;

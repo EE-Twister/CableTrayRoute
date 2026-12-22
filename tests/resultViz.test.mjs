@@ -1,3 +1,4 @@
+import { interruptingDuty } from '../analysis/interruptingDuty.mjs';
 import assert from 'assert';
 import {
   arcFlashBarRows,
@@ -154,6 +155,17 @@ const rated = shortCircuitBarRows([['id1', { equipmentTag: 'SWBD', threePhaseKA:
 assert.strictEqual(rated.find(r => r.label === 'SWBD').status, 'fail');
 assert.strictEqual(rated.find(r => r.label === 'PNL').status, 'pass');
 assert.strictEqual(rated.find(r => r.label === 'SWBD').limit, 25);
+// The bar says what Equipment Evaluation says: 20 kA at X/R 15 on a 22 kA breaker is 20 x 1.1862 = 23.7 kA of duty.
+const byDuty = (component, ratingKA, result) => shortCircuitBarRows([['id1', { equipmentTag: 'CB', ...result }]], { id1: ratingKA }, {
+  duty: (id, sc, rating) => interruptingDuty(sc, { component, ratingKA: rating }),
+})[0];
+const lvBreaker = { id: 'id1', type: 'breaker', subtype: 'lv_cb', rated_voltage_kv: 0.48 };
+const highXr = byDuty(lvBreaker, 22, { threePhaseKA: 20, asymXR: 15, prefaultKV: 0.48 });
+assert.strictEqual(highXr.status, 'fail');
+assert.match(highXr.note, /Duty 23\.7 kA/);
+assert.strictEqual(byDuty(lvBreaker, 65, { threePhaseKA: 20, asymXR: 4, prefaultKV: 0.48 }).status, 'pass');
+const wrongVoltage = byDuty({ ...lvBreaker, rated_voltage_kv: 0.24 }, 65, { threePhaseKA: 20, asymXR: 4, prefaultKV: 0.48 });
+assert.deepStrictEqual([wrongVoltage.status, wrongVoltage.badgeLabel], ['na', 'Not checked']);
 console.log('rated shortCircuit tests passed');
 
 import { stackedBarHtml } from '../src/components/resultViz.mjs';
@@ -176,4 +188,10 @@ assert.strictEqual(col.column, 2);
 assert.deepStrictEqual([col.pass, col.warn, col.fail], [2, 1, 1]);
 assert.strictEqual(summarizeStatusColumn([['A', '1'], ['B', '2'], ['C', '3']]), null);
 assert.strictEqual(summarizeStatusColumn([['A', 'PASS']]), null, 'too few rows');
+assert.strictEqual(col.na, 0);
+// 7 Pass and 3 Not evaluated used to give Pass 7, Review 0, Fail 0, which read as a clean result.
+const partly = summarizeStatusColumn([...Array(7).fill(['x', 'Pass']), ...Array(3).fill(['y', 'Not evaluated'])]);
+assert.deepStrictEqual([partly.pass, partly.warn, partly.fail, partly.na], [7, 0, 0, 3]);
+const blank = summarizeStatusColumn([...Array(4).fill(['x', 'Pass']), ['y', '—']]);
+assert.deepStrictEqual([blank.pass, blank.na], [4, 1], 'a row with no verdict is counted too');
 console.log('autoSummary tests passed');

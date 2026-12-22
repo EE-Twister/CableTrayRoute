@@ -81,9 +81,25 @@ th {
     line-height: 1.4;
 }
 
-.group-hidden,
-.column-hidden {
+.group-hidden {
     display: none;
+}
+
+.column-hidden {
+    display: none !important;
+}
+
+/* The empty column under the "+" of a collapsed group, so that every heading stands above its own columns. */
+.group-hidden.group-stub {
+    display: table-cell;
+    left: auto !important;
+    width: 1.5em !important;
+    min-width: 1.5em;
+    padding: 0;
+}
+
+.group-stub > * {
+    display: none !important;
 }
 
 .group-collapsed {
@@ -500,10 +516,6 @@ body.dark-mode .table-row-focusable:focus-within::after {
     background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-strong));
     border-color: color-mix(in srgb, var(--color-primary) 50%, var(--color-border));
     color: var(--color-accent-strong);
-}
-
-.raceway-column-hidden {
-    display: none !important;
 }
 
 .raceway-entry-form {

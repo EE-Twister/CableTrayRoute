@@ -1,4 +1,4 @@
-const INSULATION_TEMP_LIMIT = {
+export const INSULATION_TEMP_LIMIT = { // °C
   THHN: 90,
   XLPE: 90,
   PVC: 75,
@@ -158,9 +158,9 @@ export function createCableScheduleColumns({ getEquipmentOptions, getRacewayOpti
     { key: "cable_rating", label: "Cable Rating (V)", type: "number", group: "Manufacturer Details", tooltip: "Maximum voltage rating" },
     { key: "cable_type", label: "Cable Type", type: "select", options: CABLE_TYPES, group: "Cable Construction", tooltip: "Category such as Power, Control, or Signal" },
     { key: "conductors", label: "Conductors", type: "number", group: "Cable Construction", tooltip: "Number of conductors within the cable" },
-    { key: "conductor_size", label: "Conductor Size", type: "select", options: CONDUCTOR_SIZES, keepUnlisted: true, group: "Cable Construction", tooltip: "Size of each conductor" },
+    { key: "conductor_size", label: "Conductor Size", type: "select", options: CONDUCTOR_SIZES, group: "Cable Construction", tooltip: "Size of each conductor" },
     { key: "conductor_material", label: "Conductor Material", type: "select", options: CONDUCTOR_MATERIALS, group: "Cable Construction", tooltip: "Material of the conductors" },
-    { key: "ground_size", label: "EGC Size", type: "select", options: CONDUCTOR_SIZES, keepUnlisted: true, allowEmpty: true, emptyLabel: "Select EGC size", group: "Cable Construction", tooltip: "Equipment grounding conductor size used for NEC 250.122 screening" },
+    { key: "ground_size", label: "EGC Size", type: "select", options: CONDUCTOR_SIZES, allowEmpty: true, emptyLabel: "Select EGC size", group: "Cable Construction", tooltip: "Equipment grounding conductor size used for NEC 250.122 screening" },
     { key: "ground_material", label: "EGC Material", type: "select", options: CONDUCTOR_MATERIALS, allowEmpty: true, emptyLabel: "Select EGC material", group: "Cable Construction", tooltip: "Equipment grounding conductor material. Design Rule Checker uses the copper or aluminum column of NEC 250.122; blank means copper." },
     { key: "install_method", label: "Install Method", type: "select", options: INSTALL_METHODS, group: "Cable Construction", tooltip: "Installation method" },
     { key: "insulation_type", label: "Insulation Type", type: "select", options: Object.keys(INSULATION_TEMP_LIMIT), group: "Cable Construction", tooltip: "Insulation material type" },

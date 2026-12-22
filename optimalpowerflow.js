@@ -4,7 +4,8 @@ import {
   fleetToCsv,
   DEFAULT_FLEET,
 } from './analysis/optimalPowerFlow.mjs';
-import { getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getOneLine, getStudies, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -192,8 +193,9 @@ document.addEventListener('DOMContentLoaded', () => {
     runBtn.textContent = 'Solving…';
 
     let result;
+    let units;
     try {
-      const units = readFleet();
+      units = readFleet();
       const demand = parseFloat(demandInput.value);
       const lossPercent = parseFloat(lossInput.value) || 0;
       if (units.length === 0) throw new Error('Add at least one generator to the fleet.');
@@ -217,17 +219,18 @@ document.addEventListener('DOMContentLoaded', () => {
       { valid: result.feasible === true, convergedCount: result.feasible ? 1 : 0, totalCount: 1 },
       { source: importedSourceFingerprint ? 'project-one-line' : 'manual', persisted: result.feasible === true }
     );
-    if (result.feasible) {
-      saveStudyResult('optimalPowerFlow', result, captureStudyRunContext('optimalPowerFlow', { inputs: result.inputs || {}, options: {} }));
-    } else {
+    if (!result.feasible) {
       errorsDiv.hidden = false;
       errorsDiv.textContent = 'Dispatch is infeasible. The screening result is shown, but it was not saved or enabled for export.';
     }
 
-    renderResults(result);
-    exportBtn.hidden = !result.feasible;
     runBtn.disabled = false;
     runBtn.textContent = 'Run Economic Dispatch';
+    renderResults(result);
+    exportBtn.hidden = !result.feasible;
+    if (result.feasible) {
+      saveShownStudy('optimalPowerFlow', result, captureStudyRunContext('optimalPowerFlow', { inputs: result.inputs || {}, options: {} }));
+    }
   });
 
   exportBtn.addEventListener('click', () => {

@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Harmonic distortion study.">
-  <title>Harmonic Analysis — CableTrayRoute</title>
+  <title>Harmonics — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Harmonic Analysis — CableTrayRoute">
+  <meta property="og:title" content="Harmonics — CableTrayRoute">
   <meta property="og:description" content="Preliminary harmonic distortion and resonance screening for power-quality review.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -27,12 +27,12 @@
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Home", "item": "index.html" },
-      { "@type": "ListItem", "position": 2, "name": "Harmonic Analysis", "item": "harmonics.html" }
+      { "@type": "ListItem", "position": 2, "name": "Harmonics", "item": "harmonics.html" }
     ]
   }
   </script>
 </head>
-<body data-report-title="Harmonic Analysis">
+<body data-report-title="Harmonics">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -94,14 +94,14 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>Harmonic Analysis</h1>
+        <h1>Harmonics</h1>
         <p>Investigate source, bus, branch, and point-of-common-coupling harmonic distortion.</p>
       </header>
       <div class="alert warning"><strong>Network screening only—not final IEEE 519 compliance.</strong> Bus and PCC results use the modeled radial impedances and source spectra. Current TDD is shown only when maximum demand load current is provided; field measurements and frequency-dependent equipment data remain required for final evaluation.</div>
 
       <section class="card" id="harmonic-network-section" aria-labelledby="harmonic-network-heading">
         <h2 id="harmonic-network-heading">Network and PCC Results</h2>
-        <div id="harmonic-network-summary" class="result-card" role="status">Run the One-Line harmonic study to populate network results.</div>
+        <div id="harmonic-network-summary" class="result-card" role="status"><span data-no-result>Run the One-Line harmonic study to populate network results.</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:end;margin:1rem 0;">
           <label for="harmonic-max-demand">PCC maximum demand current (A)
             <input id="harmonic-max-demand" type="number" min="0" step="1" placeholder="Required for TDD">
@@ -244,7 +244,7 @@
              xmlns="http://www.w3.org/2000/svg" aria-label="Impedance vs harmonic order chart"
              style="max-width:100%;height:auto;"></svg>
 
-        <div id="fs-results" hidden style="margin-top:1rem;">
+        <div id="fs-results" data-study-result="harmonicScan" hidden style="margin-top:1rem;">
           <div id="fs-danger-banner" hidden role="alert"
                style="background:var(--color-danger-bg,#fef2f2);border:1px solid var(--color-danger,crimson);border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;color:var(--color-danger,crimson);font-weight:600;">
             &#x26A0; Dangerous resonance detected — parallel resonance coincides with a harmonic injection order.

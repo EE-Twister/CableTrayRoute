@@ -5,7 +5,8 @@ import {
   indexedToArray,
   MAX_LIGHTING_FIXTURE_LAYOUT_COUNT,
 } from '../../analysis/lighting.mjs';
-import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
+import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
@@ -183,11 +184,10 @@ document.addEventListener('DOMContentLoaded', () => {
       _iesData:     iesData,
       _iesFileName: iesFileInput.files[0]?.name || null,
     };
-    saveStudyResult('lighting', toStore, runContext);
-
     renderResults(toStore);
     renderLayoutPreview(inputs, toStore);
     exportBtn.disabled = !result.valid;
+    saveShownStudy('lighting', toStore, runContext);
   }
 
   // -------------------------------------------------------------------
@@ -512,7 +512,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (warnings.length === 0) { el.hidden = true; return; }
     el.hidden = false;
     el.innerHTML = `
-      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fffbe6)">
+      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
         <strong>⚠ Notices</strong>
         <ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
       </div>`;

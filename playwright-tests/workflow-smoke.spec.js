@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
-const navSource = fs.readFileSync(path.join(root, 'src/components/navigation.js'), 'utf8');
+const navSource = fs.readFileSync(path.join(root, 'src/components/navRoutes.js'), 'utf8');
 const navPages = [...new Set([...navSource.matchAll(/href:\s*'([^']+\.html)'/g)].map(match => match[1]))];
 const workflowPages = [
   'workflowdashboard.html',

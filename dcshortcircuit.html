@@ -238,7 +238,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
                    aria-describedby="cable-res-hint">
             <p id="cable-res-hint" class="field-hint">
               One-way resistance of the cable from the battery to the fault point in milliohms.
-              Use the <a href="autosize.html">Auto-Size</a> tool to calculate cable resistance
+              Use the <a href="autosize.html">Auto-Size Equipment</a> tool to calculate cable resistance
               from conductor size and length. For NEC §240.21, the fault point is typically at the
               overcurrent device or load terminals.
             </p>
@@ -352,7 +352,9 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
           <p class="field-hint">
             Enter the overcurrent protection devices in this DC circuit to verify that their
             interrupt ratings are adequate for the available fault current.
-            Fuses must be rated for DC service (AC-rated fuses have lower DC interrupt ratings).
+            Enter ratings for DC service. An AC rating does not count, because a DC arc has no current zero to help clear it.
+            A device with no DC interrupt rating or no DC voltage rating reads Not checked.
+            If you entered an inductance, also enter the L/R that the device's DC interrupt rating is based on.
           </p>
           <table class="data-table" id="device-table" aria-label="Protection devices">
             <thead>
@@ -362,6 +364,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
                 <th>Rated Current (A)</th>
                 <th>Interrupt Rating (A)</th>
                 <th>DC Voltage Rating (V)</th>
+                <th>Rated L/R (ms)</th>
                 <th>Clearing Time (ms)</th>
                 <th></th>
               </tr>
@@ -408,7 +411,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
         <li>Enter the cable and busbar resistance from the source to the fault point.</li>
         <li>Enable <strong>DC Arc Flash Analysis</strong> and enter the protection clearing time,
           electrode gap, and working distance.</li>
-        <li>Optionally add protection devices to check interrupt ratings.</li>
+        <li>Optionally add protection devices to check their DC interrupt rating, DC voltage rating and rated L/R. A missing rating reads Not checked, and the note says what to enter.</li>
         <li>Click <strong>Run Analysis</strong> to see the results.</li>
       </ol>
       <h3>Standards</h3>

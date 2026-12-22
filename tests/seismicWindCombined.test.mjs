@@ -154,14 +154,14 @@ describe('loadCombinationInputs passthrough', () => {
   });
 
   it('LC_W1 vertical = 1.2 × wp_lbs_ft', () => {
-    // LC-W1: 1.2D + 1.6W → vertical = 1.2 × D
+    // LC-W1: 1.2D + 1.0W → vertical = 1.2 × D
     const expected = Math.round(1.2 * BASE.wp_lbs_ft * 100) / 100;
     assertClose(r.combinations.LC_W1.vertical_lbs_ft, expected, 0.02,
       'LC_W1 vertical: ');
   });
 
   it('LC_S1 horizontal = 1.0 × seismicDetail.lateralForce', () => {
-    // LC-S1: 1.2D + 1.0E + 0.2S → horizontal = E_lat (factor 1.0)
+    // LC-S1: 1.2D + Ev + Eh + 0.15S → horizontal = E_lat (factor 1.0)
     assertClose(
       r.combinations.LC_S1.horizontal_lbs_ft,
       r.seismicDetail.lateralForce,
@@ -300,7 +300,7 @@ describe('snow load propagation', () => {
   });
 
   it('LC_S1 vertical increases with snow load', () => {
-    // LC-S1: 1.2D + 1.0E + 0.2S → adding 5 lbs/ft snow adds 0.2×5=1.0 lbs/ft vertical
+    // LC-S1: 1.2D + Ev + Eh + 0.15S → adding 5 lbs/ft snow adds 0.15×5=0.75 lbs/ft vertical
     assert.ok(
       withSnow.combinations.LC_S1.vertical_lbs_ft >
         withoutSnow.combinations.LC_S1.vertical_lbs_ft,
@@ -331,7 +331,7 @@ describe('snow load propagation', () => {
   });
 
   it('LC_W1 vertical is not affected by snow load', () => {
-    // LC-W1: 1.2D + 1.6W (no snow term)
+    // LC-W1: 1.2D + 1.0W (no snow term)
     assertClose(
       withSnow.combinations.LC_W1.vertical_lbs_ft,
       withoutSnow.combinations.LC_W1.vertical_lbs_ft,
@@ -399,8 +399,9 @@ describe('nec citation structure', () => {
     assert.ok(r.nec.wind.rule.includes('ASCE 7-22'), 'nec.wind.rule must reference ASCE 7-22');
   });
 
-  it('nec.combinations.rule equals "ASCE 7-22 Section 2.3.2"', () => {
-    assert.strictEqual(r.nec.combinations.rule, 'ASCE 7-22 Section 2.3.2');
+  it('nec.combinations names the edition and the shared factors', () => {
+    assert.strictEqual(r.nec.combinations.rule, 'ASCE 7-22 Section 2.3');
+    assert.match(r.nec.combinations.description, /LC-W1: 1\.2D \+ 1\.0W;/);
   });
 
   it('all nec description strings are non-empty', () => {

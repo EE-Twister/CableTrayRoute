@@ -138,6 +138,20 @@ test.describe('laptop viewport', () => {
     await expand.click();
     await expect(page.getByRole('button', { name: 'Collapse Terminations columns' })).toHaveAttribute('aria-expanded', 'true');
   });
+
+  test('a group heading stands above its own columns when an earlier group is collapsed', async ({ page }) => {
+    await openSeededSchedule(page);
+    const offset = () => page.evaluate(() => {
+      const table = document.getElementById('cableScheduleTable');
+      const left = element => element.getBoundingClientRect().left;
+      const heading = [...table.tHead.rows[0].cells].find(cell => cell.querySelector('span')?.textContent === 'Cable Construction');
+      const column = [...table.tHead.rows[1].cells].find(cell => cell.dataset.columnKey === 'cable_type');
+      return Math.abs(left(heading) - left(column));
+    });
+    expect(await offset()).toBeLessThan(3);
+    await page.getByRole('button', { name: 'Collapse Terminations columns' }).click();
+    expect(await offset()).toBeLessThan(3);
+  });
 });
 
 test.describe('compact laptop pane', () => {

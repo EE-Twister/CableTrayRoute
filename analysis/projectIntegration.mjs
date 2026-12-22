@@ -1,7 +1,11 @@
 import { conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
+import { savedFaultAt } from './savedStudyValues.mjs';
+import { powerCablesTogether } from './cableGroupCount.mjs';
+import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -197,7 +201,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
     bindings: {
       systemLabel: { sourcePath: meta.site ? 'projectMeta.site' : 'projectMeta.name', sourceLabel: 'Project metadata' },
       averageLoadKw: { sourcePath: 'loads', sourceLabel: `Load List (${linkedLoads.length} loads)` },
-      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Start' : `Load List (${linkedLoads.length} loads)` },
+      peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : `Load List (${linkedLoads.length} loads)` },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
       ambientTempC: { sourcePath: 'projectMeta.minAmbientTempC', sourceLabel: 'Project metadata' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
@@ -235,8 +239,8 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       altitudeFt: { sourcePath: 'projectMeta.altitudeFt', sourceLabel: 'Project metadata' },
       ambientC: { sourcePath: 'projectMeta.ambientTempC', sourceLabel: 'Project metadata' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
-      motorPf: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Start' : 'Equipment' },
-      motorEff: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Start' : 'Equipment' }
+      motorPf: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
+      motorEff: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
     },
     missing: linkedLoads.length ? [] : ['Add at least one load with a usable power value.']
   };
@@ -522,40 +526,6 @@ function voltageV(value) {
   return source.includes('kv') ? parsed * 1000 : parsed;
 }
 
-function scopedFaultCurrent(studies = {}, identities = [], studyAssessments = {}, allowUnassessedStudies = false) {
-  const selectedKey = studyIsEligible(studyAssessments, 'shortCircuit', allowUnassessedStudies)
-    ? 'shortCircuit'
-    : studyIsEligible(studyAssessments, 'iec60909', allowUnassessedStudies) ? 'iec60909' : '';
-  if (!selectedKey) return null;
-  const shortCircuit = studies?.[selectedKey] || {};
-  const direct = topLevelNumber(shortCircuit, [
-    'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA'
-  ]);
-  if (direct) return direct;
-  const keys = identities.filter(Boolean).map(value => String(value).toLowerCase());
-  const visit = value => {
-    if (!value || typeof value !== 'object') return null;
-    if (Array.isArray(value)) {
-      for (const entry of value) {
-        const found = visit(entry);
-        if (found) return found;
-      }
-      return null;
-    }
-    const identity = text(value.id || value.ref || value.tag || value.label).toLowerCase();
-    if (!keys.length || keys.includes(identity)) {
-      const result = topLevelNumber(value, ['availableFaultKa', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA']);
-      if (result) return result;
-    }
-    for (const entry of Object.values(value)) {
-      const found = visit(entry);
-      if (found) return found;
-    }
-    return null;
-  };
-  return visit(shortCircuit) || null;
-}
-
 export function buildProjectScopeOptions({ equipment = [], loads = [], cables = [] } = {}, kinds = ['load', 'circuit', 'equipment']) {
   const normalized = normalizeProjectEntities({ equipment, loads, cables });
   const options = [];
@@ -615,7 +585,12 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
   const kw = loadRow?.kw || finite(item?.kw || item?.powerKw || cable?.load_kw, 0);
   const current = finite(cable?.current || cable?.current_a || cable?.load_current, 0)
     || (voltage > 0 && kw > 0 ? kw * 1000 / ((phases === 3 ? Math.sqrt(3) : 1) * voltage * pf) : 0);
-  const identities = [load?.id, load?.tag, item?.id, item?.tag, cable?.id, cable?.tag];
+  // A run is braced for the fault where it is fed from, which is higher than at its far end. That bus is also
+  // where a load's starts are felt by the others.
+  const supply = [cable ? cableFrom(cable) : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
+  const fault = savedFaultAt(studies, supply.length ? supply : [item?.tag, item?.id, load?.tag, load?.id], {
+    assessments: studyAssessments, allowUnassessed: allowUnassessedStudies,
+  });
   return {
     scopeValue,
     kind,
@@ -628,8 +603,9 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     powerFactor: pf,
     loadKw: kw,
     currentA: Number(current.toFixed(2)),
-    lengthFt: finite(cable?.length_ft || cable?.length, 0),
-    faultCurrentKA: scopedFaultCurrent(studies, identities, studyAssessments, allowUnassessedStudies),
+    lengthFt: cableLengthFt(cable),
+    faultCurrentKA: fault.highestKA,
+    fault,
   };
 }
 
@@ -654,16 +630,38 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
       lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule' },
       ambientC: { sourcePath: 'projectMeta.maxAmbientTempC', sourceLabel: 'Maximum ambient' },
       faultCurrentKA: {
-        sourcePath: faultCurrentLinked ? 'studyResults.shortCircuit' : 'manual.faultCurrentKA',
-        sourceLabel: faultCurrentLinked ? 'Short Circuit' : 'Manual fault current',
+        sourcePath: faultCurrentLinked ? `studyResults.${scope.fault?.studyKey || 'shortCircuit'}` : 'manual.faultCurrentKA',
+        sourceLabel: faultCurrentLinked ? scope.fault?.studyName || 'Short Circuit' : 'Manual fault current',
       },
     },
+    faultNote: faultCurrentLinked
+      ? `From the saved ${scope.fault?.studyName || 'Short Circuit'} study${scope.fault?.location ? `, at ${scope.fault.location}, where this run is fed from` : ''}.${scope.fault?.highestKA > scope.fault?.kA ? ` It is the ${scope.fault.highestKind} fault, which is higher than the three-phase one.` : ''}`
+      : scope.fault?.reason || '',
     missing: [
       ...(!scope.voltageV ? ['Voltage is missing.'] : []),
       ...(!scope.currentA ? ['Load current could not be derived.'] : []),
-      ...(!scope.faultCurrentKA ? ['Run Short Circuit or enter available fault current.'] : []),
+      ...(!scope.faultCurrentKA ? [scope.fault?.reason || 'Run Short Circuit or enter available fault current.'] : []),
     ],
   };
+}
+
+/** Short-circuit kVA that holds up the voltage where a load is fed from, and the X/R that goes with it. */
+function supplyStrength({ voltageV, fault }) {
+  // Running motors feed a fault but don't hold the voltage up when another load steps, so they are left out.
+  const reportedKva = voltageV > 0 && fault.kA ? Math.sqrt(3) * voltageV * fault.kA : null;
+  return { reportedKva, kva: fault.supplyKva || reportedKva, xrRatio: fault.supplyKva ? fault.supplyXr || fault.xrRatio : fault.xrRatio };
+}
+
+/** Loads that step where the supply is weaker than the one the study uses, or not known, as a sentence for the page. */
+function describeOtherSupplies(rated, primary) {
+  const places = scopes => [...new Set(scopes.map(({ scope }) => scope.fault.location || scope.label))].join(', ');
+  const others = rated.filter(({ scope }) => scope.fault.location !== primary.scope.fault.location);
+  const weaker = others.filter(({ strength }) => strength.kva && strength.kva < 0.99 * primary.strength.kva);
+  const unknown = others.filter(({ strength }) => !strength.kva);
+  return [
+    weaker.length ? ` The supply is weaker at ${places(weaker)}, so a pass here does not cover the loads there. Run them on their own.` : '',
+    unknown.length ? ` The supply strength is not known at ${places(unknown)}.` : '',
+  ].join('');
 }
 
 export function buildVoltageFlickerProjectInputs(project = {}) {
@@ -673,15 +671,22 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
     scope.load?.loadType, scope.load?.description, scope.equipment?.category, scope.equipment?.subCategory
   ].filter(Boolean).join(' ')));
   const selected = disturbanceScopes.length ? disturbanceScopes : scopes;
-  const primary = selected[0] || { voltageV: 0, faultCurrentKA: 0 };
-  const systemKva = primary.voltageV > 0 && primary.faultCurrentKA > 0
-    ? Math.sqrt(3) * (primary.voltageV / 1000) * primary.faultCurrentKA * 1000
-    : 0;
+  // The study has one point. It is where a single load dips the voltage most, not where the first load happens to be.
+  const rated = selected.map(scope => ({ scope, strength: supplyStrength(scope) }));
+  const dip = ({ scope, strength }) => (strength.kva ? scope.loadKw / strength.kva : -1);
+  const chosen = rated.length ? rated.reduce((worst, item) => (dip(item) > dip(worst) ? item : worst)) : null;
+  const primary = chosen?.scope ?? null;
+  const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
+  const { reportedKva, kva: systemKva, xrRatio } = chosen?.strength ?? supplyStrength({ voltageV: 0, fault });
+  const studyKey = fault.studyKey || 'shortCircuit';
+  const place = fault.location ? ` at ${fault.location}` : '';
+  // A value the project doesn't have stays null, so a typed one is kept.
   return {
+    // Null where the project has no value, so the page keeps the typed one.
     inputs: {
-      nominalVoltageKv: primary.voltageV / 1000,
-      systemKva: Number(systemKva.toFixed(1)),
-      xrRatio: finite(project.studies?.shortCircuit?.xrRatio || project.studies?.shortCircuit?.xOverR, 10),
+      nominalVoltageKv: primary?.voltageV > 0 ? primary.voltageV / 1000 : null,
+      systemKva: systemKva ? Number(systemKva.toFixed(1)) : null,
+      xrRatio: xrRatio ? Number(xrRatio.toFixed(2)) : null,
       loadSteps: selected.map(scope => ({
         label: scope.label,
         loadKw: scope.loadKw,
@@ -690,13 +695,17 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       })).filter(step => step.loadKw > 0),
     },
     bindings: {
-      systemKva: { sourcePath: 'studyResults.shortCircuit', sourceLabel: 'Short Circuit' },
-      xrRatio: { sourcePath: 'studyResults.shortCircuit.xrRatio', sourceLabel: 'Short Circuit' },
-      nominalVoltageKv: { sourcePath: primary.scopeValue || 'loadList', sourceLabel: 'Selected project load' },
+      systemKva: { sourcePath: `studyResults.${studyKey}`, sourceLabel: fault.studyName || 'Short Circuit' },
+      xrRatio: { sourcePath: `studyResults.${studyKey}.asymXR`, sourceLabel: fault.studyName || 'Short Circuit' },
+      nominalVoltageKv: { sourcePath: primary?.scopeValue || 'loadList', sourceLabel: 'Selected project load' },
       loadSteps: { sourcePath: 'loadList', sourceLabel: `Load List (${selected.length} disturbances)` },
     },
+    faultNote: !systemKva ? fault.reason
+      : (fault.supplyKva && fault.supplyKva < 0.99 * (reportedKva || 0)
+        ? `From the saved ${fault.studyName} study${place}: the supply alone, without the running motors that are part of its ${fault.kA} kA.`
+        : `From the saved ${fault.studyName} study${place}, ${fault.kA} kA.`) + (chosen ? describeOtherSupplies(rated, chosen) : ''),
     missing: [
-      ...(!primary.faultCurrentKA ? ['Run Short Circuit to establish PCC strength.'] : []),
+      ...(!systemKva ? [fault.reason || 'Run Short Circuit to establish PCC strength.'] : []),
       ...(!selected.length ? ['Add a motor, furnace, welder, wind, or other load step.'] : []),
     ],
   };
@@ -753,6 +762,17 @@ function normalizedSoilResistivity(value, fallback = 1) {
   return parsed > 10 ? parsed / 100 : parsed;
 }
 
+function describeCableGroup(cable, group, studyBasisCount) {
+  if (studyBasisCount > 0) return 'From the study basis saved with this project.';
+  if (!group.raceway) return 'This cable has no raceway in the Cable Schedule, so no other cable is counted. Enter the number that lie together.';
+  const runs = cableRunCount(cable);
+  return [
+    group.count === 1 ? `No other power cable is assigned to ${group.raceway}.` : `${group.count} power cables are assigned to ${group.raceway}, ${runs > 1 ? `the ${runs} parallel runs of this one` : 'this one'} included.`,
+    group.leftOut ? `${group.leftOut} control or signal cable${group.leftOut === 1 ? ' is' : 's are'} not counted.` : '',
+    group.count > 1 ? 'Check the arrangement below: it starts as spaced one diameter apart.' : '',
+  ].filter(Boolean).join(' ');
+}
+
 export function buildCableThermalProjectInputs(scope, project = {}) {
   const cable = scope.cable || {};
   const designBasis = project.designBasis || {};
@@ -773,8 +793,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
   // Use the cable's actual cross-section. Rounding UP to the next IEC size (a
   // #4 AWG cable as 25 mm², 500 kcmil as 300 mm²) overstated the rating by
   // roughly 15%; the rating engine interpolates between tabulated sizes.
-  const smallestStandardMm2 = 1.5;
-  const sizeMm2 = rawSizeMm2 > 0 ? Math.round(rawSizeMm2 * 10) / 10 : smallestStandardMm2;
+  const sizeMm2 = rawSizeMm2 > 0 ? Math.round(rawSizeMm2 * 10) / 10 : null;
   const insulationText = text(cable.insulation || cable.insulation_type || designBasis.sizingDefaults?.insulationType, 'XLPE').toUpperCase();
   const insulation = insulationText.includes('EPR') ? 'EPR'
     : insulationText.includes('LSZH') ? 'LSZH'
@@ -782,11 +801,13 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
         : insulationText.includes('PVC') || insulationText.includes('THW') ? 'PVC'
           : 'XLPE';
   const sampleInputs = project.sampleStudyInputs?.iec60287 || project.studyInputs?.iec60287 || {};
-  const ductbankCables = assignedDuctbank ? (project.cables || []).filter(projectCable => {
-    const assignments = cableRacewayAssignments(projectCable);
-    return assignments.includes(projectDuctbankId(assignedDuctbank))
-      || (assignedDuctbank.conduits || []).some(conduit => assignments.includes(projectConduitId(conduit)));
-  }) : [];
+  // The cable is rated for its tray when it has one, so only cables in a tray count then.
+  const ownTrays = (project.trays || []).map(tray => ({ name: text(tray.tray_id || tray.id || tray.tag), ids: [tray.id, tray.tray_id, tray.tag] }))
+    .filter(({ ids }) => ids.some(id => racewayIds.includes(id)));
+  const group = powerCablesTogether(cable, project.cables, ownTrays.length ? ownTrays : assignedDuctbank ? [{
+    name: projectDuctbankId(assignedDuctbank),
+    ids: [projectDuctbankId(assignedDuctbank), ...(assignedDuctbank.conduits || []).map(projectConduitId)],
+  }] : []);
   const tradeSize = finite(assignedConduit?.trade_size || assignedConduit?.size || assignedDuctbank?.trade_size, 0);
   const installMethod = inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air');
   const buried = installMethod === 'conduit' || installMethod === 'direct-burial';
@@ -807,7 +828,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       ambientTempC,
       frequencyHz: Math.round(finite(sampleInputs.frequencyHz || designBasis.system?.frequencyHz, 50)),
       U0_kV: voltage > 0 ? Number((voltage / Math.sqrt(3) / 1000).toFixed(3)) : 0,
-      nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, ductbankCables.length || 1))),
+      nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, group.count))),
       groupArrangement: text(sampleInputs.groupArrangement, 'flat'),
     },
     bindings: {
@@ -823,9 +844,13 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       ambientTempC: { sourcePath: buried ? 'sampleStudyInputs.iec60287.ambientSoilTemp' : 'projectMeta.maxAmbientTempC', sourceLabel: buried ? 'Underground study basis' : 'Maximum ambient' },
       frequencyHz: { sourcePath: 'sampleStudyInputs.iec60287.frequencyHz', sourceLabel: 'Study basis' },
       U0_kV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'Cable Schedule' },
-      nCables: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}` : `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Ductbank cable grouping' },
+      nCables: finite(sampleInputs.nCables, 0) > 0
+        ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
+        : { sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
       groupArrangement: { sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
     },
+    sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
+    groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),
     missing: [
       ...(!rawSizeMm2 ? ['Cable conductor size is missing or unsupported.'] : []),
       ...(!voltage ? ['Cable operating voltage is missing.'] : []),
@@ -856,7 +881,8 @@ export function buildBessHazardProjectInputs(project = {}) {
   );
   return {
     inputs: {
-      ratedKwh,
+      // Null with no battery in the project, so the page keeps the typed value.
+      ratedKwh: ratedKwh || null,
       chemistry: hasBatterySource ? chemistry : null,
       cellsPerModule: hasBatterySource && Number.isFinite(cellsPerModule) ? Math.max(1, Math.round(cellsPerModule)) : null,
       modulesPerRack: hasBatterySource && Number.isFinite(modulesPerRack) ? Math.max(1, Math.round(modulesPerRack)) : null,

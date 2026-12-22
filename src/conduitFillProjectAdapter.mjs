@@ -24,11 +24,19 @@ function normalizeConduitType(conduit = {}) {
   return value;
 }
 
+// Samples, templates and imported files name a cable's conduit in several fields at once.
 function cableAssignments(cable = {}) {
   const values = [cable.conduit_id, cable.conduit, cable.raceway_id, cable.route_preference];
   if (Array.isArray(cable.raceway_ids)) values.push(...cable.raceway_ids);
   else if (cable.raceway_ids) values.push(...text(cable.raceway_ids).split(','));
-  return values.map(text).filter(Boolean);
+  return new Set(values.map(value => text(value).toLowerCase()).filter(Boolean));
+}
+
+/** What cables call a conduit: its own id, or "DB-1-C1" for conduit C1 of ductbank DB-1. */
+function conduitNames(conduit) {
+  const id = conduitId(conduit);
+  const parents = [conduit.ductbankTag, conduit.ductbank_tag, conduit.ductbank_id].map(text).filter(Boolean);
+  return [id, text(conduit.tray_id), ...parents.map(parent => `${parent}-${id}`)].filter(Boolean).map(name => name.toLowerCase());
 }
 
 export function listProjectConduits({ conduits = [], ductbanks = [] } = {}) {
@@ -47,6 +55,7 @@ export function listProjectConduits({ conduits = [], ductbanks = [] } = {}) {
         ...conduit,
         conduit_id: id,
         ductbank_id: parentId,
+        ductbankTag: text(ductbank.tag) || text(conduit.ductbankTag),
       });
     });
   });
@@ -56,15 +65,20 @@ export function listProjectConduits({ conduits = [], ductbanks = [] } = {}) {
 export function buildProjectConduitFillContext({ conduits = [], ductbanks = [], cables = [], selectedConduitId = '' } = {}) {
   const availableConduits = listProjectConduits({ conduits, ductbanks });
   const cablesByConduit = new Map();
+  const order = new Map();
   (Array.isArray(cables) ? cables : []).forEach(cable => {
+    order.set(cable, order.size);
     cableAssignments(cable).forEach(assignment => {
-      if (!cablesByConduit.has(assignment)) cablesByConduit.set(assignment, []);
-      cablesByConduit.get(assignment).push(cable);
+      if (!cablesByConduit.has(assignment)) cablesByConduit.set(assignment, new Set());
+      cablesByConduit.get(assignment).add(cable);
     });
   });
+  // A cable is one cable in its conduit, however many of its fields name the conduit.
+  const cablesIn = conduit => [...new Set(conduitNames(conduit).flatMap(name => [...(cablesByConduit.get(name) || [])]))]
+    .sort((left, right) => order.get(left) - order.get(right));
   const requested = text(selectedConduitId);
   const selected = availableConduits.find(conduit => conduitId(conduit) === requested)
-    || availableConduits.find(conduit => (cablesByConduit.get(conduitId(conduit)) || []).length)
+    || availableConduits.find(conduit => cablesIn(conduit).length)
     || availableConduits[0]
     || null;
   if (!selected) return null;
@@ -74,13 +88,13 @@ export function buildProjectConduitFillContext({ conduits = [], ductbanks = [], 
     ductbankId: text(selected.ductbank_id),
     type: normalizeConduitType(selected),
     tradeSize: normalizeTradeSize(selected.trade_size || selected.size, normalizeConduitType(selected)),
-    cables: cablesByConduit.get(id) || [],
+    cables: cablesIn(selected),
     availableConduits: availableConduits.map(conduit => ({
       id: conduitId(conduit),
       ductbankId: text(conduit.ductbank_id),
       type: normalizeConduitType(conduit),
       tradeSize: normalizeTradeSize(conduit.trade_size || conduit.size, normalizeConduitType(conduit)),
-      cableCount: (cablesByConduit.get(conduitId(conduit)) || []).length,
+      cableCount: cablesIn(conduit).length,
     })),
   };
 }

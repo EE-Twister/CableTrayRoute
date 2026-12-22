@@ -65,6 +65,10 @@ assert.equal(sections.contingency.rows[0].violations, 2);
 assert.equal(sections.optimalPowerFlow.rows[0].unit, 'GEN-1');
 assert.equal(sections.frequencyScan.empty, true);
 
+// An older project's scan from the Harmonics page, with a dangerous resonance, read "Detected resonances: 0" here.
+const harmonicsScan = { params: { hMax: 25 }, results: { sweep: [{ h: 1, zPu: 1 }], resonances: [{ hOrder: 5, risk: 'danger' }] } };
+assert.equal(buildAdvancedStudySections({ frequencyScan: harmonicsScan }, {}, {}).frequencyScan.empty, true);
+
 const available = getAvailableSections({ studies });
 assert.equal(available.has('quasiDynamic'), true);
 assert.equal(available.has('optimalPowerFlow'), true);

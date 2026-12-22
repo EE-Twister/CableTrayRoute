@@ -8,6 +8,7 @@ import {
   captureStudyRunContext,
   saveStudyResult,
   getStudyProvenance,
+  getStudyAssessment,
   getStudyAssessments,
   getProjectInputFingerprint,
 } from '../../dataStore.mjs';
@@ -16,6 +17,7 @@ import {
   fingerprintStudySource,
   isStudyResultStale,
 } from '../../analysis/studyResultReadiness.mjs';
+import { savedLoadFlow } from '../../analysis/savedStudyValues.mjs';
 import { downloadCSV } from '../../reports/reporting.mjs';
 import { applyConductorRecommendations } from '../../analysis/egcSizing.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
@@ -48,11 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function currentSource() {
     const studies = getStudies();
     const provenance = getStudyProvenance()?.loadFlow || {};
-    const loadFlow = studies.loadFlow?.converged === true
-      && provenance.inputHash
-      && provenance.inputHash === getProjectInputFingerprint()
-      ? { ...studies.loadFlow, inputHash: provenance.inputHash }
-      : null;
+    const { result: loadFlow, reason: loadFlowReason } = savedLoadFlow(studies, { loadFlow: getStudyAssessment('loadFlow') });
     const source = {
       cables: getCables(),
       loads: getLoads(),
@@ -62,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     return {
       ...source,
+      loadFlowReason,
       sourceFingerprint: fingerprintStudySource(source),
     };
   }
@@ -190,11 +189,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (options.stale) {
       setReadiness('warn', 'Saved result is stale', 'Cable, load, or Load Flow inputs changed after this result was saved.', 'Rerun before export or report use.');
     } else if (study.runMetadata?.valid === true) {
-      setReadiness('ok', 'Complete current result', 'All cables were evaluated. The result is saved and available to Scenario Comparison and Project Report.');
+      setReadiness('ok', 'Complete current result', 'All cables were evaluated. The result is saved and available to Scenario Comparison and Project Report.', study.loadFlowUse);
     } else {
-      setReadiness('warn', 'Input review required', 'The partial result is shown but was not saved.', study.warnings?.join(' ') || 'Complete every cable input and rerun.');
+      setReadiness('warn', 'Input review required', 'The partial result is shown but was not saved.', `${study.warnings?.join(' ') || 'Complete every cable input and rerun.'} ${study.loadFlowUse || ''}`.trim());
     }
     updateActions();
+  }
+
+  function describeLoadFlowUse(source, counts = {}) {
+    if (!source.loadFlow) {
+      return `Load Flow currents were not used. ${source.loadFlowReason}${counts.missing ? ' Run Load Flow to get the current of feeders that have no load of their own.' : ''}`;
+    }
+    const used = counts['Load Flow'] || 0;
+    return `The saved Load Flow study was used. It gave the current of ${used} cable${used === 1 ? '' : 's'}.`;
   }
 
   function runStudy() {
@@ -210,6 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loads: source.loads,
         loadFlow: source.loadFlow,
       });
+      study.loadFlowUse = describeLoadFlowUse(source, study.sourceCounts);
     } catch (error) {
       showAlertModal('Study Error', error.message);
       return;
@@ -249,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ),
     };
     if (complete) {
-      saveStudyResult('voltageDropStudy', study, captureStudyRunContext('voltageDropStudy', { inputs: study.inputs || {}, options: {} }));
+      saveStudyResult('voltageDropStudy', study, captureStudyRunContext('voltageDropStudy', { inputs: study.inputs || {}, options: {}, ...(source.loadFlow ? {} : { dependencies: [] }) }));
     }
     renderStudy(study);
   }

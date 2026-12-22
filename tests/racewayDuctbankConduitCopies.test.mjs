@@ -30,12 +30,13 @@ test('a ductbank conduit takes the values only the list has', async () => {
   assert.deepEqual(page.problems.map(error => error.stack), []);
   await page.type('trayTable', page.cell('trayTable', 0, 'start_x'), '1');
   await page.wait(200);
-  const listed = store.getConduits();
-  assert.deepEqual(listed.map(row => row.conduit_id), ['C1', 'C2', 'S1']);
+  const listed = store.getDuctbanks()[0].conduits;
+  assert.deepEqual(listed.map(row => row.conduit_id), ['C1', 'C2']);
   const { material, catalog_number: catalogNumber, description, capacity, trade_size: tradeSize, end_x: endX } = listed[0];
   assert.deepEqual({ material, catalogNumber, description, capacity, tradeSize, endX: Number(endX) },
     { material: 'Aluminum', catalogNumber: 'CAT-7', description: 'spare', capacity: 40, tradeSize: '2', endX: 50 });
-  assert.equal(store.getDuctbanks()[0].conduits[0].catalog_number, 'CAT-7');
+  // A save after a tray edit used to store every ductbank conduit in the conduit list as well.
+  assert.deepEqual(store.getConduits().map(row => row.conduit_id), ['S1']);
 });
 
 test('values that differ are named, not dropped without a word', () => {
@@ -48,11 +49,11 @@ test('values that differ are named, not dropped without a word', () => {
 test('a type, size and material the lists do not offer survive an edit', () => {
   const { type, trade_size: tradeSize, material } = store.getDuctbanks()[0].conduits[1];
   assert.deepEqual({ type, tradeSize, material }, { type: 'PVC', tradeSize: '4', material: 'HDPE' });
-  assert.equal(store.getConduits()[1].type, 'PVC');
 });
 
 test('deleted ductbanks take their conduits out of the conduit list too', async () => {
   page.press('delete-ductbank-btn');
+  page.document.querySelectorAll('button').filter(entry => entry.textContent === 'Delete').at(-1).click();
   await page.wait(20);
   assert.deepEqual([store.getDuctbanks(), store.getConduits().map(row => row.conduit_id)], [[], ['S1']]);
 });

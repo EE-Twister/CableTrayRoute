@@ -7,12 +7,14 @@ import {
   getConduits,
   getDuctbanks,
   getStudies,
+  getStudyAssessments,
   getDesignBasis,
   getLifecyclePackages,
   getReportSnapshots,
   getProjectInputFingerprint,
   getItem
 } from '../dataStore.mjs';
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
 import { cableHasRoutingCoordinates, cableHasRaceway, isCableScheduleReady as sharedIsCableScheduleReady } from '../analysis/scheduleWorkflow.mjs';
 import { normalizeDesignBasis } from '../analysis/designBasis.mjs';
@@ -258,14 +260,17 @@ export function getWorkflowPageModeContext(pageName, overrides = {}) {
   const step = isDashboard ? null : getWorkflowStepForPage(normalized);
   if (!isDashboard && !step) return null;
 
+  // The strip on a step's own page is redrawn on every edit. Checking all saved studies takes too long for that,
+  // and each study page says itself whether its result is current.
+  const readers = isDashboard ? overrides : { studyAssessments: {}, ...overrides };
   const statuses = workflowOrder.map(item => ({
     step: item,
-    status: getStepStatus(item.key, overrides)
+    status: getStepStatus(item.key, readers)
   }));
   const completeCount = statuses.filter(item => item.status.complete).length;
   const nextRequired = statuses.find(item => !item.status.complete) || null;
   const idx = getWorkflowStepIndex(step);
-  const currentStatus = step ? getStepStatus(step.key, overrides) : null;
+  const currentStatus = step ? getStepStatus(step.key, readers) : null;
   const contractReadiness = getContractReadinessCopy(isDashboard ? normalized : step?.href);
   const projectStatus = buildModeStatus(currentStatus, contractReadiness);
   const prev = idx > 0 ? workflowOrder[idx - 1] : null;
@@ -354,8 +359,9 @@ export function getStepStatus(key, overrides = {}) {
 
   if (canonicalKey === 'racewaySchedule') {
     const trays = meaningfulRecords(readData(overrides, 'trays', getTrays, [])).length;
-    const conduits = meaningfulRecords(readData(overrides, 'conduits', getConduits, [])).length;
-    const ductbanks = meaningfulRecords(readData(overrides, 'ductbanks', getDuctbanks, [])).length;
+    const ductbankRows = readData(overrides, 'ductbanks', getDuctbanks, []);
+    const conduits = meaningfulRecords(conduitsOutsideDuctbanks(readData(overrides, 'conduits', getConduits, []), ductbankRows)).length;
+    const ductbanks = meaningfulRecords(ductbankRows).length;
     const total = trays + conduits + ductbanks;
     if (total > 0) {
       const parts = [];
@@ -374,7 +380,7 @@ export function getStepStatus(key, overrides = {}) {
     const ductbankRows = readData(overrides, 'ductbanks', getDuctbanks, []);
     const readiness = getCableReadiness(cableRows);
     const trays = meaningfulRecords(trayRows).length;
-    const conduits = meaningfulRecords(conduitRows).length;
+    const conduits = meaningfulRecords(conduitsOutsideDuctbanks(conduitRows, ductbankRows)).length;
     const ductbanks = meaningfulRecords(ductbankRows).length;
     const raceways = trays + conduits + ductbanks;
     const storedRouteResults = readData(overrides, 'latestRouteResults', () => getItem('latestRouteResults', null), null);
@@ -429,6 +435,16 @@ export function getStepStatus(key, overrides = {}) {
         complete: false,
         label: `${pluralize(count, 'study result', 'study results')} saved`,
         hint: `Run the required ${missingLabels} study${missing.length === 1 ? '' : ' studies'} from the Design Basis.`
+      };
+    }
+    // Saved results count as done only while they are known to match the project.
+    const assessments = overrides.studies ? overrides.studyAssessments : readData(overrides, 'studyAssessments', getStudyAssessments, {});
+    const outOfDate = Object.values(assessments || {}).filter(assessment => assessment.present && assessment.eligible !== true).length;
+    if (outOfDate > 0) {
+      return {
+        complete: false,
+        label: `${count - outOfDate} of ${pluralize(count, 'study result', 'study results')} current`,
+        hint: 'Run the studies again that are out of date, not complete or not confirmed. The Project Dashboard names them.'
       };
     }
     if (count > 0) return { complete: true, label: pluralize(count, 'study result', 'study results') };
@@ -519,9 +535,9 @@ if (typeof window !== 'undefined' && canRenderWorkflowStatusDom()) {
       }
     }
 
-    const nextStep = workflowOrder.find(step => !getStepStatus(step.key).complete);
     const nextStepEl = document.getElementById('workflow-next-step');
     if (nextStepEl) {
+      const nextStep = workflowOrder.find(step => !getStepStatus(step.key).complete);
       if (nextStep) {
         nextStepEl.textContent = `${READINESS_VOCABULARY.missingInputs}: Next recommended step: `;
         const link = document.createElement('a');

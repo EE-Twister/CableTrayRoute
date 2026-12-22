@@ -2,7 +2,8 @@ import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { usedVoltageFactors } from '../analysis/iec60909.mjs';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
-import { getCables, getOneLine, getStudies, captureStudyRunContext, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
+import { getCables, getOneLine, getStudies, captureStudyRunContext, getProjectInputFingerprint } from '../dataStore.mjs';
+import { saveShownStudy } from './saveShownStudy.mjs';
 import { barChartHtml, shortCircuitBarRows } from './components/resultViz.mjs';
 import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
 import { drawnFrequencyHz } from '../analysis/systemFrequency.mjs';
@@ -46,6 +47,7 @@ const runBtn         = document.getElementById('run-btn');
 const resultsSection = document.getElementById('results-section');
 const tbody          = document.getElementById('results-tbody');
 const metaEl         = document.getElementById('study-meta');
+const tableArea      = document.getElementById('results-table-area');
 const pdfBtn         = document.getElementById('download-pdf-btn');
 const csvBtn         = document.getElementById('download-csv-btn');
 
@@ -88,8 +90,12 @@ function buildModel() {
 function renderResults(res) {
   tbody.innerHTML = '';
   const entries = Object.entries(res).filter(([id, value]) => !id.startsWith('_') && isFaultResult(value));
+  resultsSection.hidden = false;
+  tableArea.hidden = !entries.length;
+  pdfBtn.disabled = csvBtn.disabled = !entries.length;
   if (!entries.length) {
-    metaEl.textContent = 'No bus components found in the current project.';
+    document.getElementById('results-chart').innerHTML = '';
+    metaEl.textContent = 'Nothing to calculate yet. This study reads its network from the One-Line. Draw a source and a bus there, then run it again.';
     return;
   }
 
@@ -143,7 +149,6 @@ function renderResults(res) {
         <p class="field-hint">Bars are colored by magnitude. Each note shows the smallest standard interrupting rating that covers the fault current.</p>`
       : '';
   }
-  resultsSection.hidden = false;
   lastObservedFingerprint = buildInputFingerprint();
 }
 
@@ -190,11 +195,19 @@ form.addEventListener('submit', async ev => {
       if (!Array.isArray(result.warnings)) result.warnings = [];
       if (result.impedanceProvenance) result.inputSources = { impedanceProvenance: result.impedanceProvenance };
     });
-    lastResults = res;
-    saveStudyResult('iec60909', res, runContext);
+    lastResults = Object.keys(res).length ? res : null;
     renderResults(res);
+    // A run with nothing to calculate must not take the place of a saved result.
+    if (lastResults) saveShownStudy('iec60909', res, runContext);
   } catch (error) {
+    // The rows of the last run belong to other options, so they don't stay under this message.
+    lastResults = null;
+    tbody.replaceChildren();
+    document.getElementById('results-chart').innerHTML = '';
+    tableArea.hidden = true;
+    pdfBtn.disabled = csvBtn.disabled = true;
     metaEl.textContent = `IEC 60909 calculation failed: ${error instanceof Error ? error.message : String(error)}`;
+    resultsSection.hidden = false;
   } finally {
     runBtn.disabled = false;
   }

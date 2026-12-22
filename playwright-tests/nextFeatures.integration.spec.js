@@ -124,7 +124,7 @@ test.describe('next features integration: cost estimator scenarios and exports',
 
   test('acceptance CE-01 [cost estimator] [AT-CE-01]: baseline fixture renders deterministic rounded totals', async ({ page }) => {
     await setupCEPage(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Project Cost Estimator' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cost Estimate' })).toBeVisible();
 
     await applyCostEstimatorFixture(page, COST_ESTIMATOR_FIXTURES.baselineProject);
     await fillCEInputs(page, { contingencyPct: String(COST_ESTIMATOR_CANONICAL_FIXTURE.expected.contingencyPct) });
@@ -353,11 +353,10 @@ test.describe('next features integration: emf acceptance cases', () => {
     expect(labelCount).toBeGreaterThan(0);
   });
 
-  test('acceptance EMF-04 [emf] [AT-EMF-04]: invalid current guardrails show modal errors and preserve prior result output', async ({ page }) => {
+  test('acceptance EMF-04 [emf] [AT-EMF-04]: invalid current shows a dialog and hides the result of the earlier current', async ({ page }) => {
     await setupEMFPage(page);
     await fillEMFInputs(page, EMF_CANONICAL_FIXTURE.defaultGeometry);
     await runEMFCalculate(page);
-    const priorResultsHtml = await page.locator('#results').innerHTML();
     const priorRms = await getEmfRmsMicroTesla(page);
     expect(priorRms).not.toBeNull();
 
@@ -367,9 +366,8 @@ test.describe('next features integration: emf acceptance cases', () => {
     await expect(inputErrorDialog).toContainText('Input Error');
     await expect(inputErrorDialog).toContainText('Load current must be greater than zero.');
     await inputErrorDialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(page.locator('#results')).toContainText('RMS Flux Density');
-    const zeroAttemptResultsHtml = await page.locator('#results').innerHTML();
-    expect(zeroAttemptResultsHtml).toBe(priorResultsHtml);
+    await expect(page.locator('#results')).toBeHidden();
+    await expect(page.locator('.result-outdated')).toContainText('Inputs changed. Run again.');
 
     await fillEMFInputs(page, { loadCurrent: '-25' });
     await runEMFCalculate(page);
@@ -377,8 +375,11 @@ test.describe('next features integration: emf acceptance cases', () => {
     await expect(negativeValueDialog).toContainText('Input Error');
     await expect(negativeValueDialog).toContainText('Load current must be greater than zero.');
     await negativeValueDialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(page.locator('#results')).toContainText('RMS Flux Density');
-    const negativeAttemptResultsHtml = await page.locator('#results').innerHTML();
-    expect(negativeAttemptResultsHtml).toBe(priorResultsHtml);
+    await expect(page.locator('#results')).toBeHidden();
+
+    await fillEMFInputs(page, EMF_CANONICAL_FIXTURE.defaultGeometry);
+    await expect(page.locator('#results')).toBeVisible();
+    await expect(page.locator('.result-outdated')).toHaveCount(0);
+    expect(await getEmfRmsMicroTesla(page)).toBe(priorRms);
   });
 });

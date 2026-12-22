@@ -1,5 +1,5 @@
 import * as dataStore from '../../dataStore.mjs';
-import '../../tableUtils.mjs';
+import { readSheetRow } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
 import {
@@ -343,7 +343,7 @@ if (typeof window !== 'undefined') {
       if (validationSummary) {
         validationSummary.textContent = issueCount
           ? `${issueCount} validation issue${issueCount === 1 ? '' : 's'} detected. Fix highlighted cells.`
-          : 'No validation issues detected.';
+          : rows.length ? 'No validation issues detected.' : 'Nothing to check. The list has no equipment.';
       }
       renderEquipmentSummary();
     };
@@ -660,7 +660,7 @@ if (typeof window !== 'undefined') {
       }
       const mapping = await openImportMappingModal(headers);
       if (!mapping) return;
-      const incomingRows = mapRowsToEquipment(rows, headers, mapping);
+      const incomingRows = mapRowsToEquipment(rows, headers, mapping).map(row => readSheetRow(row, table.columns));
       if (!incomingRows.length) {
         await showAlertModal('No Equipment Records', 'The selected mapping did not produce any equipment records.');
         return;

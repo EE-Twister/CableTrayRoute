@@ -136,7 +136,13 @@ export const T_RATINGS = Object.freeze([
 
 /**
  * IEC 60079 Ex protection types (IEC 60079-0, Table 1).
- * Each protection type is permitted in specific zones.
+ * Each protection type is permitted in specific zones. Zones checked against the protection concept table
+ * of the Irish Health and Safety Authority:
+ *   https://hsa.ie/eng/topics/atex/atex_delivery_guide/organisational_measures
+ *
+ * "Ex t" and "Ex p" without a level letter do not say which zone they were made for: ta is for Zone 20 and
+ * tc only for Zone 22; px and py are for Zones 1 and 21 and pz only for Zones 2 and 22. Their own zones are
+ * those of the lowest level, and `bestLevel` holds those of the highest, for which the level has to be known.
  */
 export const EX_PROTECTION_TYPES = Object.freeze([
   { value: 'd',   label: 'Ex d — Flameproof enclosure',           zones: ['1','2'],     dustZones: [] },
@@ -151,12 +157,14 @@ export const EX_PROTECTION_TYPES = Object.freeze([
   { value: 'nA',  label: 'Ex nA — Non-sparking (Zone 2)',          zones: ['2'],         dustZones: [] },
   { value: 'nC',  label: 'Ex nC — Sparking parts (Zone 2)',        zones: ['2'],         dustZones: [] },
   { value: 'o',   label: 'Ex o — Oil immersion',                   zones: ['1','2'],     dustZones: [] },
-  { value: 'p',   label: 'Ex p — Pressurization',                  zones: ['1','2'],     dustZones: [] },
+  { value: 'p',   label: 'Ex p — Pressurization (level not stated)', zones: ['2'],       dustZones: ['22'],
+    bestLevel: { name: 'px or py', zones: ['1','2'], dustZones: ['21','22'] } },
   { value: 'px',  label: 'Ex px — Pressurized (Zone 1/21)',        zones: ['1','2'],     dustZones: ['21','22'] },
   { value: 'py',  label: 'Ex py — Pressurized (Zone 1/2, 21/22)',  zones: ['1','2'],     dustZones: ['21','22'] },
   { value: 'pz',  label: 'Ex pz — Pressurized (Zone 2/22 only)',   zones: ['2'],         dustZones: ['22'] },
   { value: 'q',   label: 'Ex q — Powder filling',                  zones: ['1','2'],     dustZones: [] },
-  { value: 't',   label: 'Ex t — Dust ignition-proof enclosure',   zones: [],            dustZones: ['20','21','22'] },
+  { value: 't',   label: 'Ex t — Dust enclosure (level not stated)', zones: [],          dustZones: ['22'],
+    bestLevel: { name: 'ta, or tb for Zone 21', zones: [], dustZones: ['20','21','22'] } },
   { value: 'ta',  label: 'Ex ta — Dust enclosure (Cat 1)',         zones: [],            dustZones: ['20','21','22'] },
   { value: 'tb',  label: 'Ex tb — Dust enclosure (Cat 2)',         zones: [],            dustZones: ['21','22'] },
   { value: 'tc',  label: 'Ex tc — Dust enclosure (Cat 3)',         zones: [],            dustZones: ['22'] },
@@ -172,6 +180,13 @@ export const NEC_DIV_TO_IEC_ZONE = Object.freeze({
   'II-1': ['20', '21'], // Class II Div 1 ≈ Zone 20 + Zone 21
   'II-2': ['22'],       // Class II Div 2 ≈ Zone 22
 });
+
+/**
+ * Dust zone whose equipment NEC 503.6 accepts in a Class III location: Zone 20 for Division 1, and Zone 20, 21
+ * or 22 for Division 2.
+ *   https://docinfofiles.nfpa.org/files/AboutTheCodes/70/70_A2022_NEC_P14_Log1520_supballot.pdf (NFPA TIA 1520)
+ */
+const CLASS_III_DUST_ZONE = Object.freeze({ 1: '20', 2: '22' });
 
 // ---------------------------------------------------------------------------
 // IEC equipment group vs. gas group compatibility
@@ -610,14 +625,21 @@ export function checkEquipmentCompatibility(equip, area) {
   }
 
   // --- Zone / Division check ------------------------------------------------
+  /** Whether the type covers a zone. A type that states no level is reported as missing data, not as a failure. */
+  const covers = (list, zone) => {
+    if (protDef[list].includes(zone)) return true;
+    if (!protDef.bestLevel?.[list].includes(zone)) return false;
+    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate`);
+    return true;
+  };
   if (area.standard === 'IEC') {
-    if (area.iecZone && !protDef.zones.includes(area.iecZone)) {
+    if (area.iecZone && !covers('zones', area.iecZone)) {
       failures.push(
         `${equip.label}: Ex ${equip.exProtection} is NOT rated for Zone ${area.iecZone} ` +
         `(permitted zones: ${protDef.zones.join(', ') || 'none'})`
       );
     }
-    if (area.dustZone && !protDef.dustZones.includes(area.dustZone)) {
+    if (area.dustZone && !covers('dustZones', area.dustZone)) {
       failures.push(
         `${equip.label}: Ex ${equip.exProtection} is NOT rated for Zone ${area.dustZone} ` +
         `(permitted dust zones: ${protDef.dustZones.join(', ') || 'none'})`
@@ -635,7 +657,7 @@ export function checkEquipmentCompatibility(equip, area) {
 
     if (gasZones.length > 0) {
       const mostSevere = gasZones.sort()[0]; // '0' < '1' < '2'
-      if (!protDef.zones.includes(mostSevere)) {
+      if (!covers('zones', mostSevere)) {
         failures.push(
           `${equip.label}: Ex ${equip.exProtection} is NOT suitable for NEC Class ${area.necClass} ` +
           `Division ${area.necDivision} (requires Zone ${mostSevere} coverage)`
@@ -644,12 +666,22 @@ export function checkEquipmentCompatibility(equip, area) {
     }
     if (dustZones.length > 0 && (area.necClass === 'II' || area.necClass === 'III')) {
       const mostSevere = dustZones.sort()[0];
-      if (!protDef.dustZones.includes(mostSevere)) {
+      if (!covers('dustZones', mostSevere)) {
         failures.push(
           `${equip.label}: Ex ${equip.exProtection} is NOT suitable for NEC Class ${area.necClass} ` +
           `Division ${area.necDivision} (requires dust Zone ${mostSevere} coverage)`
         );
       }
+    }
+  }
+
+  // Class III (fibers and flyings): a type below the zone that NEC 503.6 accepts may still be listed for Class III itself.
+  if (area.standard === 'NEC' && area.necClass === 'III') {
+    const zone = CLASS_III_DUST_ZONE[area.necDivision] ?? '20';
+    if (!protDef.dustZones.length) {
+      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
+    } else if (!protDef.dustZones.includes(zone)) {
+      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} is not made for Zone ${zone}, which NEC 503.6 asks for in Class III Division ${area.necDivision || '1'}. Confirm that it is listed for Class III`);
     }
   }
 
@@ -864,7 +896,8 @@ export function classificationReport(areas, equipment, checkResult) {
       status:         checkResult.failCount > 0 ? 'FAIL'
                     : checkResult.incompleteCount > 0 ? 'INCOMPLETE'
                     : checkResult.warnCount > 0  ? 'WARN'
-                    : 'PASS',
+                    : checkResult.passCount > 0  ? 'PASS'
+                    : 'NOT CHECKED',
     },
   };
 }

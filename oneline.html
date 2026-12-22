@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Simple one-line diagram editor.">
-  <title>One-Line Diagram — CableTrayRoute</title>
+  <title>One-Line — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="One-Line Diagram — CableTrayRoute">
+  <meta property="og:title" content="One-Line — CableTrayRoute">
   <meta property="og:description" content="Draw and export electrical single-line diagrams with annotation and PDF/DXF export.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -22,7 +22,7 @@
   <script src="dist/vendor/handlebars.min.js"></script>
   <script type="module" src="dist/oneline.js"></script>
 </head>
-<body class="oneline-page" data-report-title="One-Line Diagram">
+<body class="oneline-page" data-report-title="One-Line">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -98,6 +98,7 @@
   </div>
   <div class="container">
     <main id="main-content" class="main-content">
+      <h1 class="sr-only">One-Line</h1>
 
       <section class="card oneline-card">
         <div class="sheet-controls">
@@ -574,7 +575,7 @@
         <button id="print-arcflash-labels-btn" type="button" class="btn" title="Open print sheet of all NFPA 70E arc flash labels" disabled>Print Labels</button>
         <label class="d-block mt-1"><input type="checkbox" id="toggle-arcflash-label-mode"> Show Label Overlays</label>
         <button id="run-harmonics-btn" type="button">Harmonics</button>
-        <button id="run-motorstart-btn" type="button">Motor Start</button>
+        <button id="run-motorstart-btn" type="button">Motor Starting</button>
         <button id="run-reliability-btn" type="button">Reliability</button>
         <button id="study-settings-btn" type="button" class="btn" aria-expanded="false">Settings</button>
         <label class="d-block mt-1"><input type="checkbox" id="toggle-overlays"> Show connection values for selected overlay</label>

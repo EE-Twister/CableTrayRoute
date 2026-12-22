@@ -489,4 +489,18 @@ describe('review regressions: impedance scale and adequacy', () => {
     const ok = runBusDuctStudy({ systemVoltageV: 480, material: 'Cu', currentA: 1500, lengthFt: 50, faultCurrentKA: 65 });
     assert.strictEqual(ok.selectedBusway.adequate, true);
   });
+
+  it('a blank support span or conductor spacing is not checked, rather than assumed', () => {
+    // Before: a blank span became 10 ft and a blank spacing 6 in, which passed at a low fault current.
+    // Force goes with the square of the fault current, so at 1 kA it is small and 10 ft passes.
+    const base = { systemVoltageV: 480, material: 'Cu', currentA: 1500, lengthFt: 50, faultCurrentKA: 1 };
+    assert.strictEqual(runBusDuctStudy({ ...base, conductorSpacingIn: 6, supportSpanFt: 10 }).faultStress.spanPass, true);
+    const noSpan = runBusDuctStudy({ ...base, conductorSpacingIn: 6, supportSpanFt: NaN });
+    assert.strictEqual(noSpan.faultStress.spanPass, null);
+    assert.ok(noSpan.faultStress.maxSupportSpanFt > 0, 'the maximum span is still shown');
+    assert.ok(noSpan.warnings.some(w => /support span was not checked\. Enter the installed support span/i.test(w)));
+    const noSpacing = runBusDuctStudy({ ...base, conductorSpacingIn: null, supportSpanFt: 10 });
+    assert.strictEqual(noSpacing.faultStress.spanPass, null);
+    assert.strictEqual(noSpacing.faultStress.forcePerFt, null);
+  });
 });

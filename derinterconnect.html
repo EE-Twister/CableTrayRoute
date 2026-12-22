@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="IEEE 1547-2018 DER Interconnection Study — six mandatory screening criteria for distributed energy resource interconnection: PCC voltage impact, fault current contribution, anti-islanding, ride-through, and harmonic compliance." />
-  <title>DER Interconnection Study — CableTrayRoute</title>
+  <title>DER Interconnection — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="DER Interconnection Study — CableTrayRoute">
+  <meta property="og:title" content="DER Interconnection — CableTrayRoute">
   <meta property="og:description" content="IEEE 1547-2018 DER Interconnection Study — mandatory screening criteria for US DER interconnection approval.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -21,7 +21,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/derinterconnect.js" defer></script>
 </head>
-<body class="derinterconnect-page" data-report-title="DER Interconnection Study">
+<body class="derinterconnect-page" data-report-title="DER Interconnection">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -84,7 +84,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>IEEE 1547-2018 DER Interconnection Study</h1>
+        <h1>DER Interconnection</h1>
+        <p class="page-subtitle">Screen distributed energy resources (DER) against IEEE 1547-2018.</p>
       </header>
 
       <details class="method-panel">
@@ -105,21 +106,24 @@ I<sub>IBR,fault</sub> = k<sub>limit</sub> &times; I<sub>rated</sub>   (k<sub>lim
 I<sub>total</sub> = I<sub>grid</sub> + I<sub>IBR,fault</sub>   &le; device interrupting rating</pre>
 
         <p><strong>3. Anti-Islanding (IEEE 1547-2018 §8.1):</strong></p>
-        <pre>Category A: trip within 2.0 s
-Category B: trip within 1.0 s
-Category C: trip within 0.16 s</pre>
+        <p>Every unit must detect an unintentional island, stop energizing it and trip within
+        <strong>2 s</strong>. The utility and the DER operator can agree on a longer time, up to 5 s.
+        The limit is the same for Categories A and B.</p>
 
-        <p><strong>4. Voltage / Frequency Ride-Through (IEEE 1547-2018 Tables 3 &amp; 5):</strong></p>
-        <pre>Category I:   V: 0.70&ndash;1.10 pu, f: 58.5&ndash;61.5 Hz (60 Hz system)
-Category II:  V: 0.65&ndash;1.10 pu, f: 57.0&ndash;62.0 Hz
-Category III: V: 0.50&ndash;1.20 pu, f: 56.5&ndash;63.0 Hz</pre>
+        <p><strong>4. Voltage / Frequency Ride-Through (IEEE 1547-2018 Tables 14 to 16 and 19):</strong></p>
+        <pre>Category I:   0.70&ndash;1.10 pu
+Category II:  0.65&ndash;1.10 pu
+Category III: 0.50&ndash;1.20 pu
+All three:    57.0&ndash;61.8 Hz (60 Hz system)</pre>
+        <p>The standard also sets a minimum time for each voltage and frequency step, and a rate of
+        change of frequency. This page doesn't check those.</p>
 
-        <p><strong>5. Harmonic Compliance (IEEE 1547-2018 Table 2):</strong></p>
+        <p><strong>5. Harmonic Compliance (IEEE 1547-2018 §7.3):</strong></p>
         <pre>THD &le; 5% of rated current
-Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
+Odd harmonics, each: 4.0% below the 11th, 2.0% from the 11th to the 16th</pre>
 
         <p>References: <a href="docs/der-interconnection.md">DER Interconnection Guide</a>.
-        See also: <a href="ibr.html">IBR Modeling (PV/BESS)</a>,
+        See also: <a href="ibr.html">Inverter-Based Resources (PV / BESS)</a>,
         <a href="loadFlow.html">Load Flow</a>,
         <a href="shortCircuit.html">Short Circuit</a>,
         <a href="harmonics.html">Harmonics</a>.</p>
@@ -182,17 +186,17 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
           </div>
 
           <div class="field-row">
-            <label for="der-1547-category">IEEE 1547 category
+            <label for="der-1547-category">IEEE 1547 voltage regulation category
               <button type="button" class="helpBtn" aria-label="Help — 1547 category">?</button>
             </label>
             <select id="der-1547-category" aria-describedby="der-cat-hint">
-              <option value="A">Category A — most DER; broader trip-time tolerance</option>
-              <option value="B" selected>Category B — DER &gt; 500 kW or critical; tighter tolerance</option>
-              <option value="C">Category C — high fault current contribution; strictest (0.16 s)</option>
+              <option value="">Not set</option>
+              <option value="A">Category A — minimum voltage regulation</option>
+              <option value="B" selected>Category B — more voltage regulation, for many or variable DER</option>
             </select>
             <p id="der-cat-hint" class="field-hint">
-              IEEE 1547-2018 §1.4 categories. Category B applies to resources &gt; 500 kW or utility-specified.
-              Category C is for DER with synchronous machine-level fault contribution.
+              What the unit can do to regulate voltage. The utility says which category it needs. It is
+              kept with the study for reference and changes none of the checks below.
             </p>
           </div>
 
@@ -201,13 +205,13 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
               <button type="button" class="helpBtn" aria-label="Help — ride-through category">?</button>
             </label>
             <select id="der-rt-category" aria-describedby="der-rt-cat-hint">
-              <option value="I" selected>Category I — most distribution-connected DER</option>
-              <option value="II">Category II — enhanced ride-through (utility may require)</option>
-              <option value="III">Category III — transmission-connected; widest window</option>
+              <option value="I" selected>Category I — essential grid needs; any DER type</option>
+              <option value="II">Category II — all bulk grid needs</option>
+              <option value="III">Category III — bulk and local grid needs; widest voltage window</option>
             </select>
             <p id="der-rt-cat-hint" class="field-hint">
-              Ride-through capability category per IEEE 1547-2018 §6.5. Category I is the default
-              for rooftop and distribution-connected resources.
+              The utility says which category it needs. It sets the voltage window. The frequency window
+              is the same for all three.
             </p>
           </div>
         </fieldset>
@@ -326,14 +330,24 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
           <legend><strong>3. Anti-Islanding Protection</strong></legend>
 
           <div class="field-row">
-            <label for="ai-trip-time">Configured island detection trip time (s)
+            <label for="ai-trip-time">Configured island clearing time (s)
               <button type="button" class="helpBtn" aria-label="Help — trip time">?</button>
             </label>
             <input type="number" id="ai-trip-time" min="0" step="0.01" value="2.0" required
                    aria-describedby="ai-trip-hint">
             <p id="ai-trip-hint" class="field-hint">
-              Time from islanding detection to DER trip. Must be &le; 2.0 s (Cat A), &le; 1.0 s (Cat B),
-              or &le; 0.16 s (Cat C) per IEEE 1547-2018 §8.1.
+              Time from the start of the island until the DER has tripped. IEEE 1547-2018 §8.1 allows
+              2 s for every unit.
+            </p>
+          </div>
+
+          <div class="field-row">
+            <label for="ai-agreed-limit">Clearing time limit (s)</label>
+            <input type="number" id="ai-agreed-limit" min="2" max="5" step="0.1" value="2" required
+                   aria-describedby="ai-agreed-limit-hint">
+            <p id="ai-agreed-limit-hint" class="field-hint">
+              Leave this at 2 s. The utility and the DER operator can agree on a longer time, up to 5 s.
+              Enter it only if your interconnection agreement states it.
             </p>
           </div>
 
@@ -359,9 +373,9 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
           <legend><strong>4. Voltage / Frequency Ride-Through Settings</strong></legend>
 
           <p class="field-hint">
-            Enter the DER's configured trip thresholds. Compliance is verified against
-            IEEE 1547-2018 Tables 3 &amp; 5 for the selected ride-through category.
-            Settings may be pre-populated from an <a href="ibr.html">IBR Modeling</a> study.
+            Enter the widest voltage and frequency the DER is set to stay on through, not its slow trip
+            settings. IEEE 1547-2018 asks for the voltage window of the category you chose, and for
+            57.0 to 61.8 Hz, held for at least 299 s outside 58.8 to 61.2 Hz, in every category.
           </p>
 
           <div class="field-row">
@@ -376,12 +390,12 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
 
           <div class="field-row">
             <label for="f-rt-lo">f<sub>RT,lo</sub> — Low-frequency ride-through limit (Hz)</label>
-            <input type="number" id="f-rt-lo" min="45" max="60" step="0.1" value="58.5" required>
+            <input type="number" id="f-rt-lo" min="45" max="60" step="0.1" value="57.0" required>
           </div>
 
           <div class="field-row">
             <label for="f-rt-hi">f<sub>RT,hi</sub> — High-frequency ride-through limit (Hz)</label>
-            <input type="number" id="f-rt-hi" min="60" max="70" step="0.1" value="61.5" required>
+            <input type="number" id="f-rt-hi" min="60" max="70" step="0.1" value="61.8" required>
           </div>
         </fieldset>
 
@@ -397,7 +411,7 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
                    aria-describedby="harm-thd-hint">
             <p id="harm-thd-hint" class="field-hint">
               Measured or manufacturer-specified total harmonic distortion at rated output.
-              IEEE 1547-2018 Table 2 limit: 5%. Modern grid-tied inverters: 1–4%.
+              IEEE 1547-2018 §7.3 limit: 5%. Modern grid-tied inverters: 1–4%.
             </p>
           </div>
 
@@ -415,27 +429,27 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
                 <tr>
                   <td>3rd</td>
                   <td><input type="number" class="harm-input" data-order="3" min="0" step="0.1" value="0.5" aria-label="3rd harmonic"></td>
-                  <td class="harm-limit" data-order="3">3.0</td>
+                  <td class="harm-limit" data-order="3">4.0</td>
                 </tr>
                 <tr>
                   <td>5th</td>
                   <td><input type="number" class="harm-input" data-order="5" min="0" step="0.1" value="1.0" aria-label="5th harmonic"></td>
-                  <td class="harm-limit" data-order="5">3.0</td>
+                  <td class="harm-limit" data-order="5">4.0</td>
                 </tr>
                 <tr>
                   <td>7th</td>
                   <td><input type="number" class="harm-input" data-order="7" min="0" step="0.1" value="1.0" aria-label="7th harmonic"></td>
-                  <td class="harm-limit" data-order="7">3.0</td>
+                  <td class="harm-limit" data-order="7">4.0</td>
                 </tr>
                 <tr>
                   <td>11th</td>
                   <td><input type="number" class="harm-input" data-order="11" min="0" step="0.1" value="0.5" aria-label="11th harmonic"></td>
-                  <td class="harm-limit" data-order="11">1.0</td>
+                  <td class="harm-limit" data-order="11">2.0</td>
                 </tr>
                 <tr>
                   <td>13th</td>
                   <td><input type="number" class="harm-input" data-order="13" min="0" step="0.1" value="0.5" aria-label="13th harmonic"></td>
-                  <td class="harm-limit" data-order="13">1.0</td>
+                  <td class="harm-limit" data-order="13">2.0</td>
                 </tr>
               </tbody>
             </table>
@@ -445,7 +459,7 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
         <div class="btn-row">
           <button type="submit" class="btn btn-primary" id="run-study-btn">Run DER Interconnection Study</button>
           <button type="button" class="btn" id="reset-form-btn">Reset</button>
-          <button type="button" class="btn" id="import-ibr-btn" title="Import ride-through settings from saved IBR study">
+          <button type="button" class="btn" id="import-ibr-btn" title="Import inverter rating, voltage and fault current factor from the saved IBR study">
             Import from IBR Study
           </button>
         </div>
@@ -493,14 +507,14 @@ Odd harmonics (3rd&ndash;9th): 0.5&ndash;3.0% individually</pre>
   <!-- Help modal -->
   <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
     <div class="modal-content">
-      <h2 id="help-modal-title">DER Interconnection Study Help</h2>
+      <h2 id="help-modal-title">DER Interconnection Help</h2>
       <p>This tool evaluates the six mandatory IEEE 1547-2018 screening criteria for DER interconnection:</p>
       <ol>
         <li><strong>PCC Voltage Impact</strong> — ANSI C84.1 Range A/B compliance for steady-state voltage rise.</li>
         <li><strong>Fault Current Contribution</strong> — Total fault current vs. device interrupting capacity.</li>
         <li><strong>Anti-Islanding</strong> — Trip time and detection method per IEEE 1547-2018 §8.1.</li>
-        <li><strong>Ride-Through</strong> — Voltage and frequency ride-through settings vs. Table 3 / Table 5.</li>
-        <li><strong>Harmonic Compliance</strong> — THD and individual harmonic current limits (Table 2).</li>
+        <li><strong>Ride-Through</strong> — Voltage and frequency ride-through settings against Tables 14 to 16 and 19.</li>
+        <li><strong>Harmonic Compliance</strong> — THD and individual harmonic current limits (§7.3).</li>
       </ol>
       <p>Use <strong>Import from IBR Study</strong> to pre-populate ride-through settings from a saved IBR study.</p>
       <p>See <a href="docs/der-interconnection.md">DER Interconnection Guide</a> for full methodology.</p>

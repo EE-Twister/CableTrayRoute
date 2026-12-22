@@ -1,0 +1,132 @@
+// @ts-check
+/**
+ * Values one page takes from another page's saved study: the fault level at a location from Short Circuit or
+ * IEC 60909, and the solved network from Load Flow. Every reader goes through here, so a study that is
+ * missing, out of date or incomplete gives a reason to show, never a number.
+ */
+
+import { governingFault } from './governingFault.mjs';
+
+/** @typedef {{ usable: boolean, state: 'current' | 'missing' | 'stale' | 'incomplete', reason: string }} SavedStudyState */
+
+const STUDY_NAMES = /** @type {Record<string, string>} */ ({ shortCircuit: 'Short Circuit', iec60909: 'IEC 60909', loadFlow: 'Load Flow' });
+const FAULT_STUDIES = ['shortCircuit', 'iec60909'];
+// Short Circuit and IEC 60909 save threePhaseKA. The other names are from imported and older results.
+const FAULT_FIELDS = ['threePhaseKA', 'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA'];
+const XR_FIELDS = ['asymXR', 'xrRatio', 'xOverR'];
+
+/** @param {any} value */
+const key = value => String(value ?? '').trim().toLowerCase();
+
+/** @param {any} record @param {string[]} fields @returns {number | null} first positive number */
+function firstPositive(record, fields) {
+  for (const field of fields) {
+    const number = Number(record?.[field]);
+    if (record?.[field] !== null && record?.[field] !== '' && Number.isFinite(number) && number > 0) return number;
+  }
+  return null;
+}
+
+/**
+ * Whether a saved study can be relied on now, and if not, why, in words for the page.
+ * @param {string} studyKey
+ * @param {any} studies
+ * @param {Record<string, any>} [assessments] from getStudyAssessments()
+ * @param {{ allowUnassessed?: boolean }} [options] accept a study that has no assessment (REST API and tests)
+ * @returns {SavedStudyState}
+ */
+export function savedStudyState(studyKey, studies, assessments = {}, { allowUnassessed = false } = {}) {
+  const name = STUDY_NAMES[studyKey] || studyKey;
+  const study = studies?.[studyKey];
+  if (!study || typeof study !== 'object' || !Object.keys(study).some(field => !field.startsWith('_'))) {
+    return { usable: false, state: 'missing', reason: `No ${name} study is saved.` };
+  }
+  const assessment = assessments?.[studyKey];
+  if (!assessment && allowUnassessed) return { usable: true, state: 'current', reason: '' };
+  const validity = assessment?.validity?.state || assessment?.validity;
+  if (assessment?.eligible === true && assessment.freshness === 'current' && validity === 'evaluated') {
+    return { usable: true, state: 'current', reason: '' };
+  }
+  if (assessment?.freshness === 'current') {
+    return { usable: false, state: 'incomplete', reason: `The saved ${name} study is incomplete, so its values are not used.` };
+  }
+  return { usable: false, state: 'stale', reason: `The saved ${name} study is out of date or can't be checked, so its values are not used.` };
+}
+
+/**
+ * @typedef {{
+ *   kA: number | null, highestKA: number | null, highestKind: string, xrRatio: number | null, supplyKva: number | null, supplyXr: number | null,
+ *   location: string, studyKey: string, studyName: string, reason: string
+ * }} SavedFault
+ * `highestKA` is the largest of the three-phase and earth faults, for whatever has to withstand the current; a
+ * transformer secondary can see more to ground than between phases.
+ * `kA` and `xrRatio` are as Short Circuit reports them, running motors included. `supplyKva` and `supplyXr` are
+ * for the supply alone, or null when the study lists no motors there.
+ */
+
+/**
+ * The three-phase fault level at a location of the project.
+ * @param {any} studies
+ * @param {any[]} locations component ids or equipment tags, the first one with a result is used
+ * @param {{ assessments?: Record<string, any>, allowUnassessed?: boolean }} [options]
+ * @returns {SavedFault}
+ */
+export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false } = {}) {
+  const wanted = (Array.isArray(locations) ? locations : [locations]).map(value => String(value ?? '').trim()).filter(Boolean);
+  const nothing = { kA: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
+  const states = FAULT_STUDIES.map(studyKey => ({ studyKey, ...savedStudyState(studyKey, studies, assessments, { allowUnassessed }) }));
+  const usable = states.filter(state => state.usable);
+  const act = 'Run Short Circuit, or enter the available fault current.';
+  if (!usable.length) return { ...nothing, reason: `${(states.find(state => state.state !== 'missing') || states[0]).reason} ${act}` };
+
+  for (const { studyKey } of usable) {
+    const study = studies[studyKey];
+    /** @type {Array<[string, any]>} */
+    const rows = [
+      ...Object.entries(study),
+      ...[study.buses, study.results].flatMap(list => (Array.isArray(list) ? list.map(row => /** @type {[string, any]} */ (['', row])) : [])),
+    ].filter(([id, row]) => !id.startsWith('_') && row && typeof row === 'object');
+    for (const location of wanted) {
+      const match = rows.find(([id, row]) => [id, row.equipmentTag, row.id, row.tag, row.label].some(name => key(name) === key(location)));
+      const kA = match ? firstPositive(match[1], FAULT_FIELDS) : null;
+      if (!match || kA === null) continue;
+      const governing = governingFault(match[1]);
+      return { ...nothing, kA, highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
+    }
+    // One figure for the whole project, as an imported result can hold.
+    const kA = firstPositive(study, FAULT_FIELDS);
+    if (kA !== null) return { ...nothing, kA, highestKA: kA, xrRatio: firstPositive(study, XR_FIELDS), location: '', studyKey, studyName: STUDY_NAMES[studyKey] };
+  }
+  const where = wanted.length ? `at ${wanted[0]}` : 'for this location';
+  return { ...nothing, reason: `The ${STUDY_NAMES[usable[0].studyKey]} study has no fault current ${where}. Check that it is on the One-Line, or enter the available fault current.` };
+}
+
+/**
+ * Fault level of the supply without the running motors: V² / |Z| of the source path, or on a meshed network,
+ * where the study saves no single path, the reported level less the motors' share.
+ * @param {any} row
+ */
+function supplyLevel(row) {
+  const motors = row?.provenance?.impedance?.network?.motors;
+  const kV = Number(row?.prefaultKV);
+  if (!motors || !(kV > 0)) return { supplyKva: null, supplyXr: null };
+  const r = Number(motors.sourcePath?.r);
+  const x = Number(motors.sourcePath?.x);
+  if (Math.hypot(r, x) > 0) return { supplyKva: (kV * kV * 1000) / Math.hypot(r, x), supplyXr: r > 0 && x > 0 ? x / r : null };
+  const share = Number(motors.sharePct);
+  const kA = firstPositive(row, FAULT_FIELDS);
+  return { supplyKva: share > 0 && share < 100 && kA ? Math.sqrt(3) * kV * kA * 1000 * (1 - share / 100) : null, supplyXr: null };
+}
+
+/**
+ * The saved Load Flow result when it can be relied on now.
+ * @param {any} studies
+ * @param {Record<string, any>} [assessments]
+ * @returns {{ result: any, reason: string }}
+ */
+export function savedLoadFlow(studies, assessments = {}) {
+  const state = savedStudyState('loadFlow', studies, assessments);
+  if (!state.usable) return { result: null, reason: state.reason };
+  if (studies.loadFlow.converged !== true) return { result: null, reason: 'The saved Load Flow study did not converge, so its values are not used.' };
+  return { result: studies.loadFlow, reason: '' };
+}

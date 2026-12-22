@@ -2,6 +2,8 @@ import {
   applyLoadFlowResultsToDiagram,
   applyShortCircuitResultsToDiagram,
 } from './studyResultProjection.mjs';
+import { isUsableLoadFlowResult } from '../../analysis/loadFlowBusStatus.mjs';
+import { isFailedRunOverSavedResult } from '../../analysis/studyLifecycle.mjs';
 
 export function createStudyExecutionController({
   buttons, getOneLine, setOneLine, getStudies, setStudies, captureStudyRunContext,
@@ -18,6 +20,13 @@ export function createStudyExecutionController({
     try { return JSON.parse(JSON.stringify(value)); } catch { return value; }
   };
   const beginStudy = (studyKey, inputs, options, overrides = {}) => captureStudyRunContext?.(studyKey, { inputs, options, ...overrides });
+  /** A run that gave no usable result changes neither the drawing nor the saved study. */
+  const keepsSavedStudy = (studyKey, name, result) => {
+    if (!isFailedRunOverSavedResult(getStudies()?.[studyKey], result)) return false;
+    showAlertModal?.(`${name} not saved`, `This run gave no usable result, so the last saved ${name} result and the values on the drawing were kept.`);
+    renderStudyResults(); render();
+    return true;
+  };
   const commitStudy = (studyKey, result, context, studies = getStudies()) => {
     if (saveStudyResult && context) return saveStudyResult(studyKey, result, context);
     studies[studyKey] = result;
@@ -58,6 +67,10 @@ export function createStudyExecutionController({
     });
     const current = assertSheetsUnchanged(revision, 'Load flow');
     assertRunContextUnchanged('loadFlow', runContext);
+    if (result?.converged === false || (result?.buses?.length && !isUsableLoadFlowResult(result))) {
+      renderStudyResults(); renderLoadFlowResults(result); render();
+      return result;
+    }
     const applied = applyLoadFlowResultsToDiagram(oneLine, result);
     updateCableOperatingVoltages(applied.diagram);
     setOneLine({ activeSheet: current.activeSheet, sheets: applied.sheets });
@@ -86,6 +99,7 @@ export function createStudyExecutionController({
     const result = await runShortCircuitOffMain(solverInput, await buildShortCircuitOptions(solverInput, settings));
     const current = assertSheetsUnchanged(revision, 'Short circuit');
     assertRunContextUnchanged('shortCircuit', runContext);
+    if (keepsSavedStudy('shortCircuit', 'Short Circuit', result)) return result;
     const applied = applyShortCircuitResultsToDiagram(oneLine, result);
     setOneLine({ activeSheet: current.activeSheet, sheets: applied.sheets });
     commitStudy('shortCircuit', result, contextAfterOverlay('shortCircuit', runContext));
@@ -119,6 +133,7 @@ export function createStudyExecutionController({
     const current = assertSheetsUnchanged(revision, 'Arc flash');
     assertRunContextUnchanged('shortCircuit', shortCircuitContext);
     assertRunContextUnchanged('arcFlash', arcFlashContext);
+    if (keepsSavedStudy('shortCircuit', 'Short Circuit', shortCircuit) || keepsSavedStudy('arcFlash', 'Arc Flash', arcFlash)) return { shortCircuit, arcFlash };
     applyShortCircuitResultsToDiagram(current, shortCircuit);
     current.sheets.flatMap(sheet => sheet.components).forEach(component => { component.arcFlash = arcFlash[component.id]; });
     setOneLine({ activeSheet: getActiveSheet(), sheets: current.sheets });

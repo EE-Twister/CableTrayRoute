@@ -2,9 +2,9 @@
 
 ## Overview
 
-The Project Cost Estimator uses unit prices to calculate material and labor costs for cables, trays, conduit, tray fittings/supports, and BOM-derived ductbank construction. Its built-in 2024 USD electrical values are conceptual allowances, not a licensed cost-book extract. Support and civil assemblies intentionally have no positive built-in prices. Import supplier, subcontractor, internal, or licensed cost data to complete governed-price checks. Output remains **Screening only** and is not a bid or issued estimate.
+The Cost Estimate page uses unit prices to calculate material and labor costs for cables, trays, conduit, tray fittings/supports, and BOM-derived ductbank construction. Its built-in 2024 USD electrical values are conceptual allowances, not a licensed cost-book extract. Support and civil assemblies intentionally have no positive built-in prices. Import supplier, subcontractor, internal, or licensed cost data to complete governed-price checks. Output remains **Screening only** and is not a bid or issued estimate.
 
-When successful route results exist, the estimator uses the signed, route-scoped quantity basis described in [Route Quantity and Cost Assurance](route-quantity-cost-assurance.md). Routed cable quantities retain physical-run multiplicity, while shared installed trays, conduits, and ductbanks are counted once by schedule identity. Tray supports use the signed ledger count. Ductbank cost lines reuse the Ductbank Route BOM.
+When successful route results exist, the estimator uses the signed, route-scoped quantity basis described in [Route Quantity and Cost Assurance](route-quantity-cost-assurance.md). Routed cable quantities retain physical-run multiplicity, while shared installed trays, conduits, and ductbanks are counted once by schedule identity. Tray supports use the signed ledger count. Ductbank cost lines reuse the Ductbank BOM.
 
 Cable cost covers every parallel run in the Cable Schedule: conductors × length × **Parallel Runs** × unit price. Routed lengths are used when they exist, otherwise the schedule's **Length (ft)**. Trays and conduits without a typed length use the distance between their start and end points.
 

@@ -1,4 +1,4 @@
-# Optimal Power Flow / Economic Dispatch
+# Optimal Power Flow
 
 The Optimal Power Flow (OPF) / Economic Dispatch study schedules a fleet of dispatchable generators to meet a system demand at the **lowest total fuel cost**, while respecting each unit's minimum and maximum output limits. It implements the classic equal-incremental-cost ("lambda") dispatch of convex quadratic cost curves — the cost core of a full AC-OPF.
 
@@ -11,7 +11,7 @@ The Optimal Power Flow (OPF) / Economic Dispatch study schedules a fleet of disp
 
 ## Quick Start
 
-1. Navigate to **Studies → Power System → Optimal Power Flow / Economic Dispatch**.
+1. Navigate to **Studies → Power System → Optimal Power Flow**.
 2. Enter your generators in the fleet table, click **Import Project Generators & Load**, or click **Load Demonstration Fleet** for the textbook 3-unit example.
 3. Enter the **system demand** (MW) and an optional **transmission loss** percentage.
 4. Click **Run Economic Dispatch**.

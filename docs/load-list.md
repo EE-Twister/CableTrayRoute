@@ -6,7 +6,7 @@ The Load List page is designed for fast load entry first, with deeper engineerin
 
 - A new project shows the guided empty state without creating or displaying an unsaved placeholder row. The editable table appears after a load is added, imported, or loaded from the starter set.
 - Use **Add Load** to open the focused load entry form.
-- Use **Sample** to seed starter loads for motors, lighting, receptacles, HVAC, and UPS examples.
+- Use **Sample** to seed starter loads for motors, lighting, receptacles, HVAC, and UPS examples. When the list already has loads it asks before it replaces them, and **Open as a practice project** puts the starter loads in a new project instead (**Sample loads practice**).
 - Use **Basic Entry** view for the common fields needed to define and review loads.
 - Enter optional motor nameplate horsepower in **HP**. HP is stored separately from kW and is not derived from it.
 - Each row represents one uniquely tagged load. The Load List does not use a quantity multiplier; enter the total connected kW for that tagged load or create separate tagged rows for separate equipment.

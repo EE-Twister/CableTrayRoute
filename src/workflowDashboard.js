@@ -5,7 +5,9 @@ import {
   getCableReadiness,
   countOneLineComponents
 } from './workflowStatus.js';
+import { readWorkflowProject } from './workflowProject.js';
 import { openModal } from './components/modal.js';
+import { pageLabel } from './components/navRoutes.js';
 import {
   getEquipment, getLoads, getCables, getTrays, getConduits, getDuctbanks, getStudies,
   getStudyAssessments,
@@ -18,9 +20,11 @@ import {
   getFieldObservationQueue, getFieldObservations,
   getProcurementRegister,
 } from '../dataStore.mjs';
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { buildLifecyclePackage, summarizePackage } from '../analysis/lifecyclePackage.mjs';
 import { extractTrayFillRecs, runDesignCoach } from '../analysis/designCoach.mjs';
 import { evaluateEquipment, summariseEvaluation } from '../analysis/equipmentEvaluation.mjs';
+import { oneLineComponents as readOneLineComponents, readCoachProject } from './coachProject.js';
 import { buildGuidedWorkflowRunner, buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { buildMinimalDesignAutomation } from '../analysis/workflowAutomation.mjs';
 import { buildDesignBasisReview, normalizeDesignBasis, summarizeDesignBasis } from '../analysis/designBasis.mjs';
@@ -39,33 +43,33 @@ async function ensureReferencedProtectiveDevices() {
   return protectiveDevices;
 }
 
-// Studies tracked in the dashboard with display labels and their storage keys
+// Studies tracked in the dashboard with their storage keys, named as in the menu
 const STUDY_DEFINITIONS = [
-  { key: 'demandSchedule', label: 'Demand Schedule', href: 'demandschedule.html' },
-  { key: 'arcFlash',     label: 'Arc Flash',           href: 'arcFlash.html' },
-  { key: 'shortCircuit', label: 'Short Circuit',        href: 'shortCircuit.html' },
-  { key: 'loadFlow',     label: 'Load Flow',            href: 'loadFlow.html' },
-  { key: 'harmonics',       label: 'Harmonics',            href: 'harmonics.html' },
-  { key: 'voltageFlicker',  label: 'Voltage Flicker',      href: 'voltageflicker.html' },
-  { key: 'motorStart',      label: 'Motor Starting',       href: 'motorStart.html' },
-  { key: 'heatTraceSizing', label: 'Heat Trace Sizing', href: 'heattracesizing.html' },
-  { key: 'busDuctSizing',          label: 'Bus Duct Sizing',        href: 'busdust.html' },
-  { key: 'sustainabilityFootprint', label: 'Sustainability Footprint', href: 'sustainability.html' },
-  { key: 'dissimilarMetals', label: 'Dissimilar Metals', href: 'dissimilarmetals.html' },
-  { key: 'bessHazard', label: 'BESS Hazard Screening', href: 'bessHazard.html' },
-  { key: 'reliability',  label: 'Reliability / N-1',    href: 'reliability.html' },
-  { key: 'contingency',  label: 'N-1 Contingency',      href: 'contingency.html' },
-  { key: 'insulationCoordination', label: 'Insulation Coordination', href: 'insulationcoordination.html' },
-  { key: 'cableThermalEnvironment', label: 'Cable Thermal Environment', href: 'cablethermalenv.html' },
-  { key: 'optimalPowerFlow', label: 'Optimal Power Flow', href: 'optimalpowerflow.html' },
-  { key: 'probabilisticLoadFlow', label: 'Probabilistic Load Flow', href: 'probabilisticloadflow.html' },
-  { key: 'sagTension', label: 'Conductor Sag-Tension', href: 'sagtension.html' },
-  { key: 'lightningProtection', label: 'Lightning Protection', href: 'lightningprotection.html' },
-  { key: 'substationLayout', label: 'Substation Layout', href: 'substationlayout.html' },
-  { key: 'lighting',               label: 'Egress Lighting',         href: 'lighting.html' },
-  { key: 'trustCenter',            label: 'Trust Center',            href: 'trustcenter.html' },
-  { key: 'cyberCompliance',        label: 'Cyber Compliance',        href: 'cybercompliance.html' },
-];
+  { key: 'demandSchedule', href: 'demandschedule.html' },
+  { key: 'arcFlash', href: 'arcFlash.html' },
+  { key: 'shortCircuit', href: 'shortCircuit.html' },
+  { key: 'loadFlow', href: 'loadFlow.html' },
+  { key: 'harmonics', href: 'harmonics.html' },
+  { key: 'voltageFlicker', href: 'voltageflicker.html' },
+  { key: 'motorStart', href: 'motorStart.html' },
+  { key: 'heatTraceSizing', href: 'heattracesizing.html' },
+  { key: 'busDuctSizing', href: 'busdust.html' },
+  { key: 'sustainabilityFootprint', href: 'sustainability.html' },
+  { key: 'dissimilarMetals', href: 'dissimilarmetals.html' },
+  { key: 'bessHazard', href: 'bessHazard.html' },
+  { key: 'reliability', href: 'reliability.html' },
+  { key: 'contingency', href: 'contingency.html' },
+  { key: 'insulationCoordination', href: 'insulationcoordination.html' },
+  { key: 'cableThermalEnvironment', href: 'cablethermalenv.html' },
+  { key: 'optimalPowerFlow', href: 'optimalpowerflow.html' },
+  { key: 'probabilisticLoadFlow', href: 'probabilisticloadflow.html' },
+  { key: 'sagTension', href: 'sagtension.html' },
+  { key: 'lightningProtection', href: 'lightningprotection.html' },
+  { key: 'substationLayout', href: 'substationlayout.html' },
+  { key: 'lighting', href: 'lighting.html' },
+  { key: 'trustCenter', href: 'trustcenter.html' },
+  { key: 'cyberCompliance', href: 'cybercompliance.html' },
+].map(study => ({ ...study, label: pageLabel(study.href) }));
 const DASHBOARD_FOCUS_KEY = 'workflowDashboardFocus';
 
 function getDashboardFocus() {
@@ -86,19 +90,19 @@ function applyDashboardFocus() {
       : 'The complete engineering workflow, studies, quality checks, and release readiness are shown.';
   }
 }
-function getStatusMeta({ complete, label, hint, forStudy = false }) {
+function getStatusMeta({ complete, label, hint }) {
   if (complete) {
-    return { text: forStudy ? 'Run' : 'Complete', icon: '✓', variant: 'success' };
+    return { text: 'Complete', icon: '✓', variant: 'success' };
   }
   const warning = Boolean(hint) && /(needs|require|add|over|warning)/i.test(`${label} ${hint}`);
   if (warning) {
     return { text: 'Warning', icon: '⚠', variant: 'warning' };
   }
-  return { text: forStudy ? 'Pending' : 'Pending', icon: '•', variant: 'neutral' };
+  return { text: 'Pending', icon: '•', variant: 'neutral' };
 }
 
-function statusBadge({ complete, label, hint, forStudy = false, extraClass = '' }) {
-  const { text, icon, variant } = getStatusMeta({ complete, label, hint, forStudy });
+function statusBadge({ complete, label, hint, extraClass = '' }) {
+  const { text, icon, variant } = getStatusMeta({ complete, label, hint });
   const span = document.createElement('span');
   span.className = `dash-badge dash-badge--${variant}${extraClass ? ` ${extraClass}` : ''}`;
   span.setAttribute('role', 'status');
@@ -126,7 +130,7 @@ function studyHasResults(studyResult) {
 }
 
 function getWorkflowMetrics() {
-  const diagnostics = buildWorkflowCoreDiagnostics(currentDashboardProject());
+  const diagnostics = buildWorkflowCoreDiagnostics(readWorkflowProject());
   const statusByKey = new Map(diagnostics.workflowSteps.map(status => [status.key, status]));
   const steps = workflowOrder.map(step => ({
     step,
@@ -151,28 +155,69 @@ function getStudiesCompletedCount() {
   return STUDY_DEFINITIONS.filter(({ key }) => studyHasResults(studies[key])).length;
 }
 
-function getOpenCoachItemCount() {
+/** Cards for checks that may not have run: `value` and `helper` say so, and `na` draws the card in grey. */
+function coachKpi() {
+  const base = { label: 'Design coach recommendations', href: 'designcoach.html' };
   try {
-    const { summary } = runDesignCoach({
-      cables: getCables() || [],
-      trays: getTrays() || [],
-      studies: getStudies() || {},
-      studyAssessments: getStudyAssessments(),
-    });
-    return summary.safety + summary.compliance;
-  } catch (_) {
-    return 0;
+    const { summary } = runDesignCoach(readCoachProject(protectiveDevices));
+    const open = summary.safety + summary.compliance;
+    const gaps = summary.not_checked ? ` ${summary.not_checked} area(s) not checked.` : '';
+    return {
+      ...base,
+      value: open,
+      helper: open
+        ? `${open} safety/compliance item(s) need attention.${gaps}`
+        : gaps ? `No problems in what could be checked.${gaps}` : 'No coach recommendations.',
+      warn: open > 0,
+      na: !open && Boolean(gaps),
+    };
+  } catch (error) {
+    console.warn('Dashboard: the design coach could not run', error);
+    return { ...base, value: 'Not checked', helper: 'The coach could not run on this data.', na: true };
   }
 }
 
-function getEquipmentFailCount() {
+function equipmentKpi() {
+  const base = { label: 'Equipment failures', href: 'equipmentevaluation.html' };
+  let counts;
   try {
-    const components = (getOneLine()?.sheets ?? []).flatMap(s => s.components ?? []);
-    const evals = evaluateEquipment(components, getCables() || [], getStudies() || {}, protectiveDevices, { studyAssessments: getStudyAssessments() });
-    return summariseEvaluation(evals).fail;
-  } catch (_) {
-    return 0;
+    counts = summariseEvaluation(evaluateEquipment(readOneLineComponents(), getCables() || [], getStudies() || {}, protectiveDevices, { studyAssessments: getStudyAssessments() }));
+  } catch (error) {
+    console.warn('Dashboard: the equipment evaluation could not run', error);
+    return { ...base, value: 'Not checked', helper: 'The equipment evaluation could not run on this data.', na: true };
   }
+  if (!counts.total) return { ...base, value: 'Not checked', helper: 'There is no equipment or cable to check yet.', na: true };
+  const gaps = counts.incomplete ? ` ${counts.incomplete} of ${counts.total} not fully checked.` : '';
+  if (counts.fail) return { ...base, value: counts.fail, helper: `${counts.fail} equipment item(s) exceed their duty rating.${gaps}`, warn: true };
+  if (!counts.pass) return { ...base, value: 'Not checked', helper: `A rating, fault current or clearing time is missing for all ${counts.total} item(s).`, na: true };
+  return { ...base, value: 0, helper: gaps ? `No failures in what could be checked.${gaps}` : 'No equipment duty failures detected.', na: Boolean(gaps) };
+}
+
+function designRuleKpi({ errors, warnings, status }) {
+  const base = { label: 'Design rule checks', href: 'designrulechecker.html' };
+  const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`;
+  if (errors) {
+    return { ...base, value: count(errors, 'error'), helper: `${errors} blocking error(s) and ${warnings} warning(s) are active.`, warn: true };
+  }
+  if (status === 'not-checked') {
+    return { ...base, value: 'Not checked', helper: 'No design rule had enough data to run.', na: true };
+  }
+  const partly = status === 'incomplete';
+  return {
+    ...base,
+    value: count(warnings, 'warning'),
+    helper: `${warnings ? 'No blocking errors; review warnings before issue.' : 'No active design-rule errors or warnings.'}${partly ? ' Some rules could not check everything.' : ''}`,
+    warn: warnings > 0,
+    na: partly && !warnings,
+  };
+}
+
+function trayFillKpi({ checked, notChecked }, violations) {
+  const base = { label: 'Tray fill warnings', href: 'cabletrayfill.html' };
+  const gaps = notChecked ? ` ${notChecked} tray(s) not checked for lack of cable or tray data.` : '';
+  if (violations) return { ...base, value: violations, helper: `Trays over their NEC fill allowance.${gaps}`, warn: true };
+  if (!checked) return { ...base, value: 'Not checked', helper: gaps.trim() || 'No tray has cables in it yet.', na: true };
+  return { ...base, value: 0, helper: `No tray is over its NEC fill allowance, ${checked} checked.${gaps}`, na: notChecked > 0 };
 }
 
 function getFieldObservationSummary() {
@@ -464,7 +509,7 @@ function renderKpiStrip(container) {
       value: `${diagnostics.health.routingReady}/${diagnostics.health.scheduleReady}`,
       helper: diagnostics.cables.missingRaceway
         ? `${diagnostics.cables.missingRaceway} schedule-ready cable(s) still need a raceway.`
-        : 'All schedule-ready cables have a raceway assignment.',
+        : diagnostics.health.scheduleReady ? 'All schedule-ready cables have a raceway assignment.' : 'No schedule-ready cables yet.',
       href: 'cableschedule.html',
       warn: diagnostics.cables.missingRaceway > 0,
     },
@@ -473,24 +518,18 @@ function renderKpiStrip(container) {
       value: diagnostics.cables.missingCoordinates,
       helper: diagnostics.cables.missingCoordinates
         ? 'Complete start and end XYZ coordinates before reproducing routes.'
-        : 'Assigned cables have complete endpoint coordinates.',
+        : diagnostics.health.routingReady ? 'Assigned cables have complete endpoint coordinates.' : 'No cables are assigned to raceways yet.',
       href: 'cableschedule.html',
       warn: diagnostics.cables.missingCoordinates > 0,
     },
     {
       label: 'Route results',
       value: diagnostics.health.routeResults,
-      helper: routeResultGap ? `${routeResultGap} assigned cable(s) do not have a matching result.` : 'Saved results match the routing-ready cable count.',
+      helper: routeResultGap ? `${routeResultGap} assigned cable(s) do not have a matching result.` : diagnostics.health.routingReady ? 'Saved results match the routing-ready cable count.' : 'No cables are ready to route yet.',
       href: 'optimalRoute.html',
       warn: routeResultGap > 0,
     },
-    {
-      label: 'Tray fill warnings',
-      value: trayViolations,
-      helper: trayViolations > 0 ? 'Trays currently over 80% fill.' : 'No tray fill warnings above 80%.',
-      href: 'cabletrayfill.html',
-      warn: trayViolations > 0,
-    },
+    trayFillKpi(diagnostics.trayFill, trayViolations),
     {
       label: 'Routing exports',
       value: diagnostics.health.routeResults > 0 ? 'Available' : 'Not ready',
@@ -507,50 +546,16 @@ function renderKpiStrip(container) {
       helper: `${workflowOrder.length} workflow steps tracked. Validation and issue readiness are reported separately.`,
       href: '#workflow-progress-text',
     },
-    {
-      label: 'Tray fill warnings',
-      value: trayViolations,
-      helper: trayViolations > 0 ? 'Trays currently over 80% fill.' : 'No tray fill warnings above 80%.',
-      href: 'cabletrayfill.html',
-      warn: trayViolations > 0,
-    },
+    trayFillKpi(diagnostics.trayFill, trayViolations),
     {
       label: 'Studies completed',
       value: diagnostics.health.studies,
       helper: `${diagnostics.health.studies} saved study result set(s).`,
       href: 'demandschedule.html',
     },
-    {
-      label: 'Design coach recommendations',
-      value: getOpenCoachItemCount(),
-      helper: getOpenCoachItemCount() > 0
-        ? `${getOpenCoachItemCount()} safety/compliance item(s) need attention.`
-        : 'No coach recommendations. Design-rule findings are tracked separately.',
-      href: 'designcoach.html',
-      warn: getOpenCoachItemCount() > 0,
-    },
-    {
-      label: 'Design rule checks',
-      value: diagnostics.health.drcErrors > 0
-        ? `${diagnostics.health.drcErrors} error${diagnostics.health.drcErrors === 1 ? '' : 's'}`
-        : `${diagnostics.health.drcWarnings} warning${diagnostics.health.drcWarnings === 1 ? '' : 's'}`,
-      helper: diagnostics.health.drcErrors > 0
-        ? `${diagnostics.health.drcErrors} blocking error(s) and ${diagnostics.health.drcWarnings} warning(s) are active.`
-        : diagnostics.health.drcWarnings > 0
-          ? 'No blocking errors; review warnings before issue.'
-          : 'No active design-rule errors or warnings.',
-      href: 'designrulechecker.html',
-      warn: diagnostics.health.drcErrors > 0 || diagnostics.health.drcWarnings > 0,
-    },
-    {
-      label: 'Equipment failures',
-      value: getEquipmentFailCount(),
-      helper: getEquipmentFailCount() > 0
-        ? `${getEquipmentFailCount()} equipment item(s) exceed their duty rating.`
-        : 'No equipment duty failures detected.',
-      href: 'equipmentevaluation.html',
-      warn: getEquipmentFailCount() > 0,
-    },
+    coachKpi(),
+    designRuleKpi(diagnostics.designRules),
+    equipmentKpi(),
     {
       label: 'Open field observations',
       value: getFieldObservationSummary().open,
@@ -568,9 +573,9 @@ function renderKpiStrip(container) {
   list.className = 'dash-kpi-grid';
   list.setAttribute('role', 'list');
 
-  kpis.forEach(({ label, value, helper, href, warn }) => {
+  kpis.forEach(({ label, value, helper, href, warn, na }) => {
     const li = document.createElement('li');
-    li.className = 'dash-kpi-card' + (warn ? ' dash-kpi-card--warn' : '');
+    li.className = 'dash-kpi-card' + (warn ? ' dash-kpi-card--warn' : na ? ' dash-kpi-card--na' : '');
 
     const labelEl = document.createElement('span');
     labelEl.className = 'dash-kpi-label';
@@ -679,8 +684,9 @@ function renderProjectSummary(container) {
   const cableReadiness = getCableReadiness(cables);
   const oneLineComponents = countOneLineComponents(getOneLine());
   const trays = getTrays().length;
-  const conduits = getConduits().length;
-  const ductbanks = getDuctbanks().length;
+  const ductbankRows = getDuctbanks();
+  const conduits = conduitsOutsideDuctbanks(getConduits(), ductbankRows).length;
+  const ductbanks = ductbankRows.length;
   const raceways = trays + conduits + ductbanks;
   const trayViolations = getTrayViolationsCount();
   const studiesStatus = getStepStatus('studies');
@@ -728,13 +734,13 @@ function renderProjectSummary(container) {
       state: raceways > 0 ? 'linked' : 'neutral',
     },
     {
-      label: 'Trays over 80% fill',
+      label: 'Trays over NEC fill',
       value: trayViolations,
       href: 'cabletrayfill.html',
       icon: 'icons/components/Breaker.svg',
       subtitle: trayViolations > 0
         ? `${trayViolations} warning${trayViolations === 1 ? '' : 's'} need mitigation.`
-        : 'No active fill warnings.',
+        : currentCoreDiagnostics().trayFill.checked ? 'No active fill warnings.' : 'Not checked: no tray has cables with enough data.',
       state: trayViolations > 0 ? 'warn' : 'neutral',
     },
     {
@@ -797,40 +803,12 @@ function renderProjectSummary(container) {
   container.appendChild(list);
 }
 
-function currentDashboardProject() {
-  const latestRouteResults = getItem('latestRouteResults', null);
-  return {
-    equipment: getEquipment(),
-    loads: getLoads(),
-    oneLine: getOneLine(),
-    cables: getCables(),
-    trays: getTrays(),
-    conduits: getConduits(),
-    ductbanks: getDuctbanks(),
-    studies: getStudies(),
-    studyApprovals: getStudyApprovals(),
-    reportSnapshots: getReportSnapshots(),
-    fieldObservations: getFieldObservations(),
-    fieldObservationQueue: getFieldObservationQueue(),
-    deliverables: getLifecyclePackages(),
-    routeResults: latestRouteResults,
-    latestRouteResults,
-    designBasis: getDesignBasis(),
-    designGateApprovals: getDesignGateApprovals(),
-    designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
-    tccSettings: getItem('tccSettings', null),
-    currentInputFingerprint: getProjectInputFingerprint(),
-    costEstimateArtifact: getItem('costEstimateArtifact', null),
-    reconcilePending: false
-  };
-}
-
 function currentCoreDiagnostics() {
-  return buildWorkflowCoreDiagnostics(currentDashboardProject());
+  return buildWorkflowCoreDiagnostics(readWorkflowProject());
 }
 
 function currentGuidedWorkflow() {
-  return buildGuidedWorkflowRunner(currentDashboardProject());
+  return buildGuidedWorkflowRunner(readWorkflowProject());
 }
 
 function currentProjectForAutomation() {
@@ -1046,7 +1024,7 @@ function renderDesignBasisReviewPanel() {
         <strong>${esc(statusText)}</strong>
         <span>${esc(review.summary.configured ? review.summary.codeLabel : 'Design Basis Wizard has not been saved.')}</span>
       </div>
-      <a class="btn secondary-btn" href="projectreport.html">Report Builder</a>
+      <a class="btn secondary-btn" href="projectreport.html">Project Report</a>
     </div>
     <div class="design-review-grid">
       <section>
@@ -1070,6 +1048,7 @@ function workflowStatusLabel(status) {
   if (status === 'pass') return 'Ready';
   if (status === 'fail') return 'Needs input';
   if (status === 'pending') return 'Waiting';
+  if (status === 'not-checked') return 'Not checked';
   return 'Review';
 }
 
@@ -1153,6 +1132,7 @@ function renderComplianceMatrix() {
       <span><strong>${esc(summary.pass)}</strong> ready</span>
       <span><strong>${esc(summary.warn)}</strong> review</span>
       <span><strong>${esc(summary.fail)}</strong> blocking</span>
+      <span><strong>${esc(summary.notChecked)}</strong> not checked</span>
     </div>
     <div class="compliance-matrix-grid">
       ${matrix.groups.map(group => `
@@ -1169,7 +1149,7 @@ function renderComplianceMatrix() {
                   <strong>${esc(item.label)}</strong>
                   <small>${esc(item.detail)}</small>
                 </div>
-                ${item.href ? `<a class="btn btn-sm" href="${esc(item.href)}">${item.status === 'pass' ? 'Open' : 'Resolve'}</a>` : ''}
+                ${item.href ? `<a class="btn btn-sm" href="${esc(item.href)}">${['pass', 'not-checked'].includes(item.status) ? 'Open' : 'Resolve'}</a>` : ''}
               </li>
             `).join('')}
           </ul>
@@ -1324,10 +1304,30 @@ function renderWorkflowCoreDiagnostics() {
   }
 }
 
+/** A saved study is "Run" only while its result still matches the project. */
+function studyState(result, assessment) {
+  if (!studyHasResults(result)) return { text: 'Not run', icon: '•', variant: 'neutral', detail: 'No saved result.' };
+  if (assessment?.eligible) return { current: true, text: 'Run', icon: '✓', variant: 'success', detail: 'Results saved and current.' };
+  if (assessment?.freshness === 'stale') return { text: 'Out of date', icon: '⚠', variant: 'warning', detail: 'The project or a study it uses changed. Run it again.' };
+  if (assessment?.freshness === 'current') return { text: 'Not complete', icon: '⚠', variant: 'warning', detail: 'The saved result is not complete.' };
+  return { text: 'Not confirmed', icon: '⚠', variant: 'warning', detail: 'The app cannot tell whether this result still matches the project.' };
+}
+
+function studyBadge({ current, text, icon, variant, detail }) {
+  const span = document.createElement('span');
+  span.className = `dash-badge dash-badge--${variant}${current ? ' dash-badge--run' : ''}`;
+  span.setAttribute('role', 'status');
+  span.setAttribute('aria-label', `Status: ${text}. ${detail}`);
+  span.title = detail;
+  span.innerHTML = `<span class="dash-badge-icon" aria-hidden="true">${icon}</span><span class="dash-badge-text">${esc(text)}</span>`;
+  return span;
+}
+
 function renderStudiesSummary(container) {
   if (!container) return;
 
   const studies = getStudies();
+  const assessments = getStudyAssessments();
 
   container.innerHTML = '';
   const list = document.createElement('ul');
@@ -1335,24 +1335,17 @@ function renderStudiesSummary(container) {
   list.setAttribute('role', 'list');
 
   STUDY_DEFINITIONS.forEach(({ key, label, href }) => {
-    const hasResults = studyHasResults(studies[key]);
+    const state = studyState(studies[key], assessments[key]);
 
     const li = document.createElement('li');
-    li.className = 'dash-study-item' + (hasResults ? ' dash-study-item--run' : '');
+    li.className = 'dash-study-item' + (state.current ? ' dash-study-item--run' : '');
 
     const linkEl = document.createElement('a');
     linkEl.href = href;
     linkEl.className = 'dash-study-name';
     linkEl.textContent = label;
 
-    const statusEl = statusBadge({
-      complete: hasResults,
-      label: hasResults ? 'Results saved' : 'Not run',
-      hint: null,
-      forStudy: true,
-      extraClass: hasResults ? 'dash-badge--run' : 'dash-badge--pending'
-    });
-    statusEl.setAttribute('aria-label', hasResults ? 'Status: Run. Results saved.' : 'Status: Pending. Not run.');
+    const statusEl = studyBadge(state);
 
     li.appendChild(linkEl);
     li.appendChild(statusEl);
@@ -1410,7 +1403,7 @@ function renderPackageHistory(container) {
       <td>${esc(pkg.summary?.cableCount ?? 0)}</td>
       <td>${esc(pkg.summary?.studyCount ?? 0)}</td>
       <td>
-        <a href="projectreport.html?pkg=${esc(pkg.id)}" class="btn btn-sm">Load in Report Builder</a>
+        <a href="projectreport.html?pkg=${esc(pkg.id)}" class="btn btn-sm">Open in Project Report</a>
         <button class="btn btn-sm btn-danger pkg-delete-btn" data-pkg-id="${esc(pkg.id)}" aria-label="Delete package ${esc(pkg.revisionLabel)}">Delete</button>
       </td>`;
     tbody.appendChild(tr);

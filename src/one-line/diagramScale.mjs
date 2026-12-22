@@ -4,6 +4,7 @@
 // a line on the screen says nothing about the length of the cable.
 
 import { lengthToKilometers } from '../../utils/cableImpedance.js';
+import { cableLengthFt } from '../../utils/cableLength.mjs';
 
 /** @typedef {{ unitPerPx: number, unit: string }} DiagramScale */
 
@@ -76,5 +77,5 @@ export function drawnCableLengthFt(cable, wire, scale) {
   if (cable?.manual_length && !Number.isNaN(stored)) return stored;
   const measured = drawnLengthFt(wire?.length, scale);
   if (measured !== null) return measured * slackFactor(cable);
-  return stored > 0 ? stored : 0;
+  return cableLengthFt(cable);
 }

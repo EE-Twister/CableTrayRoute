@@ -1,4 +1,4 @@
-# Differential Protection (87B / 87T / 87G) — User Guide
+# Differential Protection (87) — User Guide
 
 ## Overview
 

@@ -25,8 +25,7 @@ describe('MCC lineup page', () => {
   const dataStoreJs = fs.readFileSync(path.join(root, 'dataStore.mjs'), 'utf8');
   const arrangementHtml = fs.readFileSync(path.join(root, 'equipmentarrangements.html'), 'utf8');
   const arrangementJs = fs.readFileSync(path.join(root, 'src', 'pages', 'equipmentarrangements.js'), 'utf8');
-  const navJs = fs.readFileSync(path.join(root, 'src', 'components', 'navigation.js'), 'utf8');
-  const commandPaletteJs = fs.readFileSync(path.join(root, 'src', 'components', 'commandPalette.js'), 'utf8');
+  const navJs = fs.readFileSync(path.join(root, 'src', 'components', 'navRoutes.js'), 'utf8');
   const siteJs = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
   const styleCss = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
   const baseCss = fs.readFileSync(path.join(root, 'src', 'styles', 'base.css'), 'utf8');
@@ -355,8 +354,8 @@ describe('MCC lineup page', () => {
   });
 
   it('adds navigation and command-palette discovery', () => {
-    assert.ok(navJs.includes("href: 'mcclineup.html'"), 'navigation.js missing mcclineup route');
-    assert.ok(commandPaletteJs.includes('workflow:mcc-lineups'), 'command palette missing MCC action');
+    // Tool search builds its pages from this list too (tests/toolSearch.test.mjs).
+    assert.ok(navJs.includes("href: 'mcclineup.html'"), 'navRoutes.js missing mcclineup route');
   });
 
   it('adds selected MCC detail preview on Equipment Arrangements', () => {

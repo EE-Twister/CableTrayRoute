@@ -92,7 +92,8 @@
       </nav>
 
       <header class="page-header">
-        <h1>Structural Load Combinations (ASCE 7-22 §2.3 / §2.4)</h1>
+        <h1>Structural Load Combinations</h1>
+        <p class="page-subtitle">Combine seismic and wind loads on tray supports, LRFD and ASD, per ASCE 7-22 §2.3 and §2.4.</p>
       </header>
 
       <details class="method-panel">
@@ -107,7 +108,8 @@
         <p><strong>Wind lateral W</strong> per ASCE 7-22 Chapter 27/30 using velocity
         pressure q<sub>z</sub> = 0.00256 × K<sub>z</sub> × K<sub>zt</sub> × K<sub>e</sub> × V²
         and force coefficient C<sub>f</sub> (1.3 empty / 1.6 partial / 2.0 full).</p>
-        <p><strong>Seismic lateral E<sub>h</sub></strong> per ASCE 7-22 §13.3.1:
+        <p><strong>Seismic lateral E<sub>h</sub></strong> with the ASCE 7-16 §13.3.1 equation
+        (the revised ASCE 7-22 equation is not implemented):
         F<sub>p</sub> = (0.4·a<sub>p</sub>·S<sub>DS</sub>·W<sub>p</sub>) / (R<sub>p</sub>/I<sub>p</sub>)
         × (1 + 2z/h).</p>
         <p><strong>Vertical seismic effect E<sub>v</sub></strong> per ASCE 7-22 §12.4.2.2:
@@ -115,21 +117,22 @@
 
         <p><strong>LRFD combinations</strong> per §2.3.1 (gravity) and §2.3.6 (seismic):</p>
         <ul>
-          <li>LC-1: 1.4D</li>
-          <li>LC-2: 1.2D (L = 0 for fixed cable tray)</li>
-          <li>LC-3: 1.2D + 1.0W</li>
-          <li>LC-4: 0.9D + 1.0W (uplift check)</li>
-          <li>LC-5: (1.2 + 0.2·S<sub>DS</sub>)D + 1.0E<sub>h</sub></li>
-          <li>LC-6: (0.9 − 0.2·S<sub>DS</sub>)D + 1.0E<sub>h</sub> (uplift check)</li>
+          <li>LC-D1: 1.4D</li>
+          <li>LC-D2: 1.2D</li>
+          <li>LC-W1: 1.2D + 1.0W</li>
+          <li>LC-W2: 0.9D + 1.0W</li>
+          <li>LC-S1: 1.2D + Ev + Eh</li>
+          <li>LC-S2: 0.9D − Ev + Eh (uplift check)</li>
         </ul>
+        <p>Seismic + Wind and LRFD Load Combinations use the same list.</p>
         <p><strong>Snow is not included on this page.</strong> For trays that can carry snow, use
-        <a href="loadcombinations.html">Load Combinations</a>.</p>
+        <a href="loadcombinations.html">LRFD Load Combinations</a>.</p>
         <p><strong>ASD combinations</strong> per §2.4.1 (gravity) and §2.4.5 (seismic).</p>
-        <p>Citations: ASCE 7-22 §2.3, §2.4, §12.4.2, §13.3.1, §13.5.6; NEMA VE 2.</p>
+        <p>Citations: ASCE 7-22 §2.3, §2.4, §12.4.2, §13.5.6; ASCE 7-16 §13.3.1; NEMA VE 2.</p>
         <p>See also:
-          <a href="seismicBracing.html">Seismic Bracing Calculator</a>,
-          <a href="windload.html">Wind Load Calculator</a>,
-          <a href="supportspan.html">Support Span Calculator</a>.
+          <a href="seismicBracing.html">Seismic Bracing</a>,
+          <a href="windload.html">Wind Load</a>,
+          <a href="supportspan.html">Support Span</a>.
         </p>
       </details>
 
@@ -172,7 +175,7 @@
                  aria-describedby="cableWeightHint" aria-required="true">
           <p id="cableWeightHint" class="field-hint">
             Total cable weight per linear foot of tray. Use the
-            <a href="supportspan.html">Support Span Calculator</a> to derive
+            <a href="supportspan.html">Support Span</a> to derive
             this value from your cable schedule.
           </p>
         </div>
@@ -193,6 +196,8 @@
           <p id="windSpeedHint" class="field-hint">
             ASCE 7-22 Figure 26.5-1 3-second gust speed for Risk Category II.
             Typical range: 90–200 mph.
+            ASCE 7-10 and later speeds are strength level and take a 1.0 factor. If your speed comes
+            from ASCE 7-05 or earlier, multiply it by 1.26 (√1.6) first.
           </p>
         </div>
 
@@ -229,7 +234,7 @@
 
       <!-- ---- Seismic Parameters ---- -->
       <fieldset>
-        <legend><strong>Seismic Parameters (ASCE 7-22 §13.3.1)</strong></legend>
+        <legend><strong>Seismic Parameters (ASCE 7-16 §13.3.1)</strong></legend>
 
         <div class="field-row">
           <label for="sds">
@@ -302,7 +307,7 @@
                  value="30" aria-describedby="buildingHtHint" aria-required="true">
           <p id="buildingHtHint" class="field-hint">
             Average height of the roof above the base of the structure.
-            Used in ASCE 7-22 §13.3.1 height factor (1 + 2z/h).
+            Used in the ASCE 7-16 §13.3.1 height factor (1 + 2z/h).
           </p>
         </div>
 
@@ -323,7 +328,7 @@
           <p id="spanHint" class="field-hint">
             Distance between support points. Wind force per foot is
             calculated as total wind force per span divided by span length.
-            See <a href="supportspan.html">Support Span Calculator</a>.
+            See <a href="supportspan.html">Support Span</a>.
           </p>
         </div>
       </fieldset>
@@ -395,7 +400,7 @@
         manufacturer load tables) to verify adequacy.</p>
         <p>For supports subject to both significant wind and seismic loading, the
         governing combination may differ by direction — a support could be
-        controlled by wind laterally but by gravity (LC-1) vertically.</p>
+        controlled by wind laterally but by gravity (LC-D1) vertically.</p>
         <p>See also:
           <a href="seismicBracing.html">Seismic Bracing</a>,
           <a href="windload.html">Wind Load</a>,

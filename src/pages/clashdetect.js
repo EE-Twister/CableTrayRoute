@@ -47,11 +47,15 @@ document.addEventListener('DOMContentLoaded', () => {
       : clashes.filter(c => c.severity === CLASH_SEVERITY.HARD);
 
     const severity = overallSeverity(clashes);
-    const statusClass = severity === 'fail' ? 'result-fail'
+    const compared = stats.pairs > 0;
+    const statusClass = !compared ? 'result-na'
+      : severity === 'fail' ? 'result-fail'
       : severity === 'warning' ? 'result-warn'
       : 'result-ok';
 
-    const statusLabel = severity === 'fail'
+    const statusLabel = !compared
+      ? 'Not Checked'
+      : severity === 'fail'
       ? `${stats.hardClashes} Hard Clash${stats.hardClashes !== 1 ? 'es' : ''} Detected`
       : severity === 'warning'
       ? `${stats.softClashes} Clearance Violation${stats.softClashes !== 1 ? 's' : ''} Detected`
@@ -106,6 +110,8 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody>${rows}</tbody>
           </table>
         </section>`;
+    } else if (!compared) {
+      html += '<p class="result-na">Nothing was compared. Clash detection needs two or more trays with a start and end point in the <a href="racewayschedule.html">Raceway Schedule</a>.</p>';
     } else if (severity !== 'fail' && severity !== 'warning') {
       html += '<p class="result-ok">All tray pairs that could be checked pass the clash and clearance checks.</p>';
     } else if (!showSoft && stats.softClashes > 0) {

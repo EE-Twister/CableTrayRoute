@@ -31,6 +31,7 @@ function enhanceTable(table) {
     { label: 'Pass', count: summary.pass, status: 'pass' },
     { label: 'Review', count: summary.warn, status: 'warn' },
     { label: 'Fail', count: summary.fail, status: 'fail' },
+    ...(summary.na ? [{ label: 'Not checked', count: summary.na, status: 'na' }] : []),
   ], { ariaLabel: 'Results by status' });
   if (!html) return;
   const host = existing || document.createElement('div');

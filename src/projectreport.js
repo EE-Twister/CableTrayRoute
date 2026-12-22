@@ -10,8 +10,8 @@
 import { READINESS_VOCABULARY } from './workflowStatus.js';
 import '../site.js';
 import {
-  getCables, getTrays, getConduits, getDuctbanks,
-  getStudies, getStudyApprovals, getStudyProvenance, getStudyAssessments, getEquipment, getLoads, getOneLine,
+  getCables, getTrays, getEveryConduit, getDuctbanks,
+  getStudies, getStudyApprovals, getStudyProvenance, getStudyAssessments, getEquipment, getLoads, getOneLine, getDrcAcceptedFindings,
   getReportSnapshots, setReportSnapshot, deleteReportSnapshot,
   getLifecyclePackages,
   getDeliverableArtifacts, getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getProcurementRegister, upsertDeliverableArtifact,
@@ -33,7 +33,8 @@ import { buildPullConstructabilityAssurance } from '../analysis/pullConstructabi
 import { COST_ESTIMATE_CALCULATION_REVISION, assessSavedRouteCostArtifact } from '../analysis/routeCostAssurance.mjs';
 import { buildSupplementalStudySections } from '../analysis/reportSupplementalSections.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
-import { runDRC } from '../analysis/designRuleChecker.mjs';
+import { DRC_RULE_STATUS_TEXT } from '../analysis/designRuleCoverage.mjs';
+import { runProjectDesignRules } from '../analysis/projectDesignRules.mjs';
 import { generateProjectReport, constructionWorkbookSheets } from '../analysis/projectReport.mjs';
 import {
   renderPackageHTML,
@@ -289,26 +290,19 @@ function escAttr(s) {
 // Project data assembly
 // ---------------------------------------------------------------------------
 
-function getLatestRouteCacheState() {
-  return normalizeRouteResultState(getItem('latestRouteResults', {}), { cables: getCables() });
-}
-
 function loadProjectData() {
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
-  const routeState = getLatestRouteCacheState();
-  const routedCableNames = Array.isArray(routeState.routedCableNames)
-    ? routeState.routedCableNames
-    : [];
-  const drcRun = runDRC({
+  const conduits = getEveryConduit();
+  const drcRun = runProjectDesignRules({
     trays,
     conduits,
+    ductbanks: getDuctbanks(),
     cables,
-    trayCableMap: routeState.trayCableMap || {},
-    routedCableNames,
-    equipment: [...getLoads(), ...getEquipment()],
-  });
+    loads: getLoads(),
+    equipment: getEquipment(),
+    routeResults: getItem('latestRouteResults', null),
+  }, { acceptedFindings: getDrcAcceptedFindings() });
 
   return {
     cables,
@@ -335,7 +329,8 @@ function loadProjectData() {
     fieldObservations: getFieldObservations(),
     fieldObservationQueue: getFieldObservationQueue(),
     deliverables: getDeliverableArtifacts(),
-    drcResults: Array.isArray(drcRun?.findings) ? drcRun.findings : [],
+    drcResults: drcRun.findings,
+    drcRun: { summary: drcRun.summary, coverage: drcRun.coverage },
   };
 }
 
@@ -395,7 +390,7 @@ function constructionSectionData(projectData) {
       kind: 'Tray',
       id: firstValue(row, ['tray_id', 'id', 'tag']),
       type: firstValue(row, ['type', 'tray_type']),
-      size: [firstValue(row, ['width']), firstValue(row, ['depth'])].filter(Boolean).join(' × '),
+      size: [firstValue(row, ['inside_width', 'width']), firstValue(row, ['tray_depth', 'depth'])].filter(Boolean).join(' × '),
       material: firstValue(row, ['material']),
       from: firstValue(row, ['from', 'start']),
       to: firstValue(row, ['to', 'end']),
@@ -637,6 +632,7 @@ function availableSectionInputs(projectData) {
     fieldObservationQueue: projectData.fieldObservationQueue,
     deliverables: projectData.deliverables,
     drcResults: projectData.drcResults,
+    drcSummary: projectData.drcRun?.summary || null,
   };
 }
 
@@ -662,7 +658,7 @@ function assemblePackage(config, projectData) {
     motorStart:   buildMotorStartSection(studies, approvals, studyOptions),
     voltageDrop:  buildVoltageDropSection(studies, approvals, studyOptions),
     reliability:  buildReliabilitySection(studies, approvals, studyOptions),
-    drc:          buildDRCSection(Array.isArray(drcResults) ? drcResults : []),
+    drc:          buildDRCSection(drcResults, projectData.drcRun),
     ...constructionSectionData(projectData),
     ...buildAdvancedStudySections(studies, approvals, studyOptions),
     ...buildSupplementalStudySections(studies, approvals, studyOptions),
@@ -784,6 +780,11 @@ function exportXLSX(pkg, baseReport) {
     const headers = ['rule', 'severity', 'component', 'message', 'remediation', 'accepted'];
     const aoa = [headers, ...(sections.drc.rows || []).map(r => headers.map(h => xlsxCell(r[h])))];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'DRC');
+    const coverage = [
+      ['Rule', 'Title', 'Result', 'Checked', 'Not checked', 'What is missing'],
+      ...(sections.drc.coverage || []).map(rule => [rule.ruleId, rule.title, DRC_RULE_STATUS_TEXT[rule.status], rule.checked, rule.notChecked, rule.note].map(xlsxCell)),
+    ];
+    if (coverage.length > 1) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(coverage), 'DRC Checked');
   }
 
   const studyIndex = Object.values(pkg.studyContextIndex || {});
@@ -1120,6 +1121,7 @@ function loadProjectDataWithPackage() {
     fieldObservationQueue: Array.isArray(snap.fieldObservationQueue) ? snap.fieldObservationQueue : [],
     deliverables: Array.isArray(snap.deliverableArtifacts) ? snap.deliverableArtifacts : [],
     drcResults: [],
+    drcRun: null,
   };
 }
 
@@ -1137,6 +1139,7 @@ function currentReportReadinessDiagnostics() {
     studies: projectData.studies,
     studyApprovals: projectData.approvals,
     drcResults: projectData.drcResults,
+    drcSummary: projectData.drcRun?.summary || null,
     routeResults: activeLifecyclePkg
       ? snap.latestRouteResults || snap.routeResults || []
       : getItem('latestRouteResults', null),
@@ -1222,6 +1225,9 @@ function renderReportReadiness() {
   const reportInputCount = diagnostics.health.reportSections;
   const drcErrors = workflow.designRules?.errors || 0;
   const drcWarnings = workflow.designRules?.warnings || 0;
+  const drcStatus = workflow.designRules?.status || 'not-checked';
+  const drcTier = { failed: 'is-warning', passed: 'is-ready' }[drcStatus] || 'is-unchecked';
+  const drcChecked = { incomplete: ', not fully checked', 'not-checked': ', not checked' }[drcStatus] || '';
   const cableMissing = workflow.cableDeliverables?.missingFields || 0;
   const reportContentLabel = reportInputCount > 0
     ? `${reportInputCount} report section(s) have current project content.`
@@ -1245,7 +1251,7 @@ function renderReportReadiness() {
       <p>${routeCount} route result(s), ${diagnostics.health.pullGroups} pull group(s), ${diagnostics.health.spoolCount} spool(s), ${snapshotCount} saved snapshot(s), and ${packageCount} release package(s).</p>
       <div class="report-readiness-tiers" aria-label="Report readiness tiers">
         <span class="report-readiness-tier ${reportInputCount > 0 ? 'is-ready' : 'is-warning'}">Data package: ${reportInputCount > 0 ? 'available' : 'missing'}</span>
-        <span class="report-readiness-tier ${drcErrors === 0 ? 'is-ready' : 'is-warning'}">Validation: ${drcErrors} error(s), ${drcWarnings} warning(s)</span>
+        <span class="report-readiness-tier ${drcTier}">Validation: ${drcErrors} error(s), ${drcWarnings} warning(s)${drcChecked}</span>
         <span class="report-readiness-tier ${cableMissing === 0 ? 'is-ready' : 'is-warning'}">Cable fields: ${cableMissing === 0 ? 'complete' : `${cableMissing} missing`}</span>
         <span class="report-readiness-tier ${workflow.readyForDeliverables ? 'is-ready' : 'is-warning'}">Issue readiness: ${workflow.readyForDeliverables ? 'ready' : 'blocked'}</span>
       </div>

@@ -17,7 +17,7 @@ The allowable current **I** in amperes is obtained from:
 I = sqrt( (T_c - (T_a + ΔT_d)) / ( R_dc × (1 + Y_c) × R_ca ) )
 ```
 
-where `R_ca = R_cond + R_ins + R_duct + R_gap + R_soil`. In the Ductbank Route
+where `R_ca = R_cond + R_ins + R_duct + R_gap + R_soil`. In the Ductbank
 estimator, heat loss is also scaled by `N_c`, the current-carrying conductor
 count for the cable.
 
@@ -47,7 +47,7 @@ count for the cable.
   `d` is the burial depth of the conduit in meters and `D` is the conduit
   diameter in meters.
 - **N_c** - current-carrying conductor count used for heat-loss scaling in the
-  Ductbank Route estimator.
+  Ductbank estimator.
 
 These terms follow the notation of NEC 310‑15(C) and Clause 4 of IEEE Std 835.
 
@@ -100,7 +100,7 @@ with a 90 °C insulation rating installed 36 inches deep in average soil
 configuration. The dedicated Neher‑McGrath implementation (`ampacity.mjs`) is
 calibrated so that the predicted ampacity is within ±5 % of this value.
 
-The Ductbank Route page displays two figures of its own: a simplified
+The Ductbank page displays two figures of its own: a simplified
 steady-state screening estimate, and an ampacity found with the
 finite-difference solver described below. The two agree with each other within
 3 % for one loaded conduit, but neither is covered by the ±5% IEEE 835

@@ -2,6 +2,8 @@ import { evaluateTrayFillWithCompartments, cablesAssignedToTray, summarizeTrayFi
 import { buildTrayCableMapFromRouteResults } from '../../analysis/routeResults.mjs';
 import { barChartHtml, escapeText, kpiStripHtml, statusLegendHtml } from './resultViz.mjs';
 import { getCableReadiness } from '../workflowStatus.js';
+import { cableLengthFt } from '../../utils/cableLength.mjs';
+import { conduitsOutsideDuctbanks } from '../../analysis/projectConduits.mjs';
 
 const toNumber = value => {
   if (value === null || value === undefined || value === '') return null;
@@ -22,11 +24,11 @@ export function summarizeCables(cables) {
   let missingVoltage = 0;
   const voltageMix = new Map();
   rows.forEach(cable => {
-    const length = toNumber(cable?.length);
+    const length = cableLengthFt(cable);
     const raw = toNumber(cable?.operating_voltage);
     const voltage = raw !== null && raw > 0 ? raw : null;
     if (voltage === null) missingVoltage += 1;
-    if (length !== null && length > 0) totalLength += length;
+    totalLength += length;
     const label = voltage === null ? 'Unspecified' : voltage > 1000 ? 'Medium voltage' : voltage > 50 ? 'Low voltage' : 'Control / signal';
     voltageMix.set(label, (voltageMix.get(label) || 0) + 1);
   });
@@ -121,16 +123,17 @@ export function trayUtilizationHtml(trays, cables, routeSource) {
 }
 
 export function racewaySummaryHtml({ trays = [], conduits = [], ductbanks = [], cables = [], routeSource = null } = {}) {
-  const total = trays.length + conduits.length + ductbanks.length;
+  const standalone = conduitsOutsideDuctbanks(conduits, ductbanks).length;
+  const total = trays.length + standalone + ductbanks.length;
   if (!total) return '';
   const ductbankConduits = ductbanks.reduce((sum, bank) => sum + (Array.isArray(bank?.conduits) ? bank.conduits.length : 0), 0);
   return kpiStripHtml([
     { label: 'Cable trays', value: String(trays.length), status: 'info' },
     {
       label: 'Conduits',
-      value: String(conduits.length + ductbankConduits),
+      value: String(standalone + ductbankConduits),
       status: 'info',
-      hint: ductbankConduits ? `${conduits.length} standalone · ${ductbankConduits} in ductbanks` : '',
+      hint: ductbankConduits ? `${standalone} standalone · ${ductbankConduits} in ductbanks` : '',
     },
     { label: 'Ductbanks', value: String(ductbanks.length), status: 'info' },
   ]) + trayUtilizationHtml(trays, cables, routeSource);

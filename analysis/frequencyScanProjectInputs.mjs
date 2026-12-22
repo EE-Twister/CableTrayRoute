@@ -1,5 +1,6 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
+import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 
 function finite(...values) {
   for (const value of values) {
@@ -40,10 +41,8 @@ function findFirstNumber(value, keys, seen = new Set()) {
 export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cableSchedule = [], options = {}) {
   const model = buildLoadFlowModel(oneLine);
   const components = componentsFrom(oneLine);
-  const systemKv = finite(
-    busesFromSupply(model.buses).supplyBus?.baseKV,
-    model.buses[0]?.baseKV
-  );
+  const scannedBus = busesFromSupply(model.buses).supplyBus ?? model.buses[0];
+  const systemKv = finite(scannedBus?.baseKV);
   const scAssessment = options.studyAssessments?.shortCircuit;
   const iecAssessment = options.studyAssessments?.iec60909;
   const shortCircuitReady = studies.shortCircuit
@@ -55,12 +54,16 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   const shortCircuitAssessment = shortCircuitKey ? options.studyAssessments?.[shortCircuitKey] : null;
   const shortCircuit = !shortCircuitAssessment || shortCircuitAssessment.eligible === true
     ? rawShortCircuit : {};
-  const faultKa = findFirstNumber(shortCircuit, [
-    'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA', 'threePhaseKA',
-  ]);
+  // The level at the scanned bus. A search finds whichever bus was drawn first, so it is only for older and
+  // imported results that name no bus.
+  const atBus = shortCircuit[scannedBus?.id]
+    ?? [shortCircuit.buses, shortCircuit.results].flatMap(rows => (Array.isArray(rows) ? rows : [])).find(row => row?.id === scannedBus?.id);
+  const faultFields = ['availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA', 'threePhaseKA'];
+  const faultKa = findFirstNumber(atBus, faultFields) || findFirstNumber(shortCircuit, faultFields);
   const directScMva = findFirstNumber(shortCircuit, ['scMva', 'shortCircuitMva', 'faultMva', 'faultMVA']);
   const scMva = directScMva || (systemKv > 0 && faultKa > 0 ? Math.sqrt(3) * systemKv * faultKa : null);
-  const xrRatio = findFirstNumber(shortCircuit, ['xrRatio', 'xOverR', 'x_r_ratio']) || 10;
+  const xrFields = ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR'];
+  const xrRatio = findFirstNumber(atBus, xrFields) || findFirstNumber(shortCircuit, xrFields) || 10;
 
   const capacitorBanks = [];
   const filters = [];
@@ -83,7 +86,7 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   const cableRows = scheduleRows.length ? scheduleRows : rawCables;
   const cables = cableRows.map((component, index) => {
     const props = propsOf(component);
-    const lengthFt = finite(props.length_ft, props.length, props.route_length);
+    const lengthFt = scheduleRows.length ? cableLengthFt(component) : drawnSymbolLengthFt(props);
     return {
       rOhmPerKft: finite(props.r_ohm_per_kft, props.rOhmPerKft, props.resistance_ohm_per_kft),
       xOhmPerKft: finite(props.x_ohm_per_kft, props.xOhmPerKft, props.reactance_ohm_per_kft, 0) || 0,

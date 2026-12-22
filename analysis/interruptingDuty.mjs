@@ -22,6 +22,7 @@
 // factor is made up here: the check says it needs that review.
 //   https://law.resource.org/pub/us/cfr/ibr/inc/ieee/ieee.c37.010.2016.pdf
 
+import { deviceInterruptingRating, ratingVoltageGap } from './equipmentRatings.mjs';
 import { governingFault } from './governingFault.mjs';
 
 /** X/R the ratings of breakers above 1 kV already cover. */
@@ -126,6 +127,23 @@ const CLASS_LABELS = Object.freeze({
   other: 'equipment'
 });
 
+/**
+ * Why the rating does not count at the system voltage, or ''. A linked device whose own rating is given at this
+ * voltage settles it. Otherwise only the entered rating is left, and that needs the component's rated voltage.
+ * @param {any} component
+ * @param {any} device
+ * @param {number} studyKV
+ * @param {number | null} kv
+ */
+function interruptingVoltageGap(component, device, studyKV, kv) {
+  if (device) {
+    const own = deviceInterruptingRating(device, kv);
+    if (own.ratingKA !== null) return '';
+    if (own.notRatedForVoltage) return 'The linked device has no interrupting rating at this voltage.';
+  }
+  return component ? ratingVoltageGap(component, studyKV) : '';
+}
+
 /** @param {number} xr */
 const xrText = xr => (Number.isFinite(xr) ? Number(xr.toFixed(1)).toString() : 'infinite (no resistance)');
 
@@ -148,24 +166,32 @@ export function interruptingDuty(shortCircuit, { component = null, device = null
   const xr = systemXR(shortCircuit);
   /** @type {InterruptingDuty} */
   const duty = { dutyKA: governing.kA, faultKA: governing.kA, kind: governing.kind, factor: 1, xr, testXR: null, dutyClass, needsReview: false, note: '' };
+  const voltageGap = interruptingVoltageGap(component, device, studyKV, kv);
+  if (voltageGap) {
+    duty.needsReview = true;
+    duty.note = voltageGap;
+  }
   if (dutyClass === 'other' || !(governing.kA > 0)) return duty;
   if (dutyClass === 'mv-breaker') {
     duty.testXR = MV_RATED_XR;
     if (xr !== null && xr > MV_RATED_XR) {
       duty.needsReview = true;
-      duty.note = `The system X/R ${xrText(xr)} is above the ${MV_RATED_XR} that breaker ratings above 1 kV cover. IEEE C37.010 asks for a review with the manufacturer.`;
+      duty.note = `${voltageGap} The system X/R ${xrText(xr)} is above the ${MV_RATED_XR} that breaker ratings above 1 kV cover. IEEE C37.010 asks for a review with the manufacturer.`.trim();
     }
     return duty;
   }
   duty.testXR = dutyClass === 'ul489-breaker' ? ul489TestXR(ratingKA) : dutyClass === 'power-breaker' ? POWER_BREAKER_TEST_XR : FUSED_TEST_XR;
+  const basis = dutyClass === 'ul489-breaker' || dutyClass === 'power-breaker' ? 'peak' : 'rms';
   if (xr === null) {
-    duty.note = `No X/R is known here, so the rating was not checked against its test X/R of ${duty.testXR}.`;
+    // With no X/R the rating holds only when it covers the largest factor there is, that of a circuit with no resistance.
+    if (ratingKA !== null && ratingKA < governing.kA * xrMultiplyingFactor(basis, Infinity, duty.testXR)) duty.needsReview = true;
+    duty.note = `${voltageGap} No X/R is known here, so the rating was not checked against its test X/R of ${duty.testXR}.`.trim();
     return duty;
   }
-  duty.factor = xrMultiplyingFactor(dutyClass === 'ul489-breaker' || dutyClass === 'power-breaker' ? 'peak' : 'rms', xr, duty.testXR);
+  duty.factor = xrMultiplyingFactor(basis, xr, duty.testXR);
   duty.dutyKA = governing.kA * duty.factor;
   if (duty.factor > 1) {
-    duty.note = `The system X/R ${xrText(xr)} is above the ${duty.testXR} a ${CLASS_LABELS[dutyClass]} of this rating is tested at, so ${governing.kA.toFixed(2)} kA is multiplied by ${duty.factor.toFixed(3)}.`;
+    duty.note = `${voltageGap} The system X/R ${xrText(xr)} is above the ${duty.testXR} a ${CLASS_LABELS[dutyClass]} of this rating is tested at, so ${governing.kA.toFixed(2)} kA is multiplied by ${duty.factor.toFixed(3)}.`.trim();
   }
   return duty;
 }

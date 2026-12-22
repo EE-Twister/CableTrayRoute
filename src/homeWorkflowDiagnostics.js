@@ -4,5 +4,6 @@
 // site.js only uses it when the page body has the home-page class.
 import { registerHomepageWorkflowDiagnostics } from "../site.js";
 import { buildWorkflowCoreDiagnostics } from "../analysis/projectWorkflowCore.mjs";
+import { readWorkflowProject } from "./workflowProject.js";
 
-registerHomepageWorkflowDiagnostics(buildWorkflowCoreDiagnostics);
+registerHomepageWorkflowDiagnostics(() => buildWorkflowCoreDiagnostics(readWorkflowProject()));

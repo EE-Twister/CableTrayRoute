@@ -1,19 +1,24 @@
 import {
   getCables,
   getDeliverableArtifacts,
+  getDrcAcceptedFindings,
   getDuctbanks,
   getEquipment,
   getFieldExecutionRecords,
+  getItem,
+  getLoads,
   getProjectInputFingerprint,
   getProjectMeta,
   getTrays,
-  getConduits,
+  getEveryConduit,
   setProjectMeta,
   upsertDeliverableArtifact,
 } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { buildBomCatalogFields, buildCatalogTraceabilityReport, buildCatalogWarnings } from '../../analysis/manufacturerCatalog.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
+import { buildComplianceStatements, complianceRows } from '../../analysis/complianceStatements.mjs';
+import { complianceSectionHtml } from '../components/complianceStatementView.mjs';
 import { summarizeFieldExecution } from '../../analysis/fieldExecution.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
 
@@ -117,7 +122,7 @@ function generatePreview() {
   const info = getProjectInfo();
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
+  const conduits = getEveryConduit();
   const equipment = getEquipment();
   const ductbanks = getDuctbanks();
 
@@ -163,7 +168,7 @@ function generatePreview() {
 
   // Code Compliance Statement
   if (sectionEnabled('sec-compliance')) {
-    html += buildComplianceSection(info);
+    html += complianceSectionHtml(currentCompliance(info), info.necEdition);
   }
 
   // Signature Block
@@ -204,7 +209,7 @@ function savePackageRecord() {
     summary: {
       equipment: getEquipment().length,
       cables: getCables().length,
-      raceways: getTrays().length + getConduits().length + getDuctbanks().length,
+      raceways: getTrays().length + getEveryConduit().length + getDuctbanks().length,
       fieldRecords: getFieldExecutionRecords().length,
     },
   });
@@ -513,7 +518,7 @@ function buildTrayFillSection(trays, cables) {
     const result = evaluateTrayFillWithCompartments(t, assigned);
     const evaluated = result.evaluable === true;
     const empty = assigned.length === 0;
-    const statusClass = empty ? 'result-ok' : !evaluated ? 'result-warn' : result.status === 'pass' ? 'result-ok' : 'result-fail';
+    const statusClass = empty ? 'result-na' : !evaluated ? 'result-warn' : result.status === 'pass' ? 'result-ok' : 'result-fail';
     const statusText = empty ? 'No cables' : !evaluated ? 'Incomplete' : result.status === 'pass' ? 'Pass' : 'Fail';
     return `<tr class="${statusClass}">
       <td>${esc(t.tray_id)}</td>
@@ -548,23 +553,16 @@ function buildTrayFillSection(trays, cables) {
     </section>`;
 }
 
-function buildComplianceSection(info) {
-  return `
-    <section class="submittal-section submittal-compliance" aria-label="Code compliance statement">
-      <h2>Code Compliance Statement</h2>
-      <p>This submittal package has been prepared in accordance with the following codes and standards:</p>
-      <ul>
-        <li><strong>NFPA 70 NEC ${esc(info.necEdition)}</strong> — National Electrical Code</li>
-        <li><strong>NEMA VE 1-2017</strong> — Cable Tray Systems (load class, fill, support span)</li>
-        <li><strong>IEEE Std 835</strong> — Standard Power Cable Ampacity Tables</li>
-        <li><strong>NFPA 70E</strong> — Standard for Electrical Safety in the Workplace</li>
-      </ul>
-      <p>Cable tray fill does not exceed 40% of the usable cross-section per NEC 392.22.
-      Conduit fill does not exceed the maximum percentage per NEC Chapter 9, Table 1.
-      Support spans comply with NEMA VE 1 deflection limits (L/100).</p>
-      <p>All cables are selected for the applicable ambient temperature, voltage rating,
-      and installation conditions per NEC Article 310.</p>
-    </section>`;
+function currentCompliance(info) {
+  return buildComplianceStatements({
+    trays: getTrays(),
+    conduits: getEveryConduit(),
+    ductbanks: getDuctbanks(),
+    cables: getCables(),
+    loads: getLoads(),
+    equipment: getEquipment(),
+    routeResults: getItem('latestRouteResults', null),
+  }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition });
 }
 
 function buildSignatureSection(info) {
@@ -617,7 +615,7 @@ function exportXlsx() {
   const info = getProjectInfo();
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
+  const conduits = getEveryConduit();
   const equipment = getEquipment();
 
   const wb = { SheetNames: [], Sheets: {} };
@@ -651,6 +649,10 @@ function exportXlsx() {
     ['NEC Edition', `NEC ${info.necEdition}`],
     ['Revision', info.revision],
   ]);
+
+  if (sectionEnabled('sec-compliance')) {
+    addSheet('Compliance', complianceRows(currentCompliance(info)));
+  }
 
   // Equipment
   if (equipment.length) {

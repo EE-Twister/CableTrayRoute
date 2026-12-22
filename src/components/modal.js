@@ -307,6 +307,7 @@ export function openModal(options = {}) {
       content,
       body,
       primaryBtn,
+      secondaryBtn,
     };
 
     if (typeof render === 'function') {

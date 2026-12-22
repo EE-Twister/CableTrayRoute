@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Differential Protection Zone Modeling (ANSI 87B/87T/87G). Percentage-differential characteristic, CT ratio mismatch, dual-slope curve, harmonic restraint per IEEE C37.91." />
-  <title>Differential Protection (87B/87T/87G) — CableTrayRoute</title>
+  <title>Differential Protection (87) — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Differential Protection (87B/87T/87G) — CableTrayRoute">
+  <meta property="og:title" content="Differential Protection (87) — CableTrayRoute">
   <meta property="og:description" content="IEEE C37.91 differential protection zone modeling with dual-slope characteristic, CT ratio matching, and harmonic restraint.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -20,7 +20,7 @@
   <script type="module" src="dirtyTracker.js"></script>
   <script type="module" src="dist/differentialprotection.js" defer></script>
 </head>
-<body class="differentialprotection-page" data-report-title="Differential Protection (87B/87T/87G)">
+<body class="differentialprotection-page" data-report-title="Differential Protection (87)">
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
@@ -94,7 +94,8 @@
     <main id="main-content" class="main-content">
 
       <header class="page-header">
-        <h1>Differential Protection (87B / 87T / 87G)</h1>
+        <h1>Differential Protection (87)</h1>
+        <p class="page-subtitle">Check bus (87B), transformer (87T) and generator (87G) differential settings.</p>
       </header>
 
       <details class="method-panel">
@@ -120,7 +121,7 @@ Slope 2 region  (I_rst ≥ I_bp):
 87T/87G: 5th harmonic ≥ 35% → restrain (over-excitation blocking)</pre>
 
         <p>Citations: <a href="docs/differential-protection.md">Differential Protection Guide</a>.
-        See also: <a href="tcc.html">TCC Coordination</a>,
+        See also: <a href="tcc.html">Time-Current Curves (TCC)</a>,
         <a href="shortCircuit.html">Short Circuit</a>,
         <a href="arcFlash.html">Arc Flash</a>.</p>
       </details>

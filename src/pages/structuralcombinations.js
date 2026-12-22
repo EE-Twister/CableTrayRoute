@@ -7,6 +7,7 @@
  */
 
 import { showAlertModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
 import { calcStructuralCombinations } from '../../analysis/structuralLoadCombinations.mjs';
 import { calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
 
@@ -80,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
   updateSdcPreview();
 
   // ---- Calculate ----
-  calcBtn.addEventListener('click', () => {
+  function calculate(fail = showAlertModal) {
     const trayWeight  = parseFloat(trayWeightInput.value);
     const cableWeight = parseFloat(cableWeightInput.value);
     const windSpeed   = parseFloat(windSpeedInput.value);
@@ -101,39 +102,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Basic front-end validation
     if (!Number.isFinite(trayWeight) || trayWeight < 0) {
-      showAlertModal('Enter a valid tray self-weight ≥ 0 lbs/ft.');
+      fail('Enter a valid tray self-weight ≥ 0 lbs/ft.');
       return;
     }
     if (!Number.isFinite(cableWeight) || cableWeight < 0) {
-      showAlertModal('Enter a valid cable weight ≥ 0 lbs/ft.');
+      fail('Enter a valid cable weight ≥ 0 lbs/ft.');
       return;
     }
     if (!Number.isFinite(windSpeed) || windSpeed < 0) {
-      showAlertModal('Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.');
+      fail('Enter a basic wind speed (mph), or 0 for an indoor or sheltered tray.');
       return;
     }
     if (!Number.isFinite(sds) || sds < 0) {
-      showAlertModal('Enter a valid S\u1D05\u209B ≥ 0 g.');
+      fail('Enter a valid S\u1D05\u209B ≥ 0 g.');
       return;
     }
     if (!Number.isFinite(sd1) || sd1 < 0) {
-      showAlertModal('Enter a valid S\u1D05\u2081 ≥ 0 g.');
+      fail('Enter a valid S\u1D05\u2081 ≥ 0 g.');
       return;
     }
     if (!Number.isFinite(height) || height <= 0) {
-      showAlertModal('Tray height above grade must be > 0 ft.');
+      fail('Tray height above grade must be > 0 ft.');
       return;
     }
     if (!Number.isFinite(buildingHt) || buildingHt <= 0) {
-      showAlertModal('Building height must be > 0 ft.');
+      fail('Building height must be > 0 ft.');
       return;
     }
     if (!Number.isFinite(trayWidth) || trayWidth <= 0) {
-      showAlertModal('Tray inside width must be > 0 inches.');
+      fail('Tray inside width must be > 0 inches.');
       return;
     }
     if (!Number.isFinite(span) || span <= 0) {
-      showAlertModal('Support span must be > 0 ft.');
+      fail('Support span must be > 0 ft.');
       return;
     }
 
@@ -159,12 +160,14 @@ document.addEventListener('DOMContentLoaded', () => {
         designMethod,
       });
     } catch (err) {
-      showAlertModal(`Calculation error: ${err.message}`);
+      fail(`Calculation error: ${err.message}`);
       return;
     }
 
     renderResults(result, designMethod);
-  });
+  }
+  calcBtn.addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['calc-btn'], recalculate: calculate });
 
   // ---- Render ----
   function esc(s) {
@@ -298,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <p>Wind lateral W per ASCE 7-22 Chapter 27/30, Eq. 27.3-1:
            F = q_z × G × C_f × A_f / span =
            ${r.windLateral_lbs_ft.toFixed(2)} lbs/ft</p>
-        <p>Seismic E_h per ASCE 7-22 §13.3.1:
+        <p>Seismic E_h with the ASCE 7-16 §13.3.1 equation:
            F_p = (0.4·a_p·S_DS·W_p / (R_p/I_p)) × (1 + 2z/h),
            bounded by [0.3·S_DS·I_p·W_p, 1.6·S_DS·I_p·W_p] =
            ${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft</p>

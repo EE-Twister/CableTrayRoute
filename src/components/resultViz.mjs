@@ -118,14 +118,20 @@ export function statusLegendHtml(keys = ['pass', 'warn', 'fail']) {
  * location whose saved result is stale or whose required inputs are missing.
  * Such rows keep their bar for context but carry a "Not evaluated" badge and
  * the reason instead of a pass/review/fail verdict.
+ *
+ * `duty(id, result, rating)` gives what the rating has to cover, from analysis/interruptingDuty.mjs, so a bar
+ * says the same as Equipment Evaluation. Without it the three-phase current is compared.
  */
 /**
  * @param {Array<[string, import('../../types/project').ShortCircuitResult]>} entries
  * @param {Record<string, number>} [ratings]
- * @param {{ readiness?: ((id: string, result: import('../../types/project').ShortCircuitResult) => import('../../types/project').ChartReadiness) | null }} [options]
+ * @param {{
+ *   readiness?: ((id: string, result: import('../../types/project').ShortCircuitResult) => import('../../types/project').ChartReadiness) | null,
+ *   duty?: ((id: string, result: import('../../types/project').ShortCircuitResult, ratingKA: number) => { dutyKA: number, needsReview: boolean, note: string } | null) | null
+ * }} [options]
  * @returns {import('../../types/project').BarRow[]}
  */
-export function shortCircuitBarRows(entries, ratings = {}, { readiness = null } = {}) {
+export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, duty: dutyFor = null } = {}) {
   return (entries || []).map(([id, result]) => {
     const ka = finite(result?.threePhaseKA);
     if (ka === null) return null;
@@ -145,15 +151,18 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null } 
       };
     }
     if (rating !== null && rating > 0) {
-      const over = ka > rating;
+      const duty = dutyFor?.(id, result, rating) ?? null;
+      const dutyKA = duty?.dutyKA ?? ka;
+      const over = dutyKA > rating;
+      const base = { label: result.equipmentTag || id, value: ka, limit: rating };
+      if (!over && duty?.needsReview) return { ...base, status: 'na', badgeLabel: 'Not checked', note: duty.note };
+      const dutyText = dutyKA > ka ? ` Duty ${dutyKA.toFixed(1)} kA, with the highest fault type and the X/R the rating was tested at.` : '';
       return {
-        label: result.equipmentTag || id,
-        value: ka,
-        limit: rating,
-        status: over ? 'fail' : ka > rating * 0.8 ? 'warn' : 'pass',
-        note: over
+        ...base,
+        status: over ? 'fail' : dutyKA > rating * 0.8 ? 'warn' : 'pass',
+        note: (over
           ? `Fault exceeds the ${rating} kA interrupting rating entered for this equipment`
-          : `Within the ${rating} kA interrupting rating (${(rating - ka).toFixed(1)} kA margin)`,
+          : `Within the ${rating} kA interrupting rating (${(rating - dutyKA).toFixed(1)} kA margin)`) + (dutyText && `.${dutyText}`),
       };
     }
     return {
@@ -267,21 +276,24 @@ export function stackedBarHtml(segments, { ariaLabel = 'Result breakdown' } = {}
 
 const PASS_WORDS = /^(pass|passed|ok|okay|compliant|within limits?|acceptable|adequate|ready|safe|stable|complete|complete[d]?)$/i;
 const WARN_WORDS = /^(warn|warning|warnings|review|marginal|caution|check|incomplete|partial|needs? review|near limit)$/i;
+const NOT_CHECKED_WORDS = /^not (checked|evaluated|assessed|run)$/i;
 const FAIL_WORDS = /^(fail|failed|error|errors|non-?compliant|exceeds?|exceeded|unsafe|unstable|violation|overloaded|over limit|blocked)$/i;
 
-/** Map a cell's text to pass/warn/fail, or null when it is not a status word. */
+/** Map a cell's text to pass/warn/fail, "na" for something that was not checked, or null when it is not a status word. */
 export function classifyStatusText(value) {
   const text = String(value ?? '').replace(/^[^A-Za-z]+/, '').trim();
   if (!text || text.length > 24) return null;
   if (PASS_WORDS.test(text)) return 'pass';
   if (FAIL_WORDS.test(text)) return 'fail';
   if (WARN_WORDS.test(text)) return 'warn';
+  if (NOT_CHECKED_WORDS.test(text)) return 'na';
   return null;
 }
 
 /**
  * Find the column of a results grid that is mostly status words and count outcomes.
  * rows: string[][] of body cell text. Returns null when no status column exists.
+ * `na` also counts the rows with any other text, so a row without a verdict is never left out.
  */
 export function summarizeStatusColumn(rows, { minRows = 3, minShare = 0.7 } = {}) {
   const grid = (rows || []).filter(row => Array.isArray(row) && row.length);
@@ -289,7 +301,7 @@ export function summarizeStatusColumn(rows, { minRows = 3, minShare = 0.7 } = {}
   const width = Math.max(...grid.map(row => row.length));
   let best = null;
   for (let col = 0; col < width; col += 1) {
-    const counts = { pass: 0, warn: 0, fail: 0 };
+    const counts = { pass: 0, warn: 0, fail: 0, na: 0 };
     let classified = 0;
     grid.forEach(row => {
       const status = classifyStatusText(row[col]);
@@ -299,7 +311,7 @@ export function summarizeStatusColumn(rows, { minRows = 3, minShare = 0.7 } = {}
       }
     });
     if (classified / grid.length >= minShare && (!best || classified > best.classified)) {
-      best = { column: col, classified, ...counts };
+      best = { column: col, classified, ...counts, na: counts.na + grid.length - classified };
     }
   }
   return best;

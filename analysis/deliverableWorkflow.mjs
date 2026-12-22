@@ -16,6 +16,7 @@ import {
 export { normalizeRouteResults, routedCableNamesFromResults } from './routeResults.mjs';
 export { filterRouteResultsForProject } from './routeResultFilter.mjs';
 import { filterRouteResultsForProject } from './routeResultFilter.mjs';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 
 function hasValue(value) {
   if (Array.isArray(value)) return value.some(hasValue);
@@ -54,10 +55,6 @@ function cableTag(cable) {
   return fieldValue(cable, ['tag', 'name', 'id', 'cable_id', 'cableId', 'cable_tag', 'ref']);
 }
 
-function cableLength(cable) {
-  return fieldValue(cable, ['length', 'length_ft', 'lengthFt', 'estimated_length', 'calculated_length', 'total_length']);
-}
-
 function segmentLength(segment) {
   const direct = Number(segment?.length ?? segment?.length_ft ?? segment?.lengthFt);
   if (Number.isFinite(direct)) return direct;
@@ -87,7 +84,7 @@ function routeResultFromCable(cable) {
         start: segment.start || null,
         end: segment.end || null,
       }));
-  const total = Number(cableLength(cable)) || routeSegments.reduce((sum, segment) => sum + segmentLength(segment), 0);
+  const total = cableLengthFt(cable) || routeSegments.reduce((sum, segment) => sum + segmentLength(segment), 0);
   return {
     cable: tag,
     status: 'Routed',
@@ -184,6 +181,7 @@ export function buildDeliverableReadinessDiagnostics({
   ductbanks = [],
   studies = {},
   drcResults = [],
+  drcSummary = null,
   routeResults = [],
   reportSnapshots = {},
   lifecyclePackages = [],
@@ -215,7 +213,7 @@ export function buildDeliverableReadinessDiagnostics({
   const routedTags = uniqueRoutedCableTags(routedRouteResults);
   const scheduleReadyTags = cableRows
     .filter(cable => {
-      const length = Number(cableLength(cable));
+      const length = cableLengthFt(cable);
       return hasValue(cableTag(cable))
         && hasValue(fieldValue(cable, ['from_tag', 'fromTag', 'start_tag', 'startTag', 'from', 'source', 'source_tag']))
         && hasValue(fieldValue(cable, ['to_tag', 'toTag', 'end_tag', 'endTag', 'to', 'destination', 'load', 'load_tag']))
@@ -248,6 +246,7 @@ export function buildDeliverableReadinessDiagnostics({
     cables: cableRows,
     trays: trayRows,
     drcResults,
+    drcSummary,
   });
   const reportSnapshotCount = countObjectRecords(reportSnapshots);
   const lifecyclePackageCount = Array.isArray(lifecyclePackages) ? lifecyclePackages.length : 0;
@@ -354,7 +353,7 @@ export function buildDeliverableReadinessDiagnostics({
   }
 
   if (availableSections.size <= 4) {
-    actions.push(makeAction('Project Report', 'info', 'Add reportable project data', 'The report builder currently only has meta sections available.', 'projectreport.html'));
+    actions.push(makeAction('Project Report', 'info', 'Add reportable project data', 'The Project Report currently has only meta sections available.', 'projectreport.html'));
   }
 
   if (reportSnapshotCount === 0) {

@@ -28,7 +28,7 @@ A low-voltage breaker with no **Breaker Type** entered is taken as UL 489. A bre
 
 - **Pass:** `duty kA ≤ interruptRating kA`
 - **Fail:** Device is undersized — replace with a higher-rated device.
-- **Incomplete:** No interrupt rating entered, or Short Circuit study not run.
+- **Incomplete:** No interrupt rating entered, or Short Circuit study not run. Also when the device's **Rated Voltage** is not entered or is more than 10% below the system voltage: a short-circuit rating holds only up to its voltage, so it can fail here but not pass. The same applies to an SCCR. A linked device's rating is read at the system voltage and needs no entered voltage.
 
 Applies to: Breakers, fuses, relays, disconnects, reclosers, panels (via `main_interrupting_ka`), switchboards (via `interrupting_ka`), busways (via `short_circuit_rating_ka`).
 
@@ -46,7 +46,7 @@ limits it.
 
 - **Pass:** `fault kA ≤ I_adjusted`
 - **Fail:** Device or bus cannot withstand the fault for the clearing time — reduce clearing time or upgrade rating.
-- **Incomplete:** No withstand rating entered, or no clearing time available.
+- **Incomplete:** No withstand rating entered, or no clearing time available. Also when the rating has no duration in cycles: a fault above the rating fails, but nothing passes, because a 3-cycle and a 30-cycle rating differ tenfold in the energy they allow.
 
 Applies to: Breakers (an entered withstand rating or the linked device's short-time withstand), switchboards (via `withstand_1s_ka` at 60 cycles).
 
@@ -90,11 +90,13 @@ Applies to: Cable segments on the one-line (`type: 'cable'`) and cable schedule 
 
 Compares the assembly SCCR against available fault current. Applies to MCCs (type `mcc`, or the library MCC, which is a `panel` with subtype `mcc`) and to disconnects, starters and drives that have an `sccr_ka` value. An MCC is judged on its SCCR alone: the AIC and withstand checks are added only where those ratings are entered.
 
+A board drawn as a plain bus has no rating check. The page lists such buses as not checked. Draw a main board as a Switchboard, Panel or MCC to check its rating.
+
 ## Prerequisites
 
-1. **One-Line Diagram:** Add breakers, fuses, switchboards, and cable segments with the relevant rating properties filled in (see below).
-2. **Short Circuit Study:** Run to generate `threePhaseKA` results.
-3. **Arc Flash Study** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or the maximum arc duration when the device may not clear) is not used: the check stays Incomplete and says why. Where Arc Flash limited a slow device to the maximum arc duration, these checks use the device's own longer time. A `clearing_time` entered on the component is used when Arc Flash has none.
+1. **One-Line:** Add breakers, fuses, switchboards, and cable segments with the relevant rating properties filled in (see below).
+2. **Short Circuit:** Run to generate `threePhaseKA` results.
+3. **Arc Flash** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or the maximum arc duration when the device may not clear) is not used: the check stays Incomplete and says why. Where Arc Flash limited a slow device to the maximum arc duration, these checks use the device's own longer time. A `clearing_time` entered on the component is used when Arc Flash has none.
 
 ## Entering Rating Data
 
@@ -105,7 +107,7 @@ Open the One-Line editor, select a component, and fill the following properties:
 | Breaker/Fuse | `interrupt_rating_ka`, `interrupting_rating_ka` | AIC interrupting rating (kA) |
 | Breaker | `breaker_type` | Construction, which sets the test X/R (UL 489 if blank) |
 | Breaker/Fuse | `short_time_withstand_ka` | Short-time withstand (kA) |
-| Breaker/Fuse | `short_time_withstand_cycles` | Withstand duration (cycles; default 30) |
+| Breaker/Fuse | `short_time_withstand_cycles` | Withstand duration (cycles). Needed for a pass. |
 | Switchboard  | `interrupting_ka`   | Interrupting rating (kA) |
 | Switchboard  | `withstand_1s_ka`   | 1-second withstand (kA) |
 | Panel        | `main_interrupting_ka` | Main device AIC (kA) |
@@ -121,8 +123,8 @@ A linked protective device (the TCC device chosen in the One-Line, or the older 
 ## Exports
 
 - **CSV:** One row per check per device; click **Export CSV** on the page.
-- **Design Coach:** Failing equipment items are surfaced as Compliance recommendations in the Cross-Study Design Coach.
-- **Dashboard:** The Workflow Dashboard shows an **Equipment Failures** KPI tile.
+- **Design Coach:** Failing equipment items are surfaced as Compliance recommendations in the Design Coach.
+- **Dashboard:** The Project Dashboard shows an **Equipment Failures** KPI tile.
 
 ## Calculation Basis
 

@@ -354,8 +354,9 @@ function standardNormalCDF(z) {
  * @param {object}   [inputs.statisticalLI]          Statistical parameters for LI risk estimation
  * @param {number}   [inputs.statisticalLI.meanKvPeak]  Mean LI overvoltage (kV peak)
  * @param {number}   [inputs.statisticalLI.cov]         Coefficient of variation of LI distribution
- * @returns {object} Study result. `status` is 'pass', 'fail' or 'incomplete'; a
- *   switched-on check with a blank field is listed in `missingInputs` and is never a pass.
+ * @returns {object} Study result. `status` is 'pass', 'fail', 'incomplete' or 'not-fully-checked'; a
+ *   switched-on check with a blank field is listed in `missingInputs` and is never a pass. A check that was
+ *   switched off, or that has no standard level, is listed in `notChecked` and is never part of a pass either.
  */
 export function runInsulationCoordinationStudy(inputs) {
   validateInputs(inputs);
@@ -577,9 +578,9 @@ export function runInsulationCoordinationStudy(inputs) {
     notChecked.push(`Switching impulse (no standard level for Um = ${standardRow.um} kV)`);
   }
   // A failed check decides the result even when others are blank; a pass needs
-  // every switched-on check to have been made.
+  // every check to have been made. One that nobody asked for is not a pass either.
   const anyFailed = [liPass, siPass, mcovPass, tovPass].some(p => p === false);
-  const status = anyFailed ? 'fail' : missingInputs.length ? 'incomplete' : 'pass';
+  const status = anyFailed ? 'fail' : missingInputs.length ? 'incomplete' : notChecked.length ? 'not-fully-checked' : 'pass';
   const allPassed = status === 'pass';
   if (missingInputs.length) {
     warnings.push(`Not enough input to finish the study. Missing: ${missingInputs.join('; ')}.`);
@@ -627,6 +628,21 @@ export function runInsulationCoordinationStudy(inputs) {
     ],
     timestamp: new Date().toISOString(),
   };
+}
+
+/**
+ * The overall verdict of a study, also of one saved while a pass did not yet need every check to be made.
+ *
+ * @param {any} result
+ * @returns {'pass'|'fail'|'incomplete'|'not-fully-checked'}
+ */
+export function insulationVerdict(result) {
+  const status = result?.status ?? (result?.allPassed === true ? 'pass' : result?.allPassed === false ? 'fail' : 'incomplete');
+  if (status !== 'pass') return status;
+  const complete = Array.isArray(result.notChecked)
+    ? !result.notChecked.length
+    : Boolean(result.liResult && result.mcovCheck && result.siResult?.availableSiwv?.length);
+  return complete ? 'pass' : 'not-fully-checked';
 }
 
 function finiteOrNull(value) {

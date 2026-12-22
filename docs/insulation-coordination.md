@@ -95,12 +95,16 @@ Required minimum margins:
 
 ## Overall result
 
-- **PASS**: every check that is switched on was made and met its limit.
+- **PASS**: every check was made and met its limit.
+- **Not fully checked**: the checks that were made met their limits, but at least one was not made. It was
+  switched off, has a blank arrester MCOV, or has no standard level to compare with. IEC 60071-1 gives no
+  standard switching levels up to Um = 245 kV, so a study at those voltages reads Not fully checked.
 - **FAIL**: at least one check missed its limit.
 - **INCOMPLETE**: a switched-on check has a blank field, no impulse check was made, or the switching
   check is off above Um = 245 kV. The warnings list what is missing.
 
-Checks that are switched off, or an arrester MCOV left blank, are listed as not checked.
+The page and the project report name the checks that were not made. A study saved earlier as PASS also reads
+Not fully checked when one of its checks was not made.
 
 ---
 

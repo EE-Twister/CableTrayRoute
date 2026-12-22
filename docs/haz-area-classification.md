@@ -109,7 +109,9 @@ Two parallel classification systems are supported:
 
 ---
 
-## Ex Protection Types (IEC 60079-0, Table 1)
+## Ex Protection Types
+
+Zones checked against the [protection concept table of the Health and Safety Authority, Ireland](https://hsa.ie/eng/topics/atex/atex_delivery_guide/organisational_measures).
 
 | Type | Description | Permitted Gas Zones | Permitted Dust Zones |
 |------|-------------|---------------------|----------------------|
@@ -120,11 +122,19 @@ Two parallel classification systems are supported:
 | Ex ic | Intrinsic safety Cat. ic | 2 | 22 |
 | Ex ma | Encapsulation Cat. a | 0, 1, 2 | 20, 21, 22 |
 | Ex mb | Encapsulation Cat. b | 1, 2 | 21, 22 |
-| Ex n / nA | Non-sparking | 2 | — |
-| Ex p / px | Pressurization | 1, 2 | 21, 22 |
-| Ex t / ta | Dust ignition-proof | — | 20, 21, 22 |
+| Ex mc | Encapsulation Cat. c | 2 | 22 |
+| Ex n / nA / nC | Non-sparking | 2 | — |
+| Ex o | Oil immersion | 1, 2 | — |
+| Ex q | Powder filling | 1, 2 | — |
+| Ex px / py | Pressurization | 1, 2 | 21, 22 |
+| Ex pz | Pressurization | 2 | 22 |
+| Ex p | Pressurization, level not stated | 2 | 22 |
+| Ex ta | Dust enclosure Cat. 1 | — | 20, 21, 22 |
 | Ex tb | Dust enclosure Cat. 2 | — | 21, 22 |
 | Ex tc | Dust enclosure Cat. 3 | — | 22 |
+| Ex t | Dust enclosure, level not stated | — | 22 |
+
+Ex t and Ex p with no level letter do not say which zone they were made for. In Zone 20 or 21, or Zone 1, the check reads Incomplete and asks for the level on the nameplate.
 
 ---
 
@@ -151,7 +161,7 @@ The tool performs three checks for each device:
 
 ### 1. Protection Type vs. Zone
 
-The Ex protection type must be rated for the area's zone (e.g., Zone 0 requires ia or ma; Zone 2 only allows n/nA). The NEC Division is first mapped to its IEC Zone equivalent, then the same check is applied.
+The Ex protection type must be rated for the area's zone (e.g., Zone 0 requires ia or ma, so Ex d and Ex e fail there; n and nA are allowed in Zone 2 only). The NEC Division is first mapped to its IEC Zone equivalent, then the same check is applied.
 
 ### 2. Equipment Group vs. Gas/Dust Group
 
@@ -163,7 +173,7 @@ The device's declared T-rating (maximum surface temperature) must be ≤ the are
 
 ### Missing data
 
-A check that could not be made is not a pass. If the equipment or the area has no gas/dust group or no T-rating, the device, its area and the overall status read **INCOMPLETE**, and the issue list names what to enter. A failure found from the data that is there still reads **FAIL**. NEC Class III areas have no group letters, so only the equipment group is needed there.
+A check that could not be made is not a pass. If the equipment or the area has no gas/dust group or no T-rating, the device, its area and the overall status read **INCOMPLETE**, and the issue list names what to enter. A failure found from the data that is there still reads **FAIL**. NEC Class III areas have no group letters, so only the equipment group is needed there. In a Class III area the protection type is compared with NEC 503.6: Division 1 takes equipment made for Zone 20 and Division 2 takes Zone 20, 21 or 22. Any other type reads **INCOMPLETE**. A study with areas and no equipment reads **NOT CHECKED**.
 
 ---
 
@@ -240,7 +250,7 @@ The Design Rule Checker includes **DRC-08 — Hazardous Area Equipment Compatibi
 
 ## Report Package
 
-The **Hazardous Area Report** preset in the Report Package Builder includes:
+The **Hazardous Area Report** preset in the Project Report includes:
 
 - Cover sheet
 - Table of contents

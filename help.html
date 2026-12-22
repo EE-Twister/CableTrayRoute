@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Help &amp; Tutorials — CableTrayRoute</title>
+  <title>Help — CableTrayRoute</title>
   <meta name="description" content="Tutorials, workflow guides, and keyboard shortcuts reference for CableTrayRoute electrical design software.">
   <!-- Twitter / X card -->
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Help &amp; Tutorials — CableTrayRoute">
+  <meta name="twitter:title" content="Help — CableTrayRoute">
   <meta name="twitter:description" content="Tutorials, workflow guides, and keyboard shortcuts reference for CableTrayRoute.">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <!-- Open Graph / Social sharing -->
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Help & Tutorials — CableTrayRoute">
+  <meta property="og:title" content="Help — CableTrayRoute">
   <meta property="og:description" content="Tutorials, workflow guides, and reference documentation for CableTrayRoute.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -58,7 +58,8 @@
   </div>
   <!-- /page-shell -->
   <main id="main-content" class="help-content">
-    <h1>Help &amp; Tutorials</h1>
+    <h1>Help</h1>
+    <p class="page-subtitle">The project workflow, sample projects, keyboard shortcuts and a guide to the tools.</p>
     <section>
       <h2>Workflow Overview</h2>
       <p>The typical CableTrayRoute workflow follows these steps:</p>
@@ -76,7 +77,7 @@
           <li><strong>Panel Schedule</strong> — configure panels and their circuit loads</li>
           <li><strong>Raceway Schedule</strong> — model cable trays, conduits, and ductbanks</li>
           <li><strong>Fill &amp; Route Analysis</strong> — check NEC fill limits and compute optimal cable paths</li>
-          <li><strong>One-Line Diagram</strong> — build and annotate single-line diagrams with study results</li>
+          <li><strong>One-Line</strong> — build and annotate single-line diagrams with study results</li>
         </ol>
       </div>
     </section>
@@ -93,6 +94,8 @@
       <p>The first time you click <strong>Save Project</strong> the browser prompts for a destination file. CableTrayRoute writes to that file immediately and schedules a background autosave every five minutes so in-progress work is preserved without additional clicks.</p>
       <p>After a location is chosen the same file is reused for manual saves and the autosave loop. If direct file access is unavailable, the button falls back to downloading a JSON snapshot so you can keep a copy locally.</p>
       <p>Use <strong>Load Project</strong> to switch between saved projects. To clear the saved entries, open the ⚙ settings menu and choose <strong>Delete Saved Data</strong>. <strong>Export Project</strong> remains available whenever you need a separate checkpoint or shareable archive.</p>
+      <h3>Using one tool without a project</h3>
+      <p>You can run a study without opening a project. The result shows on the page with the line "Not saved." To keep it, press <strong>Save to a project</strong> on that line and name a new project or pick one you have. Your inputs are saved with it. If you change an input first, run the study again before you save. If you do not save it, the result is lost when you leave the page.</p>
     </section>
     <section id="keyboard-shortcuts">
       <h2>Keyboard Shortcuts</h2>
@@ -107,7 +110,7 @@
         <tbody>
           <tr>
             <td><kbd>Ctrl</kbd> + <kbd>K</kbd></td>
-            <td>Open command palette</td>
+            <td>Search tools and commands</td>
           </tr>
           <tr>
             <td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td>
@@ -123,7 +126,7 @@
           </tr>
           <tr>
             <td><kbd>Escape</kbd></td>
-            <td>Close modal / command palette</td>
+            <td>Close a dialog, menu or the tool search</td>
           </tr>
           <tr>
             <td><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></td>
@@ -139,21 +142,21 @@
     </section>
     <section>
       <h2>Analysis Modules</h2>
-      <p>CableTrayRoute includes a full suite of electrical engineering studies and design tools accessible from the navigation menu:</p>
+      <p>CableTrayRoute includes a full suite of electrical engineering studies and design tools in the Workflow and Studies menus. The most used ones are below. To find any page, press <kbd>Ctrl</kbd>+<kbd>K</kbd> or choose Search tools, then type what you need, such as wire size, IEEE 1584 or NEC 392.</p>
       <h3>Electrical Studies</h3>
       <ul>
         <li><a href="loadFlow.html">Load Flow</a> — Newton-Raphson power flow for bus voltage and branch loading</li>
         <li><a href="shortCircuit.html">Short Circuit</a> — 3-phase symmetrical fault currents per IEEE/IEC</li>
         <li><a href="arcFlash.html">Arc Flash</a> — incident energy and PPE categories per IEEE 1584</li>
         <li><a href="harmonics.html">Harmonics</a> — THD/TDD analysis and IEEE 519 compliance</li>
-        <li><a href="tcc.html">TCC</a> — time-current coordination curves with device libraries</li>
-        <li><a href="motorStart.html">Motor Start</a> — voltage dip and acceleration time during motor starting</li>
+        <li><a href="tcc.html">Time-Current Curves (TCC)</a> — time-current coordination curves with device libraries</li>
+        <li><a href="motorStart.html">Motor Starting</a> — voltage dip and acceleration time during motor starting</li>
         <li><a href="transientstability.html">Transient Stability</a> — swing-equation simulation for generation stability</li>
         <li><a href="voltagedropstudy.html">Voltage Drop</a> — NEC 3%/5% recommendation screening across all cables</li>
-        <li><a href="reliability.html">Reliability / N-1</a> — component failure rates, SAIDI/SAIFI, and contingency analysis</li>
+        <li><a href="reliability.html">Reliability</a> — component failure rates, SAIDI/SAIFI, and contingency analysis</li>
         <li><a href="contingency.html">N-1 Contingency</a> — post-fault load redistribution and overload screening</li>
         <li><a href="groundgrid.html">Ground Grid</a> — substation grounding per IEEE 80-2013 (touch/step voltage)</li>
-        <li><a href="emf.html">EMF Analysis</a> — magnetic field exposure vs ICNIRP limits at configurable distance</li>
+        <li><a href="emf.html">Magnetic Field (EMF) Analysis</a> — magnetic field exposure vs ICNIRP limits at configurable distance</li>
       </ul>
       <h3>Structural &amp; Environmental</h3>
       <ul>
@@ -174,8 +177,8 @@
       </ul>
       <h3>Design Aids</h3>
       <ul>
-        <li><a href="autosize.html">Auto-Size</a> — selected NEC 2023 sizing checks for feeders, motors, and transformers</li>
-        <li><a href="intlCableSize.html">Intl Cable Sizing</a> — conductor sizing per IEC 60364, BS 7671, and AS/NZS 3000</li>
+        <li><a href="autosize.html">Auto-Size Equipment</a> — selected NEC 2023 sizing checks for feeders, motors, and transformers</li>
+        <li><a href="intlCableSize.html">International Cable Sizing</a> — conductor sizing per IEC 60364, BS 7671, and AS/NZS 3000</li>
         <li><a href="designrulechecker.html">Design Rule Checker</a> — selected NEC-informed quality checks across all schedules</li>
       </ul>
     </section>

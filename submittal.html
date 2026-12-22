@@ -8,7 +8,7 @@
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Submittal Package Generator — CableTrayRoute">
+  <meta property="og:title" content="Submittal Package — CableTrayRoute">
   <meta property="og:description" content="Generate formatted engineering submittal packages for cable tray and power distribution projects.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
@@ -92,7 +92,8 @@
       </nav>
 
       <header class="page-header">
-        <h1>Submittal Package Generator</h1>
+        <h1>Submittal Package</h1>
+        <p class="page-subtitle">Build a printable package of equipment, cable and raceway schedules for issue.</p>
       </header>
 
       <details class="method-panel">
@@ -100,9 +101,15 @@
         <p>A submittal package is a formal project deliverable submitted to engineers of record,
         owners, or authorities having jurisdiction (AHJ) for review and approval. It typically
         includes project information, equipment and cable schedules, raceway data, tray fill
-        calculations, and code compliance declarations.</p>
+        calculations, and a code compliance statement.</p>
         <p>This tool compiles your project data into a formatted, print-ready document.
         Use <strong>Print / Save as PDF</strong> to generate the final submittal file.</p>
+        <p>The code compliance statement comes from this project's own checks. Each subject reads
+        <strong>Complies</strong> only when every item was checked and none failed,
+        <strong>Does not comply</strong> with the errors named, <strong>Not confirmed</strong> when a
+        warning is still open, or <strong>Not checked</strong> with what is missing. Open errors from the
+        <a href="designrulechecker.html">Design Rule Checker</a> are listed under it. The printed page, the
+        PDF and the XLSX file carry the same statements.</p>
         <p>Code references: NEC (NFPA 70), NEMA VE 1 (cable tray), IEEE Std 835 (ampacity).</p>
       </details>
 

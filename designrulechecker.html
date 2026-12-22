@@ -204,8 +204,12 @@
           9 Table 1 fill limits when conduit type, trade size, and cable OD or
           area data are available.</dd>
         </dl>
-        <p>The result is NOT FULLY CHECKED instead of PASSED when there are no
-        errors but a rule had no data to work with.</p>
+        <p>PASSED means that every rule with something to check could check all
+        of it and found no error. The result is NOT FULLY CHECKED when some data
+        is missing or a check is switched off, and NOT CHECKED when no rule had
+        anything to work with, for example in an empty project. The table under
+        the result lists each rule, how many items it checked, and what the
+        others need.</p>
       </details>
 
     </main>
@@ -224,7 +228,7 @@
       so that tray-fill data and routing assignments are available.</p>
       <p>Results are colour-coded: <strong>red = error</strong> (must resolve),
       <strong>amber = warning</strong> (review), <strong>blue = info</strong>
-      (advisory).</p>
+      (advisory), <strong>grey = not checked</strong> (data is missing).</p>
       <button id="close-help-btn" class="btn">Close</button>
     </div>
   </div>

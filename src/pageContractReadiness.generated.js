@@ -119,6 +119,21 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
     ],
     "studyOutput": null
   },
+  "designsynthesis.html": {
+    "readiness": {
+      "readyWhen": "Ready when loads, a supply, and permitted corridors are entered and every required criterion is stated.",
+      "blockers": [
+        "No loads, no supply limits, no permitted corridor, or a required criterion left blank."
+      ]
+    },
+    "downstream": [
+      "oneline.html",
+      "cableschedule.html",
+      "racewayschedule.html",
+      "panelschedule.html"
+    ],
+    "studyOutput": null
+  },
   "switchingprocedures.html": {
     "readiness": {
       "readyWhen": "Ready when a proposed procedure has a title, documented steps, required safety order checks, and a named reviewer when marked reviewed.",
@@ -543,7 +558,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       "equipmentevaluation.html",
       "projectreport.html"
     ],
-    "studyOutput": "shortCircuit"
+    "studyOutput": "duty"
   },
   "harmonics.html": {
     "readiness": {

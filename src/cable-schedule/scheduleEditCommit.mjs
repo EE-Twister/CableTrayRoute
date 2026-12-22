@@ -17,6 +17,8 @@
 // - cancel() drops the pending commit when the table is being replaced (undo
 //   or redo restoring a step, cables changed elsewhere).
 
+import { withoutReplacedLengths } from '../../utils/cableLength.mjs';
+
 /** Quiet time after the last keystroke before the edit is committed. */
 export const SCHEDULE_EDIT_COMMIT_DELAY_MS = 300;
 
@@ -26,6 +28,10 @@ export const SCHEDULE_EDIT_COMMIT_DELAY_MS = 300;
  * only: a row inserted above another is a new cable, and must not take the
  * circuit id, target or route of the cable that was in its place. The lookup is
  * indexed once, so the merge is O(n).
+ *
+ * The resistance override and the parallel runs are also stored under older
+ * names. Those follow the column only when the column itself was changed: a
+ * cable that has just the older name keeps it.
  *
  * @param {Array<Record<string, any>>} visibleRows rows from TableManager.getData()
  * @param {Array<Record<string, any>> | null | undefined} storedRows the stored cables
@@ -40,11 +46,11 @@ export function mergeScheduleRows(visibleRows, storedRows) {
   return (Array.isArray(visibleRows) ? visibleRows : []).map(row => {
     const storedRow = (row.id ? byId.get(row.id) : undefined) || {};
     const next = { ...storedRow, ...row };
-    if (row.impedance !== undefined) {
+    if (row.impedance !== undefined && row.impedance !== storedRow.impedance) {
       if (row.impedance === '' || row.impedance == null) delete next.impedance_per_1000ft;
       else next.impedance_per_1000ft = row.impedance;
     }
-    if (row.parallel_count !== undefined) {
+    if (row.parallel_count !== undefined && row.parallel_count !== storedRow.parallel_count) {
       if (row.parallel_count === '' || row.parallel_count == null) {
         delete next.parallel_runs;
         delete next.parallel;
@@ -53,7 +59,7 @@ export function mergeScheduleRows(visibleRows, storedRows) {
         next.parallel = row.parallel_count;
       }
     }
-    return next;
+    return withoutReplacedLengths(storedRow, next);
   });
 }
 

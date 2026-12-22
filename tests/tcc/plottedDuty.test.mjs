@@ -44,6 +44,13 @@ describe('duty of plotted devices', () => {
     assert.deepEqual(violations, ['Main interrupt rating 50kA < fault 45kA (53.38kA at the X/R the rating was tested at)']);
   });
 
+  it('names a breaker or fuse whose rating is not known here, and never a relay', () => {
+    const unrated = { ...main, interruptRating: null };
+    const { violations, unchecked } = plottedDutyResults(...plot([pick('CB', unrated, 'CB')], study));
+    assert.deepEqual([violations, unchecked], [[], ['Main: interrupting rating not checked, because no rating is known at this voltage.']]);
+    assert.deepEqual(plottedDutyResults(...plot([pick('R', { ...unrated, type: 'relay' })], study)).unchecked, []);
+  });
+
   it('says so when a device at another voltage has no fault current of its own', () => {
     const { FU: _none, ...partial } = study;
     const components13 = { ...components, FU: { id: 'FU', type: 'fuse', voltage: 13800 } };

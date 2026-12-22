@@ -6,6 +6,7 @@
  * have to be left out, the prompt says how many, so the model does not present
  * a partial list as the whole project, and the reply reports it to the page.
  */
+import { cableLengthFt } from '../../utils/cableLength.mjs';
 
 /** Characters of project data in one prompt, about 15,000 tokens. */
 export const COPILOT_CONTEXT_MAX_CHARS = 48_000;
@@ -39,7 +40,7 @@ const TABLES = [
       load_flow_A: row => first(row, 'load_flow_current'),
       ocpd_A: row => first(row, 'ocpd_rating'),
       ampacity_A: row => first(row, 'calc_ampacity', 'ampacity'),
-      length_ft: row => first(row, 'length'),
+      length_ft: row => cableLengthFt(row) || '',
       voltage_drop_pct: row => first(row, 'voltage_drop_pct'),
       raceways: row => first(row, 'raceway_ids', 'trayId'),
       group: row => first(row, 'allowed_cable_group'),

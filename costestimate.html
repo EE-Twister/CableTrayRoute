@@ -92,7 +92,8 @@
       </nav>
 
       <header class="page-header">
-        <h1>Project Cost Estimator</h1>
+        <h1>Cost Estimate</h1>
+        <p class="page-subtitle">Price the material and labor for the project’s trays, conduit and cables.</p>
       </header>
 
       <details class="method-panel">
@@ -108,7 +109,7 @@
           <li>Conduit installation: 25 ft/hr → $85/hr = $3.40/ft installed</li>
         </ul>
         <p>Route-ledger tray support counts are priced as separate assemblies. Tray fitting labor
-        requires imported fitting productivity. Routed ductbanks reuse the Ductbank Route BOM for
+        requires imported fitting productivity. Routed ductbanks reuse the Ductbank BOM for
         conduit, accessories, structures, fittings, excavation, bedding, concrete, and backfill;
         every mixed-unit BOM line requires imported material price and labor-hours-per-unit evidence.</p>
         <p>Default unit prices are built-in 2024 USD conceptual allowances, not a licensed cost-book extract.
@@ -222,12 +223,12 @@
 
       <!-- Results -->
       <div id="results" role="region" aria-live="polite" aria-label="Cost estimate results">
-        <p class="field-hint">Click <strong>Generate Estimate</strong> to compute project costs from your schedules.</p>
+        <p class="field-hint" data-no-result>Click <strong>Generate Estimate</strong> to compute project costs from your schedules.</p>
       </div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="optimalRoute.html" class="step-nav-prev">&#8592; Optimal Route</a>
-        <a href="submittal.html" class="step-nav-next">Submittal &#8594;</a>
+        <a href="submittal.html" class="step-nav-next">Submittal Package &#8594;</a>
       </nav>
     </main>
   </div>
@@ -236,7 +237,7 @@
        aria-labelledby="help-title">
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
-      <h2 id="help-title">Cost Estimator Help</h2>
+      <h2 id="help-title">Cost Estimate Help</h2>
       <p>This tool estimates project material and labor costs from your cable, tray, and conduit schedules.</p>
       <p><strong>For best results:</strong></p>
       <ul>

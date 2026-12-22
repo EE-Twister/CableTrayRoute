@@ -20,19 +20,14 @@ const currentResults = {
   },
 };
 
-assert.deepEqual(
-  getShortCircuitFreshness(currentResults, 'current-inputs'),
-  {
-    status: 'current',
-    stale: false,
-    savedFingerprint: 'current-inputs',
-    currentFingerprint: 'current-inputs',
-    label: 'Results match current inputs',
-  },
-);
-
-assert.equal(getShortCircuitFreshness(currentResults, 'changed-inputs').status, 'stale');
-assert.equal(getShortCircuitFreshness({}, 'changed-inputs').status, 'unknown');
+// One verdict for the page: the study assessment. A saved result whose own input fingerprint still matched read
+// "Results match current inputs" above bars marked "Stale" after a trip setting had changed.
+const verdict = (freshness, eligible = false) => getShortCircuitFreshness(freshness && { freshness, eligible });
+assert.deepEqual([verdict('current', true).status, verdict('current', true).label, verdict('current', true).usable], ['current', 'Results match current inputs', true]);
+assert.deepEqual([verdict('stale').status, verdict('stale').label, verdict('stale').usable], ['stale', 'Results are stale', false]);
+assert.deepEqual([verdict('current').status, verdict('current').usable], ['incomplete', true], 'a study with missing inputs is not out of date');
+assert.deepEqual([verdict('unknown').status, verdict('unknown').usable], ['unknown', false]);
+assert.equal(verdict(undefined).status, 'unknown');
 
 const comparison = buildShortCircuitComparison(currentResults);
 assert.equal(comparison.previous.method, 'ANSI');

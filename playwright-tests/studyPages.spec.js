@@ -155,7 +155,7 @@ test.describe('Harmonic Analysis', () => {
       await page.locator(selector).fill(replacement);
     }
     const saved = await page.evaluate(async () => (await import('./dist/harmonics.js')).getStudies());
-    expect(saved.frequencyScan).toBeUndefined();
+    expect(saved.harmonicScan).toBeUndefined();
   });
 
   test('frequency scan marks a saved result stale when banks are added or removed', async ({ page }) => {
@@ -166,7 +166,7 @@ test.describe('Harmonic Analysis', () => {
       harmonics.setStudies?.({});
     });
     const frequencyAssessment = () => page.evaluate(() => {
-      const assessment = window.dataStore.getStudyAssessment('frequencyScan');
+      const assessment = window.dataStore.getStudyAssessment('harmonicScan');
       return { present: assessment?.present, freshness: assessment?.freshness, eligible: assessment?.eligible };
     });
     await page.getByRole('button', { name: 'Run Frequency Scan' }).click();
@@ -257,8 +257,8 @@ test.describe('Harmonic Analysis', () => {
       const harmonics = await import('./dist/harmonics.js');
       return harmonics.getStudies();
     });
-    expect(studies.frequencyScan?.results?.sweep?.length).toBeGreaterThan(0);
-    expect(studies.freqScan).toBeUndefined();
+    expect(studies.harmonicScan?.results?.sweep?.length).toBeGreaterThan(0);
+    expect(studies.frequencyScan, 'the Frequency Scan page keeps its own result').toBeUndefined();
   });
 });
 
@@ -516,6 +516,9 @@ test.describe('Design Rule Checker', () => {
     // Results div should contain some content (pass summary or no-data message)
     const resultsText = await page.locator('#drc-results').textContent();
     expect(resultsText.length).toBeGreaterThan(0);
+    // An empty project has nothing to check, so it must not read as passed.
+    await expect(page.locator('#drc-summary')).toContainText(/not checked/i);
+    await expect(page.locator('#drc-summary .drc-status')).not.toContainText(/passed/i);
   });
 });
 
