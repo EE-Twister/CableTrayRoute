@@ -33,6 +33,7 @@ import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFi
 import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
+import { busStatusLabel } from './loadFlowBusStatus.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -846,7 +847,7 @@ export function buildLoadFlowSection(studies = {}, approvals = {}, options = {})
   const withPhase = (label, record) => (record?.phase && record.phase !== 'balanced' ? `${label} (${record.phase})` : label);
   const busRows = busResults.map(b => ({
     id:        withPhase(b.displayLabel || b.label || b.name || b.id || b.busId || '—', b),
-    voltagePu: b.voltagePu ?? b.voltage_pu ?? b.Vm ?? '—',
+    voltagePu: b.voltagePu ?? b.voltage_pu ?? b.Vm ?? (busStatusLabel(b) || '—'),
     voltageKv: b.voltageKv ?? b.voltage_kv ?? b.voltageKV ?? '—',
     angleDeg:  b.angleDeg  ?? b.angle_deg  ?? b.Va ?? '—',
     loadKW:    b.loadKW    ?? b.load_kw    ?? b.Pd ?? '—',

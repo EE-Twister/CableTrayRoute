@@ -226,7 +226,9 @@ if (typeof document !== 'undefined') {
             const tdViolations = document.createElement('td');
             tdViolations.textContent = c.violations.length > 0
               ? c.violations.map(v => `${v.type}: ${v.element} (${v.value})`).join('; ')
-              : 'None';
+              : c.deEnergizedBuses?.length
+                ? `None; de-energizes ${c.deEnergizedBuses.join(', ')} (no load)`
+                : 'None';
             if (c.violations.length > 0) tdViolations.classList.add('contingency-fail');
 
             const tdStatus = document.createElement('td');
