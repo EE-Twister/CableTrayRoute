@@ -9,6 +9,7 @@ import { initReviewDraftBanner } from "./src/design-synthesis/reviewDraftBanner.
 import { renderProjectDisplayName } from "./src/components/navigation.js";
 import "./src/components/commandPalette.js";
 import "./units.js";
+import { announceUnits, initUnitLayer } from "./src/units/unitLayer.mjs";
 import {
   createProjectFromSnapshot,
   exportProject,
@@ -1444,9 +1445,11 @@ function initSettings(){
         setProjectState(proj);
       }catch(e){ console.warn('Could not save unit setting:', e); }
       applyUnitLabels();
+      announceUnits();
     });
   }
   applyUnitLabels();
+  initUnitLayer();
   save(null,{flush:true,reason:'settings-init'});
 }
 
