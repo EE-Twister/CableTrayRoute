@@ -13,6 +13,7 @@ import {
   isCalculatedCableImpedance,
   setImpedancePart
 } from '../../utils/cableImpedance.js';
+import { drawnLengthFt } from './diagramScale.mjs';
 
 /**
  * How a field shows a stored value: `or` turns every falsy value (0 included)
@@ -205,10 +206,9 @@ export function connectionFormState(existingConn, diagramScale) {
     ? formatCablePhases(existingConn.phases)
     : formatCablePhases(existing);
   values.phases = presetPhases || '';
-  const autoLen = (existingConn.length || 0) * (diagramScale?.unitPerPx || 1);
-  if (existing.length) values.length = existing.length;
-  else if (autoLen) values.length = autoLen.toFixed(2);
-  else values.length = '';
+  // A connection's own length is its line in pixels, never a cable length.
+  const drawnLength = drawnLengthFt(existingConn.length, diagramScale);
+  values.length = (existingConn.cable && existing.length) || drawnLength?.toFixed(2) || '';
   return {
     values,
     sizing: {
@@ -410,7 +410,6 @@ export function buildCableResult(values, sizing, { source, target, existingConn,
     cable.operating_voltage = existingConn.cable.operating_voltage;
   }
   let resolvedLength = null;
-  let lengthUnit = 'ft';
   if (manualLen) {
     const manualValue = parseCableNumber(values.length);
     cable.length = manualValue;
@@ -419,21 +418,14 @@ export function buildCableResult(values, sizing, { source, target, existingConn,
       resolvedLength = manualValue;
     }
   } else {
-    const connLength = Number(existingConn?.length);
-    const unitPerPx = Number(diagramScale?.unitPerPx);
-    if (Number.isFinite(connLength) && connLength > 0) {
-      const scaleFactor = Number.isFinite(unitPerPx) && unitPerPx > 0 ? unitPerPx : 1;
-      resolvedLength = connLength * scaleFactor;
-      // 'in' is only the drawing scale's default label; the Cable Schedule takes this same number as feet.
-      if (diagramScale?.unit && diagramScale.unit !== 'in') lengthUnit = diagramScale.unit;
-    }
+    resolvedLength = drawnLengthFt(existingConn?.length, diagramScale);
   }
   if (!manualImpedanceProvided && !hasImpedance(cable) && resolvedLength !== null) {
     const derivedImpedance = computeImpedanceFromPerKm({
       resistancePerKm: cable.resistance_per_km,
       reactancePerKm: cable.reactance_per_km,
       length: resolvedLength,
-      unit: lengthUnit
+      unit: 'ft'
     });
     if (derivedImpedance) cable.impedance = derivedImpedance;
   }

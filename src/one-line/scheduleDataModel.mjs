@@ -5,6 +5,7 @@ import { calculateVoltageDropResult } from '../voltageDrop.js';
 import ampacityHelpers from '../../ampacity.mjs';
 import { drawnCableKey } from '../../analysis/drawnCableSchedule.mjs';
 import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
+import { drawnCableLengthFt } from './diagramScale.mjs';
 
 const { sizeToArea } = ampacityHelpers;
 
@@ -194,8 +195,8 @@ export function formatLoadFlowCurrentValue(value) {
 
 /**
  * Cable schedule row for a cable component on the one-line: endpoints from the
- * upstream source and downstream target, routed length (scaled, with slack, or
- * the manual length), and the conductor sizing check. Like the original diagram
+ * upstream source and downstream target, length (typed, or measured with slack on
+ * a drawing to scale), and the conductor sizing check. Like the original diagram
  * helper, it also writes the sizing results back onto comp.cable.
  *
  * @param {object} comp cable component
@@ -205,14 +206,14 @@ export function formatLoadFlowCurrentValue(value) {
  * @param {(holder: object) => boolean} helpers.hasImpedance
  * @param {(comp: object) => string} helpers.getComponentTag
  * @param {(source: unknown) => string[]} helpers.parseCablePhases
- * @param {number} [helpers.unitPerPx] diagram scale, length units per pixel
+ * @param {{ unitPerPx: number, unit: string }} [helpers.diagramScale]
  */
 export function buildCableSpecFromComponent(comp, allComps, {
   findSourceComponent,
   hasImpedance,
   getComponentTag,
   parseCablePhases,
-  unitPerPx: diagramUnitPerPx = 1
+  diagramScale = null
 }) {
   if (!comp || comp.type !== 'cable') return null;
   const cable = comp.cable || {};
@@ -229,16 +230,8 @@ export function buildCableSpecFromComponent(comp, allComps, {
   const phases = outboundPhases.length ? outboundPhases : cablePhases;
   spec.phases = phases.length ? phases.join(',') : formatCablePhases(cable);
   spec.conductors = outbound?.conductors || cable.conductors || '';
-  const slackPctRaw = parseFloat(cable.slack_pct);
-  const slackPct = Number.isFinite(slackPctRaw) ? Math.max(0, slackPctRaw) : 0;
-  let finalLen = (outbound?.length || 0) * (diagramUnitPerPx || 1) * (1 + slackPct / 100);
-  if (cable.manual_length) {
-    const manual = parseFloat(cable.length);
-    if (!Number.isNaN(manual)) finalLen = manual;
-  }
-  if (finalLen) {
-    spec.length = finalLen.toFixed(2);
-  }
+  const finalLen = drawnCableLengthFt(cable, outbound, diagramScale);
+  if (finalLen) spec.length = finalLen.toFixed(2);
   if (cable.manual_length) spec.manual_length = true;
   refreshCalculatedImpedances([spec, comp.cable, outbound, outbound?.cable], cable, spec); // the drawn length may have changed
   const load = {
@@ -252,7 +245,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     insulation_rating: parseFloat(spec.insulation_rating) || parseFloat(target?.insulation_rating) || 90,
     ambient: parseFloat(spec.ambient_temp) || parseFloat(upstream?.ambient) || 30,
     conductors: parseInt(spec.conductors) || 1,
-    maxVoltageDrop: parseFloat(target?.maxVoltageDrop) || 3,
+    maxVoltageDrop: finalLen ? parseFloat(target?.maxVoltageDrop) || 3 : undefined, // no length: ampacity only
     code: target?.code || 'NEC',
     power_factor: spec.power_factor, parallel_count: spec.parallel_count,
     conduit_material: spec.conduit_material,
@@ -267,7 +260,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     const installed = { ...spec, conductor_size: installedSize, conductor_material: params.material };
     const installedAmpacity = calculateAmpacityResult({ ...installed, insulation_rating: params.insulation_rating, est_load: load.current },
       { ambient: params.ambient, conductors: params.conductors, code: params.code, motor: params.motor }).value;
-    const installedVoltageDrop = calculateVoltageDropResult({ ...installed, est_load: load.current,
+    const installedVoltageDrop = !finalLen ? null : calculateVoltageDropResult({ ...installed, est_load: load.current,
       operating_voltage: load.voltage }, finalLen, load.phases).value;
     spec.calc_ampacity = Number.isFinite(installedAmpacity) ? installedAmpacity.toFixed(2) : '';
     spec.voltage_drop_pct = Number.isFinite(installedVoltageDrop) ? installedVoltageDrop.toFixed(2) : '';
@@ -279,7 +272,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     spec.sizing_warning = [sizingWarning, dropWarning].filter(Boolean).join('; ');
   } else {
     spec.calc_ampacity = result.totalAmpacity ? result.totalAmpacity.toFixed(2) : spec.calc_ampacity || '';
-    spec.voltage_drop_pct = result.voltageDrop ? result.voltageDrop.toFixed(2) : spec.voltage_drop_pct || '';
+    spec.voltage_drop_pct = result.voltageDrop ? result.voltageDrop.toFixed(2) : (finalLen && spec.voltage_drop_pct) || '';
     spec.sizing_warning = result.violation || spec.sizing_warning || '';
   }
   spec.code_reference = result.codeRef || spec.code_reference || '';

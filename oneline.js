@@ -42,6 +42,8 @@ import {
   renderTitleBlock as drawTitleBlock
 } from './src/one-line/canvasOverlayView.mjs';
 import { createScheduleSync } from './src/one-line/scheduleSync.mjs';
+import { DEFAULT_DIAGRAM_SCALE, normalizeDiagramScale } from './src/one-line/diagramScale.mjs';
+import { reviewStoredCableLengths } from './src/one-line/pixelCableLengths.mjs';
 import { openScheduleReconcileDialog } from './src/one-line/scheduleReconcileView.mjs';
 import { runShortCircuit } from './analysis/shortCircuit.mjs';
 import { runArcFlash } from './analysis/arcFlash.mjs';
@@ -1682,20 +1684,6 @@ let closePropertyEditorUnapplied = null; // closes the open property dialog with
 let rightRailActiveTab = 'properties';
 let rightRailPropertiesView = null;
 let diagramFilterMode = getOneLineViewSetting('oneLineDiagramFilterMode', 'all');
-const DEFAULT_DIAGRAM_SCALE = Object.freeze({ unitPerPx: 1, unit: 'in' });
-const MIN_DIAGRAM_UNIT_PER_PX = 1e-6;
-const MAX_DIAGRAM_UNIT_PER_PX = 1e6;
-
-function normalizeDiagramScale(rawScale) {
-  const fallback = { ...DEFAULT_DIAGRAM_SCALE };
-  if (!rawScale || typeof rawScale !== 'object' || Array.isArray(rawScale)) return fallback;
-  const unitPerPx = Number(rawScale.unitPerPx);
-  if (!Number.isFinite(unitPerPx) || unitPerPx <= 0) return fallback;
-  const clampedUnitPerPx = Math.min(Math.max(unitPerPx, MIN_DIAGRAM_UNIT_PER_PX), MAX_DIAGRAM_UNIT_PER_PX);
-  const unit = typeof rawScale.unit === 'string' && rawScale.unit.trim() ? rawScale.unit.trim() : fallback.unit;
-  return { unitPerPx: clampedUnitPerPx, unit };
-}
-
 let diagramScale = normalizeDiagramScale(getItem('diagramScale', DEFAULT_DIAGRAM_SCALE));
 const DEFAULT_DIAGRAM_ZOOM = 1;
 const MIN_DIAGRAM_ZOOM = 0.25;
@@ -7224,7 +7212,7 @@ function buildCableSpecFromComponent(comp, allComps) {
     hasImpedance,
     getComponentTag,
     parseCablePhases,
-    unitPerPx: diagramScale.unitPerPx
+    diagramScale
   });
 }
 
@@ -7511,12 +7499,13 @@ function getDiagramFileController() {
       URLRef: URL,
       BlobCtor: Blob,
       setTimeoutFn: setTimeout,
-      getSheets: () => sheets,
+      getSheets: () => { save(false); return sheets; },
       getScenario: getCurrentScenario,
       getOneLine,
       getStudies,
       diagramVersion: DIAGRAM_VERSION,
       switchScenario,
+      getDiagramScale: () => diagramScale,
       normalizeDiagramScale,
       applyDiagramScale: scale => {
         diagramScale = scale;
@@ -7534,7 +7523,8 @@ function getDiagramFileController() {
       loadSheet,
       renderSheetTabs,
       save,
-      showToast
+      showToast,
+      showNotice: showAlertModal
     });
   }
   return diagramFileController;
@@ -7636,8 +7626,10 @@ async function __oneline_init() {
     loadManufacturerLibrary().catch(e => console.error('loadManufacturerLibrary failed:', e)),
   ]);
 
+  const lengthNotice = reviewStoredCableLengths({ getOneLine, setOneLine, getCables, setCables, getItem, setItem, keepSavedState, scenario: getCurrentScenario(), scale: diagramScale });
   await init();
   scheduleSync.reset();
+  if (lengthNotice) showAlertModal('Cable lengths to check', lengthNotice);
 
   // Reload the diagram canvas whenever a remote collaborator's patch is applied
   document.addEventListener('ctr:remote-applied', () => {

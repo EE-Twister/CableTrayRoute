@@ -30,8 +30,10 @@ describe('One-Line cable impedance from Ω/km values', () => {
     near(cable.impedance.r, Z300.r, 'stored R');
   });
 
-  it('reads a drawn length in the scale default as feet, like the Cable Schedule', () => {
-    const { impedance } = buildCableResult({ ...form, length: '' }, {}, { ...context, existingConn: { length: 300 } });
+  it('reads a drawn length only on a drawing to scale', () => {
+    const existingConn = { length: 300 };
+    assert.equal(buildCableResult({ ...form, length: '' }, {}, { ...context, existingConn }).impedance, undefined);
+    const { impedance } = buildCableResult({ ...form, length: '' }, {}, { ...context, existingConn, diagramScale: { unitPerPx: 1, unit: 'ft' } });
     near(impedance.r, Z300.r, 'R');
   });
 
@@ -59,7 +61,7 @@ describe('One-Line cable impedance from Ω/km values', () => {
       { id: 'b', type: 'bus', connections: [] }
     ];
     const spec = buildCableSpecFromComponent(comps[1], comps, {
-      findSourceComponent: () => comps[0], hasImpedance, getComponentTag: comp => comp?.id || '', parseCablePhases: () => []
+      findSourceComponent: () => comps[0], diagramScale: { unitPerPx: 1, unit: 'ft' }, hasImpedance, getComponentTag: comp => comp?.id || '', parseCablePhases: () => []
     });
     assert.equal(spec.length, '450.00');
     near(spec.impedance.r, Z450.r, 'schedule R');

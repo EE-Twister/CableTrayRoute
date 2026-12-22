@@ -75,12 +75,18 @@ Saving the One-Line writes back only what changed on the diagram since it last a
 - Moving a symbol, switching sheets or adding a component leaves schedule edits alone, also when they were made in another tab after the One-Line was opened.
 - When both sides changed, each keeps its own fields. If the same field changed on both sides, the later edit, the one on the diagram, is written.
 - A value cleared in the cable dialog is cleared in the schedule. A blank schedule cell does not clear the drawn value; **Review Shared Project Data** offers to fill it.
-- A length typed in the schedule replaces the length measured on the drawing. A measured length keeps following the drawing only while the schedule still shows it.
+- A length typed in the schedule replaces the length measured on the drawing. A length is measured only on a drawing that has a scale (see below), and it keeps following the drawing only while the schedule still shows it.
 - When one cable is drawn as several segments with different lengths, each segment keeps its own length and the schedule keeps its total.
 - A cable renamed in the schedule is renamed on the diagram. A cable or equipment item deleted in its schedule stays on the diagram as a drawing; it returns to the schedule only when its data is edited there.
 - A cable given another tag on the diagram becomes another schedule row; the old row stays.
 
 If a typed total impedance was entered on the diagram and the schedule then changes the size or length, the impedance is kept and One-Line validation asks for a check. An Ω/1000 ft resistance override typed in the schedule is not replaced by the diagram's total impedance.
+
+### Length of a drawn cable
+
+A one-line is a schematic, so the length of a line on the screen says nothing about the cable. Without a typed length the cable has none: the Cable Schedule cell stays blank, voltage drop is not worked out, and the cable is still checked for ampacity. Only a diagram file with a real scale (`scale.unitPerPx` with a `unit` such as `ft` or `m`, not `in`, which the app fills in on its own) gives measured lengths. They are converted to feet, with the cable's slack.
+
+Earlier versions wrote the pixels into the schedule as feet, so a 180 px line became a 180.00 ft cable. The One-Line clears those lengths once per scenario when it is opened, and when an older diagram file is imported, and lists the cables. A typed length is never cleared. One that equals the size of its line is listed too, because the cable dialog used to offer the pixels as its start value. Studies saved with the old lengths need to be run again.
 
 ### Impedance of a drawn cable
 

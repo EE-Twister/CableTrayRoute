@@ -15,7 +15,8 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const tagOf = comp => comp?.tag || comp?.label || comp?.id || '';
 const specHelpers = {
   findSourceComponent: (id, comps) => comps.find(comp => (comp.connections || []).some(wire => wire.target === id)) || null,
-  hasImpedance, getComponentTag: tagOf, parseCablePhases: normalizeCablePhases
+  hasImpedance, getComponentTag: tagOf, parseCablePhases: normalizeCablePhases,
+  diagramScale: { unitPerPx: 1, unit: 'ft' } // a drawing to scale; without one a drawn cable has no length
 };
 const modelHelpers = {
   getCategory: comp => comp.category || comp.type, getComponentTag: tagOf,
