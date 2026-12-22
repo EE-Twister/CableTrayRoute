@@ -94,6 +94,29 @@ describe('project-level undo', () => {
     assert.deepEqual(await tab(({ storage }) => storage.getProjectState().trays.map(row => row.tray_id)), ['BASE-T']);
   });
 
+  it('does not take up a setting only the other tab\'s scenario has', async () => {
+    const other = await browser.openTab({ hash: '#P', session: { ctr_tab_scenario_v1: 'option' } });
+    await tab(({ store }) => store.setItem('note', 'base note 2'));
+    await other(({ store }) => store.setItem('note', 'option note'));
+    await history(other, 'undoProjectChange');
+    assert.deepEqual([(await view(other, 'base')).note, (await view(other, 'option')).note], ['base note 2', null]);
+  });
+
+  it('keeps scenarios apart in storage an earlier version wrote', async () => {
+    // Earlier versions left the previous scenario's records in the project
+    // record after a switch, and did not say which scenario it held.
+    await tab(({ store }) => store.setItem('other', 1));
+    const baseRecord = browser.stored.get('CTR_PROJECT_V1');
+    assert.deepEqual(JSON.parse(baseRecord).cables.map(cable => cable.tag), ['BASE']);
+    await tab(({ store }) => store.switchScenario('option'));
+    browser.stored.set('CTR_PROJECT_V1', baseRecord);
+    browser.stored.delete('ctr_project_scenario_v1');
+    const upgraded = await browser.openTab({ hash: '#P' });
+    await upgraded(({ store }) => store.setCables([{ id: 'x', tag: 'OPTION-EDIT' }]));
+    await history(upgraded, 'undoProjectChange');
+    assert.deepEqual([await view(upgraded, 'base'), await view(upgraded, 'option')], [BASE, OPTION]);
+  });
+
   it('does not reach back into the project that was open before', async () => {
     await tab(({ store }) => {
       store.setCables([{ id: 'x', tag: 'P-EDIT' }]);

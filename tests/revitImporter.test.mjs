@@ -2,6 +2,7 @@ import assert from 'assert';
 import { parseRevit } from '../src/importers/revit.mjs';
 import { exportToIFC4 } from '../src/exporters/ifc4.mjs';
 import { exportRevit } from '../exporters/revit.mjs';
+import { buildIFC } from '../bimExport.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -490,5 +491,47 @@ describe('IFC4 round-trip: export → parseRevit', () => {
       conduits: []
     });
     assert.doesNotThrow(() => parseRevit(step));
+  });
+});
+
+describe('IFC files made elsewhere in the app, now and earlier', () => {
+  const ends = tray => [tray.start_x, tray.start_y, tray.start_z, tray.end_x, tray.end_y, tray.end_z].map(value => +value.toFixed(3));
+
+  it('reads an IFC4 file from before the export converted to millimetres in feet, as it was written', () => {
+    // Those files named the unit .MILLI..METRE. and held feet: a 100 ft tray came back 0.33 ft long.
+    const step = [
+      '#1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);',
+      '#2=IFCCARTESIANPOINT((0,10,12.5));',
+      '#3=IFCCARTESIANPOINT((100,10,12.5));',
+      '#4=IFCPOLYLINE((#2,#3));',
+      '#5=IFCSHAPEREPRESENTATION(#9,\'Body\',\'Curve3D\',(#4));',
+      '#6=IFCPRODUCTDEFINITIONSHAPE($,$,(#5));',
+      '#7=IFCLOCALPLACEMENT($,#99);',
+      "#8=IFCCABLECARRIERSEGMENT('GUID',#9,'T-1',$,$,#7,#6,$,.CABLETRAY.);"
+    ].join('\n');
+    assert.deepStrictEqual(ends(parseRevit(step).trays[0]), [0, 10, 12.5, 100, 10, 12.5]);
+  });
+
+  it('puts a tray where its placement says, not at the origin', () => {
+    const step = buildIFC([], [], [
+      { tray_id: 'T-1', start_x: 10, start_y: 20, start_z: 12, end_x: 110, end_y: 20, end_z: 12, inside_width: 24, tray_depth: 4 },
+      { tray_id: 'T-2', start_x: 0, start_y: 0, start_z: 1, end_x: 0, end_y: 30, end_z: 1, inside_width: 12, tray_depth: 4 }
+    ]);
+    const trays = parseRevit(step).trays;
+    assert.deepStrictEqual(trays.map(tray => [tray.id, ...ends(tray)]), [['T-1', 10, 20, 12, 110, 20, 12], ['T-2', 0, 0, 1, 0, 30, 1]]);
+  });
+
+  it('follows a placement that is turned and stands on another', () => {
+    // Storey at (100, 0, 10). The tray stands at (5, 0, 0) on it, its X axis along the storey's Y:
+    // the shape from (0,0,0) to (20,0,0) runs from (105, 0, 10) to (105, 20, 10).
+    const step = [
+      "#1=IFCCONVERSIONBASEDUNIT(#90,.LENGTHUNIT.,'FOOT',#91);",
+      '#10=IFCCARTESIANPOINT((100.,0.,10.));', '#11=IFCAXIS2PLACEMENT3D(#10,$,$);', '#12=IFCLOCALPLACEMENT($,#11);',
+      '#20=IFCCARTESIANPOINT((5.,0.,0.));', '#21=IFCDIRECTION((0.,0.,1.));', '#22=IFCDIRECTION((0.,1.,0.));',
+      '#23=IFCAXIS2PLACEMENT3D(#20,#21,#22);', '#24=IFCLOCALPLACEMENT(#12,#23);',
+      '#30=IFCCARTESIANPOINT((0.,0.,0.));', '#31=IFCCARTESIANPOINT((20.,0.,0.));', '#32=IFCPOLYLINE((#30,#31));',
+      "#40=IFCCABLECARRIERSEGMENT('G',#9,'T-9',$,$,#24,#33,$,.CABLETRAYSEGMENT.);"
+    ].join('\n');
+    assert.deepStrictEqual(ends(parseRevit(step).trays[0]), [105, 0, 10, 105, 20, 10]);
   });
 });

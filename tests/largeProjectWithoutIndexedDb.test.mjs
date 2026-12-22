@@ -103,6 +103,27 @@ describe('12,000 cables without IndexedDB', () => {
     assert.equal((await read(await limited({ hash: '#Big' }))).count, COUNT);
   });
 
+  it('are not written over by a second tab that read them before they changed', async () => {
+    await setCables(tab, COUNT);
+    const second = await limited({ hash: '#Big' });
+    await setCables(tab, COUNT + 1);
+    assert.equal((await read(second)).count, COUNT + 1);
+    // An unrelated edit stores the whole project record again.
+    await second(({ store }) => store.setTrays([{ tray_id: 'T-1' }]));
+    assert.equal((await read(await limited({ hash: '#Big' }))).count, COUNT + 1);
+  });
+
+  it('are gone from a second tab once the first has gone back to a small schedule', async () => {
+    await setCables(tab, 50, 'OLD');
+    await setCables(tab, COUNT);
+    const second = await limited({ hash: '#Big' });
+    // The copy stored before the schedule grew is the same, so writing it again raises no event.
+    await setCables(tab, 50, 'OLD');
+    assert.equal((await read(second)).count, 50);
+    await second(({ store }) => store.setTrays([{ tray_id: 'T-1' }]));
+    assert.equal((await read(await limited({ hash: '#Big' }))).count, 50);
+  });
+
   it('are refused as a second scenario instead of stored short', async () => {
     await setCables(tab, COUNT);
     const outcome = await tab(({ store }) => {

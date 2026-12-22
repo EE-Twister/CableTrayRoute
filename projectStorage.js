@@ -933,6 +933,24 @@ function readEntriesOnlyInProject(storedProject, scenario) {
   }
 }
 
+/**
+ * Another tab stored the project again. An entry it made small enough is under
+ * the scenario's own key, with no storage event when that copy was unchanged.
+ */
+function forgetEntriesOnlyInProject(scenario) {
+  const storage = getStorage();
+  for (const storageKey of [...entriesOnlyInProject].filter(key => key.startsWith(`${scenario}:`))) {
+    entriesOnlyInProject.delete(storageKey);
+    const stored = storage ? safeGet(storage, storageKey) : null;
+    if (stored === null) {
+      memoryStorage.delete(storageKey);
+      missingStorageKeys.add(storageKey);
+    } else {
+      memoryStorage.set(storageKey, stored);
+    }
+  }
+}
+
 /** Which scenario the stored PROJECT_KEY holds. */
 function readProjectScenario() {
   const stored = readRawStorage(PROJECT_SCENARIO_KEY);
@@ -2411,13 +2429,23 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
           if (persistedProject.settings) delete persistedProject.settings[key];
         });
         const serializedProject = JSON.stringify(persistedProject);
-        storage.setItem(PROJECT_KEY, serializedProject);
+        // Other tabs read the project as soon as it is stored, so say first
+        // which scenario it holds.
+        const scenarioBefore = readProjectScenario();
+        if (scenarioBefore !== currentScenarioName && !writeRawStorage(PROJECT_SCENARIO_KEY, currentScenarioName)) {
+          throw new Error('The browser refused to store which scenario is open.');
+        }
+        try {
+          storage.setItem(PROJECT_KEY, serializedProject);
+        } catch (e) {
+          if (scenarioBefore !== currentScenarioName) writeRawStorage(PROJECT_SCENARIO_KEY, scenarioBefore || null);
+          throw e;
+        }
         // Keep the shared raw cache coherent with the authoritative write.
         // Other bundles/pages may read through readRawStorage(), which prefers
         // this cache over the backend.
         memoryStorage.set(PROJECT_KEY, serializedProject);
         missingStorageKeys.delete(PROJECT_KEY);
-        if (readProjectScenario() !== currentScenarioName) writeRawStorage(PROJECT_SCENARIO_KEY, currentScenarioName);
       } catch (e) { handleStorageWriteError('project save failed', e); }
     }
     if (!storageWriteBlocked) {
@@ -2588,6 +2616,8 @@ export async function initializeProjectStorage() {
         memoryStorage.set(event.key, event.newValue);
         missingStorageKeys.delete(event.key);
       }
+      // Another tab stored or removed the entry under its own key.
+      entriesOnlyInProject.delete(event.key);
       if (event.key === PROJECT_KEY) {
         if (!event.newValue) return;
         try {
@@ -2596,7 +2626,12 @@ export async function initializeProjectStorage() {
           // The other tab may be on another scenario, and its write is not a
           // step this tab can undo.
           clearProjectHistory();
-          if (!isWorkingCopyOutOfDate()) loadScenarioIntoProject();
+          if (!isWorkingCopyOutOfDate()) {
+            const projectScenario = readProjectScenario() || currentScenarioName;
+            forgetEntriesOnlyInProject(projectScenario);
+            readEntriesOnlyInProject(project, projectScenario);
+            loadScenarioIntoProject(projectScenario === currentScenarioName ? '' : projectScenario);
+          }
           setTrackedSettings(Object.keys(project.settings || {}));
           if (storage) syncDerivedStorage(storage);
           notifyChange();
@@ -3165,10 +3200,14 @@ loadExistingProject();
 if (workingCopy.tabProject === null) workingCopy.tabProject = project.name || '';
 loadScenarioState();
 if (!projectSchemaLoadError) {
-  // Storage from before PROJECT_SCENARIO_KEY holds the last scenario opened.
-  const projectScenario = readProjectScenario() || readSharedScenario() || currentScenarioName;
+  // Storage from before PROJECT_SCENARIO_KEY holds the last scenario opened,
+  // or the one before it when nothing was changed after the switch. Undo would
+  // then store that scenario's records in the open one.
+  const recordedScenario = readProjectScenario();
+  const projectScenario = recordedScenario || readSharedScenario() || currentScenarioName;
   readEntriesOnlyInProject(project, projectScenario);
   if (projectScenario !== currentScenarioName) loadScenarioIntoProject(projectScenario);
+  else if (!recordedScenario) loadScenarioIntoProject();
 }
 watchWorkingCopy();
 

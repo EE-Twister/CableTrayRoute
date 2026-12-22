@@ -12,6 +12,8 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 - Use **Add Ductbank**, **Add Tray**, or **Add Conduit** to enter the common fields in a guided form.
 - Ductbank conduits are created inside ductbank rows. Standalone conduits remain in the Conduit Schedule.
 - A ductbank row with no tag gets one back when the schedule opens, from its conduits' ductbank tag or a `DB01-`-style conduit ID (the Underground Ductbank sample also restores its endpoints and concrete encasement). The restored tag is saved with the project, so Ductbank Route, Conduit Fill and routing find the ductbank under the tag the schedule shows.
+- Older versions stored a ductbank's conduits twice: with the ductbank and in the conduit list. When the schedule opens, blanks in the ductbank's rows are filled from the other copy. Where both hold a value and they differ, the ductbank's value is kept and a **Conduits Stored Twice** notice names each other value, so you can enter it if it is the right one.
+- A conduit type, size or material that the lists do not offer, such as `PVC` for the type, stays on the row as it was stored.
 - Tray and conduit rows include **Material** so procurement, BIM export, and downstream BOM outputs can distinguish steel, aluminum, PVC, stainless steel, and fiberglass raceways.
 - Each tray or standalone conduit can receive an **Approved Catalog Product** from the project manufacturer catalog. Tray choices are constrained to approved products with matching width/depth. The assignment stores manufacturer, catalog number, approval, source, verification date, and datasheet provenance on the routed segment.
 - Tray Hardware BOM preserves the assigned straight-section catalog identity, rather than merging it into a generic tray line item. Fittings, covers, and supports remain separate until compatible approved products are selected for those component categories.
@@ -41,7 +43,7 @@ The **Fix** link on Optimal Route, for ductbanks without conduits, opens **Add/I
 - A row with a new ID is added. A size or type the file does not give is left empty and shows as missing.
 - Rows that are not in the file are kept. An ID that appears more than once in the file or in the schedule is left unchanged and listed.
 
-An IFC file's coordinates are converted from the length unit it declares (millimetres, metres, feet or inches) to feet, and one that declares none is read as feet.
+An IFC file's coordinates are converted from the length unit it declares (millimetres, metres, feet or inches) to feet, and one that declares none is read as feet. A file written by an older version of this app is read in feet too: it declared millimetres but held feet. Trays and conduits placed by element placements are read at their placed position and direction.
 
 A dialog lists what is added and what changes on existing rows, and nothing is stored until you confirm. The page reloads after an import.
 

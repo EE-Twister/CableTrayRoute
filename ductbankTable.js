@@ -76,7 +76,22 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
       opt.textContent = material;
       select.appendChild(opt);
     });
-    select.value = value && CONDUIT_MATERIAL_OPTIONS.includes(value) ? value : CONDUIT_MATERIAL_OPTIONS[0];
+    select.value = CONDUIT_MATERIAL_OPTIONS[0];
+    selectStoredValue(select, value);
+  }
+
+  // Select a stored value, also one the list does not offer ("PVC" from an
+  // import): the row is read back from the list, so it was stored as blank.
+  function selectStoredValue(select, value){
+    if(value===undefined||value===null||value==='') return;
+    const text=String(value);
+    if(!Array.from(select.options).some(option=>option.value===text)){
+      const option=document.createElement('option');
+      option.value=text;
+      option.textContent=text;
+      select.appendChild(option);
+    }
+    select.value=text;
   }
 
   function setWidth(cell,idx){
@@ -369,7 +384,8 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
         cell=r.insertCell();
         const typeSel=document.createElement('select');
         Object.keys(specs).forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;typeSel.appendChild(o);});
-        typeSel.value=c.type||Object.keys(specs)[0];
+        typeSel.value=Object.keys(specs)[0];
+        selectStoredValue(typeSel,c.type);
         c.type=typeSel.value;
         const typeRules=['required'];
         cell.appendChild(typeSel);
@@ -390,7 +406,8 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
           Object.keys(specs[typeSel.value]||{}).sort((a,b)=>parseSize(a)-parseSize(b)).forEach(sz=>{const o=document.createElement('option');o.value=sz;o.textContent=sz;sizeSel.appendChild(o);});
         }
         populateSizes();
-        sizeSel.value=c.trade_size||sizeSel.options[0].value;
+        sizeSel.value=sizeSel.options[0]?.value||'';
+        selectStoredValue(sizeSel,c.trade_size);
         c.trade_size=sizeSel.value;
         const sizeRules=['required'];
         cell.appendChild(sizeSel);
@@ -660,7 +677,11 @@ import { readRepairedDuctbanks } from './src/ductbankParentRepair.mjs';
     }
     ductbanks.forEach(db=>db.conduits.forEach(c=>{c.ductbankTag=db.tag;}));
     try{setDuctbanks(ductbanks);}catch(e){console.warn('setDuctbanks failed', e);}
-    if(rerender) applyFilters();
+    if(!rerender) return;
+    applyFilters();
+    // The project also lists the conduits by themselves. A deleted one came
+    // back from that list when the page was opened again.
+    document.dispatchEvent(new CustomEvent('ctr:ductbanks-saved'));
   }
 
   function loadDuctbanks(){

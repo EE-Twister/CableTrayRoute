@@ -119,6 +119,16 @@ describe('a tab whose project was replaced by another tab', () => {
     assert.deepEqual(await savedProjects(), { P: ['P-1'], Q: ['Q-1'] });
   });
 
+  it('does not store it as a project of its own when this tab had none open', async () => {
+    // Deleting the open project leaves pages without one; they save as "default".
+    const outcome = await tabB(({ store }) => { store.deleteLocalProject('Q'); return store.getCables().length; });
+    assert.equal(outcome, 0);
+    const tabC = await browser.openTab({ hash: '#P' });
+    assert.equal(await tabC(({ store }) => store.openProject('P')), true);
+    assert.equal(await tabB(({ store }) => store.saveProject('default')), false);
+    assert.deepEqual(await savedProjects(), { P: ['P-1'] });
+  });
+
   it('can open a project from the server, or keep the working copy when that is refused', async () => {
     const open = (tab, schemaVersion) => tab(async ({ storage, load, window }, version) => {
       window.location.hash = '#P';
