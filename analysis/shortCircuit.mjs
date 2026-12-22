@@ -1717,14 +1717,16 @@ function solveFaults(comps, cables, opts, only = null) {
   const unresolvedConductors = uniqueComps.filter(comp => isConductorSegment(comp) && cableResolver.segment(comp).requiredInputs.length);
   // The network cannot carry a source with no impedance, and the radial walk that stands in for it sees one
   // source only, so a generator with no X"d or a utility with no fault level would be left out without a word.
-  const unratedSources = uniqueComps.filter(comp => ['generator', 'utility_source'].includes(comp?.type)
+  // A one-line made from the schedules has the utility as type `source`, subtype `utility_source`.
+  const isUtility = comp => [comp?.type, comp?.subtype].includes('utility_source');
+  const unratedSources = uniqueComps.filter(comp => (comp?.type === 'generator' || isUtility(comp))
     && !hasImpedance(getSourceImpedance(comp, iecCorrections)) && !hasImpedance(seriesOwnImpedance(comp, cableResolver)));
   const missingSourceInputs = comp => {
     if (!unratedSources.length || comp.z1) return [];
     const reached = connectedTo(comp);
     return unratedSources.filter(source => reached.has(source.id)).map(source => {
       const tag = componentIdentity(source) || source.id;
-      if (source.type === 'utility_source') return `${tag}: enter the utility's short-circuit capacity and voltage.`;
+      if (isUtility(source)) return `${tag}: enter the utility's short-circuit capacity and voltage.`;
       return getGeneratorRating(source).xdppPu ? `${tag}: enter the generator's rating and voltage.` : missingReactanceMessage(tag);
     });
   };

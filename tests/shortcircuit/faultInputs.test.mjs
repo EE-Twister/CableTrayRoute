@@ -159,6 +159,18 @@ describe('generator with no subtransient reactance (C16)', () => {
     close(run(parallel({ xdpp_pu: 0.15, xr_ratio: 10 })).B.threePhaseKA, 33.68, 0.02, 'with X"d');
   });
 
+  it('asks for the fault level of a utility drawn from the schedules (type source)', () => {
+    // 100 ft of #2 at 480 V beside a utility with nothing entered used to read as an infinite supply:
+    // 277 V / |0.016+j0.0045| ohm = 16.7 kA, shown as evaluated.
+    const drawn = { id: 'U', type: 'source', subtype: 'utility_source', label: 'UTILITY', voltage: 480, connections: [{ target: 'P', cable: { tag: 'C1' } }] };
+    const cables = [{ tag: 'C1', conductor_size: '#2 AWG', conductor_material: 'Copper', length: 100 }];
+    const panel = { id: 'P', type: 'panel', subtype: 'panelboard', voltage: 480, connections: [] };
+    const result = run([drawn, panel], { cables }).P;
+    assert.equal(result.threePhaseKA, null);
+    assert.match(result.requiredInputs.join(' '), /UTILITY: enter the utility's short-circuit capacity/);
+    assert.ok(run([{ ...drawn, thevenin_mva: 20, xr_ratio: 10 }, panel], { cables }).P.threePhaseKA > 0, 'with a fault level it is worked out');
+  });
+
   it('does not hold back a bus it cannot reach', () => {
     const comps = [placeUtility('U', 0.48, 20, ['B']), placeBus('B', 0.48), { id: 'CB', type: 'breaker', state: 'open', connections: [{ target: 'B' }] }, generator({ connections: [{ target: 'CB' }] })];
     close(run(comps).B.threePhaseKA, 25.26, 0.01, 'behind an open breaker');
