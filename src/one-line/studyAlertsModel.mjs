@@ -89,8 +89,8 @@ export function buildStudyAlerts(components, results, staleStudies = new Set()) 
 
     // Same reader as the diagram colour, so a per-phase ({ A, B, C }) result is alerted too.
     const magnitudes = getFiniteVoltageMagnitudes(comp.voltage_mag);
-    if (magnitudes.length) {
-      const state = loadFlowState(magnitudes, NO_PROVENANCE);
+    if (magnitudes.length || comp.load_flow_status) {
+      const state = loadFlowState(magnitudes, NO_PROVENANCE, comp.load_flow_status);
       const phase = worstPhase(comp.voltage_mag);
       push('loadFlow', phase ? { ...state, label: `${state.label} (phase ${phase})` } : state);
     }

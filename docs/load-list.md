@@ -15,6 +15,8 @@ The Load List page is designed for fast load entry first, with deeper engineerin
 - Use **Control Scheme** to capture the operator-control arrangement. Starter and VFD units offer Start/Stop, HOA, Local/Remote, and Custom choices. Starter units also offer JOA; FVR starters add forward/reverse choices, two-speed starters add speed-selection choices, and VFD units add keypad, speed-potentiometer, analog-reference, and network/PLC speed-control choices. Incompatible selections are cleared when the MCC unit or starter type changes.
 - Enter protective-device ratings separately in **Breaker Trip (A)** and **Breaker Frame (A)**. Trip amperes describe the selected trip rating; frame amperes describe the breaker frame and drive preliminary feeder-breaker bucket sizing. A trip rating cannot exceed its frame rating.
 - Required readiness fields are Source, kW, Voltage, Power Factor, and Phases.
+- **Demand Factor (%)** accepts 0 to 125. Motor loads start at 125.
+- A row is saved when you leave a cell. A value that cannot be saved (text in a number field, a Power Factor outside 0–1, a Load Factor or Efficiency outside 0–100, a Demand Factor outside 0–125, negative HP or breaker ratings, or a trip rating above the frame rating) is marked in the row, and a message above the table says what the project keeps. The other values in the row are saved.
 
 ## Views
 

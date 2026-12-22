@@ -21,7 +21,7 @@ import {
   defaultInsulThickMm,
   MAX_TEMP_C,
 } from './iec60287.mjs';
-import { mutualHeatingT4 } from './buriedCableThermal.mjs';
+import { buriedGroupSources, mutualHeatingT4 } from './buriedCableThermal.mjs';
 
 export const INSTALLATION_KEYS = ['tray', 'conduit', 'duct-bank', 'direct-burial'];
 
@@ -253,9 +253,10 @@ const REFERENCE_AMBIENT_C = { air: 30, soil: 20 };
  * "Base" is the single-cable rating in that installation at the reference
  * ambient (30 °C air, 20 °C soil). Ambient and grouping then follow as real,
  * computed factors, so the waterfall multiplies exactly to the derated rating.
- * Grouping in tray or a single conduit uses the IEC group table; buried
- * cases (direct burial, duct bank) use the geometric image method so cable
- * spacing, rows and columns affect the result.
+ * Grouping in tray uses the group table. Direct burial and duct bank use the
+ * geometric image method, so cable spacing, rows and columns affect the result.
+ * Cables in the conduit case share one conduit and its soil path when they fit,
+ * and otherwise get a conduit each (see calcAmpacity).
  *
  * @param {NormalizedInputs} norm
  * @returns {{ cases: ResultCase[] }}
@@ -316,19 +317,17 @@ function rateInstallation(norm, key) {
 
   if (key === 'tray' || key === 'conduit') {
     const grouped = rate({ nCables: grouping.nCables, groupArrangement: grouping.arrangement });
-    return { refA, raw: { ...grouped, groupingMethod: 'table' } };
+    return { refA, raw: grouped };
   }
 
   const sources = buriedSources(norm, key, singleActual.D_e_mm);
   const rho = norm.installations['direct-burial'].soilResistivity;
   let hottest = null;
-  let hottestExtra = 0;
   sources.forEach((source, index) => {
     const extra = sources.length > 1 ? mutualHeatingT4(sources, index, rho) : 0;
     const result = rate({ burialDepthMm: source.y, externalT4Extra: extra, nCables: 1 });
     if (!hottest || result.I_base < hottest.I_base) {
       hottest = result;
-      hottestExtra = extra;
     }
   });
 
@@ -342,8 +341,8 @@ function rateInstallation(norm, key) {
       nCables: sources.length,
       groupArrangement: key === 'duct-bank' ? 'duct-bank' : grouping.arrangement,
       f_group: Math.round((grouped / singleActual.I_base) * 10000) / 10000,
+      // hottest.thermalResistances.T4 already includes the neighbours' heat.
       groupingMethod: 'image-method',
-      thermalResistances: { ...hottest.thermalResistances, T4: hottest.thermalResistances.T4 + hottestExtra },
     },
   };
 }
@@ -372,17 +371,9 @@ function buriedSources(norm, key, cableOdMm) {
   const inst = norm.installations['direct-burial'];
   const n = Math.max(1, grouping.nCables);
   const depth = inst.burialDepthMm;
-  if (n === 1) return [{ x: 0, y: depth }];
-  if (grouping.arrangement === 'trefoil' && n <= 3) {
-    const offsets = n === 2
-      ? [{ x: -cableOdMm / 2, y: 0 }, { x: cableOdMm / 2, y: 0 }]
-      : [{ x: 0, y: 0 }, { x: -cableOdMm / 2, y: cableOdMm * Math.sqrt(3) / 2 }, { x: cableOdMm / 2, y: cableOdMm * Math.sqrt(3) / 2 }];
-    return offsets.map(o => ({ x: o.x, y: depth + o.y }));
-  }
-  const touching = grouping.arrangement === 'trefoil' || grouping.arrangement === 'flat-touching';
-  const clearance = inst.spacingMm ?? (touching ? 0 : cableOdMm);
-  const pitch = cableOdMm + clearance;
-  return Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * pitch, y: depth }));
+  return buriedGroupSources({
+    count: n, arrangement: grouping.arrangement, diameterMm: cableOdMm, depthMm: depth, clearanceMm: inst.spacingMm,
+  });
 }
 
 function buildAmpacityParams(norm, key) {
@@ -474,11 +465,15 @@ export function buildDeratingWaterfall({ key, norm, iecResult, refBaseA }) {
 
   const fGroup = ratedA / Math.max(singleActualA, 1e-9);
   const afterGroup = afterAmbient * fGroup;
-  const groupSource = iecResult.groupingMethod === 'image-method'
+  const groupSource = iecResult.groupingMethod === 'shared-conduit'
+    ? `${iecResult.nCables} cables in one conduit, one shared soil path (IEC 60287-2-1 §4.2.7)`
+    : iecResult.groupingMethod === 'image-method'
     ? (key === 'duct-bank'
       ? `Mutual heating of ${iecResult.nCables} ducts, ${norm.installations['duct-bank'].rows}×${norm.installations['duct-bank'].cols} grid @ ${norm.installations['duct-bank'].spacingMm} mm (IEC 60287-2-1 image method)`
-      : `Mutual heating of ${iecResult.nCables} buried cables (IEC 60287-2-1 image method)`)
-    : `IEC group table, n=${iecResult.nCables}, ${iecResult.groupArrangement}`;
+      : key === 'conduit'
+        ? `${iecResult.nCables} cables don't fit in one conduit, so one conduit each; mutual heating by the IEC 60287-2-1 image method`
+        : `Mutual heating of ${iecResult.nCables} buried cables (IEC 60287-2-1 image method)`)
+    : `Screening group table, n=${iecResult.nCables}, ${iecResult.groupArrangement}`;
   steps.push({
     label: STEP_LABELS.grouping,
     factor: round4(fGroup),

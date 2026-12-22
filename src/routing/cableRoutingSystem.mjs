@@ -1,5 +1,11 @@
+import { conduitFillFraction, isConduitRaceway, racewayInternalArea } from './racewayCapacity.mjs';
+
 // Cell size (ft) of the shared field segment index; see _indexSharedSegment.
 const SHARED_SEGMENT_CELL = 1;
+// Raceways closer than this (ft, in 3D) are joined.
+const JOINT_TOLERANCE = 0.1;
+// Only open trays connect where they cross mid-span; a conduit is joined at an end.
+const isOpenTray = tray => tray.raceway_type !== 'conduit' && tray.raceway_type !== 'ductbank' && (tray.conduit_id == null || tray.conduit_id === '');
 
 export class MinHeap {
     constructor() {
@@ -70,8 +76,8 @@ export class CableRoutingSystem {
 
     addTraySegment(tray) {
         const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
-        const slotArea = (tray.width * tray.height) / numSlots;
-        const maxFill  = slotArea * this.fillLimit;
+        const isConduit = isConduitRaceway(tray);
+        const slotArea = racewayInternalArea(tray) / numSlots;
 
         // Parse slot_groups: JSON string or plain object into Map<slotIndex, groupName>.
         const slotGroups = new Map();
@@ -100,10 +106,27 @@ export class CableRoutingSystem {
         // Preserve ductbank association for later use
         this.trays.set(tray.tray_id, {
             ...tray, ductbankTag: tray.ductbankTag,
-            numSlots, maxFill,
+            numSlots, slotArea, isConduit,
+            // Existing fill of unknown make-up counts as one cable, the count
+            // that leaves the lowest limit for the next cable (31%).
+            cableCount: existingFill > 0 ? 1 : 0,
             slotFills,
             slotGroups,
         });
+        this._refreshMaxFill(this.trays.get(tray.tray_id));
+    }
+
+    // Fill limit (in²) of one slot once the raceway holds cableCount cables. A
+    // conduit follows NEC Chapter 9 Table 1; the planning limit only applies to
+    // it when set below 40%, and then lowers the three limits in proportion.
+    _slotFillLimit(tray, cableCount) {
+        if (!tray.isConduit) return tray.slotArea * this.fillLimit;
+        return tray.slotArea * conduitFillFraction(cableCount) * Math.min(1, this.fillLimit / 0.4);
+    }
+
+    // maxFill is the limit for what the raceway holds now; a conduit's changes with its cable count.
+    _refreshMaxFill(tray) {
+        tray.maxFill = this._slotFillLimit(tray, tray.cableCount);
     }
 
     // Return the slot index a cable should occupy, or -1 if no slot is available.
@@ -127,10 +150,10 @@ export class CableRoutingSystem {
     }
 
     // Return true when the cable fits in the correct slot for its group.
-    _trayHasCapacityForCable(tray, cableArea, cableGroup) {
+    _trayHasCapacityForCable(tray, cableArea, cableGroup, cableCount = 1) {
         const slot = this._findSlotForCable(tray, cableGroup);
         if (slot < 0) return false;
-        return (tray.slotFills[slot] + cableArea) <= tray.maxFill;
+        return (tray.slotFills[slot] + cableArea) <= this._slotFillLimit(tray, tray.cableCount + cableCount);
     }
 
     // Treat parallel conduits within the same ductbank segment as sibling
@@ -158,7 +181,7 @@ export class CableRoutingSystem {
         ].join('|');
     }
 
-    _selectDuctbankConduits(cableArea, cableGroup) {
+    _selectDuctbankConduits(cableArea, cableGroup, cableCount = 1) {
         const corridors = new Map();
         this.trays.forEach(tray => {
             const key = this._ductbankCorridorKey(tray);
@@ -171,18 +194,16 @@ export class CableRoutingSystem {
         corridors.forEach((siblings, key) => {
             const eligible = siblings.filter(tray => {
                 if (tray.allowed_cable_group && tray.allowed_cable_group !== cableGroup) return false;
-                return this._trayHasCapacityForCable(tray, cableArea, cableGroup);
+                return this._trayHasCapacityForCable(tray, cableArea, cableGroup, cableCount);
             });
             if (!eligible.length) return;
             eligible.sort((left, right) => {
                 const leftSlot = this._findSlotForCable(left, cableGroup);
                 const rightSlot = this._findSlotForCable(right, cableGroup);
-                const leftProjected = left.maxFill
-                    ? (left.slotFills[leftSlot] + cableArea) / left.maxFill
-                    : Infinity;
-                const rightProjected = right.maxFill
-                    ? (right.slotFills[rightSlot] + cableArea) / right.maxFill
-                    : Infinity;
+                const leftLimit = this._slotFillLimit(left, left.cableCount + cableCount);
+                const rightLimit = this._slotFillLimit(right, right.cableCount + cableCount);
+                const leftProjected = leftLimit ? (left.slotFills[leftSlot] + cableArea) / leftLimit : Infinity;
+                const rightProjected = rightLimit ? (right.slotFills[rightSlot] + cableArea) / rightLimit : Infinity;
                 if (Math.abs(leftProjected - rightProjected) > 1e-9) return leftProjected - rightProjected;
                 const leftRow = Number.isFinite(Number(left.row)) ? Number(left.row) : Number.MAX_SAFE_INTEGER;
                 const rightRow = Number.isFinite(Number(right.row)) ? Number(right.row) : Number.MAX_SAFE_INTEGER;
@@ -211,14 +232,18 @@ export class CableRoutingSystem {
         return Array.from(ids);
     }
 
-    updateTrayFill(trayIds, cableArea, cableGroup = '') {
+    updateTrayFill(trayIds, cableArea, cableGroup = '', cableCount = 1) {
          if (!Array.isArray(trayIds)) return;
          // A cable occupies a raceway once, even if a manual path lists it twice.
          new Set(trayIds).forEach(trayId => {
             if (!this.trays.has(trayId)) return;
             const tray = this.trays.get(trayId);
             const slot = this._findSlotForCable(tray, cableGroup);
-            if (slot >= 0) tray.slotFills[slot] += cableArea;
+            if (slot >= 0) {
+                tray.slotFills[slot] += cableArea;
+                tray.cableCount += cableCount;
+                this._refreshMaxFill(tray);
+            }
          });
     }
 
@@ -425,8 +450,11 @@ export class CableRoutingSystem {
                 const next = { ...segments[i + 1] };
                 if (next.type === 'field') {
                     const oTray = this._segmentOrientation(curr);
+                    // The trim moves one coordinate, so it only suits a tray along that
+                    // axis, and a cable cannot leave a conduit before its end.
+                    const alongAxis = isOpenTray(this.trays.get(curr.tray_id) || {}) && curr.start[oTray.const1] === curr.end[oTray.const1] && curr.start[oTray.const2] === curr.end[oTray.const2];
                     const oField = this._segmentOrientation(next);
-                    if (oTray.axis === oField.axis) {
+                    if (alongAxis && oTray.axis === oField.axis) {
                         const trayDir = Math.sign(curr.end[oTray.axis] - curr.start[oTray.axis]);
                         const fieldDir = Math.sign(next.end[oField.axis] - next.start[oField.axis]);
                         if (trayDir !== 0 && fieldDir !== 0 && trayDir !== fieldDir) {
@@ -451,12 +479,76 @@ export class CableRoutingSystem {
         return result;
     }
 
+    // One segment per run along a raceway, without the zero-length steps between
+    // joined trays. Lengths and occupied trays are read from the result, so they
+    // always agree with the segments.
+    _cleanRouteSegments(segments) {
+        const runs = this._consolidateSegments(segments.filter(seg => seg.type === 'field' || seg.length > 1e-9));
+        return this._consolidateSegments(this._removeTrayBacktracking(runs));
+    }
+
+    // For each tray, the trays whose bounding boxes come within the joint
+    // tolerance, as indexes in tray order. Sweeps along the axis where the trays
+    // overlap least instead of comparing every pair. Trays without finite
+    // coordinates touch nothing.
+    _nearbyTrays(trays) {
+        const near = trays.map(() => []);
+        const boxes = [];
+        trays.forEach((tray, index) => {
+            const a = [tray.start_x, tray.start_y, tray.start_z].map(Number);
+            const b = [tray.end_x, tray.end_y, tray.end_z].map(Number);
+            if (![...a, ...b].every(Number.isFinite)) return;
+            boxes.push({ index, low: a.map((v, d) => Math.min(v, b[d])), high: a.map((v, d) => Math.max(v, b[d]) + JOINT_TOLERANCE) });
+        });
+        const overlap = [0, 1, 2].map(d => {
+            const spread = boxes.reduce((m, box) => Math.max(m, box.high[d]), -Infinity) - boxes.reduce((m, box) => Math.min(m, box.low[d]), Infinity);
+            return boxes.reduce((sum, box) => sum + box.high[d] - box.low[d], 0) / spread;
+        });
+        const axis = overlap.indexOf(Math.min(...overlap));
+        const [d1, d2] = [0, 1, 2].filter(d => d !== axis);
+        boxes.sort((l, r) => l.low[axis] - r.low[axis]);
+        let open = [];
+        boxes.forEach(box => {
+            open = open.filter(other => other.high[axis] >= box.low[axis]);
+            open.forEach(other => {
+                if (other.high[d1] < box.low[d1] || box.high[d1] < other.low[d1]) return;
+                if (other.high[d2] < box.low[d2] || box.high[d2] < other.low[d2]) return;
+                near[box.index].push(other.index);
+                near[other.index].push(box.index);
+            });
+            open.push(box);
+        });
+        near.forEach(list => list.sort((l, r) => l - r));
+        return near;
+    }
+
+    // The points where two trays pass within the joint tolerance in 3D, both
+    // between their ends; null when they are parallel or apart (an end that
+    // touches the other tray is a projection, not a crossing).
+    _trayCrossing(a1, b1, a2, b2) {
+        const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        const u = b1.map((v, d) => v - a1[d]);
+        const v = b2.map((w, d) => w - a2[d]);
+        const r = a1.map((w, d) => w - a2[d]);
+        const uu = dot(u, u), vv = dot(v, v), uv = dot(u, v), ur = dot(u, r), vr = dot(v, r);
+        const denominator = uu * vv - uv * uv;
+        if (!(denominator > 1e-9 * uu * vv)) return null;
+        const s = (uv * vr - ur * vv) / denominator;
+        const t = (uu * vr - uv * ur) / denominator;
+        if (!(s > 0 && s < 1 && t > 0 && t < 1)) return null;
+        const p = a1.map((w, d) => w + s * u[d]);
+        const q = a2.map((w, d) => w + t * v[d]);
+        return this.distance(p, q) < JOINT_TOLERANCE ? [p, q] : null;
+    }
+
     prepareBaseGraph() {
-        const graph = { nodes: {}, edges: {} };
-        const addNode = (id, point, type = 'generic', owner = null) => {
+        // taps: every node on each tray, in order along it.
+        const graph = { nodes: {}, edges: {}, taps: new Map() };
+        // on is the tray a node lies on; it differs from owner for the end of one tray projected onto another.
+        const addNode = (id, point, type = 'generic', owner = null, on = owner) => {
             // owner is the tray a node belongs to. It replaces parsing the node id, which
             // broke for tray ids containing '_' (TR_1 and TR_2 looked like one tray).
-            graph.nodes[id] = { point, type, owner };
+            graph.nodes[id] = { point, type, owner, on };
             graph.edges[id] = {};
         };
         const addEdge = (id1, id2, weight, type, trayId = null) => {
@@ -495,32 +587,69 @@ export class CableRoutingSystem {
             addNode(endId, [tray.end_x, tray.end_y, tray.end_z], 'tray_endpoint', tray.tray_id);
             const trayLength = this.distance(graph.nodes[startId].point, graph.nodes[endId].point);
             addEdge(startId, endId, trayLength, 'tray', tray.tray_id);
+            graph.taps.set(tray.tray_id, [startId, endId]);
         });
 
-        trays.forEach(trayA => {
+        const nearby = this._nearbyTrays(trays);
+        trays.forEach((trayA, indexA) => {
             const startA = `${trayA.tray_id}_start`;
             const endA = `${trayA.tray_id}_end`;
             const endpoints = [
                 { id: startA, point: graph.nodes[startA].point },
                 { id: endA, point: graph.nodes[endA].point }
             ];
-            trays.forEach(trayB => {
-                if (trayA.tray_id === trayB.tray_id) return;
+            nearby[indexA].forEach(indexB => {
+                const trayB = trays[indexB];
                 const startB = `${trayB.tray_id}_start`;
                 const endB = `${trayB.tray_id}_end`;
                 const a = graph.nodes[startB].point;
                 const b = graph.nodes[endB].point;
                 endpoints.forEach(ep => {
                     const proj = this.projectPointOnSegment(ep.point, a, b);
-                    if (this.distance(ep.point, proj) < 0.1) {
+                    if (this.distance(ep.point, proj) < JOINT_TOLERANCE) {
                         const projId = `${ep.id}_on_${trayB.tray_id}`;
-                        addNode(projId, proj, 'projection', trayA.tray_id);
+                        addNode(projId, proj, 'projection', trayA.tray_id, trayB.tray_id);
+                        graph.taps.get(trayB.tray_id).push(projId);
                         addEdge(ep.id, projId, 0.1, 'tray_connection', trayB.tray_id);
                         addEdge(projId, startB, this.distance(proj, a), 'tray', trayB.tray_id);
                         addEdge(projId, endB, this.distance(proj, b), 'tray', trayB.tray_id);
                     }
                 });
             });
+        });
+
+        // Trays that cross between their ends connect there, unless an end already does.
+        trays.forEach((trayA, indexA) => {
+            nearby[indexA].forEach(indexB => {
+                const trayB = trays[indexB];
+                if (indexB < indexA || !isOpenTray(trayA) || !isOpenTray(trayB)) return;
+                const ends = [trayA, trayB].map(tray => ['start', 'end'].map(end => `${tray.tray_id}_${end}`));
+                const points = ends.map(ids => ids.map(id => graph.nodes[id].point.map(Number)));
+                const crossing = this._trayCrossing(...points[0], ...points[1]);
+                if (!crossing) return;
+                const teed = ends.some((ids, i) => ids.some((id, j) => graph.nodes[`${id}_on_${(i ? trayA : trayB).tray_id}`]
+                    && this.distance(points[i][j], crossing[i]) < JOINT_TOLERANCE));
+                if (teed) return;
+                const onA = `${trayB.tray_id}_cross_on_${trayA.tray_id}`;
+                const onB = `${trayA.tray_id}_cross_on_${trayB.tray_id}`;
+                addNode(onA, crossing[0], 'crossing', trayA.tray_id);
+                addNode(onB, crossing[1], 'crossing', trayB.tray_id);
+                graph.taps.get(trayA.tray_id).push(onA);
+                graph.taps.get(trayB.tray_id).push(onB);
+                addEdge(onA, onB, 0.1, 'tray_connection', trayB.tray_id);
+            });
+        });
+
+        // Link neighbours along each tray, so a cable can leave where it needs
+        // to instead of running on to the tray's end.
+        graph.taps.forEach((ids, trayId) => {
+            const origin = graph.nodes[ids[0]].point;
+            const stations = new Map(ids.map(id => [id, this.distance(origin, graph.nodes[id].point)]));
+            ids.sort((l, r) => stations.get(l) - stations.get(r));
+            for (let i = 1; i < ids.length; i++) {
+                if (graph.edges[ids[i - 1]][ids[i]]) continue;
+                addEdge(ids[i - 1], ids[i], this.distance(graph.nodes[ids[i - 1]].point, graph.nodes[ids[i]].point), 'tray', trayId);
+            }
         });
 
         const nodeIds = Object.keys(graph.nodes);
@@ -709,14 +838,14 @@ export class CableRoutingSystem {
         });
     }
 
-    calculateRoute(startPoint, endPoint, cableArea, allowedGroup) {
+    calculateRoute(startPoint, endPoint, cableArea, allowedGroup, cableCount = 1) {
         if (!this.baseGraph) this.prepareBaseGraph();
         const t0 = this.clock();
         // 1. Start from the precomputed graph
         const cloneGraph = (base) => {
-            const g = { nodes: {}, edges: {} };
+            const g = { nodes: {}, edges: {}, taps: base.taps };
             for (const [id, n] of Object.entries(base.nodes)) {
-                g.nodes[id] = { point: n.point.slice(), type: n.type, owner: n.owner };
+                g.nodes[id] = { point: n.point.slice(), type: n.type, owner: n.owner, on: n.on };
             }
             for (const [id, edges] of Object.entries(base.edges)) {
                 g.edges[id] = {};
@@ -727,21 +856,16 @@ export class CableRoutingSystem {
             return g;
         };
         const graph = cloneGraph(this.baseGraph);
-        const selectedDuctbankConduits = this._selectDuctbankConduits(cableArea, allowedGroup);
+        const selectedDuctbankConduits = this._selectDuctbankConduits(cableArea, allowedGroup, cableCount);
         const graphNodesForTray = trayId => {
-            const id = String(trayId);
-            return Object.keys(graph.nodes).filter(nodeId =>
-                nodeId === `${id}_start` ||
-                nodeId === `${id}_end` ||
-                nodeId.startsWith(`${id}_start_on_`) ||
-                nodeId.startsWith(`${id}_end_on_`) ||
-                nodeId.endsWith(`_on_${id}`)
-            );
+            // Those lying on the tray. The end of an excluded tray stays as a point
+            // on the tray it meets, whose links run through it.
+            return Object.keys(graph.nodes).filter(nodeId => graph.nodes[nodeId].on === trayId);
         };
 
         // Remove trays without remaining capacity
         this.trays.forEach(tray => {
-            const unavailable = !this._trayHasCapacityForCable(tray, cableArea, allowedGroup) ||
+            const unavailable = !this._trayHasCapacityForCable(tray, cableArea, allowedGroup, cableCount) ||
                 (tray.allowed_cable_group &&
                  tray.allowed_cable_group !== allowedGroup);
             const corridorKey = this._ductbankCorridorKey(tray);
@@ -760,7 +884,7 @@ export class CableRoutingSystem {
         const addNode = (id, point, type = 'generic', owner = null) => {
             // owner is the tray a node belongs to. It replaces parsing the node id, which
             // broke for tray ids containing '_' (TR_1 and TR_2 looked like one tray).
-            graph.nodes[id] = { point, type, owner };
+            graph.nodes[id] = { point, type, owner, on: owner };
             graph.edges[id] = {};
         };
         const addEdge = (id1, id2, weight, type, trayId = null) => {
@@ -768,6 +892,14 @@ export class CableRoutingSystem {
             if (!graph.edges[id2]) graph.edges[id2] = {};
             graph.edges[id1][id2] = { weight, type, trayId };
             graph.edges[id2][id1] = { weight, type, trayId };
+        };
+
+        // Join a cable end's point on a tray to every node along it: the nearest
+        // are enough for the shortest path, but the walk between them carries the
+        // fill multiplier, which the first and last tray of a route never had.
+        const linkToTaps = (projId, point, trayId) => {
+            const taps = graph.taps?.get(trayId) || [`${trayId}_start`, `${trayId}_end`];
+            taps.forEach(tapId => addEdge(projId, tapId, this.distance(point, graph.nodes[tapId].point), 'tray', trayId));
         };
 
         addNode('start', startPoint, 'start');
@@ -805,8 +937,7 @@ export class CableRoutingSystem {
                 addNode(projId, projStart, 'projection', tray.tray_id);
                 const penStart = this._isSharedSegment({ start: startPoint, end: projStart }) ? this.fieldPenalty * this.sharedPenalty : this.fieldPenalty;
                 addEdge('start', projId, distToProjStart * penStart, 'field');
-                addEdge(projId, startId, this.distance(projStart, a), 'tray', tray.tray_id);
-                addEdge(projId, `${tray.tray_id}_end`, this.distance(projStart, b), 'tray', tray.tray_id);
+                linkToTaps(projId, projStart, tray.tray_id);
             }
 
             // Project cable's end point
@@ -817,8 +948,10 @@ export class CableRoutingSystem {
                 addNode(projId, projEnd, 'projection', tray.tray_id);
                 const penEnd = this._isSharedSegment({ start: endPoint, end: projEnd }) ? this.fieldPenalty * this.sharedPenalty : this.fieldPenalty;
                 addEdge('end', projId, distToProjEnd * penEnd, 'field');
-                addEdge(projId, startId, this.distance(projEnd, a), 'tray', tray.tray_id);
-                addEdge(projId, `${tray.tray_id}_end`, this.distance(projEnd, b), 'tray', tray.tray_id);
+                linkToTaps(projId, projEnd, tray.tray_id);
+                if (distToProjStart <= this.proximityThreshold) {
+                    addEdge(`proj_start_on_${tray.tray_id}`, projId, this.distance(projStart, projEnd), 'tray', tray.tray_id);
+                }
             }
         });
         
@@ -863,10 +996,7 @@ export class CableRoutingSystem {
             current = prev[current] ? prev[current].node : null;
         }
         
-        let totalLength = 0;
-        let fieldRoutedLength = 0;
         const routeSegments = [];
-        const traySegments = new Set();
 
         for (let i = 0; i < path.length - 1; i++) {
             const u = path[i];
@@ -875,18 +1005,13 @@ export class CableRoutingSystem {
             const p1 = graph.nodes[u].point;
             const p2 = graph.nodes[v].point;
             const length = edge.type === 'field' ? this.manhattanDistance(p1, p2) : this.distance(p1, p2);
-            totalLength += length;
-            if (edge.type === 'field') {
-                fieldRoutedLength += length;
-            }
             let type = edge.type;
             if (type === 'tray_connection') type = 'tray'; // Treat connections as trays for segment breakdown
             
             let tray_id = edge.trayId;
             if (!tray_id) { // Infer tray_id if not on edge
-                tray_id = graph.nodes[u].owner ?? graph.nodes[v].owner ?? null;
+                tray_id = graph.nodes[u].on ?? graph.nodes[v].on ?? null;
             }
-            if (type === 'tray') traySegments.add(tray_id);
             const conduit_id = this.trays.get(tray_id)?.conduit_id;
             const ductbankTag = this.trays.get(tray_id)?.ductbankTag;
 
@@ -912,13 +1037,13 @@ export class CableRoutingSystem {
             }
         }
 
-        const cleaned = this._removeTrayBacktracking(routeSegments);
+        const cleaned = this._cleanRouteSegments(routeSegments);
         const result = {
             success: true,
-            total_length: totalLength,
-            field_routed_length: fieldRoutedLength,
-            route_segments: this._consolidateSegments(cleaned),
-            tray_segments: Array.from(traySegments),
+            total_length: cleaned.reduce((sum, seg) => sum + seg.length, 0),
+            field_routed_length: cleaned.reduce((sum, seg) => sum + (seg.type === 'field' ? seg.length : 0), 0),
+            route_segments: cleaned,
+            tray_segments: CableRoutingSystem.trayIdsFromRouteSegments(cleaned),
             warnings: [],
         };
         const elapsed = this.clock() - t0;

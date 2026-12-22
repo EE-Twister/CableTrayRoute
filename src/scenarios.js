@@ -31,7 +31,11 @@ function ensureDefaults() {
   const existing = listScenarios();
   for (const name of defaults) {
     if (!existing.includes(name)) {
-      cloneScenario(name);
+      try {
+        cloneScenario(name);
+      } catch (error) {
+        console.warn(`Default scenario "${name}" was not created`, error);
+      }
     }
   }
 }

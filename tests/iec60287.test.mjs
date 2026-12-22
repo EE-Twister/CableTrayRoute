@@ -322,11 +322,84 @@ describe('calcAmpacity — grouping derating', () => {
     burialDepthMm: 800, soilResistivity: 1.0, ambientTempC: 20,
   };
 
-  it('3-cable flat group: I_rated ≈ 0.82 × I_base', () => {
-    const single = calcAmpacity({ ...BASE, nCables: 1 });
-    const grouped = calcAmpacity({ ...BASE, nCables: 3, groupArrangement: 'flat' });
+  it('3-cable flat group in air: I_rated ≈ 0.82 × I_base', () => {
+    const air = { ...BASE, installMethod: 'air' };
+    const single = calcAmpacity({ ...air, nCables: 1 });
+    const grouped = calcAmpacity({ ...air, nCables: 3, groupArrangement: 'flat' });
     within(grouped.I_rated / grouped.I_base, 0.82, 0.005, 'grouping factor ');
+    assert.strictEqual(grouped.groupingMethod, 'table');
     assert.ok(grouped.I_rated < single.I_rated, 'grouped rating < single cable rating');
+  });
+
+  it('3 buried cables, flat spaced: T4 equals the IEC closed form for the middle cable', () => {
+    // IEC 60287-2-1, three equally loaded cables in a flat, spaced formation:
+    //   T4 = rho/2pi x { ln[u + sqrt(u^2 - 1)] + ln[1 + (2L/s)^2] }, u = 2L/De
+    // De = 36.7 mm, s = 2 De = 73.4 mm, L = 800 mm: u = 43.60,
+    //   0.15915 x { ln(87.18) + ln(1 + 21.798^2) } = 0.15915 x (4.4680 + 6.1658) = 1.6924
+    const r = calcAmpacity({ ...BASE, nCables: 3, groupArrangement: 'flat' });
+    assert.strictEqual(r.D_e_mm, 36.7);
+    within(r.thermalResistances.T4, 1.6924, 0.0001, 'grouped T4 ');
+    assert.strictEqual(r.groupingMethod, 'image-method');
+    // The rated current brings the hottest cable to its limit, neighbours included.
+    assert.strictEqual(r.thetaConductorActual, 90);
+  });
+
+  it('matches the review figures for buried groups', () => {
+    // [size, cores, cables, arrangement, rho, rating] from an independent solve
+    // of the image method. The old table gave 371, 445, 221 and 352 A.
+    [
+      [95, 1, 3, 'trefoil', 1, 325],
+      [240, 1, 3, 'trefoil', 2.5, 360],
+      [95, 3, 6, 'flat', 1, 177],
+      [240, 3, 6, 'flat-touching', 1, 273],
+    ].forEach(([sizeMm2, nCores, nCables, groupArrangement, soilResistivity, expected]) => {
+      const r = calcAmpacity({
+        ...BASE, sizeMm2, insulThickMm: defaultInsulThickMm(sizeMm2), nCores, nCables, groupArrangement, soilResistivity,
+      });
+      within(r.I_rated, expected, 1, `${nCables} x ${sizeMm2} mm2 ${groupArrangement} `);
+    });
+  });
+
+  it('more than three cables in trefoil never rate above a touching flat row', () => {
+    [4, 5, 6, 9].forEach(nCables => {
+      const trefoil = calcAmpacity({ ...BASE, nCables, groupArrangement: 'trefoil' });
+      const row = calcAmpacity({ ...BASE, nCables, groupArrangement: 'flat-touching' });
+      assert.ok(trefoil.I_rated <= row.I_rated, `${nCables} cables`);
+    });
+  });
+
+  it('leaves a single cable unchanged in every installation', () => {
+    // Values from the calculator before buried groups were rated by position.
+    [['direct-burial', 315.3], ['conduit', 249.8], ['tray', 267], ['air', 280.1]].forEach(([installMethod, expected]) => {
+      const r = calcAmpacity({ ...BASE, installMethod, conduitOD_mm: 100 });
+      assert.strictEqual(r.I_rated, expected, installMethod);
+      assert.strictEqual(r.I_base, r.I_rated);
+    });
+  });
+
+  it('cables that fit in one conduit share its gap, wall and soil path', () => {
+    const conduit = { ...BASE, nCores: 1, installMethod: 'conduit', conduitOD_mm: 100 };
+    const r = calcAmpacity({ ...conduit, nCables: 3, groupArrangement: 'trefoil' });
+    assert.strictEqual(r.groupingMethod, 'shared-conduit');
+    // De = 20.2 mm. Soil: 0.15915 x ln(16 + sqrt(255)) = 0.55143.
+    // Wall: 6/2pi x ln(1/0.91) = 0.09006.
+    // Gap: 1.87 / (1 + 0.1 x 0.534 x 2.15 x 20.2) = 0.56339.
+    // T4 = 3 x (0.55143 + 0.09006 + 0.56339) = 3.6146
+    assert.strictEqual(r.D_e_mm, 20.2);
+    within(r.thermalResistances.T4, 3.6146, 0.0003, 'shared conduit T4 ');
+    // Sharing one conduit is worse than burying the same three cables directly.
+    const direct = calcAmpacity({ ...conduit, installMethod: 'direct-burial', nCables: 3, groupArrangement: 'trefoil' });
+    assert.ok(r.I_rated < direct.I_rated);
+  });
+
+  it('cables too large for one conduit get a conduit each, and the result says so', () => {
+    // Three 36.7 mm cables need 2.155 x 36.7 = 79.1 mm; an 80 mm conduit has about 72.8 mm.
+    const conduit = { ...BASE, installMethod: 'conduit', conduitOD_mm: 80, nCables: 3, groupArrangement: 'flat-touching' };
+    const r = calcAmpacity(conduit);
+    assert.strictEqual(r.groupingMethod, 'image-method');
+    assert.ok(r.warnings.some(w => /do not fit in one 80 mm conduit/.test(w)));
+    assert.ok(r.I_rated < r.I_base);
+    assert.ok(calcAmpacity({ ...conduit, groupArrangement: 'flat' }).I_rated > r.I_rated, 'spaced conduits run cooler');
   });
 
   it('trefoil group is slightly lower than flat-spaced group', () => {

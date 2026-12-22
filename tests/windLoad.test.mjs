@@ -235,7 +235,24 @@ describe('checkNemaCapacity', () => {
     assert.ok(r.verticalUtilization > 1.0);
   });
 
-  it('capacity scales with the inverse cube of span for the L/100 deflection limit', () => {
+  it('capacity scales with the inverse square of span below the rated span', () => {
+    // 12B: 75 × (12/8)² = 168.75 lb/ft. The old cube gave 253.1, so 200 lb/ft passed.
+    const r8 = checkNemaCapacity({ cableWeight_lbs_ft: 200, windForce_per_ft: 5, nemaClass: '12B', spanLength_ft: 8 });
+    assert.strictEqual(r8.verticalCapacity_lbs_ft, 168.8);
+    assert.strictEqual(r8.overCapacity, true);
+    // Published check: B-Line 24A lists 71 lb/ft at 16 ft and 284 at 8 ft: 71 × (16/8)² = 284.
+    const r16 = checkNemaCapacity({ cableWeight_lbs_ft: 10, windForce_per_ft: 5, nemaClass: '16A', spanLength_ft: 8 });
+    assert.strictEqual(r16.verticalCapacity_lbs_ft, 200);
+  });
+
+  it('does not pass a span longer than the class is rated for', () => {
+    const r = checkNemaCapacity({ cableWeight_lbs_ft: 5, windForce_per_ft: 5, nemaClass: '12B', spanLength_ft: 20 });
+    assert.strictEqual(r.beyondRatedSpan, true);
+    assert.match(r.note, /rated for spans up to 12 ft/);
+    assert.strictEqual(checkNemaCapacity({ cableWeight_lbs_ft: 5, windForce_per_ft: 5, nemaClass: '12B', spanLength_ft: 12 }).beyondRatedSpan, false);
+  });
+
+  it('shows the L/100 deflection figure beyond the rated span', () => {
     const r12 = checkNemaCapacity({ cableWeight_lbs_ft: 30, windForce_per_ft: 5, nemaClass: '12B', spanLength_ft: 12 });
     const r20 = checkNemaCapacity({ cableWeight_lbs_ft: 30, windForce_per_ft: 5, nemaClass: '12B', spanLength_ft: 20 });
     assert.strictEqual(r12.verticalCapacity_lbs_ft, 75);

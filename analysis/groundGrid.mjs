@@ -68,6 +68,33 @@ export function surfaceLayerFactor(rho, rhoS, hs) {
 }
 
 /**
+ * Decide which surface layer the tolerable voltages may take credit for.
+ *
+ * The credit needs both a resistivity and a thickness. Cs = 1 means "no layer"
+ * only together with the soil's own resistivity: applied to the surface
+ * resistivity it would credit a full-depth layer that is not there.
+ *
+ * @param {number} rho   Soil resistivity (Ω·m)
+ * @param {number} rhoS  Surface layer resistivity (Ω·m); 0 or blank = not given
+ * @param {number} hs    Surface layer thickness (m); 0 or blank = not given
+ * @returns {{rhoS: number, Cs: number, surfaceLayerWarning: string|null}}
+ */
+export function resolveSurfaceLayer(rho, rhoS, hs) {
+  const hasResistivity = rhoS > 0;
+  const hasThickness = hs > 0;
+  if (hasResistivity && hasThickness) {
+    return { rhoS, Cs: surfaceLayerFactor(rho, rhoS, hs), surfaceLayerWarning: null };
+  }
+  let surfaceLayerWarning = null;
+  if (hasResistivity) {
+    surfaceLayerWarning = 'Surface layer resistivity was entered without a thickness, so the limits below are for bare soil. Enter the surface layer thickness to take credit for the layer.';
+  } else if (hasThickness) {
+    surfaceLayerWarning = 'Surface layer thickness was entered without a resistivity, so the limits below are for bare soil. Enter the surface layer resistivity to take credit for the layer.';
+  }
+  return { rhoS: rho, Cs: 1, surfaceLayerWarning };
+}
+
+/**
  * Compute grid resistance using the IEEE 80-2000 Sverak formula (Eq. 52).
  *
  * @param {number} rho  Soil resistivity (Ω·m)
@@ -285,9 +312,7 @@ export function analyzeGroundGrid(params) {
   if (!Number.isFinite(Es) || Es < 0) throw new Error('Computed step voltage is invalid for the selected geometry');
 
   // Surface layer factor
-  const effectiveRhoS = rhoS > 0 ? rhoS : rho;
-  const effectiveHs = hs > 0 ? hs : 0;
-  const Cs = surfaceLayerFactor(rho, effectiveRhoS, effectiveHs);
+  const { rhoS: effectiveRhoS, Cs, surfaceLayerWarning } = resolveSurfaceLayer(rho, rhoS, hs);
 
   // Tolerable voltages
   const Etouch = tolerableTouch(Cs, effectiveRhoS, tf, bw);
@@ -321,6 +346,7 @@ export function analyzeGroundGrid(params) {
     // Tolerable limits
     Etouch,
     Estep,
+    surfaceLayerWarning,
     // Safety assessment
     touchSafe: Em <= Etouch,
     stepSafe: Es <= Estep,
@@ -448,14 +474,13 @@ export function analyzeIrregularGrid(params, soilModel = null) {
   const Em  = (effectiveRho * Ig * Km * Ki) / Lm;
   const Es  = (effectiveRho * Ig * Ks * Ki) / Ls;
 
-  const effectiveRhoS = rhoS > 0 ? rhoS : effectiveRho;
-  const Cs   = surfaceLayerFactor(effectiveRho, effectiveRhoS, hs > 0 ? hs : 0);
+  const { rhoS: effectiveRhoS, Cs, surfaceLayerWarning } = resolveSurfaceLayer(effectiveRho, rhoS, hs);
   const Etouch = tolerableTouch(Cs, effectiveRhoS, tf, bw);
   const Estep  = tolerableStep(Cs, effectiveRhoS, tf, bw);
 
   return {
     A: area, Lp: perimeter, conductorLength, totalRodLength, effectiveLength, Lm, Ls,
-    D, n: nEff, Km, Ks, Ki, Cs, Rg, GPR, Em, Es, Etouch, Estep,
+    D, n: nEff, Km, Ks, Ki, Cs, Rg, GPR, Em, Es, Etouch, Estep, surfaceLayerWarning,
     touchSafe: Em <= Etouch, stepSafe: Es <= Estep, gprExceedsTouch: GPR > Etouch,
     isIrregular: true, vertices,
     polygonArea: area, polygonPerimeter: perimeter,

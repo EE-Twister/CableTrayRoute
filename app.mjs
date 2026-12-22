@@ -84,6 +84,7 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
 }
 import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, setCables } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
+import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
 import { clearConduitCache, getProjectState, setProjectState } from './projectStorage.js';
 import { calculateVoltageDrop } from './src/voltageDrop.js';
@@ -119,7 +120,7 @@ import {
     formatConduitCountText,
     normalizeCableSchedule,
     normalizeDuctbankSchedule,
-    normalizeTraySchedule
+    normalizeTraySchedule, racewayPlanningCapacity
 } from './src/routing/routingProjectAdapter.mjs';
 import {
     getSampleCables,
@@ -1048,13 +1049,13 @@ async function initializeApp() {
     };
 
     const getRouteCalculationOptions = () => ({
-        routingAlgorithmVersion: 'ductbank-balanced-v1',
+        routingAlgorithmVersion: 'mid-tray-taps-v2',
         fillLimit: parseFloat(elements.fillLimitIn.value) / 100,
         proximityThreshold: parseFloat(document.getElementById('proximity-threshold').value),
         fieldPenalty: parseFloat(document.getElementById('field-route-penalty').value),
         sharedPenalty: parseFloat(document.getElementById('shared-field-penalty').value),
         maxFieldEdge: parseFloat(document.getElementById('max-field-edge').value),
-        maxFieldNeighbors: 8,
+        maxFieldNeighbors: 8, conduitFillBasis: 'nec-chapter-9-table-1', // the basis marks results saved under the old conduit limit stale
         includeDuctbankOutlines: state.includeDuctbankOutlines,
         pullAnalysis: { enabled: state.pullChecksEnabled, ...getPullCheckOptions() },
     });
@@ -1322,7 +1323,7 @@ async function initializeApp() {
         elements.trayUtilizationContainer.innerHTML = '';
         Object.entries(groups).forEach(([dbId, items]) => {
             const rows = items.map(tray => {
-                const maxCapacity = tray.width * tray.height * (parseFloat(elements.fillLimitIn.value) / 100);
+                const maxCapacity = racewayPlanningCapacity(tray, parseFloat(elements.fillLimitIn.value) / 100);
                 const target = getRacewayReviewTarget(tray, tray.tray_id);
                 return {
                     tray_id: tray.tray_id,
@@ -1486,7 +1487,7 @@ const openUtilizationReview = row => {
      return Object.entries(utilization || {}).map(([id, data]) => {
          const base = baseById.get(id);
          const baseMax = base
-             ? (parseFloat(base.width) || 0) * (parseFloat(base.height) || 0) * fillLimit
+             ? racewayPlanningCapacity(base, fillLimit)
              : data.max_fill;
          const beforeFill = base ? (parseFloat(base.current_fill) || 0) : 0;
          const beforePct = baseMax ? (beforeFill / baseMax) * 100 : 0;
@@ -2416,8 +2417,11 @@ const renderBatchResults = async (results) => {
         ]);
         const { raceways, racewayUsage, cables } = buildBOM(state.latestRouteData, state.trayData, state.cableList, conductorProps, materialCosts);
 
-        // Build per-tray cable weight map from route results for support span calculation
-        const trayWeights = {};
+        // Build per-tray cable load from route results for support span calculation
+        const trayCables = {};
+        // The route list fills a blank weight with bare conductor metal, so read
+        // the schedule's own record where there is one.
+        const scheduleCables = new Map(getCables().map(c => [c.tag || c.cable_tag || c.name, c]));
         state.latestRouteData.forEach(res => {
             // A cable loads each tray once, however many segments it has there.
             const loadedTrays = new Set();
@@ -2425,13 +2429,14 @@ const renderBatchResults = async (results) => {
                 if (!seg.tray_id || seg.tray_id === 'Field Route' || seg.tray_id === 'N/A') return;
                 if (loadedTrays.has(seg.tray_id)) return;
                 loadedTrays.add(seg.tray_id);
-                const cable = state.cableList.find(c => (c.tag || c.cable_tag || c.name) === res.cable);
-                const w = cable
-                    ? parseFloat(cable.weight_lb_ft != null ? cable.weight_lb_ft : cable.weight) || 0
-                    : 0;
-                trayWeights[seg.tray_id] = (trayWeights[seg.tray_id] || 0) + w;
+                const cable = scheduleCables.get(res.cable)
+                    || state.cableList.find(c => (c.tag || c.cable_tag || c.name) === res.cable);
+                (trayCables[seg.tray_id] ||= []).push(cable || { tag: res.cable });
             });
         });
+        const trayWeights = Object.fromEntries(
+            Object.entries(trayCables).map(([trayId, cables]) => [trayId, trayCableLoad(cables)])
+        );
 
         const { fittings, supports, sections, summary } = buildTrayHardwareBOM(state.trayData, { trayWeights });
 

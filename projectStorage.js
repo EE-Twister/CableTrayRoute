@@ -368,10 +368,17 @@ globalThis[MISSING_STORAGE_CACHE_SYMBOL] = missingStorageKeys;
 globalThis[STORAGE_SCAN_STATE_SYMBOL] = storageScanState;
 let storageWriteBlocked = false;
 let projectSchemaLoadError = null;
-// Name of the project another tab put into the shared working copy, or null
-// while the working copy's project is the one this tab loaded or named.
-/** @type {string|null} */
-let projectNameFromOtherTab = null;
+// Every tab shares one working copy. `tabProject` is the project this tab
+// loaded or named; `otherTabProject` is the one another tab has since put in
+// the working copy, or null while it is still this tab's. A page can run
+// several bundles, each with its own copy of this module, so the state is
+// shared between them.
+const WORKING_COPY_SYMBOL = Symbol.for('cabletrayroute.workingCopy');
+/** @type {{tabProject: string|null, otherTabProject: string|null, warned: boolean, listening: boolean}} */
+const workingCopy = globalThis[WORKING_COPY_SYMBOL]
+  || { tabProject: null, otherTabProject: null, warned: false, listening: false };
+globalThis[WORKING_COPY_SYMBOL] = workingCopy;
+const STALE_TAB_BANNER_CLASS = 'ctr-stale-tab-banner';
 let quotaWarningShown = false;
 const sessionOnlyProjectKeys = new Set();
 const MAX_SCENARIO_ENTRY_SIZE = 2.5 * 1024 * 1024;
@@ -500,6 +507,92 @@ function logMutationMetric(type, startedAt, details = {}) {
 
 function createChangeSet(changes = []) {
   return new Set(changes.filter(Boolean));
+}
+
+/** The message shown while this tab is out of date, or '' when it is not. */
+export function getOutOfDateTabMessage() {
+  if (workingCopy.otherTabProject === null) return '';
+  const other = workingCopy.otherTabProject ? `Project "${workingCopy.otherTabProject}"` : 'Another project';
+  return `${other} was opened or renamed in another tab, so this tab is out of date and changes made here are not saved. `
+    + 'Save your work in the other tab, then reload this tab.';
+}
+
+/** Whether another tab has put a different project in the shared working copy. */
+export function isWorkingCopyOutOfDate() {
+  return workingCopy.otherTabProject !== null;
+}
+
+/**
+ * Every function that changes the working copy asks this first. In a tab that
+ * is out of date the working copy holds another tab's project, so writing this
+ * tab's data would replace that project's records.
+ * @returns {boolean} true when the write must not happen.
+ */
+export function refuseOutOfDateWrite() {
+  if (!isWorkingCopyOutOfDate()) return false;
+  if (!workingCopy.warned) {
+    workingCopy.warned = true;
+    console.warn(getOutOfDateTabMessage());
+  }
+  showOutOfDateTabBanner();
+  return true;
+}
+
+/**
+ * Take over the shared working copy because the user is opening or creating a
+ * project in this tab. The tab that held it becomes the one that is out of date.
+ * @returns {() => void} Undo, for when the project could not be opened.
+ */
+export function claimWorkingCopy() {
+  const { tabProject, otherTabProject } = workingCopy;
+  if (otherTabProject === null) return () => {};
+  const raw = readRawStorage(PROJECT_KEY);
+  try {
+    if (raw) project = migrateProject(JSON.parse(raw));
+  } catch (e) {
+    console.warn('Failed to read the shared project', e);
+  }
+  setWorkingCopyOwner(otherTabProject, null);
+  return () => setWorkingCopyOwner(tabProject, otherTabProject);
+}
+
+function setWorkingCopyOwner(tabProject, otherTabProject) {
+  workingCopy.tabProject = tabProject;
+  workingCopy.otherTabProject = otherTabProject;
+  if (otherTabProject === null) {
+    workingCopy.warned = false;
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      document.querySelector(`.${STALE_TAB_BANNER_CLASS}`)?.remove();
+    }
+  } else {
+    showOutOfDateTabBanner();
+  }
+}
+
+/** Compare the project another tab stored with the one this tab shows. */
+function noteStoredProject(raw) {
+  let name;
+  try {
+    name = JSON.parse(raw)?.name;
+  } catch {
+    return;
+  }
+  const storedName = typeof name === 'string' ? name : '';
+  setWorkingCopyOwner(workingCopy.tabProject, storedName === workingCopy.tabProject ? null : storedName);
+}
+
+function watchWorkingCopy() {
+  if (workingCopy.listening || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  workingCopy.listening = true;
+  window.addEventListener('storage', event => {
+    if (event.key === PROJECT_KEY && event.newValue) noteStoredProject(event.newValue);
+  });
+  // A page kept by the browser for the Back button got no storage events.
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    const raw = safeGet(getStorage(), PROJECT_KEY);
+    if (raw) noteStoredProject(raw);
+  });
 }
 
 function hasChange(changeSet, change) {
@@ -736,7 +829,10 @@ function readSharedScenario() {
 function loadScenarioState() {
   const storedList = safeParse(readRawStorage(SCENARIOS_KEY), ['base']);
   scenarioListCache = ensureScenarioList(storedList);
-  const tabCurrent = readTabScenario();
+  // Another project may have been opened since this tab chose its scenario. A
+  // scenario that project does not list must not be added to it here.
+  const tabScenario = readTabScenario();
+  const tabCurrent = scenarioListCache.includes(tabScenario) ? tabScenario : '';
   currentScenarioName = tabCurrent || readSharedScenario() || scenarioListCache[0] || 'base';
   if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
   // Reloading a tab keeps its scenario without changing other tabs' default.
@@ -823,15 +919,33 @@ export function getScenarioListState() {
 }
 
 export function setScenarioListState(list) {
+  if (refuseOutOfDateWrite()) return;
   scenarioListCache = ensureScenarioList(list);
   if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
   persistScenarioState();
+}
+
+/**
+ * Every scenario the working copy may hold: this module's list and the stored
+ * one. Page scripts are separate bundles, so a scenario added by one of them
+ * can be missing from another's list.
+ * @returns {string[]}
+ */
+export function getKnownScenarioNames() {
+  return [...new Set([...scenarioListCache, ...getStoredScenarioNames()])];
+}
+
+/** The scenarios of the project now in the working copy, whichever tab opened it. */
+export function getStoredScenarioNames() {
+  const stored = safeParse(readRawStorage(SCENARIOS_KEY), []);
+  return Array.isArray(stored) ? stored.map(sanitizeScenarioName).filter(Boolean) : [];
 }
 
 export function registerScenario(name) {
   const normalized = sanitizeScenarioName(name);
   if (!normalized) return;
   if (!scenarioListCache.includes(normalized)) {
+    if (refuseOutOfDateWrite()) return;
     scenarioListCache.push(normalized);
     persistScenarioState();
   }
@@ -842,6 +956,7 @@ export function getCurrentScenarioNameState() {
 }
 
 export function setCurrentScenarioNameState(name) {
+  if (refuseOutOfDateWrite()) return;
   const normalized = sanitizeScenarioName(name) || 'base';
   currentScenarioName = normalized;
   if (!scenarioListCache.includes(normalized)) scenarioListCache.push(normalized);
@@ -878,7 +993,7 @@ function canReplaceUnsupportedDeviceEvidence(current, next, options = {}) {
 }
 
 export function writeScenarioValue(key, value, scenario = currentScenarioName, options = {}) {
-  if (!isProjectStorageKey(key)) return false;
+  if (!isProjectStorageKey(key) || refuseOutOfDateWrite()) return false;
   const target = sanitizeScenarioName(scenario) || currentScenarioName;
   try {
     const serialized = JSON.stringify(value);
@@ -914,7 +1029,7 @@ export function writeScenarioValue(key, value, scenario = currentScenarioName, o
 }
 
 export function writeScenarioSessionValue(key, value, scenario = currentScenarioName, options = {}) {
-  if (!isProjectStorageKey(key)) return false;
+  if (!isProjectStorageKey(key) || refuseOutOfDateWrite()) return false;
   const target = sanitizeScenarioName(scenario) || currentScenarioName;
   try {
     const serialized = JSON.stringify(value);
@@ -936,7 +1051,7 @@ export function writeScenarioSessionValue(key, value, scenario = currentScenario
 }
 
 export function removeScenarioValue(key, scenario = currentScenarioName, options = {}) {
-  if (!isProjectStorageKey(key)) return;
+  if (!isProjectStorageKey(key) || refuseOutOfDateWrite()) return;
   const target = sanitizeScenarioName(scenario) || currentScenarioName;
   if (isCompactSynthesisKey(key) && options.allowUnsupportedDeviceEvidenceDeletion !== true
       && (isDeviceEvidenceEnvelope(unpackDeviceEvidence(readScenarioValue(key, null, target)))
@@ -954,10 +1069,40 @@ export function listScenarioKeysState(scenario = currentScenarioName) {
   return listPrefixedKeys(`${target}:`).filter(isProjectStorageKey);
 }
 
+/**
+ * The stored keys of a scenario that may be removed. Saved projects used to be
+ * stored as `<project name>:cables`, the same form as `<scenario>:<key>`, so
+ * when a not yet migrated project shares the scenario's name its sections are
+ * left alone.
+ */
+function listRemovableScenarioKeys(scenario) {
+  const keys = listScenarioKeysState(scenario);
+  const holdsSavedProject = keys.some(key => SAVED_PROJECT_ONLY_SUFFIXES.has(key));
+  return holdsSavedProject ? keys.filter(key => !SAVED_PROJECT_SUFFIXES.includes(key)) : keys;
+}
+
+/**
+ * Remove every stored value of a scenario. Values that refuse removal (damaged
+ * device evidence) are left in place.
+ * @param {string} scenario
+ */
+export function clearScenarioStorage(scenario) {
+  const target = sanitizeScenarioName(scenario);
+  if (!target) return;
+  for (const key of listRemovableScenarioKeys(target)) {
+    try {
+      removeScenarioValue(key, target);
+    } catch (e) {
+      console.warn('Failed to remove stale scenario value', target, key, e);
+    }
+  }
+}
+
+/** Make scenario `to` an exact copy of `from`, replacing whatever was stored under that name. */
 export function cloneScenarioStorage(from, to, options = {}) {
   const source = sanitizeScenarioName(from) || currentScenarioName;
   const target = sanitizeScenarioName(to);
-  if (!target) return;
+  if (!target || refuseOutOfDateWrite()) return;
   const keys = listScenarioKeysState(source);
   const entries = keys.map(key => [key, readScenarioRaw(source, key)])
     .filter(([, raw]) => raw !== null && raw !== undefined);
@@ -979,10 +1124,18 @@ export function cloneScenarioStorage(from, to, options = {}) {
       throw new Error('Unsupported or damaged device evidence cannot be cloned automatically.');
     }
   }
+  // Values only the target has belong to an earlier scenario of that name,
+  // possibly in another project, and must not show up in the copy.
+  const copied = new Set(entries.map(([key]) => key));
+  const leftoverKeys = target === source ? [] : listRemovableScenarioKeys(target).filter(key => !copied.has(key));
+  if (options.allowUnsupportedDeviceEvidenceReplacement !== true && leftoverKeys.some(key => isCompactSynthesisKey(key)
+      && isDeviceEvidenceEnvelope(unpackDeviceEvidence(readScenarioValue(key, null, target))))) {
+    throw new Error('Unsupported or damaged device evidence cannot be replaced automatically by a scenario copy.');
+  }
   const snapshot = captureProjectTransactionSnapshot();
   // A new target is not yet in the scenario list, so the general transaction
   // snapshot may not recognize its keys. Include them explicitly for rollback.
-  for (const [key] of entries) {
+  for (const key of [...copied, ...leftoverKeys]) {
     const storageKey = scenarioStorageKey(target, key);
     if (Object.prototype.hasOwnProperty.call(snapshot.raw, storageKey)) continue;
     const localValue = safeGet(getStorage(), storageKey);
@@ -1007,6 +1160,9 @@ export function cloneScenarioStorage(from, to, options = {}) {
         if (hadPersistentStorage && storageWriteBlocked) throw new Error('Scenario clone could not be written to storage.');
       }
     }
+    for (const key of leftoverKeys) {
+      removeScenarioValue(key, target, { ...options, allowUnsupportedDeviceEvidenceDeletion: options.allowUnsupportedDeviceEvidenceReplacement });
+    }
   } catch (error) {
     if (!restoreProjectTransactionSnapshot(snapshot)) {
       throw new Error('Scenario clone failed and its storage snapshot could not be fully restored.', { cause: error });
@@ -1017,6 +1173,8 @@ export function cloneScenarioStorage(from, to, options = {}) {
 
 const SAVED_PROJECT_SUFFIXES = ['equipment', 'panels', 'loads', 'cables', 'cableTypicals', 'mccLineups', 'raceways', 'oneLine'];
 const SAVED_PROJECT_PRIMARY_SUFFIXES = new Set(SAVED_PROJECT_SUFFIXES.filter(suffix => suffix !== 'equipment'));
+// Sections a scenario never stores: a key with one of these belongs to a saved project.
+const SAVED_PROJECT_ONLY_SUFFIXES = new Set(['panels', 'loads', 'cables', 'raceways', 'oneLine']);
 const DEFAULT_SCENARIO_NAMES = new Set(['base', 'future', 'emergency']);
 
 class SavedProjectMigrationError extends Error {
@@ -1279,6 +1437,8 @@ export function renameSavedProject(oldProjectId, newProjectId, sections = null) 
   const oldName = typeof oldProjectId === 'string' ? oldProjectId.trim() : '';
   const newName = typeof newProjectId === 'string' ? newProjectId.trim() : '';
   if (!oldName || !newName || oldName === newName) return false;
+  // `sections` come from the working copy, which is not this tab's project.
+  if (refuseOutOfDateWrite()) throw new Error(getOutOfDateTabMessage());
   ensureSavedProjectsCache();
   if (!savedProjectsError) reloadSavedProjectsBeforeWrite();
   const original = cloneSavedProjectValue(savedProjectsCache);
@@ -1389,6 +1549,7 @@ export function getConduitCache() {
 }
 
 export function setConduitCache(data) {
+  if (refuseOutOfDateWrite()) return getConduitCache();
   if (!data || typeof data !== 'object') {
     conduitCacheState = null;
     writeRawStorage(CONDUIT_CACHE_KEY, null);
@@ -1409,6 +1570,7 @@ export function setConduitCache(data) {
 }
 
 export function clearConduitCache() {
+  if (refuseOutOfDateWrite()) return;
   conduitCacheState = null;
   writeRawStorage(CONDUIT_CACHE_KEY, null);
 }
@@ -1741,6 +1903,33 @@ function showStorageBanner(message) {
   }, 0);
 }
 
+// Unlike the storage banner this one has no close button: nothing typed in the
+// tab is kept until it is reloaded.
+function showOutOfDateTabBanner() {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function' || typeof document.createElement !== 'function') return;
+  const message = getOutOfDateTabMessage();
+  const shown = document.querySelector(`.${STALE_TAB_BANNER_CLASS}`);
+  if (shown) {
+    const text = shown.firstChild;
+    if (text && text.textContent !== message) text.textContent = message;
+    return;
+  }
+  if (!document.body) return;
+  const banner = document.createElement('div');
+  banner.className = STALE_TAB_BANNER_CLASS;
+  banner.setAttribute('role', 'alert');
+  banner.style.cssText = 'position:fixed;bottom:0;left:0;right:0;background:#8a3b00;color:#fff;padding:12px 16px;z-index:10000;font-size:15px;display:flex;gap:16px;justify-content:space-between;align-items:center;';
+  const text = document.createElement('span');
+  text.textContent = message;
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.textContent = 'Reload this tab';
+  reload.style.cssText = 'flex:none;background:#fff;color:#8a3b00;border:none;border-radius:4px;padding:8px 14px;font-weight:600;cursor:pointer;';
+  reload.addEventListener('click', () => window.location.reload());
+  banner.append(text, reload);
+  document.body.appendChild(banner);
+}
+
 function getSessionStorage() {
   try {
     return typeof sessionStorage !== 'undefined' ? sessionStorage : null;
@@ -1930,6 +2119,11 @@ function syncDerivedStorage(storage, changeSet = null) {
 }
 
 function persistProject({ notify = true, changeSet = null, mutationType = 'persist' } = {}) {
+  if (refuseOutOfDateWrite()) return;
+  // Another bundle on this page may have named the project; keep its name.
+  if (workingCopy.tabProject !== null && (project.name || '') !== workingCopy.tabProject) {
+    project.name = workingCopy.tabProject;
+  }
   const startedAt = getNowMs();
   const storage = getStorage();
   let syncStats = { writes: 0, skips: 0 };
@@ -2123,9 +2317,7 @@ export async function initializeProjectStorage() {
       if (event.key === PROJECT_KEY) {
         if (!event.newValue) return;
         try {
-          const previousName = project?.name || '';
           project = migrateProject(JSON.parse(event.newValue));
-          if ((project.name || '') !== previousName) projectNameFromOtherTab = project.name || '';
           projectSchemaLoadError = null;
           setTrackedSettings(Object.keys(project.settings || {}));
           if (storage) syncDerivedStorage(storage);
@@ -2174,12 +2366,13 @@ export function getProjectState() {
 
 /**
  * The project name another tab gave the shared working copy (by opening or
- * renaming a project there) since this tab last named it, or null. While it
- * is set, the working copy no longer holds the project this tab shows.
+ * renaming a project there) since this tab opened its own, or null. While it
+ * is set, the working copy no longer holds the project this tab shows and
+ * writes to it are refused (see refuseOutOfDateWrite).
  * @returns {string|null}
  */
 export function getProjectNameFromOtherTab() {
-  return projectNameFromOtherTab;
+  return workingCopy.otherTabProject;
 }
 
 export function getProjectSchemaLoadError() {
@@ -2187,14 +2380,14 @@ export function getProjectSchemaLoadError() {
 }
 
 export function setProjectState(next, options = {}) {
+  if (refuseOutOfDateWrite()) return;
   if (COMPACT_SYNTHESIS_KEYS.some(key => !canReplaceUnsupportedDeviceEvidence(project.settings?.[key], next?.settings?.[key], options)
       || !canReplaceUnsupportedDeviceEvidence(readScenarioValue(key, null), next?.settings?.[key], options))) {
     throw new Error('Unsupported or damaged device evidence cannot be replaced automatically.');
   }
   const oldProject = cloneProject();
   project = packProjectDeviceEvidence(migrateProject(next || {}));
-  // Naming the working copy here makes it this tab's project again.
-  if ((project.name || '') !== (oldProject.name || '')) projectNameFromOtherTab = null;
+  workingCopy.tabProject = project.name || '';
   const changeSet = createChangeSet([
     'cables',
     'trays',
@@ -2243,6 +2436,7 @@ function captureBatchedChanges(changeSet) {
 
 export function setProjectKey(key, value, options = {}) {
   if (!key) return;
+  if (!NON_EXPORTABLE_SETTING_KEYS.has(key) && refuseOutOfDateWrite()) return;
   if (key === PROJECT_KEY) {
     if (!options.skipLocalStorage) {
       const storage = getStorage();
@@ -2351,6 +2545,7 @@ export function setProjectKey(key, value, options = {}) {
 export function removeProjectKey(key, options = {}) {
   if (!key) return;
   if (key !== PROJECT_KEY && !NON_EXPORTABLE_SETTING_KEYS.has(key) && !isProjectStorageKey(key)) return;
+  if (!NON_EXPORTABLE_SETTING_KEYS.has(key) && refuseOutOfDateWrite()) return;
   if (isCompactSynthesisKey(key) && options.allowUnsupportedDeviceEvidenceDeletion !== true
       && (isDeviceEvidenceEnvelope(unpackDeviceEvidence(project.settings?.[key]))
           || isDeviceEvidenceEnvelope(unpackDeviceEvidence(readScenarioValue(key, null))))) {
@@ -2416,7 +2611,7 @@ export function removeProjectKey(key, options = {}) {
 }
 
 export function undoProjectChange() {
-  if (!undoStack.length || !applyPatch) return;
+  if (!undoStack.length || !applyPatch || refuseOutOfDateWrite()) return;
   if (COMPACT_SYNTHESIS_KEYS.some(key => isDeviceEvidenceEnvelope(unpackDeviceEvidence(readScenarioValue(key, null)))
       || isDeviceEvidenceEnvelope(unpackDeviceEvidence(project.settings?.[key])))) {
     console.warn('Undo is unavailable while a compact design record uses an unsupported or damaged encoding.');
@@ -2435,6 +2630,7 @@ export function undoProjectChange() {
       pushRedoPatch([]);
     }
     project = migrateProject(result);
+    workingCopy.tabProject = project.name || '';
     syncCurrentScenarioStorage(previousProject);
     syncCurrentScenarioStudyStorage();
     persistProject({ mutationType: 'undoProjectChange' });
@@ -2444,7 +2640,7 @@ export function undoProjectChange() {
 }
 
 export function redoProjectChange() {
-  if (!redoStack.length || !applyPatch) return;
+  if (!redoStack.length || !applyPatch || refuseOutOfDateWrite()) return;
   if (COMPACT_SYNTHESIS_KEYS.some(key => isDeviceEvidenceEnvelope(unpackDeviceEvidence(readScenarioValue(key, null)))
       || isDeviceEvidenceEnvelope(unpackDeviceEvidence(project.settings?.[key])))) {
     console.warn('Redo is unavailable while a compact design record uses an unsupported or damaged encoding.');
@@ -2463,6 +2659,7 @@ export function redoProjectChange() {
       pushUndoPatch([]);
     }
     project = migrateProject(result);
+    workingCopy.tabProject = project.name || '';
     syncCurrentScenarioStorage(previousProject);
     syncCurrentScenarioStudyStorage();
     persistProject({ mutationType: 'redoProjectChange' });
@@ -2547,6 +2744,7 @@ export function captureProjectTransactionSnapshot() {
   });
   return {
     raw,
+    workingCopyOutOfDate: isWorkingCopyOutOfDate(),
     project: cloneProject(),
     scenarioList: [...scenarioListCache],
     currentScenarioName,
@@ -2570,6 +2768,9 @@ export function captureProjectTransactionSnapshot() {
 /** Restore a snapshot captured by captureProjectTransactionSnapshot(). */
 export function restoreProjectTransactionSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== 'object') return false;
+  // Nothing was written if the tab was already out of date; if another tab
+  // opened its project since, the snapshot would replace that project.
+  if (refuseOutOfDateWrite()) return snapshot.workingCopyOutOfDate === true;
   const currentKeys = new Set([...memoryStorage.keys()].filter(isProjectTransactionStorageKey));
   for (const storage of [getStorage(), getSessionStorage()]) {
     if (!storage) continue;
@@ -2656,6 +2857,7 @@ export function restoreProjectTransactionSnapshot(snapshot) {
   redoHistoryBytes = Number(snapshot.redoHistoryBytes) || 0;
   undoCoalesceState = snapshot.undoCoalesceState ? cloneSavedProjectValue(snapshot.undoCoalesceState) : null;
   projectMutationBatch = null;
+  workingCopy.tabProject = project.name || '';
   derivedStorageCache.clear();
   mutationCounters.clear();
   if (rawRestoreSucceeded) {
@@ -2680,7 +2882,9 @@ export function onProjectChange(handler) {
 
 primeRawStorageCache();
 loadExistingProject();
+if (workingCopy.tabProject === null) workingCopy.tabProject = project.name || '';
 loadScenarioState();
+watchWorkingCopy();
 
 const api = {
   PROJECT_KEY,
@@ -2690,6 +2894,7 @@ const api = {
   initializeProjectStorage,
   getProjectState,
   getProjectSchemaLoadError,
+  isWorkingCopyOutOfDate,
   setProjectState,
   beginProjectMutationBatch,
   endProjectMutationBatch,
@@ -2712,6 +2917,7 @@ const api = {
   writeScenarioValue,
   removeScenarioValue,
   listScenarioKeysState,
+  clearScenarioStorage,
   cloneScenarioStorage,
   getSavedProjectsError,
   listSavedProjects,

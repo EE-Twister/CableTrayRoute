@@ -25,13 +25,23 @@
  *     is included when armoured=true.
  *   - Dielectric losses W_d included for HV cables (> 36 kV) only.
  *   - External thermal resistance T4 uses Kennelly's formula for direct burial.
- *   - Grouping derating uses IEC 60287-2-1 Table 1 flat/trefoil factors.
+ *   - Buried groups use the IEC 60287-2-1 image method on the cable positions.
+ *     Cables sharing one conduit send all their heat through its one air gap,
+ *     wall and soil path. Groups in air (tray, free air) use a screening factor
+ *     table whose source is not substantiated.
  *
  * References:
  *   IEC 60287-1-1:2023 — Calculation of the current rating
  *   IEC 60287-2-1:2023 — Thermal resistivity of soil, T4 calculation
  *   IEC 60287-3-1:2017 — Operating conditions for cables
  */
+
+import {
+  buriedGroupSources,
+  bundleEnvelopeRatio,
+  bundleEquivalentRatio,
+  mutualHeatingT4,
+} from './buriedCableThermal.mjs';
 
 // ---------------------------------------------------------------------------
 // Conductor DC resistance at 20 °C (mΩ/m) — IEC 60228 Class 2 stranded
@@ -347,6 +357,7 @@ export function thermalResistances({
 
   // T4 — External thermal resistance
   let T4;
+  let conduitParts = null;
   if (installMethod === 'direct-burial') {
     // Kennelly's formula (IEC 60287-2-1 §2.2.1):
     // T4 = (ρ_s / 2π) × ln(2L/D_e + sqrt((2L/D_e)² − 1))
@@ -354,7 +365,7 @@ export function thermalResistances({
     const L = burialDepthMm / 1000;
     const ratio = 2 * L / D_e;
     if (!Number.isFinite(ratio) || ratio <= 1) throw new Error('Burial depth is too small for the calculated cable diameter; check cable geometry.');
-    T4 = (soilResistivity / (2 * Math.PI)) * Math.log(ratio + Math.sqrt(ratio ** 2 - 1));
+    T4 = soilT4(soilResistivity, ratio);
   } else if (installMethod === 'conduit') {
     // Two-part resistance: soil external + conduit air gap
     // Soil part: same Kennelly formula using conduit OD
@@ -363,20 +374,20 @@ export function thermalResistances({
     const L = burialDepthMm / 1000;
     const ratio = 2 * L / D_cond;
     if (!Number.isFinite(ratio) || ratio <= 1) throw new Error('Conduit burial depth is too small for the conduit geometry; check inputs.');
-    const T4_soil = (soilResistivity / (2 * Math.PI)) * Math.log(ratio + Math.sqrt(ratio ** 2 - 1));
+    const T4_soil = soilT4(soilResistivity, ratio);
     // Air gap between cable and duct, IEC 60287-2-1 §4.2.7.2:
     //   T4' = U / (1 + 0.1 (V + Y θm) D_e)      (D_e in mm)
     // with the constants for non-metallic (PVC/PE) ducts in earth
     // (U = 1.87, V = 0.312, Y = 0.0037) and θm the mean gap temperature.
     // This is about 0.7 K·m/W for a 35 mm cable, not the 0.1 K·m/W the model
     // previously assumed, which rated ducts above direct burial.
-    const THETA_M = 60; // °C, mean temperature of the gap medium
-    const T4_air = 1.87 / (1 + 0.1 * (0.312 + 0.0037 * THETA_M) * D_e_mm);
+    const T4_air = ductGapT4(D_e_mm);
     // Duct wall: cylindrical resistance of PVC/PE (ρ = 6 K·m/W), wall ~ 4.5% of OD
     const RHO_DUCT = 6.0;
     const D_duct_od = D_cond * 1000;
-    const T4_wall = (RHO_DUCT / (2 * Math.PI)) * Math.log(D_duct_od / (D_duct_od * (1 - 0.09)));
+    const T4_wall = (RHO_DUCT / (2 * Math.PI)) * Math.log(D_duct_od / (D_duct_od * DUCT_ID_RATIO));
     T4 = T4_soil + T4_air + T4_wall;
+    conduitParts = { soil: T4_soil, gap: T4_air, wall: T4_wall, outerDiameterMm: D_duct_od };
   } else if (installMethod === 'tray') {
     // Cable tray in air: natural convection + radiation (IEC 60287-2-1 §2.2.6)
     // Simplified: T4 = 1/(h × π × D_e) where h ≈ 8 W/(m²·K) combined convection + radiation
@@ -406,6 +417,60 @@ export function thermalResistances({
     lambdaSheath,
     D_e_mm: Math.round(D_e_mm * 10) / 10,
     d_c_mm: Math.round(d_c * 10) / 10,
+    ...(conduitParts ? { conduitParts } : {}),
+  };
+}
+
+/** Duct inside diameter as a share of its outside diameter (wall about 4.5 % of OD). */
+const DUCT_ID_RATIO = 1 - 0.09;
+
+/** Kennelly soil term, IEC 60287-2-1 §2.2.1, with u = 2L / D. */
+function soilT4(rho, u) {
+  return (rho / (2 * Math.PI)) * Math.log(u + Math.sqrt(u ** 2 - 1));
+}
+
+/** Air gap in a non-metallic duct in earth for a cable or bundle diameter in mm. */
+function ductGapT4(diameterMm) {
+  const THETA_M = 60; // °C, mean temperature of the gap medium
+  return 1.87 / (1 + 0.1 * (0.312 + 0.0037 * THETA_M) * diameterMm);
+}
+
+/**
+ * External resistance of the hottest cable in a buried group (K·m/W), with the
+ * heat of its neighbours included. All cables carry the same load.
+ *
+ * Cables in a conduit share it when they fit; the whole bundle's heat then
+ * crosses one air gap, wall and soil path, so each term counts n times. When
+ * they don't fit, each cable gets its own conduit in the chosen arrangement.
+ */
+function buriedGroupT4({ nCables, groupArrangement, burialDepthMm, soilResistivity, D_e_mm, conduitParts }) {
+  if (conduitParts) {
+    const innerDiameterMm = conduitParts.outerDiameterMm * DUCT_ID_RATIO;
+    if (bundleEnvelopeRatio(nCables) * D_e_mm <= innerDiameterMm) {
+      const gap = ductGapT4(bundleEquivalentRatio(nCables) * D_e_mm);
+      return {
+        T4: nCables * (conduitParts.soil + conduitParts.wall + gap),
+        method: 'shared-conduit',
+        note: `${nCables} cables are rated together in one conduit, so all their heat passes through one soil path.`,
+      };
+    }
+  }
+
+  const diameterMm = conduitParts ? conduitParts.outerDiameterMm : D_e_mm;
+  const sources = buriedGroupSources({
+    count: nCables, arrangement: groupArrangement, diameterMm, depthMm: burialDepthMm,
+  });
+  const ownPath = conduitParts ? conduitParts.gap + conduitParts.wall : 0;
+  const T4 = Math.max(...sources.map((source, index) => (
+    ownPath + soilT4(soilResistivity, 2 * source.y / diameterMm) + mutualHeatingT4(sources, index, soilResistivity)
+  )));
+  return {
+    T4,
+    method: 'image-method',
+    note: conduitParts
+      ? `${nCables} cables of ${D_e_mm} mm do not fit in one ${Math.round(diameterMm)} mm conduit, so each is rated in its own conduit, `
+        + `with the conduits ${groupArrangement === 'flat' ? 'one conduit diameter apart' : 'touching'}.`
+      : '',
   };
 }
 
@@ -414,10 +479,13 @@ export function thermalResistances({
 // ---------------------------------------------------------------------------
 
 /**
- * Cable grouping derating factor per IEC 60287-2-1 Table 1 / Table 2.
+ * Screening group factor for cables in air (tray, free air).
  *
  * Multiple cables laid in close proximity run hotter than a single cable because
- * mutual heating reduces each cable's ability to dissipate heat.
+ * mutual heating reduces each cable's ability to dissipate heat. The factors do
+ * not depend on depth, soil or spacing and overrate buried groups by 12 to 29 %,
+ * so calcAmpacity() uses the image method for those. The table's source has not
+ * been substantiated.
  *
  * @param {number} n              Number of cables in the group (≥ 1)
  * @param {'flat'|'trefoil'|'flat-touching'} [arrangement='flat']
@@ -426,8 +494,7 @@ export function thermalResistances({
 export function groupDerating(n, arrangement = 'flat') {
   if (n <= 1) return 1.0;
 
-  // IEC 60287-2-1 Table 1 (cables in flat formation, spaced one cable diameter apart)
-  // and Table 2 (cables touching in flat or trefoil)
+  // Flat formation spaced one cable diameter apart, and touching in flat or trefoil
   const flatSpaced = { 1: 1.00, 2: 0.90, 3: 0.82, 4: 0.77, 5: 0.73, 6: 0.70 };
   const trefoilTouching = { 1: 1.00, 2: 0.87, 3: 0.79, 4: 0.75, 5: 0.72, 6: 0.69 };
   const flatTouching = { 1: 1.00, 2: 0.85, 3: 0.76, 4: 0.72, 5: 0.69, 6: 0.66 };
@@ -507,7 +574,8 @@ export function ambientTempCorrection(insulation, thetaAmbient, thetaRef = 20) {
  * @param {number} [p.ambientTempC=20]     Ambient temperature (°C)
  * @param {number} [p.frequencyHz=50]      System frequency (Hz)
  * @param {number} [p.U0_kV=0]            Phase-to-earth voltage (kV); for W_d calculation
- * @param {number} [p.nCables=1]           Number of cables in group
+ * @param {number} [p.nCables=1]           Number of cables in group. Buried groups are rated
+ *   from the cable positions; cables in a conduit share it when they fit
  * @param {'flat'|'trefoil'|'flat-touching'} [p.groupArrangement='flat'] Grouping arrangement
  * @param {boolean} [p.interpolateResistance=false] Allow non-IEC cross-sections (AWG sizes) by interpolating R20
  * @param {number} [p.externalT4Extra=0]   Additional external thermal resistance (K·m/W) added to T4,
@@ -560,7 +628,7 @@ export function calcAmpacity({
 
   // --- Thermal resistances (and cable geometry) ---
   const {
-    T1, T2, T3, T4: T4_self, lambdaSheath, D_e_mm, d_c_mm,
+    T1, T2, T3, T4: T4_self, lambdaSheath, D_e_mm, d_c_mm, conduitParts,
   } = thermalResistances({
     sizeMm2, insulation, insulThickMm, outerSheathMm,
     installMethod, burialDepthMm, soilResistivity, conduitOD_mm, nCores, armoured,
@@ -581,7 +649,12 @@ export function calcAmpacity({
 
   // --- Dielectric losses ---
   const W_d = dielectricLoss({ U0_kV, sizeMm2, insulThickMm, frequencyHz });
-  const T4 = T4_self + Math.max(0, Number(externalT4Extra) || 0);
+  const T4_extra = Math.max(0, Number(externalT4Extra) || 0);
+  const T4_single = T4_self + T4_extra;
+  const buriedGroup = nCables > 1 && (installMethod === 'direct-burial' || installMethod === 'conduit')
+    ? buriedGroupT4({ nCables, groupArrangement, burialDepthMm, soilResistivity, D_e_mm, conduitParts })
+    : null;
+  const T4 = buriedGroup ? round4(buriedGroup.T4) + T4_extra : T4_single;
 
   const lambda1 = lambdaSheath;
   // Armour loss factor λ2 — conservative simplified model for steel-wire armour
@@ -590,24 +663,29 @@ export function calcAmpacity({
   const n = nCores; // number of load-carrying conductors
 
   // --- IEC 60287-1-1 §3.1.1 current rating ---
-  const numerator = deltaTheta - W_d * (0.5 * T1 + n * (T2 + T3 + T4));
-  const denominator = R_ac * (T1 + n * (1 + lambda1) * T2 + n * (1 + lambda1 + lambda2) * (T3 + T4));
+  const rate = external => {
+    const numerator = deltaTheta - W_d * (0.5 * T1 + n * (T2 + T3 + external));
+    const denominator = R_ac * (T1 + n * (1 + lambda1) * T2 + n * (1 + lambda1 + lambda2) * (T3 + external));
+    if (!(denominator > 0)) throw new Error('Thermal circuit denominator ≤ 0 — check insulation thickness and installation inputs');
+    if (!(numerator > 0)) throw new Error('Dielectric losses exceed the temperature budget — cable voltage rating or insulation input is likely incorrect');
+    return Math.sqrt(numerator / denominator);
+  };
 
-  if (!(denominator > 0)) throw new Error('Thermal circuit denominator ≤ 0 — check insulation thickness and installation inputs');
-  if (!(numerator > 0)) throw new Error('Dielectric losses exceed the temperature budget — cable voltage rating or insulation input is likely incorrect');
+  const I_base = rate(T4_single); // A (ungrouped)
 
-  const I_base = Math.sqrt(numerator / denominator); // A (ungrouped)
-
-  // --- Grouping derating ---
-  const f_group = groupDerating(nCables, groupArrangement);
-  const I_rated = I_base * f_group;
+  // --- Grouping ---
+  // Buried: rate the hottest cable with its neighbours' heat in T4.
+  // In air: screening factor table.
+  const f_table = groupDerating(nCables, groupArrangement);
+  const I_rated = buriedGroup ? rate(T4) : I_base * f_table;
+  const f_group = buriedGroup ? I_rated / I_base : f_table;
 
   // --- Conductor temperature at rated current (reverse-check) ---
   const thetaConductor = ambientTempC
     + (I_rated ** 2) * R_ac * (T1 + n * (1 + lambda1) * T2 + n * (1 + lambda1 + lambda2) * (T3 + T4))
     + W_d * (0.5 * T1 + n * (T2 + T3 + T4));
 
-  const computedValues = [I_base, I_rated, thetaConductor, numerator, denominator, W_d, f_group];
+  const computedValues = [I_base, I_rated, thetaConductor, W_d, f_group];
   if (!computedValues.every(Number.isFinite)) {
     throw new Error('IEC 60287 produced a non-finite result; check cable geometry, thermal inputs, and frequency.');
   }
@@ -633,10 +711,14 @@ export function calcAmpacity({
     D_e_mm, d_c_mm,
     // Grouping
     nCables, groupArrangement,
-    f_group: Math.round(f_group * 10000) / 10000,
+    f_group: round4(f_group),
+    groupingMethod: nCables > 1 ? (buriedGroup?.method ?? 'table') : 'none',
     // Derived
     thetaConductorActual: Math.round(thetaConductor * 10) / 10,
-    warnings: buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, installMethod, soilResistivity }),
+    warnings: [
+      ...(buriedGroup?.note ? [buriedGroup.note] : []),
+      ...buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, installMethod, soilResistivity }),
+    ],
   };
 }
 
@@ -657,7 +739,7 @@ function buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, inst
     warnings.push(`Ambient temperature (${ambientTempC} °C) is within 15 °C of the maximum conductor temperature — rating is very sensitive to temperature variation.`);
   }
   if (f_group < 0.70) {
-    warnings.push(`Grouping derating factor is ${f_group} — consider using a larger conductor or reducing the number of cables in the group.`);
+    warnings.push(`Grouping derating factor is ${round4(f_group)} — consider using a larger conductor or reducing the number of cables in the group.`);
   }
   if (installMethod === 'direct-burial' && soilResistivity > 2.5) {
     warnings.push(`Soil thermal resistivity ${soilResistivity} K·m/W is high (dry/rocky soil). Verify with field measurements. Consider thermal backfill (ρ ≤ 1.0 K·m/W) to improve rating.`);
