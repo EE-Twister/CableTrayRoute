@@ -111,6 +111,7 @@ import {
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
+import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
 import { runRebalance, startBatchRun } from './src/routing/routingRunner.mjs';
 import { containedText, countFieldJumps, describeRouteNotices, enteredPointText, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
@@ -4081,6 +4082,13 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
     elements.importCablesBtn.addEventListener('click', () => elements.importCablesFile.click());
     elements.importCablesFile.addEventListener('change', importCableOptions);
     elements.exportCsvBtn.addEventListener('click', exportRouteXLSX);
+    document.getElementById('send-routed-lengths-btn')?.addEventListener('click', async () => {
+        const wasStale = routeResultsAreStale();
+        // A length is no routing input, so the routes stay current.
+        if (!await sendRoutedLengths({ rows: state.latestRouteData, cables: state.cableList, sample: state.sampleDataMode, notify: showToast })) return;
+        if (state.resultsRun && !wasStale) state.resultsRun = describeRun();
+        storeLatestRouteResults(state.latestRouteData, { trayCableMap: state.trayCableMap, finalTrays: state.finalTrays, updatedUtilData: state.updatedUtilData });
+    });
     if (elements.exportRoutesBtn) {
         elements.exportRoutesBtn.addEventListener('click', exportRoutesJSON);
     }
