@@ -1,6 +1,8 @@
 import componentLibrary from '../componentLibrary.json' with { type: 'json' };
 import { normalizeVoltageToVolts, toBaseKV } from '../utils/voltage.js';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
+import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
+import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 
 const DEFAULT_COMPONENT_DEFINITIONS = [
@@ -1050,32 +1052,41 @@ export function cloneData(value) {
   return root;
 }
 
+function firstNumber(containers, keys, accepts) {
+  for (const container of containers) {
+    for (const key of keys) {
+      if (container[key] === null || container[key] === undefined || container[key] === '') continue;
+      const value = Number(container[key]);
+      if (Number.isFinite(value) && accepts(value)) return value;
+    }
+  }
+  return null;
+}
+
+/** Ohms of a cable, busway or feeder from its length and unit impedance, divided over its parallel sets. */
 function deriveLinearSegmentImpedance(comp) {
   if (!comp || typeof comp !== 'object') return null;
   const containers = [comp, comp.props, comp.parameters, comp.cable].filter(v => v && typeof v === 'object');
-  let lengthFt = null;
-  let rPerKft = null;
-  let xPerKft = null;
-  for (const container of containers) {
-    if (lengthFt === null) {
-      const val = Number(container.length_ft ?? container.lengthFt ?? container.length);
-      if (Number.isFinite(val) && val > 0) lengthFt = val;
-    }
-    if (rPerKft === null) {
-      const val = Number(container.r_ohm_per_kft);
-      if (Number.isFinite(val) && val >= 0) rPerKft = val;
-    }
-    if (xPerKft === null) {
-      const val = Number(container.x_ohm_per_kft);
-      if (Number.isFinite(val) && val >= 0) xPerKft = val;
-    }
+  const positive = value => value > 0;
+  const nonNegative = value => value >= 0;
+  const sets = firstNumber(containers, ['parallel_sets', 'parallelSets', 'parallel_count', 'parallelCount'], positive) ?? 1;
+
+  const lengthFt = firstNumber(containers, ['length_ft', 'lengthFt', 'length'], positive);
+  const rPerKft = firstNumber(containers, ['r_ohm_per_kft'], nonNegative);
+  const xPerKft = firstNumber(containers, ['x_ohm_per_kft'], nonNegative);
+  if (lengthFt !== null && rPerKft !== null && xPerKft !== null) {
+    return { r: (rPerKft * lengthFt) / 1000 / sets, x: (xPerKft * lengthFt) / 1000 / sets };
   }
-  if (!Number.isFinite(lengthFt) || lengthFt <= 0) return null;
-  if (!Number.isFinite(rPerKft) || !Number.isFinite(xPerKft)) return null;
-  return normalizeImpedance({
-    r: (rPerKft * lengthFt) / 1000,
-    x: (xPerKft * lengthFt) / 1000
-  });
+
+  const resistancePerKm = firstNumber(containers, ['r_ohm_per_km', 'resistance_per_km'], nonNegative);
+  const reactancePerKm = firstNumber(containers, ['x_ohm_per_km', 'reactance_per_km'], nonNegative);
+  if (resistancePerKm === null || reactancePerKm === null) return null;
+  const lengthM = firstNumber(containers, ['length_m', 'lengthMeters'], positive);
+  const unit = containers.map(container => container.length_unit ?? container.lengthUnit).find(Boolean);
+  const perKm = lengthM !== null
+    ? computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthM, unit: 'm' })
+    : computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthFt, unit: unit || 'ft' });
+  return perKm ? { r: perKm.r / sets, x: perKm.x / sets } : null;
 }
 
 function extractImpedance(comp) {
@@ -1087,15 +1098,35 @@ function extractImpedance(comp) {
     comp?.props?.impedance,
     comp?.parameters?.impedance
   ];
+  // The one-line gives every new symbol an impedance of 0 + j0, so a zero there means nothing was
+  // entered. It stands only when the symbol has no other impedance and no length to work one out from.
   for (const cand of candidates) {
-    if (cand && typeof cand === 'object' && ['r', 'x', 'y', 'g', 'b'].some(key => cand[key] !== undefined)) return normalizeImpedance(cand);
+    if (!cand || typeof cand !== 'object') continue;
+    const impedance = normalizeImpedance(cand);
+    if (impedance.r !== 0 || impedance.x !== 0) return impedance;
   }
   if (comp?.y === undefined && (typeof comp?.r === 'number' || typeof comp?.x === 'number')) {
-    return normalizeImpedance({ r: comp.r, x: comp.x });
+    const direct = normalizeImpedance({ r: comp.r, x: comp.x });
+    if (direct.r !== 0 || direct.x !== 0) return direct;
   }
-  const derived = deriveLinearSegmentImpedance(comp);
-  if (derived) return derived;
-  return { r: 0, x: 0 };
+  return deriveLinearSegmentImpedance(comp) || { r: 0, x: 0 };
+}
+
+/**
+ * A cable's size and its ohms per 1000 ft are separate fields, so changing one leaves the other behind.
+ * Load flow uses the ohms; say so when they are far from what NEC Table 9 gives for the size.
+ */
+function cableSizeMismatchWarning(comp) {
+  if (String(comp?.type || '').toLowerCase() !== 'cable') return null;
+  const containers = [comp, comp.props].filter(v => v && typeof v === 'object');
+  const text = keys => containers.flatMap(container => keys.map(key => container[key])).find(value => typeof value === 'string' && value.trim());
+  const size = text(['size_awg_kcmil', 'conductor_size']);
+  const entered = firstNumber(containers, ['r_ohm_per_kft'], value => value > 0);
+  const table = table9Impedance(size, text(['material', 'conductor_material']) || 'copper', '');
+  if (!table || entered === null) return null;
+  const expected = table.R * 304.8;
+  if (Math.max(expected / entered, entered / expected) <= 1.5) return null;
+  return `Cable ${describeComponent(comp)} is ${size.trim()} but carries ${entered} ohm per 1000 ft; NEC Table 9 gives about ${Number(expected.toPrecision(2))}. The study used ${entered}, so check the size and the resistance.`;
 }
 
 function normalizeSheets(sheets = []) {
@@ -1403,10 +1434,16 @@ export function buildLoadFlowModel(oneLine = {}) {
         ];
         for (const candidate of connectionImpedanceCandidates) {
           if (!candidate || typeof candidate !== 'object') continue;
-          impedance = normalizeImpedance(candidate);
-          zeroImpedance = isZeroImpedance(impedance);
-          if (!zeroImpedance) break;
+          const wireImpedance = normalizeImpedance(candidate);
+          if (isZeroImpedance(wireImpedance)) continue;
+          impedance = wireImpedance;
+          zeroImpedance = false;
+          break;
         }
+      }
+      if (!nameplateImpedance && isZeroImpedance(comp.impedance)) {
+        const mismatch = cableSizeMismatchWarning(comp);
+        if (mismatch) warnings.push(mismatch);
       }
       const explicitTie = zeroImpedance;
       const electricalExtras = transformerElectricalExtras(comp, fromBus);

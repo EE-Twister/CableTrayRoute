@@ -18,6 +18,8 @@ the supported model, independent arithmetic, and remaining limitations.
 
 A transformer's impedance comes from its nameplate %Z, kVA and X/R, referred to the winding on the branch's from bus. The ohms shown in its properties are on the low side and are not used. Each winding pair of a three-winding unit uses its own %Z on the smaller of the two kVA ratings; the pairs are solved as separate branches, so the drop one loaded secondary causes on the other is not included. A transformer with no %Z or kVA uses its entered ohms, with a warning.
 
+A cable, busway or feeder uses the impedance entered on it. When that is zero or blank, it is worked out from the length and the ohms per 1000 ft (or per km), divided by the number of parallel sets. Only a cable with neither is treated as an ideal tie, and the result says so. The conductor size is not converted to ohms: if the size and the ohms per 1000 ft disagree with NEC Table 9 by more than half, the result says so and uses the ohms.
+
 ## Solver selection for large systems
 
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
