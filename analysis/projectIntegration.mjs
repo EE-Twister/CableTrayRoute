@@ -237,8 +237,8 @@ export function buildGeneratorProjectInputs({ loads = [], equipment = [], studie
       altitudeFt: { sourcePath: 'projectMeta.altitudeFt', sourceLabel: 'Project metadata' },
       ambientC: { sourcePath: 'projectMeta.ambientTempC', sourceLabel: 'Project metadata' },
       motorHp: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.hp' : motor ? `equipment.${motor.id}` : 'equipment', sourceLabel: motor?.fromMotorStart ? `Motor Start · ${motor.label}` : motor ? `Equipment · ${motor.label}` : 'Equipment' },
-      motorPf: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
-      motorEff: { sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
+      motorPf: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.powerFactor' : motor ? `equipment.${motor.id}.powerFactor` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' },
+      motorEff: { state: motor ? undefined : 'default', sourcePath: motor?.fromMotorStart ? 'studyResults.motorStart.controllingMotor.efficiency' : motor ? `equipment.${motor.id}.efficiency` : 'equipment', sourceLabel: motor?.fromMotorStart ? 'Motor Starting' : 'Equipment' }
     },
     missing: linkedLoads.length ? [] : ['Add at least one load with a usable power value.']
   };
@@ -841,20 +841,24 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
     bindings: {
       sizeMm2: { sourcePath: `${scope.scopeValue}.conductor_size`, sourceLabel: 'Cable Schedule' },
       material: { sourcePath: `${scope.scopeValue}.conductor_material`, sourceLabel: 'Cable Schedule' },
-      insulation: { sourcePath: `${scope.scopeValue}.insulation`, sourceLabel: 'Cable / Design Basis' },
-      nCores: { sourcePath: `${scope.scopeValue}.conductors`, sourceLabel: 'Cable Schedule' },
+      insulation: {
+        state: cable.insulation || cable.insulation_type || designBasis.sizingDefaults?.insulationType ? undefined : 'default',
+        sourcePath: `${scope.scopeValue}.insulation`,
+        sourceLabel: !(cable.insulation || cable.insulation_type) && designBasis.sizingDefaults?.insulationType ? 'Design basis' : 'Cable Schedule',
+      },
+      nCores: { state: finite(cable.conductors || cable.conductors_count, 0) > 0 ? undefined : 'default', sourcePath: `${scope.scopeValue}.conductors`, sourceLabel: 'Cable Schedule' },
       voltageClass: { sourcePath: `${scope.scopeValue}.voltage_rating`, sourceLabel: 'Cable Schedule' },
       installMethod: { sourcePath: `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Raceway assignment' },
       burialDepthMm: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.coverDepth` : 'sampleStudyInputs.iec60287.installationDepth', sourceLabel: 'Ductbank / study basis' },
       soilResistivity: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}.soilThermalResistivity` : 'sampleStudyInputs.iec60287.soilThermalResistivity', sourceLabel: 'Ductbank / study basis' },
-      conduitOD_mm: { sourcePath: `${scope.scopeValue}.conduit`, sourceLabel: 'Raceway Schedule' },
+      conduitOD_mm: { state: tradeSize || finite(sampleInputs.conduitOD_mm, 0) ? undefined : 'default', sourcePath: `${scope.scopeValue}.conduit`, sourceLabel: 'Raceway Schedule' },
       ambientTempC: { sourcePath: buried ? 'sampleStudyInputs.iec60287.ambientSoilTemp' : 'projectMeta.maxAmbientTempC', sourceLabel: buried ? 'Underground study basis' : 'Maximum ambient' },
       frequencyHz: { sourcePath: 'sampleStudyInputs.iec60287.frequencyHz', sourceLabel: 'Study basis' },
       U0_kV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Cable Schedule' },
       nCables: finite(sampleInputs.nCables, 0) > 0
         ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
-        : { sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
-      groupArrangement: { sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
+        : { state: group.raceway ? undefined : 'default', sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
+      groupArrangement: { state: text(sampleInputs.groupArrangement) ? undefined : 'default', sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
     },
     sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
     groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),
@@ -897,7 +901,7 @@ export function buildBessHazardProjectInputs(project = {}) {
     },
     bindings: {
       ratedKwh: { sourcePath: ratedKwh && equipment.id ? `equipment.${equipment.id}.ratedKwh` : 'studyResults.batterySizing.selectedBankKwh', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
-      chemistry: { sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
+      chemistry: { state: rawChemistry ? undefined : 'default', sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
       cellsPerModule: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.cellsPerModule', sourceLabel: 'Battery rack layout' },
       modulesPerRack: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.modulesPerRack', sourceLabel: 'Battery rack layout' },
       ambientC: { sourcePath: 'projectMeta.maxAmbientTempC', sourceLabel: 'Maximum ambient' },
