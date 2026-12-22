@@ -5,6 +5,8 @@
 // a bus result (an incomplete bus must not print as evaluated, and an
 // evaluated bus must not inherit the study's "unevaluated" state).
 
+import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
+
 const KA_FIELDS = new Set([
   'threePhaseKA', 'lineToGroundKA', 'lineToLineKA', 'doubleLineGroundKA', 'ip', 'Ib', 'Ith',
 ]);
@@ -41,7 +43,7 @@ export function buildShortCircuitExportTable(entries = [], lifecycle = {}) {
     'inputQuality', 'validity', 'calculationStatus', 'requiredInputs', 'warnings',
     'studyValidity', 'freshness', 'eligibility', 'calculationVersion', 'calculatedAt', 'assumptions', 'studyWarnings', 'provenance',
   ];
-  const rows = entries.map(([bus, result = {}]) => {
+  const rows = faultResultRows(entries).map(([bus, result = {}]) => {
     const row = { bus: result.equipmentTag || bus };
     resultHeaders.slice(1).forEach(field => {
       const value = result[field];

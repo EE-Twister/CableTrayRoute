@@ -266,7 +266,7 @@ export function runNetworkHarmonics(options = {}) {
   const oneLine = options.oneLine || getOneLine();
   const components = normalizeOneLineComponents(oneLine);
   const model = buildLoadFlowModel(oneLine);
-  const buses = Array.isArray(model?.buses) ? model.buses.filter(isBusComponent) : [];
+  const buses = Array.isArray(model?.buses) ? model.buses.filter(bus => isBusComponent(bus) && !bus.deEnergized) : [];
   if (!buses.length) return unsupported('Add at least one bus to run network harmonic screening.');
 
   const pccBusId = resolvePccBusId(buses, options.pccBusId);

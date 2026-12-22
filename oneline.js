@@ -3076,7 +3076,7 @@ function withStudyProvenance(studyKey) {
 
 
 function getComponentLoadFlowState(comp) {
-  return loadFlowState(getFiniteVoltageMagnitudes(comp?.voltage_mag), withStudyProvenance('loadFlow'));
+  return loadFlowState(getFiniteVoltageMagnitudes(comp?.voltage_mag), withStudyProvenance('loadFlow'), comp?.load_flow_status);
 }
 
 

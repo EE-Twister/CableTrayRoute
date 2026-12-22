@@ -1,3 +1,5 @@
+import { isUnsolvedBus } from '../../analysis/loadFlowBusStatus.mjs';
+
 export function applyLoadFlowResultsToDiagram(oneLineData, result) {
   const sheets = oneLineData.sheets;
   const diagram = sheets.flatMap(sheet => sheet.components);
@@ -15,7 +17,15 @@ export function applyLoadFlowResultsToDiagram(oneLineData, result) {
   const buses = Array.isArray(result?.buses) ? result.buses : Array.isArray(result) ? result : [];
   buses.forEach(bus => {
     const component = diagram.find(candidate => candidate.id === bus.id);
-    if (!component || !Number.isFinite(bus.Vm)) return;
+    if (!component) return;
+    if (isUnsolvedBus(bus)) {
+      // Drop the last run's voltage too, or the bus would keep looking live.
+      ['voltage_mag', 'voltage_angle', 'voltage_kv', 'voltage_v'].forEach(field => { delete component[field]; });
+      component.load_flow_status = bus.status;
+      return;
+    }
+    delete component.load_flow_status;
+    if (!Number.isFinite(bus.Vm)) return;
     const kv = Number.isFinite(bus.voltageKV) ? bus.voltageKV : Number.isFinite(bus.baseKV) ? bus.baseKV * bus.Vm : null;
     if (bus.phase) {
       if (typeof component.voltage_mag !== 'object') component.voltage_mag = {};
@@ -70,7 +80,10 @@ export function applyShortCircuitResultsToDiagram(oneLineData, result) {
   diagram.forEach(component => {
     component.shortCircuit = result[component.id];
     (component.connections || []).forEach(connection => {
-      connection.faultKA = result[connection.target]?.threePhaseKA;
+      // A transformer's result is for one side of it; a connection carries the fault level of the side it lands on.
+      const target = result[connection.target];
+      const winding = target?.windings?.find(side => side.port === (Number(connection.targetPort) || 0));
+      connection.faultKA = (winding || target)?.threePhaseKA;
     });
   });
   return { diagram, sheets };
