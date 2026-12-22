@@ -7,7 +7,7 @@
 import { stackedBarHtml } from '../components/resultViz.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { runDRC, formatDrcReport, DRC_SEVERITY, DRC_STATUS_TEXT } from '../../analysis/designRuleChecker.mjs';
-import { getTrays, getConduits, getCables, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
+import { getTrays, getConduits, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
 import { openModal } from '../components/modal.js';
 import { buildOneLineProbeUrl } from '../crossProbe.js';
 import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
@@ -173,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     try {
       result = runDRC(
-        { trays, conduits, cables, trayCableMap, routedCableNames },
+        { trays, conduits, cables, trayCableMap, routedCableNames, equipment: [...getLoads(), ...getEquipment()] },
         {
           fillLimit,
           skipGrounding:   skipGndChk.checked,

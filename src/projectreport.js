@@ -307,6 +307,7 @@ function loadProjectData() {
     cables,
     trayCableMap: routeState.trayCableMap || {},
     routedCableNames,
+    equipment: [...getLoads(), ...getEquipment()],
   });
 
   return {

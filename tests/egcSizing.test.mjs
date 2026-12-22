@@ -96,6 +96,16 @@ describe('DRC-04 and upsized phase conductors', () => {
     assert.equal(drc({ ...motor, ground_size: '#16 AWG' }, 'DRC-04')[0].severity, DRC_SEVERITY.ERROR);
   });
 
+  it('says when an aluminum EGC passes only because the copper phases are as small', () => {
+    // 20 A: Table 250.122 lists #12 copper or #10 aluminum.
+    const al = { conductor_size: '#12 AWG', ground_size: '#12 AWG', ground_material: 'Aluminum', ocpd_rating: 20, est_load: 15 };
+    const [finding] = drc(al, 'DRC-04');
+    assert.equal(finding.severity, DRC_SEVERITY.WARNING);
+    assert.match(finding.message, /below the NEC Table 250\.122 aluminum size of #10 AWG/);
+    assert.deepEqual(drc({ ...al, ground_size: '#10 AWG' }, 'DRC-04'), []);
+    assert.deepEqual(drc({ ...al, ground_material: 'Copper' }, 'DRC-04'), []);
+  });
+
   it('reads the 300 and 600 kcmil EGC sizes that a voltage-drop increase can give', () => {
     assert.equal(drc({ conductor_size: '600 kcmil', ground_size: '300 kcmil' }, 'DRC-04').length, 0);
   });
@@ -108,6 +118,31 @@ describe('DRC-09 and motor circuits (NEC 240.4(G))', () => {
     assert.deepEqual(drc({ ...motor, ocpd_rating: 150 }, 'DRC-09'), []); // 52 x 2.5 = 130 -> 150 A
     assert.match(drc({ ...motor, ocpd_rating: 250 }, 'DRC-09')[0].message, /above 250 % of its 52 A load \(150 A\)/);
     assert.ok(drc({ ...motor, load_type: '', ocpd_rating: 150 }, 'DRC-09').length > 0, 'other circuits keep the check');
+  });
+
+  it('checks the conductor against 125% of the motor current, since the breaker does not', () => {
+    // 52 x 1.25 = 65 A. #14 Cu is 15 A. #6 Cu is 55 A at 60 C and 65 A at 75 C, which design B, C and D motors may use.
+    const small = drc({ ...motor, conductor_size: '#14 AWG', ground_size: '#14 AWG', ocpd_rating: 150 }, 'DRC-09');
+    assert.equal(small[0].severity, DRC_SEVERITY.ERROR);
+    assert.match(small[0].message, /15 A ampacity at the 60C terminal column, below 125 % of its 52 A load \(65 A\)/);
+    assert.equal(drc({ ...motor, conductor_size: '#6 AWG', ocpd_rating: 150 }, 'DRC-09')[0].severity, DRC_SEVERITY.WARNING);
+    assert.deepEqual(drc({ ...motor, conductor_size: '#6 AWG', ocpd_rating: 150, terminal_temp_rating: 75 }, 'DRC-09'), []);
+  });
+
+  it('does not pass a motor cable with no load entered', () => {
+    const [finding] = drc({ ...motor, conductor_size: '#14 AWG', est_load: '', ocpd_rating: 1600 }, 'DRC-09');
+    assert.equal(finding.notEvaluated, true);
+    assert.match(finding.message, /no load current is entered/);
+  });
+
+  it('reads a blank Load Type from the Load List, as the Cable Schedule does', () => {
+    const row = { tag: 'C1', cable_type: 'Power', ...motor, load_type: '', to_tag: 'M-1', ocpd_rating: 150 };
+    const check = equipment => runDRC({ trays: [], cables: [row], equipment }).findings.filter(f => f.ruleId === 'DRC-09');
+    assert.deepEqual(check([{ tag: 'M-1', loadType: 'Motor' }]), []);
+    assert.equal(check([{ tag: 'M-1', loadType: 'HVAC' }]).length, 1);
+    // A heater on a contactor in the MCC is not a motor: its breaker must protect the #4 (70 A < 150 A).
+    assert.equal(check([{ tag: 'M-1', loadType: 'Heater', mccUnitType: 'starter', starterType: 'fvnr' }]).length, 1);
+    assert.deepEqual(check([{ tag: 'M-1', loadType: 'HVAC', mccUnitType: 'starter', starterType: 'fvnr' }]), []);
   });
 
   it('uses the 75 C column above 100 A (NEC 110.14(C)(1))', () => {
