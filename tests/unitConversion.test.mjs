@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { UNITS, convert, kindOf, shownUnit } from '../src/units/unitTable.mjs';
-import { convertLabel, convertText } from '../src/units/unitText.mjs';
+import { convertLabel, convertText, headerUnit, importedMeasure } from '../src/units/unitText.mjs';
 
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-6 + 1e-12, `${what}: ${actual}, expected ${expected}`);
 
@@ -102,6 +102,16 @@ describe('shown text', () => {
     assert.equal(metric('0.50', 'in', { bare: true }), '12.7');
     assert.equal(metric('over 5.3', 'lb/ft', { bare: true }), 'over 7.89');
     assert.equal(metric('—', 'in', { bare: true }), '—');
+  });
+  it('reads a spreadsheet column in the unit its heading names', () => {
+    assert.equal(headerUnit('Length (m)', 'ft'), 'm');
+    assert.equal(headerUnit('Inside Width (mm)', 'in'), 'mm');
+    assert.equal(headerUnit('Length', 'ft'), '');
+    assert.equal(importedMeasure('Length (m)', '30.48', 'ft'), 100);
+    assert.equal(importedMeasure('Length (ft)', '30.48', 'ft'), '30.48');
+    assert.equal(importedMeasure('Length', 95, 'ft'), 95);
+    assert.equal(importedMeasure('Length (m)', '', 'ft'), '');
+    assert.equal(importedMeasure('Notes (m)', '12', undefined), '12');
   });
   it('changes the unit in a label, and says when it is not there', () => {
     assert.equal(convertLabel('Span (ft)', 'ft', 'm'), 'Span (m)');

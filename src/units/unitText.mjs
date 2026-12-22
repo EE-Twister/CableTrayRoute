@@ -5,7 +5,7 @@
  *
  * Text that isn't understood is returned as it is, which leaves the base number beside its base unit.
  */
-import { convert, isUnit, scaleOf, shownUnit, unitOf } from './unitTable.mjs';
+import { UNITS, convert, isUnit, kindOf, scaleOf, shownUnit, unitOf } from './unitTable.mjs';
 
 const NUMBER = String.raw`[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+|(?<=\d)\.?)(?:[eE][-+]?\d+)?`;
 const FRACTION = String.raw`(?:\d+[- ])?\d+\/\d+`;
@@ -158,4 +158,25 @@ export function convertText(text, units, system, { bare = false } = {}) {
     if (target !== base) next = mapNumbers(next, base, target);
   }
   return next.replace(/\uE000(\d+)\uE001/g, (_all, index) => done[Number(index)]);
+}
+
+/** The unit a spreadsheet heading names, when it is of the same kind as the column's: "Length (m)" for "ft". */
+export function headerUnit(header, base) {
+  const kind = kindOf(base);
+  return [base, ...Object.keys(UNITS).filter(key => key !== base && kindOf(key) === kind)]
+    .find(key => convertLabel(String(header), key, key) !== null) || '';
+}
+
+/** "Length (m)" is "Length" to a table that keeps lengths in feet, and so is matched to its column. */
+export const headerWithoutUnit = header => String(header ?? '').replace(/\s*\([^()]*\)\s*$/, '');
+
+/**
+ * A spreadsheet value in the column's base unit. A heading that names another unit of the same kind is
+ * believed: 30.48 under "Length (m)" is 100 ft. A heading with no unit means the base unit, as before.
+ */
+export function importedMeasure(header, value, base) {
+  if (!base || value === '' || value === null || value === undefined) return value;
+  const from = headerUnit(header, base);
+  const number = Number(String(value).trim().replace(/,(?=\d{3}\b)/g, ''));
+  return !from || from === base || !Number.isFinite(number) ? value : convert(number, from, base);
 }

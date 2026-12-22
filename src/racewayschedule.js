@@ -6,6 +6,7 @@ import { fetchDataFile } from "./fetchUtils.mjs";
 import "../site.js";
 import { NOT_SET_LABEL, readSheetRow } from "../tableUtils.mjs";
 import { titleWithUnit } from "./units/unitLayer.mjs";
+import { headerUnit, headerWithoutUnit, importedMeasure } from "./units/unitText.mjs";
 import "../ductbankTable.js";
 import "../e2e-helpers.js";
 import { emitAsync } from "../utils/safeEvents.mjs";
@@ -1403,7 +1404,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   function wireRacewayImportPreview(table, columns, options = {}) {
     const label = options.label || 'Raceway Schedule';
     const lookup = buildRacewayImportLookup(columns, options.aliases || {});
-    const resolveHeaderKey = header => lookup.get(normalizeImportHeader(header)) || '';
+    const baseUnits = new Map(columns.filter(col => col.baseUnit).map(col => [col.key, col.baseUnit]));
+    const resolveHeaderKey = header => {
+      const plain = lookup.get(normalizeImportHeader(headerWithoutUnit(header))) || '';
+      return lookup.get(normalizeImportHeader(header)) || (baseUnits.has(plain) && headerUnit(header, baseUnits.get(plain)) ? plain : '');
+    };
     const parseValue = value => (typeof value === 'string' ? value.trim() : value ?? '');
     table.importXlsx = async file => {
       const rows = await readRacewayImportRows(file);
@@ -1421,7 +1426,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const buildRows = mappings => rows.map(source => {
         const next = {};
         mappings.forEach(([header, key]) => {
-          next[key] = parseValue(source[header]);
+          next[key] = importedMeasure(header, parseValue(source[header]), baseUnits.get(key));
         });
         return readSheetRow(next, columns);
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
@@ -1466,7 +1471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             columns.forEach(col => {
               const option = document.createElement('option');
               option.value = col.key;
-              option.textContent = col.label;
+              option.textContent = titleWithUnit(col.label, col.baseUnit);
               select.appendChild(option);
             });
             select.value = resolveHeaderKey(header);

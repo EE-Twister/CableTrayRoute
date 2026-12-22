@@ -71,6 +71,7 @@ import {
   createCableSchedulePresets
 } from '../cable-schedule/scheduleConfig.js';
 import { shownValueOf, titleWithUnit } from '../units/unitLayer.mjs';
+import { headerUnit, headerWithoutUnit, importedMeasure } from '../units/unitText.mjs';
 import {
   CABLE_LIBRARY_EVIDENCE_STATUS,
   assessCableTypical,
@@ -2907,7 +2908,11 @@ async function initCableSchedule() {
     importHeaderLookup.set(normalizeImportHeader(col.label), col.key);
   });
   importAliasMap.forEach((value, key) => importHeaderLookup.set(key, value));
-  const resolveImportHeaderKey = header => importHeaderLookup.get(normalizeImportHeader(header)) || '';
+  const baseUnits = new Map(columns.filter(col => col.baseUnit).map(col => [col.key, col.baseUnit]));
+  const resolveImportHeaderKey = header => {
+    const plain = importHeaderLookup.get(normalizeImportHeader(headerWithoutUnit(header))) || '';
+    return importHeaderLookup.get(normalizeImportHeader(header)) || (baseUnits.has(plain) && headerUnit(header, baseUnits.get(plain)) ? plain : '');
+  };
   const parseImportValue = (key, value) => {
     if (value === undefined || value === null) return '';
     if (key === 'raceway_ids') {
@@ -2950,7 +2955,7 @@ async function initCableSchedule() {
     const buildImportedRows = mappings => rows.map(source => {
       const row = {};
       mappings.forEach(([header, key]) => {
-        row[key] = parseImportValue(key, source[header]);
+        row[key] = importedMeasure(header, parseImportValue(key, source[header]), baseUnits.get(key));
       });
       row.last_modified = new Date().toISOString();
       return readSheetRow(row, columns);
