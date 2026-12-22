@@ -16,6 +16,18 @@ it('matches the published 10 AWG value', () => {
   near((iceaDamageConstant('copper', 75, 150) * 10380 * CMIL_TO_MM2) ** 2, 301994, 1);
 });
 
+it('matches hand values where the limit is higher than the one used before', () => {
+  // k = sqrt(C log10((T2 + t0) / (T1 + t0))) / 0.000506707 mm² per circular mil
+  // copper 90 to 250 °C:   sqrt(0.0297 x 0.174300) = 0.071949 -> 142.0 (Equipment Evaluation used 135 for XLPE)
+  // aluminum 90 to 250 °C: sqrt(0.0125 x 0.177001) = 0.047037 -> 92.8 (it used 87)
+  // copper 60 to 150 °C:   sqrt(0.0297 x 0.115984) = 0.058692 -> 115.8 (the TCC used 103)
+  // aluminum 60 to 150 °C: sqrt(0.0125 x 0.118099) = 0.038422 -> 75.8 (the TCC used 75)
+  near(iceaDamageConstant('copper', 90, 250), 142.0, 0.05);
+  near(iceaDamageConstant('aluminum', 90, 250), 92.8, 0.05);
+  near(iceaDamageConstant('copper', 60, 150), 115.8, 0.05);
+  near(iceaDamageConstant('aluminum', 60, 150), 75.8, 0.05);
+});
+
 it('reads the final temperature from the insulation type, not from its rating', () => {
   const limits = (insulation_type, insulation_rating) => {
     const { initialC, finalC } = cableDamageConstant({ insulation_type, insulation_rating });

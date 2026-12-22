@@ -304,7 +304,7 @@ describe('evaluateEquipment() — cable segment on one-line', () => {
     const af = { 'CAB1': { clearingTimeSeconds: 0.5 } };
     const evals = evaluateEquipment([comp], [], { shortCircuit: sc, arcFlash: af });
     assert.strictEqual(evals.length, 1);
-    // 500 kcmil = 253.3 mm²; min = 10000×√0.5/135 ≈ 52.4 mm² → pass
+    // 500 kcmil = 253.3 mm²; min = 10000×√0.5/142 ≈ 49.8 mm² → pass
     assert.strictEqual(evals[0].status, EVAL_STATUS.PASS);
   });
 
