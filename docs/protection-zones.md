@@ -127,4 +127,5 @@ project file backward-compatible with older CableTrayRoute versions.
 5. Cross-reference with the **TCC** study (Time-Current Curve) to verify that every zone
    boundary is covered by a coordinated protective device pair.
 6. Export the one-line diagram (File → Export SVG / Export PDF) to include the zone overlay
+7. **File → Export JSON** carries the zones too, so an import on another machine has them
    in engineering study submittals.
