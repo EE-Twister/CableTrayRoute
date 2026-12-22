@@ -1,9 +1,8 @@
 import { summarizeEquipment } from './equipmentWorkflow.mjs';
 import { summarizeLoadValidation } from './loadWorkflow.mjs';
 import { buildDeliverableReadinessDiagnostics } from './deliverableWorkflow.mjs';
-import { normalizeRouteResultState } from './routeResults.mjs';
 import { buildDesignBasisReview } from './designBasis.mjs';
-import { runDRC } from './designRuleChecker.mjs';
+import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
 import { runValidation } from '../validation/rules.js';
 
@@ -41,21 +40,10 @@ function cableDeliverableReadiness(cables = []) {
 }
 
 function designRuleSummary(project = {}) {
-  const routeState = normalizeRouteResultState(
-    project.routeResults || project.latestRouteResults || {},
-    { cables: project.cables || [] }
-  );
   try {
-    return runDRC({
-      trays: project.trays || [],
-      conduits: project.conduits || [],
-      cables: project.cables || [],
-      trayCableMap: routeState.trayCableMap,
-      routedCableNames: new Set(routeState.routedCableNames),
-      equipment: [...(project.loads || []), ...(project.equipment || [])]
-    }).summary;
+    return runProjectDesignRules(project).summary;
   } catch (_) {
-    return { errors: 0, warnings: 0, info: 0, accepted: 0, total: 0, passed: true, unavailable: true };
+    return { errors: 0, warnings: 0, info: 0, accepted: 0, total: 0, passed: false, status: 'not-checked', unavailable: true };
   }
 }
 
