@@ -6,6 +6,9 @@ The Wind Load page calculates cable tray wind force using the projected-area met
 F = q_z x G x C_f x A_f
 ```
 
+The wind speed, exposure and topographic factor come from the project's [Site Data](site-data.md). The
+result is kept in the project, so Load Combinations and the report can read it.
+
 The page now separates the aerodynamic assumptions that previously lived inside one fill selector:
 
 - Tray construction: ladder/open rung, ventilated/wire basket, or solid bottom.

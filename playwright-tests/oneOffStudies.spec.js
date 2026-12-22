@@ -52,11 +52,14 @@ const RUN_BUTTONS = {
   lightningprotection: '#run-btn',
   optimalpowerflow: '#run-btn',
   sagtension: '#run-btn',
+  seismicBracing: '#calcBtn',
+  structuralcombinations: '#calc-btn',
   substationlayout: '#run-btn',
   sustainability: '#calculate-btn',
   transientstability: '#calc-btn',
   voltageflicker: submit('#flicker-form'),
   voltagestability: '#run-btn',
+  windload: '#calc-btn',
 };
 
 async function openBlank(page, name) {
