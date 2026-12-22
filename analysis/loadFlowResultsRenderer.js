@@ -1,5 +1,6 @@
 import { barChartHtml, loadFlowVoltageRows, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { busStatusLabel } from './loadFlowBusStatus.mjs';
 
 function formatNumber(value, digits, fallback = '') {
   return Number.isFinite(value) ? Number(value).toFixed(digits) : fallback;
@@ -140,7 +141,10 @@ function buildSummaryList(summary, lossContext = {}) {
     const loss = formatRealPowerLoss(data.totalLossKW, lossContext);
     const lossKvar = formatNumberNoNegativeZero(data.totalLossKVAR, 2, '0.00');
     if (loss.status === 'negative') lossWarnings.push(negativeLossWarning(label, loss));
-    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
+    const unserved = data.unservedLoadKW || data.unservedLoadKVAR
+      ? `, Not served ${formatNumber(data.unservedLoadKW, 1, '0.0')} kW / ${formatNumber(data.unservedLoadKVAR, 1, '0.0')} kvar`
+      : '';
+    html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
   });
   html += '</ul>';
   if (lossWarnings.length) {
@@ -393,14 +397,18 @@ export function renderLoadFlowResultsHtml(res, { stale = false } = {}) {
           ? `${formatNumber(bus.voltageKV, 3)} kV`
           : '';
       const busLabel = resolveBusLabel(bus.id, bus.displayLabel, busLabelMap);
+      const status = busStatusLabel(bus);
+      const load = status && bus.unservedKW
+        ? `${formatNumber(bus.unservedKW, 1, '0.0')} not served`
+        : formatNumber(bus.Pd, 1, '0.0');
       html += '<tr>'
         + `<td>${escapeHtml(busLabel)}</td>`
         + `<td>${escapeHtml(bus.type || '')}</td>`
         + `<td>${escapeHtml(bus.phase || '')}</td>`
-        + `<td>${formatNumber(bus.Vm, 4, '—')}</td>`
-        + `<td>${volts}</td>`
+        + `<td>${status || formatNumber(bus.Vm, 4, '—')}</td>`
+        + `<td>${volts || '—'}</td>`
         + `<td>${formatNumber(bus.Va, 2, '—')}</td>`
-        + `<td>${formatNumber(bus.Pd, 1, '0.0')}</td>`
+        + `<td>${load}</td>`
         + `<td>${formatNumber(bus.Pg, 1, '0.0')}</td>`
         + '</tr>';
     });

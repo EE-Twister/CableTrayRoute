@@ -6,7 +6,8 @@
  */
 const SCHEDULE_IDENTITY_FIELDS = Object.freeze([
   'ref', 'scheduleLinks', 'equipmentRef', 'loadRef', 'panelRef', 'cableRef', 'tag',
-  'entityId', 'projectEntity', 'orphanedEntityId', 'referenceStatus'
+  'entityId', 'projectEntity', 'orphanedEntityId', 'referenceStatus',
+  'circuitId', 'orphanedCircuitId'
 ]);
 
 /** The same for a wire: a copied wire is a new circuit, not a second end of the original's cable. */

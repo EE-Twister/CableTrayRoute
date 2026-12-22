@@ -12,6 +12,20 @@
  *   4. SCCR (Short-Circuit Current Rating) for MCC / motor-control equipment
  */
 
+import {
+  DEVICE_INTERRUPTING_FIELDS,
+  ENCLOSURE_INTERRUPTING_FIELDS,
+  ONE_SECOND_WITHSTAND_FIELDS,
+  SCCR_FIELDS,
+  WITHSTAND_CYCLES_FIELDS,
+  WITHSTAND_FIELDS,
+  deviceInterruptingRating,
+  deviceWithstand,
+  enteredValues,
+  governingRating,
+  positiveNumber,
+} from './equipmentRatings.mjs';
+
 export const EVAL_STATUS = {
   PASS:       'pass',
   FAIL:       'fail',
@@ -256,22 +270,22 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
   for (const comp of (components ?? [])) {
     if (!PROTECTIVE_TYPES.has(comp.type)) continue;
 
-    const compSc  = sc[comp.id]    ?? {};
-    const compAf  = afMap[comp.id] ?? {};
+    const compSc  = sc[comp.id] ?? {};
     const faultKA = Number.isFinite(compSc.threePhaseKA) ? compSc.threePhaseKA : null;
-    const clearS  = Number.isFinite(compAf.clearingTimeSeconds)
-      ? compAf.clearingTimeSeconds
-      : (Number.isFinite(comp.props?.clearing_time) ? Number(comp.props.clearing_time) : null);
+    const clearing = _clearingFor(comp, afMap[comp.id]);
+    const systemKV = _systemKV(comp, compSc);
 
-    const cat           = comp.props?.device ? catalogMap.get(comp.props.device) : null;
-    const interruptKA   = numOrNull(comp.props?.interruptRatingKA)  ?? numOrNull(cat?.interruptRating)  ?? null;
-    const withstandKA   = numOrNull(comp.props?.withstandRatingKA)  ?? numOrNull(cat?.withstandRatingKA) ?? null;
-    const withstandCyc  = numOrNull(comp.props?.withstandCycles)    ?? numOrNull(cat?.withstandCycles)   ?? 30;
-    const sccrKA        = numOrNull(comp.props?.sccrKA)             ?? numOrNull(cat?.sccr)              ?? null;
+    const cat = _linkedDevice(comp, catalogMap);
+    const interrupting = governingRating(
+      enteredValues(comp, DEVICE_INTERRUPTING_FIELDS),
+      cat ? deviceInterruptingRating(cat, systemKV) : null,
+    );
+    const rated  = _withstandRating(comp, cat, systemKV);
+    const sccrKA = enteredValues(comp, SCCR_FIELDS)[0] ?? positiveNumber(cat?.sccr);
 
-    const aic      = checkInterruptingRating(interruptKA, faultKA);
-    const withstand = checkWithstand(withstandKA, withstandCyc, faultKA, clearS);
-    const sccr     = sccrKA != null ? checkSccr(sccrKA, faultKA) : null;
+    const aic       = { ...checkInterruptingRating(interrupting.ratingKA, faultKA), ..._note(interrupting.note) };
+    const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
+    const sccr      = sccrKA != null ? checkSccr(sccrKA, faultKA) : null;
 
     const checks = { aic, withstand, ...(sccr ? { sccr } : {}) };
     results.push({
@@ -282,7 +296,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
       checks,
       status:       _worstStatus(checks),
       faultKA,
-      clearingTimeS: clearS,
+      clearingTimeS: clearing.seconds,
     });
   }
 
@@ -291,28 +305,31 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     if (!ENCLOSURE_TYPES.has(comp.type) && !ENCLOSURE_TYPES.has(comp.subtype)) continue;
 
     const compSc = sc[comp.id] ?? {};
-    const compAf = afMap[comp.id] ?? {};
     const faultKA = Number.isFinite(compSc.threePhaseKA) ? compSc.threePhaseKA : null;
-    const clearS  = Number.isFinite(compAf.clearingTimeSeconds) ? compAf.clearingTimeSeconds : null;
+    const clearing = _clearingFor(comp, afMap[comp.id]);
 
     const props = comp.props ?? {};
+    // The library MCC is a panel with subtype 'mcc'.
+    const isMcc = comp.type === 'mcc' || comp.subtype === 'mcc';
 
-    // Interrupting rating (panels use main_interrupting_ka; switchboards use interrupting_ka)
-    const interruptKA = numOrNull(props.interrupting_ka)
-      ?? numOrNull(props.main_interrupting_ka)
-      ?? numOrNull(props.short_circuit_rating_ka)
-      ?? null;
+    // Interrupting rating (panels use main_interrupting_ka; switchboards use interrupting_ka;
+    // busways and DC buses use short_circuit_rating_ka, which on an MCC is its SCCR)
+    const interrupting = enteredValues(comp, isMcc ? ENCLOSURE_INTERRUPTING_FIELDS : [...ENCLOSURE_INTERRUPTING_FIELDS, 'short_circuit_rating_ka']);
+    const interruptKA = interrupting[0] ?? null;
+    const rated = _withstandRating(comp, null, null);
 
-    // Short-time withstand: switchboards provide withstand_1s_ka (1-second = 60 cycles)
-    const withstand1sKA = numOrNull(props.withstand_1s_ka) ?? null;
+    const aic      = { ...checkInterruptingRating(interruptKA, faultKA), ..._note(governingRating(interrupting, null).note) };
+    const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
 
-    const aic      = checkInterruptingRating(interruptKA, faultKA);
-    const withstand = checkWithstand(withstand1sKA, 60, faultKA, clearS);
-
-    const sccrKA = comp.type === 'mcc' ? (numOrNull(props.sccr_ka) ?? null) : null;
-    const sccr   = sccrKA != null ? checkSccr(sccrKA, faultKA) : null;
-
-    const checks = { aic, withstand, ...(sccr ? { sccr } : {}) };
+    // An MCC is rated by its SCCR alone; the other two ratings are checked only where entered.
+    const sccrKA = isMcc ? (enteredValues(comp, [...SCCR_FIELDS, 'short_circuit_rating_ka'])[0] ?? null) : null;
+    const checks = isMcc
+      ? {
+        sccr: checkSccr(sccrKA, faultKA),
+        ...(interruptKA != null ? { aic } : {}),
+        ...(rated.ratingKA != null ? { withstand } : {}),
+      }
+      : { aic, withstand };
     results.push({
       id:           comp.id,
       label:        props.name ?? props.tag ?? comp.id,
@@ -321,7 +338,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
       checks,
       status:       _worstStatus(checks),
       faultKA,
-      clearingTimeS: clearS,
+      clearingTimeS: clearing.seconds,
     });
   }
 
@@ -331,12 +348,12 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
 
     const props = comp.props ?? {};
     const faultKA  = _cableFaultKA(comp, sc);
-    const clearS   = _cableClearingS(comp, afMap, faultKA, sc);
+    const clearing = _cableClearing(comp, afMap);
 
     const sizeStr  = props.size_awg_kcmil ?? props.conductor_size;
     const mm2      = numOrNull(props.conductor_mm2) ?? conductorSizeToMm2(sizeStr);
     const matKey   = conductorMaterial(props);
-    const thermal  = checkCableThermalDuty(mm2, matKey, faultKA, clearS);
+    const thermal  = { ...checkCableThermalDuty(mm2, matKey, faultKA, clearing.seconds), ..._note(clearing.note) };
 
     const checks = { thermal };
     results.push({
@@ -347,7 +364,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
       checks,
       status:       _worstStatus(checks),
       faultKA,
-      clearingTimeS: clearS,
+      clearingTimeS: clearing.seconds,
     });
   }
 
@@ -355,12 +372,11 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
   for (const cable of (cables ?? [])) {
     const scEntry = _findBestScEntry(cable, sc);
     const faultKA  = scEntry ? scEntry.threePhaseKA : null;
-    const afEntry  = scEntry ? (afMap[scEntry._id] ?? null) : null;
-    const clearS   = afEntry ? (numOrNull(afEntry.clearingTimeSeconds) ?? null) : null;
+    const clearing = _arcFlashClearing(scEntry ? afMap[scEntry._id] : null);
 
     const mm2     = numOrNull(cable.conductor_mm2) ?? conductorSizeToMm2(cable.conductor_size);
     const matKey  = conductorMaterial(cable);
-    const thermal = checkCableThermalDuty(mm2, matKey, faultKA, clearS);
+    const thermal = { ...checkCableThermalDuty(mm2, matKey, faultKA, clearing.seconds), ..._note(clearing.note) };
 
     const checks = { thermal };
     results.push({
@@ -371,7 +387,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
       checks,
       status: _worstStatus(checks),
       faultKA,
-      clearingTimeS: clearS,
+      clearingTimeS: clearing.seconds,
     });
   }
 
@@ -439,6 +455,7 @@ function _escapeSpreadsheetCell(value) {
 }
 
 function numOrNull(v) {
+  if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
@@ -463,15 +480,72 @@ function _cableFaultKA(comp, sc) {
   return null;
 }
 
-function _cableClearingS(comp, afMap, faultKA, sc) {
-  if (afMap[comp.id]?.clearingTimeSeconds != null) {
-    return numOrNull(afMap[comp.id].clearingTimeSeconds);
-  }
-  const fromId = comp.props?.from_id ?? comp.props?.source_bus;
-  if (fromId && afMap[fromId]?.clearingTimeSeconds != null) {
-    return numOrNull(afMap[fromId].clearingTimeSeconds);
+function _note(text) {
+  return text ? { note: text } : {};
+}
+
+/** The protective-device record linked in the One-Line (tccId), or by the older `device` prop. */
+function _linkedDevice(comp, catalogMap) {
+  for (const id of [comp.tccId, comp.props?.tccId, comp.props?.device]) {
+    if (id && catalogMap.has(id)) return catalogMap.get(id);
   }
   return null;
+}
+
+/** System voltage (kV) at the device: from the short-circuit study, else its own rated voltage. */
+function _systemKV(comp, scEntry) {
+  return positiveNumber(scEntry?.prefaultKV)
+    ?? enteredValues(comp, ['rated_voltage_kv', 'kV', 'baseKV'])[0]
+    ?? null;
+}
+
+/** Withstand rating and its duration in cycles; the lower of the entered and the linked device's. */
+function _withstandRating(comp, device, systemKV) {
+  const candidates = [];
+  const oneSecond = enteredValues(comp, ONE_SECOND_WITHSTAND_FIELDS)[0];
+  if (oneSecond) candidates.push({ ratingKA: oneSecond, cycles: 60 });
+  else {
+    // The One-Line copies a one-second rating into short_time_withstand_ka, so this name comes second.
+    const entered = enteredValues(comp, WITHSTAND_FIELDS)[0];
+    if (entered) candidates.push({ ratingKA: entered, cycles: enteredValues(comp, WITHSTAND_CYCLES_FIELDS)[0] ?? 30 });
+  }
+  const linked = device ? deviceWithstand(device, systemKV) : null;
+  if (linked) candidates.push({ ratingKA: linked.ratingKA, cycles: linked.cycles ?? 30 });
+  // Ratings with different durations are compared by the energy they allow (I²t).
+  const energy = item => item.ratingKA ** 2 * item.cycles;
+  return candidates.sort((a, b) => energy(a) - energy(b))[0] ?? { ratingKA: null, cycles: 30 };
+}
+
+/**
+ * Clearing time from an arc-flash result. The study saves `clearingTime`; `clearingTimeSeconds` is
+ * the older name. A time the study only assumed because no device was linked is not evidence of how
+ * long the equipment carries the fault, so it is reported as missing.
+ */
+function _arcFlashClearing(entry) {
+  const seconds = positiveNumber(entry?.clearingTimeSeconds)
+    ?? positiveNumber(entry?.clearingTime)
+    ?? positiveNumber(entry?.calculationInputs?.clearingTimeSeconds);
+  if (seconds === null) return { seconds: null, note: '' };
+  if (/assumption$|^unavailable$/.test(String(entry?.calculationInputs?.clearingTimeSource ?? ''))) {
+    return { seconds: null, note: `Arc flash assumed ${seconds} s because the clearing device or its curve is missing. Link a device or enter a clearing time.` };
+  }
+  return { seconds, note: '' };
+}
+
+/** Clearing time for a component: arc flash first, then the time entered on it. */
+function _clearingFor(comp, afEntry) {
+  const studied = _arcFlashClearing(afEntry);
+  if (studied.seconds !== null) return studied;
+  const entered = enteredValues(comp, ['clearing_time']);
+  return entered.length ? { seconds: entered[entered.length - 1], note: '' } : studied;
+}
+
+function _cableClearing(comp, afMap) {
+  const own = _clearingFor(comp, afMap[comp.id]);
+  if (own.seconds !== null) return own;
+  const fromId = comp.props?.from_id ?? comp.props?.source_bus;
+  const upstream = fromId ? _arcFlashClearing(afMap[fromId]) : own;
+  return upstream.seconds !== null || upstream.note ? upstream : own;
 }
 
 function _findBestScEntry(cable, sc) {
@@ -500,6 +574,10 @@ function _checkRatingStr(checkName, result) {
 }
 
 function _checkNotes(checkName, result) {
+  return [_checkReason(checkName, result), result.note].filter(Boolean).join(' ');
+}
+
+function _checkReason(checkName, result) {
   if (result.status === EVAL_STATUS.INCOMPLETE) {
     if (checkName === 'aic' && result.ratingKA == null)      return 'Interrupting rating not entered.';
     if (checkName === 'aic' && result.faultKA == null)       return 'Short-circuit study not run.';
@@ -507,6 +585,7 @@ function _checkNotes(checkName, result) {
     if (checkName === 'sccr' && result.sccrKA == null)       return 'SCCR not specified.';
     if (checkName === 'thermal' && result.actualMm2 == null)  return 'Conductor size not specified.';
     if (checkName === 'thermal' && result.faultKA == null)    return 'No short-circuit data for cable route.';
+    if ((checkName === 'withstand' || checkName === 'thermal') && result.clearingTimeS == null && result.faultKA != null) return 'No clearing time.';
     return 'Missing data.';
   }
   if (result.status === EVAL_STATUS.FAIL) {

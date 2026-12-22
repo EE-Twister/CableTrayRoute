@@ -46,3 +46,14 @@ engineering.
 The **Export Route CSV** action writes stations and structures in one traceable
 file. It does not represent a CAD, GIS, or construction-staking deliverable.
 
+## Conduit and cable CSV files
+
+**Import CSV** on the conduit and cable tables reads the files that **Conduits CSV**, **Cables CSV** and the template
+buttons write, as well as a hand-made file with the same column names. The `# version` lines at the top of an export
+are skipped, and values with commas or quotation marks are quoted.
+
+An import replaces the rows of that table, and only after the whole file has been checked. When a column is missing, the
+file has no rows, or a conduit type or trade size is not one the page offers, a message names the problem and the table
+stays as it was. A conduit file needs `conduit_id`, `conduit_type` and `trade_size`; the page sets `x` and `y` itself. A
+cable file needs every column of the template except `voltage_rating` and `shielding_jacket`. A cable value that is not
+in its list, or is not a number where one is needed, is left blank and named after the import.

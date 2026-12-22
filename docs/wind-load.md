@@ -28,12 +28,21 @@ Schedule mode reads each tray's `tray_type` from the Raceway Schedule to infer c
 Final design should still verify manufacturer tray data, cover attachment requirements, and any uplift or support-connection checks not covered by this simplified lateral wind-force calculation.
 
 The NEMA vertical-capacity screening normalizes a traditional class rating to
-the entered span using the same L/100 deflection relationship as the Support
-Span calculator. Since `δ = 5wL⁴/(384EI)` and `δ = L/100`, `wL³` is constant:
+the entered span. A class is a strength rating (collapse load ÷ 1.5), so on a
+span shorter than the rated one `wL²` is constant, as in manufacturers' load
+tables:
 
 ```text
-w_at_span = w_rated × (L_rated / L_actual)³
+w_at_span = w_rated × (L_rated / L_actual)²
 ```
+
+A span longer than the class is rated for is reported as **Beyond rated span**,
+never as OK. The capacity shown there uses the lower L/100 deflection figure
+(`wL³` constant) for comparison only.
+
+In schedule mode the cable load comes from the cables assigned to each tray. See
+[Support Span and Cable Weights](support-span.md) for the weights used and how a
+missing weight is reported.
 
 This normalization is a screening approximation; the selected manufacturer's
 load table governs final capacity.

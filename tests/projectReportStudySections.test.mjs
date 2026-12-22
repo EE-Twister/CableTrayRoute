@@ -65,6 +65,23 @@ function lifecycleOptions(studyKey, result) {
   console.log('✓ load flow section reads runLoadFlow output');
 })();
 
+(function testLoadFlowSectionNamesDeEnergizedBuses() {
+  const stored = JSON.parse(JSON.stringify(runLoadFlow({
+    buses: [
+      { id: 'SRC', busType: 'slack', baseKV: 0.48 },
+      { id: 'MCC', baseKV: 0.48, load: { kw: 75, kvar: 15 } }
+    ],
+    branches: []
+  }, { baseMVA: 1 })));
+  const section = buildLoadFlowSection({ loadFlow: stored }, {}, lifecycleOptions('loadFlow', stored));
+  const mcc = section.busRows.find(row => row.id === 'MCC');
+  assert.strictEqual(mcc.voltagePu, 'De-energized');
+  assert.strictEqual(mcc.loadKW, 0, 'the report lists load served');
+  const html = renderPackageHTML(buildReportPackage({ sections: ['loadFlow'] }, { loadFlow: section }), {});
+  assert.match(html, /<td>MCC<\/td><td>De-energized<\/td>/);
+  console.log('✓ load flow section names a de-energized bus');
+})();
+
 (function testLoadFlowSectionLabelsUnbalancedPhases() {
   const stored = {
     converged: true,

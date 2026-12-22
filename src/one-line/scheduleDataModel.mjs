@@ -2,6 +2,8 @@ import { formatCablePhases } from '../../utils/cablePhases.js';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
 import ampacityHelpers from '../../ampacity.mjs';
+import { drawnCableKey } from '../../analysis/drawnCableSchedule.mjs';
+import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
 
 const { sizeToArea } = ampacityHelpers;
 
@@ -60,7 +62,7 @@ export function buildScheduleDataFromComponents(all, {
       : formatCablePhases(c);
     const connConductors = conn?.conductors || cableInfo?.conductors || conn?.cable?.conductors || '';
     const fields = {
-      entityId: c.entityId || '',
+      entityId: c.entityId || c.orphanedEntityId || '',
       id: c.ref || c.id,
       ref: c.id,
       tag: componentTag,
@@ -123,7 +125,7 @@ export function buildScheduleDataFromComponents(all, {
     .forEach(cableComp => {
       const spec = buildCableSpecFromComponent(cableComp, all);
       if (!spec) return;
-      spec.circuitId = cableComp.circuitId || spec.circuitId || '';
+      Object.assign(spec, { circuitId: cableComp.circuitId || cableComp.orphanedCircuitId || spec.circuitId || '', diagramKey: drawnCableKey(cableComp) });
       if (spec.tag) seenTags.add(spec.tag);
       cableSpecs.push(spec);
     });
@@ -134,7 +136,7 @@ export function buildScheduleDataFromComponents(all, {
       const target = all.find(t => t.id === conn.target);
       const spec = {
         ...conn.cable,
-        circuitId: conn.circuitId || conn.cable?.circuitId || '',
+        circuitId: conn.circuitId || conn.orphanedCircuitId || conn.cable?.circuitId || '', diagramKey: drawnCableKey(c, conn),
         phases: hasStoredPhases(conn.phases) ? formatCablePhases(conn.phases) : formatCablePhases(conn.cable),
         conductors: conn.conductors || conn.cable.conductors,
         from_tag: getComponentTag(c),
@@ -226,12 +228,9 @@ export function buildCableSpecFromComponent(comp, allComps, {
   const phases = outboundPhases.length ? outboundPhases : cablePhases;
   spec.phases = phases.length ? phases.join(',') : formatCablePhases(cable);
   spec.conductors = outbound?.conductors || cable.conductors || '';
-  const unitPerPx = diagramUnitPerPx || 1;
   const slackPctRaw = parseFloat(cable.slack_pct);
   const slackPct = Number.isFinite(slackPctRaw) ? Math.max(0, slackPctRaw) : 0;
-  const slackMultiplier = 1 + (slackPct / 100);
-  const autoLen = (outbound?.length || 0) * unitPerPx * slackMultiplier;
-  let finalLen = autoLen;
+  let finalLen = (outbound?.length || 0) * (diagramUnitPerPx || 1) * (1 + slackPct / 100);
   if (cable.manual_length) {
     const manual = parseFloat(cable.length);
     if (!Number.isNaN(manual)) finalLen = manual;
@@ -240,6 +239,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     spec.length = finalLen.toFixed(2);
   }
   if (cable.manual_length) spec.manual_length = true;
+  refreshCalculatedImpedances([spec, comp.cable, outbound, outbound?.cable], cable, spec); // the drawn length may have changed
   const load = {
     current: parseFloat(target?.current) || 0,
     voltage: parseFloat(target?.voltage) || parseFloat(upstream?.voltage) || 0,

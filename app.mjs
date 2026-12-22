@@ -84,6 +84,7 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
 }
 import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, setCables } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
+import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
 import { clearConduitCache, getProjectState, setProjectState } from './projectStorage.js';
 import { calculateVoltageDrop } from './src/voltageDrop.js';
@@ -2416,8 +2417,11 @@ const renderBatchResults = async (results) => {
         ]);
         const { raceways, racewayUsage, cables } = buildBOM(state.latestRouteData, state.trayData, state.cableList, conductorProps, materialCosts);
 
-        // Build per-tray cable weight map from route results for support span calculation
-        const trayWeights = {};
+        // Build per-tray cable load from route results for support span calculation
+        const trayCables = {};
+        // The route list fills a blank weight with bare conductor metal, so read
+        // the schedule's own record where there is one.
+        const scheduleCables = new Map(getCables().map(c => [c.tag || c.cable_tag || c.name, c]));
         state.latestRouteData.forEach(res => {
             // A cable loads each tray once, however many segments it has there.
             const loadedTrays = new Set();
@@ -2425,13 +2429,14 @@ const renderBatchResults = async (results) => {
                 if (!seg.tray_id || seg.tray_id === 'Field Route' || seg.tray_id === 'N/A') return;
                 if (loadedTrays.has(seg.tray_id)) return;
                 loadedTrays.add(seg.tray_id);
-                const cable = state.cableList.find(c => (c.tag || c.cable_tag || c.name) === res.cable);
-                const w = cable
-                    ? parseFloat(cable.weight_lb_ft != null ? cable.weight_lb_ft : cable.weight) || 0
-                    : 0;
-                trayWeights[seg.tray_id] = (trayWeights[seg.tray_id] || 0) + w;
+                const cable = scheduleCables.get(res.cable)
+                    || state.cableList.find(c => (c.tag || c.cable_tag || c.name) === res.cable);
+                (trayCables[seg.tray_id] ||= []).push(cable || { tag: res.cable });
             });
         });
+        const trayWeights = Object.fromEntries(
+            Object.entries(trayCables).map(([trayId, cables]) => [trayId, trayCableLoad(cables)])
+        );
 
         const { fittings, supports, sections, summary } = buildTrayHardwareBOM(state.trayData, { trayWeights });
 
