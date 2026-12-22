@@ -88,8 +88,8 @@ export function buildMenu(section, routes, currentRoute) {
   wrapper.appendChild(trigger);
   wrapper.appendChild(menu);
 
-  trigger.addEventListener('click', event => {
-    event.stopPropagation();
+  // The click goes on to the document, where it closes any other open header panel.
+  trigger.addEventListener('click', () => {
     setMenuOpen(wrapper, !wrapper.classList.contains('open'));
   });
   return wrapper;
@@ -162,7 +162,7 @@ export function wireMenus(doc) {
   });
   doc.addEventListener('click', event => {
     const wrapper = openMenu();
-    if (wrapper && !wrapper.querySelector('.nav-dropdown-menu').contains(event.target)) setMenuOpen(wrapper, false);
+    if (wrapper && !wrapper.contains(event.target)) setMenuOpen(wrapper, false);
   });
   doc.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;

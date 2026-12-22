@@ -584,12 +584,16 @@
         border-right: 1px solid var(--border-color);
         border-bottom: none;
         transform: translateX(-100%);
-        transition: transform 0.25s ease;
+        /* Hidden once it has slid away, so Tab does not go through links nobody can see. */
+        visibility: hidden;
+        transition: transform 0.25s ease, visibility 0s linear 0.25s;
         z-index: 200;
     }
 
     .app-sidebar-nav.sidebar-open {
         transform: translateX(0);
+        visibility: visible;
+        transition: transform 0.25s ease;
     }
 }
 

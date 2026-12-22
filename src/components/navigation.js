@@ -273,8 +273,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
 
   wrapper.append(trigger, panel);
 
-  trigger.addEventListener('click', (event) => {
-    event.stopPropagation();
+  trigger.addEventListener('click', () => {
     const isOpen = wrapper.classList.toggle('open');
     trigger.setAttribute('aria-expanded', String(isOpen));
   });
@@ -515,6 +514,7 @@ function mountPersistentNavigation() {
   sidebar.className = 'app-sidebar-nav';
   sidebar.id = 'app-sidebar-nav';
   sidebar.setAttribute('aria-label', 'Sidebar navigation');
+  sidebar.tabIndex = -1;
   const heading = document.createElement('h2');
   heading.className = 'sidebar-title';
   heading.textContent = 'Navigate';
@@ -607,8 +607,9 @@ function mountPersistentNavigation() {
   searchAction.className = 'sidebar-utility-action';
   searchAction.textContent = 'Search tools and commands';
   searchAction.addEventListener('click', () => {
+    // Closed first, so that search gives the focus back to a button that is still on screen.
+    closeSidebar({ restoreFocus: true });
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
-    closeSidebar();
   });
   utilities.appendChild(searchAction);
 
@@ -647,12 +648,13 @@ function mountPersistentNavigation() {
     document.body.appendChild(backdrop);
   }
 
-  function closeSidebar() {
+  function closeSidebar({ restoreFocus = false } = {}) {
     sidebar.classList.remove('sidebar-open');
     const backdrop = document.querySelector('.sidebar-backdrop');
     if (backdrop) backdrop.classList.remove('sidebar-open');
     const toggleBtn = topNav.querySelector('.sidebar-toggle-btn');
     if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) toggleBtn?.focus?.();
   }
 
   const toggleBtn = topNav.querySelector('.sidebar-toggle-btn');
@@ -664,22 +666,24 @@ function mountPersistentNavigation() {
       const backdrop = document.querySelector('.sidebar-backdrop');
       if (backdrop) backdrop.classList.toggle('sidebar-open', !isOpen);
       toggleBtn.setAttribute('aria-expanded', String(!isOpen));
+      // The side menu is last on the page, so Tab would go through the whole page first.
+      if (!isOpen) sidebar.focus?.();
     });
   }
 
   const backdrop = document.querySelector('.sidebar-backdrop');
   if (backdrop && !backdrop.dataset.wired) {
     backdrop.dataset.wired = '1';
-    backdrop.addEventListener('click', closeSidebar);
+    backdrop.addEventListener('click', () => closeSidebar());
   }
 
   sidebar.querySelectorAll('a').forEach(link => {
-    link.addEventListener('click', closeSidebar);
+    link.addEventListener('click', () => closeSidebar());
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && sidebar.classList.contains('sidebar-open')) {
-      closeSidebar();
+      closeSidebar({ restoreFocus: true });
     }
   });
 
