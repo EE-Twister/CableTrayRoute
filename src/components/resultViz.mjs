@@ -118,14 +118,20 @@ export function statusLegendHtml(keys = ['pass', 'warn', 'fail']) {
  * location whose saved result is stale or whose required inputs are missing.
  * Such rows keep their bar for context but carry a "Not evaluated" badge and
  * the reason instead of a pass/review/fail verdict.
+ *
+ * `duty(id, result, rating)` gives what the rating has to cover, from analysis/interruptingDuty.mjs, so a bar
+ * says the same as Equipment Evaluation. Without it the three-phase current is compared.
  */
 /**
  * @param {Array<[string, import('../../types/project').ShortCircuitResult]>} entries
  * @param {Record<string, number>} [ratings]
- * @param {{ readiness?: ((id: string, result: import('../../types/project').ShortCircuitResult) => import('../../types/project').ChartReadiness) | null }} [options]
+ * @param {{
+ *   readiness?: ((id: string, result: import('../../types/project').ShortCircuitResult) => import('../../types/project').ChartReadiness) | null,
+ *   duty?: ((id: string, result: import('../../types/project').ShortCircuitResult, ratingKA: number) => { dutyKA: number, needsReview: boolean, note: string } | null) | null
+ * }} [options]
  * @returns {import('../../types/project').BarRow[]}
  */
-export function shortCircuitBarRows(entries, ratings = {}, { readiness = null } = {}) {
+export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, duty: dutyFor = null } = {}) {
   return (entries || []).map(([id, result]) => {
     const ka = finite(result?.threePhaseKA);
     if (ka === null) return null;
@@ -145,15 +151,18 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null } 
       };
     }
     if (rating !== null && rating > 0) {
-      const over = ka > rating;
+      const duty = dutyFor?.(id, result, rating) ?? null;
+      const dutyKA = duty?.dutyKA ?? ka;
+      const over = dutyKA > rating;
+      const base = { label: result.equipmentTag || id, value: ka, limit: rating };
+      if (!over && duty?.needsReview) return { ...base, status: 'na', badgeLabel: 'Not checked', note: duty.note };
+      const dutyText = dutyKA > ka ? ` Duty ${dutyKA.toFixed(1)} kA, with the highest fault type and the X/R the rating was tested at.` : '';
       return {
-        label: result.equipmentTag || id,
-        value: ka,
-        limit: rating,
-        status: over ? 'fail' : ka > rating * 0.8 ? 'warn' : 'pass',
-        note: over
+        ...base,
+        status: over ? 'fail' : dutyKA > rating * 0.8 ? 'warn' : 'pass',
+        note: (over
           ? `Fault exceeds the ${rating} kA interrupting rating entered for this equipment`
-          : `Within the ${rating} kA interrupting rating (${(rating - ka).toFixed(1)} kA margin)`,
+          : `Within the ${rating} kA interrupting rating (${(rating - dutyKA).toFixed(1)} kA margin)`) + (dutyText && `.${dutyText}`),
       };
     }
     return {

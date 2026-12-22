@@ -23,7 +23,7 @@ const CONTRACT_HANDOFFS = [
   { label: 'load flow -> deliverables', from: 'loadFlow.html', output: 'studyResults.loadFlow', to: 'projectreport.html', input: 'studyResults' },
   { label: 'short circuit -> deliverables', from: 'shortCircuit.html', output: 'studyResults.shortCircuit', to: 'projectreport.html', input: 'studyResults' },
   { label: 'short circuit -> arc flash', from: 'shortCircuit.html', output: 'studyResults.shortCircuit', to: 'arcFlash.html', input: 'studyResults.shortCircuit' },
-  { label: 'TCC -> deliverables', from: 'tcc.html', output: 'studyResults.tcc', to: 'projectreport.html', input: 'studyResults' },
+  { label: 'TCC -> deliverables', from: 'tcc.html', output: 'studyResults.duty', to: 'projectreport.html', input: 'studyResults' },
   { label: 'arc flash -> deliverables', from: 'arcFlash.html', output: 'studyResults.arcFlash', to: 'projectreport.html', input: 'studyResults' }
 ];
 
@@ -830,16 +830,18 @@ test('sample project satisfies contract handoffs from equipment through delivera
   const savedShortCircuitCount = await page.evaluate(() => Object.values(window.dataStore.getStudies().shortCircuit || {})
     .filter(row => row && typeof row === 'object' && Number.isFinite(Number(row.threePhaseKA))).length);
   await expect(page.locator('#shortcircuit-summary')).toContainText(`${savedShortCircuitCount} location(s) calculated`);
-  await expect(page.locator('#shortcircuit-freshness')).toContainText('Results are stale');
+  // The sample's saved result has no record of its inputs, so the page cannot call it current or stale.
+  await expect(page.locator('#shortcircuit-freshness')).toContainText('Results may not match current inputs');
   await expect(page.locator('#shortcircuit-results-table')).toBeVisible();
   await expect(page.locator('#shortcircuit-results-table tbody tr')).toHaveCount(savedShortCircuitCount);
   await expect(page.locator('#shortcircuit-details')).toContainText('Calculation details and provenance');
-  // The sample carries a previous run whose project fingerprint is stale.
+  // The sample carries a previous run that does not record its inputs.
   // Preserve the calculated rows for comparison, but withhold export until
   // the explicit rerun below records a current v2 lifecycle context.
   await expect(page.locator('#shortcircuit-export-btn')).toBeDisabled();
   await expect(page.locator('#shortcircuit-status')).toContainText('Saved study result loaded');
   await page.getByRole('button', { name: 'Run Study' }).click();
+  await expect(page.locator('#shortcircuit-freshness')).toContainText('Results match current inputs');
   await expect(page.locator('#shortcircuit-results-table')).toBeVisible();
   await expect(page.locator('#shortcircuit-results-table tbody tr')).not.toHaveCount(0);
   await expect(page.locator('#shortcircuit-export-btn')).toBeEnabled();

@@ -10,6 +10,7 @@ import { resolveTccFaultStudy } from '../analysis/tcc/faultStudySource.mjs';
 import { persistDutyPlotResult } from '../analysis/tcc/dutyLifecycle.mjs';
 import { savedFrequencyScans } from '../analysis/savedFrequencyScans.mjs';
 import { isFailedRunOverSavedResult, selectStudySettings } from '../analysis/studyLifecycle.mjs';
+import { buildTccSettingsSnapshot } from '../analysis/tcc/persistenceModel.mjs';
 import { runBusDuctStudy } from '../analysis/busDuctSizing.mjs';
 import { createStudyExecutionController } from '../src/one-line/studyExecutionController.mjs';
 import { openCoreSample } from './helpers/coreSampleProject.mjs';
@@ -53,6 +54,24 @@ it('refuses a failed result over a usable one for every study, and nothing else'
   assert.equal(isFailedRunOverSavedResult({ converged: true, buses: [{ Vm: 1 }] }, { converged: true, buses: [{ Vm: 0.9 }] }), false);
 });
 
+it('saves an Arc Flash run that still needs inputs at every location, over an older usable study', async () => {
+  // As in the gallery: an older study with 3.8 cal/cm2 at most. The run gives 9.58 at FDR-MCC-101 and was refused.
+  store.setStudies({ ...store.getStudies(), arcFlash: { 'comp-mcc-101': { incidentEnergy: 3.8, calculationStatus: 'complete', status: 'pass' } } });
+  const { runArcFlashStudy } = await import('../studies/arcFlash.js');
+  const run = await runArcFlashStudy();
+  assert.equal(run.persisted, true);
+  const highest = Math.max(...Object.values(store.getStudies().arcFlash).map(entry => Number(entry?.incidentEnergy) || 0));
+  assert.equal(highest, 9.58);
+  assert.equal(isFailedRunOverSavedResult({ a: { incidentEnergy: 3.8, status: 'pass' } }, { a: { calculationStatus: 'missing-inputs', requiredInputs: ['Gap'] } }), true);
+});
+
+it('stores an empty list of heat trace circuits when the user removes the last one', () => {
+  const save = circuits => store.saveStudyResult('heatTraceSizingCircuits', circuits, store.captureStudyRunContext('heatTraceSizingCircuits', { inputs: circuits, options: {} }));
+  save([{ id: 'ht-1', name: 'HT-1', result: { status: 'pass', installedWatts: 500 } }]);
+  assert.ok(save([]), 'the removed circuit came back when the page was opened again');
+  assert.deepEqual(store.getStudies().heatTraceSizingCircuits, []);
+});
+
 it('gives TCC the saved fault currents while they match the project', async () => {
   await runShortCircuitStudy({ method: 'IEC' });
   const saved = JSON.stringify(store.getStudies());
@@ -67,6 +86,16 @@ it('does not put Short Circuit out of date when curves are chosen on TCC, only w
   const stored = store.getItem('tccSettings');
   store.setItem('tccSettings', { ...stored, devices: ['component:x'], viewOptions: ['metrics'], rangePreset: 'full', annotations: [{ id: 1 }] });
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current');
+  // Update Plot with one library breaker chosen, the page's own choice in this sample.
+  const plotted = overrides => buildTccSettingsSnapshot({
+    saved: stored, selectedIds: ['abb_tmax_160'],
+    entryOverrides: [{ entry: { kind: 'library', baseDeviceId: 'abb_tmax_160', baseDevice: { settings: { pickup: 160 } } }, overrides }],
+  }).snapshot;
+  store.setItem('tccSettings', plotted({}));
+  assert.deepEqual(store.getItem('tccSettings').settings['MAIN-SWBD-101'], stored.settings['MAIN-SWBD-101'], 'devices off the plot keep their settings');
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current', 'plotting a curve changes no study');
+  store.setItem('tccSettings', plotted({ pickup: 125 }));
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
   store.setItem('tccSettings', { ...stored, componentOverrides: { 'comp-fuse-main': { pickup: 100 } } });
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
   store.setItem('tccSettings', stored);

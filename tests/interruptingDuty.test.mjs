@@ -126,6 +126,33 @@ describe('every duty check gives the same answer', () => {
     assert.equal(evaluate(breaker(65, { rated_voltage_kv: null, voltage: 480 }), fault(10, 3)).status, 'pass', 'volts count too');
   });
 
+  it('does not pass on a lower rated voltage held beside the system voltage', () => {
+    const aic = evaluate(breaker(65, { rated_voltage_kv: null, kV: 0.48, rated_voltage: 240 }), fault(10, 3));
+    assert.equal(aic.status, 'incomplete');
+    assert.match(aic.note, /rated 0\.24 kV/);
+  });
+
+  it('does not let a linked device without a rating at this voltage stand for one', () => {
+    const at240 = { id: 'D', type: 'breaker', interruptingRatings: [{ voltageVac: 240, currentKA: 100 }] };
+    const linked = (extra, device) => evaluateEquipment([{ ...breaker(65, extra), tccId: 'D' }], [], { shortCircuit: { CB: fault(10, 3) } }, [device])[0].checks;
+    // 65 kA is typed on the drawing, and the library lists the linked breaker up to 240 V only.
+    assert.equal(linked({ rated_voltage_kv: 0.48 }, at240).aic.status, 'incomplete');
+    assert.match(linked({ rated_voltage_kv: 0.48 }, at240).aic.note, /no interrupting rating at this voltage/);
+    // A linked record with no rating at all leaves the typed one, which is for 240 V.
+    assert.equal(linked({ rated_voltage_kv: 0.24 }, { id: 'D', type: 'breaker' }).aic.status, 'incomplete');
+    const at480 = { id: 'D', type: 'breaker', interruptingRatings: [{ voltageVac: 480, currentKA: 65 }] };
+    assert.equal(linked({ rated_voltage_kv: null }, at480).aic.status, 'pass');
+    // A typed SCCR has only the drawing's rated voltage behind it.
+    assert.equal(linked({ rated_voltage_kv: null, sccr_ka: 65 }, at480).sccr.status, 'incomplete');
+  });
+
+  it('does not pass a tight rating when the X/R is not known', () => {
+    // Rated over 20 kA, so tested at X/R 4.9. The largest factor, with no resistance: 2 / (1 + e^(-pi/4.9)) = 1.310.
+    // 20 kA x 1.310 = 26.2 kA, so 25 kA is not proven and 30 kA is.
+    assert.equal(evaluate(breaker(25), fault(20, null)).status, 'incomplete');
+    assert.equal(evaluate(breaker(30), fault(20, null)).status, 'pass');
+  });
+
   it('applies the factor to a closed tie and to the proposed rating', () => {
     // 10 kA at X/R 15 on a 10 kA breaker: 1.8110 / (1 + e^(-pi/1.73)) = 1.5573, so 14 kA rated at X/R
     // 3.18 needs 1.8110 / 1.3723 x 10 = 13.2 kA.

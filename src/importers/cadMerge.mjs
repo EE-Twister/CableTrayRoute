@@ -6,6 +6,8 @@
  * caller shows the plan and stores the result.
  */
 
+import { listEveryConduit } from '../../analysis/projectConduits.mjs';
+
 /** @typedef {Record<string, any>} Row */
 /** @typedef {{ id: string, ductbankTag?: string, changes: Array<{ field: string, from: any, to: any }> }} RowUpdate */
 /**
@@ -149,11 +151,16 @@ export function planCadImport(parsed = {}, project = {}) {
     requiredFields: ['inside_width', 'tray_depth', 'tray_type'],
     sizeFields: ['inside_width', 'tray_depth']
   });
-  const conduits = mergeRows(incomingConduits, project.conduits || [], {
+  // A ductbank's conduits are matched too. They are stored with the ductbank and not added to the list.
+  const listed = project.conduits || [];
+  const inDuctbanks = listEveryConduit({ ductbanks: project.ductbanks }).filter(conduit => !listed.some(row => (
+    matchKey(row.ductbankTag) === matchKey(conduit.ductbankTag) && matchKey(row.conduit_id) === matchKey(conduit.conduit_id))));
+  const conduits = mergeRows(incomingConduits, [...listed, ...inDuctbanks], {
     idField: 'conduit_id',
     requiredFields: ['type', 'trade_size'],
     sizeFields: ['trade_size']
   });
+  conduits.rows.splice(listed.length, inDuctbanks.length);
   const embedded = conduits.updated.filter(update => update.ductbankTag);
   const hasChanges = [trays, conduits].some(plan => plan.added.length || plan.updated.length);
   return {

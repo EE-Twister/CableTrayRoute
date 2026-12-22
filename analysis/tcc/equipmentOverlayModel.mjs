@@ -32,12 +32,6 @@ export function getComponentVendor(comp) {
   return '';
 }
 
-export function mergeOverrides(base, extra) {
-  const a = base && typeof base === 'object' ? base : {};
-  const b = extra && typeof extra === 'object' ? extra : {};
-  return { ...a, ...b };
-}
-
 export function parsePhases(value) {
   if (Array.isArray(value)) return value.map(v => String(v).trim().toUpperCase()).filter(Boolean);
   if (typeof value === 'number') {

@@ -5,10 +5,11 @@ import {
   hasNamedProjectContext,
   on as onDataStoreChange,
 } from '../../dataStore.mjs';
+import { pageFileName } from '../utils/pageName.js';
 import {
   getStudyLifecycleRoute,
 } from './studyLifecycleRegistry.js';
-import { initResultFreshness } from './resultFreshness.js';
+import { RESULT_FRESHNESS_EVENT, initResultFreshness, outdatedInputHosts } from './resultFreshness.js';
 
 const SHELL_CONTROL_IDS = new Set([
   'theme-select',
@@ -28,11 +29,6 @@ const lifecycleState = {
   banner: null,
   lastProvenance: {},
 };
-
-function pageName() {
-  if (typeof location === 'undefined') return '';
-  return String(location.pathname || '').split('/').pop() || 'index.html';
-}
 
 function mainElement() {
   return document.querySelector('main') || document.getElementById('main-content');
@@ -60,10 +56,11 @@ export function summarizeStudyAssessments(assessments, { dirty = false } = {}) {
 }
 
 function aggregateAssessments(route, resultKeys = route.resultKeys) {
+  const hidden = studiesWithHiddenResult(route);
   const assessments = resultKeys.map(studyKey => ({
     studyKey,
     assessment: getStudyAssessment(studyKey),
-    dirty: lifecycleState.dirtyByStudyKey[studyKey] === true,
+    dirty: lifecycleState.dirtyByStudyKey[studyKey] === true || hidden.has(studyKey),
   }));
   const present = assessments.filter(item => item.assessment?.present);
   const aggregate = summarizeStudyAssessments(present);
@@ -284,7 +281,7 @@ function isPageInput(target) {
   if (!target || target.nodeType !== 1) return false;
   const main = mainElement();
   if (!main || !main.contains(target)) return false;
-  if (SHELL_CONTROL_IDS.has(target.id) || target.closest('[data-study-lifecycle-ignore]')) return false;
+  if (SHELL_CONTROL_IDS.has(target.id) || target.closest('[data-study-lifecycle-ignore],.study-review-panel')) return false;
   if (target.matches('input[type="search"],input[id*="filter" i],select[id*="filter" i]')) return false;
   if (lifecycleState.route.inputScope === 'form'
       && lifecycleState.route.formIds.length
@@ -310,21 +307,21 @@ export function withoutInputTracking(change) {
   }
 }
 
-/** Study keys whose inputs were changed on this page after the result was worked out. */
-export const listStudiesWithChangedInputs = () => Object.keys(lifecycleState.dirtyByStudyKey)
-  .filter(studyKey => lifecycleState.dirtyByStudyKey[studyKey]);
+/**
+ * Studies whose result resultFreshness.js hides. A row that was removed, or a form filled in by a
+ * button, changes inputs without an input event.
+ */
+const studiesWithHiddenResult = route => new Set(outdatedInputHosts().flatMap(host => resultKeysForInput(host, route)));
 
-export function markStudyInputsChanged(studyKeys) {
-  studyKeys.forEach(studyKey => {
-    lifecycleState.dirtyByStudyKey[studyKey] = true;
-    lifecycleState.lastInputChangeAtByStudyKey[studyKey] = Date.now();
-  });
-  lifecycleState.dirty = Object.values(lifecycleState.dirtyByStudyKey).some(Boolean);
-  refreshStudyLifecycle();
-}
+/** Whether an input was changed after a result of this page was worked out. */
+export const haveStudyInputsChanged = () => lifecycleState.dirty || outdatedInputHosts().length > 0;
+
+// A form that is cleared changes its inputs without an input event.
+const isClearedStudyForm = event => event.type === 'reset' && mainElement()?.contains(event.target)
+  && !event.target.closest('.study-review-panel');
 
 function handleInputChange(event) {
-  if (inputTrackingPaused || !lifecycleState.route || !isPageInput(event.target)) return;
+  if (inputTrackingPaused || !lifecycleState.route || !(isPageInput(event.target) || isClearedStudyForm(event))) return;
   if (lifecycleState.route.mode === 'ephemeral') {
     lifecycleState.ephemeralDirty = true;
     refreshStudyLifecycle();
@@ -338,6 +335,11 @@ function handleInputChange(event) {
     lifecycleState.lastInputChangeAtByStudyKey[studyKey] = changedAt;
   });
   lifecycleState.dirty = Object.values(lifecycleState.dirtyByStudyKey).some(Boolean);
+  refreshStudyLifecycle();
+}
+
+function handleResultFreshness(event) {
+  if (event.detail.outdated && lifecycleState.route?.mode === 'ephemeral') lifecycleState.ephemeralDirty = true;
   refreshStudyLifecycle();
 }
 
@@ -436,8 +438,8 @@ function candidateExportControlsForRoot(route, host) {
 
 export function initStudyLifecycle() {
   if (typeof document === 'undefined') return null;
-  initResultFreshness(pageName());
-  lifecycleState.route = getStudyLifecycleRoute(pageName());
+  initResultFreshness(pageFileName());
+  lifecycleState.route = getStudyLifecycleRoute(pageFileName());
   lifecycleState.dirty = false;
   lifecycleState.dirtyByStudyKey = {};
   lifecycleState.lastInputChangeAtByStudyKey = {};
@@ -445,6 +447,8 @@ export function initStudyLifecycle() {
   if (!lifecycleState.route) return null;
   document.addEventListener('input', handleInputChange, true);
   document.addEventListener('change', handleInputChange, true);
+  document.addEventListener('reset', handleInputChange, true);
+  document.addEventListener(RESULT_FRESHNESS_EVENT, handleResultFreshness);
   document.addEventListener('click', handleEphemeralClick, true);
   document.addEventListener('click', handleExportClick, true);
   document.addEventListener('ctr:study-ephemeral-complete', handleEphemeralCompletion);

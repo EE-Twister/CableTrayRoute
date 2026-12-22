@@ -19,6 +19,7 @@ const RESULT_SCOPES = Object.freeze({
   'dcshortcircuit.html': form('dc-sc-form'),
   'derinterconnect.html': form('der-study-form', { regions: ['study-results'] }),
   'differentialprotection.html': form('diff-form'),
+  'dissimilarmetals.html': form('dissimilar-metals-form'),
   'frequencyscan.html': form('freq-scan-form'),
   'generatorsizing.html': form('gen-sizing-form'),
   'iec60909.html': form('iec60909-form', { regions: ['results-section'], run: ['run-btn'] }),
@@ -36,7 +37,7 @@ const RESULT_SCOPES = Object.freeze({
     regions: ['arcflash-summary'], companions: ['arcflash-chart', 'arcflash-results-table'], ignore: ['arcflash-scope'],
   }),
   'shortCircuit.html': form('shortcircuit-form', {
-    regions: ['shortcircuit-summary'], companions: ['shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
+    regions: ['shortcircuit-summary'], companions: ['shortcircuit-freshness', 'shortcircuit-chart', 'shortcircuit-results-table'], ignore: ['shortcircuit-scope'],
   }),
   'contingency.html': form('contingency-form', { regions: ['contingency-summary'], companions: ['contingency-tbody'] }),
   'cablethermalenv.html': form('ctenv-form', {

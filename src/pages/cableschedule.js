@@ -2,7 +2,7 @@ import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
-import { createTable, NOT_SET_LABEL, readTypedNumbers, STORAGE_KEYS } from '../../tableUtils.mjs';
+import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import '../components/cableScheduleLinksBoot.js';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
@@ -29,6 +29,8 @@ import {
 } from '../cable-schedule/io.js';
 import { renderCablePrintReport as renderCablePrintReportTo } from '../cable-schedule/printReport.js';
 import { applyCableSizingHighlight } from '../cable-schedule/sizingHighlight.js';
+import { replacedDimensionNotes } from '../../utils/cableDimensions.mjs';
+import { showReplacedDimensions } from '../cable-schedule/replacedDimensionsNotice.js';
 import { bindScheduleEditFlushTriggers, createScheduleEditCommitter, mergeScheduleRows } from '../cable-schedule/scheduleEditCommit.mjs';
 import { createImportMergeOptions, describeImportPreview, showImportPreview } from '../components/importMergeOptions.js';
 import { createScheduleHistory } from '../cable-schedule/scheduleUndoStep.mjs';
@@ -2001,7 +2003,7 @@ async function initCableSchedule() {
       title = `${READINESS_VOCABULARY.downstreamHandoff}: Continue to fill and routing checks`;
       detail = `${READINESS_VOCABULARY.ready}: ${CABLE_READINESS_COPY?.readyWhen || 'Every workflow cable row has tag, from/to, conductor size, and length.'} ${summary.routingReady} cable${summary.routingReady === 1 ? '' : 's'} are routing-ready. Review fill or restore/run optimal routes next.`;
       primaryHref = 'optimalRoute.html';
-      primaryText = 'Open Route Planner';
+      primaryText = 'Open Optimal Route';
       secondaryHref = 'cabletrayfill.html';
       secondaryText = 'Run Fill Check';
     }
@@ -2126,8 +2128,10 @@ async function initCableSchedule() {
     validateAllRows();
     updateBatchTypicalControls();
 
+    const beforeEdit = scheduleHistory.rows;
     const step = scheduleHistory.commit(); // auto-persist edits after recalculating derived fields
     tableData = scheduleHistory.rows;
+    showReplacedDimensions(replacedDimensionNotes(beforeEdit, tableData));
 
     // Register undo/redo entry (skip during undo/redo restoration)
     if (step && !window.__isUndoRedoOp && window.__undoManager) {
@@ -2946,7 +2950,7 @@ async function initCableSchedule() {
         row[key] = parseImportValue(key, source[header]);
       });
       row.last_modified = new Date().toISOString();
-      return readTypedNumbers(row, columns);
+      return readSheetRow(row, columns);
     }).filter(row => Object.entries(row).some(([key, value]) => {
       if (key === 'last_modified') return false;
       return Array.isArray(value) ? value.length > 0 : `${value ?? ''}`.trim() !== '';

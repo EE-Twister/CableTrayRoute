@@ -19,7 +19,7 @@
  *   NEMA VE 2-2013 §8.4 — Tray clearances
  */
 
-import { DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
+import { checkedCountText, DRC_RULE_STATUS_TEXT } from './designRuleCoverage.mjs';
 import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
@@ -30,13 +30,15 @@ import {
   buildStudyContextIndex,
   decorateStudyRows,
 } from './studyResultContext.mjs';
-import { buildConduitCableMap, evaluateConduitFill, recordId as conduitRecordId } from './conduitFill.mjs';
+import { evaluateConduitFill, recordId as conduitRecordId } from './conduitFill.mjs';
+import { assignConduitCables } from './conduitCableAssignments.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from './trayFill.mjs';
 import { assessArcFlashResultPlausibility } from './arcFlashResultUnits.mjs';
 import { normalizeRouteResultState } from './routeResults.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
+import { savedFrequencyScans } from './savedFrequencyScans.mjs';
 
 
 // ---------------------------------------------------------------------------
@@ -220,17 +222,18 @@ function buildTrayFillRow(tray, cables) {
   };
 }
 
-function buildFillSection(trays, conduits, cables) {
+function buildFillSection(trays, conduits, cables, ductbanks = []) {
   const trayRows = trays.map(tray => buildTrayFillRow(tray, cables));
 
   // Same NEC Chapter 9 area table and 53/31/40 % limits the Conduit Fill page uses,
   // so the report cannot disagree with the page it summarizes.
   // The cable schedule names the assigned raceway in route_preference or raceway.
-  const conduitCableMap = buildConduitCableMap(
+  const { conduits: namedConduits, cablesById: conduitCableMap } = assignConduitCables({
     conduits,
-    cables.map(c => ({ ...c, raceway: c.raceway || c.route_preference }))
-  );
-  const conduitRows = conduits.map(c => {
+    ductbanks,
+    cables: cables.map(c => ({ ...c, raceway: c.raceway || c.route_preference }))
+  });
+  const conduitRows = namedConduits.map(c => {
     const id       = c.conduit_id || c.id || '—';
     const evaluation = evaluateConduitFill(c, conduitCableMap.get(conduitRecordId(c)) || []);
     const parsedTrade = parseTradeSize(c.trade_size);
@@ -440,7 +443,7 @@ export function generateProjectReport({
     generatedAt: new Date().toISOString(),
     summary:    buildSummarySection(cables, trays, conduits, ductbanks, projectName),
     cables:     buildCableSection(cables, routeResults),
-    fill:       buildFillSection(trays, conduits, cables),
+    fill:       buildFillSection(trays, conduits, cables, ductbanks),
     clashes:    buildClashSection(trays),
     spools:     buildSpoolSection(trays, cables),
     heatTrace:  buildHeatTraceSection(studies, projectName, approvals.heatTraceSizing || null, { assessHeatTraceCase }),
@@ -1167,7 +1170,8 @@ export function buildAdvancedStudySections(studies = {}, approvals = {}, options
   const probabilistic = studies.probabilisticLoadFlow;
   const contingency = studies.contingency;
   const voltage = studies.voltageStability;
-  const frequency = studies.frequencyScan;
+  // An older project can hold the Harmonics page's scan here, whose resonances this section would count as 0.
+  const { frequencyScan: frequency } = savedFrequencyScans(studies);
   const transient = studies.transientStability;
   const opf = studies.optimalPowerFlow;
   const cyber = studies.cyberCompliance;
@@ -1400,7 +1404,9 @@ export function buildDRCSection(drcResults = [], run = null) {
 /** What the design rule check looked at and what it found, for the top of its report section. */
 function drcSummaryHTML(drc, { esc, fmt }) {
   const text = {
-    passed: 'No errors. Every rule could check everything it applies to.',
+    passed: drc.accepted
+      ? 'No open errors. A reviewer accepted some findings as a risk, and those are not counted as errors.'
+      : 'No errors. Every rule could check everything it applies to.',
     failed: '',
     incomplete: 'No errors in what was checked, but not everything was checked.',
     'not-checked': 'Not checked. No design rule had anything to work with.',
@@ -1413,7 +1419,7 @@ function drcSummaryHTML(drc, { esc, fmt }) {
     <thead><tr><th>Rule</th><th>Result</th><th>Checked</th><th>Not checked</th><th>What is missing</th></tr></thead>
     <tbody>${drc.coverage.map(rule => `<tr>
       <td>${esc(rule.title)} (${esc(rule.ruleId)})</td><td>${esc(DRC_RULE_STATUS_TEXT[rule.status])}</td>
-      <td>${fmt(rule.checked)}</td><td>${fmt(rule.notChecked)}</td><td>${esc(rule.note)}</td>
+      <td>${esc(checkedCountText(rule))}</td><td>${fmt(rule.notChecked)}</td><td>${esc(rule.note)}</td>
     </tr>`).join('')}</tbody>
   </table></div>` : '';
   return `${text ? `<p class="report-empty">${text}</p>` : ''}${counts}${coverage}`;

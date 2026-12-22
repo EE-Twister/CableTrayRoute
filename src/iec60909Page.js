@@ -92,6 +92,7 @@ function renderResults(res) {
   const entries = Object.entries(res).filter(([id, value]) => !id.startsWith('_') && isFaultResult(value));
   resultsSection.hidden = false;
   tableArea.hidden = !entries.length;
+  pdfBtn.disabled = csvBtn.disabled = !entries.length;
   if (!entries.length) {
     document.getElementById('results-chart').innerHTML = '';
     metaEl.textContent = 'Nothing to calculate yet. This study reads its network from the One-Line. Draw a source and a bus there, then run it again.';
@@ -199,8 +200,13 @@ form.addEventListener('submit', async ev => {
     // A run with nothing to calculate must not take the place of a saved result.
     if (lastResults) saveShownStudy('iec60909', res, runContext);
   } catch (error) {
+    // The rows of the last run belong to other options, so they don't stay under this message.
+    lastResults = null;
+    tbody.replaceChildren();
+    document.getElementById('results-chart').innerHTML = '';
+    tableArea.hidden = true;
+    pdfBtn.disabled = csvBtn.disabled = true;
     metaEl.textContent = `IEC 60909 calculation failed: ${error instanceof Error ? error.message : String(error)}`;
-    tableArea.hidden = !tbody.children.length;
     resultsSection.hidden = false;
   } finally {
     runBtn.disabled = false;

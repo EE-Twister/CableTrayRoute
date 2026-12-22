@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import './helpers/builtVendorModule.mjs';
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }
@@ -246,7 +247,7 @@ describe('Save to a project', () => {
 
 describe('typed inputs carried over the reload', () => {
   const where = { page: 'battery.html', project: 'Plant' };
-  const carried = { ...where, fields: [], studyKeys: ['batterySizing'], changedStudyKeys: [] };
+  const carried = { ...where, fields: [], studyKeys: ['batterySizing'] };
 
   it('are dropped when old, or for another page or project', () => {
     stashPageInputs(carried, 1000);

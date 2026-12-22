@@ -19,15 +19,15 @@ A cable that Optimal Route has routed is checked in the trays of its route. Any 
 - **NOT FULLY CHECKED:** no errors in what could be checked, but data is missing for some items or a check is switched off.
 - **PASSED:** no errors, and every rule could check everything it applies to. Warnings can remain.
 
-The table under the result lists every rule with the number of items it checked, the number it could not check, and what is missing, for example "No breaker or fuse rating is entered: CBL-101". A rule with nothing of its kind in the project (no conduits, no parallel conductors) shows "Nothing to check", which is not counted as passed. The exported report has the same list.
+The table under the result lists every rule with the number of items it checked, the number it could not check, and what is missing, for example "No breaker or fuse rating is entered: CBL-101". A rule with nothing of its kind in the project (no conduits, no parallel conductors) shows "Nothing to check", which is not counted as passed. The exported report has the same list. A tray with compartments counts as one tray, with the number of compartments beside it: "3 (5 compartments)".
 
 What each rule needs:
 
 | Rule | Needs |
 | --- | --- |
 | Tray fill (DRC-01) | A cable in the tray with its outside diameter and size, and the tray's width and type. A typed fill area alone is only a capacity screen. |
-| Conduit fill (DRC-10) | A cable in the conduit with its outside diameter, and a listed conduit type and trade size. |
-| Ampacity in trays (DRC-03) | A conductor size or ampacity, and the load current. |
+| Conduit fill (DRC-10) | A cable in the conduit with its outside diameter, and a listed conduit type and trade size. Conduits inside a ductbank are checked in the same way. Where two ductbanks have a conduit with the same ID, such as C1, the cable must name the ductbank too, as in DB-1-C1. |
+| Ampacity in trays (DRC-03) | A conductor size or ampacity, the load current, a tray, and an ambient of 30 °C or less. A power cable in a conduit, with no raceway, or in a hotter place reads as not checked. |
 | Overcurrent protection (DRC-09) | A conductor size and the OCPD rating. A motor cable also needs its load current. |
 | Grounding (DRC-04) | The EGC size and the OCPD rating. |
 | Separation of cable groups (DRC-02) | A cable group on the cables that share a tray. |

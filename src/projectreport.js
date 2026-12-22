@@ -10,7 +10,7 @@
 import { READINESS_VOCABULARY } from './workflowStatus.js';
 import '../site.js';
 import {
-  getCables, getTrays, getConduits, getDuctbanks,
+  getCables, getTrays, getEveryConduit, getDuctbanks,
   getStudies, getStudyApprovals, getStudyProvenance, getStudyAssessments, getEquipment, getLoads, getOneLine, getDrcAcceptedFindings,
   getReportSnapshots, setReportSnapshot, deleteReportSnapshot,
   getLifecyclePackages,
@@ -293,10 +293,11 @@ function escAttr(s) {
 function loadProjectData() {
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
+  const conduits = getEveryConduit();
   const drcRun = runProjectDesignRules({
     trays,
     conduits,
+    ductbanks: getDuctbanks(),
     cables,
     loads: getLoads(),
     equipment: getEquipment(),
@@ -389,7 +390,7 @@ function constructionSectionData(projectData) {
       kind: 'Tray',
       id: firstValue(row, ['tray_id', 'id', 'tag']),
       type: firstValue(row, ['type', 'tray_type']),
-      size: [firstValue(row, ['width']), firstValue(row, ['depth'])].filter(Boolean).join(' × '),
+      size: [firstValue(row, ['inside_width', 'width']), firstValue(row, ['tray_depth', 'depth'])].filter(Boolean).join(' × '),
       material: firstValue(row, ['material']),
       from: firstValue(row, ['from', 'start']),
       to: firstValue(row, ['to', 'end']),

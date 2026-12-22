@@ -34,6 +34,10 @@ The Cable Schedule page is optimized for fast entry first, with deeper routing a
 - When adding a cable, select a typical to prefill construction fields, then enter the project-specific tag, terminations, raceway, and length.
 - Use **Apply Typical** to update selected existing rows.
 
+## Outside diameter after a change
+
+Conduit Fill, Tray Fill, the Design Rule Checker and Pull Cards need the cable's outside diameter. Samples and imported files can hold one, and a weight, that the schedule does not show. When you change the conductor size, the number of conductors, the insulation, the cable type or rating, the shielding or the EGC size, those hidden values belong to the earlier cable and are removed. A line under the table names the cable, and the fill checks ask for the diameter until you enter **Cable O.D.** A value in the **Cable O.D.** column stays, and the line asks you to check it. This also holds for changes from an import, Batch Edit, a typical or the One-Line. **Undo** brings the removed values back.
+
 ## Readiness
 
 - The readiness panel summarizes total cables, schedule-ready cables, routing-ready cables, missing schedule fields, missing raceway assignments, duplicate tags, and the latest local change.

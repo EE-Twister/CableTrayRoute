@@ -88,6 +88,7 @@ const dataStoreCalls = {
   getDuctbanks: ['read', 'ductbankSchedule'],
   setDuctbanks: ['write', 'ductbankSchedule'],
   getConduits: ['read', 'conduitSchedule'],
+  getEveryConduit: ['read', 'conduitSchedule|ductbankSchedule'],
   setConduits: ['write', 'conduitSchedule'],
   addRaceway: ['write', 'traySchedule|conduitSchedule'],
   getPanels: ['read', 'panelSchedule'],

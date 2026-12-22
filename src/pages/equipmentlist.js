@@ -1,5 +1,5 @@
 import * as dataStore from '../../dataStore.mjs';
-import '../../tableUtils.mjs';
+import { readSheetRow } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
 import {
@@ -656,7 +656,7 @@ if (typeof window !== 'undefined') {
       }
       const mapping = await openImportMappingModal(headers);
       if (!mapping) return;
-      const incomingRows = mapRowsToEquipment(rows, headers, mapping);
+      const incomingRows = mapRowsToEquipment(rows, headers, mapping).map(row => readSheetRow(row, table.columns));
       if (!incomingRows.length) {
         await showAlertModal('No Equipment Records', 'The selected mapping did not produce any equipment records.');
         return;

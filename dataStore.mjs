@@ -21,6 +21,8 @@ import { parseRevit } from './src/importers/revit.mjs';
 import { planCadImport } from './src/importers/cadMerge.mjs';
 import { csvRow } from './utils/csv.mjs';
 import { renameCableRaceways } from './analysis/racewayReferences.mjs';
+import { listEveryConduit } from './analysis/projectConduits.mjs';
+import { withoutReplacedDimensions } from './utils/cableDimensions.mjs';
 import { startPerformanceMeasurement } from './src/performance/performanceMetrics.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packDeviceEvidence, unpackDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { resolveActiveProjectName, uniqueProjectName } from './src/projectContext.js';
@@ -570,6 +572,12 @@ export const getCables = () => {
   if (JSON.stringify(raw) !== JSON.stringify(normalized)) tidyOnRead(KEYS.cables, normalized);
   return normalized;
 };
+/** Every edit of a cable is stored here, so a changed size takes the old cable's hidden diameter along everywhere. */
+function dropReplacedDimensions(previous, cables) {
+  const before = new Map((previous || []).filter(cable => cable?.id).map(cable => [cable.id, cable]));
+  return Array.isArray(cables) ? cables.map(cable => withoutReplacedDimensions(before.get(cable?.id), cable)) : cables;
+}
+
 /**
  * @param {Cable[]} cables
  */
@@ -584,7 +592,7 @@ export const setCables = (cables, options = {}) => {
     loads,
     cables: options.replacesProject === true
       ? cables
-      : relinkMovedCableEnds(previous, cables, { equipment, panels: read(KEYS.panels, [], scenario), loads }),
+      : relinkMovedCableEnds(previous, dropReplacedDimensions(previous, cables), { equipment, panels: read(KEYS.panels, [], scenario), loads }),
   }).cables;
   return writeCanonicalCollection('cables', KEYS.cables, previous, normalized, scenario, options);
 };
@@ -833,6 +841,9 @@ export const getConduits = () => read(KEYS.conduits, []);
  * @param {Conduit[]} conduits
  */
 export const setConduits = conduits => write(KEYS.conduits, conduits);
+
+/** Every conduit once: the ones in ductbanks, then the others. For lists and exports, not for writing back. */
+export const getEveryConduit = () => listEveryConduit({ conduits: getConduits(), ductbanks: getDuctbanks() });
 
 /**
  * Append a raceway record. If the object contains `tray_id` it is stored
@@ -2550,8 +2561,8 @@ export async function importFromCad(file, { confirm } = {}) {
   try {
     result.applied = [
       !changes(plan.trays) || setTrays(plan.trays.rows),
-      !changes(plan.conduits) || setConduits(plan.conduits.rows),
       // Storing a list that is already the same reports no change.
+      !changes(plan.conduits) || JSON.stringify(plan.conduits.rows) === JSON.stringify(getConduits()) || setConduits(plan.conduits.rows),
       !plan.ductbanks || JSON.stringify(plan.ductbanks) === JSON.stringify(getDuctbanks()) || setDuctbanks(plan.ductbanks)
     ].every(Boolean);
   } finally {
@@ -2576,7 +2587,7 @@ export async function importFromCad(file, { confirm } = {}) {
  * @returns {string} serialized content
  */
 export function exportToCad(fileType = 'json') {
-  const data = { trays: getTrays(), conduits: getConduits() };
+  const data = { trays: getTrays(), conduits: getEveryConduit() };
   let mime = 'application/json';
   let ext = 'json';
   let content = JSON.stringify(data, null, 2);

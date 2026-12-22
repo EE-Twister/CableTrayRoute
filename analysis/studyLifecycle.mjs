@@ -86,17 +86,17 @@ const CORRECTED_CALCULATION_REVISIONS = {
   hazAreaClassification: 'hazardous-area-calculation-v3',
   lightningProtection: 'lightning-protection-calculation-v3',
   windLoad: 'wind-load-calculation-v2',
-  harmonicNetwork: 'harmonic-network-calculation-v3',
+  harmonicNetwork: 'harmonic-network-calculation-v4',
   harmonics: 'harmonics-calculation-v2',
   motorStart: 'motor-start-calculation-v2',
-  voltageStability: 'voltage-stability-calculation-v2',
+  voltageStability: 'voltage-stability-calculation-v3',
   busDuctSizing: 'bus-duct-calculation-v3',
   voltageDropStudy: 'voltage-drop-calculation-v3',
   voltageFlicker: 'voltage-flicker-calculation-v2',
   frequencyScan: 'frequency-scan-calculation-v2',
   dcShortCircuit: 'dc-short-circuit-calculation-v2',
   derInterconnect: 'der-interconnection-calculation-v2',
-  sustainabilityFootprint: 'sustainability-calculation-v2',
+  sustainabilityFootprint: 'sustainability-calculation-v3',
   conduitBendSchedule: 'conduit-bend-calculation-v2',
   demandSchedule: 'demand-schedule-calculation-v2',
   insulationCoordination: 'insulation-coordination-calculation-v2',
@@ -429,12 +429,26 @@ export function assessStudyValidity(result, provenance = null) {
 }
 
 /**
+ * True when a study worked out a value at one location or more. Arc Flash can ask for inputs at every location
+ * and still give an energy there, which is newer than the saved one and can be higher.
+ * @param {any} result
+ */
+function hasLocationValues(result) {
+  const locations = unwrapStudyResult(result);
+  return isObject(locations) && !Array.isArray(locations) && Object.entries(locations).some(([key, location]) => !key.startsWith('_')
+    && ['incidentEnergy', 'threePhaseKA', 'lineToGroundKA'].some(field => Number.isFinite(location?.[field])));
+}
+
+/**
  * True when a run that was blocked or failed would take the place of a usable saved result. The saved one is
- * kept then: it goes on showing its own date, and reads as out of date once its inputs change.
+ * kept then: it goes on showing its own date, and reads as out of date once its inputs change. An empty list
+ * is not a failed run: the Heat Trace page saves its list of circuits here, and the user removed them all.
  * @param {any} saved
  * @param {any} next
  */
 export function isFailedRunOverSavedResult(saved, next) {
+  if (Array.isArray(next) && !next.length) return false;
+  if (hasLocationValues(next)) return false;
   return assessStudyValidity(next) === 'unevaluated' && assessStudyValidity(saved) !== 'unevaluated';
 }
 

@@ -59,7 +59,7 @@ export function renderTccSettings({ container, documentRef, selectedIds = [], de
         input.dataset.defaultValue = defaultValue !== undefined && defaultValue !== null ? String(defaultValue) : '';
         if (overrideValue !== undefined && overrideValue !== null && overrideValue !== '') {
           const numeric = Number(overrideValue);
-          if (Number.isFinite(numeric)) input.value = formatSettingValue(numeric);
+          if (Number.isFinite(numeric)) input.value = String(numeric); // not rounded: the plot reads it back
         }
         if (defaultValue !== undefined && defaultValue !== null) {
           input.placeholder = formatSettingValue(defaultValue);

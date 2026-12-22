@@ -5,6 +5,8 @@
  * missing, out of date or incomplete gives a reason to show, never a number.
  */
 
+import { governingFault } from './governingFault.mjs';
+
 /** @typedef {{ usable: boolean, state: 'current' | 'missing' | 'stale' | 'incomplete', reason: string }} SavedStudyState */
 
 const STUDY_NAMES = /** @type {Record<string, string>} */ ({ shortCircuit: 'Short Circuit', iec60909: 'IEC 60909', loadFlow: 'Load Flow' });
@@ -53,9 +55,11 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
 
 /**
  * @typedef {{
- *   kA: number | null, xrRatio: number | null, supplyKva: number | null, supplyXr: number | null,
+ *   kA: number | null, highestKA: number | null, highestKind: string, xrRatio: number | null, supplyKva: number | null, supplyXr: number | null,
  *   location: string, studyKey: string, studyName: string, reason: string
  * }} SavedFault
+ * `highestKA` is the largest of the three-phase and earth faults, for whatever has to withstand the current; a
+ * transformer secondary can see more to ground than between phases.
  * `kA` and `xrRatio` are as Short Circuit reports them, running motors included. `supplyKva` and `supplyXr` are
  * for the supply alone, or null when the study lists no motors there.
  */
@@ -69,7 +73,7 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
  */
 export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false } = {}) {
   const wanted = (Array.isArray(locations) ? locations : [locations]).map(value => String(value ?? '').trim()).filter(Boolean);
-  const nothing = { kA: null, xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
+  const nothing = { kA: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
   const states = FAULT_STUDIES.map(studyKey => ({ studyKey, ...savedStudyState(studyKey, studies, assessments, { allowUnassessed }) }));
   const usable = states.filter(state => state.usable);
   const act = 'Run Short Circuit, or enter the available fault current.';
@@ -86,11 +90,12 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
       const match = rows.find(([id, row]) => [id, row.equipmentTag, row.id, row.tag, row.label].some(name => key(name) === key(location)));
       const kA = match ? firstPositive(match[1], FAULT_FIELDS) : null;
       if (!match || kA === null) continue;
-      return { ...nothing, kA, xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
+      const governing = governingFault(match[1]);
+      return { ...nothing, kA, highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
     }
     // One figure for the whole project, as an imported result can hold.
     const kA = firstPositive(study, FAULT_FIELDS);
-    if (kA !== null) return { ...nothing, kA, xrRatio: firstPositive(study, XR_FIELDS), location: '', studyKey, studyName: STUDY_NAMES[studyKey] };
+    if (kA !== null) return { ...nothing, kA, highestKA: kA, xrRatio: firstPositive(study, XR_FIELDS), location: '', studyKey, studyName: STUDY_NAMES[studyKey] };
   }
   const where = wanted.length ? `at ${wanted[0]}` : 'for this location';
   return { ...nothing, reason: `The ${STUDY_NAMES[usable[0].studyKey]} study has no fault current ${where}. Check that it is on the One-Line, or enter the available fault current.` };

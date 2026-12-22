@@ -148,7 +148,90 @@ describe('what each rule could look at', () => {
   });
 });
 
+// #4 copper carries 85 A at 75 °C and 30 °C ambient (NEC Table 310.16).
+describe('power cables the rules used to pass over', () => {
+  const full = (extra = {}) => cable('C1', { raceway_ids: 'T1', conductors: 3, conductor_size: '#4 AWG', conductor_material: 'Copper', cable_od: 1.1, ground_size: '#8 AWG', cable_group: 'P', est_load: 60, ocpd_rating: 70, ...extra });
+  const run = (cables, extra = {}) => runDRC({ trays: [tray('T1')], cables, trayCableMap: {}, ...extra });
+  const rule = (result, id) => result.coverage.find(entry => entry.ruleId === id);
+
+  it('checks a power cable whatever its type is called', () => {
+    assert.equal(run([full()]).summary.status, 'passed');
+    for (const type of ['VFD Power', 'MV Power', 'Feeder', '']) {
+      assert.equal(rule(run([full(), full({ tag: 'C2', cable_type: type, est_load: 900 })]), 'DRC-03').errors, 1, type);
+    }
+    for (const type of ['Control', 'Signal', 'Instrument', 'Data', 'Fiber', 'Communication']) {
+      assert.equal(rule(run([full({ cable_type: type, est_load: 900 })]), 'DRC-03').status, 'none', type);
+    }
+  });
+
+  it('does not pass the ampacity of a cable it did not look at', () => {
+    // 85 A x 0.75 at 50 °C is 64 A (NEC Table 310.15(B)(1)(1)), less than the 80 A load.
+    const hot = run([full({ ambient_temp: 50, est_load: 80 })]);
+    assert.deepEqual([rule(hot, 'DRC-03').status, hot.summary.passed], ['not-checked', false]);
+    const conduit = run([full(), full({ tag: 'C2', raceway_ids: 'K1', est_load: 900 })], { conduits: [{ conduit_id: 'K1', type: 'EMT', trade_size: '3' }] });
+    assert.deepEqual([rule(conduit, 'DRC-03').status, conduit.summary.passed], ['incomplete', false]);
+    assert.match(rule(conduit, 'DRC-03').note, /Not in a tray.*C2/);
+  });
+
+  it('does not pass a barrier between two groups while a third cable has no group', () => {
+    const slots = tray('T1', { num_slots: 2, slot_groups: '{"0":"A","1":"B"}' });
+    const cables = [full({ cable_group: 'A' }), full({ tag: 'C2', cable_group: 'B' }), full({ tag: 'C3', cable_group: '', slot_index: 0 })];
+    assert.equal(rule(runDRC({ trays: [slots], cables: cables.slice(0, 2), trayCableMap: {} }), 'DRC-02').status, 'passed');
+    assert.equal(rule(runDRC({ trays: [slots], cables, trayCableMap: {} }), 'DRC-02').status, 'not-checked');
+  });
+
+  // NEC Chapter 9, Table 1: one cable may fill 53%. Table 4, PVC Schedule 40: 4 in has 12.554 in2, 1 in has 0.832 in2.
+  // A 1.1 in cable takes 0.950 in2, which is 7.6% of the 4 in conduit and 114% of the 1 in conduit.
+  const bank = (tag, conduits) => ({ tag, conduits: conduits.map(([id, size]) => ({ conduit_id: id, type: 'PVC Sch 40', trade_size: size })) });
+  const copiesOf = ductbanks => ductbanks.flatMap(db => db.conduits.map(conduit => ({ ...conduit, ductbankTag: db.tag, tray_id: `${db.tag}-${conduit.conduit_id}` })));
+  const fillOf = (cables, ductbanks, conduits = []) => rule(run(cables, { ductbanks, conduits }), 'DRC-10');
+
+  it('checks the fill of ductbank conduits, whether or not the conduit list repeats them', () => {
+    const ductbanks = [bank('DB1', [['DB1-C1', '4'], ['DB1-C2', '1'], ['DB1-C3', '']])];
+    for (const conduits of [[], copiesOf(ductbanks)]) {
+      const inside = id => fillOf([full({ raceway_ids: id })], ductbanks, conduits);
+      assert.deepEqual([inside('DB1-C1').status, inside('DB1-C1').checkedItems], ['passed', ['DB1-C1']]);
+      assert.deepEqual([inside('DB1-C2').status, inside('DB1-C2').errors], ['failed', 1]);
+      assert.deepEqual([inside('DB1-C3').status, inside('DB1-C3').missed[0].reason], ['not-checked', 'no listed conduit type and trade size']);
+      assert.equal(inside('T1').missed.length, 3, 'as with other conduits, all of them empty is not checked');
+      const noOd = fillOf([full({ raceway_ids: 'DB1-C1', cable_od: '' })], ductbanks, conduits);
+      assert.deepEqual([noOd.status, noOd.missed.map(entry => entry.item)], ['not-checked', ['DB1-C1']]);
+    }
+  });
+
+  it('keeps conduit C1 of one ductbank apart from C1 of another', () => {
+    const ductbanks = [bank('DB1', [['C1', '4']]), bank('DB2', [['C1', '1']])];
+    for (const conduits of [[], copiesOf(ductbanks)]) {
+      const both = fillOf([full({ raceway_ids: 'DB1-C1' }), full({ tag: 'C2', raceway_ids: 'db2-c1' })], ductbanks, conduits);
+      assert.deepEqual([both.checkedItems, both.errors], [['DB1-C1', 'DB2-C1'], 1]);
+      const unclear = fillOf([full({ raceway_ids: 'C1' })], ductbanks, conduits);
+      assert.deepEqual([unclear.status, unclear.missed.map(entry => entry.item)], ['not-checked', ['C1']]);
+      assert.match(unclear.note, /More than one conduit has this ID/);
+    }
+    assert.equal(fillOf([full({ raceway_ids: 'DB1-C1' })], ductbanks.slice(0, 1)).checked, 1, 'a full name also fits an ID that occurs once');
+  });
+
+  it('takes the Cable Schedule raceway when the routed tray is no longer in the project', () => {
+    const cables = [full(), full({ tag: 'C2' })];
+    const removed = run(cables, { trayCableMap: { GONE: [cables[1]] }, routedCableNames: new Set(['C2']) });
+    // Two cables in T1, so the separation rule has something to look at.
+    assert.equal(rule(removed, 'DRC-02').checked, 1);
+    const elsewhere = run(cables, { trays: [tray('T1'), tray('T2')], trayCableMap: { T2: [cables[1]] }, routedCableNames: new Set(['C2']) });
+    assert.equal(rule(elsewhere, 'DRC-02').status, 'none');
+  });
+});
+
 describe('the page and its table', () => {
+  it('counts a tray with compartments as one tray', () => {
+    const divided = tray('T1', { num_slots: 2, inside_width: 24 });
+    const cables = [cable('C1', { raceway_ids: 'T1', slot_index: 0 }), cable('C2', { raceway_ids: 'T1', slot_index: 1 }), cable('C3', { raceway_ids: 'T2' })];
+    const result = runDRC({ trays: [divided, tray('T2', { inside_width: 24 })], cables, trayCableMap: {} });
+    const fill = result.coverage.find(entry => entry.ruleId === 'DRC-01');
+    assert.deepEqual([fill.checked, fill.compartments, fill.checkedItems.length], [2, 3, 3]);
+    assert.match(ruleCoverageTableHtml(result.coverage), /<td>2 \(3 compartments\)<\/td>/);
+    assert.match(formatDrcReport(result), /Cable tray fill: Passed \(2 \(3 compartments\) checked\)/);
+  });
+
   it('shows not checked in grey, never as a pass', () => {
     const { coverage, summary } = runDRC({ trays: [tray('T1')], cables: [cable('C1', { raceway_ids: 'T1' })], trayCableMap: {} });
     const table = ruleCoverageTableHtml(coverage);

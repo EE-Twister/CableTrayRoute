@@ -15,7 +15,6 @@ import {
   getLastProjectImportError,
   getOneLine,
   getStudies,
-  getProjectInputFingerprint,
   openProject,
   getDuctbanks,
   getConduits,
@@ -27,14 +26,13 @@ import {
   getReportSnapshots,
   getProjectMeta,
   getDesignBasis,
-  getDesignGateApprovals,
-  getStudyApprovals,
   getItem,
   removeItem,
   applyRemoteSnapshot
 } from "./dataStore.mjs";
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
+import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
@@ -185,7 +183,7 @@ function applyPageVisualIdentity(){
   if(typeof document==='undefined') return;
   const body=document.body;
   if(!body) return;
-  const file=(window.location.pathname.split('/').pop()||'index.html').toLowerCase();
+  const file=pageFileName().toLowerCase();
   const visualMap=[
     {match:/schedule|list/,value:'schedule'},
     {match:/route|ductbank|pullcards|supportspan/,value:'routing'},
@@ -981,18 +979,12 @@ function collectHomepageSummary(){
       getStudies,
       getLifecyclePackages,
       getReportSnapshots,
-      getReconcilePending:()=>getItem('oneLineScheduleReconcilePending',false),
-      getRouteResults:()=>getItem('latestRouteResults',null),
-      getDesignBasis,
-      getDesignGateApprovals,
-      getDesignSynthesisReviewDraft:()=>getItem('designSynthesisReviewDraft',null),
-      getStudyApprovals,
-      getProjectInputFingerprint
+      getReconcilePending:()=>getItem('oneLineScheduleReconcilePending',false)
     },
     services:{
       getCableReadiness,
       countOneLineComponents,
-      buildWorkflowCoreDiagnostics:homepageWorkflowDiagnostics,
+      buildWorkflowDiagnostics:homepageWorkflowDiagnostics,
       getStepStatus
     },
     workflowSteps:PROJECT_WORKFLOW_STEPS
@@ -1927,7 +1919,7 @@ const WORKFLOW_STEPS=PROJECT_WORKFLOW_STEPS;
 
 function initWorkflowStepNav(){
   if(typeof document==='undefined') return;
-  const page=window.location.pathname.split('/').pop()||'index.html';
+  const page=pageFileName();
   const currentStep=getWorkflowStepForPage(page);
   const idx=currentStep?WORKFLOW_STEPS.findIndex(s=>s.key===currentStep.key):-1;
   if(idx<0) return; // Not a workflow page
@@ -2034,7 +2026,7 @@ function initActiveSampleWorkflowGuide(){
   const workflow=getItem('activeSampleWorkflow');
   const steps=Array.isArray(workflow?.checklist)?workflow.checklist:[];
   if(!workflow?.id||!steps.length) return;
-  const page=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+  const page=pageFileName().toLowerCase();
   const currentIndex=steps.findIndex(step=>(String(step.page||'').split(/[?#]/)[0]||'').toLowerCase()===page);
   if(currentIndex<0) return;
 
@@ -2110,7 +2102,7 @@ globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimShared
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;
-  const pageName=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+  const pageName=pageFileName().toLowerCase();
   if(['battery.html','generatorsizing.html','projectreport.html'].includes(pageName)) return;
   const studyOutputKey=getPageStudyOutputKey(pageName);
   if(studyOutputKey&&getStudies()?.[studyOutputKey]) return;
@@ -2151,15 +2143,11 @@ function persistConduits(data){
   }catch(e){console.error('Failed to persist conduits',e);}
 }
 
+// The ductbanks and one list of every conduit, each conduit once.
 function loadConduits(){
   try{
     const cached=getConduitCache();
-    if(cached){
-      return {
-        ductbanks:Array.isArray(cached.ductbanks)?cached.ductbanks:[],
-        conduits:Array.isArray(cached.conduits)?cached.conduits:[]
-      };
-    }
+    if(cached) return flattenDuctbankConduits(cached);
   }catch(e){ console.warn('loadConduits: cache read failed', e); }
   let ductbanks=[];let conduits=[];
   try{
@@ -2170,8 +2158,12 @@ function loadConduits(){
     const stored=getConduits();
     conduits=Array.isArray(stored)?stored:[];
   }catch(e){ console.warn('loadConduits: conduitSchedule read failed', e); }
+  return flattenDuctbankConduits({ductbanks,conduits});
+}
+
+function flattenDuctbankConduits({ductbanks:nested,conduits}){
   const flattened=[];
-  ductbanks=ductbanks.map(db=>{
+  const ductbanks=(Array.isArray(nested)?nested:[]).map(db=>{
     (db.conduits||[]).forEach(c=>{
       flattened.push({
         ductbankTag:db.tag,
@@ -2187,7 +2179,8 @@ function loadConduits(){
     const {conduits:_,...rest}=db;
     return rest;
   });
- return {ductbanks,conduits:[...flattened,...conduits]};
+  const others=(Array.isArray(conduits)?conduits:[]).filter(c=>!flattened.some(own=>own.conduit_id===c.conduit_id&&own.ductbankTag===c.ductbankTag));
+  return {ductbanks,conduits:[...flattened,...others]};
 }
 
  globalThis.document?.addEventListener('DOMContentLoaded',initTableNav);

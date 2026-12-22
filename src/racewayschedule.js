@@ -4,7 +4,7 @@ import {
 } from "./workflowStatus.js";
 import { fetchDataFile } from "./fetchUtils.mjs";
 import "../site.js";
-import { NOT_SET_LABEL, readTypedNumbers } from "../tableUtils.mjs";
+import { NOT_SET_LABEL, readSheetRow } from "../tableUtils.mjs";
 import "../ductbankTable.js";
 import "../e2e-helpers.js";
 import { emitAsync } from "../utils/safeEvents.mjs";
@@ -51,7 +51,7 @@ import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
 import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
-import { CONDUIT_INTERNAL_AREA_IN2, cableOutsideDiameterIn } from "../analysis/conduitFill.mjs";
+import { CONDUIT_INTERNAL_AREA_IN2, cableOutsideDiameterIn, normalizeTradeSize } from "../analysis/conduitFill.mjs";
 import {
   normalizeDuctbankRow,
   normalizeConduitRow,
@@ -217,7 +217,7 @@ function openBimCoordinationModal() {
         quantityBody.replaceChildren();
         issueTarget.replaceChildren();
         reconciliation = snapshot
-          ? reconcileBimSnapshot({ trays: dataStore.getTrays(), conduits: dataStore.getConduits() }, snapshot)
+          ? reconcileBimSnapshot({ trays: dataStore.getTrays(), conduits: dataStore.getEveryConduit() }, snapshot)
           : null;
         if (!reconciliation) {
           status.textContent = 'No coordination model has been imported for this project.';
@@ -705,7 +705,7 @@ async function renderRacewaySamples({ ductbanks = [], trays = [], conduits = [] 
     try {
       dataStore.setDuctbanks(normalized.ductbanks);
       dataStore.setTrays(normalized.trays);
-      dataStore.setConduits(normalized.allConduits);
+      dataStore.setConduits(normalized.standaloneConduits);
     } catch(e) {
       console.error('Failed to store raceway sample data', e);
     }
@@ -1087,7 +1087,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sizeSelect=tr.querySelector('select[name="trade_size"]');
     if(!sizeSelect) return;
     const sizes=tradeSizeOptions(typeSelect.value);
-    const current=sizeSelect.value;
+    const current=normalizeTradeSize(sizeSelect.value,typeSelect.value);
     sizeSelect.innerHTML='';
     ['',...sizes].forEach(size=>{
       const option=document.createElement('option');
@@ -1199,8 +1199,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     return {taken,differs};
   }
 
-  // The project stores every conduit in one list. The ones inside a ductbank
-  // show in its row, so the standalone table leaves them out.
+  // A ductbank holds its own conduits and the project's conduit list holds the
+  // others. Older projects list the ductbanks' conduits too: they show in the
+  // ductbank's row, and the next save of the list leaves them out.
   function showStoredConduits(){
     const ductbanks = tables.ductbanks?.getData?.() || [];
     const byTag = new Map(ductbanks.map(db => [normalize(db.tag), db]));
@@ -1234,8 +1235,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!moved) return;
     dataStore.setDuctbanks(ductbanks);
     tables.ductbanks.setData?.(ductbanks);
-    const embedded = ductbanks.flatMap(db => db.conduits || []);
-    dataStore.setConduits([...embedded, ...standalone]);
+    dataStore.setConduits(standalone);
   }
   conduitTable.load=showStoredConduits;
   conduitTable.save=function(){
@@ -1305,7 +1305,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         detail: 'The sample ductbanks, trays and conduits take the place of every raceway in this project, on all pages. This cannot be undone. Cables stay, but some may then name a raceway that is gone. A practice project leaves this project as it is.',
         practice: true
       });
-      if(answer==='practice') await openPracticeProject('Sample raceways practice', { ductbanks: normalized.ductbanks, trays: normalized.trays, conduits: normalized.allConduits });
+      if(answer==='practice') await openPracticeProject('Sample raceways practice', { ductbanks: normalized.ductbanks, trays: normalized.trays, conduits: normalized.standaloneConduits });
       if(answer!=='go') return;
       resetTableLoadState();
       await renderRacewaySamples({ ductbanks, trays, conduits });
@@ -1349,11 +1349,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function persistAllConduits(){
-    const {ductbanks,conduits:dbConduits}=serializeDuctbankSchedule();
     const standalone=conduitTable.getData();
-    const all=[...dbConduits,...standalone];
-    persistConduits({ductbanks,conduits:all});
-    try{dataStore.setConduits(all);}catch(e){console.error('Failed to store conduits',e);}
+    const ductbanks=getDuctbanks().map(db=>({...db,conduits:(db.conduits||[]).map(({error,...conduit})=>({...conduit,ductbankTag:db.tag}))}));
+    persistConduits({ductbanks,conduits:standalone});
+    try{dataStore.setConduits(standalone);}catch(e){console.error('Failed to store conduits',e);}
   }
 
   function getRacewaySchedule(){
@@ -1423,7 +1422,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         mappings.forEach(([header, key]) => {
           next[key] = parseValue(source[header]);
         });
-        return readTypedNumbers(next, columns);
+        return readSheetRow(next, columns);
       }).filter(row => Object.values(row).some(value => String(value ?? '').trim() !== ''));
       const mergeOptions = createImportMergeOptions(() => refreshPreview());
       const refreshPreview = () => {
@@ -1694,7 +1693,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }else{
       detail = `${READINESS_VOCABULARY.ready}: ${summary.assignedRaceways} raceway${summary.assignedRaceways === 1 ? '' : 's'} are assigned to cables. Continue into fill or routing checks.`;
       secondaryHref = 'optimalRoute.html';
-      secondaryText = 'Open Route Planner';
+      secondaryText = 'Open Optimal Route';
     }
 
     host.innerHTML = `
@@ -2356,7 +2355,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function addConduitList(rows){
     settleRacewayNames();
-    const plan=planConduitListImport(rows.map(row=>({...normalizeConduitRow(row),ductbank_id:row.ductbank_id})), {
+    const plan=planConduitListImport(rows.map(row=>({...readSheetRow(normalizeConduitRow(row),conduitColumns),ductbank_id:row.ductbank_id})), {
       ductbanks:tables.ductbanks?.getData?.() || [],
       conduits:conduitTable.getData()
     });
@@ -2474,7 +2473,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (exportRevitBtn) {
     exportRevitBtn.addEventListener('click', () => {
       const trays = dataStore.getTrays();
-      const conduits = dataStore.getConduits();
+      const conduits = dataStore.getEveryConduit();
       const cables = dataStore.getCables();
       const projectName = 'CableTrayRoute Export';
       downloadRevitExport({ trays, conduits, cables, projectName });

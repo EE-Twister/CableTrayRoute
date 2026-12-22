@@ -181,6 +181,13 @@ export const NEC_DIV_TO_IEC_ZONE = Object.freeze({
   'II-2': ['22'],       // Class II Div 2 ≈ Zone 22
 });
 
+/**
+ * Dust zone whose equipment NEC 503.6 accepts in a Class III location: Zone 20 for Division 1, and Zone 20, 21
+ * or 22 for Division 2.
+ *   https://docinfofiles.nfpa.org/files/AboutTheCodes/70/70_A2022_NEC_P14_Log1520_supballot.pdf (NFPA TIA 1520)
+ */
+const CLASS_III_DUST_ZONE = Object.freeze({ 1: '20', 2: '22' });
+
 // ---------------------------------------------------------------------------
 // IEC equipment group vs. gas group compatibility
 // (IEC 60079-0 §5.1 — higher group covers lower groups)
@@ -668,9 +675,14 @@ export function checkEquipmentCompatibility(equip, area) {
     }
   }
 
-  // Class III (fibers and flyings) has no zone equivalent above, so a type with no dust protection was not compared.
-  if (area.standard === 'NEC' && area.necClass === 'III' && !protDef.dustZones.length) {
-    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
+  // Class III (fibers and flyings): a type below the zone that NEC 503.6 accepts may still be listed for Class III itself.
+  if (area.standard === 'NEC' && area.necClass === 'III') {
+    const zone = CLASS_III_DUST_ZONE[area.necDivision] ?? '20';
+    if (!protDef.dustZones.length) {
+      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} has no dust protection, so it was not checked for Class III fibers and flyings. Confirm it under NEC Article 503`);
+    } else if (!protDef.dustZones.includes(zone)) {
+      missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} is not made for Zone ${zone}, which NEC 503.6 asks for in Class III Division ${area.necDivision || '1'}. Confirm that it is listed for Class III`);
+    }
   }
 
   // --- Equipment group check ------------------------------------------------
@@ -884,7 +896,8 @@ export function classificationReport(areas, equipment, checkResult) {
       status:         checkResult.failCount > 0 ? 'FAIL'
                     : checkResult.incompleteCount > 0 ? 'INCOMPLETE'
                     : checkResult.warnCount > 0  ? 'WARN'
-                    : 'PASS',
+                    : checkResult.passCount > 0  ? 'PASS'
+                    : 'NOT CHECKED',
     },
   };
 }

@@ -1,3 +1,5 @@
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
+
 export function hasWorkflowValue(value) {
   if (Array.isArray(value)) return value.some(hasWorkflowValue);
   if (value && typeof value === 'object') return Object.keys(value).length > 0;
@@ -64,37 +66,16 @@ export function collectHomepageSummary({ readers, services, workflowSteps, onRea
   const oneLine = read(readers.getOneLine, { activeSheet: 0, sheets: [] });
   const cables = meaningfulHomeRecords(read(readers.getCables, []));
   const trays = meaningfulHomeRecords(read(readers.getTrays, []));
-  const conduits = meaningfulHomeRecords(read(readers.getConduits, []));
   const ductbanks = meaningfulHomeRecords(read(readers.getDuctbanks, []));
+  const conduits = conduitsOutsideDuctbanks(meaningfulHomeRecords(read(readers.getConduits, [])), ductbanks);
   const studies = read(readers.getStudies, {});
   const lifecyclePackages = read(readers.getLifecyclePackages, []);
   const reportSnapshots = read(readers.getReportSnapshots, {});
   const reconcilePending = Boolean(read(readers.getReconcilePending, false));
-  const routeResults = read(readers.getRouteResults, null);
   const cableReadiness = services.getCableReadiness(cables);
   const oneLineComponents = services.countOneLineComponents(oneLine);
   const raceways = trays.length + conduits.length + ductbanks.length;
-  const workflowDiagnostics = services.buildWorkflowCoreDiagnostics({
-    equipment,
-    loads,
-    oneLine,
-    cables,
-    trays,
-    conduits,
-    ductbanks,
-    studies,
-    routeResults,
-    latestRouteResults: routeResults,
-    lifecyclePackages,
-    deliverables: lifecyclePackages,
-    reportSnapshots,
-    designBasis: read(readers.getDesignBasis, {}),
-    designGateApprovals: read(readers.getDesignGateApprovals, {}),
-    designSynthesisReviewDraft: readers.getDesignSynthesisReviewDraft ? read(readers.getDesignSynthesisReviewDraft, null) : null,
-    studyApprovals: read(readers.getStudyApprovals, {}),
-    currentInputFingerprint: read(readers.getProjectInputFingerprint, ''),
-    reconcilePending
-  });
+  const workflowDiagnostics = services.buildWorkflowDiagnostics();
   const workflowStatusByKey = new Map(workflowDiagnostics.workflowSteps.map(status => [status.key, status]));
   const stepStatuses = workflowSteps.map(step => ({
     ...step,

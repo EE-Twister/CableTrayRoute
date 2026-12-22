@@ -100,6 +100,14 @@ test('a result is saved to a new project with the inputs that were typed', async
   await page.locator('#runtime-hours').fill('3');
   await page.locator(submit('#battery-form')).click();
 
+  // A result of other inputs can't be saved.
+  await page.locator('#runtime-hours').fill('4');
+  await expect(line(page)).toContainText('Inputs changed. Run again before you save.');
+  await expect(line(page).getByRole('button', { name: 'Save to a project' })).toBeDisabled();
+  await page.locator('#runtime-hours').fill('3');
+  await page.locator(submit('#battery-form')).click();
+  await expect(line(page)).toContainText('This result is lost when you leave this page.');
+
   // Cancel leaves the result on the page.
   await line(page).getByRole('button', { name: 'Save to a project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save to a project' });

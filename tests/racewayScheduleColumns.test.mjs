@@ -16,7 +16,7 @@ const page = await openFakePage({
   html: 'racewayschedule.html', script: 'src/racewayschedule.js',
   before(store) {
     store.setTrays([TRAY, { ...TRAY, tray_id: 'TR-2', tray_type: 'Ladder' }]);
-    store.setConduits([CONDUIT]);
+    store.setConduits([CONDUIT, { ...CONDUIT, conduit_id: 'S2', trade_size: '2"' }]);
     store.setDuctbanks([{ tag: 'DB-1', ...ends, expanded: true, conduits: [NESTED, BARE] }]);
     const fetchFile = globalThis.fetch;
     globalThis.fetch = path => (/manufacturer_catalog/.test(path) ? catalog.then(() => ({ ok: true, status: 200, json: async () => [], text: async () => '[]' })) : fetchFile(path));
@@ -59,7 +59,7 @@ test('drawing the ductbank again keeps its columns in step and invents no condui
   const [bank] = store.getDuctbanks();
   assert.equal(bank.from, 'SWBD-1');
   assert.deepEqual(bank.conduits, [NESTED, BARE]);
-  assert.equal(store.getConduits().find(row => row.conduit_id === 'C2').type, undefined);
+  assert.equal(store.getEveryConduit().find(row => row.conduit_id === 'C2').type, undefined);
 });
 
 test('a new conduit type keeps the trade size it also has, and asks for one it does not', async () => {
@@ -70,4 +70,23 @@ test('a new conduit type keeps the trade size it also has, and asks for one it d
   type.value = '';
   type.dispatchEvent({ type: 'change' });
   assert.equal(page.cell('conduitTable', 0, 'trade_size').value, '');
+});
+
+test('a new conduit type keeps a size written with an inch mark, as in the samples', async () => {
+  assert.equal(page.cell('conduitTable', 1, 'trade_size').value, '2"');
+  const type = page.cell('conduitTable', 1, 'type');
+  type.value = 'RMC';
+  type.dispatchEvent({ type: 'change' });
+  assert.equal(page.cell('conduitTable', 1, 'trade_size').value, '2');
+});
+
+test('a tray whose number tag comes from a spreadsheet is found by the cables that name it', async () => {
+  globalThis.XLSX = { read: () => ({ SheetNames: ['S'], Sheets: { S: {} } }), utils: { sheet_to_json: () => [{ 'Tray ID': 101, 'Start X': '0', 'End X': 10, 'Inside Width (in)': 24 }] } };
+  const input = page.document.getElementById('import-tray-xlsx-input');
+  input.dispatchEvent({ type: 'change', target: { files: [{ arrayBuffer: async () => new ArrayBuffer(0) }], value: '' } });
+  await page.wait(20);
+  page.document.querySelectorAll('button').filter(button => button.textContent === 'Apply Import').at(-1).click();
+  await page.wait(300);
+  const tray = store.getTrays().at(-1);
+  assert.deepEqual([tray.tray_id, tray.start_x, tray.end_x, tray.inside_width], ['101', 0, 10, '24']);
 });

@@ -219,11 +219,6 @@
     width: 100% !important;
   }
 
-  /* Expand collapsed groups */
-  .group-hidden {
-    display: table-row !important;
-  }
-
   /* Sticky header reset */
   .sticky-table thead th {
     position: static !important;

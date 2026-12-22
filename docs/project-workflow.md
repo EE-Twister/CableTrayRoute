@@ -60,6 +60,8 @@ CableTrayRoute supports three ways of working:
 
 A study can be run with no project open. The result is drawn on the page and a line beside it reads "Not saved. This result is lost when you leave this page." Nothing is stored. The page works as if the result were saved: it says when an input has changed since the run, and the export buttons work.
 
+When an input changes after the run, the line reads "Not saved. Inputs changed. Run again before you save." and its button is off until the next run. So a project never opens with a result under inputs it was not worked out from.
+
 **Save to a project** on that line saves the result and what was typed:
 
 1. Choose a new project and name it, or pick a project you already have.
@@ -68,7 +70,7 @@ A study can be run with no project open. The result is drawn on the page and a l
 
 Cancelling at any step leaves the result on the page and stores nothing. A result saved into a project whose schedules or drawing differ from the data it ran on reads as out of date until it is run again. If the project uses the other unit system, the page fills its inputs from the saved result instead of from what was typed.
 
-Schedules and the One-Line still need a project before a row or a symbol can be kept. A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Cable Route draws its routes without a project but does not write them to the Cable Schedule.
+Schedules and the One-Line still need a project before a row or a symbol can be kept. A study that reads its network from the One-Line, such as IEC 60909, says so in words when there is nothing to calculate. Optimal Route draws its routes without a project but does not write them to the Cable Schedule.
 
 ## Integrated Path
 

@@ -1,3 +1,5 @@
+import { mergeTripSettings } from './tripSettingsModel.mjs';
+
 export function settingsEqual(a, b) {
   const objA = a && typeof a === 'object' ? a : {};
   const objB = b && typeof b === 'object' ? b : {};
@@ -15,46 +17,36 @@ export function buildTccSettingsSnapshot({
   viewOptions = [],
   rangePreset
 }) {
-  const deviceSettings = {};
-  const componentSettings = {};
-  entryOverrides.forEach(record => {
-    if (!record || !record.entry) return;
-    const { entry, overrides = {} } = record;
-    if (entry.kind === 'component' && Object.keys(overrides).length) {
-      componentSettings[entry.componentId] = overrides;
-    } else if (entry.kind === 'library' && Object.keys(overrides).length) {
-      deviceSettings[entry.baseDeviceId] = overrides;
-    }
-  });
+  const trip = mergeTripSettings(saved, entryOverrides);
   return {
     snapshot: {
       ...saved,
       devices: [...selectedIds],
-      settings: deviceSettings,
-      componentOverrides: componentSettings,
+      settings: trip.deviceSettings,
+      componentOverrides: trip.componentSettings,
       viewOptions: [...viewOptions],
       rangePreset,
       annotations: annotations.map(annotation => ({ ...annotation }))
     },
-    deviceSettings,
-    componentSettings
+    ...trip
   };
 }
 
+/** Write the settings that changed on the TCC page to their One-Line components, and touch no other component. */
 export function reconcileComponentOverrides(
   oneLine,
-  componentSettings,
+  changedComponents,
   libraryDevices,
   { isProtectiveType, snapOverrides }
 ) {
   let changed = false;
   (oneLine?.sheets || []).forEach(sheet => {
     (sheet.components || []).forEach(component => {
+      if (!Object.hasOwn(changedComponents, component.id)) return;
       if (!(isProtectiveType(component.type) || isProtectiveType(component.subtype))) return;
       const baseDevice = libraryDevices.find(device => device.id === component.tccId);
-      const rawOverrides = componentSettings[component.id];
-      const overrides = snapOverrides(baseDevice, rawOverrides || {});
-      if (rawOverrides && Object.keys(overrides).length) {
+      const overrides = snapOverrides(baseDevice, changedComponents[component.id]);
+      if (Object.keys(overrides).length) {
         if (!settingsEqual(component.tccOverrides, overrides)) {
           component.tccOverrides = overrides;
           changed = true;

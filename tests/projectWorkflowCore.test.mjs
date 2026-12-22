@@ -442,3 +442,15 @@ console.log('✓ project workflow core');
   assert.deepEqual(diagnostics.trayFill, { checked: 0, notChecked: 0, over: 0, averagePercent: null });
 }
 console.log('✓ nothing to check is not ready');
+
+// Saved studies that no longer match the project do not complete the studies step.
+{
+  const step = freshness => buildGuidedWorkflowRunner({
+    studies: { loadFlow: { converged: true } },
+    studyAssessments: { loadFlow: { eligible: freshness === 'current', freshness, validity: { state: 'evaluated' } } },
+  }).steps.find(entry => entry.id === 'studies');
+  assert.equal(step('current').status, 'pass');
+  assert.equal(step('stale').status, 'warn');
+  assert.match(step('stale').detail, /1 out of date, not complete or not confirmed: loadFlow/);
+}
+console.log('✓ out-of-date studies in the guided workflow');

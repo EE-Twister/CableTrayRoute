@@ -26,10 +26,12 @@ const closeout = {
   reliability: 'reliability-calculation-v2',
   groundGrid: 'ground-grid-calculation-v2',
   lightningProtection: 'lightning-protection-calculation-v2',
-  harmonicNetwork: 'harmonic-network-calculation-v2',
+  harmonicNetwork: 'harmonic-network-calculation-v3',
+  voltageStability: 'voltage-stability-calculation-v2',
+  sustainabilityFootprint: 'sustainability-calculation-v2',
   ...Object.fromEntries([
-    'tcc', 'harmonics', 'motorStart', 'voltageStability', 'voltageFlicker', 'frequencyScan', 'dcShortCircuit', 'derInterconnect',
-    'sustainabilityFootprint', 'conduitBendSchedule', 'demandSchedule', 'insulationCoordination', 'lighting',
+    'tcc', 'harmonics', 'motorStart', 'voltageFlicker', 'frequencyScan', 'dcShortCircuit', 'derInterconnect',
+    'conduitBendSchedule', 'demandSchedule', 'insulationCoordination', 'lighting',
     'substationLayout', 'heatTraceSizing', 'heatTraceSizingCircuits', 'sagTension', 'batterySizing', 'cathodicProtection',
   ].map(key => [key, 'calculation-v1'])),
 };

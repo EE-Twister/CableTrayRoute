@@ -13,7 +13,7 @@ Shared identity and site values are stored in `settings.projectMeta` and edited 
 - site altitude plus minimum and maximum design ambient temperatures; and
 - default battery runtime.
 
-Battery Sizing, Generator Sizing, and Report Builder bind directly to this record. Project import/export includes it through the standard settings persistence flow.
+Battery Sizing, Generator Sizing, and Project Report bind directly to this record. Project import/export includes it through the standard settings persistence flow.
 
 Other study pages automatically reuse common project identity, system label, altitude, ambient, jurisdiction, and AHJ fields when no saved study result exists. A source badge identifies each populated value. Heat Trace uses the minimum design ambient; equipment-rating and thermal pages use the maximum design ambient.
 

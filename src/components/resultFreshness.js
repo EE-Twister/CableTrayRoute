@@ -12,8 +12,12 @@ import { getResultScopes } from './resultFreshnessRegistry.js';
  *
  * Pages declare their scopes in resultFreshnessRegistry.js. Quick calculators call
  * recalculateOnInput() instead. The banner of studyLifecycle.js is separate: it compares the
- * saved study with the project.
+ * saved study with the project. RESULT_FRESHNESS_EVENT keeps the two, and the line that offers
+ * to save a result (unsavedResultLine.js), saying the same thing.
  */
+
+/** Sent on `document` when a result goes out of date or matches again. */
+export const RESULT_FRESHNESS_EVENT = 'ctr:result-freshness';
 
 const OUTDATED = 'data-result-outdated';
 export const OUTDATED_TITLE = 'Inputs changed. Run again.';
@@ -25,6 +29,9 @@ const NOT_INPUTS = [
   '[id^="study-approval"] *', '[id^="study-basis"] *', '[id^="study-review"] *',
   '[data-study-lifecycle-ignore]', '[data-study-lifecycle-ignore] *',
 ].join(',');
+
+// The review form in the page is not the form of the study.
+const NOT_STUDY_FORMS = '.study-review-panel *';
 
 const scopes = [];
 let listening = false;
@@ -100,6 +107,15 @@ function blockExports(scope, blocked) {
   });
 }
 
+function announceFreshness(outdated) {
+  document.dispatchEvent(new CustomEvent(RESULT_FRESHNESS_EVENT, { detail: { outdated } }));
+}
+
+const isOutdated = scope => regionsOf(scope).some(region => region.hasAttribute(OUTDATED));
+
+/** The elements that hold the inputs of the results this page hides because they changed. */
+export const outdatedInputHosts = () => scopes.filter(isOutdated).map(inputHost).filter(Boolean);
+
 function refresh(scope, reason) {
   const outdated = scope.changed && hasResult(scope);
   regionsOf(scope).forEach(region => {
@@ -107,6 +123,7 @@ function refresh(scope, reason) {
     else setFresh(scope, region);
   });
   blockExports(scope, outdated);
+  announceFreshness(outdated);
 }
 
 /** Tell studyLifecycle.js that a result which isn't saved matches the inputs again. */
@@ -169,7 +186,7 @@ function runStarted(scope) {
     // The page has taken its result away itself, so there is nothing left to warn about.
     if (!hasResult(scope)) regionsOf(scope).forEach(region => setFresh(scope, region));
     // The run drew nothing, for example because an input was refused. What is hidden stays hidden.
-    if (regionsOf(scope).some(region => region.hasAttribute(OUTDATED))) blockExports(scope, true);
+    if (isOutdated(scope)) blockExports(scope, true);
   }, 0);
 }
 
@@ -202,6 +219,7 @@ function handleClick(event) {
 }
 
 function handleSubmit(event) {
+  if (event.target.closest(NOT_STUDY_FORMS)) return;
   scopes.filter(scope => inputHost(scope)?.contains(event.target)).forEach(runStarted);
 }
 
@@ -210,7 +228,13 @@ function handleReset(event) {
     .forEach(scope => setTimeout(() => inputsChanged(scope), 0));
 }
 
-function regionDrawn(scope, region) {
+// resultAutoSummary.js adds its bar to a table a moment after the page drew it. That is not a new result.
+const isSummaryBar = node => node.nodeType === 1 && Boolean(node.closest('[data-auto-summary]'));
+const onlySummaryBars = changes => changes.length > 0 && changes.every(({ target, addedNodes, removedNodes }) => isSummaryBar(target)
+  || (addedNodes.length + removedNodes.length > 0 && [...addedNodes, ...removedNodes].every(isSummaryBar)));
+
+function regionDrawn(scope, region, changes) {
+  if (onlySummaryBars(changes)) return;
   scope.drawings += 1;
   // Drawn after another edit, for example by a slow run: it belongs to the older inputs.
   if (scope.changed) {
@@ -220,9 +244,10 @@ function regionDrawn(scope, region) {
   setFresh(scope, region);
   // A run may leave a companion as it was, such as an empty warnings panel.
   if (scope.regions.includes(region.id)) elementsOf(scope.companions).forEach(item => setFresh(scope, item));
-  if (!regionsOf(scope).some(item => item.hasAttribute(OUTDATED))) {
+  if (!isOutdated(scope)) {
     blockExports(scope, false);
     if (listening) announceFresh();
+    announceFreshness(false);
   }
 }
 
@@ -242,7 +267,7 @@ function watch(definition) {
   const scope = { ...definition, changed: false, running: false, drawings: 0, notes: new Map() };
   scopes.push(scope);
   regionsOf(scope).forEach(region => {
-    new MutationObserver(() => regionDrawn(scope, region)).observe(region, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(changes => regionDrawn(scope, region, changes)).observe(region, { childList: true, characterData: true, subtree: true });
   });
   // Pages fill in saved inputs while they load. That isn't a change.
   if (document.readyState === 'complete') listen();

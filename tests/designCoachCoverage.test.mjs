@@ -91,3 +91,11 @@ describe('what the coach did not check', () => {
     assert.match(gap(result, 'Design rule: Ampacity of power cables in trays').reason, /No load current is entered/);
   });
 });
+
+it('lists what a design rule could not check also when the rule failed', () => {
+  const cable = (tag, extra) => ({ tag, cable_type: 'Power', conductors: 3, conductor_size: '#4 AWG', raceway_ids: 'T1', ...extra });
+  // #12 on a 70 A breaker fails NEC 240.4(D), and C2 has no breaker.
+  const result = runDesignCoach({ trays: [{ tray_id: 'T1' }], cables: [cable('C1', { conductor_size: '#12 AWG', ocpd_rating: 70 }), cable('C2', {})] });
+  assert.ok(ids(result).includes('drc:DRC-09:C1'));
+  assert.match(gap(result, 'Design rule: Overcurrent protection of conductors').reason, /C2/);
+});

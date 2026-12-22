@@ -33,7 +33,7 @@ function toFeet(value, unit) {
   const number = positive(value);
   if (number === null) return null;
   // The unit can stand in the text itself, as in '30 m'.
-  const written = typeof value === 'string' ? value.trim().match(/[a-z]+$/i)?.[0] : '';
+  const written = typeof value === 'string' ? value.trim().match(/([a-z]+)\.?$/i)?.[1] : '';
   const kilometers = lengthToKilometers(number, written || unit || 'ft');
   if (!kilometers) return null;
   // Feet pass through untouched, so 95 stays 95 and not 95.00000000000001.

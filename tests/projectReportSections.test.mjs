@@ -192,3 +192,13 @@ console.log('project report section tests passed');
   assert.strictEqual(overloaded.status, 'over');
   console.log('✓ report tray fill');
 })();
+
+// An accepted error is not an open one, but it is still there.
+{
+  const finding = { ruleId: 'DRC-04', severity: 'error', location: 'C1', message: 'EGC too small', isAccepted: true };
+  const section = buildDRCSection([finding], { summary: { status: 'passed' }, coverage: [] });
+  const text = renderPackageHTML(buildReportPackage({ sections: ['drc'] }, { drc: section }), {});
+  assert.ok(text.includes('No open errors. A reviewer accepted some findings as a risk'));
+  assert.ok(!text.includes('Every rule could check everything it applies to'));
+}
+console.log('accepted design rule errors in the report');

@@ -1,18 +1,22 @@
 /**
  * The quiet line beside a study result worked out with no project open:
  * "Not saved." and a button that saves it, with what was typed, to a project.
+ * Once an input changes the result no longer belongs to what is typed, so the
+ * button waits for the next run, as the exports do.
  */
 import { hasNamedProjectContext } from '../../dataStore.mjs';
 import { STUDY_SAVED_EVENT } from '../saveShownStudy.mjs';
 import { UNSAVED_STUDIES_EVENT, listUnsavedStudyKeys } from '../unsavedStudies.mjs';
 import { readPageInputs, takePageInputs, writePageInputs } from '../pageInputCarryOver.mjs';
-import { listStudiesWithChangedInputs, markStudyInputsChanged, withoutInputTracking } from './studyLifecycle.js';
+import { RESULT_FRESHNESS_EVENT } from './resultFreshness.js';
+import { haveStudyInputsChanged, withoutInputTracking } from './studyLifecycle.js';
+import { pageFileName } from '../utils/pageName.js';
 
 const LINE_ID = 'unsaved-result-line';
+const INPUTS_CHANGED = 'Not saved. Inputs changed. Run again before you save.';
 // Where the study pages draw their results, for a result no element claims with data-study-result.
 const RESULT_AREAS = '#results-section,#results,#study-results';
 
-const pageName = () => String(location.pathname || '').split('/').pop() || 'index.html';
 const mainElement = () => document.querySelector('main') || document.body;
 const isShown = element => !element.closest('[hidden],.hidden');
 
@@ -66,27 +70,39 @@ function saveButton() {
     button.disabled = true;
     try {
       await window.projectManager.saveUnsavedStudies({
-        page: pageName(),
+        page: pageFileName(),
         fields: readPageInputs(mainElement()),
-        changedStudyKeys: listStudiesWithChangedInputs(),
       });
+      updateUnsavedLine();
     } catch (error) {
       console.error('Result could not be saved to a project', error);
       say(document.getElementById(LINE_ID) || ensureLine(), 'Not saved. The project tools did not load. Check your connection and try again.');
-    } finally {
       button.disabled = false;
     }
   });
   return button;
 }
 
+// Why the last run of this page gave nothing to save, or ''.
+let runProblem = '';
+
 function showUnsavedLine(studyKeys) {
   const line = ensureLine();
   placeLine(line, studyKeys[studyKeys.length - 1]);
   if (!line.querySelector('button')) line.appendChild(saveButton());
-  say(line, studyKeys.length > 1
+  const changed = haveStudyInputsChanged();
+  line.querySelector('button').disabled = changed || Boolean(runProblem);
+  if (runProblem) say(line, `Not saved. ${runProblem}`);
+  else if (changed) say(line, INPUTS_CHANGED);
+  else say(line, studyKeys.length > 1
     ? 'Not saved. These results are lost when you leave this page.'
     : 'Not saved. This result is lost when you leave this page.');
+}
+
+/** Say again what is true of the results waiting to be saved, if there are any. */
+function updateUnsavedLine() {
+  const studyKeys = listUnsavedStudyKeys();
+  if (studyKeys.length) showUnsavedLine(studyKeys);
 }
 
 /** A result the open project could not take stays on the page; say why. */
@@ -100,10 +116,9 @@ function showSaveProblem(studyKey, problem) {
 
 /** After the reload that opened the project: fill the page in again and say where the result went. */
 function finishSave() {
-  const carried = takePageInputs({ page: pageName(), project: window.currentProjectId || '' });
+  const carried = takePageInputs({ page: pageFileName(), project: window.currentProjectId || '' });
   if (!carried) return;
   withoutInputTracking(() => writePageInputs(mainElement(), carried.fields));
-  if (carried.changedStudyKeys?.length) markStudyInputsChanged(carried.changedStudyKeys);
   const line = ensureLine();
   placeLine(line, carried.studyKeys?.[carried.studyKeys.length - 1]);
   line.dataset.saved = 'true';
@@ -124,9 +139,13 @@ export function initUnsavedResultLine() {
     else removeNotSaved();
   });
   document.addEventListener(STUDY_SAVED_EVENT, event => {
-    if (event.detail.problem) showSaveProblem(event.detail.studyKey, event.detail.problem);
+    runProblem = event.detail.problem;
+    if (!hasNamedProjectContext() && listUnsavedStudyKeys().length) updateUnsavedLine();
+    else if (runProblem) showSaveProblem(event.detail.studyKey, runProblem);
     else if (hasNamedProjectContext()) removeNotSaved();
   });
+  document.addEventListener(RESULT_FRESHNESS_EVENT, updateUnsavedLine);
+  ['input', 'change', 'reset'].forEach(type => document.addEventListener(type, updateUnsavedLine));
   // The page's own script has to restore its saved result and its rows first.
   setTimeout(finishSave, 0);
 }

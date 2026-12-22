@@ -512,7 +512,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (warnings.length === 0) { el.hidden = true; return; }
     el.hidden = false;
     el.innerHTML = `
-      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-bg-warn,#fffbe6)">
+      <div class="warning-panel" style="border-left:4px solid var(--color-warn,#e6a000);padding:.75rem 1rem;margin:1rem 0;background:var(--color-warning-bg,#fffbeb);color:var(--color-warning-text,#78350f)">
         <strong>⚠ Notices</strong>
         <ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
       </div>`;

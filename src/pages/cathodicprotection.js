@@ -1208,6 +1208,7 @@ bootstrapPage({
 
   const submitButton = form.querySelector('button[type="submit"]');
   const calculationStatus = document.getElementById('cp-calculation-status');
+  const RESULT_MESSAGES = ['Calculation complete. Results are current for the displayed inputs.', 'Inputs changed after the last calculation. Calculate again for the new inputs.'];
   let resultsAreStale = false;
   let pendingDraftDirty = false;
 
@@ -1228,13 +1229,13 @@ bootstrapPage({
   }
 
   function setResultsStaleState(stale) {
+    // The line below the button follows the inputs too.
+    if (RESULT_MESSAGES.includes(calculationStatus.textContent)) calculationStatus.textContent = RESULT_MESSAGES[Number(Boolean(stale))];
     resultsAreStale = Boolean(stale && resultsDiv.querySelector('.results-panel'));
     const panel = resultsDiv.querySelector('.results-panel');
     const staleAlert = resultsDiv.querySelector('#cp-stale-results-alert');
     panel?.classList.toggle('is-stale', resultsAreStale);
-    if (staleAlert) {
-      staleAlert.hidden = !resultsAreStale;
-    }
+    if (staleAlert) staleAlert.hidden = !resultsAreStale;
     resultsDiv.setAttribute(
       'aria-label',
       resultsAreStale
@@ -1653,9 +1654,10 @@ bootstrapPage({
     const input = readFormInputs();
     if (!input) return;
     setCalculationBusy(true);
-    let completionMessage = 'Calculation complete. Results are current for the displayed inputs.';
+    let completionMessage = RESULT_MESSAGES[0];
     try {
       await runSubmitCalculation(input);
+      if (resultsAreStale) completionMessage = 'Calculation complete, but the inputs changed while it ran. Calculate again for the new inputs.';
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Invalid cathodic protection inputs.';
       showInputValidationError(message, fieldForValidationMessage(message));
@@ -1698,8 +1700,8 @@ bootstrapPage({
     }
     renderResults(studies.cathodicProtection, resultsDiv);
     lastCalculatedFingerprint = inputFingerprint;
-    setResultsStaleState(false);
-    scheduleDraftSave(false, true);
+    // An input typed while this ran makes the result out of date as it arrives.
+    updateDraftAndStaleState({ immediate: true });
     cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
     renderComplianceStatusPanel(
       compliancePanelEl,

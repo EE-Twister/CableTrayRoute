@@ -119,10 +119,44 @@ describe('headings and cells', () => {
     assert.equal(table.columns[0].key, 'length');
     assert.deepEqual(stored(table), ROWS);
     assert.deepEqual(lined(table), ['length', 'tag', 'install_method']);
-    assert.equal(table.groupToggles.Terminations.textContent, '+');
+    assert.equal(table.groupToggles.Terminations[0].textContent, '+');
     type(table, 0, 'length', '36');
     table.save();
     assert.deepEqual(stored(table)[0], { ...ROWS[0], length: 36 });
+  });
+
+  // Each heading of the group row stands above its own columns when the widths of the headings and the shown
+  // columns, taken from the left, line up. A shifted heading is what a browser showed for a hidden group.
+  const isStub = cell => cell.classList.contains('group-stub') && !cell.classList.contains('column-hidden');
+  const aligned = (table, message) => {
+    const under = Array.from(table.headerRow.cells).slice(table.colOffset).filter(cell => shown(cell) || isStub(cell));
+    const groupOf = cell => table.columns.find(col => col.key === cell.dataset.columnKey).group;
+    const above = table.groupSpans.filter(({ th }) => th.style.display !== 'none').flatMap(({ name, th }) => Array(th.colSpan).fill(name));
+    assert.deepEqual(above, under.map(groupOf), message);
+    const body = Array.from(table.tbody.rows[0].cells).slice(table.colOffset).filter(cell => shown(cell) || isStub(cell));
+    assert.deepEqual(body.map(cell => cell.dataset.columnKey), under.map(cell => cell.dataset.columnKey), message);
+  };
+
+  it('have their group headings above them in every collapse state and view', () => {
+    const groups = ['Identification', 'Terminations', 'Construction', 'Electrical'];
+    for (const keys of [null, ['tag', 'length'], ['raceway_ids', 'insulation_rating', 'load_type'], ['install_method']]) {
+      for (let mask = 0; mask < 16; mask += 1) {
+        const table = openTable(ROWS);
+        table.setVisibleColumns(keys);
+        groups.forEach((name, bit) => table.setGroupVisibility(name, Boolean(mask & (1 << bit))));
+        aligned(table, `${keys} ${mask}`);
+        table.setData(ROWS);
+        aligned(table, `${keys} ${mask}, drawn again`);
+      }
+    }
+    // A column dragged out of its group gives the group a second heading.
+    const table = openTable(ROWS);
+    const drop = table.headerRow.cells[0];
+    table.handleHeaderDrop({ target: { closest: () => drop }, preventDefault() {}, dataTransfer: { getData: () => '4' } });
+    aligned(table, 'dragged');
+    table.setGroupVisibility('Construction', true);
+    aligned(table, 'dragged and collapsed');
+    assert.deepEqual(table.groupSpans.filter(({ th }) => th.classList.contains('group-collapsed')).length, 2);
   });
 
   it('do not decide where an edit goes: the field name of the cell does', () => {

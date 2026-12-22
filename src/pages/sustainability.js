@@ -5,7 +5,7 @@ import {
   trayCO2eFactor,
   conduitCO2eFactor,
 } from '../../analysis/sustainabilityFootprint.mjs';
-import { getCables, getTrays, getConduits, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { getCables, getTrays, getEveryConduit, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── BOM assembly from project data ────────────────────────────────────────
 
   function buildBomFromProject() {
-    return buildProjectBom({ cables: getCables(), trays: getTrays(), conduits: getConduits() });
+    return buildProjectBom({ cables: getCables(), trays: getTrays(), conduits: getEveryConduit() });
   }
 
   function lossesFromStudyResults() {

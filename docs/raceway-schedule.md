@@ -2,7 +2,7 @@
 
 The readiness summary distinguishes all conduit records from conduits nested in ductbanks and standalone conduits. An empty Standalone Conduit section does not mean that a ductbank has no conduits.
 
-When assigned raceways are ready, the handoff presents both **Open Tray Fill** and **Open Route Planner** so fill review and route review remain equally discoverable.
+When assigned raceways are ready, the handoff presents both **Open Tray Fill** and **Open Optimal Route** so fill review and route review remain equally discoverable.
 
 The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 
@@ -14,7 +14,7 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 - Use **Add Ductbank**, **Add Tray**, or **Add Conduit** to enter the common fields in a guided form.
 - Ductbank conduits are created inside ductbank rows. Standalone conduits remain in the Conduit Schedule.
 - A ductbank row with no tag gets one back when the schedule opens, from its conduits' ductbank tag or a `DB01-`-style conduit ID (the Underground Ductbank sample also restores its endpoints and concrete encasement). The restored tag is saved with the project, so Ductbank, Conduit Fill and routing find the ductbank under the tag the schedule shows.
-- Older versions stored a ductbank's conduits twice: with the ductbank and in the conduit list. When the schedule opens, blanks in the ductbank's rows are filled from the other copy. Where both hold a value and they differ, the ductbank's value is kept and a **Conduits Stored Twice** notice names each other value, so you can enter it if it is the right one.
+- A ductbank's conduits are stored with the ductbank only. Older versions stored them twice: with the ductbank and in the conduit list. Such a conduit counts once in every count and check, and is not reported as a duplicate ID. A conduit with the same ID outside that ductbank is still a duplicate. The next save of the Raceway Schedule leaves the second copy out. When the schedule opens, blanks in the ductbank's rows are filled from the other copy. Where both hold a value and they differ, the ductbank's value is kept and a **Conduits Stored Twice** notice names each other value, so you can enter it if it is the right one.
 - A conduit type, size or material that the lists do not offer, such as `PVC` for the type, stays on the row as it was stored.
 - Tray and conduit rows include **Material** so procurement, BIM export, and downstream BOM outputs can distinguish steel, aluminum, PVC, stainless steel, and fiberglass raceways.
 - Each tray or standalone conduit can receive an **Approved Catalog Product** from the project manufacturer catalog. Tray choices are constrained to approved products with matching width/depth. The assignment stores manufacturer, catalog number, approval, source, verification date, and datasheet provenance on the routed segment.

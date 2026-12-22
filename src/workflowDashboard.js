@@ -5,6 +5,7 @@ import {
   getCableReadiness,
   countOneLineComponents
 } from './workflowStatus.js';
+import { readWorkflowProject } from './workflowProject.js';
 import { openModal } from './components/modal.js';
 import { pageLabel } from './components/navRoutes.js';
 import {
@@ -19,6 +20,7 @@ import {
   getFieldObservationQueue, getFieldObservations,
   getProcurementRegister,
 } from '../dataStore.mjs';
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { buildLifecyclePackage, summarizePackage } from '../analysis/lifecyclePackage.mjs';
 import { extractTrayFillRecs, runDesignCoach } from '../analysis/designCoach.mjs';
 import { evaluateEquipment, summariseEvaluation } from '../analysis/equipmentEvaluation.mjs';
@@ -128,7 +130,7 @@ function studyHasResults(studyResult) {
 }
 
 function getWorkflowMetrics() {
-  const diagnostics = buildWorkflowCoreDiagnostics(currentDashboardProject());
+  const diagnostics = buildWorkflowCoreDiagnostics(readWorkflowProject());
   const statusByKey = new Map(diagnostics.workflowSteps.map(status => [status.key, status]));
   const steps = workflowOrder.map(step => ({
     step,
@@ -682,8 +684,9 @@ function renderProjectSummary(container) {
   const cableReadiness = getCableReadiness(cables);
   const oneLineComponents = countOneLineComponents(getOneLine());
   const trays = getTrays().length;
-  const conduits = getConduits().length;
-  const ductbanks = getDuctbanks().length;
+  const ductbankRows = getDuctbanks();
+  const conduits = conduitsOutsideDuctbanks(getConduits(), ductbankRows).length;
+  const ductbanks = ductbankRows.length;
   const raceways = trays + conduits + ductbanks;
   const trayViolations = getTrayViolationsCount();
   const studiesStatus = getStepStatus('studies');
@@ -800,41 +803,12 @@ function renderProjectSummary(container) {
   container.appendChild(list);
 }
 
-function currentDashboardProject() {
-  const latestRouteResults = getItem('latestRouteResults', null);
-  return {
-    equipment: getEquipment(),
-    loads: getLoads(),
-    oneLine: getOneLine(),
-    cables: getCables(),
-    trays: getTrays(),
-    conduits: getConduits(),
-    ductbanks: getDuctbanks(),
-    studies: getStudies(),
-    studyAssessments: getStudyAssessments(),
-    studyApprovals: getStudyApprovals(),
-    reportSnapshots: getReportSnapshots(),
-    fieldObservations: getFieldObservations(),
-    fieldObservationQueue: getFieldObservationQueue(),
-    deliverables: getLifecyclePackages(),
-    routeResults: latestRouteResults,
-    latestRouteResults,
-    designBasis: getDesignBasis(),
-    designGateApprovals: getDesignGateApprovals(),
-    designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
-    tccSettings: getItem('tccSettings', null),
-    currentInputFingerprint: getProjectInputFingerprint(),
-    costEstimateArtifact: getItem('costEstimateArtifact', null),
-    reconcilePending: false
-  };
-}
-
 function currentCoreDiagnostics() {
-  return buildWorkflowCoreDiagnostics(currentDashboardProject());
+  return buildWorkflowCoreDiagnostics(readWorkflowProject());
 }
 
 function currentGuidedWorkflow() {
-  return buildGuidedWorkflowRunner(currentDashboardProject());
+  return buildGuidedWorkflowRunner(readWorkflowProject());
 }
 
 function currentProjectForAutomation() {

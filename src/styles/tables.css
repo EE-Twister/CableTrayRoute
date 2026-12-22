@@ -89,6 +89,19 @@ th {
     display: none !important;
 }
 
+/* The empty column under the "+" of a collapsed group, so that every heading stands above its own columns. */
+.group-hidden.group-stub {
+    display: table-cell;
+    left: auto !important;
+    width: 1.5em !important;
+    min-width: 1.5em;
+    padding: 0;
+}
+
+.group-stub > * {
+    display: none !important;
+}
+
 .group-collapsed {
     width: 1.5em;
     padding-left: 0;
