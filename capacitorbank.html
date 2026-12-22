@@ -88,6 +88,16 @@
         <h1>Capacitor Bank Sizing</h1>
         <p class="page-subtitle">Size a capacitor bank for power factor correction and check it for harmonic resonance.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Real power, present and target power factor, voltage, and the short-circuit MVA at the bus. Tick the harmonic orders that are present.</dd></div>
+          <div><dt>What you get</dt><dd>The kvar needed, a standard bank size and the order at which the bank resonates with the source.</dd></div>
+          <div><dt>What it means</dt><dd>Danger means that resonance is within 0.5 of an order that is present: use a detuned reactor. Too large a bank gives a leading power factor at light load.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>

@@ -130,7 +130,6 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
       initSettings();
       initDarkMode();
       initCompactMode();
-      initHelpModal('help-btn','helpOverlay','helpClose');
       initNavToggle();
       const trayGauge = createFillGauge('fill-gauge-container', { label: 'Packing density', width: 160, strokeWidth: 16 });
       const dirty = createDirtyTracker();
@@ -2160,25 +2159,6 @@ checkPrereqs([{key:'traySchedule',page:'racewayschedule.html',label:'Raceway Sch
         trayHandoffContext = { missingTrayId: initialTray.requestedTrayId };
         updateTrayHandoff();
       }
-
-      // Attach help popups for table headers
-      document.querySelectorAll('.helpBtn').forEach(btn => {
-        btn.addEventListener('click', event => {
-          event.preventDefault();
-          event.stopPropagation();
-          const help = btn.getAttribute('data-help');
-          if (help) {
-            const column = btn.closest('th');
-            const title = column?.dataset.filterLabel ? `${column.dataset.filterLabel} Help` : 'Help';
-            showAlertModal(title, help);
-            return;
-          }
-          const doc = btn.getAttribute('data-doc');
-          if (doc && globalThis.showHelpDoc) showHelpDoc(doc);
-          else if (doc) window.open(doc, '_blank');
-          else showAlertModal('Help', '');
-        });
-      });
 
       // --- Tour ---
       const tourBtn = document.getElementById('tour-btn');

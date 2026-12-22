@@ -29,7 +29,7 @@
 </head>
 <body data-report-title="Switching Procedures">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"settings":false} -->
+  <!-- page-shell -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -37,11 +37,67 @@
     <div id="nav-links" class="nav-links" role="list">
       <!-- Populated dynamically by navigation.js -->
     </div>
+    <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    </button>
   </nav>
+
+  <div id="settings-menu" class="settings-menu">
+    <label for="theme-select">Theme
+      <select id="theme-select">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="high-contrast">High Contrast</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
+    <label for="unit-select">Units
+      <select id="unit-select">
+        <option value="imperial">Imperial</option>
+        <option value="metric">Metric</option>
+      </select>
+    </label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
+    <button id="new-project-btn" title="Start a new project">
+      <img src="icons/toolbar/copy.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>New Project</span>
+    </button>
+    <button id="save-project-btn" title="Save current project">
+      <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Save Project</span>
+    </button>
+    <button id="load-project-btn" title="Load an existing project">
+      <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Load Project</span>
+    </button>
+    <button id="export-project-btn" title="Export project data">
+      <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Export Project</span>
+    </button>
+    <button id="import-project-btn" title="Import project data">
+      <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Import Project</span>
+    </button>
+    <input type="file" id="import-project-input" accept=".ctr.json" class="hidden" title="Select project file">
+  </div>
   <!-- /page-shell -->
   <main id="main-content" class="procedure-page">
     <nav aria-label="Breadcrumb"><ol class="breadcrumb-trail"><li><a href="index.html">Home</a></li><li>Workflow</li><li aria-current="page">Switching Procedures</li></ol></nav>
     <header class="page-header"><h1>Switching Procedures</h1><p>Document proposed switching steps and review hold points from the project One-Line.</p></header>
+    <!-- page-help -->
+    <details id="page-help" class="page-help" open>
+      <summary>How to use this page</summary>
+      <dl class="page-help__lines">
+        <div><dt>What to enter</dt><dd>A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line and what is done to it.</dd></div>
+        <div><dt>What you get</dt><dd>A numbered procedure to review, print and record.</dd></div>
+        <div><dt>What it means</dt><dd>The checks look at the order of steps and at devices that are missing. This is a planning record: it does not confirm that anything is de-energized or safe to work on.</dd></div>
+      </dl>
+    </details>
+    <!-- /page-help -->
     <section class="safety-notice" aria-label="Safety limitation"><strong>Planning record only.</strong> This page does not operate equipment, prove isolation, or replace the site’s authorized switching program, lockout/tagout process, qualified-person verification, or work permit.</section>
     <section class="card" aria-label="Procedure editor">
       <div class="procedure-toolbar"><label>Procedure <select id="procedure-select" aria-label="Select procedure"></select></label><button id="new-procedure" type="button" class="btn primary-btn">New Procedure</button><button id="export-procedure" type="button" class="btn">Export CSV</button></div>

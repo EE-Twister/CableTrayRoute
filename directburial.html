@@ -42,7 +42,7 @@
 </head>
 <body class="directburial-page" data-report-title="Direct Burial Circuits">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"units":false,"help":false,"project":"save-load"} -->
+  <!-- page-shell {"units": false, "project": "save-load"} -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -65,6 +65,10 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
     <button id="save-project-btn" title="Save current project">
       <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Save Project</span>
@@ -91,6 +95,16 @@
         <h1>Direct Burial Circuits</h1>
         <p>Find how many circuits of a given current can be direct buried side by side at a chosen cover depth, and which conductor size and circuit spacing gives the lowest installed cost per foot.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Current per circuit, soil resistivity and temperature, cover, and the conductor sizes and spacings to try.</dd></div>
+          <div><dt>What you get</dt><dd>How many circuits fit side by side for each size and spacing, with trench width and cost per foot.</dd></div>
+          <div><dt>What it means</dt><dd>The marked row is the lowest installed cost that carries the current in the hottest position. A higher soil resistivity reduces the number of circuits quickly.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>About This Study</summary>

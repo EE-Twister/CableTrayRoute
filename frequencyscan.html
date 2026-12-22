@@ -79,6 +79,16 @@
         <h1>Frequency Scan</h1>
         <p class="page-subtitle">Sweep the system impedance from the 1st to the 50th harmonic to find resonance.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, and each capacitor bank, filter and series cable.</dd></div>
+          <div><dt>What you get</dt><dd>Impedance against harmonic order from the 1st to the 50th, with the resonant peaks marked.</dd></div>
+          <div><dt>What it means</dt><dd>A peak within 0.5 of an order that your drives make will raise the voltage distortion. Move it with a detuning reactor or a different bank size.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>

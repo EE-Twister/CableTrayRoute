@@ -92,6 +92,16 @@
     <!-- /page-shell:settings-extra -->
   </div>
   <!-- /page-shell -->
+  <!-- page-help {"hidden": true} -->
+  <details id="page-help" class="page-help" hidden>
+    <summary>How to use this page</summary>
+    <dl class="page-help__lines">
+      <div><dt>What to enter</dt><dd>Drag sources, buses, equipment and loads onto the sheet, connect them, and enter ratings and impedances in the properties of each.</dd></div>
+      <div><dt>What you get</dt><dd>The network that Load Flow, Short Circuit, Arc Flash and TCC all use, and the rows it can add to the schedules.</dd></div>
+      <div><dt>What it means</dt><dd>What is not connected or has no rating is left out of a study or stops it. Review Schedule Changes shows what would change before anything is written.</dd></div>
+    </dl>
+  </details>
+  <!-- /page-help -->
   <div id="component-library-banner" class="message error hidden">
     Component library failed to load
     <button id="reload-library-btn" class="btn">Reload Library</button>

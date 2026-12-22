@@ -94,6 +94,16 @@
       <header class="page-header">
         <h1>Design Rule Checker</h1>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Nothing new: it reads the Cable Schedule, the Raceway Schedule and the routes. Set the fill limit and the checks to skip.</dd></div>
+          <div><dt>What you get</dt><dd>A list of findings with the rule, the item and what to change.</dd></div>
+          <div><dt>What it means</dt><dd>Red must be resolved, amber needs a decision and grey was not checked because data is missing. A short list with many grey lines is not a pass.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <section class="drc-output card" aria-labelledby="drc-results-heading" aria-live="polite" aria-atomic="false">
         <div class="drc-results-heading">

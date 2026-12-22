@@ -79,6 +79,16 @@
         <h1>Probabilistic Load Flow</h1>
         <p class="page-subtitle">Monte Carlo load flow: run many random load and generation cases and see how often limits are passed.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The One-Line as the base case, how load and generation vary, and the number of scenarios.</dd></div>
+          <div><dt>What you get</dt><dd>The chance that a bus leaves 0.95 to 1.05 per unit, with the spread of voltages and losses.</dd></div>
+          <div><dt>What it means</dt><dd>Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Run more scenarios if the answer moves when you change the seed.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>

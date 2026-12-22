@@ -69,6 +69,7 @@ import {
   writeAppSetting
 } from "./projectStorage.js";
 import { openModal, showAlertModal } from "./src/components/modal.js";
+import { initHelpModal } from "./src/components/siteHelp.js";
 import { createDomWriteBatcher, createElementCache, createHandlerProfiler } from "./src/utils/domLifecycle.js";
 import { initCollaboration, stopCollaboration } from "./src/collabManager.js";
 import {
@@ -1577,72 +1578,6 @@ function initCompactMode(){
   }));
 }
 
-function initHelpModal(btnId='help-btn',modalId='help-modal',closeId){
-  const btn=document.getElementById(btnId);
-  const modal=document.getElementById(modalId);
-  const closeBtn=closeId?document.getElementById(closeId):(modal?modal.querySelector('.close-btn'):null);
-  if(!btn||!modal||!closeBtn) return;
-  if(!claimSharedShellFeature(`help:${btnId}:${modalId}:${closeId||''}`)) return;
-  if(btn&&modal&&closeBtn){
-    modal.setAttribute('role','dialog');
-    modal.setAttribute('aria-modal','true');
-    modal.setAttribute('aria-hidden','true');
-    const content=modal.querySelector('.modal-content') || closeBtn.parentElement || modal;
-    const defaults=Array.from(content.children);
-    if(btnId==='help-btn'&&!content.querySelector('#help-reopen-onboarding-btn')){
-      const onboardingBtn=document.createElement('button');
-      onboardingBtn.type='button';
-      onboardingBtn.id='help-reopen-onboarding-btn';
-      onboardingBtn.innerHTML='<img src="icons/oneline.svg" alt="" aria-hidden="true" class="control-icon"><span>Reopen Onboarding</span>';
-      content.appendChild(onboardingBtn);
-      onboardingBtn.addEventListener('click',()=>{
-        close();
-        runOnboardingFlow({force:true,source:'help'}).catch(err=>console.error('Help onboarding reopen failed',err));
-      });
-    }
-    let iframe=null;
-
-    const handleKey=e=>{
-      if(e.key==='Escape')close();
-      else trapFocus(e,modal);
-    };
-
-    const open=()=>{
-      modal.style.display='flex';
-      modal.setAttribute('aria-hidden','false');
-      btn.setAttribute('aria-expanded','true');
-      document.addEventListener('keydown',handleKey);
-      const focusables=modal.querySelectorAll(FOCUSABLE);
-      if(focusables.length)focusables[0].focus();
-    };
-    const close=()=>{
-      modal.style.display='none';
-      modal.setAttribute('aria-hidden','true');
-      btn.setAttribute('aria-expanded','false');
-      document.removeEventListener('keydown',handleKey);
-      btn.focus();
-      if(iframe){iframe.style.display='none';iframe.src='';}
-      defaults.forEach(el=>{if(el!==closeBtn)el.style.display='';});
-    };
-    globalThis.showHelpDoc=url=>{
-      if(!iframe){
-        iframe=document.createElement('iframe');
-        iframe.id='help-iframe';
-        iframe.style.width='var(--size-full)';
-        iframe.style.height='var(--size-help-modal-height)';
-        content.appendChild(iframe);
-      }
-      defaults.forEach(el=>{if(el!==closeBtn)el.style.display='none';});
-      iframe.style.display='block';
-      iframe.src=url;
-      open();
-    };
-    btn.addEventListener('click',open);
-    closeBtn.addEventListener('click',close);
-    modal.addEventListener('click',e=>{if(e.target===modal)close();});
-  }
-}
-
 function initNavToggle(){
   const elementCache=createElementCache(document);
   const toggle=elementCache.query('.nav-toggle');
@@ -2583,7 +2518,7 @@ function initSharedShell(){
   initSettings();
   initDarkMode();
   initCompactMode();
-  initHelpModal('help-btn','help-modal','close-help-btn');
+  initHelpModal();
   initNavToggle();
   initReviewDraftBanner({readDraft:()=>getItem('designSynthesisReviewDraft',null),subscribe:onProjectChange});
 }

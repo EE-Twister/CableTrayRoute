@@ -89,6 +89,16 @@
         <h1>Panel Schedule</h1>
         <p>Assign loads from the load list to panel breakers.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help">
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The panel’s voltage, phases, main rating and number of circuits, then assign loads from the Load List to breakers.</dd></div>
+          <div><dt>What you get</dt><dd>The circuit directory with connected and demand load on each phase.</dd></div>
+          <div><dt>What it means</dt><dd>Look at the difference between phases and move single-phase loads until it is small. Then compare the demand current with the rating of the main.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
       <section class="card panel-config-card" aria-label="Panelboard configuration">
         <div class="panel-switcher">
           <label class="panel-switcher-field" for="panel-select">

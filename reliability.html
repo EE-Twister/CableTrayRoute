@@ -93,6 +93,16 @@
         <h1>Reliability</h1>
         <p class="page-subtitle">Evaluate load service continuity with traceable MTBF/MTTR inputs, minimal N-1/N-2 cut sets, and load-weighted outage metrics.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>Time between failures and time to repair for each One-Line component. Defaults are filled in and can be replaced.</dd></div>
+          <div><dt>What you get</dt><dd>Availability for each load, the single and double failures that cut it off, and the outage hours in a year.</dd></div>
+          <div><dt>What it means</dt><dd>A single failure at the top of the list is where redundancy helps most. The figures are only as good as the failure data, so record its source.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>

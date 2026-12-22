@@ -65,7 +65,7 @@
 </head>
 <body class="ctenv-page" data-report-title="Cable Thermal Environment">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"units":false,"help":false,"project":"save-load"} -->
+  <!-- page-shell {"units": false, "project": "save-load"} -->
   <nav class="top-nav" aria-label="Primary">
     <button id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation" aria-controls="nav-links" aria-expanded="false" title="Toggle navigation">
       <img src="icons/toolbar/grid.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -88,6 +88,10 @@
       </select>
     </label>
     <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
     <button id="save-project-btn" title="Save current project">
       <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
       <span>Save Project</span>
@@ -114,6 +118,16 @@
         <h1>Cable Thermal Environment</h1>
         <p>Compare cable ampacity across tray, conduit, duct bank, and direct burial installations from one set of inputs. Each case shows a derating waterfall and the limiting factor.</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>One cable, the air and soil conditions, and the installations to compare: tray, conduit, duct bank or direct burial.</dd></div>
+          <div><dt>What you get</dt><dd>Ampacity for each installation, with the steps that reduce it, and the conductor temperature through a day.</dd></div>
+          <div><dt>What it means</dt><dd>The largest step down is the limiting factor to work on. A negative margin means that the design current is more than that installation can carry.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>About This Study</summary>

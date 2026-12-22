@@ -12,16 +12,72 @@
 </head>
 <body data-report-title="Design Synthesis">
   <a href="#main-content" class="skip-link">Skip to main content</a>
-  <!-- page-shell {"navToggle":false,"settings":false} -->
+  <!-- page-shell {"navToggle":false} -->
   <nav class="top-nav" aria-label="Primary">
     <div id="nav-links" class="nav-links" role="list">
       <!-- Populated dynamically by navigation.js -->
     </div>
+    <button id="settings-btn" class="settings-btn" aria-label="Settings" aria-expanded="false" title="Settings">
+      <img src="icons/toolbar/settings.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+    </button>
   </nav>
+
+  <div id="settings-menu" class="settings-menu">
+    <label for="theme-select">Theme
+      <select id="theme-select">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="high-contrast">High Contrast</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="compact-toggle" aria-label="Enable compact table mode"> Compact Mode</label>
+    <label for="unit-select">Units
+      <select id="unit-select">
+        <option value="imperial">Imperial</option>
+        <option value="metric">Metric</option>
+      </select>
+    </label>
+    <button id="help-btn" class="btn" aria-expanded="false" title="Help for this page">
+      <img src="icons/toolbar/help.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Site Help</span>
+    </button>
+    <button id="new-project-btn" title="Start a new project">
+      <img src="icons/toolbar/copy.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>New Project</span>
+    </button>
+    <button id="save-project-btn" title="Save current project">
+      <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Save Project</span>
+    </button>
+    <button id="load-project-btn" title="Load an existing project">
+      <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Load Project</span>
+    </button>
+    <button id="export-project-btn" title="Export project data">
+      <img src="icons/toolbar/export.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Export Project</span>
+    </button>
+    <button id="import-project-btn" title="Import project data">
+      <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+      <span>Import Project</span>
+    </button>
+    <input type="file" id="import-project-input" accept=".ctr.json" class="hidden" title="Select project file">
+  </div>
   <!-- /page-shell -->
   <div class="container"><main id="main-content" class="main-content">
     <nav aria-label="Breadcrumb"><ol class="breadcrumb-trail"><li><a href="index.html">Home</a></li><li>Electrical design</li><li aria-current="page">Design Synthesis</li></ol></nav>
     <header class="page-header"><h1>Design Synthesis</h1><p>Assemble a preliminary distribution proposal from equipment locations, supply limits, permitted corridors, and explicit criteria.</p></header>
+    <!-- page-help -->
+    <details id="page-help" class="page-help">
+      <summary>How to use this page</summary>
+      <dl class="page-help__lines">
+        <div><dt>What to enter</dt><dd>The supply and its limits, the design criteria, the equipment with its locations, and the corridors that cables may use.</dd></div>
+        <div><dt>What you get</dt><dd>A first proposal for the distribution system: sources, panels, feeders and routes, with the reason for each choice.</dd></div>
+        <div><dt>What it means</dt><dd>It is a starting point for an engineer to review. Protective devices and catalog items are screening candidates. Nothing reaches the schedules until you apply it.</dd></div>
+      </dl>
+    </details>
+    <!-- /page-help -->
     <section class="card" aria-labelledby="synthesis-notice"><h2 id="synthesis-notice">Screening workspace</h2><p>This produces a traceable proposal for qualified human review. Protective requirements and any library candidate records are screening outputs; they do not approve a manufacturer device, certify code compliance, or replace coordination, field verification, or stamped design.</p></section>
     <p id="synthesis-initializing" role="status">Preparing the project and draft…</p>
     <div id="synthesis-workspace-inputs" inert>

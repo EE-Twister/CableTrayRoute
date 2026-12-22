@@ -87,6 +87,16 @@
         <h1>Inverter-Based Resources (PV / BESS)</h1>
         <p class="page-subtitle">Model inverter-based resources (IBR): solar PV and battery storage (BESS).</p>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>PV array or battery ratings with irradiance, temperature or state of charge, and the inverter’s rating and current limit.</dd></div>
+          <div><dt>What you get</dt><dd>AC output, charge or discharge power, fault current from the inverter and its reactive power at a given voltage.</dd></div>
+          <div><dt>What it means</dt><dd>An inverter gives only about its rated current into a fault, so overcurrent devices may not see it. Each part of the page can be run on its own.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
@@ -391,21 +401,24 @@ Defaults: db = 0.036 Hz, droop = 5 %, so one third of rated power per Hz at 60 H
               <label for="vv-srated">S<sub>rated</sub> — Inverter apparent power (kVA)
                 <button type="button" class="helpBtn" aria-label="Help — inverter rating">?</button>
               </label>
-              <input type="number" id="vv-srated" min="1" step="100" value="1000" required>
+              <input type="number" id="vv-srated" min="1" step="100" value="1000" required aria-describedby="vv-srated-hint">
+              <p id="vv-srated-hint" class="field-hint">The kVA rating on the inverter nameplate. It limits how much reactive power is left beside the active power.</p>
             </div>
 
             <div class="field-row">
               <label for="vv-pout">P<sub>out</sub> — Active power output (kW)
                 <button type="button" class="helpBtn" aria-label="Help — active power">?</button>
               </label>
-              <input type="number" id="vv-pout" min="0" step="10" value="800" required>
+              <input type="number" id="vv-pout" min="0" step="10" value="800" required aria-describedby="vv-pout-hint">
+              <p id="vv-pout-hint" class="field-hint">The active power the inverter makes at that moment. The closer it is to the kVA rating, the less reactive power is left.</p>
             </div>
 
             <div class="field-row">
               <label for="vv-vbus">V<sub>bus</sub> — Bus voltage (pu)
                 <button type="button" class="helpBtn" aria-label="Help — bus voltage">?</button>
               </label>
-              <input type="number" id="vv-vbus" min="0.85" max="1.15" step="0.01" value="1.0" required>
+              <input type="number" id="vv-vbus" min="0.85" max="1.15" step="0.01" value="1.0" required aria-describedby="vv-vbus-hint">
+              <p id="vv-vbus-hint" class="field-hint">The voltage at the inverter’s terminals or connection point, per unit of nominal. Take it from Load Flow.</p>
             </div>
 
             <div class="field-row">

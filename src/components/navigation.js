@@ -1,6 +1,7 @@
 import { getAuthRole, getProjectState } from '../../projectStorage.js';
 import { mountProfileControl } from '../authProfileControl.js';
 import { observeMojibake, repairMojibakeDocument } from '../textEncoding.js';
+import { mountSiteHelp } from './siteHelp.js';
 import './tableBox.js';
 import './resultAutoSummary.js';
 import './commandPalette.js';
@@ -699,6 +700,7 @@ if (typeof window !== 'undefined' && hasNavigationDomApi()) {
   window.addEventListener('DOMContentLoaded', () => {
     wireProjectManagerButtons();
     mountPersistentNavigation();
+    mountSiteHelp();
     mountPageTransitions();
   });
 }

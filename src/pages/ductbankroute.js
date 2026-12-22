@@ -108,7 +108,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   initSettings();
   initDarkMode();
   initCompactMode();
-  initHelpModal('helpBtn','helpOverlay','helpClose');
   initNavToggle();
   initPanZoom();
 });

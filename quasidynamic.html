@@ -78,6 +78,16 @@
       <header class="page-header">
         <h1>Quasi-Dynamic Load Flow</h1>
       </header>
+      <!-- page-help -->
+      <details id="page-help" class="page-help" open>
+        <summary>How to use this page</summary>
+        <dl class="page-help__lines">
+          <div><dt>What to enter</dt><dd>The One-Line as the base case, and a load profile: a built-in one or your own as CSV.</dd></div>
+          <div><dt>What you get</dt><dd>The highest and lowest voltage at each bus through the period, the peak and the lightest hour, and the energy lost.</dd></div>
+          <div><dt>What it means</dt><dd>Low voltage shows at the peak and high voltage at the lightest load, often with solar. All loads move together, so one unusual feeder is not seen.</dd></div>
+        </dl>
+      </details>
+      <!-- /page-help -->
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
