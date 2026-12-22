@@ -20,7 +20,9 @@
  * Equations 4a, 5a, 6 and 7 (strength) and 5a, 7a, 8 and 10 (allowable stress), with 1.0W,
  * 0.6W, 0.3S and 0.15S:
  *   https://www.iccsafe.org/wp-content/uploads/DemystifyingLoads_24IBC_ASCE7-22_EC-85122-Part2.pdf
- * The whole strength list, and the snow factor beside seismic (0.15S, it was 0.2S in ASCE 7-16):
+ * Every combination of both lists, on one slide each:
+ *   https://www.iccsafe.org/wp-content/uploads/DemystifyingLoads_24IBC_ASCE7-22_EC-85122-Part1.pdf
+ * The whole strength list again, and the snow factor beside seismic (0.15S, it was 0.2S in ASCE 7-16):
  *   https://engblueprint.wordpress.com/2025/07/27/load-combinations/
  *   https://prose-eng.com/resources/asce-7-22-snow-load-changes
  * None of this was checked against the paid standard itself.

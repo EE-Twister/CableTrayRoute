@@ -1,5 +1,4 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
-import { savedFaultAt } from './savedStudyValues.mjs';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 
@@ -57,13 +56,14 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
     ? rawShortCircuit : {};
   // The level at the scanned bus. A search finds whichever bus was drawn first, so it is only for older and
   // imported results that name no bus.
-  const atBus = savedFaultAt({ [shortCircuitKey]: shortCircuit }, [scannedBus?.id, scannedBus?.label], { allowUnassessed: true });
-  const faultKa = atBus.kA || findFirstNumber(shortCircuit, [
-    'availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA', 'threePhaseKA',
-  ]);
+  const atBus = shortCircuit[scannedBus?.id]
+    ?? [shortCircuit.buses, shortCircuit.results].flatMap(rows => (Array.isArray(rows) ? rows : [])).find(row => row?.id === scannedBus?.id);
+  const faultFields = ['availableFaultKa', 'availableFaultKA', 'faultCurrentKA', 'faultKa', 'ikssKA', 'ikKA', 'threePhaseKA'];
+  const faultKa = findFirstNumber(atBus, faultFields) || findFirstNumber(shortCircuit, faultFields);
   const directScMva = findFirstNumber(shortCircuit, ['scMva', 'shortCircuitMva', 'faultMva', 'faultMVA']);
   const scMva = directScMva || (systemKv > 0 && faultKa > 0 ? Math.sqrt(3) * systemKv * faultKa : null);
-  const xrRatio = atBus.xrRatio || findFirstNumber(shortCircuit, ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR']) || 10;
+  const xrFields = ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR'];
+  const xrRatio = findFirstNumber(atBus, xrFields) || findFirstNumber(shortCircuit, xrFields) || 10;
 
   const capacitorBanks = [];
   const filters = [];

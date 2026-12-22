@@ -1,5 +1,6 @@
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
+import { interruptingDuty } from '../analysis/interruptingDuty.mjs';
 import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
@@ -202,11 +203,18 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
   const chart = document.getElementById('shortcircuit-chart');
   if (!chart) return;
   const ratings = {};
+  const rated = new Map();
   projectComponents().forEach(component => {
     const rating = enteredInterruptingRatingKA(component);
-    if (component?.id && rating !== null) ratings[component.id] = rating;
+    if (component?.id && rating !== null) {
+      ratings[component.id] = rating;
+      rated.set(component.id, component);
+    }
   });
-  const rows = shortCircuitBarRows(entries, ratings, { readiness: (id, result) => shortCircuitChartReadiness(result, { stale }) });
+  const rows = shortCircuitBarRows(entries, ratings, {
+    readiness: (id, result) => shortCircuitChartReadiness(result, { stale }),
+    duty: (id, result, ratingKA) => interruptingDuty(result, { component: rated.get(id), ratingKA })
+  });
   if (!rows.length) {
     chart.innerHTML = '';
     return;
@@ -214,18 +222,20 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
   const highest = rows.reduce((best, row) => (row.value > best.value ? row : best), rows[0]);
   const verdictRows = rows.filter(row => !row.notReady);
   const notReadyCount = rows.length - verdictRows.length;
-  const overRated = verdictRows.filter(row => row.limit && row.value > row.limit).length;
-  const rated = verdictRows.filter(row => row.limit).length;
+  const overRated = verdictRows.filter(row => row.limit && row.status === 'fail').length;
+  const uncheckedCount = verdictRows.filter(row => row.status === 'na').length;
+  const ratedCount = verdictRows.filter(row => row.limit).length - uncheckedCount;
   chart.innerHTML = `${kpiStripHtml([
     { label: 'Highest 3-phase fault', value: `${highest.value.toFixed(1)} kA`, hint: highest.label, status: highest.notReady ? 'info' : highest.status },
     { label: 'Locations calculated', value: String(rows.length), status: 'info' },
     { label: 'Need input review', value: String(assumedCount), status: assumedCount ? 'warn' : 'pass' },
     ...(notReadyCount ? [{ label: 'Not evaluated', value: String(notReadyCount), status: 'info', hint: stale ? 'Result is stale' : 'Required inputs missing' }] : []),
-    ...(rated ? [{ label: 'Over entered rating', value: String(overRated), status: overRated ? 'fail' : 'pass', hint: `${rated} of ${rows.length} have a rating` }] : [])
+    ...(uncheckedCount ? [{ label: 'Rating not checked', value: String(uncheckedCount), status: 'info', hint: 'See the note on each bar' }] : []),
+    ...(ratedCount ? [{ label: 'Over entered rating', value: String(overRated), status: overRated ? 'fail' : 'pass', hint: `${ratedCount} of ${rows.length} compared with a rating` }] : [])
   ])}
   <h3 class="study-chart__title">3-phase fault current by location</h3>
   ${barChartHtml(rows, { unit: 'kA', ariaLabel: '3-phase fault current by location' })}
-  ${rated || notReadyCount ? statusLegendHtml(notReadyCount ? ['pass', 'warn', 'fail', 'na'] : undefined) : ''}
+  ${ratedCount || uncheckedCount || notReadyCount ? statusLegendHtml(notReadyCount || uncheckedCount ? ['pass', 'warn', 'fail', 'na'] : undefined) : ''}
   <p class="field-hint">Bars are colored by magnitude (under 22 kA, 22–65 kA, 65 kA and above); a tick marks the interrupting rating entered on the One-Line, where there is one. Without a rating, high values are not failures: they set the equipment rating you need. Each note shows the smallest standard interrupting rating that covers the fault current.</p>`;
 }
 

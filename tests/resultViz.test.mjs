@@ -1,3 +1,4 @@
+import { interruptingDuty } from '../analysis/interruptingDuty.mjs';
 import assert from 'assert';
 import {
   arcFlashBarRows,
@@ -154,6 +155,17 @@ const rated = shortCircuitBarRows([['id1', { equipmentTag: 'SWBD', threePhaseKA:
 assert.strictEqual(rated.find(r => r.label === 'SWBD').status, 'fail');
 assert.strictEqual(rated.find(r => r.label === 'PNL').status, 'pass');
 assert.strictEqual(rated.find(r => r.label === 'SWBD').limit, 25);
+// The bar says what Equipment Evaluation says: 20 kA at X/R 15 on a 22 kA breaker is 20 x 1.1862 = 23.7 kA of duty.
+const byDuty = (component, ratingKA, result) => shortCircuitBarRows([['id1', { equipmentTag: 'CB', ...result }]], { id1: ratingKA }, {
+  duty: (id, sc, rating) => interruptingDuty(sc, { component, ratingKA: rating }),
+})[0];
+const lvBreaker = { id: 'id1', type: 'breaker', subtype: 'lv_cb', rated_voltage_kv: 0.48 };
+const highXr = byDuty(lvBreaker, 22, { threePhaseKA: 20, asymXR: 15, prefaultKV: 0.48 });
+assert.strictEqual(highXr.status, 'fail');
+assert.match(highXr.note, /Duty 23\.7 kA/);
+assert.strictEqual(byDuty(lvBreaker, 65, { threePhaseKA: 20, asymXR: 4, prefaultKV: 0.48 }).status, 'pass');
+const wrongVoltage = byDuty({ ...lvBreaker, rated_voltage_kv: 0.24 }, 65, { threePhaseKA: 20, asymXR: 4, prefaultKV: 0.48 });
+assert.deepStrictEqual([wrongVoltage.status, wrongVoltage.badgeLabel], ['na', 'Not checked']);
 console.log('rated shortCircuit tests passed');
 
 import { stackedBarHtml } from '../src/components/resultViz.mjs';
