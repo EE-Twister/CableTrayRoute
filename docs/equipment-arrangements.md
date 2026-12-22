@@ -29,6 +29,19 @@ On the Equipment List page, use the `Arrangement` column to assign equipment to 
 
 When **Build From List** runs in Equipment Arrangements, each unique assignment becomes a list-driven arrangement. List-driven arrangements can be refreshed from the shared equipment list, while manual arrangements and one-off canvas layouts remain available for project-specific exceptions.
 
+## Room positions and plant coordinates
+
+A block's position is measured in feet from the corner of its own room, and is saved with the layout. `X` and `Y` in the Equipment List are plant coordinates. Auto-Build measures cable lengths from them. Placing, moving, aligning or auto-placing a block never changes them.
+
+Adding a block writes a width, depth, height, base elevation, lineup or facing back to the Equipment List only if you changed it. Moving a block writes nothing back.
+
+An earlier version wrote the room position over `X` and `Y`. Two items placed in rooms 400 ft apart could end up 2.3 ft apart, and a cable built from them came out at 2.5 ft where 440 ft was right. The page shows **Check plant coordinates** for a placed item when:
+
+- its `X` and `Y` equal its room position, or
+- its `X` and `Y` are both inside the room's own dimensions.
+
+The earlier coordinates were not kept, so the page can't put them back. Correct `X` and `Y` in the Equipment List, or from an older export of the project. Then clear the length of each cable that Auto-Build made from those items, and run it again. A cable that already has a length keeps it.
+
 ## Lineups, dimensions, and sheets
 
 Use the lineup controls to assign the selected equipment to a named lineup, reselect that lineup later, and equal-space the items along their strongest horizontal or vertical run. The same lineup value syncs back to the Equipment List for shared project use.
