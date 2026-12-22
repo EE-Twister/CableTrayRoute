@@ -1877,18 +1877,18 @@ export function saveProject(requestedId, scenario = getCurrentScenarioNameState(
   if (!projectId) return false;
   try {
     const activeProjectName = resolveActiveProjectName(projectId);
+    // The working copy is shared by every tab. When another tab has since
+    // opened a different project, saving it under this tab's project name
+    // would overwrite this project's saved copy with the other project.
+    const otherTabProject = getProjectNameFromOtherTab();
+    if (otherTabProject !== null && (resolveActiveProjectName(otherTabProject) !== activeProjectName
+        || !getStoredScenarioNames().includes(scenario))) {
+      refuseOutOfDateWrite();
+      console.warn(`Not saving project "${activeProjectName}": another tab opened project "${otherTabProject || 'Untitled'}" in this browser.`);
+      return false;
+    }
     if (activeProjectName) {
       const state = getProjectState();
-      // The working copy is shared by every tab. When another tab has since
-      // opened a different project, saving it under this tab's project name
-      // would overwrite this project's saved copy with the other project.
-      const otherTabProject = getProjectNameFromOtherTab();
-      if (otherTabProject !== null && (resolveActiveProjectName(otherTabProject) !== activeProjectName
-          || !getStoredScenarioNames().includes(scenario))) {
-        refuseOutOfDateWrite();
-        console.warn(`Not saving project "${activeProjectName}": another tab opened project "${otherTabProject || 'Untitled'}" in this browser.`);
-        return false;
-      }
       if (state?.name !== activeProjectName) {
         setProjectState({ ...state, name: activeProjectName });
       }
