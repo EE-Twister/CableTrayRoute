@@ -26,6 +26,10 @@ A cable set on a wire, with no cable symbol, counts the same way: between two bu
 
 A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or #18), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
 
+## Load power
+
+A load drawn on the One-Line takes its Load List kW as the power it delivers. The network carries the electrical input, which is that kW divided by the efficiency. In the Project Workflow Core sample 145.4 kW of drawn motors draw 155.8 kW. A load that is in the Load List but not on the One-Line is not in the result.
+
 ## Loads behind a cable, and devices in series
 
 A bus isn't needed between every two devices. `analysis/loadFlowSeriesPaths.mjs` gives each point between two devices that have an impedance a node of its own, and the results list it with the buses:
