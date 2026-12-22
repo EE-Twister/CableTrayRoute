@@ -7,6 +7,7 @@
  *   regions  ids of the elements the result is drawn in (default "results")
  *   shows    text that must be on the metric page; work it out by hand
  *   neverShows  text that must not be there, such as a leftover unit
+ *   ignore   parts of a saved study that say which unit was on screen
  *   project  fills a project first; without it the page opens with none
  */
 export const UNIT_PAGES = {
@@ -84,5 +85,16 @@ export const UNIT_PAGES = {
     regions: ['irr-kpi-row', 'irr-geometry-summary'],
     // The page's own 30 m x 25 m grid
     shows: [/Area750\.0 m²/, /Perimeter: 110\.0 m/]
+  },
+  heattracesizing: {
+    press: '#heat-trace-form',
+    ignore: ['unitSystem', 'reportExport'],
+    // This page keeps temperatures in °C and shows °F in US units: 14 °F = -10 °C, 104 °F = 40 °C. 10 mph = 16.09344 km/h.
+    type: {
+      'insulation-thickness-in': ['2', '50.8'], 'line-length-ft': ['250', '76.2'], 'ambient-temp-c': ['14', '-10'],
+      'maintain-temp-c': ['104', '40'], 'wind-speed-mph': ['10', '16.09344'], 'max-circuit-length-ft': ['400', '121.92']
+    },
+    regions: ['results', 'heattrace-circuit-detail', 'heattrace-temperature-detail'],
+    shows: [/76\.2 m/, /121\.9 m/, /40\.0 °C/, /-10\.0 °C/, /W\/m/]
   }
 };

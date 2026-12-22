@@ -87,10 +87,10 @@ if (childSystem) {
 
 /** Results without the parts that differ between any two runs, and with binary rounding taken off. */
 const NOT_RESULTS = /^(id|runId|studyRunId|generatedAt|timestamp|savedAt|calculatedAt|createdAt|updatedAt|capturedAt|completedAt|date|at|inputHash|hash|fingerprint|inputFingerprint|revision)$|At$|Hash$|Fingerprint$/;
-function comparable(value) {
-  if (Array.isArray(value)) return value.map(comparable);
+function comparable(value, ignore = []) {
+  if (Array.isArray(value)) return value.map(item => comparable(item, ignore));
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).filter(([key]) => !NOT_RESULTS.test(key)).map(([key, item]) => [key, comparable(item)]));
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !NOT_RESULTS.test(key) && !ignore.includes(key)).map(([key, item]) => [key, comparable(item, ignore)]));
   }
   if (typeof value === 'number') return Number(value.toPrecision(8));
   if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return String(Number(Number(value).toPrecision(8)));
@@ -114,7 +114,7 @@ await Promise.all([1, 2].map(async () => {
       assert.equal(us.shown, us.base);
       assert.deepEqual(comparable(metric.fields), comparable(us.fields), 'the script reads the same inputs');
       if (!spec.redraws) assert.equal(metric.base, us.base, 'the same result, shown in US units');
-      assert.deepEqual(comparable(metric.studies), comparable(us.studies), 'the same study result');
+      assert.deepEqual(comparable(metric.studies, spec.ignore), comparable(us.studies, spec.ignore), 'the same study result');
       assert.notEqual(metric.shown, us.shown);
       (spec.shows || []).forEach(pattern => assert.match(metric.shown, pattern));
       (spec.neverShows || []).forEach(pattern => assert.doesNotMatch(metric.shown, pattern));

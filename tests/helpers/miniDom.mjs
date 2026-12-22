@@ -5,7 +5,7 @@
  */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 const RAW = new Set(['script', 'style', 'textarea', 'title']);
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', deg: '°', sup2: '²', sup3: '³', middot: '·', times: '×', minus: '−', micro: 'µ', mdash: '—', ndash: '–' };
 const decode = text => text.replace(/&(#x?[\da-f]+|\w+);/gi, (whole, name) => {
   if (name[0] !== '#') return ENTITIES[name] ?? whole;
   return String.fromCodePoint(/^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10));
