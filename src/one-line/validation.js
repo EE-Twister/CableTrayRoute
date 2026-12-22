@@ -11,8 +11,13 @@ import { cablePerKmImpedance, isCalculatedCableImpedance } from '../../utils/cab
  * Message for a cable whose stored impedance is more than twice, or less than
  * half, what its own Ω/km values and length give; '' when there is nothing to
  * check. Earlier versions kept a calculated impedance when the length changed.
+ * A typed impedance is also listed once the Cable Schedule changes the size or
+ * length it was entered for.
  */
 export function cableImpedanceIssue(cable) {
+  if (cable?.impedance_entered_for && cable.impedance) {
+    return `Cable ${cable.tag || ''} impedance was entered for ${cable.impedance_entered_for}; the Cable Schedule now shows ${[cable.conductor_size, cable.length && `${cable.length} ft`].filter(Boolean).join(', ')}. Check it in the cable details and save.`;
+  }
   const stored = cable?.impedance;
   const expected = stored && typeof stored === 'object' ? cablePerKmImpedance(cable) : null;
   if (!expected || isCalculatedCableImpedance(cable)) return '';

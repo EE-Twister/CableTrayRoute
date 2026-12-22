@@ -1,4 +1,5 @@
 import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
+import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -453,12 +454,15 @@ export function buildOneLineProjectView(oneLine = {}, project = {}) {
     'label', 'type', 'subtype', 'layer', 'ports', 'connections', 'scheduleLinks',
     'equipmentRef', 'loadRef', 'panelRef', 'ref', 'props'
   ];
+  const sheets = applyCableScheduleToSheets((Array.isArray(oneLine?.sheets) ? oneLine.sheets : []).map(sheet => ({
+    ...sheet,
+    components: (Array.isArray(sheet.components) ? sheet.components : []).map(withCorrectedCables)
+  })), normalized.cables);
   return {
     ...oneLine,
-    sheets: (Array.isArray(oneLine?.sheets) ? oneLine.sheets : []).map(sheet => ({
+    sheets: sheets.map(sheet => ({
       ...sheet,
-      components: (Array.isArray(sheet.components) ? sheet.components : []).map(storedComponent => {
-        const component = withCorrectedCables(storedComponent);
+      components: sheet.components.map(component => {
         const entity = entities.get(component.entityId);
         if (!entity) return component;
         const view = { ...component, ...entity, entityId: component.entityId, projectEntity: entity };
@@ -470,13 +474,7 @@ export function buildOneLineProjectView(oneLine = {}, project = {}) {
       connections: (Array.isArray(sheet.connections) ? sheet.connections : []).map(storedConnection => {
         const connection = withCorrectedCable(storedConnection);
         const circuit = circuits.get(connection.circuitId);
-        if (!circuit) return connection;
-        return {
-          ...connection,
-          circuitId: connection.circuitId,
-          cable: { ...(connection.cable || {}), ...circuit },
-          projectCircuit: circuit,
-        };
+        return circuit ? sheetConnectionWithRow(connection, circuit) : connection;
       }),
     }))
   };

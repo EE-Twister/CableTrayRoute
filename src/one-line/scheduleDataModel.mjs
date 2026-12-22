@@ -2,6 +2,7 @@ import { formatCablePhases } from '../../utils/cablePhases.js';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
 import ampacityHelpers from '../../ampacity.mjs';
+import { drawnCableKey } from '../../analysis/drawnCableSchedule.mjs';
 import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
 
 const { sizeToArea } = ampacityHelpers;
@@ -61,7 +62,7 @@ export function buildScheduleDataFromComponents(all, {
       : formatCablePhases(c);
     const connConductors = conn?.conductors || cableInfo?.conductors || conn?.cable?.conductors || '';
     const fields = {
-      entityId: c.entityId || '',
+      entityId: c.entityId || c.orphanedEntityId || '',
       id: c.ref || c.id,
       ref: c.id,
       tag: componentTag,
@@ -124,7 +125,7 @@ export function buildScheduleDataFromComponents(all, {
     .forEach(cableComp => {
       const spec = buildCableSpecFromComponent(cableComp, all);
       if (!spec) return;
-      spec.circuitId = cableComp.circuitId || spec.circuitId || '';
+      Object.assign(spec, { circuitId: cableComp.circuitId || cableComp.orphanedCircuitId || spec.circuitId || '', diagramKey: drawnCableKey(cableComp) });
       if (spec.tag) seenTags.add(spec.tag);
       cableSpecs.push(spec);
     });
@@ -135,7 +136,7 @@ export function buildScheduleDataFromComponents(all, {
       const target = all.find(t => t.id === conn.target);
       const spec = {
         ...conn.cable,
-        circuitId: conn.circuitId || conn.cable?.circuitId || '',
+        circuitId: conn.circuitId || conn.orphanedCircuitId || conn.cable?.circuitId || '', diagramKey: drawnCableKey(c, conn),
         phases: hasStoredPhases(conn.phases) ? formatCablePhases(conn.phases) : formatCablePhases(conn.cable),
         conductors: conn.conductors || conn.cable.conductors,
         from_tag: getComponentTag(c),
