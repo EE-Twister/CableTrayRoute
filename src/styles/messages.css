@@ -103,8 +103,8 @@ body.dark-mode .session-expiry-banner__btn {
 }
 .toast.show { opacity: 1; }
 body.dark-mode .toast { background: var(--secondary-color); color: var(--text-color); }
-.toast-success { background: var(--color-success); color: var(--color-tooltip-text); }
-.toast-error { background: var(--color-error); color: var(--color-tooltip-text); }
+.toast-success { background: var(--color-success); color: var(--color-surface-strong); }
+.toast-error { background: var(--color-error); color: var(--color-surface-strong); }
 
 /* Debug console */
 #debug-console {

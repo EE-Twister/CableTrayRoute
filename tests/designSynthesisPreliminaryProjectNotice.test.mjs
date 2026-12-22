@@ -47,7 +47,9 @@ test('DXF and DWG exports include readable status text near the diagram, without
     for (const exportDrawing of [exportDXF, exportDWG]) {
       exportDrawing([{ x: 100, y: 200, subtype: 'Breaker' }], { reviewNotice: PRELIMINARY_MOTOR_NOTICE });
       const contents = await blob.text();
-      assert.match(contents, /10\n100\n20\n180/);
+      // The notice is 20 above the breaker. DXF's y runs up, the diagram's runs down.
+      assert.match(contents, /10\n100\n20\n-180\n30\n0\n40\n8/);
+      assert.match(contents, /10\n100\n20\n-200\n30\n0\n40\n5\n1\nBreaker/);
       assert.ok(contents.includes(PRELIMINARY_MOTOR_NOTICE));
       exportDrawing([{ x: 100, y: 200, subtype: 'Breaker' }]);
       assert.ok(!(await blob.text()).includes(PRELIMINARY_MOTOR_NOTICE));

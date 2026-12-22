@@ -4,7 +4,7 @@
  * IFC4 entities generated:
  *   IfcProject, IfcSite, IfcBuilding, IfcBuildingStorey
  *   IfcCableSegment  — for each cable (routed conductor run)
- *   IfcCableTray     — for each cable tray segment
+ *   IfcCableCarrierSegment — for each cable tray segment
  *   IfcCartesianPoint, IfcPolyline, IfcShapeRepresentation
  *
  * References:
@@ -143,15 +143,16 @@ export function buildIFC(panels = [], cables = [], trays = []) {
   // ---- Helper: metres conversion (project data is in feet) ----
   const ftToM = v => (parseFloat(v) || 0) * 0.3048;
 
-  // ---- Helper: polyline representation for a segment ----
+  // ---- Helper: polyline from the element's own placement, which is at the start point ----
   function addPolylineRep(x0, y0, z0, x1, y1, z1) {
+    const run = (from, to) => ftToM((parseFloat(to) || 0) - (parseFloat(from) || 0)).toFixed(4);
     const ptA = next();
     const ptB = next();
     const polyId = next();
     const shapeId = next();
     const repId   = next();
-    lines.push(`${ptA}=IFCCARTESIANPOINT((${ftToM(x0).toFixed(4)},${ftToM(y0).toFixed(4)},${ftToM(z0).toFixed(4)}));`);
-    lines.push(`${ptB}=IFCCARTESIANPOINT((${ftToM(x1).toFixed(4)},${ftToM(y1).toFixed(4)},${ftToM(z1).toFixed(4)}));`);
+    lines.push(`${ptA}=IFCCARTESIANPOINT((0.,0.,0.));`);
+    lines.push(`${ptB}=IFCCARTESIANPOINT((${run(x0, x1)},${run(y0, y1)},${run(z0, z1)}));`);
     lines.push(`${polyId}=IFCPOLYLINE((${ptA},${ptB}));`);
     lines.push(`${shapeId}=IFCSHAPEREPRESENTATION(${geoCtxId},'Axis','Curve3D',(${polyId}));`);
     lines.push(`${repId}=IFCPRODUCTDEFINITIONSHAPE($,$,(${shapeId}));`);
@@ -170,7 +171,7 @@ export function buildIFC(panels = [], cables = [], trays = []) {
   }
 
   // ---------------------------------------------------------------------------
-  // IfcCableTray — one per tray row
+  // IfcCableCarrierSegment — one per tray row
   // ---------------------------------------------------------------------------
   let trayIdx = 0;
   for (const tray of trays) {
@@ -184,7 +185,7 @@ export function buildIFC(panels = [], cables = [], trays = []) {
     const trayEId  = next();
     const w = (parseFloat(tray.inside_width) || 12) / 12; // inches → feet
     const d = (parseFloat(tray.tray_depth)   || 4)  / 12;
-    lines.push(`${trayEId}=IFCCABLETRAY('${guid}',${ownerHistoryRef},'${tag}','${tray.tray_type || 'Ladder'}','W=${(w*0.3048).toFixed(3)}m D=${(d*0.3048).toFixed(3)}m',${placeId},${repId},$,.CABLETRAY.);`);
+    lines.push(`${trayEId}=IFCCABLECARRIERSEGMENT('${guid}',${ownerHistoryRef},'${tag}','${tray.tray_type || 'Ladder'}','W=${(w*0.3048).toFixed(3)}m D=${(d*0.3048).toFixed(3)}m',${placeId},${repId},$,.CABLETRAYSEGMENT.);`);
     storeyElements.push(trayEId);
     trayIdx++;
   }
@@ -237,11 +238,11 @@ export function exportIFC(panels = [], cables = [], trays = []) {
 }
 
 // ---------------------------------------------------------------------------
-// DXF route export (unchanged)
+// DXF route export: 3-D lines in feet, Z up
 // ---------------------------------------------------------------------------
 
 export function exportRoutesDXF(routes = []) {
-  const d = new Drawing();
+  const d = new Drawing({ units: 'ft' });
   routes.forEach(r => {
     (r.segments || []).forEach(seg => {
       const s = seg.start || [0,0,0];

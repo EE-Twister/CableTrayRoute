@@ -97,7 +97,6 @@ body.oneline-page .modal {
 .device-modal-btn:focus {
   background: var(--ol-hover-bg, rgba(59, 130, 246, 0.12));
   border-color: var(--accent-color, #3b82f6);
-  outline: none;
 }
 
 .device-modal-btn:focus-visible {
@@ -228,7 +227,6 @@ body.oneline-page .modal {
 .device-manufacturer-btn:focus {
   background: var(--ol-hover-bg, rgba(59, 130, 246, 0.12));
   border-color: var(--border-color, #d1d5db);
-  outline: none;
 }
 
 .device-type-btn.active,
@@ -449,7 +447,7 @@ body.oneline-page .modal {
   width: 100%;
   padding: 0.5rem 0.6rem;
   border-radius: 6px;
-  border: 1px solid var(--border-color, #d1d5db);
+  border: 1px solid var(--color-control-border);
   background: var(--surface-elevated, rgba(255, 255, 255, 0.95));
   color: var(--text-color);
 }
@@ -891,19 +889,19 @@ body.compact-mode .palette-section .section-buttons {
   display: block;
 }
 
-.toolbar-group {
+:where(.oneline-page) .toolbar-group {
   display: flex;
   align-items: center;
   gap: var(--ol-spacing);
   min-width: 0;
 }
 
-.toolbar-group + .toolbar-group {
+:where(.oneline-page) .toolbar-group + .toolbar-group {
   border-left: 1px solid var(--ol-border-color);
   padding-left: var(--ol-spacing);
 }
 
-.toolbar-group-label {
+:where(.oneline-page) .toolbar-group-label {
   font-weight: 600;
   margin-right: var(--ol-spacing);
 }
@@ -923,7 +921,7 @@ body.compact-mode .palette-section .section-buttons {
 
 .find-device input[type="search"] {
   padding: 0.25rem 0.5rem;
-  border: 1px solid var(--ol-border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--ol-radius);
   width: 10rem;
   background: var(--secondary-color);
@@ -1122,7 +1120,6 @@ body.compact-mode .palette-section .section-buttons {
 .command-menu-item:focus {
   border-color: var(--ol-border-color);
   background: var(--ol-hover-bg);
-  outline: none;
 }
 
 .command-menu-check,
@@ -1204,7 +1201,7 @@ body.compact-mode .palette-section .section-buttons {
 .operating-state-group select,
 .scenario-select-group select {
   min-height: 2rem;
-  border: 1px solid var(--ol-border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--ol-radius);
   background: var(--secondary-color);
   color: var(--text-color);
@@ -1225,7 +1222,7 @@ body.compact-mode .palette-section .section-buttons {
 .view-select-field select {
   min-height: 2rem;
   max-width: 9rem;
-  border: 1px solid var(--ol-border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--ol-radius);
   background: var(--secondary-color);
   color: var(--text-color);
@@ -1274,7 +1271,7 @@ body.compact-mode .palette-section .section-buttons {
   border: 1px solid var(--border-color);
   background: var(--ol-card-bg);
   cursor: pointer;
-  color: #111827;
+  color: var(--text-color);
 }
 
 .sheet-tab.active {
@@ -1350,10 +1347,10 @@ body.compact-mode .palette-section .section-buttons {
 
 .zoom-controls .icon-button,
 .pan-controls .icon-button {
-  background-color: var(--primary-color);
-  border: 1px solid var(--primary-color);
+  background-color: var(--button-bg);
+  border: 1px solid var(--button-bg);
   border-radius: 0.5rem;
-  color: var(--secondary-color);
+  color: var(--button-text);
   font-weight: 600;
   line-height: 1;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
@@ -1845,9 +1842,9 @@ body.oneline-page .palette-scroll {
 }
 
 .operating-state-btn.is-active {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
-  color: var(--secondary-color);
+  background: var(--button-bg);
+  border-color: var(--button-bg);
+  color: var(--button-text);
 }
 
 .connection-inspector-form {
@@ -1866,7 +1863,7 @@ body.oneline-page .palette-scroll {
 
 .connection-inspector-form input {
   min-width: 0;
-  border: 1px solid var(--ol-border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--ol-radius);
   padding: 0.4rem 0.5rem;
   color: var(--text-color);
@@ -1897,7 +1894,7 @@ body.oneline-page .palette-scroll {
 
 .diagram-filter-field select {
   min-height: 2rem;
-  border: 1px solid var(--ol-border-color);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--ol-radius);
   background: var(--secondary-color);
   color: var(--text-color);
@@ -2397,14 +2394,13 @@ body.oneline-page.engineering-print-mode {
 .prop-component-option:hover,
 .prop-component-option:focus {
   background: var(--ol-hover-bg);
-  outline: none;
 }
 
 .prop-category-option.is-active,
 .prop-component-option.is-active {
-  background: var(--primary-color);
-  color: var(--secondary-color);
-  border-color: var(--primary-color);
+  background: var(--button-bg);
+  color: var(--button-text);
+  border-color: var(--button-bg);
 }
 
 .prop-property-container {
@@ -2460,9 +2456,9 @@ body.oneline-page.engineering-print-mode {
 }
 
 .prop-tab[aria-selected="true"] {
-  background: var(--primary-color);
-  color: var(--secondary-color);
-  border-color: var(--primary-color);
+  background: var(--button-bg);
+  color: var(--button-text);
+  border-color: var(--button-bg);
 }
 
 .prop-tab:focus-visible {
@@ -2579,25 +2575,25 @@ body.oneline-page.engineering-print-mode {
 
 .prop-field-badge-calculated {
   background: rgba(0, 123, 255, 0.12);
-  color: var(--color-heading-accent, var(--primary-color));
+  color: var(--color-accent-strong);
   border-color: rgba(0, 123, 255, 0.35);
 }
 
 .prop-field-badge-custom {
   background: rgba(255, 193, 7, 0.15);
-  color: #a56800;
+  color: var(--warning-text);
   border-color: rgba(255, 193, 7, 0.45);
 }
 
 .prop-field-badge-manual {
   background: rgba(108, 117, 125, 0.15);
-  color: #495057;
+  color: var(--color-text-muted);
   border-color: rgba(108, 117, 125, 0.4);
 }
 
 .prop-field-badge-required {
   background: rgba(220, 53, 69, 0.12);
-  color: #b02a37;
+  color: var(--error-text);
   border-color: rgba(220, 53, 69, 0.35);
 }
 
@@ -2620,23 +2616,23 @@ body.oneline-page.engineering-print-mode {
 
 .prop-modal form fieldset label input.prop-input-custom {
   background: rgba(255, 193, 7, 0.08);
-  border-color: rgba(255, 193, 7, 0.55);
+  border-color: var(--color-warning);
 }
 
 .prop-modal form fieldset label input.prop-input-custom:focus-visible {
-  outline: 2px solid rgba(255, 193, 7, 0.5);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 
 .prop-modal form fieldset label.prop-field-calculated input.prop-input-calculated {
   background: rgba(0, 123, 255, 0.08);
-  border-color: rgba(0, 123, 255, 0.35);
+  border-color: var(--color-primary);
   cursor: default;
   color: inherit;
 }
 
 .prop-modal form fieldset label.prop-field-calculated input.prop-input-calculated:focus-visible {
-  outline: 2px solid rgba(0, 123, 255, 0.4);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -2724,9 +2720,9 @@ body.oneline-page.engineering-print-mode {
 
 .harmonic-profile-chart-close:hover,
 .harmonic-profile-chart-close:focus {
-  background: var(--primary-color);
-  border-color: var(--primary-color);
-  color: var(--secondary-color);
+  background: var(--button-bg);
+  border-color: var(--button-bg);
+  color: var(--button-text);
 }
 
 .harmonic-profile-chart-summary {
@@ -2853,9 +2849,9 @@ body.oneline-page.engineering-print-mode {
 
 .prop-help-btn:hover,
 .prop-help-btn:focus {
-  background: var(--primary-color);
-  color: var(--secondary-color);
-  border-color: var(--primary-color);
+  background: var(--button-bg);
+  color: var(--button-text);
+  border-color: var(--button-bg);
 }
 
 .prop-help-btn:focus-visible {
@@ -3591,7 +3587,7 @@ body.oneline-page.engineering-print-mode .component.de-energized {
 
 .title-block-modal-form input {
   padding: 4px 8px;
-  border: 1px solid var(--border-color, #ccc);
+  border: 1px solid var(--color-control-border);
   border-radius: 3px;
   font-family: inherit;
 }
@@ -3632,8 +3628,8 @@ body.oneline-page.engineering-print-mode .component.de-energized {
 }
 
 .datablock-type-list button.active {
-  background: var(--primary-color, #0078d7);
-  color: var(--secondary-color, #fff);
+  background: var(--button-bg);
+  color: var(--button-text);
 }
 
 .datablock-field-list {
@@ -4244,7 +4240,7 @@ body.oneline-page.engineering-print-mode .component.de-energized {
   min-width: 0;
   min-height: 2rem;
   padding: 0.35rem 0.45rem;
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--color-control-border);
   border-radius: 5px;
   background: var(--surface-color, #fff);
   color: var(--text-color, #1f2937);
@@ -4259,7 +4255,7 @@ body.oneline-page.engineering-print-mode .component.de-energized {
 .protective-review-input:focus,
 .protective-review-textarea:focus {
   border-color: var(--accent-color, #3b82f6);
-  outline: 2px solid rgba(59, 130, 246, 0.2);
+  outline: 2px solid var(--focus-ring-color);
   outline-offset: 1px;
 }
 

@@ -134,4 +134,14 @@ describe('CSS custom property definitions', () => {
       assert.ok(writer.length > 0);
     });
   });
+
+  it('keeps the One-Line toolbar rules off the other pages', async () => {
+    // Unscoped, `.toolbar-group { display: flex }` in the pages layer beat every other page's own
+    // rules. At 540 px the Load List's link group could not hide or wrap, and One-Line ran off the edge.
+    const css = await fs.readFile(new URL('../src/styles/oneline.css', import.meta.url), 'utf8');
+    const unscoped = [...css.matchAll(/^\.toolbar-group[^{]*\{/gm)].map(match => match[0]).filter(rule => !rule.startsWith('.toolbar-group-right'));
+    assert.deepEqual(unscoped, []);
+    const tables = await fs.readFile(new URL('../src/styles/tables.css', import.meta.url), 'utf8');
+    assert.match(tables, /\.loadlist-action-bar \.load-workflow-actions \{[^}]*flex-wrap: wrap/);
+  });
 });

@@ -2,12 +2,16 @@
  * Clash Detection — Cable Tray 3D Interference Analysis
  *
  * Detects routing conflicts (hard clashes) and clearance violations (soft clashes)
- * between cable tray segments using Axis-Aligned Bounding Box (AABB) tests in 3D space.
+ * between cable tray segments, each a box along its run (./clashGeometry.mjs). Trays
+ * that join at an end share the room of their fitting, which is not a clash.
  *
  * References:
  *   NEMA VE 2-2013 §8.4 — Minimum clearances between cable trays
  *   IEC 61537 §8.3       — Clearance requirements for international installations
  */
+
+import { pathMatchingEnds } from '../src/routing/racewayGeometry.mjs';
+import { boxEnvelope, boxGap, legBox, meetsLeg, sharedJointLength, trayLeg } from './clashGeometry.mjs';
 
 /**
  * Minimum clearance (ft) between tray outer surfaces for a soft-clash warning.
@@ -20,64 +24,99 @@ const DEFAULT_CLEARANCE_FT = 0.25;
  * Severity levels for clash results.
  */
 export const CLASH_SEVERITY = {
-  HARD: 'hard',       // Bounding boxes overlap — physical interference
+  HARD: 'hard',       // Trays overlap — physical interference
   SOFT: 'soft',       // Within clearance distance — maintenance/installation concern
 };
 
+/** Ends this close to another tray are joined to it, as in cable routing (ft). */
+const JOINT_TOLERANCE_FT = 0.1;
+/** Overlaps no deeper than this are two trays touching (ft). */
+const TOUCHING_FT = 0.001;
+
 // ---------------------------------------------------------------------------
-// Geometry helpers
+// Trays as boxes
 // ---------------------------------------------------------------------------
 
-/**
- * Build an Axis-Aligned Bounding Box for a tray segment.
- *
- * The tray occupies a rectangular cross-section (width × depth) centred on the
- * run axis.  We compute the axis-aligned envelope by expanding the segment
- * endpoints by half-width in X/Y and half-depth in Z (trays are assumed to
- * run horizontally; vertical stacking represented by Z offset).
- *
- * @param {object} tray  Raceway schedule row with start/end coordinates and dimensions.
- * @returns {{ minX, maxX, minY, maxY, minZ, maxZ }}
- */
-function trayAABB(tray) {
-  const x0 = parseFloat(tray.start_x) || 0;
-  const y0 = parseFloat(tray.start_y) || 0;
-  const z0 = parseFloat(tray.start_z) || 0;
-  const x1 = parseFloat(tray.end_x)   || 0;
-  const y1 = parseFloat(tray.end_y)   || 0;
-  const z1 = parseFloat(tray.end_z)   || 0;
-
-  // Width in inches → convert to ft, half for each side
-  const halfW = (parseFloat(tray.inside_width) || 12) / 2 / 12;
-  // Depth in inches → convert to ft
-  const depth  = (parseFloat(tray.tray_depth)  || 4)  / 12;
-
-  return {
-    minX: Math.min(x0, x1) - halfW,
-    maxX: Math.max(x0, x1) + halfW,
-    minY: Math.min(y0, y1) - halfW,
-    maxY: Math.max(y0, y1) + halfW,
-    minZ: Math.min(z0, z1),
-    maxZ: Math.max(z0, z1) + depth,
-  };
+/** First positive number among the values, or the fallback. */
+function size(values, fallback) {
+  return values.map(Number.parseFloat).find(value => value > 0) ?? fallback;
 }
 
 /**
- * Return the minimum gap (ft) between two AABBs along a single axis.
- * Negative value means they overlap on that axis.
+ * The straight legs of a tray: each a box, ½ × width either side of the run and
+ * the full depth above it. A tray without both end points, or of no length, has none.
+ *
+ * @param {object} tray  Raceway schedule row with start/end coordinates and dimensions.
  */
-function axisGap(minA, maxA, minB, maxB) {
-  if (maxA < minB) return minB - maxA;
-  if (maxB < minA) return minA - maxB;
-  return Math.max(minA, minB) - Math.min(maxA, maxB); // negative = overlap depth
+function trayLegs(tray) {
+  const point = end => ['x', 'y', 'z'].map(axis => Number.parseFloat(tray[`${end}_${axis}`]));
+  const [start, end] = [point('start'), point('end')];
+  if (![...start, ...end].every(Number.isFinite)) return [];
+  const width = size([tray.inside_width, tray.width], 12) / 12;
+  const depth = size([tray.tray_depth, tray.height, tray.depth], 4) / 12;
+  const points = pathMatchingEnds(tray.path, start, end) || [start, end];
+  return points.slice(1).map((next, i) => trayLeg(points[i], next, width, depth)).filter(Boolean);
+}
+
+/** How two boxes' envelopes overlap on each axis, or how far apart they are (negative). */
+function envelopeOverlap(a, b) {
+  return [0, 1, 2].map(d => Math.min(a.high[d], b.high[d]) - Math.max(a.low[d], b.low[d]));
+}
+
+/** The directions in which this leg runs away from the point where an end of another tray meets it. */
+function directionsFrom(point, leg) {
+  const back = leg.direction.map(value => -value);
+  const station = point.reduce((sum, value, d) => sum + (value - leg.start[d]) * leg.direction[d], 0);
+  if (station <= JOINT_TOLERANCE_FT) return [leg.direction];
+  if (station >= leg.length - JOINT_TOLERANCE_FT) return [back];
+  return [leg.direction, back];
+}
+
+/**
+ * The part of each leg of `tray` that is its own where one of its ends meets
+ * `other`: a tee or an elbow takes the first part of the run, and that is not a
+ * clash. `extra` widens the joint for the clearance check, where two joined trays
+ * are always close together.
+ */
+function legsPastJoints(tray, other, extra) {
+  const last = tray.legs.length - 1;
+  const jointLength = (leg, point, outward) => {
+    const met = other.legs.filter(otherLeg => meetsLeg(point, otherLeg, JOINT_TOLERANCE_FT));
+    const shared = met.flatMap(otherLeg => directionsFrom(point, otherLeg)
+      .map(direction => sharedJointLength(leg, outward, otherLeg, direction)));
+    return shared.length ? Math.max(...shared) + JOINT_TOLERANCE_FT + extra : 0;
+  };
+  return tray.legs.map((leg, index) => legBox(
+    leg,
+    index === 0 ? jointLength(leg, leg.start, leg.direction) : 0,
+    index === last ? leg.length - jointLength(leg, leg.end, leg.direction.map(value => -value)) : leg.length
+  )).filter(Boolean);
+}
+
+const isJoined = (a, b) => [[a, b], [b, a]].some(([tray, other]) => (
+  [tray.legs[0].start, tray.legs.at(-1).end].some(point => other.legs.some(leg => meetsLeg(point, leg, JOINT_TOLERANCE_FT)))));
+
+/** The pair of boxes closest together, or deepest into each other; null when nothing is left to compare. */
+function closest(boxesA, boxesB) {
+  let best = null;
+  boxesA.forEach(a => boxesB.forEach(b => {
+    const gap = boxGap(a, b);
+    if (!best || gap < best.gap) best = { gap, a, b };
+  }));
+  return best;
 }
 
 /**
  * True if segment a is the same physical object as segment b
- * (identical coordinates — happens when a tray is compared with itself).
+ * (same ID — happens when a tray is compared with itself).
  */
 function sameTray(a, b) {
-  return a.tray_id === b.tray_id;
+  return trayName(a) !== UNNAMED && trayName(a) === trayName(b);
+}
+
+const UNNAMED = '(no ID)';
+function trayName(tray) {
+  return String(tray.tray_id ?? '').trim() || String(tray.id ?? '').trim() || UNNAMED;
 }
 
 // ---------------------------------------------------------------------------
@@ -86,6 +125,10 @@ function sameTray(a, b) {
 
 /**
  * Run clash detection on a list of tray segments.
+ *
+ * Trays that join, with an end of one on the other, share the room of their
+ * elbow or tee: that part is left out, and the rest of both trays is checked, so
+ * two trays that leave one point and then run into each other are still found.
  *
  * @param {object[]} trays           Raceway schedule rows.
  * @param {object}   [options]
@@ -108,6 +151,8 @@ function sameTray(a, b) {
  *   pairs:        number,
  *   hardClashes:  number,
  *   softClashes:  number,
+ *   joints:       number,
+ *   notChecked:   string[],
  * }} ClashStats
  */
 export function detectClashes(trays, options = {}) {
@@ -116,87 +161,87 @@ export function detectClashes(trays, options = {}) {
   if (!Array.isArray(trays) || trays.length === 0) {
     return {
       clashes: [],
-      stats: { totalTrays: 0, pairs: 0, hardClashes: 0, softClashes: 0 },
+      stats: { totalTrays: 0, pairs: 0, hardClashes: 0, softClashes: 0, joints: 0, notChecked: [] },
     };
   }
 
-  const boxes = trays.map(t => ({ tray: t, box: trayAABB(t) }));
+  const measured = trays.map(tray => {
+    const legs = trayLegs(tray);
+    const boxes = legs.map(leg => legBox(leg));
+    return { tray, legs, boxes, envelopes: boxes.map(boxEnvelope) };
+  });
+  const located = measured.filter(({ legs }) => legs.length > 0);
   const clashes = [];
   let pairs = 0;
+  let joints = 0;
 
-  for (let i = 0; i < boxes.length; i++) {
-    for (let j = i + 1; j < boxes.length; j++) {
-      if (sameTray(boxes[i].tray, boxes[j].tray)) continue;
+  for (let i = 0; i < located.length; i++) {
+    for (let j = i + 1; j < located.length; j++) {
+      const [a, b] = [located[i], located[j]];
+      if (sameTray(a.tray, b.tray)) continue;
       pairs++;
 
-      const a = boxes[i].box;
-      const b = boxes[j].box;
+      const reach = Math.max(clearanceFt, JOINT_TOLERANCE_FT);
+      const near = a.envelopes.some(one => b.envelopes.some(two => envelopeOverlap(one, two).every(value => value >= -reach)));
+      if (!near) continue;
 
-      const gapX = axisGap(a.minX, a.maxX, b.minX, b.maxX);
-      const gapY = axisGap(a.minY, a.maxY, b.minY, b.maxY);
-      const gapZ = axisGap(a.minZ, a.maxZ, b.minZ, b.maxZ);
+      const joined = isJoined(a, b);
+      if (joined) joints++;
+      const joint = 1.5 * clearanceFt + Math.max(a.legs[0].width, b.legs[0].width) / 2;
+      const compare = extra => (joined
+        ? closest(legsPastJoints(a, b, extra), legsPastJoints(b, a, extra))
+        : closest(a.boxes, b.boxes));
+      const ids = [trayName(a.tray), trayName(b.tray)];
 
-      // Hard clash: all three axes overlap (both gaps are negative / zero)
-      const overlapX = -gapX;
-      const overlapY = -gapY;
-      const overlapZ = -gapZ;
-
-      const hardClash = overlapX > 0 && overlapY > 0 && overlapZ > 0;
-
-      if (hardClash) {
-        const minOverlap = Math.min(overlapX, overlapY, overlapZ).toFixed(3);
+      const deepest = compare(0);
+      if (deepest && deepest.gap < -TOUCHING_FT) {
+        const [overlapX, overlapY, overlapZ] = envelopeOverlap(boxEnvelope(deepest.a), boxEnvelope(deepest.b));
+        const minOverlap = (-deepest.gap).toFixed(3);
         clashes.push({
-          trayA: boxes[i].tray.tray_id,
-          trayB: boxes[j].tray.tray_id,
+          trayA: ids[0],
+          trayB: ids[1],
           severity: CLASH_SEVERITY.HARD,
           overlapX: +overlapX.toFixed(3),
           overlapY: +overlapY.toFixed(3),
           overlapZ: +overlapZ.toFixed(3),
-          minGapFt: -parseFloat(minOverlap),
+          minGapFt: +deepest.gap.toFixed(3),
           description:
-            `Hard clash: Trays physically overlap by ${minOverlap} ft minimum. ` +
-            `Resolve by rerouting ${boxes[i].tray.tray_id} or ${boxes[j].tray.tray_id}.`,
+            `Hard clash: Trays physically overlap by ${minOverlap} ft minimum${joined ? ' beyond the joint they share' : ''}. ` +
+            `Resolve by rerouting ${ids[0]} or ${ids[1]}.`,
         });
         continue;
       }
 
-      // Soft clash: bounding boxes are separated, but closer than the clearance threshold.
-      // Compute the true 3D gap (min separation across axes that aren't overlapping).
-      const separations = [];
-      if (gapX > 0) separations.push(gapX);
-      if (gapY > 0) separations.push(gapY);
-      if (gapZ > 0) separations.push(gapZ);
-
-      const minGap = separations.length > 0 ? Math.min(...separations) : 0;
-
-      if (minGap < clearanceFt) {
+      // Soft clash: the trays are apart, but closer in 3-D than the clearance.
+      const nearest = joined ? compare(joint) : deepest;
+      const gap = Math.max(0, nearest?.gap ?? Infinity);
+      if (gap < clearanceFt - 1e-9) {
         clashes.push({
-          trayA: boxes[i].tray.tray_id,
-          trayB: boxes[j].tray.tray_id,
+          trayA: ids[0],
+          trayB: ids[1],
           severity: CLASH_SEVERITY.SOFT,
           overlapX: 0,
           overlapY: 0,
           overlapZ: 0,
-          minGapFt: +minGap.toFixed(3),
+          minGapFt: +gap.toFixed(3),
           description:
-            `Clearance violation: ${minGap.toFixed(3)} ft gap is less than the ` +
+            `Clearance violation: ${gap.toFixed(3)} ft gap is less than the ` +
             `${clearanceFt} ft minimum clearance between ` +
-            `${boxes[i].tray.tray_id} and ${boxes[j].tray.tray_id}.`,
+            `${ids[0]} and ${ids[1]}.`,
         });
       }
     }
   }
-
-  const hardClashes = clashes.filter(c => c.severity === CLASH_SEVERITY.HARD).length;
-  const softClashes = clashes.filter(c => c.severity === CLASH_SEVERITY.SOFT).length;
 
   return {
     clashes,
     stats: {
       totalTrays: trays.length,
       pairs,
-      hardClashes,
-      softClashes,
+      hardClashes: clashes.filter(c => c.severity === CLASH_SEVERITY.HARD).length,
+      softClashes: clashes.filter(c => c.severity === CLASH_SEVERITY.SOFT).length,
+      joints,
+      notChecked: measured.filter(({ legs }) => !legs.length).map(({ tray }) => trayName(tray)),
     },
   };
 }

@@ -35,7 +35,7 @@
 }
 
 .context-menu li:hover {
-    background: var(--primary-color);
+    background: var(--button-bg);
     color: #fff;
 }
 

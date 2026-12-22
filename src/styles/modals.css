@@ -495,13 +495,12 @@ body.modal-open {
 .view-component-option:hover,
 .view-component-option:focus {
     background: var(--ol-hover-bg);
-    outline: none;
 }
 
 .view-component-option.is-active {
-    background: var(--primary-color);
-    color: var(--secondary-color);
-    border-color: var(--primary-color);
+    background: var(--button-bg);
+    color: var(--button-text);
+    border-color: var(--button-bg);
 }
 
 .view-property-option {
@@ -560,7 +559,7 @@ body.modal-open {
 .modal-body select,
 .modal-body textarea {
     padding: var(--space-3);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--color-control-border);
     border-radius: var(--radius-sm);
     font-size: var(--font-size-md);
     color: var(--text-color);

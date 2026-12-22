@@ -232,8 +232,8 @@
 
 .equipment-view-switcher .btn.active,
 .equipment-view-switcher .btn[aria-pressed="true"] {
-  border-color: var(--primary-color, #2563eb);
-  background: var(--primary-color, #2563eb);
+  border-color: var(--button-bg);
+  background: var(--button-bg);
   color: #fff;
 }
 

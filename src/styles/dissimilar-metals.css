@@ -71,7 +71,7 @@
   width: 1.35rem;
   height: 1.35rem;
   border-radius: 999px;
-  background: var(--color-primary, #2563eb);
+  background: var(--button-bg);
   color: #ffffff;
   font-size: .72rem;
   font-weight: 800;

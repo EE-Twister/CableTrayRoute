@@ -11,6 +11,7 @@ import {
 } from '../../analysis/protectiveDeviceLibrary.mjs';
 import { createProtectiveDeviceCatalogLoader } from '../protectiveDevices/catalogLoader.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { nameTableControls } from '../components/tableControlNames.mjs';
 
 const protectiveDeviceCatalog = createProtectiveDeviceCatalogLoader();
 const PROTECTIVE_DEVICE_RENDER_LIMIT = 200;
@@ -356,6 +357,7 @@ function renderCategoriesGrid() {
     `;
     body.appendChild(tr);
   });
+  nameTableControls(body);
 }
 
 function renderIconsGrid() {
@@ -378,6 +380,7 @@ function renderIconsGrid() {
     `;
     body.appendChild(tr);
   });
+  nameTableControls(body);
 }
 
 function componentHint(component, field) {
@@ -424,6 +427,7 @@ function renderComponentsGrid() {
     `;
     body.appendChild(tr);
   });
+  nameTableControls(body);
 }
 
 function updateInlineHints() {

@@ -71,13 +71,14 @@ function num(val) {
   return Number.isFinite(n) ? n : undefined;
 }
 
-// Schedule fields that only this app's own export (Export CAD) has.
+// Schedule fields that only this app's own files have: Export CAD writes them on
+// the row, Export Revit under `_ctr`.
 const CATALOG_FIELDS = [
   "catalog_product", "catalog_identity", "manufacturer", "catalog_number", "approved_part",
   "catalog_source", "catalog_last_verified", "catalog_datasheet_url", "catalog_approval_status",
 ];
-const TRAY_SCHEDULE_FIELDS = ["tray_type", "cover_condition", "num_slots", "slot_groups", "allowed_cable_group", ...CATALOG_FIELDS];
-const CONDUIT_SCHEDULE_FIELDS = ["ductbankTag", "allowed_cable_group", ...CATALOG_FIELDS];
+export const TRAY_SCHEDULE_FIELDS = ["tray_type", "cover_condition", "num_slots", "slot_groups", "allowed_cable_group", ...CATALOG_FIELDS];
+export const CONDUIT_SCHEDULE_FIELDS = ["ductbankTag", "allowed_cable_group", ...CATALOG_FIELDS];
 
 function pickGiven(record, fields) {
   return Object.fromEntries(fields
@@ -85,9 +86,14 @@ function pickGiven(record, fields) {
     .map(field => [field, record[field]]));
 }
 
+/** The type a person can change in Revit; '' is left out so a blank does not hide the schedule's own. */
+const given = (field, value) => (value ? { [field]: value } : {});
+
 function normalizeTray(t = {}) {
   return {
+    ...pickGiven(t._ctr || {}, TRAY_SCHEDULE_FIELDS),
     ...pickGiven(t, TRAY_SCHEDULE_FIELDS),
+    ...given("tray_type", t.tray_type || t.TrayType),
     // The tag a person sees comes before `id`, which is often an internal key.
     id: t.tray_id || t.TrayID || t.tag || t.Tag || t.id || t.name || "",
     bim_guid: t.bim_guid || t.bimGuid || t.globalId || t.GlobalId || t.guid || t.Guid || t._ctr?.bim_guid || "",
@@ -105,19 +111,20 @@ function normalizeTray(t = {}) {
 
 function normalizeConduit(c = {}) {
   return {
+    ...pickGiven(c._ctr || {}, CONDUIT_SCHEDULE_FIELDS),
     ...pickGiven(c, CONDUIT_SCHEDULE_FIELDS),
     conduit_id: c.conduit_id || c.ConduitID || c.tag || c.Tag || c.id || "",
     bim_guid: c.bim_guid || c.bimGuid || c.globalId || c.GlobalId || c.guid || c.Guid || c._ctr?.bim_guid || "",
-    type: c.type || c.conduit_type || c.Type || "",
+    type: c.type || c.conduit_type || c.Type || c.ConduitType || "",
     trade_size: c.trade_size || c.tradeSize || c.size || c.TradeSize || "",
-    start_x: num(c.start_x ?? c.sx ?? c.x1 ?? c.start?.x),
-    start_y: num(c.start_y ?? c.sy ?? c.y1 ?? c.start?.y),
-    start_z: num(c.start_z ?? c.sz ?? c.z1 ?? c.start?.z),
-    end_x: num(c.end_x ?? c.ex ?? c.x2 ?? c.end?.x),
-    end_y: num(c.end_y ?? c.ey ?? c.y2 ?? c.end?.y),
-    end_z: num(c.end_z ?? c.ez ?? c.z2 ?? c.end?.z),
+    start_x: num(c.start_x ?? c.sx ?? c.x1 ?? c.StartX ?? c.start?.x),
+    start_y: num(c.start_y ?? c.sy ?? c.y1 ?? c.StartY ?? c.start?.y),
+    start_z: num(c.start_z ?? c.sz ?? c.z1 ?? c.StartZ ?? c.start?.z),
+    end_x: num(c.end_x ?? c.ex ?? c.x2 ?? c.EndX ?? c.end?.x),
+    end_y: num(c.end_y ?? c.ey ?? c.y2 ?? c.EndY ?? c.end?.y),
+    end_z: num(c.end_z ?? c.ez ?? c.z2 ?? c.EndZ ?? c.end?.z),
     material: c.material || c.Material || c._ctr?.material || "",
-    capacity: num(c.capacity ?? c.fill),
+    capacity: num(c.capacity ?? c._ctr?.capacity ?? c.fill),
   };
 }
 
@@ -156,6 +163,23 @@ function normalizeSupport(item = {}) {
   };
 }
 
+const SI_PREFIX = { "": 1, KILO: 1000, DECI: 0.1, CENTI: 0.01, MILLI: 0.001 };
+
+/**
+ * Feet in one length unit of the file. IFC gives lengths in the project's unit,
+ * mostly millimetres or metres; the schedules are in feet. A file that names no
+ * unit this reads is taken as feet.
+ * @param {string} text
+ */
+function ifcFeetPerUnit(text) {
+  const named = text.match(/IFCCONVERSIONBASEDUNIT\([^;]*?\.LENGTHUNIT\.\s*,\s*'([^']*)'/i)?.[1] || "";
+  if (/^inch/i.test(named)) return 1 / 12;
+  if (named) return 1;
+  const si = text.match(/IFCSIUNIT\([^;]*?\.LENGTHUNIT\.\s*,\s*(?:\.(\w+)\.|\$)\s*,\s*\.METRE\./i);
+  const metres = si && SI_PREFIX[(si[1] || "").toUpperCase()];
+  return metres ? metres / 0.3048 : 1;
+}
+
 /**
  * Extremely small IFC STEP parser. It looks for entities that contain an
  * `IFCPOLYLINE` with two points – the start and end of a segment. If the
@@ -178,6 +202,9 @@ function parseIFC(text) {
   const equipment = [];
   const supports = [];
 
+  const toFeet = ifcFeetPerUnit(text);
+  const point = values => values.split(",").map((v) => +(parseFloat(v.trim()) * toFeet).toFixed(6));
+
   // --- Pass 1: inline simplified format (existing behaviour) ---
   const segRegex =
     /#\d+=IFC([^;]*?)SEGMENT[^;]*?IFCPOLYLINE\(\(([^)]+)\),\(([^)]+)\)\)/gi;
@@ -185,8 +212,8 @@ function parseIFC(text) {
   let i = 0;
   while ((match = segRegex.exec(text))) {
     const kind = match[1] || "";
-    const start = match[2].split(",").map((v) => parseFloat(v));
-    const end = match[3].split(",").map((v) => parseFloat(v));
+    const start = point(match[2]);
+    const end = point(match[3]);
     const seg = {
       id: `SEG-${i++}`,
       start_x: start[0],
@@ -212,8 +239,7 @@ function parseIFC(text) {
   const ptRegex = /#(\d+)=IFCCARTESIANPOINT\(\(([^)]+)\)\)/gi;
   let ptMatch;
   while ((ptMatch = ptRegex.exec(text))) {
-    const coords = ptMatch[2].split(",").map(v => parseFloat(v.trim()));
-    cartesianPoints.set(ptMatch[1], coords);
+    cartesianPoints.set(ptMatch[1], point(ptMatch[2]));
   }
 
   // Parse IFCPOLYLINE(( #id1, #id2 ));
@@ -235,8 +261,10 @@ function parseIFC(text) {
     const nameMatch = body.match(/'([^']*)'/g);
     const segGuid = nameMatch && nameMatch[0] ? nameMatch[0].replace(/'/g, '') : '';
     const segName = nameMatch && nameMatch[1] ? nameMatch[1].replace(/'/g, '') : `SEG-${j}`;
-    // Determine type: .CABLETRAY. or .CONDUIT.
-    const isTray = /\.CABLETRAY\./i.test(body);
+    // IFC4 names them .CABLETRAYSEGMENT., .CABLELADDERSEGMENT., .CABLETRUNKINGSEGMENT. and
+    // .CONDUITSEGMENT.; this app's files said .CABLETRAY. and .CONDUIT. before.
+    // https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/schema/ifcelectricaldomain/lexical/ifccablecarriersegmenttypeenum.htm
+    const isTray = /\.CABLE(TRAY|LADDER|TRUNKING)(SEGMENT)?\./i.test(body);
 
     // Find the first IFCPOLYLINE entity referenced anywhere in this segment's geometry chain.
     // Rather than fully tracing the shape graph, we find the polyline closest before this segment.

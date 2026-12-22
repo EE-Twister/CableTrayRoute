@@ -8,7 +8,8 @@
  *   - IfcPolyline geometry derived from start/end coordinates
  *
  * The output can be imported by Revit, AutoCAD MEP, Navisworks and similar
- * BIM tools via their IFC4 importers.  Round-trip fidelity is verified by
+ * BIM tools via their IFC4 importers. Coordinates are written in millimetres,
+ * the length unit the file declares, from the application's feet; both are Z-up.  Round-trip fidelity is verified by
  * pairing this exporter with src/importers/revit.mjs.
  *
  * @module src/exporters/ifc4
@@ -17,7 +18,7 @@
 /**
  * @typedef {object} TrayRecord
  * @property {string} id
- * @property {number} [start_x]
+ * @property {number} [start_x]  ft, as are the other coordinates
  * @property {number} [start_y]
  * @property {number} [start_z]
  * @property {number} [end_x]
@@ -30,7 +31,7 @@
 /**
  * @typedef {object} ConduitRecord
  * @property {string} conduit_id
- * @property {number} [start_x]
+ * @property {number} [start_x]  ft, as are the other coordinates
  * @property {number} [start_y]
  * @property {number} [start_z]
  * @property {number} [end_x]
@@ -69,18 +70,22 @@ export function exportToIFC4({ trays = [], conduits = [], projectName = 'CableTr
   const relSiteId   = id(); // IfcRelAggregates (project → site)
   const relBldgId   = id(); // IfcRelAggregates (site → building)
   const relStrId    = id(); // IfcRelAggregates (building → storey)
+  const originId    = id(); // IfcCartesianPoint (world origin)
+  const axesId      = id(); // IfcAxis2Placement3D (world axes, Z up)
 
-  entities.push(`#${projectId}=IFCPROJECT('${guid()}',#1,'${esc(projectName)}',$,$,$,$,(${ref(ctxId)}),${ref(unitsId)});`);
-  entities.push(`#${siteId}=IFCSITE('${guid()}',#1,'Site',$,$,$,$,$,.ELEMENT.,$,$,$,$,$);`);
-  entities.push(`#${buildingId}=IFCBUILDING('${guid()}',#1,'Building',$,$,$,$,$,.ELEMENT.,$,$,$);`);
-  entities.push(`#${storeyId}=IFCBUILDINGSTOREY('${guid()}',#1,'Ground Floor',$,$,$,$,$,.ELEMENT.,$);`);
-  entities.push(`#${ctxId}=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.0E-05,#${id()},$);`);
+  entities.push(`#${projectId}=IFCPROJECT('${guid()}',$,'${esc(projectName)}',$,$,$,$,(${ref(ctxId)}),${ref(unitsId)});`);
+  entities.push(`#${siteId}=IFCSITE('${guid()}',$,'Site',$,$,$,$,$,.ELEMENT.,$,$,$,$,$);`);
+  entities.push(`#${buildingId}=IFCBUILDING('${guid()}',$,'Building',$,$,$,$,$,.ELEMENT.,$,$,$);`);
+  entities.push(`#${storeyId}=IFCBUILDINGSTOREY('${guid()}',$,'Ground Floor',$,$,$,$,$,.ELEMENT.,$);`);
+  entities.push(`#${originId}=IFCCARTESIANPOINT((0.,0.,0.));`);
+  entities.push(`#${axesId}=IFCAXIS2PLACEMENT3D(${ref(originId)},$,$);`);
+  entities.push(`#${ctxId}=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.0E-05,${ref(axesId)},$);`);
   entities.push(`#${unitsId}=IFCUNITASSIGNMENT((${ref(siLengthId)},${ref(siAngleId)}));`);
   entities.push(`#${siLengthId}=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);`);
   entities.push(`#${siAngleId}=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);`);
-  entities.push(`#${relSiteId}=IFCRELAGGREGATES('${guid()}',#1,'Project→Site',$,${ref(projectId)},(${ref(siteId)}));`);
-  entities.push(`#${relBldgId}=IFCRELAGGREGATES('${guid()}',#1,'Site→Building',$,${ref(siteId)},(${ref(buildingId)}));`);
-  entities.push(`#${relStrId}=IFCRELAGGREGATES('${guid()}',#1,'Building→Storey',$,${ref(buildingId)},(${ref(storeyId)}));`);
+  entities.push(`#${relSiteId}=IFCRELAGGREGATES('${guid()}',$,'Project→Site',$,${ref(projectId)},(${ref(siteId)}));`);
+  entities.push(`#${relBldgId}=IFCRELAGGREGATES('${guid()}',$,'Site→Building',$,${ref(siteId)},(${ref(buildingId)}));`);
+  entities.push(`#${relStrId}=IFCRELAGGREGATES('${guid()}',$,'Building→Storey',$,${ref(buildingId)},(${ref(storeyId)}));`);
 
   // --- Owner history (placeholder) ---
   const ownerHistId = id();
@@ -91,8 +96,8 @@ export function exportToIFC4({ trays = [], conduits = [], projectName = 'CableTr
 
   // --- Cable tray segments → IfcCableCarrierSegment ---
   for (const t of trays) {
-    const sx = n(t.start_x), sy = n(t.start_y), sz = n(t.start_z);
-    const ex = n(t.end_x),   ey = n(t.end_y),   ez = n(t.end_z);
+    const [sx, sy, sz] = [mm(t.start_x), mm(t.start_y), mm(t.start_z)];
+    const [ex, ey, ez] = [mm(t.end_x), mm(t.end_y), mm(t.end_z)];
 
     const pt1 = id();
     const pt2 = id();
@@ -107,16 +112,16 @@ export function exportToIFC4({ trays = [], conduits = [], projectName = 'CableTr
     entities.push(`#${poly}=IFCPOLYLINE((${ref(pt1)},${ref(pt2)}));`);
     entities.push(`#${shapeRep}=IFCSHAPEREPRESENTATION(${ref(ctxId)},'Body','Curve3D',(${ref(poly)}));`);
     entities.push(`#${repMap}=IFCPRODUCTDEFINITIONSHAPE($,$,(${ref(shapeRep)}));`);
-    entities.push(`#${plmnt}=IFCLOCALPLACEMENT($,#${id()});`);
-    entities.push(`#${seg}=IFCCABLECARRIERSEGMENT('${guid()}',#${ownerHistId},'${esc(t.id || '')}',$,$,${ref(plmnt)},${ref(repMap)},$,.CABLETRAY.);`);
+    entities.push(`#${plmnt}=IFCLOCALPLACEMENT($,${ref(axesId)});`);
+    entities.push(`#${seg}=IFCCABLECARRIERSEGMENT('${guid()}',#${ownerHistId},'${esc(t.id || '')}',$,$,${ref(plmnt)},${ref(repMap)},$,.CABLETRAYSEGMENT.);`);
 
     storeyContents.push(ref(seg));
   }
 
   // --- Conduit segments → IfcCableCarrierFitting (conduit) ---
   for (const c of conduits) {
-    const sx = n(c.start_x), sy = n(c.start_y), sz = n(c.start_z);
-    const ex = n(c.end_x),   ey = n(c.end_y),   ez = n(c.end_z);
+    const [sx, sy, sz] = [mm(c.start_x), mm(c.start_y), mm(c.start_z)];
+    const [ex, ey, ez] = [mm(c.end_x), mm(c.end_y), mm(c.end_z)];
 
     const pt1 = id();
     const pt2 = id();
@@ -131,8 +136,8 @@ export function exportToIFC4({ trays = [], conduits = [], projectName = 'CableTr
     entities.push(`#${poly}=IFCPOLYLINE((${ref(pt1)},${ref(pt2)}));`);
     entities.push(`#${shapeRep}=IFCSHAPEREPRESENTATION(${ref(ctxId)},'Body','Curve3D',(${ref(poly)}));`);
     entities.push(`#${repMap}=IFCPRODUCTDEFINITIONSHAPE($,$,(${ref(shapeRep)}));`);
-    entities.push(`#${plmnt}=IFCLOCALPLACEMENT($,#${id()});`);
-    entities.push(`#${seg}=IFCCABLECARRIERSEGMENT('${guid()}',#${ownerHistId},'${esc(c.conduit_id || '')}',$,$,${ref(plmnt)},${ref(repMap)},$,.CONDUIT.);`);
+    entities.push(`#${plmnt}=IFCLOCALPLACEMENT($,${ref(axesId)});`);
+    entities.push(`#${seg}=IFCCABLECARRIERSEGMENT('${guid()}',#${ownerHistId},'${esc(c.conduit_id || '')}',$,$,${ref(plmnt)},${ref(repMap)},$,.CONDUITSEGMENT.);`);
 
     storeyContents.push(ref(seg));
   }
@@ -161,10 +166,11 @@ export function exportToIFC4({ trays = [], conduits = [], projectName = 'CableTr
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Format a number safely, defaulting to 0. */
-function n(v) {
-  const f = parseFloat(v);
-  return Number.isFinite(f) ? f : 0;
+/** Feet as a STEP real in millimetres (a real always has a decimal point), defaulting to 0. */
+function mm(v) {
+  const feet = parseFloat(v);
+  const text = String(+((Number.isFinite(feet) ? feet : 0) * 304.8).toFixed(4));
+  return text.includes('.') ? text : `${text}.`;
 }
 
 /** Escape a string for IFC STEP. */

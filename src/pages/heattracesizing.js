@@ -408,19 +408,19 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="heattrace-component-row" data-component-row data-component-id="${escHtml(id)}">
         <div class="field-row">
           <label>Component type</label>
-          <select data-component-type>${typeOptions}</select>
+          <select data-component-type aria-label="Component type">${typeOptions}</select>
         </div>
         <div class="field-row">
           <label>Quantity</label>
-          <input type="number" min="0" step="1" value="${escHtml(quantity)}" data-component-quantity>
+          <input type="number" min="0" step="1" value="${escHtml(quantity)}" aria-label="Quantity" data-component-quantity>
         </div>
         <div class="field-row">
           <label>Eq. length each (ft)</label>
-          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" data-component-length>
+          <input type="number" min="0" step="0.5" value="${escHtml(lengthEach)}" aria-label="Equivalent length each (ft)" data-component-length>
         </div>
         <div class="field-row">
           <label>Label / note</label>
-          <input type="text" value="${escHtml(label)}" data-component-label>
+          <input type="text" value="${escHtml(label)}" aria-label="Label or note" data-component-label>
         </div>
         <button type="button" class="btn heattrace-component-remove" data-component-remove>Remove</button>
       </div>`;

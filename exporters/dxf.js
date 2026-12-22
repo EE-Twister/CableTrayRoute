@@ -11,18 +11,21 @@ function toFiniteNumber(value, fallback = 0) {
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
+/** The diagram's y runs down the sheet and DXF's runs up it. */
+const up = y => (y === 0 ? 0 : -y);
+
 function buildDXF(components = [], { reviewNotice = '' } = {}) {
   const d = new Drawing();
   if (reviewNotice) {
     const x = components.length ? Math.min(...components.map(component => toFiniteNumber(component?.x))) : 0;
     const y = components.length ? Math.min(...components.map(component => toFiniteNumber(component?.y))) - 20 : -20;
-    d.drawText(x, y, 8, reviewNotice);
+    d.drawText(x, up(y), 8, reviewNotice);
   }
   components.forEach(c => {
     const x = toFiniteNumber(c.x);
     const y = toFiniteNumber(c.y);
     const name = sanitizeDXFText(c.subtype || 'Component');
-    d.drawText(x, y, 5, name);
+    d.drawText(x, up(y), 5, name);
   });
   return d.toDxfString();
 }
