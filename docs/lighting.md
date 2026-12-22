@@ -63,7 +63,7 @@ Per NFPA 101-2021 §7.9.2.1, emergency egress lighting must provide:
 
 - **Uniformity**: the maximum-to-minimum illuminance ratio must not exceed **40:1** (checked when a point-by-point grid is available).
 
-The minimum and uniformity checks require a point-by-point grid (IES file + fixture positions). Egress illuminance is measured at the floor, so set the workplane height to 0 ft for an egress check; the study warns when it is raised. The point-by-point grid uses initial candela values (no light loss factor) and direct light only.
+The minimum and uniformity checks require a point-by-point grid (IES file + fixture positions). Without one the egress result is **Incomplete**, never Pass, because a room average hides the dark end of a corridor. Egress illuminance is measured at the floor, so set the workplane height to 0 ft for an egress check; the study warns when it is raised. The point-by-point grid applies the light loss factor to the candela values and counts direct light only. Its points are 2 ft apart or closer in rooms up to 100 ft long (50 points per side at most). A summary of the same limits from the IBC and NFPA 101 is in [Consulting-Specifying Engineer](https://www.csemag.com/articles/emergency-lighting-whats-required-and-how-its-designed/).
 
 ## IES files with absolute photometry
 

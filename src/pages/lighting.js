@@ -2,6 +2,7 @@ import {
   runLightingStudy,
   parseIES,
   generateDefaultFixtureLayout,
+  indexedToArray,
   MAX_LIGHTING_FIXTURE_LAYOUT_COUNT,
 } from '../../analysis/lighting.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
@@ -28,6 +29,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const layoutStats   = document.getElementById('lighting-layout-stats');
 
   let iesData = null; // parsed IES result
+
+  const EGRESS_STATUS = {
+    pass: { label: 'Pass', mark: '✓', badge: 'fill-ok', stat: 'lighting-layout-stat--pass' },
+    fail: { label: 'Fail', mark: '✗', badge: 'fill-over', stat: 'lighting-layout-stat--fail' },
+    incomplete: { label: 'Incomplete', mark: '!', badge: 'fill-warn', stat: '' },
+  };
 
   calculateBtn.addEventListener('click', calculate);
   exportBtn.addEventListener('click', exportCsv);
@@ -301,12 +308,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <title>Fixture ${pos.idx + 1}: ${formatFt(pos.x)} ft, ${formatFt(pos.y)} ft${pos.outOfBounds ? ' outside room boundary' : ''}</title>
       </g>`).join('');
 
-    const statusText = result?.valid
-      ? `${result.egressCheck.pass ? 'Pass' : 'Fail'} at ${formatFc(result.egressCheck.avgFc)} fc average`
+    const egress = result?.valid ? sanitizeEgressCheck(result.egressCheck) : null;
+    const statusText = egress
+      ? `${EGRESS_STATUS[egress.status].label} at ${formatFc(egress.avgFc)} fc average`
       : 'Preview only';
-    const statusClass = result?.valid
-      ? (result.egressCheck.pass ? 'lighting-layout-stat--pass' : 'lighting-layout-stat--fail')
-      : '';
+    const statusClass = egress ? EGRESS_STATUS[egress.status].stat : '';
     const roomLabel = inputs.label || 'Egress Area';
     const luminaireSummary = enteredPositions.length > 0 && enteredPositions.length !== fixtureCount
       ? `${enteredPositions.length} positioned / ${fixtureCount} total`
@@ -371,8 +377,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const eg = sanitizeEgressCheck(result.egressCheck);
     const pg = sanitizePointGrid(result.pointGrid);
 
-    const avgClass = eg.pass ? 'fill-ok' : 'fill-over';
-    const avgLabel = eg.pass ? '✓ Pass' : '✗ Fail';
+    const avgOk = lm.avgFc >= 1.0;
+    const avgClass = avgOk ? 'fill-ok' : 'fill-over';
+    const avgLabel = avgOk ? '✓ Pass' : '✗ Fail';
+    const overall = EGRESS_STATUS[eg.status];
 
     el.hidden = false;
     el.innerHTML = `
@@ -408,7 +416,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr>
               <td>Overall result</td>
               <td></td>
-              <td><span class="fill-badge ${eg.pass ? 'fill-ok' : 'fill-over'}">${eg.pass ? '✓ Pass' : '✗ Fail'}</span></td>
+              <td><span class="fill-badge ${overall.badge}">${overall.mark} ${overall.label}</span></td>
             </tr>
             <tr>
               <td>Average illuminance</td>
@@ -420,7 +428,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <td>Minimum illuminance</td>
               <td><strong>${eg.minFc} fc</strong></td>
               <td><span class="fill-badge ${eg.minFc >= 0.1 ? 'fill-ok' : 'fill-over'}">${eg.minFc >= 0.1 ? `✓ ≥ ${eg.minThresholdFc} fc` : `✗ < ${eg.minThresholdFc} fc`}</span></td>
-            </tr>` : '<tr><td colspan="3"><em>Minimum illuminance check requires IES file and fixture positions</em></td></tr>'}
+            </tr>` : '<tr><td colspan="3"><em>Minimum illuminance not checked. Add an IES file and fixture positions to finish the egress check.</em></td></tr>'}
           </tbody>
         </table>
         ${eg.violations.length > 0 ? `
@@ -439,7 +447,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <h3>Point-by-Point Grid (Cosine-Cube Method)</h3>
         <table class="results-table" aria-label="Grid summary">
           <tbody>
-            <tr><td>Average illuminance</td><td><strong>${pg.avgFc} fc</strong></td><td></td></tr>
+            <tr><td>Average illuminance (with the light loss factor)</td><td><strong>${pg.avgFc} fc</strong></td><td></td></tr>
             <tr><td>Maximum illuminance</td><td>${pg.maxFc} fc</td><td></td></tr>
             <tr><td>Minimum illuminance</td><td>${pg.minFc} fc</td><td></td></tr>
             <tr><td>Uniformity ratio (min/avg)</td><td>${uniformity}</td><td></td></tr>
@@ -470,8 +478,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const eg = value && typeof value === 'object' ? value : {};
     const avgFc = finiteNumber(eg.avgFc, 0);
     const minFc = eg.minFc === null ? null : finiteNumber(eg.minFc, null);
+    // Studies saved before the minimum was required can hold a pass on the average alone.
+    let status = 'fail';
+    if (eg.pass) status = minFc === null ? 'incomplete' : 'pass';
+    else if (eg.status === 'incomplete') status = 'incomplete';
     return {
-      pass: Boolean(eg.pass),
+      status,
       avgFc,
       avgThresholdFc: finiteDisplay(eg.avgThresholdFc),
       minFc,
@@ -490,9 +502,7 @@ document.addEventListener('DOMContentLoaded', () => {
       minFc: finiteNumber(value.minFc, 0),
       rows: Math.max(1, Math.floor(finiteNumber(value.rows, 1))),
       cols: Math.max(1, Math.floor(finiteNumber(value.cols, 1))),
-      grid: Array.isArray(value.grid)
-        ? value.grid.map(cell => finiteNumber(cell, 0))
-        : [],
+      grid: indexedToArray(value.grid).map(cell => finiteNumber(cell, 0)),
     };
   }
 
@@ -627,7 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!saved || !saved.valid) return;
 
     const lm = saved.lumenMethod;
-    const eg = saved.egressCheck;
+    const eg = sanitizeEgressCheck(saved.egressCheck);
     const pg = saved.pointGrid;
     const inp = saved._inputs || {};
 
@@ -651,7 +661,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ['Lumen Method', 'LLF',                     lm.llf,                      '',     ''],
       ['Lumen Method', 'Average illuminance',     lm.avgFc,                    'fc',   lm.avgFc >= 1.0 ? 'Pass' : 'FAIL'],
       // Egress compliance
-      ['Egress (NFPA 101 §7.9.2.1)', 'Overall result', '', '', eg.pass ? 'Pass' : 'FAIL'],
+      ['Egress (NFPA 101 §7.9.2.1)', 'Overall result', '', '', eg.status === 'fail' ? 'FAIL' : EGRESS_STATUS[eg.status].label],
       ['Egress (NFPA 101 §7.9.2.1)', 'Average illuminance', eg.avgFc, 'fc', eg.avgFc >= 1.0 ? 'Pass' : 'FAIL'],
     ];
 
