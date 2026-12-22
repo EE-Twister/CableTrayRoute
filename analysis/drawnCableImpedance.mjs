@@ -5,7 +5,9 @@
 // the same cable. docs/short-circuit-network-solver.md ("Drawn cables") lists what counts, and in which order.
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 import { computeImpedanceFromPerKm, lengthToKilometers } from '../utils/cableImpedance.js';
+import { awgSizeProblem, conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
+import { isAluminumName } from './conductorData.mjs';
 
 /** @typedef {{ resolve: (connection: any, upstream: any, downstream: any) => any, segment: (comp: any) => any }} CableResolver */
 
@@ -220,15 +222,32 @@ function scheduledCableImpedance(cable, where = 'in the Cable Schedule') {
     };
   }
 
-  const size = firstIdentity(cable, SIZE_FIELDS);
-  const material = firstIdentity(cable, MATERIAL_FIELDS);
+  // 'TBD' and the like are a size still to come, not a size that can't be read.
+  const sizeEntry = firstIdentity(cable, SIZE_FIELDS);
+  const size = /\d/.test(sizeEntry) ? sizeEntry : '';
+  const enteredMaterial = firstIdentity(cable, MATERIAL_FIELDS);
+  const sizeText = parseConductorSize(size);
+  const material = conductorMaterialOf(enteredMaterial, size);
   const racewayMaterial = firstIdentity(cable, RACEWAY_FIELDS);
   const requiredInputs = [];
   const assumptions = [];
 
+  // A size Table 9 can't look up is unsupported, whatever else is missing: no other ohms may stand in for it.
+  const sizeProblem = size ? awgSizeProblem(size) : '';
+  if (sizeProblem) {
+    return {
+      impedance: null,
+      method: 'schedule-unsupported',
+      requiredInputs: [`${tag}: the conductor size is not in the NEC Table 9 impedance library. ${sizeProblem}.`],
+      assumptions
+    };
+  }
   if (!size) requiredInputs.push(`${tag}: provide conductor size ${where}.`);
   if (!material) requiredInputs.push(`${tag}: provide conductor material ${where}.`);
   if (!lengthFt) requiredInputs.push(`${tag}: provide a positive cable length ${where}.`);
+  if (enteredMaterial && sizeText.material && isAluminumName(enteredMaterial) !== (sizeText.material === 'aluminum')) {
+    assumptions.push(`${tag}: the size "${size}" and the material "${enteredMaterial}" disagree; ${enteredMaterial} was used.`);
+  }
   if (!racewayMaterial) assumptions.push(`${tag}: raceway material is missing; NEC Table 9 nonmagnetic-raceway values were used.`);
   if (requiredInputs.length) {
     return { impedance: null, method: 'schedule-incomplete', requiredInputs, assumptions };

@@ -29,6 +29,13 @@ boxes, building entries, and crossings. These records provide locations and
 counts; they do not size the structure or design its penetrations, drainage,
 grounding, traffic rating, or accessories.
 
+## Thermal analysis
+
+**Thermal** solves the bank once for the entered loads and once more for each occupied conduit to find the ampacities. A
+progress bar runs through all of it, and the button is off until the run ends. If the run fails, a message says so
+and no new ratings are shown. A cable with a conductor size that can't be read is named and left without a rating. See
+[Conductor Sizes](conductor-sizes.md).
+
 ## Bill of materials behavior
 
 When the profile is valid, the material takeoff uses its developed length and

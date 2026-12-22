@@ -15,6 +15,8 @@
 // Check: 10 AWG copper, 75 to 150 °C, gives 301,994 A²s, the value Eaton Bussmann prints:
 //   https://eaton.com/content/dam/eaton/products/electrical-circuit-protection/fuses/solution-center/bus-ele-tech-lib-conductor-protection-wire-cable-protection-2.pdf
 
+import { conductorMaterialOf } from '../utils/conductorSize.mjs';
+
 export const CMIL_TO_MM2 = 0.000506707478;
 
 const METALS = Object.freeze({
@@ -68,10 +70,11 @@ export function iceaDamageConstant(metal, initialC, finalC) {
  * limit, and reported as assumed. The conductor starts at its rated temperature.
  *
  * @param {any} cable
+ * @param {unknown} [sizeText] the size as written, which may name the metal: '3-#2 AL'
  * @returns {{ k: number, metal: 'copper' | 'aluminum', family: string, initialC: number, finalC: number, metalAssumed: boolean, insulationAssumed: boolean, basis: string }}
  */
-export function cableDamageConstant(cable) {
-  const metalText = firstText(cable, ['conductor_material', 'conductorMaterial', 'material']);
+export function cableDamageConstant(cable, sizeText = cable?.conductor_size ?? cable?.conductorSize) {
+  const metalText = conductorMaterialOf(firstText(cable, ['conductor_material', 'conductorMaterial', 'material']), sizeText);
   /** @type {'copper' | 'aluminum'} */
   const metal = /^al/i.test(metalText) ? 'aluminum' : 'copper';
   const insulation = firstText(cable, ['insulation_type', 'insulationType', 'insulation']);

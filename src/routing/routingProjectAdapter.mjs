@@ -1,3 +1,5 @@
+import { conductorRecord } from '../../analysis/conductorData.mjs';
+import { conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../../utils/conductorSize.mjs';
 import { parseCableThickness, resolveCableOd } from './cableOdEstimate.mjs';
 import { bentRacewayPath, normalizeRacewayPath, pathMatchingEnds } from './racewayGeometry.mjs';
 
@@ -116,13 +118,13 @@ export function normalizeCableSchedule(cables = [], conductorProps = {}, { warni
         } = cable;
         let weight = parseFloat(rest.weight);
         const size = (rest.conductor_size || '').trim();
-        const properties = conductorProps[size];
+        const properties = conductorProps[conductorSizeLabel(size)] || conductorRecord(size) || undefined;
         const { diameter, estimate } = resolveCableOd({ ...rest, tag, diameter: diameterRaw, cable_od, OD, od }, properties, warningLog);
         if (Number.isNaN(weight)) {
             if (properties?.area_cm) {
                 const areaSquareInches = properties.area_cm * 7.8539816e-7;
-                const conductors = parseFloat(rest.conductors) || 1;
-                const material = String(rest.conductor_material || 'copper').toLowerCase();
+                const conductors = parseFloat(rest.conductors) || parseConductorSize(size).conductors || 1;
+                const material = conductorMaterialOf(rest.conductor_material, size).toLowerCase();
                 const density = material.startsWith('al') ? 0.0975 : 0.321;
                 weight = areaSquareInches * density * 12 * conductors;
             } else {

@@ -1,3 +1,4 @@
+import { conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 
@@ -678,10 +679,9 @@ const CABLE_SIZE_MM2 = {
 };
 
 export function cableSizeMm2(value) {
-  const source = text(value).toUpperCase().replace('#', '').replace(/\s*(AWG|KCMIL|MCM|MM²|MM2)\s*/g, '').trim();
-  if (CABLE_SIZE_MM2[source]) return CABLE_SIZE_MM2[source];
-  const numeric = finite(source, 0);
-  return numeric > 0 ? numeric : 0;
+  // A bare number that is no AWG or kcmil size, such as 35 or 120, was entered in mm².
+  const size = parseConductorSize(value);
+  return CABLE_SIZE_MM2[size.key] || size.areaMm2 || Math.max(0, finite(value, 0));
 }
 
 function cableRacewayAssignments(cable = {}) {
@@ -738,7 +738,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
   const inConduit = Boolean(assignedConduit || assignedDuctbank)
     || racewayIds.some(id => (project.conduits || []).some(conduit => [conduit.id, conduit.conduit_id, conduit.tag].includes(id)));
   const voltage = scope.voltageV;
-  const rawSizeMm2 = cableSizeMm2(cable.conductor_size || cable.size || cable.size_mm2);
+  const rawSizeMm2 = cableSizeMm2(cable.conductor_size || cable.size) || finite(cable.size_mm2, 0);
   // Use the cable's actual cross-section. Rounding UP to the next IEC size (a
   // #4 AWG cable as 25 mm², 500 kcmil as 300 mm²) overstated the rating by
   // roughly 15%; the rating engine interpolates between tabulated sizes.
@@ -765,7 +765,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
   return {
     inputs: {
       sizeMm2,
-      material: /al/i.test(cable.conductor_material || cable.material || '') ? 'Al' : 'Cu',
+      material: /al/i.test(conductorMaterialOf(cable.conductor_material || cable.material, cable.conductor_size || cable.size)) ? 'Al' : 'Cu',
       insulation,
       nCores: Math.max(1, Math.round(finite(cable.conductors || cable.conductors_count, 3))),
       voltageClass: text(sampleInputs.voltageClass) || cableVoltageClass(cable, voltage),

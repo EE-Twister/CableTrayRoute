@@ -60,7 +60,7 @@ order. Load flow uses the same resolver.
 3. What is entered on the drawn cable itself.
 
 From that record the study uses an R and X entered as totals, else ohms per km or per 1000 ft times length,
-else NEC Table 9 by conductor size, material and raceway times length. Per-length and Table 9 values are for
+else NEC Table 9 by conductor size (see [Conductor sizes](conductor-sizes.md) for the spellings that can be read), material and raceway times length. Per-length and Table 9 values are for
 one set, so parallel sets divide them; an entered total is taken as the total for all sets, and the result
 says so. The library puts 0.0216 + j0.015 ohm per 1000 ft on a new cable symbol and does not change it with
 the size, so while the symbol still has those values the size decides. A stored total that is only the

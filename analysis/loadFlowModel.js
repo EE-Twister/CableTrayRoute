@@ -1153,7 +1153,7 @@ function cableSizeMismatchWarning(comp) {
   const text = keys => containers.flatMap(container => keys.map(key => container[key])).find(value => typeof value === 'string' && value.trim());
   const size = text(['size_awg_kcmil', 'conductor_size']);
   const entered = firstNumber(containers, ['r_ohm_per_kft'], value => value > 0);
-  const table = table9Impedance(size, text(['material', 'conductor_material']) || 'copper', '');
+  const table = table9Impedance(size, text(['material', 'conductor_material']), '');
   if (!table || entered === null) return null;
   const expected = table.R * 304.8;
   if (Math.max(expected / entered, entered / expected) <= 1.5) return null;

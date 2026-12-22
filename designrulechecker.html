@@ -167,6 +167,8 @@
           with barriers (more than one slot) are checked compartment by
           compartment; a cable is placed by its slot index, a cable group that
           matches the tray's slot groups, or its zone (compartment number).
+          Cables that have not been routed are taken from the trays selected in
+          the Cable Schedule. A tray with no cable is listed as not checked.
           When cable data is unavailable, a clearly labeled aggregate capacity
           screen (default 40 %) is used instead.</dd>
 
@@ -184,9 +186,15 @@
 
           <dt>DRC-04 — Grounding Conductor (NEC 250.122)</dt>
           <dd>Warns when a power cable record does not include a grounding
-          (EGC) conductor size, when the EGC is below Table 250.122, or when
+          (EGC) conductor size, when the EGC is below Table 250.122
+          (copper or aluminum, to 6000 A), or when
           the phase conductors were made larger than the circuit needs and the
           EGC was not increased with them (NEC 250.122(B)).</dd>
+
+          <dt>DRC-09 — Overcurrent Protection (NEC 240.4)</dt>
+          <dd>Compares the OCPD rating with the ampacity of all parallel sets at
+          the terminal temperature. A conductor size that can't be read is
+          listed as not checked.</dd>
 
           <dt>DRC-05 — Unrouted Cables</dt>
           <dd>Lists cables present in the Cable Schedule that have no assigned
@@ -196,6 +204,8 @@
           9 Table 1 fill limits when conduit type, trade size, and cable OD or
           area data are available.</dd>
         </dl>
+        <p>The result is NOT FULLY CHECKED instead of PASSED when there are no
+        errors but a rule had no data to work with.</p>
       </details>
 
     </main>

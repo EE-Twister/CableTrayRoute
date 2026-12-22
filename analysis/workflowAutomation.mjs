@@ -467,7 +467,7 @@ function ensureCables({ equipment, loads, cables }, options, assumptions, warnin
       _designBasis: designBasisTrace(options, 'cable')
     };
     if (sizing && !sizing.error) {
-      incoming.conductor_size = `${sizing.conductorSize} ${options.conductorMaterial === 'aluminum' ? 'AL' : 'CU'}`;
+      incoming.conductor_size = sizing.conductorSize; // the material has its own field
       incoming.ocpd_rating = sizing.ocpdRating;
       incoming.load_amps = sizing.loadAmps;
       incoming.required_amps = sizing.requiredAmps;

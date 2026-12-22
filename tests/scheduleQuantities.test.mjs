@@ -62,7 +62,7 @@ assert.equal(estimateTrayCosts([tray])[0].materialCost, 390);
 assert.equal(estimateConduitCosts([{ conduit_id: 'C-1', trade_size: '1', start_x: 0, start_y: 0, start_z: 0, end_x: 0, end_y: 40, end_z: 0 }])[0].materialCost, 48);
 
 // A size with no price is named, on the item and in the workbook.
-const priced = estimateCableCosts([feeder, { ...feeder, tag: 'F-2', conductor_size: '600 kcmil' }]);
+const priced = estimateCableCosts([feeder, { ...feeder, tag: 'F-2', conductor_size: '700 kcmil' }]);
 assert.deepEqual(fallbackPricedItems(priced).map(item => item.id), ['F-2']);
 const sheets = Object.fromEntries(buildCostEstimateWorkbookSheets({ lineItems: priced }).map(sheet => [sheet.name, sheet.rows]));
 const note = sheets['Line Items'][0].indexOf('Price Note');

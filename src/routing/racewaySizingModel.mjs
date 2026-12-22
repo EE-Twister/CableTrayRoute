@@ -1,3 +1,5 @@
+import { parseConductorSize } from '../../utils/conductorSize.mjs';
+
 export const STANDARD_TRAY_WIDTHS_IN = Object.freeze([6, 9, 12, 18, 24, 30, 36]);
 
 export const ALLOWABLE_TRAY_AREA_IN2 = Object.freeze({
@@ -10,15 +12,10 @@ export const ALLOWABLE_TRAY_AREA_IN2 = Object.freeze({
   36: 39.0
 });
 
+/** Larger conductors rank higher, whatever the spelling; NaN when the size can't be read. */
 export function conductorSizeRank(size) {
   if (!size) return -Infinity;
-  const normalized = String(size).trim().toUpperCase();
-  if (normalized.endsWith('KCMIL')) return 2000 + Number.parseFloat(normalized);
-  const aughtMatch = normalized.match(/(\d+)\/0\s*AWG/);
-  if (aughtMatch) return 1000 + Number.parseInt(aughtMatch[1], 10);
-  const awgMatch = normalized.match(/#(\d+)\s*AWG/);
-  if (awgMatch) return -Number.parseInt(awgMatch[1], 10);
-  return Number.NaN;
+  return parseConductorSize(size).circularMils || Number.NaN;
 }
 
 export function splitTrayCables(cables) {

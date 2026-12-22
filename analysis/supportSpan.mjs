@@ -33,6 +33,7 @@ import { cableConductorCount, cableVoltageRatingV, TRAY_FILL_MV_THRESHOLD_V } fr
 import { physicalCableCount } from './conduitFill.mjs';
 import { normalizePullCable } from './pullCards.mjs';
 import { normalizeSizeToken } from '../src/necTable9.mjs';
+import { conductorMaterialOf } from '../utils/conductorSize.mjs';
 
 /**
  * NEMA VE 1 load-class definitions.
@@ -240,7 +241,7 @@ export function cableUnitWeight(cable = {}) {
   const notes = [];
   if (published === undefined) notes.push('size not in the published table');
   if (cableConductorCount(cable) === null) notes.push('conductor count blank, 3 assumed');
-  if (/^al/i.test(String(cable.conductor_material ?? '').trim())) notes.push('aluminum cable, copper weight used');
+  if (/^al/i.test(conductorMaterialOf(cable.conductor_material, rawSize))) notes.push('aluminum cable, copper weight used');
   return {
     weightLbFt: weight / 1000,
     basis: notes.length ? 'estimate' : 'published',

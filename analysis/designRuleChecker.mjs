@@ -26,6 +26,7 @@ import {
   recordId,
 } from './conduitFill.mjs';
 import {
+  NEC_AMPACITY_TABLE,
   bundlingFactor,
   inferTerminalTempRating,
   nextStandardOcpd,
@@ -35,7 +36,11 @@ import {
   smallConductorMaxOcpd,
   tableAmpacity,
 } from './autoSize.mjs';
-import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredCopperEgcSize } from './egcSizing.mjs';
+import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredEgcSize } from './egcSizing.mjs';
+import { cableRunCount } from './cableScheduleFields.mjs';
+import { isAluminumName } from './conductorData.mjs';
+import { getCableAssignedRacewayIds } from './scheduleWorkflow.mjs';
+import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { isMotorCircuitCable } from './motorCircuit.mjs';
 import { cableGroupKey } from './cableGroups.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
@@ -73,21 +78,6 @@ const DESIGN_CURRENT_FIELDS = ['design_current', 'load_amps', 'est_load'];
 // autoSize.mjs) for the cable's conductor material, used when the cable
 // record has no explicit ampacity.
 const BASELINE_AMPACITY_TEMP_C = 75;
-
-// ---------------------------------------------------------------------------
-// EGC sizes DRC-04 can compare. The NEC Table 250.122 copper minimums and the
-// 250.122(B) ratio for upsized phase conductors are in egcSizing.mjs; aluminum
-// EGCs, parallel EGCs and AHJ requirements still need a manual review.
-// ---------------------------------------------------------------------------
-const EGC_SIZE_ORDER = [
-  '#22 AWG', '#20 AWG', '#18 AWG', '#16 AWG', '#14 AWG', '#12 AWG',
-  '#10 AWG', '#8 AWG', '#6 AWG', '#4 AWG', '#3 AWG', '#2 AWG',
-  '#1 AWG', '1/0 AWG', '2/0 AWG', '3/0 AWG', '4/0 AWG',
-  '250 kcmil', '300 kcmil', '350 kcmil', '400 kcmil', '500 kcmil',
-  '600 kcmil', '700 kcmil', '750 kcmil', '800 kcmil', '1000 kcmil',
-];
-
-const EGC_SIZE_RANK = new Map(EGC_SIZE_ORDER.map((size, index) => [size, index]));
 
 const EGC_MATERIAL_FIELDS = [
   'ground_material',
@@ -241,7 +231,8 @@ function cableSlotIndex(cable) {
  */
 function cableCurrentCarryingConductors(cable) {
   const count = Number.parseInt(cable.conductors, 10);
-  return Number.isFinite(count) && count > 0 ? count : 3;
+  if (Number.isFinite(count) && count > 0) return count;
+  return parseConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS)).conductors || 3;
 }
 
 /**
@@ -305,54 +296,20 @@ function parsePositiveNumber(value) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function normalizeEgcSize(value) {
-  const text = String(value ?? '').trim();
-  if (!text) return null;
-  const normalized = text.replace(/\s+/g, ' ').toUpperCase();
-  const awg = normalized.match(/^#?\s*(22|20|18|16|14|12|10|8|6|4|3|2|1)\s*(AWG)?$/);
-  if (awg) return `#${awg[1]} AWG`;
-  const zeroAwg = normalized.match(/^(1\/0|2\/0|3\/0|4\/0)\s*(AWG)?$/);
-  if (zeroAwg) return `${zeroAwg[1]} AWG`;
-  const kcmil = normalized.match(/^(250|300|350|400|500|600|700|750|800|1000)\s*(KCMIL|MCM)?$/);
-  if (kcmil) return `${kcmil[1]} kcmil`;
-  const bare = normalized.match(/^(\d+)$/);
-  if (bare) {
-    const numeric = Number.parseInt(bare[1], 10);
-    if (EGC_SIZE_RANK.has(`#${numeric} AWG`)) return `#${numeric} AWG`;
-    if (numeric >= 250) return `${numeric} kcmil`;
-  }
-  return null;
-}
+/** Sizes with a row in NEC Table 310.16. */
+const TABLE_310_16_SIZES = new Set(NEC_AMPACITY_TABLE.map(row => row.size));
 
+/** The Table 310.16 name of a size however it is written, or null when the table has no such size. */
 function normalizeConductorSize(value) {
-  const text = String(value ?? '').trim();
-  if (!text) return null;
-  // A trailing material word ("4/0 AWG AL", "#2 CU") is read separately by
-  // cableConductorMaterial().
-  const normalized = text.replace(/\s+/g, ' ').toUpperCase()
-    .replace(/\s+(CU|COPPER|AL|ALUM|ALUMINUM)$/, '');
-  const awg = normalized.match(/^#?\s*(14|12|10|8|6|4|3|2|1)\s*(AWG)?$/);
-  if (awg) return `#${awg[1]} AWG`;
-  const zeroAwg = normalized.match(/^#?\s*(1\/0|2\/0|3\/0|4\/0)\s*(AWG)?$/);
-  if (zeroAwg) return `${zeroAwg[1]} AWG`;
-  const kcmil = normalized.match(/^(250|300|350|400|500|600|750|1000)\s*(KCMIL|MCM)?$/);
-  if (kcmil) return `${kcmil[1]} kcmil`;
-  return null;
+  const label = conductorSizeLabel(value);
+  return TABLE_310_16_SIZES.has(label) ? label : null;
 }
 
 function cableEgcMaterial(cable) {
-  const text = firstDefinedText(cable, EGC_MATERIAL_FIELDS).toLowerCase();
-  if (!text) return '';
-  if (text === 'cu' || text.includes('copper')) return 'copper';
-  if (text === 'al' || text.includes('alum')) return 'aluminum';
-  return text;
-}
-
-function compareEgcSizes(actualSize, requiredSize) {
-  const actualRank = EGC_SIZE_RANK.get(actualSize);
-  const requiredRank = EGC_SIZE_RANK.get(requiredSize);
-  if (actualRank == null || requiredRank == null) return null;
-  return actualRank - requiredRank;
+  const text = conductorMaterialOf(firstDefinedText(cable, EGC_MATERIAL_FIELDS), firstDefinedText(cable, EGC_SIZE_FIELDS)).toLowerCase();
+  if (!text || /\bcu\b|copper/.test(text) && !/clad/.test(text)) return 'copper';
+  // Table 250.122 has one column for aluminum and copper-clad aluminum.
+  return isAluminumName(text) || /clad/.test(text) ? 'aluminum' : text;
 }
 
 function cableOcpdRating(cable) {
@@ -374,7 +331,7 @@ function cableOcpdRating(cable) {
  */
 function minimumPhaseConductor(cable, ocpdRating) {
   const motor = isMotorCircuitCable(cable);
-  const sets = Math.max(1, Number.parseInt(cable.parallel_count, 10) || 1);
+  const sets = cableRunCount(cable);
   const load = cableDesignCurrent(cable);
   if (motor && !load) return null;
   const required = motor ? (load || 0) * 1.25 : Math.max(ocpdRating, load || 0);
@@ -391,12 +348,10 @@ function minimumPhaseConductor(cable, ocpdRating) {
 }
 
 function cableConductorMaterial(cable) {
-  const text = firstDefinedText(cable, CONDUCTOR_MATERIAL_FIELDS);
-  if (text) return normalizeConductorMaterial(text);
-  const sizeText = firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS);
-  return /(^|\s)(AL|ALUM|ALUMINUM)(\s|$)/i.test(sizeText)
-    ? 'aluminum'
-    : 'copper';
+  return normalizeConductorMaterial(conductorMaterialOf(
+    firstDefinedText(cable, CONDUCTOR_MATERIAL_FIELDS),
+    firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS)
+  ));
 }
 
 function cableTerminalTempRating(cable, ocpdRating) {
@@ -472,6 +427,7 @@ function article392Finding(tray, result, location = tray.tray_id) {
   }
   if (result.status === 'incomplete' || result.status === 'screening') {
     return {
+      notEvaluated: true,
       ruleId: 'DRC-01',
       severity: DRC_SEVERITY.WARNING,
       location,
@@ -502,6 +458,7 @@ function checkTrayFill(trays, trayCableMap, options = {}) {
         const compartmented = evaluateTrayFillWithCompartments(tray, assignedCables);
         if (compartmented.unresolvedCables?.length) {
           findings.push({
+            notEvaluated: true,
             ruleId: 'DRC-01',
             severity: DRC_SEVERITY.WARNING,
             location: trayId,
@@ -669,6 +626,7 @@ function checkAmpacity(cables, trayCableMap) {
           : `conductor size "${sizeText}" is not a recognised NEC Table 310.16 size and no ampacity is entered`;
       for (const trayId of cableTrayMap.get(name) ?? []) {
         findings.push({
+          notEvaluated: true,
           ruleId: 'DRC-03',
           severity: DRC_SEVERITY.INFO,
           location: `${name} @ ${trayId}`,
@@ -685,7 +643,7 @@ function checkAmpacity(cables, trayCableMap) {
 
     // Parallel sets multiply the effective ampacity (NEC 310.10(H)). Each
     // parallel cable is its own cable, so the per-cable CCC count is unchanged.
-    const parallelCount = Math.max(1, parseInt(cable.parallel_count) || 1);
+    const parallelCount = cableRunCount(cable);
     const aggregateAmpacity = ratedAmpacity * parallelCount;
 
     const cccCount = cableCurrentCarryingConductors(cable);
@@ -745,11 +703,6 @@ function checkAmpacity(cables, trayCableMap) {
 // NEC 310.10(H)(1) — AWG sizes smaller than 1/0 AWG are too small for parallel
 // conductor sets.  The metric threshold is 50 mm² (≈ 1/0 AWG).
 // ---------------------------------------------------------------------------
-const PARALLEL_UNDERSIZED_AWG = new Set([
-  '#14 AWG', '#12 AWG', '#10 AWG', '#8 AWG',
-  '#6 AWG', '#4 AWG', '#3 AWG', '#2 AWG', '#1 AWG',
-]);
-
 /**
  * DRC-07 — NEC 310.10(H) parallel conductor requirements.
  * When a cable record specifies parallel_count > 1, validate:
@@ -765,13 +718,13 @@ function checkParallelConductors(cables) {
   for (const cable of cables) {
     const name = cable.name ?? cable.tag;
     if (!name) continue;
-    const parallelCount = parseInt(cable.parallel_count) || 1;
+    const parallelCount = cableRunCount(cable);
     if (parallelCount <= 1) continue;
 
-    const size = (cable.conductor_size ?? cable.conductor ?? '').trim();
+    const size = conductorSizeLabel(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
 
     // (a) Minimum size check — AWG sizes below 1/0 AWG are not permitted
-    if (size && PARALLEL_UNDERSIZED_AWG.has(size)) {
+    if (size && conductorCircularMils(size) < conductorCircularMils('1/0 AWG')) {
       findings.push({
         ruleId: 'DRC-07',
         severity: DRC_SEVERITY.ERROR,
@@ -815,7 +768,7 @@ function checkParallelConductors(cables) {
  * DRC-04 — Grounding conductor check.
  * Power cables should have an equipment grounding conductor. If a power cable
  * record has no EGC defined, flag it. If the row also includes an OCPD rating,
- * screen the recorded copper EGC size against selected NEC 250.122 breakpoints,
+ * screen the recorded copper or aluminum EGC size against NEC Table 250.122,
  * and against the 250.122(B) increase when the phase conductors are larger than
  * the circuit needs.
  *
@@ -831,7 +784,19 @@ function checkGrounding(cables) {
     if (!isPowerCable(cable)) continue;
 
     const egcRaw = firstDefinedText(cable, EGC_SIZE_FIELDS);
-    const egcSize = normalizeEgcSize(egcRaw);
+    const egcSize = conductorSizeLabel(egcRaw);
+    if (egcRaw && !egcSize && !/^(?:yes|true|y|included|integral|sheath|armou?r|conduit|raceway|none|no|n\/?a|-)$/i.test(egcRaw)) {
+      findings.push({
+        notEvaluated: true,
+        ruleId: 'DRC-04',
+        severity: DRC_SEVERITY.WARNING,
+        location: name,
+        message: `Power cable "${name}" EGC was not checked against NEC 250.122: ${awgSizeProblem(egcRaw)}.`,
+        remediation: 'Enter the EGC as an AWG or kcmil size, for example "#6 AWG", in the Cable Schedule ground_size column.',
+        reference: 'NEC 250.122',
+      });
+      continue;
+    }
     const hasGround =
       Boolean(egcSize) ||
       String(cable.grounded ?? '').toLowerCase() === 'true' ||
@@ -853,44 +818,56 @@ function checkGrounding(cables) {
 
     const ocpdRating = cableOcpdRating(cable);
     const egcMaterial = cableEgcMaterial(cable);
-    if (ocpdRating && egcMaterial && egcMaterial !== 'copper') {
+    if (ocpdRating && egcMaterial !== 'copper' && egcMaterial !== 'aluminum') {
       findings.push({
+        notEvaluated: true,
         ruleId: 'DRC-04',
         severity: DRC_SEVERITY.WARNING,
         location: name,
         message:
-          `Power cable "${name}" records an ${egcMaterial} EGC. ` +
-          `The automated NEC 250.122 sizing screen currently covers selected copper EGC values only.`,
+          `Power cable "${name}" records a ${egcMaterial} EGC. ` +
+          `NEC Table 250.122 lists copper and aluminum only, so its size was not checked.`,
         remediation:
-          `Verify the EGC size for cable "${name}" against the applicable NEC 250.122 material row ` +
+          `Verify the EGC for cable "${name}" under NEC 250.118 and 250.122 ` +
           `and document the basis in the engineer note.`,
         reference: 'NEC 250.122',
       });
       continue;
     }
 
-    const tableSize = requiredCopperEgcSize(ocpdRating);
-    if (!egcSize || !ocpdRating || !tableSize) continue;
+    const tableSize = requiredEgcSize(ocpdRating, egcMaterial === 'aluminum' ? 'aluminum' : 'copper');
+    if (!egcSize || !ocpdRating) continue;
+    if (!tableSize) {
+      findings.push({
+        notEvaluated: true,
+        ruleId: 'DRC-04',
+        severity: DRC_SEVERITY.WARNING,
+        location: name,
+        message: `Power cable "${name}" EGC was not checked: a ${ocpdRating} A OCPD is above NEC Table 250.122, which ends at 6000 A.`,
+        remediation: 'Confirm the OCPD rating, or size the EGC for the available ground-fault current and note the basis.',
+        reference: 'NEC 250.122',
+      });
+      continue;
+    }
     // NEC 250.122(A): never required to be larger than the circuit conductors.
     const phaseSize = normalizeConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
     const requiredSize = phaseSize && conductorCircularMils(phaseSize) < conductorCircularMils(tableSize)
       ? phaseSize
       : tableSize;
 
-    const sizeComparison = compareEgcSizes(egcSize, requiredSize);
-    if (sizeComparison != null && sizeComparison < 0) {
+    if (conductorCircularMils(egcSize) < conductorCircularMils(requiredSize)) {
       findings.push({
         ruleId: 'DRC-04',
         severity: DRC_SEVERITY.ERROR,
         location: name,
         message:
           `Power cable "${name}" EGC ${egcSize} is smaller than the selected ` +
-          `NEC 250.122 copper EGC minimum of ${requiredSize} for a ${ocpdRating} A OCPD.`,
+          `NEC 250.122 ${egcMaterial} EGC minimum of ${requiredSize} for a ${ocpdRating} A OCPD.`,
         detail:
           `Recorded EGC: ${egcSize}; OCPD rating: ${ocpdRating} A; ` +
-          `selected copper EGC minimum: ${requiredSize}.`,
+          `selected ${egcMaterial} EGC minimum: ${requiredSize}.`,
         remediation:
-          `Increase the recorded EGC to at least ${requiredSize} copper for cable "${name}", ` +
+          `Increase the recorded EGC to at least ${requiredSize} ${egcMaterial} for cable "${name}", ` +
           `or document the engineered basis for alternate conductor material, upsized phase ` +
           `conductors, parallel EGCs, or other NEC 250.122 conditions.`,
         reference: 'NEC 250.122',
@@ -913,7 +890,7 @@ function checkGrounding(cables) {
         `Table 250.122 minimum ${requiredSize} for a ${ocpdRating} A OCPD × ${conductorCircularMils(phaseSize)} / ` +
         `${conductorCircularMils(minimumPhase)} circular mils.`,
       remediation:
-        `Increase the EGC to ${increasedSize} copper for cable "${name}". No increase is needed when the larger phase ` +
+        `Increase the EGC to ${increasedSize} ${egcMaterial} for cable "${name}". No increase is needed when the larger phase ` +
         `conductors are only for ambient temperature or conductor count (NEC 310.15(B), (C)); note that basis on the row.`,
       reference: 'NEC 250.122(B)',
     });
@@ -942,8 +919,21 @@ function checkOcpdProtection(cables) {
     const ocpdRating = cableOcpdRating(cable);
     if (!ocpdRating) continue;
 
-    const conductorSize = normalizeConductorSize(firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS));
-    if (!conductorSize) continue;
+    const sizeText = firstDefinedText(cable, CONDUCTOR_SIZE_FIELDS);
+    const conductorSize = normalizeConductorSize(sizeText);
+    if (!conductorSize) {
+      const problem = sizeText ? awgSizeProblem(sizeText) || `NEC Table 310.16 has no row for ${conductorSizeLabel(sizeText)}` : 'no conductor size is entered';
+      findings.push({
+        notEvaluated: true,
+        ruleId: 'DRC-09',
+        severity: DRC_SEVERITY.WARNING,
+        location: name,
+        message: `Cable "${name}" was not checked against its ${ocpdRating} A OCPD: ${problem}.`,
+        remediation: 'Enter the conductor size as AWG (for example "#4 AWG") or kcmil (for example "300 kcmil").',
+        reference: 'NEC 240.4',
+      });
+      continue;
+    }
 
     const standardOcpd = nextStandardOcpd(ocpdRating);
     if (standardOcpd !== ocpdRating) {
@@ -984,7 +974,10 @@ function checkOcpdProtection(cables) {
 
     const material = cableConductorMaterial(cable);
     const terminalTempRating = cableTerminalTempRating(cable, ocpdRating);
-    const terminalAmpacity = tableAmpacity(conductorSize, material, terminalTempRating);
+    // Parallel sets share the circuit, so the OCPD is compared with all of them (NEC 310.10(G)).
+    const sets = cableRunCount(cable);
+    const ampacityPerSet = tableAmpacity(conductorSize, material, terminalTempRating);
+    const terminalAmpacity = ampacityPerSet === null ? null : ampacityPerSet * sets;
     const smallConductorMax = smallConductorMaxOcpd(conductorSize, material);
 
     if (smallConductorMax !== null && ocpdRating > smallConductorMax) {
@@ -1013,10 +1006,12 @@ function checkOcpdProtection(cables) {
         severity: DRC_SEVERITY.WARNING,
         location: name,
         message:
-          `Cable "${name}" ${conductorSize} ${material} has ${terminalAmpacity} A ampacity ` +
+          `Cable "${name}" ${sets > 1 ? `${sets} sets of ` : ''}${conductorSize} ${material} has ${terminalAmpacity} A ampacity ` +
           `at the ${terminalTempRating}C terminal column, below the ${ocpdRating} A OCPD rating.`,
         detail:
-          `Terminal temperature basis: ${terminalTempRating}C; conductor material: ${material}.`,
+          `Terminal temperature basis: ${terminalTempRating}C; conductor material: ${material}.` +
+          `${sets > 1 ? ` ${ampacityPerSet} A for each of ${sets} parallel sets.` : ''}` +
+          `${ocpdRating > 800 ? ' Above 800 A the next-size-up rule does not apply (NEC 240.4(C)).' : ''}`,
         remediation:
           `Verify NEC 240.4(B) next-size conditions or any circuit-specific Article 240/430/440 allowance. ` +
           `If none applies, lower the OCPD or upsize the conductor for cable "${name}".`,
@@ -1066,6 +1061,7 @@ function checkConduitFill(conduits, conduitCableMap) {
 
     if (!evaluation.internalAreaIn2) {
       findings.push({
+        notEvaluated: true,
         ruleId: 'DRC-10',
         severity: DRC_SEVERITY.WARNING,
         location: label,
@@ -1082,6 +1078,7 @@ function checkConduitFill(conduits, conduitCableMap) {
 
     if (evaluation.missingAreaCables.length > 0) {
       findings.push({
+        notEvaluated: true,
         ruleId: 'DRC-10',
         severity: DRC_SEVERITY.WARNING,
         location: label,
@@ -1243,6 +1240,7 @@ function checkDataCableSegregation(trayCableMap) {
  *   detail?:      string,
  *   reference:    string|null,
  *   remediation?: string,
+ *   notEvaluated?: boolean,
  *   acceptedKey?:       string,
  *   acceptedSignature?: string,
  *   isAccepted?:        boolean,
@@ -1257,6 +1255,8 @@ function checkDataCableSegregation(trayCableMap) {
  *   info:     number,
  *   total:    number,
  *   passed:   boolean,
+ *   status:   'passed'|'failed'|'incomplete',
+ *   notEvaluated: number,
  *   accepted?: number,
  * }} DrcSummary
  */
@@ -1317,6 +1317,52 @@ function acceptanceSignatureForFinding(finding) {
   return normalized;
 }
 
+/** What the Design Rule Checker shows for each summary status. */
+export const DRC_STATUS_TEXT = Object.freeze({ passed: 'PASSED', failed: 'FAILED', incomplete: 'NOT FULLY CHECKED' });
+
+const trayIdOf = tray => String(tray?.tray_id ?? tray?.id ?? tray?.tag ?? '').trim();
+
+/**
+ * Put each cable that has no route result into the trays the Cable Schedule assigns it to. A routed cable keeps
+ * the trays the router used.
+ * @param {Map<string, object[]>} trayMap changed in place
+ */
+function addScheduleAssignments(trayMap, trays, cables, routedCableNames) {
+  const nameOf = cable => String(cable?.name ?? cable?.tag ?? '').trim();
+  const trayIds = new Map(trays.map(tray => [trayIdOf(tray).toLowerCase(), trayIdOf(tray)]));
+  const placed = new Set([...(routedCableNames || [])].map(name => String(name).trim()));
+  for (const assigned of trayMap.values()) assigned.forEach(cable => placed.add(nameOf(cable)));
+  cables.forEach(cable => {
+    if (!cable || placed.has(nameOf(cable))) return;
+    new Set(getCableAssignedRacewayIds(cable).map(id => trayIds.get(id.toLowerCase())).filter(Boolean)).forEach(id => {
+      trayMap.set(id, [...(trayMap.get(id) ?? []), cable]);
+    });
+  });
+}
+
+/** Ids of trays with neither cables nor an entered fill, so no tray rule could look at them. */
+function traysWithoutCables(trays, trayMap) {
+  return trays
+    .filter(tray => !(trayMap.get(trayIdOf(tray)) ?? []).length
+      && !(Array.isArray(tray.slotFills) && tray.slotFills.length > 1) && !(Number.parseFloat(tray.current_fill) > 0))
+    .map(trayIdOf);
+}
+
+/** @returns {DrcFinding[]} */
+function uncheckedTrayFinding(unchecked, total) {
+  if (!unchecked.length) return [];
+  const listed = unchecked.slice(0, 10).map(id => id || '(no ID)').join(', ');
+  return [{
+    notEvaluated: true,
+    ruleId: 'DRC-01',
+    severity: DRC_SEVERITY.INFO,
+    location: unchecked.length === 1 ? unchecked[0] || '(no ID)' : `${unchecked.length} trays`,
+    message: `${unchecked.length} of ${total} trays were not checked because no cable is assigned to them: ${listed}${unchecked.length > 10 ? ', …' : ''}.`,
+    reference: null,
+    remediation: 'Assign cables to the trays in the Cable Schedule (Raceway(s) column) or run Optimal Route, then run the check again.',
+  }];
+}
+
 export function runDRC(input, options = {}) {
   const {
     trays = [],
@@ -1327,10 +1373,9 @@ export function runDRC(input, options = {}) {
     routedCableNames,
   } = input;
 
-  // Convert plain object map to ES Map for internal use
-  const trayMap = rawMap instanceof Map
-    ? rawMap
-    : new Map(Object.entries(rawMap));
+  // A copy, because the Cable Schedule's own assignments are added to it.
+  const trayMap = new Map(rawMap instanceof Map ? rawMap : Object.entries(rawMap));
+  addScheduleAssignments(trayMap, trays, cables, routedCableNames);
   const conduitMap = buildConduitCableMap(conduits, cables, rawConduitMap);
   const routedNames = routedCableNames instanceof Set
     ? new Set(routedCableNames)
@@ -1339,7 +1384,9 @@ export function runDRC(input, options = {}) {
     cabs.forEach(c => { if (c.name ?? c.tag) routedNames.add(c.name ?? c.tag); });
   }
 
+  const uncheckedTrays = traysWithoutCables(trays, trayMap);
   const findings = [
+    ...uncheckedTrayFinding(uncheckedTrays, trays.length),
     ...checkTrayFill(trays, trayMap, options),
     ...checkSegregation(trays, trayMap),
     ...(options.skipAmpacity ? [] : checkAmpacity(cables, trayMap)),
@@ -1376,6 +1423,11 @@ export function runDRC(input, options = {}) {
   const errors   = findings.filter(f => f.severity === DRC_SEVERITY.ERROR   && !f.isAccepted).length;
   const warnings = findings.filter(f => f.severity === DRC_SEVERITY.WARNING && !f.isAccepted).length;
   const info     = findings.filter(f => f.severity === DRC_SEVERITY.INFO    && !f.isAccepted).length;
+  // A rule that had nothing to work with is not a pass. An empty tray beside filled ones is only information.
+  const notEvaluated = findings.filter(f => f.notEvaluated && !f.isAccepted
+    && (f.severity !== DRC_SEVERITY.INFO || f.ruleId !== 'DRC-01' || (cables.length && uncheckedTrays.length === trays.length))).length;
+  /** @type {'passed'|'failed'|'incomplete'} */
+  const status = errors ? 'failed' : (notEvaluated ? 'incomplete' : 'passed');
 
   return {
     findings,
@@ -1385,7 +1437,9 @@ export function runDRC(input, options = {}) {
       info,
       accepted,
       total: findings.length,
-      passed: errors === 0,
+      notEvaluated,
+      status,
+      passed: status === 'passed',
     },
   };
 }
@@ -1400,7 +1454,7 @@ export function formatDrcReport(result) {
   const accepted = summary.accepted ?? 0;
   const lines = [
     '=== Design Rule Check Report ===',
-    `Status: ${summary.passed ? 'PASSED' : 'FAILED'}`,
+    `Status: ${DRC_STATUS_TEXT[summary.status]}`,
     `Errors: ${summary.errors}  Warnings: ${summary.warnings}  Info: ${summary.info}` +
       (accepted > 0 ? `  Accepted Risk: ${accepted}` : ''),
     '',

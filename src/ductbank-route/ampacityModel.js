@@ -4,43 +4,10 @@ import {
   finiteNumber,
   resolveCableTemperatureRating
 } from './thermalPrimitives.js';
+import { conductorRecord, isAluminumName } from '../../analysis/conductorData.mjs';
+import { conductorMaterialOf, parseConductorSize } from '../../utils/conductorSize.mjs';
 
-const AWG_AREA = Object.freeze({
-  '22': 642,
-  '20': 1020,
-  '18': 1624,
-  '16': 2583,
-  '14': 4107,
-  '12': 6530,
-  '10': 10380,
-  '8': 16510,
-  '6': 26240,
-  '4': 41740,
-  '3': 52620,
-  '2': 66360,
-  '1': 83690,
-  '1/0': 105600,
-  '2/0': 133100,
-  '3/0': 167800,
-  '4/0': 211600,
-  '250': 250000,
-  '350': 350000,
-  '500': 500000,
-  '750': 750000,
-  '1000': 1000000
-});
-
-const BASE_RESISTIVITY = Object.freeze({ cu: 0.017241, al: 0.028264 });
 const TEMP_COEFFICIENT = Object.freeze({ cu: 0.00393, al: 0.00403 });
-const RESISTANCE_TABLE = Object.freeze(Object.fromEntries(
-  Object.keys(BASE_RESISTIVITY).map(material => [
-    material,
-    Object.freeze(Object.fromEntries(Object.entries(AWG_AREA).map(([size, areaCircularMils]) => [
-      size,
-      BASE_RESISTIVITY[material] / (areaCircularMils * 0.0005067)
-    ])))
-  ])
-));
 
 export function createDuctbankAmpacityModel({
   getConductorProperties,
@@ -52,41 +19,39 @@ export function createDuctbankAmpacityModel({
 }) {
   const conductorProperties = () => getConductorProperties() || {};
 
+  // The key of the size in the conductor table, else the size's standard spelling, else the text as typed.
   function normalizeSizeKey(size) {
-    const properties = conductorProperties();
-    const normalized = size ? size.toString().trim() : '';
-    if (properties[normalized]) return normalized;
-    const alternate = normalized.replace(/^#/, '');
-    if (properties[alternate]) return alternate;
-    return normalized;
+    const typed = size ? size.toString().trim() : '';
+    return parseConductorSize(typed).label || typed;
+  }
+
+  // Everything the thermal model needs to know about a size, or null when it can't be read. The page's
+  // table wins so its values match the insulation it fills in.
+  function conductorProperty(size) {
+    return conductorProperties()[normalizeSizeKey(size)] || conductorRecord(size);
+  }
+
+  const materialKey = cable => (
+    isAluminumName(conductorMaterialOf(cable?.conductor_material, cable?.conductor_size)) ? 'al' : 'cu'
+  );
+
+  /** Why a cable can't be rated: its size or its material's resistance is unknown. '' when it can. */
+  function conductorProblem(cable) {
+    const size = cable?.conductor_size;
+    const property = conductorProperty(size);
+    if (!property) return parseConductorSize(size).problem || `no resistance is listed for ${normalizeSizeKey(size)}`;
+    if (!(property[`rdc_${materialKey(cable)}`] > 0)) return `no ${materialKey(cable) === 'al' ? 'aluminum' : 'copper'} resistance is listed for ${normalizeSizeKey(size)}`;
+    return '';
   }
 
   function sizeToArea(size) {
-    if (!size) return 0;
-    const properties = conductorProperties();
-    let normalized = size.toString().trim();
-    if (properties[normalized]) return properties[normalized].area_cm;
-    normalized = normalized.replace(/^#/, '');
-    if (/kcmil/i.test(normalized)) return Number.parseFloat(normalized) * 1000;
-    const match = normalized.match(/(\d+(?:\/0)?)/);
-    if (!match) return 0;
-    return AWG_AREA[match[1]] || 0;
+    return conductorProperty(size)?.area_cm || 0;
   }
 
   function dcResistance(size, material, temperature = 20) {
-    const properties = conductorProperties();
-    const key = normalizeSizeKey(size);
-    const conductorMaterial = material && material.toLowerCase().includes('al') ? 'al' : 'cu';
-    const property = properties[key];
-    let base = property
-      ? (conductorMaterial === 'al' ? property.rdc_al : property.rdc_cu)
-      : RESISTANCE_TABLE[conductorMaterial][key];
-    if (base === undefined) {
-      const areaCircularMils = sizeToArea(size);
-      if (!areaCircularMils) return 0;
-      base = BASE_RESISTIVITY[conductorMaterial] / (areaCircularMils * 0.0005067);
-    }
-    return base * (1 + TEMP_COEFFICIENT[conductorMaterial] * (temperature - 20));
+    const conductorMaterial = materialKey({ conductor_size: size, conductor_material: material });
+    const base = conductorProperty(size)?.[`rdc_${conductorMaterial}`];
+    return base > 0 ? base * (1 + TEMP_COEFFICIENT[conductorMaterial] * (temperature - 20)) : 0;
   }
 
   function skinEffect(size) {
@@ -120,14 +85,14 @@ export function createDuctbankAmpacityModel({
   }
 
   function conductorThermalResistance(cable) {
-    const property = conductorProperties()[normalizeSizeKey(cable.conductor_size)];
+    const property = conductorProperty(cable.conductor_size);
     if (!property) throw new Error(`Invalid conductor size: ${cable.conductor_size}`);
     const areaM2 = property.area_cm * 5.067e-10;
     const conductorRadius = Math.sqrt(areaM2 / Math.PI);
     const insulationThickness = (Number.parseFloat(cable.insulation_thickness) || property.insulation_thickness || 0) * 0.0254;
     const insulationRadius = conductorRadius + insulationThickness;
     const innerEquivalentRadius = conductorRadius * 0.001;
-    const conductorConductivity = cable.conductor_material && cable.conductor_material.toLowerCase().includes('al') ? 237 : 401;
+    const conductorConductivity = materialKey(cable) === 'al' ? 237 : 401;
     const insulationConductivity = Number.parseFloat(cable.insulation_k) || 0.3;
     return {
       Rcond: Math.log(conductorRadius / innerEquivalentRadius) / (2 * Math.PI * conductorConductivity),
@@ -150,7 +115,7 @@ export function createDuctbankAmpacityModel({
   // Outer diameter (mm) of one cable: insulated conductor, times 2.16 for a
   // three-conductor cable (IEC 60287-1-1 cabled-core factor).
   function cableOuterDiameterMm(cable) {
-    const property = conductorProperties()[normalizeSizeKey(cable?.conductor_size)];
+    const property = conductorProperty(cable?.conductor_size);
     if (!property) return 0;
     const conductorRadius = Math.sqrt(property.area_cm * 5.067e-10 / Math.PI);
     const insulation = (Number.parseFloat(cable.insulation_thickness) || property.insulation_thickness || 0) * 0.0254;
@@ -195,7 +160,7 @@ export function createDuctbankAmpacityModel({
 
   function ampacityDetails(cable, params, count = 1) {
     const areaCircularMils = sizeToArea(cable.conductor_size);
-    if (!areaCircularMils) return { ampacity: 0 };
+    if (!areaCircularMils) return { ampacity: Number.NaN, problem: conductorProblem(cable) };
     const rating = getCableTemperatureRating(cable);
     const Rdc = dcResistance(cable.conductor_size, cable.conductor_material, rating);
     const Yc = skinEffect(cable.conductor_size);
@@ -265,6 +230,7 @@ export function createDuctbankAmpacityModel({
     calcRcaComponents,
     conductorThermalResistance,
     conduitTemperatureLimit,
+    conductorProblem,
     dcResistance,
     dielectricRise,
     estimateAmpacity,

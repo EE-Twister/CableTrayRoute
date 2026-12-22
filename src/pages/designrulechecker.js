@@ -6,7 +6,7 @@
  */
 import { stackedBarHtml } from '../components/resultViz.mjs';
 import { showAlertModal } from '../components/modal.js';
-import { runDRC, formatDrcReport, DRC_SEVERITY } from '../../analysis/designRuleChecker.mjs';
+import { runDRC, formatDrcReport, DRC_SEVERITY, DRC_STATUS_TEXT } from '../../analysis/designRuleChecker.mjs';
 import { getTrays, getConduits, getCables, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
 import { openModal } from '../components/modal.js';
 import { buildOneLineProbeUrl } from '../crossProbe.js';
@@ -197,10 +197,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderSummary(summary) {
     const accepted   = summary.accepted ?? 0;
-    const statusClass = summary.passed ? 'result-ok' : 'result-fail';
-    const statusText  = summary.passed ? 'PASSED' : 'FAILED';
+    const statusClass = { passed: 'result-ok', failed: 'result-fail', incomplete: 'result-warn' }[summary.status];
+    const statusText  = DRC_STATUS_TEXT[summary.status];
     const acceptedText = accepted > 0
       ? `, ${accepted} accepted risk${accepted !== 1 ? 's' : ''}`
+      : '';
+    const incompleteText = summary.status === 'incomplete'
+      ? `<p>No errors were found, but ${summary.notEvaluated} check${summary.notEvaluated === 1 ? '' : 's'} could not run for lack of data. See the findings marked NOT CHECKED.</p>`
       : '';
     summaryDiv.innerHTML = `
       <div class="drc-status ${statusClass}">
@@ -208,6 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
         &mdash; ${summary.errors} error${summary.errors !== 1 ? 's' : ''},
                 ${summary.warnings} warning${summary.warnings !== 1 ? 's' : ''},
                 ${summary.info} info${acceptedText}
+        ${incompleteText}
       </div>
       ${stackedBarHtml([
         { label: 'Errors', count: summary.errors, status: 'fail' },
@@ -264,7 +268,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const badgeClass = f.severity === DRC_SEVERITY.ERROR   ? 'badge-error'
                        : f.severity === DRC_SEVERITY.WARNING ? 'badge-warn'
                        : 'badge-info';
-      const badge = `<span class="drc-badge ${badgeClass}">${f.severity.toUpperCase()}</span>`;
+      const badge = `<span class="drc-badge ${badgeClass}">${f.severity.toUpperCase()}</span>`
+        + (f.notEvaluated ? ' <span class="drc-badge badge-info">NOT CHECKED</span>' : '');
       const ref   = f.reference
         ? `<span class="drc-ref">${escapeHtml(f.reference)}</span>`
         : '';

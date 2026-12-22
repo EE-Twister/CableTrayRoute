@@ -18,6 +18,20 @@ function writeTableViewSetting(key, value) {
   writeAppSetting(`${TABLE_VIEW_SETTING_PREFIX}${key}`, JSON.stringify(value));
 }
 
+/**
+ * Give a list box an option for a saved value it doesn't offer, on columns that ask for it. Without
+ * this the box shows blank and the next save writes the blank over the value.
+ */
+function keepUnlistedValue(col, el, value) {
+  if (!col.keepUnlisted || el.tagName !== 'SELECT' || value === '' || value === null || value === undefined) return;
+  const text = `${value}`;
+  if (Array.from(el.options).some(option => option.value === text)) return;
+  const option = document.createElement('option');
+  option.value = text;
+  option.textContent = text;
+  el.appendChild(option);
+}
+
 const FILTER_ICON_SVG = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" class="filter-icon"><path d="M1.5 2a.5.5 0 0 0-.4.8L6 8.667V13.5a.5.5 0 0 0 .757.429l2-1.2A.5.5 0 0 0 9 12.3V8.667L14.9 2.8A.5.5 0 0 0 14.5 2h-13z" fill="currentColor"/></svg>';
 
 class ContextMenu {
@@ -1388,6 +1402,7 @@ class TableManager {
             Array.from(el.options).forEach(o => { o.selected = normalized.includes(o.value); });
           }
         } else {
+          keepUnlistedValue(col, el, val);
           el.value = val;
         }
       } else if (el.tagName === 'SELECT' && el.options.length && !col.multiple) {
@@ -2063,6 +2078,7 @@ class TableManager {
         el.dispatchEvent(new Event('change', { bubbles: true }));
       } else {
         const value = rawValue ?? '';
+        keepUnlistedValue(col, el, value);
         el.value = value;
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));

@@ -26,7 +26,7 @@ count for the cable.
 - **T_c** – maximum conductor temperature rating in °C.
 - **T_a** – ambient temperature of the surrounding medium (earth or air) in °C.
 - **ΔT_d** – dielectric loss temperature rise in °C.
-- **R_dc** – dc resistance of the conductor at temperature `T_c` (Ω/m).
+- **R_dc** – dc resistance of the conductor at temperature `T_c` (Ω/m), from NEC Chapter 9 Table 8 ([Conductor sizes](conductor-sizes.md)). A cable whose size can't be read is listed as not rated, because its heat is missing from the result.
 - **Y_c** – ac resistance correction factor for skin and proximity effects.
 - **R_cond** – thermal resistance internal to the conductor.
 - **R_ins** – thermal resistance of insulation.
@@ -132,6 +132,9 @@ of `k ∇²T = −q` (`thermalWorker.js`). Numerical details that matter for acc
 - **Resolution:** the cell size resolves the smallest conduit with about four cells across its
   radius within a budget of roughly 120,000 cells, so the grid-size setting no longer changes the
   temperatures (it still sets the resolution of the displayed map).
+- **Finite ampacity:** the solver is linear in heat, so one extra solve per conduit gives the rise per W/m
+  added to it, and each cable's current at its temperature rating follows directly. A 30-cable bank in 16
+  conduits takes 17 solves instead of up to 540, with the conduit being solved shown as progress.
 - **Duct resistance:** each conduit temperature adds `P × (R_duct + R_gap + user duct resistance)`.
 
 A single conduit agrees with the exact solution `ΔT = P ρ / 2π · [ln(2L/R) + ¼]` to within about
