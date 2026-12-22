@@ -1,5 +1,5 @@
 import { runArcFlash } from '../analysis/arcFlash.mjs';
-import { getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult } from '../dataStore.mjs';
+import { getItem, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, setItem } from '../dataStore.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { generateArcFlashReport } from '../reports/arcFlashReport.mjs';
@@ -21,11 +21,24 @@ function projectComponents() {
     : [];
 }
 
+/** The maximum arc duration is a project setting, so the One-Line's study run uses it too. */
+function bindMaximumArcDuration() {
+  const input = document.getElementById('arcflash-max-duration');
+  if (!input) return;
+  input.value = getItem('studySettings', null)?.arcFlash?.maxArcDurationS ?? '';
+  input.addEventListener('change', () => {
+    const seconds = Number(input.value);
+    if (!(seconds > 0)) input.value = '';
+    const settings = getItem('studySettings', null) || {};
+    setItem('studySettings', { ...settings, arcFlash: { ...settings.arcFlash, maxArcDurationS: seconds > 0 ? seconds : null } });
+  });
+}
+
 export async function runArcFlashStudy() {
   if (!projectComponents().length) throw new Error('The active project One-Line has no components to analyze.');
   const runContext = captureStudyRunContext('arcFlash', {
     inputs: { oneLine: projectComponents() },
-    options: {},
+    options: { maxArcDurationS: getItem('studySettings', null)?.arcFlash?.maxArcDurationS ?? null },
     assumptions: ['Arc-flash incident energy is evaluated from the active One-Line fault and protective-device inputs.'],
   });
   const results = await runArcFlash();
@@ -212,6 +225,7 @@ function initializeArcFlashPage() {
     let latestStale = false;
 
     populateScope();
+    bindMaximumArcDuration();
     const componentCount = projectComponents().length;
     const projectName = String(getProjectState()?.name || 'Untitled').trim() || 'Untitled';
     if (projectContext) projectContext.textContent = `Project: ${projectName}. ${componentCount} One-Line component(s) available.`;

@@ -435,6 +435,8 @@ const studyInputFieldNameSet = new Set([
   'mtbf',
   'mttr',
   'clearing_time',
+  'arc_flash_side',
+  'through_fault_duty',
   'enclosure',
   'gap',
   'working_distance',
@@ -1738,7 +1740,8 @@ function normalizeStudySettings(raw = {}) {
     },
     shortCircuit: {
       method: typeof sc.method === 'string' && sc.method.trim().toUpperCase() === 'ANSI' ? 'ANSI' : 'IEC'
-    }
+    },
+    ...(raw?.arcFlash ? { arcFlash: raw.arcFlash } : {}) // set on the Arc Flash page
   };
 }
 

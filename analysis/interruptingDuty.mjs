@@ -82,17 +82,23 @@ function describe(component, device, keys) {
  */
 export function interruptingDutyClass(component, device, systemKV) {
   const kind = String(component?.type || device?.type || '').toLowerCase();
-  const text = describe(component, device, ['subtype', 'breaker_type', 'breakerType', 'construction', 'voltageClass']);
+  const keys = ['subtype', 'breaker_type', 'breakerType', 'construction', 'voltageClass'];
+  const text = describe(component, device, keys);
   const medium = systemKV !== null && systemKV > 0
     ? systemKV > 1
     : /\b(mv|hv)\b|medium voltage|high voltage/.test(text);
   if (kind === 'fuse') return medium ? 'other' : 'lv-fuse';
   // A panel's main_interrupting_ka is the rating of its main breaker.
-  if (kind === 'panel' && !medium && Number(component?.main_interrupting_ka ?? component?.props?.main_interrupting_ka) > 0) return 'ul489-breaker';
+  if (kind === 'panel' && !medium && Number(component?.main_interrupting_ka ?? component?.props?.main_interrupting_ka) > 0) {
+    return /fus/i.test(String(component?.main_device_type ?? component?.props?.main_device_type ?? '')) ? 'lv-fuse' : 'ul489-breaker';
+  }
   if (kind !== 'breaker') return 'other';
   if (medium) return 'mv-breaker';
-  if (/insulated|molded|moulded|miniature|mccb|iccb/.test(text)) return 'ul489-breaker';
-  if (/\bpower\b|\bair\b|lvpcb|1066|c37\.13/.test(text)) return /\bfused\b|\bfusible\b/.test(text) && !/unfused/.test(text) ? 'fused-power-breaker' : 'power-breaker';
+  // The linked device record says what it is; the drawing's own field is a default until someone sets it.
+  for (const words of [describe(null, device, keys), text]) {
+    if (/insulated|molded|moulded|miniature|mccb|iccb/.test(words)) return 'ul489-breaker';
+    if (/\bpower\b|\bair\b|lvpcb|1066|c37\.13/.test(words)) return /\bfused\b|\bfusible\b/.test(words) && !/unfused/.test(words) ? 'fused-power-breaker' : 'power-breaker';
+  }
   return 'ul489-breaker';
 }
 

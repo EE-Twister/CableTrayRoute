@@ -44,8 +44,9 @@ describe('X/R multiplying factors', () => {
 
   it('knows how each device is rated', () => {
     assert.equal(interruptingDutyClass(breaker(65), null, 0.48), 'ul489-breaker', 'unsaid construction takes the larger factor');
-    assert.equal(interruptingDutyClass(breaker(65, { props: { breaker_type: 'Power (UL 1066 / C37.13)' } }), null, 0.48), 'power-breaker');
-    assert.equal(interruptingDutyClass(breaker(65), { subtype: 'air_circuit_breaker' }, 0.48), 'power-breaker');
+    assert.equal(interruptingDutyClass(breaker(65, { props: { breaker_type: 'Power (UL 1066)' } }), null, 0.48), 'power-breaker');
+    assert.equal(interruptingDutyClass(breaker(65, { breaker_type: 'Molded case (UL 489)' }), { subtype: 'air_circuit_breaker' }, 0.48), 'power-breaker', 'the linked device wins over the default');
+    assert.equal(interruptingDutyClass(breaker(65, { breaker_type: 'Fused power (UL 1066)' }), null, 0.48), 'fused-power-breaker');
     assert.equal(interruptingDutyClass(breaker(65), { subtype: 'insulated_case_circuit_breaker' }, 0.48), 'ul489-breaker');
     assert.equal(interruptingDutyClass({ type: 'fuse' }, null, 0.48), 'lv-fuse');
     assert.equal(interruptingDutyClass({ type: 'panel', props: { main_interrupting_ka: 35 } }, null, 0.48), 'ul489-breaker');

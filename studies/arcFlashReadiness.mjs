@@ -114,6 +114,7 @@ export function arcFlashReadinessLabel(result = {}) {
 
 export function formatArcFlashClearingBasis(result = {}) {
   const source = String(result.calculationInputs?.clearingTimeSource || '').trim();
+  const maximum = result.calculationInputs?.maximumArcDurationSeconds ?? 2;
   const labels = {
     'protective-device-total-clearing-curve': 'Reviewed total-clearing curve',
     'protective-device-instantaneous-setting': 'Instantaneous setting',
@@ -122,7 +123,8 @@ export function formatArcFlashClearingBasis(result = {}) {
     'default-assumption': '0.2 s screening assumption',
     'default-screening-assumption': '0.2 s screening assumption',
     'end-of-curve-assumption': 'Screening assumption: time at the end of the device curve',
-    'maximum-arc-duration-assumption': '2 s maximum arc duration (device may not clear)',
+    'maximum-arc-duration-assumption': `${maximum} s maximum arc duration (device may not clear)`,
+    'maximum-arc-duration': `${maximum} s maximum arc duration (device takes ${result.calculationInputs?.deviceClearingTimeSeconds ?? 'longer'} s)`,
     unavailable: 'Unavailable',
   };
   return labels[source] || source.replaceAll('-', ' ') || 'Not recorded';

@@ -509,7 +509,9 @@ function _withstandRating(comp, device, systemKV) {
  * long the equipment carries the fault, so it is reported as missing.
  */
 function _arcFlashClearing(entry) {
-  const seconds = positiveNumber(entry?.clearingTimeSeconds)
+  // When the arc duration was held to a maximum, the fault current still flows until the device clears.
+  const seconds = positiveNumber(entry?.calculationInputs?.deviceClearingTimeSeconds)
+    ?? positiveNumber(entry?.clearingTimeSeconds)
     ?? positiveNumber(entry?.clearingTime)
     ?? positiveNumber(entry?.calculationInputs?.clearingTimeSeconds);
   if (seconds === null) return { seconds: null, note: '' };
