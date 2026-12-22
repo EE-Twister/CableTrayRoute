@@ -239,17 +239,20 @@ function initializeArcFlashPage() {
       if (status) status.textContent = 'Study blocked: the active project One-Line has no components to analyze.';
     } else if (latestResults && arcFlashResultEntries(latestResults).length) {
       const assessment = getStudyAssessments().arcFlash;
-      const stale = !isStudyResultCurrent(assessment);
+      // A result with missing inputs is not out of date. The page says which locations need more.
+      const stale = assessment?.freshness !== 'current';
       latestStale = stale;
       renderResults(latestResults, scope?.value || 'project', { stale });
       renderReadiness(latestResults, { stale });
-      if (exportButton) exportButton.disabled = stale;
+      if (exportButton) exportButton.disabled = !isStudyResultCurrent(assessment);
       if (status) {
         status.textContent = stale
           ? assessment?.freshness === 'stale'
             ? 'Saved results loaded, but the One-Line has changed. Rerun before export.'
-            : 'Saved results loaded. Source freshness was not recorded or required inputs remain incomplete; rerun before relying on export.'
-          : 'Current saved results loaded. Review required inputs and engineer-review status before export.';
+            : 'Saved results loaded. They do not record the inputs they were run with, so run the study again before relying on them.'
+          : isStudyResultCurrent(assessment)
+            ? 'Current saved results loaded. Review required inputs and engineer-review status before export.'
+            : 'Saved results loaded. They match the project, but some locations need more input before export.';
       }
     } else {
       renderReadiness();

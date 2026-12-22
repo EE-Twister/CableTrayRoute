@@ -80,26 +80,19 @@ function summarizeForHistory(results = {}) {
   };
 }
 
-export function getShortCircuitFreshness(results = {}, currentFingerprint = '') {
-  const savedFingerprint = String(results?._meta?.inputFingerprint || '').trim();
-  const activeFingerprint = String(currentFingerprint || '').trim();
-  if (!savedFingerprint || !activeFingerprint) {
-    return {
-      status: 'unknown',
-      stale: false,
-      savedFingerprint,
-      currentFingerprint: activeFingerprint,
-      label: 'Input freshness is unknown'
-    };
-  }
-  const stale = savedFingerprint !== activeFingerprint;
-  return {
-    status: stale ? 'stale' : 'current',
-    stale,
-    savedFingerprint,
-    currentFingerprint: activeFingerprint,
-    label: stale ? 'Results are stale' : 'Results match current inputs'
-  };
+const FRESHNESS = {
+  current: ['Results match current inputs', 'Nothing this study reads has changed since the run.'],
+  incomplete: ['Results match current inputs, but the study is not complete', 'Some locations need more input. The Input quality column names them.'],
+  stale: ['Results are stale', 'The project, a trip setting or the calculation itself changed after this run. Run the study again before relying on these values.'],
+  unknown: ['Results may not match current inputs', 'This saved result does not record the inputs it was run with. Run the study again before relying on these values.']
+};
+
+/** The page's one verdict on the shown result, from the same assessment that every other page uses. */
+export function getShortCircuitFreshness(assessment) {
+  const freshness = ['current', 'stale'].includes(assessment?.freshness) ? assessment.freshness : 'unknown';
+  const status = freshness === 'current' && !isStudyResultCurrent(assessment) ? 'incomplete' : freshness;
+  const [label, detail] = FRESHNESS[status];
+  return { status, usable: freshness === 'current', label, detail };
 }
 
 export function buildShortCircuitComparison(results = {}) {
@@ -191,15 +184,17 @@ export async function exportShortCircuitReport(results = {}) {
 
 // A bar only carries a pass/review/fail verdict when its result is current and
 // its inputs are complete; otherwise it shows why not.
-function shortCircuitChartReadiness(result, { stale = false } = {}) {
-  if (stale) return { ready: false, badge: 'Stale', reason: 'Saved result is not current; rerun before relying on it' };
+function shortCircuitChartReadiness(result, freshness) {
+  if (!freshness.usable) {
+    return { ready: false, badge: freshness.status === 'stale' ? 'Stale' : 'Not confirmed', reason: `${freshness.label}. Run the study again before relying on it` };
+  }
   if (result?.calculationStatus === 'incomplete' || (Array.isArray(result?.requiredInputs) && result.requiredInputs.length)) {
     return { ready: false, badge: 'Incomplete', reason: 'Required inputs are missing for this location' };
   }
   return { ready: true };
 }
 
-function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) {
+function renderShortCircuitChart(entries, assumedCount, freshness) {
   const chart = document.getElementById('shortcircuit-chart');
   if (!chart) return;
   const ratings = {};
@@ -212,7 +207,7 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
     }
   });
   const rows = shortCircuitBarRows(entries, ratings, {
-    readiness: (id, result) => shortCircuitChartReadiness(result, { stale }),
+    readiness: (id, result) => shortCircuitChartReadiness(result, freshness),
     duty: (id, result, ratingKA) => interruptingDuty(result, { component: rated.get(id), ratingKA })
   });
   if (!rows.length) {
@@ -229,7 +224,7 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
     { label: 'Highest 3-phase fault', value: `${highest.value.toFixed(1)} kA`, hint: highest.label, status: highest.notReady ? 'info' : highest.status },
     { label: 'Locations calculated', value: String(rows.length), status: 'info' },
     { label: 'Need input review', value: String(assumedCount), status: assumedCount ? 'warn' : 'pass' },
-    ...(notReadyCount ? [{ label: 'Not evaluated', value: String(notReadyCount), status: 'info', hint: stale ? 'Result is stale' : 'Required inputs missing' }] : []),
+    ...(notReadyCount ? [{ label: 'Not evaluated', value: String(notReadyCount), status: 'info', hint: freshness.usable ? 'Required inputs missing' : freshness.label }] : []),
     ...(uncheckedCount ? [{ label: 'Rating not checked', value: String(uncheckedCount), status: 'info', hint: 'See the note on each bar' }] : []),
     ...(ratedCount ? [{ label: 'Over entered rating', value: String(overRated), status: overRated ? 'fail' : 'pass', hint: `${ratedCount} of ${rows.length} compared with a rating` }] : [])
   ])}
@@ -239,7 +234,7 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
   <p class="field-hint">Bars are colored by magnitude (under 22 kA, 22–65 kA, 65 kA and above); a tick marks the interrupting rating entered on the One-Line, where there is one. Without a rating, high values are not failures: they set the equipment rating you need. Each note shows the smallest standard interrupting rating that covers the fault current.</p>`;
 }
 
-function renderResults(results, scope = 'project', { stale = false } = {}) {
+function renderResults(results, scope = 'project', freshness = getShortCircuitFreshness(getStudyAssessments().shortCircuit)) {
   const entries = resultEntries(results, scope);
   const savedSummary = summaryResult(results);
   const table = document.getElementById('shortcircuit-results-table');
@@ -274,7 +269,6 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   const updatedAt = resultTimestamp(results);
   const updatedLabel = updatedAt ? new Date(updatedAt).toLocaleString() : 'date not recorded';
   const history = resultHistory(results);
-  const freshness = getShortCircuitFreshness(results, getProjectInputFingerprint());
   summary.textContent = entries.length
     ? `${entries.length} location(s) calculated; ${assumedCount} location(s) use assumptions or need additional input. Saved ${updatedLabel}.${history.length ? ` ${history.length} previous run(s) retained.` : ''}`
     : `Saved study summary: ${savedSummary?.availableFaultKa != null ? `${savedSummary.availableFaultKa.toFixed(2)} kA available fault current` : savedSummary?.status || 'result available'}; updated ${updatedLabel}. Rerun the study to create bus-by-bus comparison results.`;
@@ -282,9 +276,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   if (freshnessEl) {
     freshnessEl.hidden = false;
     freshnessEl.className = `study-freshness study-freshness--${freshness.status}`;
-    freshnessEl.innerHTML = freshness.stale
-      ? `<strong>${freshness.label}</strong><span>The active project model changed after this run. Rerun the study before relying on these values.</span>`
-      : `<strong>${freshness.label}</strong><span>${freshness.status === 'current' ? 'The saved input fingerprint matches the active project model.' : 'This saved result predates input fingerprint tracking; rerun it to establish a baseline.'}</span>`;
+    freshnessEl.innerHTML = `<strong>${freshness.label}</strong><span>${freshness.detail}</span>`;
   }
   const comparison = buildShortCircuitComparison(results);
   if (historyDetails && historySummary && historyBody) {
@@ -301,7 +293,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
         </tr>`).join('')
       : '<tr><td colspan="4">The previous run contains a summary only. Run the study again to begin bus-by-bus comparisons.</td></tr>';
   }
-  renderShortCircuitChart(entries, assumedCount, { stale });
+  renderShortCircuitChart(entries, assumedCount, freshness);
   table.hidden = entries.length === 0;
   details.hidden = entries.length === 0;
   if (!entries.length) {
@@ -356,19 +348,20 @@ function initializeShortCircuitPage() {
     const projectContext = document.getElementById('study-project-context');
     let latestResults = getStudies()?.shortCircuit || null;
 
+    // A run that could not replace the saved study has no assessment of its own.
+    const shownFreshness = () => (latestResults?._meta?.keptSavedStudy
+      ? { status: 'incomplete', usable: true, label: 'This run is not saved', detail: 'No fault current could be worked out.' }
+      : getShortCircuitFreshness(getStudyAssessments().shortCircuit));
+
     populateScope();
     const componentCount = projectComponents().length;
     const projectName = String(getProjectState()?.name || 'Untitled').trim() || 'Untitled';
     if (projectContext) projectContext.textContent = `Project: ${projectName}. ${componentCount} One-Line component(s) available.`;
-    let latestStale = false;
     if (reviewableResults(latestResults)) {
-      const assessment = getStudyAssessments().shortCircuit;
-      latestStale = !isStudyResultCurrent(assessment);
-      renderResults(latestResults, scope?.value || 'project', { stale: latestStale });
+      renderResults(latestResults, scope?.value || 'project');
       if (exportButton) exportButton.disabled = false;
       const timestamp = resultTimestamp(latestResults);
-      const freshness = getShortCircuitFreshness(latestResults, getProjectInputFingerprint());
-      if (status) status.textContent = `Saved study result loaded${timestamp ? ` from ${new Date(timestamp).toLocaleString()}` : ''}. ${freshness.label}.`;
+      if (status) status.textContent = `Saved study result loaded${timestamp ? ` from ${new Date(timestamp).toLocaleString()}` : ''}.`;
       const savedMethod = resultEntries(latestResults)[0]?.[1]?.method || latestResults?._meta?.method;
       if (savedMethod && form?.method) form.method.value = savedMethod;
     }
@@ -379,12 +372,11 @@ function initializeShortCircuitPage() {
       if (form) form.setAttribute('aria-busy', 'true');
       try {
         latestResults = await runShortCircuitStudy({ method: form.method.value });
-        latestStale = false;
-        renderResults(latestResults, scope?.value || 'project');
+        renderResults(latestResults, scope?.value || 'project', shownFreshness());
         if (exportButton) exportButton.disabled = !reviewableResults(latestResults);
         if (status) status.textContent = latestResults._meta?.keptSavedStudy
           ? 'No fault current could be worked out, so nothing was saved. The last saved study was kept. Reload the page to see it.'
-          : 'Study complete and saved to the active project. Results now match the current project inputs.';
+          : 'Study complete and saved to the active project.';
       } catch (error) {
         if (status) status.textContent = `Study blocked: ${error.message}`;
         const output = document.getElementById('shortcircuit-output');
@@ -394,7 +386,7 @@ function initializeShortCircuitPage() {
       }
     });
     scope?.addEventListener('change', () => {
-      if (latestResults) renderResults(latestResults, scope.value, { stale: latestStale });
+      if (latestResults) renderResults(latestResults, scope.value, shownFreshness());
     });
     exportButton?.addEventListener('click', async () => {
       if (!latestResults) return;
