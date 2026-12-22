@@ -1187,7 +1187,11 @@ export async function runArcFlash(options = {}) {
  * time that keeps incident energy at or below thresholdCalCm2. Because incident
  * energy is linear in clearing time, the time is solved directly:
  *   E(T) = E(1 s) · T  ⟹  T = E_threshold / E(1 s)
- * evaluated for the maximum (full) arcing-current scenario.
+ * The point is placed at the ARCING current, which is what the protective device
+ * carries, for both the full and the reduced arcing current. At 480 V a 20 kA
+ * bolted fault gives about 15 kA and 13 kA, so an instantaneous pickup between
+ * those and 20 kA does not trip. Where the two cases overlap the shorter time is
+ * used.
  *
  * Parameters (each has an alias):
  *   cfg or EC       - electrode configuration (VCB, VCBB, HCB, VOA, HOA)
@@ -1200,7 +1204,7 @@ export async function runArcFlash(options = {}) {
  * @param {{ cfg?: string, EC?: string, V?: number, Voc_kV?: number, gap?: number, G_mm?: number, dist?: number, D_mm?: number, enclosure?: string, height_mm?: number, width_mm?: number, depth_mm?: number } | null} params
  * @param {number} thresholdCalCm2      - incident energy limit in cal/cm²
  * @param {number[]} currentRangeKA     - bolted fault currents (kA) to sweep
- * @returns {{ current: number, time: number }[]} sorted by ascending current
+ * @returns {{ current: number, time: number }[]} arcing current (A, at the arc's voltage) and time, sorted by ascending current
  */
 export function incidentEnergyLimitCurve(params, thresholdCalCm2, currentRangeKA) {
   const p = params || {};
@@ -1219,21 +1223,32 @@ export function incidentEnergyLimitCurve(params, thresholdCalCm2, currentRangeKA
   if (!(E > 0) || !Array.isArray(currentRangeKA) || currentRangeKA.length === 0) return [];
   const E_threshold_J = E * 4.184;
 
-  const points = [];
+  /** @type {Record<'full' | 'reduced', { current: number, time: number }[]>} */
+  const cases = { full: [], reduced: [] };
   for (const Ibf of currentRangeKA) {
     if (!(Ibf > 0)) continue;
     const afParams = { EC, Voc_kV, Ibf_kA: Ibf, G_mm, D_mm };
     if (!withinModelRange(afParams).ok) continue;
     try {
       const ac = arcingCurrents({ ...afParams, height_mm, width_mm, depth_mm });
-      const eAt1s = incidentEnergy(afParams, ac, 'full', 1).E_J; // J/cm² at T = 1 s
-      if (!(eAt1s > 0)) continue;
-      const t = E_threshold_J / eAt1s; // seconds (energy is linear in time)
-      if (t > 0 && t <= 100) points.push({ current: Ibf * 1000, time: t });
+      for (const which of /** @type {const} */ (['full', 'reduced'])) {
+        const eAt1s = incidentEnergy(afParams, ac, which, 1).E_J; // J/cm² at T = 1 s
+        const current = ac[which].iArc * 1000;
+        if (!(eAt1s > 0) || !(current > 0)) continue;
+        const t = E_threshold_J / eAt1s; // seconds (energy is linear in time)
+        if (t > 0 && t <= 100) cases[which].push({ current, time: t });
+      }
     } catch {
       // Skip currents that fall outside the model's numeric domain.
     }
   }
-  points.sort((a, b) => a.current - b.current);
-  return points;
+  const byCurrent = (/** @type {{ current: number }} */ a, /** @type {{ current: number }} */ b) => a.current - b.current;
+  Object.values(cases).forEach(points => points.sort(byCurrent));
+  const timeAt = (/** @type {{ current: number, time: number }[]} */ points, /** @type {number} */ current) => (
+    points.length > 1 ? evaluateTimeCurrentCurve(points, current, { boundary: 'lower', outOfRange: 'reject' }).time : null
+  ) ?? Infinity;
+  return [
+    ...cases.full.map(point => ({ ...point, time: Math.min(point.time, timeAt(cases.reduced, point.current)) })),
+    ...cases.reduced.map(point => ({ ...point, time: Math.min(point.time, timeAt(cases.full, point.current)) })),
+  ].sort(byCurrent);
 }

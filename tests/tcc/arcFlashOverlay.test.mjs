@@ -169,7 +169,7 @@ describe('incidentEnergyLimitCurve – IEEE 1584 spot-check', () => {
   it('at 5 kA bolted fault, 8 cal/cm² limit gives clearing time ≈ 0.94 s for typical MCC', () => {
     // IEEE 1584-2018: at 480 V, 5 kA, the constant-8-cal/cm² boundary is ~0.94 s.
     const result = incidentEnergyLimitCurve(stdParams, 8, [5]);
-    assert.ok(result.length === 1, 'should produce one point');
+    assert.ok(result.length === 2, 'one point each for the reduced and the full arcing current');
     assert.ok(result[0].time > 0.5 && result[0].time < 1.5,
       `expected clearing time ~0.94 s at 5 kA for 8 cal/cm², got ${result[0].time.toFixed(4)} s`);
   });
@@ -177,8 +177,26 @@ describe('incidentEnergyLimitCurve – IEEE 1584 spot-check', () => {
   it('at 1 kA bolted fault, 40 cal/cm² limit gives clearing time > 0.1 s', () => {
     // Low fault current → slower arcing → more time available before hazard threshold
     const result = incidentEnergyLimitCurve(stdParams, 40, [1]);
-    assert.ok(result.length === 1, 'should produce one point');
+    assert.ok(result.length === 2, 'one point each for the reduced and the full arcing current');
     assert.ok(result[0].time > 0.1,
       `expected clearing time > 0.1 s at 1 kA for 40 cal/cm², got ${result[0].time.toFixed(4)} s`);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
+// C18. 20 kA bolted, 480 V, VCB, 32 mm gap, 455 mm: IEEE 1584-2018 gives arcing currents of 14.92 kA (full)
+// and 13.08 kA (reduced) and 38.17 and 33.66 cal/cm² for 1 s, so 8 cal/cm² is reached after
+// 8 / 38.17 = 0.2096 s and 8 / 33.66 = 0.2377 s. The device carries the arcing current, so the points
+// belong there and not at 20 kA.
+describe('incidentEnergyLimitCurve – at the arcing current', () => {
+  it('places the points at the full and reduced arcing currents', () => {
+    const [reduced, full] = incidentEnergyLimitCurve(stdParams, 8, [20]);
+    assert.ok(Math.abs(full.current - 14916) < 5 && Math.abs(full.time - 0.2096) < 0.0005, JSON.stringify(full));
+    assert.ok(Math.abs(reduced.current - 13077) < 5 && Math.abs(reduced.time - 0.2377) < 0.0005, JSON.stringify(reduced));
+  });
+
+  it('keeps the shorter time where the two cases overlap, with no steps back up', () => {
+    const curve = incidentEnergyLimitCurve(stdParams, 8, currentRangeKA);
+    for (let i = 1; i < curve.length; i += 1) assert.ok(curve[i].time <= curve[i - 1].time * 1.001, `step up at ${curve[i].current}`);
   });
 });

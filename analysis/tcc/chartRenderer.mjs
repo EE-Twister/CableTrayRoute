@@ -1,6 +1,6 @@
 import { renderDutyResult } from './dutyLifecycle.mjs';
 import { plottedDutyResults } from './plottedDutyModel.mjs';
-import { plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
+import { currentReferralRatio, plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
 
 export async function renderTccChart(dependencies = {}) {
   const {
@@ -250,9 +250,10 @@ export async function renderTccChart(dependencies = {}) {
       const boxHeight = Number.isFinite(ci.boxHeightMM) && ci.boxHeightMM > 0 ? ci.boxHeightMM : 508;
       const boxWidth = Number.isFinite(ci.boxWidthMM) && ci.boxWidthMM > 0 ? ci.boxWidthMM : 508;
       const boxDepth = Number.isFinite(ci.boxDepthMM) && ci.boxDepthMM > 0 ? ci.boxDepthMM : 508;
-      // Sweep 200 points log-spaced across the current domain
-      const domainMinKA = (d3.min(allCurrents) || 100) / 1000 / 2;
-      const domainMaxKA = (d3.max(allCurrents) || 10000) / 1000 * 2;
+      // Sweep 200 points log-spaced across the current domain, in amps at the arc's own voltage.
+      const arcRatio = currentReferralRatio(V * 1000, voltageReferral?.usable ? voltageReferral.referenceVoltageV : null);
+      const domainMinKA = (d3.min(allCurrents) || 100) / arcRatio / 1000 / 2;
+      const domainMaxKA = (d3.max(allCurrents) || 10000) / arcRatio / 1000 * 2;
       const nPts = 200;
       const logMin = Math.log10(Math.max(domainMinKA, 0.001));
       const logMax = Math.log10(Math.max(domainMaxKA, domainMinKA * 10));
@@ -263,9 +264,9 @@ export async function renderTccChart(dependencies = {}) {
           height_mm: boxHeight, width_mm: boxWidth, depth_mm: boxDepth },
         arcFlashOverlayThreshold,
         currentRangeKA
-      );
+      ).map(point => ({ ...point, current: point.current * arcRatio }));
       if (limitPoints.length > 1) {
-        const label = `${arcFlashOverlayThreshold} cal/cm² – ${afEntry.equipmentTag || 'Arc Flash Limit'}`;
+        const label = `${arcFlashOverlayThreshold} cal/cm² – ${afEntry.equipmentTag || 'Arc Flash Limit'} (at arcing current)`;
         overlays.push({ kind: 'arcFlashLimit', label, curve: limitPoints });
         limitPoints.forEach(p => {
           allCurrents.push(p.current);
