@@ -23,11 +23,21 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 
 Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, BIM Export, and Full Detail. The choice is saved with the project settings.
 
+## Import CAD
+
+**Import CAD** reads trays and conduits from a Revit JSON file, an IFC file or this app's own **Export CAD** file and merges them into the schedules by ID (conduits by ductbank and ID):
+
+- A row whose ID is already in the schedule takes the values the file gives. Values the file does not give, such as slots or cover, stay as they are.
+- A row with a new ID is added. A size or type the file does not give is left empty and shows as missing.
+- Rows that are not in the file are kept. An ID that appears more than once in the file or in the schedule is left unchanged and listed.
+
+A dialog lists what is added and what changes on existing rows, and nothing is stored until you confirm. The page reloads after an import.
+
 ## BIM coordination review
 
 The **CAD / BIM → BIM Coordination** action imports an IFC or Revit JSON file as a **read-only project snapshot**; it does not overwrite the tray or conduit schedule. The review matches route IDs and, when present, IFC/Revit global IDs (GUIDs), then separates matched, geometry-changed, schedule-only, and BIM-only records. It also compares counts and centerline lengths by type, system, voltage, level, and area when those fields are available.
 
-Create coordination issues against a differing route with a title, assignee, comment, and optional screenshot/evidence reference. Issue records are stored with the project and can be exported/imported as a CableTrayRoute BCF-like JSON exchange; the difference register can also be exported as CSV. Review the comparison before using the existing **Import CAD** command, which intentionally replaces live schedule data.
+Create coordination issues against a differing route with a title, assignee, comment, and optional screenshot/evidence reference. Issue records are stored with the project and can be exported/imported as a CableTrayRoute BCF-like JSON exchange; the difference register can also be exported as CSV. Review the comparison before using the **Import CAD** command, which changes the live schedules.
 
 Quick filters help isolate rows that need attention:
 
