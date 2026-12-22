@@ -67,6 +67,17 @@
   border-color: var(--color-warning, #d97706);
 }
 
+.dash-kpi-card--na {
+  background: var(--surface-subtle, #f3f4f6);
+  border-color: #9ca3af;
+}
+
+.dash-kpi-card--na .dash-kpi-value,
+body.dark-mode .dash-kpi-card--na .dash-kpi-value {
+  color: var(--color-text-muted, #4b5563);
+  font-size: 1.2rem;
+}
+
 .dash-kpi-label {
   font-size: 0.78rem;
   font-weight: 700;
@@ -606,6 +617,10 @@ body.dark-mode .dash-kpi-helper {
 
 body.dark-mode .dash-kpi-value {
   color: var(--color-accent-strong, #93c5fd);
+}
+
+body.dark-mode .dash-kpi-card--na {
+  background: #2a2f36;
 }
 
 body.dark-mode .dash-kpi-card--warn {

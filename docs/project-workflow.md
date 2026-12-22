@@ -11,6 +11,29 @@ The workflow uses four separate readiness signals:
 
 A complete data workflow is not automatically issue-ready. The Dashboard and Report Package Builder both expose blocking DRC errors and missing cable insulation or voltage-rating fields.
 
+### Not checked is not ready
+
+A check that had nothing to look at is shown in grey as **Not checked**. It is counted apart from the checks that are ready, need review, or block.
+
+- **Design rules:** Home, the Dashboard and the Report Package Builder use the status of the Design Rule Checker. An empty project reads "Not checked", and "partly checked" means that data is missing for some rules. See [Design Rule Checker](design-rule-checker.md#result).
+- **Arc flash:** the Dashboard reads "Ready" only when an arc-flash study is saved and still matches the project. With no study it reads "Not checked", and an out-of-date study reads "Review". A cleared review gate is named, but it does not stand in for the study. An open gate still blocks.
+- **Protective-device settings:** "Ready" needs saved TCC devices or settings.
+- **Electrical studies list:** a study shows "Run" only while its result matches the project. Otherwise it shows "Out of date", "Not complete" or "Not confirmed".
+- **Design Coach:** it lists open design rule errors, equipment below its fault duty, voltage drops over their limit (a cable alone, or the feeder and branch together) and the findings of current studies. Below them it lists what it did not check, and why. Zero recommendations is a clean result only when that list is empty.
+
+These states do not change the review gates or what blocks an issue.
+
+### Compliance statement in the Submittal Package
+
+The statement is written from this project's own checks: tray fill, conduit fill, cable ampacity, cable voltage rating, overcurrent protection, equipment grounding, cable group separation and parallel conductors. Each one reads:
+
+- **Complies:** every item of that kind was checked and none failed.
+- **Does not comply:** with the errors named. An error accepted as a risk stays "Does not comply", with the reviewer's reason.
+- **Not confirmed:** a design rule warning is still open.
+- **Not checked:** with what is missing. Support spans always read this way, because the project does not hold a support span check.
+
+Open errors of the Design Rule Checker are listed under the table. The preview, the printed page or PDF and the Compliance sheet of the XLSX file use the same statements. When the package names an NEC edition other than 2023, a note says that the checks use 2023.
+
 ### Report Package Builder content
 
 - **Cable Schedule:** each row is identified by its cable tag, the same identifier used by the Routing Summary and DRC.

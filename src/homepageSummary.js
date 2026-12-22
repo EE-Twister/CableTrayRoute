@@ -50,23 +50,13 @@ export function stripWorkflowNumber(label) {
   return String(label || '').replace(/^\d+\.\s*/, '');
 }
 
-export function numericPercent(record, names) {
-  for (const name of names) {
-    const raw = record?.[name];
-    if (raw === null || raw === undefined || raw === '') continue;
-    const value = Number(String(raw).replace('%', ''));
-    if (Number.isFinite(value)) return value;
-  }
-  return null;
+/** What Home says about the design rules. A check that had nothing to look at is not "0 warnings". */
+export function homeDesignRuleText({ errors = 0, warnings = 0, status } = {}) {
+  if (errors) return `${errors} error(s)`;
+  if (status === 'not-checked') return 'Not checked';
+  return `${warnings} warning(s)${status === 'incomplete' ? ', partly checked' : ''}`;
 }
 
-export function averageHomeFill(records) {
-  const values = records
-    .map(record => numericPercent(record, ['fill_pct', 'fillPercent', 'percent_fill', 'percentFill', 'fill', 'tray_fill_pct', 'conduit_fill_pct']))
-    .filter(value => Number.isFinite(value));
-  if (!values.length) return null;
-  return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
-}
 export function collectHomepageSummary({ readers, services, workflowSteps, onReadError }) {
   const read = (getter, fallback) => safeReadHomeData(getter, fallback, onReadError);
   const equipment = meaningfulHomeRecords(read(readers.getEquipment, []));
@@ -132,11 +122,7 @@ export function collectHomepageSummary({ readers, services, workflowSteps, onRea
     cableReadiness,
     raceways,
     routeRecords,
-    averageFill: averageHomeFill(routeRecords),
-    routeWarnings: routeRecords.filter(record => {
-      const percent = numericPercent(record, ['fill_pct', 'fillPercent', 'percent_fill', 'percentFill', 'fill']);
-      return Number.isFinite(percent) && percent > 40;
-    }).length,
+    trayFill: workflowDiagnostics.trayFill || { checked: 0, over: 0, averagePercent: null },
     workflowDiagnostics,
     stepStatuses,
     completeCount,
