@@ -1,7 +1,8 @@
 import { showAlertModal } from '../components/modal.js';
 import { calcBraceForces, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
 import { getTrays, getCables } from '../../dataStore.mjs';
-import { CABLE_WEIGHT_LB_FT } from '../../analysis/supportSpan.mjs';
+import { estimateTraySelfWeight, missingWeightMessage, trayCableLoad } from '../../analysis/supportSpan.mjs';
+import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -24,14 +25,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const resultsDiv         = document.getElementById('results');
   const scheduleSection    = document.getElementById('scheduleSection');
   const scheduleResultsDiv = document.getElementById('scheduleResults');
-
-  function parseNonNegativeFinite(value) {
-    const parsed = Number.parseFloat(value);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      return null;
-    }
-    return parsed;
-  }
 
   // Mode toggle
   function updateMode() {
@@ -195,37 +188,16 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Map cables to trays (same logic as supportspan.js)
-    const trayWeightMap = {};
-    trays.forEach(t => { trayWeightMap[t.tray_id] = 0; });
-    cables.forEach(cable => {
-      const trayId = cable.route_preference;
-      if (trayId && trayWeightMap[trayId] !== undefined) {
-        let w = 0;
-        if (cable.weight_lb_ft != null) {
-          w = parseNonNegativeFinite(cable.weight_lb_ft) ?? 0;
-        } else {
-          const conductors = cable.conductors != null ? String(cable.conductors) : '3';
-          const size = cable.conductor_size || cable.size || '';
-          const key = `${conductors}C-${size}`;
-          w = CABLE_WEIGHT_LB_FT[key] || 0;
-        }
-        trayWeightMap[trayId] += w;
-      }
-    });
-
     const rows = trays.map(tray => {
-      // Tray self-weight: estimate from tray type (2 lbs/ft default, adjust for wider trays)
-      const trayWidth = parseNonNegativeFinite(tray.inside_width) ?? 12;
-      const selfWeight = 2 + trayWidth * 0.05;
-      const wp = (trayWeightMap[tray.tray_id] || 0) + selfWeight;
+      const load = trayCableLoad(cablesAssignedToTray(tray, cables));
+      const wp = load.loadPerFt + estimateTraySelfWeight(tray);
       let result;
       try {
         result = calcBraceForces({ sds, sd1, riskCategory: rc, wp, z, h, ip });
       } catch {
         result = null;
       }
-      return { tray, wp, result };
+      return { tray, wp, load, result };
     });
 
     renderScheduleResults(rows);
@@ -238,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const { sdc } = rows[0].result || {};
-    const tableRows = rows.map(({ tray, wp, result }) => {
+    const tableRows = rows.map(({ tray, wp, load, result }) => {
       if (!result) {
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
@@ -247,15 +219,21 @@ document.addEventListener('DOMContentLoaded', () => {
         </tr>`;
       }
       const rowClass = result.bracingRequired ? 'result-fail' : 'result-ok';
+      // Forces are proportional to weight, so a missing cable weight makes them too low.
+      const incomplete = load.missing.length > 0;
+      const force = value => (!result.bracingRequired ? '—' : `${incomplete ? 'over ' : ''}${value.toFixed(2)}`);
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
         <td>${esc(tray.tray_type || '—')}</td>
-        <td>${wp.toFixed(2)}</td>
-        <td>${result.bracingRequired ? result.lateralForce.toFixed(2) : '—'}</td>
-        <td>${result.bracingRequired ? result.longitudinalForce.toFixed(2) : '—'}</td>
-        <td class="status-badge ${rowClass}">${result.bracingRequired ? 'Required' : 'Not Required'}</td>
+        <td>${incomplete ? 'over ' : ''}${wp.toFixed(2)}</td>
+        <td>${force(result.lateralForce)}</td>
+        <td>${force(result.longitudinalForce)}</td>
+        <td class="status-badge ${rowClass}">${result.bracingRequired ? 'Required' : 'Not Required'}${incomplete ? ', weight missing' : ''}</td>
       </tr>`;
     }).join('');
+
+    const missingWeights = rows.filter(row => row.load.missing.length)
+      .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
     scheduleResultsDiv.innerHTML = `
       <h2>Tray Schedule Results — SDC ${esc(sdc ?? '?')}</h2>
@@ -273,7 +251,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <tbody>${tableRows}</tbody>
       </table>
       <p class="method-note">Forces use the ASCE 7-16 §13.3.1 equation; this is not an ASCE 7-22 design. W<sub>p</sub> includes
-      estimated tray self-weight. Cable weights derived from conductor size where available.</p>`;
+      an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are the entered weights,
+      or published 600 V copper cable weights by conductor count and size.</p>
+      ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;
   }
 
   function esc(s) {
