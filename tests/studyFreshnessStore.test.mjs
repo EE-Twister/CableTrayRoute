@@ -159,3 +159,33 @@ test('the server compares a stored project the same way', () => {
   assert.deepEqual(context.inputRecord.parts.cables, store.captureStudyRunContext('voltageDropStudy').inputRecord.parts.cables);
   assert.deepEqual(context.inputRecord.parts.loads, store.captureStudyRunContext('voltageDropStudy').inputRecord.parts.loads);
 });
+
+test('a teammate\'s save and a share link keep what the verdict needs', async () => {
+  const { buildSharedProject, withoutStudyInputRows } = await import('../src/projectShareLink.js');
+  const { encodeProjectForUrl } = await import('../src/projectShareLinkCodec.mjs');
+  runLoadFlowStudy({ baseMVA: 100, balanced: true });
+  await runShortCircuitStudy({ method: 'IEC' });
+  save('sagTension');
+  const file = clone(store.exportProject());
+
+  // A teammate changed a cable and saved. This browser shows what changed since the run.
+  const theirs = clone(file);
+  theirs.cables = theirs.cables.map(cable => (cable.tag === 'CBL-MCC-PMP-101' ? { ...cable, length: 777 } : cable));
+  store.applyRemoteSnapshot(theirs);
+  openAnotherPage();
+  assert.match(words('shortCircuit').text, /CBL-MCC-PMP-101 length went from .* to 777 ft\./);
+
+  // Without the rows a link is shorter. The verdict is the same and only the names are fewer.
+  const whole = buildSharedProject();
+  const light = withoutStudyInputRows(whole);
+  assert.ok(whole.settings.studyInputRecords && !light.settings.studyInputRecords);
+  assert.ok(Object.values(light.scenarioData || {}).every(part => !part.settings?.studyInputRecords));
+  assert.deepEqual(light.settings.studyProvenance, whole.settings.studyProvenance);
+  assert.ok((await encodeProjectForUrl(light)).length < (await encodeProjectForUrl(whole)).length);
+  assert.equal(store.importProject(clone({ ...light, name: undefined })), true);
+  openAnotherPage();
+  const assessment = store.getStudyAssessment('shortCircuit');
+  assert.equal(assessment.freshness, 'stale');
+  assert.match(describeStudyChanges(assessment).text, /Cable Schedule/);
+  assert.equal(store.getStudyAssessment('sagTension').freshness, 'current');
+});
