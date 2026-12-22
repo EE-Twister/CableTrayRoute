@@ -543,7 +543,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       "equipmentevaluation.html",
       "projectreport.html"
     ],
-    "studyOutput": "shortCircuit"
+    "studyOutput": "duty"
   },
   "harmonics.html": {
     "readiness": {

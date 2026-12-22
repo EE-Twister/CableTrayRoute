@@ -1686,8 +1686,7 @@ Coverage: 81 contracts for 81 navigation routes.
 **Outputs**
 - `settings.tccSettings` (setting): Protective device selections, settings, annotations, chart options, and assignments. Consumers: `shortCircuit.html`, `arcFlash.html`, `projectreport.html`.
 - `oneLineDiagram` (model): One-line protection zone and context updates from TCC review flows. Consumers: `oneline.html`.
-- `studyResults.shortCircuit` (study-result): Short-circuit result generated from TCC short-circuit helper flows. Consumers: `arcFlash.html`, `equipmentevaluation.html`.
-- `studyResults.tcc` (study-result): Coordination analysis snapshots when saved from TCC review flows. Consumers: `projectreport.html`.
+- `studyResults.duty` (study-result): Interrupting duty of the plotted devices, saved when the fault currents come from a current Short Circuit study. Consumers: `oneline.html`.
 
 **Readiness**
 - Ready when: Ready when at least two protective devices or a selected one-line context can be plotted.
@@ -2051,7 +2050,8 @@ Coverage: 81 contracts for 81 navigation routes.
 - `cableSchedule` (schedule, optional): Size, length and ohms of the cables linked to the One-Line.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `studyResults.loadFlow` (study-result, optional): Operating bus values used for harmonic context.
-- `studyResults.frequencyScan` (study-result, optional): Previously saved resonance sweep restored by the embedded frequency-scan panel.
+- `studyResults.harmonicScan` (study-result, optional): Previously saved resonance sweep restored by the embedded frequency-scan panel.
+- `studyResults.frequencyScan` (study-result, optional): Resonance sweep of an older project, where both scan pages shared one record.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
@@ -2059,7 +2059,7 @@ Coverage: 81 contracts for 81 navigation routes.
 **Outputs**
 - `studyResults.harmonics` (study-result): Saved harmonic distortion results and source contributions. Consumers: `designcoach.html`, `projectreport.html`.
 - `studyResults.harmonicNetwork` (study-result): Saved per-source, per-bus, per-branch, and PCC radial network screening results. Consumers: `oneline.html`, `projectreport.html`.
-- `studyResults.frequencyScan` (study-result): Saved embedded frequency-scan points and resonance warnings. Consumers: `frequencyscan.html`, `projectreport.html`.
+- `studyResults.harmonicScan` (study-result): Saved embedded frequency-scan points and resonance warnings. Consumers: `harmonics.html`.
 - `studyResults.harmonicsPhaseInputs` (study-input): Per-phase harmonic current inputs kept by the unbalanced panel and restored on reload. Consumers: `harmonics.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Harmonic chart and report exports. Consumers: `projectreport.html`.
@@ -2123,13 +2123,14 @@ Coverage: 81 contracts for 81 navigation routes.
 - `studyResults.capacitorBank` (study-result, optional): Capacitor bank sizing used as scan context.
 - `studyResults.shortCircuit` (study-result, optional): System fault strength used for impedance estimates.
 - `studyResults.iec60909` (study-result, optional): IEC short-circuit result used as a source-strength fallback.
+- `studyResults.harmonicScan` (study-result, optional): Scan of the Harmonics page, kept under its own name when an older project shared one record.
 - `settings.projectMeta` (setting, optional): Canonical project identity, client, site, engineer, revision, and environmental context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `studyResults.frequencyScan` (study-result): Saved frequency scan points and resonance warnings. Consumers: `harmonics.html`, `projectreport.html`.
+- `studyResults.frequencyScan` (study-result): Saved frequency scan points and resonance warnings. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Frequency scan plot and report exports. Consumers: `projectreport.html`.
 

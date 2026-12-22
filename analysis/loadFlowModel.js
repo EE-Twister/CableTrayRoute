@@ -2,6 +2,7 @@ import componentLibrary from '../componentLibrary.json' with { type: 'json' };
 import { normalizeVoltageToVolts, toBaseKV } from '../utils/voltage.js';
 import { calculateTransformerImpedance } from '../utils/transformerImpedance.js';
 import { computeImpedanceFromPerKm } from '../utils/cableImpedance.js';
+import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
 import { table9Impedance } from '../src/necTable9.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { isSwitchOpen } from './switchState.mjs';
@@ -1094,29 +1095,30 @@ function firstNumber(containers, keys, accepts) {
   return null;
 }
 
-/** Ohms of a cable, busway or feeder from its length and unit impedance, divided over its parallel sets. */
-function deriveLinearSegmentImpedance(comp) {
+/**
+ * Ohms of a cable, busway or feeder from its length and unit impedance, divided over its parallel sets.
+ * @param {any} comp
+ * @param {(record: any) => number} readLength how to read the length of `comp` itself
+ */
+function deriveLinearSegmentImpedance(comp, readLength) {
   if (!comp || typeof comp !== 'object') return null;
   const containers = [comp, comp.props, comp.parameters, comp.cable].filter(v => v && typeof v === 'object');
   const positive = value => value > 0;
   const nonNegative = value => value >= 0;
   const sets = firstNumber(containers, ['parallel_sets', 'parallelSets', 'parallel_count', 'parallelCount'], positive) ?? 1;
 
-  const lengthFt = firstNumber(containers, ['length_ft', 'lengthFt', 'length'], positive);
+  const lengthFt = containers.map(container => (container === comp.cable ? cableLengthFt : readLength)(container)).find(positive);
+  if (!lengthFt) return null;
   const rPerKft = firstNumber(containers, ['r_ohm_per_kft'], nonNegative);
   const xPerKft = firstNumber(containers, ['x_ohm_per_kft'], nonNegative);
-  if (lengthFt !== null && rPerKft !== null && xPerKft !== null) {
+  if (rPerKft !== null && xPerKft !== null) {
     return { r: (rPerKft * lengthFt) / 1000 / sets, x: (xPerKft * lengthFt) / 1000 / sets };
   }
 
   const resistancePerKm = firstNumber(containers, ['r_ohm_per_km', 'resistance_per_km'], nonNegative);
   const reactancePerKm = firstNumber(containers, ['x_ohm_per_km', 'reactance_per_km'], nonNegative);
   if (resistancePerKm === null || reactancePerKm === null) return null;
-  const lengthM = firstNumber(containers, ['length_m', 'lengthMeters'], positive);
-  const unit = containers.map(container => container.length_unit ?? container.lengthUnit).find(Boolean);
-  const perKm = lengthM !== null
-    ? computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthM, unit: 'm' })
-    : computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthFt, unit: unit || 'ft' });
+  const perKm = computeImpedanceFromPerKm({ resistancePerKm, reactancePerKm, length: lengthFt, unit: 'ft' });
   return perKm ? { r: perKm.r / sets, x: perKm.x / sets } : null;
 }
 
@@ -1127,7 +1129,7 @@ function directOhms(comp) {
   return direct.r !== 0 || direct.x !== 0 ? direct : null;
 }
 
-function extractImpedance(comp) {
+function extractImpedance(comp, readLength = drawnSymbolLengthFt) {
   const candidates = [
     comp?.impedance,
     comp?.seriesImpedance,
@@ -1143,7 +1145,7 @@ function extractImpedance(comp) {
     const impedance = normalizeImpedance(cand);
     if (impedance.r !== 0 || impedance.x !== 0) return impedance;
   }
-  return directOhms(comp) || deriveLinearSegmentImpedance(comp) || { r: 0, x: 0 };
+  return directOhms(comp) || deriveLinearSegmentImpedance(comp, readLength) || { r: 0, x: 0 };
 }
 
 /**
@@ -1483,7 +1485,7 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     const id = String(link?.cableId || link?.cableRef || cable?.id || '');
     if (!fromId || !toId || !id || !cable || !busMap.has(fromId) || !busMap.has(toId) || explicitCableBranchIds.has(id)) return;
     explicitCableBranchIds.add(id);
-    const impedance = directOhms(cable) || cableReader.wire(link, busMap.get(fromId), busMap.get(toId)) || extractImpedance(cable);
+    const impedance = directOhms(cable) || cableReader.wire(link, busMap.get(fromId), busMap.get(toId)) || extractImpedance(cable, cableLengthFt);
     branches.push({
       id,
       type: 'cable',

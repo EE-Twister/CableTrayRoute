@@ -36,7 +36,7 @@ const DOM_ADAPTERS = Object.freeze({
     runControlIds: ['harmonic-network-rerun', 'run-unbalanced-btn', 'fs-run-btn'],
     exportControlIds: [],
     inputScopes: [
-      { selectors: ['#freq-scan-section'], resultKeys: ['frequencyScan'] },
+      { selectors: ['#freq-scan-section'], resultKeys: ['harmonicScan'] },
       { selectors: ['#unbalanced-section'], resultKeys: ['harmonics'] },
       { selectors: ['#harmonic-network-section'], resultKeys: ['harmonicNetwork'] },
     ],

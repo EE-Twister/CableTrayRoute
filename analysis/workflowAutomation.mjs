@@ -1,6 +1,7 @@
 import { sizeFeederFromKw } from './autoSize.mjs';
 import { designBasisToAutomationOptions, summarizeDesignBasis } from './designBasis.mjs';
 import { currentPhaseBasis } from '../utils/cablePhases.js';
+import { cableLengthFt } from '../utils/cableLength.mjs';
 
 const DEFAULT_OPTIONS = {
   defaultLengthFt: 100,
@@ -367,7 +368,7 @@ function ensureOneLine({ equipment, loads, oneLine, cables }, options) {
     const changed = ensureConnection(sourceComponent, loadComponent.id, cable ? {
       tag: cableTag(cable),
       conductor_size: fieldValue(cable, ['conductor_size', 'conductorSize', 'size']),
-      length: fieldValue(cable, ['length', 'length_ft', 'lengthFt', 'estimated_length'])
+      length: cableLengthFt(cable) || ''
     } : null);
     if (changed) createdConnections += 1;
   });

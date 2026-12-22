@@ -3,7 +3,7 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getProjectMeta, captureStudyRunContext, saveStudyResult } from './dataStore.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
@@ -20,6 +20,7 @@ import {
   bindProjectField,
   renderProjectInputPanel,
   renderProjectScopeSelector,
+  showProjectValueNote,
 } from './src/components/projectInputBinding.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -43,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
   calculateBtn.addEventListener('click', calculate);
   exportBtn.addEventListener('click', exportCsv);
 
-  function applyProjectScope(scopeValue = selectedScopeValue, { force = false } = {}) {
+  function applyProjectScope(scopeValue = selectedScopeValue, { force = false, fresh = force } = {}) {
     selectedScopeValue = scopeValue;
     const scope = resolveProjectScope(scopeValue, projectData());
     projectInputModel = buildBusDuctProjectInputs(scope, getProjectMeta());
@@ -59,6 +60,11 @@ document.addEventListener('DOMContentLoaded', () => {
         attachProjectSourceBadge(element, binding.sourceLabel);
       }
     });
+    const faultField = document.getElementById('fault-ka');
+    // The example value on the empty form says nothing about a run picked from the project.
+    if (fresh && !projectInputModel.inputs.faultCurrentKA && !projectOverrides.has('faultCurrentKA')
+        && faultField.value === faultField.defaultValue) faultField.value = '';
+    showProjectValueNote(faultField, projectOverrides.has('faultCurrentKA') ? '' : projectInputModel.faultNote);
   }
 
   const inputSection = calculateBtn.closest('section') || calculateBtn.parentElement;
@@ -81,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResults({ ...saved, ...restoredResult, _inputs: saved._inputs });
     exportBtn.disabled = !restoredResult.valid;
   } else if (selectedScopeValue) {
-    applyProjectScope(selectedScopeValue);
+    applyProjectScope(selectedScopeValue, { fresh: true });
   } else {
     renderProjectInputPanel({
       container: inputSection,
@@ -99,11 +105,11 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (!projectInputModel) projectInputModel = { bindings: {} };
     const inputs = readInputs();
     const usesShortCircuit = !projectOverrides.has('faultCurrentKA')
-      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath === 'studyResults.shortCircuit';
+      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath?.startsWith('studyResults.');
     const runContext = captureStudyRunContext('busDuctSizing', {
       inputs,
       options: inputs,
-      ...(usesShortCircuit ? {} : { dependencies: [] }),
+      dependencies: usesShortCircuit ? getStudyDependencySnapshots('busDuctSizing', getStudies(), getStudyProvenance(), [projectInputModel.bindings.faultCurrentKA.sourcePath.split('.')[1]]) : [],
     });
     const result = runBusDuctStudy(inputs);
 

@@ -29,11 +29,14 @@ Import validation checks required collections, row object types, One-Line sheet 
 
 Specialized project-scope selectors are available where a study must target a particular record:
 
-- **Bus Duct Sizing** selects a load or circuit and derives voltage, phases, load current, cable-route length, maximum ambient, and Short Circuit duty.
-- **Voltage Flicker** derives PCC strength and X/R from Short Circuit and builds disturbance rows from matching project loads such as motors, furnaces, welders, and wind resources.
+- **Bus Duct Sizing** selects a load or circuit and derives voltage, phases, load current, cable-route length, maximum ambient, and the Short Circuit current at the equipment the run is fed from.
+- **Voltage Flicker** derives the supply strength and X/R from Short Circuit, at the bus that feeds the largest disturbance and without the contribution of running motors, and builds disturbance rows from matching project loads such as motors, furnaces, welders, and wind resources.
 - **IEC 60287** selects a cable and derives conductor size/material, insulation basis, core count, installation method, operating voltage, and maximum ambient.
 - **BESS Hazard** reuses the selected Battery Sizing bank energy, chemistry, rack layout, equipment context, and maximum ambient.
 - **Insulation Coordination** selects equipment or a circuit and derives the study label, nominal voltage, IEC highest-voltage class, site altitude, and arrester MCOV where available.
+- **Voltage Drop** takes the current of a cable from the Cable Schedule, then from Load Flow, then from the Load List, and says how many cables used Load Flow.
+
+A value from another study is used only while that study matches the project. When it is missing, out of date or incomplete, the field stays blank and the page says which study to run.
 
 Changing the selected scope refreshes linked fields. An engineer can edit any linked field to create a study-specific override.
 
@@ -50,6 +53,14 @@ A linked study field has one of three states:
 Saved Battery and Generator results include a `projectLink` envelope containing the input hash, source bindings, override list, source snapshot, and capture time. When linked project inputs change, the page marks the existing result as stale and lists the changed input fields.
 
 The data store also records a project-wide fingerprint in `settings.studyProvenance` whenever any study result is updated. Study pages display whether their saved result is current, stale, or predates provenance tracking. This project-wide check is intentionally conservative: any change to the shared engineering model can require a study re-run.
+
+### Which page saves a study
+
+A saved study belongs to the page, or the One-Line button, that runs it. Other pages read it and never replace it.
+
+- **Time-Current Curves** uses the fault currents of the saved Short Circuit study while that study matches the project. When it is missing or out of date, the page works the currents out itself, by the same method, and says so above the chart. It doesn't save them, and it doesn't save the duty check until Short Circuit has been run. Choosing curves, a chart range or notes there does not put Short Circuit or Arc Flash out of date. A changed trip setting does.
+- **Harmonics** and **Frequency Scan** each keep their own scan. In an older project, where both shared one record, each page finds its own scan again.
+- A run that is blocked or fails is shown but never stored over a usable result. The earlier result keeps its date, and reads as out of date once its inputs have changed.
 
 ## Entity relationships
 
@@ -100,7 +111,9 @@ Earlier versions wrote the pixels into the schedule as feet, so a 180 px line be
 
 ### Impedance of a drawn cable
 
-A cable's length is in feet on every page. When the One-Line cable dialog has Ω/km values and a length but no typed impedance, the impedance is those values times the length in feet, and it is recalculated when the length or the Ω/km values change. The dialog leaves the impedance fields blank in that case; a typed impedance is kept as entered.
+Every page reads a cable's length the same way. The **Length (ft)** cell of the Cable Schedule decides. Samples, imported files and older projects can hold the length a second time under another name, such as `length_ft` or `length_m`. Those copies are used only while the cell is blank, and they are removed when a new length is typed. A length without a unit is in feet.
+
+When the One-Line cable dialog has Ω/km values and a length but no typed impedance, the impedance is those values times the length in feet, and it is recalculated when the length or the Ω/km values change. The dialog leaves the impedance fields blank in that case; a typed impedance is kept as entered.
 
 Earlier versions read that length as inches, which made the impedance twelve times too low. Saved projects are corrected when they are read, on the One-Line and in the Cable Schedule row, if the stored value equals the Ω/km values times the length in inches. Run studies saved before the correction again. A value that cannot be told from a typed one is left alone, and One-Line validation lists the cable when it is more than twice, or less than half, what its Ω/km values give.
 

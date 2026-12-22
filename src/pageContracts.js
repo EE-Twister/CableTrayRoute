@@ -673,8 +673,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     outputs: [
       output('settings.tccSettings', 'setting', 'Protective device selections, settings, annotations, chart options, and assignments.', ['shortCircuit.html', 'arcFlash.html', 'projectreport.html']),
       output('oneLineDiagram', 'model', 'One-line protection zone and context updates from TCC review flows.', ['oneline.html']),
-      output('studyResults.shortCircuit', 'study-result', 'Short-circuit result generated from TCC short-circuit helper flows.', ['arcFlash.html', 'equipmentevaluation.html']),
-      output('studyResults.tcc', 'study-result', 'Coordination analysis snapshots when saved from TCC review flows.', ['projectreport.html'])
+      output('studyResults.duty', 'study-result', 'Interrupting duty of the plotted devices, saved when the fault currents come from a current Short Circuit study.', ['oneline.html'])
     ],
     readiness: ready('Ready when at least two protective devices or a selected one-line context can be plotted.', ['No devices selected, missing settings, or no usable fault current context.']),
     downstream: ['shortCircuit.html', 'arcFlash.html', 'equipmentevaluation.html', 'projectreport.html']
@@ -682,11 +681,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'harmonics.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Harmonic source data, impedance assumptions, bus selections, and chart settings.'],
-    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals],
     outputs: [
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),
-      output('studyResults.frequencyScan', 'study-result', 'Saved embedded frequency-scan points and resonance warnings.', ['frequencyscan.html', 'projectreport.html']),
+      output('studyResults.harmonicScan', 'study-result', 'Saved embedded frequency-scan points and resonance warnings.', ['harmonics.html']),
       // Saved with the study results but not a result: no lifecycle assessment.
       output('studyResults.harmonicsPhaseInputs', 'study-input', 'Per-phase harmonic current inputs kept by the unbalanced panel and restored on reload.', ['harmonics.html']),
       studyApprovalOutput,
@@ -716,12 +715,13 @@ export const PAGE_CONTRACTS_BY_HREF = {
       projectInput('studyResults.capacitorBank', 'study-result', false, 'Capacitor bank sizing used as scan context.'),
       projectInput('studyResults.shortCircuit', 'study-result', false, 'System fault strength used for impedance estimates.'),
       projectInput('studyResults.iec60909', 'study-result', false, 'IEC short-circuit result used as a source-strength fallback.'),
+      projectInput('studyResults.harmonicScan', 'study-result', false, 'Scan of the Harmonics page, kept under its own name when an older project shared one record.'),
       projectMeta,
       designBasis,
       approvals
     ],
     outputs: [
-      output('studyResults.frequencyScan', 'study-result', 'Saved frequency scan points and resonance warnings.', ['harmonics.html', 'projectreport.html']),
+      output('studyResults.frequencyScan', 'study-result', 'Saved frequency scan points and resonance warnings.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Frequency scan plot and report exports.', ['projectreport.html'])
     ],
