@@ -102,6 +102,12 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
     }
 }
 
+/* ---- Inputs as wide as what goes in them ----
+   A number or a date fills a short box, so its unit and its hint stay beside it. */
+main :where(label, fieldset, .field, .field-row, .form-row, .form-group, .form-field) > input:is([type="number"], [type="date"], [type="time"]) {
+    max-width: 14rem;
+}
+
 @media (max-width: 700px) {
     /* A flex basis meant as a width becomes a height when a row turns into a column. */
     main :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="image"]), select:not([multiple], [size])) {
@@ -118,5 +124,19 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
     }
     main :is(.card, section, form) {
         overflow-wrap: break-word;
+    }
+    /* The columns of a grid may become narrower than what is in them; tables and drawings scroll. */
+    main :is([class*="-grid"], [class*="-shell"], [class*="-layout"], [class*="-workspace"]) > :not(svg, canvas, td, th) {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .heattracesizing-page .heattrace-action-bar {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+    .heattracesizing-page .heattrace-action-bar > * {
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
     }
 }
