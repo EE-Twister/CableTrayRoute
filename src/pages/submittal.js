@@ -19,6 +19,8 @@ import { buildBomCatalogFields, buildCatalogTraceabilityReport, buildCatalogWarn
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
 import { buildComplianceStatements, complianceRows } from '../../analysis/complianceStatements.mjs';
 import { complianceSectionHtml } from '../components/complianceStatementView.mjs';
+import { STUDY_CASE_COLUMNS, buildStudyCaseRows } from '../../analysis/studyCaseView.mjs';
+import { getStudiesForReport } from '../studyCaseStore.mjs';
 import { summarizeFieldExecution } from '../../analysis/fieldExecution.mjs';
 import { cablesAssignedToTray, evaluateTrayFillWithCompartments, summarizeTrayFillResult } from '../../analysis/trayFill.mjs';
 
@@ -158,6 +160,10 @@ function generatePreview() {
     html += buildTrayFillSection(trays, cables);
   }
 
+  if (sectionEnabled('sec-study-cases')) {
+    html += buildStudyCasesSection(buildStudyCaseRows(getStudiesForReport()));
+  }
+
   if (sectionEnabled('sec-artifact-register')) {
     html += buildDeliverableRegisterSection(getDeliverableArtifacts());
   }
@@ -216,6 +222,18 @@ function savePackageRecord() {
   upsertDeliverableArtifact(artifact);
   const status = document.getElementById('sub-package-save-status');
   if (status) status.textContent = `Saved ${artifact.id} revision ${artifact.revision} as ${artifact.status}.`;
+}
+
+// Every case of every study with a saved result, the active case first.
+function buildStudyCasesSection(rows) {
+  return `<section class="submittal-section" aria-label="Study results by case">
+    <h2>Study Results by Case</h2>
+    ${rows.length ? `<p class="field-hint">Results that are not current are withheld.</p>
+    <table class="result-table submittal-table">
+      <thead><tr>${STUDY_CASE_COLUMNS.map(({ label }) => `<th>${esc(label)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(row => `<tr>${STUDY_CASE_COLUMNS.map(({ key }) => `<td>${esc(row[key])}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>` : '<p class="field-hint">No study in this project has a saved result.</p>'}
+  </section>`;
 }
 
 function buildDeliverableRegisterSection(artifacts) {
@@ -741,6 +759,14 @@ function exportXlsx() {
         row.epdSource,
         row.epdValidUntil
       ])
+    ]);
+  }
+
+  const studyCases = buildStudyCaseRows(getStudiesForReport());
+  if (studyCases.length && sectionEnabled('sec-study-cases')) {
+    addSheet('Study Cases', [
+      STUDY_CASE_COLUMNS.map(({ label }) => label),
+      ...studyCases.map(row => STUDY_CASE_COLUMNS.map(({ key }) => row[key])),
     ]);
   }
 

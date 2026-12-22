@@ -61,6 +61,8 @@ export const SECTION_REGISTRY = [
   { key: 'insulationCoord', label: 'Insulation Coordination (BIL/SIL)', group: 'Studies', studyKey: 'insulationCoordination' },
   { key: 'lighting',        label: 'Egress Lighting (NFPA 101)',       group: 'Studies', studyKey: 'lighting' },
   { key: 'cyberCompliance', label: 'Cyber Compliance Evidence Matrix', group: 'Studies', studyKey: 'cyberCompliance' },
+  // Every case of every study, also of those without a section of their own (analysis/studyCaseReport.mjs).
+  { key: 'studyCases', label: 'Study Results by Case', group: 'Studies', studyKey: 'studyCases' },
 ];
 
 /** Lookup a section definition by key. */
@@ -85,7 +87,7 @@ export const PRESET_CONFIGS = {
       'cover', 'toc', 'revisions', 'arcFlash', 'shortCircuit', 'loadFlow', 'harmonics', 'motorStart',
       'voltageDrop', 'reliability',
       'quasiDynamic', 'probabilisticLoadFlow', 'contingency', 'voltageStability',
-      'frequencyScan', 'transientStability', 'optimalPowerFlow', 'tccSettings',
+      'frequencyScan', 'transientStability', 'optimalPowerFlow', 'tccSettings', 'studyCases',
     ],
   },
   construction: {
@@ -146,7 +148,7 @@ export const PRESET_CONFIGS = {
  * Study sections are available when the study results object is non-null.
  *
  * @param {Record<string, any>} [projectData] studies, cables, trays, conduits, ductbanks, equipment, loads,
- *   routeResults, pullPlans, procurement, costEstimate, fieldExecution, fieldObservations, deliverables, drcResults
+ *   routeResults, pullPlans, procurement, costEstimate, fieldExecution, fieldObservations, deliverables, drcResults, studyCaseRows
  * @returns {Set<string>}
  */
 export function getAvailableSections({
@@ -166,6 +168,7 @@ export function getAvailableSections({
   deliverables = [],
   drcResults = [],
   drcSummary = null,
+  studyCaseRows = [],
 } = {}) {
   const available = new Set();
 
@@ -189,6 +192,8 @@ export function getAvailableSections({
   if (Array.isArray(deliverables) && deliverables.length > 0) available.add('deliverables');
   if (trays.length > 0)  { available.add('fill'); available.add('clashes'); available.add('spools'); }
   if (drcResults.length > 0 || (drcSummary && drcSummary.status !== 'not-checked')) available.add('drc');
+
+  if (studyCaseRows.length > 0) available.add('studyCases');
 
   // Studies — available when the study key exists and is non-null
   for (const def of SECTION_REGISTRY) {

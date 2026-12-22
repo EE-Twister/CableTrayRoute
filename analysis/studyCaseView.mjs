@@ -6,11 +6,12 @@
  */
 import { formatKeyResult, getStudyKeyResults } from './studyKeyResults.mjs';
 
-/** @typedef {{key: 'none'|'changed'|'stale'|'incomplete'|'unknown'|'current', text: string, icon: string, detail: string}} CaseState */
+/** @typedef {{key: 'none'|'unevaluated'|'changed'|'stale'|'incomplete'|'unknown'|'current', text: string, icon: string, detail: string}} CaseState */
 
-/** @type {Record<string, CaseState>} worst last, except for `none` */
+/** @type {Record<string, CaseState>} worst last, except for `none` and `unevaluated` */
 export const CASE_STATES = Object.freeze({
   none: { key: 'none', text: 'Not run', icon: '•', detail: 'This case has no result yet.' },
+  unevaluated: { key: 'unevaluated', text: 'Not evaluated', icon: '⚠', detail: 'The study was run, but it had nothing it could work out from these inputs.' },
   current: { key: 'current', text: 'Current', icon: '✓', detail: 'The result matches the inputs and the project.' },
   unknown: { key: 'unknown', text: 'Not confirmed', icon: '?', detail: 'The app cannot tell whether this result still matches the project. Run it again.' },
   incomplete: { key: 'incomplete', text: 'Not complete', icon: '⚠', detail: 'The saved result is not complete.' },
@@ -38,13 +39,17 @@ export function describeCaseState(result, assessment, inputsChanged = false) {
   if (inputsChanged) return CASE_STATES.changed;
   if (assessment?.eligible === true) return CASE_STATES.current;
   if (assessment?.freshness === 'stale') return CASE_STATES.stale;
-  if (assessment?.freshness === 'current' || ['partial', 'unevaluated'].includes(validityOf(assessment))) return CASE_STATES.incomplete;
+  if (validityOf(assessment) === 'unevaluated') return CASE_STATES.unevaluated;
+  if (assessment?.freshness === 'current' || validityOf(assessment) === 'partial') return CASE_STATES.incomplete;
   return CASE_STATES.unknown;
 }
 
 /** The state of a case that holds several studies: the one that needs attention most. @param {CaseState[]} states */
 export function worstCaseState(states) {
-  const run = states.filter(state => state.key !== 'none');
+  const saved = states.filter(state => state.key !== 'none');
+  // A page that saves several studies can have one that does not apply, such as harmonics by bus without a bus.
+  const evaluated = saved.filter(state => state.key !== 'unevaluated');
+  const run = evaluated.length ? evaluated : saved;
   if (!run.length) return CASE_STATES.none;
   return run.reduce((worst, state) => (ORDER.indexOf(state.key) > ORDER.indexOf(worst.key) ? state : worst));
 }
@@ -54,6 +59,19 @@ export function headlineResult(studyKey, result) {
   const [first] = getStudyKeyResults(studyKey, result);
   return first ? `${first.label} ${formatKeyResult(first)}` : '';
 }
+
+/** The columns of the table of cases in the report and the submittal. */
+export const STUDY_CASE_COLUMNS = Object.freeze([
+  { key: 'study', label: 'Study' },
+  { key: 'case', label: 'Case' },
+  { key: 'shown', label: 'Active case' },
+  { key: 'results', label: 'Main results' },
+  { key: 'state', label: 'State' },
+  { key: 'why', label: 'What to do' },
+  { key: 'runAt', label: 'Run' },
+  { key: 'review', label: 'Review' },
+  { key: 'note', label: 'Note' }
+]);
 
 /**
  * One row for each case of each study, for the report: the active case first.
@@ -76,7 +94,7 @@ export function buildStudyCaseRows(studies) {
           : 'Withheld',
         state: state.text,
         why: usable ? '' : state.detail,
-        runAt: entry.provenance?.capturedAt || '',
+        runAt: entry.provenance?.capturedAt ? `${String(entry.provenance.capturedAt).slice(0, 16).replace('T', ' ')} UTC` : '',
         review: entry.approval?.status === 'flagged' ? `Flagged by ${entry.approval.reviewedBy || 'a reviewer'}` : entry.approval?.reviewedBy ? `Reviewed by ${entry.approval.reviewedBy}` : '',
         note: entry.note || ''
       };

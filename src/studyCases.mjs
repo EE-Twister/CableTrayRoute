@@ -65,6 +65,17 @@ export const CASE_SETS = Object.freeze(PAGES
 /** @param {string} studyKey @returns {CaseSetDefinition|null} */
 export const caseSetForStudy = studyKey => CASE_SETS.find(set => set.studyKeys.includes(studyKey)) || null;
 
+// The studies of a page that saves more than one.
+const STUDY_NAMES = {
+  cableThermalDetailed: 'IEC 60287 Detailed Cable Model',
+  harmonicNetwork: 'Harmonics, Network',
+  harmonicScan: 'Harmonics, Frequency Scan',
+  heatTraceSizingCircuits: 'Heat Trace Circuits'
+};
+
+/** @param {string} studyKey @returns {string} */
+export const studyName = studyKey => STUDY_NAMES[studyKey] || caseSetForStudy(studyKey)?.label || studyKey;
+
 /** @param {string} href @returns {CaseSetDefinition|null} */
 export function caseSetForPage(href) {
   const name = String(href || '').split('/').pop()?.toLowerCase();

@@ -12,8 +12,9 @@ import {
   captureProjectTransactionSnapshot, isWorkingCopyOutOfDate, restoreProjectTransactionSnapshot, whenProjectStorageSettled
 } from '../projectStorage.js';
 import {
-  CASE_SETS, addCase, deleteCase, editCase, hasCaseRecord, hasNamedCases, listStudyCases, readCaseSet, setActiveInputs, switchCase, writeCaseSet
+  CASE_SETS, addCase, deleteCase, editCase, hasCaseRecord, hasNamedCases, listStudyCases, readCaseSet, setActiveInputs, studyName, switchCase, writeCaseSet
 } from './studyCases.mjs';
+import { hasStudyResult } from '../analysis/studyCaseView.mjs';
 
 /** @typedef {import('./studyCases.mjs').CaseSetDefinition} CaseSetDefinition */
 /** @typedef {import('./studyCases.mjs').CaseInputs} CaseInputs */
@@ -48,6 +49,16 @@ export const getAssessedStudyCases = studyKey => getStudyCaseList(studyKey)
 export function listStudiesWithCases() {
   const store = getStudyCases();
   return CASE_SETS.flatMap(set => set.studyKeys).filter(studyKey => hasNamedCases(store, studyKey));
+}
+
+/**
+ * Every study with a saved result in one of its cases, for the report, the submittal and the Dashboard.
+ * @returns {{studyKey: string, label: string, href: string, cases: any[]}[]}
+ */
+export function getStudiesForReport() {
+  return CASE_SETS.flatMap(set => set.studyKeys.map(studyKey => ({ studyKey, label: studyName(studyKey), href: set.href, cases: getStudyCaseList(studyKey) })))
+    .filter(({ cases }) => cases.some(entry => hasStudyResult(entry.result)))
+    .map(study => ({ ...study, cases: getAssessedStudyCases(study.studyKey) }));
 }
 
 export class CaseStoreError extends Error {}

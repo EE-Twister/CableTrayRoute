@@ -18,7 +18,8 @@ class MemoryStorage {
   removeItem(key) { this.values.delete(key); }
   clear() { this.values.clear(); }
 }
-globalThis.localStorage = new MemoryStorage();
+const disk = new MemoryStorage();
+globalThis.localStorage = disk;
 globalThis.sessionStorage = new MemoryStorage();
 
 const storage = await import('../projectStorage.js');
@@ -47,7 +48,7 @@ async function twoCases() {
   return set.active;
 }
 
-beforeEach(() => { localStorage.limit = Infinity; });
+beforeEach(() => { disk.limit = Infinity; });
 
 describe('cases in a project', () => {
   it('leave a project that has none as it was', () => {
@@ -132,7 +133,7 @@ describe('cases travel with the project', () => {
 
     store.createNewProject('Another');
     assert.deepEqual(names(), ['Case 1:-*'], 'nothing of the first project shows in another');
-    assert.equal(JSON.stringify(localStorage.values.get('base:studyCases') ?? null), 'null');
+    assert.equal(JSON.stringify(disk.values.get('base:studyCases') ?? null), 'null');
 
     assert.equal(store.importProject(file), true);
     assert.equal(contents(), before);
@@ -189,9 +190,9 @@ describe('a change is whole or nothing', () => {
   it('when the browser has no room for it', async () => {
     await twoCases();
     const before = [store.getStudyCases(), store.getStudies(), store.getStudyApprovals()].map(value => JSON.stringify(value));
-    localStorage.limit = 10;
+    disk.limit = 10;
     await assert.rejects(cases.createCase(generator, { name: 'GEN-3', copy: true, inputs: typed('5') }), /could not store the change, so nothing was changed/);
-    localStorage.limit = Infinity;
+    disk.limit = Infinity;
     assert.deepEqual([store.getStudyCases(), store.getStudies(), store.getStudyApprovals()].map(value => JSON.stringify(value)), before);
   });
 

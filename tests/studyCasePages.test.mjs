@@ -205,7 +205,7 @@ async function checkPage(name) {
   assert.deepEqual([...second.opened.problems, ...second.ran.problems], []);
   assert.equal(second.opened.result, 'null', 'a new case has no result');
   // The network harmonics of that page run by themselves, and say that there is no bus.
-  assert.match(second.opened.picker, name === 'harmonics' ? /GEN-2No result⚠ Not completeShown/ : /GEN-2No result• Not runShown on this page/);
+  assert.match(second.opened.picker, name === 'harmonics' ? /GEN-2No result⚠ Not evaluatedShown/ : /GEN-2No result• Not runShown on this page/);
   assert.match(second.opened.status, /Showing GEN-2\. Case 1 is kept as it was\./);
   if (!NO_FIELDS.has(name)) assert.notDeepEqual(asTyped(second.ran.fields), asTyped(first.ran.fields), 'the second case has other inputs');
   assert.notEqual(second.ran.result, first.ran.result, 'and another result');
