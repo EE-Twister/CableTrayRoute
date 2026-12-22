@@ -17,6 +17,12 @@ Routing calculations simplify the physical environment to speed analysis.
 
 These assumptions suit early design estimates; field conditions may require adjustment.
 
+## Where a cable joins and leaves a tray
+
+- A cable joins a tray at the nearest point to its start or end when that point is within **Tray Proximity Threshold**, and leaves it there; only the length between those points is counted. It can also change trays at any point where the end of one tray meets another, not just at the ends of both.
+- Two trays that cross between their ends are treated as connected when their centerlines pass within 0.1 ft of each other in 3D, the same tolerance as for tray ends. Trays that only cross in plan, at different elevations, are not. Conduits and ductbanks are not joined where they cross.
+- Fill is tracked for the whole tray. A cable that uses part of a tray counts against its full length, so a long header can read fuller than its busiest section; draw it as several trays to track sections.
+
 ## Tray fill limits
 
 The router limits each tray (or slot) to a percentage of its cross-section (width × depth, default 40%). This is a planning limit, not an NEC determination. NEC 392.22(A)(1) caps multiconductor cable area by tray width alone (for example 14.0 in² for a 12 in ladder tray, 11.0 in² for solid-bottom), so a deep tray can plan more fill than the code allows. The routing readiness panel flags trays whose planning limit exceeds the Table 392.22(A)(1) area (ladder is assumed when construction is not set). Confirm final fill on the Tray Fill page.
