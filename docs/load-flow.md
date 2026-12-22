@@ -24,7 +24,7 @@ A new cable symbol carries 0.0216 + j0.015 ohm per 1000 ft from the library. Whi
 
 A cable set on a wire, with no cable symbol, counts the same way: between two buses, to a load or a source, and in series with a breaker, fuse, switch or transformer. A cable on a transformer's far side is referred across the voltage ratio. Of a three-winding transformer, the primary cable is counted in each winding pair.
 
-A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or text such as `3-#1/0 CU`), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
+A cable with no size, material or length, or with a size Table 9 does not list (a mm² size, or #18), is counted as having no impedance, and the result names it. Short circuit withholds its result past such a cable. If the linked Cable Record is missing, load flow uses what is entered on the drawing and says so.
 
 ## Loads behind a cable, and devices in series
 

@@ -7,7 +7,7 @@ The Voltage Drop Study connects Cable Schedule geometry and conductor data to op
 For each cable, the study resolves current and voltage in this order:
 
 1. Explicit values already recorded on the cable
-2. A valid converged Load Flow result matched to the cable endpoint
+2. A valid converged Load Flow result matched to the cable endpoint: the bus's own load plus everything that leaves it for other buses and for loads on their own cables. Control, signal and data cables skip this step
 3. Load List kW/kVA, power factor, phase, and voltage matched to the cable endpoint
 
 The cable's insulation rating (for example 600 V or 5 kV) is not an operating voltage. It is used only as a last resort when no operating, Load Flow or Load List voltage exists; the result is then marked "Cable insulation rating (assumed)" and the study warns, because a 600 V rating on a 480 V circuit would understate the percent drop by 20%.
