@@ -52,6 +52,40 @@ test('Annex D.2 low-voltage example', () => {
   close(reduced.E_cal, 12.705, 1e-2, 'E reduced cal/cm²');
 });
 
+// Eaton WP027022EN Tables I, II, III and V: 480 V, 50 kA, 32 mm gap, 24 in working distance,
+// 20 x 20 in enclosure, 2 s.
+// https://eaton.com/content/dam/eaton/services/eess/eess-documents/eaton-understanding-effect-electrode-configuration-on-incident-energy-and-arc-flash-boundary-wp027022en-us.pdf
+const EATON_BOX = { Voc_kV: 0.48, Ibf_kA: 50, G_mm: 32, D_mm: 609.6, height_mm: 508, width_mm: 508, depth_mm: 508 };
+
+test('published results for the three enclosure electrode configurations', () => {
+  const published = {
+    VCB: { iArc: 30.6, energy: 105.0, boundaryIn: 394.1 },
+    VCBB: { iArc: 35.0, energy: 145.3, boundaryIn: 340.2 },
+    HCB: { iArc: 30.1, energy: 188.6, boundaryIn: 289.9 }
+  };
+  for (const [EC, expected] of Object.entries(published)) {
+    const params = { ...EATON_BOX, EC };
+    const result = incidentEnergy(params, arcingCurrents(params), 'full', 2);
+    close(result.iArc_kA, expected.iArc, 0.06, `${EC} arcing current`);
+    close(result.E_cal, expected.energy, 0.06, `${EC} incident energy`);
+    close(result.AFB_mm / 25.4, expected.boundaryIn, 0.06, `${EC} boundary`);
+  }
+});
+
+// No published worked example was found for the open-air configurations, so this checks only what
+// must hold: the enclosure has no effect, and an open arc gives less energy than the same
+// electrodes in a box.
+test('open-air configurations ignore the enclosure and stay below the boxed ones', () => {
+  const energy = (EC, size) => {
+    const params = { ...EATON_BOX, EC, height_mm: size, width_mm: size };
+    return incidentEnergy(params, arcingCurrents(params), 'full', 2).E_cal;
+  };
+  for (const [open, boxed] of [['VOA', 'VCB'], ['HOA', 'HCB']]) {
+    assert.equal(energy(open, 508), energy(open, 1200), `${open} enclosure size`);
+    assert.ok(energy(open, 508) < energy(boxed, 508), `${open} below ${boxed}`);
+  }
+});
+
 test('withinModelRange flags out-of-range inputs', () => {
   assert.ok(withinModelRange({ Voc_kV: 0.48, Ibf_kA: 45, G_mm: 32, D_mm: 609.6 }).ok);
   assert.ok(!withinModelRange({ Voc_kV: 25, Ibf_kA: 45, G_mm: 32, D_mm: 609.6 }).ok);

@@ -69,11 +69,15 @@ merge on every PR; the full lane runs nightly.
 | Lane | Workflow file | Job | Trigger |
 |---|---|---|---|
 | `npm run test:critical` | `.github/workflows/ci.yml` | `unit-tests` | push / PR (main, master, claude/**) |
-| `npm run e2e:critical` | `.github/workflows/ci.yml` | `e2e` | push / PR (main, master, claude/**) |
+| `npm run e2e:full` (4 shards, `--retries=1`) | `.github/workflows/ci.yml` | `e2e` | push / PR (main, master, claude/**) |
 | `npm run e2e:next-features-cost` | `.github/workflows/ci.yml` | `acceptance-lanes` | push / PR (main, master, claude/**) |
 | `npm run e2e:next-features-emf` | `.github/workflows/ci.yml` | `acceptance-lanes` | push / PR (main, master, claude/**) |
 | `npm run e2e:next-features-export` | `.github/workflows/ci.yml` | `acceptance-lanes` | push / PR (main, master, claude/**) |
 | `npm run e2e:heat-trace` | `.github/workflows/ci.yml` | `acceptance-lanes` | push / PR (main, master, claude/**) |
+| `npm test` (full) | `.github/workflows/ci.yml` | `unit-full` | push / PR (main, master, claude/**) |
+| `python -m unittest discover -s tests/python` | `.github/workflows/ci.yml` | `python-tests` | push / PR (main, master, claude/**) |
+| `node scripts/auditDependencyChanges.mjs` | `.github/workflows/ci.yml` | `audit` | push / PR (main, master, claude/**) |
+| `npm audit --audit-level=high` | `.github/workflows/nightly-full-regression.yml` | `security-audit` | cron `0 6 * * *` + manual |
 | `npm test` (full) | `.github/workflows/nightly-full-regression.yml` | `full-regression` | cron `0 6 * * *` + manual |
 | `npm run e2e:full -- --retries=1` | `.github/workflows/nightly-full-regression.yml` | `full-regression` | cron `0 6 * * *` + manual |
 | `npm run visual:regression` | `.github/workflows/ci.yml` | `visual-regression` (Windows/Edge) | push / PR (main, master, claude/**) |
@@ -81,6 +85,30 @@ merge on every PR; the full lane runs nightly.
 The `acceptance-lanes` job depends on `build` and downloads the same `dist`
 artifact used by `e2e`, so the deterministic acceptance suites and the
 critical-lane E2E run against identical bundles.
+
+### Security audit
+
+The `audit` job in `ci.yml` compares npm's advisories for the change with those for the commit it
+starts from. It fails when the change brings in a high or critical advisory. One that the base
+already has is shown as a warning, because advisories are published at any time and one must not
+hold up an unrelated fix. The nightly `security-audit` job fails on every high or critical advisory,
+so a new one is still noticed within a day.
+
+### Python tests
+
+The scripts that read manufacturer curves from PDF files have tests in `tests/python/`. To run them,
+install `tests/python/requirements.txt` and use `python -m unittest discover -s tests/python`. Tests
+that need a manufacturer's PDF skip themselves, because those files are not in the repository.
+
+### 3D route viewer
+
+The three.js viewer test in `playwright-tests/routing.spec.js` needs WebGL. Edge on the CI runners
+provides it in software and must run the test there. Headless Firefox does not, and skips it; the flat view
+that such browsers show has its own test in `workflow-smoke.spec.js`.
+
+### Deployment
+
+`deploy-pages.yml` runs after `ci.yml` has succeeded on `main` and publishes the tested commit.
 
 To run a single acceptance lane on demand outside CI, use any of the
 `npm run e2e:next-features-*` or `npm run e2e:heat-trace*` commands listed
