@@ -21,7 +21,8 @@ import {
   parseAppSettingObject,
   writeProjectSaveStatus,
   getProjectSaveStatusPresentation,
-  getProjectNameFromOtherTab
+  claimWorkingCopy,
+  getOutOfDateTabMessage
 } from '../projectStorage.js';
 import { openModal, showAlertModal, ensureFieldAssistiveText } from './components/modal.js';
 import { resolveActiveProjectName } from './projectContext.js';
@@ -213,7 +214,9 @@ function loadLocalProjectWithoutEnvelopeMetadata(name) {
   if (!record || !isVersionedProjectSnapshot(record)) return false;
   const snapshot = createImportableProjectSnapshot(record);
   if (!snapshot) return false;
+  const releaseWorkingCopy = claimWorkingCopy();
   const imported = importProject(snapshot);
+  if (!imported) releaseWorkingCopy();
   if (imported) {
     applyProjectStateName(name);
     if (typeof window !== 'undefined') window.currentProjectId = name;
@@ -502,6 +505,9 @@ async function newProject() {
 }
 
 function renameProject(name) {
+  // The rename stores the working copy, which another tab may have replaced.
+  const outOfDate = getOutOfDateTabMessage();
+  if (outOfDate) throw new Error(outOfDate);
   const trimmed = normalizeProjectName(name);
   if (!trimmed) throw new Error('Project name is required.');
   const current = currentProjectName();
@@ -739,12 +745,14 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
   }
   // importProject needs the target project named first; put the previous
   // name back if the import is refused (for example a newer schema).
+  const releaseWorkingCopy = claimWorkingCopy();
   const previous = captureActiveProject();
   applyProjectStateName(name);
   if (typeof window !== 'undefined') window.currentProjectId = name;
-  const imported = importProject(data);
+  const imported = importProject(data, { sameProject: normalizeProjectName(previous.stateName) === name });
   if (!imported) {
     restoreActiveProject(previous, { hash: false });
+    releaseWorkingCopy();
     return false;
   }
   // The local snapshot and its revision are committed together so a reload
@@ -762,8 +770,18 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
   return true;
 }
 
+/** Tell the user why nothing was saved or renamed in a tab that is out of date. */
+async function reportOutOfDateTab(name) {
+  const message = getOutOfDateTabMessage();
+  if (!message) return false;
+  await showAlertModal('Save Failed', `${message}${name ? ` Your saved copy of "${name}" was not changed.` : ''}`);
+  return true;
+}
+
 async function saveProject(options = {}) {
   const { skipManual = false } = options || {};
+  // Before the backup file is written: it would get the other tab's project.
+  if (await reportOutOfDateTab(currentProjectName())) return;
   if (!skipManual) {
     const manualSaver = globalThis.manualSaveProject;
     if (typeof manualSaver === 'function') {
@@ -792,15 +810,8 @@ async function saveProject(options = {}) {
     });
   }
   if (!name) return;
-  const otherTabProject = getProjectNameFromOtherTab();
-  if (otherTabProject !== null && normalizeProjectName(otherTabProject) !== name) {
-    // Another tab opened a different project in the shared working copy;
-    // naming it after this tab's project would save that data over this one.
-    const opened = normalizeProjectName(otherTabProject);
-    const openedLabel = opened ? `project "${opened}"` : 'another project';
-    await showAlertModal('Save Failed', `Another tab opened ${openedLabel} in this browser, so this tab no longer holds "${name}". Reload this tab to keep working on "${name}". Your saved copy of "${name}" was not changed.`);
-    return;
-  }
+  // Another tab may have opened a project while the dialogs above were open.
+  if (await reportOutOfDateTab(name)) return;
   setProjectHash(name);
   applyProjectStateName(name);
   // Save locally and attempt server sync if logged in
