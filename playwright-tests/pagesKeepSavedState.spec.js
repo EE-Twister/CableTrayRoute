@@ -61,7 +61,9 @@ for (let group = 0; group < GROUPS; group += 1) {
       await page.goto(`${base}/${file}`);
       await expect(badge, file).not.toHaveText('', { timeout: 15_000 });
       await page.waitForTimeout(1200);
-      if (await badge.textContent() === 'Saved') continue;
+      // Asked directly: the badge follows a moment behind the last write.
+      const state = await page.evaluate(() => window.dataStore.getProjectSaveState().state);
+      if (state === 'saved') continue;
       const changed = await page.evaluate(() => {
         const name = window.currentProjectId;
         const saved = window.projectStorage?.readSavedProject(name) || {};
@@ -75,7 +77,7 @@ for (let group = 0; group < GROUPS; group += 1) {
         window.dataStore?.saveProject?.(name);
         return keys;
       });
-      changedBy.push(`${file}: ${await badge.textContent()} (${changed.join(', ')})`);
+      changedBy.push(`${file}: ${state} (${changed.join(', ')})`);
     }
     expect(changedBy).toEqual([]);
   });

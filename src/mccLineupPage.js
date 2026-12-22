@@ -212,7 +212,8 @@ function loadLineups() {
   state.activeId = state.lineups.some(lineup => lineup.id === storedActiveId)
     ? storedActiveId
     : state.lineups[0].id;
-  persistLineups();
+  // Filling the page from the project is not an edit by the user.
+  dataStore.keepSavedState(persistLineups);
 }
 
 function persistLineups() {

@@ -2836,6 +2836,7 @@ if (typeof window !== 'undefined') {
     importProject,
     getLastProjectImportError,
     saveProject,
+    getProjectSaveState,
     createNewProject,
     createProjectFromSnapshot,
     loadProject,
