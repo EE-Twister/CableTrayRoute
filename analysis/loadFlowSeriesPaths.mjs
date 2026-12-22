@@ -164,11 +164,12 @@ export function joinSeriesPaths({ components, links, busIds, standIns, read }) {
     const buses = new Set(own.flatMap(wire => [wire.a, wire.b]).filter(id => busIds.has(id)));
     if (!buses.size && !comps.some(read.isSource)) return;
     // Meters, relays and other loose ends carry nothing. Without them, one device between buses is a plain branch.
+    // Stand-ins have no reliable voltage of their own, so there every device is followed to carry the level across.
     const carrying = members.filter((id, index) => (wiresOf.get(id) || []).length > 1 || read.hasDuty(comps[index]));
     const busNeighbors = carrying.length === 1
       ? new Set((wiresOf.get(carrying[0]) || []).map(wire => farEnd(wire, carrying[0])).filter(id => busIds.has(id)))
       : new Set();
-    if (busNeighbors.size > 1 || !carrying.length) return;
+    if ((busNeighbors.size > 1 && !standIns) || !carrying.length) return;
     own.forEach(wire => {
       wire.ohms = read.wireOhms(wire.conn, /** @type {Component} */ (byId.get(wire.a)), /** @type {Component} */ (byId.get(wire.b)));
     });
@@ -266,46 +267,49 @@ export function joinSeriesPaths({ components, links, busIds, standIns, read }) {
   const kvAt = new Map();
   /** @type {Map<string, string[]>} */
   const sameLevel = new Map();
-  wires.filter(wire => busIds.has(wire.a) && busIds.has(wire.b)).forEach(({ a, b }) => {
+  /** @param {string} a @param {string} b */
+  const linkLevel = (a, b) => {
     sameLevel.set(a, [...(sameLevel.get(a) || []), b]);
     sameLevel.set(b, [...(sameLevel.get(b) || []), a]);
-  });
+  };
+  wires.filter(wire => busIds.has(wire.a) && busIds.has(wire.b)).forEach(wire => linkLevel(wire.a, wire.b));
+  tiedBuses.forEach(tied => [...tied].slice(1).forEach(bus => linkLevel([...tied][0], bus)));
   /** Give each point its own voltage, then carry them outward. @param {{ point: string, comp: Component }[]} seeds */
   const spread = seeds => {
     /** @type {string[]} */
     const queue = [];
-    /** @param {string} point @param {number | null} level */
-    const reach = (point, level) => {
-      if (!level || kvAt.has(point)) return;
-      kvAt.set(point, level);
+    /** @param {string} point @param {number | null} kv */
+    const reach = (point, kv) => {
+      if (!kv || kvAt.has(point)) return;
+      kvAt.set(point, kv);
       queue.push(point);
     };
     seeds.forEach(({ point, comp }) => reach(point, read.ownKV(comp)));
     for (let head = 0; head < queue.length; head += 1) {
       const point = queue[head];
-      const level = /** @type {number} */ (kvAt.get(point));
-      (sameLevel.get(point) || []).forEach(next => reach(next, level));
+      const kv = /** @type {number} */ (kvAt.get(point));
+      (sameLevel.get(point) || []).forEach(next => reach(next, kv));
       (elementsAt.get(point) || new Set()).forEach(element => {
         const near = element.sides.find(side => pointOf(side) === point);
         element.sides.filter(side => side !== near && pointOf(side) !== point).forEach(side => {
-          reach(pointOf(side), element.transformer && near ? farWindingKV(element, near.side, side.side, level) : level);
+          reach(pointOf(side), element.transformer && near ? farWindingKV(element, near.side, side.side, kv) : kv);
         });
       });
     }
   };
-  /** @param {Element} element @param {number} near @param {number} far @param {number} level */
-  const farWindingKV = (element, near, far, level) => {
+  /** @param {Element} element @param {number} near @param {number} far @param {number} kv */
+  const farWindingKV = (element, near, far, kv) => {
     const comp = /** @type {Component} */ (element.comp);
     const [nearKV, farKV] = [read.windingKV(comp, near), read.windingKV(comp, far)];
     // A two-winding unit fed from the side its ports do not say: the winding away from the feed is the other one.
-    if (nearKV && farKV && element.sides.length === 2 && mismatch(level, farKV) < mismatch(level, nearKV)) {
+    if (nearKV && farKV && element.sides.length === 2 && mismatch(kv, farKV) < mismatch(kv, nearKV)) {
       if (element.inferred) {
         element.sides.forEach(side => { side.side = side.side === near ? far : near; });
         element.inferred = false;
       }
       return nearKV;
     }
-    return farKV || level;
+    return farKV || kv;
   };
   const buses = [...busIds].map(id => ({ point: id, comp: /** @type {Component} */ (byId.get(id)) }));
   const duties = [...dutyAt].flatMap(([point, comps]) => comps.map(comp => ({ point, comp })));
@@ -359,8 +363,8 @@ export function joinSeriesPaths({ components, links, busIds, standIns, read }) {
     if (busIds.has(comp.id)) {
       const connections = (comp.connections || []).filter(conn => !rewritten.has(typeof conn === 'string' ? conn : conn?.target));
       const own = standIns ? read.ownKV(comp) : null;
-      const level = standIns ? kvAt.get(comp.id) : null;
-      return { ...comp, connections, ...(level && !(own && mismatch(own, level) > SAME_LEVEL) ? { baseKV: level } : {}) };
+      const carried = standIns ? kvAt.get(comp.id) : null;
+      return { ...comp, connections, ...(carried && !(own && mismatch(own, carried) > SAME_LEVEL) ? { baseKV: carried } : {}) };
     }
     if (!rewritten.has(comp.id)) return comp;
     const element = elementById.get(comp.id);

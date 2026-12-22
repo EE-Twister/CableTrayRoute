@@ -173,6 +173,14 @@ describe('a drawing with no bus', () => {
     assert.equal(bus('L').baseKV, 0.48, 'a 460 V motor is on the 480 V level');
     assert.ok(flow('T1') && flow('C'));
   });
+
+  it('carries the source voltage through switches to equipment with no voltage entered', () => {
+    // 300 kW at 13.8 kV through 200 ft of 500 kcmil, 0.0054 ohm: 12.55 A and 0.0026 kW lost, not the 2.1 kW of 480 V.
+    const junction = (id, ...targets) => ({ id, type: 'junction', connections: targets.map(target => ({ target })) });
+    const { bus, result } = solve([placeUtility('U', 13.8, 500, ['CB']), breaker('CB', 'J1'), junction('J1', 'C'), cable('C', 'L', { size_awg_kcmil: '500 kcmil', length_ft: 200 }), { ...load('L', 300, 0), volts: undefined }]);
+    assert.deepEqual(['J1', 'L'].map(id => bus(id).baseKV), [13.8, 13.8]);
+    near(result.losses.P, 3 * 12.551 ** 2 * 0.0054 / 1000, 0.001, 'kW lost');
+  });
 });
 
 describe('studies that share the network', () => {
