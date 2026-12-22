@@ -69,7 +69,7 @@ export function buildRouteIssueAdvice(result, { cables = [], readiness = null } 
 export function buildRouteExplanationPoints(result, options = {}) {
   if (!result) return [];
   if (!isRoutedResult(result)) {
-    return ['No valid route was found for this cable.', ...buildRouteIssueAdvice(result, options)];
+    return [result.message || 'No valid route was found for this cable.', ...buildRouteIssueAdvice(result, options)];
   }
   const trayCount = Number(result.tray_segments_count) || 0;
   const fieldLength = Number(result.field_length) || 0;
@@ -98,9 +98,7 @@ export function summarizeRouteReview(results = [], updatedUtilization = [], isOv
     routedCount: routed.length,
     failedCount: results.length - routed.length,
     primaryLength,
-    primaryContainedPercent: primaryLength > 0
-      ? Math.max(0, 100 - (primaryFieldLength / primaryLength) * 100)
-      : 0,
+    primaryFieldLength,
     containedLength: totalLength - totalFieldLength,
     overloadCount: updatedUtilization.filter(isOverloaded).length
   };

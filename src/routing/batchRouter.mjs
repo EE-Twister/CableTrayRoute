@@ -4,6 +4,7 @@
  * browser cannot start that worker (see routingRunner.mjs).
  */
 import { CableRoutingSystem } from './cableRoutingSystem.mjs';
+import { getParallelCount } from './racewayCapacity.mjs';
 import { findSharedFieldRuns } from './sharedFieldRuns.mjs';
 
 // Field runs this close together (ft) could share one raceway.
@@ -11,7 +12,6 @@ const SHARED_RUN_DISTANCE = 6;
 // Work this long (ms) before letting messages in, so Pause is heard.
 const SLICE_MS = 40;
 
-const getParallelCount = value => Math.max(1, Number.parseInt(value, 10) || 1);
 const cableArea = cable => Math.PI * (cable.diameter / 2) ** 2 * getParallelCount(cable.parallel_count);
 const naturalOrder = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'en', { numeric: true });
 const hasOwnPath = cable => String(cable.manual_path || '').trim() !== '' || (Array.isArray(cable.raceway_ids) && cable.raceway_ids.length > 0);

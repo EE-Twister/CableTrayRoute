@@ -19,7 +19,7 @@ describe('route review model', () => {
       routedCount: 1,
       failedCount: 1,
       primaryLength: 120,
-      primaryContainedPercent: 83.33333333333334,
+      primaryFieldLength: 20,
       containedLength: 100,
       overloadCount: 1
     });

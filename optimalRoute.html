@@ -19,7 +19,7 @@
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="src/styles/routing.css?v=optimal-route-workspace-19">
+    <link rel="stylesheet" href="src/styles/routing.css?v=optimal-route-workspace-20">
     <script src="dist/vendor/plotly.min.js" defer></script>
     <script src="dist/vendor/xlsx.full.min.js" defer></script>
     <script src="dist/vendor/papaparse.min.js" defer></script>
@@ -27,7 +27,7 @@
     <script type="module" src="dirtyTracker.js"></script>
     <script type="module" src="tableUtils.mjs"></script>
     <script type="module" src="e2e-helpers.js"></script>
-    <script type="module" src="app.mjs?v=optimal-route-three-viewer-45"></script>
+    <script type="module" src="app.mjs?v=optimal-route-one-engine-46"></script>
     <script type="module" src="./dist/optimalRoute.js"></script>
 </head>
 <body class="optimal-route-page" data-page-visual="routing" data-report-title="Optimal Cable Route">
@@ -120,7 +120,7 @@
 
                  <label for="fill-limit">Max Tray Fill (%)
                     <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="fill-limit-help">?
-                        <span id="fill-limit-help" class="tooltip">The maximum allowed fill capacity for a cable tray, planned as a percentage of tray cross-section (40% is a common starting point). NEC 392.22(A)(1) limits cable area by tray width instead, so confirm final fill on the Tray Fill page. Conduits use NEC Chapter 9 Table 1 (53% for one cable, 31% for two, 40% for three or more); a setting below 40% lowers those limits in proportion, and a higher one does not raise them.</span>
+                        <span id="fill-limit-help" class="tooltip">The maximum allowed fill capacity for a cable tray, planned as a percentage of tray cross-section (40% is a common starting point). NEC 392.22(A)(1) limits cable area by tray width instead, so confirm final fill on the Tray Fill page. A cable that no raceway has room for is shown as Failed. Conduits use NEC Chapter 9 Table 1 (53% for one cable, 31% for two, 40% for three or more); a setting below 40% lowers those limits in proportion, and a higher one does not raise them.</span>
                     </span>
                  </label>
                  <div class="range-field">
@@ -261,7 +261,7 @@
 
                     <label for="shared-field-penalty">Shared Field Route Cost Multiplier
                         <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="shared-field-help">?
-                            <span id="shared-field-help" class="tooltip">Multiplier applied when a cable uses an existing field-routed path from a previous cable. Use a value less than 1 to make shared field routes cheaper than new field routes.</span>
+                            <span id="shared-field-help" class="tooltip">Multiplier applied to the part of a field run that lies beside a run already made for a cable of the same group. Use a value less than 1 to make shared field routes cheaper than new field routes.</span>
                         </span>
                     </label>
                     <input type="number" id="shared-field-penalty" value="0.5" min="0.1" step="0.1">
@@ -271,10 +271,11 @@
                  <button id="tour-btn" class="btn" title="Interactive tour of this page">Take Tour</button>
                  <button id="calculate-route-btn" class="primary-btn">Run Routing</button>
                  <div id="progress-container" style="display:none;">
-                     <div id="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+                     <div id="progress-bar" role="progressbar" aria-label="Routing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
                      <span id="progress-label"></span>
                  </div>
                  <button id="cancel-routing-btn" style="display:none;">Pause Routing</button>
+                 <div id="routing-announcement" class="sr-only" role="status" aria-live="polite"></div>
             </section>
         </aside>
 
@@ -287,10 +288,10 @@
             </header>
             <details class="method-panel">
                 <summary>Method &amp; Assumptions</summary>
-                <p>Optimal paths are computed using Dijkstra where C = &Sigma; w_i.</p>
+                <p>Each cable, largest first, takes the path with the lowest cost C = &Sigma; w_i (Dijkstra), given the room left by the cables before it.</p>
                 <p>Variables:</p>
                 <ul>
-                    <li>w_i - weight of segment i</li>
+                    <li>w_i - weight of segment i: its length, times the field multiplier outside raceways</li>
                     <li>C - total path cost</li>
                 </ul>
                 <p>Citations: <a href="docs/math.html">Shortest path algorithms</a></p>
@@ -344,10 +345,11 @@
           <span>Source Data</span>
           <small>Raceway network, cable list, imports, and manual overrides</small>
         </summary>
+        <p id="route-units-note" class="field-hint" hidden>Enter distances here in feet and sizes in inches. Routing results show distances in metres.</p>
         <div class="table-controls route-cad-controls">
             <div class="table-import-export">
                 <button id="import-cad-btn">Import CAD</button>
-                <input type="file" id="import-cad-input" accept=".json,.ifc" style="display:none;">
+                <input type="file" id="import-cad-input" accept=".json,.ifc" aria-label="Import CAD file" style="display:none;">
                 <button id="export-cad-btn">Export CAD</button>
             </div>
         </div>
@@ -374,16 +376,16 @@
                     <details class="advanced-entry-panel">
                         <summary>Advanced manual tray entry</summary>
                         <div class="tray-form">
-                             <input type="text" id="t-id" placeholder="Tray ID">
-                             <input type="number" id="t-sx" placeholder="Start X (ft)" step="0.1">
-                             <input type="number" id="t-sy" placeholder="Start Y (ft)" step="0.1">
-                             <input type="number" id="t-sz" placeholder="Start Z (ft)" step="0.1">
-                             <input type="number" id="t-ex" placeholder="End X (ft)" step="0.1">
-                             <input type="number" id="t-ey" placeholder="End Y (ft)" step="0.1">
-                             <input type="number" id="t-ez" placeholder="End Z (ft)" step="0.1">
-                             <input type="number" id="t-w" placeholder="Width (in)" min="0" step="0.1">
-                             <input type="number" id="t-h" placeholder="Height (in)" min="0" step="0.1">
-                             <input type="number" id="t-fill" placeholder="Current Fill (in²)" min="0" step="0.1">
+                             <input type="text" id="t-id" aria-label="Tray ID" placeholder="Tray ID">
+                             <input type="number" id="t-sx" aria-label="Start X (ft)" placeholder="Start X (ft)" step="0.1">
+                             <input type="number" id="t-sy" aria-label="Start Y (ft)" placeholder="Start Y (ft)" step="0.1">
+                             <input type="number" id="t-sz" aria-label="Start Z (ft)" placeholder="Start Z (ft)" step="0.1">
+                             <input type="number" id="t-ex" aria-label="End X (ft)" placeholder="End X (ft)" step="0.1">
+                             <input type="number" id="t-ey" aria-label="End Y (ft)" placeholder="End Y (ft)" step="0.1">
+                             <input type="number" id="t-ez" aria-label="End Z (ft)" placeholder="End Z (ft)" step="0.1">
+                             <input type="number" id="t-w" aria-label="Width (in)" placeholder="Width (in)" min="0" step="0.1">
+                             <input type="number" id="t-h" aria-label="Height (in)" placeholder="Height (in)" min="0" step="0.1">
+                             <input type="number" id="t-fill" aria-label="Current Fill (in²)" placeholder="Current Fill (in²)" min="0" step="0.1">
                              <select id="t-shape" aria-label="Tray shape">
                                  <option value="STR">Straight</option>
                                  <option value="90B">90° Bend</option>
@@ -401,7 +403,7 @@
                                  <option value="OFFSET">Offset</option>
                                  <option value="SPIRAL">Spiral</option>
                              </select>
-                             <input type="text" id="t-group" placeholder="Allowed Cable Group">
+                             <input type="text" id="t-group" aria-label="Allowed Cable Group" placeholder="Allowed Cable Group">
                              <button id="add-tray-btn">Add Tray</button>
                              <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="add-tray-help">?</span>
                              <span id="add-tray-help" class="tooltip">Add the tray segment above to the list.</span>
@@ -409,7 +411,7 @@
                     </details>
                     <details id="manual-tray-table-details">
                         <summary id="manual-tray-summary">Tray table</summary>
-                        <input type="text" id="tray-search" class="table-search" placeholder="Filter trays">
+                        <input type="text" id="tray-search" aria-label="Filter trays" class="table-search" placeholder="Filter trays">
                         <div id="manual-tray-table-container" class="table-scroll"></div>
                     </details>
                 </div>
@@ -449,7 +451,7 @@
                     </details>
                     <details id="cable-list-details">
                         <summary id="cable-list-summary">Cables to Route Table</summary>
-                        <input type="text" id="cable-search" class="table-search" placeholder="Filter cables">
+                        <input type="text" id="cable-search" aria-label="Filter cables" class="table-search" placeholder="Filter cables">
                         <div id="cable-list-container" class="table-scroll"></div>
                     </details>
                 </div>
@@ -465,6 +467,8 @@
                     </div>
                 </div>
 
+                <div id="route-results-stale" class="message warning route-results-stale" role="status" hidden>Inputs or settings changed after this run, so these routes are out of date. Run routing again to update them.</div>
+
                 <div id="route-summary-panel" class="route-summary-panel"></div>
 
                 <div class="route-results-workspace">
@@ -476,7 +480,7 @@
                             </div>
                             <div id="route-viewer-route-list" class="route-viewer-route-list"></div>
                         </section>
-                        <div id="messages"></div>
+                        <div id="messages" role="status"></div>
                         <div id="metrics" class="columns route-shared-routes"></div>
                     </aside>
 
@@ -489,7 +493,7 @@
                                 <div class="route-plot-summary" aria-label="Route model summary">
                                     <span><strong id="route-plot-route-count">0</strong> routes</span>
                                     <span><strong id="route-plot-raceway-count">0</strong> raceways</span>
-                                    <span><strong id="route-plot-field-count">0</strong> field jumps</span>
+                                    <span><strong id="route-plot-field-count">0</strong> field jumps, all routes</span>
                                     <span id="raceway-filter-summary" class="route-raceway-filter-summary" aria-live="polite">Showing compatible raceways</span>
                                 </div>
                             </div>
@@ -641,10 +645,12 @@
             <p>This application finds optimal routes through tray networks while respecting fill limits and separation rules.</p>
             <ul>
                 <li><strong>Cable Tag</strong> identifies each cable in the results.</li>
-                <li><strong>Allowed Cable Group</strong> keeps voltage classes separated.</li>
+                <li><strong>Allowed Cable Group</strong> keeps voltage classes separated. Capital letters do not matter. A cable with a group only enters raceways and slots with that group or with none; a warning names any slot where two groups end up together.</li>
+                <li>Cables are routed largest first, so the order of the rows does not change the result. A cable that no raceway has room for is shown as Failed; enter waypoints as its manual path to accept a run in the field.</li>
+                <li>If you edit trays, cables or settings after a run, the results are marked out of date until you run routing again.</li>
                 <li>Use the <strong>Import/Export</strong> buttons to manage trays and cables via CSV.</li>
                 <li>The <strong>Tray Fill Tool</strong> visualizes cable placement after routing.</li>
-                <li>Tray fill calculations reference the <em>NEC 40% rule</em>.</li>
+                <li>The default 40% tray fill is a planning limit. NEC 392.22 sets the final limit by tray width and cable size; check it on the Tray Fill page.</li>
             </ul>
         </div>
     </div>

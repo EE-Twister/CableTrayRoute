@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
+import { ROUTING_VERSION } from '../src/routing/projectHash.mjs';
 import { buildLargeFacilityRoutingSample } from '../analysis/largeFacilityRoutingSample.mjs';
 
-const appCode = readFileSync(new URL('../app.mjs', import.meta.url), 'utf8');
-assert.match(appCode, /routingAlgorithmVersion:\s*'mid-tray-taps-v2'/, 'routing cache key must change with the routing algorithm');
+assert.match(ROUTING_VERSION, /^one-engine-v/, 'routing cache key must change with the routing algorithm');
 
 const conduitSegment = ({ id, ductbank = 'DB-1', group = 'HV', start = [0, 0, 0], end = [100, 0, 0], row = 1, column = 1, fill = 0 }) => ({
     tray_id: `${ductbank}-${id}`,

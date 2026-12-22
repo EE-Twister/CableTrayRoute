@@ -9,7 +9,8 @@ import { bentRacewayPath, pathStations, pointsBetweenStations, projectOnPath } f
 import { RouteGraph } from './routeSearch.mjs';
 import { SharedFieldRunIndex } from './sharedFieldRuns.mjs';
 
-const formatDist = value => (globalThis.units?.formatDistance ? globalThis.units.formatDistance(value) : `${value.toFixed(1)} ft`);
+// Messages give feet; the page converts them to the units in use (localizeDistances).
+const formatDist = value => `${value.toFixed(1)} ft`;
 // Raceways closer than this (ft, in 3D) are joined.
 const JOINT_TOLERANCE = 0.1;
 // A foot in a tray that already holds another cable group costs this many times

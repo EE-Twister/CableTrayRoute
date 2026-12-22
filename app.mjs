@@ -57,8 +57,6 @@ import { renderSharedRouteMetrics } from './src/routing/sharedRoutesView.mjs';
 import { mergeCanonicalCableRoutes, persistCanonicalCableEdit, removeCanonicalCable } from './src/routing/canonicalCableRouteMerge.mjs';
 import { createPullOptionElements, getPullAnalysisInputs, readPullCheckOptions, restorePullCheckOptions } from './src/routing/pullOptionsController.mjs';
 
-const getParallelCount = value => Math.max(1, Number.parseInt(value, 10) || 1);
-
 function emitSticky(name, flagKey) {
   if (!window.__e2eFlags) window.__e2eFlags = {};
   window.__e2eFlags[flagKey] = true;
@@ -82,7 +80,7 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
   };
   poll();
 }
-import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, setCables } from './dataStore.mjs';
+import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
 import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
@@ -107,7 +105,11 @@ import {
     renderRouteSummaryPanel as renderRouteSummaryPanelView
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
-import { computeRoutingProjectHash } from './src/routing/projectHash.mjs';
+import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
+import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
+import { runRebalance, startBatchRun } from './src/routing/routingRunner.mjs';
+import { containedText, countFieldJumps, describeRouteNotices, localizeBreakdown, localizeDistances, pointText, routingOutcomeText } from './src/routing/routeNotices.mjs';
+import { getParallelCount } from './src/routing/racewayCapacity.mjs';
 import {
     computeNeededTrayWidth,
     formatRacewayRecommendation,
@@ -237,6 +239,9 @@ async function initializeApp() {
         const hasValidMap = meta.trayCableMap
             && typeof meta.trayCableMap === 'object'
             && !Array.isArray(meta.trayCableMap);
+        // Results from before the last edit stay marked as from before it.
+        const run = state.resultsRun;
+        if (run && !routeResultsAreStale()) run.fingerprint = getProjectInputFingerprint();
         try {
             const compactTrayCableMap = hasValidMap
                 ? compactTrayCableMapForStorage(meta.trayCableMap)
@@ -246,7 +251,8 @@ async function initializeApp() {
                 source: 'optimalRoute',
                 updatedAt: new Date().toISOString(),
                 ...meta,
-                inputFingerprint: getProjectInputFingerprint(),
+                ...(run ? { projectHash: routingResultHash(run.inputs, run.options) } : {}),
+                inputFingerprint: run?.fingerprint ?? getProjectInputFingerprint(),
                 ...(hasValidMap ? { trayCableMap: compactTrayCableMap } : {})
             }, { cables: state.cableList.map(compactCableReference) });
             const storedState = compactRouteResultStateForStorage(nextState);
@@ -299,8 +305,10 @@ async function initializeApp() {
         importCablesBtn: document.getElementById('import-cables-btn'),
         downloadCablesTemplateBtn: document.getElementById('download-cables-template-btn'),
         resultsSection: document.getElementById('results-section'),
+        staleResultsNotice: document.getElementById('route-results-stale'),
         routeSummaryPanel: document.getElementById('route-summary-panel'),
         messages: document.getElementById('messages'),
+        routingAnnouncement: document.getElementById('routing-announcement'),
         metrics: document.getElementById('metrics'),
         routeBreakdownContainer: document.getElementById('route-breakdown-container'),
         routeBreakdownDetails: document.getElementById('route-breakdown-details'),
@@ -666,9 +674,7 @@ async function initializeApp() {
             elements.sidebar.classList.toggle('collapsed');
         });
     }
-    let routingWorker = null;
-    let routingPaused = false;
-    let currentProjectHash = null;
+    let routingRun = null; // the run in progress, from startBatchRun
 
     const nextCableName = (sample) => {
         let prefix = 'Cable ';
@@ -1049,16 +1055,35 @@ async function initializeApp() {
     };
 
     const getRouteCalculationOptions = () => ({
-        routingAlgorithmVersion: 'mid-tray-taps-v2',
         fillLimit: parseFloat(elements.fillLimitIn.value) / 100,
         proximityThreshold: parseFloat(document.getElementById('proximity-threshold').value),
         fieldPenalty: parseFloat(document.getElementById('field-route-penalty').value),
         sharedPenalty: parseFloat(document.getElementById('shared-field-penalty').value),
         maxFieldEdge: parseFloat(document.getElementById('max-field-edge').value),
-        maxFieldNeighbors: 8, conduitFillBasis: 'nec-chapter-9-table-1', // the basis marks results saved under the old conduit limit stale
+        maxFieldNeighbors: 8,
         includeDuctbankOutlines: state.includeDuctbankOutlines,
-        pullAnalysis: { enabled: state.pullChecksEnabled, ...getPullCheckOptions() },
     });
+
+    // The inputs and options behind the results on screen: { inputs, options, fingerprint }.
+    const describeRun = (trays = state.trayData, cables = state.cableList) => ({
+        inputs: routingInputsHash({ trays, cables }), options: getRouteCalculationOptions(), fingerprint: null
+    });
+    function routeResultsAreStale() {
+        const run = state.resultsRun;
+        const now = run && describeRun();
+        return Boolean(run) && routingResultHash(run.inputs, run.options) !== routingResultHash(now.inputs, now.options);
+    }
+    // Editing an input after routing leaves the old routes on screen: say so.
+    const showResultsFreshness = () => {
+        const stale = Boolean(state.latestRouteData?.length) && !routingRun && routeResultsAreStale();
+        elements.resultsSection?.classList.toggle('is-out-of-date', stale);
+        if (elements.staleResultsNotice && elements.staleResultsNotice.hidden === stale) elements.staleResultsNotice.hidden = !stale;
+    };
+    let freshnessTimer = 0;
+    const checkResultsFreshness = () => {
+        clearTimeout(freshnessTimer);
+        freshnessTimer = setTimeout(showResultsFreshness, 200);
+    };
 
     const hydrateSavedRouteResults = () => {
         const saved = getItem('latestRouteResults', null);
@@ -1071,12 +1096,10 @@ async function initializeApp() {
             conduits: state.conduitData,
             ductbanks: state.ductbankData?.ductbanks || []
         });
-        const hydratedProjectHash = computeRoutingProjectHash({
-            trays: state.trayData,
-            cables: state.cableList,
-            options: getRouteCalculationOptions(),
-        });
-        const routeHashChanged = Boolean(saved?.projectHash) && saved.projectHash !== hydratedProjectHash;
+        const run = describeRun();
+        // Results this page saved without a hash are from a version before it kept one.
+        const savedHere = /^optimalRoute/.test(saved?.source || '');
+        const routeHashChanged = (Boolean(saved?.projectHash) || savedHere) && saved.projectHash !== routingResultHash(run.inputs, run.options);
         const fingerprintChanged = !saved?.projectHash
             && Boolean(saved?.inputFingerprint)
             && saved.inputFingerprint !== getProjectInputFingerprint();
@@ -1097,6 +1120,7 @@ async function initializeApp() {
         }
 
         state.latestRouteData = applyPullChecksToResults(structuredClone(rows));
+        state.resultsRun = run;
         state.trayCableMap = structuredClone(normalizedState.trayCableMap);
         state.finalTrays = Array.isArray(saved?.finalTrays)
             ? structuredClone(saved.finalTrays)
@@ -1109,6 +1133,7 @@ async function initializeApp() {
         if (state.updatedUtilData.length) renderUpdatedUtilizationTable();
         if (elements.resultsSection) elements.resultsSection.style.display = 'block';
         if (elements.routeBreakdownDetails) elements.routeBreakdownDetails.open = true;
+        showRouteNotices();
         update3DPlot();
 
         const updatedAt = saved?.updatedAt ? new Date(saved.updatedAt) : null;
@@ -1246,14 +1271,15 @@ async function initializeApp() {
                 : readiness.blocking[0] || 'Add trays and cables to enable route calculation.';
         }
         if (elements.calculateBtn) {
-            elements.calculateBtn.disabled = !readiness.ready && !E2E;
-            elements.calculateBtn.setAttribute('aria-disabled', readiness.ready ? 'false' : 'true');
+            elements.calculateBtn.disabled = Boolean(routingRun) || (!readiness.ready && !E2E);
+            elements.calculateBtn.setAttribute('aria-disabled', readiness.ready && !routingRun ? 'false' : 'true');
             elements.calculateBtn.textContent = readiness.ready
                 ? `Route ${readiness.cables.length} Cable${readiness.cables.length === 1 ? '' : 's'}`
                 : 'Run Routing';
             elements.calculateBtn.title = readiness.ready ? 'Run optimal route calculation' : readiness.blocking.join(' ');
         }
         updateEmptyStateBanner();
+        checkResultsFreshness();
         return readiness;
     };
 
@@ -1311,8 +1337,8 @@ async function initializeApp() {
         const headers = [
             { label: 'Raceway ID', key: 'tray_id' },
             { label: 'Type', key: 'raceway_type' },
-            { label: 'Start (x,y,z)', key: 'start_xyz' },
-            { label: 'End (x,y,z)', key: 'end_xyz' },
+            { label: 'Start (x,y,z) (ft)', key: 'start_xyz' },
+            { label: 'End (x,y,z) (ft)', key: 'end_xyz' },
             { label: 'Max Capacity (in²)', key: 'max_capacity' },
             { label: 'Current Fill (in²)', key: 'current_fill' },
             { label: 'Utilization %', key: 'utilization_pct' },
@@ -1785,7 +1811,9 @@ const openUtilizationReview = row => {
     const downloadTraySample=()=>downloadSampleTemplate(trayTemplateHeaders,'tray_list_template.xlsx');
 const downloadCableSample=()=>downloadSampleTemplate(cableTemplateHeaders,'cable_options_template.xlsx');
 
-const formatRouteDistance = value => formatRouteDistanceModel(value, globalThis.units?.formatDistance);
+const formatRouteDistance = (value, digits = 2) => formatRouteDistanceModel(value, globalThis.units
+    && (feet => globalThis.units.formatDistance(feet, digits)));
+const inPageUnits = text => localizeDistances(text, globalThis.units?.formatDistance);
 
 const routeIssueAdvice = result => buildRouteIssueAdvice(result, {
     cables: state.cableList,
@@ -1793,7 +1821,7 @@ const routeIssueAdvice = result => buildRouteIssueAdvice(result, {
 });
 
 const buildRouteExplanation = result => buildRouteExplanationMarkup(
-    buildRouteExplanationPoints(result, {
+    buildRouteExplanationPoints({ ...result, message: inPageUnits(result.message) }, {
         cables: state.cableList,
         readiness: getRoutingReadiness(),
         formatDistance: formatRouteDistance
@@ -1802,7 +1830,10 @@ const buildRouteExplanation = result => buildRouteExplanationMarkup(
 );
 
 const buildRouteScreeningReview = (result, summary = summarizeRouteScreening(result)) => (
-    buildRouteScreeningReviewMarkup(summary, { escapeHtml, escapeAttr, isSafeUrl })
+    buildRouteScreeningReviewMarkup({
+        ...summary,
+        candidates: summary.candidates.map(candidate => ({ ...candidate, message: inPageUnits(candidate.message) }))
+    }, { escapeHtml, escapeAttr, isSafeUrl })
 );
 
 const renderRouteSummaryPanel = (results = []) => {
@@ -1930,7 +1961,8 @@ const renderBatchResults = async (results) => {
             if (!isNaN(fl)) totalField += fl;
             const isSuccess = isRoutedResult(res);
             if (isSuccess) routedCount++; else failedCount++;
-            const lockBtn = state.cableList[idx]?.locked ? '' : `<button class="lock-route-btn" data-idx="${idx}">Lock</button>`;
+            const rowCable = cableForRow(res, state.cableList);
+            const lockBtn = !rowCable || rowCable.locked || !isSuccess ? '' : `<button class="lock-route-btn" data-idx="${idx}">Lock</button>`;
             const rowClass = isSuccess ? 'route-success' : 'route-failed';
             const totalLabel = isSuccess && Number.isFinite(tl) ? `${fmt(tl)}` : 'N/A';
             const fieldLabel = isSuccess ? `${fmt(Number.isFinite(fl) ? fl : 0)} field` : '';
@@ -2008,7 +2040,7 @@ const renderBatchResults = async (results) => {
             if (visible && detailCell && detailCell.dataset.rendered !== '1') {
                 const result = results[idx];
                 if (result) {
-                    detailCell.innerHTML = buildRouteDetailMarkup({ ...result, breakdown: createRouteBreakdown(result, formatPoint, getSegmentType) }, summarizeRouteScreening(result), {
+                    detailCell.innerHTML = buildRouteDetailMarkup({ ...result, breakdown: localizeBreakdown(createRouteBreakdown(result, formatPoint, getSegmentType), globalThis.units) }, summarizeRouteScreening(result), {
                         explanation: buildRouteExplanation,
                         screening: buildRouteScreeningReview,
                     });
@@ -2058,14 +2090,14 @@ const renderBatchResults = async (results) => {
                 if (button?.classList.contains('lock-route-btn')) {
                     event.stopPropagation();
                     const idx = Number.parseInt(button.dataset.idx, 10);
-                    if (!Number.isFinite(idx) || !state.cableList[idx]) return;
-                    state.cableList[idx].locked = true;
+                    // By cable, not by position: the cable table may have been sorted since.
+                    const cable = cableForRow(state.latestRouteData[idx], state.cableList);
+                    if (!cable) return;
+                    cable.locked = true;
                     persistCanonicalCableEdit({ sampleDataMode: state.sampleDataMode, getCables, setCables,
-                        cable: state.cableList[idx], field: 'locked', value: true });
+                        cable, field: 'locked', value: true });
                     saveSession();
-                    if (state.latestRouteData && state.latestRouteData[idx]) {
-                        state.latestRouteData[idx].mode = 'Locked';
-                    }
+                    state.latestRouteData[idx].mode = 'Locked';
                     updateCableListDisplay();
                     await renderBatchResults(state.latestRouteData);
                     setRouteReviewMode(false);
@@ -2133,9 +2165,8 @@ const renderBatchResults = async (results) => {
                 state.cableList[index].locked = locked;
                 persistCanonicalCableEdit({ sampleDataMode: state.sampleDataMode, getCables, setCables,
                     cable: state.cableList[index], field: 'locked', value: locked });
-                if (state.latestRouteData?.[index]) {
-                    state.latestRouteData[index].mode = locked ? 'Locked' : 'Unlocked';
-                }
+                const row = state.latestRouteData[rowIndexForCable(state.cableList[index], state.latestRouteData, state.cableList)];
+                if (row) row.mode = locked ? 'Locked' : 'Unlocked';
                 saveSession();
                 updateCableListDisplay();
                 await renderBatchResults(state.latestRouteData);
@@ -2178,6 +2209,7 @@ const renderBatchResults = async (results) => {
         state.conduitData = sample.conduitData;
         state.cableList = sample.cableList;
         state.latestRouteData = [];
+        state.resultsRun = null;
         state.selectedRouteIndex = null;
         state.sharedFieldRoutes = [];
         state.trayCableMap = {};
@@ -2479,7 +2511,7 @@ const renderBatchResults = async (results) => {
 
     function renderSharedFieldRoutes() {
         renderSharedRouteMetrics(elements.metrics, state.sharedFieldRoutes, {
-            formatPoint,
+            formatPoint: point => `${pointText(point, globalThis.units?.distanceToDisplay)} ${globalThis.units?.distanceLabel() || 'ft'}`,
             onHighlight: highlightSharedRoute,
             onFill: index => {
                 const route = state.sharedFieldRoutes[index];
@@ -2731,17 +2763,47 @@ const renderBatchResults = async (results) => {
     };
 
     const cancelCurrentRouting = () => {
-        if (!routingWorker) return;
-        if (!routingPaused) {
-            routingWorker.postMessage({ type: 'cancel' });
-            routingPaused = true;
-            elements.cancelRoutingBtn.textContent = 'Resume Routing';
-            elements.progressLabel.textContent = 'Paused';
-        } else {
-            routingWorker.postMessage({ type: 'resume' });
-            routingPaused = false;
-            elements.cancelRoutingBtn.textContent = 'Pause Routing';
-        }
+        if (!routingRun) return;
+        const paused = routingRun.togglePause();
+        elements.cancelRoutingBtn.textContent = paused ? 'Resume Routing' : 'Pause Routing';
+        // The worker finishes the cables it is on before it stops.
+        elements.progressLabel.textContent = paused ? 'Pausing…' : 'Resuming…';
+        announceRouting(paused ? 'Routing paused.' : 'Routing resumed.');
+    };
+
+    // Said once by screen readers, unlike the progress label, which changes for every cable.
+    const announceRouting = text => {
+        if (elements.routingAnnouncement) elements.routingAnnouncement.textContent = text;
+    };
+    const showProgress = (percent, label) => {
+        elements.progressBar.style.width = `${percent}%`;
+        elements.progressBar.setAttribute('aria-valuenow', String(Math.round(percent)));
+        elements.progressBar.setAttribute('aria-valuetext', label);
+        elements.progressLabel.textContent = label;
+    };
+    const hideProgress = () => {
+        elements.progressContainer.style.display = 'none';
+        elements.cancelRoutingBtn.style.display = 'none';
+    };
+
+    const finishResult = (cable, result) => applyResultToCable(cable, result, {
+        voltageDrop: (item, length) => calculateVoltageDrop(item, length, item.phase ?? item.phases ?? 3),
+        pullCheck: state.pullChecksEnabled
+            ? (item, segments) => buildCablePullPlan(segments, item, {
+                ...getPullCheckOptions(),
+                pullPointAccessRecords: state.pullPointAccessRecordsByCable[item.name] || []
+            })
+            : null
+    });
+    const identitiesOf = cables => cables.map(({ id, tag, name, cable_tag }) => ({ id, tag, name, cable_tag }));
+    const saveRoutesToSchedule = originalCables => {
+        if (state.sampleDataMode) return;
+        setCables(mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables }), { captureUndo: false });
+    };
+
+    // What the user should know about the routes on screen, whether just run, cached or saved.
+    const showRouteNotices = () => {
+        describeRouteNotices(state.latestRouteData, state.finalTrays).forEach(notice => showMessage('warning', inPageUnits(notice)));
     };
 
     const mainCalculation = async () => {
@@ -2761,12 +2823,11 @@ const renderBatchResults = async (results) => {
             renderRouteSummaryPanel([]);
             return;
         }
+        if (routingRun) return;
         elements.resultsSection.style.display = 'block';
         elements.messages.innerHTML = '';
         elements.progressContainer.style.display = 'block';
-        elements.progressBar.style.width = '0%';
-        elements.progressBar.setAttribute('aria-valuenow', '0');
-        elements.progressLabel.textContent = 'Starting...';
+        showProgress(0, 'Starting...');
         elements.cancelRoutingBtn.style.display = 'block';
         elements.cancelRoutingBtn.disabled = false;
         rebuildTrayData();
@@ -2783,12 +2844,11 @@ const renderBatchResults = async (results) => {
             elements.manualTrayTableContainer.querySelectorAll('.tray-id-input').forEach(inp => inp.classList.remove('input-error'));
         }
 
-        const options = getRouteCalculationOptions();
-
         // Deep copy tray data so original state isn't mutated during batch routing
         const trayDataForRun = structuredClone(state.trayData);
 
-        const showManualPathError = (idx, message, trayId) => {
+        const showManualPathError = (cable, message, trayId) => {
+            const idx = state.cableList.indexOf(cable);
             const input = elements.cableListContainer.querySelector(`.cable-manual-input[data-idx='${idx}']`);
             if (input) {
                 input.classList.add('input-error');
@@ -2807,72 +2867,59 @@ const renderBatchResults = async (results) => {
         };
 
         if (state.cableList.length > 0) {
-            const originalCanonicalCables = getCables().map(cable => ({
-                id: cable.id,
-                tag: cable.tag,
-                name: cable.name,
-                cable_tag: cable.cable_tag,
-            }));
-            const projectHash = computeRoutingProjectHash({ trays: trayDataForRun, cables: state.cableList, options });
-            currentProjectHash = projectHash;
-            const cacheKey = `route-${projectHash}`;
+            const originalCanonicalCables = identitiesOf(getCables());
+            const run = describeRun(trayDataForRun);
+            const { options } = run;
+            const cacheKey = routingCacheKey(run.inputs, options, state.cableList);
             const cache = getItem(cacheKey);
-            if (cache) {
-                const cachedBatchResults = applyPullChecksToResults(normalizeRouteResultState(cache).batchResults);
+            const cachedRows = cache ? applyPullChecksToResults(normalizeRouteResultState(cache).batchResults) : [];
+            // In the order of the cable table now, which may have been sorted since.
+            const cachedBatchResults = state.cableList.map(cable => cachedRows[rowIndexForCable(cable, cachedRows, state.cableList)]).filter(Boolean);
+            if (cache && cachedBatchResults.length === state.cableList.length) {
+                state.resultsRun = run;
                 state.latestRouteData = cachedBatchResults;
+                state.finalTrays = cache.finalTrays || [];
+                state.trayCableMap = cache.trayCableMap || {};
+                state.updatedUtilData = buildUtilizationRows(cache.utilization, trayDataForRun);
+                state.cableList.forEach((cable, index) => {
+                    const { route_segments, voltage_drop_pct } = cachedBatchResults[index];
+                    cable.route_segments = route_segments || [];
+                    cable.voltage_drop_pct = voltage_drop_pct == null ? null : Number(voltage_drop_pct);
+                });
+                saveRoutesToSchedule(originalCanonicalCables);
                 storeLatestRouteResults(cachedBatchResults, {
-                    projectHash,
                     source: 'optimalRouteCache',
-                    trayCableMap: cache.trayCableMap || {},
-                    finalTrays: cache.finalTrays || [],
-                    updatedUtilData: buildUtilizationRows(cache.utilization, trayDataForRun)
+                    trayCableMap: state.trayCableMap,
+                    finalTrays: state.finalTrays,
+                    updatedUtilData: state.updatedUtilData
                 });
-                state.finalTrays = cache.finalTrays;
-                const resMap = new Map(cachedBatchResults.map(r => [r.cable, r]));
-                state.cableList.forEach(c => {
-                    const r = resMap.get(c.name);
-                    c.route_segments = r ? r.route_segments || [] : [];
-                });
-                const utilData = buildUtilizationRows(cache.utilization, trayDataForRun);
-                state.updatedUtilData = utilData;
                 renderUpdatedUtilizationTable();
                 buildFieldSegmentCableMap(cachedBatchResults);
-                state.latestRouteData = cachedBatchResults;
                 await renderBatchResults(cachedBatchResults);
-                state.trayCableMap = cache.trayCableMap || {};
                 state.sharedFieldRoutes = cache.sharedRoutes || [];
                 renderSharedFieldRoutes();
-                elements.progressBar.style.width = '100%';
-                elements.progressBar.setAttribute('aria-valuenow', '100');
-                elements.progressLabel.textContent = `Complete (${(cache.wallTime/1000).toFixed(2)}s, cached)`;
-                elements.progressContainer.style.display = 'none';
-                elements.cancelRoutingBtn.style.display = 'none';
+                showRouteNotices();
+                showProgress(100, `Complete (${(cache.wallTime/1000).toFixed(2)}s, cached)`);
+                announceRouting(routingOutcomeText(cachedBatchResults));
+                hideProgress();
+                showResultsFreshness();
                 visualize(state.finalTrays?.length ? state.finalTrays : trayDataForRun, viewerRoutes(), "Batch Route Visualization");
                 scrollResultsIntoView();
                 return;
             }
 
-            let batchResults = [];
-            let allRoutesForPlotting = [];
-
-            routingWorker = new Worker('batchRouteWorker.js');
-            routingPaused = false;
-            elements.cancelRoutingBtn.textContent = 'Pause Routing';
-            const routingStartTime = performance.now();
+            // The run's own list: the table can be sorted or edited while it goes.
+            const runCables = state.cableList.slice();
+            const total = runCables.length;
             const finishRoutingMeasurement = startPerformanceMeasurement('ctr.routing-recalculation', {
-                cableCount: state.cableList.length,
+                cableCount: total,
                 racewayCount: trayDataForRun.length,
                 sample: state.largeFacilityTestMode ? 'large-facility' : 'project',
             });
             const recentRouteTimes = [];
-            routingWorker.onmessage = async e => {
-                const msg = e.data;
-                if (msg.type === 'progress') {
-                    const total = state.cableList.length;
-                    const pct = (msg.completed / total) * 100;
-                    elements.progressBar.style.width = `${pct}%`;
-                    elements.progressBar.setAttribute('aria-valuenow', Math.round(pct).toString());
-
+            elements.cancelRoutingBtn.textContent = 'Pause Routing';
+            routingRun = startBatchRun({ trays: trayDataForRun, options, cables: runCables }, {
+                onProgress: msg => {
                     // Track recent per-cable times for ETA estimation
                     if (msg.routeMs != null) {
                         recentRouteTimes.push(msg.routeMs);
@@ -2881,158 +2928,90 @@ const renderBatchResults = async (results) => {
                     const remaining = total - msg.completed;
                     let etaText = '';
                     if (recentRouteTimes.length >= 3 && remaining > 0) {
-                        const avgMs = recentRouteTimes.reduce((a, b) => a + b, 0) / recentRouteTimes.length;
-                        const etaSec = (avgMs * remaining) / 1000;
-                        etaText = etaSec < 60
-                            ? ` — ~${etaSec.toFixed(0)}s left`
-                            : ` — ~${(etaSec / 60).toFixed(1)}m left`;
+                        const etaSec = (recentRouteTimes.reduce((a, b) => a + b, 0) / recentRouteTimes.length) * remaining / 1000;
+                        etaText = etaSec < 60 ? ` — ~${etaSec.toFixed(0)}s left` : ` — ~${(etaSec / 60).toFixed(1)}m left`;
                     }
-                    const statusIcon = msg.success === false ? 'Failed' : 'Routed';
-                    const cableLabel = msg.cableName ? `: ${msg.cableName}` : '';
-                    elements.progressLabel.textContent = `${statusIcon}: cable ${msg.completed}/${total}${cableLabel}${etaText}`;
-                } else if (msg.type === 'cancelled') {
-                    elements.progressLabel.textContent = `Paused (${msg.completed}/${state.cableList.length})`;
-                } else if (msg.type === 'done') {
-                    routingWorker.terminate();
-                    routingWorker = null;
-                    let rawResults = msg.results;
-                    allRoutesForPlotting = msg.allRoutes || [];
-                    batchResults = rawResults.map((result, index) => {
-                        const cable = state.cableList[index];
-                        if (!result.success) {
-                            showManualPathError(index, result.message, result.error && result.error.tray_id);
-                        }
-                        cable.route_segments = result.success ? result.route_segments : [];
-                        cable.voltage_drop_pct = result.success ? cable.voltage_drop_pct : null;
-                        // calculateVoltageDrop returns null when the cable lacks the data
-                        // (load, voltage, supported size); that must not abort the batch.
-                        let vd = null;
-                        if (result.success) {
-                            vd = calculateVoltageDrop(cable, result.total_length, cable.phase ?? cable.phases ?? 3);
-                            cable.voltage_drop_pct = Number.isFinite(vd) ? vd : null;
-                        }
-                        const pullCheck = result.success && state.pullChecksEnabled
-                            ? buildCablePullPlan(result.route_segments || [], cable, {
-                                ...getPullCheckOptions(),
-                                pullPointAccessRecords: state.pullPointAccessRecordsByCable[cable.name] || []
-                            })
-                            : null;
-                        return {
-                            cable: cable.name,
-                            status: result.success ? 'Routed' : 'Failed',
-                            mode: cable.locked ? 'Locked' : (result.manual ? (result.manual_raceway ? 'Manual Raceway' : 'Manual Path') : 'Automatic'),
-                            manual_raceway: !!result.manual_raceway,
-                            total_length: result.success ? result.total_length.toFixed(2) : 'N/A',
-                            field_length: result.success ? result.field_routed_length.toFixed(2) : 'N/A',
-                            tray_segments_count: result.success ? result.tray_segments.length : 0,
-                            segments_count: result.success ? result.route_segments.length : 0,
-                            tray_segments: result.success ? result.tray_segments : [],
-                            route_segments: result.success ? result.route_segments : [],
-                            voltage_drop_pct: result.success && Number.isFinite(vd) ? vd.toFixed(2) : null,
-                            ...(pullCheck ? { pull_check: pullCheck } : {}),
-                            exclusions: result.exclusions || [],
-                        };
-                    });
-                    rawResults = null;
-                    msg.results = null;
+                    showProgress((msg.completed / total) * 100, `${msg.success === false ? 'Failed' : 'Routed'}: cable ${msg.completed}/${total}${msg.cableName ? `: ${msg.cableName}` : ''}${etaText}`);
+                },
+                onPaused: msg => { elements.progressLabel.textContent = `Paused (${msg.completed}/${total})`; }
+            });
+            updateRoutingReadiness();
+            announceRouting(`Routing ${total} cable${total === 1 ? '' : 's'}.`);
+            let msg;
+            try {
+                msg = await routingRun.result;
+            } catch (error) {
+                console.error('Routing stopped', error);
+                finishRoutingMeasurement({ success: false });
+                hideProgress();
+                const reason = `Routing stopped: ${error?.message || error}. No routes were changed. Run it again; if it stops again, check the raceways and cables for missing values.`;
+                showMessage('error', reason);
+                announceRouting(reason);
+                return;
+            } finally {
+                routingRun = null;
+                updateRoutingReadiness();
+            }
 
-                    buildFieldSegmentCableMap(batchResults);
-                    if (!state.sampleDataMode) {
-                        setCables(mergeCanonicalCableRoutes(getCables(), state.cableList, {
-                            allowAdd: true,
-                            originalCables: originalCanonicalCables,
-                        }), { captureUndo: false });
-                    }
-                    state.latestRouteData = batchResults;
-                    await renderBatchResults(batchResults);
-                    await new Promise(resolve => requestAnimationFrame(resolve));
-                    const nameMap = new Map(state.cableList.map(c => [c.name, c]));
-                    state.trayCableMap = {};
-                    batchResults.forEach(row => {
-                        const cableObj = nameMap.get(row.cable);
-                        if (!cableObj) return;
-                        createRouteBreakdown(row, formatPoint, getSegmentType).forEach(b => {
-                            if (b.tray_id && b.tray_id !== 'Field Route' && b.tray_id !== 'N/A') {
-                                if (!state.trayCableMap[b.tray_id]) state.trayCableMap[b.tray_id] = [];
-                                const entry = b.conduit_id ? { ...cableObj, conduit_id: b.conduit_id } : cableObj;
-                                const exists = state.trayCableMap[b.tray_id].some(c =>
-                                    c.name === entry.name && (!entry.conduit_id || c.conduit_id === entry.conduit_id)
-                                );
-                                if (!exists) state.trayCableMap[b.tray_id].push(entry);
-                            }
-                        });
-                    });
-                    const cableMapForArea = new Map(state.cableList.map(c => [c.name, c.diameter]));
-                    const cableMapForObj = new Map(state.cableList.map(c => [c.name, c]));
-                    const commonRaw = msg.sharedRoutes || [];
-                    const common = commonRaw.map(r => {
-                        const areas = r.cables.map(n => {
-                            const d = cableMapForArea.get(n);
-                            return d ? Math.PI * (d / 2) ** 2 : 0;
-                        });
-                        const totalArea = areas.reduce((a,b) => a + b, 0);
-                        const count = r.cables.length;
-                        const cableObjs = r.cables.map(name => cableMapForObj.get(name) || {
-                            diameter: cableMapForArea.get(name) || 0
-                        });
-                        const sizing = recommendRaceway(cableObjs, {
-                            thresholds: CONTAINMENT_RULES.thresholds,
-                            conduitType: elements.conduitType.value,
-                            conduitSpecs: CONDUIT_SPECS,
-                            totalAreaOverride: totalArea
-                        });
-                        const recommendation = sizing.recommendation;
-                        const tradeSize = recommendation === 'conduit' ? sizing.tradeSize || 'N/A' : null;
-                        const traySize = sizing.traySize;
-                        return { ...r, total_area: totalArea, cable_count: count, recommendation, trade_size: tradeSize, tray_size: traySize };
-                    });
-                    state.sharedFieldRoutes = common;
-                    renderSharedFieldRoutes();
-                    const finalUtilization = msg.utilization;
-                    const utilData = buildUtilizationRows(finalUtilization, trayDataForRun);
-                    state.finalTrays = msg.finalTrays;
-                    state.updatedUtilData = utilData;
-                    renderUpdatedUtilizationTable();
-                    const routeStorageMode = storeLatestRouteResults(batchResults, {
-                        projectHash,
-                        trayCableMap: state.trayCableMap,
-                        finalTrays: state.finalTrays,
-                        updatedUtilData: state.updatedUtilData
-                    });
-                    if (routeStorageMode === 'session') {
-                        showToast('Routing complete. This large result is saved for this tab; use Save Project to retain it after closing the tab.');
-                    }
-                    await new Promise(resolve => requestAnimationFrame(resolve));
-                    visualize(state.finalTrays, viewerRoutes(), "Batch Route Visualization");
+            // Cables taken out of the table during the run have no row to fill.
+            const batchResults = msg.results.flatMap((result, index) => {
+                const cable = state.cableList.includes(runCables[index])
+                    ? runCables[index]
+                    : cableForRow({ cable: runCables[index].name, cable_id: runCables[index].id }, state.cableList);
+                if (!cable) return [];
+                if (!result.success) showManualPathError(cable, inPageUnits(result.message), result.error && result.error.tray_id);
+                return [finishResult(cable, result)];
+            });
+            state.resultsRun = run;
+            state.latestRouteData = batchResults;
+            state.finalTrays = msg.finalTrays;
+            state.trayCableMap = buildTrayCableMap(batchResults, state.cableList, formatPoint, getSegmentType);
+            state.updatedUtilData = buildUtilizationRows(msg.utilization, trayDataForRun);
+            state.sharedFieldRoutes = sizeSharedRoutes(msg.sharedRoutes || [], state.cableList, {
+                thresholds: CONTAINMENT_RULES.thresholds,
+                conduitType: elements.conduitType.value,
+                conduitSpecs: CONDUIT_SPECS
+            });
+            buildFieldSegmentCableMap(batchResults);
+            saveRoutesToSchedule(originalCanonicalCables);
+            await renderBatchResults(batchResults);
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            renderSharedFieldRoutes();
+            renderUpdatedUtilizationTable();
+            showRouteNotices();
+            const routeStorageMode = storeLatestRouteResults(batchResults, {
+                trayCableMap: state.trayCableMap,
+                finalTrays: state.finalTrays,
+                updatedUtilData: state.updatedUtilData
+            });
+            if (routeStorageMode === 'session') {
+                showToast('Routing complete. This large result is saved for this tab; use Save Project to retain it after closing the tab.');
+            }
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            visualize(state.finalTrays, viewerRoutes(), "Batch Route Visualization");
 
-                    elements.progressLabel.textContent = `Complete (${(msg.wallTime/1000).toFixed(2)}s)`;
-                    elements.progressContainer.style.display = 'none';
-                    elements.cancelRoutingBtn.style.display = 'none';
-                    scrollResultsIntoView();
+            showProgress(100, `Complete (${(msg.wallTime/1000).toFixed(2)}s)`);
+            announceRouting(routingOutcomeText(batchResults));
+            hideProgress();
+            showResultsFreshness();
+            scrollResultsIntoView();
 
-                    if (batchResults.length <= 100) {
-                        const compactCache = compactRouteResultStateForStorage({
-                            batchResults,
-                            trayCableMap: state.trayCableMap
-                        });
-                        setItem(cacheKey, {
-                            ...compactCache,
-                            utilization: finalUtilization,
-                            finalTrays: msg.finalTrays,
-                            sharedRoutes: state.sharedFieldRoutes,
-                            wallTime: msg.wallTime
-                        });
-                    }
-                    msg.allRoutes = null;
-                    allRoutesForPlotting = [];
-                    finishRoutingMeasurement({
-                        success: true,
-                        workerMs: Number(msg.wallTime) || 0,
-                        routedCount: batchResults.filter(result => result.status === 'Routed').length,
-                    });
-                }
-            };
-            routingWorker.postMessage({ type: 'start', trays: trayDataForRun, options, cables: state.cableList });
+            if (batchResults.length <= 100) {
+                // Results cached by an earlier version are never read again.
+                keys().filter(key => key.startsWith('route-') && !key.startsWith(ROUTE_CACHE_PREFIX)).forEach(key => removeItem(key));
+                setItem(cacheKey, {
+                    ...compactRouteResultStateForStorage({ batchResults, trayCableMap: state.trayCableMap }),
+                    utilization: msg.utilization,
+                    finalTrays: msg.finalTrays,
+                    sharedRoutes: state.sharedFieldRoutes,
+                    wallTime: msg.wallTime
+                });
+            }
+            finishRoutingMeasurement({
+                success: true,
+                workerMs: Number(msg.wallTime) || 0,
+                routedCount: batchResults.filter(isRoutedResult).length,
+            });
         } else {
             showAlertModal('Routing Error', 'Please add at least one cable to route.');
             elements.cancelRoutingBtn.style.display = 'none';
@@ -3041,37 +3020,23 @@ const renderBatchResults = async (results) => {
         }
     };
 
-    const sleep = (ms = 0) => new Promise(res => setTimeout(res, ms));
-
-    const runRebalanceWorker = (payload, onProgress) => new Promise((resolve, reject) => {
-        const worker = new Worker('batchRouteWorker.js');
-        worker.onmessage = e => {
-            const msg = e.data;
-            if (msg.type === 'rebalance-progress') {
-                onProgress(msg.completed, msg.total);
-            } else if (msg.type === 'rebalanced') {
-                worker.terminate();
-                resolve(msg);
-            }
-        };
-        worker.onerror = error => {
-            worker.terminate();
-            reject(error);
-        };
-        worker.postMessage({ type: 'rebalance', ...payload });
-    });
-
     const rebalanceTrayFill = async () => {
         if (!state.finalTrays || state.finalTrays.length === 0) {
             showAlertModal('Routing Error', 'Run routing first.');
             return;
         }
 
+        if (routingRun) return;
+        // The fill limit may have been lowered since; that is what Rebalance is for.
+        if (state.resultsRun && state.resultsRun.inputs !== describeRun().inputs) {
+            showAlertModal('Rebalance', 'The raceways or cables have changed since these routes were made. Run routing again first.');
+            return;
+        }
+
         // Rebalance in the batch worker's engine, starting from the fill the
         // routing run left (finalTrays[].slotFills), not the schedule fill.
-        const cableMap = new Map(state.cableList.map(c => [c.name, c]));
         const routes = state.latestRouteData.map((row, index) => {
-            const cable = cableMap.get(row.cable);
+            const cable = cableForRow(row, state.cableList);
             if (!cable) return null;
             return {
                 index,
@@ -3092,21 +3057,16 @@ const renderBatchResults = async (results) => {
         });
 
         elements.progressContainer.style.display = 'block';
-        elements.progressBar.style.width = '0%';
-        elements.progressBar.setAttribute('aria-valuenow', '0');
-        elements.progressLabel.textContent = 'Rebalancing...';
+        showProgress(0, 'Rebalancing...');
 
         let outcome;
         try {
-            outcome = await runRebalanceWorker({
+            outcome = await runRebalance({
                 trays: state.finalTrays,
                 options: getRouteCalculationOptions(),
                 routes
             }, (completed, total) => {
-                const pct = Math.round((completed / total) * 100);
-                elements.progressBar.style.width = pct + '%';
-                elements.progressBar.setAttribute('aria-valuenow', String(pct));
-                elements.progressLabel.textContent = `Rebalancing (${completed}/${total})`;
+                showProgress((completed / total) * 100, `Rebalancing (${completed}/${total})`);
             });
         } catch (error) {
             elements.progressContainer.style.display = 'none';
@@ -3126,63 +3086,17 @@ const renderBatchResults = async (results) => {
             return;
         }
 
-        outcome.rerouted.forEach(({ index, result: res }) => {
-            const cable = cableMap.get(state.latestRouteData[index].cable);
-            cable.route_segments = res.route_segments;
-            state.latestRouteData[index] = {
-                cable: cable.name,
-                status: '✓ Routed',
-                total_length: res.total_length.toFixed(2),
-                field_length: res.field_routed_length.toFixed(2),
-                tray_segments_count: res.tray_segments.length,
-                segments_count: res.route_segments.length,
-                tray_segments: res.tray_segments,
-                route_segments: res.route_segments,
-                ...(state.pullChecksEnabled ? {
-                    pull_check: buildCablePullPlan(res.route_segments || [], cable, {
-                        ...getPullCheckOptions(),
-                        pullPointAccessRecords: state.pullPointAccessRecordsByCable[cable.name] || []
-                    })
-                } : {}),
-                breakdown: res.route_segments.map((seg, i) => {
-                    let tray_id = seg.type === 'field' ? 'Field Route' : (seg.tray_id || 'N/A');
-                    let type = getSegmentType(seg);
-                    let raceway = '';
-                    let conduit_id = seg.conduit_id || '';
-                    return {
-                        segment: i + 1,
-                        tray_id,
-                        type,
-                        from: formatPoint(seg.start),
-                        to: formatPoint(seg.end),
-                        length: seg.length.toFixed(2),
-                        raceway,
-                        conduit_id,
-                        ductbankTag: seg.ductbankTag
-                    };
-                })
-            };
+        const originalCanonicalCables = identitiesOf(getCables());
+        outcome.rerouted.forEach(({ index, result }) => {
+            const cable = cableForRow(state.latestRouteData[index], state.cableList);
+            if (cable) state.latestRouteData[index] = finishResult(cable, result);
         });
         buildFieldSegmentCableMap(state.latestRouteData);
-
-        const nameMap = new Map(state.cableList.map(c => [c.name, c]));
-        state.trayCableMap = {};
-        state.latestRouteData.forEach(row => {
-            const cableObj = nameMap.get(row.cable);
-            if (!cableObj) return;
-            createRouteBreakdown(row, formatPoint, getSegmentType).forEach(b => {
-                if (b.tray_id && b.tray_id !== 'Field Route' && b.tray_id !== 'N/A') {
-                    if (!state.trayCableMap[b.tray_id]) state.trayCableMap[b.tray_id] = [];
-                    const entry = b.conduit_id ? { ...cableObj, conduit_id: b.conduit_id } : cableObj;
-                    const exists = state.trayCableMap[b.tray_id].some(c =>
-                        c.name === entry.name && (!entry.conduit_id || c.conduit_id === entry.conduit_id)
-                    );
-                    if (!exists) {
-                        state.trayCableMap[b.tray_id].push(entry);
-                    }
-                }
-            });
-        });
+        state.trayCableMap = buildTrayCableMap(state.latestRouteData, state.cableList, formatPoint, getSegmentType);
+        // The Cable Schedule takes the moved routes, as it does after a routing run.
+        saveRoutesToSchedule(originalCanonicalCables);
+        // Rebalancing works to the fill limit set now, on the inputs of the run it started from.
+        if (state.resultsRun) state.resultsRun.options = { ...state.resultsRun.options, fillLimit: getRouteCalculationOptions().fillLimit };
 
         state.finalTrays = outcome.finalTrays;
         state.updatedUtilData = buildUtilizationRows(outcome.utilization, state.finalTrays);
@@ -3195,11 +3109,17 @@ const renderBatchResults = async (results) => {
         renderBatchResults(state.latestRouteData);
         renderUpdatedUtilizationTable();
         visualize(state.finalTrays, viewerRoutes(), 'Rebalanced Routes');
+        elements.messages.innerHTML = '';
+        showRouteNotices();
+        showResultsFreshness();
 
         elements.progressLabel.textContent = 'Complete';
         elements.progressContainer.style.display = 'none';
+        const moved = `Moved ${outcome.rerouted.length} cable(s).`;
+        announceRouting(`Rebalance complete. ${moved}`);
         if (outcome.stillOverfilled.length) {
-            showAlertModal('Rebalance', `Moved ${outcome.rerouted.length} cable(s). Still overfilled: ${outcome.stillOverfilled.join(', ')}.`);
+            const noRoom = outcome.failed.length ? ` No other raceway has room for ${outcome.failed.length} cable(s) on them.` : '';
+            showAlertModal('Rebalance', `${moved} Still overfilled: ${outcome.stillOverfilled.join(', ')}.${noRoom}`);
         }
     };
     
@@ -3240,9 +3160,7 @@ const renderBatchResults = async (results) => {
     };
 
     const updatePlotSummary = (trays, routes) => {
-        const fieldCount = routes.reduce((count, route) => (
-            count + (route.segments || []).filter(segment => segment.type !== 'tray').length
-        ), 0);
+        const fieldCount = countFieldJumps(routes);
         const racewayCount = buildRouteSceneModel({
             raceways: trays,
             ductbanks: state.ductbankData?.ductbanks || []
@@ -3360,7 +3278,7 @@ const renderBatchResults = async (results) => {
         const selectedLengthKpi = document.getElementById('selected-route-kpi-length');
         const selectedContainedKpi = document.getElementById('selected-route-kpi-contained');
         if (selectedLengthKpi) selectedLengthKpi.textContent = formatRouteDistance(metrics.total);
-        if (selectedContainedKpi) selectedContainedKpi.textContent = `${metrics.inRacewayPct.toFixed(0)}% contained`;
+        if (selectedContainedKpi) selectedContainedKpi.textContent = containedText(metrics.total, metrics.field);
         elements.routeInspectorTitle.textContent = [
             route.cable || `Route ${index + 1}`,
             [cable.start_tag, cable.end_tag].filter(Boolean).join(' → ')
@@ -3409,14 +3327,14 @@ const renderBatchResults = async (results) => {
                 <span><strong>${metrics.bends}</strong>Bends</span>
                 <span><strong>${metrics.maxUtilizationPct.toFixed(0)}%</strong>Max fill</span>
                 <span><strong>${metrics.racewayCount}</strong>Raceways</span>
-                <span><strong>${metrics.inRacewayPct.toFixed(0)}%</strong>Contained</span>
+                <span><strong>${containedText(metrics.total, metrics.field).replace(' contained', '')}</strong>Contained</span>
                 ${pullMetric}
             `;
         }
         if (elements.routeInspectorRationale) {
             const rationale = [];
             rationale.push(`${decisionScore.grade} route score (${decisionScore.overall}/100) balances length, containment, available capacity, and bends.`);
-            rationale.push(`${metrics.inRacewayPct.toFixed(0)}% of the route stays inside mapped raceway.`);
+            rationale.push(`${containedText(metrics.total, metrics.field).replace(' contained', '')} of the route stays inside mapped raceway.`);
             if (metrics.maxUtilizationPct < 80) rationale.push('No selected raceway exceeds the 80% review threshold.');
             else rationale.push(`The limiting raceway reaches ${metrics.maxUtilizationPct.toFixed(0)}% utilization.`);
             if (metrics.ductbank > 0) rationale.push(`${formatRouteDistance(metrics.ductbank)} uses mapped ductbank conduit.`);
@@ -3536,7 +3454,7 @@ const renderBatchResults = async (results) => {
     };
 
     // Probe before loading the viewer: three.js logs console errors when it cannot create a
-    // context, and browsers without WebGL should fall back to the 2D plot quietly.
+    // context, and browsers without WebGL should get the flat drawing quietly.
     const isWebGLAvailable = () => {
         try {
             const probe = document.createElement('canvas');
@@ -3551,13 +3469,12 @@ const renderBatchResults = async (results) => {
     const ensureRouteViewer = () => {
         if (state.routeViewer) return Promise.resolve(state.routeViewer);
         if (state.routeViewerLoad) return state.routeViewerLoad;
-        if (!isWebGLAvailable()) {
-            state.routeViewerFailed = true;
-            console.warn('WebGL is not available; the professional 3D viewer is falling back to Plotly.');
-            return Promise.reject(new Error('WebGL is not available in this browser.'));
-        }
-        state.routeViewerLoad = import('./dist/routeViewer3D.js?v=28').then(({ createRouteViewer3D }) => {
-            state.routeViewer = createRouteViewer3D({
+        // Plotly's 3D plot needs WebGL too, so without it draw the routes flat.
+        const viewerLoad = isWebGLAvailable()
+            ? import('./dist/routeViewer3D.js?v=29').then(({ createRouteViewer3D }) => createRouteViewer3D)
+            : import('./src/routing/routePlanView.mjs').then(({ RoutePlanView }) => options => new RoutePlanView(options));
+        state.routeViewerLoad = viewerLoad.then(createViewer => {
+            state.routeViewer = createViewer({
                 container: elements.plot3d,
                 onSelect: selection => {
                     if (selection.kind === 'route') highlightCableRoute(selection.routeIndex, { fromViewer: true });
@@ -4083,6 +4000,26 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
     };
     
     
+    // Inputs stay in feet and inches; results are shown in the units chosen in Settings.
+    const showUnits = () => {
+        const note = document.getElementById('route-units-note');
+        if (note) note.hidden = globalThis.units?.getUnitSystem() !== 'metric';
+    };
+    const refreshResultUnits = async () => {
+        showUnits();
+        if (!state.latestRouteData.length) return;
+        const reviewing = document.body.classList.contains('route-review-mode');
+        await renderBatchResults(state.latestRouteData);
+        setRouteReviewMode(reviewing);
+        if (state.sharedFieldRoutes?.length) renderSharedFieldRoutes();
+        elements.messages.innerHTML = '';
+        showRouteNotices();
+        update3DPlot();
+    };
+    showUnits();
+    // After the handler in Settings has stored the choice.
+    document.getElementById('unit-select')?.addEventListener('change', () => setTimeout(refreshResultUnits));
+
     // --- INITIALIZATION & EVENT LISTENERS ---
     elements.fillLimitIn.addEventListener('input', () => {
         markCustomPreset();

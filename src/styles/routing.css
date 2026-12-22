@@ -873,6 +873,53 @@ body.dark-mode .large-facility-sample-btn {
   margin-bottom: 1rem;
 }
 
+.route-results-stale {
+  margin: 0 0 0.9rem;
+  font-weight: 700;
+}
+
+.route-results-stale[hidden] {
+  display: none;
+}
+
+.route-results-card.is-out-of-date {
+  border-color: var(--warning-color, #a15c00);
+}
+
+.route-plan-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-surface-strong, #ffffff);
+  color: var(--color-text, #0f172a);
+}
+
+.route-plan-view p {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+  font-size: 0.85rem;
+}
+
+.route-plan-view svg {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+.route-plan-view polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.route-plan-view .route-plan-raceway { stroke-width: 7; stroke-opacity: 0.55; cursor: pointer; }
+.route-plan-view .route-plan-raceway.is-selected { stroke: #f59e0b; stroke-opacity: 1; }
+.route-plan-view .route-plan-route { stroke: #0284c7; stroke-width: 2; cursor: pointer; }
+.route-plan-view .route-plan-route.is-field { stroke: #ea580c; stroke-dasharray: 6 4; }
+.route-plan-view .route-plan-route.is-selected { stroke-width: 5; }
+
 .route-review-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2499,6 +2546,24 @@ body.dark-mode .route-plot-stage .modebar-btn path {
 }
 
 @media (max-width: 640px) {
+  .route-review-kpi {
+    gap: 0.5rem;
+    padding: 0.7rem 0.6rem;
+  }
+
+  .route-review-kpi > i {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  /* Two to a row there is no room for one line: wrap, never cut a figure off. */
+  .route-review-kpi strong,
+  .route-review-kpi small {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   .pull-group-card-summary { grid-template-columns: minmax(0, 1fr); }
   .pull-group-card-preview,
   .pull-group-status,

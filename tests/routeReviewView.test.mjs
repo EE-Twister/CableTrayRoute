@@ -48,7 +48,7 @@ describe('route review view', () => {
       routedCount: 2,
       failedCount: 1,
       primaryLength: 125,
-      primaryContainedPercent: 80,
+      primaryFieldLength: 25,
       containedLength: 200,
       overloadCount: 1
     }, {
