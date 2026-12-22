@@ -2,6 +2,7 @@ import { createVirtualNodePropertyRenderer } from './virtualNodePropertyView.mjs
 import { classifyPropertyTarget, partitionPropertyFields } from './propertySectionModel.mjs';
 import { LABEL_FIELD, setPositiveDimension } from './propertyFieldSetters.mjs';
 import { currentPhaseBasis } from '../../utils/cablePhases.js';
+import { attachGeneratorRatingSync, generatorInputFaultMVA } from './generatorRatingFields.mjs';
 
 export function createPropertyDetailRenderer(context) {
   const {
@@ -1294,8 +1295,9 @@ export function createPropertyDetailRenderer(context) {
       const updateSourceDerivedFields = () => {
         const theveninInput = sourceInputMap.get('thevenin_mva');
         if (!theveninInput) return;
-        let theveninMva = null;
-        const sc = getShortCircuitCapacity();
+        const isGenerator = targetComp.type === 'generator';
+        let theveninMva = isGenerator ? generatorInputFaultMVA(sourceInputMap, targetComp, { parseNumber: parseNumericValue, readSaved: readComponentValue }) : null;
+        const sc = isGenerator ? null : getShortCircuitCapacity();
         if (sc) {
           if (sc.unit === 'ka') {
             const baseKv = resolveAutoBaseKV({ includeOverrides: true, preferredDriver: lastSourceVoltageDriver });
@@ -1306,7 +1308,7 @@ export function createPropertyDetailRenderer(context) {
             theveninMva = sc.value;
           }
         }
-        if (theveninMva === null) {
+        if (theveninMva === null && !isGenerator) {
           const existing = parseNumericValue(readComponentValue('thevenin_mva'));
           if (Number.isFinite(existing)) theveninMva = existing;
           else {
@@ -1345,6 +1347,7 @@ export function createPropertyDetailRenderer(context) {
       };
 
       ['short_circuit_capacity'].forEach(attachDerivedListener);
+      attachGeneratorRatingSync(targetComp.type === 'generator' ? sourceInputMap : new Map(), { parseNumber: parseNumericValue, formatNumber, onChange: updateSourceDerivedFields });
 
       baseFieldNames.forEach(name => {
         const entry = sourceCustomBadges?.get(name);

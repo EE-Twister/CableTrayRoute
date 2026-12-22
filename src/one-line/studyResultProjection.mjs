@@ -80,7 +80,10 @@ export function applyShortCircuitResultsToDiagram(oneLineData, result) {
   diagram.forEach(component => {
     component.shortCircuit = result[component.id];
     (component.connections || []).forEach(connection => {
-      connection.faultKA = result[connection.target]?.threePhaseKA;
+      // A transformer's result is for one side of it; a connection carries the fault level of the side it lands on.
+      const target = result[connection.target];
+      const winding = target?.windings?.find(side => side.port === (Number(connection.targetPort) || 0));
+      connection.faultKA = (winding || target)?.threePhaseKA;
     });
   });
   return { diagram, sheets };
