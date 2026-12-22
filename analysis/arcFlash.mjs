@@ -6,7 +6,8 @@ import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
 import { assessProtectiveDeviceLibraryEntry } from './protectiveDeviceLibrary.mjs';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
-import { getOneLine, getItem } from '../dataStore.mjs';
+import { getOneLine, getItem, getSiteData } from '../dataStore.mjs';
+import { siteValue } from './siteData.mjs';
 import { showAlertModal } from '../src/components/modal.js';
 import { createProtectiveDeviceCatalogLoader } from '../src/protectiveDevices/catalogLoader.mjs';
 import {
@@ -966,7 +967,7 @@ export async function runArcFlash(options = {}) {
     ? options.deviceCatalog
     : (Array.isArray(scOptions?.deviceCatalog) ? scOptions.deviceCatalog : []);
   const devices = await loadDevices(deviceIds, providedDevices);
-  const studyFrequencyHz = resolveSystemFrequencyHz(comps, options, scOptions);
+  const studyFrequencyHz = resolveSystemFrequencyHz(comps, options, scOptions, { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
   const splitsCurrent = component => Boolean(component?.tccId) && isProtectiveComponent(component);
   const faultsSplitAt = splitCurrentAt => runShortCircuit({
     ...scOptions,

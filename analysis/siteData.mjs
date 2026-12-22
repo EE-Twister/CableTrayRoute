@@ -10,7 +10,7 @@
  */
 
 export const SITE_DATA_VERSION = 1;
-export const SITE_DATA_SOURCE = 'Site data';
+export const SITE_DATA_SOURCE = 'site data';
 
 /**
  * @typedef {{ value: any, from: string, at: string, check?: string }} SiteEntry value: a number or a choice

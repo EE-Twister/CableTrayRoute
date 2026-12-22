@@ -25,6 +25,7 @@ import {
   getLifecyclePackages,
   getReportSnapshots,
   getProjectMeta,
+  getSiteData,
   getDesignBasis,
   getItem,
   removeItem,
@@ -37,6 +38,7 @@ import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
+import { pageSiteBindings } from "./src/siteFieldMap.mjs";
 import { applyLinkedValue, attachProjectSourceBadge } from "./src/components/projectInputBinding.js";
 import {
   workflowOrder as PROJECT_WORKFLOW_STEPS,
@@ -2109,19 +2111,11 @@ function initCommonProjectFieldBindings(){
   const state=getProjectState();
   const meta=normalizeProjectMeta(getProjectMeta(),state?.name||'');
   const basis=getDesignBasis()||{};
-  // normalizeProjectMeta falls back to the 40 C hot design ambient when no minimum is
-  // set. That is the wrong value for freeze protection, so only link a minimum the
-  // project actually specified.
-  const rawMeta=getProjectMeta()||{};
-  const minAmbient=Number.isFinite(Number(rawMeta.minAmbientTempC))&&rawMeta.minAmbientTempC!==''?meta.minAmbientTempC:null;
-  const maxAmbient=meta.maxAmbientTempC;
-  const ambientValue=pageName==='heattracesizing.html'?minAmbient:maxAmbient;
   const bindings=[
     {ids:['sub-project-name','project-label','project-name'],value:meta.name,sourcePath:'projectMeta.name',label:'Project metadata'},
     {ids:['system-label'],value:meta.site||meta.name,sourcePath:meta.site?'projectMeta.site':'projectMeta.name',label:'Project metadata'},
-    {ids:['altitude-ft'],value:meta.altitudeFt,sourcePath:'projectMeta.altitudeFt',label:'Site altitude'},
-    {ids:['altitude-m'],value:Number((meta.altitudeFt*0.3048).toFixed(1)),sourcePath:'projectMeta.altitudeFt',label:'Site altitude'},
-    {ids:['feeder-ambient','motor-ambient','ambient-c','ambient-temp-c','ambientTemp','ct-ambient-air'],value:ambientValue,sourcePath:pageName==='heattracesizing.html'?'projectMeta.minAmbientTempC':'projectMeta.maxAmbientTempC',label:pageName==='heattracesizing.html'?'Minimum ambient':'Maximum ambient'},
+    // Only site values someone entered. A blank one leaves the page's own starting value, unmarked.
+    ...pageSiteBindings(pageName,getSiteData()),
     {ids:['jurisdiction'],value:basis.codeBasis?.jurisdiction,sourcePath:'designBasis.codeBasis.jurisdiction',label:'Design Basis'},
     {ids:['ahj'],value:basis.codeBasis?.ahj,sourcePath:'designBasis.codeBasis.ahj',label:'Design Basis'},
   ];

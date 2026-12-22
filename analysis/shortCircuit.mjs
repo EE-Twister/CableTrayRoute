@@ -1,5 +1,6 @@
 // @ts-check
-import { getOneLine, getItem, getCables } from '../dataStore.mjs';
+import { getOneLine, getItem, getCables, getSiteData } from '../dataStore.mjs';
+import { siteValue } from './siteData.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 
@@ -1518,6 +1519,7 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
       : (Array.isArray(opts.cables) ? opts.cables : []);
   } else {
     opts = modelOrOpts || {};
+    if (!opts.oneLine) opts = { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz'), ...opts };
     const oneLine = Array.isArray(opts.oneLine)
       ? { activeSheet: 0, sheets: opts.oneLine }
       : (opts.oneLine || getOneLine());

@@ -118,6 +118,11 @@ export function siteDataSuggestions(record, { projectMeta = null, components = [
   collect('soilThermalKmW', Array.isArray(ductbanks) ? ductbanks : [],
     bank => { const value = Number(bank?.soilThermalResistivity ?? bank?.soilResistivity); return value > 0 ? (value > 10 ? value / 100 : value) : null; },
     bank => `${bank?.tag || bank?.ductbankTag || bank?.id || 'duct bank'}`, value => `${Math.round(Number(value) * 100)} °C·cm/W on the duct bank.`);
+  const drawn = drawnFrequencyHz(components);
+  const chosen = record.values.frequencyHz?.value;
+  if (chosen && drawn && drawn !== chosen) {
+    found.push({ key: 'frequencyHz', label: 'System frequency', value: drawn, from: 'One-Line', action: 'check', note: `The studies use ${chosen} Hz, from the site data.` });
+  }
   collect('frequencyHz', (Array.isArray(components) ? components : []).filter(Boolean),
     comp => comp.frequency_hz ?? comp.frequencyHz ?? comp.props?.frequency_hz ?? comp.props?.frequencyHz,
     comp => `${comp.label || comp.tag || comp.ref || comp.id || ''}`, () => 'Entered on the One-Line.');

@@ -15,13 +15,15 @@ import {
   getReportSnapshots, setReportSnapshot, deleteReportSnapshot,
   getLifecyclePackages,
   getDeliverableArtifacts, getFieldExecutionRecords, getFieldObservationQueue, getFieldObservations, getProcurementRegister, upsertDeliverableArtifact,
-  getDesignBasis, getDesignGateApprovals, getItem, getProjectInputFingerprint, getProjectMeta, setProjectMeta,
+  getDesignBasis, getDesignGateApprovals, getItem, getProjectInputFingerprint, getProjectMeta, setProjectMeta, getSiteData, updateSiteData,
   captureStudyRunContext,
 } from '../dataStore.mjs';
 import { assessHeatTraceCase } from './components/heatTraceLifecycle.mjs';
 import { fingerprintStudyValue } from '../analysis/studyLifecycle.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { normalizeProjectMeta } from '../analysis/projectIntegration.mjs';
+import { siteValue } from '../analysis/siteData.mjs';
+import { siteValueProblem } from '../analysis/siteDataFields.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../analysis/deliverableArtifacts.mjs';
 import { renderProjectInputPanel } from './components/projectInputBinding.js';
 import { buildDesignBasisReview } from '../analysis/designBasis.mjs';
@@ -172,12 +174,11 @@ function readCoverFields() {
     date:           document.getElementById('rpt-date')?.value                || meta.issueDate || new Date().toISOString().slice(0, 10),
     revisionNumber: document.getElementById('rpt-rev-number')?.value?.trim()  || meta.revision || '0',
     notes:          document.getElementById('rpt-notes')?.value?.trim()       || meta.coverNotes,
-    altitudeFt:     Number.parseFloat(document.getElementById('rpt-altitude-ft')?.value) || meta.altitudeFt,
-    minAmbientTempC: Number.parseFloat(document.getElementById('rpt-min-ambient-temp-c')?.value) || meta.minAmbientTempC,
-    maxAmbientTempC: Number.parseFloat(document.getElementById('rpt-max-ambient-temp-c')?.value) || meta.maxAmbientTempC,
     batteryRuntimeHours: Number.parseFloat(document.getElementById('rpt-battery-runtime-hours')?.value) || meta.batteryRuntimeHours,
   };
 }
+
+const SITE_FIELD_KEYS = { 'rpt-altitude-ft': 'elevationFt', 'rpt-min-ambient-temp-c': 'ambientMinC', 'rpt-max-ambient-temp-c': 'ambientMaxC' };
 
 function hydrateProjectMetadata() {
   const state = getProjectState();
@@ -193,10 +194,8 @@ function hydrateProjectMetadata() {
     'rpt-date': meta.issueDate || new Date().toISOString().slice(0, 10),
     'rpt-rev-number': meta.revision,
     'rpt-notes': meta.coverNotes,
-    'rpt-altitude-ft': meta.altitudeFt,
-    'rpt-min-ambient-temp-c': meta.minAmbientTempC,
-    'rpt-max-ambient-temp-c': meta.maxAmbientTempC,
-    'rpt-battery-runtime-hours': meta.batteryRuntimeHours,
+    ...Object.fromEntries(Object.entries(SITE_FIELD_KEYS).map(([id, key]) => [id, siteValue(getSiteData(), key) ?? ''])),
+    'rpt-battery-runtime-hours': getProjectMeta().batteryRuntimeHours ?? '',
   };
   Object.entries(values).forEach(([id, value]) => {
     const element = document.getElementById(id);
@@ -210,9 +209,10 @@ function hydrateProjectMetadata() {
 
 function persistProjectMetadata() {
   const state = getProjectState();
-  const current = normalizeProjectMeta(getProjectMeta(), state?.name || '');
+  const stored = getProjectMeta();
+  const current = normalizeProjectMeta(stored, state?.name || '');
   const cover = readCoverFields();
-  setProjectMeta(normalizeProjectMeta({
+  const meta = normalizeProjectMeta({
     ...current,
     name: cover.projectName,
     number: cover.projectNumber,
@@ -224,13 +224,29 @@ function persistProjectMetadata() {
     issueDate: cover.date,
     revision: cover.revisionNumber,
     coverNotes: cover.notes,
-    altitudeFt: cover.altitudeFt,
-    minAmbientTempC: cover.minAmbientTempC,
-    maxAmbientTempC: cover.maxAmbientTempC,
-    ambientTempC: cover.maxAmbientTempC,
-    batteryRuntimeHours: cover.batteryRuntimeHours,
     updatedAt: new Date().toISOString(),
-  }, state?.name || ''));
+  }, state?.name || '');
+  // Site values belong to the site data, and a battery runtime nobody typed is not the project's.
+  ['altitudeFt', 'ambientTempC', 'minAmbientTempC', 'maxAmbientTempC', 'batteryRuntimeHours'].forEach(key => {
+    if (stored[key] === undefined) delete meta[key];
+    else meta[key] = stored[key];
+  });
+  const runtime = document.getElementById('rpt-battery-runtime-hours')?.value ?? '';
+  if (runtime !== '') meta.batteryRuntimeHours = Number(runtime);
+  setProjectMeta(meta);
+}
+
+/** Store the one site value that was edited here. A blank clears it. */
+function persistSiteField(event) {
+  const element = event.currentTarget;
+  const key = SITE_FIELD_KEYS[element.id];
+  const problem = siteValueProblem(key, element.value);
+  element.setCustomValidity?.(problem);
+  if (problem) {
+    element.reportValidity?.();
+    return;
+  }
+  updateSiteData({ [key]: element.value }, { from: 'Entered' });
 }
 
 // ---------------------------------------------------------------------------
@@ -1331,8 +1347,9 @@ document.addEventListener('DOMContentLoaded', () => {
     summary: 'Edit these values once here; Battery, Generator Sizing, and report deliverables reuse them automatically.',
     bindings: { metadata: { sourceLabel: 'Canonical project record', sourcePath: 'projectMeta' } },
   });
-  ['rpt-project-name', 'rpt-project-number', 'rpt-client', 'rpt-site', 'rpt-location', 'rpt-engineer', 'rpt-license', 'rpt-date', 'rpt-rev-number', 'rpt-notes', 'rpt-altitude-ft', 'rpt-min-ambient-temp-c', 'rpt-max-ambient-temp-c', 'rpt-battery-runtime-hours']
+  ['rpt-project-name', 'rpt-project-number', 'rpt-client', 'rpt-site', 'rpt-location', 'rpt-engineer', 'rpt-license', 'rpt-date', 'rpt-rev-number', 'rpt-notes', 'rpt-battery-runtime-hours']
     .forEach(id => document.getElementById(id)?.addEventListener('change', persistProjectMetadata));
+  Object.keys(SITE_FIELD_KEYS).forEach(id => document.getElementById(id)?.addEventListener('change', persistSiteField));
 
   // Set default date
   const dateEl = document.getElementById('rpt-date');

@@ -26,13 +26,18 @@ export function drawnFrequencyHz(components) {
 }
 
 /**
- * The frequency a study runs at: the study option (`frequencyHz` or `freqHz`), then the drawing, then 60 Hz.
+ * The frequency a study runs at: the study option (`frequencyHz` or `freqHz`), then the project's site data
+ * (`siteFrequencyHz`), then the drawing, then 60 Hz.
  * @param {ReadonlyArray<any>} components
  * @param {...(Record<string, any> | null | undefined)} options option objects, first match wins
  */
 export function resolveSystemFrequencyHz(components, ...options) {
   for (const option of options) {
     const value = positive(option?.frequencyHz) ?? positive(option?.freqHz);
+    if (value !== null) return value;
+  }
+  for (const option of options) {
+    const value = positive(option?.siteFrequencyHz);
     if (value !== null) return value;
   }
   return drawnFrequencyHz(components) ?? DEFAULT_SYSTEM_FREQUENCY_HZ;
