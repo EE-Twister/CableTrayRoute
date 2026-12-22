@@ -17,6 +17,7 @@ import { showAlertModal } from './components/modal.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
+import { showInputError } from './components/fieldMessage.js';
 
 const STUDY_KEY = 'cableThermalEnvironment';
 
@@ -86,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderAll(study);
       saveShownStudy(STUDY_KEY, study, runContext);
     } catch (err) {
-      showAlertModal('Cable Thermal Environment', err.message);
+      showInputError(err, { title: 'Study not run' });
     }
   });
 

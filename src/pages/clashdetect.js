@@ -1,6 +1,7 @@
 import { showAlertModal } from '../components/modal.js';
 import { detectClashes, overallSeverity, CLASH_SEVERITY } from '../../analysis/clashDetect.mjs';
 import { getTrays } from '../../dataStore.mjs';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -24,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const clearanceFt = parseFloat(clearanceInput.value);
     if (!Number.isFinite(clearanceFt) || clearanceFt < 0) {
-      showAlertModal('Invalid Input', 'Minimum clearance must be a non-negative number.');
+      showInputError('Minimum clearance must be a non-negative number.');
       return;
     }
 

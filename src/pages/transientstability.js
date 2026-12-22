@@ -19,6 +19,7 @@ import { saveShownStudy } from '../saveShownStudy.mjs';
 import { buildTransientStabilityProjectInputs } from '../../analysis/transientStabilityProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale } from '../../analysis/studyResultReadiness.mjs';
 import { showAlertModal } from '../components/modal.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -124,27 +125,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function validate(inp) {
     if (!Number.isFinite(inp.H) || inp.H <= 0) {
-      showAlertModal('Input Error', 'Inertia constant H must be a positive number (MW·s/MVA).');
+      showInputError('Inertia constant H must be a positive number (MW·s/MVA).');
       return false;
     }
     if (!Number.isFinite(inp.Pm) || inp.Pm <= 0) {
-      showAlertModal('Input Error', 'Mechanical power Pm must be positive (pu).');
+      showInputError('Mechanical power Pm must be positive (pu).', { field: 'mech-power' });
       return false;
     }
     if (!Number.isFinite(inp.Pmax_pre) || inp.Pmax_pre <= 0) {
-      showAlertModal('Input Error', 'Pre-fault Pmax must be positive (pu).');
+      showInputError('Pre-fault Pmax must be positive (pu).', { field: 'pmax-pre' });
       return false;
     }
     if (!Number.isFinite(inp.Pmax_fault) || inp.Pmax_fault < 0) {
-      showAlertModal('Input Error', 'During-fault Pmax must be ≥ 0 (pu).');
+      showInputError('During-fault Pmax must be ≥ 0 (pu).', { field: 'pmax-fault' });
       return false;
     }
     if (!Number.isFinite(inp.Pmax_post) || inp.Pmax_post <= 0) {
-      showAlertModal('Input Error', 'Post-fault Pmax must be positive (pu).');
+      showInputError('Post-fault Pmax must be positive (pu).', { field: 'pmax-post' });
       return false;
     }
     if (!Number.isFinite(inp.t_clear) || inp.t_clear <= 0) {
-      showAlertModal('Input Error', 'Fault clearing time must be positive (s).');
+      showInputError('Fault clearing time must be positive (s).');
       return false;
     }
     return true;
@@ -198,7 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
       delta0 = initialRotorAngle(inp.Pm, inp.Pmax_pre);
       simResult = simulateSwingEquation({ ...inp, delta0, t_fault: 0 });
     } catch (err) {
-      showAlertModal('Simulation Error', err.message);
+      showInputError(err, { title: 'Study not run' });
       return;
     }
 

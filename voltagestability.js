@@ -7,6 +7,7 @@ import { showAlertModal } from './src/components/modal.js';
 import { buildVoltageStabilityProjectInputs } from './analysis/advancedStudyProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale } from './analysis/studyResultReadiness.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
+import { explainInputError, showInputError } from './src/components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -74,10 +75,10 @@ document.addEventListener('DOMContentLoaded', () => {
       inputs = readInputs();
       result = runVoltageStabilityStudy(inputs);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run voltage stability study.';
+      const msg = explainInputError(err).text;
       errorsDiv.hidden = false;
       errorsDiv.textContent = msg;
-      showAlertModal('Input Error', msg, { variant: 'danger' });
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     errorsDiv.hidden = true;

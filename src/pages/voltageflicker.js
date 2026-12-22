@@ -23,6 +23,7 @@ import {
   renderProjectInputPanel,
   showProjectValueNote,
 } from '../components/projectInputBinding.js';
+import { explainInputError, showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -127,10 +128,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const snapshot = createStudyInputSnapshot('voltageFlicker', inputs, projectInputModel.bindings, projectOverrides);
       result = withStudyProvenance(result, snapshot);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run flicker study.';
+      const msg = explainInputError(err).text;
       errorsDiv.hidden = false;
       errorsDiv.textContent = msg;
-      showModal('Input Error', `<p>${escapeHtml(msg)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     errorsDiv.hidden = true;

@@ -11,6 +11,7 @@ import { captureStudyRunContext, getStudies, getStudyProvenance } from '../../da
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -196,7 +197,7 @@ function initPVForm() {
     try {
       result = pvArrayOutput(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderPVResults(result);
@@ -290,7 +291,7 @@ function initBESSForm() {
     try {
       result = bessDispatch(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderBESSResults(result);
@@ -366,7 +367,7 @@ function initFaultForm() {
     try {
       result = ibrFaultContribution(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderFaultResults(result);
@@ -439,7 +440,7 @@ function initVoltVarForm() {
     try {
       result = ibrPQCapability(inputs);
     } catch (err) {
-      showModal('Calculation Error', `<p>${escHtml(err.message)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       return;
     }
     renderVoltVarResults(result);

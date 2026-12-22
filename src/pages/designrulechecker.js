@@ -13,6 +13,7 @@ import { openModal } from '../components/modal.js';
 import { buildOneLineProbeUrl } from '../crossProbe.js';
 import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -167,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const fillLimit = parseFloat(fillLimitIn.value) / 100;
     if (!Number.isFinite(fillLimit) || fillLimit <= 0 || fillLimit > 1) {
-      showAlertModal('Invalid Input', 'Fill limit must be between 1 and 100 %.');
+      showInputError('Fill limit must be between 1 and 100 %.');
       return;
     }
 

@@ -9,6 +9,7 @@ import { showAlertModal } from '../components/modal.js';
 import { buildFrequencyScanProjectInputs } from '../../analysis/frequencyScanProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale } from '../../analysis/studyResultReadiness.mjs';
 import { drawToFit } from '../components/drawToFit.mjs';
+import { explainInputError, showInputError } from '../components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -148,12 +149,13 @@ document.addEventListener('DOMContentLoaded', () => {
       errorsDiv.hidden = false;
       errorsDiv.textContent = sourceChanged
         ? 'Saved project source is stale. Import project inputs again before rerunning frequency scan.'
-        : msg;
+        : explainInputError(err).text;
       if (sourceChanged) {
         sourceDiv.className = 'result-warn';
         sourceDiv.textContent = 'Project source changed since import. Import project inputs again before rerunning.';
       }
-      showAlertModal(sourceChanged ? 'Project Source Changed' : 'Input Error', errorsDiv.textContent, { variant: 'danger' });
+      if (sourceChanged) showAlertModal('Project Source Changed', errorsDiv.textContent, { variant: 'danger' });
+      else showInputError(err, { title: 'Study not run' });
     }
   });
 

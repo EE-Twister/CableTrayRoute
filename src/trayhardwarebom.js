@@ -3,6 +3,7 @@ import { getTrays } from '../dataStore.mjs';
 import { showAlertModal } from './components/modal.js';
 import { mountCatalogBrowser } from './catalogBrowser.js';
 import { initSettings, initDarkMode, initCompactMode, initHelpModal, initNavToggle } from '../site.js';
+import { showInputError } from './components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -46,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const includeCovers = includeCoversChk.checked;
 
     if (!Number.isFinite(sectionLen) || sectionLen <= 0) {
-      showAlertModal('Invalid Input', 'Standard section length must be a positive number.');
+      showInputError('Standard section length must be a positive number.');
       return;
     }
 

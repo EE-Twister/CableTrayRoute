@@ -13,6 +13,7 @@ import { showAlertModal } from './src/components/modal.js';
 import { buildOpfProjectInputs } from './analysis/advancedStudyProjectInputs.mjs';
 import { createStudyRunMetadata, isStudyResultStale } from './analysis/studyResultReadiness.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
+import { explainInputError, showInputError } from './src/components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -201,10 +202,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (units.length === 0) throw new Error('Add at least one generator to the fleet.');
       result = runOptimalPowerFlow(units, demand, { lossPercent });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run economic dispatch.';
+      const msg = explainInputError(err).text;
       errorsDiv.hidden = false;
       errorsDiv.textContent = msg;
-      showAlertModal('Input Error', msg, { variant: 'danger' });
+      showInputError(err, { title: 'Study not run' });
       runBtn.disabled = false;
       runBtn.textContent = 'Run Economic Dispatch';
       return;

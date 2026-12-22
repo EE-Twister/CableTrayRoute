@@ -51,7 +51,7 @@ function createHelpModal() {
 /** The page's three lines and the links, placed under the heading of its help window. */
 function fillThisPage(content) {
   if (content.querySelector('.site-help-page')) return;
-  const name = document.querySelector('main h1, h1')?.textContent.trim() || 'This page';
+  const name = String(document.querySelector('main h1, h1')?.textContent || '').trim() || 'This page';
   const block = createElement('section', { class: 'site-help-page', 'aria-label': `Help for ${name}` });
   const lines = document.querySelector('#page-help .page-help__lines');
   if (lines) block.append(createElement('h3', {}, name), lines.cloneNode(true));

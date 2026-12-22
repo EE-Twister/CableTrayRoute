@@ -16,6 +16,7 @@ import {
   renderProjectInputPanel,
   renderStudyStaleBanner,
 } from '../components/projectInputBinding.js';
+import { showInputError } from '../components/fieldMessage.js';
 
 const CELL_VOLTAGE_DEFAULTS = {
   'lead-acid-agm': 2,
@@ -175,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const snapshot = createStudyInputSnapshot('batterySizing', inputs, projectInputModel.bindings, projectOverrides);
       result = withStudyProvenance(result, snapshot);
     } catch (err) {
-      showModal('Analysis Error', `<p>${err.message}</p>`, 'error');
+      showInputError(err, { title: 'Study not run', form });
       return;
     }
 
@@ -201,23 +202,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const sizingMethod = sizingMethodSelect?.value || 'energy-screen';
 
     if (!Number.isFinite(averageLoadKw) || averageLoadKw <= 0) {
-      showModal('Input Error', '<p>Average load P<sub>avg</sub> (kW) must be greater than zero.</p>', 'error');
+      showInputError('Average load Pavg (kW) must be greater than zero.', { field: 'avg-load-kw' });
       return null;
     }
     if (!Number.isFinite(peakLoadKw) || peakLoadKw <= 0) {
-      showModal('Input Error', '<p>Peak load P<sub>peak</sub> (kW) must be greater than zero.</p>', 'error');
+      showInputError('Peak load Ppeak (kW) must be greater than zero.', { field: 'peak-load-kw' });
       return null;
     }
     if (!Number.isFinite(runtimeHours) || runtimeHours <= 0) {
-      showModal('Input Error', '<p>Required runtime must be greater than zero.</p>', 'error');
+      showInputError('Required runtime must be greater than zero.');
       return null;
     }
     if (!Number.isFinite(designMarginPct) || designMarginPct < 0) {
-      showModal('Input Error', '<p>Design margin must be ≥ 0%.</p>', 'error');
+      showInputError('Design margin must be ≥ 0%.');
       return null;
     }
     if (!Number.isFinite(upsPowerFactor) || upsPowerFactor <= 0 || upsPowerFactor > 1) {
-      showModal('Input Error', '<p>UPS power factor must be between 0 (exclusive) and 1.0.</p>', 'error');
+      showInputError('UPS power factor must be between 0 and 1.0.');
       return null;
     }
 

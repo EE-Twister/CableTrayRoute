@@ -6,6 +6,7 @@ import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { downloadCSV } from './reports/reporting.mjs';
 import { studyLifecycleMetadataRows } from './analysis/studyExportMetadata.mjs';
+import { showInputError } from './src/components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -54,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
       runContext = captureStudyRunContext('differentialProtection', { inputs, options: inputs });
       result = runDifferentialStudy(inputs);
     } catch (err) {
-      showModal('Analysis Error', `<p>${err.message}</p>`, 'error');
+      showInputError(err, { title: 'Study not run', form });
       return;
     }
 
@@ -94,39 +95,39 @@ document.addEventListener('DOMContentLoaded', () => {
     const systemLabel = document.getElementById('system-label').value.trim();
 
     if (!ct1Ratio || ct1Ratio <= 0) {
-      showModal('Input Error', '<p>CT₁ primary ratio must be greater than zero.</p>', 'error');
+      showInputError('CT₁ primary ratio must be greater than zero.', { field: 'ct1-ratio' });
       return null;
     }
     if (!ct2Ratio || ct2Ratio <= 0) {
-      showModal('Input Error', '<p>CT₂ primary ratio must be greater than zero.</p>', 'error');
+      showInputError('CT₂ primary ratio must be greater than zero.', { field: 'ct2-ratio' });
       return null;
     }
     if (!tapSetting || tapSetting <= 0) {
-      showModal('Input Error', '<p>Tap setting must be greater than zero.</p>', 'error');
+      showInputError('Tap setting must be greater than zero.');
       return null;
     }
     if (!slope1Pct || slope1Pct <= 0 || slope1Pct >= 100) {
-      showModal('Input Error', '<p>Slope 1 must be between 0% and 100% (exclusive).</p>', 'error');
+      showInputError('Slope 1 must be between 0% and 100%.');
       return null;
     }
     if (!slope2Pct || slope2Pct <= slope1Pct) {
-      showModal('Input Error', '<p>Slope 2 must be greater than Slope 1.</p>', 'error');
+      showInputError('Slope 2 must be greater than Slope 1.');
       return null;
     }
     if (!minPickupPu || minPickupPu <= 0) {
-      showModal('Input Error', '<p>Minimum pickup must be greater than zero.</p>', 'error');
+      showInputError('Minimum pickup must be greater than zero.');
       return null;
     }
     if (!breakpointPu || breakpointPu <= 0) {
-      showModal('Input Error', '<p>Breakpoint must be greater than zero.</p>', 'error');
+      showInputError('Breakpoint must be greater than zero.');
       return null;
     }
     if (isNaN(iaA)) {
-      showModal('Input Error', '<p>Terminal 1 current I<sub>A</sub> is required.</p>', 'error');
+      showInputError('Terminal 1 current IA is required.', { field: 'ia-amps' });
       return null;
     }
     if (isNaN(ibA)) {
-      showModal('Input Error', '<p>Terminal 2 current I<sub>B</sub> is required.</p>', 'error');
+      showInputError('Terminal 2 current IB is required.', { field: 'ib-amps' });
       return null;
     }
 

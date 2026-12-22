@@ -10,6 +10,7 @@ import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
+import { explainInputError, showInputError } from './src/components/fieldMessage.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -91,10 +92,10 @@ document.addEventListener('DOMContentLoaded', () => {
         stringingTemps: config.stringingTemps,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to run the sag-tension study.';
+      const msg = explainInputError(err).text;
       errorsDiv.hidden = false;
       errorsDiv.textContent = msg;
-      showModal('Input Error', `<p>${escapeHtml(msg)}</p>`, 'error');
+      showInputError(err, { title: 'Study not run' });
       runBtn.disabled = false;
       runBtn.textContent = 'Run Sag-Tension';
       return;
