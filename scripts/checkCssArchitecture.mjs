@@ -57,12 +57,7 @@ export const JS_SET_CUSTOM_PROPERTIES = Object.freeze({
 
 // Names whose consumers need incompatible colours, so no single token alias is
 // safe. Each stays on its per-use fallback until the consumers are split.
-export const CONFLICTING_CUSTOM_PROPERTIES = Object.freeze({
-  // copilot.css paints amber under #000 text; scenarioComparison.css paints
-  // blue under #fff text. Give copilot its own token, then alias this one to
-  // --color-primary in tokens.css.
-  '--color-accent': 'copilot.css amber vs scenarioComparison.css/dashboard.css blue'
-});
+export const CONFLICTING_CUSTOM_PROPERTIES = Object.freeze({});
 
 export const CUSTOM_PROPERTY_ALLOWLIST = Object.freeze({
   ...JS_SET_CUSTOM_PROPERTIES,

@@ -5,7 +5,7 @@
     margin-top: 8px;
 }
 .db-table, .db-table th, .db-table td {
-    border: 1px solid #999;
+    border: 1px solid var(--color-border);
 }
 body.dark-mode .db-table,
 body.dark-mode .db-table th,
@@ -43,7 +43,8 @@ body.dark-mode .db-table td {
     margin-top: 12px;
     display: block;
     margin: auto;
-    background: #fff;
+    background: var(--paper-bg);
+    color: var(--paper-text);
 }
 
 #gridContainer {
@@ -341,7 +342,7 @@ th:last-child .col-resizer {
 }
 
 #helpPopup {
-    background: #fff;
+    background: var(--color-surface-strong);
     padding: 12px;
     border-radius: 8px;
     max-width: 90%;
@@ -367,7 +368,7 @@ body.dark-mode #helpPopup {
 
 .legalDisclaimer {
     font-size: 0.8rem;
-    color: #555;
+    color: var(--color-text-muted);
     margin-top: 16px;
 }
 body.dark-mode .legalDisclaimer {
@@ -445,8 +446,8 @@ body.dark-mode .legalDisclaimer {
 body.dark-mode .cable-lead{
     stroke:#bbb;
 }
-.connection.sizing-violation{stroke:var(--error-text)!important;}
-.connection.voltage-exceed{stroke:var(--warning-text)!important;}
+.connection.sizing-violation{stroke:var(--error-text) !important;}
+.connection.voltage-exceed{stroke:var(--warning-text) !important;}
 .component-label{
     fill:var(--text-color);
     cursor:move;
@@ -1579,6 +1580,7 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
     margin: 0;
     border: 0;
     background: #f7efdf;
+    color: var(--paper-text);
 }
 
 .ductbank-sky-backdrop {
@@ -1970,12 +1972,16 @@ body.conduitfill-page #results {
 body.conduitfill-page #svgContainer {
     border: 1px solid var(--border-color);
     margin-top: 12px;
-    background: #fff;
+    width: fit-content;
+    max-width: 100%;
+    background: var(--paper-bg);
+    color: var(--paper-text);
 }
 body.conduitfill-page #expandedSVG {
     display: block;
     margin-top: 48px;
-    background: #fff;
+    background: var(--paper-bg);
+    color: var(--paper-text);
 }
 body.conduitfill-page .removeBtn,
 body.conduitfill-page .duplicateBtn {

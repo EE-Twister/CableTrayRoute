@@ -1,15 +1,15 @@
 .lightningprotection-page {
-  --lp-blue: #1268d8;
+  --lp-blue: var(--color-primary);
   --lp-cyan: #0aa9d7;
-  --lp-navy: #11233f;
+  --lp-navy: var(--color-text);
   --lp-ink: var(--text-color, #172033);
   --lp-muted: var(--color-text-muted, #65748b);
   --lp-line: var(--border-color, #d8e0eb);
   --lp-panel: var(--color-surface-strong, #ffffff);
-  --lp-soft: color-mix(in srgb, var(--secondary-color, #f5f8fc) 90%, #dcecff 10%);
-  --lp-safe: #13865b;
-  --lp-warning: #bd7700;
-  --lp-danger: #c83a4d;
+  --lp-soft: var(--info-bg);
+  --lp-safe: var(--success-text);
+  --lp-warning: var(--warning-text);
+  --lp-danger: var(--error-text);
   background:
     radial-gradient(circle at 78% 7%, rgba(10, 169, 215, 0.12), transparent 28rem),
     linear-gradient(180deg, #f8fbff 0%, var(--background, #f3f6fa) 38rem);
@@ -110,7 +110,7 @@
   flex: 0 0 auto;
   border-radius: 14px;
   background: color-mix(in srgb, var(--lp-blue) 12%, transparent);
-  color: var(--lp-blue);
+  color: var(--color-accent-strong);
   font-size: 1.3rem;
   font-weight: 800;
 }
@@ -219,8 +219,8 @@
 }
 
 .lp-unit-switch button.is-active {
-  background: var(--lp-blue);
-  color: #ffffff;
+  background: var(--button-bg);
+  color: var(--button-text);
   box-shadow: 0 3px 10px rgba(18, 104, 216, 0.22);
 }
 
@@ -279,8 +279,8 @@
   width: 1.65rem;
   height: 1.65rem;
   border-radius: 0.55rem;
-  background: var(--lp-navy);
-  color: #ffffff;
+  background: var(--button-bg);
+  color: var(--button-text);
   font-size: 0.76rem;
 }
 
@@ -398,7 +398,7 @@
   padding: 0.2rem 0.48rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--lp-cyan) 14%, transparent);
-  color: var(--lp-cyan);
+  color: var(--color-text);
   font-size: 0.7rem;
   font-weight: 800;
 }
@@ -522,7 +522,7 @@
   left: 50%;
   width: 0.65rem;
   height: 0.65rem;
-  border: 2px solid #ffffff;
+  border: 2px solid var(--color-surface-strong);
   border-radius: 999px;
   background: var(--lp-navy);
   box-shadow: 0 1px 4px rgba(17, 35, 63, 0.35);
@@ -549,7 +549,7 @@
 .lp-export-pdf-btn {
   border-color: color-mix(in srgb, var(--lp-blue) 38%, var(--lp-line));
   background: color-mix(in srgb, var(--lp-blue) 8%, var(--lp-panel));
-  color: var(--lp-blue);
+  color: var(--color-accent-strong);
   font-weight: 700;
 }
 
@@ -1172,8 +1172,8 @@
   width: 1.85rem;
   height: 1.85rem;
   border-radius: 999px;
-  background: var(--lp-blue);
-  color: #ffffff;
+  background: var(--button-bg);
+  color: var(--button-text);
   font-size: 0.72rem;
   font-weight: 800;
 }
@@ -1202,6 +1202,7 @@
 
 .lp-guidance-item--warning > span {
   background: var(--lp-warning);
+  color: var(--color-surface-strong);
 }
 
 .lp-guidance-item--safe {
@@ -1210,6 +1211,7 @@
 
 .lp-guidance-item--safe > span {
   background: var(--lp-safe);
+  color: var(--color-surface-strong);
 }
 
 .lp-bom-panel {
@@ -1280,8 +1282,8 @@
 }
 
 .lp-compliance-checks li.is-fail > span {
-  color: var(--lp-danger);
-  background: color-mix(in srgb, var(--lp-danger) 14%, transparent);
+  color: var(--error-text);
+  background: var(--error-bg);
 }
 
 .lp-compliance-checks strong,
@@ -1361,8 +1363,8 @@
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
-  background: var(--lp-blue);
-  color: #ffffff;
+  background: var(--button-bg);
+  color: var(--button-text);
   font-size: 0.64rem;
   font-weight: 850;
 }
@@ -1418,7 +1420,7 @@
   height: 1.35rem;
   border-radius: 50%;
   background: var(--lp-warning);
-  color: #ffffff;
+  color: var(--color-surface-strong);
   font-size: 0.62rem;
   font-weight: 850;
 }
@@ -1554,7 +1556,7 @@
   height: 2rem;
   border-radius: 999px;
   background: var(--lp-safe);
-  color: #ffffff;
+  color: var(--color-surface-strong);
   font-weight: 800;
 }
 
@@ -1701,7 +1703,7 @@ body.theme-high-contrast .lp-input-panel,
 body.theme-high-contrast .lp-visual-panel,
 body.theme-high-contrast .lp-risk-panel,
 body.theme-high-contrast .lp-guidance-panel,
-body.theme-high-contrast .lightningprotection-page .results-panel {
+body.theme-high-contrast.lightningprotection-page .results-panel {
   border-width: 2px;
   box-shadow: none;
 }

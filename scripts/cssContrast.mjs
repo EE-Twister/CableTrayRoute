@@ -73,6 +73,16 @@ export function themeTokens(source = fs.readFileSync(path.join(root, 'src/styles
   ]));
 }
 
+/** Tokens a page or component names for itself (--ht-card, --lp-blue), laid over the theme's own. */
+export function tokensFor(file, tokens, rules) {
+  const own = rules.filter(rule => rule.file === file && file !== 'src/styles/tokens.css' && !/dark-mode|theme-/.test(rule.selector))
+    .flatMap(rule => Object.entries(rule.declarations)).filter(([property]) => property.startsWith('--') && tokens[property] === undefined);
+  // A token that a file sets in more than one place has no single value.
+  const seen = new Map();
+  own.forEach(([property, value]) => seen.set(property, seen.has(property) && seen.get(property) !== value ? null : value));
+  return { ...Object.fromEntries([...seen].filter(([, value]) => value !== null)), ...tokens };
+}
+
 let ownTokens;
 /** Custom properties that a page or component sets itself, so tokens.css does not say what they are. */
 function pageTokens() {

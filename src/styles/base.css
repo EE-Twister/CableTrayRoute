@@ -793,5 +793,5 @@ main svg:not([fill]) {
 }
 /* The one-line sheet stays white in every theme. */
 #diagram {
-    color: #000;
+    color: var(--color-text);
 }

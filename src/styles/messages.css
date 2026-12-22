@@ -123,7 +123,7 @@ body.dark-mode .toast { background: var(--secondary-color); color: var(--text-co
 }
 #debug-console summary {
     cursor: pointer;
-    color: var(--color-tooltip-text);
+    color: inherit;
 }
 #debug-console pre {
     margin: 0;

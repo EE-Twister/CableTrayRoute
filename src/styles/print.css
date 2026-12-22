@@ -57,7 +57,13 @@
     --color-primary: #0d6efd;
     --color-surface: #f8f9fa;
     --color-surface-strong: #ffffff;
-    --card-bg: #ffffff;
+    --card-bg: #ffffff; --link-color: #1d4ed8;
+    --status-na-bg: #e8edf3; --status-na-text: #46556a;
+    --chart-1: #257de0; --chart-2: #d9591a; --chart-3: #00957a; --chart-4: #a87400; --chart-5: #d6498a; --chart-6: #008a17;
+    --chart-pass: #15803d; --chart-warn: #c2690a; --chart-fail: #dc2626; --chart-na: #7b8aa0;
+    --color-success: #146c2e;
+    --color-error: #b42318;
+    --button-quiet-border: #76869b;
     --color-text: #212529;
     --color-text-muted: #475569;
     --color-warning: #b45309;

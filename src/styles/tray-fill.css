@@ -72,7 +72,7 @@ body.cabletrayfill-page th {
     color: var(--text-color);
 }
 body.cabletrayfill-page td {
-    background: #fff;
+    background: var(--color-surface-strong);
 }
 body.dark-mode.cabletrayfill-page td {
     background: var(--secondary-color);
@@ -88,14 +88,18 @@ body.cabletrayfill-page #svgContainer {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     margin-top: 12px;
-    background: #fff;
+    width: fit-content;
+    max-width: 100%;
+    background: var(--paper-bg);
+    color: var(--paper-text);
     min-height: 4rem;
     overflow-x: auto;
 }
 body.cabletrayfill-page #expandedSVG {
     display: block;
     margin-top: 48px;
-    background: #fff;
+    background: var(--paper-bg);
+    color: var(--paper-text);
 }
 body.cabletrayfill-page .removeBtn:not(.row-icon-btn),
 body.cabletrayfill-page .duplicateBtn:not(.row-icon-btn) {

@@ -563,7 +563,7 @@ body.dark-mode .auth-note {
 }
 
 #account-actions-status[data-variant="warning"] {
-    color: #8a5a00;
+    color: var(--warning-text);
 }
 
 #account-actions-status[data-variant="error"] {
@@ -707,7 +707,7 @@ body.dark-mode .auth-note {
 }
 
 .password-strength[data-variant="warning"] {
-    color: #8a5a00;
+    color: var(--warning-text);
 }
 
 .password-strength[data-variant="error"] {

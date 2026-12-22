@@ -1,17 +1,15 @@
 .groundgrid-page {
-  --groundgrid-blue: #1463ff;
-  --groundgrid-navy: #17233a;
+  --groundgrid-blue: var(--color-primary);
+  --groundgrid-navy: var(--color-text);
   --groundgrid-ink: var(--text-color, #172033);
   --groundgrid-muted: var(--text-muted, #66748c);
   --groundgrid-line: var(--border-subtle, #d7dfeb);
-  --groundgrid-panel: var(--panel-bg, #ffffff);
-  --groundgrid-soft: color-mix(in srgb, var(--surface-raised, #f7faff) 92%, #d8e7ff 8%);
-  --groundgrid-pass: #16845f;
-  --groundgrid-warning: #a66a00;
-  --groundgrid-fail: #c9364a;
-  background:
-    radial-gradient(circle at 78% 10%, rgba(20, 99, 255, 0.12), transparent 28rem),
-    linear-gradient(180deg, #f8fbff 0%, var(--background, #f4f7fb) 38%, var(--background, #f4f7fb) 100%);
+  --groundgrid-panel: var(--color-surface-strong);
+  --groundgrid-soft: var(--info-bg);
+  --groundgrid-pass: var(--success-text);
+  --groundgrid-warning: var(--warning-text);
+  --groundgrid-fail: var(--error-text);
+  background: var(--color-surface);
 }
 
 .groundgrid-container {
@@ -493,8 +491,8 @@
   width: 1.8rem;
   height: 1.8rem;
   border-radius: 999px;
-  background: var(--groundgrid-blue);
-  color: #ffffff;
+  background: var(--button-bg);
+  color: var(--button-text);
   font-weight: 800;
 }
 
