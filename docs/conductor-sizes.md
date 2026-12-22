@@ -16,6 +16,7 @@ Every calculation reads conductor size text with one parser, `utils/conductorSiz
 - **The number in front is the conductor count, never parallel sets.** It is used only when the Conductors field is blank. `2 sets of 3-#500 kcmil` is refused with a message: enter one size, and the sets under Parallel Runs.
 - **The Conductor Material field wins over a material in the size.** Load flow and short circuit say so when the two disagree. A blank field takes the material in the size.
 - **A metric size is never read as an AWG number.** NEC tables (ampacity, Table 9 impedance, Table 250.122 comparisons of listed sizes) have no metric rows, so ampacity, voltage drop, load flow and short circuit report the size as not usable and ask for the AWG or kcmil size. The duct bank model uses the IEC 60228 resistance of the metric size.
+- **`12-3` is refused.** It is how a #12 cable with three conductors is sold, but could also mean twelve #3 conductors. Write `3-#12` or `12-#3`. `3-12` has only one reading and is accepted.
 - **Text that is only partly understood is refused** (`2 x 10`, `10 mm`, `4 AWG something`), because a wrong size would look like a result.
 
 Sizes already saved in a project are not rewritten.
