@@ -16,6 +16,7 @@
 
 import { calcBraceForces } from './seismicBracing.mjs';
 import { calcWindForce, zeroWindDetail } from './windLoad.mjs';
+import { ASD_COMBINATIONS, LRFD_COMBINATIONS, factorLoads, formulaWithoutSnow } from './asceLoadCombinations.mjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -40,135 +41,30 @@ function requireEnum(value, allowed, name) {
 }
 
 // ---------------------------------------------------------------------------
-// LRFD Load Combination Definitions (ASCE 7-22 §2.3.1 and §2.3.6)
+// Load combinations, from the list shared with the other two load pages
 // ---------------------------------------------------------------------------
 
 /**
- * Build LRFD combination rows given scalar load effect values.
- * Cable trays carry no floor live load (L = 0) and no snow load (S = 0).
+ * Build the combination rows. This page has no snow input, so the combinations built
+ * around snow are left out. Vertical is positive downward.
  *
- * Vertical sign convention: positive = downward (compression on support).
- * Lateral sign convention: positive = horizontally away from structure.
- *
- * @param {number} D   Dead load per unit length (lbs/ft)
- * @param {number} W   Lateral wind force per unit length (lbs/ft)
- * @param {number} Eh  Lateral seismic force per unit length (lbs/ft) — E_h
- * @param {number} Ev  Vertical seismic effect per unit length (lbs/ft) — 0.2·S_DS·D
- * @returns {Array<{id,label,standard,verticalDemand,lateralDemand}>}
+ * @param {'LRFD'|'ASD'} designMethod
+ * @param {{ D: number, W: number, Eh: number, Ev: number }} loads  lbs/ft
  */
-function buildLrfdCombinations(D, W, Eh, Ev) {
-  // §2.3.1 Combinations 1–6 (with L=0, S=0, Lr=0):
-  //   1: 1.4D
-  //   2: 1.2D + 1.6L  → 1.2D  (L=0)
-  //   3: 1.2D + 1.0W + 1.0L  → 1.2D + 1.0W
-  //   4: 0.9D + 1.0W  (governs uplift vs wind)
-  // §2.3.6 Combinations with seismic (E = Eh ± Ev):
-  //   5: (1.2 + 0.2·SDS)·D + Eh = 1.2D + Ev + Eh
-  //   6: (0.9 − 0.2·SDS)·D + Eh = 0.9D − Ev + Eh
-  return [
-    {
-      id: 'LC-1',
-      label: '1.4D',
-      standard: 'ASCE 7-22 §2.3.1 Combo 1',
-      verticalDemand: 1.4 * D,
-      lateralDemand: 0,
-    },
-    {
-      id: 'LC-2',
-      label: '1.2D (gravity, L = 0)',
-      standard: 'ASCE 7-22 §2.3.1 Combo 2',
-      verticalDemand: 1.2 * D,
-      lateralDemand: 0,
-    },
-    {
-      id: 'LC-3',
-      label: '1.2D + 1.0W',
-      standard: 'ASCE 7-22 §2.3.1 Combo 3',
-      verticalDemand: 1.2 * D,
-      lateralDemand: 1.0 * W,
-    },
-    {
-      id: 'LC-4',
-      label: '0.9D + 1.0W (wind uplift check)',
-      standard: 'ASCE 7-22 §2.3.1 Combo 4',
-      verticalDemand: 0.9 * D,
-      lateralDemand: 1.0 * W,
-    },
-    {
-      id: 'LC-5',
-      label: '(1.2 + 0.2·S\u1D05\u209B)D + 1.0E\u2095 (seismic down)',
-      standard: 'ASCE 7-22 §2.3.6 Combo 5',
-      verticalDemand: 1.2 * D + Ev,
-      lateralDemand: 1.0 * Eh,
-    },
-    {
-      id: 'LC-6',
-      label: '(0.9 \u2212 0.2·S\u1D05\u209B)D + 1.0E\u2095 (seismic uplift)',
-      standard: 'ASCE 7-22 §2.3.6 Combo 6',
-      verticalDemand: 0.9 * D - Ev,
-      lateralDemand: 1.0 * Eh,
-    },
-  ];
-}
-
-// ---------------------------------------------------------------------------
-// ASD Load Combination Definitions (ASCE 7-22 §2.4.1 and §2.4.5)
-// ---------------------------------------------------------------------------
-
-/**
- * Build ASD combination rows (cable tray only, L = S = 0).
- *
- * @param {number} D   Dead load (lbs/ft)
- * @param {number} W   Lateral wind force (lbs/ft)
- * @param {number} Eh  Lateral seismic force (lbs/ft)
- * @param {number} Ev  Vertical seismic effect 0.2·S_DS·D (lbs/ft)
- */
-function buildAsdCombinations(D, W, Eh, Ev) {
-  // §2.4.1 Basic combinations (with L=S=0):
-  //   1: D
-  //   2: D + 0.6W
-  //   3: 0.6D + 0.6W  (uplift check)
-  // §2.4.5 Seismic:
-  //   4: D + 0.7E = D + 0.7Eh + 0.7Ev
-  //   5: (0.6 − 0.14·SDS)D + 0.7Eh  (uplift: use (0.6D − 0.7Ev))
-  // Note: 0.14·SDS·D = 0.7 × 0.2·SDS·D = 0.7·Ev
-  return [
-    {
-      id: 'ASD-1',
-      label: 'D',
-      standard: 'ASCE 7-22 §2.4.1 Combo 1',
-      verticalDemand: D,
-      lateralDemand: 0,
-    },
-    {
-      id: 'ASD-2',
-      label: 'D + 0.6W',
-      standard: 'ASCE 7-22 §2.4.1 Combo 2',
-      verticalDemand: D,
-      lateralDemand: 0.6 * W,
-    },
-    {
-      id: 'ASD-3',
-      label: '0.6D + 0.6W (uplift check)',
-      standard: 'ASCE 7-22 §2.4.1 Combo 3',
-      verticalDemand: 0.6 * D,
-      lateralDemand: 0.6 * W,
-    },
-    {
-      id: 'ASD-4',
-      label: 'D + 0.7E\u2095 (seismic down)',
-      standard: 'ASCE 7-22 §2.4.5 Combo 4',
-      verticalDemand: D + 0.7 * Ev,
-      lateralDemand: 0.7 * Eh,
-    },
-    {
-      id: 'ASD-5',
-      label: '(0.6 \u2212 0.14·S\u1D05\u209B)D + 0.7E\u2095 (seismic uplift)',
-      standard: 'ASCE 7-22 §2.4.5 Combo 5',
-      verticalDemand: 0.6 * D - 0.7 * Ev,
-      lateralDemand: 0.7 * Eh,
-    },
-  ];
+function buildCombinations(designMethod, loads) {
+  const list = designMethod === 'LRFD' ? LRFD_COMBINATIONS : ASD_COMBINATIONS;
+  return list
+    .filter(combination => !combination.builtAround.includes('S'))
+    .map(combination => {
+      const { vertical, horizontal } = factorLoads(combination, loads);
+      return {
+        id: combination.id,
+        label: `${formulaWithoutSnow(combination)} (${combination.name.toLowerCase()})`,
+        standard: combination.standard,
+        verticalDemand: vertical,
+        lateralDemand: horizontal,
+      };
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -288,9 +184,7 @@ export function calcStructuralCombinations(params) {
   const Ev = 0.2 * sds * D;
 
   // ---- Build load combinations ----
-  const rawCombinations = designMethod === 'LRFD'
-    ? buildLrfdCombinations(D, W, Eh, Ev)
-    : buildAsdCombinations(D, W, Eh, Ev);
+  const rawCombinations = buildCombinations(designMethod, { D, W, Eh, Ev });
 
   // ---- Find governing combinations ----
   let maxVertical = -Infinity;

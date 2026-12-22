@@ -46,3 +46,32 @@ missing weight is reported.
 
 This normalization is a screening approximation; the selected manufacturer's
 load table governs final capacity.
+
+## Wind force in load combinations
+
+The wind speeds of ASCE 7-10 and later are strength level. The force on this page is therefore
+strength level too. Use `1.0W` in strength design (LRFD) and `0.6W` in allowable stress design
+(ASD). The older `1.6W` belongs to the maps of ASCE 7-05 and earlier. If a speed comes from those
+maps, multiply it by √1.6 = 1.26 before you enter it.
+
+Structural Load Combinations, Seismic + Wind and Load Combinations read one list of ASCE 7-22
+combinations, `analysis/asceLoadCombinations.mjs`:
+
+| ID | Strength design (LRFD) | ASCE 7-22 combination |
+| --- | --- | --- |
+| LC-D1 | 1.4D | 1a |
+| LC-D2 | 1.2D + 0.3S | 2a |
+| LC-G1 | 1.2D + 1.0S + 0.5W | 3a |
+| LC-W1 | 1.2D + 1.0W | 4a, without snow |
+| LC-W2 | 0.9D + 1.0W | 5a |
+| LC-W3 | 1.2D + 1.0W + 0.3S | 4a |
+| LC-S1 | 1.2D + Ev + Eh + 0.15S | 6 |
+| LC-S2 | 0.9D − Ev + Eh | 7 |
+
+Structural Load Combinations has no snow input, so it leaves out LC-G1 and LC-W3. It can also
+use the ASD list: D, D + 0.6W, 0.6D + 0.6W, D + 0.7Ev + 0.7Eh and 0.6D − 0.7Ev + 0.7Eh.
+
+Sources: [American Wood Council on the change of maps and factors](https://awc.org/wp-content/uploads/2021/12/D-CodeUpdates-Line-Jan121.pdf),
+[Florida Building Commission](https://www.floridabuilding.org/fbc/wind_2010/flyer_wind_january2012.pdf) and
+[International Code Council on ASCE 7-22](https://www.iccsafe.org/wp-content/uploads/DemystifyingLoads_24IBC_ASCE7-22_EC-85122-Part2.pdf).
+The factors were not checked against the paid standard itself.

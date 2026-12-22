@@ -30,6 +30,7 @@ This guide documents user expectations for the EMF workflow (`emf.html`) after i
   - `ICNIRP General Public`.
 - Status badges are constrained to `PASS` or `FAIL`.
 - **Field Profile (0–120 in)** renders a non-empty profile curve when inputs are valid.
+- After the first calculation, the result and the open field profile follow every input change. If an input is empty or not valid, both are hidden and a note says **Inputs changed. Run again.**
 
 ---
 

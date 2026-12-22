@@ -1,7 +1,7 @@
 import { showModal } from '../components/modal.js';
 import {
   runDERInterconnectStudy,
-  HARMONIC_CURRENT_LIMITS_PCT,
+  harmonicLimitPct,
 } from '../../analysis/derInterconnect.mjs';
 import { getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../../dataStore.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -15,6 +15,11 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavToggle();
 
   initStudyApprovalPanel('derInterconnect');
+
+  // The limits beside the inputs are the ones the check uses.
+  document.querySelectorAll('.harm-limit').forEach(cell => {
+    cell.textContent = harmonicLimitPct(cell.dataset.order).toFixed(1);
+  });
 
   const form = document.getElementById('der-study-form');
   form.addEventListener('submit', handleStudySubmit);
@@ -65,8 +70,8 @@ function handleStudySubmit(e) {
         k_limit: inputs.k_limit,
       },
       anti_islanding: {
-        category: inputs.category_1547,
         trip_time_s: inputs.ai_trip_time,
+        agreed_limit_s: inputs.ai_agreed_limit,
         monitoring_type: inputs.ai_method,
       },
       ride_through: {
@@ -154,6 +159,7 @@ function readInputs() {
     k_limit: parseFloat(document.getElementById('k-limit').value) || 1.1,
     freq_hz: parseFloat(document.getElementById('system-freq').value) || 60,
     ai_trip_time: parseFloat(document.getElementById('ai-trip-time').value),
+    ai_agreed_limit: parseFloat(document.getElementById('ai-agreed-limit').value),
     ai_method: document.getElementById('ai-method').value,
     v_rt_lo: parseFloat(document.getElementById('v-rt-lo').value),
     v_rt_hi: parseFloat(document.getElementById('v-rt-hi').value),
@@ -202,27 +208,27 @@ function renderResults(result) {
     {
       name: 'Anti-Islanding',
       standard: 'IEEE 1547-2018 §8.1',
-      limit: `≤ ${result.anti_islanding.limit_s} s (Category ${result.anti_islanding.category})`,
+      limit: `≤ ${result.anti_islanding.limit_s} s${result.anti_islanding.extended ? ' (agreed with the utility, standard limit 2 s)' : ''}`,
       actual: `${fmt(result.anti_islanding.trip_time_s, 2)} s, method: ${result.anti_islanding.monitoring_method_valid ? 'valid' : 'NONE'}`,
       pass: result.anti_islanding.pass,
     },
     {
       name: 'Voltage Ride-Through',
-      standard: 'IEEE 1547-2018 Table 3',
+      standard: 'IEEE 1547-2018 Tables 14 to 16',
       limit: `${result.ride_through.v_requirement.lo}–${result.ride_through.v_requirement.hi} pu (Cat ${result.ride_through.category})`,
       actual: result.ride_through.voltage_rt_pass ? 'Settings compliant' : 'Settings too narrow',
       pass: result.ride_through.voltage_rt_pass,
     },
     {
       name: 'Frequency Ride-Through',
-      standard: 'IEEE 1547-2018 Table 5',
-      limit: `${result.ride_through.f_requirement.lo}–${result.ride_through.f_requirement.hi} Hz (Cat ${result.ride_through.category})`,
+      standard: 'IEEE 1547-2018 Table 19',
+      limit: `${result.ride_through.f_requirement.lo}–${result.ride_through.f_requirement.hi} Hz (all categories)`,
       actual: result.ride_through.freq_rt_pass ? 'Settings compliant' : 'Settings too narrow',
       pass: result.ride_through.freq_rt_pass,
     },
     {
       name: 'Harmonic Compliance (THD)',
-      standard: 'IEEE 1547-2018 Table 2',
+      standard: 'IEEE 1547-2018 §7.3',
       limit: '≤ 5.0%',
       actual: `${fmt(result.harmonics.thd_pct, 2)}%`,
       pass: result.harmonics.thd_pass,
@@ -325,9 +331,9 @@ function exportCSV() {
     `PCC Voltage Impact,ANSI C84.1-2020,"Range A: 0.95-1.05 pu","${r.pcc_voltage.v_with_der_pu} pu (delta ${r.pcc_voltage.delta_v_pct}%)",${r.pcc_voltage.pass ? 'PASS' : 'FAIL'}`,
     `Fault Current,IEEE 1547-2018 §6.4,Device interrupting rating,"${r.fault_impact.total_fault_kA} kA total",${r.fault_impact.pass ? 'PASS' : 'FAIL'}`,
     `Anti-Islanding,IEEE 1547-2018 §8.1,"<= ${r.anti_islanding.limit_s} s","${r.anti_islanding.trip_time_s} s",${r.anti_islanding.pass ? 'PASS' : 'FAIL'}`,
-    `Voltage Ride-Through,IEEE 1547-2018 Table 3,"${r.ride_through.v_requirement.lo}-${r.ride_through.v_requirement.hi} pu",${r.ride_through.voltage_rt_pass ? 'Compliant' : 'Non-compliant'},${r.ride_through.voltage_rt_pass ? 'PASS' : 'FAIL'}`,
-    `Frequency Ride-Through,IEEE 1547-2018 Table 5,"${r.ride_through.f_requirement.lo}-${r.ride_through.f_requirement.hi} Hz",${r.ride_through.freq_rt_pass ? 'Compliant' : 'Non-compliant'},${r.ride_through.freq_rt_pass ? 'PASS' : 'FAIL'}`,
-    `Harmonic THD,IEEE 1547-2018 Table 2,<= 5.0%,"${r.harmonics.thd_pct}%",${r.harmonics.thd_pass ? 'PASS' : 'FAIL'}`,
+    `Voltage Ride-Through,IEEE 1547-2018 Tables 14 to 16,"${r.ride_through.v_requirement.lo}-${r.ride_through.v_requirement.hi} pu",${r.ride_through.voltage_rt_pass ? 'Compliant' : 'Non-compliant'},${r.ride_through.voltage_rt_pass ? 'PASS' : 'FAIL'}`,
+    `Frequency Ride-Through,IEEE 1547-2018 Table 19,"${r.ride_through.f_requirement.lo}-${r.ride_through.f_requirement.hi} Hz",${r.ride_through.freq_rt_pass ? 'Compliant' : 'Non-compliant'},${r.ride_through.freq_rt_pass ? 'PASS' : 'FAIL'}`,
+    `Harmonic THD,IEEE 1547-2018 §7.3,<= 5.0%,"${r.harmonics.thd_pct}%",${r.harmonics.thd_pass ? 'PASS' : 'FAIL'}`,
     `Overall,,,,${r.overall_pass ? 'PASS' : 'FAIL'}`,
     ...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().derInterconnect }),
   ];
@@ -345,7 +351,8 @@ function restoreForm(inputs) {
   setValue('der-kw', inputs.der_kw);
   setValue('der-kva', inputs.der_kva);
   setValue('der-kvar', inputs.der_kvar);
-  setSelect('der-1547-category', inputs.category_1547);
+  // Older studies could hold a Category C, which the standard doesn't have.
+  setSelect('der-1547-category', ['A', 'B'].includes(inputs.category_1547) ? inputs.category_1547 : '');
   setSelect('der-rt-category', inputs.rt_category);
   setValue('pcc-kv', inputs.pcc_kv);
   setValue('pcc-v-pu', inputs.v_pcc_pu);
@@ -357,6 +364,7 @@ function restoreForm(inputs) {
   setValue('k-limit', inputs.k_limit);
   setSelect('system-freq', inputs.freq_hz);
   setValue('ai-trip-time', inputs.ai_trip_time);
+  setValue('ai-agreed-limit', inputs.ai_agreed_limit);
   setSelect('ai-method', inputs.ai_method);
   setValue('v-rt-lo', inputs.v_rt_lo);
   setValue('v-rt-hi', inputs.v_rt_hi);

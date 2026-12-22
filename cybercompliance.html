@@ -46,7 +46,7 @@
     <section class="field-group"><h2>Cyber assets and evidence</h2><p class="hint">Seed candidate assets from the equipment, panel, and one-line records, then complete zone, protocol, remote-access, firmware, and evidence fields.</p><div class="action-row"><button id="seed-cyber-assets-btn" class="btn" type="button">Seed from project</button><button id="add-cyber-asset-btn" class="btn" type="button">Add asset</button><button id="run-cyber-study-btn" class="btn primary-btn" type="button">Run assessment</button><button id="export-cyber-csv-btn" class="btn secondary-btn" type="button">Export CSV</button></div>
       <div class="table-scroll"><table id="cyber-assets"><thead><tr><th>ID</th><th>Asset Class</th><th>Criticality</th><th>Zone</th><th>Firmware</th><th>Protocols</th><th>Remote</th><th>MFA</th><th>Log</th><th>Approved Path</th><th>Password Policy</th><th>Patch Current</th><th>CIP Evidence</th><th></th></tr></thead><tbody></tbody></table></div>
     </section>
-    <section class="field-group"><h2>Compliance evidence matrix</h2><p id="cyber-summary" aria-live="polite">Run the assessment to generate an evidence matrix.</p><div class="table-scroll"><table id="cyber-results"><thead><tr><th>Asset</th><th>Standard</th><th>Control</th><th>Status</th><th>Evidence / action</th></tr></thead><tbody></tbody></table></div></section>
+    <section class="field-group"><h2>Compliance evidence matrix</h2><p id="cyber-summary" aria-live="polite">Run the assessment to generate an evidence matrix.</p><div class="table-scroll"><table id="cyber-results"><thead><tr><th>Asset</th><th>Standard</th><th>Control</th><th>Status</th><th>Evidence / action</th></tr></thead><tbody id="cyber-results-body"></tbody></table></div></section>
   </main>
 </body>
 </html>
