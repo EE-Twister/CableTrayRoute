@@ -1,4 +1,5 @@
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
+import { enteredInterruptingRatingKA } from '../analysis/equipmentRatings.mjs';
 import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRunContext, assertStudyRunContextCurrent, saveStudyResult, getProjectInputFingerprint } from '../dataStore.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
@@ -201,8 +202,8 @@ function renderShortCircuitChart(entries, assumedCount, { stale = false } = {}) 
   if (!chart) return;
   const ratings = {};
   projectComponents().forEach(component => {
-    const rating = Number(component?.props?.interruptRatingKA);
-    if (component?.id && Number.isFinite(rating) && rating > 0) ratings[component.id] = rating;
+    const rating = enteredInterruptingRatingKA(component);
+    if (component?.id && rating !== null) ratings[component.id] = rating;
   });
   const rows = shortCircuitBarRows(entries, ratings, { readiness: (id, result) => shortCircuitChartReadiness(result, { stale }) });
   if (!rows.length) {
