@@ -10,12 +10,33 @@ Older result shapes and gallery samples are normalized when loaded. A route may 
 
 Routing calculations simplify the physical environment to speed analysis.
 
-- Paths are modeled as straight segments between defined nodes.
-- The solver ignores elevation changes, obstacles, and congestion.
-- Dijkstra's algorithm is applied with non‑negative edge weights.
-- Coordinates are treated as planar and use consistent units.
+- Each cable takes the path with the lowest cost, found with Dijkstra's algorithm. A foot in a raceway costs 1; a foot in the field costs the **Field Route Cost Multiplier**.
+- Coordinates are three-dimensional, in feet. Field runs go along the X, Y and Z axes. Obstacles are not known to the router, so check field runs against the model or on site.
+- A conduit with intermediate points (`path`) is followed and measured along its bends, not straight from end to end.
+- Inputs are entered in feet and inches. The unit setting changes the distances shown in results, not the inputs.
 
 These assumptions suit early design estimates; field conditions may require adjustment.
+
+## Order and room
+
+- Locked routes are placed first, then cables with a manual path or assigned raceways, then the rest from the largest down (by name when equal). The order of the rows in the tables does not change the result.
+- Each cable adds to the fill of its raceways, and the next one only enters where it fits.
+- A cable that would have to run in the field because the raceways are full is **Failed**, with the raceway that is full and the field length it would need. To accept a run in the field, enter waypoints as its manual path. Where no raceway is near enough in the first place, a field run is still a normal result.
+
+## Cable groups
+
+- A cable with an **Allowed Cable Group** only enters raceways and slots with that group or with none. `Power`, `POWER` and ` power ` are the same group. One group can have several slots in a tray.
+- The router does not put a cable without a group into a raceway or slot kept for one. A cable assigned to such a tray by hand stays in it and counts toward its emptiest slot.
+- In trays with no group the router keeps groups apart where another raceway is near enough (a mixed tray costs up to 1.5 times its length). Where two groups do end up side by side, the results name the tray. Check whether they need a barrier or separate trays.
+
+## Shared field runs
+
+- The **Shared Field Route Cost Multiplier** applies only to the part of a run that lies beside an earlier run of the same group.
+- *Potential Shared Field Routes* lists stretches where cables of one group run beside each other within 6 ft, and sizes one raceway for them, counting parallel cables.
+
+## When results are out of date
+
+Editing a raceway, a cable or a routing setting marks the results out of date until routing is run again. Results and cached runs from an earlier version of the router have to be run again too. **Rebalance Tray Fill** works from the routes on screen, so it asks for a new run first if the inputs have changed; it saves the new routes to the Cable Schedule.
 
 ## Where a cable joins and leaves a tray
 
@@ -32,7 +53,7 @@ These assumptions suit early design estimates; field conditions may require adju
 
 ## Tray fill limits
 
-The router limits each tray (or slot) to a percentage of its cross-section (width × depth, default 40%). This is a planning limit, not an NEC determination. NEC 392.22(A)(1) caps multiconductor cable area by tray width alone (for example 14.0 in² for a 12 in ladder tray, 11.0 in² for solid-bottom), so a deep tray can plan more fill than the code allows. The routing readiness panel flags trays whose planning limit exceeds the Table 392.22(A)(1) area (ladder is assumed when construction is not set). Confirm final fill on the Tray Fill page.
+The router limits each tray (or slot) to a percentage of its cross-section (width × depth, default 40%). This is a planning limit, not an NEC determination. NEC 392.22(A)(1) caps multiconductor cable area by tray width alone (for example 14.0 in² for a 12 in ladder tray, 11.0 in² for solid-bottom), so a deep tray can plan more fill than the code allows. The routing readiness panel flags trays whose planning limit exceeds the Table 392.22(A)(1) area (ladder is assumed when construction is not set). Channel trays are checked against 392.22(A)(5) (ventilated) and 392.22(A)(6) (solid) instead, whose limits depend on whether the channel holds one cable or more. Confirm final fill on the Tray Fill page.
 
 ## Conduit fill limits
 

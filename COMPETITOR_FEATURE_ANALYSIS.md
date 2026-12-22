@@ -500,7 +500,7 @@ The following gaps were discovered by reviewing competitor release notes and pro
 |---|---|---|
 | **Multi-Slot Cable Tray Layouts** | MagiCAD 2026 (up to 5 slots per tray) | MagiCAD 2026 evaluates cable fill ratios for trays divided into multiple internal compartments (up to 5 slots), each tracked independently. CableTrayRoute models trays as single-fill containers; it does not support compartmented trays where different cable groups occupy separate longitudinal dividers within one physical tray. This matters for instrumentation/power segregation using divider strips. |
 
-**Status:** Implemented. `app.mjs` and `routeWorker.js` `CableRoutingSystem` now tracks per-slot fill via `slotFills[]`; `slot_groups` JSON field maps each slot to a cable group; `addTraySegment` parses the mapping; `_findSlotForCable` / `_trayHasCapacityForCable` / `updateTrayFill` operate at slot granularity; `getTrayUtilization` returns per-slot detail. `analysis/designRuleChecker.mjs` runs DRC-01 per slot and suppresses DRC-02 for correctly compartmented trays. `cabletrayfill.js` auto-populates compartments from `num_slots`/`slot_groups`. `src/racewayschedule.js` exposes both new fields in the raceway schedule UI. Backward compatible — single-slot trays behave identically to prior code.
+**Status:** Implemented. `src/routing/cableRoutingSystem.mjs` `CableRoutingSystem` now tracks per-slot fill via `slotFills[]`; `slot_groups` JSON field maps each slot to a cable group; `addTraySegment` parses the mapping; `_findSlotForCable` / `_trayHasCapacityForCable` / `updateTrayFill` operate at slot granularity; `getTrayUtilization` returns per-slot detail. `analysis/designRuleChecker.mjs` runs DRC-01 per slot and suppresses DRC-02 for correctly compartmented trays. `cabletrayfill.js` auto-populates compartments from `num_slots`/`slot_groups`. `src/racewayschedule.js` exposes both new fields in the raceway schedule UI. Backward compatible — single-slot trays behave identically to prior code.
 
 ---
 
@@ -1969,7 +1969,7 @@ Full IEC 60909-0:2016 equivalent voltage source method implemented in `analysis/
 | # | Gap | Files | Status |
 |---|---|---|---|
 | 7 | ~~**Project Templates / Configuration Profiles** (#16)~~ | `src/projectTemplates.js`; template selector in `src/projectManager.js` | ✅ Implemented |
-| 8 | ~~**Multi-Slot Compartmented Tray Fill** (#5)~~ | `app.mjs`, `routeWorker.js`, `analysis/designRuleChecker.mjs`, `cabletrayfill.js`, `src/racewayschedule.js` | ✅ Implemented |
+| 8 | ~~**Multi-Slot Compartmented Tray Fill** (#5)~~ | `src/routing/cableRoutingSystem.mjs`, `analysis/designRuleChecker.mjs`, `cabletrayfill.js`, `src/racewayschedule.js` | ✅ Implemented |
 | 9 | ~~**Scenario Comparison UI** (#17)~~ | `src/scenarioComparison.js`, `scenarios.html`, `src/styles/scenarioComparison.css` | ✅ Implemented |
 | 10 | ~~**Prefabricated Cable Length Optimization** (#9)~~ | `analysis/cableProcurement.mjs`; Procurement Schedule tab in `spoolsheets.html` | ✅ Implemented |
 

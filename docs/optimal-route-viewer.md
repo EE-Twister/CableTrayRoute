@@ -96,7 +96,7 @@ The GLB export includes named tray, conduit, and ductbank nodes plus every calcu
 
 ## Fallback behavior
 
-If WebGL or the Three.js bundle cannot initialize, the page falls back to the legacy Plotly visualization. Routing results, tables, and exports remain available.
+If the browser has no WebGL, the page draws the raceways and routes flat, with the same view, selection, filter, utilization and PNG controls. If WebGL works but the Three.js bundle cannot load, the page falls back to the legacy Plotly visualization. Routing results, tables, and exports remain available either way.
 
 ## Desktop layout target
 

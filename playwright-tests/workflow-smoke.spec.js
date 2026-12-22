@@ -841,15 +841,30 @@ test('equipment tag changes propagate and deletions surface shared-link diagnost
   await expect(dataLinks.getByRole('link', { name: 'Review One-Line' })).toHaveAttribute('href', /oneline\.html\?probe=/);
 });
 
+test('routing draws a flat view without WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return /webgl/i.test(type) ? null : getContext.call(this, type, ...args);
+    };
+  });
+  await page.goto(server.url('optimalRoute.html?e2e=1'), { waitUntil: 'domcontentloaded' });
+  const plan = page.locator('#plot-3d .route-plan-view');
+  await expect(plan).toContainText('cannot show the 3D model');
+  await expect(plan.locator('svg[role="img"]')).toBeAttached();
+  await expect(page.locator('#plot-3d')).not.toContainText('WebGL is not supported by your browser');
+});
+
 for (const dark of [false, true]) {
-  test(`routing Plotly fallback without WebGL: ${dark ? 'dark' : 'light'}`, async ({ page }) => {
+  test(`routing Plotly fallback when the 3D viewer does not load: ${dark ? 'dark' : 'light'}`, async ({ page }) => {
+    await page.route('**/dist/routeViewer3D.js*', route => route.abort());
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(({ dark }) => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-        return /webgl/i.test(type) ? null : getContext.call(this, type, ...args);
+        return /webgl/i.test(type) ? { getExtension: () => null } : getContext.call(this, type, ...args);
       };
       // Record fallback layouts without requiring Plotly's own WebGL renderer.
       Object.defineProperty(window, 'Plotly', { configurable: false, get: () => ({

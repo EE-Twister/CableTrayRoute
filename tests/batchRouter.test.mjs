@@ -229,7 +229,7 @@ describe('routing worker messages', () => {
         assert.equal(good.success, true);
     });
 
-    it('routes 1,000 cables over about 1,000 trays in seconds, not minutes', () => {
+    it('routes 150 cables over about 1,000 trays in seconds, not half a minute (83)', () => {
         const large = grid(22);
         assert.equal(large.length, 1012);
         const startedAt = process.cpuUsage().user;
