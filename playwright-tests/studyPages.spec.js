@@ -516,6 +516,9 @@ test.describe('Design Rule Checker', () => {
     // Results div should contain some content (pass summary or no-data message)
     const resultsText = await page.locator('#drc-results').textContent();
     expect(resultsText.length).toBeGreaterThan(0);
+    // An empty project has nothing to check, so it must not read as passed.
+    await expect(page.locator('#drc-summary')).toContainText(/not checked/i);
+    await expect(page.locator('#drc-summary .drc-status')).not.toContainText(/passed/i);
   });
 });
 

@@ -521,4 +521,19 @@ test.describe("MCC Lineups", () => {
     expect(refreshed[0].hp).toBe("25");
     expect(refreshed[0].starterType).toBe("soft-starter");
   });
+
+  test("placing equipment in a room leaves its plant coordinates alone", async ({ page }) => {
+    await installCleanProject(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("base:equipment", JSON.stringify([
+        { id: "eq-1", tag: "MCC-1", voltage: 480, width: 4, depth: 2, x: "400", y: "150" }
+      ]));
+    });
+    await page.goto(pageUrl("equipmentarrangements.html?e2e=1"));
+    await page.locator("#add-equipment").evaluate(button => button.click());
+    await expect(page.locator("#equipment-arrangement-canvas .equipment-block")).toHaveCount(1);
+    const placed = await page.evaluate(() => window.dataStore.getEquipment().find(item => item.tag === "MCC-1"));
+    expect([Number(placed.x), Number(placed.y)]).toEqual([400, 150]);
+    await expect(page.locator("#plant-coordinate-notice")).toBeHidden();
+  });
 });
