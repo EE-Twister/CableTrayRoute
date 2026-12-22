@@ -172,8 +172,33 @@ function getTransformerKva(comp, role) {
 }
 
 function getTransformerXr(comp) {
-  const xr = parseNumeric(pickNestedValue(comp, 'xr_ratio'));
-  return xr !== null ? xr : null;
+  return parseNumeric(pickNestedValue(comp, 'xr_ratio')) ?? parseNumeric(pickNestedValue(comp, 'xr'));
+}
+
+const threeWindingPairPercentKeys = {
+  'primary-secondary': 'z_hv_lv_percent',
+  'primary-tertiary': 'z_hv_tv_percent',
+  'secondary-tertiary': 'z_lv_tv_percent'
+};
+
+/**
+ * Nameplate %Z between two windings and the kVA it is on. A three-winding nameplate gives one %Z per
+ * winding pair, on the smaller of the two ratings, as the short-circuit study reads it.
+ */
+function getTransformerPairRating(comp, fromRole, toRole) {
+  const roles = [fromRole, toRole].filter(Boolean);
+  const pair = ['primary', 'secondary', 'tertiary'].filter(role => roles.includes(role));
+  const pairKey = threeWindingPairPercentKeys[(pair.length === 2 ? pair : ['primary', 'secondary']).join('-')];
+  const pairPercent = parseNumeric(pickNestedValue(comp, pairKey));
+  if (pairPercent !== null) {
+    const ratings = (pair.length === 2 ? pair : ['primary', 'secondary'])
+      .map(role => getTransformerKva(comp, role))
+      .filter(kva => kva !== null && kva > 0);
+    if (ratings.length) return { percent: pairPercent, kva: Math.min(...ratings) };
+  }
+  const rolePriority = [...new Set([...roles, 'primary', 'secondary', 'tertiary'])];
+  const first = read => rolePriority.map(role => read(comp, role)).find(value => value !== null) ?? null;
+  return { percent: first(getTransformerPercent), kva: first(getTransformerKva) };
 }
 
 function isZeroImpedance(impedance) {
@@ -208,42 +233,32 @@ function getTransformerRatedKva(comp) {
   return undefined;
 }
 
-function deriveTransformerImpedance(comp, fromRole, toRole, fromBus, toBus) {
+/** A winding rated within this ratio of the bus it is on counts as that bus's winding. */
+const WINDING_VOLTAGE_MATCH = 1.25;
+
+/**
+ * Series ohms of a transformer branch from its nameplate %Z, on the from-bus side, which is the side the
+ * solver puts branch ohms in per unit on. The winding is picked by voltage, not by field order: the
+ * one-line stores its own ohms on the low side, and a 480 V value read as 13.8 kV ohms is 827 times too small.
+ */
+function deriveTransformerImpedance(comp, fromRole, toRole, fromBus) {
   if (!isTransformerComponent(comp)) return null;
-  const rolePriority = [];
-  if (fromRole) rolePriority.push(fromRole);
-  if (toRole && !rolePriority.includes(toRole)) rolePriority.push(toRole);
-  rolePriority.push('primary', 'secondary', 'tertiary');
-  let percent = null;
-  for (const role of rolePriority) {
-    percent = getTransformerPercent(comp, role);
-    if (percent !== null) break;
-  }
-  if (percent === null) return null;
-  let kva = null;
-  for (const role of rolePriority) {
-    kva = getTransformerKva(comp, role);
-    if (kva !== null) break;
-  }
-  if (kva === null || kva === 0) return null;
+  const { percent, kva } = getTransformerPairRating(comp, fromRole, toRole);
+  if (percent === null || !kva) return null;
+  const windings = ['primary', 'secondary', 'tertiary']
+    .map(role => getTransformerSideVoltage(comp, role))
+    .filter(kv => kv > 0);
+  const busKV = Number(fromBus?.baseKV);
   let kv = null;
-  for (const role of rolePriority) {
-    kv = getTransformerSideVoltage(comp, role);
-    if (kv) break;
-  }
-  if (!kv) {
-    const busCandidates = [fromBus, toBus];
-    for (const bus of busCandidates) {
-      if (bus && Number.isFinite(bus.baseKV) && bus.baseKV > 0) {
-        kv = bus.baseKV;
-        break;
-      }
-    }
+  if (busKV > 0) {
+    const mismatch = value => Math.max(value / busKV, busKV / value);
+    const nearest = windings.reduce((best, value) => (best === null || mismatch(value) < mismatch(best) ? value : best), null);
+    kv = nearest !== null && mismatch(nearest) <= WINDING_VOLTAGE_MATCH ? nearest : busKV;
+  } else {
+    kv = (fromRole && getTransformerSideVoltage(comp, fromRole)) || Math.max(0, ...windings);
   }
   if (!kv) return null;
-  const xr = getTransformerXr(comp);
-  const impedance = calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: xr });
-  return impedance || null;
+  return calculateTransformerImpedance({ kva, percentZ: percent, voltageKV: kv, xrRatio: getTransformerXr(comp) }) || null;
 }
 
 function toNumber(value, scale = 1) {
@@ -1156,6 +1171,12 @@ function connectionEndpointId(endpoint) {
   return endpoint.component || endpoint.componentId || endpoint.id || null;
 }
 
+/** What a message calls a component: its label, tag, name or reference before its id. */
+function describeComponent(comp) {
+  const name = [comp?.label, comp?.tag, comp?.name, comp?.ref].find(value => typeof value === 'string' && value.trim());
+  return name ? name.trim() : comp?.id;
+}
+
 export function buildLoadFlowModel(oneLine = {}) {
   const { sheets } = oneLine;
   const drawn = normalizeSheets(sheets);
@@ -1218,6 +1239,8 @@ export function buildLoadFlowModel(oneLine = {}) {
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
   });
 
+  /** Said with the study result: what the drawing did not give the model. */
+  const warnings = [];
   const branches = [];
   const explicitCableBranchIds = new Set();
   // Design-synthesis one-line connections are already bus-to-bus circuit
@@ -1359,9 +1382,14 @@ export function buildLoadFlowModel(oneLine = {}) {
       const toPortIndex = toDetail.portIndex;
       const fromSide = getTransformerPortRole(comp, fromPortIndex);
       const toSide = getTransformerPortRole(comp, toPortIndex);
-      const baseImpedance = extractImpedance(comp);
-      let impedance = cloneData(baseImpedance);
+      // A transformer's stored ohms are on its low side, so its nameplate always comes first. They are
+      // read only when there is no nameplate to work from.
+      const nameplateImpedance = deriveTransformerImpedance(comp, fromSide, toSide, fromBus);
+      let impedance = cloneData(nameplateImpedance || extractImpedance(comp));
       let zeroImpedance = isZeroImpedance(impedance);
+      if (isTransformerComponent(comp) && !nameplateImpedance && !zeroImpedance) {
+        warnings.push(`Transformer ${describeComponent(comp)} has no %Z and kVA, so its entered ohms are used as ${fromBus.baseKV} kV side ohms. Enter %Z and kVA to be sure of the voltage drop.`);
+      }
       if (zeroImpedance) {
         const connectionImpedanceCandidates = [
           fromConnectionEntry?.impedance,
@@ -1378,13 +1406,6 @@ export function buildLoadFlowModel(oneLine = {}) {
           impedance = normalizeImpedance(candidate);
           zeroImpedance = isZeroImpedance(impedance);
           if (!zeroImpedance) break;
-        }
-      }
-      if (isTransformerComponent(comp) && zeroImpedance) {
-        const derived = deriveTransformerImpedance(comp, fromSide, toSide, fromBus, toBus);
-        if (derived) {
-          impedance = cloneData(derived);
-          zeroImpedance = isZeroImpedance(impedance);
         }
       }
       const explicitTie = zeroImpedance;
@@ -1461,5 +1482,5 @@ export function buildLoadFlowModel(oneLine = {}) {
     });
   });
 
-  return { buses, branches };
+  return { buses, branches, warnings };
 }

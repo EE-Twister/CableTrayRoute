@@ -1378,6 +1378,12 @@ function connectionCarriesPhase(phases, phase) {
   return true;
 }
 
+/** Put what the model builder could not take from the drawing ahead of the solver's own notes. */
+function withModelWarnings(result, model) {
+  const modelWarnings = Array.isArray(model?.warnings) ? model.warnings : [];
+  return modelWarnings.length ? { ...result, warnings: [...modelWarnings, ...(result.warnings || [])] } : result;
+}
+
 /** Say so when a part of the network with no source was held at 1.0 pu so the solve could run. */
 function withReferenceNotice(result, heldIds) {
   if (!result || !heldIds.length) return result;
@@ -1520,7 +1526,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     });
   });
 
-  if (balanced) return withReferenceNotice(phaseResults['balanced'], heldAtReference);
+  if (balanced) return withModelWarnings(withReferenceNotice(phaseResults['balanced'], heldAtReference), model);
   /** @type {{buses: any[], lines: any[], losses: Object<string, any>, sources: any[], warnings: string[], converged: boolean, iterations: number, maxMismatch: number, maxMismatchKW: number, summary: Object<string, any>}} */
   const combined = {
     buses: [],
@@ -1552,5 +1558,5 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     }
     combined.summary[ph] = res.summary;
   });
-  return withReferenceNotice(combined, heldAtReference);
+  return withModelWarnings(withReferenceNotice(combined, heldAtReference), model);
 }

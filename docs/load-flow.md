@@ -14,6 +14,10 @@ including route impedance and cable ampacity metadata through project save and
 reload. See [the handoff verification](design-synthesis-study-handoff.md) for
 the supported model, independent arithmetic, and remaining limitations.
 
+## Impedances taken from the one-line
+
+A transformer's impedance comes from its nameplate %Z, kVA and X/R, referred to the winding on the branch's from bus. The ohms shown in its properties are on the low side and are not used. Each winding pair of a three-winding unit uses its own %Z on the smaller of the two kVA ratings; the pairs are solved as separate branches, so the drop one loaded secondary causes on the other is not included. A transformer with no %Z or kVA uses its entered ohms, with a warning.
+
 ## Solver selection for large systems
 
 Before solving, explicitly finite zero-ohm cable connections are contracted only when their buses form same-voltage-base forests. A tie group may contain one slack bus, but multiple slack buses or merged PV/IBR controls are unsupported. Original buses and cable identities remain in results; each ideal-cable current is recovered from KCL over its unique tree cut. Cyclic ties, conflicting bases, or unsupported merged controls are reported as non-converged. Tiny but finite cable impedances remain physical.
