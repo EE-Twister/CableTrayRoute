@@ -12,6 +12,7 @@ import { buildBomCatalogFields } from './manufacturerCatalog.mjs';
 import { buildDuctbankBOM } from './ductbankBom.mjs';
 import { parseTradeSize } from './pullBoxSizing.mjs';
 import { cableLengthFt, cableRunCount, racewayLengthFt, standardConductorSize } from './cableScheduleFields.mjs';
+import { guardSpreadsheetText } from '../utils/csv.mjs';
 
 export const COST_SOURCE_URLS = Object.freeze({
   oewsElectricians: 'https://www.bls.gov/ooh/construction-and-extraction/electricians.htm',
@@ -655,14 +656,8 @@ function parseCSVLine(line) {
   return fields;
 }
 
-function sanitizeSpreadsheetCell(value) {
-  const text = String(value ?? '');
-  if (!text) return '';
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-}
-
 function encodeCSVCell(value) {
-  const text = sanitizeSpreadsheetCell(value);
+  const text = guardSpreadsheetText(value);
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -824,8 +819,8 @@ export function parsePricingCSV(csvText) {
  * @returns {string} CSV text
  */
 export function exportPricingCSV(prices = {}, meta = {}) {
-  const source = sanitizeSpreadsheetCell(meta.source || '');
-  const date   = sanitizeSpreadsheetCell(meta.date || new Date().toISOString().slice(0, 10));
+  const source = guardSpreadsheetText(meta.source || '');
+  const date   = guardSpreadsheetText(meta.date || new Date().toISOString().slice(0, 10));
   const rows   = [];
 
   rows.push('# CableTrayRoute Pricing Book');

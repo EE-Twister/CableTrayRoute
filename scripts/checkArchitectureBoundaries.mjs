@@ -203,7 +203,7 @@ export const EXTRACTED_MODULE_BUDGETS = Object.freeze({
   'src/one-line/propertyClipboardModel.mjs': 155,
   'src/one-line/propertyDetailView.mjs': 2332,
   'src/one-line/propertyEditorController.mjs': 252,
-  'src/one-line/propertyEditorModel.mjs': 254,
+  'src/one-line/propertyEditorModel.mjs': 257,
   'src/one-line/sheetLinks.mjs': 56,
   'src/one-line/sheetPersistenceController.mjs': 150,
   'src/one-line/studyExecutionController.mjs': 236,

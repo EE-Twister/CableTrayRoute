@@ -4,10 +4,9 @@
  * Covers:
  *   checkInterruptingRating — pass, fail, boundary, incomplete (missing rating, missing fault)
  *   checkWithstand          — pass, fail, I²t-adjusted boundary, incomplete
- *   checkCableThermalDuty   — pass, fail, k-factor selection, incomplete
+ *   checkCableThermalDuty   — pass, fail, damage constant, incomplete
  *   checkSccr               — pass, fail, incomplete
  *   conductorSizeToMm2      — AWG/kcmil/mm² conversion
- *   conductorMaterial       — material key derivation
  *   evaluateEquipment       — integration: protective device, enclosure, cable, empty input
  *   buildEquipmentReport    — CSV row shape and count
  *   summariseEvaluation     — counts pass/fail/incomplete
@@ -16,18 +15,19 @@
 import assert from 'assert';
 import {
   EVAL_STATUS,
-  CABLE_K_FACTORS,
   checkInterruptingRating,
   checkWithstand,
   checkCableThermalDuty,
   checkSccr,
   conductorSizeToMm2,
-  conductorMaterial,
   evaluateEquipment,
   buildEquipmentReport,
   summariseEvaluation,
   REPORT_HEADERS,
 } from '../analysis/equipmentEvaluation.mjs';
+import { cableDamageConstant } from '../analysis/cableDamage.mjs';
+
+const COPPER_XLPE = cableDamageConstant({ material: 'copper', insulation_type: 'xlpe' }).k; // 90 to 250 °C
 
 function describe(name, fn) { console.log(name); fn(); }
 function it(name, fn) {
@@ -136,45 +136,39 @@ describe('checkWithstand()', () => {
 // ============================================================================
 describe('checkCableThermalDuty()', () => {
   it('passes for a large conductor at moderate fault', () => {
-    // 500 mm² copper XLPE (k=135), 10 kA for 0.5 s → min = 10000×√0.5/135 ≈ 52.4 mm²
-    const r = checkCableThermalDuty(500, 'copper_xlpe', 10, 0.5);
+    // 500 mm² copper XLPE (k = 142.0), 10 kA for 0.5 s → min = 10000 × √0.5 / 142 = 49.8 mm²
+    const r = checkCableThermalDuty(500, COPPER_XLPE, 10, 0.5);
     assert.strictEqual(r.status, EVAL_STATUS.PASS);
-    assert.ok(r.minMm2 < 500);
+    assert.strictEqual(r.minMm2, 49.8);
   });
 
   it('fails when conductor is too small', () => {
-    // 2.08 mm² (#14 AWG), 20 kA for 0.1 s → min = 20000×√0.1/135 ≈ 46.8 mm²
-    const r = checkCableThermalDuty(2.08, 'copper_xlpe', 20, 0.1);
+    // 2.08 mm² (#14 AWG), 20 kA for 0.1 s → min = 20000×√0.1/142 = 44.5 mm²
+    const r = checkCableThermalDuty(2.08, COPPER_XLPE, 20, 0.1);
     assert.strictEqual(r.status, EVAL_STATUS.FAIL);
     assert.ok(r.minMm2 > r.actualMm2);
   });
 
-  it('uses correct k for aluminium_pvc (76)', () => {
-    // k=76; same inputs but aluminium should give larger minMm2 than copper
-    const rAl = checkCableThermalDuty(100, 'aluminium_pvc', 10, 0.5);
-    const rCu = checkCableThermalDuty(100, 'copper_pvc',    10, 0.5);
+  it('needs more aluminum than copper', () => {
+    const rAl = checkCableThermalDuty(100, cableDamageConstant({ material: 'aluminium', insulation_type: 'pvc' }).k, 10, 0.5);
+    const rCu = checkCableThermalDuty(100, cableDamageConstant({ material: 'copper', insulation_type: 'pvc' }).k, 10, 0.5);
     assert.ok(rAl.minMm2 > rCu.minMm2);
   });
 
-  it('defaults to copper_xlpe k=135 for unknown material', () => {
-    const r = checkCableThermalDuty(100, 'unknown_material', 10, 0.5);
-    assert.strictEqual(r.k, CABLE_K_FACTORS.copper_xlpe);
-  });
-
   it('returns incomplete when conductorMm2 is null', () => {
-    const r = checkCableThermalDuty(null, 'copper_xlpe', 10, 0.5);
+    const r = checkCableThermalDuty(null, COPPER_XLPE, 10, 0.5);
     assert.strictEqual(r.status, EVAL_STATUS.INCOMPLETE);
     assert.strictEqual(r.actualMm2, null);
   });
 
   it('returns incomplete when faultKA is null', () => {
-    const r = checkCableThermalDuty(100, 'copper_xlpe', null, 0.5);
+    const r = checkCableThermalDuty(100, COPPER_XLPE, null, 0.5);
     assert.strictEqual(r.status, EVAL_STATUS.INCOMPLETE);
     assert.strictEqual(r.actualMm2, 100);
   });
 
   it('returns incomplete when clearingTimeS is null', () => {
-    const r = checkCableThermalDuty(100, 'copper_xlpe', 10, null);
+    const r = checkCableThermalDuty(100, COPPER_XLPE, 10, null);
     assert.strictEqual(r.status, EVAL_STATUS.INCOMPLETE);
   });
 });
@@ -236,31 +230,6 @@ describe('conductorSizeToMm2()', () => {
 
   it('returns null for unknown size', () => {
     assert.strictEqual(conductorSizeToMm2('999XYZ'), null);
-  });
-});
-
-// ============================================================================
-// conductorMaterial
-// ============================================================================
-describe('conductorMaterial()', () => {
-  it('returns copper_xlpe for copper XLPE cable', () => {
-    assert.strictEqual(conductorMaterial({ material: 'copper', insulation_type: 'xlpe' }), 'copper_xlpe');
-  });
-
-  it('returns copper_pvc for copper PVC cable', () => {
-    assert.strictEqual(conductorMaterial({ material: 'copper', insulation_type: 'pvc' }), 'copper_pvc');
-  });
-
-  it('returns aluminium_xlpe for al XLPE cable', () => {
-    assert.strictEqual(conductorMaterial({ material: 'aluminium', insulation_type: 'xlpe' }), 'aluminium_xlpe');
-  });
-
-  it('returns copper_epr for copper EPR cable', () => {
-    assert.strictEqual(conductorMaterial({ material: 'copper', insulation_type: 'epr' }), 'copper_epr');
-  });
-
-  it('defaults to copper_xlpe with no fields', () => {
-    assert.strictEqual(conductorMaterial({}), 'copper_xlpe');
   });
 });
 
@@ -335,7 +304,7 @@ describe('evaluateEquipment() — cable segment on one-line', () => {
     const af = { 'CAB1': { clearingTimeSeconds: 0.5 } };
     const evals = evaluateEquipment([comp], [], { shortCircuit: sc, arcFlash: af });
     assert.strictEqual(evals.length, 1);
-    // 500 kcmil = 253.3 mm²; min = 10000×√0.5/135 ≈ 52.4 mm² → pass
+    // 500 kcmil = 253.3 mm²; min = 10000×√0.5/142 ≈ 49.8 mm² → pass
     assert.strictEqual(evals[0].status, EVAL_STATUS.PASS);
   });
 
@@ -398,6 +367,8 @@ describe('buildEquipmentReport()', () => {
     const [row] = buildEquipmentReport(evals);
     assert.strictEqual(row[0], "'=2+3");
     assert.strictEqual(row[1], "'@cmd");
+    // Margin 10 - 20 kA: a number stays a number, so the spreadsheet can sort and sum it.
+    assert.strictEqual(row[REPORT_HEADERS.indexOf('Margin (kA)')], '-10');
   });
 
   it('returns empty array for empty evaluations', () => {

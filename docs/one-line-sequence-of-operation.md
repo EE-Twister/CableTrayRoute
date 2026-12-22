@@ -12,6 +12,7 @@ The summary reads, for example, `Fault at LOAD: 3.00 kA, cleared by BRANCH in 50
 
 ## How it is worked out
 
+- The fault current is worked out at each device's own voltage: through a transformer it changes by the voltage ratio, so 20 kA at 480 V is 0.70 kA in a 13.8 kV device. The table shows the current each device sees. Where a transformer lies in between and a voltage is not known, the device is marked "Voltage missing" and is not timed.
 - The path is the shortest closed route from the fault back to a source. An open device (a normally-open tie or a device marked open) is not passed through.
 - The route is looked for on every sheet, through matched off-page links, so a fault on a sheet fed from another sheet finds its source and the devices upstream of the link ([off-page-connectors.md](off-page-connectors.md#studies)).
 - Each protective device on the path is evaluated on its catalog curve at the fault current, using the longer side of the curve (the conservative clearing time). Above the end of the curve the last point, the instantaneous region, is used. Below the start of the curve the device does not operate.

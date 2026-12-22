@@ -39,6 +39,7 @@
         "enclosure": "box",
         "gap": 102,
         "working_distance": 914,
+        "arc_flash_side": "Load side of main",
         "electrode_config": "VCB"
       }
     },
@@ -78,6 +79,7 @@
         "rated_voltage_kv": 0.48,
         "phases": 3,
         "bus_rating_a": 1200,
+        "arc_flash_side": "Load side of main",
         "main_device_type": "mcb",
         "main_interrupting_ka": 35,
         "grounding_type": "solidly_grounded_wye",
@@ -98,6 +100,7 @@
         "rated_voltage_kv": 0.48,
         "phases": 3,
         "bus_rating_a": 4000,
+        "arc_flash_side": "Load side of main",
         "withstand_1s_ka": 65,
         "interrupting_ka": 65,
         "arc_resistant_type": "none",
@@ -305,6 +308,7 @@
         "primary_connection": "Delta",
         "secondary_connection": "Wye (Grounded)",
         "vector_group": "Dyn11",
+        "through_fault_duty": "Frequent",
         "cooling": "ONAN",
         "ltc": {
           "enabled": true,
@@ -927,6 +931,7 @@
       "props": {
         "interrupt_rating_ka": 65,
         "frame_a": 1600,
+        "breaker_type": "Molded case (UL 489)",
         "trip_unit": "LSIG",
         "long_pickup_pu": 1.0,
         "long_delay_s": 12,
@@ -2323,6 +2328,7 @@
         "model": "MCC",
         "rated_voltage_kv": 0.48,
         "bus_rating_a": 1600,
+        "arc_flash_side": "Load side of main",
         "main_device_type": "mccb",
         "sccr_ka": 65,
         "bucket_count": 6,

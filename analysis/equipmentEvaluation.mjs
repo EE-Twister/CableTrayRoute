@@ -6,9 +6,9 @@
  * results to produce a per-equipment pass/warn/fail compliance table.
  *
  * Checks performed:
- *   1. Interrupting rating (AIC) vs. available fault current
+ *   1. Interrupting rating (AIC) vs. available fault current, on the X/R the rating was tested at
  *   2. Short-time withstand vs. fault current × clearing time (I²t rule)
- *   3. Cable short-circuit thermal duty (NEC 110.10 / IEC 60364-5-54)
+ *   3. Cable short-circuit thermal duty (NEC 110.10, ICEA P-32-382 by insulation type)
  *   4. SCCR (Short-Circuit Current Rating) for MCC / motor-control equipment
  */
 
@@ -25,24 +25,15 @@ import {
   governingRating,
   positiveNumber,
 } from './equipmentRatings.mjs';
+import { cableDamageConstant } from './cableDamage.mjs';
+import { governingFault } from './governingFault.mjs';
+import { interruptingDuty } from './interruptingDuty.mjs';
+import { guardSpreadsheetText } from '../utils/csv.mjs';
 
 export const EVAL_STATUS = {
   PASS:       'pass',
   FAIL:       'fail',
   INCOMPLETE: 'incomplete',
-};
-
-// ---------------------------------------------------------------------------
-// Cable k-factors for I²t thermal duty check
-// IEC 60364-5-54 / NEC Table B.310.15(B)(2)(a) equivalent
-// Units: A·s^0.5 / mm²
-// ---------------------------------------------------------------------------
-export const CABLE_K_FACTORS = {
-  copper_pvc:      115,
-  copper_xlpe:     135,
-  copper_epr:      143,
-  aluminium_pvc:    76,
-  aluminium_xlpe:   87,
 };
 
 // ---------------------------------------------------------------------------
@@ -53,19 +44,27 @@ export const CABLE_K_FACTORS = {
  * Compare a protective device's interrupting rating against available fault current.
  *
  * @param {number|null} ratingKA  - device AIC / interrupt rating in kA
- * @param {number|null} faultKA   - available bolted 3-phase fault current in kA
- * @returns {{ status: string, ratingKA: number|null, faultKA: number|null, marginKA: number|null }}
+ * @param {number|null} faultKA   - available symmetrical fault current in kA (the largest fault type)
+ * @param {import('./interruptingDuty.mjs').InterruptingDuty|null} [duty] - the same current on the
+ *   X/R basis of the rating; when given, its dutyKA is what the rating has to cover
+ * @returns {{ status: string, ratingKA: number|null, faultKA: number|null, marginKA: number|null, dutyKA?: number, xrFactor?: number }}
  */
-export function checkInterruptingRating(ratingKA, faultKA) {
+export function checkInterruptingRating(ratingKA, faultKA, duty = null) {
   if (ratingKA == null || !Number.isFinite(ratingKA)) {
     return { status: EVAL_STATUS.INCOMPLETE, ratingKA: null, faultKA: faultKA ?? null, marginKA: null };
   }
   if (faultKA == null || !Number.isFinite(faultKA)) {
     return { status: EVAL_STATUS.INCOMPLETE, ratingKA, faultKA: null, marginKA: null };
   }
-  const marginKA = Number((ratingKA - faultKA).toFixed(2));
-  const status   = faultKA <= ratingKA ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
-  return { status, ratingKA: Number(ratingKA.toFixed(2)), faultKA: Number(faultKA.toFixed(2)), marginKA };
+  const dutyKA   = duty?.dutyKA ?? faultKA;
+  const marginKA = Number((ratingKA - dutyKA).toFixed(2));
+  let status     = dutyKA <= ratingKA ? EVAL_STATUS.PASS : EVAL_STATUS.FAIL;
+  // Above the X/R the rating covers, a pass on symmetrical current alone proves nothing.
+  if (status === EVAL_STATUS.PASS && duty?.needsReview) status = EVAL_STATUS.INCOMPLETE;
+  return {
+    status, ratingKA: Number(ratingKA.toFixed(2)), faultKA: Number(faultKA.toFixed(2)), marginKA,
+    ...(duty ? { dutyKA: Number(dutyKA.toFixed(2)), xrFactor: Number(duty.factor.toFixed(3)) } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -80,7 +79,7 @@ export function checkInterruptingRating(ratingKA, faultKA) {
  *
  * @param {number|null} ratingKA      - withstand current rating in kA
  * @param {number|null} ratingCycles  - rated duration in cycles (typically 3, 10, or 30)
- * @param {number|null} faultKA       - available symmetrical 3-phase fault current in kA
+ * @param {number|null} faultKA       - available symmetrical fault current in kA
  * @param {number|null} clearingTimeS - protective-device clearing time in seconds
  * @returns {{ status: string, ratingKA: number|null, adjustedRatingKA: number|null, faultKA: number|null, clearingTimeS: number|null }}
  */
@@ -122,17 +121,15 @@ export function checkWithstand(ratingKA, ratingCycles, faultKA, clearingTimeS) {
 
 /**
  * Check conductor cross-section against the I²t thermal duty at the available fault current.
- * Formula (NEC 110.10 / IEC 60364-5-54):  A_min = (I_fault_A × √t) / k  [mm²]
+ * Formula (NEC 110.10, ICEA P-32-382):  A_min = (I_fault_A × √t) / k  [mm²]
  *
  * @param {number|null} conductorMm2  - actual conductor cross-section in mm²
- * @param {string}      material      - key from CABLE_K_FACTORS
+ * @param {number}      k             - damage constant in A·s^0.5/mm², from cableDamageConstant()
  * @param {number|null} faultKA       - fault current in kA
  * @param {number|null} clearingTimeS - clearing time in seconds
  * @returns {{ status: string, minMm2: number|null, actualMm2: number|null, faultKA: number|null, clearingTimeS: number|null, k: number }}
  */
-export function checkCableThermalDuty(conductorMm2, material, faultKA, clearingTimeS) {
-  const k = CABLE_K_FACTORS[material] ?? CABLE_K_FACTORS.copper_xlpe;
-
+export function checkCableThermalDuty(conductorMm2, k, faultKA, clearingTimeS) {
   if (conductorMm2 == null || !Number.isFinite(conductorMm2)) {
     return { status: EVAL_STATUS.INCOMPLETE, minMm2: null, actualMm2: null, faultKA: faultKA ?? null, clearingTimeS: clearingTimeS ?? null, k };
   }
@@ -150,7 +147,7 @@ export function checkCableThermalDuty(conductorMm2, material, faultKA, clearingT
     actualMm2:    Number(conductorMm2.toFixed(1)),
     faultKA:      Number(faultKA.toFixed(2)),
     clearingTimeS: Number(clearingTimeS.toFixed(3)),
-    k,
+    k: Number(k.toFixed(1)),
   };
 }
 
@@ -207,22 +204,6 @@ export function conductorSizeToMm2(sizeStr) {
   return AWG_TO_MM2[clean] ?? null;
 }
 
-/**
- * Derive cable k-factor key from cable record fields.
- * @param {object} cable
- * @returns {string}
- */
-export function conductorMaterial(cable) {
-  const mat = (cable.conductor_material ?? cable.material ?? 'copper').toLowerCase();
-  const ins = (cable.insulation_type ?? cable.insulation ?? 'xlpe').toLowerCase();
-  if (mat.startsWith('al')) {
-    return ins.includes('pvc') ? 'aluminium_pvc' : 'aluminium_xlpe';
-  }
-  if (ins.includes('pvc')) return 'copper_pvc';
-  if (ins.includes('epr')) return 'copper_epr';
-  return 'copper_xlpe';
-}
-
 // ---------------------------------------------------------------------------
 // Main evaluator
 // ---------------------------------------------------------------------------
@@ -271,7 +252,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     if (!PROTECTIVE_TYPES.has(comp.type)) continue;
 
     const compSc  = sc[comp.id] ?? {};
-    const faultKA = Number.isFinite(compSc.threePhaseKA) ? compSc.threePhaseKA : null;
+    const faultKA = _faultKA(compSc);
     const clearing = _clearingFor(comp, afMap[comp.id]);
     const systemKV = _systemKV(comp, compSc);
 
@@ -283,7 +264,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const rated  = _withstandRating(comp, cat, systemKV);
     const sccrKA = enteredValues(comp, SCCR_FIELDS)[0] ?? positiveNumber(cat?.sccr);
 
-    const aic       = { ...checkInterruptingRating(interrupting.ratingKA, faultKA), ..._note(interrupting.note) };
+    const duty = interruptingDuty(compSc, { component: comp, device: cat, ratingKA: interrupting.ratingKA, systemKV });
+    const aic       = { ...checkInterruptingRating(interrupting.ratingKA, faultKA, duty), ..._note([interrupting.note, duty?.note].filter(Boolean).join(' ')) };
     const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
     const sccr      = sccrKA != null ? checkSccr(sccrKA, faultKA) : null;
 
@@ -305,7 +287,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     if (!ENCLOSURE_TYPES.has(comp.type) && !ENCLOSURE_TYPES.has(comp.subtype)) continue;
 
     const compSc = sc[comp.id] ?? {};
-    const faultKA = Number.isFinite(compSc.threePhaseKA) ? compSc.threePhaseKA : null;
+    const faultKA = _faultKA(compSc);
     const clearing = _clearingFor(comp, afMap[comp.id]);
 
     const props = comp.props ?? {};
@@ -318,7 +300,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const interruptKA = interrupting[0] ?? null;
     const rated = _withstandRating(comp, null, null);
 
-    const aic      = { ...checkInterruptingRating(interruptKA, faultKA), ..._note(governingRating(interrupting, null).note) };
+    const duty     = interruptingDuty(compSc, { component: comp, ratingKA: interruptKA });
+    const aic      = { ...checkInterruptingRating(interruptKA, faultKA, duty), ..._note([governingRating(interrupting, null).note, duty?.note].filter(Boolean).join(' ')) };
     const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
 
     // An MCC is rated by its SCCR alone; the other two ratings are checked only where entered.
@@ -352,8 +335,8 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
 
     const sizeStr  = props.size_awg_kcmil ?? props.conductor_size;
     const mm2      = numOrNull(props.conductor_mm2) ?? conductorSizeToMm2(sizeStr);
-    const matKey   = conductorMaterial(props);
-    const thermal  = { ...checkCableThermalDuty(mm2, matKey, faultKA, clearing.seconds), ..._note(clearing.note) };
+    const damage   = cableDamageConstant(props);
+    const thermal  = { ...checkCableThermalDuty(mm2, damage.k, faultKA, clearing.seconds), ..._note(_cableNote(clearing, damage)) };
 
     const checks = { thermal };
     results.push({
@@ -371,12 +354,12 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
   // ── Evaluate cable schedule entries (external cables with route IDs) ─────
   for (const cable of (cables ?? [])) {
     const scEntry = _findBestScEntry(cable, sc);
-    const faultKA  = scEntry ? scEntry.threePhaseKA : null;
+    const faultKA  = scEntry ? _faultKA(scEntry) : null;
     const clearing = _arcFlashClearing(scEntry ? afMap[scEntry._id] : null);
 
     const mm2     = numOrNull(cable.conductor_mm2) ?? conductorSizeToMm2(cable.conductor_size);
-    const matKey  = conductorMaterial(cable);
-    const thermal = { ...checkCableThermalDuty(mm2, matKey, faultKA, clearing.seconds), ..._note(clearing.note) };
+    const damage  = cableDamageConstant(cable);
+    const thermal = { ...checkCableThermalDuty(mm2, damage.k, faultKA, clearing.seconds), ..._note(_cableNote(clearing, damage)) };
 
     const checks = { thermal };
     results.push({
@@ -416,15 +399,15 @@ export function buildEquipmentReport(evaluations) {
       const rating  = _checkRatingStr(checkName, result);
       const notes   = _checkNotes(checkName, result);
       rows.push([
-        _escapeSpreadsheetCell(entry.id),
-        _escapeSpreadsheetCell(entry.label),
-        _escapeSpreadsheetCell(entry.type),
-        _escapeSpreadsheetCell(checkName),
-        _escapeSpreadsheetCell(result.status),
-        _escapeSpreadsheetCell(rating),
-        _escapeSpreadsheetCell(result.faultKA  != null ? String(result.faultKA)  : ''),
-        _escapeSpreadsheetCell(result.marginKA != null ? String(result.marginKA) : ''),
-        _escapeSpreadsheetCell(notes),
+        guardSpreadsheetText(entry.id),
+        guardSpreadsheetText(entry.label),
+        guardSpreadsheetText(entry.type),
+        guardSpreadsheetText(checkName),
+        guardSpreadsheetText(result.status),
+        guardSpreadsheetText(rating),
+        guardSpreadsheetText(result.faultKA  != null ? String(result.faultKA)  : ''),
+        guardSpreadsheetText(result.marginKA != null ? String(result.marginKA) : ''),
+        guardSpreadsheetText(notes),
       ]);
     }
   }
@@ -449,11 +432,6 @@ export function summariseEvaluation(evaluations) {
 // Private helpers
 // ---------------------------------------------------------------------------
 
-function _escapeSpreadsheetCell(value) {
-  const cell = String(value ?? '');
-  return /^[=+\-@]/.test(cell) ? `'${cell}` : cell;
-}
-
 function numOrNull(v) {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);
@@ -471,17 +449,26 @@ function _worstStatus(checks) {
   return worst;
 }
 
+/** The largest of the three-phase, line-to-ground and double-line-to-ground currents, as the One-Line alerts use. */
+function _faultKA(entry) {
+  return governingFault(entry)?.kA ?? null;
+}
+
 function _cableFaultKA(comp, sc) {
-  // Check if the cable itself has a SC result
-  if (Number.isFinite(sc[comp.id]?.threePhaseKA)) return sc[comp.id].threePhaseKA;
-  // Try source/from bus
+  // Check if the cable itself has a SC result, then try the source/from bus
+  const own = _faultKA(sc[comp.id]);
+  if (own !== null) return own;
   const fromId = comp.props?.from_id ?? comp.props?.source_bus;
-  if (fromId && Number.isFinite(sc[fromId]?.threePhaseKA)) return sc[fromId].threePhaseKA;
-  return null;
+  return fromId ? _faultKA(sc[fromId]) : null;
 }
 
 function _note(text) {
   return text ? { note: text } : {};
+}
+
+/** Says when the insulation, and so the damage temperature, had to be assumed. */
+function _cableNote(clearing, damage) {
+  return [clearing.note, damage.insulationAssumed ? 'Insulation type not entered or not recognised: the thermoplastic limit of 150 °C is used.' : ''].filter(Boolean).join(' ');
 }
 
 /** The protective-device record linked in the One-Line (tccId), or by the older `device` prop. */
@@ -522,7 +509,9 @@ function _withstandRating(comp, device, systemKV) {
  * long the equipment carries the fault, so it is reported as missing.
  */
 function _arcFlashClearing(entry) {
-  const seconds = positiveNumber(entry?.clearingTimeSeconds)
+  // When the arc duration was held to a maximum, the fault current still flows until the device clears.
+  const seconds = positiveNumber(entry?.calculationInputs?.deviceClearingTimeSeconds)
+    ?? positiveNumber(entry?.clearingTimeSeconds)
     ?? positiveNumber(entry?.clearingTime)
     ?? positiveNumber(entry?.calculationInputs?.clearingTimeSeconds);
   if (seconds === null) return { seconds: null, note: '' };
@@ -557,8 +546,9 @@ function _findBestScEntry(cable, sc) {
   let best = null;
   let bestKA = -Infinity;
   for (const [id, entry] of Object.entries(sc)) {
-    if (Number.isFinite(entry.threePhaseKA) && entry.threePhaseKA > bestKA) {
-      bestKA = entry.threePhaseKA;
+    const faultKA = _faultKA(entry);
+    if (faultKA !== null && faultKA > bestKA) {
+      bestKA = faultKA;
       best   = { ...entry, _id: id };
     }
   }
@@ -581,6 +571,7 @@ function _checkReason(checkName, result) {
   if (result.status === EVAL_STATUS.INCOMPLETE) {
     if (checkName === 'aic' && result.ratingKA == null)      return 'Interrupting rating not entered.';
     if (checkName === 'aic' && result.faultKA == null)       return 'Short-circuit study not run.';
+    if (checkName === 'aic')                                 return 'The X/R is outside what the rating covers.';
     if (checkName === 'withstand' && result.ratingKA == null) return 'Withstand rating not entered.';
     if (checkName === 'sccr' && result.sccrKA == null)       return 'SCCR not specified.';
     if (checkName === 'thermal' && result.actualMm2 == null)  return 'Conductor size not specified.';
@@ -590,7 +581,9 @@ function _checkReason(checkName, result) {
   }
   if (result.status === EVAL_STATUS.FAIL) {
     if (checkName === 'aic')
-      return `Fault ${result.faultKA} kA exceeds device rating ${result.ratingKA} kA.`;
+      return result.xrFactor > 1
+        ? `Fault ${result.faultKA} kA counts as ${result.dutyKA} kA at this X/R and exceeds device rating ${result.ratingKA} kA.`
+        : `Fault ${result.faultKA} kA exceeds device rating ${result.ratingKA} kA.`;
     if (checkName === 'withstand')
       return `Fault ${result.faultKA} kA exceeds adjusted withstand ${result.adjustedRatingKA} kA.`;
     if (checkName === 'sccr')

@@ -29,27 +29,31 @@ function standardRatings({ voltageKV = null }) {
  * The smallest standard rating that covers the fault current, or null above the series.
  *
  * @param {number} faultKA
- * @param {{ voltageKV?: number | null }} [options]
+ * @param {{ voltageKV?: number | null, dutyAt?: ((ratingKA: number) => number) | null }} [options] `dutyAt`
+ *   gives the duty a device of that rating would have at the system X/R (analysis/interruptingDuty.mjs);
+ *   the X/R a breaker is tested at depends on its rating
  */
 export function nextStandardRatingKA(faultKA, options = {}) {
   if (!(faultKA > 0)) return null;
-  return standardRatings(options).find(rating => rating >= faultKA) ?? null;
+  const { dutyAt = null } = options;
+  return standardRatings(options).find(rating => rating >= (dutyAt ? dutyAt(rating) : faultKA)) ?? null;
 }
 
 /**
- * @param {{ componentId: string, tag: string, faultKA: number, ratingKA: number | null, voltageKV?: number | null }} input
+ * @param {{ componentId: string, tag: string, faultKA: number, ratingKA: number | null, voltageKV?: number | null, dutyAt?: ((ratingKA: number) => number) | null }} input
  * @returns {RatingFix | null} null when the rating already covers the fault or no standard rating does
  */
-export function proposeRatingFix({ componentId, tag, faultKA, ratingKA, voltageKV = null }) {
-  if (ratingKA !== null && ratingKA >= faultKA) return null;
-  const to = nextStandardRatingKA(faultKA, { voltageKV });
+export function proposeRatingFix({ componentId, tag, faultKA, ratingKA, voltageKV = null, dutyAt = null }) {
+  if (ratingKA !== null && ratingKA >= (dutyAt ? dutyAt(ratingKA) : faultKA)) return null;
+  const to = nextStandardRatingKA(faultKA, { voltageKV, dutyAt });
   if (to === null) return null;
+  const dutyKA = dutyAt ? dutyAt(to) : faultKA;
   return {
     componentId,
     property: 'interrupting_rating_ka',
     from: ratingKA,
     to,
-    summary: `Set ${tag} interrupting rating ${ratingKA === null ? 'to' : `from ${ratingKA} kA to`} ${to} kA (smallest standard rating above ${Number(faultKA.toFixed(2))} kA).`,
+    summary: `Set ${tag} interrupting rating ${ratingKA === null ? 'to' : `from ${ratingKA} kA to`} ${to} kA (smallest standard rating above ${Number(dutyKA.toFixed(2))} kA${dutyKA > faultKA ? ', the fault current at the test X/R of that rating' : ''}).`,
     caveat: 'Changes the rating on the drawing only. Confirm a device with this rating exists for the frame and voltage, then re-run the study.'
   };
 }

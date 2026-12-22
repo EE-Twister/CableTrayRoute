@@ -464,11 +464,3 @@ export function scaleCurve(device = {}, overrides = {}) {
     tolerance
   };
 }
-
-export function checkDuty(device = {}, faultKA) {
-  if (!faultKA || !device.interruptRating) return null;
-  if (device.interruptRating < faultKA) {
-    return `${device.name} interrupt rating ${device.interruptRating}kA < fault ${faultKA}kA`;
-  }
-  return null;
-}

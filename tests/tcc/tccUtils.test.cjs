@@ -10,7 +10,7 @@ function it(name, fn){
 }
 
 (async () => {
-  const { scaleCurve, checkDuty } = await import('../../analysis/tccUtils.js');
+  const { scaleCurve } = await import('../../analysis/tccUtils.js');
   const devices = JSON.parse(fs.readFileSync('data/protectiveDevices.json', 'utf8'));
   const abb = devices.find(d => d.id === 'abb_tmax_160');
   const geRelay = devices.find(d => d.id === 'ge_multilin_750');
@@ -50,11 +50,11 @@ function it(name, fn){
       });
     });
 
-    it('detects interrupt rating violations', () => {
-      const msg = checkDuty(abb, 70);
-      assert(msg && msg.includes('interrupt rating'));
-      const ok = checkDuty(abb, 10);
-      assert.strictEqual(ok, null);
+    it('detects interrupt rating violations', async () => {
+      const { plottedDeviceDuty } = await import('../../analysis/tcc/plottedDutyModel.mjs');
+      const check = threePhaseKA => plottedDeviceDuty({ scaled: scaleCurve(abb, {}) }, { contextId: 'B', shortCircuit: { B: { threePhaseKA, prefaultKV: 0.48, asymXR: 4 } } });
+      assert(check(70).violation.includes('interrupt rating'));
+      assert.strictEqual(check(10).violation, null);
     });
   });
 })();

@@ -18,7 +18,7 @@ function placed(subtype, id, entered = {}) {
   const props = { ...structuredClone(template.props), ...entered };
   return normalizeComponentElectricalProperties({ id, type: template.type, subtype, label: id, props: { ...props }, ...props, connections: [] });
 }
-const fault = (id, threePhaseKA = 31.3, prefaultKV = 0.48) => ({ [id]: { threePhaseKA, prefaultKV } });
+const fault = (id, threePhaseKA = 31.3, prefaultKV = 0.48) => ({ [id]: { threePhaseKA, prefaultKV, asymXR: 3 } }); // X/R 3: no factor on any rating used here
 const clears = (id, clearingTime, clearingTimeSource = 'protective-device-total-clearing-curve') => ({ [id]: { clearingTime, calculationInputs: { clearingTimeSeconds: clearingTime, clearingTimeSource } } });
 const evaluate = (component, studies, catalog = []) => evaluateEquipment([component], [], studies, catalog)[0];
 
@@ -137,12 +137,12 @@ describe('clearing time', () => {
   });
 
   it('reaches the cable thermal check, on the drawing and in the schedule', () => {
-    // 1/0 copper XLPE is 53.5 mm2. 25 kA for 0.25 s needs 25000 x 0.5 / 135 = 92.6 mm2.
+    // 1/0 copper XLPE is 53.5 mm2. 25 kA for 0.25 s needs 25000 x 0.5 / 142 = 88 mm2 (ICEA, 90 to 250 °C).
     const studies = { shortCircuit: fault('B', 25), arcFlash: clears('B', 0.25) };
     const drawn = { id: 'CBL', type: 'cable', props: { from_id: 'B', size_awg_kcmil: '1/0', material: 'copper', insulation_type: 'xlpe' } };
-    const [segment, scheduled] = evaluateEquipment([drawn], [{ id: 'W1', from_id: 'B', conductor_size: '1/0' }], studies);
+    const [segment, scheduled] = evaluateEquipment([drawn], [{ id: 'W1', from_id: 'B', conductor_size: '1/0', insulation_type: 'XLPE' }], studies);
     for (const entry of [segment, scheduled]) {
-      assert.equal(entry.checks.thermal.minMm2, 92.6);
+      assert.equal(entry.checks.thermal.minMm2, 88);
       assert.equal(entry.checks.thermal.status, 'fail');
     }
   });

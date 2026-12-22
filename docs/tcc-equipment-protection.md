@@ -150,6 +150,18 @@ The full equipment-to-electrical-design objective remains active. This milestone
 corrects bounded comparisons of supplied curves; it does not complete source
 curve qualification, motor protection or issued-design readiness.
 
+## Damage curves, duty and delta-wye transformers
+
+**Cable damage.** The curve uses the ICEA P-32-382 equation with the end temperature of the insulation: 150 °C for thermoplastic (PVC, THWN, THHN), 250 °C for 90 °C thermosetting (XLPE, EPR, XHHW-2). Insulation that is missing or not recognized is taken as thermoplastic. The constants are in [equipment evaluation](equipment-evaluation.md).
+
+**Transformer damage.** The curve follows the IEEE C57.109 category (liquid) or C57.12.59 (dry type), set by kVA and phases. A unit with nothing entered and every winding at 600 V or less is taken as dry type. Above Category I, **Through-Fault Duty** "Frequent" (the default) adds the mechanical limit I²t = 2/Z², from 70% (Category II) or 50% (III and IV) of the largest through-fault. The curve ends at 1/Z. Points: [SKM application guide 11](https://skm.com/applicationguides11.html).
+
+**Delta-wye transformers.** For the devices on its primary side, the damage limit of a delta-wye unit with a solidly grounded wye is checked at 0.577 of the current, because the primary carries only that share of a secondary line-to-ground fault. A delta-delta unit uses 0.866. The plotted curve stays at three-phase current. Coordination between devices on opposite sides of a delta-wye transformer is also checked for a line-to-line fault, where the primary device sees 1.155 times what the secondary device sees ([SKM application guide 23](https://skm.com/applicationguides23.html)). The coordination report lists those rows separately.
+
+**Interrupting duty.** Each plotted device is checked at its own bus, with that bus's fault current and voltage, not at the plot voltage. A device with no result at its bus is listed as not checked.
+
+**Arc-flash limit.** The incident-energy limit curve is drawn at the arcing currents (full and reduced), which is the current the device sees, and is referred to the plot voltage.
+
 ## Full-load current for two-phase equipment
 
 Where the overlay derives full-load current from kVA, kW or horsepower, one- and two-phase equipment uses single-phase current (V is line to line for two phases). Only three-phase equipment divides by √3. Motor starting current and transformer inrush follow from this value.

@@ -1677,6 +1677,7 @@ Coverage: 81 contracts for 81 navigation routes.
 - `settings.trayHardwareCatalogCustomProducts` (setting, optional): Project-owned governed protective-device curves imported from the shared manufacturer catalog.
 - `studyResults.shortCircuit` (study-result, optional): Fault current values used for coordination context.
 - `studyResults.arcFlash` (study-result, optional): Arc flash results used for equipment overlays.
+- `settings.studySettings` (setting, optional): Maximum arc duration used by the arc flash study.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
@@ -1783,6 +1784,7 @@ Coverage: 81 contracts for 81 navigation routes.
 - `equipment` (schedule, required): Equipment tags, ratings, locations, and physical metadata.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `studyResults.shortCircuit` (study-result, required): Fault current results required for arc flash calculations.
+- `settings.studySettings` (setting, optional): Maximum arc duration used by the arc flash study.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
@@ -1790,6 +1792,7 @@ Coverage: 81 contracts for 81 navigation routes.
 
 **Outputs**
 - `studyResults.arcFlash` (study-result): Saved incident energy, boundary, PPE, and label data. Consumers: `tcc.html`, `designcoach.html`, `projectreport.html`.
+- `settings.studySettings` (setting): Maximum arc duration used by the arc flash study. Consumers: `oneline.html`, `tcc.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Arc flash CSV/PDF reports and SVG label files. Consumers: `projectreport.html`.
 

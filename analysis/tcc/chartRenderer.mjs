@@ -1,5 +1,6 @@
 import { renderDutyResult } from './dutyLifecycle.mjs';
-import { plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
+import { plottedDutyResults } from './plottedDutyModel.mjs';
+import { currentReferralRatio, plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
 
 export async function renderTccChart(dependencies = {}) {
   const {
@@ -14,7 +15,6 @@ export async function renderTccChart(dependencies = {}) {
     areCalloutsEnabled,
     bindEquipmentOverlayTooltip,
     chart,
-    checkDuty,
     clampValue,
     clearPinnedChartDetail,
     clearPlotRefreshPending,
@@ -250,9 +250,10 @@ export async function renderTccChart(dependencies = {}) {
       const boxHeight = Number.isFinite(ci.boxHeightMM) && ci.boxHeightMM > 0 ? ci.boxHeightMM : 508;
       const boxWidth = Number.isFinite(ci.boxWidthMM) && ci.boxWidthMM > 0 ? ci.boxWidthMM : 508;
       const boxDepth = Number.isFinite(ci.boxDepthMM) && ci.boxDepthMM > 0 ? ci.boxDepthMM : 508;
-      // Sweep 200 points log-spaced across the current domain
-      const domainMinKA = (d3.min(allCurrents) || 100) / 1000 / 2;
-      const domainMaxKA = (d3.max(allCurrents) || 10000) / 1000 * 2;
+      // Sweep 200 points log-spaced across the current domain, in amps at the arc's own voltage.
+      const arcRatio = currentReferralRatio(V * 1000, voltageReferral?.usable ? voltageReferral.referenceVoltageV : null);
+      const domainMinKA = (d3.min(allCurrents) || 100) / arcRatio / 1000 / 2;
+      const domainMaxKA = (d3.max(allCurrents) || 10000) / arcRatio / 1000 * 2;
       const nPts = 200;
       const logMin = Math.log10(Math.max(domainMinKA, 0.001));
       const logMax = Math.log10(Math.max(domainMaxKA, domainMinKA * 10));
@@ -263,9 +264,9 @@ export async function renderTccChart(dependencies = {}) {
           height_mm: boxHeight, width_mm: boxWidth, depth_mm: boxDepth },
         arcFlashOverlayThreshold,
         currentRangeKA
-      );
+      ).map(point => ({ ...point, current: point.current * arcRatio }));
       if (limitPoints.length > 1) {
-        const label = `${arcFlashOverlayThreshold} cal/cm² – ${afEntry.equipmentTag || 'Arc Flash Limit'}`;
+        const label = `${arcFlashOverlayThreshold} cal/cm² – ${afEntry.equipmentTag || 'Arc Flash Limit'} (at arcing current)`;
         overlays.push({ kind: 'arcFlashLimit', label, curve: limitPoints });
         limitPoints.forEach(p => {
           allCurrents.push(p.current);
@@ -1038,14 +1039,12 @@ export async function renderTccChart(dependencies = {}) {
   };
 
   const dutyResultDependencies = { violationDiv, escapeHtml, getActiveComponentId, dutyContextId, dutyRunContext, selectedDeviceIds, getDutyOptions, saveStudyResult, assertStudyRunContextCurrent };
-  const updateDutyResults = violations => renderDutyResult(violations, dutyResultDependencies);
+  const updateDutyResults = ({ violations, unchecked }) => renderDutyResult(violations, { ...dutyResultDependencies, unchecked });
 
   const updateCurves = () => {
-    const contextIdForFault = getActiveComponentId();
-    const faultKA = contextIdForFault ? getStudies().shortCircuit?.[contextIdForFault]?.threePhaseKA : null;
-    const violations = [];
+    plotted.forEach(entry => { entry.scaled = referDeviceCurve(entry.selection, scaleCurve(entry.selection.baseDevice, entry.overrides)); });
+    const duty = plottedDutyResults(plotted, { contextId: getActiveComponentId(), shortCircuit: getStudies().shortCircuit, voltageReferral });
     plotted.forEach(entry => {
-      entry.scaled = referDeviceCurve(entry.selection, scaleCurve(entry.selection.baseDevice, entry.overrides));
       const envelope = entry.scaled.envelope || [];
       const minCurve = entry.scaled.minCurve || [];
       const maxCurve = entry.scaled.maxCurve || [];
@@ -1083,16 +1082,9 @@ export async function renderTccChart(dependencies = {}) {
       entry.path
         .datum(mainCurve)
         .attr('d', mainCurve.length ? line(mainCurve) : null)
-        .attr('stroke', () => {
-          const violation = checkDuty(entry.scaled, faultKA);
-          if (violation) {
-            violations.push(violation);
-            return 'red';
-          }
-          return entry.color;
-        });
+        .attr('stroke', () => (duty.overRating(entry) ? 'red' : entry.color));
     });
-    updateDutyResults(violations);
+    updateDutyResults(duty);
     activeEquipmentOverlays = equipmentOverlays;
     activeEquipmentConstraintChecks = computeEquipmentConstraintChecks(plotted, equipmentOverlays);
     renderEquipmentMetrics(equipmentOverlays, activeEquipmentConstraintChecks);
@@ -1298,11 +1290,11 @@ export async function renderTccChart(dependencies = {}) {
             .attr('stroke-width', 1.5)
             .attr('opacity', 0.85);
         }
-        const dy = y(v.downstreamMaxTime);
+        const dy = y(v.downstreamMaxTime), dx = x(v.downstreamCurrent ?? v.current); // line-to-line: 87% downstream
         if (Number.isFinite(dy)) {
           indicatorLayer.append('path')
             .attr('class', 'tcc-coord-violation')
-            .attr('d', `M${cx},${dy - s} L${cx + s},${dy} L${cx},${dy + s} L${cx - s},${dy} Z`)
+            .attr('d', `M${dx},${dy - s} L${dx + s},${dy} L${dx},${dy + s} L${dx - s},${dy} Z`)
             .attr('fill', dnColor)
             .attr('stroke', 'darkorange')
             .attr('stroke-width', 1.5)
@@ -1311,8 +1303,8 @@ export async function renderTccChart(dependencies = {}) {
         if (Number.isFinite(uy) && Number.isFinite(dy)) {
           indicatorLayer.append('line')
             .attr('class', 'tcc-coord-violation')
-            .attr('x1', cx).attr('x2', cx)
-            .attr('y1', Math.min(uy, dy)).attr('y2', Math.max(uy, dy))
+            .attr('x1', cx).attr('x2', dx)
+            .attr('y1', uy).attr('y2', dy)
             .attr('stroke', 'red')
             .attr('stroke-width', 1)
             .attr('stroke-dasharray', '3,2')

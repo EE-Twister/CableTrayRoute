@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { csvCell } from '../utils/csv.mjs';
+import { csvCell, guardSpreadsheetText } from '../utils/csv.mjs';
 
 assert.strictEqual(csvCell('plain'), 'plain');
 assert.strictEqual(csvCell(null), '');
@@ -14,4 +14,9 @@ assert.strictEqual(csvCell('a,b'), '"a,b"');
 assert.strictEqual(csvCell('say "hi"'), '"say ""hi"""');
 assert.strictEqual(csvCell('one\ntwo'), '"one\ntwo"');
 assert.strictEqual(csvCell('=A,B'), `"'=A,B"`, 'formula guard then quoting');
+assert.strictEqual(guardSpreadsheetText('-8.4'), '-8.4', 'a failing margin of -8.4 kA stays a number');
+assert.strictEqual(guardSpreadsheetText(-8.4), '-8.4');
+assert.strictEqual(guardSpreadsheetText('-8.4 kA'), "'-8.4 kA", 'text is still guarded');
+assert.strictEqual(guardSpreadsheetText('=2+3'), "'=2+3");
+assert.strictEqual(guardSpreadsheetText(undefined), '');
 console.log('csvCell tests passed');
