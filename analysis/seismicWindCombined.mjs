@@ -11,12 +11,11 @@
  *   NOTE: The seismic component-force equation (§13.3.1) implemented here is the
  *   ASCE 7-16 form (delegated to seismicBracing.mjs); the revised ASCE 7-22
  *   §13.3.1 equation is not implemented. Wind and load combinations follow
- *   ASCE 7-22 (unchanged from 7-16 for these provisions).
+ *   ASCE 7-22.
  *
  * This module uses the §2.3 LRFD combinations with snow (LC-D1 through LC-S2)
- * from `loadCombinations.mjs`. It is complementary to `structuralLoadCombinations.mjs`,
- * which uses the more detailed §2.3.1/§2.3.6 six-combination model with LRFD/ASD
- * toggle and capacity utilization checks. Use this module when the primary goal is
+ * from `loadCombinations.mjs`. `structuralLoadCombinations.mjs` reads the same shared list
+ * (asceLoadCombinations.mjs) without snow, and adds an LRFD/ASD toggle and capacity checks. Use this module when the primary goal is
  * a side-by-side seismic + wind force breakdown with an ASCE 7-22 §2.3 envelope.
  *
  * Key references:
@@ -31,6 +30,7 @@
 import { calcBraceForces } from './seismicBracing.mjs';
 import { calcWindForce, zeroWindDetail } from './windLoad.mjs';
 import { evaluateLoadCombinations } from './loadCombinations.mjs';
+import { LRFD_COMBINATIONS } from './asceLoadCombinations.mjs';
 
 // ---------------------------------------------------------------------------
 // Input validation
@@ -227,15 +227,8 @@ export function calcSeismicWindCombined(params) {
                      'Wind force per linear foot = qz·G·Cf·(tray width × span) / span.',
       },
       combinations: {
-        rule:        'ASCE 7-22 Section 2.3.2',
-        description: 'LRFD load combinations: ' +
-                     'LC-D1: 1.4D; ' +
-                     'LC-G1: 1.2D + 1.0S + 0.5W; ' +
-                     'LC-W1: 1.2D + 1.6W; ' +
-                     'LC-W2: 0.9D + 1.0W; ' +
-                     'LC-W3: 1.2D + 1.0W + 0.3S; ' +
-                     'LC-S1: 1.2D + 1.0E + 0.2S; ' +
-                     'LC-S2: 0.9D + E_h − E_v.',
+        rule:        'ASCE 7-22 Section 2.3',
+        description: `LRFD load combinations: ${LRFD_COMBINATIONS.map(c => `${c.id}: ${c.formula}`).join('; ')}.`,
       },
     },
   };

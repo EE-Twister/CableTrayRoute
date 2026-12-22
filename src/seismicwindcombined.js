@@ -272,8 +272,8 @@ W   = q_z × G × Cf × width = ${w.windForce_per_ft.toFixed(2)} lbs/ft</pre>
         <pre>LC-D1 vertical   = 1.4 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_D1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-G1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + 1.0 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_G1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-W1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} = ${r.combinations.LC_W1.vertical_lbs_ft.toFixed(2)} lbs/ft
-LC-W1 horizontal = 1.6 × ${w.windForce_per_ft.toFixed(2)} = ${r.combinations.LC_W1.horizontal_lbs_ft.toFixed(2)} lbs/ft
-LC-S1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + ${s.verticalForce.toFixed(2)} + 0.2 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_S1.vertical_lbs_ft.toFixed(2)} lbs/ft
+LC-W1 horizontal = 1.0 × ${w.windForce_per_ft.toFixed(2)} = ${r.combinations.LC_W1.horizontal_lbs_ft.toFixed(2)} lbs/ft
+LC-S1 vertical   = 1.2 × ${r.wp_lbs_ft.toFixed(2)} + ${s.verticalForce.toFixed(2)} + 0.15 × ${r.snowLoad_lbs_ft.toFixed(2)} = ${r.combinations.LC_S1.vertical_lbs_ft.toFixed(2)} lbs/ft
 LC-S1 horizontal = 1.0 × ${s.lateralForce.toFixed(2)} = ${r.combinations.LC_S1.horizontal_lbs_ft.toFixed(2)} lbs/ft</pre>
       </details>`;
   }
