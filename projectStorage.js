@@ -5,6 +5,7 @@ import { repairMojibakeDeep } from './src/textEncoding.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packProjectDeviceEvidence, unpackDeviceEvidence, unpackProjectDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
 import { isProjectSettingKey, isProjectStorageKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
 import { normalizeStudyResultsArcFlashUnits } from './analysis/arcFlashResultUnits.mjs';
+import { withMigratedSiteData } from './analysis/siteData.mjs';
 import { normalizeCableOperatingVoltage } from './analysis/cableOperatingVoltage.mjs';
 import {
   PROJECT_SCHEMA_VERSION,
@@ -360,7 +361,7 @@ function migrateProject(old = {}) {
       ...projectDocument,
       // Opening another project used to remove `session`, which left a store
       // that no page could open again. Such a store is made whole here.
-      settings: withRequiredSettings(migrateSettingsPayload(projectDocument.settings)),
+      settings: withMigratedSiteData(withRequiredSettings(migrateSettingsPayload(projectDocument.settings))),
     };
   }
   return assertValidStoredProject(projectDocument);

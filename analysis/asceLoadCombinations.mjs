@@ -30,8 +30,7 @@
 
 export const LOAD_COMBINATION_EDITION = 'ASCE 7-22';
 
-/** Speed on the ASCE 7-10 and later maps = speed on the ASCE 7-05 maps x this. */
-export const OLD_WIND_MAP_SPEED_FACTOR = Math.sqrt(1.6);
+export { OLD_WIND_MAP_SPEED_FACTOR } from './siteData.mjs';
 
 const entry = (id, formula, name, section, equation, factors, builtAround = []) => Object.freeze({
   id,
@@ -57,13 +56,20 @@ export const LRFD_COMBINATIONS = Object.freeze([
   entry('LC-S2', '0.9D − Ev + Eh', 'Seismic, lifting up', '2.3.6', '7', { D: 0.9, Ev: -1.0, Eh: 1.0 }, ['E']),
 ]);
 
-/** Allowable stress design (ASD), ASCE 7-22 §2.4.1 and §2.4.5, for a tray without snow. */
+/**
+ * Allowable stress design (ASD), ASCE 7-22 §2.4.1 and §2.4.5. The snow rows are combinations 3a, 6a and 9 with live
+ * load zero: 3a is D + 0.7S, 6a is D + 0.75(0.6W) + 0.75(0.7S) and 9 is D + 0.525Ev + 0.525Eh + 0.1S (slides above,
+ * part 1). Combination 4a, D + 0.75(0.7S), is always below 3a and is not listed.
+ */
 export const ASD_COMBINATIONS = Object.freeze([
   entry('ASD-1', 'D', 'Dead load alone', '2.4.1', '1a', { D: 1.0 }),
   entry('ASD-2', 'D + 0.6W', 'Wind governing', '2.4.1', '5a', { D: 1.0, W: 0.6 }, ['W']),
   entry('ASD-3', '0.6D + 0.6W', 'Wind with minimum gravity', '2.4.1', '7a', { D: 0.6, W: 0.6 }, ['W']),
   entry('ASD-4', 'D + 0.7Ev + 0.7Eh', 'Seismic, pushing down', '2.4.5', '8', { D: 1.0, Ev: 0.7, Eh: 0.7 }, ['E']),
   entry('ASD-5', '0.6D − 0.7Ev + 0.7Eh', 'Seismic, lifting up', '2.4.5', '10', { D: 0.6, Ev: -0.7, Eh: 0.7 }, ['E']),
+  entry('ASD-6', 'D + 0.7S', 'Snow governing', '2.4.1', '3a', { D: 1.0, S: 0.7 }, ['S']),
+  entry('ASD-7', 'D + 0.45W + 0.525S', 'Wind with snow', '2.4.1', '6a', { D: 1.0, W: 0.45, S: 0.525 }, ['W', 'S']),
+  entry('ASD-8', 'D + 0.525Ev + 0.525Eh + 0.1S', 'Seismic with snow', '2.4.5', '9', { D: 1.0, Ev: 0.525, Eh: 0.525, S: 0.1 }, ['E', 'S']),
 ]);
 
 /** The formula without its companion snow term, for a page that takes no snow load. */
