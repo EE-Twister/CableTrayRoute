@@ -33,6 +33,15 @@ Where the network cannot be built, the bus is solved radially and a warning says
 voltage or impedance, winding voltages that disagree around a loop, a three-winding transformer, more
 than 700 nodes, or a singular network.
 
+## What each component adds in series
+
+A component's own `impedance` is a series element between its two sides, with these exceptions, because
+the One-Line uses the same field to store a value it worked out:
+
+- **Transformer.** The winding impedance comes from %Z, kVA, X/R and the winding voltage. The One-Line also
+  writes that result into `impedance`, in ohms at the secondary voltage; the study does not add it again.
+  Only when %Z or kVA is missing is the stored value used, once, referred to the winding in question.
+
 ## Motor contribution
 
 Running motors feed a fault. Each `motor_load` is a Thevenin shunt in the positive-sequence network

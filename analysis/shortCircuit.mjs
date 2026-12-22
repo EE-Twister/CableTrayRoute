@@ -146,6 +146,18 @@ function extractComponentImpedance(comp) {
   return toImpedance(comp?.impedance);
 }
 
+/**
+ * The impedance a component puts in series with the current that flows through it.
+ *
+ * The One-Line writes a transformer's %Z into its `impedance` field in ohms at the secondary voltage. The
+ * winding impedance is already worked out from %Z, so that stored copy is never a second series element.
+ * @param {any} comp
+ */
+function seriesOwnImpedance(comp) {
+  if (comp?.type === 'transformer') return { r: 0, x: 0 };
+  return extractComponentImpedance(comp);
+}
+
 function parseNumeric(value) {
   if (value === undefined || value === null) return null;
   if (typeof value === 'number') {
@@ -838,7 +850,11 @@ function getTransformerImpedance(xfmr, portIndex, corrections = null) {
   const direct = pickValue(xfmr, 'transformer_impedance');
   const fallback = toImpedance(direct);
   if (Math.abs(fallback.r) > 0 || Math.abs(fallback.x) > 0) return fallback;
-  return { r: 0, x: 0 };
+  // With no %Z or kVA the stored ohms are the only impedance there is. They are at the transformer's
+  // base voltage (its secondary, unless a base was entered), so refer them to this winding.
+  const stored = extractComponentImpedance(xfmr);
+  if (!hasImpedance(stored)) return { r: 0, x: 0 };
+  return referImpedanceByVoltage(stored, pickKV(xfmr, ['baseKV', 'kV', 'kv', 'prefault_voltage']) ?? getTransformerKVForPort(xfmr, 1), kv);
 }
 
 /**
@@ -1120,7 +1136,7 @@ function computeImpedance(comp, comps, compMap, cache, visited = new Set(), cabl
   if (cache.has(comp.id)) return cache.get(comp.id);
   if (visited.has(comp.id)) return { r: 0, x: 0 };
   visited.add(comp.id);
-  let total = extractComponentImpedance(comp);
+  let total = seriesOwnImpedance(comp);
   if (isSourceComponent(comp)) {
     total = add(total, getSourceImpedance(comp, corrections));
   }
@@ -1322,7 +1338,7 @@ function createNetworkAdapter(cableResolver, corrections, operatingState, motorM
     isUpstreamCandidate: comp => upstreamCandidateTypes.has(comp?.type),
     sourceImpedance: comp => getSourceImpedance(comp, corrections, negative),
     sourceKV: comp => pickKV(comp, ['voltage', 'volts', 'baseKV', 'rated_kv']),
-    ownImpedance: comp => extractComponentImpedance(comp),
+    ownImpedance: comp => seriesOwnImpedance(comp),
     connectionImpedance: (connection, upstream, downstream) => {
       const resolved = cableResolver?.resolve(connection, upstream, downstream);
       return resolved?.impedance || toImpedance(connection?.impedance);
@@ -1393,7 +1409,7 @@ function classifyGrounding(raw) {
 function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio) {
   return {
     ...base,
-    ownZeroImpedance: comp => extractComponentImpedance(comp),
+    ownZeroImpedance: comp => seriesOwnImpedance(comp),
     connectionZeroImpedance: (connection, upstream, downstream) => {
       const entered = connection?.z0 ?? connection?.zeroSequence;
       if (entered && typeof entered === 'object') return toImpedance(entered);
