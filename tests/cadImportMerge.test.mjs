@@ -147,6 +147,18 @@ describe('Import CAD', () => {
     assert.deepEqual(store.getTrays(), before);
   });
 
+  it('updates a conduit that only its ductbank holds, without listing it a second time', async () => {
+    store.setDuctbanks([{ tag: 'DB-1', conduits: [{ conduit_id: 'C1', type: 'PVC Sch 40', trade_size: '4' }] }]);
+    store.setConduits([]);
+    const exported = JSON.parse(store.exportToCad('json'));
+    assert.deepEqual(exported.conduits.map(row => `${row.ductbankTag}/${row.conduit_id}`), ['DB-1/C1']);
+    exported.conduits[0].trade_size = '5';
+    const result = await store.importFromCad(JSON.stringify(exported), { confirm: accept });
+    assert.deepEqual([result.applied, result.plan.conduits.added], [true, []]);
+    assert.equal(store.getDuctbanks()[0].conduits[0].trade_size, '5');
+    assert.deepEqual(store.getConduits(), []);
+  });
+
   it('puts everything back when one of the lists cannot be stored', async () => {
     const before = store.getTrays();
     const original = globalThis.localStorage.setItem;

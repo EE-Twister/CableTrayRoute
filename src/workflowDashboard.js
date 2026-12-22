@@ -19,6 +19,7 @@ import {
   getFieldObservationQueue, getFieldObservations,
   getProcurementRegister,
 } from '../dataStore.mjs';
+import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { buildLifecyclePackage, summarizePackage } from '../analysis/lifecyclePackage.mjs';
 import { extractTrayFillRecs, runDesignCoach } from '../analysis/designCoach.mjs';
 import { evaluateEquipment, summariseEvaluation } from '../analysis/equipmentEvaluation.mjs';
@@ -682,8 +683,9 @@ function renderProjectSummary(container) {
   const cableReadiness = getCableReadiness(cables);
   const oneLineComponents = countOneLineComponents(getOneLine());
   const trays = getTrays().length;
-  const conduits = getConduits().length;
-  const ductbanks = getDuctbanks().length;
+  const ductbankRows = getDuctbanks();
+  const conduits = conduitsOutsideDuctbanks(getConduits(), ductbankRows).length;
+  const ductbanks = ductbankRows.length;
   const raceways = trays + conduits + ductbanks;
   const trayViolations = getTrayViolationsCount();
   const studiesStatus = getStepStatus('studies');

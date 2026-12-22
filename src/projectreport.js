@@ -10,7 +10,7 @@
 import { READINESS_VOCABULARY } from './workflowStatus.js';
 import '../site.js';
 import {
-  getCables, getTrays, getConduits, getDuctbanks,
+  getCables, getTrays, getEveryConduit, getDuctbanks,
   getStudies, getStudyApprovals, getStudyProvenance, getStudyAssessments, getEquipment, getLoads, getOneLine, getDrcAcceptedFindings,
   getReportSnapshots, setReportSnapshot, deleteReportSnapshot,
   getLifecyclePackages,
@@ -293,7 +293,7 @@ function escAttr(s) {
 function loadProjectData() {
   const cables = getCables();
   const trays = getTrays();
-  const conduits = getConduits();
+  const conduits = getEveryConduit();
   const drcRun = runProjectDesignRules({
     trays,
     conduits,

@@ -2151,15 +2151,11 @@ function persistConduits(data){
   }catch(e){console.error('Failed to persist conduits',e);}
 }
 
+// The ductbanks and one list of every conduit, each conduit once.
 function loadConduits(){
   try{
     const cached=getConduitCache();
-    if(cached){
-      return {
-        ductbanks:Array.isArray(cached.ductbanks)?cached.ductbanks:[],
-        conduits:Array.isArray(cached.conduits)?cached.conduits:[]
-      };
-    }
+    if(cached) return flattenDuctbankConduits(cached);
   }catch(e){ console.warn('loadConduits: cache read failed', e); }
   let ductbanks=[];let conduits=[];
   try{
@@ -2170,8 +2166,12 @@ function loadConduits(){
     const stored=getConduits();
     conduits=Array.isArray(stored)?stored:[];
   }catch(e){ console.warn('loadConduits: conduitSchedule read failed', e); }
+  return flattenDuctbankConduits({ductbanks,conduits});
+}
+
+function flattenDuctbankConduits({ductbanks:nested,conduits}){
   const flattened=[];
-  ductbanks=ductbanks.map(db=>{
+  const ductbanks=(Array.isArray(nested)?nested:[]).map(db=>{
     (db.conduits||[]).forEach(c=>{
       flattened.push({
         ductbankTag:db.tag,
@@ -2187,7 +2187,8 @@ function loadConduits(){
     const {conduits:_,...rest}=db;
     return rest;
   });
- return {ductbanks,conduits:[...flattened,...conduits]};
+  const others=(Array.isArray(conduits)?conduits:[]).filter(c=>!flattened.some(own=>own.conduit_id===c.conduit_id&&own.ductbankTag===c.ductbankTag));
+  return {ductbanks,conduits:[...flattened,...others]};
 }
 
  globalThis.document?.addEventListener('DOMContentLoaded',initTableNav);

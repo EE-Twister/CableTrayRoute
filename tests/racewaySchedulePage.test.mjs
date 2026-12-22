@@ -28,7 +28,7 @@ function fill(target) {
 
 const cable = tag => store.getCables().find(row => row.tag === tag);
 const trayRow = id => page.body('trayTable').rows.findIndex(row => row.querySelector('[name="tray_id"]').value === id);
-const conduitIds = () => store.getConduits().map(row => `${row.ductbankTag || ''}/${row.conduit_id}`);
+const conduitIds = () => store.getEveryConduit().map(row => `${row.ductbankTag || ''}/${row.conduit_id}`);
 const missing = () => store.getProjectReferenceDiagnostics().filter(issue => issue.code === 'orphan-cable-raceway').map(issue => issue.message);
 
 test('the page starts; a ductbank\'s conduits show in its row only', () => {

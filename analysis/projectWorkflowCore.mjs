@@ -3,6 +3,7 @@ import { summarizeLoadValidation } from './loadWorkflow.mjs';
 import { buildDeliverableReadinessDiagnostics } from './deliverableWorkflow.mjs';
 import { buildDesignBasisReview, hasProtectiveDeviceSettings } from './designBasis.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
+import { conduitsOutsideDuctbanks } from './projectConduits.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { countOneLineComponents, getCableReadiness, workflowOrder } from '../src/workflowStatus.js';
 import { runValidation } from '../validation/rules.js';
@@ -63,9 +64,10 @@ function racewayId(record = {}, type = '') {
 }
 
 function buildRacewayIntegrity({ trays = [], conduits = [], ductbanks = [] } = {}) {
+  // An older project lists the conduits of its ductbanks a second time. Those copies are no duplicates.
   const records = [
     ...meaningfulRecords(trays).map(row => ({ type: 'tray', row })),
-    ...meaningfulRecords(conduits).map(row => ({ type: 'conduit', row })),
+    ...meaningfulRecords(conduitsOutsideDuctbanks(conduits, ductbanks)).map(row => ({ type: 'conduit', row })),
     ...meaningfulRecords(ductbanks).map(row => ({ type: 'ductbank', row })),
     ...meaningfulRecords(ductbanks).flatMap(ductbank => meaningfulRecords(ductbank.conduits)
       .map(row => ({ type: 'conduit', row })))
@@ -657,7 +659,7 @@ export function buildWorkflowCoreDiagnostics(project = {}) {
     ductbanks: project.ductbanks || []
   });
   const raceways = meaningfulRecords(project.trays).length
-    + meaningfulRecords(project.conduits).length
+    + meaningfulRecords(conduitsOutsideDuctbanks(project.conduits, project.ductbanks)).length
     + meaningfulRecords(project.ductbanks).length;
   const studies = countObjectRecords(project.studies);
   const deliverables = countObjectRecords(project.reportSnapshots) + countObjectRecords(project.deliverables);
