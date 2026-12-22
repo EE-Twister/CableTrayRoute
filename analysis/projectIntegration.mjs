@@ -3,10 +3,9 @@ import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCableSchedule.mjs';
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
-import { cableEndpoint } from './drawnCableImpedance.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
 import { powerCablesTogether } from './cableGroupCount.mjs';
-import { cableRunCount } from './cableScheduleFields.mjs';
+import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -588,7 +587,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     || (voltage > 0 && kw > 0 ? kw * 1000 / ((phases === 3 ? Math.sqrt(3) : 1) * voltage * pf) : 0);
   // A run is braced for the fault where it is fed from, which is higher than at its far end. That bus is also
   // where a load's starts are felt by the others.
-  const supply = [cable ? cableEndpoint(cable, 'from') : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
+  const supply = [cable ? cableFrom(cable) : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
   const fault = savedFaultAt(studies, supply.length ? supply : [item?.tag, item?.id, load?.tag, load?.id], {
     assessments: studyAssessments, allowUnassessed: allowUnassessedStudies,
   });

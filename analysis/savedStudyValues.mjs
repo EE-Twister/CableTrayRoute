@@ -69,7 +69,7 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
  */
 export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false } = {}) {
   const wanted = (Array.isArray(locations) ? locations : [locations]).map(value => String(value ?? '').trim()).filter(Boolean);
-  const nothing = { kA: null, xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '' };
+  const nothing = { kA: null, xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
   const states = FAULT_STUDIES.map(studyKey => ({ studyKey, ...savedStudyState(studyKey, studies, assessments, { allowUnassessed }) }));
   const usable = states.filter(state => state.usable);
   const act = 'Run Short Circuit, or enter the available fault current.';
