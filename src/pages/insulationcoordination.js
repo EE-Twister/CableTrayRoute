@@ -101,7 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const saved = getStudies().insulationCoordination;
   if (saved) {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
-    restoreForm(saved.inputs);
+    restoreForm(saved);
     projectInputModel = buildInsulationCoordinationProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getProjectMeta());
     try {
       const restoredResult = runInsulationCoordinationStudy(readInputs());
@@ -125,9 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   form.addEventListener('submit', e => {
     e.preventDefault();
+    let inputs;
     let result;
     try {
-      const inputs = readInputs();
+      inputs = readInputs();
       result = runInsulationCoordinationStudy(inputs);
       const snapshot = createStudyInputSnapshot('insulationCoordination', inputs, projectInputModel?.bindings || {}, projectOverrides);
       snapshot.scopeValue = selectedScopeValue;
@@ -213,7 +214,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // -----------------------------------------------------------------------
   // Form restoration
   // -----------------------------------------------------------------------
-  function restoreForm(inputs) {
+  function restoreForm(savedStudy) {
+    const inputs = savedStudy?.inputs;
     if (!inputs) return;
     const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
     set('study-label', inputs.studyLabel);
@@ -233,6 +235,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const aSel = document.getElementById('approach-select');
     if (aSel && inputs.approach) aSel.value = inputs.approach;
 
+    // Studies saved before the impulse inputs were kept hold only the result, so
+    // the arrester voltage comes back blank rather than as the form's example.
+    const fill = (id, value) => { const el = document.getElementById(id); if (el) el.value = value ?? ''; };
+    const restoreImpulse = (key, prefix, savedResult) => {
+      const impulse = key in inputs
+        ? inputs[key]
+        : savedResult && { representativeKvPeak: savedResult.representativeKvPeak };
+      document.getElementById(`${prefix}-enabled`).checked = Boolean(impulse);
+      if (!impulse) return;
+      fill(`${prefix}-urp`, impulse.representativeKvPeak);
+      fill(`${prefix}-ures`, impulse.arresterResidualKvPeak);
+    };
+    restoreImpulse('lightningImpulse', 'li', savedStudy.liResult);
+    restoreImpulse('switchingImpulse', 'si', savedStudy.siResult);
+    if (inputs.statisticalLI) {
+      fill('stat-li-mean', inputs.statisticalLI.meanKvPeak);
+      fill('stat-li-cov', inputs.statisticalLI.cov);
+    }
+
     updateApproachVisibility();
   }
 
@@ -240,12 +261,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // Results rendering
   // -----------------------------------------------------------------------
   function renderResults(result) {
-    const { standardRow, atmosphericCorrection, safetyFactor, mcovCheck, tovResult, liResult, siResult, allPassed, warnings } = result;
+    const { standardRow, atmosphericCorrection, safetyFactor, mcovCheck, tovResult, liResult, siResult, status, notChecked = [], warnings } = result;
 
     const ok = v => `<span class="result-ok">${v}</span>`;
     const fail = v => `<span class="result-fail">${v}</span>`;
     const warn = v => `<span class="result-warn">${v}</span>`;
     const badge = pass => pass ? ok('PASS') : fail('FAIL');
+    const overall = {
+      pass: { label: 'PASS', className: 'result-ok' },
+      fail: { label: 'FAIL', className: 'result-fail' },
+    }[status] || { label: 'INCOMPLETE', className: 'result-warn' };
 
     const warningHtml = warnings.length
       ? `<ul class="drc-findings">${warnings.map(w =>
@@ -334,8 +359,9 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="result-cards">
             <div class="result-card">
               <div class="result-card-label">Overall Status</div>
-              <div class="result-card-value ${allPassed ? 'result-ok' : 'result-fail'}">${allPassed ? 'PASS' : 'FAIL'}</div>
+              <div class="result-card-value ${overall.className}">${overall.label}</div>
               <div class="result-card-sub">${result.approach === 'deterministic' ? 'Deterministic' : 'Statistical'} approach — Ks = ${safetyFactor}</div>
+              ${notChecked.length ? `<div class="result-card-sub">Not checked: ${escapeHtml(notChecked.join('; '))}</div>` : ''}
             </div>
             ${mcovHtml}
             ${liHtml}

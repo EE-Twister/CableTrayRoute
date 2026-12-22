@@ -548,6 +548,7 @@ export function buildInsulationCoordSection(studies = {}, approvals = {}, option
   const assessedChecks = rows.length - unassessedChecks;
   let overall = null;
   if (!assessedChecks) overall = 'No checks assessed';
+  else if (data.status === 'incomplete') overall = 'Incomplete';
   else if (typeof data.allPassed === 'boolean') overall = passLabel(data.allPassed);
   const risk = num(li?.risk?.riskOfFailure);
   const summary = {
