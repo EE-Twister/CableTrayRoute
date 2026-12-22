@@ -236,6 +236,19 @@ describe('Save as a project', () => {
     assert.deepEqual([...browser.stored].sort(), before);
   });
 
+  it('works from the Project Name field too, and refuses another project\'s name', async () => {
+    const renamed = await tab(async ({ load, window, store, storage }) => {
+      await load('src/projectManager.js');
+      let refused = '';
+      try { window.projectManager.renameProject('Q'); } catch (error) { refused = error.message; }
+      const name = window.projectManager.renameProject('Named');
+      return [refused, name, storage.getProjectState().name, store.getProjectSaveState().state];
+    });
+    assert.match(renamed[0], /already exists/);
+    assert.deepEqual(renamed.slice(1), ['Named', 'Named', 'saved']);
+    assert.deepEqual(await saved(tab), { Named: ['S-1'], P: ['P-1'], Q: ['Q-1'] });
+  });
+
   it('takes the study results in, up to date, also one that used another', async () => {
     const freshness = await tab(({ store }) => {
       const save = key => store.saveStudyResult(key, { valid: true, value: 1 }, store.captureStudyRunContext(key, { inputs: {}, options: {} }));

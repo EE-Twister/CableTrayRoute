@@ -1302,7 +1302,8 @@ function initSettings(){
         return;
       }
       try{
-        const updated=manager.renameProject(next);
+        // The project tools may still be loading (src/components/navigation.js).
+        const updated=await manager.renameProject(next);
         const resolved=(updated||next).trim();
         if(resolved!==nameInput.value) nameInput.value=resolved;
         nameInput.dataset.originalName=resolved;
@@ -1322,10 +1323,8 @@ function initSettings(){
     };
     nameInput.addEventListener('input',e=>{
       try{
-        const proj=getProjectState();
-        proj.name=e.target.value;
-        setProjectState(proj);
-        save(proj,{flush:true,reason:'name-input'});
+        // Shown as it is typed. Stored when it is done: a half-typed name can be another project's.
+        save({...getProjectState(),name:e.target.value},{flush:true,reason:'name-input'});
       }catch(e){ console.warn('Could not save project name during input:', e); }
     });
     nameInput.addEventListener('change',()=>{commitProjectNameChange().catch(console.error);});

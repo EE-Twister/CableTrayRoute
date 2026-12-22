@@ -632,7 +632,13 @@ function renameProject(name) {
   const existing = listProjects();
   const validation = validateProjectName(trimmed, existing, { allowExisting: false, currentName: current });
   if (validation) throw new Error(validation);
-  if (current && trimmed !== current) {
+  if (!current) {
+    // What was typed with no project open becomes a project under this name.
+    if (!saveScratchAsProject(trimmed, copyUnsavedStudies())) throw new Error(getLastProjectImportError() || 'It could not be stored in this browser.');
+    setProjectHash(trimmed);
+    return trimmed;
+  }
+  if (trimmed !== current) {
     try {
       const record = exportProject();
       renameSavedProject(current, trimmed, record);
