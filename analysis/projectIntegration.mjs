@@ -295,6 +295,20 @@ function identityIndex(records) {
   return index;
 }
 
+/**
+ * The equipment a cable end is linked to. A stored link stays, also when its
+ * tag is not in the Equipment List, unless the end now names another piece of
+ * equipment and the linked one does not go by that name: the cable was moved.
+ */
+function linkedEquipmentId(storedId, storedAlias, equipmentIndex, namesById, ...tags) {
+  const link = text(storedId);
+  if (!link) return resolveIdentity(equipmentIndex, storedAlias, ...tags);
+  const names = namesById.get(link.toLowerCase());
+  const shown = text(tags.find(tag => text(tag))).toLowerCase();
+  if (!names || !shown || names.has(shown)) return link;
+  return equipmentIndex.get(shown) || link;
+}
+
 function resolveIdentity(index, ...values) {
   for (const value of values) {
     const resolved = index.get(text(value).toLowerCase());
@@ -338,6 +352,10 @@ export function normalizeProjectEntities({ equipment = [], panels = [], loads = 
       : { ...record, id: text(record?.id) }
   ));
   const equipmentIndex = identityIndex(normalizedEquipment);
+  const equipmentNames = new Map(normalizedEquipment.filter(record => record.id).map(record => [
+    record.id.toLowerCase(),
+    new Set([record.id, record.ref, record.tag, record.name].map(value => text(value).toLowerCase()).filter(Boolean))
+  ]));
 
   const panelIds = new Set();
   const normalizedPanels = (Array.isArray(panels) ? panels : []).map((record, index) => (
@@ -365,16 +383,20 @@ export function normalizeProjectEntities({ equipment = [], panels = [], loads = 
     if (!hasRecordValue(stored)) return { ...stored, id: text(stored?.id) };
     const record = withCorrectedImpedance(stored);
     const id = recordId(record, 'circuit', index, cableIds);
-    const sourceEquipmentId = text(record.sourceEquipmentId) || resolveIdentity(
-      equipmentIndex,
+    const sourceEquipmentId = linkedEquipmentId(
+      record.sourceEquipmentId,
       record.fromId,
+      equipmentIndex,
+      equipmentNames,
       record.from_tag,
       record.from,
       record.source
     );
-    const targetEquipmentId = text(record.targetEquipmentId) || resolveIdentity(
-      equipmentIndex,
+    const targetEquipmentId = linkedEquipmentId(
+      record.targetEquipmentId,
       record.toId,
+      equipmentIndex,
+      equipmentNames,
       record.to_tag,
       record.to,
       record.target

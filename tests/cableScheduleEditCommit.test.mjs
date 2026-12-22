@@ -30,57 +30,24 @@ function createFakeTimers() {
   };
 }
 
-// The merge the Cable Schedule ran before: a find over the stored cables per row.
-function legacyMerge(visibleData, tableData) {
-  return visibleData.map((row, index) => {
-    const storedRow = tableData?.find(entry => entry?.id && row.id && entry.id === row.id) || tableData?.find(entry => entry?.tag && entry.tag === row.tag) || tableData?.[index] || {};
-    const next = { ...storedRow, ...row };
-    if (row.impedance !== undefined) {
-      if (row.impedance === '' || row.impedance == null) delete next.impedance_per_1000ft;
-      else next.impedance_per_1000ft = row.impedance;
-    }
-    if (row.parallel_count !== undefined) {
-      if (row.parallel_count === '' || row.parallel_count == null) {
-        delete next.parallel_runs;
-        delete next.parallel;
-      } else {
-        next.parallel_runs = row.parallel_count;
-        next.parallel = row.parallel_count;
-      }
-    }
-    return next;
-  });
-}
-
 describe('mergeScheduleRows', () => {
-  it('matches stored cables by id, then tag, then position, as before', () => {
+  it('matches a row to its own stored cable by id, never to another one', () => {
     const stored = [
       { id: 'a', tag: 'C-1', power_factor: 0.9, impedance_per_1000ft: 0.2 },
-      { id: 'b', tag: 'C-2', parallel_runs: 2, parallel: 2 },
-      { tag: 'C-3', notes_hidden: 'kept by tag' },
-      { tag: 'C-3', notes_hidden: 'second C-3 is never matched by tag' },
-      { id: 'e', notes_hidden: 'positional' },
-      { id: 'f', tag: '', notes_hidden: 'positional untagged' }
+      { id: 'b', tag: 'C-2', parallel_runs: 2, parallel: 2, circuitId: 'b' }
     ];
     const visible = [
       { id: 'a', tag: 'C-1 renamed', impedance: '' },
-      { id: 'zz', tag: 'C-2', parallel_count: 3 },
-      { id: 'new', tag: 'C-3', parallel_count: '' },
-      { id: 'b', tag: 'C-9', impedance: 0.31 },
-      { id: 'nomatch', tag: 'C-404' },
-      { id: '', tag: '' },
-      { id: 'beyond', tag: 'C-500' }
+      { id: 'inserted', tag: '' },
+      { id: 'same-tag', tag: 'C-2' },
+      { id: 'b', tag: 'C-9', impedance: 0.31, parallel_count: 3 }
     ];
-    const merged = mergeScheduleRows(visible, stored);
-    assert.deepEqual(merged, legacyMerge(visible, stored));
-    assert.equal(merged[0].power_factor, 0.9);
-    assert.equal('impedance_per_1000ft' in merged[0], false);
-    assert.equal(merged[1].parallel_runs, 3);
-    assert.equal(merged[2].notes_hidden, 'kept by tag');
-    assert.equal(merged[3].impedance_per_1000ft, 0.31);
-    assert.equal(merged[4].notes_hidden, 'positional');
-    assert.equal(merged[5].notes_hidden, 'positional untagged');
-    assert.deepEqual(merged[6], { id: 'beyond', tag: 'C-500' });
+    assert.deepEqual(mergeScheduleRows(visible, stored), [
+      { id: 'a', tag: 'C-1 renamed', power_factor: 0.9, impedance: '' },
+      { id: 'inserted', tag: '' },
+      { id: 'same-tag', tag: 'C-2' },
+      { id: 'b', tag: 'C-9', circuitId: 'b', impedance: 0.31, impedance_per_1000ft: 0.31, parallel_count: 3, parallel_runs: 3, parallel: 3 }
+    ]);
   });
 
   it('handles missing stored cables', () => {
@@ -88,13 +55,13 @@ describe('mergeScheduleRows', () => {
     assert.deepEqual(mergeScheduleRows([], undefined), []);
   });
 
-  it('merges 20,000 cables in linear time with the same result as before', () => {
+  it('merges 20,000 cables in linear time', () => {
     const N = 20000;
     const stored = Array.from({ length: N }, (_, i) => ({
       id: `id-${i}`, tag: `C-${i}`, from_tag: `MCC-${i % 50}`, to_tag: `M-${i}`, power_factor: 0.85, impedance_per_1000ft: 0.1
     }));
-    // The table is sorted differently from the stored cables, a few rows lost their id.
-    const visible = stored.map((row, i) => ({ id: i % 997 === 0 ? '' : row.id, tag: row.tag, length: 100 + (i % 300) })).reverse();
+    // The table is sorted differently from the stored cables.
+    const visible = stored.map((row, i) => ({ id: row.id, tag: row.tag, length: 100 + (i % 300) })).reverse();
     const start = performance.now();
     const merged = mergeScheduleRows(visible, stored);
     const elapsed = performance.now() - start;
@@ -103,10 +70,6 @@ describe('mergeScheduleRows', () => {
     assert.deepEqual(merged[0], { ...stored[N - 1], ...visible[0] });
     assert.equal(merged[N - 1].tag, 'C-0');
     assert.equal(merged[N - 1].power_factor, 0.85);
-    // Spot-check against the old merge on a slice (the old one is O(n²)).
-    const sliceVisible = visible.slice(0, 2000);
-    const sliceStored = stored.slice(N - 2000);
-    assert.deepEqual(mergeScheduleRows(sliceVisible, sliceStored), legacyMerge(sliceVisible, sliceStored));
   });
 });
 

@@ -36,7 +36,8 @@ import { validateAndNormalizeCanonicalProject } from './src/canonicalProject.mjs
 import {
   getProjectEntityDeletionImpact as buildProjectEntityDeletionImpact,
   getProjectReferenceDiagnostics as buildProjectReferenceDiagnostics,
-  propagateProjectEntityLifecycle
+  propagateProjectEntityLifecycle,
+  relinkMovedCableEnds
 } from './analysis/projectEntityLifecycle.mjs';
 import {
   PROJECT_SCHEMA_VERSION,
@@ -559,13 +560,18 @@ export const getCables = () => {
  */
 export const setCables = (cables, options = {}) => {
   const scenario = options.scenario || getCurrentScenarioNameState();
+  const previous = read(KEYS.cables, [], scenario);
+  const equipment = getEquipment();
+  // Not getLoads(), which rewrites the stored loads in the page's own shape.
+  const loads = read(KEYS.loads, [], scenario);
   const normalized = normalizeProjectEntities({
-    equipment: getEquipment(),
-    // Not getLoads(), which rewrites the stored loads in the page's own shape.
-    loads: read(KEYS.loads, [], scenario),
-    cables,
+    equipment,
+    loads,
+    cables: options.replacesProject === true
+      ? cables
+      : relinkMovedCableEnds(previous, cables, { equipment, panels: read(KEYS.panels, [], scenario), loads }),
   }).cables;
-  return writeCanonicalCollection('cables', KEYS.cables, read(KEYS.cables, [], scenario), normalized, scenario, options);
+  return writeCanonicalCollection('cables', KEYS.cables, previous, normalized, scenario, options);
 };
 
 /**

@@ -17,16 +17,17 @@ const PHASE_NOTES = {
 };
 
 /**
- * First stored cable for each tag, as `tableData.find(entry => entry.tag === tag)` returns.
+ * First stored cable for each value of a field, as `tableData.find(entry => entry[field] === value)` returns.
  * @param {any[]} tableData
+ * @param {string} field
  * @returns {Map<any, any>}
  */
-export function indexStoredRowsByTag(tableData) {
-  const byTag = new Map();
+export function indexStoredRowsBy(tableData, field) {
+  const index = new Map();
   (Array.isArray(tableData) ? tableData : []).forEach(entry => {
-    if (entry?.tag && !byTag.has(entry.tag)) byTag.set(entry.tag, entry);
+    if (entry?.[field] && !index.has(entry[field])) index.set(entry[field], entry);
   });
-  return byTag;
+  return index;
 }
 
 /**
@@ -41,15 +42,14 @@ export function indexStoredRowsByTag(tableData) {
 export function applyCableSizingHighlight({ tbody, table, tableData = [], limit = 3, rows = null, conduits = [], ductbanks = [], equipment = [] } = {}) {
   if (!tbody || !table) return;
   // `rows` limits the pass to a few rows (the rows being typed in); those are
-  // looked up directly. A full pass indexes the body rows and the stored
-  // cables once: an indexOf/find per row made it O(n²) (about 14 s of a
-  // 17 s pass at 20,000 cables).
+  // looked up directly. A full pass indexes the stored cables once: a find per
+  // row made it O(n²) (about 14 s of a 17 s pass at 20,000 cables).
   const subset = Array.isArray(rows);
   const targetRows = subset ? rows : Array.from(tbody.querySelectorAll('tr'));
-  /** @type {Map<any, number> | null} */
-  const rowIndexes = subset ? null : new Map();
-  if (rowIndexes) Array.from(tbody.rows || []).forEach((tr, index) => rowIndexes.set(tr, index));
-  const storedByTag = subset ? null : indexStoredRowsByTag(tableData);
+  const storedIndexes = subset ? null : { id: indexStoredRowsBy(tableData, 'id'), tag: indexStoredRowsBy(tableData, 'tag') };
+  const findStored = (field, value) => (storedIndexes
+    ? storedIndexes[field].get(value)
+    : (Array.isArray(tableData) ? tableData : []).find(entry => entry?.[field] === value));
   const countConductors = createConduitConductorCounter(tableData, collectRacewayOptions({ conduits, ductbanks }));
   const motorTags = collectMotorTags(equipment);
   targetRows.forEach(tr => {
@@ -69,12 +69,11 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
 
     const renderedRow = typeof table.getRowData === 'function' ? table.getRowData(tr) : {};
     // Keep inputs intentionally hidden from table columns, such as phase
-    // labels, alongside the visible cell values.
-    const rowIndex = rowIndexes ? (rowIndexes.get(tr) ?? -1) : Array.prototype.indexOf.call(tbody.rows || [], tr);
-    const tag = renderedRow.tag;
-    const storedRow = (tag ? (storedByTag ? storedByTag.get(tag) : tableData?.find?.(entry => entry?.tag === tag)) : null)
-      || (rowIndex >= 0 ? tableData?.[rowIndex] : null)
-      || {};
+    // labels, alongside the visible cell values. A row with an id is only ever
+    // its own stored cable: an inserted row is not the one that was in its place.
+    const storedRow = (renderedRow.id
+      ? findStored('id', renderedRow.id)
+      : renderedRow.tag && findStored('tag', renderedRow.tag)) || {};
     const row = { ...storedRow, ...renderedRow };
     const phase = resolvePhaseCount({ ...row, conductors: condIn?.value, operating_voltage: voltIn?.value });
     const phaseCount = phase.count;

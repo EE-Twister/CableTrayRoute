@@ -1241,7 +1241,10 @@ class TableManager {
       : `row-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     tr.dataset.rowId = String(generatedId);
     if (!Object.keys(data).length) tr.dataset.generatedPlaceholder = 'true';
-    this.rowRecords.set(tr.dataset.rowId, { ...data, id: tr.dataset.rowId });
+    const record = { ...data, id: tr.dataset.rowId };
+    // A copy of a listed cable is another circuit, so it gets its own circuit id.
+    if (suppliedId && generatedId !== suppliedId && String(record.circuitId) === String(suppliedId)) delete record.circuitId;
+    this.rowRecords.set(tr.dataset.rowId, record);
     const rowNumber = this.tbody.rows.length;
     const rowIdentity = String(data.tag || data.name || data.id || data.ref || '').trim();
     const rowLabel = rowIdentity ? `${rowIdentity}, row ${rowNumber}` : `row ${rowNumber}`;

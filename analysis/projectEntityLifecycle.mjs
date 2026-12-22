@@ -2,6 +2,11 @@ const ENTITY_COLLECTIONS = new Set(['equipment', 'panels', 'loads']);
 const LOAD_REFERENCE_FIELDS = ['source', 'panelId', 'equipmentRef'];
 const CABLE_SOURCE_FIELDS = ['from', 'from_tag', 'fromTag', 'source', 'source_tag', 'sourceTag'];
 const CABLE_TARGET_FIELDS = ['to', 'to_tag', 'toTag', 'target', 'destination', 'load', 'load_tag', 'loadTag'];
+// The names one cable end can be stored under, the one the schedule shows first.
+const CABLE_ENDS = [
+  { tags: ['from_tag', 'fromTag', 'from', 'source_tag', 'sourceTag', 'source'], link: 'sourceEquipmentId' },
+  { tags: ['to_tag', 'toTag', 'to', 'load_tag', 'loadTag', 'target', 'destination'], link: 'targetEquipmentId' }
+];
 const CABLE_REFERENCE_FIELDS = [...CABLE_SOURCE_FIELDS, ...CABLE_TARGET_FIELDS];
 const COMPONENT_LINK_KEYS = {
   equipment: { scheduleKey: 'equipment', directKey: 'equipmentRef' },
@@ -282,6 +287,46 @@ export function propagateProjectEntityLifecycle({
     cables: { changed: cablesChanged, value: nextCables },
     oneLine: diagram
   };
+}
+
+/**
+ * Follow a cable end that was moved to other equipment. The older field names
+ * of that end take the new tag, and the stored link to the previous equipment
+ * is dropped unless that record goes by the new tag as well, so the cable is no
+ * longer listed as a feeder of the equipment it left. The link to the new
+ * equipment is made from its tag when the cables are stored.
+ *
+ * @param {object[]} previousCables the stored cables
+ * @param {object[]} nextCables the cables about to be stored
+ * @param {{equipment?: object[], panels?: object[], loads?: object[]}} [entities]
+ * @returns {object[]}
+ */
+export function relinkMovedCableEnds(previousCables, nextCables, { equipment = [], panels = [], loads = [] } = {}) {
+  if (!Array.isArray(nextCables)) return nextCables;
+  const previousById = new Map((Array.isArray(previousCables) ? previousCables : [])
+    .filter(cable => stableId(cable)).map(cable => [token(cable.id), cable]));
+  const entityById = new Map([equipment, panels, loads]
+    .flatMap(records => (Array.isArray(records) ? records : []))
+    .filter(record => stableId(record)).map(record => [token(record.id), record]));
+  return nextCables.map(cable => {
+    const previous = previousById.get(token(cable?.id));
+    if (!previous) return cable;
+    let next = cable;
+    CABLE_ENDS.forEach(({ tags, link }) => {
+      const shown = tags.find(field => text(cable[field]) || text(previous[field]));
+      const before = tags.map(field => token(previous[field])).find(Boolean) || '';
+      const after = shown ? token(cable[shown]) : '';
+      if (after === before) return;
+      if (next === cable) next = { ...cable };
+      tags.forEach(field => {
+        if (field !== shown && before && token(next[field]) === before) next[field] = cable[shown] ?? '';
+      });
+      if (!text(next[link]) || token(next[link]) !== token(previous[link])) return;
+      const linked = entityById.get(token(next[link]));
+      if (!linked || !recordTokens(linked).has(after)) delete next[link];
+    });
+    return next;
+  });
 }
 
 function identitySet(records = []) {

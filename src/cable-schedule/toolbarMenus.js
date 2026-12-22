@@ -9,7 +9,7 @@ const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], dialog, .modal';
 
 export function initToolbarMenus(root) {
   const doc = root?.ownerDocument;
-  // initCableSchedule re-runs after remote patches; bind the listeners once.
+  // Bind the listeners once per toolbar.
   if (!doc || root.dataset.toolbarMenus === 'ready') return () => {};
   root.dataset.toolbarMenus = 'ready';
 
