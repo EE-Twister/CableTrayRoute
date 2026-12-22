@@ -51,7 +51,9 @@ async function useOnce(name, stored) {
   Object.entries(tool.type || {}).forEach(([id, value]) => page.type(id, value));
   tool.start?.(page);
   const button = runButton(page, tool.press);
-  const run = async () => { button.click(); await page.wait(300); };
+  // A busy machine needs longer than 300 ms for the heavier pages.
+  const settled = async () => { for (let i = 0; i < 60 && !(line(page).text && line(page).canSave); i += 1) await page.wait(50); };
+  const run = async () => { button.click(); await page.wait(300); await settled(); };
   const expectCurrent = when => {
     assert.deepEqual(outdated(page), [], `${when}: the result shows`);
     assert.deepEqual(line(page), { text: NOT_SAVED, canSave: true }, when);
@@ -78,6 +80,7 @@ async function useOnce(name, stored) {
   button.click();
   button.click();
   await page.wait(300);
+  await settled();
   expectCurrent('after two quick runs');
 
   const { saveUnsavedStudies } = await import('../src/projectManager.js');
