@@ -1,3 +1,5 @@
+import { refreshCalculatedImpedance } from '../utils/cableImpedance.js';
+
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
   name: '',
@@ -300,6 +302,33 @@ function resolveIdentity(index, ...values) {
   return '';
 }
 
+/**
+ * Earlier versions calculated a cable's impedance from its length in inches.
+ * Correct such a stored value; a typed impedance is returned unchanged.
+ */
+function withCorrectedImpedance(holder, cable = holder) {
+  if (!holder?.impedance || !cable) return holder;
+  const impedance = refreshCalculatedImpedance(holder.impedance, cable);
+  return impedance === holder.impedance ? holder : { ...holder, impedance };
+}
+
+function withCorrectedCable(holder) {
+  if (!holder?.cable) return holder;
+  const corrected = withCorrectedImpedance(holder, holder.cable);
+  const cable = withCorrectedImpedance(holder.cable);
+  return cable === holder.cable ? corrected : { ...corrected, cable };
+}
+
+/** Correct a component's own cable, and the cable on each of its wires. */
+function withCorrectedCables(component) {
+  const corrected = withCorrectedCable(component);
+  if (!Array.isArray(component?.connections)) return corrected;
+  const connections = component.connections.map(withCorrectedCable);
+  return connections.some((connection, index) => connection !== component.connections[index])
+    ? { ...corrected, connections }
+    : corrected;
+}
+
 export function normalizeProjectEntities({ equipment = [], panels = [], loads = [], cables = [] } = {}) {
   const equipmentIds = new Set();
   const normalizedEquipment = (Array.isArray(equipment) ? equipment : []).map((record, index) => (
@@ -331,8 +360,9 @@ export function normalizeProjectEntities({ equipment = [], panels = [], loads = 
   });
 
   const cableIds = new Set();
-  const normalizedCables = (Array.isArray(cables) ? cables : []).map((record, index) => {
-    if (!hasRecordValue(record)) return { ...record, id: text(record?.id) };
+  const normalizedCables = (Array.isArray(cables) ? cables : []).map((stored, index) => {
+    if (!hasRecordValue(stored)) return { ...stored, id: text(stored?.id) };
+    const record = withCorrectedImpedance(stored);
     const id = recordId(record, 'circuit', index, cableIds);
     const sourceEquipmentId = text(record.sourceEquipmentId) || resolveIdentity(
       equipmentIndex,
@@ -427,7 +457,8 @@ export function buildOneLineProjectView(oneLine = {}, project = {}) {
     ...oneLine,
     sheets: (Array.isArray(oneLine?.sheets) ? oneLine.sheets : []).map(sheet => ({
       ...sheet,
-      components: (Array.isArray(sheet.components) ? sheet.components : []).map(component => {
+      components: (Array.isArray(sheet.components) ? sheet.components : []).map(storedComponent => {
+        const component = withCorrectedCables(storedComponent);
         const entity = entities.get(component.entityId);
         if (!entity) return component;
         const view = { ...component, ...entity, entityId: component.entityId, projectEntity: entity };
@@ -436,7 +467,8 @@ export function buildOneLineProjectView(oneLine = {}, project = {}) {
         });
         return view;
       }),
-      connections: (Array.isArray(sheet.connections) ? sheet.connections : []).map(connection => {
+      connections: (Array.isArray(sheet.connections) ? sheet.connections : []).map(storedConnection => {
+        const connection = withCorrectedCable(storedConnection);
         const circuit = circuits.get(connection.circuitId);
         if (!circuit) return connection;
         return {

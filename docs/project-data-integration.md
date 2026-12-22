@@ -64,6 +64,12 @@ Legacy tag, endpoint, and embedded cable fields remain readable during migration
 
 Equipment List rows represent physical assets. Cable termination tags are resolved against equipment, loads, panels, MCC lineups, and linked One-Line components when those records exist, without creating placeholder equipment. Free-form termination tags remain valid Cable Schedule data; unlinked values are reported as warnings and stay editable in the Cable Schedule.
 
+### Impedance of a drawn cable
+
+A cable's length is in feet on every page. When the One-Line cable dialog has Ω/km values and a length but no typed impedance, the impedance is those values times the length in feet, and it is recalculated when the length or the Ω/km values change. The dialog leaves the impedance fields blank in that case; a typed impedance is kept as entered.
+
+Earlier versions read that length as inches, which made the impedance twelve times too low. Saved projects are corrected when they are read, on the One-Line and in the Cable Schedule row, if the stored value equals the Ω/km values times the length in inches. Run studies saved before the correction again. A value that cannot be told from a typed one is left alone, and One-Line validation lists the cable when it is more than twice, or less than half, what its Ω/km values give.
+
 ## Adding another integrated study
 
 1. Add a pure project-input adapter to `analysis/projectIntegration.mjs`.

@@ -2,6 +2,7 @@ import { formatCablePhases } from '../../utils/cablePhases.js';
 import { sizeConductor, calculateAmpacityResult } from '../../sizing.js';
 import { calculateVoltageDropResult } from '../voltageDrop.js';
 import ampacityHelpers from '../../ampacity.mjs';
+import { refreshCalculatedImpedances } from '../../utils/cableImpedance.js';
 
 const { sizeToArea } = ampacityHelpers;
 
@@ -226,12 +227,9 @@ export function buildCableSpecFromComponent(comp, allComps, {
   const phases = outboundPhases.length ? outboundPhases : cablePhases;
   spec.phases = phases.length ? phases.join(',') : formatCablePhases(cable);
   spec.conductors = outbound?.conductors || cable.conductors || '';
-  const unitPerPx = diagramUnitPerPx || 1;
   const slackPctRaw = parseFloat(cable.slack_pct);
   const slackPct = Number.isFinite(slackPctRaw) ? Math.max(0, slackPctRaw) : 0;
-  const slackMultiplier = 1 + (slackPct / 100);
-  const autoLen = (outbound?.length || 0) * unitPerPx * slackMultiplier;
-  let finalLen = autoLen;
+  let finalLen = (outbound?.length || 0) * (diagramUnitPerPx || 1) * (1 + slackPct / 100);
   if (cable.manual_length) {
     const manual = parseFloat(cable.length);
     if (!Number.isNaN(manual)) finalLen = manual;
@@ -240,6 +238,7 @@ export function buildCableSpecFromComponent(comp, allComps, {
     spec.length = finalLen.toFixed(2);
   }
   if (cable.manual_length) spec.manual_length = true;
+  refreshCalculatedImpedances([spec, comp.cable, outbound, outbound?.cable], cable, spec); // the drawn length may have changed
   const load = {
     current: parseFloat(target?.current) || 0,
     voltage: parseFloat(target?.voltage) || parseFloat(upstream?.voltage) || 0,

@@ -5,6 +5,29 @@
 // markers, toasting), but the underlying topology + connection rules now live
 // here so they can be unit-tested and reused without booting the editor.
 
+import { cablePerKmImpedance, isCalculatedCableImpedance } from '../../utils/cableImpedance.js';
+
+/**
+ * Message for a cable whose stored impedance is more than twice, or less than
+ * half, what its own Ω/km values and length give; '' when there is nothing to
+ * check. Earlier versions kept a calculated impedance when the length changed.
+ */
+export function cableImpedanceIssue(cable) {
+  const stored = cable?.impedance;
+  const expected = stored && typeof stored === 'object' ? cablePerKmImpedance(cable) : null;
+  if (!expected || isCalculatedCableImpedance(cable)) return '';
+  const part = key => {
+    const value = Number(stored[key]);
+    return expected[key] > 0 && value > 0 && (value > 2 * expected[key] || value < expected[key] / 2)
+      ? `${key.toUpperCase()} is ${value} Ω and its Ω/km value over ${cable.length} ft gives ${Number(expected[key].toPrecision(3))} Ω`
+      : '';
+  };
+  const parts = ['r', 'x'].map(part).filter(Boolean);
+  return parts.length
+    ? `Cable ${cable.tag || ''} impedance ${parts.join('; ')}. Clear the impedance in the cable details to recalculate it.`.replace('  ', ' ')
+    : '';
+}
+
 /**
  * Normalize a `phases` value (array, count, or delimited string) to a
  * deduplicated, upper-cased letter set. Returns an empty array when no phases
@@ -153,11 +176,15 @@ export function runDiagramValidationPasses(components, deps) {
     }
   });
 
+  const impedanceChecked = new Set(); // a drawn cable is reached from the wire on each side
   components.forEach(c => {
     if (c.type === 'dimension') return;
     (c.connections || []).forEach(conn => {
       const target = components.find(t => t.id === conn.target);
       const cableInfo = getCableForConnection(c, target, conn);
+      const impedanceMessage = impedanceChecked.has(cableInfo) ? '' : cableImpedanceIssue(cableInfo);
+      impedanceChecked.add(cableInfo);
+      if (impedanceMessage) issues.push({ component: c.id, code: 'cable-impedance', message: impedanceMessage });
       if (cableInfo && cableInfo.sizing_warning) {
         issues.push({ component: c.id, code: 'sizing-warning', message: cableInfo.sizing_warning });
       }
