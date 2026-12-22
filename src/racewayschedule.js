@@ -1164,12 +1164,32 @@ document.addEventListener('DOMContentLoaded', async () => {
       material: 'material'
     }
   });
+  // Fill in what the list knows of a conduit and its ductbank does not. Earlier
+  // versions listed such a conduit twice, and its second copy could be edited.
+  // The row on screen already has defaults where the ductbank stores nothing.
+  function takeListedValues(conduit,stored,listed){
+    const same=(a,b)=>String(a??'').trim()===String(b??'').trim()||(String(a??'').trim()!==''&&Number(a)===Number(b));
+    const differs=[];
+    let taken=false;
+    Object.entries(listed).forEach(([field,value])=>{
+      if(['id','tray_id','ductbankTag','ductbank_tag','conduit_id'].includes(field)||field.startsWith('_')) return;
+      if(String(value??'').trim()===''||same(conduit[field],value)) return;
+      if(String(stored[field]??'').trim()===''){
+        conduit[field]=value;
+        taken=true;
+      }else differs.push(`${conduitColumns.find(column=>column.key===field)?.label||field} ${value}`);
+    });
+    return {taken,differs};
+  }
+
   // The project stores every conduit in one list. The ones inside a ductbank
   // show in its row, so the standalone table leaves them out.
   function showStoredConduits(){
     const ductbanks = tables.ductbanks?.getData?.() || [];
     const byTag = new Map(ductbanks.map(db => [normalize(db.tag), db]));
     const standalone = [];
+    const storedDuctbanks = dataStore.getDuctbanks();
+    const otherCopies = [];
     let moved = false;
     dataStore.getConduits().forEach(conduit => {
       const target = normalize(conduit.ductbankTag || conduit.ductbank_tag) && byTag.get(normalize(conduit.ductbankTag || conduit.ductbank_tag));
@@ -1178,11 +1198,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
       target.conduits = target.conduits || [];
-      if(target.conduits.some(existing => normalize(existing.conduit_id) === normalize(conduit.conduit_id))) return;
+      const sameConduit = existing => normalize(existing.conduit_id) === normalize(conduit.conduit_id);
+      const shown = target.conduits.find(sameConduit);
+      if(shown){
+        const stored = storedDuctbanks.find(db => normalize(db.tag) === normalize(target.tag))?.conduits?.find(sameConduit) || {};
+        const {taken, differs} = takeListedValues(shown, stored, conduit);
+        moved = moved || taken;
+        if(differs.length) otherCopies.push(`${conduit.conduit_id} in ${target.tag}: ${differs.join(', ')}`);
+        return;
+      }
       target.conduits.push({ ...conduit, ductbankTag: target.tag });
       moved = true;
     });
     conduitTable.setData(standalone);
+    if(otherCopies.length){
+      showAlertModal('Conduits Stored Twice', `An earlier version stored these ductbank conduits twice, with different values. The page uses the values stored with the ductbank. The other copy had: ${otherCopies.join('; ')}. Change the ductbank row if those are the right ones.`);
+    }
     if(!moved) return;
     dataStore.setDuctbanks(ductbanks);
     tables.ductbanks.setData?.(ductbanks);
@@ -1269,7 +1300,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     nested.forEach(db=>{
       (db.conduits||[]).forEach(c=>{
         c.ductbankTag=db.tag;
+        const {error,...stored}=c;
         conduits.push({
+          ...stored,
           ductbankTag:db.tag,
           conduit_id:c.conduit_id,
           tray_id:`${db.tag}-${c.conduit_id}`,
