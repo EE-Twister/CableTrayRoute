@@ -2,7 +2,7 @@ import {
   CP_STANDARDS_PROFILE,
   getRequiredComplianceChecks
 } from './standardsProfile.js';
-import { computeDistributionBySegment } from './distributionModel.js';
+import { computeDistributionBySegment, MAX_ATTENUATION_FACTOR } from './distributionModel.js';
 import { evaluateCriteriaChecks } from './criteriaChecks.js';
 import { evaluateInterferenceAssessment } from './interferenceAssessment.js';
 import { COATING_MODEL_TYPES, resolveCoatingModel } from './coatingModel.js';
@@ -308,7 +308,7 @@ export function buildCpProfileData({ input, adjustedRequiredCurrentA, distributi
     thresholdBands: {
       potentialMv: { passWhenLessThanOrEqual: -850 },
       currentDemandA: { passWhenLessThanOrEqual: roundTo(adjustedRequiredCurrentA, 4) },
-      attenuation: { passWhenGreaterThanOrEqual: 0.75 }
+      attenuation: { passWhenLessThanOrEqual: MAX_ATTENUATION_FACTOR }
     },
     attenuation,
     scenarios: {

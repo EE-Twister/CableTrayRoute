@@ -1,3 +1,11 @@
+/**
+ * A segment needs review when its anode output is less than 75% effective. The
+ * attenuation factor is 1 / effectiveness, so it must stay at or below 1 / 0.75.
+ * A higher factor is worse: more current is needed for the same protection.
+ */
+export const MIN_SEGMENT_EFFECTIVENESS = 0.75;
+export const MAX_ATTENUATION_FACTOR = Math.round((1 / MIN_SEGMENT_EFFECTIVENESS) * 1000) / 1000;
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
