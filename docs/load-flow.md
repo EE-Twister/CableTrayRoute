@@ -53,6 +53,8 @@ Clear **Balanced three-phase** to solve each phase independently. For every load
 
 This keeps a 90 kW / 30 kvar unassigned load at 30 kW / 10 kvar on each phase in an A/B/C study, rather than incorrectly applying 90 kW / 30 kvar to every phase.
 
+Each phase is solved on one third of the base MVA with line-to-neutral voltage, so a phase's current is its kVA over its line-to-neutral voltage, and a balanced load gives the same volts, amps and losses as the balanced study. A transformer's `loadingPct` on one phase is measured against a third of its nameplate kVA. The voltage shown for a phase is the line-to-line voltage that corresponds to its per-unit value. Coupling between phases and neutral current are not modeled. The Voltage Drop study reads an A/B/C result by its heaviest phase for a three-phase cable, and by the bus total for a one- or two-phase cable.
+
 ## Transformer tap review
 
 Transformer flow results now distinguish primary/from and secondary/to currents,

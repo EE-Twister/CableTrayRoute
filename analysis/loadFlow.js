@@ -129,15 +129,16 @@ function isCableConnection(conn = {}) {
 }
 /**
  * How loaded a branch is, as a percent of its rating, or null when that cannot be said.
- * A cable's `rating` is its ampacity in amps; a transformer is loaded against its nameplate kVA.
+ * A cable's `rating` is its ampacity in amps; a transformer is loaded against its nameplate kVA, a third of
+ * it for one phase of an A/B/C study.
  * Other branches carry a `rating` whose unit is not known, so they are not given a percentage.
  */
-function branchLoadingPct(conn, { currentA, apparentKVA }) {
+function branchLoadingPct(conn, { currentA, apparentKVA, phaseShare }) {
   if (isCableConnection(conn)) {
     const ampacity = Number(conn.rating);
     return Number.isFinite(ampacity) && ampacity > 0 && Number.isFinite(currentA) ? (currentA / ampacity) * 100 : null;
   }
-  const kva = Number(conn.ratingKva);
+  const kva = Number(conn.ratingKva) * phaseShare;
   return Number.isFinite(kva) && kva > 0 && Number.isFinite(apparentKVA) ? (apparentKVA / kva) * 100 : null;
 }
 function hasExplicitFiniteImpedance(conn = {}) {
@@ -357,14 +358,14 @@ function buildRadialSweepModel(buses, baseMVA) {
   return { slack: slack[0], parent, parentImpedance, order };
 }
 
-function solveRadialPQVoltages(buses, baseMVA, Vm, Va, maxIterations, model) {
+function solveRadialPQVoltages(buses, powerBaseMVA, Vm, Va, maxIterations, model) {
   const voltages = buses.map((_, index) => toComplex(
     Vm[index] * Math.cos(Va[index]),
     Vm[index] * Math.sin(Va[index])
   ));
   const loadPower = buses.map(bus => toComplex(
-    (toMW(bus.Pd) - toMW(bus.Pg)) / baseMVA,
-    (toMW(bus.Qd) - toMW(bus.Qg)) / baseMVA
+    (toMW(bus.Pd) - toMW(bus.Pg)) / powerBaseMVA,
+    (toMW(bus.Qd) - toMW(bus.Qg)) / powerBaseMVA
   ));
   const voltageTolerance = 1e-10;
   let converged = false;
@@ -441,10 +442,15 @@ function calcRadialPQ(model, Vm, Va) {
  * radial sweep for large radial networks.
  * @param {Object[]} buses bus objects with type (slack|PV|PQ), load and generation
  * @param {number} baseMVA
- * @param {{maxIterations?: number, [key: string]: any}} [options]
+ * @param {{maxIterations?: number, phaseCount?: 1 | 3, [key: string]: any}} [options] `phaseCount` is how many
+ *   phases the bus kW and kvar cover: 3 for a balanced total, 1 for one phase of an A/B/C study
  * @returns {{converged: boolean, iterations: number, maxMismatch: number, maxMismatchKW: number, warnings: string[], solver: string, buses: Object[], lines: Object[], losses: Object, sources: Object[], summary: Object}}
  */
 function solvePhase(buses, baseMVA, options = {}) {
+  // One phase carries a third of the three-phase base. Ohms and amps keep the three-phase bases: V²/S and
+  // S/(√3 V) from line voltage equal one phase's own V²/S and S/V from line-to-neutral voltage.
+  const phaseShare = options.phaseCount === 1 ? 1 / 3 : 1;
+  const powerBaseMVA = baseMVA * phaseShare;
   const requestedIter = isFiniteNumber(options.maxIterations)
     ? Math.floor(options.maxIterations)
     : null;
@@ -485,8 +491,8 @@ function solvePhase(buses, baseMVA, options = {}) {
   const n = working.length;
   const Vm = working.map(b => Number.isFinite(b.Vm) && b.Vm > 0 ? b.Vm : 1);
   const Va = working.map(b => (Number.isFinite(b.Va) ? b.Va : 0) * Math.PI / 180);
-  const Pspec = working.map(b => (toMW(b.Pg) - toMW(b.Pd)) / baseMVA);
-  const Qspec = working.map(b => (toMW(b.Qg) - toMW(b.Qd)) / baseMVA);
+  const Pspec = working.map(b => (toMW(b.Pg) - toMW(b.Pd)) / powerBaseMVA);
+  const Qspec = working.map(b => (toMW(b.Qg) - toMW(b.Qd)) / powerBaseMVA);
   const PV = working.map((b, i) => b.type === 'PV' ? i : -1).filter(i => i >= 0);
   const PQ = working.map((b, i) => b.type === 'PQ' ? i : -1).filter(i => i >= 0);
   const nonSlack = working.map((b, i) => b.type !== 'slack' ? i : -1).filter(i => i >= 0);
@@ -505,7 +511,7 @@ function solvePhase(buses, baseMVA, options = {}) {
   let solver = 'newton-raphson';
 
   const radialResult = radialModel
-    ? solveRadialPQVoltages(working, baseMVA, Vm, Va, maxIter, radialModel)
+    ? solveRadialPQVoltages(working, powerBaseMVA, Vm, Va, maxIter, radialModel)
     : null;
   if (radialResult) {
     solver = 'radial-backward-forward-sweep';
@@ -609,7 +615,7 @@ function solvePhase(buses, baseMVA, options = {}) {
           voltVarEnabled: true,
           voltVarCategory: ibr.voltVarCategory || 'B',
         });
-        Qspec[i] = (toMW(ibr.pGen_kW || 0) + cap.qDroop_kvar / 1000 - toMW(working[i].Qd || 0)) / baseMVA;
+        Qspec[i] = ((toMW(ibr.pGen_kW || 0) + cap.qDroop_kvar / 1000) * phaseShare - toMW(working[i].Qd || 0)) / powerBaseMVA;
       } catch (_) {
         // ignore IBR Q update errors; fall back to previous Qspec
       }
@@ -619,7 +625,7 @@ function solvePhase(buses, baseMVA, options = {}) {
   }
 
   if (!converged) {
-    const mismatchKW = maxMis * baseMVA * 1000;
+    const mismatchKW = maxMis * powerBaseMVA * 1000;
     warnings.push(`Solution did not converge after ${maxIter} iterations. Last mismatch ${maxMis.toFixed(4)} pu (${mismatchKW.toFixed(1)} kW).`);
   }
   if (unsupportedTieReason) {
@@ -645,10 +651,10 @@ function solvePhase(buses, baseMVA, options = {}) {
     outputAdmittance = buildYBus(originalWorking, baseMVA);
     const originalInjectionP = originalWorking.map(bus => bus.ibrProfile
       ? Pspec[solvedIndex(bus)]
-      : (toMW(bus.Pg) - toMW(bus.Pd)) / baseMVA);
+      : (toMW(bus.Pg) - toMW(bus.Pd)) / powerBaseMVA);
     const originalInjectionQ = originalWorking.map(bus => bus.ibrProfile
       ? Qspec[solvedIndex(bus)]
-      : (toMW(bus.Qg) - toMW(bus.Qd)) / baseMVA);
+      : (toMW(bus.Qg) - toMW(bus.Qd)) / powerBaseMVA);
     const recovered = recoverIdealCableTieCurrents(tiePlan, originalWorking, outputVm, outputVa, originalInjectionP, originalInjectionQ, baseMVA);
     if (recovered.issues.length) {
       converged = false;
@@ -688,7 +694,7 @@ function solvePhase(buses, baseMVA, options = {}) {
     }
     warnings.push(`Contracted ${tiePlan.ties.length} exact zero-ohm cable tie(s) for load-flow solution and recovered their branch currents from KCL over the supported tie forest.`);
   }
-  const baseKW = baseMVA * 1000;
+  const baseKW = powerBaseMVA * 1000;
   const actualGeneration = outputWorking.map((bus, i) => {
     const netP = Number.isFinite(PcalcFinal[i]) ? PcalcFinal[i] * baseKW : 0;
     const netQ = Number.isFinite(QcalcFinal[i]) ? QcalcFinal[i] * baseKW : 0;
@@ -783,7 +789,7 @@ function solvePhase(buses, baseMVA, options = {}) {
       const Iji = recoveredTieCurrent ? toComplex(-recoveredTieCurrent.re, -recoveredTieCurrent.im) : sub(mul(add(y, yShTo), Vj), mul(y, ViPrime));
       const Sij = mul(Vi, conj(Iij));
       const Sji = mul(Vj, conj(Iji));
-      const scale = baseMVA * 1000; // convert per-unit results to kW/kvar
+      const scale = powerBaseMVA * 1000; // convert per-unit results to kW/kvar
       const P = Sij.re * scale;
       const Q = Sij.im * scale;
       const Ipu = Math.hypot(Iij.re, Iij.im);
@@ -808,7 +814,8 @@ function solvePhase(buses, baseMVA, options = {}) {
       const lossKVAR = (Sij.im + Sji.im) * scale;
       const loadingPct = branchLoadingPct(conn, {
         currentA: Math.max(currentA, toCurrentA),
-        apparentKVA: Math.max(Math.hypot(P, Q), Math.hypot(Sji.re * scale, Sji.im * scale))
+        apparentKVA: Math.max(Math.hypot(P, Q), Math.hypot(Sji.re * scale, Sji.im * scale)),
+        phaseShare
       });
       flows.push({
         id: conn.componentId || conn.id || `${bus.id}->${outputWorking[j].id}`,
@@ -955,7 +962,7 @@ function solvePhase(buses, baseMVA, options = {}) {
     converged,
     iterations,
     maxMismatch: mismatchPu,
-    maxMismatchKW: mismatchPu * baseMVA * 1000,
+    maxMismatchKW: mismatchPu * powerBaseMVA * 1000,
     warnings,
     solver,
     buses: busRes,
@@ -1522,6 +1529,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     });
     phaseResults[phase] = solvePhase(buses, baseMVA, {
       maxIterations,
+      phaseCount: balanced ? 3 : 1,
       radialOptimization: balanced && radialOptimization
     });
   });
