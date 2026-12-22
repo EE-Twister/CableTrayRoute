@@ -1008,9 +1008,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/supportspan.js:167 getCables()
+  - src/pages/supportspan.js:170 getCables()
 - `traySchedule`
-  - src/pages/supportspan.js:166 getTrays()
+  - src/pages/supportspan.js:169 getTrays()
 
 **Detected Writes**
 - None

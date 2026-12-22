@@ -159,8 +159,9 @@
           <input type="number" id="cableLoadPerFt" min="0" step="0.5"
                  value="0" aria-describedby="cableLoadHint">
           <p id="cableLoadHint" class="field-hint">
-            Average cable weight per linear foot across all trays. Set to 0 to
-            use the NEMA rated load (most conservative). Use the
+            Average cable weight per linear foot across all trays. 0 uses the
+            class's rated span. A load above the class rating shortens the span;
+            a lighter load never lengthens it. Use the
             <a href="supportspan.html">Support Span Calculator</a> for
             per-tray values.
           </p>

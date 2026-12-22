@@ -176,7 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   function renderSingleResult(r, cap, params) {
-    const overload = cap.overCapacity;
+    const overload = cap.overCapacity || cap.beyondRatedSpan;
     const cardClass = overload ? 'result-fail' : 'result-ok';
 
     resultsDiv.innerHTML = `
@@ -311,8 +311,8 @@ document.addEventListener('DOMContentLoaded', () => {
           <td colspan="9">—</td>
         </tr>`;
       }
-      const overload = capacity?.overCapacity;
-      const rowClass = overload ? 'result-fail' : 'result-ok';
+      const status = capacityStatus(capacity);
+      const rowClass = status === 'OK' || status === '—' ? 'result-ok' : 'result-fail';
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
         <td>${esc(String(trayWidth))}"</td>
@@ -324,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${result.windForce_per_ft.toFixed(1)}</td>
         <td>${cableWeight.toFixed(1)}</td>
         <td>${capacity ? capacity.verticalCapacity_lbs_ft.toFixed(1) : '—'}</td>
-        <td class="status-badge ${rowClass}" title="${esc(result.forceCoefficientSource)}">${capacity ? (overload ? 'Over' : 'OK') : '—'}</td>
+        <td class="status-badge ${rowClass}" title="${esc(result.forceCoefficientSource)}">${status}</td>
       </tr>`;
     }).join('');
 
@@ -351,6 +351,14 @@ document.addEventListener('DOMContentLoaded', () => {
       <p class="method-note">Wind force per ASCE 7-22 §29.4 at z = ${esc(String(params.z_ft))} ft, span = ${esc(String(params.spanLength))} ft.
       Construction is inferred from Raceway Schedule tray type; cover is read from Raceway Schedule when present and otherwise uses the page default.
       Vertical cable load from conductor size lookup; verify with cable data sheets.</p>`;
+  }
+
+  // A span the class isn't rated for is not an OK.
+  function capacityStatus(capacity) {
+    if (!capacity) return '—';
+    if (capacity.overCapacity) return 'Over';
+    if (capacity.beyondRatedSpan) return 'Beyond rated span';
+    return 'OK';
   }
 
   function esc(s) {

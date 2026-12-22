@@ -149,13 +149,16 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="result-recommendation">${result.recommendation}</div>
         <details class="method-note">
           <summary>How this was calculated</summary>
-          <p>Per NEMA VE 1, the deflection limit is L/100. For a uniformly
-          distributed load on a simple span, midpoint deflection is
-          δ = 5wL⁴/(384EI). Setting δ = L/100 and normalising against the
-          rated conditions gives:</p>
-          <pre>max_span = L_rated × (w_rated / w_actual)^(1/3)
-         = ${result.ratedSpan} × (${result.ratedLoad} / ${actualLoad.toFixed(4)})^(1/3)
+          <p>A NEMA VE 1 class is the working load on one support span: the load
+          that breaks the tray on that span, divided by 1.5. It doesn't cover a
+          longer span, so the span is never more than the rated one. Above the
+          rated load, the span is reduced to keep the same bending moment
+          (wL²/8):</p>
+          <pre>max_span = L_rated × min(1, √(w_rated / w_actual))
+         = ${result.ratedSpan} × min(1, √(${result.ratedLoad} / ${actualLoad.toFixed(4)}))
          = ${result.maxSpan} ft</pre>
+          <p>The rated load is cable load only, so the tray's own weight is not
+          added here. Add it when you size the supports.</p>
         </details>
       </div>`;
   }
@@ -256,7 +259,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="method-note">Spans calculated per NEMA VE 1 deflection limit (L/100).
+      <p class="method-note">Spans are limited to the NEMA VE 1 rated span and reduced above the rated load.
       Cable weights derived from conductor size and type where available.</p>`;
   }
 

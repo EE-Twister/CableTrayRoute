@@ -69,28 +69,42 @@ describe('calcMaxSpan — rated-load identity', () => {
 
 // ---------------------------------------------------------------------------
 // calcMaxSpan — reference values (hand-calculated)
-// Per NEMA VE 1: max_span = L_rated × (w_rated / w_actual)^(1/3)
+// A NEMA VE 1 class is a strength rating on one span, so a light load gets the
+// rated span and an overload keeps wL² constant.
 // Class 16A: ratedLoad=50, ratedSpan=16
-//   @ 25 lbs/ft  → 16 × (50/25)^(1/3)
-//   @ 100 lbs/ft → 16 × (50/100)^(1/3)
+//   @ 25 lbs/ft  → 16
+//   @ 100 lbs/ft → 16 × √(50/100) = 11.31
 // ---------------------------------------------------------------------------
 describe('calcMaxSpan — hand-calculated reference values (Class 16A)', () => {
-  it('half load → span increases by cbrt(2)', () => {
-    const result = calcMaxSpan(25, '16A');
-    const expected = 16 * Math.cbrt(50 / 25);
-    assert.ok(
-      Math.abs(result.maxSpan - Math.round(expected * 100) / 100) < 0.01,
-      `Expected ≈${expected.toFixed(2)}, got ${result.maxSpan}`,
-    );
+  it('half load → still the rated span', () => {
+    assert.strictEqual(calcMaxSpan(25, '16A').maxSpan, 16);
   });
 
-  it('double load → span decreases by cbrt(2)', () => {
-    const result = calcMaxSpan(100, '16A');
-    const expected = 16 * Math.cbrt(50 / 100);
-    assert.ok(
-      Math.abs(result.maxSpan - Math.round(expected * 100) / 100) < 0.01,
-      `Expected ≈${expected.toFixed(2)}, got ${result.maxSpan}`,
-    );
+  it('double load → span decreases by √2', () => {
+    assert.strictEqual(calcMaxSpan(100, '16A').maxSpan, 11.31);
+  });
+
+  it('never exceeds the rated span, however light the load', () => {
+    // 0.41 lb/ft is the page's default row, one 3/C #4 (was 79.34 ft).
+    assert.strictEqual(calcMaxSpan(0.41, '16A').maxSpan, 16);
+    Object.entries(NEMA_LOAD_CLASSES).forEach(([cls, def]) => {
+      [0.01, 0.41, 5, def.ratedLoad / 2].forEach(load => {
+        assert.strictEqual(calcMaxSpan(load, cls).maxSpan, def.ratedSpan, `${cls} at ${load} lb/ft`);
+      });
+    });
+  });
+
+  it('follows a published load table above the rated load', () => {
+    // B-Line 24A: 71 lb/ft at 16 ft and 126 lb/ft at 12 ft. Loads scale as 1/L²:
+    // 16 × √(71/126) = 12.01 ft. The old cube root gave 13.22 ft.
+    const ratio = 126 / 71;
+    const { maxSpan } = calcMaxSpan(50 * ratio, '16A');
+    assert.ok(Math.abs(maxSpan - 12) < 0.02, `Expected ≈12, got ${maxSpan}`);
+  });
+
+  it('suggests a class rated for at least the same span', () => {
+    // 60 lb/ft on 16A: 16B (75 lb/ft at 16 ft), not 8B (75 lb/ft at 8 ft).
+    assert.match(calcMaxSpan(60, '16A').recommendation, /Class 16B/);
   });
 
   it('load > rated → status is OVERLOADED', () => {

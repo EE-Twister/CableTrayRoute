@@ -1,22 +1,31 @@
 /**
  * Cable Tray Support Span Calculator
- * Per NEMA VE 1-2017 — Cable Tray Systems
+ * Per NEMA VE 1-2017 — Metal Cable Tray Systems
  *
  * Methodology:
- *   Maximum support span is governed by the L/100 deflection limit defined in
- *   NEMA VE 1. For a uniformly distributed load on a simple span the midpoint
- *   deflection is δ = 5wL⁴ / (384EI). Setting δ = L/100 and solving for L
- *   gives L ∝ (EI/w)^(1/3). Since the tray's EI is constant, the span scales
- *   as:
+ *   A NEMA class is a working load on one support span: the load that breaks
+ *   the tray on that span, divided by 1.5 (VE 1 §5.2.8). It is a strength
+ *   rating, so it says nothing about a longer span. The support span is
+ *   therefore never more than the rated span; a longer one needs the
+ *   manufacturer's own load table.
  *
- *     max_span = L_rated × (w_rated / w_actual)^(1/3)
+ *   Above the rated load the tray needs closer supports. The bending moment of
+ *   a simple span is wL²/8, so for equal strength:
  *
- *   where L_rated and w_rated come from the NEMA load-class rating and
- *   w_actual is the total cable weight per linear foot of tray.
+ *     max_span = L_rated × min(1, √(w_rated / w_actual))
+ *
+ *   Published load tables follow this rule. B-Line series 24A lists 71 lb/ft at
+ *   16 ft and 126 lb/ft at 12 ft: 71 × (16/12)² = 126.
+ *
+ * Tray self-weight:
+ *   The rated load is cable load only. VE 1 §5.2.8 counts the loading material
+ *   placed on the tray, not the tray, and §4.8 defines the load as the static
+ *   weight of cables. The tray's own weight is therefore not added to the load
+ *   compared with the class. It is a load on the supports and braces.
  *
  * References:
- *   NEMA VE 1-2017 — Cable Tray Systems, Section 4 (Load Classification)
- *   NEMA FG 1-2014 — Fiberglass Cable Tray Systems
+ *   NEMA VE 1-2017 — Metal Cable Tray Systems, §4.8, §5.2.8, Annex B
+ *   B-Line series 24A/34A straight sections, load table
  */
 
 /**
@@ -99,7 +108,7 @@ export const CABLE_WEIGHT_LB_FT = {
  * @param {number} actualLoad  – Cable weight per linear foot of tray (lbs/ft)
  * @param {string} loadClass   – NEMA load class identifier (e.g. '16A')
  * @returns {{
- *   maxSpan:         number,   // ft, rounded to 2 decimal places
+ *   maxSpan:         number,   // ft, rounded to 2 decimal places; never above ratedSpan
  *   ratedSpan:       number,   // ft — the class reference span
  *   ratedLoad:       number,   // lbs/ft — the class rated load
  *   utilizationRatio:number,   // actualLoad / ratedLoad (dimensionless)
@@ -114,27 +123,27 @@ export function calcMaxSpan(actualLoad, loadClass) {
     throw new Error('actualLoad must be a positive finite number');
   }
 
-  // Deflection-governed span per NEMA VE 1 (L/100 limit)
-  const maxSpan = cls.ratedSpan * Math.cbrt(cls.ratedLoad / actualLoad);
   const utilizationRatio = actualLoad / cls.ratedLoad;
   const status = utilizationRatio > 1 ? 'OVERLOADED' : 'OK';
+  const maxSpan = cls.ratedSpan * Math.min(1, Math.sqrt(cls.ratedLoad / actualLoad));
 
   let recommendation;
   if (status === 'OK') {
     recommendation =
-      `Maximum span is ${maxSpan.toFixed(2)} ft. ` +
-      `Support spacing must not exceed this value. ` +
+      `Maximum span is ${maxSpan.toFixed(2)} ft, the Class ${loadClass} rated span. ` +
+      `Support spacing must not exceed this value unless the manufacturer publishes a longer span for this load. ` +
       `Load utilization is ${(utilizationRatio * 100).toFixed(1)}% of the ${loadClass} rating.`;
   } else {
-    // Suggest the next adequate load class
+    // Suggest the lightest class that carries the load on the same span
     const adequate = Object.entries(NEMA_LOAD_CLASSES)
-      .filter(([, c]) => c.ratedLoad >= actualLoad)
-      .sort(([, a], [, b]) => a.ratedLoad - b.ratedLoad)[0];
+      .filter(([, c]) => c.ratedLoad >= actualLoad && c.ratedSpan >= cls.ratedSpan)
+      .sort(([, a], [, b]) => a.ratedLoad - b.ratedLoad || a.ratedSpan - b.ratedSpan)[0];
     const suggestion = adequate
       ? ` Consider upgrading to Class ${adequate[0]} (rated ${adequate[1].ratedLoad} lbs/ft).`
       : ' No standard NEMA load class covers this load — use a custom heavy-duty tray.';
     recommendation =
-      `Load exceeds Class ${loadClass} rating (${cls.ratedLoad} lbs/ft).${suggestion}`;
+      `Load exceeds Class ${loadClass} rating (${cls.ratedLoad} lbs/ft).${suggestion}` +
+      ` On this tray the load needs supports no more than ${maxSpan.toFixed(2)} ft apart; confirm that with the manufacturer.`;
   }
 
   return {

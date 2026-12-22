@@ -405,10 +405,14 @@ export function buildTrayHardwareBOM(trays, options = {}) {
     // Determine max support span for this tray
     let maxSpan = defaultMaxSpan;
     const weight = trayWeights[id] != null ? trayWeights[id] : cableLoadPerFt;
+    const loadNotes = [];
     if (weight > 0 && cls) {
       try {
         const result = calcMaxSpan(weight, loadClass);
         maxSpan = result.maxSpan;
+        if (result.status === 'OVERLOADED') {
+          loadNotes.push(`Cable load ${weight.toFixed(1)} lb/ft exceeds Class ${loadClass} (${cls.ratedLoad} lb/ft).`);
+        }
       } catch {
         // Fall back to default
       }
@@ -425,6 +429,7 @@ export function buildTrayHardwareBOM(trays, options = {}) {
       length_ft: Math.round(len * 100) / 100,
       max_span_ft: maxSpan,
       bracket_qty: bracketQty,
+      ...(loadNotes.length ? { load_note: loadNotes.join(' ') } : {}),
     });
 
     const straightQty = straightSectionCount(len, standardSectionLength);

@@ -383,6 +383,26 @@ describe('buildTrayHardwareBOM — custom options', () => {
     assert.ok(heavy.supports[0].bracket_qty >= light.supports[0].bracket_qty,
       'heavier load should need more or equal brackets');
   });
+
+  it('keeps the bracket count when a light load is entered', () => {
+    // 120 ft of 16A tray: ceil(120/16) = 8 spans → 9 brackets, with or without a
+    // 5 lb/ft load. The old span of 34.47 ft gave 5.
+    const run = [{ tray_id: 'T1', start_x: 0, start_y: 0, start_z: 0, end_x: 120, end_y: 0, end_z: 0, inside_width: 12 }];
+    [0, 5].forEach(cableLoadPerFt => {
+      const { supports } = buildTrayHardwareBOM(run, { loadClass: '16A', cableLoadPerFt });
+      assert.strictEqual(supports[0].bracket_qty, 9);
+      assert.strictEqual(supports[0].load_note, undefined);
+    });
+  });
+
+  it('notes an overloaded tray', () => {
+    const run = [{ tray_id: 'T1', start_x: 0, start_y: 0, start_z: 0, end_x: 120, end_y: 0, end_z: 0, inside_width: 12 }];
+    const over = buildTrayHardwareBOM(run, { loadClass: '16A', trayWeights: { T1: 100 } }).supports[0];
+    // 16 × √(50/100) = 11.31 ft → 11 spans → 12 brackets
+    assert.strictEqual(over.max_span_ft, 11.31);
+    assert.strictEqual(over.bracket_qty, 12);
+    assert.match(over.load_note, /exceeds Class 16A/);
+  });
 });
 
 describe('buildTrayHardwareBOM — approved routing catalog handoff', () => {
