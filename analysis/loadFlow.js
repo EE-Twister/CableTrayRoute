@@ -628,7 +628,7 @@ function solvePhase(buses, baseMVA, options = {}) {
           voltVarEnabled: true,
           voltVarCategory: ibr.voltVarCategory || 'B',
         });
-        Qspec[i] = ((toMW(ibr.pGen_kW || 0) + cap.qDroop_kvar / 1000) * phaseShare - toMW(working[i].Qd || 0)) / powerBaseMVA;
+        Qspec[i] = (toMW(cap.qDroop_kvar) * phaseShare - toMW(working[i].Qd || 0)) / powerBaseMVA;
       } catch (_) {
         // ignore IBR Q update errors; fall back to previous Qspec
       }
