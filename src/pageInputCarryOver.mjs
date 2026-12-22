@@ -18,7 +18,7 @@ const SKIPPED_TYPES = new Set(['file', 'password', 'hidden', 'button', 'submit',
 const CHECKED_TYPES = new Set(['checkbox', 'radio']);
 
 /** @typedef {{key: string, value: string|boolean}} CarriedField */
-/** @typedef {{page: string, project: string, savedAt: number, fields: CarriedField[], studyKeys: string[], changedStudyKeys: string[]}} CarriedInputs */
+/** @typedef {{page: string, project: string, savedAt: number, fields: CarriedField[], studyKeys: string[]}} CarriedInputs */
 
 /** The page's fields by id, or by their place among the ones like them in rows the user added. */
 function fieldsByKey(root) {

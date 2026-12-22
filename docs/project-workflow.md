@@ -60,6 +60,8 @@ CableTrayRoute supports three ways of working:
 
 A study can be run with no project open. The result is drawn on the page and a line beside it reads "Not saved. This result is lost when you leave this page." Nothing is stored. The page works as if the result were saved: it says when an input has changed since the run, and the export buttons work.
 
+When an input changes after the run, the line reads "Not saved. Inputs changed. Run again before you save." and its button is off until the next run. So a project never opens with a result under inputs it was not worked out from.
+
 **Save to a project** on that line saves the result and what was typed:
 
 1. Choose a new project and name it, or pick a project you already have.
