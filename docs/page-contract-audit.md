@@ -30,7 +30,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Planning
-- Source files: `ampacity.mjs`, `analysis/autoSize.mjs`, `analysis/buriedCableThermal.mjs`, `analysis/cableThermalEnvironment.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designCoach.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentEvaluation.mjs`, `analysis/equipmentRatings.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/iec60287.mjs`, `analysis/lifecyclePackage.mjs`, `analysis/loadWorkflow.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/resultContract.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/trayFill.mjs`, `analysis/voltageDropStudy.mjs`, `analysis/workflowAutomation.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/necTable9.mjs`, `src/performance/performanceMetrics.js`, `src/protectiveDevices/calculationCatalog.mjs`, `src/protectiveDevices/catalogLoader.mjs`, `src/pullCalc.js`, `src/voltageDrop.js`, `src/workflowDashboard.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/generatorRating.mjs`, `validation/rules.js`
+- Source files: `ampacity.mjs`, `analysis/autoSize.mjs`, `analysis/buriedCableThermal.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/cableThermalEnvironment.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designCoach.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentEvaluation.mjs`, `analysis/equipmentRatings.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/iec60287.mjs`, `analysis/lifecyclePackage.mjs`, `analysis/loadWorkflow.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/resultContract.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/trayFill.mjs`, `analysis/voltageDropStudy.mjs`, `analysis/workflowAutomation.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/necTable9.mjs`, `src/performance/performanceMetrics.js`, `src/protectiveDevices/calculationCatalog.mjs`, `src/protectiveDevices/catalogLoader.mjs`, `src/pullCalc.js`, `src/voltageDrop.js`, `src/workflowDashboard.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/generatorRating.mjs`, `validation/rules.js`
 
 **Undocumented Reads**
 - None
@@ -552,13 +552,12 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `loadList`
-  - src/pages/demandschedule.js:288 getLoads()
-  - src/pages/demandschedule.js:75 getLoads()
+  - src/pages/demandschedule.js:299 getLoads()
+  - src/pages/demandschedule.js:97 getLoads()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:204 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:405 captureStudyRunContext()
-  - src/pages/demandschedule.js:291 captureStudyRunContext()
-  - src/pages/demandschedule.js:83 captureStudyRunContext()
+  - src/pages/demandschedule.js:86 captureStudyRunContext()
 
 **Detected Writes**
 - None
@@ -992,7 +991,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/necTable9.mjs`, `src/pages/supportspan.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/supportspan.js`
+- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/necTable9.mjs`, `src/pages/supportspan.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/supportspan.js`
 
 **Undocumented Reads**
 - None
@@ -1025,7 +1024,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/seismicBracing.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/necTable9.mjs`, `src/pages/seismicBracing.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/seismicBracing.js`
+- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/seismicBracing.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `src/necTable9.mjs`, `src/pages/seismicBracing.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/seismicBracing.js`
 
 **Undocumented Reads**
 - None
@@ -1081,7 +1080,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/cableFaultBracing.js:686 getCables()
+  - src/pages/cableFaultBracing.js:695 getCables()
 
 **Detected Writes**
 - None
@@ -1090,7 +1089,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/catalogImport.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/pullCards.mjs`, `analysis/routingCatalog.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/trayHardware.mjs`, `src/catalogBrowser.js`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/trayhardwarebom.js`
+- Source files: `analysis/catalogImport.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/routingCatalog.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/trayHardware.mjs`, `src/catalogBrowser.js`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/trayhardwarebom.js`
 
 **Undocumented Reads**
 - None
@@ -1260,7 +1259,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/spoolsheets.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/spoolsheets.js`
+- Source files: `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/spoolsheets.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/spoolsheets.js`
 
 **Undocumented Reads**
 - None
@@ -1282,7 +1281,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/spoolsheets.js:1327 getCables()
+  - src/pages/spoolsheets.js:1330 getCables()
   - src/pages/spoolsheets.js:375 getCables()
   - src/pages/spoolsheets.js:417 getCables()
 - `conduitSchedule`
@@ -1308,7 +1307,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/necTable9.mjs`, `src/pages/windload.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/windload.js`
+- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/necTable9.mjs`, `src/pages/windload.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/windload.js`
 
 **Undocumented Reads**
 - None
@@ -1374,7 +1373,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Structural
-- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/loadCombinations.mjs`, `analysis/pullCards.mjs`, `analysis/seismicBracing.mjs`, `analysis/seismicWindCombined.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/seismicwindcombined.js`
+- Source files: `analysis/conduitFill.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/loadCombinations.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/seismicBracing.mjs`, `analysis/seismicWindCombined.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `analysis/windLoad.mjs`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/seismicwindcombined.js`
 
 **Undocumented Reads**
 - None
@@ -1438,7 +1437,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Optimization
-- Source files: `ampacity.mjs`, `analysis/cablePullGroups.mjs`, `analysis/cablePullPlan.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/largeFacilityRoutingSample.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/racewayReviewTarget.mjs`, `analysis/reportPackage.mjs`, `analysis/resultContract.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/routeScreeningSummary.mjs`, `analysis/routeStorageCompaction.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `app.mjs`, `bimExport.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `e2e-helpers.js`, `exporters/simpleDxf.js`, `resultsExport.mjs`, `src/cadImport.js`, `src/components/incrementalDom.js`, `src/ductbankProjectAdapter.mjs`, `src/exporters/gltf2.mjs`, `src/fetchUtils.mjs`, `src/htmlSafety.mjs`, `src/importers/cadMerge.mjs`, `src/necTable9.mjs`, `src/optimalRoute.js`, `src/page-scripts/optimalRouteCadButtons.js`, `src/pages/optimalRoute.js`, `src/performance/performanceMetrics.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/canonicalCableRouteMerge.mjs`, `src/routing/manualEntryView.mjs`, `src/routing/plotlyRouteScene.mjs`, `src/routing/projectHash.mjs`, `src/routing/pullAccessView.mjs`, `src/routing/pullEvidenceView.mjs`, `src/routing/pullOptionsController.mjs`, `src/routing/pullReviewView.mjs`, `src/routing/racewayGeometry.mjs`, `src/routing/racewaySizingModel.mjs`, `src/routing/routeBreakdown.mjs`, `src/routing/routeDetailView.mjs`, `src/routing/routeExportDownload.mjs`, `src/routing/routeGraphTheme.mjs`, `src/routing/routeReviewModel.mjs`, `src/routing/routeReviewView.mjs`, `src/routing/routeVisualizationModel.mjs`, `src/routing/routingFileModel.mjs`, `src/routing/routingProjectAdapter.mjs`, `src/routing/routingReadinessModel.mjs`, `src/routing/routingSamples.mjs`, `src/routing/routingState.mjs`, `src/routing/sharedRoutesView.mjs`, `src/routing/trayNecAdvisory.mjs`, `src/voltageDrop.js`, `tableUtils.mjs`, `tour.js`, `utils/cablePhases.js`, `utils/csv.mjs`, `utils/safeEvents.mjs`
+- Source files: `ampacity.mjs`, `analysis/cablePullGroups.mjs`, `analysis/cablePullPlan.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/largeFacilityRoutingSample.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssurance.mjs`, `analysis/racewayReviewTarget.mjs`, `analysis/reportPackage.mjs`, `analysis/resultContract.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/routeScreeningSummary.mjs`, `analysis/routeStorageCompaction.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/supportSpan.mjs`, `analysis/trayFill.mjs`, `app.mjs`, `bimExport.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `e2e-helpers.js`, `exporters/simpleDxf.js`, `resultsExport.mjs`, `src/cadImport.js`, `src/components/incrementalDom.js`, `src/ductbankProjectAdapter.mjs`, `src/exporters/gltf2.mjs`, `src/fetchUtils.mjs`, `src/htmlSafety.mjs`, `src/importers/cadMerge.mjs`, `src/necTable9.mjs`, `src/optimalRoute.js`, `src/page-scripts/optimalRouteCadButtons.js`, `src/pages/optimalRoute.js`, `src/performance/performanceMetrics.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/routing/cableOdEstimate.mjs`, `src/routing/canonicalCableRouteMerge.mjs`, `src/routing/manualEntryView.mjs`, `src/routing/plotlyRouteScene.mjs`, `src/routing/projectHash.mjs`, `src/routing/pullAccessView.mjs`, `src/routing/pullEvidenceView.mjs`, `src/routing/pullOptionsController.mjs`, `src/routing/pullReviewView.mjs`, `src/routing/racewayGeometry.mjs`, `src/routing/racewaySizingModel.mjs`, `src/routing/routeBreakdown.mjs`, `src/routing/routeDetailView.mjs`, `src/routing/routeExportDownload.mjs`, `src/routing/routeGraphTheme.mjs`, `src/routing/routeReviewModel.mjs`, `src/routing/routeReviewView.mjs`, `src/routing/routeVisualizationModel.mjs`, `src/routing/routingFileModel.mjs`, `src/routing/routingProjectAdapter.mjs`, `src/routing/routingReadinessModel.mjs`, `src/routing/routingSamples.mjs`, `src/routing/routingState.mjs`, `src/routing/sharedRoutesView.mjs`, `src/routing/trayNecAdvisory.mjs`, `src/voltageDrop.js`, `tableUtils.mjs`, `tour.js`, `utils/cablePhases.js`, `utils/csv.mjs`, `utils/safeEvents.mjs`
 
 **Undocumented Reads**
 - None
@@ -1507,7 +1506,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCardRouteImport.mjs`, `analysis/pullCardVisualModel.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/pullcards.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/pullcards.js`, `src/utils/isometricSvg.js`
+- Source files: `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCardRouteImport.mjs`, `analysis/pullCardVisualModel.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/pullcards.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`, `src/pullcards.js`, `src/utils/isometricSvg.js`
 
 **Undocumented Reads**
 - None
@@ -1566,7 +1565,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/cableProcurement.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/procurementschedule.js`, `src/procurementschedule.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`
+- Source files: `analysis/cableProcurement.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/trayFill.mjs`, `src/pages/procurementschedule.js`, `src/procurementschedule.js`, `src/projectManagerEntry.js`, `src/pullCalc.js`
 
 **Undocumented Reads**
 - None
@@ -1612,7 +1611,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `analysis/costEstimate.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/ductbankBom.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResults.mjs`, `src/costestimate.js`, `src/pages/costestimate.js`, `src/projectManagerEntry.js`
+- Source files: `analysis/cableScheduleFields.mjs`, `analysis/costEstimate.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/ductbankBom.mjs`, `analysis/manufacturerCatalog.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResults.mjs`, `src/costestimate.js`, `src/pages/costestimate.js`, `src/projectManagerEntry.js`
 
 **Undocumented Reads**
 - None
@@ -1634,37 +1633,37 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/costestimate.js:324 getCables()
+  - src/pages/costestimate.js:326 getCables()
 - `conduitSchedule`
-  - src/pages/costestimate.js:326 getConduits()
+  - src/pages/costestimate.js:328 getConduits()
 - `ductbankSchedule`
-  - src/pages/costestimate.js:327 getDuctbanks()
+  - src/pages/costestimate.js:329 getDuctbanks()
 - `settings.costEstimateBasis`
-  - src/pages/costestimate.js:65 migrateLegacyItem(..., costEstimateBasis)
+  - src/pages/costestimate.js:67 migrateLegacyItem(..., costEstimateBasis)
 - `settings.customPricing`
-  - src/pages/costestimate.js:57 migrateLegacyItem(..., customPricing)
+  - src/pages/costestimate.js:59 migrateLegacyItem(..., customPricing)
 - `settings.latestRouteResults`
-  - src/pages/costestimate.js:329 getItem(latestRouteResults)
+  - src/pages/costestimate.js:331 getItem(latestRouteResults)
 - `studyResults`
-  - src/pages/costestimate.js:328 getStudies()
+  - src/pages/costestimate.js:330 getStudies()
 - `studyResults.routeResults`
-  - src/pages/costestimate.js:332 studies.routeResults
+  - src/pages/costestimate.js:334 studies.routeResults
 - `traySchedule`
-  - src/pages/costestimate.js:325 getTrays()
+  - src/pages/costestimate.js:327 getTrays()
 
 **Detected Writes**
 - `settings.costEstimateArtifact`
-  - src/pages/costestimate.js:417 setItem(costEstimateArtifact)
+  - src/pages/costestimate.js:419 setItem(costEstimateArtifact)
 - `settings.costEstimateBasis`
-  - src/pages/costestimate.js:212 setItem(costEstimateBasis)
-  - src/pages/costestimate.js:310 setItem(costEstimateBasis)
-  - src/pages/costestimate.js:65 migrateLegacyItem(..., costEstimateBasis)
+  - src/pages/costestimate.js:214 setItem(costEstimateBasis)
+  - src/pages/costestimate.js:312 setItem(costEstimateBasis)
+  - src/pages/costestimate.js:67 migrateLegacyItem(..., costEstimateBasis)
 - `settings.customPricing`
-  - src/pages/costestimate.js:107 removeItem(customPricing)
-  - src/pages/costestimate.js:145 setItem(customPricing)
-  - src/pages/costestimate.js:57 migrateLegacyItem(..., customPricing)
+  - src/pages/costestimate.js:109 removeItem(customPricing)
+  - src/pages/costestimate.js:147 setItem(customPricing)
+  - src/pages/costestimate.js:59 migrateLegacyItem(..., customPricing)
 - `settings.deliverableArtifacts`
-  - src/pages/costestimate.js:418 upsertDeliverableArtifact()
+  - src/pages/costestimate.js:420 upsertDeliverableArtifact()
 
 ### Submittal Package (`submittal.html`)
 
@@ -1742,7 +1741,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Deliverables
-- Source files: `ampacity.mjs`, `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/bessHazard.mjs`, `analysis/clashDetect.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/heatTraceReport.mjs`, `analysis/heatTraceSizing.mjs`, `analysis/lighting.mjs`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadWorkflow.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectReport.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/reportSupplementalSections.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/transformerFaultSides.mjs`, `analysis/trayFill.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/heatTraceLifecycle.mjs`, `src/components/projectInputBinding.js`, `src/projectManagerEntry.js`, `src/projectreport.js`, `src/pullCalc.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/generatorRating.mjs`, `validation/rules.js`
+- Source files: `ampacity.mjs`, `analysis/arcFlashResultUnits.mjs`, `analysis/autoSize.mjs`, `analysis/bessHazard.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/clashDetect.mjs`, `analysis/conduitFill.mjs`, `analysis/deliverableArtifacts.mjs`, `analysis/deliverableWorkflow.mjs`, `analysis/designBasis.mjs`, `analysis/designRuleChecker.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/egcSizing.mjs`, `analysis/equipmentWorkflow.mjs`, `analysis/fieldObservations.mjs`, `analysis/heatTraceReport.mjs`, `analysis/heatTraceSizing.mjs`, `analysis/lighting.mjs`, `analysis/loadFlowBusStatus.mjs`, `analysis/loadWorkflow.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectReport.mjs`, `analysis/projectWorkflowCore.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/pullCards.mjs`, `analysis/pullConstructability.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssurance.mjs`, `analysis/reportPackage.mjs`, `analysis/reportSupplementalSections.mjs`, `analysis/routeCostAssurance.mjs`, `analysis/routeResultFilter.mjs`, `analysis/routeResults.mjs`, `analysis/scheduleWorkflow.mjs`, `analysis/spoolSheetVisualModel.mjs`, `analysis/spoolSheets.mjs`, `analysis/studyLifecycle.mjs`, `analysis/studyResultContext.mjs`, `analysis/transformerFaultSides.mjs`, `analysis/trayFill.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/heatTraceLifecycle.mjs`, `src/components/projectInputBinding.js`, `src/projectManagerEntry.js`, `src/projectreport.js`, `src/pullCalc.js`, `utils/cablePhases.js`, `utils/componentLabels.js`, `utils/generatorRating.mjs`, `validation/rules.js`
 
 **Undocumented Reads**
 - None
@@ -2285,7 +2284,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `analysis/pullBoxSizing.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/sustainabilityFootprint.mjs`, `src/components/studyApproval.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/sustainability.js`, `src/projectManagerEntry.js`, `src/sustainability.js`
+- Source files: `analysis/cableScheduleFields.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/sustainabilityBom.mjs`, `analysis/sustainabilityFootprint.mjs`, `src/components/studyApproval.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/sustainability.js`, `src/projectManagerEntry.js`, `src/sustainability.js`
 
 **Undocumented Reads**
 - None
@@ -2307,24 +2306,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/sustainability.js:214 getCables()
+  - src/pages/sustainability.js:212 getCables()
 - `conduitSchedule`
-  - src/pages/sustainability.js:216 getConduits()
+  - src/pages/sustainability.js:212 getConduits()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
   - src/pages/sustainability.js:113 captureStudyRunContext()
-  - src/pages/sustainability.js:564 getStudyAssessments()
+  - src/pages/sustainability.js:467 getStudyAssessments()
 - `studyResults`
-  - src/pages/sustainability.js:313 getStudies()
-  - src/pages/sustainability.js:564 getStudyAssessments()
+  - src/pages/sustainability.js:216 getStudies()
+  - src/pages/sustainability.js:467 getStudyAssessments()
   - src/pages/sustainability.js:93 getStudies()
 - `studyResults.iec60287`
-  - src/pages/sustainability.js:314 studies.iec60287
+  - src/pages/sustainability.js:217 studies.iec60287
 - `studyResults.sustainabilityFootprint`
   - src/pages/sustainability.js:93 getStudies().sustainabilityFootprint
 - `traySchedule`
-  - src/pages/sustainability.js:215 getTrays()
+  - src/pages/sustainability.js:212 getTrays()
 
 **Detected Writes**
 - `settings.studyApprovals`

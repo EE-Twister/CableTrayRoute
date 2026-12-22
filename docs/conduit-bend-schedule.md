@@ -21,8 +21,10 @@ All geometry follows standard electrician practice documented in:
 
 #### 90° Stub-Up
 
-The bender arrow is placed at a distance equal to the **take-up** from the finished
-end of the stub. Take-up varies by conduit trade size:
+The mark for the bender arrow goes at the **stub height minus the take-up**, measured from
+the end of the conduit. A 12" stub in ½" EMT is marked at 12 − 5 = 7". A stub no taller than
+the take-up cannot be bent directly; bend it longer and cut it back. Take-up varies by conduit
+trade size ([bending guide](https://elliottelectric.com/StaticPages/ElectricalReferences/Guides/EMT_coduit_bending_guide.html)):
 
 | Trade Size | Take-Up |
 |---|---|

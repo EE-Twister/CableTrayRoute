@@ -21,6 +21,8 @@
  * reports or LEED / BREEAM submittals.
  */
 
+import { conductorAreaMm2, standardConductorSize } from './cableScheduleFields.mjs';
+
 // ---------------------------------------------------------------------------
 // Grid emission factors (kg CO₂e per kWh of electricity consumed)
 // ---------------------------------------------------------------------------
@@ -182,7 +184,7 @@ export const CABLE_CO2E = Object.freeze({
 export const AWG_TO_MM2 = Object.freeze({
   '14 AWG': 2.5,  '12 AWG': 4,    '10 AWG': 6,
   '8 AWG':  10,   '6 AWG':  16,   '4 AWG':  25,
-  '2 AWG':  35,   '1 AWG':  50,   '1/0':    50,
+  '2 AWG':  35,   '1 AWG':  50,   '1/0':    55,
   '1/0 AWG': 55,  '2/0':    70,   '2/0 AWG': 70,
   '3/0':    95,   '3/0 AWG': 95,  '4/0':    120,  '4/0 AWG': 120,
   '250 kcmil': 127, '300 kcmil': 152, '350 kcmil': 177,
@@ -281,9 +283,11 @@ export function cableCO2eFactor(sizeLabel, material = 'Cu') {
     const awgKey = sizeLabel.trim();
     if (AWG_TO_MM2[awgKey] != null) {
       targetMm2 = AWG_TO_MM2[awgKey];
+    } else if (/^\d*\.?\d+\s*(mm(2|²)?)?$/i.test(awgKey)) {
+      targetMm2 = parseFloat(awgKey);
     } else {
-      const numeric = parseFloat(sizeLabel);
-      if (!isNaN(numeric)) targetMm2 = numeric;
+      // '#4 AWG', '#1/0 AWG', '3 AWG', '1000 kcmil': by the table name, else by conductor area
+      targetMm2 = AWG_TO_MM2[standardConductorSize(awgKey)] ?? conductorAreaMm2(awgKey);
     }
   }
 
@@ -445,7 +449,7 @@ export function embodiedCO2e(bom = []) {
     }
 
     if (type === 'tray') {
-      const f = trayCO2eFactor(item.widthIn, item.material);
+      const f = Number(item.widthIn) > 0 ? trayCO2eFactor(item.widthIn, item.material) : null;
       if (!f) {
         skippedItems.push({ id, reason: `Tray width/material not found: widthIn=${item.widthIn} material=${item.material}` });
         continue;
@@ -464,7 +468,7 @@ export function embodiedCO2e(bom = []) {
     }
 
     if (type === 'conduit') {
-      const f = conduitCO2eFactor(item.tradeSizeIn, item.material);
+      const f = Number(item.tradeSizeIn) > 0 ? conduitCO2eFactor(item.tradeSizeIn, item.material) : null;
       if (!f) {
         skippedItems.push({ id, reason: `Conduit size/type not found: tradeSizeIn=${item.tradeSizeIn} material=${item.material}` });
         continue;

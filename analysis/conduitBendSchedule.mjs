@@ -25,8 +25,10 @@ export const BEND_TYPES = Object.freeze(['90', 'offset', 'kick', 'saddle']);
 
 /**
  * Standard take-up values for 90° bends by EMT/RMC trade size (inches).
- * Take-up = the arc length consumed by the bend; mark this distance from
- * the finished end of the stub to position the bender arrow.
+ * The bender adds the take-up to the stub, so the mark for the bender arrow goes
+ * at (stub height − take-up) from the end of the conduit: a 12" stub in ½" EMT is
+ * marked at 12 − 5 = 7". Same rule and values:
+ *   https://elliottelectric.com/StaticPages/ElectricalReferences/Guides/EMT_coduit_bending_guide.html
  */
 export const TAKE_UP = Object.freeze({
   '0.5':  5,
@@ -95,16 +97,20 @@ export function bendGeometry(type, dimension, opts = {}) {
   switch (type) {
     case '90': {
       const takeUp = _lookupTakeUp(tradeSize);
+      const mark   = round2(h - takeUp);
+      const fits   = mark > 0;
       return {
         type:        '90',
         dimension:   h,
         degrees:     90,
-        markSpacing: takeUp,
+        markSpacing: fits ? mark : 0,
         rise:        h,
         run:         0,
         shrink:      takeUp,
         multiplier:  1,
-        note: `90° stub-up — take-up ${takeUp}" for ${tradeSize}" conduit (mark from finished end)`,
+        note: fits
+          ? `90° stub-up: mark ${mark}" from the end of the conduit (${h}" stub less ${takeUp}" take-up for ${tradeSize}" conduit)`
+          : `90° stub-up: a ${h}" stub is too short for this bender, which needs more than its ${takeUp}" take-up. Bend it longer and cut it back`,
       };
     }
 

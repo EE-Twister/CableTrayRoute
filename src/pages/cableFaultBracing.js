@@ -1,6 +1,7 @@
 import {
   calcCableFaultBracing,
   calcPeakFactor,
+  FLAT_OUTER_FORCE_RATIO,
 } from '../../analysis/cableFaultBracing.mjs';
 import { getCables } from '../../dataStore.mjs';
 import { showAlertModal } from '../components/modal.js';
@@ -453,9 +454,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const f = result.forcePerMeter_Nm;
-    const forceA = f.toFixed(1);
-    const forceB = (params.arrg === 'flat' ? 0 : f).toFixed(1);
-    const forceC = f.toFixed(1);
+    // In a flat layer the middle cable sees the full force, alternating side to side; the outer
+    // cables peak at 0.808 / 0.866 of it (IEC 60865-1).
+    const outer = params.arrg === 'flat' ? f * FLAT_OUTER_FORCE_RATIO : f;
+    const forceA = outer.toFixed(1);
+    const forceB = f.toFixed(1);
+    const forceC = outer.toFixed(1);
     const toLbfFt = f * 0.0685218;
     vectorLegend.textContent = `Vector magnitudes shown per phase. Base force: ${f.toFixed(1)} N/m (${toLbfFt.toFixed(2)} lbf/ft).`;
     if (params.arrg === 'trefoil') {
@@ -473,9 +477,10 @@ document.addEventListener('DOMContentLoaded', () => {
       <circle cx="122" cy="120" r="24" fill="#dbeafe" stroke="#1d4ed8"></circle><circle cx="170" cy="120" r="24" fill="#dcfce7" stroke="#15803d"></circle><circle cx="218" cy="120" r="24" fill="#fee2e2" stroke="#dc2626"></circle>
       <text x="122" y="126" text-anchor="middle" class="phase-label">A</text><text x="170" y="126" text-anchor="middle" class="phase-label">B</text><text x="218" y="126" text-anchor="middle" class="phase-label">C</text>
       <line x1="122" y1="120" x2="78" y2="120" stroke="#2563eb" stroke-width="3" marker-end="url(#vArrow2)"></line>
-      <line x1="170" y1="120" x2="170" y2="120" stroke="#2563eb" stroke-width="0"></line>
+      <line x1="170" y1="92" x2="148" y2="92" stroke="#2563eb" stroke-width="3" marker-end="url(#vArrow2)"></line>
+      <line x1="170" y1="92" x2="192" y2="92" stroke="#2563eb" stroke-width="3" marker-end="url(#vArrow2)"></line>
       <line x1="218" y1="120" x2="262" y2="120" stroke="#2563eb" stroke-width="3" marker-end="url(#vArrow2)"></line>
-      <text x="26" y="116">A ← ${forceA} N/m</text><text x="150" y="84">B net ${forceB} N/m</text><text x="268" y="116">C → ${forceC} N/m</text>`;
+      <text x="26" y="116">A ← ${forceA} N/m</text><text x="150" y="84">B ↔ ${forceB} N/m</text><text x="268" y="116">C → ${forceC} N/m</text>`;
     }
     forceVectorsPanel.classList.remove('hidden');
   }
@@ -619,6 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </svg>`;
     }
     if (params.arrg === 'flat') {
+      const outer = (result.forcePerMeter_Nm * FLAT_OUTER_FORCE_RATIO).toFixed(1);
       return `
       <svg viewBox="0 0 420 230" role="img" aria-label="Flat cable configuration with force vectors">
         <defs><marker id="calcArrowFlat" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#2563eb"></path></marker></defs>
@@ -630,8 +636,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <text x="252" y="130" text-anchor="middle" class="phase-label">C</text>
         <line x1="132" y1="122" x2="82" y2="122" stroke="#2563eb" stroke-width="4" marker-end="url(#calcArrowFlat)"></line>
         <line x1="252" y1="122" x2="302" y2="122" stroke="#2563eb" stroke-width="4" marker-end="url(#calcArrowFlat)"></line>
-        <text x="20" y="88">A ← ${force} N/m</text>
-        <text x="328" y="88">C → ${force} N/m</text>
+        <line x1="192" y1="84" x2="164" y2="84" stroke="#2563eb" stroke-width="4" marker-end="url(#calcArrowFlat)"></line>
+        <line x1="192" y1="84" x2="220" y2="84" stroke="#2563eb" stroke-width="4" marker-end="url(#calcArrowFlat)"></line>
+        <text x="140" y="66">B ↔ ${force} N/m</text>
+        <text x="8" y="106">A ← ${outer} N/m</text>
+        <text x="308" y="106">C → ${outer} N/m</text>
       </svg>`;
     }
     return `

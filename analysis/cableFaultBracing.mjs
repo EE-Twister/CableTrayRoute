@@ -23,10 +23,11 @@
  *        Single-phase (2 conductors):
  *          F = (μ₀/2π) × i_peak² / d  =  2×10⁻⁷ × i_peak² / d   [N/m]
  *
- *        Three-phase balanced fault, trefoil (IEC 61914 / IEC 60865-1):
+ *        Three-phase balanced fault, trefoil, and the middle cable of a flat
+ *        layer with equal spacing (IEC 61914 / IEC 60865-1):
  *          F = (√3/2)×(μ₀/2π) × i_peak² / d = √3×10⁻⁷ × i_peak² / d   [N/m]
- *        Three-phase balanced fault, flat (single layer, equal spacing):
- *          F = 0.75×(μ₀/2π) × i_peak² / d = 1.5×10⁻⁷ × i_peak² / d    [N/m]
+ *        The outer cables of a flat layer see less, 0.808×(μ₀/2π) × i_peak² / d,
+ *        so the middle cable sets the cleat strength.
  *
  *      where d is the centre-to-centre spacing (m).
  *
@@ -42,11 +43,16 @@
  *   IEC 60909-0:2016 — Short-circuit currents in three-phase AC systems
  *   IEC 61914:2015   — Cable cleats for electrical installations
  *   Biot–Savart / Ampère's force law (classical electromagnetism)
+ *   CIGRE brochure 105, inner conductor √3/2 and outer conductors 0.808 (IEC 60865-1):
+ *     https://electrical-engineering-portal.com/wp-content/uploads/2021/10/The-Mechanical-Effects-Of-Short-circuit-Currents-In-Open-Air-Substations.pdf
  */
 
 /** μ₀ / (2π)  =  2×10⁻⁷  T·m/A  (magnetic permeability constant) */
 const MU0_OVER_2PI = 2e-7;
 const SQRT3 = Math.sqrt(3);
+
+/** Peak force on an outer cable of a flat layer over that on the middle one: (3 + 2√3)/8 ÷ √3/2. */
+export const FLAT_OUTER_FORCE_RATIO = ((3 + 2 * SQRT3) / 8) / (SQRT3 / 2);
 
 /**
  * IEC 60909-0 §4.3.1.1 peak factor κ.
@@ -89,18 +95,16 @@ export function calcPeakCurrent(iScRms_A, peakFactor) {
  *   F = 2×10⁻⁷ × i_peak² / d
  *
  * For a three-phase balanced fault:
- *   trefoil  F = √3×10⁻⁷ × i_peak² / d
- *   flat     F = 1.5×10⁻⁷ × i_peak² / d   (0.75 × μ₀/2π, IEC 60865-1 / 61914)
+ *   trefoil, and the middle cable of a flat layer:  F = √3×10⁻⁷ × i_peak² / d
  *
  * These represent the instantaneous peak force over the fault cycle.
  *
  * @param {number} iPeak_A          – Peak fault current (A)
  * @param {number} spacing_m        – Centre-to-centre cable spacing (m, > 0)
  * @param {'three-phase'|'single-phase'} systemType
- * @param {'trefoil'|'flat'} [arrangement='trefoil'] three-phase cable arrangement
  * @returns {number} Force per unit length (N/m)
  */
-export function calcEmfForcePerMeter(iPeak_A, spacing_m, systemType, arrangement = 'trefoil') {
+export function calcEmfForcePerMeter(iPeak_A, spacing_m, systemType) {
   if (!Number.isFinite(iPeak_A) || iPeak_A <= 0) {
     throw new Error('Peak current must be positive');
   }
@@ -108,10 +112,9 @@ export function calcEmfForcePerMeter(iPeak_A, spacing_m, systemType, arrangement
     throw new Error('Cable spacing must be a positive number');
   }
 
-  let coeff;
-  if (systemType === 'single-phase') coeff = MU0_OVER_2PI;           // 2×10⁻⁷
-  else if (arrangement === 'flat') coeff = 0.75 * MU0_OVER_2PI;      // 1.5×10⁻⁷
-  else coeff = SQRT3 * 1e-7;                                          // √3×10⁻⁷ ≈ 1.732×10⁻⁷
+  const coeff = systemType === 'single-phase'
+    ? MU0_OVER_2PI                 // 2×10⁻⁷
+    : (SQRT3 / 2) * MU0_OVER_2PI;  // √3×10⁻⁷ ≈ 1.732×10⁻⁷, trefoil and flat alike
 
   return coeff * (iPeak_A ** 2) / spacing_m;
 }
@@ -154,7 +157,7 @@ export function nmToLbfFt(n_per_m) {
  * @param {number} params.xrRatio            – X/R ratio at the fault point
  * @param {'three-phase'|'single-phase'} params.systemType
  * @param {'trefoil'|'flat'} [params.arrangement='trefoil']
- *   Cable arrangement in the raceway (trefoil: √3×10⁻⁷; flat: 1.5×10⁻⁷).
+ *   Cable arrangement in the raceway; named in the result. Both give the same maximum force.
  * @param {number} params.spacing_mm         – Centre-to-centre cable spacing (mm)
  * @param {number} params.cleatSpacing_mm    – Centre-to-centre cleat spacing (mm)
  * @param {number} [params.safetyFactor=2.5] – IEC 61914 design safety factor
@@ -208,7 +211,7 @@ export function calcCableFaultBracing(params) {
 
   const kappa         = calcPeakFactor(xrRatio);
   const iPeak_A       = calcPeakCurrent(iSc_A, kappa);
-  const fPerM         = calcEmfForcePerMeter(iPeak_A, spacing_m, systemType, arrangement);
+  const fPerM         = calcEmfForcePerMeter(iPeak_A, spacing_m, systemType);
   const cleatLoad_N   = calcCleatLoad(fPerM, cleat_m);
   const reqStrength_N = cleatLoad_N * safetyFactor;
 

@@ -14,6 +14,8 @@ import {
   exportPricingCSV,
   buildCostEstimateWorkbookSheets,
   listChangedEstimateInputs,
+  fallbackPricedItems,
+  fallbackPriceNote,
 } from '../../analysis/costEstimate.mjs';
 import {
   getCables,
@@ -501,6 +503,14 @@ document.addEventListener('DOMContentLoaded', () => {
       </section>`;
   }
 
+  function fallbackPriceWarning(lineItems) {
+    const items = fallbackPricedItems(lineItems);
+    if (!items.length) return '';
+    const material = items.reduce((sum, item) => sum + (item.materialCost || 0), 0);
+    const named = items.slice(0, 5).map(item => `${esc(item.id)} (${esc(item.description)})`).join(', ');
+    return `<p class="result-warn" role="status"><strong>Check these prices:</strong> ${items.length} line item${items.length === 1 ? ' has' : 's have'} no price listed for ${items.length === 1 ? 'its' : 'their'} size, so a general figure is used (${fmt(material)} of material): ${named}${items.length > 5 ? ` and ${items.length - 5} more` : ''}. Add the sizes to a pricing book to replace it.</p>`;
+  }
+
   function renderResults(summary, lineItems, contingencyPct, contingencyAmt, totalWithContingency, basis) {
     const catRows = Object.entries(summary.categories).map(([cat, s]) => `
       <tr>
@@ -519,8 +529,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <td>${esc(item.catalogNumber || '')}</td>
         <td>${item.approvedPart ? 'Approved' : 'Unreviewed'}</td>
         <td>${(item.quantity || 0).toFixed(0)} ${esc(item.unit)}</td>
-        <td><code>${esc(item.priceKey || '')}</code></td>
-        <td>${fmt(item.unitPrice)}</td>
+        <td><code>${esc(item.priceKey || '')}</code>${item.usedDefaultPrice ? `<br><span class="result-warn">${fallbackPriceNote(item)}</span>` : ''}</td>
+        <td>$${(Number(item.unitPrice) || 0).toFixed(2)}</td>
         <td>${esc(item.laborHoursKey || (item.productivityEaPerHr ? `${item.productivityEaPerHr} EA/hr` : item.productivityFtPerHr ? `${item.productivityFtPerHr} ft/hr` : ''))}</td>
         <td>${fmt(item.materialCost)}</td>
         <td>${fmt(item.laborCost)}</td>
@@ -529,6 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('results').innerHTML = `
       <h2>Cost Summary</h2>
+      ${fallbackPriceWarning(lineItems)}
       ${routeCostAssuranceMarkup(lastRouteCostAssurance)}
       <section class="field-group" aria-label="Estimate basis summary" style="margin-bottom:1.5rem">
         <h3>Estimate Basis</h3>

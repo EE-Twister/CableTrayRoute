@@ -20,6 +20,18 @@ The result records the current source for every cable. A missing source leaves t
 
 Individual circuit drop uses conductor resistance and reactance with the modeled load power factor. Connected cable endpoints are assembled into upstream-to-downstream paths so feeder and branch drops can also be checked together.
 
+### Feeder or branch
+
+The Cable Schedule has no feeder/branch column, so the study works it out from the connections. A cable is a feeder when the equipment at its far end feeds other circuits:
+
+- a Load List row names that equipment as its source or panel, or
+- two or more power cables leave it, or
+- one power cable leaves it with a different current.
+
+One outgoing cable with the same current is the same circuit carried on, for example through a local disconnect, and the whole run is held to the 3% branch limit. Control and signal cables are ignored for this. An imported `circuit_type` or `service_type` field that says feeder, main, distribution or branch wins over the connections.
+
+A path that contains a feeder and a branch is checked against the 5% combined recommendation; each cable alone, and a path of one kind only, against 3%.
+
 The page reports:
 
 - Individual drop in volts and percent

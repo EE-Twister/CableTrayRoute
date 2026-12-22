@@ -165,6 +165,7 @@ const buildBundleCable = (entries, options) => {
   return {
     name: entries.map(entry => entry.name).join(' + '),
     weight: combinedWeight,
+    bundleCableCount: entries.length,
     diameter: equivalentDiameter,
     max_tension: Number.isFinite(groupTensionLimit) ? groupTensionLimit : null,
     max_sidewall_pressure: Number.isFinite(groupSidewallLimit) ? groupSidewallLimit : null,

@@ -6,6 +6,10 @@ The Project Cost Estimator uses unit prices to calculate material and labor cost
 
 When successful route results exist, the estimator uses the signed, route-scoped quantity basis described in [Route Quantity and Cost Assurance](route-quantity-cost-assurance.md). Routed cable quantities retain physical-run multiplicity, while shared installed trays, conduits, and ductbanks are counted once by schedule identity. Tray supports use the signed ledger count. Ductbank cost lines reuse the Ductbank Route BOM.
 
+Cable cost covers every parallel run in the Cable Schedule: conductors × length × **Parallel Runs** × unit price. Routed lengths are used when they exist, otherwise the schedule's **Length (ft)**. Trays and conduits without a typed length use the distance between their start and end points.
+
+When the price list has no entry for a size (for example 600 kcmil), the category's general figure is used. Those line items are marked "No price listed for this size" and totalled in a warning at the top of the results, and the workbook marks them under **Price Note**.
+
 For detailed estimates — such as those submitted to a client or used for contractor bid comparison — you can import a **custom pricing book** from a CSV file. Typical sources include:
 
 - Distributor quotations exported to CSV

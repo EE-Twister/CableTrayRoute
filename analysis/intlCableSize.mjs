@@ -297,20 +297,30 @@ export const TEMP_CORRECTION_IEC = {
 
 /**
  * Ambient temperature correction factors for AS/NZS 3008.1.1.
- * Reference ambient = 40 °C.
- * Source: AS/NZS 3008.1.1:2017 Table 27.
+ * Reference ambient = 40 °C, conductor limits 90 °C (XLPE) and 75 °C (PVC).
+ *
+ * The standard itself (Table 27) is not public, so the values above 40 °C come from published
+ * reproductions for the same base, taking the lower one where they differ:
+ *   XLPE: Siemens cable catalogue Australia, 90 °C flexible cables, 40 °C base
+ *     https://assets.new.siemens.com/siemens/assets/api/uuid:bf4e4b8c-268b-4ee5-bb0e-d3c9021e4641/siemens-cable-catalogue-australia-v2.pdf
+ *   Table 27(1) extract, 75 °C and 90 °C columns (0.88 at 50 °C and 0.47 at 75 °C for XLPE agree)
+ *     https://cable.amplexmining.com.au/cable-derating-factors-for-ambient-temperatures-exceeding-45c-or-50c-in-the-australian-outback/
+ *   75 °C column to 70 °C ambient
+ *     https://ecalpro.com/standards/as-nzs-3008/table-22-temperature-derating
+ * Each is at or below the physical limit √((Tc − Ta) / (Tc − 40)), apart from rounding.
+ * The values below 40 °C are lower than those sources give, so they err on the safe side.
  * @type {Object.<string, Object.<number,number>>}
  */
 export const TEMP_CORRECTION_ASNZS = {
   PVC: {
     // AS/NZS uses 75 °C PVC as reference (slightly higher than IEC 70 °C)
     20: 1.23, 25: 1.17, 30: 1.11, 35: 1.06, 40: 1.00,
-    45: 0.94, 50: 0.87, 55: 0.79, 60: 0.71, 65: 0.61, 70: 0.50,
+    45: 0.93, 50: 0.84, 55: 0.76, 60: 0.65, 65: 0.50, 70: 0.38,
   },
   XLPE: {
-    25: 1.07, 30: 1.04, 35: 1.02, 40: 1.00, 45: 0.97,
-    50: 0.94, 55: 0.91, 60: 0.87, 65: 0.84, 70: 0.80,
-    75: 0.76, 80: 0.72,
+    25: 1.07, 30: 1.04, 35: 1.02, 40: 1.00, 45: 0.94,
+    50: 0.88, 55: 0.81, 60: 0.73, 65: 0.65, 70: 0.57,
+    75: 0.47, 80: 0.34,
   },
 };
 

@@ -76,7 +76,8 @@ export function calcSidewallPressure(bendRadius, tension) {
  * All three new parameters are optional; omitting them reproduces the original
  * capstan-only result exactly.
  *
- * @param {Array}  routeSegments - array of {type, length, angle?, radius?} objects
+ * @param {Array}  routeSegments - array of {type, length, angle?, radius?, weightCorrectionFactor?} objects;
+ *   weightCorrectionFactor (default 1) multiplies the friction coefficient where several cables share a conduit
  * @param {Object} cableProps
  * @param {number}  [cableProps.mu]               - friction coefficient (alias: coeffFriction, default 0.35)
  * @param {number}  [cableProps.weight]            - cable weight in lb/ft (default 0)
@@ -127,9 +128,10 @@ export function tracePullTension(routeSegments = [], cableProps = {}) {
     const tensionIn = tension;
 
     // Effective friction for this segment
-    const muEff = (isInitialPull && firstSegment)
+    const weightCorrection = seg.weightCorrectionFactor > 0 ? Number(seg.weightCorrectionFactor) : 1;
+    const muEff = weightCorrection * ((isInitialPull && firstSegment)
       ? muAdj * STATIC_FRICTION_FACTOR
-      : muAdj;
+      : muAdj);
     if (firstSegment) {
       if (isInitialPull) staticApplied = true;
       firstSegment = false;

@@ -8,7 +8,7 @@
  * NEC references:
  *   220.12  Lighting load (VA/ft²) and general demand factors
  *   220.14  Receptacle demand factors
- *   220.42  General lighting demand factors (dwelling / non-dwelling)
+ *   220.45  General lighting demand factors (dwelling / non-dwelling); Table 220.42 before the 2023 NEC
  *   220.44  Receptacle loads — non-dwelling (first 10 kVA @ 100%, remainder @ 50%)
  *   220.53  Fixed appliances (4+ appliances: 75% demand factor)
  *   220.56  Commercial kitchen / cooking equipment (Table 220.56)
@@ -31,7 +31,7 @@
  * @type {Record<string, {label: string, standard: string, description: string}>}
  */
 export const NEC_CATEGORIES = {
-  lighting:        { label: 'Lighting',                standard: 'NEC 220.42', description: 'General illumination loads (100% unless an occupancy row of Table 220.42 applies)' },
+  lighting:        { label: 'Lighting',                standard: 'NEC 220.45', description: 'General illumination loads (100% unless an occupancy row of Table 220.45 applies)' },
   receptacle:      { label: 'Receptacles',             standard: 'NEC 220.44', description: 'Convenience receptacle circuits' },
   motor:           { label: 'Motors',                  standard: 'NEC 430.24', description: 'Electric motor loads (largest motor +25%)' },
   kitchen:         { label: 'Kitchen / Cooking',       standard: 'NEC 220.56', description: 'Commercial cooking equipment' },
@@ -96,29 +96,35 @@ function kitchenFactor(unitCount) {
  * NEC 220.44 — Receptacle loads (non-dwelling):
  *   First 10 kVA of total receptacle load at 100%
  *   Remainder at 50%
+ * The tier is in kVA, so the load is compared in kVA, not kW.
  */
-function receptacleDemandKw(totalConnectedKw) {
-  const threshold = 10; // kVA ≈ kW at unity PF for demand calculation
-  if (totalConnectedKw <= threshold) return totalConnectedKw;
-  return threshold + (totalConnectedKw - threshold) * 0.50;
+function receptacleDemandKva(totalConnectedKva) {
+  const threshold = 10; // kVA
+  if (totalConnectedKva <= threshold) return totalConnectedKva;
+  return threshold + (totalConnectedKva - threshold) * 0.50;
 }
 
 /**
- * NEC Table 220.42 — General lighting demand factors, non-dwelling rows. Each entry is a list of
- * [upper limit kVA, factor] tiers applied to the portion of the load up to that limit.
- * Occupancies not listed ("all others") are 100%; the 50% previously applied to offices and
- * other occupancies after 50 kVA is not in the table.
+ * NEC 2023 Table 220.45 (Table 220.42 before 2023): general lighting demand factors, non-dwelling
+ * rows. Each entry is a list of [upper limit kVA, factor] tiers applied to the portion of the load
+ * up to that limit. Occupancies not listed ("all others") are 100%.
+ *
+ * The 2020 NEC deleted the hospital row, so hospital lighting is now 100% ("all others"), and
+ * raised the hotel tiers from 50/40/30% to 60/50/35%. Sources:
+ *   https://ez-pdh.com/2020-nec-significant-code-changes-part-1-help/ (hospital row deleted)
+ *   https://www.toolgrit.com/guides/transformer-sizing-explained (2023 hotel and warehouse tiers)
+ *   https://www.jadelearning.com/nec-lighting-requirements/ (2023 warehouse and "all others" rows)
  */
 export const LIGHTING_OCCUPANCIES = {
   general:   { label: 'All other occupancies', tiers: [[Infinity, 1.0]] },
   warehouse: { label: 'Warehouses (storage)',  tiers: [[12.5, 1.0], [Infinity, 0.5]] },
-  hospital:  { label: 'Hospitals',             tiers: [[50, 0.4], [Infinity, 0.2]] },
-  hotel:     { label: 'Hotels and motels',     tiers: [[20, 0.5], [100, 0.4], [Infinity, 0.3]] },
+  hospital:  { label: 'Hospitals',             tiers: [[Infinity, 1.0]] },
+  hotel:     { label: 'Hotels and motels',     tiers: [[20, 0.6], [100, 0.5], [Infinity, 0.35]] },
 };
 
-function lightingDemandKw(totalConnectedKw, occupancy = 'general') {
+function lightingDemandKva(totalConnectedKva, occupancy = 'general') {
   const tiers = (LIGHTING_OCCUPANCIES[occupancy] || LIGHTING_OCCUPANCIES.general).tiers;
-  let remaining = totalConnectedKw;
+  let remaining = totalConnectedKva;
   let previousLimit = 0;
   let demand = 0;
   for (const [limit, factor] of tiers) {
@@ -234,7 +240,9 @@ export function normalizeDemandProfile(profile) {
  * @property {string}       mode  'nec' | 'iec'
  * @property {string}       profile
  * @property {string}       profileLabel
- * @property {Object[]}     sourceBreakdown  Per-panel demand summary
+ * @property {Object[]}     sourceBreakdown  Demand of each panel, calculated on its own loads.
+ *   The demand rules apply to the load on the panel or feeder being sized (NEC 220.40), so these
+ *   do not add up to the service total when an allowance or factor covers several panels.
  * @property {Object[]}     reviewNotes  Conservative profile notes and data-quality prompts
  */
 
@@ -292,27 +300,26 @@ export function buildDemandSchedule(loads, options = {}) {
   // 2. IEC 60439-1 mode — apply uniform diversity factor to all loads
   // -------------------------------------------------------------------------
   if (mode === 'iec') {
-    const totalCount   = enriched.length;
-    const df           = iecDiversityFactor(totalCount);
+    const rowsFor = entries => {
+      const factor = iecDiversityFactor(entries.length);
+      return entries.map(e => _makeRow(e, factor,
+        `IEC 60439-1 diversity factor for ${entries.length} consumers`, 'IEC 60439-1 Table B.1'));
+    };
+    const df           = iecDiversityFactor(enriched.length);
     let totalConnKw    = 0;
     let totalConnKva   = 0;
     let totalDemandKw  = 0;
     let totalDemandKva = 0;
 
-    const rows = enriched.map(({ load, category, connKw, connKva, pf }) => {
-      const dKw  = connKw  * df;
-      const dKva = connKva * df;
+    enriched.forEach(({ connKw, connKva }) => {
       totalConnKw   += connKw;
       totalConnKva  += connKva;
-      totalDemandKw  += dKw;
-      totalDemandKva += dKva;
-
-      return _makeRow(load, category, connKw, connKva, pf, df,
-        `IEC 60439-1 diversity factor for ${totalCount} consumers`, 'IEC 60439-1 Table B.1');
+      totalDemandKw  += connKw * df;
+      totalDemandKva += connKva * df;
     });
 
     return {
-      rows,
+      rows: rowsFor(enriched),
       mode,
       profile,
       profileLabel: profileInfo.label,
@@ -323,7 +330,7 @@ export function buildDemandSchedule(loads, options = {}) {
         totalDemandKva:    round2(totalDemandKva),
         diversityFactor:   df,
       },
-      sourceBreakdown: _buildSourceBreakdown(rows),
+      sourceBreakdown: _buildSourceBreakdown(enriched, rowsFor),
       reviewNotes: _buildProfileReviewNotes(enriched, profile),
     };
   }
@@ -332,6 +339,46 @@ export function buildDemandSchedule(loads, options = {}) {
   // 3. NEC 220 mode — category-specific demand factors
   // -------------------------------------------------------------------------
 
+  const rowsFor = entries => _necDemandRows(entries, profileInfo, lightingOccupancy);
+  const rows = rowsFor(enriched);
+
+  let totalConnKw   = 0;
+  let totalConnKva  = 0;
+  let totalDemandKw = 0;
+  let totalDemandKva = 0;
+  enriched.forEach(({ connKw, connKva }, index) => {
+    const df = rows[index].demandFactor;
+    totalConnKw    += connKw;
+    totalConnKva   += connKva;
+    totalDemandKw  += connKw * df;
+    totalDemandKva += connKva * df;
+  });
+  const reviewNotes = _buildProfileReviewNotes(enriched, profile);
+
+  return {
+    rows,
+    mode,
+    profile,
+    profileLabel: profileInfo.label,
+    summary: {
+      totalConnectedKw:  round2(totalConnKw),
+      totalConnectedKva: round2(totalConnKva),
+      totalDemandKw:     round2(totalDemandKw),
+      totalDemandKva:    round2(totalDemandKva),
+      diversityFactor:   totalConnKw > 0 ? round2(totalDemandKw / totalConnKw) : 1,
+    },
+    sourceBreakdown: _buildSourceBreakdown(enriched, rowsFor),
+    reviewNotes,
+  };
+}
+
+/**
+ * Apply the NEC 220 / 430.24 category rules to one set of loads (the whole service, or one panel).
+ * The tiers, unit counts and largest motor are those of the set passed in.
+ *
+ * @returns {DemandRow[]} one row per entry
+ */
+function _necDemandRows(enriched, profileInfo, lightingOccupancy) {
   // Group connected kW by category
   const byCategory = {};
   for (const cat of Object.keys(NEC_CATEGORIES)) byCategory[cat] = [];
@@ -347,10 +394,9 @@ export function buildDemandSchedule(loads, options = {}) {
     if (!largestMotorEntry || entry.connKw > largestMotorEntry.connKw) largestMotorEntry = entry;
   });
 
-  // Receptacle total connected kW
-  const receptacleTotal = byCategory['receptacle'].reduce((s, e) => s + e.connKw, 0);
-  // Lighting total
-  const lightingTotal   = byCategory['lighting'].reduce((s, e) => s + e.connKw, 0);
+  // Receptacle and lighting totals in kVA: the Article 220 tiers are in VA
+  const receptacleTotal = byCategory['receptacle'].reduce((s, e) => s + e.connKva, 0);
+  const lightingTotal   = byCategory['lighting'].reduce((s, e) => s + e.connKva, 0);
   // Kitchen: count of units, and the Table 220.56 floor of the two largest pieces
   const kitchenEntries = byCategory['kitchen'];
   const kitchenUnitCount = kitchenEntries.length;
@@ -359,18 +405,8 @@ export function buildDemandSchedule(loads, options = {}) {
   const kitchenDemand = Math.max(kitchenTotal * kitchenFactor(kitchenUnitCount), kitchenTwoLargest);
   const kitchenCategoryFactor = kitchenTotal > 0 ? Math.min(1, kitchenDemand / kitchenTotal) : 1;
 
-  let totalConnKw   = 0;
-  let totalConnKva  = 0;
-  let totalDemandKw = 0;
-  let totalDemandKva = 0;
-
-  const rows = [];
-  const reviewNotes = _buildProfileReviewNotes(enriched, profile);
-
-  for (const e of enriched) {
-    const { load, category, connKw, connKva, pf } = e;
-    totalConnKw  += connKw;
-    totalConnKva += connKva;
+  return enriched.map(e => {
+    const { category, connKw } = e;
 
     let df   = 1.0;
     let note = '';
@@ -384,16 +420,16 @@ export function buildDemandSchedule(loads, options = {}) {
       switch (category) {
       case 'lighting': {
         // Compute the proportional factor this row contributes to the category total
-        const categoryDemand  = lightingDemandKw(lightingTotal, lightingOccupancy);
+        const categoryDemand  = lightingDemandKva(lightingTotal, lightingOccupancy);
         const categoryFactor  = lightingTotal > 0 ? categoryDemand / lightingTotal : 1;
         df   = categoryFactor;
-        note = lightingOccupancy === 'general'
-          ? '100% demand (NEC Table 220.42, all other occupancies)'
-          : `${LIGHTING_OCCUPANCIES[lightingOccupancy].label} tiers of NEC Table 220.42 (${Math.round(categoryFactor * 1000) / 10}% overall)`;
+        if (lightingOccupancy === 'general') note = '100% demand (NEC Table 220.45, all other occupancies)';
+        else if (lightingOccupancy === 'hospital') note = '100% demand (NEC Table 220.45: the hospital row was deleted in the 2020 NEC)';
+        else note = `${LIGHTING_OCCUPANCIES[lightingOccupancy].label} tiers of NEC Table 220.45 (${Math.round(categoryFactor * 1000) / 10}% overall)`;
         break;
       }
       case 'receptacle': {
-        const categoryDemand = receptacleDemandKw(receptacleTotal);
+        const categoryDemand = receptacleDemandKva(receptacleTotal);
         df   = receptacleTotal > 0 ? categoryDemand / receptacleTotal : 1;
         note = receptacleTotal > 10
           ? 'First 10 kVA @ 100%, remainder @ 50% (NEC 220.44)'
@@ -444,29 +480,8 @@ export function buildDemandSchedule(loads, options = {}) {
       }
     }
 
-    const dKw  = connKw  * df;
-    const dKva = connKva * df;
-    totalDemandKw  += dKw;
-    totalDemandKva += dKva;
-
-    rows.push(_makeRow(load, category, connKw, connKva, pf, df, note, std));
-  }
-
-  return {
-    rows,
-    mode,
-    profile,
-    profileLabel: profileInfo.label,
-    summary: {
-      totalConnectedKw:  round2(totalConnKw),
-      totalConnectedKva: round2(totalConnKva),
-      totalDemandKw:     round2(totalDemandKw),
-      totalDemandKva:    round2(totalDemandKva),
-      diversityFactor:   totalConnKw > 0 ? round2(totalDemandKw / totalConnKw) : 1,
-    },
-    sourceBreakdown: _buildSourceBreakdown(rows),
-    reviewNotes,
-  };
+    return _makeRow(e, df, note, std);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -477,7 +492,7 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
-function _makeRow(load, category, connKw, connKva, pf, df, note, standard) {
+function _makeRow({ load, category, connKw, connKva, pf }, df, note, standard) {
   return {
     tag:           String(load.tag || ''),
     description:   String(load.description || ''),
@@ -496,25 +511,31 @@ function _makeRow(load, category, connKw, connKva, pf, df, note, standard) {
   };
 }
 
-function _buildSourceBreakdown(rows) {
-  const map = {};
-  for (const row of rows) {
-    const src = row.source || '(unassigned)';
-    if (!map[src]) {
-      map[src] = { source: src, connectedKw: 0, connectedKva: 0, demandKw: 0, demandKva: 0 };
-    }
-    map[src].connectedKw  += row.connectedKw;
-    map[src].connectedKva += row.connectedKva;
-    map[src].demandKw     += row.demandKw;
-    map[src].demandKva    += row.demandKva;
+/** Demand of each panel, with the demand rules run on that panel's loads alone. */
+function _buildSourceBreakdown(enriched, rowsFor) {
+  const groups = new Map();
+  for (const entry of enriched) {
+    const source = String(entry.load.source || '') || '(unassigned)';
+    if (!groups.has(source)) groups.set(source, []);
+    groups.get(source).push(entry);
   }
-  return Object.values(map).map(e => ({
-    ...e,
-    connectedKw:  round2(e.connectedKw),
-    connectedKva: round2(e.connectedKva),
-    demandKw:     round2(e.demandKw),
-    demandKva:    round2(e.demandKva),
-  }));
+  return [...groups].map(([source, entries]) => {
+    const total = { connectedKw: 0, connectedKva: 0, demandKw: 0, demandKva: 0 };
+    rowsFor(entries).forEach((row, index) => {
+      const { connKw, connKva } = entries[index];
+      total.connectedKw  += connKw;
+      total.connectedKva += connKva;
+      total.demandKw     += connKw * row.demandFactor;
+      total.demandKva    += connKva * row.demandFactor;
+    });
+    return {
+      source,
+      connectedKw:  round2(total.connectedKw),
+      connectedKva: round2(total.connectedKva),
+      demandKw:     round2(total.demandKw),
+      demandKva:    round2(total.demandKva),
+    };
+  });
 }
 
 function _buildProfileReviewNotes(enriched, profile) {
