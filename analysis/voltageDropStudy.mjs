@@ -292,7 +292,8 @@ function statusForDrop(dropPct, limit, evaluated) {
   return 'pass';
 }
 
-export function evaluateCable(cable, lengthFt) {
+/** `limits` holds the project's own percent limits, from voltageDropLimits() in designLimits.mjs. */
+export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
   const len = lengthFt == null ? cableLengthFt(cable) : finiteNumber(lengthFt);
   const phaseLabels = phaseConductorLabels(cable?.phases ?? cable?.num_phases ?? cable);
   // A missing phase is read from the conductor count or voltage, else three-phase; an
@@ -312,7 +313,7 @@ export function evaluateCable(cable, lengthFt) {
   const calculatedFinite = typeof calculated === 'number' && Number.isFinite(calculated);
   const dropPct = calculatedFinite ? calculated : 0;
   const circuitType = classifyCircuit(cable);
-  const limit = NEC_LIMITS[circuitType];
+  const limit = limits[circuitType];
   const evaluated = len > 0 && currentA > 0 && voltageV > 0 && Boolean(conductorSize)
     && calculatedFinite && calculated >= 0;
   const tag = cable?.cable_tag || cable?.tag || cable?.id || '';
@@ -397,7 +398,7 @@ function buildPathForResult(result, resultByDestination) {
   return { path: reversed.reverse(), cycle, ambiguous };
 }
 
-export function addCombinedPathResults(results = []) {
+export function addCombinedPathResults(results = [], limits = NEC_LIMITS) {
   const resultByDestination = new Map();
   results.forEach(result => {
     if (!result.toKey) return;
@@ -421,7 +422,7 @@ export function addCombinedPathResults(results = []) {
       : 0;
     const types = new Set(path.map(item => item.circuitType));
     const combinedLimitPct = types.has('feeder') && types.has('branch')
-      ? NEC_LIMITS.combined
+      ? limits.combined
       : result.limit;
     const upstreamDropPct = Math.max(0, combinedDropPct - result.dropPct);
     return {
@@ -482,7 +483,8 @@ export function recommendConductorForDrop(cable, targetDropPct) {
 
 export function runVoltageDropStudy(cables = [], options = {}) {
   const resolvedCables = resolveCableStudyInputs(cables, options.loads, options.loadFlow, options.source);
-  let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable)));
+  const limits = { ...NEC_LIMITS, ...options.limits };
+  let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable, undefined, limits)), limits);
   results = results.map((result, index) => {
     if (!result.evaluated || !result.pathEvaluated || result.topologyStatus !== 'radial'
       || (result.status !== 'fail' && result.combinedStatus !== 'fail')) {

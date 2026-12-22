@@ -82,7 +82,10 @@ function whenPresent(selector, cb, timeoutMs = 5000) {
   };
   poll();
 }
-import { getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext } from './dataStore.mjs';
+import { designLimits } from './analysis/designLimits.mjs';
+import { typedValue } from './analysis/valueRecord.mjs';
+import { showValueSource } from './src/components/valueSourceTag.js';
+import { getDesignBasis, getItem, setItem, setSessionItem, removeItem, getProjectInputFingerprint, getTrays, getCables, getDuctbanks, getConduits, exportProject, importProject, keys, setCables, hasNamedProjectContext } from './dataStore.mjs';
 import { buildSegmentRows, buildSummaryRows, buildBOM, buildTrayHardwareBOM } from './resultsExport.mjs';
 import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
@@ -1157,9 +1160,14 @@ async function initializeApp() {
 
     let applyingRoutePreset = false;
 
+    const projectFillLimit = designLimits(getDesignBasis()).fillLimitPct;
+    if (projectFillLimit.state === 'project') elements.fillLimitIn.value = projectFillLimit.value;
     const updateFillLimitDisplay = () => {
         elements.fillLimitOut.textContent = `${elements.fillLimitIn.value}%`;
+        const own = Number(elements.fillLimitIn.value) === Number(projectFillLimit.value);
+        showValueSource(elements.fillLimitIn, own ? projectFillLimit : typedValue(elements.fillLimitIn.value, '%', `The project's limit is ${projectFillLimit.value}%.`));
     };
+    updateFillLimitDisplay();
 
     const setNumberInputValue = (id, value) => {
         const input = document.getElementById(id);

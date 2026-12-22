@@ -303,6 +303,7 @@ function loadProjectData() {
     loads: getLoads(),
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
+    designBasis: getDesignBasis(),
   }, { acceptedFindings: getDrcAcceptedFindings() });
 
   return {

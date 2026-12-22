@@ -10,6 +10,7 @@
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { conductorSizeLabel } from '../utils/conductorSize.mjs';
+import { voltageDropLimits } from './designLimits.mjs';
 import { runVoltageDropStudy, NEC_LIMITS } from './voltageDropStudy.mjs';
 import { DRC_SEVERITY, trayFillPercent } from './designRuleChecker.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
@@ -56,6 +57,9 @@ export function nextLargerConductor(currentSize) {
 // Rule extractors
 // ---------------------------------------------------------------------------
 
+/** Whose limit a drop is held against. */
+const limitName = r => (r.limit === NEC_LIMITS[r.circuitType] ? `the NEC ${r.circuitType} recommendation` : `the project's ${r.circuitType} limit`);
+
 /**
  * Voltage-drop recommendations from cable schedule.
  * Calls runVoltageDropStudy internally — caller passes raw cables array.
@@ -88,7 +92,7 @@ export function extractVoltageDropRecs(cables, results = Array.isArray(cables) &
         sourceStudy: 'voltageDropStudy',
         severity: 'compliance',
         title: `Increase cable ${tag} conductor${next ? ` to ${next}` : ''}`,
-        detail: `Voltage drop ${r.dropPct.toFixed(1)}% exceeds the NEC ${r.circuitType} recommendation of ${r.limit}%. ` +
+        detail: `Voltage drop ${r.dropPct.toFixed(1)}% exceeds ${limitName(r)} of ${r.limit}%. ` +
           (next
             ? `Upsizing from ${r.conductorSize} to ${next} will reduce resistance and drop.`
             : `Consider shortening the route or splitting the load.`),
@@ -105,7 +109,7 @@ export function extractVoltageDropRecs(cables, results = Array.isArray(cables) &
         sourceStudy: 'voltageDropStudy',
         severity: 'efficiency',
         title: `Cable ${tag} approaching voltage drop recommendation (${r.dropPct.toFixed(1)}%)`,
-        detail: `Voltage drop ${r.dropPct.toFixed(1)}% is within 20% of the NEC ${r.circuitType} recommendation of ${r.limit}%. ` +
+        detail: `Voltage drop ${r.dropPct.toFixed(1)}% is within 20% of ${limitName(r)} of ${r.limit}%. ` +
           `Monitor during final load calculations.`,
         location: tag,
         studyPage: 'voltagedropstudy.html',
@@ -592,14 +596,14 @@ function coachGaps({ studies, studyAssessments, usableStudies, cables, component
  *   deviceCatalog?: object[],
  *   studyAssessments?: object,
  *   loads?: object[], equipment?: object[], conduits?: object[], routeResults?: any,
- *   acceptedFindings?: object[],
+ *   acceptedFindings?: object[], designBasis?: any,
  * }} projectData
  * @returns {{ recommendations: Recommendation[], summary: object, notChecked: { area: string, reason: string, href: string }[] }}
  */
 export function runDesignCoach(projectData = {}) {
   const {
     cables = [], trays = [], components = [], studies = {}, studyAssessments = {}, deviceCatalog = [], loads = [],
-    acceptedFindings = [],
+    acceptedFindings = [], designBasis = null,
   } = projectData;
   const usableStudies = { ...studies };
   Object.entries(studyAssessments || {}).forEach(([studyKey, assessment]) => {
@@ -610,7 +614,7 @@ export function runDesignCoach(projectData = {}) {
   });
 
   const voltageDrops = cables.length
-    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null }).results
+    ? runVoltageDropStudy(cables, { loads, loadFlow: usableStudies.loadFlow ?? null, limits: voltageDropLimits(designBasis) }).results
     : [];
   const evaluations = safeEvaluations(components, cables, usableStudies, deviceCatalog);
   const designRules = runProjectDesignRules(projectData, { acceptedFindings });

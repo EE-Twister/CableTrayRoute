@@ -1,6 +1,7 @@
 import {
   getCables,
   getDeliverableArtifacts,
+  getDesignBasis,
   getDrcAcceptedFindings,
   getDuctbanks,
   getEquipment,
@@ -563,6 +564,7 @@ function currentCompliance(info) {
     loads: getLoads(),
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
+    designBasis: getDesignBasis(),
   }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition });
 }
 
