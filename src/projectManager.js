@@ -1014,8 +1014,13 @@ async function deleteProject(name) {
   if (!confirmed) return false;
   let cloudFailed = false;
   try {
-    if (!deleteLocalProject(trimmed)) throw new Error('This browser refused to change its storage.');
-    if (!(await whenProjectStorageSettled())) throw new Error('This browser could not store the change.');
+    if (!deleteLocalProject(trimmed)) throw new Error('It is open in another tab.');
+    if (!(await whenProjectStorageSettled())) {
+      await showAlertModal('Delete Failed', `Project "${trimmed}" was not deleted. This browser could not store the change.`);
+      // This page no longer shows what is stored.
+      location.reload();
+      return false;
+    }
   } catch (err) {
     await showAlertModal('Delete Failed', `Project "${trimmed}" was not deleted. ${err?.message || ''}`.trim());
     return false;

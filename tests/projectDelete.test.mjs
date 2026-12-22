@@ -147,11 +147,15 @@ describe('deleting the open project', () => {
     assert.deepEqual([...browser.stored].sort(), before);
   });
 
-  it('is refused in a tab that is out of date', async () => {
+  it('is refused in a tab that is out of date, which can delete the others', async () => {
     const other = await browser.openTab({ hash: '#Q' });
     await other(({ store }) => store.loadProject('Q'));
     const result = await remove(tab, 'Q', 'Delete Failed');
     assert.match(result.message, /open in another tab\. Reload this tab, then delete it/);
     assert.deepEqual(await names(other), ['P', 'Q']);
+    // A project neither tab has open can still be deleted there.
+    assert.equal((await remove(tab, 'P', 'Project Deleted')).deleted, true);
+    assert.deepEqual(await names(other), ['Q']);
+    assert.deepEqual(await other(({ store }) => store.getCables().map(cable => cable.tag)), ['Q-1']);
   });
 });

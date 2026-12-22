@@ -1983,24 +1983,33 @@ export function createProjectFromSnapshot(projectId, snapshot, { replace = false
  */
 export function deleteLocalProject(projectId) {
   const projectName = resolveActiveProjectName(projectId);
-  if (!projectName || refuseOutOfDateWrite()) return false;
-  const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
-  const isOpen = resolveActiveProjectName(getProjectState()?.name) === projectName;
-  const transaction = captureProjectTransactionSnapshot();
-  try {
-    if (isOpen) {
+  if (!projectName) return false;
+  const otherTabProject = getProjectNameFromOtherTab();
+  // The working copy is the other tab's to close.
+  if (otherTabProject !== null && resolveActiveProjectName(otherTabProject) === projectName) return false;
+  const isOpen = otherTabProject === null && resolveActiveProjectName(getProjectState()?.name) === projectName;
+  if (isOpen) {
+    const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
+    const transaction = captureProjectTransactionSnapshot();
+    try {
+      // Closed before its saved copy goes, so a page saving on change has no
+      // project of that name to store again.
       clearWorkingCopy();
       if (typeof window !== 'undefined') window.currentProjectId = 'default';
+      removeSavedProject(projectName);
+    } catch (e) {
+      console.error('Failed to delete project', e);
+      restoreProjectTransactionSnapshot(transaction);
+      if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
+      throw e;
     }
+  } else {
     removeSavedProject(projectName);
-  } catch (e) {
-    console.error('Failed to delete project', e);
-    restoreProjectTransactionSnapshot(transaction);
-    if (typeof window !== 'undefined') window.currentProjectId = previousProjectId;
-    throw e;
   }
   projectsNotOpened.add(projectName);
-  listAppSettingKeys('ctrProjectSaveBaseline|').filter(key => key.endsWith(`|${projectName}`)).forEach(key => writeAppSetting(key, null));
+  // A later project of this name starts without this one's save times.
+  [...listAppSettingKeys('ctrProjectSaveBaseline|').filter(key => key.endsWith(`|${projectName}`)),
+    `ctrProjectSaveStatus:${encodeURIComponent(projectName)}`].forEach(key => writeAppSetting(key, null));
   return true;
 }
 
