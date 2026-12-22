@@ -84,8 +84,8 @@ document.addEventListener('DOMContentLoaded', () => {
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     restoreInputs(saved._inputs, saved.projectLink);
     const restoredResult = runBusDuctStudy(saved._inputs);
-    projectInputModel = buildBusDuctProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getProjectMeta());
-    applyProjectScope(selectedScopeValue);
+    // Without a load or cable to link to, the saved values are what was typed. Linking put zeros over them.
+    if (selectedScopeValue) applyProjectScope(selectedScopeValue);
     renderResults({ ...saved, ...restoredResult, _inputs: saved._inputs });
     exportBtn.disabled = !restoredResult.valid;
   } else if (selectedScopeValue) {

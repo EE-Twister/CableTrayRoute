@@ -11,11 +11,12 @@
 import { STORAGE_KEYS, getStudyAssessment, hasNamedProjectContext, isRemoteChange, on } from '../../dataStore.mjs';
 import { readProjectSessionValue, removeProjectSessionValue, writeProjectSessionValue } from '../../projectStorage.js';
 import { describeCaseState, headlineResult, worstCaseState } from '../../analysis/studyCaseView.mjs';
-import { caseNameProblem, caseSetForPage, setShownCase, getShownCase, suggestCaseName } from '../studyCases.mjs';
+import { caseNameProblem, caseSetForPage, getShownCase, isNamedSet, setShownCase, suggestCaseName } from '../studyCases.mjs';
 import {
-  activateCase, createCase, describeCase, getAssessedStudyCases, getCaseSet, getStudyCaseList, keepActiveInputs, keepsCases, removeCase
+  activateCase, createCase, describeCase, getAssessedStudyCases, getCaseSet, getStudyCaseList, keepActiveInputs, keepsInputs, removeCase
 } from '../studyCaseStore.mjs';
 import { readPageInputs, writePageInputs } from '../pageInputCarryOver.mjs';
+import { noteOpenedRows } from '../pageInputRows.mjs';
 import { pageFileName } from '../utils/pageName.js';
 import { openModal } from './modal.js';
 import { RESULT_FRESHNESS_EVENT } from './resultFreshness.js';
@@ -173,7 +174,7 @@ function render() {
   const picker = buildPicker();
   const content = picker.querySelector('.study-cases__content');
   const focused = content.contains(document.activeElement) ? document.activeElement?.dataset : null;
-  const single = !keepsCases(definition) && set.cases.length === 1;
+  const single = !isNamedSet(set);
   const active = set.cases.find(entry => entry.id === set.active);
   const bar = element('div', 'study-cases__bar');
   const addText = isCondition() ? 'Add operating condition' : 'New case';
@@ -399,6 +400,7 @@ let restored = false;
  * saves it and drops what the case held, so `inputs` was read before that.
  */
 function restoreInputs(inputs) {
+  noteOpenedRows(main());
   if (!inputs) {
     restored = true;
     return;
@@ -442,7 +444,7 @@ function stopWhenCaseChanged() {
 }
 
 function afterRun(detail, meta) {
-  if (isRemoteChange(meta) || leaving || !restored || !keepsCases(definition)) return;
+  if (isRemoteChange(meta) || leaving || !restored || !keepsInputs(definition)) return;
   setTimeout(() => { if (!leaving && getCaseSet(definition).active === getShownCase(definition.id)) keepActiveInputs(definition, readInputs()); }, 0);
 }
 

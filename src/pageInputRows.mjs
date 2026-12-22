@@ -37,10 +37,29 @@ const PREFIX = 'rows|';
 const hostsOf = (root, { within }) => (within ? [...root.querySelectorAll(within)] : [root]);
 const rowsIn = (host, { row }) => [...host.querySelectorAll(row)];
 
-/** How many rows each of the page's lists has. @returns {{key: string, value: string}[]} */
+const countRows = (root, rows) => hostsOf(root, rows).map(host => rowsIn(host, rows).length).join(',');
+
+/** How many rows each list had when the page opened. @type {Map<string, string>} */
+const opened = new Map();
+
+/** Call when the page has filled itself in, before the user can add or remove a row. */
+export function noteOpenedRows(root) {
+  PAGE_ROWS.forEach(rows => opened.set(rows.add, countRows(root, rows)));
+}
+
+/** Whether these are the rows the page took from the project: nobody typed in them, added one or removed one. */
+function areLinked(root, rows) {
+  const states = rowsIn(root, rows).map(row => row.dataset?.projectInputState);
+  return states.length > 0 && states.every(state => state === 'linked') && opened.get(rows.add) === countRows(root, rows);
+}
+
+/** How many rows each of the page's lists has. @returns {{key: string, value: string, linked?: boolean}[]} */
 export function readRowCounts(root) {
-  return PAGE_ROWS.filter(rows => root.querySelector(rows.add))
-    .map(rows => ({ key: `${PREFIX}${rows.add}`, value: hostsOf(root, rows).map(host => rowsIn(host, rows).length).join(',') }));
+  return PAGE_ROWS.filter(rows => root.querySelector(rows.add)).map(rows => ({
+    key: `${PREFIX}${rows.add}`,
+    value: countRows(root, rows),
+    ...(areLinked(root, rows) ? { linked: true } : {})
+  }));
 }
 
 function removeButton(row, selector) {
@@ -62,10 +81,12 @@ function matchCount(host, rows, wanted) {
   }
 }
 
-/** Give the page as many rows as were saved. @param {any} root @param {{key: string, value: any}[]} saved */
+/** Give the page as many rows as were saved. @param {any} root @param {{key: string, value: any, linked?: boolean}[]} saved */
 export function writeRowCounts(root, saved) {
   const counts = new Map(saved.filter(({ key }) => key.startsWith(PREFIX)).map(({ key, value }) => [key.slice(PREFIX.length), String(value).split(',').map(Number)]));
-  PAGE_ROWS.filter(rows => counts.has(rows.add)).forEach(rows => {
+  const linked = new Set(saved.filter(entry => entry.linked).map(({ key }) => key.slice(PREFIX.length)));
+  // Rows that come from the project follow the project, which may have more or fewer of them now.
+  PAGE_ROWS.filter(rows => counts.has(rows.add) && !(linked.has(rows.add) && areLinked(root, rows))).forEach(rows => {
     hostsOf(root, rows).forEach((host, index) => {
       const wanted = counts.get(rows.add)?.[index];
       if (Number.isInteger(wanted)) matchCount(host, rows, Number(wanted));

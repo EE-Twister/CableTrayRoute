@@ -26,8 +26,10 @@ export const CASE_NAME_MAX_LENGTH = 60;
 /** @typedef {{studies: Object<string, any>, provenance: Object<string, any>, approvals: Object<string, any>, settings: Object<string, any>}} StudyState */
 /** @typedef {{id: string, name: string, note: string, createdAt?: string, inputs?: CaseInputs, held?: StudyState}} StudyCase `held` is what an inactive case keeps. */
 /** @typedef {{active: string, cases: StudyCase[]}} CaseSet */
-/** @typedef {{id: string, href: string, label: string, studyKeys: readonly string[], settings: readonly string[], kind: 'case'|'condition'}} CaseSetDefinition */
+/** @typedef {{id: string, href: string, label: string, studyKeys: readonly string[], settings: readonly string[], keepsFields: boolean, kind: 'case'|'condition'}} CaseSetDefinition */
 
+// Pages that can't read back everything typed from their own result. Their fields are kept with it, also for a study with one case.
+const RESULT_LACKS_INPUTS = new Set(['motorStart.html', 'probabilisticloadflow.html', 'dcshortcircuit.html', 'generatorsizing.html']);
 // Studies that already cover the whole network or hold a list of their own: a case there is an operating condition.
 const WHOLE_NETWORK_PAGES = new Set([
   'loadFlow.html', 'voltagedropstudy.html', 'shortCircuit.html', 'iec60909.html', 'arcFlash.html', 'contingency.html',
@@ -56,6 +58,7 @@ export const CASE_SETS = Object.freeze(PAGES
     label,
     studyKeys: Object.freeze([...resultKeys]),
     settings: Object.freeze([...(PAGE_SETTINGS[resultKeys[0]] || [])]),
+    keepsFields: RESULT_LACKS_INPUTS.has(href),
     kind: /** @type {'case'|'condition'} */ (WHOLE_NETWORK_PAGES.has(href) ? 'condition' : 'case')
   })));
 
@@ -106,9 +109,12 @@ export function readCaseSet(store, setId) {
   return { active, cases };
 }
 
+/** Whether the user made cases of this study: more than one, or one with a name or a note of its own. */
+export const isNamedSet = ({ cases }) => cases.length > 1 || cases[0].id !== FIRST_CASE.id
+  || cases[0].name !== FIRST_CASE.name || Boolean(cases[0].note);
+
 /** One unnamed case with nothing kept for it: what every study has, so there is nothing to store. */
-const isPlain = ({ cases }) => cases.length === 1 && cases[0].id === FIRST_CASE.id
-  && cases[0].name === FIRST_CASE.name && !cases[0].note && !cases[0].inputs;
+const isPlain = set => !isNamedSet(set) && !set.cases[0].inputs;
 
 /** @returns {any} the `studyCases` setting with this set replaced. Records this version can't read are left as they are. */
 export function writeCaseSet(store, setId, set) {
@@ -303,10 +309,10 @@ export function listStudyCases(store, studyKey, live) {
   return [...cases.filter(entry => entry.active), ...cases.filter(entry => !entry.active)];
 }
 
-/** Whether a study has cases worth naming: more than one, or one the user named. */
+/** Whether a study has cases that the user made. */
 export function hasNamedCases(store, studyKey) {
   const definition = caseSetForStudy(studyKey);
-  return Boolean(definition) && hasCaseRecord(store, definition?.id || '');
+  return definition !== null && isNamedSet(readCaseSet(store, definition.id));
 }
 
 /**

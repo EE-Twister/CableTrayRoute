@@ -28,7 +28,9 @@ function fieldsByKey(root) {
   const fields = new Map();
   [...root.querySelectorAll(FIELDS)].forEach(field => {
     if (SKIPPED_TYPES.has(field.type) || field.closest(NOT_STUDY_INPUTS)) return;
-    const kind = field.id ? `#${field.id}` : `${field.tagName}|${field.name || ''}|${field.className || ''}|${field.type === 'radio' ? field.value : ''}`;
+    // A row of a project record, such as a motor, is known by that record, not by its place in the table.
+    const record = field.dataset?.id || field.closest('[data-id]')?.dataset.id;
+    const kind = field.id ? `#${field.id}` : `${record ? `${record}|` : ''}${field.tagName}|${field.name || ''}|${field.className || ''}|${field.type === 'radio' ? field.value : ''}`;
     const place = counts.get(kind) || 0;
     counts.set(kind, place + 1);
     fields.set(`${kind}|${place}`, field);
@@ -47,7 +49,7 @@ function writeField(field, value) {
   else field.value = value;
 }
 
-// Set by src/components/projectInputBinding.js.
+// Set by src/components/projectInputBinding.js. A field the user changed reads "override".
 const isLinked = field => field.dataset?.projectInputState === 'linked';
 
 const isPressed = button => button.getAttribute('aria-pressed') === 'true';

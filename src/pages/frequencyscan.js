@@ -278,6 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
     set('system-kv', inputs.systemKv);
     set('sc-mva', inputs.scMva);
     set('xr-ratio', inputs.xrRatio);
+    set('damping-kw', inputs.dampingLoadKw);
     if (inputs.harmonicRange) {
       set('h-min', inputs.harmonicRange.min);
       set('h-max', inputs.harmonicRange.max);

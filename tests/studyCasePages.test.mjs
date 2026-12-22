@@ -125,6 +125,7 @@ async function inChild(name, stage, payload, out) {
     tool.prepare?.(page, 1);
     await run();
     const ran = seen();
+    const single = page.storage();
     press(CASE_SETS.find(set => set.studyKeys.includes(tool.key)).kind === 'condition' ? 'Add operating condition' : 'New case');
     await page.wait(20);
     const dialog = page.byId('study-case-name').closest('[role="dialog"]');
@@ -132,7 +133,7 @@ async function inChild(name, stage, payload, out) {
     dialog.querySelectorAll('input[type="radio"]').forEach(radio => { radio.checked = radio.value === 'blank'; });
     dialog.querySelectorAll('button').find(node => node.textContent === 'Add').click();
     await until(() => reloads > 0);
-    out({ opened, ran, storage: page.storage() });
+    out({ opened, ran, single, storage: page.storage() });
   } else if (stage === 'second') {
     Object.entries(tool.type || {}).forEach(([id, value]) => page.type(id, value));
     tool.start?.(page);
@@ -182,13 +183,24 @@ async function open(name, stage, storage) {
 /** 10.10 and 10.1 are the same input. */
 const asTyped = fields => Object.fromEntries(fields.map(([key, value]) => [key, typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value) : value]));
 
-/** Cathodic Protection stamps its profile again each time it opens. */
-const read = result => JSON.parse(result, (key, value) => (key === 'generatedAt' ? undefined : value));
+/** Cathodic Protection draws its layout from what is typed, and stamps its profile, each time it opens. */
+const read = result => JSON.parse(result, (key, value) => (['generatedAt', 'cpLayout'].includes(key) ? undefined : value));
+
+/** A field left empty may show the value the study used for it. */
+const filledIn = (typed, shown) => {
+  const before = asTyped(typed);
+  return Object.fromEntries(Object.entries(asTyped(shown)).map(([key, value]) => [key, before[key] === '' ? '' : value]));
+};
 
 async function checkPage(name) {
   const first = await open(name, 'first');
   assert.deepEqual([...first.opened.problems, ...first.ran.problems], [], 'the page works');
   assert.notEqual(first.ran.result, 'null', 'the first case was run');
+  // One case, as every project has today: the page alone brings its inputs back. Adding a case reads them from the page.
+  const reopened = (await open(name, 'again', first.single)).opened;
+  assert.match(reopened.picker, /^(Case 1|One operating condition)/);
+  assert.deepEqual(filledIn(first.ran.fields, reopened.fields), asTyped(first.ran.fields), 'the page brings its inputs back by itself');
+
   const second = await open(name, 'second', first.storage);
   assert.deepEqual([...second.opened.problems, ...second.ran.problems], []);
   assert.equal(second.opened.result, 'null', 'a new case has no result');

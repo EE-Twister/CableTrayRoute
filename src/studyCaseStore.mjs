@@ -28,8 +28,8 @@ const live = definition => ({
 /** @param {CaseSetDefinition} definition */
 export const getCaseSet = definition => readCaseSet(getStudyCases(), definition.id);
 
-/** @param {CaseSetDefinition} definition Whether the project keeps this study's cases by name. */
-export const keepsCases = definition => hasCaseRecord(getStudyCases(), definition.id);
+/** @param {CaseSetDefinition} definition Whether what is typed goes into the project with a result, and not only the result. */
+export const keepsInputs = definition => definition.keepsFields || hasCaseRecord(getStudyCases(), definition.id);
 
 /**
  * A study's cases with their results, the active one first. A study without
@@ -99,7 +99,7 @@ export function describeCase(definition, caseId, { name, note = '' }) {
  * @param {CaseInputs} inputs
  */
 export function keepActiveInputs(definition, inputs) {
+  if (!keepsInputs(definition)) return;
   const before = getStudyCases();
-  if (!hasCaseRecord(before, definition.id)) return;
   setStudyCases(writeCaseSet(before, definition.id, setActiveInputs(readCaseSet(before, definition.id), inputs)), { captureUndo: false });
 }
