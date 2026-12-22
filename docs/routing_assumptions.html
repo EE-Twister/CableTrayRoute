@@ -31,11 +31,35 @@
   <nav id="doc-nav" class="doc-nav"></nav>
   <main id="main-content" class="doc-main">
     <p>Routing calculations simplify the physical environment to speed analysis.</p>
+    <h2>Finding a path</h2>
     <ul>
-      <li>Paths are modeled as straight segments between defined nodes.</li>
-      <li>The solver ignores elevation changes, obstacles, and congestion.</li>
-      <li>Dijkstra's algorithm is applied with non‑negative edge weights.</li>
-      <li>Coordinates are treated as planar and use consistent units.</li>
+      <li>Each cable takes the path with the lowest cost, found with Dijkstra's algorithm. A foot in a raceway costs 1. A foot in the field costs the Field Route Cost Multiplier.</li>
+      <li>Coordinates are three-dimensional, in feet. Field runs go along the X, Y and Z axes. Obstacles are not known to the router: check field runs against the model or on site.</li>
+      <li>A conduit with intermediate points is followed and measured along its bends, not straight from end to end.</li>
+      <li>Trays that cross are joined where they meet, and a cable can enter or leave a tray part way along it.</li>
+    </ul>
+    <h2>Order and room</h2>
+    <ul>
+      <li>Locked routes are placed first, then cables with an entered path or assigned raceways, then the rest from the largest down. The order of the rows in the tables does not change the result.</li>
+      <li>Each cable adds to the fill of its raceways, and the next one only enters where it fits.</li>
+      <li>A cable that would have to run in the field because the raceways are full is shown as Failed with the reason. To accept a run in the field, enter waypoints as its manual path.</li>
+    </ul>
+    <h2>Cable groups</h2>
+    <ul>
+      <li>A cable with an Allowed Cable Group only enters raceways and slots with that group or with none. Capital letters and spaces around the name do not matter. One group can have several slots in a tray.</li>
+      <li>The router does not put a cable without a group into a raceway or slot kept for one. A cable that was assigned to such a tray by hand stays in it.</li>
+      <li>In trays with no group the router keeps groups apart where another raceway is near enough. Where two groups do end up side by side, the results name the tray. Check whether they need a barrier or separate trays.</li>
+    </ul>
+    <h2>Shared field runs</h2>
+    <ul>
+      <li>The Shared Field Route Cost Multiplier applies only to the part of a run that lies beside an earlier run of the same group.</li>
+      <li>Potential Shared Field Routes lists stretches where cables of one group run beside each other, and sizes one raceway for them, counting parallel cables.</li>
+    </ul>
+    <h2>Results and changes</h2>
+    <ul>
+      <li>Editing a raceway, a cable or a routing setting marks the results out of date until routing is run again. Results saved by an earlier version of the router have to be run again too.</li>
+      <li>Rebalance Tray Fill moves unlocked cables off overfilled trays and saves their new routes to the Cable Schedule.</li>
+      <li>Inputs are entered in feet and inches. The unit setting changes the distances shown in results.</li>
     </ul>
     <p>These assumptions suit early design estimates; field conditions may require adjustment.</p>
   </main>

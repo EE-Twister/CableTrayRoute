@@ -2,17 +2,9 @@
  * Regression: tray ids containing '_' (TR_1, TR_2) were treated as one tray
  * because node ownership was parsed from the node id. Field edges between
  * them were skipped, so a 1 ft gap forced a ~50 ft detour.
- * Covers both the module router and the worker copy.
  */
 import assert from 'assert';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-import { CableRoutingSystem as ModuleRouter } from '../src/routing/cableRoutingSystem.mjs';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const workerCode = readFileSync(join(__dirname, '..', 'routeWorker.js'), 'utf8');
-const WorkerRouter = new Function('self', `${workerCode}\nreturn CableRoutingSystem;`)({ postMessage: () => {} });
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
 
 const tray = (id, sx, ex) => ({
   tray_id: id, start_x: sx, start_y: 0, start_z: 10, end_x: ex, end_y: 0, end_z: 10,
@@ -26,7 +18,9 @@ function route(Router, ids, gap) {
   return r.calculateRoute([0, 0, 0], [100 + gap, 0, 0], 0.5, '');
 }
 
-for (const [name, Router] of [['module', ModuleRouter], ['worker', WorkerRouter]]) {
+{
+  const name = 'router';
+  const Router = CableRoutingSystem;
   for (const gap of [1, 3]) {
     const res = route(Router, ['TR_1', 'TR_2'], gap);
     assert.ok(res.success, `${name} gap ${gap}: route should succeed`);

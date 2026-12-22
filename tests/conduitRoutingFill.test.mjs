@@ -5,25 +5,12 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { CONDUIT_INTERNAL_AREA_IN2, conduitFillLimit } from '../analysis/conduitFill.mjs';
-import { CableRoutingSystem as ModuleRouter } from '../src/routing/cableRoutingSystem.mjs';
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
+import { sendToRouter as send } from './helpers/batchRoute.mjs';
 import { buildRoutingRacewayData } from '../src/routing/routingProjectAdapter.mjs';
 import * as capacity from '../src/routing/racewayCapacity.mjs';
 
-const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
-const workerCode = read('routeWorker.js');
-const batchCode = read('batchRouteWorker.js').replace("importScripts('routeWorker.js');", '');
-const quiet = { ...console, warn() {} };
-const worker = new Function('self', 'console', `${workerCode}\nreturn { CableRoutingSystem, conduitFillFraction };`)({ postMessage() {} }, quiet);
-
-function send(data) {
-    const messages = [];
-    const self = { postMessage: message => messages.push(message) };
-    new Function('self', 'performance', 'console', `${workerCode}\n${batchCode}`)(self, globalThis.performance, quiet);
-    self.onmessage({ data: structuredClone(data) });
-    return messages;
-}
 const near = (actual, expected, tolerance = 0.005) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not ${expected}`);
 
 const emt4 = () => buildRoutingRacewayData({
@@ -96,34 +83,34 @@ describe('conduit fill in the batch router', () => {
             options: { fillLimit: 0.4, proximityThreshold: 72 },
             routes: nine.map((cable, index) => ({ ...cable, index, routed: true, route_segments: segments, tray_segments: ['C1'] }))
         }).find(message => message.type === 'rebalanced');
+        // Seven fit and there is no other raceway, so the cables stay and it is reported as still overfilled.
         assert.deepEqual(outcome.overfilled, ['C1']);
-        assert.deepEqual(outcome.stillOverfilled, []);
-        near(outcome.utilization.C1.current_fill, 7 * Math.PI / 4);
+        assert.deepEqual(outcome.stillOverfilled, ['C1']);
+        assert.equal(outcome.rerouted.length, 0);
+        assert.match(outcome.failed[0].error, /^No raceway has room for this cable: C1 is at the fill limit/);
+        near(outcome.utilization.C1.current_fill, 9 * Math.PI / 4);
     });
 
     it('keeps width x depth for trays', () => {
-        const system = new worker.CableRoutingSystem({ fillLimit: 0.4 });
+        const system = new CableRoutingSystem({ fillLimit: 0.4 });
         system.addTraySegment({ tray_id: 'T1', width: 12, height: 4, raceway_type: 'tray' });
         near(system.trays.get('T1').maxFill, 19.2, 1e-9);
         near(capacity.racewayPlanningCapacity({ width: 12, height: 4, raceway_type: 'tray' }, 0.4), 19.2, 1e-9);
     });
 });
 
-describe('conduit capacity copies', () => {
-    it('use the Conduit Fill page limits in the worker, the module and the page tables', () => {
+describe('conduit capacity', () => {
+    it('use the Conduit Fill page limits in the router and the page tables', () => {
         for (const count of [1, 2, 3, 4, 50]) {
-            assert.equal(worker.conduitFillFraction(count), conduitFillLimit(count));
             assert.equal(capacity.conduitFillFraction(count), conduitFillLimit(count));
         }
         const [conduit] = emt4();
-        for (const Router of [worker.CableRoutingSystem, ModuleRouter]) {
-            for (const fillLimit of [0.2, 0.4, 0.7]) {
-                const system = new Router({ fillLimit });
-                system.addTraySegment(conduit);
-                near(system.getTrayUtilization().C1.max_fill, capacity.racewayPlanningCapacity(conduit, fillLimit), 1e-9);
-                system.updateTrayFill(['C1'], 1, '');
-                near(system.getTrayUtilization().C1.max_fill, 14.753 * 0.53 * Math.min(1, fillLimit / 0.4), 1e-9);
-            }
+        for (const fillLimit of [0.2, 0.4, 0.7]) {
+            const system = new CableRoutingSystem({ fillLimit });
+            system.addTraySegment(conduit);
+            near(system.getTrayUtilization().C1.max_fill, capacity.racewayPlanningCapacity(conduit, fillLimit), 1e-9);
+            system.updateTrayFill(['C1'], 1, '');
+            near(system.getTrayUtilization().C1.max_fill, 14.753 * 0.53 * Math.min(1, fillLimit / 0.4), 1e-9);
         }
     });
 });

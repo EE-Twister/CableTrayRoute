@@ -1,3 +1,5 @@
+import { racewayRunLength } from './src/routing/racewayGeometry.mjs';
+
 export function buildSegmentRows(results = []) {
     const rows = [];
     const parsePoint = point => {
@@ -94,7 +96,7 @@ const scheduledRacewayLength = (record = {}) => {
     const coordinates = ['start_x', 'start_y', 'start_z', 'end_x', 'end_y', 'end_z']
         .map(key => (record[key] === '' || record[key] == null ? Number.NaN : Number(record[key])));
     const geometry = coordinates.every(Number.isFinite)
-        ? Math.hypot(coordinates[3] - coordinates[0], coordinates[4] - coordinates[1], coordinates[5] - coordinates[2])
+        ? racewayRunLength(record.path, coordinates.slice(0, 3), coordinates.slice(3))
         : 0;
     return positiveNumber(record.length_ft, record.lengthFt, record.length, geometry);
 };

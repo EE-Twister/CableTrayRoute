@@ -1,20 +1,4 @@
 const assert = require("assert");
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
-
-const code = fs.readFileSync(
-  path.join(__dirname, "..", "routeWorker.js"),
-  "utf8",
-);
-const sandbox = { console, self: { postMessage: () => {} } };
-vm.createContext(sandbox);
-vm.runInContext(
-  code + "\nthis.CableRoutingSystem = CableRoutingSystem;",
-  sandbox,
-);
-const { CableRoutingSystem } = sandbox;
-
 function describe(name, fn) {
   console.log(name);
   fn();
@@ -30,9 +14,16 @@ function it(name, fn) {
   }
 }
 
+import("../src/routing/cableRoutingSystem.mjs").then(({ CableRoutingSystem }) => {
+const createSystem = (options) =>
+  new CableRoutingSystem({
+    warningLog: (...args) => console.warn(...args),
+    ...options,
+  });
+
 describe("_racewayRoute", () => {
   it("accepts conduit IDs", () => {
-    const system = new CableRoutingSystem({});
+    const system = createSystem({});
     system.addTraySegment({
       tray_id: "tray-1",
       conduit_id: "COND-1",
@@ -54,7 +45,7 @@ describe("_racewayRoute", () => {
   });
 
   it("includes numeric ductbank conduit ids in base graph", () => {
-    const system = new CableRoutingSystem({});
+    const system = createSystem({});
     system.addTraySegment({
       tray_id: "tray-2",
       conduit_id: 0,
@@ -77,7 +68,7 @@ describe("_racewayRoute", () => {
   });
 
   it("warns and ignores ductbank outlines without conduit ids", () => {
-    const system = new CableRoutingSystem({});
+    const system = createSystem({});
     system.addTraySegment({
       tray_id: "outline-1",
       raceway_type: "ductbank",
@@ -106,7 +97,7 @@ describe("_racewayRoute", () => {
   });
 
   it("includes ductbank outlines when configured", () => {
-    const system = new CableRoutingSystem({ includeDuctbankOutlines: true });
+    const system = createSystem({ includeDuctbankOutlines: true });
     system.addTraySegment({
       raceway_type: "ductbank",
       start_x: 0,
@@ -136,7 +127,7 @@ describe("_racewayRoute", () => {
   });
 
   it("reports exclusions for overfilled trays", () => {
-    const system = new CableRoutingSystem({ fillLimit: 0.4 });
+    const system = createSystem({ fillLimit: 0.4 });
     system.addTraySegment({
       tray_id: "tray-over",
       start_x: 0,
@@ -156,7 +147,7 @@ describe("_racewayRoute", () => {
   });
 
   it("warns with mismatched record details", () => {
-    const system = new CableRoutingSystem({ fillLimit: 0.4 });
+    const system = createSystem({ fillLimit: 0.4 });
     system.addTraySegment({
       tray_id: "tray-over",
       start_x: 0,
@@ -192,7 +183,7 @@ describe("_racewayRoute", () => {
   });
 
   it("details ductbank group mismatch with filter", () => {
-    const system = new CableRoutingSystem({ fillLimit: 0.4 });
+    const system = createSystem({ fillLimit: 0.4 });
     system.addTraySegment({
       tray_id: "DB1-1",
       start_x: 0,
@@ -226,7 +217,7 @@ describe("_racewayRoute", () => {
   });
 
   it("warns for group mismatches with formatted record", () => {
-    const system = new CableRoutingSystem({ fillLimit: 0.4 });
+    const system = createSystem({ fillLimit: 0.4 });
     system.addTraySegment({
       tray_id: "tray-group",
       start_x: 0,
@@ -278,14 +269,14 @@ describe("_racewayRoute", () => {
     const start = [0, -73, 0];
     const end = [0, 83, 0];
 
-    let system = new CableRoutingSystem({ proximityThreshold: 72 * 12 });
+    let system = createSystem({ proximityThreshold: 72 * 12 });
     system.addTraySegment(tray);
     let result = system.calculateRoute(start, end, 1, null);
     const reasons = result.exclusions.map((e) => e.reason);
     assert(reasons.includes("start_beyond_proximity"));
     assert(reasons.includes("end_beyond_proximity"));
 
-    system = new CableRoutingSystem({ proximityThreshold: 80 * 12 });
+    system = createSystem({ proximityThreshold: 80 * 12 });
     system.addTraySegment(tray);
     result = system.calculateRoute(start, end, 1, null);
     assert(result.success, "route should succeed with higher threshold");
@@ -293,7 +284,7 @@ describe("_racewayRoute", () => {
   });
 
   it("deduplicates shared field geometry before later route searches", () => {
-    const system = new CableRoutingSystem({});
+    const system = createSystem({});
     const segment = { type: "field", start: [0, 0, 0], end: [10, 0, 0] };
     system.recordSharedFieldSegments([
       segment,
@@ -302,7 +293,12 @@ describe("_racewayRoute", () => {
     ]);
 
     assert.strictEqual(system.sharedFieldSegments.length, 1);
-    assert(system._isSharedSegment({ start: [5, 0, 0], end: [15, 0, 0] }));
+    // Only the 5 ft already run by an earlier cable is shared.
+    assert.strictEqual(system.sharedRuns.routeSharedLength([5, 0, 0], [15, 0, 0]), 5);
   });
 
+});
+}).catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
 });

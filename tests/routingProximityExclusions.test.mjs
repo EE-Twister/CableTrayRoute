@@ -7,15 +7,8 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'assert/strict';
-import { readFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { CableRoutingSystem as Router } from '../src/routing/cableRoutingSystem.mjs';
 import { summarizeRouteScreening } from '../analysis/routeScreeningSummary.mjs';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const workerCode = readFileSync(join(__dirname, '..', 'routeWorker.js'), 'utf8');
-const quietConsole = { ...console, warn() {} };
-const Router = new Function('self', 'console', `${workerCode}\nreturn CableRoutingSystem;`)({ postMessage: () => {} }, quietConsole);
 
 // A row of 20 parallel 100 ft trays, 10 ft apart, running east at y = 0, 10, ... 190.
 const trays = Array.from({ length: 20 }, (_, i) => ({

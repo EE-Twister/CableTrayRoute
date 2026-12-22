@@ -9,8 +9,7 @@ export const buildPullGroupAnalysisMarkup = (analysis, options = {}) => {
     const {
         decisions = {},
         expandedGroupIds = new Set(),
-        escapeHtml,
-        escapeAttr
+        formatDistance, escapeHtml, escapeAttr
     } = options;
     const groups = [...analysis.suggestions, ...analysis.reviewGroups];
     const acceptedCount = analysis.suggestions.filter(group => decisions[group.id] === 'together').length;
@@ -35,7 +34,7 @@ export const buildPullGroupAnalysisMarkup = (analysis, options = {}) => {
             const cardClass = isReview ? 'is-review' : decision === 'together' ? 'is-together' : decision === 'separate' ? 'is-separate' : '';
             html += `<article class="pull-group-card ${cardClass} ${isExpanded ? 'is-expanded' : ''}" data-pull-group-card="${escapeAttr(group.id)}"><div class="pull-group-card-summary">`;
             html += `<button type="button" class="pull-group-card-toggle" data-pull-group-id="${escapeAttr(group.id)}" aria-expanded="${isExpanded}" aria-controls="${escapeAttr(detailId)}"><span class="pull-group-card-chevron" aria-hidden="true">›</span><span class="pull-group-card-identity"><span>${escapeHtml(group.label)} · ${escapeHtml(group.className)}</span><strong>${group.cableCount} cables</strong></span></button>`;
-            html += `<div class="pull-group-card-preview"><span><strong>${Number(group.routeLengthFt).toFixed(0)} ft</strong>route</span><span><strong>${plan.sections?.length || '—'}</strong>sections</span><span><strong>${Number.isFinite(plan.maxTension) ? `${Number(plan.maxTension).toFixed(0)} lbf` : 'Review'}</strong>max tension</span></div>`;
+            html += `<div class="pull-group-card-preview"><span><strong>${escapeHtml(formatDistance(group.routeLengthFt, 0))}</strong>route</span><span><strong>${plan.sections?.length || '—'}</strong>sections</span><span><strong>${Number.isFinite(plan.maxTension) ? `${Number(plan.maxTension).toFixed(0)} lbf` : 'Review'}</strong>max tension</span></div>`;
             html += `<span class="pull-group-status">${escapeHtml(decisionLabel)}</span><div class="pull-group-actions">`;
             if (!isReview) {
                 html += `<button type="button" class="pull-group-decision ${decision === 'together' ? 'is-active' : ''}" data-pull-group-id="${escapeAttr(group.id)}" data-pull-group-decision="together">Plan together</button><button type="button" class="pull-group-decision ${decision === 'separate' ? 'is-active' : ''}" data-pull-group-id="${escapeAttr(group.id)}" data-pull-group-decision="separate">Keep separate</button>`;
@@ -44,7 +43,7 @@ export const buildPullGroupAnalysisMarkup = (analysis, options = {}) => {
             }
             html += `<button type="button" class="pull-group-review-route" data-pull-group-id="${escapeAttr(group.id)}">Show route</button></div></div>`;
             html += `<div class="pull-group-card-detail" id="${escapeAttr(detailId)}" ${isExpanded ? '' : 'hidden'}><div class="pull-group-cables">${group.cableNames.map(name => `<span>${escapeHtml(name)}</span>`).join('')}</div>`;
-            html += `<div class="pull-group-metrics"><span><strong>${Number(group.routeLengthFt).toFixed(0)} ft</strong>Shared route</span><span><strong>${Number(group.combinedWeightLbsFt).toFixed(2)} lb/ft</strong>Combined weight</span><span><strong>${Number(group.equivalentDiameterIn).toFixed(2)} in</strong>Equivalent bundle OD</span><span><strong>${plan.sections?.length || '—'}</strong>Pull sections</span><span><strong>${Number.isFinite(plan.maxTension) ? `${Number(plan.maxTension).toFixed(0)} lbf` : 'Review'}</strong>Maximum tension</span><span><strong>${escapeHtml(weakest?.label || 'Inputs')}</strong>Weakest link</span></div>`;
+            html += `<div class="pull-group-metrics"><span><strong>${escapeHtml(formatDistance(group.routeLengthFt, 0))}</strong>Shared route</span><span><strong>${Number(group.combinedWeightLbsFt).toFixed(2)} lb/ft</strong>Combined weight</span><span><strong>${Number(group.equivalentDiameterIn).toFixed(2)} in</strong>Equivalent bundle OD</span><span><strong>${plan.sections?.length || '—'}</strong>Pull sections</span><span><strong>${Number.isFinite(plan.maxTension) ? `${Number(plan.maxTension).toFixed(0)} lbf` : 'Review'}</strong>Maximum tension</span><span><strong>${escapeHtml(weakest?.label || 'Inputs')}</strong>Weakest link</span></div>`;
             html += `<ul class="pull-group-reasons">${group.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>`;
             if (!isReview) {
                 html += `<p class="pull-group-equipment-note">Group plan: ${equipment.payoffStations || 0} payoff station${equipment.payoffStations === 1 ? '' : 's'} · ${equipment.cableReels || 0} cable reels · ${equipment.tuggers || 0} tugger setup${equipment.tuggers === 1 ? '' : 's'} · ${equipment.handPulls || 0} hand pull${equipment.handPulls === 1 ? '' : 's'} · ${equipment.sheaves || 0} sheaves · ${equipment.rollers || 0} rollers.${group.equipmentSavings.pullOperations ? ` Avoids ${group.equipmentSavings.pullOperations} separate pull operation${group.equipmentSavings.pullOperations === 1 ? '' : 's'}.` : ' No pull-operation reduction; grouping is still physically feasible under the screening limits.'}</p>`;
@@ -81,8 +80,7 @@ export const buildPullReviewMarkup = (results, options = {}) => {
         html += buildPullGroupAnalysisMarkup(groupAnalysis, {
             decisions,
             expandedGroupIds,
-            escapeHtml,
-            escapeAttr
+            formatDistance, escapeHtml, escapeAttr
         });
     }
     html += '<div class="pull-check-guidance"><span aria-hidden="true">↗</span><div><strong>Setup locations are already calculated.</strong><p>The Pull plan pill describes the result; it is not a button. Choose <strong>Show setup locations</strong> to select that cable and display its reel, tugger or hand-pull receiving point, sheave, and roller locations on the 3D canvas.</p></div></div>';
@@ -117,7 +115,7 @@ export const buildPullReviewMarkup = (results, options = {}) => {
             : 'Direction was fixed by the pull strategy setting.';
         const handPullCount = equipment.counts?.handPulls || 0;
         const handPullReason = handPullCount
-            ? ` ${handPullCount} short section${handPullCount === 1 ? '' : 's'} meet both hand-pull limits: ≤ ${Number(selected.assumptions?.maxHandPullLengthFt || 25).toFixed(0)} ft and ≤ ${Number(selected.assumptions?.maxHandPullTensionLbf || 200).toFixed(0)} lbf.`
+            ? ` ${handPullCount} short section${handPullCount === 1 ? '' : 's'} meet both hand-pull limits: ≤ ${formatDistance(selected.assumptions?.maxHandPullLengthFt || 25, 0)} and ≤ ${Number(selected.assumptions?.maxHandPullTensionLbf || 200).toFixed(0)} lbf.`
             : '';
         html += `<section class="pull-field-plan" aria-label="Selected cable field pull plan"><div class="pull-field-plan-heading"><div><span>Selected cable field plan</span><h4>${escapeHtml(selectedRoute.cable)} · ${escapeHtml(selected.directionLabel)}</h4><p>${escapeHtml(directionReason + handPullReason)}</p></div><span class="pull-direction-badge">${escapeHtml(selected.direction === 'reverse' ? 'Reverse pull selected' : 'Forward pull selected')}</span></div>`;
         html += buildPullConstructabilityMarkup(selected.constructability, escapeHtml);
@@ -137,7 +135,7 @@ export const buildPullReviewMarkup = (results, options = {}) => {
             html += '<div class="pull-sheave-strip"><strong>Sheave schedule</strong>';
             equipment.sheaves.forEach(sheave => {
                 const transition = sheave.transition ? ` · ${sheave.transition}` : '';
-                html += `<span class="${sheave.pass ? '' : 'is-warning'}">S${sheave.index} @ ${escapeHtml(formatDistance(sheave.distanceFromPullStart))} · ${Number(sheave.angleDeg).toFixed(0)}° · radius ≥ ${Number(sheave.recommendedRadiusFt).toFixed(2)} ft · support ${Number(sheave.reactionLbf).toFixed(0)} / ${Number(sheave.capacityLbf).toFixed(0)} lbf${escapeHtml(transition)}</span>`;
+                html += `<span class="${sheave.pass ? '' : 'is-warning'}">S${sheave.index} @ ${escapeHtml(formatDistance(sheave.distanceFromPullStart))} · ${Number(sheave.angleDeg).toFixed(0)}° · radius ≥ ${escapeHtml(formatDistance(sheave.recommendedRadiusFt))} · support ${Number(sheave.reactionLbf).toFixed(0)} / ${Number(sheave.capacityLbf).toFixed(0)} lbf${escapeHtml(transition)}</span>`;
             });
             html += '</div>';
         }

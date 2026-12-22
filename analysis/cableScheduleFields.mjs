@@ -6,6 +6,8 @@
  * records carry other names for the same thing, sometimes beside the edited one, so the edited field is
  * always read first and the others only fill a gap.
  */
+import { racewayRunLength } from '../src/routing/racewayGeometry.mjs';
+
 
 const LENGTH_FIELDS = ['length', 'length_ft', 'lengthFt', 'route_length', 'cable_length', 'total_length'];
 const RUN_FIELDS = [
@@ -63,13 +65,13 @@ function point(value) {
   return xyz.every(Number.isFinite) ? xyz : null;
 }
 
-/** Length of a tray, conduit or ductbank in feet: its own length, else the distance between its ends. @param {any} raceway */
+/** Length of a tray, conduit or ductbank in feet: its own length, else along its path, else the distance between its ends. @param {any} raceway */
 export function racewayLengthFt(raceway) {
   const stated = firstPositive(raceway, ['length_ft', 'lengthFt', 'length']);
   if (stated) return stated;
   const start = point(raceway?.start) || point([raceway?.start_x, raceway?.start_y, raceway?.start_z]);
   const end = point(raceway?.end) || point([raceway?.end_x, raceway?.end_y, raceway?.end_z]);
-  return start && end ? Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]) : 0;
+  return start && end ? racewayRunLength(raceway.path, start, end) : 0;
 }
 
 /**

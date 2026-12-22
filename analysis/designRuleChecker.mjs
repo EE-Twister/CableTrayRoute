@@ -37,6 +37,7 @@ import {
 } from './autoSize.mjs';
 import { EGC_SIZE_FIELDS, conductorCircularMils, proportionalEgcSize, requiredCopperEgcSize } from './egcSizing.mjs';
 import { isMotorCircuitCable } from './motorCircuit.mjs';
+import { cableGroupKey } from './cableGroups.mjs';
 import { evaluateTrayFill, evaluateTrayFillWithCompartments, summarizeTrayFillResult, trayFillTableReference, traySlotCount } from './trayFill.mjs';
 
 // ---------------------------------------------------------------------------
@@ -190,10 +191,10 @@ function parseSlotGroupAssignments(rawSlotGroups, slotGroupsMap, numSlots) {
   const assignments = new Map();
   const addAssignment = (slotKey, groupValue) => {
     const slotIndex = Number.parseInt(String(slotKey), 10);
-    const group = String(groupValue ?? '').trim();
+    const group = cableGroupKey(groupValue);
     if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= numSlots || !group) return false;
-    if (assignments.has(group) && assignments.get(group) !== slotIndex) return false;
-    assignments.set(group, slotIndex);
+    // A group may have more than one slot.
+    assignments.set(group, (assignments.get(group) ?? new Set()).add(slotIndex));
     return true;
   };
 
@@ -571,11 +572,13 @@ function checkSegregation(trays, trayCableMap) {
     const cables = trayCableMap.get(tray.tray_id) ?? [];
     if (cables.length < 2) continue;
 
-    const groups = new Set(
-      cables
-        .map(c => (c.allowed_cable_group ?? c.cable_group ?? '').trim())
-        .filter(Boolean)
-    );
+    // By comparison key, so "Power" and "POWER" are one group; shown as entered.
+    const groupNames = new Map();
+    cables.forEach(c => {
+      const name = String(c.allowed_cable_group ?? c.cable_group ?? '').trim();
+      if (name && !groupNames.has(cableGroupKey(name))) groupNames.set(cableGroupKey(name), name);
+    });
+    const groups = new Set(groupNames.keys());
 
     if (groups.size > 1) {
       const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
@@ -583,14 +586,14 @@ function checkSegregation(trays, trayCableMap) {
         const assignments = parseSlotGroupAssignments(tray.slot_groups, tray.slotGroups, numSlots);
         if (assignments) {
           const groupsCovered = [...groups].every(group => assignments.has(group));
-          const assignedSlots = new Set([...groups].map(group => assignments.get(group)));
-          const groupsSeparated = assignedSlots.size === groups.size;
+          const assignedSlots = [...groups].flatMap(group => [...(assignments.get(group) ?? [])]);
+          const groupsSeparated = new Set(assignedSlots).size === assignedSlots.length;
           const cablesRespectAssignments = cables.every((cable) => {
-            const group = (cable.allowed_cable_group ?? cable.cable_group ?? '').trim();
+            const group = cableGroupKey(cable.allowed_cable_group ?? cable.cable_group);
             if (!group || !assignments.has(group)) return true;
             const slotIndex = cableSlotIndex(cable);
             if (slotIndex === null) return true;
-            return slotIndex === assignments.get(group);
+            return assignments.get(group).has(slotIndex);
           });
           if (groupsCovered && groupsSeparated && cablesRespectAssignments) continue;
         }
@@ -602,7 +605,7 @@ function checkSegregation(trays, trayCableMap) {
         severity: DRC_SEVERITY.ERROR,
         location: tray.tray_id,
         message:
-          `Voltage segregation violation: cables from groups [${[...groups].join(', ')}] ` +
+          `Voltage segregation violation: cables from groups [${[...groupNames.values()].join(', ')}] ` +
           `share tray "${tray.tray_id}" (allowed group: "${trayGroup || 'any'}").`,
         detail:
           `Cables: ${cables.slice(0, 5).map(c => c.name ?? c.tag).join(', ')}` +

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { buildRouteSceneModel } from '../routeSceneModel.mjs';
+import {
+  hexColor, normalizedCableGroup, normalizedRacewayFilter, racewayClassColor, racewayMatchesFilter, summarizeRacewayFilter
+} from '../racewayClassColors.mjs';
 import { renderRouteTooltip } from './routeTooltipView.mjs';
 
 const COLORS = {
@@ -39,31 +42,9 @@ const COLORS = {
   equipmentLight: 0x94a3b3
 };
 
-const RACEWAY_CLASS_COLORS = {
-  HV: 0xc2410c,
-  MV: 0xb45309,
-  LV: 0x2563eb,
-  CONTROL: 0x0f766e,
-  SIGNAL: 0x7c3aed,
-  INSTRUMENT: 0x7c3aed,
-  INSTRUMENTATION: 0x7c3aed,
-  COMMUNICATION: 0x047857,
-  COMMUNICATIONS: 0x047857
-};
-
-const RACEWAY_CLASS_PALETTE = [0xbe123c, 0x0369a1, 0x047857, 0x7e22ce, 0xa16207, 0x0f766e];
-
-const normalizedCableGroup = value => String(value || '').trim().toUpperCase();
-
-const racewayClassColor = (group, fallback = COLORS.tray) => {
-  const normalized = normalizedCableGroup(group);
-  if (!normalized) return fallback;
-  if (RACEWAY_CLASS_COLORS[normalized]) return RACEWAY_CLASS_COLORS[normalized];
-  const hash = [...normalized].reduce((value, character) => ((value * 31) + character.charCodeAt(0)) >>> 0, 0);
-  return RACEWAY_CLASS_PALETTE[hash % RACEWAY_CLASS_PALETTE.length];
-};
-
-const hexColor = color => `#${Number(color).toString(16).padStart(6, '0')}`;
+/** Distances are held in feet and shown in the units the page uses. */
+const distanceText = (feet, digits = 0) => globalThis.units?.formatDistance?.(Number(feet) || 0, digits)
+  ?? `${(Number(feet) || 0).toFixed(digits)} ft`;
 
 const Z_UP = new THREE.Vector3(0, 0, 1);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
@@ -410,6 +391,7 @@ export class RouteViewer3D {
 
   sceneSignature(model = this.model) {
     return JSON.stringify([
+      distanceText(1, 2),
       this.contextDensity,
       this.heatmapEnabled,
       this.selectedRouteIndex,
@@ -1085,7 +1067,7 @@ export class RouteViewer3D {
         .multiplyScalar(0.5)
         .toArray();
       point[2] += 4.5;
-      this.addLabel(`${elevatedSegment.racewayId} · EL. ${elevation.toFixed(0)} ft`, point, 'route-viewer-label--elevation');
+      this.addLabel(`${elevatedSegment.racewayId} · EL. ${distanceText(elevation)}`, point, 'route-viewer-label--elevation');
     }
     this.addPullEquipmentMarkers(route, index);
     if (focus) {
@@ -1203,7 +1185,7 @@ export class RouteViewer3D {
     ].forEach(([start, end]) => addOrientedCylinder(group, start, end, 0.09, frameMaterial, {}, 8));
     this.routeGroup.add(group);
     this.addLabel(
-      `REEL ${reel.index} · ${Number(reel.distanceFromPullStart || 0).toFixed(0)} ft`,
+      `REEL ${reel.index} · ${distanceText(reel.distanceFromPullStart)}`,
       [point.x, point.y, point.z + 3.05],
       'route-viewer-label--reel',
       [point.x, point.y, point.z + 1.4]
@@ -1289,7 +1271,7 @@ export class RouteViewer3D {
     );
     this.routeGroup.add(group);
     this.addLabel(
-      `PULL ${handPull.index} BY HAND · ${Number(handPull.sectionLengthFt || 0).toFixed(0)} ft / ${Number(handPull.requiredForceLbf || 0).toFixed(0)} lbf`,
+      `PULL ${handPull.index} BY HAND · ${distanceText(handPull.sectionLengthFt)} / ${Number(handPull.requiredForceLbf || 0).toFixed(0)} lbf`,
       [point.x, point.y, point.z + 3.05],
       'route-viewer-label--hand',
       [point.x, point.y, point.z + 0.9]
@@ -1314,7 +1296,7 @@ export class RouteViewer3D {
     group.add(base);
     this.routeGroup.add(group);
     this.addLabel(
-      `SHEAVE S${sheave.index} · R ≥ ${Number(sheave.recommendedRadiusFt || 0).toFixed(1)} ft`,
+      `SHEAVE S${sheave.index} · R ≥ ${distanceText(sheave.recommendedRadiusFt, 1)}`,
       [point.x, point.y, point.z + 2.75],
       'route-viewer-label--sheave',
       [point.x, point.y, point.z + 1.15]
@@ -1509,7 +1491,7 @@ export class RouteViewer3D {
     this.elevationScale.replaceChildren();
     levels.forEach(level => {
       const label = document.createElement('span');
-      label.textContent = level === 0 ? 'GRADE · 0 ft' : `${level} ft`;
+      label.textContent = level === 0 ? `GRADE · ${distanceText(0)}` : distanceText(level);
       label.classList.toggle('is-grade', level === 0);
       this.elevationScale.appendChild(label);
     });
@@ -1601,15 +1583,7 @@ export class RouteViewer3D {
   }
 
   racewayMatchesFilter(raceway) {
-    if (!raceway || this.racewayFilter === 'all') return true;
-    const racewayGroup = normalizedCableGroup(raceway.allowedGroup);
-    if (this.racewayFilter === 'compatible') {
-      return !this.selectedCableGroup || !racewayGroup || racewayGroup === this.selectedCableGroup;
-    }
-    if (this.racewayFilter.startsWith('group:')) {
-      return racewayGroup === normalizedCableGroup(this.racewayFilter.slice(6));
-    }
-    return true;
+    return racewayMatchesFilter(raceway, this.racewayFilter, this.selectedCableGroup);
   }
 
   isRacewayVisible(raceway) {
@@ -1631,10 +1605,7 @@ export class RouteViewer3D {
   }
 
   setRacewayFilter(filter) {
-    const normalized = String(filter || 'compatible').trim();
-    this.racewayFilter = normalized === 'all' || normalized === 'compatible' || normalized.startsWith('group:')
-      ? normalized
-      : 'compatible';
+    this.racewayFilter = normalizedRacewayFilter(filter);
     this.updateRacewayVisibility();
   }
 
@@ -1644,22 +1615,12 @@ export class RouteViewer3D {
   }
 
   getRacewayFilterSummary() {
-    const classCounts = {};
-    this.model.raceways.forEach(raceway => {
-      const group = raceway.allowedGroup || 'OPEN';
-      classCounts[group] = (classCounts[group] || 0) + 1;
-    });
-    return {
-      mode: this.racewayFilter,
-      selectedCableGroup: this.selectedCableGroup,
+    return summarizeRacewayFilter({
+      raceways: this.model.raceways,
       visibleCount: this.visibleRaceways().length,
-      totalCount: this.model.raceways.length,
-      classCounts,
-      classColors: Object.fromEntries(Object.keys(classCounts).map(group => [
-        group,
-        hexColor(racewayClassColor(group === 'OPEN' ? '' : group, COLORS.tray))
-      ]))
-    };
+      filter: this.racewayFilter,
+      selectedCableGroup: this.selectedCableGroup
+    });
   }
 
   setLayerVisibility(layer, visible) {

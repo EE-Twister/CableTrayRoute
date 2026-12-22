@@ -2,16 +2,11 @@
  * The router could leave a tray only at its two ends: a cable tapping a 500 ft
  * tray at 100 and 400 measured 506 ft instead of 306 ft, a cable between two
  * branches ran in the field beside their header, and trays crossing mid-span
- * never connected. Checked for the worker and the module copy, and against an
- * independent brute-force search on random networks.
+ * never connected. Also checked against an independent brute-force search on random networks.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { CableRoutingSystem as ModuleRouter } from '../src/routing/cableRoutingSystem.mjs';
-
-const workerCode = readFileSync(new URL('../routeWorker.js', import.meta.url), 'utf8');
-const WorkerRouter = new Function('self', 'console', `${workerCode}\nreturn CableRoutingSystem;`)({ postMessage() {} }, { ...console, warn() {} });
+import { CableRoutingSystem } from '../src/routing/cableRoutingSystem.mjs';
 
 const tray = (id, a, b, extra = {}) => ({
     tray_id: id, start_x: a[0], start_y: a[1], start_z: a[2], end_x: b[0], end_y: b[1], end_z: b[2],
@@ -93,7 +88,7 @@ function bruteForce(trays, start, end) {
     }
 }
 
-for (const [name, Router] of [['module', ModuleRouter], ['worker', WorkerRouter]]) {
+for (const [name, Router] of [['cable', CableRoutingSystem]]) {
     describe(`${name} router`, () => {
         it('taps on and off one tray where the cable ends are', () => {
             // 3 ft to the tray at 100, 300 ft along it, 3 ft off at 400: 306 ft.
