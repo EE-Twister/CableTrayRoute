@@ -311,6 +311,10 @@ function checkLabel(name) {
 }
 
 function _checkNoteUI(checkName, result) {
+  return [_checkReasonUI(checkName, result), result.note].filter(Boolean).join(' ');
+}
+
+function _checkReasonUI(checkName, result) {
   if (result.status === 'incomplete') {
     if (checkName === 'aic' && result.ratingKA == null)       return 'Enter interrupt rating in one-line properties.';
     if (checkName === 'aic' && result.faultKA == null)        return 'Run Short Circuit study first.';
@@ -318,6 +322,9 @@ function _checkNoteUI(checkName, result) {
     if (checkName === 'sccr' && result.sccrKA == null)        return 'Enter SCCR in one-line properties.';
     if (checkName === 'thermal' && result.actualMm2 == null)  return 'Specify conductor size in one-line properties.';
     if (checkName === 'thermal' && result.faultKA == null)    return 'No short-circuit data for this cable.';
+    if ((checkName === 'withstand' || checkName === 'thermal') && result.clearingTimeS == null && result.faultKA != null) {
+      return result.note ? '' : 'Run Arc Flash for a clearing time, or enter one in one-line properties.';
+    }
     return 'Missing data.';
   }
   if (result.status === 'fail') {

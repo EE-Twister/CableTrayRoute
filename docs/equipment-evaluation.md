@@ -36,7 +36,7 @@ limits it.
 - **Fail:** Device or bus cannot withstand the fault for the clearing time — reduce clearing time or upgrade rating.
 - **Incomplete:** No withstand rating entered, or no clearing time available.
 
-Applies to: Breakers (via `withstandRatingKA`, `withstandCycles`), switchboards (via `withstand_1s_ka` at 60 cycles).
+Applies to: Breakers (an entered withstand rating or the linked device's short-time withstand), switchboards (via `withstand_1s_ka` at 60 cycles).
 
 ### 3. Cable I²t Thermal Duty (NEC 110.10 / IEC 60364-5-54)
 
@@ -62,13 +62,13 @@ Applies to: Cable segments on the one-line (`type: 'cable'`) and cable schedule 
 
 ### 4. SCCR — Short-Circuit Current Rating (NEC 409.22)
 
-Compares the assembly SCCR against available fault current. Applies to MCC (`type: 'mcc'`) components with `sccr_ka` prop.
+Compares the assembly SCCR against available fault current. Applies to MCCs (type `mcc`, or the library MCC, which is a `panel` with subtype `mcc`) and to disconnects, starters and drives that have an `sccr_ka` value. An MCC is judged on its SCCR alone: the AIC and withstand checks are added only where those ratings are entered.
 
 ## Prerequisites
 
 1. **One-Line Diagram:** Add breakers, fuses, switchboards, and cable segments with the relevant rating properties filled in (see below).
 2. **Short Circuit Study:** Run to generate `threePhaseKA` results.
-3. **Arc Flash Study** *(optional but recommended):* Provides clearing times per component.
+3. **Arc Flash Study** *(optional but recommended):* Provides clearing times per component. A time that Arc Flash only assumed (0.2 s, or 2 s when the device may not clear) is not used: the check stays Incomplete and says why. A `clearing_time` entered on the component is used when Arc Flash has none.
 
 ## Entering Rating Data
 
@@ -76,9 +76,9 @@ Open the One-Line editor, select a component, and fill the following properties:
 
 | Component | Property | Description |
 |-----------|----------|-------------|
-| Breaker/Fuse | `interruptRatingKA` | AIC interrupting rating (kA) |
-| Breaker/Fuse | `withstandRatingKA` | Short-time withstand (kA) |
-| Breaker/Fuse | `withstandCycles`   | Withstand duration (cycles; default 30) |
+| Breaker/Fuse | `interrupt_rating_ka`, `interrupting_rating_ka` | AIC interrupting rating (kA) |
+| Breaker/Fuse | `short_time_withstand_ka` | Short-time withstand (kA) |
+| Breaker/Fuse | `short_time_withstand_cycles` | Withstand duration (cycles; default 30) |
 | Switchboard  | `interrupting_ka`   | Interrupting rating (kA) |
 | Switchboard  | `withstand_1s_ka`   | 1-second withstand (kA) |
 | Panel        | `main_interrupting_ka` | Main device AIC (kA) |
@@ -87,7 +87,9 @@ Open the One-Line editor, select a component, and fill the following properties:
 | Cable seg.   | `material`          | `copper` or `aluminium` |
 | Cable seg.   | `insulation_type`   | `xlpe`, `pvc`, or `epr` |
 
-Devices linked via the `device` property to a `protectiveDevices.json` entry will inherit that entry's `interruptRating`, `withstandRatingKA`, and `withstandCycles` values.
+The older names `interruptRatingKA`, `withstandRatingKA`, `withstandCycles` and `sccrKA` still work.
+
+A linked protective device (the TCC device chosen in the One-Line, or the older `device` property) adds its own ratings: its interrupting rating at the system voltage, and its short-time withstand. Where the entered and linked ratings differ, or the two breaker fields differ, the lowest is used and the note says so. A blank or zero rating counts as not entered.
 
 ## Exports
 
@@ -107,5 +109,5 @@ Devices linked via the `device` property to a `protectiveDevices.json` entry wil
 ## Limitations
 
 - Fault current used is the bolted 3-phase symmetrical value from the Short Circuit study. Asymmetrical (peak) current checks are not performed.
-- Clearing times come from the Arc Flash study; if no arc flash data is available, withstand and cable thermal checks are marked Incomplete.
+- Clearing times come from the Arc Flash study; if no arc flash data and no entered clearing time are available, withstand and cable thermal checks are marked Incomplete.
 - Cable schedule entries (`getCables()`) use the worst-case fault current from the source bus; conservative but may show Incomplete if no bus mapping exists.
