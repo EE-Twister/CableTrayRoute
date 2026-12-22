@@ -99,7 +99,9 @@ on process-global browser storage.
 Computes three-phase (3LG), single-line-to-ground (SLG), line-to-line (L-L), and
 double-line-to-ground (DLG) fault currents for each bus. Each bus result's
 `impedanceProvenance.segments` lists the source of every impedance segment
-(for example `"One-Line source data"` or `"Cable Schedule"`).
+(for example `"One-Line source data"` or `"Cable Schedule"`). A transformer's result
+is for the side named in `reportedSide`, and its `windings` array gives the fault
+currents and voltage at every side.
 
 **Request body:** `{}` (no parameters required; uses stored project data)
 

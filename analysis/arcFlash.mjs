@@ -811,6 +811,28 @@ function describeFeeds(clearing, motorShare, tagOf, addNote, addRequired) {
 }
 
 /**
+ * Arc flash at a transformer is worked out at each winding, with that winding's fault current and voltage,
+ * and the side with the most incident energy is reported.
+ * @param {{ windings: any[] }} fault
+ * @param {(side: any) => any} evaluate
+ */
+function worstTransformerSide(fault, evaluate) {
+  const evaluated = fault.windings.filter(side => side.threePhaseKA > 0);
+  const sides = (evaluated.length ? evaluated : fault.windings.slice(0, 1)).map(side => ({ side, entry: evaluate(side) }));
+  const { side, entry } = sides.reduce((worst, next) => (next.entry.incidentEnergy > worst.entry.incidentEnergy ? next : worst));
+  entry.transformerSide = side.side;
+  if (sides.length > 1) {
+    entry.notes = [...(entry.notes || []), `Reported for the ${side.side} side, the worst of: ${sides.map(item => `${item.side.side} ${item.side.prefaultKV} kV ${item.entry.incidentEnergy} cal/cm²`).join(', ')}.`];
+  }
+  const missing = fault.windings.filter(item => !(item.threePhaseKA > 0)).flatMap(item => item.requiredInputs || []);
+  if (evaluated.length && missing.length) {
+    entry.requiredInputs = [...new Set([...(entry.requiredInputs || []), ...missing])];
+    entry.calculationStatus = 'incomplete';
+  }
+  return entry;
+}
+
+/**
  * Compute incident energy and the arc-flash boundary using the full
  * IEEE 1584-2018 model (analysis/ieee1584.mjs — validated against the
  * standard's Annex D.1 and D.2 worked examples).
@@ -882,8 +904,8 @@ export async function runArcFlash(options = {}) {
   const protection = createProtectiveResolver(comps);
   const studyFrequencyHz = resolveStudyFrequencyHz(options, scOptions, comps);
   const results = {};
-  comps.forEach(comp => {
-    const fault = sc[comp.id];
+  /** @param {any} comp @param {any} fault @param {Record<string, any>} sc @param {number | null} [sideKV] winding voltage when `fault` is one side of a transformer */
+  const evaluateLocation = (comp, fault, sc, sideKV = null) => {
     const shortCircuitAvailable = Number.isFinite(fault?.threePhaseKA) && fault.threePhaseKA > 0;
     const Ibf = shortCircuitAvailable ? fault.threePhaseKA : 0;
     const compClearing = parseNumeric(pickValue(comp, 'clearing_time'));
@@ -906,9 +928,9 @@ export async function runArcFlash(options = {}) {
     const cfg = cfgRaw !== null && ELECTRODE_CONFIGS.includes(cfgRaw) ? cfgRaw : (enclosure === 'open' ? 'VOA' : 'VCB');
     const voltageSettingRaw = firstParsedNumeric(pickValue(comp, 'kV'), pickValue(comp, 'baseKV'), pickValue(comp, 'prefault_voltage'));
     const componentVoltageV = resolveVoltage(comp);
-    const V = voltageSettingRaw !== null && voltageSettingRaw > 0
+    const V = sideKV ?? (voltageSettingRaw !== null && voltageSettingRaw > 0
       ? voltageSettingRaw
-      : (componentVoltageV !== null && componentVoltageV > 0 ? componentVoltageV / 1000 : 0.48);
+      : (componentVoltageV !== null && componentVoltageV > 0 ? componentVoltageV / 1000 : 0.48));
 
     const split = Array.isArray(fault?.faultCurrentSplit?.paths) && fault.faultCurrentSplit.paths.length ? fault.faultCurrentSplit : null;
     const componentOf = path => (path?.deviceId ? componentById.get(path.deviceId) : null);
@@ -988,7 +1010,7 @@ export async function runArcFlash(options = {}) {
     // PPE-category tables are a separate selection method and must not be
     // assigned by mapping calculated energy to category thresholds.
     const minimumArcRating = energy > 1.2 ? Math.ceil(energy * 100) / 100 : 0;
-    const voltage = resolveVoltage(comp);
+    const voltage = sideKV !== null ? sideKV * 1000 : resolveVoltage(comp);
     const approaches = computeApproachDistances(voltage);
     const notes = [];
     const requiredInputs = [];
@@ -1146,7 +1168,13 @@ export async function runArcFlash(options = {}) {
     };
     if (notes.length) entry.notes = notes;
     if (requiredInputs.length) entry.requiredInputs = requiredInputs;
-    results[comp.id] = entry;
+    return entry;
+  };
+  comps.forEach(comp => {
+    const fault = sc[comp.id];
+    results[comp.id] = fault?.windings
+      ? worstTransformerSide(fault, side => evaluateLocation(comp, side, { ...sc, [comp.id]: side }, side.prefaultKV))
+      : evaluateLocation(comp, fault, sc);
   });
   const resultEntries = Object.values(results);
   results._runMetadata = {

@@ -28,7 +28,7 @@ describe('One-Line data-state overlay model', () => {
   it('lists a legend for each overlay and none for unknown modes', () => {
     assert.deepEqual(Object.keys(DATA_STATE_LEGENDS), ['review', 'validation', 'loadFlow', 'faultDuty', 'arcFlash', 'operating']);
     assert.deepEqual(dataStateLegendItems('validation').map(item => item.key), ['pass', 'fail']);
-    assert.deepEqual(dataStateLegendItems('loadFlow').map(item => item.key), ['pass', 'warn', 'fail', 'none', 'stale', 'unknown']);
+    assert.deepEqual(dataStateLegendItems('loadFlow').map(item => item.key), ['pass', 'warn', 'fail', 'deenergized', 'none', 'stale', 'unknown']);
     assert.deepEqual(dataStateLegendItems('none'), []);
     assert.deepEqual(dataStateLegendItems('toString'), []);
     const copy = dataStateLegendItems('review');
@@ -128,6 +128,12 @@ describe('One-Line data-state overlay model', () => {
     assert.equal(keys(loadFlowState([0.88, 1.0], keep)), 'fail|Voltage deviation 12.0%');
     assert.equal(loadFlowState([], () => assert.fail('no provenance without a result')).key, 'none');
     assert.equal(loadFlowState([1], state => withStudyProvenance(state, { ...fresh, status: 'stale' })).key, 'stale');
+  });
+
+  it('shows a bus the last load flow gave no voltage as de-energized or not solved', () => {
+    assert.equal(keys(loadFlowState([], keep, 'de-energized')), 'deenergized|De-energized');
+    assert.equal(keys(loadFlowState([], keep, 'not-solved')), 'warn|Not solved by load flow');
+    assert.equal(loadFlowState([], state => withStudyProvenance(state, { ...fresh, status: 'stale' }), 'de-energized').key, 'stale');
   });
 
   it('reads the first entered interrupting rating', () => {
