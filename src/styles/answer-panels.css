@@ -158,6 +158,7 @@ body.dark-mode { --chart-1: #4c94f0; --chart-2: #e7702f; --chart-3: #12a88c; --c
   .sk-svg { forced-color-adjust: none; background: Canvas; }
 }
 @media print {
+  :root, body, body.dark-mode { --chart-1: #2563eb; --chart-2: #e8590c; --chart-3: #00a383; --chart-4: #7048e8; }
   .answer, .viz-figure, .sketch { break-inside: avoid; }
   .answer, .answer *, .sk-svg, .sk-svg * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .answer__next, .sketch__hint, .viz-numbers, .ck-marker-grip { display: none; }
