@@ -8,7 +8,7 @@ When successful route results exist, the estimator uses the signed, route-scoped
 
 Cable cost covers every parallel run in the Cable Schedule: conductors × length × **Parallel Runs** × unit price. Routed lengths are used when they exist, otherwise the schedule's **Length (ft)**. Trays and conduits without a typed length use the distance between their start and end points.
 
-When the price list has no entry for a size (for example 600 kcmil), the category's general figure is used. Those line items are marked "No price listed for this size" and totalled in a warning at the top of the results, and the workbook marks them under **Price Note**.
+When the price list has no entry for a size (for example 600 kcmil), the category's general figure is used. Those line items are marked "No price listed for this size" and totalled in a warning at the top of the results, and the workbook marks them under **Price Note**. A category with no general figure either (supports and ductbank construction, unless you import prices) is counted at $0: the warning names it and the workbook says "No price listed: counted at $0".
 
 For detailed estimates — such as those submitted to a client or used for contractor bid comparison — you can import a **custom pricing book** from a CSV file. Typical sources include:
 

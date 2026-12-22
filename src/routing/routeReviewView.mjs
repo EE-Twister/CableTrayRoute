@@ -67,7 +67,7 @@ export function renderRouteSummaryPanel(
             <div class="route-review-kpi"><i aria-hidden="true">↔</i><span><strong id="selected-route-kpi-length">${escapeHtml(distance(summary.primaryLength))}</strong><small>selected route</small></span></div>
             <div class="route-review-kpi"><i aria-hidden="true">◦</i><span><strong id="selected-route-kpi-contained">${containedText(summary.primaryLength, summary.primaryFieldLength)}</strong><small>selected route · ${escapeHtml(distance(summary.containedLength))} in raceway, all routes</small></span></div>
             ${summary.overloadCount
-                ? `<button type="button" id="route-overload-kpi" class="route-review-kpi route-review-kpi--warning" aria-controls="updated-utilization-details"><i aria-hidden="true">!</i><span><strong>${summary.overloadCount} overloads</strong><small>View affected raceways</small></span></button>`
+                ? `<button type="button" id="route-overload-kpi" class="route-review-kpi route-review-kpi--warning" aria-controls="updated-utilization-details"><i aria-hidden="true">!</i><span><strong>${summary.overloadCount} overload${summary.overloadCount === 1 ? '' : 's'}</strong><small>View affected raceways</small></span></button>`
                 : '<div class="route-review-kpi route-review-kpi--safe"><i aria-hidden="true">◆</i><span><strong>0 overloads</strong><small>within review threshold</small></span></div>'}
         </div>
     `;
