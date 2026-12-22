@@ -73,6 +73,13 @@ const calcPullTension = globalThis.calcPullTension || function(routeSegments = [
 // Cell size (ft) of the shared field segment index; see _indexSharedSegment.
 const SHARED_SEGMENT_CELL = 1;
 
+// A conduit's width and height hold its inside diameter, so its area is a circle's.
+const isConduitRaceway = tray => tray.raceway_type === 'conduit' || (tray.conduit_id != null && tray.conduit_id !== '');
+const racewayInternalArea = tray => tray.width * tray.height * (isConduitRaceway(tray) ? Math.PI / 4 : 1);
+// NEC Chapter 9 Table 1. This classic script cannot import racewayCapacity.mjs,
+// so this is a copy; tests/conduitRoutingFill.test.mjs keeps the two alike.
+const conduitFillFraction = cableCount => (cableCount === 1 ? 0.53 : cableCount === 2 ? 0.31 : 0.4);
+
 class MinHeap {
     constructor() {
         this.heap = [];
@@ -140,8 +147,8 @@ class CableRoutingSystem {
 
     addTraySegment(tray) {
         const numSlots = Math.max(1, parseInt(tray.num_slots) || 1);
-        const slotArea = (tray.width * tray.height) / numSlots;
-        const maxFill  = slotArea * this.fillLimit;
+        const isConduit = isConduitRaceway(tray);
+        const slotArea = racewayInternalArea(tray) / numSlots;
 
         // Parse slot_groups: JSON string or plain object → Map<slotIndex, groupName>
         const slotGroups = new Map();
@@ -171,10 +178,27 @@ class CableRoutingSystem {
         this.trays.set(tray.tray_id, {
             ...tray,
             ductbank_id: tray.ductbank_id, ductbankTag: tray.ductbankTag,
-            numSlots, maxFill,
+            numSlots, slotArea, isConduit,
+            // Existing fill of unknown make-up counts as one cable, the count
+            // that leaves the lowest limit for the next cable (31%).
+            cableCount: existingFill > 0 ? 1 : 0,
             slotFills,
             slotGroups,
         });
+        this._refreshMaxFill(this.trays.get(tray.tray_id));
+    }
+
+    // Fill limit (in²) of one slot once the raceway holds cableCount cables. A
+    // conduit follows NEC Chapter 9 Table 1; the planning limit only applies to
+    // it when set below 40%, and then lowers the three limits in proportion.
+    _slotFillLimit(tray, cableCount) {
+        if (!tray.isConduit) return tray.slotArea * this.fillLimit;
+        return tray.slotArea * conduitFillFraction(cableCount) * Math.min(1, this.fillLimit / 0.4);
+    }
+
+    // maxFill is the limit for what the raceway holds now; a conduit's changes with its cable count.
+    _refreshMaxFill(tray) {
+        tray.maxFill = this._slotFillLimit(tray, tray.cableCount);
     }
 
     // Return the slot index a cable should occupy, or -1 if no slot is available.
@@ -198,10 +222,22 @@ class CableRoutingSystem {
     }
 
     // Return true when the cable fits in the correct slot for its group.
-    _trayHasCapacityForCable(tray, cableArea, cableGroup) {
+    _trayHasCapacityForCable(tray, cableArea, cableGroup, cableCount = 1) {
         const slot = this._findSlotForCable(tray, cableGroup);
         if (slot < 0) return false;
-        return (tray.slotFills[slot] + cableArea) <= tray.maxFill;
+        return (tray.slotFills[slot] + cableArea) <= this._slotFillLimit(tray, tray.cableCount + cableCount);
+    }
+
+    _overCapacityMessage(tray, cableArea, cableGroup, cableCount = 1) {
+        const slot = this._findSlotForCable(tray, cableGroup);
+        const fill = (slot >= 0 ? tray.slotFills[slot] : 0) + cableArea;
+        if (tray.isConduit && tray.slotArea > 0) {
+            const count = tray.cableCount + cableCount;
+            const maxPct = (this._slotFillLimit(tray, count) / tray.slotArea) * 100;
+            return `Rejected ${tray.tray_id}: ${((fill / tray.slotArea) * 100).toFixed(1)}% of conduit area > Max ${maxPct.toFixed(0)}% for ${count} cable${count === 1 ? '' : 's'}`;
+        }
+        const fillPct = tray.maxFill ? (fill / tray.maxFill) * 100 : 0;
+        return `Rejected ${tray.tray_id}: ${fillPct.toFixed(1)}% fill > Max ${(this.fillLimit * 100).toFixed(0)}%`;
     }
 
     // Parallel conduits in a ductbank share a routing corridor even when their
@@ -232,7 +268,7 @@ class CableRoutingSystem {
         ].join('|');
     }
 
-    _selectDuctbankConduits(cableArea, cableGroup) {
+    _selectDuctbankConduits(cableArea, cableGroup, cableCount = 1) {
         const corridors = new Map();
         this.trays.forEach(tray => {
             const key = this._ductbankCorridorKey(tray);
@@ -245,18 +281,16 @@ class CableRoutingSystem {
         corridors.forEach((siblings, key) => {
             const eligible = siblings.filter(tray => {
                 if (tray.allowed_cable_group && tray.allowed_cable_group !== cableGroup) return false;
-                return this._trayHasCapacityForCable(tray, cableArea, cableGroup);
+                return this._trayHasCapacityForCable(tray, cableArea, cableGroup, cableCount);
             });
             if (!eligible.length) return;
             eligible.sort((left, right) => {
                 const leftSlot = this._findSlotForCable(left, cableGroup);
                 const rightSlot = this._findSlotForCable(right, cableGroup);
-                const leftProjected = left.maxFill
-                    ? (left.slotFills[leftSlot] + cableArea) / left.maxFill
-                    : Infinity;
-                const rightProjected = right.maxFill
-                    ? (right.slotFills[rightSlot] + cableArea) / right.maxFill
-                    : Infinity;
+                const leftLimit = this._slotFillLimit(left, left.cableCount + cableCount);
+                const rightLimit = this._slotFillLimit(right, right.cableCount + cableCount);
+                const leftProjected = leftLimit ? (left.slotFills[leftSlot] + cableArea) / leftLimit : Infinity;
+                const rightProjected = rightLimit ? (right.slotFills[rightSlot] + cableArea) / rightLimit : Infinity;
                 if (Math.abs(leftProjected - rightProjected) > 1e-9) return leftProjected - rightProjected;
                 const leftRow = Number.isFinite(Number(left.row)) ? Number(left.row) : Number.MAX_SAFE_INTEGER;
                 const rightRow = Number.isFinite(Number(right.row)) ? Number(right.row) : Number.MAX_SAFE_INTEGER;
@@ -285,14 +319,18 @@ class CableRoutingSystem {
         return Array.from(ids);
     }
 
-    updateTrayFill(trayIds, cableArea, cableGroup = '') {
+    updateTrayFill(trayIds, cableArea, cableGroup = '', cableCount = 1) {
          if (!Array.isArray(trayIds)) return;
          // A cable occupies a raceway once, even if a manual path lists it twice.
          new Set(trayIds).forEach(trayId => {
             if (!this.trays.has(trayId)) return;
             const tray = this.trays.get(trayId);
             const slot = this._findSlotForCable(tray, cableGroup);
-            if (slot >= 0) tray.slotFills[slot] += cableArea;
+            if (slot >= 0) {
+                tray.slotFills[slot] += cableArea;
+                tray.cableCount += cableCount;
+                this._refreshMaxFill(tray);
+            }
          });
     }
 
@@ -825,7 +863,7 @@ class CableRoutingSystem {
         });
     }
 
-    _manualRoute(startPoint, endPoint, cableArea, allowedGroup, manualPath) {
+    _manualRoute(startPoint, endPoint, cableArea, allowedGroup, manualPath, cableCount = 1) {
         const path = manualPath.trim();
         if (!path) return null;
         if (/[a-zA-Z]/.test(path)) {
@@ -847,7 +885,7 @@ class CableRoutingSystem {
                         error: { tray_id: id, reason: 'not_allowed', conduit_id: tray.conduit_id, ductbank_tag: tray.ductbankTag, filter },
                     };
                 }
-                if (!this._trayHasCapacityForCable(tray, cableArea, allowedGroup)) {
+                if (!this._trayHasCapacityForCable(tray, cableArea, allowedGroup, cableCount)) {
                     return {
                         success: false,
                         manual: true,
@@ -913,7 +951,7 @@ class CableRoutingSystem {
             };
         }
     }
-    _racewayRoute(startPoint, endPoint, cableArea, allowedGroup, racewayIds, cableId = null) {
+    _racewayRoute(startPoint, endPoint, cableArea, allowedGroup, racewayIds, cableId = null, cableCount = 1) {
         if (!Array.isArray(racewayIds) || racewayIds.length === 0) return null;
 
         const resolvedIds = [];
@@ -959,12 +997,8 @@ class CableRoutingSystem {
                 this.mismatchedRecords.push(record);
                 return { success: false, manual: true, manual_raceway: true, message: `${segment} not allowed`, exclusions, mismatched_records: this._formatMismatchedRecords() };
             }
-            if (!this._trayHasCapacityForCable(tray, cableArea, allowedGroup)) {
-                const slotForMsg = this._findSlotForCable(tray, allowedGroup);
-                const slotFill = slotForMsg >= 0 ? tray.slotFills[slotForMsg] : 0;
-                const fillPct = tray.maxFill ? ((slotFill + cableArea) / tray.maxFill) * 100 : 0;
-                const maxPct = this.fillLimit * 100;
-                const record = { tray_id: id, reason: 'over_capacity', cable_id: cableId, conduit_id: tray.conduit_id, ductbank_tag: tray.ductbankTag, filter, message: `Rejected ${id}: ${fillPct.toFixed(1)}% fill > Max ${maxPct.toFixed(0)}%` };
+            if (!this._trayHasCapacityForCable(tray, cableArea, allowedGroup, cableCount)) {
+                const record = { tray_id: id, reason: 'over_capacity', cable_id: cableId, conduit_id: tray.conduit_id, ductbank_tag: tray.ductbankTag, filter, message: this._overCapacityMessage(tray, cableArea, allowedGroup, cableCount) };
                 exclusions.push(record);
                 this.mismatchedRecords.push(record);
                 return { success: false, manual: true, manual_raceway: true, message: `${segment} over capacity`, exclusions, mismatched_records: this._formatMismatchedRecords() };
@@ -996,14 +1030,14 @@ class CableRoutingSystem {
             mismatched_records: this._formatMismatchedRecords(),
         };
     }
-    calculateRoute(startPoint, endPoint, cableArea, allowedGroup, manualPath = '', racewayIds = [], cableId = null) {
+    calculateRoute(startPoint, endPoint, cableArea, allowedGroup, manualPath = '', racewayIds = [], cableId = null, cableCount = 1) {
         this.mismatchedRecords = [];
         if (manualPath && manualPath.trim()) {
-            return this._manualRoute(startPoint, endPoint, cableArea, allowedGroup, manualPath);
+            return this._manualRoute(startPoint, endPoint, cableArea, allowedGroup, manualPath, cableCount);
         }
         let exclusions = [];
         if (racewayIds && racewayIds.length > 0) {
-            const manualResult = this._racewayRoute(startPoint, endPoint, cableArea, allowedGroup, racewayIds, cableId);
+            const manualResult = this._racewayRoute(startPoint, endPoint, cableArea, allowedGroup, racewayIds, cableId, cableCount);
             if (manualResult && !manualResult.fallback) return manualResult;
             if (manualResult && manualResult.exclusions) exclusions = exclusions.concat(manualResult.exclusions);
         }
@@ -1025,7 +1059,7 @@ class CableRoutingSystem {
             return g;
         };
         const graph = cloneGraph(this.baseGraph);
-        const selectedDuctbankConduits = this._selectDuctbankConduits(cableArea, allowedGroup);
+        const selectedDuctbankConduits = this._selectDuctbankConduits(cableArea, allowedGroup, cableCount);
         if (!this.baseGraphTrayNodes) this._indexBaseGraphTrayNodes();
         const graphNodesToRemove = new Set();
 
@@ -1033,12 +1067,8 @@ class CableRoutingSystem {
         this.trays.forEach(tray => {
             const segment = tray.ductbankTag ? `conduit ${tray.conduit_id} in ductbank ${tray.ductbankTag}` : `tray ${tray.tray_id}`;
             const filter = tray.ductbankTag ? `racewayschedule.html?db=${encodeURIComponent(tray.ductbankTag)}` : `racewayschedule.html?tray=${encodeURIComponent(tray.tray_id)}`;
-            if (!this._trayHasCapacityForCable(tray, cableArea, allowedGroup)) {
-                const slotForMsg = this._findSlotForCable(tray, allowedGroup);
-                const slotFill = slotForMsg >= 0 ? tray.slotFills[slotForMsg] : 0;
-                const fillPct = tray.maxFill ? ((slotFill + cableArea) / tray.maxFill) * 100 : 0;
-                const maxPct = this.fillLimit * 100;
-                const record = { tray_id: tray.tray_id, reason: 'over_capacity', cable_id: cableId, conduit_id: tray.conduit_id, ductbank_tag: tray.ductbankTag, filter, message: `Rejected ${tray.tray_id}: ${fillPct.toFixed(1)}% fill > Max ${maxPct.toFixed(0)}%` };
+            if (!this._trayHasCapacityForCable(tray, cableArea, allowedGroup, cableCount)) {
+                const record = { tray_id: tray.tray_id, reason: 'over_capacity', cable_id: cableId, conduit_id: tray.conduit_id, ductbank_tag: tray.ductbankTag, filter, message: this._overCapacityMessage(tray, cableArea, allowedGroup, cableCount) };
                 exclusions.push(record);
                 this.mismatchedRecords.push(record);
             } else if (tray.allowed_cable_group && tray.allowed_cable_group !== allowedGroup) {
@@ -1321,7 +1351,8 @@ self.onmessage = function(e) {
             cable.allowed_cable_group,
             cable.manual_path || '',
             cable.raceway_ids || [],
-            cable.id || cable.name || null
+            cable.id || cable.name || null,
+            Math.max(1, Number.parseInt(cable.parallel_count, 10) || 1)
         );
         if (result && result.success) {
             const pullSegs = gatherPullSegments(result.route_segments || []);

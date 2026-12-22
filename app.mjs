@@ -119,7 +119,7 @@ import {
     formatConduitCountText,
     normalizeCableSchedule,
     normalizeDuctbankSchedule,
-    normalizeTraySchedule
+    normalizeTraySchedule, racewayPlanningCapacity
 } from './src/routing/routingProjectAdapter.mjs';
 import {
     getSampleCables,
@@ -1054,7 +1054,7 @@ async function initializeApp() {
         fieldPenalty: parseFloat(document.getElementById('field-route-penalty').value),
         sharedPenalty: parseFloat(document.getElementById('shared-field-penalty').value),
         maxFieldEdge: parseFloat(document.getElementById('max-field-edge').value),
-        maxFieldNeighbors: 8,
+        maxFieldNeighbors: 8, conduitFillBasis: 'nec-chapter-9-table-1', // the basis marks results saved under the old conduit limit stale
         includeDuctbankOutlines: state.includeDuctbankOutlines,
         pullAnalysis: { enabled: state.pullChecksEnabled, ...getPullCheckOptions() },
     });
@@ -1322,7 +1322,7 @@ async function initializeApp() {
         elements.trayUtilizationContainer.innerHTML = '';
         Object.entries(groups).forEach(([dbId, items]) => {
             const rows = items.map(tray => {
-                const maxCapacity = tray.width * tray.height * (parseFloat(elements.fillLimitIn.value) / 100);
+                const maxCapacity = racewayPlanningCapacity(tray, parseFloat(elements.fillLimitIn.value) / 100);
                 const target = getRacewayReviewTarget(tray, tray.tray_id);
                 return {
                     tray_id: tray.tray_id,
@@ -1486,7 +1486,7 @@ const openUtilizationReview = row => {
      return Object.entries(utilization || {}).map(([id, data]) => {
          const base = baseById.get(id);
          const baseMax = base
-             ? (parseFloat(base.width) || 0) * (parseFloat(base.height) || 0) * fillLimit
+             ? racewayPlanningCapacity(base, fillLimit)
              : data.max_fill;
          const beforeFill = base ? (parseFloat(base.current_fill) || 0) : 0;
          const beforePct = baseMax ? (beforeFill / baseMax) * 100 : 0;

@@ -1,4 +1,5 @@
 import { normalizeRacewayPath } from './racewayGeometry.mjs';
+export { racewayPlanningCapacity } from './racewayCapacity.mjs';
 const normalizeAlias = value => String(value || '').trim().toUpperCase();
 
 export function formatConduitCountText(count, hasSchedule) {
