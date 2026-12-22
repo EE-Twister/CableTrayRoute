@@ -1423,6 +1423,7 @@ Coverage: 82 contracts for 82 navigation routes.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `studyResults.iec60287` (study-result, optional): IEC 60287 result used as cable thermal context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.

@@ -799,7 +799,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'sustainability.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Material quantities, conductor types, route lengths, EPA eGRID subregion or documented custom grid factor, and carbon factor assumptions.'],
-    projectInputs: [cables, trays, conduits, iec60287Study, designBasis, approvals],
+    projectInputs: [cables, trays, conduits, ductbanks, iec60287Study, designBasis, approvals],
     outputs: [
       output('studyResults.sustainabilityFootprint', 'study-result', 'Saved material and carbon footprint summary with factor provenance and EPD coverage.', ['projectreport.html']),
       studyApprovalOutput,
