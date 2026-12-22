@@ -132,6 +132,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               <button type="button" class="helpBtn" aria-label="Help — conductor size">?</button>
             </label>
             <select id="size-mm2" aria-describedby="size-hint">
+              <option value="">Choose a size</option>
               <optgroup label="Small (≤ 35 mm²)">
                 <option value="1.5">1.5 mm²</option>
                 <option value="2.5">2.5 mm²</option>
@@ -388,10 +389,11 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               Number of cables in group
               <button type="button" class="helpBtn" aria-label="Help — cable grouping">?</button>
             </label>
-            <input type="number" id="n-cables" min="1" max="20" step="1" value="1"
+            <input type="number" id="n-cables" min="1" max="200" step="1" value="1"
                    aria-describedby="ncables-hint">
             <p id="ncables-hint" class="field-hint">
               Total number of cables sharing the same installation route (e.g. same trench or tray).
+              For a project cable it is counted from the raceways in the Cable Schedule, and you can change it.
               Buried groups are rated from the cable positions, depth and soil.
               Cables in a conduit share it when they fit, and otherwise get one conduit each.
             </p>

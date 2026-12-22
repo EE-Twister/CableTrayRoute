@@ -3,6 +3,8 @@
 // saves `harmonicScan`. Older projects have one shared record, `frequencyScan`, in the shape of whichever
 // page ran last.
 
+const OLDEST_KEY = 'freqScan';
+
 /** @param {any} record @returns {boolean} true for a scan in the Harmonics panel's shape */
 const fromHarmonicsPanel = record => Array.isArray(record?.results?.sweep) && !Array.isArray(record?.points);
 
@@ -13,7 +15,7 @@ const fromHarmonicsPanel = record => Array.isArray(record?.results?.sweep) && !A
  *   Harmonics page's scan still sits where the Frequency Scan page saves
  */
 export function savedFrequencyScans(studies) {
-  const stored = studies?.frequencyScan ?? studies?.freqScan ?? null;
+  const stored = studies?.frequencyScan ?? studies?.[OLDEST_KEY] ?? null;
   const shared = fromHarmonicsPanel(stored);
   return {
     frequencyScan: shared ? null : stored,

@@ -193,6 +193,7 @@ test.describe('shared project data integration', () => {
     await expect(page.getByRole('combobox', { name: 'Cable project scope' })).toContainText('CBL-MCC-PMP-101');
     // #4 AWG is 21.2 mm2: the link uses the actual area instead of rounding up to 25 mm2
     await expect(page.locator('#size-mm2')).toHaveValue('21.2');
+    await expect(page.locator('#n-cables-project-note')).toContainText('assigned to');
     await expect(page.locator('#material')).toHaveValue('Cu');
     await expect(page.locator('#insulation')).toHaveValue('PVC');
     await expect(page.locator('#install-method')).toHaveValue('tray');

@@ -5,6 +5,8 @@ import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCable
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { cableEndpoint } from './drawnCableImpedance.mjs';
 import { savedFaultAt } from './savedStudyValues.mjs';
+import { powerCablesTogether } from './cableGroupCount.mjs';
+import { cableRunCount } from './cableScheduleFields.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -740,6 +742,17 @@ function normalizedSoilResistivity(value, fallback = 1) {
   return parsed > 10 ? parsed / 100 : parsed;
 }
 
+function describeCableGroup(cable, group, studyBasisCount) {
+  if (studyBasisCount > 0) return 'From the study basis saved with this project.';
+  if (!group.raceway) return 'This cable has no raceway in the Cable Schedule, so no other cable is counted. Enter the number that lie together.';
+  const runs = cableRunCount(cable);
+  return [
+    group.count === 1 ? `No other power cable is assigned to ${group.raceway}.` : `${group.count} power cables are assigned to ${group.raceway}, ${runs > 1 ? `the ${runs} parallel runs of this one` : 'this one'} included.`,
+    group.leftOut ? `${group.leftOut} control or signal cable${group.leftOut === 1 ? ' is' : 's are'} not counted.` : '',
+    group.count > 1 ? 'Check the arrangement below: it starts as spaced one diameter apart.' : '',
+  ].filter(Boolean).join(' ');
+}
+
 export function buildCableThermalProjectInputs(scope, project = {}) {
   const cable = scope.cable || {};
   const designBasis = project.designBasis || {};
@@ -760,8 +773,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
   // Use the cable's actual cross-section. Rounding UP to the next IEC size (a
   // #4 AWG cable as 25 mm², 500 kcmil as 300 mm²) overstated the rating by
   // roughly 15%; the rating engine interpolates between tabulated sizes.
-  const smallestStandardMm2 = 1.5;
-  const sizeMm2 = rawSizeMm2 > 0 ? Math.round(rawSizeMm2 * 10) / 10 : smallestStandardMm2;
+  const sizeMm2 = rawSizeMm2 > 0 ? Math.round(rawSizeMm2 * 10) / 10 : null;
   const insulationText = text(cable.insulation || cable.insulation_type || designBasis.sizingDefaults?.insulationType, 'XLPE').toUpperCase();
   const insulation = insulationText.includes('EPR') ? 'EPR'
     : insulationText.includes('LSZH') ? 'LSZH'
@@ -769,11 +781,13 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
         : insulationText.includes('PVC') || insulationText.includes('THW') ? 'PVC'
           : 'XLPE';
   const sampleInputs = project.sampleStudyInputs?.iec60287 || project.studyInputs?.iec60287 || {};
-  const ductbankCables = assignedDuctbank ? (project.cables || []).filter(projectCable => {
-    const assignments = cableRacewayAssignments(projectCable);
-    return assignments.includes(projectDuctbankId(assignedDuctbank))
-      || (assignedDuctbank.conduits || []).some(conduit => assignments.includes(projectConduitId(conduit)));
-  }) : [];
+  // The cable is rated for its tray when it has one, so only cables in a tray count then.
+  const ownTrays = (project.trays || []).map(tray => ({ name: text(tray.tray_id || tray.id || tray.tag), ids: [tray.id, tray.tray_id, tray.tag] }))
+    .filter(({ ids }) => ids.some(id => racewayIds.includes(id)));
+  const group = powerCablesTogether(cable, project.cables, ownTrays.length ? ownTrays : assignedDuctbank ? [{
+    name: projectDuctbankId(assignedDuctbank),
+    ids: [projectDuctbankId(assignedDuctbank), ...(assignedDuctbank.conduits || []).map(projectConduitId)],
+  }] : []);
   const tradeSize = finite(assignedConduit?.trade_size || assignedConduit?.size || assignedDuctbank?.trade_size, 0);
   const installMethod = inTray ? 'tray' : inConduit ? 'conduit' : text(designBasis.sizingDefaults?.installationType, 'air');
   const buried = installMethod === 'conduit' || installMethod === 'direct-burial';
@@ -794,7 +808,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       ambientTempC,
       frequencyHz: Math.round(finite(sampleInputs.frequencyHz || designBasis.system?.frequencyHz, 50)),
       U0_kV: voltage > 0 ? Number((voltage / Math.sqrt(3) / 1000).toFixed(3)) : 0,
-      nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, ductbankCables.length || 1))),
+      nCables: Math.max(1, Math.round(finite(sampleInputs.nCables, group.count))),
       groupArrangement: text(sampleInputs.groupArrangement, 'flat'),
     },
     bindings: {
@@ -810,9 +824,13 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
       ambientTempC: { sourcePath: buried ? 'sampleStudyInputs.iec60287.ambientSoilTemp' : 'projectMeta.maxAmbientTempC', sourceLabel: buried ? 'Underground study basis' : 'Maximum ambient' },
       frequencyHz: { sourcePath: 'sampleStudyInputs.iec60287.frequencyHz', sourceLabel: 'Study basis' },
       U0_kV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: 'Cable Schedule' },
-      nCables: { sourcePath: assignedDuctbank ? `ductbankSchedule.${projectDuctbankId(assignedDuctbank)}` : `${scope.scopeValue}.raceway_ids`, sourceLabel: 'Ductbank cable grouping' },
+      nCables: finite(sampleInputs.nCables, 0) > 0
+        ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
+        : { sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
       groupArrangement: { sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
     },
+    sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
+    groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),
     missing: [
       ...(!rawSizeMm2 ? ['Cable conductor size is missing or unsupported.'] : []),
       ...(!voltage ? ['Cable operating voltage is missing.'] : []),

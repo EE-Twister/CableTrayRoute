@@ -673,8 +673,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     outputs: [
       output('settings.tccSettings', 'setting', 'Protective device selections, settings, annotations, chart options, and assignments.', ['shortCircuit.html', 'arcFlash.html', 'projectreport.html']),
       output('oneLineDiagram', 'model', 'One-line protection zone and context updates from TCC review flows.', ['oneline.html']),
-      output('studyResults.duty', 'study-result', 'Interrupting duty of the plotted devices, saved when the fault currents come from a current Short Circuit study.', ['oneline.html']),
-      output('studyResults.tcc', 'study-result', 'Coordination analysis snapshots when saved from TCC review flows.', ['projectreport.html'])
+      output('studyResults.duty', 'study-result', 'Interrupting duty of the plotted devices, saved when the fault currents come from a current Short Circuit study.', ['oneline.html'])
     ],
     readiness: ready('Ready when at least two protective devices or a selected one-line context can be plotted.', ['No devices selected, missing settings, or no usable fault current context.']),
     downstream: ['shortCircuit.html', 'arcFlash.html', 'equipmentevaluation.html', 'projectreport.html']
@@ -716,6 +715,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       projectInput('studyResults.capacitorBank', 'study-result', false, 'Capacitor bank sizing used as scan context.'),
       projectInput('studyResults.shortCircuit', 'study-result', false, 'System fault strength used for impedance estimates.'),
       projectInput('studyResults.iec60909', 'study-result', false, 'IEC short-circuit result used as a source-strength fallback.'),
+      projectInput('studyResults.harmonicScan', 'study-result', false, 'Scan of the Harmonics page, kept under its own name when an older project shared one record.'),
       projectMeta,
       designBasis,
       approvals
