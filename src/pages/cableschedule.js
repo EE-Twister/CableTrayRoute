@@ -2,7 +2,7 @@ import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
-import { createTable, STORAGE_KEYS } from '../../tableUtils.mjs';
+import { createTable, NOT_SET_LABEL, readTypedNumbers, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import '../components/cableScheduleLinksBoot.js';
 import { confirmProjectEntityDeletion } from '../components/projectDeletionReview.js';
@@ -34,6 +34,7 @@ import { createImportMergeOptions, describeImportPreview, showImportPreview } fr
 import { createScheduleHistory } from '../cable-schedule/scheduleUndoStep.mjs';
 import { initToolbarMenus } from '../cable-schedule/toolbarMenus.js';
 import { collectPanelOptions, collectRacewayOptions } from '../cable-schedule/optionModel.js';
+import { askBeforeLosingRows, openPracticeProject } from '../replaceWorkPrompt.js';
 import { ensureImportedOption } from '../components/importedOption.js';
 import {
   MAX_TEMPLATE_IMPORT_COUNT,
@@ -687,10 +688,10 @@ async function initCableSchedule() {
         if (col.size) field.size = col.size;
         field.classList.add('modal-select');
       }
-      if (col.allowEmpty && !col.multiple) {
+      if (!col.multiple && (col.allowEmpty || !opts.includes(''))) {
         const emptyOption = document.createElement('option');
         emptyOption.value = '';
-        emptyOption.textContent = col.emptyLabel || '';
+        emptyOption.textContent = col.emptyLabel || NOT_SET_LABEL;
         field.appendChild(emptyOption);
       }
       opts.forEach(opt => {
@@ -711,7 +712,7 @@ async function initCableSchedule() {
       if (listId) field.setAttribute('list', listId);
     }
     field.name = col.key;
-    const val = rowData[col.key] !== undefined ? rowData[col.key] : col.default;
+    const val = rowData[col.key];
     if (col.multiple) {
       const values = Array.isArray(val) ? val : (val ? [val] : []);
       values.filter(v => v !== undefined && v !== null && v !== '').forEach(v => {
@@ -733,8 +734,9 @@ async function initCableSchedule() {
       if (field.tagName === 'SELECT' && !col.multiple) ensureImportedOption(field, val);
       field.value = val;
     }
-    if (field.tagName === 'SELECT' && !col.multiple && field.options.length && (val === undefined || val === null)) {
-      field.value = field.options[0].value;
+    // A value the cable lacks shows as "Not set", never as the first choice of the list.
+    if (field.tagName === 'SELECT' && !col.multiple && (val === undefined || val === null)) {
+      field.value = '';
     }
     if (col.readOnly && 'readOnly' in field) {
       field.readOnly = true;
@@ -759,6 +761,20 @@ async function initCableSchedule() {
     return values;
   };
 
+  // What the editor showed when it opened. Only fields that differ from it are stored.
+  let openedEditorValues = {};
+  const getChangedEditorValues = () => Object.fromEntries(Object.entries(getEditorFieldValues())
+    .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(openedEditorValues[key])));
+
+  // A new cable stores what was filled in, and what its typical brought that the form does not show.
+  const getNewCableValues = () => {
+    const values = {};
+    Object.entries(activeRowData || {}).forEach(([key, value]) => {
+      if (!editorFieldMap.has(key) && columns.some(col => col.key === key)) values[key] = value;
+    });
+    return { ...values, ...getEditorFieldValues() };
+  };
+
   const setEditorFieldValues = (values, options = {}) => {
     const skipUndefined = options.skipUndefined || false;
     editorFieldMap.forEach((field, key) => {
@@ -780,6 +796,7 @@ async function initCableSchedule() {
           option.selected = vals.map(v => `${v}`).includes(option.value);
         });
       } else if (value !== undefined && value !== null) {
+        if (field.tagName === 'SELECT' && value !== '') ensureImportedOption(field, value);
         field.value = value;
       } else if (!skipUndefined) {
         field.value = '';
@@ -789,36 +806,7 @@ async function initCableSchedule() {
 
   const applyValuesToActiveRow = (values, options = {}) => {
     if (!activeRow || !activeTable) return;
-    const skipUndefined = options.skipUndefined || false;
-    const offset = activeTable.colOffset || 0;
-    activeTable.columns.forEach((col, idx) => {
-      if (!(col.key in values) && skipUndefined) return;
-      const rawValue = values[col.key];
-      const cell = activeRow.cells[idx + offset];
-      if (!cell) return;
-      const el = cell.firstChild;
-      if (!el) return;
-      if (col.multiple) {
-        if (!(col.key in values)) return;
-        const vals = Array.isArray(rawValue) ? rawValue : (rawValue ? [rawValue] : []);
-        if (typeof el.setSelectedValues === 'function') {
-          el.setSelectedValues(vals);
-        } else if (el.options) {
-          Array.from(el.options).forEach(opt => {
-            opt.selected = vals.includes(opt.value);
-          });
-        }
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      } else {
-        const value = rawValue ?? '';
-        el.value = value;
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    });
-    if ('typical_id' in values && activeRow) {
-      activeRow.dataset.typicalId = values.typical_id || '';
-    }
+    activeTable.applyValuesToRow(activeRow, values, options);
     activeRowData = { ...(activeRowData || {}), ...values };
     if (typeof activeTable.onChange === 'function') {
       activeTable.onChange();
@@ -1006,6 +994,7 @@ async function initCableSchedule() {
       editorBody.appendChild(section);
     });
     setupEditorFieldEnhancements();
+    openedEditorValues = getEditorFieldValues();
     if (editorTitle) {
       const tag = activeRowData?.tag;
       editorTitle.textContent = activeEditorMode === 'new'
@@ -1031,7 +1020,7 @@ async function initCableSchedule() {
   if (editorForm) {
     editorForm.addEventListener('submit', e => {
       e.preventDefault();
-      const updatedValues = getEditorFieldValues();
+      const updatedValues = activeEditorMode === 'new' ? getNewCableValues() : getChangedEditorValues();
       if (activeEditorMode === 'new') {
         if (!activeTable) {
           closeEditor();
@@ -1053,30 +1042,12 @@ async function initCableSchedule() {
         closeEditor();
         return;
       }
+      if (!Object.keys(updatedValues).length) {
+        closeEditor();
+        return;
+      }
       activeTable.updateRowRecord?.(activeRow, updatedValues);
-      const offset = activeTable.colOffset || 0;
-      activeTable.columns.forEach((col, idx) => {
-        const value = updatedValues[col.key];
-        const cell = activeRow.cells[idx + offset];
-        if (!cell) return;
-        const el = cell.firstChild;
-        if (!el) return;
-        if (col.multiple) {
-          const values = Array.isArray(value) ? value : (value ? [value] : []);
-          if (typeof el.setSelectedValues === 'function') {
-            el.setSelectedValues(values);
-          } else if (el.options) {
-            Array.from(el.options).forEach(opt => {
-              opt.selected = values.includes(opt.value);
-            });
-          }
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-        } else {
-          el.value = value ?? '';
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      });
+      activeTable.applyValuesToRow(activeRow, updatedValues, { skipUndefined: true });
       if (typeof activeTable.onChange === 'function') {
         activeTable.onChange();
       }
@@ -1920,14 +1891,14 @@ async function initCableSchedule() {
     return value !== '';
   }
 
+  // A cable with no type yet may be a power cable, so it needs the same fields until its type is set.
   function isPowerCable(row = {}) {
-    return `${row.cable_type ?? ''}`.trim().toLowerCase() === 'power';
+    return ['', 'power'].includes(`${row.cable_type ?? ''}`.trim().toLowerCase());
   }
 
   function requiredFieldKeysForRow(tr) {
     const keys = new Set(REQUIRED_FIELD_KEYS);
-    const cableType = tr?.querySelector('[name="cable_type"]')?.value;
-    if (`${cableType ?? ''}`.trim().toLowerCase() === 'power') {
+    if (isPowerCable({ cable_type: tr?.querySelector('[name="cable_type"]')?.value })) {
       POWER_SAFETY_FIELD_KEYS.forEach(key => keys.add(key));
     }
     return keys;
@@ -2876,17 +2847,26 @@ async function initCableSchedule() {
       } catch (templateError) {
         console.warn('Failed to load sample cable templates', templateError);
       }
-      table.setData(sampleCables); // immediately display the sample rows
-      tableData = sampleCables;
-      table.save();
-      scheduleHistory.replaced(tableData, { outside: true });
-      validateAllRows();
+      const { templates: sampleTypicals } = ensureTemplateIds(sampleTemplates);
+      scheduleEdits.flush();
+      const answer = await askBeforeLosingRows({
+        rows: [[table.getData().length, 'cable']],
+        detail: 'The sample cables take the place of every cable in this project, on all pages. Undo brings yours back until you leave this page. A practice project leaves this project as it is.',
+        practice: true
+      });
+      if (answer === 'practice') {
+        const raceways = await fetch('./examples/sampleRaceways.json').then(response => (response.ok ? response.json() : {})).catch(() => ({}));
+        await openPracticeProject('Sample cables practice', { ...raceways, cables: sampleCables }, { store: () => dataStore.setCableTemplates(sampleTypicals) });
+      }
+      if (answer !== 'go') return;
+      table.setData(sampleCables);
+      scheduleEdits.commitNow();
       markSaved();
       recordCableChange('Loaded sample data', `${sampleCables.length} sample cable${sampleCables.length === 1 ? '' : 's'} loaded`);
-      if (Array.isArray(sampleTemplates) && sampleTemplates.length) {
-        const { templates: normalized } = ensureTemplateIds(sampleTemplates);
-        dataStore.setCableTemplates(normalized);
-      }
+      // The project's own typicals stay. A sample with the name of one of them is left out.
+      const ownNames = new Set(cachedCableTemplates.map(template => template.label));
+      const added = sampleTypicals.filter(template => !ownNames.has(template.label));
+      if (added.length) dataStore.setCableTemplates([...cachedCableTemplates, ...added]);
     } catch (e) {
       console.error('Failed to load sample cables', e);
     }
@@ -2966,7 +2946,7 @@ async function initCableSchedule() {
         row[key] = parseImportValue(key, source[header]);
       });
       row.last_modified = new Date().toISOString();
-      return row;
+      return readTypedNumbers(row, columns);
     }).filter(row => Object.entries(row).some(([key, value]) => {
       if (key === 'last_modified') return false;
       return Array.isArray(value) ? value.length > 0 : `${value ?? ''}`.trim() !== '';

@@ -53,6 +53,7 @@ test('a type, size and material the lists do not offer survive an edit', () => {
 
 test('deleted ductbanks take their conduits out of the conduit list too', async () => {
   page.press('delete-ductbank-btn');
+  page.document.querySelectorAll('button').filter(entry => entry.textContent === 'Delete').at(-1).click();
   await page.wait(20);
   assert.deepEqual([store.getDuctbanks(), store.getConduits().map(row => row.conduit_id)], [[], ['S1']]);
 });

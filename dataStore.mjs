@@ -2065,8 +2065,11 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     const previousName = getProjectState()?.name || '';
     const openedName = resolveActiveProjectName(projectId);
     const sameProject = resolveActiveProjectName(previousName) === openedName;
+    if (openedName) projectsNotOpened.delete(openedName);
+    const stayWithPrevious = sameProject ? () => {} : leaveProject(previousName);
     releaseWorkingCopy = () => {
       if (openedName && previousName !== openedName) setProjectState({ ...getProjectState(), name: previousName }, { captureUndo: false });
+      stayWithPrevious();
       release();
     };
     // Name the working copy before its data changes, so another tab knows it is
@@ -2177,6 +2180,21 @@ const NOT_OPENED_SYMBOL = Symbol.for('cabletrayroute.projectsNotOpened');
 /** @type {Set<string>} */
 const projectsNotOpened = globalThis[NOT_OPENED_SYMBOL] instanceof Set ? globalThis[NOT_OPENED_SYMBOL] : new Set();
 globalThis[NOT_OPENED_SYMBOL] = projectsNotOpened;
+
+/**
+ * Call before the working copy is given to another project. The Raceway
+ * Schedule and the Load List save on every change under the name they were
+ * opened with, so opening a sample there stored it over the open project's
+ * saved copy. Their saves now go to the project the working copy holds.
+ * @param {string} projectName the project being left
+ * @returns {() => void} call it when that project stays open after all
+ */
+function leaveProject(projectName) {
+  const name = resolveActiveProjectName(projectName);
+  if (!name || projectsNotOpened.has(name)) return () => {};
+  projectsNotOpened.add(name);
+  return () => { projectsNotOpened.delete(name); };
+}
 
 /** The project a page's save under `projectId` is really for. */
 function projectHeldInsteadOf(projectId) {

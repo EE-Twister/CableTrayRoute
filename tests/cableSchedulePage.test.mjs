@@ -1,12 +1,14 @@
 // The Cable Schedule page itself: Undo while cables change elsewhere, Insert
 // Row, and the choices of a merge import.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { openFakePage } from './helpers/fakePage.mjs';
 
 const cable = (id, extra = {}) => ({ id, tag: id.toUpperCase(), from_tag: 'MCC-1', to_tag: 'P-1', length: '100', conductor_size: '#4 AWG', ...extra });
 const page = await openFakePage({
   html: 'cableschedule.html', script: 'src/pages/cableschedule.js',
+  files: Object.fromEntries(['sampleCables', 'sampleCableTemplates'].map(name => [`./examples/${name}.json`, fs.readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8')])),
   before: store => {
     store.setEquipment([{ id: 'mcc-1', tag: 'MCC-1' }, { id: 'mcc-2', tag: 'MCC-2' }]);
     store.setCables([cable('c-1', { notes: 'keep' }), cable('c-2', { route_segments: [{ type: 'tray', tray_id: 'T-1' }] })]);
@@ -92,4 +94,65 @@ test('the user can take the file\'s values and clear what is blank in it', async
   const [first] = store.getCables();
   assert.deepEqual([Number(first.length), first.notes, first.from_tag], [120, '', 'MCC-1'], 'a column the file does not have is untouched');
   assert.equal(first.id, 'c-1');
+});
+
+const plain = rows => JSON.parse(JSON.stringify(rows));
+// What the page works out itself, for every cable, after any edit.
+const CALCULATED = ['calc_ampacity', 'code_reference', 'voltage_drop_pct', 'sizing_warning', 'last_modified'];
+const entered = rows => plain(rows).map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !CALCULATED.includes(key))));
+
+test('editing one cable of the workflow sample writes nothing to the others', async () => {
+  // The review's case: one length edit set 12 of these 14 cables to 60 °C, all 14 to Conduit and all 14 to a blank diameter.
+  const sample = JSON.parse(fs.readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8'));
+  // One cable from the One-Line, which names its parallel runs and resistance the older way.
+  sample.cables[1] = { ...sample.cables[1], parallel_runs: 2, impedance_per_1000ft: 0.05 };
+  store.setCables(sample.cables);
+  const before = entered(store.getCables());
+  const row = before.findIndex(entry => entry.tag === 'CBL-MCC-PMP-101');
+  await page.type(TABLE, page.cell(TABLE, row, 'length'), '300');
+  assert.deepEqual(entered(store.getCables()), before.map((entry, index) => (index === row ? { ...entry, length: 300 } : entry)));
+  assert.equal(page.cell(TABLE, row, 'insulation_rating').options[0].textContent, 'Not set');
+  assert.equal(page.cell(TABLE, row, 'insulation_rating').value, '');
+  // THHN stands for 90 °C while the rating itself is not entered.
+  assert.match(page.cell(TABLE, row, 'calc_ampacity').title, /90 °C is used, from insulation type THHN/);
+});
+
+test('the cable editor stores the fields that were changed, and a new cable the ones filled in', async () => {
+  const before = entered(store.getCables());
+  const form = page.document.getElementById('cable-editor-form');
+  const field = key => page.document.getElementById('cable-editor-body').querySelector(`[name="${key}"]`);
+  const submit = () => form.dispatchEvent({ type: 'submit', preventDefault() {} });
+  rowButton(0, 'viewBtn').click();
+  assert.equal(field('install_method').value, '', 'the editor does not suggest a value the cable lacks');
+  submit();
+  assert.deepEqual(entered(store.getCables()), before, 'saving without a change stores nothing');
+  rowButton(0, 'viewBtn').click();
+  field('install_method').value = 'Tray';
+  submit();
+  assert.deepEqual(entered(store.getCables()), [{ ...before[0], install_method: 'Tray' }, ...before.slice(1)]);
+
+  const adding = page.document.getElementById('add-row-btn').listeners.get('click');
+  await adding.at(-1)({ preventDefault() {}, stopImmediatePropagation() {} });
+  field('tag').value = 'C-ADDED';
+  field('length').value = '42';
+  submit();
+  const { id, circuitId, ...added } = entered(store.getCables()).at(-1);
+  assert.deepEqual(added, { tag: 'C-ADDED', length: 42 }, 'no size, type or rating that nobody chose');
+  assert.equal(circuitId, id);
+});
+
+test('Load Sample Cables asks first, can be undone, and keeps the project\'s typicals', async () => {
+  const before = entered(store.getCables());
+  store.setCableTemplates([{ template_id: 'own', label: 'Our 480 V feeder' }]);
+  page.press('load-sample-cables-btn');
+  await page.wait(20);
+  assert.equal(page.document.body.querySelectorAll('h2').at(-1).textContent, `Replace ${before.length} cables?`);
+  assert.deepEqual(entered(store.getCables()), before);
+  button('Replace').click();
+  await page.wait(20);
+  assert.equal(store.getCables().length, 3);
+  assert.equal(store.getCableTemplates()[0].label, 'Our 480 V feeder');
+  assert.equal(store.getCableTemplates().length, 4);
+  globalThis.__undoManager.undo();
+  assert.deepEqual(entered(store.getCables()), before);
 });

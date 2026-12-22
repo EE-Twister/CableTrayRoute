@@ -113,6 +113,19 @@ export function rejectedLoadEntries(load = {}, unreadable = []) {
 }
 
 /**
+ * The values of a Load List row. A cell that shows what it showed when the row was drawn was not
+ * changed, so the stored value stays, also one the cell cannot show: "480/277" in a number cell, or
+ * a duty its list does not offer. Leaving any cell of the row used to store those as blank.
+ *
+ * @param {Array<{ name: string, value: string, shown?: string }>} cells
+ * @param {Record<string, any>} [stored] the row the project holds
+ * @returns {Record<string, any>}
+ */
+export function loadRowEntries(cells, stored = {}) {
+  return Object.fromEntries(cells.map(({ name, value, shown }) => [name, value === shown ? stored[name] ?? '' : value.trim()]));
+}
+
+/**
  * What to tell the user about a row that was not saved completely.
  * @param {Record<string, string>} rejected from `rejectedLoadEntries`
  * @param {Record<string, any>} typed

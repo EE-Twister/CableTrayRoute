@@ -8,7 +8,9 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 
 ## Entry workflow
 
-- Use **Sample** to load a working set of raceways.
+- Use **Sample** to load a working set of raceways. When the schedule already has raceways it asks first and says how many will be replaced. **Open as a practice project** puts the sample in a new project of its own (**Sample raceways practice**) and leaves your project as it is.
+- **Delete All** also asks first, and names the number of rows and any cables that use them.
+- A list field shows **Not set** until you choose a value, and nothing is stored for it. A change to one cell stores that cell only.
 - Use **Add Ductbank**, **Add Tray**, or **Add Conduit** to enter the common fields in a guided form.
 - Ductbank conduits are created inside ductbank rows. Standalone conduits remain in the Conduit Schedule.
 - A ductbank row with no tag gets one back when the schedule opens, from its conduits' ductbank tag or a `DB01-`-style conduit ID (the Underground Ductbank sample also restores its endpoints and concrete encasement). The restored tag is saved with the project, so Ductbank Route, Conduit Fill and routing find the ductbank under the tag the schedule shows.
@@ -23,12 +25,12 @@ The Raceway Schedule manages ductbanks, cable trays, and standalone conduits.
 
 ## Views and filters
 
-Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, BIM Export, and Full Detail. The choice is saved with the project settings.
+Use the **View** menu to switch between Basic Entry, Geometry, Fill / Grouping, BIM Export, and Full Detail. The choice is saved with the project settings. A view hides a heading and its cells together, also when the product catalog finishes loading after the table is drawn.
 
 ## Renaming and deleting raceways
 
 - When you change a tray, conduit or ductbank ID and leave the cell, the cables follow: their raceway assignment, manual path and saved route take the new ID, and a message says how many changed. Two raceways can exchange IDs. While two raceways have the same ID, or the ID is blank, the cables stay with the old one; they follow once the ID is unique again.
-- Deleting a raceway that cables use first shows those cables. They keep the old ID until you change it, and the Workflow Dashboard lists it under **Data Links**. A raceway no cable uses is deleted without a question.
+- Deleting a raceway that cables use first shows those cables. They keep the old ID until you change it, and the Workflow Dashboard lists it under **Data Links**. A single raceway that no cable uses is deleted without a question.
 - Optimal Route results saved before the change are marked out of date. Run routing again.
 
 ## Add/Import Conduits

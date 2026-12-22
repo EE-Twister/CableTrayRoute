@@ -55,7 +55,6 @@ export class FakeElement {
     this.offsetWidth = 0;
     this.offsetHeight = 0;
     this._id = '';
-    if (this.tagName === 'SELECT') this.selectedOptions = [];
   }
 
   get id() { return this._id; }
@@ -91,6 +90,7 @@ export class FakeElement {
   get innerHTML() { return ''; }
 
   get options() { return this.children.filter(c => c.tagName === 'OPTION'); }
+  get selectedOptions() { return this.options.filter(option => (this.multiple ? option.selected : option.value === this.value)); }
 
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }

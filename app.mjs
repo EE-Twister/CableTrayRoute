@@ -31,6 +31,8 @@ window.E2E = E2E;
 import { emitAsync } from './utils/safeEvents.mjs';
 import { fetchDataFile } from './src/fetchUtils.mjs';
 import { showAlertModal } from './src/components/modal.js';
+import { askBeforeLosingRows } from './src/replaceWorkPrompt.js';
+import { projectRacewayCounts } from './src/projectRacewayCounts.js';
 import { createDirtyTracker } from './dirtyTracker.js';
 import { normalizeRouteResultState, routeResultSucceeded } from './analysis/routeResults.mjs';
 import { filterRouteResultsForProject } from './analysis/deliverableWorkflow.mjs';
@@ -2273,7 +2275,12 @@ const renderBatchResults = async (results) => {
         saveSession();
     };
 
-    const deleteSavedData = () => {
+    const deleteSavedData = async () => {
+        const project = [[getCables().length, 'cable'], ...projectRacewayCounts()];
+        const own = project.some(([count]) => count)
+            ? { rows: project, detail: 'They are removed from the open project on every page, not only from this one. This cannot be undone. Only the last saved copy of the project can bring them back.' }
+            : { rows: state.sampleDataMode ? [] : [[state.cableList.length, 'cable'], [state.manualTrays.length, 'tray']], detail: 'They are removed from this page. This cannot be undone.' };
+        if (await askBeforeLosingRows({ ...own, action: 'Delete' }) !== 'go') return;
         ['ctrSession','cableSchedule','ductbankSchedule','traySchedule','conduitSchedule']
             .forEach(k => removeItem(k));
         state.manualTrays = [];
