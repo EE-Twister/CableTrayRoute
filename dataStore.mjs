@@ -58,6 +58,7 @@ import {
   getProjectSchemaLoadError,
   getProjectState,
   getScenarioListState,
+  getKnownScenarioNames,
   removeProjectKey,
   setProjectState,
   setScenarioListState,
@@ -72,6 +73,7 @@ import {
   writeScenarioSessionValue,
   removeScenarioValue,
   listScenarioKeysState,
+  clearScenarioStorage,
   cloneScenarioStorage,
   writeSavedProject,
   readSavedProject,
@@ -1838,26 +1840,21 @@ export function saveProject(projectId, scenario = getCurrentScenarioNameState())
   }
 }
 
-// Remove every stored value of a scenario that the open project no longer
-// lists. Keys that refuse removal (damaged device evidence) are left in place.
-function clearUnlistedScenarioStorage(scenario) {
-  if (!isValidScenarioName(scenario) || listScenarios().includes(scenario)) return;
-  for (const key of keys(scenario)) {
-    try {
-      removeScenarioValue(key, scenario);
-    } catch (e) {
-      console.warn('Failed to remove stale scenario value', scenario, key, e);
-    }
-  }
-  oneLineProjectViewCache.delete(scenario);
+// The working copy keeps every scenario under its own prefix. Remove the ones
+// the project being opened does not have, so they are not read as its own.
+function clearOtherScenarios(previousScenarios, scenariosToKeep) {
+  previousScenarios.filter(name => !scenariosToKeep.has(name)).forEach(name => {
+    clearScenarioStorage(name);
+    oneLineProjectViewCache.delete(name);
+  });
 }
 
 /**
  * Replace the working copy with a new, empty project named `projectId` and
  * store that as the project's saved version. The empty project is written as
  * a versioned snapshot, so opening it goes through importProject, which
- * replaces every collection, study result and setting; the storage of the
- * previous project's other scenarios is removed. A new project used to keep
+ * replaces every collection, study result and setting and removes the
+ * previous project's other scenarios. A new project used to keep
  * the previous project's client and job number, study results, DRC findings,
  * tool settings and other scenarios, and saved them as its own.
  * @param {string} projectId
@@ -1884,19 +1881,14 @@ export function createNewProject(projectId, starter = {}) {
     mccLineups: [],
     settings: {}
   };
-  const previousScenarios = listScenarios();
   const previousProjectId = typeof window !== 'undefined' ? window.currentProjectId : undefined;
   const transaction = captureProjectTransactionSnapshot();
   try {
-    // importProject keeps the active scenario listed, so leave another
-    // scenario of the previous project before importing.
-    switchScenario('base');
     const state = getProjectState();
     if (state?.name !== projectName) setProjectState({ ...state, name: projectName });
     if (typeof window !== 'undefined') window.currentProjectId = projectName;
     writeSavedProject(projectName, snapshot, { replace: true });
     if (!loadProject(projectName)) throw new Error(getLastProjectImportError() || 'The new project could not be opened.');
-    previousScenarios.forEach(clearUnlistedScenarioStorage);
     return true;
   } catch (e) {
     console.error('Failed to create project', e);
@@ -1906,6 +1898,21 @@ export function createNewProject(projectId, starter = {}) {
   }
 }
 
+// An unversioned saved project (written before schemaVersion existed) lists
+// only the sections it has and no scenarios. Start from an empty base scenario
+// so the previous project's studies, settings and scenarios are not kept.
+function clearWorkingCopyForUnversionedProject() {
+  if (keys('base').some(key => isCompactSynthesisKey(key) && isDeviceEvidenceEnvelope(getItem(key, null, 'base')))) {
+    throw new Error('Unsupported or damaged device evidence cannot be removed by opening a project.');
+  }
+  const previousScenarios = getKnownScenarioNames();
+  switchScenario('base');
+  setScenarioListState(['base']);
+  clearOtherScenarios(previousScenarios, new Set(['base']));
+  clearScenarioStorage('base');
+  clearConduitCache();
+}
+
 export function loadProject(projectId, scenario = getCurrentScenarioNameState()) {
   if (!projectId) return false;
   try {
@@ -1913,9 +1920,10 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     if (!rawPayload) return false;
     const payload = rawPayload;
     const migrated = wasSavedProjectMigrated(projectId);
+    const sameProject = resolveActiveProjectName(getProjectState()?.name) === resolveActiveProjectName(projectId);
     if (isVersionedProjectSnapshot(payload)) {
       const snapshot = createImportableProjectSnapshot(payload);
-      const imported = importProject(snapshot);
+      const imported = importProject(snapshot, { sameProject });
       if (!imported) return false;
       const activeProjectName = resolveActiveProjectName(projectId);
       if (activeProjectName) {
@@ -1945,6 +1953,10 @@ export function loadProject(projectId, scenario = getCurrentScenarioNameState())
     beginEventBatch();
     beginProjectMutationBatch();
     try {
+      if (!sameProject) {
+        clearWorkingCopyForUnversionedProject();
+        scenario = getCurrentScenarioNameState();
+      }
       if (Array.isArray(equipment)) setEquipment(equipment); else setEquipment([]);
       if (Array.isArray(panels)) setPanels(panels); else setPanels([]);
       if (Array.isArray(loads)) setLoads(loads, { preserveShape: true });
@@ -2075,7 +2087,7 @@ export function applyRemoteSnapshot(snapshot, projectId) {
   snapshot = rebaseRemoteSnapshotOnScenario(snapshot, getCurrentScenarioNameState());
   if (snapshot.schemaVersion !== undefined && Array.isArray(snapshot.cables)
     && Array.isArray(snapshot.ductbanks) && Array.isArray(snapshot.conduits)) {
-    if (!importProject(snapshot)) throw new Error(getLastProjectImportError() || 'Remote project snapshot is invalid.');
+    if (!importProject(snapshot, { keepOtherScenarios: true })) throw new Error(getLastProjectImportError() || 'Remote project snapshot is invalid.');
     const pid = projectId || (typeof window !== 'undefined' && window.currentProjectId) || null;
     if (pid) writeSavedProject(pid, snapshot);
     if (typeof document !== 'undefined') {
@@ -2117,7 +2129,7 @@ export function applyRemoteSnapshot(snapshot, projectId) {
     if (settings.designBasis !== undefined && (!settings.designBasis || typeof settings.designBasis !== 'object' || Array.isArray(settings.designBasis))) throw new Error('designBasis must be an object.');
     if (settings.designGateApprovals !== undefined && (!settings.designGateApprovals || typeof settings.designGateApprovals !== 'object' || Array.isArray(settings.designGateApprovals))) throw new Error('designGateApprovals must be an object.');
     if (settings.workflowArtifacts !== undefined && (!settings.workflowArtifacts || typeof settings.workflowArtifacts !== 'object' || Array.isArray(settings.workflowArtifacts))) throw new Error('workflowArtifacts must be an object.');
-    if (!importProject(canonical)) throw new Error(getLastProjectImportError() || 'Remote project snapshot is invalid.');
+    if (!importProject(canonical, { keepOtherScenarios: true })) throw new Error(getLastProjectImportError() || 'Remote project snapshot is invalid.');
     // Persist to storage so subsequent loadProject() calls see the updated data
     const pid = projectId || (typeof window !== 'undefined' && window.currentProjectId) || null;
     if (pid) writeSavedProject(pid, canonical);
@@ -2271,11 +2283,19 @@ export function exportToCad(fileType = 'json') {
 }
 
 /**
- * Import project data with schema validation.
+ * Import project data with schema validation. The project replaces the whole
+ * working copy: scenarios it does not list are removed, and a scenario it
+ * lists without data starts empty.
  * @param {any} obj
+ * @param {object} [options]
+ * @param {boolean} [options.sameProject] The working copy already holds this
+ *   project, so keep its own copy of a scenario that is listed without data.
+ * @param {boolean} [options.keepOtherScenarios] A collaborator's save of the
+ *   open project: keep scenarios only this user has.
+ * @param {boolean} [options.nested] One scenario of an import in progress.
  * @returns {boolean} success
  */
-export function importProject(obj) {
+export function importProject(obj, options = {}) {
   const finishMeasurement = startPerformanceMeasurement('ctr.project-import', {
     schemaVersion: Number(obj?.schemaVersion) || null,
   });
@@ -2328,15 +2348,27 @@ export function importProject(obj) {
     finishMeasurement({ success: false, reason: 'no-project' });
     return false;
   }
+  // List every stored scenario first, so the snapshot can restore them all.
+  if (!options.nested) getKnownScenarioNames().forEach(registerScenario);
   const transaction = captureProjectTransactionSnapshot();
   const importScenario = meta && isValidScenarioName(meta.scenario) ? meta.scenario : null;
-  if (meta && Array.isArray(meta.scenarios)) {
-    setScenarioListState(meta.scenarios);
-  }
+  const importScenarios = meta && Array.isArray(meta.scenarios) ? meta.scenarios : null;
   lastProjectImportError = '';
-
-  if (importScenario) {
-    switchScenario(importScenario);
+  if (options.nested || options.keepOtherScenarios) {
+    if (importScenarios) setScenarioListState(importScenarios);
+    if (importScenario) switchScenario(importScenario);
+  } else {
+    const previousScenarios = listScenarios();
+    // The active scenario always stays listed, so leave the previous
+    // project's scenario before replacing its list.
+    if (importScenario) switchScenario(importScenario);
+    if (importScenarios) setScenarioListState(importScenarios);
+    const provided = new Set([
+      getCurrentScenarioNameState(),
+      ...Object.keys(scenarioData || {}),
+      ...(options.sameProject ? listScenarios() : [])
+    ]);
+    clearOtherScenarios([...new Set([...previousScenarios, ...listScenarios()])], provided);
   }
 
   beginEventBatch();
@@ -2414,7 +2446,7 @@ export function importProject(obj) {
       const activeScenario = getCurrentScenarioNameState();
       for (const [name, scenarioSnapshot] of Object.entries(scenarioData)) {
         if (!isValidScenarioName(name) || name === activeScenario || !scenarioSnapshot) continue;
-        const imported = importProject({ ...scenarioSnapshot, meta: { ...(scenarioSnapshot.meta || {}), scenario: name, scenarios: listScenarios() } });
+        const imported = importProject({ ...scenarioSnapshot, meta: { ...(scenarioSnapshot.meta || {}), scenario: name, scenarios: listScenarios() } }, { nested: true });
         if (!imported) throw new Error(getLastProjectImportError() || `Could not restore scenario ${name}.`);
       }
       switchScenario(importScenario || activeScenario);

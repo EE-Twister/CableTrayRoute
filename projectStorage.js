@@ -736,7 +736,10 @@ function readSharedScenario() {
 function loadScenarioState() {
   const storedList = safeParse(readRawStorage(SCENARIOS_KEY), ['base']);
   scenarioListCache = ensureScenarioList(storedList);
-  const tabCurrent = readTabScenario();
+  // Another project may have been opened since this tab chose its scenario. A
+  // scenario that project does not list must not be added to it here.
+  const tabScenario = readTabScenario();
+  const tabCurrent = scenarioListCache.includes(tabScenario) ? tabScenario : '';
   currentScenarioName = tabCurrent || readSharedScenario() || scenarioListCache[0] || 'base';
   if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
   // Reloading a tab keeps its scenario without changing other tabs' default.
@@ -826,6 +829,17 @@ export function setScenarioListState(list) {
   scenarioListCache = ensureScenarioList(list);
   if (!scenarioListCache.includes(currentScenarioName)) scenarioListCache.push(currentScenarioName);
   persistScenarioState();
+}
+
+/**
+ * Every scenario the working copy may hold: this module's list and the stored
+ * one. Page scripts are separate bundles, so a scenario added by one of them
+ * can be missing from another's list.
+ * @returns {string[]}
+ */
+export function getKnownScenarioNames() {
+  const stored = safeParse(readRawStorage(SCENARIOS_KEY), []);
+  return [...new Set([...scenarioListCache, ...(Array.isArray(stored) ? stored.map(sanitizeScenarioName).filter(Boolean) : [])])];
 }
 
 export function registerScenario(name) {
@@ -954,6 +968,36 @@ export function listScenarioKeysState(scenario = currentScenarioName) {
   return listPrefixedKeys(`${target}:`).filter(isProjectStorageKey);
 }
 
+/**
+ * The stored keys of a scenario that may be removed. Saved projects used to be
+ * stored as `<project name>:cables`, the same form as `<scenario>:<key>`, so
+ * when a not yet migrated project shares the scenario's name its sections are
+ * left alone.
+ */
+function listRemovableScenarioKeys(scenario) {
+  const keys = listScenarioKeysState(scenario);
+  const holdsSavedProject = keys.some(key => SAVED_PROJECT_ONLY_SUFFIXES.has(key));
+  return holdsSavedProject ? keys.filter(key => !SAVED_PROJECT_SUFFIXES.includes(key)) : keys;
+}
+
+/**
+ * Remove every stored value of a scenario. Values that refuse removal (damaged
+ * device evidence) are left in place.
+ * @param {string} scenario
+ */
+export function clearScenarioStorage(scenario) {
+  const target = sanitizeScenarioName(scenario);
+  if (!target) return;
+  for (const key of listRemovableScenarioKeys(target)) {
+    try {
+      removeScenarioValue(key, target);
+    } catch (e) {
+      console.warn('Failed to remove stale scenario value', target, key, e);
+    }
+  }
+}
+
+/** Make scenario `to` an exact copy of `from`, replacing whatever was stored under that name. */
 export function cloneScenarioStorage(from, to, options = {}) {
   const source = sanitizeScenarioName(from) || currentScenarioName;
   const target = sanitizeScenarioName(to);
@@ -979,10 +1023,18 @@ export function cloneScenarioStorage(from, to, options = {}) {
       throw new Error('Unsupported or damaged device evidence cannot be cloned automatically.');
     }
   }
+  // Values only the target has belong to an earlier scenario of that name,
+  // possibly in another project, and must not show up in the copy.
+  const copied = new Set(entries.map(([key]) => key));
+  const leftoverKeys = target === source ? [] : listRemovableScenarioKeys(target).filter(key => !copied.has(key));
+  if (options.allowUnsupportedDeviceEvidenceReplacement !== true && leftoverKeys.some(key => isCompactSynthesisKey(key)
+      && isDeviceEvidenceEnvelope(unpackDeviceEvidence(readScenarioValue(key, null, target))))) {
+    throw new Error('Unsupported or damaged device evidence cannot be replaced automatically by a scenario copy.');
+  }
   const snapshot = captureProjectTransactionSnapshot();
   // A new target is not yet in the scenario list, so the general transaction
   // snapshot may not recognize its keys. Include them explicitly for rollback.
-  for (const [key] of entries) {
+  for (const key of [...copied, ...leftoverKeys]) {
     const storageKey = scenarioStorageKey(target, key);
     if (Object.prototype.hasOwnProperty.call(snapshot.raw, storageKey)) continue;
     const localValue = safeGet(getStorage(), storageKey);
@@ -1007,6 +1059,9 @@ export function cloneScenarioStorage(from, to, options = {}) {
         if (hadPersistentStorage && storageWriteBlocked) throw new Error('Scenario clone could not be written to storage.');
       }
     }
+    for (const key of leftoverKeys) {
+      removeScenarioValue(key, target, { ...options, allowUnsupportedDeviceEvidenceDeletion: options.allowUnsupportedDeviceEvidenceReplacement });
+    }
   } catch (error) {
     if (!restoreProjectTransactionSnapshot(snapshot)) {
       throw new Error('Scenario clone failed and its storage snapshot could not be fully restored.', { cause: error });
@@ -1017,6 +1072,8 @@ export function cloneScenarioStorage(from, to, options = {}) {
 
 const SAVED_PROJECT_SUFFIXES = ['equipment', 'panels', 'loads', 'cables', 'cableTypicals', 'mccLineups', 'raceways', 'oneLine'];
 const SAVED_PROJECT_PRIMARY_SUFFIXES = new Set(SAVED_PROJECT_SUFFIXES.filter(suffix => suffix !== 'equipment'));
+// Sections a scenario never stores: a key with one of these belongs to a saved project.
+const SAVED_PROJECT_ONLY_SUFFIXES = new Set(['panels', 'loads', 'cables', 'raceways', 'oneLine']);
 const DEFAULT_SCENARIO_NAMES = new Set(['base', 'future', 'emergency']);
 
 class SavedProjectMigrationError extends Error {
@@ -2712,6 +2769,7 @@ const api = {
   writeScenarioValue,
   removeScenarioValue,
   listScenarioKeysState,
+  clearScenarioStorage,
   cloneScenarioStorage,
   getSavedProjectsError,
   listSavedProjects,

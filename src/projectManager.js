@@ -742,7 +742,7 @@ async function serverLoadProject(name, { confirmReplaceLocal = confirmReplaceLoc
   const previous = captureActiveProject();
   applyProjectStateName(name);
   if (typeof window !== 'undefined') window.currentProjectId = name;
-  const imported = importProject(data);
+  const imported = importProject(data, { sameProject: normalizeProjectName(previous.stateName) === name });
   if (!imported) {
     restoreActiveProject(previous, { hash: false });
     return false;
