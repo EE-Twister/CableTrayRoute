@@ -16,7 +16,7 @@ import {
 import { runShortCircuit } from './shortCircuit.mjs';
 import { joinOneLineSheetLinks } from './sheetLinkJoin.mjs';
 import { saveProjectOnChange } from '../src/projectSaveState.js';
-import { scaleCurve, checkDuty, sanitizeCurve } from './tccUtils.js';
+import { scaleCurve, sanitizeCurve } from './tccUtils.js';
 import { checkCoordination, dialOverrideKey, greedyCoordinate, greedyCoordinateGFP, generateFaultCurrents, interpolateTime } from './tccAutoCoord.mjs';
 import {
   createDirectedConnectionMap,
@@ -3930,7 +3930,6 @@ async function plot() {
       areCalloutsEnabled,
       bindEquipmentOverlayTooltip,
       chart,
-      checkDuty,
       clampValue,
       clearPinnedChartDetail,
       clearPlotRefreshPending,

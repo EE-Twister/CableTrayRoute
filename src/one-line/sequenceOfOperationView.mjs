@@ -7,7 +7,8 @@ const STATUS_LABELS = Object.freeze({
   operates: 'Operates',
   'below-pickup': 'Below pickup',
   'no-curve': 'No curve',
-  'no-device': 'No device linked'
+  'no-device': 'No device linked',
+  'no-voltage': 'Voltage missing'
 });
 
 /** @param {number | null} seconds */

@@ -110,8 +110,7 @@ function sameCurrent(a, b) {
  *     interrupting rating, or a 10× pickup plotting fallback. The
  *     instantaneous element still operates at every current above its pickup,
  *     so the plateau time is held ('operates', `heldInstantaneous: true`).
- *     Interrupting-rating duty is checked separately by checkDuty() in
- *     tccUtils.js. Any other curve that ends while still sloping (fuses, IEC
+ *     Interrupting-rating duty is checked separately in tcc/plottedDutyModel.mjs. Any other curve that ends while still sloping (fuses, IEC
  *     inverse-time relays) gets no time: holding its last point would
  *     overstate an upstream device's delay, and the slope is not extrapolated.
  *   - 'no-curve': the curve has no usable points, or the current is invalid.

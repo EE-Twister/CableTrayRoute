@@ -1,4 +1,5 @@
 import { renderDutyResult } from './dutyLifecycle.mjs';
+import { plottedDutyResults } from './plottedDutyModel.mjs';
 import { plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
 
 export async function renderTccChart(dependencies = {}) {
@@ -14,7 +15,6 @@ export async function renderTccChart(dependencies = {}) {
     areCalloutsEnabled,
     bindEquipmentOverlayTooltip,
     chart,
-    checkDuty,
     clampValue,
     clearPinnedChartDetail,
     clearPlotRefreshPending,
@@ -1038,14 +1038,12 @@ export async function renderTccChart(dependencies = {}) {
   };
 
   const dutyResultDependencies = { violationDiv, escapeHtml, getActiveComponentId, dutyContextId, dutyRunContext, selectedDeviceIds, getDutyOptions, saveStudyResult, assertStudyRunContextCurrent };
-  const updateDutyResults = violations => renderDutyResult(violations, dutyResultDependencies);
+  const updateDutyResults = ({ violations, unchecked }) => renderDutyResult(violations, { ...dutyResultDependencies, unchecked });
 
   const updateCurves = () => {
-    const contextIdForFault = getActiveComponentId();
-    const faultKA = contextIdForFault ? getStudies().shortCircuit?.[contextIdForFault]?.threePhaseKA : null;
-    const violations = [];
+    plotted.forEach(entry => { entry.scaled = referDeviceCurve(entry.selection, scaleCurve(entry.selection.baseDevice, entry.overrides)); });
+    const duty = plottedDutyResults(plotted, { contextId: getActiveComponentId(), shortCircuit: getStudies().shortCircuit, voltageReferral });
     plotted.forEach(entry => {
-      entry.scaled = referDeviceCurve(entry.selection, scaleCurve(entry.selection.baseDevice, entry.overrides));
       const envelope = entry.scaled.envelope || [];
       const minCurve = entry.scaled.minCurve || [];
       const maxCurve = entry.scaled.maxCurve || [];
@@ -1083,16 +1081,9 @@ export async function renderTccChart(dependencies = {}) {
       entry.path
         .datum(mainCurve)
         .attr('d', mainCurve.length ? line(mainCurve) : null)
-        .attr('stroke', () => {
-          const violation = checkDuty(entry.scaled, faultKA);
-          if (violation) {
-            violations.push(violation);
-            return 'red';
-          }
-          return entry.color;
-        });
+        .attr('stroke', () => (duty.overRating(entry) ? 'red' : entry.color));
     });
-    updateDutyResults(violations);
+    updateDutyResults(duty);
     activeEquipmentOverlays = equipmentOverlays;
     activeEquipmentConstraintChecks = computeEquipmentConstraintChecks(plotted, equipmentOverlays);
     renderEquipmentMetrics(equipmentOverlays, activeEquipmentConstraintChecks);

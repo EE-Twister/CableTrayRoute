@@ -16,6 +16,7 @@ import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapRevie
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
 import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
+import { componentSystemVoltage } from './analysis/tcc/voltageReferralModel.mjs';
 import { renderSequenceOfOperation as drawSequenceOfOperation } from './src/one-line/sequenceOfOperationView.mjs';
 import { buildStudyAlerts, diffStudyAlerts } from './src/one-line/studyAlertsModel.mjs';
 import { applyRatingFix } from './analysis/alertFixProposals.mjs';
@@ -3736,7 +3737,8 @@ async function renderRightRailSequence() {
   if (token !== sequenceRenderToken) return;
   const result = buildSequenceOfOperation({ // every sheet: the source may be reached through an off-page link
     components: sheets.flatMap(sheet => sheet.components || []), faultId: target.id, faultCurrentA: faultA, isSource: isSourceComponent, isProtective: isProtectionComponent,
-    resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null
+    resolveDevice: comp => devices.get(String(comp.tccId || comp.props?.device || '')) || null,
+    voltageOf: comp => componentSystemVoltage(comp.id, comp, { shortCircuit: cachedStudyResults?.shortCircuit, readComponentVoltage: resolveComponentVoltageVolts })
   });
   drawSequenceOfOperation(root, { targetTag: getComponentTag(target), result }, { onShow: focusComponent });
 }

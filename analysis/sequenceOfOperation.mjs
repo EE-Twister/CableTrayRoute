@@ -11,14 +11,15 @@
 import { evaluateTimeCurrentCurve } from './timeCurrentCurve.mjs';
 import { isSwitchOpen } from './switchState.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
+import { currentReferralRatio, formatVoltage } from './tcc/voltageReferralModel.mjs';
 
 /**
  * @typedef {{ id: string, connections?: { target: string }[], props?: Record<string, any>, [key: string]: any }} SequenceComponent
  * @typedef {{ id?: string, name?: string, curve?: { current: number, time: number }[], [key: string]: any }} SequenceDevice
- * @typedef {'operates' | 'below-pickup' | 'no-curve' | 'no-device'} DeviceStatus
+ * @typedef {'operates' | 'below-pickup' | 'no-curve' | 'no-device' | 'no-voltage'} DeviceStatus
  * @typedef {{
  *   order: number, componentId: string, tag: string, deviceName: string, distance: number,
- *   timeSec: number | null, status: DeviceStatus, selective: boolean | null, note: string, generic?: boolean
+ *   timeSec: number | null, status: DeviceStatus, selective: boolean | null, note: string, generic?: boolean, currentA?: number | null
  * }} SequenceRow
  */
 
@@ -104,12 +105,22 @@ function defaultRating(comp) {
   return Number(comp.protectiveDevice?.continuousCurrentA ?? comp.props?.trip_rating_a ?? comp.props?.frame_a) || null;
 }
 
+/** @param {SequenceComponent | undefined} comp */
+function isTransformer(comp) {
+  return /transformer/i.test(String(comp?.type || ''));
+}
+
 /** @param {SequenceComponent} comp */
 function defaultIsOpen(comp) {
   return isSwitchOpen(comp);
 }
 
 /**
+ * Times every device on the path from the fault to its source at the current that passes through it.
+ * `faultCurrentA` is in amps at the faulted location. A device on the other side of a transformer carries
+ * it times V_fault / V_device, so a 30 kA fault at 480 V is 1.04 kA through a 13.8 kV fuse. `voltageOf`
+ * gives a component's system voltage in volts.
+ *
  * @param {{
  *   components: readonly SequenceComponent[],
  *   faultId: string,
@@ -119,19 +130,25 @@ function defaultIsOpen(comp) {
  *   resolveDevice: (comp: SequenceComponent) => SequenceDevice | null | undefined,
  *   isOpen?: (comp: SequenceComponent) => boolean,
  *   resolveRating?: (comp: SequenceComponent) => number | null | undefined,
+ *   voltageOf?: (comp: SequenceComponent) => number | null | undefined,
  *   marginS?: number
  * }} input
  */
-export function buildSequenceOfOperation({ components, faultId, faultCurrentA, isSource, isProtective, resolveDevice, isOpen = defaultIsOpen, resolveRating = defaultRating, marginS = DEFAULT_COORDINATION_MARGIN_S }) {
+export function buildSequenceOfOperation({ components, faultId, faultCurrentA, isSource, isProtective, resolveDevice, isOpen = defaultIsOpen, resolveRating = defaultRating, voltageOf = () => null, marginS = DEFAULT_COORDINATION_MARGIN_S }) {
   const empty = { faultId, faultCurrentA, sourceId: null, rows: /** @type {SequenceRow[]} */ ([]), clearingTimeSec: null, firstToOperate: null, selective: null, issues: /** @type {string[]} */ ([]) };
   if (!(faultCurrentA > 0)) return { ...empty, issues: ['No fault current for this location. Run short circuit first.'] };
   // Off-page link pairs are joined so the path to the source can cross sheets.
-  const { path, sourceId } = upstreamPath(joinSheetLinks(components).components, faultId, { isSource, isOpen });
+  const joined = joinSheetLinks(components).components;
+  const { path, sourceId } = upstreamPath(joined, faultId, { isSource, isOpen });
+  const faultComponent = joined.find(comp => comp.id === faultId);
   if (sourceId === null) return { ...empty, issues: ['No closed path from a source to this location.'] };
 
   /** @type {SequenceRow[]} */
   const rows = [];
+  const faultVoltage = Number(faultComponent ? voltageOf(faultComponent) : null) || null;
+  let pastTransformer = isTransformer(faultComponent);
   path.forEach((comp, index) => {
+    if (isTransformer(comp)) pastTransformer = true;
     if (!isProtective(comp)) return;
     const device = resolveDevice(comp);
     const distance = index + 1;
@@ -146,16 +163,23 @@ export function buildSequenceOfOperation({ components, faultId, faultCurrentA, i
       rows.push({ ...base, order: 0, timeSec: null, status: 'no-curve', selective: null, note: 'The linked device has no time-current curve.' });
       return;
     }
-    const curve = generic ? genericBreakerCurve(rating) : /** @type {SequenceDevice} */ (device).curve;
-    // Below the curve the device does not operate; above it the last point is the instantaneous region.
-    let result = evaluateTimeCurrentCurve(curve, faultCurrentA, { boundary: 'upper', outOfRange: 'reject' });
-    if (result.status === 'above-domain') result = evaluateTimeCurrentCurve(curve, faultCurrentA, { boundary: 'upper', outOfRange: 'clamp' });
-    if (result.status === 'below-domain' || result.time === null) {
-      rows.push({ ...base, order: 0, timeSec: null, status: 'below-pickup', selective: null, note: 'The fault current is below this device\'s curve, so it does not operate.' });
+    const deviceVoltage = Number(voltageOf(comp)) || null;
+    if (pastTransformer && (deviceVoltage === null || faultVoltage === null)) {
+      rows.push({ ...base, order: 0, timeSec: null, status: 'no-voltage', selective: null, note: 'A transformer lies between this device and the fault, and a voltage is missing, so the current through the device is not known.' });
       return;
     }
-    const note = [generic ? `Generic ${rating} A thermal-magnetic curve; no manufacturer curve in the catalog.` : '', result.status === 'clamped-above-domain' ? 'Above the end of the curve; the last point (instantaneous) is used.' : ''].filter(Boolean).join(' ');
-    rows.push({ ...base, order: 0, timeSec: result.time, status: 'operates', selective: null, note, generic });
+    // Without a transformer in between the current is the same, whatever nominal voltages are entered.
+    const currentA = pastTransformer ? faultCurrentA / currentReferralRatio(deviceVoltage, faultVoltage) : faultCurrentA;
+    const curve = generic ? genericBreakerCurve(rating) : /** @type {SequenceDevice} */ (device).curve;
+    // Below the curve the device does not operate; above it the last point is the instantaneous region.
+    let result = evaluateTimeCurrentCurve(curve, currentA, { boundary: 'upper', outOfRange: 'reject' });
+    if (result.status === 'above-domain') result = evaluateTimeCurrentCurve(curve, currentA, { boundary: 'upper', outOfRange: 'clamp' });
+    if (result.status === 'below-domain' || result.time === null) {
+      rows.push({ ...base, order: 0, timeSec: null, status: 'below-pickup', selective: null, currentA, note: `The ${Math.round(currentA)} A through this device is below its curve, so it does not operate.` });
+      return;
+    }
+    const note = [currentA === faultCurrentA ? '' : `Carries ${Math.round(currentA)} A at ${formatVoltage(deviceVoltage)}.`, generic ? `Generic ${rating} A thermal-magnetic curve; no manufacturer curve in the catalog.` : '', result.status === 'clamped-above-domain' ? 'Above the end of the curve; the last point (instantaneous) is used.' : ''].filter(Boolean).join(' ');
+    rows.push({ ...base, order: 0, timeSec: result.time, status: 'operates', selective: null, note, generic, currentA });
   });
 
   const issues = [];
@@ -189,6 +213,8 @@ export function buildSequenceOfOperation({ components, faultId, faultCurrentA, i
   const unknown = rows.filter(row => row.status === 'no-device' || row.status === 'no-curve');
   const genericRows = rows.filter(row => row.generic);
   if (genericRows.length) issues.push(`${genericRows.map(row => row.tag).join(', ')} use${genericRows.length === 1 ? 's' : ''} a generic curve (no manufacturer curve in the catalog); confirm with the device's published curve.`);
+  const noVoltage = rows.filter(row => row.status === 'no-voltage');
+  if (noVoltage.length) issues.push(`${noVoltage.map(row => row.tag).join(', ')} could not be timed: a transformer lies in between and a voltage is missing. Enter the bus and transformer voltages, then rerun short circuit.`);
   if (unknown.length) issues.push(`${unknown.length} device${unknown.length === 1 ? '' : 's'} on the path ${unknown.length === 1 ? 'has' : 'have'} no curve (${unknown.map(row => row.tag).join(', ')}), so selectivity is only checked among the rest.`);
   if (!rows.length) issues.push('There is no protective device between this location and its source.');
 
