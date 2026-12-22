@@ -34,12 +34,13 @@ function changedFilesAgainstBase(baseRef) {
   // CI fetches the base branch with --depth=1, so a merge base may not exist
   // in the shallow checkout. A direct tree comparison is sufficient here:
   // this guard only needs to know whether generated paths differ.
+  // Deletions pass: taking a generated file out of Git is what this guard wants.
   const range = baseRef.includes('..') ? baseRef : `${baseRef}..HEAD`;
-  return runGit(['diff', '--name-only', '--diff-filter=ACDMRTUXB', range, '--']);
+  return runGit(['diff', '--name-only', '--diff-filter=ACMRTUXB', range, '--']);
 }
 
 function changedWorkingTreeFiles() {
-  const tracked = runGit(['diff', '--name-only', '--diff-filter=ACDMRTUXB', 'HEAD', '--']);
+  const tracked = runGit(['diff', '--name-only', '--diff-filter=ACMRTUXB', 'HEAD', '--']);
   const untracked = runGit(['ls-files', '--others', '--exclude-standard']);
   return [...tracked, ...untracked];
 }

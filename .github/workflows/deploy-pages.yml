@@ -1,62 +1,124 @@
 name: Deploy GitHub Pages
 
+# Publish a commit only after the CI workflow has passed on it. CI's own run on
+# main starts this workflow when it ends, whatever the outcome; the job
+# condition below lets only a successful push run through.
+#
+# "Run workflow" (workflow_dispatch) publishes main as it is, without waiting
+# for CI. It is the way out when CI itself is broken.
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
+# Each job adds the rights it needs.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# One deployment at a time, and a running one is never cut off. GitHub keeps
+# only the newest waiting run of a group, so a run that is not going to deploy
+# (CI failed or was cancelled) gets a group of its own. Otherwise it could push
+# a waiting good deployment out of the queue.
 concurrency:
-  group: pages
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    && 'pages' || format('pages-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   build:
+    # The branches filter above compares names only, and a fork's branch can be
+    # called main too. This workflow can write to the site, so it must never
+    # build a fork's code: take only pushes to this repository's own main.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.newest.outputs.deploy }}
+    env:
+      # workflow_run reports main's latest commit as github.sha, which may be
+      # newer than the one CI tested. Always use the tested one.
+      TESTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - name: Check out repository
+      # Re-running an old CI run would otherwise put an old version back on the
+      # site. When main has moved on, the newer commit's own CI run decides.
+      - name: Check that this is still the newest commit on main
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$newest" = "$TESTED_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deploying $TESTED_SHA: main is at $newest, which deploys after its own CI run."
+          fi
+
+      - name: Check out the tested commit
+        if: steps.newest.outputs.deploy == 'true'
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          persist-credentials: false
 
       - name: Set up Node.js
+        if: steps.newest.outputs.deploy == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Install dependencies
+        if: steps.newest.outputs.deploy == 'true'
         run: npm ci
 
       - name: Build browser bundles
+        if: steps.newest.outputs.deploy == 'true'
         run: npm run build
 
+      # The build writes data/protectiveDeviceCatalog/, which Git ignores. The
+      # pages read one small file of it per device; without it they download the
+      # whole protective-device list instead.
       - name: Assemble static site
+        if: steps.newest.outputs.deploy == 'true'
         shell: bash
         run: |
           mkdir -p _site
           git archive --format=tar HEAD | tar -xf - -C _site
           cp -R dist _site/dist
+          cp -R data/protectiveDeviceCatalog _site/data/
           touch _site/.nojekyll
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
       - name: Upload GitHub Pages artifact
+        if: steps.newest.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    # Only this job can write to the site, and it runs none of the project's code.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
     steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

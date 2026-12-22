@@ -76,9 +76,9 @@ test.describe('Optimal Route', () => {
     await expect(chartEl.first()).toBeAttached();
   });
 
-  test('renders the professional desktop route viewer without panel overlap', async ({ page }) => {
+  test('renders the professional desktop route viewer without panel overlap', async ({ page, browserName }) => {
     test.setTimeout(60000);
-    // The three.js viewer needs WebGL; GPU-less runners fall back to the 2D plot instead.
+    // The three.js viewer needs WebGL; browsers without it draw a flat view instead.
     const hasWebGL = await page.evaluate(() => {
       try {
         const probe = document.createElement('canvas');
@@ -87,6 +87,9 @@ test.describe('Optimal Route', () => {
         return false;
       }
     });
+    // On CI, Edge draws WebGL in software and headless Firefox has none. Edge must therefore run this
+    // test: without this line a runner change could switch off the only check of the 3D viewer unseen.
+    if (process.env.CI && browserName === 'chromium') expect(hasWebGL, 'Edge on CI provides WebGL').toBe(true);
     test.skip(!hasWebGL, 'The professional 3D viewer requires WebGL, which this browser cannot provide.');
     await page.click('#load-sample-network-btn');
     await expect(page.locator('#pull-check-options')).toBeHidden();
