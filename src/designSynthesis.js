@@ -27,9 +27,11 @@ const TRAY_CONGESTION_SAMPLE_URL = 'samples/design-synthesis-tray-congestion.jso
 const EXISTING_TRAY_SAMPLE_URL = 'samples/design-synthesis-existing-tray.json';
 const FAULT_SCENARIOS_SAMPLE_REFERENCE = 'Synthetic source scenarios for UI acceptance; not manufacturer or field data.';
 const fields = ['supply', 'criteria', 'equipment', 'corridors'];
+const COORDINATION_LABELS = { 'not-required': 'Not required', '0.1-seconds': 'To 0.1 s (health care, NEC 517)', selective: 'Selective (NEC 620, 645, 695, 700, 701, 708)' };
 const starterBasisControls = [
   { id: 'branchProtectionMethod', path: ['criteria', 'motorStarter', 'branchProtectionMethod'], label: 'Motor branch protection method', options: ['manual-controller', 'inverse-time-breaker'] },
   { id: 'instantaneousPickupA', path: ['criteria', 'motorStarter', 'instantaneousPickupA'], label: 'Proposed TM230 instantaneous pickup (A)', options: SUPPORTED_MOTOR_BREAKER_PICKUPS, type: 'number' },
+  { id: 'coordinationRequirement', path: ['criteria', 'coordinationRequirement'], label: 'Breaker coordination the code requires', options: Object.keys(COORDINATION_LABELS) },
   { id: 'connection', path: ['supply', 'voltageSystem', 'connection'], label: 'Source connection', options: ['wye', 'delta'] },
   { id: 'grounding', path: ['supply', 'voltageSystem', 'grounding'], label: 'Source grounding', options: ['solid', 'resistance', 'ungrounded'] },
   { id: 'lineToGroundVoltageV', path: ['supply', 'voltageSystem', 'lineToGroundVoltageV'], label: 'Source line-to-ground voltage (V)', type: 'number' },
@@ -196,7 +198,7 @@ function renderInputControls(draft) {
     const unsupportedOption = item.options && value !== '' && !item.options.some(option => String(value) === String(option))
       ? `<option value="${esc(String(value))}" selected>Unsupported value: ${esc(String(value))}</option>`
       : '';
-    const editor = item.options ? `<select data-starter-basis-control="${item.id}"><option value="" ${value === '' ? 'selected' : ''}>Not specified</option>${unsupportedOption}${item.options.map(option => `<option value="${option}" ${String(value) === String(option) ? 'selected' : ''}>${option === 'manual-controller' ? 'Manual controller (legacy default)' : option === 'inverse-time-breaker' ? 'Inverse-time breaker research route' : option}</option>`).join('')}</select>` : `<input data-starter-basis-control="${item.id}" type="${item.type}" ${item.type === 'number' ? 'step="any"' : ''} value="${esc(value)}">`;
+    const editor = item.options ? `<select data-starter-basis-control="${item.id}"><option value="" ${value === '' ? 'selected' : ''}>Not specified</option>${unsupportedOption}${item.options.map(option => `<option value="${option}" ${String(value) === String(option) ? 'selected' : ''}>${COORDINATION_LABELS[option] || (option === 'manual-controller' ? 'Manual controller (legacy default)' : option === 'inverse-time-breaker' ? 'Inverse-time breaker research route' : option)}</option>`).join('')}</select>` : `<input data-starter-basis-control="${item.id}" type="${item.type}" ${item.type === 'number' ? 'step="any"' : ''} value="${esc(value)}">`;
     return `<label>${item.label}${editor}</label>`;
   }).join('')}<p class="field-hint">The inverse-time breaker option screens limited Siemens contactor, overload and 3VA51 or 3VA52 combinations. The project pickup is inherited unless an individual motor overrides or suppresses it. The 70 A and 35–60 A project temperature bases are independent referenced enclosure conditions, not cable ambient. Each applies only to its exact breaker candidates. Settings are proposals, not verified installed values. Protection remains blocked.</p></fieldset>`;
   const motorNameplates = document.getElementById('synthesis-motor-nameplates');
@@ -857,6 +859,27 @@ function motorFaultDutyReport(proposal) {
     ...screen.limitations.map(item => `- Limit: ${item}`),
     ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
 }
+const coordinationStatus = item => ({ pass: 'Coordinated', fail: 'Not coordinated' })[item.status] || 'Not established';
+const coordinationBasis = screen => ({
+  'not-required': 'The project is marked as not requiring coordination, so a failure is a warning.',
+  'not-specified': 'The project does not say whether the code requires coordination, so a failure is a warning.',
+  '0.1-seconds': 'The project requires coordination to 0.1 s. Every pair must pass.',
+  selective: 'The project requires selective coordination. Every pair must pass.',
+})[screen.requirement] || '';
+function motorCoordinationReview(proposal) {
+  const screen = proposal.motorCoordination;
+  if (!screen?.cases?.length) return '';
+  const rows = screen.cases.map(item => `<tr><th scope="row">${esc(item.motorId)}</th><td>${esc(item.breakerCatalogNumber || 'None')}</td><td>${esc(item.upstreamCatalogNumber || 'None')}</td><td>${item.faultCurrentA == null ? '—' : `${displayNumber(item.faultCurrentA / 1000, 1)} kA`}</td><td><strong>${esc(coordinationStatus(item))}</strong><br>${esc(item.message)}</td></tr>`).join('');
+  return `<section id="synthesis-motor-coordination-review"><h3>Coordination with upstream breakers</h3><p>Checks whether only the motor breaker trips for a fault on its circuit. ${esc(coordinationBasis(screen))}</p><div style="overflow:auto"><table class="synthesis-table"><thead><tr><th>Motor</th><th>Motor breaker</th><th>Upstream breaker</th><th>Fault current (RMS)</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>${evidenceDetails('Coordination assumptions, sources and limits', () => screen)}</section>`;
+}
+function motorCoordinationReport(proposal) {
+  const screen = proposal.motorCoordination;
+  if (!screen?.cases?.length) return '';
+  return [`Coordination with upstream breakers: ${coordinationBasis(screen)}`,
+    ...screen.cases.map(item => `- ${item.motorId}: ${coordinationStatus(item)}. ${item.message}`),
+    ...screen.limitations.map(item => `- Limit: ${item}`),
+    ...screen.sources.map(item => `- Source: ${item.title}: ${item.url}`)].join('\n');
+}
 function motorBreakerRideThroughReview(proposal) {
   const screen = proposal.motorBreakerRideThrough;
   if (!screen?.cases?.some(item => item.breakerCatalogNumber)) return '';
@@ -1008,6 +1031,7 @@ function renderOutput(proposal, preview = null) {
     ${motorOverloadReview(proposal)}
     ${motorStarterReview(proposal)}
     ${motorFaultDutyReview(proposal)}
+    ${motorCoordinationReview(proposal)}
     ${motorOverloadLimitReview(proposal)}
     ${motorBreakerRideThroughReview(proposal)}
     ${adoptionSection}${trayAdoptionSection}
@@ -1689,7 +1713,7 @@ function reportText(proposal) {
       ...sources,
     ];
   }).join('\n');
-  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.', motorFaultDutyReport(proposal), motorOverloadLimitReport(proposal), motorBreakerRideThroughReport(proposal)].filter(Boolean).join('\n');
+  const motorReport = [sourceFaultRows(proposal).map(([label, value]) => `- ${label}: ${value}`).join('\n'), '- Complete local fault-duty and motor-contribution review: unevaluated.', motorDetails, starterCases.length ? '- The standalone overload-range relay candidate and the relay in the starter assembly are alternative proposals, not two installed relays.' : '', proposal.motorStarterCandidates?.method === 'siemens-dol-branch-breaker-research-v1' ? '- Motor branch-breaker research protection remains unresolved; the screening candidate does not establish overload, fault-duty, installation, or coordination approval.' : '', starterCases.length ? `Motor starter assembly research candidates (not approved or selected for Apply):\n${motorStarterReport}` : 'Motor starter assembly candidates: not returned.', motorFaultDutyReport(proposal), motorCoordinationReport(proposal), motorOverloadLimitReport(proposal), motorBreakerRideThroughReport(proposal)].filter(Boolean).join('\n');
   const units = Object.entries(proposal.inputEvidence?.units || {}).map(([key, value]) => `${key}: ${value}`).join(', ');
   const evidence = [...(proposal.inputEvidence?.records?.supply ? [proposal.inputEvidence.records.supply] : []), ...(proposal.inputEvidence?.records?.equipment || [])].map(record => `- ${record.id || 'record'}: ${record.classification}; ${Object.entries(record.values || {}).map(([key, value]) => `${key}=${typeof value.value === 'object' && value.value !== null ? JSON.stringify(value.value) : value.value} (${value.basis}${value.source ? ` from ${value.source}` : ''})`).join(', ')}; references ${(record.sourceDocuments || record.references || []).length ? 'retained as provided' : 'none supplied'}`).join('\n');
   const criteriaReportRows = designCriteriaEntries(suppliedCriteria(proposal)).map(item => `- ${item.key}: ${item.value === null ? 'null' : item.value}${item.unit ? ` ${item.unit}` : ''}`);

@@ -17,7 +17,7 @@ that can change. It was checked against the code on December 22, 2026.
 | Overload lets the motor start, then protects it | Compares user-supplied trip and withstand curves when they are entered. | Qualified relay and breaker curves, and motor hot and cold stall times. The bundled examples are synthetic. |
 | Fault duty at the starter | Requires a fault study that includes every motor. Compares the symmetrical current and first peak with each breaker's rating (described below). | Maximum and minimum utility cases, peak duty of the starter combination and panel, manufacturer confirmation of the breaker test X/R, and ground faults. |
 | Conductor fault withstand | Compares supplied fault histories with the conductor limit. | Actual clearing time of the selected breaker. |
-| Coordination with upstream devices | Not evaluated. | Qualified curves for both devices and a comparison at the available fault current. |
+| Coordination with upstream devices | Compares each motor breaker with the breakers above it (described below). Blocks only when the project says the code requires coordination. | Data for a Siemens motor breaker under an Eaton feeder breaker, overload relay curves, ground-fault trips and devices across a transformer. |
 | Starter assembly rating | Shows a conditional certificate rating for the exact parts. | Grounding compatibility, enclosure, terminals and the assembled-panel rating, which need project confirmation. |
 | Saving the starter | Apply has no motor-specific handling. | Saved contactor, overload and breaker settings that survive regeneration and undo. |
 
@@ -30,9 +30,7 @@ issue should be replaced by one that lists the open requirements for each motor.
 1. Breaker ride-through during starting. **Implemented.**
 2. Overload trip limit, using the motor's service factor and temperature rise. **Implemented.**
 3. Require the fault study for motor proposals and add peak duty. **Implemented.**
-4. Coordination, once qualified curves are available. This depends on manufacturer data
-   that earlier searches did not find; see the
-   [manufacturer evidence review](design-synthesis-motor-evidence.md).
+4. Coordination with upstream breakers. **Implemented** for the published pairs below.
 5. Save the starter on Apply, then replace the unconditional block.
 
 ## Breaker ride-through check
@@ -126,8 +124,42 @@ formula reproduces. No manufacturer statement for the proposed breakers was foun
 The check trusts the study's utility source. If its current is below the maximum the
 utility can supply, the peak is understated.
 
+## Coordination with upstream breakers
+
+`analysis/designSynthesisMotorCoordination.mjs` compares each motor breaker with every
+breaker above it at the same voltage. It answers two questions:
+
+- **To 0.1 s:** do the two breakers' curves stay apart above 0.1 s?
+- **Selective:** do they also stay apart down to 0.01 s, up to the fault current?
+
+Set `criteria.coordinationRequirement`, or **Breaker coordination the code requires** in
+the workspace:
+
+| Value | Use | Effect |
+| --- | --- | --- |
+| not set, or `not-required` | Other projects | A pair that is not selective adds the warning `MOTOR_BREAKERS_NOT_COORDINATED`. |
+| `0.1-seconds` | Health care (NEC 517) | Every pair must coordinate to 0.1 s, or `MOTOR_COORDINATION_REQUIRED` blocks. |
+| `selective` | NEC 620, 645, 695, 700, 701 and 708 | Every pair must be selective, or `MOTOR_COORDINATION_REQUIRED` blocks. |
+
+When coordination is required, "not established" also blocks. A preliminary review project
+can still be created. The article list comes from a
+[Minnesota state bulletin](https://dli.mn.gov/sites/default/files/pdf/eli_bulletin_ocpd_coordination.pdf);
+the project team must confirm which articles apply.
+
+**Siemens over Siemens.** `data/siemens3vaSelectivity.json` holds the 25, 30, 35, 50, 60,
+70 and 90 A rows of Tables 21 to 32 and 41 to 49 in the
+[Siemens selectivity guide](https://support.industry.siemens.com/cs/attachments/109983282/SIE_PG_3VA_SelectivityGuide.pdf)
+(CBPG-3VAST-0323, March 2023), checked against the PDF pages. The guide assumes each
+adjustable upstream trip is at its highest setting.
+
+**Siemens under Eaton.** No published table was found. When Eaton's curve shows the
+feeder breaker clearing in less than 0.1 s at the fault current, the pair is reported as
+not selective. Below that current it is not established, so this combination cannot pass.
+The bundled device snapshot offers only Eaton feeder breakers. To pass a required check,
+supply a listed Siemens feeder breaker in `protectiveDevices`.
+
 ## Which failures are warnings
 
 Exceeding a breaker's fault rating or tested peak blocks the proposal. A failed
-ride-through or overload result is a warning because motor Apply is already blocked, and a preliminary
-review project must still be able to show it. A pass clears only that check.
+ride-through or overload result is a warning because motor Apply is already blocked, and
+a preliminary review project must still be able to show it. A pass clears only that check.

@@ -6,13 +6,14 @@ import { buildDesignSynthesisPanelIdentityPlan } from './designSynthesisPanelIde
 import { validateDesignSynthesisStudyCriteria } from './designSynthesisStudy.mjs';
 import { isDesignSynthesisMotor, validateDesignSynthesisMotorInputs } from './designSynthesisMotors.mjs';
 import { validateDesignSynthesisMotorAccelerationInputs } from './designSynthesisMotorAcceleration.mjs';
+import { COORDINATION_REQUIREMENTS } from './designSynthesisMotorCoordination.mjs';
 import { validateExistingTray } from './designSynthesisExistingTray.mjs';
 
 const SUPPORTED_UNITS = new Set(['ft', 'feet', 'in', 'inch', 'inches', 'm', 'meter', 'meters']);
 const SUPPORTED_DUTY = new Set(['continuous', 'intermittent', 'non-continuous']);
 const SUPPORTED_FREQUENCY = new Set([50, 60]);
 const SUPPORTED_CRITERIA_KEYS = new Set([
-  'cableCatalog', 'coordinateUnit', 'corridorUnit', 'maxPanelLoadKva', 'maxLoadsPerPanel',
+  'cableCatalog', 'coordinationRequirement', 'coordinateUnit', 'corridorUnit', 'maxPanelLoadKva', 'maxLoadsPerPanel',
   'voltageDropLimitPct', 'temperatureRatingC', 'terminalRatingC', 'terminalTempRatingC',
   'frequencyHz', 'frequency', 'ambientTempC', 'bundledConductors', 'maxEndpointAttachmentFt', 'allowAlternateEndpointAttachments',
   'installationType', 'conductorMaterial', 'code', 'thermal', 'endpointInstallation', 'loadFlow',
@@ -126,6 +127,7 @@ export function validateDesignSynthesisInput(input = {}) {
     if (criteria.maxEndpointAttachmentFt !== undefined && (!numeric(criteria.maxEndpointAttachmentFt) || criteria.maxEndpointAttachmentFt < 0)) issues.push(issue('INVALID_ENDPOINT_ATTACHMENT', 'maxEndpointAttachmentFt must be nonnegative.', 'criteria.maxEndpointAttachmentFt'));
     if (criteria.installationType !== undefined && !['conduit', 'tray_spaced', 'tray_touching'].includes(criteria.installationType)) issues.push(issue('INVALID_INSTALLATION_TYPE', 'installationType must be conduit, tray_spaced, or tray_touching.', 'criteria.installationType'));
     if (criteria.conductorMaterial !== undefined && !['cu', 'copper'].includes(String(criteria.conductorMaterial).toLowerCase())) issues.push(issue('UNSUPPORTED_CONDUCTOR_MATERIAL', 'Only the sourced copper construction is supported.', 'criteria.conductorMaterial'));
+    if (criteria.coordinationRequirement !== undefined && !COORDINATION_REQUIREMENTS.includes(criteria.coordinationRequirement)) issues.push(issue('INVALID_COORDINATION_REQUIREMENT', `coordinationRequirement must be ${COORDINATION_REQUIREMENTS.join(', ')}.`, 'criteria.coordinationRequirement'));
     if (criteria.code !== undefined && String(criteria.code).toUpperCase() !== 'NEC') issues.push(issue('UNSUPPORTED_CODE', 'Only NEC screening tables are supported.', 'criteria.code'));
     if (criteria.terminalTempRatingC !== undefined && ![60, 75].includes(criteria.terminalTempRatingC)) issues.push(issue('INVALID_TERMINAL_RATING', 'terminalTempRatingC must be 60 or 75 C.', 'criteria.terminalTempRatingC'));
     if (criteria.terminalRatingC !== undefined && criteria.terminalTempRatingC !== undefined && criteria.terminalRatingC !== criteria.terminalTempRatingC) issues.push(issue('CONFLICTING_TERMINAL_RATING_ALIASES', 'terminalRatingC and terminalTempRatingC must agree when both are supplied.', 'criteria'));

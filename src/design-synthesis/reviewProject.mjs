@@ -17,7 +17,7 @@ const key = value => value == null ? '' : String(value).trim();
 const marker = (record, collection) => ({ ...record, _designSynthesis: { identity: key(record.id || record.ref || record.tag), collection, source: 'design-synthesis' } });
 
 /** Open motor requirements a review project may carry, so the result can be reviewed before they are met. */
-const REVIEWABLE_BLOCKERS = ['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED'];
+const REVIEWABLE_BLOCKERS = ['MOTOR_PROTECTION_UNRESOLVED', 'MOTOR_FAULT_STUDY_REQUIRED', 'MOTOR_COORDINATION_REQUIRED'];
 
 /** The separate review project is not an authorization to apply or issue. */
 export function reviewProjectEligibility(proposal) {

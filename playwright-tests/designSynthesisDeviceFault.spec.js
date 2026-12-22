@@ -53,6 +53,12 @@ test('proposed device fault screen separates location, through-current, and cond
   await expect(peakDuty).toContainText('Tested peak');
   await peakDuty.screenshot({ path: testInfo.outputPath('motor-fault-duty-review.png') });
 
+  const coordination = page.locator('#synthesis-motor-coordination-review');
+  await expect(coordination).toContainText('does not say whether the code requires coordination');
+  await expect(coordination).toContainText('Not coordinated');
+  await coordination.screenshot({ path: testInfo.outputPath('motor-coordination-review.png') });
+  await expect(page.getByRole('combobox', { name: 'Breaker coordination the code requires', exact: true })).toHaveValue('');
+
   const first = await downloadJson(page);
   expect(first.motorFaultDuty.studyStatus).toBe('evaluated');
   expect(first.motorFaultDuty.status).toBe('pass');
