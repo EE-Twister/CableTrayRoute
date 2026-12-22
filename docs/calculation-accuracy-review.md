@@ -151,6 +151,14 @@ the parts in `calculationInputs.clearingTimeComponents`:
 - **Below the curve.** When the arcing current is below the device curve's
   lowest current, the device may not clear the arc. The energy uses the 2 s
   maximum arc duration and the result stays incomplete.
+- **Above the curve.** An IEC 60255-151 or IEEE C37.112 relay curve is drawn to
+  20 times pickup. Above that the relay time at 20 times pickup is held (plus
+  the breaker opening time) and a note says so. A relay is never slower at a
+  higher current, so this does not understate the energy. A tabulated curve that
+  ends below the arcing current stays a screening result (incomplete), using the
+  longer of 0.2 s and the time at the end of the curve. Coordination does not
+  hold either value: it would overstate the upstream device's delay, so the
+  Auto-Coordinate and CTI results stay "Above curve range" there.
 
 Example: 13.8 kV switchgear, 20 kA bolted, VCB, 914 mm, cleared by a relay
 instantaneous element. The previous 10 ms clearing gave 0.22 cal/cm²; 1 cycle

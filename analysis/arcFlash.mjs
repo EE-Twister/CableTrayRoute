@@ -367,6 +367,7 @@ const DEFAULT_INSTANTANEOUS_PICKUP_TOLERANCE = 0.1;
 // the arc. IEEE 1584-2018 practice caps the arc duration at 2 s (the time a
 // worker is expected to move away), so the energy uses that cap.
 const MAX_ARC_DURATION_S = 2;
+const SCREENING_CLEARING_TIME_S = 0.2;
 const BREAKER_OPENING_KEYS = [
   'breakerOpeningSeconds',
   'breakerOpeningCycles',
@@ -607,7 +608,11 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
     boundary: 'upper',
     outOfRange: 'reject',
   });
-  if (inToleranceBand && evaluation.status === 'above-domain') {
+  // An IEC 60255-151 or IEEE C37.112 formula relay curve is drawn to 20 times
+  // pickup. The relay still operates above that, and no slower than at 20 times.
+  const heldRelayMaximum = evaluation.status === 'above-domain'
+    && (dev.iec60255 === true || dev.ieeeC37112 === true);
+  if ((inToleranceBand || heldRelayMaximum) && evaluation.status === 'above-domain') {
     // The time-delay curve ends below the arcing current. An inverse curve only
     // gets faster with current, so its last point's time is a safe upper bound.
     evaluation = evaluateTimeCurrentCurve(clearingCurve, currentA, { boundary: 'upper', outOfRange: 'clamp' });
@@ -622,6 +627,23 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
       domain: evaluation.domain,
       components: null,
     };
+  }
+  if (evaluation.status === 'above-domain') {
+    // A tabulated curve that ends below the arcing current says nothing about it, so
+    // the result stays a screening one, but never faster than the curve's last point.
+    const last = evaluateTimeCurrentCurve(clearingCurve, currentA, { boundary: 'upper', outOfRange: 'clamp' });
+    const total = last.time !== null && last.time > 0 ? totalClearingTime(last.time, 'curve', ctx) : null;
+    if (total && total.time > SCREENING_CLEARING_TIME_S) {
+      return {
+        time: total.time,
+        source: 'end-of-curve-assumption',
+        curveStatus: evaluation.status,
+        issue: `Arcing current ${currentA.toFixed(1)} A is above the end of the protective-device curve (${Number(evaluation.domain?.maximumCurrent).toFixed(1)} A); the time at the end of the curve is used and is only a screening assumption.`,
+        readinessIssue,
+        domain: evaluation.domain,
+        components: total.components,
+      };
+    }
   }
   if (!Number.isFinite(evaluation.time) || evaluation.time <= 0) {
     return {
@@ -642,7 +664,9 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
     issue: readinessIssue,
     note: inToleranceBand
       ? `Arcing current ${currentA.toFixed(1)} A is within the +${Math.round(pickupTolerance * 100)}% tolerance of the ${nominalPickup.toFixed(1)} A instantaneous pickup, so the time-delay curve was used.`
-      : null,
+      : heldRelayMaximum
+        ? `Arcing current ${currentA.toFixed(1)} A is above the end of the relay curve (${Number(evaluation.domain?.maximumCurrent).toFixed(1)} A, 20 times pickup), so the relay time at 20 times pickup was used.`
+        : null,
     domain: evaluation.domain,
     components: total.components,
   };
@@ -666,7 +690,9 @@ function clearingTime(comp, evalKA, devices, protectiveComp, scResults, protecti
  *   - enclosure size:          508 mm cube when dimensions are not provided
  *   - system voltage:          0.48 kV when not provided
  *   - clearing time:           0.2 s screening assumption when no usable,
- *                              reviewed curve or explicit input is available;
+ *                              reviewed curve or explicit input is available
+ *                              (longer when a tabulated curve ends below the
+ *                              arcing current at a longer time);
  *                              the 2 s maximum arc duration when the arcing
  *                              current is below the device curve
  *   - breaker opening time:    added to relay operate times (IEEE 1584-2018
