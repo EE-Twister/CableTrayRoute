@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildAnswer } from '../analysis/answerModel.mjs';
 import { checkCables, chipText, describeCableChecks } from '../analysis/cableChecks.mjs';
+import { changeText, decidedOn, decisionState, describeCoach } from '../analysis/coachDecisions.mjs';
 import { buildRacewayPlan, describeRacewayPlan, gapText } from '../analysis/racewayPlan.mjs';
 import { racewayPlanNode } from '../src/components/racewayPlan.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
@@ -92,4 +93,20 @@ test('a cable is checked for its load and its voltage drop, and a missing value 
   assert.match(answer.headline, /^2 cables of 4 are too small/);
   assert.deepEqual([answer.coverage.done, answer.coverage.total], [3, 4]);
   assert.equal(buildAnswer(describeCableChecks([blank])).status, 'na');
+});
+
+test('a decision holds until the finding gets worse', () => {
+  const at41 = { id: 'af:B1', severity: 'safety', level: 41, detail: '41 cal/cm²', location: 'B1', title: 'Reduce', studyPage: 'arcFlash.html' };
+  const decision = { id: 'af:B1', action: 'dismiss', ...decidedOn(at41) };
+  assert.deepEqual(decisionState(at41, decision), { state: 'dismiss', worse: false });
+  assert.equal(decisionState({ ...at41, level: 38, detail: '38 cal/cm²' }, decision).state, 'dismiss');
+  const at55 = { ...at41, level: 55, detail: '55 cal/cm²' };
+  assert.deepEqual(decisionState(at55, decision), { state: 'open', worse: true });
+  assert.equal(changeText(at55, decision), 'It went from 41 to 55.');
+  // Saved before the value was kept: it stays decided.
+  assert.equal(decisionState(at55, { id: 'af:B1', action: 'dismiss', note: '' }).state, 'dismiss');
+  const answer = describeCoach({ recommendations: [at55], notChecked: [], basedOn: [{ state: 'current' }] }, [decision]);
+  assert.equal(answer.status, 'fail');
+  assert.match(answer.meaning, /1 item came back/);
+  assert.equal(describeCoach({ recommendations: [], notChecked: [{ area: 'Arc Flash', reason: 'No saved result.', href: 'arcFlash.html' }], basedOn: [{ state: 'none' }] }, []).status, 'na');
 });

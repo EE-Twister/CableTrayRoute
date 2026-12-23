@@ -12,7 +12,10 @@ import { getCoachAuditTrail, setCoachAuditTrail } from '../dataStore.mjs';
 import { readCoachProject } from './coachProject.js';
 import { createProtectiveDeviceCatalogLoader } from './protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
+import { changeText, decidedOn, decisionState, describeCoach } from '../analysis/coachDecisions.mjs';
+import { renderAnswer } from './components/answerStrip.mjs';
 import { openModal } from './components/modal.js';
+import { statusBadgeHtml } from './components/resultViz.mjs';
 import { buildOneLineProbeUrl } from './crossProbe.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -70,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
       auditTrail = [...auditTrail.filter(x => x.id !== id), {
         id,
         action: 'dismiss',
+        ...decidedOn(lastResult?.recommendations.find(rec => rec.id === id)),
         note: '',
         reviewedBy: '',
         decidedAt: new Date().toISOString(),
@@ -139,6 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
       auditTrail = [...auditTrail.filter(x => x.id !== id), {
         id,
         action: 'accept',
+        ...decidedOn(rec),
         note: result.note,
         reviewedBy: result.reviewedBy,
         decidedAt: new Date().toISOString(),
@@ -174,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
       lastResult.summary.not_checked += 1;
     }
     renderKpi(lastResult.summary);
+    renderStudies(lastResult.basedOn);
     renderResults(lastResult);
     renderNotChecked(lastResult.notChecked);
   }
@@ -184,6 +190,15 @@ document.addEventListener('DOMContentLoaded', () => {
       <h2>Not checked (${gaps.length})</h2>
       <p>The recommendations above do not cover these.</p>
       <ul>${gaps.map(gap => `<li><a href="${escHtml(gap.href)}">${escHtml(gap.area)}</a>: ${escHtml(gap.reason)}</li>`).join('')}</ul>` : '';
+  }
+
+  function renderStudies(studyStates) {
+    const badge = { current: ['pass', 'Current'], old: ['warn', 'Left out'], none: ['na', 'Not run'] };
+    document.getElementById('coach-studies').innerHTML = studyStates.map(study => `<li class="study-box study-box--${study.state}">
+      <a href="${escHtml(study.href)}">${escHtml(study.label)}</a>
+      ${statusBadgeHtml(...badge[study.state])}
+      ${study.state === 'old' ? `<small>${escHtml(study.reason)}</small>` : ''}
+    </li>`).join('');
   }
 
   function renderKpi(summary) {
@@ -197,9 +212,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderResults({ recommendations, notChecked }) {
     const filterVal   = severityFilter.value;
     const auditMap    = new Map(auditTrail.map(e => [e.id, e]));
+    const stateOf     = rec => decisionState(rec, auditMap.get(rec.id));
+    renderAnswer(document.getElementById('coach-answer'), describeCoach(lastResult, auditTrail));
 
     const counts = recommendations.reduce((acc, rec) => {
-      const action = auditMap.get(rec.id)?.action;
+      const action = stateOf(rec).state;
       if (action === 'accept') acc.accepted += 1;
       else if (action === 'dismiss') acc.dismissed += 1;
       else acc.open += 1;
@@ -208,7 +225,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const filtered = recommendations.filter(rec => {
       if (filterVal !== 'all' && rec.severity !== filterVal) return false;
-      if (openOnlyToggle.checked && auditMap.has(rec.id)) return false;
+      if (openOnlyToggle.checked && stateOf(rec).state !== 'open') return false;
       return true;
     });
 
@@ -231,8 +248,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     for (const rec of filtered) {
       const entry      = auditMap.get(rec.id);
-      const isDismissed = entry?.action === 'dismiss';
-      const isAccepted  = entry?.action === 'accept';
+      const { state, worse } = stateOf(rec);
+      const isDismissed = state === 'dismiss';
+      const isAccepted  = state === 'accept';
 
       const article = document.createElement('article');
       article.className = `coach-rec coach-rec--${rec.severity}${isDismissed ? ' coach-rec--dismissed' : ''}`;
@@ -254,6 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <span class="coach-rec-location">${escHtml(rec.location)}</span>
         </div>
         <h3 class="coach-rec-title">${escHtml(rec.title)}</h3>
+        ${worse ? `<p class="coach-rec-worse"><strong>${entry.action === 'dismiss' ? 'Dismissed' : 'Accepted'} on ${new Date(entry.decidedAt).toLocaleDateString()}, and worse since.</strong> ${escHtml(changeText(rec, entry))}${entry.note ? ` The note was: ${escHtml(entry.note)}` : ''}</p>` : ''}
         <p class="coach-rec-detail">${escHtml(rec.detail)}</p>
         ${rec.tradeoffs ? `<p class="coach-rec-tradeoffs">Trade-off: ${escHtml(rec.tradeoffs)}</p>` : ''}
         <div class="coach-rec-actions">
@@ -262,7 +281,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ? `<span class="coach-accepted-note">Accepted${entry.reviewedBy ? ` by ${escHtml(entry.reviewedBy)}` : ''} on ${new Date(entry.decidedAt).toLocaleDateString()}: ${escHtml(entry.note)}</span>
                <button class="coach-revoke-btn btn" data-id="${escHtml(rec.id)}">Revoke</button>`
             : isDismissed
-              ? `<span class="coach-accepted-note">Dismissed</span>`
+              ? `<span class="coach-accepted-note">Dismissed on ${new Date(entry.decidedAt).toLocaleDateString()}</span>
+                 <button class="coach-revoke-btn btn" data-id="${escHtml(rec.id)}">Bring it back</button>`
               : `<button class="coach-accept-btn btn" data-id="${escHtml(rec.id)}">Accept</button>
                  <button class="coach-dismiss-btn btn" data-id="${escHtml(rec.id)}">Dismiss</button>`
           }

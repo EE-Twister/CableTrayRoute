@@ -292,4 +292,22 @@ await runPageCases(import.meta.url, {
     console.log(`offer ${offer.hidden ? 'gone' : 'still there'}`);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'design coach'() {
+    const page = await openOnSample({ html: 'designcoach.html', scripts: ['src/designCoach.js'] });
+    const { byId, store } = page;
+    await page.wait(80);
+    assert.match(text(byId('coach-answer')), /\d+ things? to work on: .*0 of 6 studies are current and were read/);
+    assert.match(text(byId('coach-studies')), /Arc Flash .?Left out.*Load Flow .?Not run/);
+    const count = () => byId('coach-results').querySelectorAll('.coach-rec').length;
+    const before = count();
+    byId('coach-results').querySelector('.coach-dismiss-btn').click();
+    assert.equal(count(), before - 1);
+    assert.ok(store.getCoachAuditTrail()[0].detail, 'the decision keeps what it was about');
+    byId('coach-open-only').checked = false;
+    byId('coach-open-only').dispatchEvent(new Event('change', { bubbles: true }));
+    byId('coach-results').querySelector('.coach-revoke-btn').click();
+    assert.equal(store.getCoachAuditTrail().length, 0);
+    assert.deepEqual(page.problems, []);
+  },
 });

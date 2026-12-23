@@ -172,3 +172,15 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .project-offer[hidden] { display: none; }
 .project-offer p { margin: 0; }
 .project-offer ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+
+/* ---- Design Coach: one box for each study ---- */
+.coach-studies { margin: 0.75rem 0; }
+.coach-studies h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.study-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.study-box { display: grid; gap: 0.3rem; justify-items: start; align-content: start; padding: 0.6rem 0.75rem; border: 1px solid var(--color-border); border-top: 4px solid var(--study-edge, var(--chart-na)); border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text); }
+.study-box--current { --study-edge: var(--chart-pass); }
+.study-box--old { --study-edge: var(--chart-warn); }
+.study-box--none { border-top-style: dashed; }
+.study-box a { font-weight: 700; color: var(--color-accent-strong); }
+.study-box small { color: var(--color-text-muted); }
+.coach-rec-worse { margin: 0.25rem 0; padding: 0.4rem 0.6rem; border-left: 4px solid var(--chart-warn); color: var(--color-text); }
