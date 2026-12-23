@@ -253,6 +253,15 @@ import { shownValueOf } from './src/units/unitLayer.mjs';
     ductbankTbody.appendChild(tr);
   }
 
+  const DUCTBANK_FIELD_NAMES=['','Tag','From','To','Concrete encasement','Start X','Start Y','Start Z','End X','End Y','End Z'];
+  const CONDUIT_FIELD_NAMES=['Conduit ID','Type','Material','Trade size','Allowed group'];
+  /** A field in a row has no label of its own, so a screen reader is told the column and the row. */
+  function nameFields(row,names,item){
+    Array.from(row.cells).forEach((cell,index)=>{
+      if(names[index]) cell.querySelector('input,select')?.setAttribute('aria-label',`${names[index]}, ${item}`);
+    });
+  }
+
   function renderDuctbanks(){
     // Lazily select the table body in case initialization was skipped
     if(!ductbankTbody){
@@ -378,7 +387,7 @@ import { shownValueOf } from './src/units/unitLayer.mjs';
       ezInput.addEventListener('input',e=>{db.end_z=e.target.value;db.conduits.forEach(c=>c.end_z=db.end_z);TableUtils.applyValidation(ezInput,ezRules);saveDuctbanks({rerender:false});});
       TableUtils.applyValidation(ezInput,ezRules);
       ez.appendChild(ezInput);
-
+      nameFields(row,DUCTBANK_FIELD_NAMES,db.tag||`ductbank ${i+1}`);
 
       const cRow=document.createElement('tr');
       cRow.classList.add('conduit-container');
@@ -459,7 +468,7 @@ import { shownValueOf } from './src/units/unitLayer.mjs';
         agInp.value=c.allowed_cable_group||'';
         agInp.addEventListener('input',e=>{c.allowed_cable_group=e.target.value;saveDuctbanks({rerender:false});});
         cell.appendChild(agInp);
-
+        nameFields(r,CONDUIT_FIELD_NAMES,c.conduit_id||`conduit ${j+1}`);
       });
       cCell.appendChild(cTable);
     });
