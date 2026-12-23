@@ -22,6 +22,7 @@ const CRITERIA = [
   ['sizingDefaults', 'voltageDropLimitPct', '%'],
   ['sizingDefaults', 'continuousLoadPolicy', ''],
   ['routingDefaults', 'fillLimitPct', '%'],
+  ['routingDefaults', 'supportSpacingFt', 'ft'],
   ['routingDefaults', 'defaultLengthFt', 'ft'],
   ['routingDefaults', 'defaultTrayWidthIn', 'in'],
   ['routingDefaults', 'defaultTrayDepthIn', 'in'],
@@ -30,7 +31,7 @@ const CRITERIA = [
 /**
  * @param {any} designBasis as getDesignBasis() returns it, or null
  * @returns {Record<string, ValueRecord>} by name: conductorMaterial, insulationType, temperatureRatingC,
- *   installationType, defaultPowerFactor, voltageDropLimitPct, continuousLoadPolicy, fillLimitPct, ...
+ *   installationType, defaultPowerFactor, voltageDropLimitPct, continuousLoadPolicy, fillLimitPct, supportSpacingFt, ...
  */
 export function designLimits(designBasis) {
   const basis = /** @type {any} */ (normalizeDesignBasis(designBasis));

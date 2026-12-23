@@ -13,6 +13,7 @@ import { calcMaxSpan, missingWeightMessage, NEMA_LOAD_CLASSES } from './supportS
 import { generateQRDataURL, trayQRPayload } from './pullCards.mjs';
 import { catalogAssignmentForRoute } from './routingCatalog.mjs';
 import { trayInsideWidthIn } from './trayFill.mjs';
+import { supportCount } from './spoolSplit.mjs';
 
 /** Distance threshold (ft) for treating two endpoints as coincident. */
 const COINCIDENCE_TOL = 0.5;
@@ -302,21 +303,12 @@ function classifyJunction(group, trays) {
 // ---------------------------------------------------------------------------
 
 /**
- * Calculate the number of support brackets for a single tray segment.
- *
- * Per NEMA VE 2, supports are required at each end plus intermediate supports
- * so that the span between any two adjacent supports does not exceed maxSpan.
- *
- * @param {number} segLength  – tray segment length in ft
- * @param {number} maxSpan    – maximum allowable span in ft
- * @returns {number} number of support brackets (minimum 2: one at each end)
+ * Supports for one tray: one at each end and between them, no further apart than the spacing (NEMA VE 2).
+ * @param {number} segLength in ft
+ * @param {number} spacing in ft
  */
-function supportBracketCount(segLength, maxSpan) {
-  if (segLength <= 0 || maxSpan <= 0) return 0;
-  // Number of spans needed = ceil(segLength / maxSpan)
-  // Number of supports = spans + 1
-  const spans = Math.ceil(segLength / maxSpan);
-  return spans + 1;
+function supportBracketCount(segLength, spacing) {
+  return segLength <= 0 || spacing <= 0 ? 0 : supportCount(segLength, spacing);
 }
 
 // ---------------------------------------------------------------------------
@@ -371,6 +363,8 @@ function coverSectionCount(segLength, sectionLen = STANDARD_SECTION_LENGTH) {
  *   column asks for one, for every tray, or for none
  * @param {boolean} [options.includeCoverSections] – older form of `covers`: true for every tray, false for none
  * @param {number} [options.standardSectionLength=12] – straight section length (ft)
+ * @param {number} [options.supportSpacingFt] – the project's support spacing (ft). A tray whose class span is shorter
+ *   keeps to that span. Without it the supports are at the class span.
  * @returns {{ fittings: Array, supports: Array, sections: Array, summary: Array }}
  */
 export function buildTrayHardwareBOM(trays, options = {}) {
@@ -381,6 +375,7 @@ export function buildTrayHardwareBOM(trays, options = {}) {
     includeCoverSections,
     covers = includeCoverSections === undefined ? 'schedule' : includeCoverSections ? 'all' : 'none',
     standardSectionLength = STANDARD_SECTION_LENGTH,
+    supportSpacingFt = 0,
   } = options;
 
   if (!trays || trays.length === 0) {
@@ -432,7 +427,9 @@ export function buildTrayHardwareBOM(trays, options = {}) {
     }
     if (typeof entry === 'object' && entry.missing?.length) loadNotes.push(missingWeightMessage(entry));
 
-    const bracketQty = supportBracketCount(len, maxSpan);
+    const spacing = supportSpacingFt > 0 ? Math.min(supportSpacingFt, maxSpan) : maxSpan;
+    if (supportSpacingFt > maxSpan + 1e-9) loadNotes.push(`Class ${loadClass} spans ${maxSpan} ft here, so the supports are closer than the ${supportSpacingFt} ft entered.`);
+    const bracketQty = supportBracketCount(len, spacing);
 
     supports.push({
       tray_id: id,
@@ -443,6 +440,7 @@ export function buildTrayHardwareBOM(trays, options = {}) {
       length_ft: Math.round(len * 100) / 100,
       ...(weight > 0 ? { cable_load_lb_ft: Math.round(weight * 100) / 100 } : {}),
       max_span_ft: maxSpan,
+      support_spacing_ft: spacing,
       bracket_qty: bracketQty,
       ...(loadNotes.length ? { load_note: loadNotes.join(' ') } : {}),
     });
@@ -605,7 +603,7 @@ function formatFittingName(type) {
  * The list for runs that are typed and not drawn: a length, and how many of each fitting. The runs get a place side by
  * side, so that the plan can draw them, but their ends are never matched with each other.
  * @param {Array<{ name: string, width_in: number, length_ft: number, elbows?: number, tees?: number, crosses?: number, cover?: string, material?: string, tray_type?: string, load_lb_ft?: number | null }>} runs
- * @param {{ loadClass?: string, standardSectionLength?: number }} [options]
+ * @param {{ loadClass?: string, standardSectionLength?: number, supportSpacingFt?: number }} [options]
  */
 export function buildTypedRunBOM(runs, options = {}) {
   const longest = Math.max(1, ...runs.map(run => run.length_ft));
@@ -615,7 +613,7 @@ export function buildTypedRunBOM(runs, options = {}) {
   }));
   const parts = trays.map((tray, index) => {
     const run = runs[index];
-    const list = buildTrayHardwareBOM([tray], { loadClass: options.loadClass, standardSectionLength: options.standardSectionLength, cableLoadPerFt: run.load_lb_ft || 0 });
+    const list = buildTrayHardwareBOM([tray], { loadClass: options.loadClass, standardSectionLength: options.standardSectionLength, supportSpacingFt: options.supportSpacingFt, cableLoadPerFt: run.load_lb_ft || 0 });
     const fittings = [['elbow', run.elbows, 90], ['tee', run.tees], ['cross', run.crosses]].filter(([, count]) => Number(count) > 0)
       .map(([type, count, angle]) => ({ type, qty: Number(count), tray_ids: [run.name], widths: [run.width_in], material: tray.material, ...(angle ? { angle } : {}) }));
     return { ...list, fittings };

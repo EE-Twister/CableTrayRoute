@@ -20,7 +20,7 @@ export function priced(summary) {
 /**
  * @param {any} bom with its summary
  * @param {{ typed: boolean, leftOut?: string[], unknownCover?: string[], noWeight?: string[], overloaded?: string[], missingWeights?: string[], loadClass: string }} context
- *   `noWeight` are trays without a cable load, which get the rated span of the class
+ *   `noWeight` are trays without a cable load, whose spacing is checked against the rated span of the class alone
  */
 export function describeTakeoff(bom, { typed, leftOut = [], unknownCover = [], noWeight = [], overloaded = [], missingWeights = [], loadClass }) {
   if (!bom.sections.length) {
@@ -44,11 +44,11 @@ export function describeTakeoff(bom, { typed, leftOut = [], unknownCover = [], n
       done: bom.sections.length, total: bom.sections.length + leftOut.length, unit: 'trays',
       ...(leftOut.length ? {} : { text: `${countOf(bom.sections.length, 'trays')} counted.` }), missed: leftOut.map(label => ({ label, reason: 'no start and end point, or no length' })),
     },
-    meaning: overloaded.length ? `The cables in ${some(overloaded)} weigh more than Class ${loadClass} carries at its rated span, so the supports are closer. Choose a stronger class or keep the closer supports.`
+    meaning: overloaded.length ? `The cables in ${some(overloaded)} weigh more than Class ${loadClass} carries at its rated span, so that span is shorter. Choose a stronger class, or keep the supports as close as the list has them.`
       : 'The count follows the lengths and the junctions. Add your own allowance for waste, field changes and the supports a fitting needs beside it.',
     notes: [
       missingWeights.length ? `A cable has no weight in ${some(missingWeights)}, so the real load is higher and may need more supports.` : '',
-      noWeight.length ? `${some(noWeight)}: no cable weight, so the supports are at the rated span of Class ${loadClass}.` : '',
+      noWeight.length ? `${some(noWeight)}: no cable weight, so the support spacing is checked against the rated span of Class ${loadClass} alone.` : '',
       unknownCover.length ? `The Raceway Schedule does not say whether ${some(unknownCover)} ${unknownCover.length === 1 ? 'has' : 'have'} a cover, so none is counted.` : '',
     ],
     next: [
@@ -80,9 +80,9 @@ export function detailsHtml(bom, typed) {
   const link = row => (row.field_view_url && !typed ? `<a href="${esc(row.field_view_url)}">Open</a>` : '–');
   const support = new Map(bom.supports.map(row => [row.tray_id, row]));
   return `<details class="structural-more"${bom.sections.length > 1 ? ' open' : ''}><summary>${typed ? 'Run by run' : 'Tray by tray'}</summary>
-    ${table(typed ? 'Run by run' : 'Tray by tray', [typed ? 'Run' : 'Tray', 'Type', 'Width', 'Length', 'Sections', 'Cover', 'Covers', 'Cable load', 'Largest span', 'Supports', ...(typed ? [] : ['Field view'])], bom.sections.map(row => {
+    ${table(typed ? 'Run by run' : 'Tray by tray', [typed ? 'Run' : 'Tray', 'Type', 'Width', 'Length', 'Sections', 'Cover', 'Covers', 'Cable load', 'Largest span', 'Support spacing', 'Supports', ...(typed ? [] : ['Field view'])], bom.sections.map(row => {
     const held = support.get(row.tray_id);
-    return [esc(row.tray_id), cell(row.tray_type), inch(row.width), foot(row.length_ft), row.straight_sections, esc(row.cover === 'none' ? 'No cover' : row.cover.replace(/^\w/, letter => letter.toUpperCase())), row.cover_sections, held.cable_load_lb_ft > 0 ? measureHtml(held.cable_load_lb_ft, 'lb/ft', { digits: 1 }) : 'none entered', foot(held.max_span_ft), held.bracket_qty, ...(typed ? [] : [link(row)])];
+    return [esc(row.tray_id), cell(row.tray_type), inch(row.width), foot(row.length_ft), row.straight_sections, esc(row.cover === 'none' ? 'No cover' : row.cover.replace(/^\w/, letter => letter.toUpperCase())), row.cover_sections, held.cable_load_lb_ft > 0 ? measureHtml(held.cable_load_lb_ft, 'lb/ft', { digits: 1 }) : 'none entered', foot(held.max_span_ft), foot(held.support_spacing_ft), held.bracket_qty, ...(typed ? [] : [link(row)])];
   }))}
     ${notes.length ? `<p class="alert warning" data-units-text="lb/ft">${notes.map(row => `${esc(row.tray_id)}: ${esc(row.load_note)}`).join(' ')}</p>` : ''}</details>
     ${bom.fittings.length ? `<details class="structural-more"><summary>Each fitting</summary>${table('Each fitting', ['Fitting', typed ? 'Run' : 'Trays that meet', 'Material', 'Widths', 'Angle', 'Quantity'], bom.fittings.map(item => [
@@ -95,7 +95,7 @@ export function workbookSheets(bom) {
   return [
     { name: 'Summary', rows: [['Category', 'Item Description', 'Manufacturer', 'Catalog No.', 'Approved', 'Catalog Source', 'Last Verified', 'Datasheet URL', 'Material', 'Width (in)', 'Qty', 'Unit', 'List price (USD)', 'Line total (USD)'], ...bom.summary.map(line)] },
     { name: 'Fittings', rows: [['Type', 'Tray IDs', 'Material', 'Widths (in)', 'Angle (deg)', 'Qty'], ...bom.fittings.map(item => [fittingName(item.type), (item.tray_ids || []).join(', '), item.material || 'Steel', (item.widths || []).join(' / '), item.angle ?? '', item.qty ?? 1])] },
-    { name: 'Supports', rows: [['Tray ID', 'Type', 'Material', 'Width (in)', 'Depth (in)', 'Length (ft)', 'Cable load (lb/ft)', 'Max Span (ft)', 'Brackets', 'Note', 'Field View URL'], ...bom.supports.map(row => [row.tray_id, row.tray_type, row.material || 'Steel', row.width, row.depth, row.length_ft, row.cable_load_lb_ft || '', row.max_span_ft, row.bracket_qty, row.load_note || '', row.field_view_url || ''])] },
+    { name: 'Supports', rows: [['Tray ID', 'Type', 'Material', 'Width (in)', 'Depth (in)', 'Length (ft)', 'Cable load (lb/ft)', 'Max Span (ft)', 'Support Spacing (ft)', 'Brackets', 'Note', 'Field View URL'], ...bom.supports.map(row => [row.tray_id, row.tray_type, row.material || 'Steel', row.width, row.depth, row.length_ft, row.cable_load_lb_ft || '', row.max_span_ft, row.support_spacing_ft, row.bracket_qty, row.load_note || '', row.field_view_url || ''])] },
     { name: 'Sections', rows: [['Tray ID', 'Type', 'Material', 'Width (in)', 'Length (ft)', 'Straight Sections', 'Cover', 'Cover Sections', 'Field View URL'], ...bom.sections.map(row => [row.tray_id, row.tray_type, row.material || 'Steel', row.width, row.length_ft, row.straight_sections, row.cover, row.cover_sections, row.field_view_url || ''])] },
   ].filter(sheet => sheet.rows.length > 1);
 }

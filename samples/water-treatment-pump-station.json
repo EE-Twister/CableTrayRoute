@@ -548,7 +548,7 @@
       "powerFactor": "0.88",
       "loadFactor": "100",
       "efficiency": "94",
-      "demandFactor": "125",
+      "demandFactor": "100",
       "phases": "3",
       "circuit": "VFD-201-LOAD"
     },

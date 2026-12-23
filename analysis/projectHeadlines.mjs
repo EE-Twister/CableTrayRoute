@@ -26,7 +26,7 @@ const STUDIES = [
 function plantLoad(demandKw, inputKw) {
   const demand = demandKw?.value;
   if (!(demand > 0)) return { label: 'Demand load', value: 'No loads yet', status: 'na', note: 'Add loads with a kW value.', href: 'loadlist.html' };
-  return { label: 'Demand load', value: `${tidyNumber(demand, 1)} kW`, status: 'info', note: inputKw?.value > 0 ? `${tidyNumber(inputKw.value, 1)} kW drawn with every load at full load${demand > inputKw.value ? '. Motors count 125% in the demand' : ''}` : 'From the Load List', href: 'loadlist.html' };
+  return { label: 'Demand load', value: `${tidyNumber(demand, 1)} kW`, status: 'info', note: inputKw?.value > 0 ? `${tidyNumber(inputKw.value, 1)} kW drawn with every load at full load${demand > inputKw.value ? '. Some loads have a demand factor above 100%' : ''}` : 'From the Load List', href: 'loadlist.html' };
 }
 
 /** @param {{ checked: number, notChecked: number, highest: { tray: string, percent: number } | null }} trayFill @returns {Headline} */

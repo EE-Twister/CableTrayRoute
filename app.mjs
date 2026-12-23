@@ -286,6 +286,7 @@ async function initializeApp() {
     const elements = {
         fillLimitIn: document.getElementById('fill-limit'),
         fillLimitOut: document.getElementById('fill-limit-value'),
+        necTrayLimit: document.getElementById('nec-tray-limit'),
         routePreset: document.getElementById('route-preset'),
         routePresetDescription: document.getElementById('route-preset-description'),
         routeContext: document.getElementById('route-context'),
@@ -801,6 +802,7 @@ async function initializeApp() {
                 conduitType: elements.conduitType ? elements.conduitType.value : 'EMT',
                 routePreset: elements.routePreset ? elements.routePreset.value : 'conservative',
                 fillLimit: parseFloat(elements.fillLimitIn?.value) || 40,
+                necTrayLimit: elements.necTrayLimit?.checked !== false,
                 proximityThreshold: parseFloat(document.getElementById('proximity-threshold')?.value) || 72,
                 maxFieldEdge: parseFloat(document.getElementById('max-field-edge')?.value) || 1000,
                 fieldPenalty: parseFloat(document.getElementById('field-route-penalty')?.value) || 3,
@@ -848,6 +850,8 @@ async function initializeApp() {
                     elements.fillLimitIn.value = data.fillLimit;
                     updateFillLimitDisplay();
                 }
+                // A session from before the NEC allowance was the default takes it, except for the what-if preset.
+                if (elements.necTrayLimit) elements.necTrayLimit.checked = data.necTrayLimit ?? ROUTE_PRESETS[data.routePreset]?.necTrayLimit !== false;
                 const prox = document.getElementById('proximity-threshold');
                 if (prox && data.proximityThreshold !== undefined) {
                     prox.value = data.proximityThreshold;
@@ -1080,6 +1084,7 @@ async function initializeApp() {
 
     const getRouteCalculationOptions = () => ({
         fillLimit: parseFloat(elements.fillLimitIn.value) / 100,
+        necTrayLimit: elements.necTrayLimit?.checked !== false,
         proximityThreshold: parseFloat(document.getElementById('proximity-threshold').value),
         fieldPenalty: parseFloat(document.getElementById('field-route-penalty').value),
         sharedPenalty: parseFloat(document.getElementById('shared-field-penalty').value),
@@ -1216,6 +1221,7 @@ async function initializeApp() {
         }
         applyingRoutePreset = true;
         elements.fillLimitIn.value = preset.fillLimit;
+        if (elements.necTrayLimit) elements.necTrayLimit.checked = preset.necTrayLimit !== false;
         setNumberInputValue('proximity-threshold', preset.proximityThreshold);
         setNumberInputValue('max-field-edge', preset.maxFieldEdge);
         setNumberInputValue('field-route-penalty', preset.fieldPenalty);
@@ -1235,7 +1241,7 @@ async function initializeApp() {
     };
 
     const getRoutingReadiness = () => buildRoutingReadiness(state, {
-        fillLimitPercent: parseFloat(elements.fillLimitIn.value)
+        fillLimitPercent: parseFloat(elements.fillLimitIn.value), necTrayLimit: elements.necTrayLimit?.checked !== false
     });
 
     const readinessItem = (value, label, status = '') => `
@@ -1387,7 +1393,7 @@ async function initializeApp() {
         elements.trayUtilizationContainer.innerHTML = '';
         Object.entries(groups).forEach(([dbId, items]) => {
             const rows = items.map(tray => {
-                const maxCapacity = racewayPlanningCapacity(tray, parseFloat(elements.fillLimitIn.value) / 100);
+                const maxCapacity = racewayPlanningCapacity(tray, parseFloat(elements.fillLimitIn.value) / 100, elements.necTrayLimit?.checked !== false);
                 const target = getRacewayReviewTarget(tray, tray.tray_id);
                 return {
                     tray_id: tray.tray_id,
@@ -1551,7 +1557,7 @@ const openUtilizationReview = row => {
      return Object.entries(utilization || {}).map(([id, data]) => {
          const base = baseById.get(id);
          const baseMax = base
-             ? racewayPlanningCapacity(base, fillLimit)
+             ? racewayPlanningCapacity(base, fillLimit, elements.necTrayLimit?.checked !== false)
              : data.max_fill;
          const beforeFill = base ? (parseFloat(base.current_fill) || 0) : 0;
          const beforePct = baseMax ? (beforeFill / baseMax) * 100 : 0;
@@ -2506,7 +2512,7 @@ const renderBatchResults = async (results) => {
             Object.entries(trayCables).map(([trayId, cables]) => [trayId, trayCableLoad(cables)])
         );
 
-        const { fittings, supports, sections, summary } = buildTrayHardwareBOM(state.trayData, { trayWeights });
+        const { fittings, supports, sections, summary } = buildTrayHardwareBOM(state.trayData, { trayWeights, supportSpacingFt: Number(designLimits(getDesignBasis()).supportSpacingFt.value) });
 
         const wb = XLSX.utils.book_new();
         if (raceways.length) {
@@ -3152,7 +3158,10 @@ const renderBatchResults = async (results) => {
         // The Cable Schedule takes the moved routes, as it does after a routing run.
         saveRoutesToSchedule(originalCanonicalCables);
         // Rebalancing works to the fill limit set now, on the inputs of the run it started from.
-        if (state.resultsRun) state.resultsRun.options = { ...state.resultsRun.options, fillLimit: getRouteCalculationOptions().fillLimit };
+        if (state.resultsRun) {
+            const { fillLimit, necTrayLimit } = getRouteCalculationOptions();
+            state.resultsRun.options = { ...state.resultsRun.options, fillLimit, necTrayLimit };
+        }
 
         state.finalTrays = outcome.finalTrays;
         state.updatedUtilData = buildUtilizationRows(outcome.utilization, state.finalTrays);
@@ -4081,6 +4090,10 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
     elements.fillLimitIn.addEventListener('input', () => {
         markCustomPreset();
         updateFillLimitDisplay();
+        updateRoutingReadiness();
+    });
+    elements.necTrayLimit?.addEventListener('change', () => {
+        markCustomPreset();
         updateRoutingReadiness();
     });
     if (elements.routePreset) {

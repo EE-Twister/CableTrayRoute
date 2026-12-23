@@ -1,6 +1,6 @@
 import { channelTrayAllowableArea, isChannelTrayConstruction, normalizeTrayConstruction, table39222AllowableArea } from '../../analysis/trayFill.mjs';
 
-// The router limits fill to a percentage of the tray cross-section (width x depth).
+// A what-if run can limit fill to a percentage of the tray cross-section (width x depth) alone.
 // NEC 392.22(A)(1) instead caps multiconductor cable area by tray width alone, so on a
 // deep tray the planning limit can sit well above the code allowance. Report trays whose
 // planning limit exceeds that area so users confirm on the Tray Fill page.
@@ -34,8 +34,8 @@ export function getTrayNecAdvisories(trays = [], fillLimitPercent = 40) {
 }
 
 /**
- * The cable area in each tray after a run against its NEC table area, fullest first. The router's own limit is a share
- * of the cross-section, so a tray can have room under it and still hold more than the table allows.
+ * The cable area in each tray after a run against its NEC table area, fullest first. The router keeps to that area, but
+ * a tray can hold more by cables that were assigned or locked, by a what-if run, or in routes saved before December 2026.
  * @param {any[]} rows the use of each raceway after the run, with `used_in2` @param {any[]} trays
  */
 export function getTrayNecUse(rows = [], trays = []) {
@@ -53,5 +53,5 @@ export function describeTrayNecAdvisories(advisories = []) {
     if (!advisories.length) return [];
     const tables = [...new Set(advisories.map(item => item.table))].join(', ');
     const listed = advisories.slice(0, 3).map(item => `${item.tray_id}: ${item.planningArea.toFixed(1)} vs ${item.necArea.toFixed(1)} in²`).join('; ');
-    return [`${advisories.length} tray(s) allow more fill than NEC Table ${tables} (${listed}${advisories.length > 3 ? '; …' : ''}). The router uses a cross-section percentage; confirm on the Tray Fill page.`];
+    return [`${advisories.length} tray(s) allow more fill than NEC Table ${tables} (${listed}${advisories.length > 3 ? '; …' : ''}). This run uses the share of the cross-section alone; confirm on the Tray Fill page.`];
 }

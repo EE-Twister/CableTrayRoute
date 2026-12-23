@@ -5,7 +5,8 @@ import {
   mergeLoadRows,
   missingLoadFields,
   previewLoadImport,
-  summarizeLoadValidation
+  summarizeLoadValidation,
+  takeImportQuantities
 } from '../analysis/loadWorkflow.mjs';
 
 const loads = [
@@ -68,5 +69,14 @@ assert.equal(badSummary.complete, 1);
 assert.equal(badSummary.incomplete, 1);
 assert.equal(badSummary.invalidPowerFactor, 1);
 assert.equal(badSummary.invalidPhases, 1);
+
+// One row is one load. An import names the rows whose quantity it leaves out.
+const taken = takeImportQuantities([
+  { tag: 'P-1', kw: '15', quantity: '3' }, { tag: 'P-2', kw: '15', Qty: 1 }, { description: 'Fan', kw: '5', 'No. of units': '2 ea' },
+  { kw: '1', count: 0 }, { tag: 'P-3', kw: '2', quantity: '' }, { tag: 'P-4', kw: '2', quantity: 'TBD' }
+]);
+assert.deepEqual(taken.dropped, [{ name: 'P-1', quantity: '3' }, { name: 'Fan', quantity: '2 ea' }, { name: 'Row 4', quantity: '0' }, { name: 'P-4', quantity: 'TBD' }]);
+assert.deepEqual(taken.loads[0], { tag: 'P-1', kw: '15' });
+assert.deepEqual(taken.loads.flatMap(Object.keys).filter(key => /q|count|units/i.test(key)), []);
 
 console.log('✓ load workflow core');

@@ -58,9 +58,11 @@ describe('routing page readiness model', () => {
 
         assert.equal(result.ready, true);
         assert.deepEqual(result.blocking, []);
-        // The 12 in x 4 in sample tray plans 19.2 in² at 40%; Table 392.22(A)(1) allows 14.0 in².
-        assert.equal(result.warnings.length, 1);
-        assert.match(result.warnings[0], /TR-1: 19\.2 vs 14\.0 in²/);
+        assert.deepEqual(result.warnings, [], 'the tray is planned to its NEC allowance');
+        // At 40% of its section alone, the 12 in x 4 in tray plans 19.2 in²; Table 392.22(A)(1) allows 14.0 in².
+        const whatIf = buildRoutingReadiness({ trayData: [tray()], cableList: [cable()] }, { fillLimitPercent: 40, necTrayLimit: false });
+        assert.equal(whatIf.warnings.length, 1);
+        assert.match(whatIf.warnings[0], /TR-1: 19\.2 vs 14\.0 in²/);
         assert.equal(result.diagnostics.coordinateReady, 1);
         assert.equal(result.diagnostics.cableSummary.routingReady, 1);
         assert.equal(result.routableSegments.length, 1);

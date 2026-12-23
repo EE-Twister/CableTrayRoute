@@ -13,7 +13,7 @@ export function pieceLength(limitFt, sectionFt) {
 }
 
 /** How many supports a run needs, one at each end and one at each spacing. @param {number} lengthFt @param {number} spacingFt */
-export const supportCount = (lengthFt, spacingFt) => Math.max(2, Math.ceil(lengthFt / spacingFt) + 1);
+export const supportCount = (lengthFt, spacingFt) => Math.max(2, Math.ceil(lengthFt / spacingFt - 1e-9) + 1);
 
 /**
  * @param {any[]} trays Raceway Schedule rows.

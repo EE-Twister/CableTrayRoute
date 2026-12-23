@@ -28,6 +28,7 @@ export const DEFAULT_DESIGN_BASIS = {
     defaultTrayDepthIn: 4,
     defaultTrayElevationFt: 10,
     fillLimitPct: 40,
+    supportSpacingFt: 10,
     fieldRoutePolicy: 'allow-field-legs'
   },
   studyPrerequisites: {
@@ -201,6 +202,7 @@ export function normalizeDesignBasis(input = null) {
       defaultTrayDepthIn: numberValue(routingDefaults.defaultTrayDepthIn, defaults.routingDefaults.defaultTrayDepthIn, { min: 1 }),
       defaultTrayElevationFt: numberValue(routingDefaults.defaultTrayElevationFt, defaults.routingDefaults.defaultTrayElevationFt),
       fillLimitPct: numberValue(routingDefaults.fillLimitPct, defaults.routingDefaults.fillLimitPct, { min: 1, max: 100 }),
+      supportSpacingFt: numberValue(routingDefaults.supportSpacingFt, defaults.routingDefaults.supportSpacingFt, { min: 1, max: 40 }),
       fieldRoutePolicy: choice(text(routingDefaults.fieldRoutePolicy, defaults.routingDefaults.fieldRoutePolicy), FIELD_ROUTE_POLICIES, defaults.routingDefaults.fieldRoutePolicy)
     },
     studyPrerequisites: {

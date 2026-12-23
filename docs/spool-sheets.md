@@ -10,7 +10,7 @@ The preview updates when any spool parameter changes:
 - **Grouping grid cell size** changes the plan grid cells used to combine nearby tray segments.
 - **Elevation band** changes which trays are treated as the same fabrication level.
 - **Max segments per spool** splits groups that exceed the handling limit.
-- **Support spacing** sets the number of brackets. It starts at 10 ft. The Tray Hardware BOM works from its own support span, so type the same number here to get the same brackets.
+- **Support spacing** sets the number of brackets. It starts from the **Tray Support Spacing** of the Design Basis on the Dashboard, 10 ft unless you change it, as in the Tray Hardware BOM and the Cost Estimate. A number typed here stays with this page.
 - **Hardware assumptions** update splice plate pairs, cable tray clamp kits, grounding jumpers, expansion fittings, field-cut allowance, and spare hardware quantities.
 - **Shipping length and handling weight targets** flag spools that may need smaller shop breaks.
 - **Split longer runs at this length** cuts a run into pieces that can be shipped, in whole sections. The pieces together hold the same sections, supports, joints and expansion fittings as the whole run. Spare hardware is rounded up for each spool, so its total can be higher.

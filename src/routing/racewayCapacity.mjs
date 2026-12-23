@@ -1,6 +1,7 @@
 // @ts-check
 // Planning capacity of a raceway in the router's tray data.
 import { conduitFillLimit } from '../../analysis/conduitFill.mjs';
+import { trayPlanningAllowance } from '../../analysis/trayFill.mjs';
 
 /**
  * Cables laid side by side for one schedule row.
@@ -41,14 +42,30 @@ export function conduitFillFraction(cableCount) {
 }
 
 /**
- * Planning capacity (in²) of an empty raceway: the planning limit for a tray,
+ * The cable area (in²) a tray is planned to: its NEC 392.22 area, or the planning
+ * limit's share of the cross-section where that is less. 40% of a 12 x 4 in ladder
+ * tray is 19.2 in², and the NEC allows 14.0. Without `necTrayLimit` only the share counts.
+ * @param {RoutingRaceway} tray
+ * @param {number} fillLimit planning limit as a fraction
+ * @param {boolean} [necTrayLimit]
+ * @returns {number}
+ */
+export function trayPlanningArea(tray, fillLimit, necTrayLimit = true) {
+    const share = (racewayInternalArea(tray) || 0) * fillLimit;
+    const allowance = necTrayLimit && tray.raceway_type !== 'ductbank' ? trayPlanningAllowance(tray) : null;
+    return allowance === null ? share : Math.min(share, allowance);
+}
+
+/**
+ * Planning capacity (in²) of an empty raceway: trayPlanningArea() for a tray,
  * NEC Table 1's 40% for a conduit, lowered in proportion by a planning limit
  * below 40%.
  * @param {RoutingRaceway} raceway
  * @param {number} fillLimit planning limit as a fraction
+ * @param {boolean} [necTrayLimit]
  * @returns {number}
  */
-export function racewayPlanningCapacity(raceway, fillLimit) {
-    const limit = isConduitRaceway(raceway) ? conduitFillFraction(0) * Math.min(1, fillLimit / 0.4) : fillLimit;
-    return (racewayInternalArea(raceway) || 0) * limit;
+export function racewayPlanningCapacity(raceway, fillLimit, necTrayLimit = true) {
+    if (!isConduitRaceway(raceway)) return trayPlanningArea(raceway, fillLimit, necTrayLimit);
+    return (racewayInternalArea(raceway) || 0) * conduitFillFraction(0) * Math.min(1, fillLimit / 0.4);
 }

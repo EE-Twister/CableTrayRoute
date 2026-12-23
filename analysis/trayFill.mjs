@@ -216,6 +216,26 @@ export function channelTrayAllowableArea(widthIn, construction, cableCount) {
   return cableCount === 1 ? channel.rows[exactWidth].one : channel.rows[exactWidth].multiple;
 }
 
+/** Widths that a table lists, smallest first. @param {Record<string, any>} rows */
+const listedWidths = rows => Object.keys(rows).map(Number).sort((a, b) => a - b);
+
+/**
+ * The NEC area that Optimal Route may plan a tray to before it knows which cables go in: the multiconductor area of Table
+ * 392.22(A)(1), or of (A)(5) and (A)(6) for a channel tray with more than one cable. A tray without a construction counts
+ * as ladder. A width between two rows of the table takes the lower row. Cables of 4/0 and larger and single conductors
+ * have rules of their own, by width, which evaluateTrayFill() applies once the cables are known.
+ * @param {any} tray a tray of the Raceway Schedule or of the router
+ * @returns {number|null} null for a tray narrower than the table begins
+ */
+export function trayPlanningAllowance(tray) {
+  const width = trayInsideWidthIn(tray || {});
+  const construction = normalizeTrayConstruction(tray?.tray_type ?? tray?.trayType ?? tray?.construction ?? tray?.type) || 'ladder';
+  const channel = CHANNEL_TABLES[construction];
+  const listed = width ? listedWidths(channel ? channel.rows : TABLE_392_22_A1).filter(candidate => candidate <= width + 0.01).pop() : undefined;
+  if (listed === undefined) return null;
+  return channel ? channelTrayAllowableArea(listed, construction, 2) : table39222AllowableArea(listed, construction);
+}
+
 /**
  * Cable insulation voltage rating in volts from cable_rating / voltage_rating
  * (or an alias), or null when absent or unreadable. Accepts numbers (volts)

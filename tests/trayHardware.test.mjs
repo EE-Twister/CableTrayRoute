@@ -15,6 +15,8 @@ import { applyCatalogParts, buildTypedRunBOM, productFitsLine,
   COINCIDENCE_TOL,
 } from '../analysis/trayHardware.mjs';
 import { trayCableLoad } from '../analysis/supportSpan.mjs';
+import { generateSpoolSheets } from '../analysis/spoolSheets.mjs';
+import { buildRouteQuantityLedger } from '../analysis/routeCostAssurance.mjs';
 
 function describe(name, fn) {
   console.log(name);
@@ -507,6 +509,28 @@ describe('covers, typed runs and chosen parts', () => {
     assert.deepStrictEqual(bom.sections.map(s => [s.cover, s.cover_sections]), [['none', 0], ['ventilated', 2], ['solid', 2], ['not entered', 0]]);
     assert.deepStrictEqual(bom.summary.filter(s => s.category === 'Cover').map(s => [s.item, s.qty]), [['12 ft Solid Cover', 2], ['12 ft Ventilated Cover', 2]]);
     assert.strictEqual(buildTrayHardwareBOM(trays, { covers: 'all' }).sections.reduce((sum, s) => sum + s.cover_sections, 0), 8);
+  });
+  it('stands the supports at the spacing of the project, never further apart than the class spans', () => {
+    const [row] = [{ ...tray('A', 0, 100) }].map(item => buildTrayHardwareBOM([item], { supportSpacingFt: 10 }).supports[0]);
+    // 100 ft at 10 ft is 11 supports. The rated 16 ft of Class 16A alone gave 8.
+    assert.deepStrictEqual([row.support_spacing_ft, row.max_span_ft, row.bracket_qty, row.load_note], [10, 16, 11, undefined]);
+    assert.strictEqual(buildTrayHardwareBOM([tray('A', 0, 100)]).supports[0].bracket_qty, 8);
+    const [light] = buildTrayHardwareBOM([tray('A', 0, 100)], { supportSpacingFt: 10, loadClass: '8A' }).supports;
+    assert.deepStrictEqual([light.support_spacing_ft, light.bracket_qty], [8, 14]);
+    assert.match(light.load_note, /Class 8A spans 8 ft here, so the supports are closer than the 10 ft entered/);
+    assert.strictEqual(buildTypedRunBOM([{ name: 'R1', width_in: 24, length_ft: 100 }], { supportSpacingFt: 10 }).supports[0].bracket_qty, 11);
+  });
+  it('gives the same supports as Spool Sheets and Cost Estimate for one spacing', () => {
+    for (const spacing of [5, 8, 10, 12.5]) {
+      const run = tray('A', 0, 100);
+      const spool = generateSpoolSheets([run], [], { supportSpacingFt: spacing }).spools.reduce((sum, item) => sum + item.bracketCount, 0);
+      const ledger = buildRouteQuantityLedger({
+        routeResults: [{ cable: 'C', status: 'Routed', total_length: 100, route_segments: [{ type: 'tray', tray_id: 'A', length: 100 }] }],
+        cables: [{ tag: 'C', conductors: 3 }], trays: [run], options: { traySupportSpacingFt: spacing },
+      });
+      const listed = buildTrayHardwareBOM([run], { supportSpacingFt: spacing }).supports[0].bracket_qty;
+      assert.deepStrictEqual([spool, ledger.summary.traySupports], [listed, listed], `${spacing} ft`);
+    }
   });
   it('orders 45° and 90° elbows as two parts', () => {
     const at = (tray_id, a, b) => ({ tray_id, start_x: a[0], start_y: a[1], start_z: 0, end_x: b[0], end_y: b[1], end_z: 0, inside_width: 12 });

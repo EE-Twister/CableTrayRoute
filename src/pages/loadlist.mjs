@@ -11,10 +11,12 @@ import {
   getEquipmentSourceOptions,
   loadRowEntries,
   mergeLoadRows,
+  isQuantityField,
   previewLoadImport,
   rejectedEntriesMessage,
   rejectedLoadEntries,
-  summarizeLoadValidation
+  summarizeLoadValidation,
+  takeImportQuantities
 } from '../../analysis/loadWorkflow.mjs';
 import { ASSUMED_POWER_FACTOR, currentFromInputKw, enteredPowerFactor, loadPower } from '../../analysis/loadPower.mjs';
 import { csvRow, parseDelimitedRows } from '../../utils/csv.mjs';
@@ -232,7 +234,7 @@ if (typeof window !== 'undefined') {
       phases: 'Phases'
     };
     const loadTypeDefaults = {
-      Motor: { loadType: 'Motor', duty: 'Continuous', voltage: '480', powerFactor: '0.85', loadFactor: '100', efficiency: '92', demandFactor: '125', phases: '3' },
+      Motor: { loadType: 'Motor', duty: 'Continuous', voltage: '480', powerFactor: '0.85', loadFactor: '100', efficiency: '92', demandFactor: '100', phases: '3' },
       Lighting: { loadType: 'Lighting', duty: 'Continuous', voltage: '120', powerFactor: '0.95', loadFactor: '100', efficiency: '100', demandFactor: '100', phases: '1' },
       Receptacle: { loadType: 'Receptacle', duty: 'Intermittent', voltage: '120', powerFactor: '0.90', loadFactor: '100', efficiency: '100', demandFactor: '50', phases: '1' },
       HVAC: { loadType: 'HVAC', duty: 'Continuous', voltage: '480', powerFactor: '0.88', loadFactor: '100', efficiency: '92', demandFactor: '100', phases: '3' },
@@ -1071,7 +1073,7 @@ if (typeof window !== 'undefined') {
         <dl>
           <div><dt title="What the loads deliver at full load, as entered">Connected kW (delivered)</dt><dd>${totals.kW.toFixed(2)}</dd></div>
           <div><dt title="What the supply delivers in normal running: with the efficiency, the power factor and the load factor">Running kVA (drawn)</dt><dd>${totals.kVA.toFixed(2)}</dd></div>
-          <div><dt title="What the supply has to be sized for: the running load times each demand factor, 125% for motors included">Demand kW (drawn)</dt><dd>${totals.demandKW.toFixed(2)}</dd></div>
+          <div><dt title="What the supply has to be sized for: the running load times each demand factor. The Demand Schedule adds the 25% of the largest motor (NEC 430.24)">Demand kW (drawn)</dt><dd>${totals.demandKW.toFixed(2)}</dd></div>
           <div><dt>Demand kVA (drawn)</dt><dd>${totals.demandKVA.toFixed(2)}</dd></div>
         </dl>
       </article>`;
@@ -1190,6 +1192,8 @@ if (typeof window !== 'undefined') {
 
   function mapRowsToLoads(rows, headers, mapping) {
     const headerIndex = new Map(headers.map((header, idx) => [header, idx]));
+    // No field takes a quantity. It goes along to the preview, which names the rows that had one.
+    const quantityIndex = headers.findIndex(header => isQuantityField(header) && !Object.values(mapping).includes(header));
     return rows.map(row => {
       const load = { ...blankLoad };
       Object.entries(mapping).forEach(([field, header]) => {
@@ -1197,7 +1201,7 @@ if (typeof window !== 'undefined') {
         if (idx !== undefined) load[field] = row[idx] || '';
       });
       const computed = calculateDerived(load);
-      return { panelId: '', breaker: '', ...load, ...computed };
+      return { panelId: '', breaker: '', ...load, ...computed, ...(quantityIndex >= 0 ? { quantity: row[quantityIndex] ?? '' } : {}) };
     }).filter(isMeaningfulLoad);
   }
 
@@ -1260,7 +1264,7 @@ if (typeof window !== 'undefined') {
     return loads;
   }
 
-  async function openLoadImportPreview(incomingLoads) {
+  async function openLoadImportPreview(incomingLoads, dropped) {
     const preview = previewLoadImport(dataStore.getLoads(), incomingLoads);
     return openModal({
       title: 'Preview Load Import',
@@ -1283,6 +1287,8 @@ if (typeof window !== 'undefined') {
             <li>Merge would create ${preview.mergeCreates}, update ${preview.mergeUpdates}, and leave ${preview.mergeUnchanged} unchanged.</li>
             <li>Merge keeps existing load rows that are absent from the import.</li>
           </ul>
+          ${dropped.length ? `<p class="alert warning" id="load-import-quantities"><strong>${dropped.length === 1 ? 'The quantity of 1 row is' : `The quantities of ${dropped.length} rows are`} left out:</strong>
+            ${dropped.map(row => `${escapeHtml(row.name)} (${escapeHtml(row.quantity)})`).join(', ')}. A row of the Load List is one load. To count them all, cancel and enter the total kW in the row, or give each unit a row of its own.</p>` : ''}
         `;
         body.appendChild(summary);
         body.appendChild(mergeBtn);
@@ -1295,11 +1301,12 @@ if (typeof window !== 'undefined') {
 
   async function applyImportedLoads(incomingLoads) {
     if (!incomingLoads) return;
-    const decision = await openLoadImportPreview(incomingLoads);
+    const { loads, dropped } = takeImportQuantities(incomingLoads);
+    const decision = await openLoadImportPreview(loads, dropped);
     if (!decision) return;
     const nextLoads = decision.mode === 'merge'
-      ? mergeLoadRows(dataStore.getLoads(), incomingLoads)
-      : incomingLoads;
+      ? mergeLoadRows(dataStore.getLoads(), loads)
+      : loads;
     dataStore.setLoads(nextLoads.map(load => {
       const next = normalizeLoadBreakerRatings(load);
       if (!usesStarterType(next.mccUnitType, next.loadType)) next.starterType = '';
@@ -1381,19 +1388,20 @@ if (typeof window !== 'undefined') {
       let load;
       if (cols.length === 13 || cols.length === 14 || cols.length === 16 || cols.length === 17) {
         let source = '';
-        let tag, description, manufacturer = '', model = '', legacyQuantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes = '';
+        let tag, description, manufacturer = '', model = '', quantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes = '';
         if (cols.length === 13) {
-          [tag, description, legacyQuantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit] = cols;
+          [tag, description, quantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit] = cols;
         } else if (cols.length === 14) {
-          [source, tag, description, legacyQuantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit] = cols;
+          [source, tag, description, quantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit] = cols;
         } else if (cols.length === 16) {
-          [tag, description, manufacturer, model, legacyQuantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes] = cols;
+          [tag, description, manufacturer, model, quantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes] = cols;
         } else {
-          [source, tag, description, manufacturer, model, legacyQuantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes] = cols;
+          [source, tag, description, manufacturer, model, quantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes] = cols;
         }
-        const nums = [legacyQuantity, voltage, kw, powerFactor, loadFactor, efficiency, demandFactor];
+        const nums = [quantity, voltage, kw, powerFactor, loadFactor, efficiency, demandFactor];
         if (nums.some(n => n && isNaN(Number(n)))) throw new Error('Invalid CSV data');
         load = {
+          quantity,
           source,
           tag,
           description,
@@ -1415,12 +1423,12 @@ if (typeof window !== 'undefined') {
         };
       } else if (cols.length === 19 || cols.length === 20 || cols.length === 22 || cols.length === 23) {
         let source = '';
-        let tag, description, manufacturer = '', model = '', legacyQuantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes = '', panelId, breaker, kva, current, demandKva, demandKw;
+        let tag, description, manufacturer = '', model = '', quantity, voltage, loadType, duty, kw, powerFactor, loadFactor, efficiency, demandFactor, phases, circuit, notes = '', panelId, breaker, kva, current, demandKva, demandKw;
         if (cols.length === 19) {
           [
             tag,
             description,
-            legacyQuantity,
+            quantity,
             voltage,
             loadType,
             duty,
@@ -1443,7 +1451,7 @@ if (typeof window !== 'undefined') {
             source,
             tag,
             description,
-            legacyQuantity,
+            quantity,
             voltage,
             loadType,
             duty,
@@ -1467,7 +1475,7 @@ if (typeof window !== 'undefined') {
             description,
             manufacturer,
             model,
-            legacyQuantity,
+            quantity,
             voltage,
             loadType,
             duty,
@@ -1493,7 +1501,7 @@ if (typeof window !== 'undefined') {
             description,
             manufacturer,
             model,
-            legacyQuantity,
+            quantity,
             voltage,
             loadType,
             duty,
@@ -1513,9 +1521,10 @@ if (typeof window !== 'undefined') {
             demandKw
           ] = cols;
         }
-        const nums = [legacyQuantity, voltage, kw, powerFactor, loadFactor, efficiency, demandFactor, kva, current, demandKva, demandKw];
+        const nums = [quantity, voltage, kw, powerFactor, loadFactor, efficiency, demandFactor, kva, current, demandKva, demandKw];
         if (nums.some(n => n && isNaN(Number(n)))) throw new Error('Invalid CSV data');
         load = {
+          quantity,
           source,
           tag,
           description,

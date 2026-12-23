@@ -123,7 +123,10 @@ export function buildStructuralSections(studies = {}, approvals = {}, options = 
     return [key, studySection({
       key, title, studyKey: key, data, approvals, options, headers: table.headers, rows: table.rows, identityKeys: ['formula'],
       summary: { Result: answer?.headline, Check: answer?.status === 'warn' && answer.label ? answer.label : VERDICT[answer?.status || 'na'], ...table.inputs },
-      warnings: (answer?.coverage?.missed || []).map(item => `${item.label}: ${item.reason}`),
+      warnings: [
+        ...(['windLoad', 'structuralCombinations'].includes(key) && windOnWidth(data) ? [OLD_WIND_NOTE] : []),
+        ...(answer?.coverage?.missed || []).map(item => `${item.label}: ${item.reason}`),
+      ],
     })];
   });
   return { siteData: buildSiteDataSection(options?.siteData), ...Object.fromEntries(sections) };

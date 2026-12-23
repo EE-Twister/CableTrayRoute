@@ -214,18 +214,18 @@ const CASES = {
     Object.entries({ 't-id': 'TR-9', 't-sx': '0', 't-sy': '0', 't-sz': '10', 't-ex': '80', 't-ey': '0', 't-ez': '10', 't-w': '18', 't-h': '4', 't-fill': '10' }).forEach(([id, value]) => page.type(id, value));
     await press(page, 'add-tray-btn');
     const cells = () => [...page.byId('tray-utilization-container').querySelectorAll('thead th, tbody td')].map(text);
-    // 40% of 18 in x 4 in is 28.8 in², 18.8 in² of it free.
+    // NEC Table 392.22(A)(1) allows 21 in² in an 18 in ladder tray, less than 40% of 18 in x 4 in. 11 in² of it is free.
     assert.deepEqual(cells().slice(2, 8), ['Start (x,y,z) (ft)', 'End (x,y,z) (ft)', 'Max Capacity (in²)', 'Current Fill (in²)', 'Utilization %', 'Available Space (in²)']);
-    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 10)', '(80, 0, 10)', '28.8', '10', '34.7', '18.80']);
+    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 10)', '(80, 0, 10)', '21.0', '10', '47.6', '11.00']);
     const { chooseUnits } = await import('../src/units/unitLayer.mjs');
     chooseUnits('metric');
     await page.wait(60);
-    // 80 ft is 24.4 m, and 28.8 in² x 645.16 is 18,581 mm².
+    // 80 ft is 24.4 m, and 21 in² x 645.16 is 13,548 mm².
     assert.deepEqual(cells().slice(2, 8), ['Start (x,y,z) (m)', 'End (x,y,z) (m)', 'Max Capacity (mm²)', 'Current Fill (mm²)', 'Utilization %', 'Available Space (mm²)']);
-    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 3.05)', '(24.4, 0, 3.05)', '18581', '6452', '34.7', '12129']);
+    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 3.05)', '(24.4, 0, 3.05)', '13548', '6452', '47.6', '7097']);
     chooseUnits('imperial');
     await page.wait(60);
-    assert.equal(cells()[13], '28.8');
+    assert.equal(cells()[13], '21.0');
     assert.deepEqual(page.problems, []);
   },
 
@@ -292,8 +292,8 @@ const CASES = {
     Object.entries({ 'run-1-length': '200', 'run-1-width': '24', 'run-1-elbows': '2', 'run-1-tees': '1' }).forEach(([id, value]) => page.type(id, value));
     await press(page, 'generateBtn');
     // 200 / 12 = 16.7, so 17 sections. 200 / 16 = 12.5, so 13 spans and 14 supports.
-    assert.equal(headline(page.byId('results')), '17 straight sections, 3 fittings and 14 supports for 200 ft of tray.');
-    assert.match(text(page.byId('results')), /Run 1: no cable weight, so the supports are at the rated span of Class 16A/);
+    assert.equal(headline(page.byId('results')), '17 straight sections, 3 fittings and 21 supports for 200 ft of tray.');
+    assert.match(text(page.byId('results')), /Run 1: no cable weight, so the support spacing is checked against the rated span of Class 16A alone/);
     assert.equal(page.document.querySelectorAll('#takeoff-plan svg').length, 1);
     page.byId('run-1-cover').value = 'Solid Cover';
     change(page.byId('run-1-cover'));
@@ -336,7 +336,7 @@ const CASES = {
     const results = page.byId('results');
     // TR-1: 9 sections, 80 lb/ft on Class 16A (50 lb/ft on 16 ft) gives 16 x sqrt(50/80) = 12.65 ft, 8 spans, 9 supports.
     // TR-2: 5 sections with covers, 4 spans and 5 supports. TR-3: 4 sections, 3 spans and 4 supports. One elbow and one tee.
-    assert.equal(headline(results), '18 straight sections, 5 covers, 2 fittings and 18 supports for 190 ft of tray.');
+    assert.equal(headline(results), '18 straight sections, 5 covers, 2 fittings and 22 supports for 190 ft of tray.');
     assert.equal(badge(results), 'Load above the class');
     assert.match(text(results), /TR-4.*no start and end point/);
     assert.match(text(results), /does not say whether TR-3 has a cover/);

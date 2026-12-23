@@ -73,7 +73,8 @@ export const isElectricalInput = record => /input/i.test(String(record?.ratingsB
  *   assumptions: string[]
  * }} LoadPower
  * `outputKw` is delivered at the load and `inputKw` is drawn from the supply, both at full load. `runningKw` is
- * the input at the load factor. `demandKw` is the running input times the demand factor, 125% for a motor included.
+ * the input at the load factor. `demandKw` is the running input times the row's own demand
+ * factor; the 25% that NEC 430.24 adds for the largest motor is the Demand Schedule's.
  */
 
 /**
@@ -183,7 +184,7 @@ export const PLANT_LOAD_MEASURES = Object.freeze({
   rated: { name: 'Connected load', meaning: 'The kW of every load as entered: what the loads deliver at full load.' },
   input: { name: 'Full-load input', meaning: 'What the supply delivers with every load at full load: each kW divided by its efficiency.' },
   running: { name: 'Running load', meaning: 'The full-load input times each load factor: what the plant draws in normal running.' },
-  demand: { name: 'Demand load', meaning: 'The running load times each demand factor, 125% for motors included. It sizes feeders and services.' },
+  demand: { name: 'Demand load', meaning: 'The running load times each demand factor. For feeders and services the Demand Schedule adds 25% of the largest motor (NEC 430.24).' },
 });
 
 /**

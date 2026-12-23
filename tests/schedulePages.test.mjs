@@ -7,7 +7,7 @@ import { it } from 'node:test';
 import { describePanel, panelLoading, planPlacement, wantedCircuit } from '../src/panel-schedule/panelLoading.js';
 import { computeBreakerSpan } from '../src/panel-schedule/phaseModel.js';
 import { buildAnswer } from '../analysis/answerModel.mjs';
-import { demandBySource, unknownSources } from '../analysis/loadSources.mjs';
+import { demandBySource, describeLoadList, unknownSources } from '../analysis/loadSources.mjs';
 import { openAlone, openOnSample, runPageCases, text } from './helpers/samplePages.mjs';
 
 if (!(process.send && process.argv[2])) {
@@ -109,6 +109,10 @@ if (!(process.send && process.argv[2])) {
     assert.deepEqual([none.source, none.noPower], ['No source', 1]);
     assert.deepEqual(unknownSources(loads, { equipment: [{ tag: 'MCC-101' }], panels: [{ tag: 'LP-1' }] }), [{ source: 'MCC-1', count: 2, near: ['MCC-101'] }]);
     assert.deepEqual(unknownSources(loads, {}), [], 'a load list can come first');
+    // The Demand Schedule adds the 25% of the largest motor, so a motor that still has 125% here is named.
+    const notes = rows => describeLoadList(rows, demandBySource(rows), []).notes;
+    assert.match(notes(loads)[0], /^M1 has a demand factor above 100%.*the Demand Schedule does that, so 100% is enough here\.$/);
+    assert.equal(notes(loads.map(load => ({ ...load, demandFactor: 100 }))), undefined);
   });
 }
 
@@ -544,6 +548,46 @@ await runPageCases(import.meta.url, {
     byId('generateProcurementBtn').click();
     assert.match(text(byId('procurementResults')), /Lengths come from the saved routes.*CBL-MCC-PMP-101.*120 ft/);
     assert.match(text(byId('spoolRouteAge')), /routes/i);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'spool sheets take the support spacing of the project'() {
+    const page = await openOnSample({ html: 'spoolsheets.html', scripts: ['src/spoolsheets.js'], change: store => {
+      const basis = store.getDesignBasis() || {};
+      store.setDesignBasis({ ...basis, routingDefaults: { ...basis.routingDefaults, supportSpacingFt: 8 } });
+    } });
+    const { byId, store } = page;
+    await page.wait(200);
+    assert.equal(byId('supportSpacingFt').value, '8');
+    page.type('clampKitsPerSupport', '3');
+    assert.equal('supportSpacingFt' in store.getItem('spoolSheetSettings'), false, 'the spacing of the project is not copied into this page');
+    page.type('supportSpacingFt', '5');
+    assert.equal(store.getItem('spoolSheetSettings').supportSpacingFt, 5, 'one typed here stays here');
+    page.type('supportSpacingFt', '8');
+    assert.equal('supportSpacingFt' in store.getItem('spoolSheetSettings'), false);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'load import names the rows whose quantity it leaves out'() {
+    const page = await openAlone({ html: 'loadlist.html', scripts: ['src/loadlist.js'] });
+    const { byId, document, store } = page;
+    const imported = async (id, content) => {
+      Object.defineProperty(byId(id), 'files', { value: [{ text: async () => content }], configurable: true });
+      byId(id).dispatchEvent(new Event('change', { bubbles: true }));
+      await page.wait(30);
+    };
+    const press = async name => { [...document.querySelectorAll('button')].filter(button => text(button) === name).pop().click(); await page.wait(30); };
+    await imported('import-csv-input', 'Tag,Description,kW,Voltage,Qty\nP-1,Pump,15,480,3\nP-2,Pump,10,480,1\nF-1,Fan,5,480,2\n');
+    await press('Import Loads');
+    assert.match(text(byId('load-import-quantities')), /The quantities of 2 rows are left out: ?P-1 \(3\), F-1 \(2\)\. A row of the Load List is one load\./);
+    assert.equal(store.getLoads().length, 0, 'named before anything is imported');
+    await press('Replace Existing');
+    assert.deepEqual(store.getLoads().map(load => [load.tag, load.kw, 'quantity' in load]), [['P-1', '15', false], ['P-2', '10', false], ['F-1', '5', false]]);
+    await imported('import-input', JSON.stringify([{ tag: 'P-9', description: 'Pump', kw: '15', quantity: '4' }]));
+    assert.match(text(byId('load-import-quantities')), /The quantity of 1 row is left out: ?P-9 \(4\)/);
+    // No heading: tag, description, quantity, voltage, type, duty, kW, power factor, load factor, efficiency, demand factor, phases, circuit
+    await imported('import-csv-input', 'M-1,Mixer,2,480,Motor,Continuous,7.5,0.85,100,90,100,3,C1\n');
+    assert.match(text([...document.querySelectorAll('#load-import-quantities')].pop()), /M-1 \(2\)/);
     assert.deepEqual(page.problems, []);
   },
 

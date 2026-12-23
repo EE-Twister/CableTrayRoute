@@ -70,8 +70,8 @@ describe('addTraySegment() — slot_groups parsing', () => {
     const sys = new CableRoutingSystem({ fillLimit: 0.4 });
     sys.addTraySegment(makeTray('T4', { num_slots: 2 }));
     const tray = sys.trays.get('T4');
-    assert.ok(Math.abs(tray.maxFill - 9.6) < 0.001,
-      `Expected maxFill 9.6, got ${tray.maxFill}`);
+    assert.ok(Math.abs(tray.maxFill - 7) < 0.001,
+      `Expected maxFill 7, got ${tray.maxFill}`);
   });
 });
 
@@ -204,22 +204,22 @@ describe('_trayHasCapacityForCable() — slot fill and capacity', () => {
 // ---------------------------------------------------------------------------
 describe('Backward compatibility (num_slots=1)', () => {
   it('single-slot tray behaves identically to prior code', () => {
-    // 12" × 4" = 48 in²; 40 % limit = 19.2 in²
+    // 12" × 4" ladder: 14.0 in² by NEC Table 392.22(A)(1), less than 40 % of 48 in²
     const sys = new CableRoutingSystem({ fillLimit: 0.4 });
     sys.addTraySegment(makeTray('T1'));  // default num_slots=1
     const tray = sys.trays.get('T1');
     assert.strictEqual(tray.numSlots, 1);
     assert.strictEqual(tray.slotFills.length, 1);
-    assert.ok(Math.abs(tray.maxFill - 19.2) < 0.001,
-      `Expected maxFill 19.2, got ${tray.maxFill}`);
+    assert.ok(Math.abs(tray.maxFill - 14) < 0.001,
+      `Expected maxFill 14, got ${tray.maxFill}`);
 
     // Fill with a cable
     sys.updateTrayFill(['T1'], 10, '');
     assert.strictEqual(tray.slotFills[0], 10);
-    assert.ok(sys._trayHasCapacityForCable(tray, 9, ''),
-      'Should have 9.2 remaining capacity');
-    assert.ok(!sys._trayHasCapacityForCable(tray, 10, ''),
-      'Should not fit 10 in² when only 9.2 remains');
+    assert.ok(sys._trayHasCapacityForCable(tray, 3.9, ''),
+      'Should have 4 in² remaining capacity');
+    assert.ok(!sys._trayHasCapacityForCable(tray, 4.1, ''),
+      'Should not fit 4.1 in² when only 4 remains');
   });
 
   it('getTrayUtilization returns correct total fill for single-slot tray', () => {

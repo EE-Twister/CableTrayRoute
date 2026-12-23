@@ -358,8 +358,12 @@ function renderDesignBasisForm(body, controller, basis) {
           <input id="basis-tray-elevation" name="defaultTrayElevationFt" type="number" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayElevationFt))}">
         </div>
         <div class="modal-form-field">
-          <label for="basis-fill-limit">Fill Limit</label>
+          <label for="basis-fill-limit">Fill Limit (% of cross-section)</label>
           <input id="basis-fill-limit" name="fillLimitPct" type="number" min="1" max="100" step="any" value="${esc(numberInputValue(basis.routingDefaults.fillLimitPct))}">
+        </div>
+        <div class="modal-form-field">
+          <label for="basis-support-spacing">Tray Support Spacing (ft)</label>
+          <input id="basis-support-spacing" name="supportSpacingFt" type="number" min="1" max="40" step="any" value="${esc(numberInputValue(basis.routingDefaults.supportSpacingFt))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-field-policy">Route Policy</label>
@@ -423,6 +427,7 @@ function readDesignBasisForm(form) {
       defaultTrayDepthIn: field('defaultTrayDepthIn'),
       defaultTrayElevationFt: field('defaultTrayElevationFt'),
       fillLimitPct: field('fillLimitPct'),
+      supportSpacingFt: field('supportSpacingFt'),
       fieldRoutePolicy: field('fieldRoutePolicy')
     },
     studyPrerequisites: {

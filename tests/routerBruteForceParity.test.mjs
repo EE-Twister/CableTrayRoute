@@ -117,7 +117,7 @@ describe('router against an exhaustive search', () => {
         let sharedRoutes = 0;
         let filledRoutes = 0;
         for (let network = 0; network < 150; network += 1) {
-            // 48 in² of tray, 19.2 in² at the 40% limit, part of it already used.
+            // 48 in² of tray, 19.2 in² at the 40% limit alone, part of it already used.
             const trays = Array.from({ length: 2 + pick(6) }, (_, i) => {
                 const a = [pick(8) * 30, pick(8) * 30, 10 + [0, 0, 0, 5][pick(4)]];
                 const b = [...a];
@@ -125,7 +125,7 @@ describe('router against an exhaustive search', () => {
                 if (axis === 4) b[2] += 5 + 5 * pick(3); else b[axis % 2] += 30 * (1 + pick(6));
                 return { tray_id: `T_${i}`, start_x: a[0], start_y: a[1], start_z: a[2], end_x: b[0], end_y: b[1], end_z: b[2], width: 12, height: 4, current_fill: pick(3) * 4 };
             });
-            const system = new CableRoutingSystem({ fillLimit: 0.4, fieldPenalty: FIELD, sharedPenalty: SHARED, maxFieldNeighbors: 1000 });
+            const system = new CableRoutingSystem({ fillLimit: 0.4, necTrayLimit: false, fieldPenalty: FIELD, sharedPenalty: SHARED, maxFieldNeighbors: 1000 });
             trays.forEach(tray => system.addTraySegment(tray));
             system.prepareBaseGraph();
             let found = 0;

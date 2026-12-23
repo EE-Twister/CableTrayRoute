@@ -56,7 +56,12 @@ The other pages (Procurement, Spool Sheets, Cost Estimate, the Dashboard, the re
 
 ## Tray fill limits
 
-The router limits each tray (or slot) to a percentage of its cross-section (width × depth, default 40%). This is a planning limit, not an NEC determination. NEC 392.22(A)(1) caps multiconductor cable area by tray width alone (for example 14.0 in² for a 12 in ladder tray, 11.0 in² for solid-bottom), so a deep tray can plan more fill than the code allows. The routing readiness panel flags trays whose planning limit exceeds the Table 392.22(A)(1) area (ladder is assumed when construction is not set). Channel trays are checked against 392.22(A)(5) (ventilated) and 392.22(A)(6) (solid) instead, whose limits depend on whether the channel holds one cable or more. Confirm final fill on the Tray Fill page.
+The router keeps each tray to its NEC 392.22 allowance, or to a percentage of its cross-section (width × depth, 40% to start with) where that is less. A 12 x 4 in ladder tray is planned to 14.0 in² and not to 19.2 in². A tray with slots shares its limit between them.
+
+- **Allowance.** It is the area for multiconductor cables of Table 392.22(A)(1), by width and construction: 14.0 in² for a 12 in ladder tray, 11.0 in² for solid-bottom. Ladder is assumed when construction is not set. A channel tray takes 392.22(A)(5) (ventilated) or 392.22(A)(6) (solid), at the figure for more than one cable. A width between two rows of the table takes the lower row.
+- **Not covered.** Cables of 4/0 and larger, and single conductors, go by the width of the tray, which depends on the cables that end up in it. Confirm final fill on the Tray Fill page.
+- **What-if runs.** Turn off **Keep each tray to its NEC 392.22 allowance**, or pick the High Density Review preset, to plan with the percentage alone. The readiness panel and the answer then name the trays over the table.
+- **Older routes.** Before December 2026 only the percentage counted. Routes made then read as out of date in a project with a tray that this changes. They stay as they are until the cables are routed again.
 
 ## Conduit fill limits
 
