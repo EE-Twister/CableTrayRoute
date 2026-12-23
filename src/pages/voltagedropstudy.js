@@ -34,6 +34,7 @@ import { downloadCSV } from '../../reports/reporting.mjs';
 import { applyConductorRecommendations } from '../../analysis/egcSizing.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { openModal, renderModalHtml, showAlertModal } from '../components/modal.js';
+import { mountTypedCables } from '../voltage-drop/typedCables.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -402,6 +403,8 @@ document.addEventListener('DOMContentLoaded', () => {
   runBtn.addEventListener('click', runStudy);
   exportBtn.addEventListener('click', exportCSV);
   applyBtn.addEventListener('click', applyRecommendations);
+
+  mountTypedCables({ host: document.getElementById('typed-cables'), startTyped: !getCables().length && !getStudies().voltageDropStudy });
 
   const saved = getStudies().voltageDropStudy;
   if (!saved?.results?.length && !getCables().length) {

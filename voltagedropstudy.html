@@ -91,7 +91,7 @@
 
       <header class="page-header">
         <h1>Voltage Drop</h1>
-        <p class="page-subtitle">Resolve operating current from saved Load Flow or the Load List, evaluate individual and feeder-plus-branch paths, and review conductor recommendations.</p>
+        <p class="page-subtitle">Check the voltage drop of each cable and of the whole path from the source, for cables you type here or for the project’s Cable Schedule.</p>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help" open>
@@ -127,19 +127,24 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
         <em>Circuit Type</em> or <em>Service Type</em> field use that instead.</p>
       </details>
 
-      <div id="controls" class="controls-row">
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Typed cables</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Cable Schedule</button>
+      </div>
+
+      <div id="controls" class="controls-row" data-page-view="project">
         <button class="btn primary-btn" id="run-btn" type="button">Run Study</button>
         <button id="export-btn" type="button" disabled>Export CSV</button>
         <button id="apply-recommendations-btn" type="button" disabled>Apply Selected Recommendations</button>
       </div>
 
-      <div id="voltage-drop-readiness" class="study-readiness" aria-live="polite"></div>
+      <div id="voltage-drop-readiness" data-page-view="project" class="study-readiness" aria-live="polite"></div>
 
       <!-- The answer in words, against the limit -->
-      <div id="summary" hidden role="region" aria-live="polite" aria-label="Study summary"></div>
+      <div id="summary" data-page-view="project" hidden role="region" aria-live="polite" aria-label="Study summary"></div>
 
       <!-- One path from the source to the load, with the voltage under it -->
-      <section id="voltage-path" class="sketch" hidden aria-labelledby="voltage-path-title">
+      <section id="voltage-path" data-page-view="project" class="sketch" hidden aria-labelledby="voltage-path-title">
         <div class="vd-path-head">
           <h2 id="voltage-path-title">Where the voltage goes</h2>
           <label for="voltage-path-cable" data-study-lifecycle-ignore>Path that ends with cable
@@ -151,7 +156,8 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
       </section>
 
       <!-- Every cable -->
-      <div id="results" role="region" aria-live="polite" aria-label="Voltage drop recommendation table"></div>
+      <div id="results" data-page-view="project" role="region" aria-live="polite" aria-label="Voltage drop recommendation table"></div>
+      <section id="typed-cables" class="card quick-network" aria-label="Typed cables" data-study-lifecycle-ignore hidden></section>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="contingency.html" class="step-nav-prev">&#8592; N-1 Contingency</a>
@@ -164,7 +170,9 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Voltage Drop Help</h2>
-      <p>Press <em>Run Study</em> to check every cable of the Cable Schedule against its voltage drop
+      <p><strong>Typed cables</strong> checks cables you type or paste from a spreadsheet, without a project. Nothing
+        is saved. <em>Add to the Cable Schedule</em> puts them into the project if you want to keep them.</p>
+      <p><strong>Cable Schedule:</strong> press <em>Run Study</em> to check every cable of the Cable Schedule against its voltage drop
       limit. A current or voltage that a cable doesn't have is taken from the saved Load Flow study or the Load List.</p>
       <p><strong>The answer</strong> on top says whether the cables are within their limits, shows the
       highest drop on a bar with the limit marked, and says how many cables could be checked.</p>

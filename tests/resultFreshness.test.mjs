@@ -272,7 +272,7 @@ if (process.send) {
     'heattracesizing.html': 'draws a live preview',
     'iec60287.html': 'marks its result as outdated',
     'tcc.html': 'draws the curves live',
-    'voltagedropstudy.html': 'has no inputs of its own',
+    'voltagedropstudy.html': 'its typed table is worked out at once, and the project study has no inputs of its own',
   };
   const covered = new Set([...RESULT_SCOPE_PAGES, ...LIVE.map(item => item[0]), 'directburial.html', ...Object.keys(OWN)]);
   const missing = STUDY_ROUTE_METADATA.map(route => route.href).filter(href => !covered.has(href));

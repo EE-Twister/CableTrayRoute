@@ -10,6 +10,7 @@ import { QUICK_EXAMPLE } from '../../analysis/quickNetwork.mjs';
 import { formatMeasure, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
 import { fieldId, quickFormHtml, readQuickForm, readQuickNetworkLink, showUsedFields, writeQuickForm } from './quickForm.mjs';
 import { drawNetwork, networkSketchFields } from './quickSketches.mjs';
+import { mountViewSwitch } from './viewSwitch.js';
 
 /** What a new form starts with: the choices, and no number a result would rest on. */
 const START = { supplyUnit: 'MVA', hasTransformer: true, xfmrConnection: 'delta-wye', hasCable: true, cableMaterial: 'copper', cableSets: 1, cableRaceway: 'PVC', clearing: 'time', known: 'equipment' };
@@ -32,24 +33,6 @@ function panelHtml({ arc, intro }) {
       </div>
     </div>
     <p id="quick-status" class="visually-hidden" role="status" aria-live="polite"></p>`;
-}
-
-/**
- * Two views of one page. Everything marked data-page-view="project" belongs to the project study.
- * @param {{ host: any, startQuick: boolean }} options
- */
-function mountViewSwitch({ host, startQuick }) {
-  const switcher = document.getElementById('page-view-switch');
-  const buttons = [...(switcher?.querySelectorAll('button[data-show-view]') || [])];
-  const show = view => {
-    host.hidden = view !== 'quick';
-    document.querySelectorAll('[data-page-view="project"]').forEach(element => { element.classList.toggle('quick-view-hidden', view === 'quick'); });
-    buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.showView === view)));
-  };
-  buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.showView)));
-  if (switcher) switcher.hidden = false;
-  show(startQuick ? 'quick' : 'project');
-  return { show };
 }
 
 /**
