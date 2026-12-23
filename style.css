@@ -41,140 +41,6 @@
 @layer tokens, base, layout, components, pages, utilities, overrides;
 
 @layer pages {
-
-.lighting-layout-panel {
-  margin: 1.25rem 0;
-  padding: 1rem;
-  border: 1px solid color-mix(in srgb,var(--border-color,#d1d5db) 82%,#ffffff);
-  border-radius: 8px;
-  background: color-mix(in srgb,var(--card-bg,var(--color-surface-strong,#ffffff)) 88%,var(--secondary-color,#f8fafc));
-}
-.lighting-layout-header {
-  display: flex;
-  justify-content: space-between;
-  gap: .75rem;
-  align-items: baseline;
-  flex-wrap: wrap;
-  margin-bottom: .75rem;
-}
-.lighting-layout-header h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-.lighting-layout-summary {
-  margin: 0;
-  color: var(--color-text-muted,#64748b);
-  font-size: .86rem;
-}
-.lighting-layout-preview {
-  width: 100%;
-  min-height: 270px;
-  border: 1px solid var(--border-color,#d1d5db);
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg,rgba(255,255,255,.86),rgba(241,245,249,.86)),
-    repeating-linear-gradient(0deg,rgba(100,116,139,.08) 0 1px,transparent 1px 24px),
-    repeating-linear-gradient(90deg,rgba(100,116,139,.08) 0 1px,transparent 1px 24px);
-  overflow: hidden;
-}
-.lighting-layout-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  min-height: 270px;
-}
-.lighting-layout-title {
-  font-size: 15px;
-  font-weight: 700;
-  fill: var(--text-color,#0f172a);
-}
-.lighting-layout-subtitle,
-.lighting-layout-elevation-label,
-.lighting-layout-dimension-label,
-.lighting-layout-path-label {
-  font-size: 11px;
-  fill: var(--color-text-muted,#64748b);
-}
-.lighting-layout-path-label,
-.lighting-layout-dimension-label {
-  text-anchor: middle;
-  font-weight: 700;
-}
-.lighting-layout-dimension-label--vertical {
-  writing-mode: vertical-rl;
-  text-anchor: middle;
-}
-.lighting-layout-room {
-  fill: rgba(248,250,252,.94);
-  stroke: #334155;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-grid {
-  stroke: rgba(100,116,139,.30);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-egress-path {
-  fill: rgba(16,185,129,.14);
-  stroke: rgba(5,150,105,.55);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-path-center {
-  stroke: #059669;
-  stroke-width: 2.5;
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-fixture-glow {
-  fill: rgba(250,204,21,.28);
-}
-.lighting-layout-fixture-core,
-.lighting-layout-elevation-fixture {
-  fill: #fbbf24;
-  stroke: #92400e;
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-fixture--error .lighting-layout-fixture-core {
-  fill: #ef4444;
-  stroke: #7f1d1d;
-}
-.lighting-layout-fixture-label {
-  font-size: 8px;
-  font-weight: 800;
-  fill: #3f2f00;
-  text-anchor: middle;
-  pointer-events: none;
-}
-.lighting-layout-dimension,
-.lighting-layout-height-axis {
-  stroke: #475569;
-  stroke-width: 1.4;
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-arrow {
-  fill: #475569;
-}
-.lighting-layout-floor {
-  stroke: #334155;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-ceiling {
-  stroke: #64748b;
-  stroke-width: 1.5;
-  stroke-dasharray: 5 4;
-  vector-effect: non-scaling-stroke;
-}
-.lighting-layout-workplane {
-  stroke: #059669;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
 .lighting-layout-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(140px,1fr));
@@ -208,27 +74,6 @@
   background: var(--error-bg);
   color: var(--error-text);
 }
-body.dark-mode .lighting-layout-panel {
-  background: color-mix(in srgb,var(--card-bg,var(--color-surface-strong,#1e293b)) 88%,transparent);
-}
-body.dark-mode .lighting-layout-preview {
-  background:
-    linear-gradient(180deg,rgba(15,23,42,.94),rgba(30,41,59,.92)),
-    repeating-linear-gradient(0deg,rgba(148,163,184,.10) 0 1px,transparent 1px 24px),
-    repeating-linear-gradient(90deg,rgba(148,163,184,.10) 0 1px,transparent 1px 24px);
-}
-body.dark-mode .lighting-layout-room {
-  fill: rgba(15,23,42,.72);
-  stroke: #cbd5e1;
-}
-body.dark-mode .lighting-layout-floor,
-body.dark-mode .lighting-layout-dimension,
-body.dark-mode .lighting-layout-height-axis {
-  stroke: #cbd5e1;
-}
-body.dark-mode .lighting-layout-arrow {
-  fill: #cbd5e1;
-}
 body.dark-mode .lighting-layout-stat {
   background: #1e293b;
 }
@@ -240,35 +85,12 @@ body.dark-mode .lighting-layout-stat--fail {
   background: #450a0a;
   color: #fecaca;
 }
-body.theme-high-contrast .lighting-layout-panel,
-body.theme-high-contrast .lighting-layout-preview,
 body.theme-high-contrast .lighting-layout-stat {
   border-color: #000;
   background: #fff;
   color: #000;
 }
-body.theme-high-contrast .lighting-layout-room,
-body.theme-high-contrast .lighting-layout-floor,
-body.theme-high-contrast .lighting-layout-dimension,
-body.theme-high-contrast .lighting-layout-height-axis,
-body.theme-high-contrast .lighting-layout-ceiling {
-  stroke: #000;
-}
-body.theme-high-contrast .lighting-layout-title,
-body.theme-high-contrast .lighting-layout-subtitle,
-body.theme-high-contrast .lighting-layout-elevation-label,
-body.theme-high-contrast .lighting-layout-dimension-label,
-body.theme-high-contrast .lighting-layout-path-label {
-  fill: #000;
-}
 @media (max-width: 700px) {
-  .lighting-layout-panel {
-    padding: .75rem;
-  }
-  .lighting-layout-preview,
-  .lighting-layout-svg {
-    min-height: 230px;
-  }
 }
 
 .equipment-arrangement-layout {

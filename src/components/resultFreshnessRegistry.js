@@ -47,7 +47,7 @@ const RESULT_SCOPES = Object.freeze({
   // Studies whose inputs are spread over the page.
   'bessHazard.html': page(['calculate-btn']),
   'busdust.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
-  'lighting.html': page(['calculate-btn'], { companions: ['warnings-panel'] }),
+  'lighting.html': page(['calculate-btn']),
   'sustainability.html': page(['calculate-btn']),
   'reliability.html': page(['run-btn'], { companions: ['chart-container'], ignore: ['reliability-notes'] }),
   'transientstability.html': page(['calc-btn', 'cct-btn'], { companions: ['plot-container'] }),

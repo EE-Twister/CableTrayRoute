@@ -24,4 +24,15 @@ export default {
     shows: [/Position 16\.8 m X, 7\.62 m Y/, /Elevation 1\.52 m/, /0 to 3\.7 m elev\./, /Areas and devices, in m/, /Z 6\.1 m/],
     neverShows: [/\d ft/]
   },
+  lighting: {
+    press: '#calculate-btn',
+    type: {
+      'room-length': ['50', '15.24'], 'room-width': ['10', '3.048'], 'ceiling-height': ['10', '3.048'], 'mounting-height': ['9', '2.7432'], 'num-fixtures': '2', 'lumens-per-fixture': '800',
+    },
+    regions: ['results', 'lighting-sketch', 'lighting-layout-stats'],
+    // The charts are drawn again in the chosen unit; the rest converts in place. 50 ft x 10 ft = 500 ft² = 46.5 m²; 1 fc = 10.8 lx.
+    redraws: true,
+    shows: [/Room area ?46\.\d+ m²/, /Average needed, 10\.8 lx/, /at least 10\.8 lx/, /Luminaire above the workplane ?2\.74 m/, /15\.24 m|15\.2 m/],
+    neverShows: [/\d fc/, /\d ft/]
+  },
 };

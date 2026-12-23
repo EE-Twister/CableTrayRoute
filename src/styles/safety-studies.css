@@ -13,3 +13,15 @@
 .haz-from-list { margin: 0 0 1rem; }
 .haz-from-list__items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.35rem 1rem; max-height: 14rem; margin: 0.5rem 0; overflow: auto; }
 .haz-zones__here { outline: 2px solid var(--color-text); outline-offset: -2px; }
+
+/* Lighting: the darker the spot, the darker its color. Too dark has the color of a fail and the ring. */
+.light-band { stroke: none; }
+.light-band--dark { fill: var(--chart-fail); }
+.light-band--1 { fill: var(--light-level-1); }
+.light-band--2 { fill: var(--light-level-2); }
+.light-band--3 { fill: var(--light-level-3); }
+.light-band--4 { fill: var(--light-level-4); }
+.light-band--5 { fill: var(--light-level-5); }
+.light-band--key { stroke: var(--color-text-muted); stroke-width: 1px; }
+.light-map__edge { fill: none; stroke: var(--color-text); stroke-width: 1.5px; }
+.light-map__dark { fill: none; stroke: var(--color-text); stroke-width: 2.5px; paint-order: stroke; }

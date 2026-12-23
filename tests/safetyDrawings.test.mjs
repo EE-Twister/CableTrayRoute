@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
+import { runLightingStudy } from '../analysis/lighting.mjs';
+import { chartNode } from '../src/components/chartKit.mjs';
+import { lightAlongPath, lightMapNode } from '../src/safety/lightLevels.mjs';
+import { drawLightingRoom } from '../src/safety/lightingSketch.mjs';
 import { drawBessDistances } from '../src/safety/bessDistanceSketch.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
@@ -20,4 +24,21 @@ it('draws the battery and what stands nearby', () => {
     checkSketch('distances', drawBessDistances({ things: () => things, measure: feet }), { kwh: ['123456', 'kWh'], ...given });
   }
   checkSketch('nothing nearby', drawBessDistances({ things: () => [], measure: feet }), { kwh: ['', 'kWh'] });
+});
+
+it('draws a room with its luminaires', () => {
+  const room = (length, width, ceiling, mounting, plane, count) => ({ length: [length, 'ft'], width: [width, 'ft'], ceiling: [ceiling, 'ft'], mounting: [mounting, 'ft'], plane: [plane, 'ft'], count: [count] });
+  for (const given of [room(60, 10, 9, 9, 0, 6), room(12, 300, 14.25, 8, 2.5, 40), room('', '', '', '', '', ''), room(99999, 0.5, 200, 3, 5, 100000), room(-4, 'x', 0, 0, 0, 0)]) checkSketch('room', drawLightingRoom(), given);
+  checkSketch('entered', drawLightingRoom({ positions: () => [{ x: -5, y: 2 }, { x: 30, y: 5 }] }), room(60, 10, 9, 9, 0, 6));
+});
+
+it('draws the light on the floor and along the path', () => {
+  const say = { light: value => `${Number((value * 10.764).toPrecision(3))} lx`, distance: value => `${value} ft` };
+  for (const [length, width, count, lumens] of [[60, 10, 6, 1600], [400, 6, 2, 900], [8, 90, 1, 200000], [30, 30, 9, 3000]]) {
+    const { pointEstimate } = runLightingStudy({ roomLengthFt: length, roomWidthFt: width, mountingHeightFt: 9, workplaneHeightFt: 0, numFixtures: count, lumensPerFixture: lumens });
+    for (const screen of WIDTHS) {
+      assert.deepEqual(findLayoutProblems(lightMapNode(pointEstimate, { length, width }, { width: screen, say })), [], `map of ${length} x ${width} at ${screen}`);
+      assert.deepEqual(findLayoutProblems(chartNode(lightAlongPath(pointEstimate, { length, width }), { width: screen })), [], `path of ${length} x ${width} at ${screen}`);
+    }
+  }
 });

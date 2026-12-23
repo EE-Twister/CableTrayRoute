@@ -364,6 +364,8 @@ body,
 }
 
 /* Materials in the input sketches: the same in every theme, always with an outline and a name beside them. */
+/* Light on a floor plan, from dim to bright, the same in every theme. */
+:root { --light-level-1: #4a3410; --light-level-2: #8a6418; --light-level-3: #dda53a; --light-level-4: #f3d48f; --light-level-5: #fdf5e0; }
 :root { --sketch-copper: #c77b30; --sketch-earth: #2f9e44; --sketch-soil: #8d6e4a; }
 
 /* Paper is light, also when the screen is dark. */

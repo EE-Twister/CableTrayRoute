@@ -3272,7 +3272,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Protection
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/bessHazard.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/bessHazard.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/bessHazard.js`, `src/quickCalculation.mjs`, `src/safety/bessDistanceSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/answers/lightingAnswer.mjs`, `analysis/bessHazard.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/lighting.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `src/bessHazard.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/bessHazard.js`, `src/quickCalculation.mjs`, `src/safety/bessDistanceSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -3328,7 +3328,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Protection
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/hazareaclassification.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/hazareaclassification.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/csv.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/answers/lightingAnswer.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/lighting.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/hazareaclassification.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/hazareaclassification.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -3443,7 +3443,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Safety & Compliance
-- Source files: `analysis/lighting.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/lighting.js`, `src/pages/lighting.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/bessHazardAnswer.mjs`, `analysis/answers/equipment.mjs`, `analysis/answers/hazAreaAnswer.mjs`, `analysis/answers/lightingAnswer.mjs`, `analysis/hazAreaClassification.mjs`, `analysis/lighting.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/lighting.js`, `src/pages/lighting.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/safety/lightLevels.mjs`, `src/safety/lightingSketch.mjs`, `src/safety/measureField.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -3468,26 +3468,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/lighting.js:178 captureStudyRunContext()
-  - src/pages/lighting.js:679 getStudyAssessments()
+  - src/pages/lighting.js:229 captureStudyRunContext()
+  - src/pages/lighting.js:478 getStudyAssessments()
 - `studyResults`
-  - src/pages/lighting.js:636 getStudies()
-  - src/pages/lighting.js:65 getStudies()
-  - src/pages/lighting.js:679 getStudyAssessments()
+  - src/pages/lighting.js:478 getStudyAssessments()
+  - src/pages/lighting.js:95 getStudies()
 - `studyResults.lighting`
-  - src/pages/lighting.js:636 getStudies().lighting
-  - src/pages/lighting.js:65 getStudies().lighting
+  - src/pages/lighting.js:95 getStudies().lighting
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/lighting.js:190 saveShownStudy()
+  - src/pages/lighting.js:237 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/lighting.js:190 saveShownStudy()
+  - src/pages/lighting.js:237 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 

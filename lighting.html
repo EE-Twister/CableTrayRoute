@@ -98,9 +98,9 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add an IES file for a point check.</dd></div>
-          <div><dt>What you get</dt><dd>Average maintained light on the floor and, with an IES file, the lowest point.</dd></div>
-          <div><dt>What it means</dt><dd>NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on battery. Without an IES file the lowest point is not checked.</dd></div>
+          <div><dt>What to enter</dt><dd>Room size, mounting height, reflectances, number of luminaires, lumens and the light loss factor. Add the IES file of the luminaire if you have it.</dd></div>
+          <div><dt>What you get</dt><dd>Average light on the floor, a map of the light, and the darkest point. Without an IES file the darkest point is an estimate.</dd></div>
+          <div><dt>What it means</dt><dd>NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -121,7 +121,7 @@
         </table>
         <p><strong>Room Cavity Ratio (RCR):</strong> RCR = 5 × H<sub>c</sub> × (L + W) / (L × W), where H<sub>c</sub> = fixture mounting height − workplane height.</p>
         <p><strong>CU table:</strong> Based on a representative generic direct-component LED troffer/panel. For final designs, use the CU table from the manufacturer's IES photometric file.</p>
-        <p><strong>Point-by-point grid:</strong> When fixture positions and an IES photometric file are provided, the tool calculates a 10×10 workplane illuminance grid using the cosine-cube method: E = I(θ) × cos(θ) / D².</p>
+        <p><strong>Point-by-point grid:</strong> With an IES file the page works out the light at points up to 2 ft apart with the cosine-cube method, E = I(θ) × cos(θ) / D². Without one it does the same for an evenly diffuse luminaire, I(θ) = lumens / π × cos(θ), and calls the result an estimate. The estimate never makes a pass.</p>
         <p><strong>Egress compliance (NFPA 101-2021 §7.9.2.1):</strong> Average illuminance ≥ 1.0 fc and minimum illuminance ≥ 0.1 fc along the path of egress. The minimum needs an IES file and fixture positions; without them the result is Incomplete.</p>
         <p class="hint"><strong>Note:</strong> The CU table values are indicative. Results should be verified against the selected luminaire's manufacturer-supplied photometric data for final design documentation.</p>
       </details>
@@ -130,6 +130,8 @@
       <!-- Room & Fixture Inputs                                               -->
       <!-- ------------------------------------------------------------------ -->
       <section aria-label="Room and fixture inputs" class="field-group">
+        <div class="safety-beside">
+        <div>
         <h2>Room Dimensions</h2>
 
         <div class="field-row-inline">
@@ -137,22 +139,22 @@
             <input type="text" id="room-label" value="Egress Corridor" aria-label="Room label">
           </label>
           <label for="room-length">Room length (ft)
-            <input type="number" id="room-length" value="60" min="1" step="1" aria-label="Room length in feet">
+            <input type="number" id="room-length" data-base-unit="ft" value="60" min="1" step="any" aria-label="Room length (ft)">
           </label>
           <label for="room-width">Room width (ft)
-            <input type="number" id="room-width" value="10" min="1" step="1" aria-label="Room width in feet">
+            <input type="number" id="room-width" data-base-unit="ft" value="10" min="1" step="any" aria-label="Room width (ft)">
           </label>
         </div>
 
         <div class="field-row-inline">
           <label for="ceiling-height">Ceiling height (ft)
-            <input type="number" id="ceiling-height" value="9" min="4" step="0.5" aria-label="Ceiling height in feet">
+            <input type="number" id="ceiling-height" data-base-unit="ft" value="9" min="4" step="any" aria-label="Ceiling height (ft)">
           </label>
           <label for="mounting-height">Fixture mounting height (ft)
-            <input type="number" id="mounting-height" value="9" min="4" step="0.5" aria-label="Fixture mounting height above floor in feet">
+            <input type="number" id="mounting-height" data-base-unit="ft" value="9" min="4" step="any" aria-label="Fixture mounting height above floor (ft)">
           </label>
           <label for="workplane-height">Workplane height (ft)
-            <input type="number" id="workplane-height" value="0" min="0" max="5" step="0.25" aria-label="Workplane height above floor in feet (0 for floor-level egress path)">
+            <input type="number" id="workplane-height" data-base-unit="ft" value="0" min="0" max="5" step="any" aria-label="Workplane height above floor (ft), 0 for a check at the floor">
           </label>
         </div>
 
@@ -182,48 +184,47 @@
             <input type="number" id="num-fixtures" value="6" min="1" step="1" aria-label="Number of luminaires in the space">
           </label>
           <label for="lumens-per-fixture">Lumens per luminaire (initial rated)
-            <input type="number" id="lumens-per-fixture" value="1600" min="1" step="100" aria-label="Initial rated lumens per luminaire">
+            <input type="number" id="lumens-per-fixture" value="1600" min="1" step="any" aria-label="Initial rated lumens per luminaire">
           </label>
           <label for="llf">Light Loss Factor
             <input type="number" id="llf" value="0.80" min="0.50" max="1.00" step="0.01" aria-label="Light loss factor (maintained condition, 0.50–1.00)">
           </label>
         </div>
 
-        <h2>IES Photometric File <span style="font-weight:400;font-size:.85em;color:var(--color-text-muted)">(optional — enables point-by-point grid)</span></h2>
+        </div>
+        <div>
+          <div id="lighting-sketch" class="sketch" data-units-skip></div>
+          <div id="lighting-layout-stats" class="lighting-layout-stats" aria-label="Layout summary" data-units-skip></div>
+        </div>
+        </div>
 
+        <h2>IES file of the luminaire (optional)</h2>
+        <p class="hint">The maker's file says how much light goes in each direction. With it the darkest point is worked out. Without it the page only estimates it.</p>
         <div class="field-row-inline">
           <label for="ies-file" style="flex:2">IES file (.ies)
             <input type="file" id="ies-file" accept=".ies,.IES" aria-label="Upload IES photometric file for point-by-point calculation">
           </label>
-          <div id="ies-status" style="align-self:center;font-size:.85em;color:var(--color-text-muted)" aria-live="polite">No file loaded</div>
+          <div id="ies-status" class="field-hint" aria-live="polite">No file loaded</div>
         </div>
 
-        <div id="fixture-positions-section" hidden>
-          <h3>Fixture positions <span style="font-weight:400;font-size:.85em">(ft from room corner)</span></h3>
+        <details id="fixture-positions-section">
+          <summary>Where the luminaires hang (evenly spaced unless you enter positions)</summary>
+          <p class="hint">Measured from the lower left corner of the drawing: X along the length, Y across the width.</p>
           <div id="fixture-positions-list"></div>
-          <button id="add-fixture-btn" type="button" class="btn" style="margin-top:.5rem">+ Add fixture position</button>
-        </div>
+          <button id="add-fixture-btn" type="button" class="btn">+ Add fixture position</button>
+          <button id="fill-fixtures-btn" type="button" class="btn">Start from the even spacing</button>
+        </details>
 
-        <section class="lighting-layout-panel" aria-labelledby="lighting-layout-title">
-          <div class="lighting-layout-header">
-            <h2 id="lighting-layout-title">Sample Layout</h2>
-            <p id="lighting-layout-summary" class="lighting-layout-summary" aria-live="polite"></p>
-          </div>
-          <div id="lighting-layout-preview" class="lighting-layout-preview" role="img" aria-label="Sample egress lighting layout"></div>
-          <div id="lighting-layout-stats" class="lighting-layout-stats" aria-label="Layout summary"></div>
-        </section>
-
-        <div class="controls-row">
+        <div class="main-actions">
           <button class="btn primary-btn" id="calculate-btn" type="button">Calculate</button>
-          <button id="export-btn" type="button" disabled>Export CSV</button>
+          <button id="export-btn" type="button" class="btn" disabled>Export CSV</button>
         </div>
       </section>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Results                                                             -->
       <!-- ------------------------------------------------------------------ -->
-      <div id="warnings-panel" hidden role="alert" aria-live="assertive" aria-label="Lighting warnings"></div>
-      <div id="results" hidden role="region" aria-live="polite" aria-label="Lighting study results"></div>
+      <div id="results" hidden data-units-text="ft ft2 fc" role="region" aria-live="polite" aria-label="Lighting study results"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
         <a href="hazareaclassification.html" class="step-nav-prev">&#8592; Hazardous Area Classification</a>
@@ -240,7 +241,7 @@
       <p>Enter the room dimensions, reflectances, and luminaire parameters, then click <strong>Calculate</strong> to get the average illuminance and NFPA 101 §7.9.2 egress compliance result.</p>
       <p><strong>Room Cavity Ratio (RCR):</strong> The tool calculates RCR automatically from the room dimensions and fixture mounting height. A higher RCR means more light is absorbed by wall surfaces before reaching the workplane, resulting in a lower CU.</p>
       <p><strong>Light Loss Factor (LLF):</strong> Accounts for luminaire lumen depreciation, dirt accumulation, and other maintenance-related losses. A value of 0.80 is typical for LED luminaires on a regular cleaning and relamping schedule.</p>
-      <p><strong>IES file (optional):</strong> Upload an ANSI/IES LM-63 photometric file for your luminaire to enable point-by-point grid calculation. Enter individual fixture positions (x, y from the room corner) after loading an IES file.</p>
+      <p><strong>IES file (optional):</strong> Upload the ANSI/IES LM-63 file of your luminaire to work out the darkest point. The luminaires are evenly spaced unless you enter their positions, X and Y from the corner.</p>
       <p><strong>NFPA 101 §7.9.2.1:</strong> Emergency means of egress lighting must provide not less than an average of 1.0 fc (10.8 lux) and not less than 0.1 fc (1.1 lux) at any point along the path of egress.</p>
       <p>Use <strong>Export CSV</strong> to download the full calculation summary for report inclusion.</p>
     </div>

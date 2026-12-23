@@ -6,7 +6,6 @@
  * egressComplianceCheck, runLightingStudy integration, and input validation.
  */
 import assert from 'assert';
-import { readFileSync } from 'node:fs';
 import {
   GENERIC_CU_TABLE,
   NFPA_EGRESS_AVG_FC,
@@ -24,6 +23,7 @@ import {
   indexedToArray,
   runLightingStudy,
 } from '../analysis/lighting.mjs';
+import { lightMapNode } from '../src/safety/lightLevels.mjs';
 
 function describe(name, fn) { console.log(name); fn(); }
 function it(name, fn) {
@@ -486,9 +486,23 @@ describe('egress check uses maintained light and the darkest point', () => {
     assert.strictEqual(indexedToArray({ 0: 5, 1: 6 }).length, 2);
     assert.strictEqual(indexedToArray(new Float32Array(3)).length, 3);
   });
-  it('the page draws the plot from any of those forms', () => {
-    const page = readFileSync(new URL('../src/pages/lighting.js', import.meta.url), 'utf8');
-    assert.ok(/grid: indexedToArray\(value\.grid\)/.test(page));
+  it('draws the same map from the values as they are saved in any of those forms', () => {
+    const { pointGrid } = runLightingStudy({ ...corridor, fixturePositions: [{ x: 100, y: 3 }], vertAngles: [0, 90], candelas: [3000, 3000] });
+    const draw = grid => JSON.stringify(lightMapNode({ ...pointGrid, grid }, { length: 200, width: 6 }, { width: 500, say: { light: String, distance: String } }));
+    assert.strictEqual(draw({ ...pointGrid.grid }), draw(pointGrid.grid));
+  });
+  it('estimates the darkest point for an evenly diffuse luminaire and never passes on it', () => {
+    // One luminaire of 1000π lm in the middle of 10 ft x 10 ft, 10 ft up: I₀ = Φ / π = 1000 cd. Points are 1 ft apart, so the
+    // corner point is 4.5 ft off on both sides: d² = 40.5, D² = 140.5. E = 1000 cos θ x cos θ / D² = 1000 x 100 / 140.5² = 5.066 fc.
+    const r = runLightingStudy({ roomLengthFt: 10, roomWidthFt: 10, mountingHeightFt: 10, workplaneHeightFt: 0, numFixtures: 1, lumensPerFixture: 1000 * Math.PI, llf: 1 });
+    assert.ok(approxPct(r.pointEstimate.minFc, 5.066, 0.1), `min ${r.pointEstimate.minFc}`);
+    assert.strictEqual(r.pointGrid, null);
+    assert.strictEqual(r.egressCheck.minFc, null, 'the estimate is no part of the check');
+    assert.strictEqual(r.egressCheck.status, 'incomplete');
+  });
+  it('says when the file and the field give other lumens', () => {
+    const r = runLightingStudy({ ...corridor, fixturePositions: [{ x: 100, y: 3 }], vertAngles: [0, 90], candelas: [3000, 3000], iesLumens: 9000 });
+    assert.ok(r.warnings.some(w => /9000 lm of the IES file/.test(w)));
   });
 });
 

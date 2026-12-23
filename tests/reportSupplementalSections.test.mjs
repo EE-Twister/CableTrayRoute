@@ -373,7 +373,7 @@ function sustainabilityStored(options = { gridRegion: 'us', projectLifeYears: 25
   const oldSave = roundTrip({ ...runLightingStudy(averageOnly), _inputs: averageOnly });
   oldSave.egressCheck = { pass: true, avgFc: 2, minFc: null, avgThresholdFc: 1, minThresholdFc: 0.1, violations: [] };
   assert.strictEqual(section('lighting', 'lighting', oldSave).rows[0].status, 'INCOMPLETE');
-  assert.ok(averageSection.warnings.some(warning => /Point-by-point grid not computed/.test(warning)));
+  assert.ok(averageSection.warnings.some(warning => /The light at each point is an estimate/.test(warning)));
 
   // lighting.js also saves runs that failed input validation.
   const invalidInputs = { ...inputs, roomLengthFt: Number.NaN };

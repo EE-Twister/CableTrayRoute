@@ -130,6 +130,37 @@ const cases = {
     assert.match(answer(page), /^✓ ?Suitable Pump junction box suits its area\. What/);
     assert.deepEqual(page.problems, []);
   },
+
+  async lighting() {
+    const page = await open('lighting');
+    const run = async () => { page.byId('calculate-btn').click(); await page.wait(30); };
+    // Two luminaires in 60 ft: the average is enough, the ends are not. It is an estimate, so it reads as one.
+    page.type('num-fixtures', '2');
+    page.type('lumens-per-fixture', '800');
+    assert.match(text(page.byId('lighting-sketch')), /60 ft10 ft.*Light is checked at the floor9 ftCeiling9 ftMounted/);
+    assert.match(text(page.byId('lighting-layout-stats')), /Area 600 ft².*every 20 ft/);
+    await run();
+    assert.match(answer(page), /Too dark by estimate The average of 1\.23 fc is enough\. The darkest point gets about 0\.084 fc, and 0\.1 fc is needed\./);
+    assert.match(text(page.byId('light-map')), /Darkest: 0\.084 fc.*below 0\.1 fc, too dark/);
+    assert.match(text(page.byId('light-path')), /Average needed, 1 fc.*Least at any point, 0\.1 fc/);
+    page.type('num-fixtures', '6');
+    page.type('lumens-per-fixture', '1600');
+    await run();
+    assert.match(answer(page), /Enough by estimate/);
+    assert.doesNotMatch(answer(page), /Passes/);
+    // Positions by hand start from the drawing. One outside the room is said at once.
+    page.byId('fill-fixtures-btn').click();
+    assert.equal(page.document.querySelectorAll('.fixture-pos-row').length, 6);
+    const first = page.document.querySelector('.fix-x');
+    first.value = '-3';
+    first.dispatchEvent(new Event('input', { bubbles: true }));
+    assert.match(text(page.byId('lighting-layout-stats')), /1 luminaire outside the room/);
+    page.type('mounting-height', '0');
+    await run();
+    assert.match(answer(page), /Not worked out\. 1 input above needs another look/);
+    assert.match(text(page.byId('mounting-height').closest('label').nextElementSibling), /Mounting height must be above the workplane height/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {
