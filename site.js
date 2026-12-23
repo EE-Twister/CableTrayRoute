@@ -514,7 +514,7 @@ function enhanceSettingsMenu(settingsMenu){
   );
   const preferences=createSettingsSection(
     'Preferences',
-    'Adjust how the workspace looks and reports units.',
+    'Adjust how the workspace looks.',
     'preferences'
   );
   const tools=createSettingsSection(
@@ -549,7 +549,10 @@ function enhanceSettingsMenu(settingsMenu){
     document.getElementById('generate-report-btn'),
     document.getElementById('generate-report-docx-btn'),
     document.getElementById('open-report-builder-btn'),
-    document.getElementById('print-labels-btn')
+    document.getElementById('print-labels-btn'),
+    document.getElementById('export-reports-btn'),
+    document.getElementById('prefix-settings-btn'),
+    document.getElementById('update-defaults-btn')
   ];
   const statusHost=document.getElementById('settings-operation-status');
   const lastSaved=document.getElementById('last-saved-indicator');
@@ -559,7 +562,9 @@ function enhanceSettingsMenu(settingsMenu){
   moveSettingsNode(project.body,statusHost);
   moveSettingsNode(project.body,lastSaved);
 
-  [themeLabel,compactLabel,unitLabel].forEach(label=>moveSettingsNode(preferences.body,label));
+  // A page's own choices (the One-Line's symbols and title block) follow the ones that every page has.
+  const pageLabels=Array.from(settingsMenu.children).filter(node=>node.matches('label')&&![projectNameLabel,themeLabel,compactLabel,unitLabel].includes(node));
+  [themeLabel,compactLabel,unitLabel,...pageLabels].forEach(label=>moveSettingsNode(preferences.body,label));
   toolButtons.forEach(button=>moveSettingsNode(tools.body,button));
 
   [project.section,preferences.section,tools.section,account.section].forEach(section=>{
@@ -569,7 +574,7 @@ function enhanceSettingsMenu(settingsMenu){
   settingsMenu.querySelectorAll('label').forEach(label=>{
     label.classList.add('settings-menu__field');
   });
-  compactLabel?.classList.add('settings-menu__toggle-row');
+  [compactLabel,...pageLabels].filter(label=>label?.querySelector('input[type="checkbox"]')).forEach(label=>label.classList.add('settings-menu__toggle-row'));
   settingsMenu.querySelectorAll('button,.btn').forEach(button=>{
     button.classList.add('settings-menu__action');
   });

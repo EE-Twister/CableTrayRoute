@@ -26,8 +26,9 @@ export function temperatureCaption(result, temperature) {
   if (!result) return '';
   const reached = Number(result.achievableTempC);
   if (!Number.isFinite(reached)) return '';
+  // The result stops at the set point, so it doesn't say how warm the pipe would get without a controller.
   return reached >= Number(result.maintainTempC)
-    ? `With ${temperature(Number(result.ambientTempC))} outside, the cable could bring the pipe to ${temperature(reached)}. The controller holds it at ${temperature(Number(result.maintainTempC))}.`
+    ? `With ${temperature(Number(result.ambientTempC))} outside, the cable gives at least as much heat as the pipe loses, so the controller can hold it at ${temperature(Number(result.maintainTempC))}.`
     : `With ${temperature(Number(result.ambientTempC))} outside, the cable brings the pipe only to ${temperature(reached)}, not to the ${temperature(Number(result.maintainTempC))} you want.`;
 }
 

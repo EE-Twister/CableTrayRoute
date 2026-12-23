@@ -13,7 +13,12 @@ export default {
       assert.match(page.answer(), /929 W/);
       assert.match(page.tag('ambient-temp-c'), /^Default/);
       assert.match(text(page.byId('heattrace-balance')), /Heat lost at the lowest temperature.*Heat installed/);
-      assert.match(text(page.byId('temperature-profile-caption')), /With 14 °F outside, the cable could bring the pipe to \d+ °F/);
+      assert.match(text(page.byId('temperature-profile-caption')), /With 14 °F outside, the cable gives at least as much heat as the pipe loses, so the controller can hold it at 104 °F/);
+      // The words of the routing patterns are text on the page, not part of a drawing that shrinks.
+      assert.match(text(page.byId('component-routing-guide')), /Pipe support.*Bridge around saddle/i);
+      assert.doesNotMatch(page.byId('component-routing-guide').innerHTML, /<text/);
+      assert.doesNotMatch(page.byId('heatloss-breakdown-chart').innerHTML, /Conduction/, 'the key of the ring is the list beside it, once');
+      assert.match(text(page.byId('heatloss-breakdown-legend')), /Conduction/);
       assert.match(text(page.byId('sensitivity-insights-list')), /Insulation thickness/);
       page.type('ambient-temp-c', '-29');
       await page.wait(20);
