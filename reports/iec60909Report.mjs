@@ -64,7 +64,7 @@ export async function toIEC60909PDF(results = {}) {
       ['DLG phase B (kA)', result.doubleLineGroundPhaseBKA], ['DLG phase C (kA)', result.doubleLineGroundPhaseCKA],
       ['DLG earth (kA)', result.doubleLineGroundEarthKA], ['Required inputs', listText(result.requiredInputs)],
       ['Peak current ip (kA)', result.ip], ['Decay factor mu', result.mu], ['Breaking current Ib (kA)', result.Ib], ['Thermal current Ith (kA)', result.Ith],
-      ['Warnings', listText(result.warnings)], ['Input provenance', jsonText(result.provenance || result.inputSources || {})],
+      ...(result.openDeviceNote ? [['Switch position', result.openDeviceNote]] : []), ['Warnings', listText(result.warnings)], ['Input provenance', jsonText(result.provenance || result.inputSources || {})],
       ['Source record', jsonText(result.source)], ['Input source', jsonText(result.inputSource)],
       ['Assumptions', jsonText(result.assumptions)], ['Limitations', jsonText(result.limitations)],
       ['Expected units', jsonText(result.units)], ['Evidence class', result.evidenceClass],

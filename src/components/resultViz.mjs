@@ -119,6 +119,9 @@ export function statusLegendHtml(keys = ['pass', 'warn', 'fail']) {
   return `<p class="viz-legend" aria-label="Status legend">${keys.map(key => statusBadgeHtml(key)).join(' ')}</p>`;
 }
 
+/** A place behind an open device says so under its bar (analysis/openDevicePlaces.mjs). @template T @param {T} row @param {any} result @returns {T} */
+const withOpenNote = (row, result) => (row && result.openDeviceNote ? { ...row, note: [/** @type {any} */ (row).note, result.openDeviceNote].filter(Boolean).join('. ').replace(/([.!?])\. /g, '$1 ') } : row);
+
 /**
  * Short-circuit rows -> bar chart rows (value coloured by required AIC step).
  *
@@ -181,7 +184,7 @@ export function shortCircuitBarRows(entries, ratings = {}, { readiness = null, d
       noBadge: true,
       note: aic ? `No rating entered. Equipment needs ≥ ${aic} kA interrupting rating` : 'Exceeds standard ratings',
     };
-  }).filter(row => row !== null);
+  }).map((row, index) => withOpenNote(row, entries[index][1])).filter(row => row !== null);
 }
 
 /**
@@ -231,7 +234,7 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
       valueLabel: `${energy.toFixed(2)} cal/cm² · ${need}`,
       note: boundaryNote,
     };
-  }).filter(row => row !== null);
+  }).map((row, index) => withOpenNote(row, entries[index][1])).filter(row => row !== null);
 }
 
 /** Voltage-drop results -> bar rows, each with its own limit tick. */

@@ -5,6 +5,7 @@ import { ppeCategoryForEnergy, nextStandardAicKa } from '../../src/components/re
 import { arcFlashReadinessLabel, arcFlashResultEntries, isArcFlashLabelEligible, isArcFlashResultPlausible } from '../../studies/arcFlashReadiness.mjs';
 import { enteredInterruptingRatingKA } from '../equipmentRatings.mjs';
 import { interruptingDuty } from '../interruptingDuty.mjs';
+import { openPlaceSentences, placesBehindOpenDevices } from '../openDevicePlaces.mjs';
 import { busStatusLabel, isUnsolvedBus } from '../loadFlowBusStatus.mjs';
 
 /** @typedef {import('../answerModel.mjs').AnswerInput} AnswerInput */
@@ -89,6 +90,9 @@ export function describeLoadFlow(result, context = {}) {
 /** The locations of a fault study that hold a three-phase current. @param {any} result @returns {Array<[string, any]>} */
 const faultEntries = result => Object.entries(result || {}).filter(([id, row]) => !id.startsWith('_') && row && typeof row === 'object' && 'threePhaseKA' in row);
 
+/** Which of the places shown are off because a device is open. @param {any[]} components @param {any[]} rows @param {string} value */
+const behindOpenDevices = (components, rows, value) => openPlaceSentences(placesBehindOpenDevices(components), rows.map(row => row.id), value);
+
 /** @param {any} result a saved shortCircuit result @param {AnswerContext} [context] with the One-Line `components`, each fault is held against the rating entered there @returns {AnswerInput | null} */
 export function describeShortCircuit(result, { components = [] } = {}) {
   const entries = faultEntries(result);
@@ -99,7 +103,7 @@ export function describeShortCircuit(result, { components = [] } = {}) {
     const ratingKA = component ? enteredInterruptingRatingKA(component) : null;
     const duty = interruptingDuty(row, { component, ratingKA });
     const kA = numberOrNull(row.threePhaseKA);
-    return { name: String(row.equipmentTag || id), kA, dutyKA: duty?.dutyKA ?? kA, ratingKA, review: Boolean(ratingKA && duty?.needsReview && (duty.dutyKA <= ratingKA)) };
+    return { id, name: String(row.equipmentTag || id), kA, dutyKA: duty?.dutyKA ?? kA, ratingKA, review: Boolean(ratingKA && duty?.needsReview && (duty.dutyKA <= ratingKA)) };
   });
   const highest = largest(rows, row => row.kA);
   const rated = rows.filter(row => row.ratingKA && row.dutyKA !== null && !row.review);
@@ -124,6 +128,7 @@ export function describeShortCircuit(result, { components = [] } = {}) {
       ...(missed.length ? [{ label: 'Enter ratings on the One-Line', href: 'oneline.html' }] : []),
       { label: 'Run Arc Flash', href: 'arcFlash.html' },
     ],
+    notes: behindOpenDevices(components, rows, 'fault current'),
   };
 }
 
@@ -136,7 +141,7 @@ export function describeIec60909(result, context = {}) {
     ...answer,
     // A minimum fault is for the protection. Holding it against an interrupting rating would pass equipment it shouldn't.
     ...(minimum ? { status: /** @type {'info'} */ ('info'), headline: answer.headline.replace(/^.*(The highest three-phase fault)/, '$1').replace('fault is', 'minimum fault is'), measures: [], worst: null, coverage: null, meaning: 'Protection has to pick this current up. For interrupting and peak ratings, run the maximum.' } : {}),
-    notes: ['Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page, not from here.'],
+    notes: [...(answer.notes || []), 'Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page, not from here.'],
     next: [{ label: 'Open Short Circuit', href: 'shortCircuit.html' }],
   };
 }
@@ -146,11 +151,11 @@ const DANGER_CAL = 40;
 export const roundedUp = rating => Math.ceil(rating * 10 - 1e-6) / 10;
 const MM_PER_FOOT = 304.8;
 
-/** @param {any} result a saved arcFlash result @returns {AnswerInput | null} */
-export function describeArcFlash(result) {
+/** @param {any} result a saved arcFlash result @param {AnswerContext} [context] @returns {AnswerInput | null} */
+export function describeArcFlash(result, { components = [] } = {}) {
   const entries = arcFlashResultEntries(result);
   if (!entries.length) return null;
-  const rows = entries.map(([id, row]) => ({ name: String(row.equipmentTag || id), row, energy: isArcFlashResultPlausible(row) ? numberOrNull(row.incidentEnergy) : null, ready: isArcFlashLabelEligible(row) }));
+  const rows = entries.map(([id, row]) => ({ id, name: String(row.equipmentTag || id), row, energy: isArcFlashResultPlausible(row) ? numberOrNull(row.incidentEnergy) : null, ready: isArcFlashLabelEligible(row) }));
   const worst = largest(rows, item => item.energy);
   const ready = rows.filter(item => item.ready);
   const missed = rows.filter(item => !item.ready).map(item => ({ label: item.name, reason: arcFlashReadinessLabel(item.row).toLowerCase() }));
@@ -176,5 +181,6 @@ export function describeArcFlash(result) {
       : small ? 'A second-degree burn on bare skin starts at about 1.2 cal/cm².'
         : `Work there needs clothing and PPE with an arc rating of at least ${withUnit(roundedUp(rating), 'cal/cm²', 1)}.${boundary ? ` So does everyone within ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} of it.` : ''}`,
     next,
+    notes: behindOpenDevices(components, rows.filter(item => item.energy !== null), 'incident energy'),
   };
 }

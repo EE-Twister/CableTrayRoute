@@ -17,6 +17,7 @@ import { drawArcSide } from '../src/quick-network/quickSketches.mjs';
 import { formatMeasure } from '../src/units/unitLayer.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { assessArcFlashResultPlausibility } from '../analysis/arcFlashResultUnits.mjs';
+import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import {
   arcFlashReadinessLabel,
   arcFlashResultEntries,
@@ -150,7 +151,8 @@ function renderPlace(entries, stale) {
 }
 
 function renderResults(results, scope = 'project', { stale = false } = {}) {
-  const entries = arcFlashResultEntries(results, scope);
+  // An out of date result may be of another switch position, so nothing is said about it.
+  const entries = stale ? arcFlashResultEntries(results, scope) : withOpenPlaceNotes(arcFlashResultEntries(results, scope), projectComponents(), 'incident energy');
   const table = document.getElementById('arcflash-results-table');
   const tbody = table?.querySelector('tbody');
   const summary = document.getElementById('arcflash-summary');
@@ -178,6 +180,12 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
       cell.textContent = value;
       row.appendChild(cell);
     });
+    if (result.openDeviceNote) {
+      const note = document.createElement('small');
+      note.className = 'field-hint';
+      note.textContent = result.openDeviceNote;
+      row.firstElementChild.append(document.createElement('br'), note);
+    }
     const clearingCell = document.createElement('td');
     clearingCell.className = 'arcflash-clearing-basis';
     const clearingTime = document.createElement('span');
@@ -209,7 +217,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   });
   const readiness = summarizeArcFlashResults(results, scope);
   summary.innerHTML = '<div id="arcflash-answer" data-units-text="ft"></div><p class="field-hint"></p>';
-  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), stale ? { assessment: getStudyAssessments().arcFlash } : {}), { heading: 'h3' });
+  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), stale ? { assessment: getStudyAssessments().arcFlash } : { components: projectComponents() }), { heading: 'h3' });
   summary.lastElementChild.textContent = readiness.summary;
   summary.hidden = false;
   renderArcFlashChart(entries, { stale });
@@ -327,7 +335,8 @@ function initializeArcFlashPage() {
     });
     exportButton?.addEventListener('click', () => {
       if (!latestResults) return;
-      const exportSummary = generateArcFlashReport(latestResults, { assessment: getStudyAssessments().arcFlash, scope: scope?.value || 'project' });
+      const noted = latestStale ? latestResults : { ...latestResults, ...Object.fromEntries(withOpenPlaceNotes(arcFlashResultEntries(latestResults, 'project'), projectComponents(), 'incident energy')) };
+      const exportSummary = generateArcFlashReport(noted, { assessment: getStudyAssessments().arcFlash, scope: scope?.value || 'project' });
       if (status) {
         status.textContent = exportSummary?.omittedLabelCount
           ? `Draft report exported; ${exportSummary.omittedLabelCount} incomplete label draft(s) were withheld.`

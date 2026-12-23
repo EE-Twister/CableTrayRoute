@@ -292,6 +292,7 @@ export function generateArcFlashReport(results = {}, options = {}) {
       requiredInputs: Array.isArray(data.requiredInputs) ? data.requiredInputs.join(' | ') : '',
       notes: [
         ...(Array.isArray(data.notes) ? data.notes : []),
+        ...(data.openDeviceNote ? [data.openDeviceNote] : []),
         ...(plausibility.plausible ? [] : [plausibility.reason]),
       ].join(' | '),
       calculationModel: data.calculationInputs?.model || '',
