@@ -119,7 +119,7 @@ import {
 } from './tcc/reportMarkupModel.mjs';
 import { renderDeviceDetailsView } from './tcc/deviceDetailView.mjs';
 import { buildTccSettingsSnapshot, reconcileComponentOverrides } from './tcc/persistenceModel.mjs';
-import { componentTripSettings, keepDeviceDefaults, refreshComponentEntries } from './tcc/tripSettingsModel.mjs';
+import { componentTripSettings, keepDeviceDefaults, libraryChartSettings } from './tcc/tripSettingsModel.mjs';
 import { holdTrialSettings, shownTripSettings, trialChanges, trialRecords } from './tcc/trialSettings.mjs';
 import { mountFaultLinePanel } from './tcc/faultLinePanel.mjs';
 import { renderTccSettings } from './tcc/settingsView.mjs';
@@ -441,6 +441,7 @@ const faultLine = mountFaultLinePanel({
   moveDevice: (uid, delta) => { if (moveCoordOrderIndex(coordOrderIds.indexOf(uid), delta)) faultLine.refresh(); },
   applyTrials: () => { persistSettings({ applyTrials: true }); safePlot(); },
   dropTrials: () => { delete saved.trialSettings; refreshCatalog({ preserveSelection: true }); safePlot(); },
+  remembered: () => saved.typedInputs, remember: values => { saved.typedInputs = values; setItem('tccSettings', saved); },
 });
 
 // Last completed auto-coordination result; enables CTI report export
@@ -997,6 +998,7 @@ renderEquipmentMetrics([], []);
 
 updateViewButtonLabel();
 updateCalloutScopeControl();
+faultLine.restore();
 
 init();
 
@@ -2050,7 +2052,7 @@ function handleExportReview() {
 function readOverrideFromInput(input) {
   const field = input.dataset.field;
   if (!field) return null;
-  const raw = input.value;
+  const raw = input.dataset.heldValue ?? input.value; // a refused value is not read (settingControlView.mjs)
   const defaultRaw = input.dataset.defaultValue ?? '';
   const valueType = input.dataset.valueType || (input.tagName === 'SELECT' ? 'string' : 'number');
   if (valueType === 'number') {
@@ -2168,6 +2170,7 @@ async function refreshFaultStudy() {
   faultStudy = next;
   faultStudyBasis = basis;
   showFaultSource(document.getElementById('tcc-fault-source'), next);
+  faultLine.refresh();
 }
 function refreshProjectCatalogDevices() {
   const projectDevices = (getTrayHardwareCatalogCustomProducts() || [])
@@ -2240,6 +2243,7 @@ async function init() {
     annotations = (saved.annotations || []).map(sanitizeAnnotation).filter(Boolean);
     saved.annotations = annotations.map(exportAnnotation);
     renderAnnotations();
+    faultLine.restore();
     updateViewButtonLabel();
     updateCalloutScopeControl();
     refreshProjectCatalogDevices();
@@ -2621,7 +2625,7 @@ function buildLibraryEntries() {
       deviceType: dev.type || '',
       deviceCategory: dev.type || '',
       libraryAssessment: assessProtectiveDeviceLibraryEntry(dev),
-      overrideSource: snapOverridesToOptions(dev, saved.settings?.[dev.id] || {})
+      overrideSource: snapOverridesToOptions(dev, libraryChartSettings(saved, dev.id))
     }))
     .sort((a, b) => compareTextBase(a.name, b.name));
 }
@@ -2638,7 +2642,7 @@ function buildGFPLibraryEntries() {
       deviceType: dev.type || '',
       deviceCategory: 'ground_fault_relay',
       libraryAssessment: assessProtectiveDeviceLibraryEntry(dev),
-      overrideSource: snapOverridesToOptions(dev, saved.settings?.[dev.id] || {})
+      overrideSource: snapOverridesToOptions(dev, libraryChartSettings(saved, dev.id))
     }))
     .sort((a, b) => compareTextBase(a.name, b.name));
 }
@@ -3521,8 +3525,6 @@ function persistSettings({ applyTrials = false } = {}) {
   });
   saved = persisted.snapshot;
   setItem('tccSettings', saved);
-  const refreshed = refreshComponentEntries(deviceEntries.filter(entry => !saved.trialSettings?.[entry.componentId]), persisted.changedDevices, saved, snapOverridesToOptions);
-  if (refreshed.some(uid => selected.includes(uid))) renderSettings();
   if (Object.keys(persisted.changedComponents).length) syncComponentOverrides(persisted.changedComponents);
 }
 

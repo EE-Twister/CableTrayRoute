@@ -333,7 +333,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'Use the maximum fault for equipment ratings, and the minimum fault to check that protection operates. The edition used is IEC 60909-0:2016.'
   },
   'arcFlash.html': {
-    enter: 'For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: Short Circuit results and devices with settings.',
+    enter: 'For one place: the fault current, the gap, the enclosure, the working distance and the clearing time, typed on the page. For a project: the One-Line with its supply, transformers, cables and devices with settings. Arc Flash works out the fault currents itself.',
     get: 'The energy at the worker, the arc flash boundary, the arc rating the clothing needs, how the energy grows with the clearing time, and a draft label.',
     means: 'The clearing time drives the energy, so check where it came from. A label is a draft until its data is complete and an engineer has approved it.'
   },

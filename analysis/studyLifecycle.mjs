@@ -53,8 +53,8 @@ const DEPENDENCIES = {
   busDuctSizing: ['shortCircuit'],
   frequencyScan: ['shortCircuit'],
   voltageFlicker: ['shortCircuit'],
+  // Arc Flash isn't here: it works out its own fault currents from the One-Line and never reads the saved Short Circuit.
   transientStability: ['shortCircuit', 'arcFlash'],
-  arcFlash: ['shortCircuit'],
   contingency: ['loadFlow'],
   reliability: ['loadFlow'],
   duty: ['shortCircuit'],
@@ -83,6 +83,7 @@ const CORRECTED_CALCULATION_REVISIONS = {
   iec60909: 'iec60909-calculation-v4',
   duty: 'duty-calculation-v5',
   tcc: 'tcc-calculation-v2',
+  // Arc Flash runs the calculation of Short Circuit itself, so raise it whenever shortCircuit is raised.
   arcFlash: 'arc-flash-calculation-v5',
   reliability: 'reliability-calculation-v4',
   groundGrid: 'ground-grid-calculation-v3',
@@ -237,7 +238,12 @@ export function selectStudySettings(studyKey, readSetting) {
   if (!settings.length) return undefined;
   return Object.fromEntries(settings.map(key => {
     const value = readSetting(key);
-    if (key !== 'tccSettings' || !['shortCircuit', 'arcFlash'].includes(studyKey)) return [key, value];
+    if (key !== 'tccSettings') return [key, value];
+    if (!['shortCircuit', 'arcFlash'].includes(studyKey)) {
+      // The typed fault current only moves the line on the chart.
+      const { typedInputs: _typed, ...rest } = value || {};
+      return [key, value && rest];
+    }
     return [key, { settings: value?.settings || {}, componentOverrides: value?.componentOverrides || {} }];
   }));
 }

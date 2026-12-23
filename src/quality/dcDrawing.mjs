@@ -24,9 +24,9 @@ export const fields = {
 /** The shares of the loop resistance in milliohms, and the current, or null while an input is missing. */
 export function loopOf({ voltage, battery, strings, cable, bus }) {
   const sets = strings.number ?? 1;
-  if (!(voltage.number > 0) || !(battery.number > 0) || !Number.isInteger(sets) || sets < 1 || cable.number < 0 || bus.number < 0) return null;
-  const total = totalCircuitResistance({ batteryInternalResistanceOhm: battery.number / 1000, cableResistanceOhm: (cable.number ?? 0) / 1000, busbarResistanceOhm: (bus.number ?? 0) / 1000, parallelStrings: sets }) * 1000;
-  return { total, amps: (voltage.number / total) * 1000, shares: { battery: battery.number / sets, cable: 2 * (cable.number ?? 0), bus: bus.number ?? 0 } };
+  if (!(voltage.number > 0) || !(battery.number > 0) || !Number.isInteger(sets) || sets < 1 || !(cable.number !== null && cable.number >= 0) || !(bus.number !== null && bus.number >= 0)) return null;
+  const total = totalCircuitResistance({ batteryInternalResistanceOhm: battery.number / 1000, cableResistanceOhm: cable.number / 1000, busbarResistanceOhm: bus.number / 1000, parallelStrings: sets }) * 1000;
+  return { total, amps: (voltage.number / total) * 1000, shares: { battery: battery.number / sets, cable: 2 * cable.number, bus: bus.number } };
 }
 
 const short = value => tidyNumber(value, value > 0 && value < 0.1 ? 3 : value < 10 ? 2 : value < 100 ? 1 : 0).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');

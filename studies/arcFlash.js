@@ -4,7 +4,7 @@ import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { generateArcFlashReport } from '../reports/arcFlashReport.mjs';
-import { arcFlashBarRows, barChartHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { arcFlashBarRows, barChartHtml, oldBarsLineHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
 import { tidyNumber } from '../analysis/answerModel.mjs';
@@ -17,6 +17,7 @@ import { drawArcSide } from '../src/quick-network/quickSketches.mjs';
 import { formatMeasure } from '../src/units/unitLayer.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { assessArcFlashResultPlausibility } from '../analysis/arcFlashResultUnits.mjs';
+import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import {
   arcFlashReadinessLabel,
   arcFlashResultEntries,
@@ -80,7 +81,7 @@ export async function runArcFlashStudy() {
 function arcFlashChartReadiness(result, { stale = false } = {}) {
   const plausibility = assessArcFlashResultPlausibility(result);
   if (!plausibility.plausible) return { ready: false, badge: 'Invalid', reason: plausibility.reason, invalid: true };
-  if (stale) return { ready: false, badge: 'Out of date', reason: 'Run the study again before you rely on it' };
+  if (stale) return { ready: false, old: true };
   if (!isArcFlashLabelEligible(result)) return { ready: false, badge: 'Not label-ready', reason: arcFlashReadinessLabel(result) };
   return { ready: true };
 }
@@ -101,8 +102,9 @@ function renderArcFlashChart(entries, { stale = false } = {}) {
   }
   const invalidCount = rows.filter(row => row.invalid).length;
   chart.innerHTML = `<h3 class="study-chart__title">Incident energy by equipment</h3>
+  ${stale ? oldBarsLineHtml(staleResultWords(getStudyAssessments().arcFlash).headline) : ''}
   ${barChartHtml(rows, { unit: 'cal/cm²', ariaLabel: 'Incident energy by equipment' })}
-  ${statusLegendHtml()}
+  ${stale ? '' : statusLegendHtml()}
   ${invalidCount ? `<p class="field-hint">${invalidCount} ${invalidCount === 1 ? "result contradicts itself" : "results contradict themselves"} and can’t be used. Check the units of the boundary.</p>` : ""}
   <p class="field-hint">The upright line is 40 cal/cm², above which energized work is generally not permitted. Below that, clothing and PPE need an arc rating of at least the energy. These are ratings for the energy method of NFPA 70E, not PPE categories.</p>`;
 }
@@ -150,7 +152,8 @@ function renderPlace(entries, stale) {
 }
 
 function renderResults(results, scope = 'project', { stale = false } = {}) {
-  const entries = arcFlashResultEntries(results, scope);
+  // An out of date result may be of another switch position, so nothing is said about it.
+  const entries = stale ? arcFlashResultEntries(results, scope) : withOpenPlaceNotes(arcFlashResultEntries(results, scope), projectComponents(), 'incident energy');
   const table = document.getElementById('arcflash-results-table');
   const tbody = table?.querySelector('tbody');
   const summary = document.getElementById('arcflash-summary');
@@ -178,6 +181,12 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
       cell.textContent = value;
       row.appendChild(cell);
     });
+    if (result.openDeviceNote) {
+      const note = document.createElement('small');
+      note.className = 'field-hint';
+      note.textContent = result.openDeviceNote;
+      row.firstElementChild.append(document.createElement('br'), note);
+    }
     const clearingCell = document.createElement('td');
     clearingCell.className = 'arcflash-clearing-basis';
     const clearingTime = document.createElement('span');
@@ -209,7 +218,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   });
   const readiness = summarizeArcFlashResults(results, scope);
   summary.innerHTML = '<div id="arcflash-answer" data-units-text="ft"></div><p class="field-hint"></p>';
-  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), stale ? { assessment: getStudyAssessments().arcFlash } : {}), { heading: 'h3' });
+  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), stale ? { assessment: getStudyAssessments().arcFlash } : { components: projectComponents() }), { heading: 'h3' });
   summary.lastElementChild.textContent = readiness.summary;
   summary.hidden = false;
   renderArcFlashChart(entries, { stale });
@@ -327,7 +336,8 @@ function initializeArcFlashPage() {
     });
     exportButton?.addEventListener('click', () => {
       if (!latestResults) return;
-      const exportSummary = generateArcFlashReport(latestResults, { assessment: getStudyAssessments().arcFlash, scope: scope?.value || 'project' });
+      const noted = latestStale ? latestResults : { ...latestResults, ...Object.fromEntries(withOpenPlaceNotes(arcFlashResultEntries(latestResults, 'project'), projectComponents(), 'incident energy')) };
+      const exportSummary = generateArcFlashReport(noted, { assessment: getStudyAssessments().arcFlash, scope: scope?.value || 'project' });
       if (status) {
         status.textContent = exportSummary?.omittedLabelCount
           ? `Draft report exported; ${exportSummary.omittedLabelCount} incomplete label draft(s) were withheld.`

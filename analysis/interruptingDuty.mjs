@@ -216,10 +216,11 @@ const xrText = xr => (Number.isFinite(xr) ? Number(xr.toFixed(1)).toString() : '
  * The factor uses the three-phase X/R for every fault type, because the results hold no other.
  *
  * @param {any} shortCircuit one short-circuit result
- * @param {{ component?: any, device?: any, ratingKA?: number | null, systemKV?: number | null }} [equipment]
+ * @param {{ component?: any, device?: any, ratingKA?: number | null, systemKV?: number | null, typed?: boolean }} [equipment]
+ *   `typed` for a fault current and rating typed side by side, where no study could hold a voltage
  * @returns {InterruptingDuty | null} null without a three-phase result
  */
-export function interruptingDuty(shortCircuit, { component = null, device = null, ratingKA = null, systemKV = null } = {}) {
+export function interruptingDuty(shortCircuit, { component = null, device = null, ratingKA = null, systemKV = null, typed = false } = {}) {
   const governing = governingFault(shortCircuit);
   if (!governing) return null;
   const studyKV = Number(shortCircuit?.prefaultKV);
@@ -228,7 +229,7 @@ export function interruptingDuty(shortCircuit, { component = null, device = null
   const xr = systemXR(shortCircuit);
   /** @type {InterruptingDuty} */
   const duty = { dutyKA: governing.kA, faultKA: governing.kA, kind: governing.kind, factor: 1, xr, testXR: null, dutyClass, needsReview: false, note: '' };
-  const voltageGap = interruptingVoltageGap(component, device, studyKV, kv);
+  const voltageGap = typed ? '' : interruptingVoltageGap(component, device, studyKV, kv);
   if (voltageGap) {
     duty.needsReview = true;
     duty.note = voltageGap;

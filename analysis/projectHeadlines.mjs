@@ -54,7 +54,7 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
       const answer = describeStudyAnswer(studyKey, studies[studyKey], { assessment: assessments[studyKey] || null, components });
       const measure = answer?.measures.find(item => item.value !== null);
       if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
-      if (answer.outdated) return /** @type {Headline} */ ({ label, value: 'Out of date', status: 'na', note: `The last run said ${measure.valueText}. Run it again.`, href });
+      if (answer.outdated) return /** @type {Headline} */ ({ label, value: answer.label, status: 'na', note: `The last run said ${measure.valueText}. Run it again.`, href });
       const near = nearestLimit(answer);
       // The answer leads with the place nearest to its rating, which is seldom where the fault current is highest.
       const [highest, where] = studyKey === 'shortCircuit' ? getStudyKeyResults(studyKey, studies[studyKey]) : [];

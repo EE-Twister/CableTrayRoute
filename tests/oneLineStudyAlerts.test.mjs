@@ -6,13 +6,13 @@ import { normalizeRightRailTab } from '../src/one-line/rightRailPropertiesModel.
 describe('One-line study alerts', () => {
   const components = [
     { id: 'b1', type: 'bus', tag: 'BUS-1', interrupting_rating_ka: 10, voltage_mag: [0.98, 0.99, 0.985] },
-    { id: 'b2', type: 'bus', tag: 'BUS-2', interrupting_rating_ka: 65, voltage_mag: [0.86, 0.87, 0.86] },
+    { id: 'b2', type: 'bus', tag: 'BUS-2', interrupting_rating_ka: 65, rated_voltage_kv: 0.48, voltage_mag: [0.86, 0.87, 0.86] },
     { id: 'b3', type: 'bus', tag: 'BUS-3' },
     { id: 'l1', type: 'static_load', tag: 'LOAD-1' },
     { id: 'n1', type: 'text_box', tag: 'NOTE', shortCircuit: { threePhaseKA: 99 } }
   ];
   const results = {
-    shortCircuit: { b1: { threePhaseKA: 22.5 }, b2: { threePhaseKA: 12 }, b3: { threePhaseKA: 8 }, l1: { threePhaseKA: 5 } },
+    shortCircuit: { b1: { threePhaseKA: 22.5 }, b2: { threePhaseKA: 12, prefaultKV: 0.48 }, b3: { threePhaseKA: 8 }, l1: { threePhaseKA: 5 } },
     arcFlash: { b2: { incidentEnergy: 12.4 } }
   };
 

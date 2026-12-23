@@ -33,6 +33,7 @@ import {
 import { studyExportMetadata, unsavedRunAssessment } from '../analysis/studyExportMetadata.mjs';
 import { createCrossProbeLink } from './crossProbe.js';
 import { buildAnswer } from '../analysis/answerModel.mjs';
+import { digitsApart } from '../analysis/roundApart.mjs';
 import { describeEquipmentEvaluation } from '../analysis/answers/equipmentEvaluationAnswer.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import { STUDY_LABELS } from '../analysis/studyNames.mjs';
@@ -231,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('equip-bars').innerHTML = shown.length
       ? `${barChartHtml(shown.map(check => ({
         label: `${check.entry.label}: ${CHECK_NAMES[check.check].toLowerCase()}`, value: check.share * 100, limit: 100, status: check.status === 'incomplete' ? 'na' : check.status,
-        valueLabel: `${(check.share * 100).toFixed(0)}%`, badgeLabel: check.status === 'incomplete' ? 'Not checked' : undefined, note: `${check.duty} of ${check.rating} ${check.unit}`,
+        valueLabel: `${(check.share * 100).toFixed(digitsApart(check.share, 1, 2) - 2)}%`, badgeLabel: check.status === 'incomplete' ? 'Not checked' : undefined, note: `${check.duty} of ${check.rating} ${check.unit}`,
       })), { unit: '%', ariaLabel: 'Share of each rating that is used, the highest first' })}
         <p class="field-hint">The mark is the full rating.${known.length > shown.length ? ` ${known.length - shown.length} more ${known.length - shown.length === 1 ? 'check is' : 'checks are'} in the tables.` : ''}</p>`
       : '<p class="field-hint">No item has both a rating and a fault current yet.</p>';

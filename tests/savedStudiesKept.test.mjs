@@ -95,11 +95,14 @@ it('does not put Short Circuit out of date when curves are chosen on TCC, only w
   assert.deepEqual(store.getItem('tccSettings').settings['MAIN-SWBD-101'], stored.settings['MAIN-SWBD-101'], 'devices off the plot keep their settings');
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current', 'plotting a curve changes no study');
   store.setItem('tccSettings', plotted({ pickup: 125 }));
-  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'current', 'a library device tried on the chart changes no study');
+  store.setItem('tccSettings', { ...stored, settings: { ...stored.settings, abb_tmax_160: { pickup: 125 } } });
+  assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale', 'settings saved for the studies still count');
   store.setItem('tccSettings', { ...stored, componentOverrides: { 'comp-fuse-main': { pickup: 100 } } });
   assert.equal(store.getStudyAssessment('shortCircuit').freshness, 'stale');
   store.setItem('tccSettings', stored);
   assert.deepEqual(selectStudySettings('duty', key => (key === 'tccSettings' ? { devices: ['a'] } : null)).tccSettings, { devices: ['a'] }, 'the duty check still follows the chosen curves');
+  assert.deepEqual(selectStudySettings('duty', key => (key === 'tccSettings' ? { devices: ['a'], typedInputs: { faultKA: 5 } } : null)).tccSettings, { devices: ['a'] }, 'and not the fault current typed for the line');
 });
 
 it('works TCC fault currents out itself when the saved study is old or missing, by the same method, and saves nothing', async () => {

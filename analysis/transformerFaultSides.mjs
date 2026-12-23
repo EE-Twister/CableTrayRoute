@@ -136,9 +136,9 @@ export function windingResult(winding, result, tag) {
 export function faultResultRows(entries) {
   return entries.flatMap(([id, result]) => {
     if (!Array.isArray(result?.windings) || !result.windings.length) return [/** @type {[string, any]} */ ([id, result])];
-    const { windings, reportedSide, inputFingerprint, calculatedAt, studyOptions, modelLimits } = result;
+    const { windings, reportedSide, inputFingerprint, calculatedAt, studyOptions, modelLimits, openDeviceNote } = result;
     // Study-level fields belong to every side; the calculation behind the reported side is its own only.
-    const shared = Object.fromEntries(Object.entries({ inputFingerprint, calculatedAt, studyOptions, modelLimits }).filter(([, value]) => value !== undefined));
+    const shared = Object.fromEntries(Object.entries({ inputFingerprint, calculatedAt, studyOptions, modelLimits, openDeviceNote }).filter(([, value]) => value !== undefined));
     return windings.map((/** @type {any} */ winding) => {
       const base = winding.side === reportedSide ? result : shared;
       return /** @type {[string, any]} */ ([`${id} (${winding.side})`, { ...base, ...winding, windings: undefined, equipmentTag: `${result.equipmentTag || id} (${winding.side})` }]);

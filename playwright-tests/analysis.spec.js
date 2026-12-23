@@ -138,6 +138,15 @@ test.describe('Arc Flash', () => {
     await expect(page.locator('#arcflash-export-btn')).toBeEnabled();
   });
 
+  test('a narrow window shows the boundary of every place, and the table scrolls in its own box', async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 900 });
+    await page.locator('#arcflash-form button[type="submit"]').click();
+    await expect(page.locator('#arcflash-results-table')).toBeVisible();
+    const width = await page.locator('main .study-workspace').evaluate(section => ({ right: section.getBoundingClientRect().right, notes: Math.max(...[...section.querySelectorAll('.viz-bar__note')].map(note => note.getBoundingClientRect().right)) }));
+    expect(width.right).toBeLessThanOrEqual(501);
+    expect(width.notes).toBeLessThanOrEqual(501);
+  });
+
   test('capture guard blocks a stale export after the controller re-enables its button', async ({ page }) => {
     await page.locator('#arcflash-form button[type="submit"]').click();
     await expect(page.locator('#arcflash-export-btn')).toBeEnabled();

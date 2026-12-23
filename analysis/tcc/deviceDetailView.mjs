@@ -4,15 +4,9 @@ import {
   describeEntryAttributes,
   getManufacturerLabel
 } from './catalogPresentationModel.mjs';
-import {
-  formatOptionLabel,
-  formatSettingLabel,
-  formatSettingValue,
-  normalizeSettingOptions,
-  resolveSettingType,
-  snapSettingValue,
-  valuesEqual
-} from './settingModel.mjs';
+import { formatOptionLabel, formatSettingValue } from './settingModel.mjs';
+import { createSettingControl } from './settingControlView.mjs';
+import { describeSettingFields, settingsNote } from './settingFieldModel.mjs';
 
 export function renderDeviceDetailsView(entry, container, doc, options = {}) {
   if (!container) return;
@@ -192,62 +186,15 @@ export function renderDeviceDetailsView(entry, container, doc, options = {}) {
       const heading = docRef.createElement('h4');
       heading.textContent = 'Adjust Settings';
       settingsWrapper.appendChild(heading);
-      settingKeys.forEach(field => {
-        const label = docRef.createElement('div');
-        label.className = 'device-setting-control';
-        const title = docRef.createElement('span');
-        title.textContent = formatSettingLabel(field, base);
-        label.appendChild(title);
-        const options = Array.isArray(base.settingOptions?.[field]) ? base.settingOptions[field] : null;
-        const normalizedOptions = normalizeSettingOptions(options);
-        const defaultValue = base.settings?.[field];
-        const overrideValue = entry.overrideSource?.[field];
-        if (normalizedOptions.length) {
-          const select = docRef.createElement('select');
-          select.dataset.field = field;
-          select.dataset.valueType = resolveSettingType(defaultValue, options);
-          select.dataset.defaultValue = defaultValue !== undefined && defaultValue !== null ? String(defaultValue) : '';
-          normalizedOptions.forEach(opt => {
-            const optEl = docRef.createElement('option');
-            optEl.value = opt.valueStr;
-            optEl.textContent = opt.label;
-            select.appendChild(optEl);
-          });
-          const activeValue = overrideValue !== undefined ? overrideValue : defaultValue;
-          const snapped = snapSettingValue(base, field, activeValue);
-          const match = normalizedOptions.find(opt => valuesEqual(opt.value, snapped) || opt.valueStr === String(snapped ?? ''));
-          if (match) {
-            select.value = match.valueStr;
-          }
-          select.addEventListener('change', () => {
-            onOverrideControlChange(entry, select);
-          });
-          label.appendChild(select);
-        } else {
-          const valueType = resolveSettingType(defaultValue, options);
-          const input = docRef.createElement('input');
-          input.type = valueType === 'string' ? 'text' : 'number';
-          input.dataset.field = field;
-          input.dataset.valueType = valueType;
-          input.dataset.defaultValue = defaultValue !== undefined && defaultValue !== null ? String(defaultValue) : '';
-          const sanitizedOverride = snapSettingValue(base, field, overrideValue);
-          if (sanitizedOverride !== undefined && sanitizedOverride !== null && sanitizedOverride !== '') {
-            input.value = valueType === 'string'
-              ? String(sanitizedOverride)
-              : formatSettingValue(Number(sanitizedOverride));
-          }
-          if (defaultValue !== undefined && defaultValue !== null) {
-            input.placeholder = valueType === 'string'
-              ? String(defaultValue)
-              : formatSettingValue(Number(defaultValue));
-          }
-          input.addEventListener('change', () => {
-            onOverrideControlChange(entry, input);
-          });
-          label.appendChild(input);
-        }
-        settingsWrapper.appendChild(label);
-      });
+      const fields = describeSettingFields(base, entry.overrideSource || {});
+      fields.forEach(setting => settingsWrapper.appendChild(createSettingControl(docRef, setting, { onChange: control => onOverrideControlChange(entry, control) })));
+      const note = settingsNote(base, fields);
+      if (note) {
+        const line = docRef.createElement('p');
+        line.className = 'field-hint';
+        line.textContent = note;
+        settingsWrapper.appendChild(line);
+      }
       container.appendChild(settingsWrapper);
     }
   }

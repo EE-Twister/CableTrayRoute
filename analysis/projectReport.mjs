@@ -24,6 +24,7 @@ import { detectClashes, overallSeverity } from './clashDetect.mjs';
 import { buildHeatTraceReport } from './heatTraceReport.mjs';
 import { generateSpoolSheets } from './spoolSheets.mjs';
 import { faultResultRows } from './transformerFaultSides.mjs';
+import { openPlaceNote, openPlaceSentences, placesBehindOpenDevices } from './openDevicePlaces.mjs';
 import { withCurrentVentArea } from './bessHazard.mjs';
 import {
   assessStudyResult,
@@ -599,6 +600,10 @@ ${heatTrace ? `<section class="report-section" id="rpt-heat-trace">
 // Study section builders (added for report package builder)
 // ---------------------------------------------------------------------------
 
+/** The places behind an open device on the drawing a result was run on. An out of date result may be of another switch position. */
+const openPlacesFor = (options, assessment) => (assessment.freshness === 'stale' ? new Map()
+  : placesBehindOpenDevices((options.oneLine?.sheets || []).flatMap(sheet => sheet?.components || [])));
+
 /**
  * Build an arc flash section from study results.
  * @param {object} studies
@@ -617,6 +622,7 @@ export function buildArcFlashSection(studies = {}, approvals = {}, options = {})
         .filter(([k]) => !k.startsWith('_'))
         .map(([id, v]) => (typeof v === 'object' && v !== null ? { id, ...v } : { id, value: v }));
 
+  const openPlaces = openPlacesFor(options, assessment);
   const rows = entries.map(e => {
     // A boundary that contradicts its incident energy (typically inches read as
     // mm) is withheld as invalid rather than issued in the report.
@@ -668,6 +674,7 @@ export function buildArcFlashSection(studies = {}, approvals = {}, options = {})
     title: 'Arc Flash Study',
     rows: decorateStudyRows(rows, assessment, options),
     studyMetadata: metadata,
+    placeNotes: openPlaceSentences(openPlaces, entries.map(entry => entry.id), 'incident energy'),
     approval,
   };
 }
@@ -696,7 +703,8 @@ function resultFreshness(inputFingerprint, currentInputFingerprint) {
  */
 export function buildShortCircuitSection(studies = {}, approvals = {}, options = undefined) {
   options = options || {};
-  const approval = approvals.shortCircuit || null;
+  // Each fault study has review notes of its own.
+  const approval = (studies.shortCircuit ? approvals.shortCircuit : approvals.iec60909 || approvals.shortCircuit) || null;
   const rowFields = [
     'threePhaseKA', 'i3ph_kA', 'threePhase', 'symmetrical',
     'lineToGroundKA', 'iSlg_kA', 'slg',
@@ -711,8 +719,11 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
 
   const rows = [];
   const summaries = [];
+  const placeNotes = new Set();
   for (const { data, defaultMethod, key } of datasets) {
     const assessment = assessStudyResult(key, data, options.studyProvenance?.[key], options);
+    const openPlaces = openPlacesFor(options, assessment);
+    openPlaceSentences(openPlaces, Object.keys(data)).forEach(note => placeNotes.add(note));
     const arrays = [data.results, data.buses, data.busResults].find(Array.isArray);
     let raw = Array.isArray(data) ? data : (arrays || []);
     if (!raw.length && typeof data === 'object') {
@@ -749,7 +760,8 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       if (Object.prototype.hasOwnProperty.call(e, 'validity')) row.validity = e.validity;
       if (Object.prototype.hasOwnProperty.call(e, 'calculationStatus')) row.calculationStatus = e.calculationStatus;
       if (Array.isArray(e.requiredInputs)) row.requiredInputs = e.requiredInputs;
-      if (Array.isArray(e.warnings)) row.warnings = e.warnings;
+      const openNote = openPlaceNote(openPlaces.get(String(e.id ?? '').replace(/ \((primary|secondary|tertiary)\)$/, '')));
+      if (Array.isArray(e.warnings) || openNote) row.warnings = [...(openNote ? [openNote] : []), ...(e.warnings || [])];
       if (Object.prototype.hasOwnProperty.call(e, 'provenance')) row.provenance = e.provenance;
       if (Object.prototype.hasOwnProperty.call(e, 'modelLimits')) row.modelLimits = e.modelLimits;
       if (Object.prototype.hasOwnProperty.call(e, 'studyOptions')) row.studyOptions = e.studyOptions;
@@ -809,7 +821,9 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
     rows,
     summary: hasSummary ? summary : null,
     empty: rows.length === 0 && !hasSummary,
+    placeNotes: [...placeNotes],
     approval,
+    ...(studies.shortCircuit && studies.iec60909 ? { iecApproval: approvals.iec60909 || null } : {}),
     studyMetadata: buildStudyContextIndex(studies, options.studyProvenance, options),
   };
 }
@@ -1753,6 +1767,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 
   // ── Study sections ────────────────────────────────────────────────────────
 
+  const placeNotesHTML = (notes = []) => notes.map(note => `<p class="report-note">${esc(note)}</p>`).join('');
   if (sections.arcFlash) {
     const s = sections.arcFlash;
     html += `
@@ -1761,6 +1776,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   ${approvalBadgeHTML(s.approval)}
   ${studyMetadataHTML(s.studyMetadata)}
   ${s.empty ? emptySection('Arc Flash') : `
+  ${placeNotesHTML(s.placeNotes)}
   <div class="report-scroll"><table class="report-table">
     <thead><tr><th>Bus / Component</th><th>Incident Energy (cal/cm²)</th><th>PPE Selection</th><th>Boundary (mm)</th><th>Clearing Time (s)</th><th>Voltage</th></tr></thead>
     <tbody>${(s.rows || []).map(r => `<tr>
@@ -1783,8 +1799,10 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 <section class="report-section" id="rpt-shortCircuit">
   <h2>Short Circuit Analysis</h2>
   ${approvalBadgeHTML(s.approval)}
+  ${s.iecApproval ? `<p class="report-note">IEC 60909 result:</p>${approvalBadgeHTML(s.iecApproval)}` : ''}
   ${studyMetadataHTML(s.studyMetadata?.shortCircuit || s.studyMetadata?.iec60909)}
   ${s.empty ? emptySection('Short Circuit') : `${summaryHtml}
+  ${placeNotesHTML(s.placeNotes)}
   ${(s.rows || []).length ? `
    <div class="report-scroll"><table class="report-table">
      <thead><tr><th>Bus</th><th>Method</th><th>3-Phase (kA)</th><th>SLG (kA)</th><th>L-L (kA)</th><th>DLG max (kA)</th><th>DLG phase B (kA)</th><th>DLG phase C (kA)</th><th>DLG earth (kA)</th><th>Voltage (kV)</th><th>Validity</th><th>Calculation status</th></tr></thead>

@@ -40,8 +40,9 @@ function mainElement() {
 function assessmentState(assessment) {
   if (!assessment?.present) return null;
   if (assessment.freshness === 'stale') return 'stale';
-  if (assessment.validity?.state === 'unevaluated' || assessment.validity?.state === 'unknown') return 'incomplete';
+  // In the order of describeStudyChanges(), so the notice and the lines below it use one word.
   if (assessment.freshness === 'unknown') return 'unknown';
+  if (assessment.validity?.state === 'unevaluated' || assessment.validity?.state === 'unknown') return 'incomplete';
   if (assessment.validity?.state === 'partial') return 'incomplete';
   if (assessment.eligible === false) return 'incomplete';
   return 'current';

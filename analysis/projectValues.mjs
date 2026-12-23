@@ -258,7 +258,7 @@ export function createProjectValues(project = {}) {
     const comp = componentNamed(wanted);
     const item = equipment.find(row => isNamed(row, wanted)) ?? equipment.find(row => comp && isNamed(row, tagOf(comp)));
     const name = tagOf(comp) || String(item?.tag || wanted || '');
-    const fault = savedFaultAt(studies, [comp?.id, name, wanted].filter(Boolean), { assessments: studyAssessments, ...studyOptions });
+    const fault = savedFaultAt(studies, [comp?.id, name, wanted].filter(Boolean), { assessments: studyAssessments, ...studyOptions, name });
     const flow = allowUnassessedStudies && studies.loadFlow?.converged ? { result: studies.loadFlow, reason: '' } : savedLoadFlow(studies, studyAssessments);
     const through = comp && flow.result ? powerThrough(comp.id, flow.result) : null;
     const entered = firstVoltage([['Equipment List', item]]);

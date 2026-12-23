@@ -5,6 +5,8 @@
  * Dashboard, the reports and the exports print it with answerText() or answerRows(), so all of them say the same.
  */
 
+import { digitsApart } from './roundApart.mjs';
+
 /** @typedef {'pass' | 'warn' | 'fail' | 'info' | 'na'} AnswerStatus */
 /**
  * One value against its limit.
@@ -71,6 +73,25 @@ export function withUnit(value, unit = '', digits) {
   return /^[%°]/.test(unit) && unit.length === 1 ? `${text}${unit}` : `${text} ${unit}`;
 }
 
+/** How many decimals the text of a number shows. @param {string} text */
+const decimalsOf = text => (text.split('.')[1] || '').length;
+
+/**
+ * A value and the limit it is held against, with enough decimals to see on which side of the limit it is.
+ * 65.03 against 65 to one decimal would read "65.0 kA" and "65 kA".
+ * @param {number | null} value @param {number | null} limit @param {string} [unit] @param {number} [digits] decimals of the value
+ * @returns {[string, string]}
+ */
+export function pairWithUnit(value, limit, unit = '', digits) {
+  const [own, other] = [tidyNumber(value, digits), tidyNumber(limit)];
+  const plain = /** @type {[string, string]} */ ([withUnit(value, unit, digits), withUnit(limit, unit)]);
+  if (!isNumber(value) || !isNumber(limit)) return plain;
+  const read = (/** @type {string} */ text) => Number(text.replace(/,/g, ''));
+  if (Math.sign(read(own) - read(other)) === Math.sign(value - limit)) return plain;
+  const enough = digitsApart(value, limit, Math.max(decimalsOf(own), decimalsOf(other)));
+  return [withUnit(value, unit, enough), withUnit(Number(limit.toFixed(enough)), unit, decimalsOf(String(Number(limit.toFixed(enough)))))];
+}
+
 /** @param {string} plural "cables", "batteries", "buses" */
 const singularOf = plural => (/ies$/.test(plural) ? plural.replace(/ies$/, 'y') : /(ch|sh|ss|x|bus)es$/.test(plural) ? plural.slice(0, -2) : plural.replace(/s$/, ''));
 
@@ -92,33 +113,17 @@ export function measureStatus({ value, min = null, max = null, above = false, wa
   return isNumber(min) && min > 0 && value * warnAt < min ? 'warn' : 'pass';
 }
 
-const readBack = text => Number(text.replace(/,/g, ''));
-/**
- * The value as text. One that is past its limit gets more decimals where rounding would show it as the limit itself:
- * 0.496 orders with at least 0.5 needed read "0.50", and that looks like enough.
- * @param {number} value @param {string} unit @param {number | undefined} digits @param {number | null | undefined} limit the one it is past
- */
-function valueText(value, unit, digits, limit) {
-  let shown = digits;
-  if (isNumber(limit) && value !== limit) {
-    const start = digits ?? (tidyNumber(value).split('.')[1] || '').length;
-    if (readBack(tidyNumber(value, start)) === readBack(tidyNumber(limit))) {
-      const more = [1, 2, 3, 4].map(extra => start + extra).find(count => readBack(tidyNumber(value, count)) !== readBack(tidyNumber(limit)));
-      shown = more ?? digits;
-    }
-  }
-  return withUnit(value, unit, shown);
-}
-
 /** @param {MeasureInput} input @returns {Measure} */
 export function buildMeasure(input) {
   const { value, unit = '', digits, min = null, max = null, above = false, limitName = 'limit' } = input;
+  // The limit the value is closest to decides how many decimals it takes to see on which side it is.
+  const near = isNumber(min) && isNumber(max) && isNumber(value) ? (Math.abs(value - min) < Math.abs(value - max) ? min : max) : max ?? min;
+  const [valueText, nearText] = pairWithUnit(value, near, unit, digits);
   const limits = isNumber(min) && isNumber(max) ? `${withUnit(min)} to ${withUnit(max, unit)}`
-    : isNumber(max) ? withUnit(max, unit) : isNumber(min) ? `${above ? 'more than' : 'at least'} ${withUnit(min, unit)}` : '';
-  const passed = !isNumber(value) ? null : isNumber(max) && value > max ? max : isNumber(min) && value < min ? min : null;
+    : isNumber(max) ? nearText : isNumber(min) ? `${above ? 'more than' : 'at least'} ${nearText}` : '';
   return {
     ...input, value: isNumber(value) ? value : null, min, max, status: input.status || measureStatus(input),
-    valueText: isNumber(value) ? valueText(value, unit, digits, passed) : 'Not checked', limitText: limits ? `${limitName} ${limits}` : '',
+    valueText: isNumber(value) ? valueText : 'Not checked', limitText: limits ? `${limitName} ${limits}` : '',
   };
 }
 
@@ -165,11 +170,11 @@ export const nothingChecked = (headline = 'Not run yet.', next = []) => buildAns
 /**
  * The same answer after its inputs changed. It keeps what the last run said, but no longer as a verdict.
  * @param {Answer} answer
- * @param {{ savedAt?: string, reason?: string }} [why] `reason` says what changed, in words
+ * @param {{ savedAt?: string, reason?: string, label?: string }} [why] `reason` says what changed, in words
  * @returns {Answer}
  */
-export const outdatedAnswer = (answer, { savedAt = '', reason = '' } = {}) => ({
-  ...answer, status: 'na', label: OUT_OF_DATE, outdated: { savedAt, reason: reason || 'Inputs changed after this run.' },
+export const outdatedAnswer = (answer, { savedAt = '', reason = '', label = OUT_OF_DATE } = {}) => ({
+  ...answer, status: 'na', label, outdated: { savedAt, reason: reason || 'Inputs changed after this run.' },
 });
 
 // ------------------------------------------------------------------ the bar
@@ -240,7 +245,7 @@ export function answerRows(answer) {
   return /** @type {Array<[string, string]>} */ ([
     ['Answer', answer.label],
     ['In words', answer.headline],
-    ...(answer.outdated ? [['Out of date', answer.outdated.reason]] : []),
+    ...(answer.outdated ? [[answer.label, answer.outdated.reason]] : []),
     ...answer.measures.map(measure => [`${measure.label}${measure.item ? ` at ${measure.item}` : ''}`, [measure.valueText, measure.limitText].filter(Boolean).join(', ')]),
     ...(answer.worst ? [['Worst item', [answer.worst.item, answer.worst.text].filter(Boolean).join(', ')]] : []),
     ...(answer.coverage ? [['Checked', answer.coverage.text]] : []),

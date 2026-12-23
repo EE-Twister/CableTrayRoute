@@ -77,10 +77,10 @@ export function savedStudyState(studyKey, studies, assessments = {}, { allowUnas
  * The three-phase fault level at a location of the project.
  * @param {any} studies
  * @param {any[]} locations component ids or equipment tags, the first one with a result is used
- * @param {{ assessments?: Record<string, any>, allowUnassessed?: boolean }} [options]
+ * @param {{ assessments?: Record<string, any>, allowUnassessed?: boolean, name?: string }} [options] `name` is what people call the place, for the reason; without it the study's own tag or the first location is used
  * @returns {SavedFault}
  */
-export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false } = {}) {
+export function savedFaultAt(studies, locations, { assessments = {}, allowUnassessed = false, name = '' } = {}) {
   const wanted = (Array.isArray(locations) ? locations : [locations]).map(value => String(value ?? '').trim()).filter(Boolean);
   const nothing = { kA: null, earthKA: null, prefaultKV: null, supplyR: null, supplyX: null, highestKA: null, highestKind: '', xrRatio: null, supplyKva: null, supplyXr: null, location: wanted[0] || '', studyKey: '', studyName: '', reason: '' };
   const states = FAULT_STUDIES.map(studyKey => ({ studyKey, ...savedStudyState(studyKey, studies, assessments, { allowUnassessed }) }));
@@ -88,6 +88,7 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
   const act = 'Run Short Circuit, or enter the available fault current.';
   if (!usable.length) return { ...nothing, reason: `${(states.find(state => state.state !== 'missing') || states[0]).reason} ${act}` };
 
+  let known = name;
   for (const { studyKey } of usable) {
     const study = studies[studyKey];
     /** @type {Array<[string, any]>} */
@@ -98,15 +99,17 @@ export function savedFaultAt(studies, locations, { assessments = {}, allowUnasse
     for (const location of wanted) {
       const match = rows.find(([id, row]) => [id, row.equipmentTag, row.id, row.tag, row.label].some(name => key(name) === key(location)));
       const kA = match ? firstPositive(match[1], FAULT_FIELDS) : null;
+      const tag = String(match?.[1].equipmentTag || location);
+      if (match) known ||= tag;
       if (!match || kA === null) continue;
       const governing = governingFault(match[1]);
-      return { ...nothing, kA, earthKA: firstPositive(match[1], ['lineToGroundKA', 'ik1KA']), prefaultKV: firstPositive(match[1], ['prefaultKV']), highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location, studyKey, studyName: STUDY_NAMES[studyKey] };
+      return { ...nothing, kA, earthKA: firstPositive(match[1], ['lineToGroundKA', 'ik1KA']), prefaultKV: firstPositive(match[1], ['prefaultKV']), highestKA: Math.max(kA, governing?.kA ?? 0), highestKind: governing?.kind ?? '', xrRatio: firstPositive(match[1], XR_FIELDS), ...supplyLevel(match[1]), location: tag, studyKey, studyName: STUDY_NAMES[studyKey] };
     }
     // One figure for the whole project, as an imported result can hold.
     const kA = firstPositive(study, FAULT_FIELDS);
     if (kA !== null) return { ...nothing, kA, highestKA: kA, xrRatio: firstPositive(study, XR_FIELDS), location: '', studyKey, studyName: STUDY_NAMES[studyKey] };
   }
-  const where = wanted.length ? `at ${wanted[0]}` : 'for this location';
+  const where = wanted.length ? `at ${known || wanted[0]}` : 'for this location';
   return { ...nothing, reason: `The ${STUDY_NAMES[usable[0].studyKey]} study has no fault current ${where}. Check that it is on the One-Line, or enter the available fault current.` };
 }
 
