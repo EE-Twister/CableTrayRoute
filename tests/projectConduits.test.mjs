@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { conduitsOutsideDuctbanks, listEveryConduit, repeatedDuctbankConduit } from '../analysis/projectConduits.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
+import { summarizeRacewayWorkflow } from '../analysis/scheduleWorkflow.mjs';
 import { racewaySummaryHtml } from '../src/components/scheduleSummary.mjs';
 
 const ductbanks = [
@@ -27,7 +28,30 @@ test('the dashboard reports real duplicates and not copies', () => {
   assert.equal(duplicateIds([...copies, alone]), 0);
   assert.equal(duplicateIds([...copies, alone, { ...alone }]), 2);
   assert.equal(duplicateIds([{ conduit_id: 'C1', type: 'EMT', trade_size: '1' }]), 2, 'a conduit outside the ductbank with the same ID');
-  assert.equal(duplicateIds([{ conduit_id: 'C1', ductbankTag: 'DB-09' }]), 2, 'a conduit of another ductbank with the same ID');
+  assert.equal(duplicateIds([{ conduit_id: 'C1', ductbankTag: 'DB-09' }]), 0, 'a conduit of another ductbank with the same ID');
+});
+
+test('C1 of two ductbanks is two conduits; C1 twice in one ductbank is a duplicate', () => {
+  const count = (banks, more = {}) => {
+    const found = [
+      buildWorkflowCoreDiagnostics({ ductbanks: banks, ...more }).racewayIntegrity.duplicateIds,
+      summarizeRacewayWorkflow({ ductbanks: banks, ...more, conduits: listEveryConduit({ ductbanks: banks, ...more }) }).duplicateIds
+    ];
+    assert.equal(found[0], found[1], 'the Dashboard and the Raceway Schedule agree');
+    return found[0];
+  };
+  const bank = (tag, ...ids) => ({ tag, from: 'A', to: 'B', conduits: ids.map(id => ({ conduit_id: id })) });
+  assert.equal(count([bank('DB-1', 'C1', 'C2'), bank('DB-2', 'C1', 'C2')]), 0);
+  assert.equal(count([bank('DB-1', 'C1', 'c1'), bank('DB-2', 'C1')]), 2);
+  assert.equal(count([bank('DB-1', 'C1'), bank('DB-2', 'C1')], { conduits: [{ conduit_id: 'C1' }] }), 3, 'a cable that names C1 could mean each of them');
+  assert.equal(count([bank('DB-1', 'C1')], { trays: [{ tray_id: 'DB-1' }] }), 2);
+  assert.equal(count([bank('DB-1'), bank('db-1')]), 2);
+});
+
+test('a conduit counts as used when a cable names it with its ductbank', () => {
+  const used = assignedIds => summarizeRacewayWorkflow({ assignedIds, conduits: [{ conduit_id: 'C1', ductbankTag: 'DB-1' }, { conduit_id: 'C1', ductbankTag: 'DB-2' }, { conduit_id: 'S1' }] });
+  assert.deepEqual([used(['DB-1-C1']).assignedRaceways, used(['DB-1-C1']).unusedRaceways], [1, 2]);
+  assert.deepEqual([used(['S1']).assignedRaceways, used(['S1']).unusedRaceways], [1, 2]);
 });
 
 test('the raceway counts are the same with and without copies', () => {

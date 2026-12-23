@@ -29,6 +29,7 @@ import {
   previewRecordImport,
   summarizeRacewayWorkflow
 } from "../analysis/scheduleWorkflow.mjs";
+import { isRacewayAssigned, racewaysWithRepeatedId } from "../analysis/racewayIdentity.mjs";
 import {
   createBimIssue,
   createBimSnapshot,
@@ -51,7 +52,7 @@ import { projectRacewayCounts } from "./projectRacewayCounts.js";
 import { reviewRacewayDeletion } from "./components/racewayDeletionReview.js";
 import { mountRacewayPlan, showTypedLength } from "./racewayPlanPanel.js";
 import { createRacewayNameSync } from "./raceway-schedule/racewayNameSync.mjs";
-import { repeatedDuctbankConduit } from "../analysis/projectConduits.mjs";
+import { listEveryConduit, repeatedDuctbankConduit } from "../analysis/projectConduits.mjs";
 import { describeConduitListImport, planConduitListImport } from "./importers/conduitListImport.mjs";
 import { hasUnreadableSlotGroups } from "../analysis/cableGroups.mjs";
 import { downloadRevitExport } from "../exporters/revit.mjs";
@@ -653,7 +654,6 @@ function normalizeRacewaySampleSets({ ductbanks = [], trays = [], conduits = [] 
   });
   const trayRows = (trays || []).map(normalizeTrayRow);
   const standaloneConduits = [];
-  const allConduits = [];
   const dbByTag = new Map(dbRows.map(db => [normalize(db.tag), db]));
 
   (conduits || []).map(normalizeConduitRow).forEach(conduit => {
@@ -664,20 +664,12 @@ function normalizeRacewaySampleSets({ ductbanks = [], trays = [], conduits = [] 
       targetDb.conduits = targetDb.conduits || [];
       const exists = targetDb.conduits.some(existing => normalize(existing.conduit_id) === normalize(embedded.conduit_id));
       if(!exists) targetDb.conduits.push(embedded);
-      if(!allConduits.some(existing => normalize(existing.conduit_id) === normalize(embedded.conduit_id))) allConduits.push(embedded);
     } else {
       standaloneConduits.push(conduit);
-      if(!allConduits.some(existing => normalize(existing.conduit_id) === normalize(conduit.conduit_id))) allConduits.push(conduit);
     }
   });
 
-  dbRows.forEach(db => {
-    (db.conduits || []).forEach(conduit => {
-      if (!allConduits.some(existing => normalize(existing.conduit_id) === normalize(conduit.conduit_id))) allConduits.push(conduit);
-    });
-  });
-
-  return { ductbanks: dbRows, trays: trayRows, standaloneConduits, allConduits };
+  return { ductbanks: dbRows, trays: trayRows, standaloneConduits, allConduits: listEveryConduit({ conduits: standaloneConduits, ductbanks: dbRows }) };
 }
 
 function ensureDuctbankRows(){
@@ -1540,7 +1532,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const standaloneConduits = conduitTable.getData();
     const embeddedConduits = ductbanks.flatMap((db, ductbankIndex) => (db.conduits || []).map((c, conduitIndex) => ({
       ...c,
-      ductbankTag: c.ductbankTag || db.tag,
+      ductbankTag: db.tag || c.ductbankTag,
       __ductbankIndex: ductbankIndex,
       __conduitIndex: conduitIndex
     })));
@@ -1575,7 +1567,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const issues = [];
     const duplicateDuctbanks = duplicateSet(snapshot.ductbanks.map(db => db.tag));
     const duplicateTrays = duplicateSet(snapshot.trays.map(tray => tray.tray_id));
-    const duplicateConduits = duplicateSet(snapshot.conduits.map(conduit => conduit.conduit_id));
+    const conduitNames = snapshot.conduits.map(conduit => ({ id: conduit.conduit_id, ductbank: conduit.ductbankTag }));
+    const duplicateConduits = racewaysWithRepeatedId(conduitNames);
 
     snapshot.ductbanks.forEach((db, row) => {
       if(!String(db.tag || '').trim()) issues.push({message:'Ductbank is missing a tag',table:'ductbank',row,col:'tag',code:'missing'});
@@ -1604,7 +1597,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const targetRow = isStandalone ? row : conduit.__ductbankIndex ?? index;
       const targetTable = isStandalone ? 'conduit' : 'ductbank';
       if(!String(conduit.conduit_id || '').trim()) issues.push({message:'Conduit is missing an ID',table:targetTable,row:targetRow,col:'conduit_id',code:'missing'});
-      if(duplicateConduits.has(String(conduit.conduit_id || '').trim())) issues.push({message:`Duplicate conduit ID "${conduit.conduit_id}"`,table:targetTable,row:targetRow,col:'conduit_id',code:'duplicate'});
+      if(duplicateConduits.has(conduitNames[index])) issues.push({message:`Duplicate conduit ID "${conduit.conduit_id}"`,table:targetTable,row:targetRow,col:'conduit_id',code:'duplicate'});
       if(!hasCompleteGeometry(conduit)) issues.push({message:`Conduit ${conduit.conduit_id || index + 1} is missing geometry`,table:targetTable,row:targetRow,col:'start_x',code:'missing'});
       if(isZeroLength(conduit)) issues.push({message:`Conduit ${conduit.conduit_id || index + 1} has zero length`,table:targetTable,row:targetRow,col:'end_x',code:'geometry'});
       if(!CONDUIT_SPECS[conduit.type] || !CONDUIT_SPECS[conduit.type][conduit.trade_size]) {
@@ -1733,8 +1726,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const id = String(racewayIdFor(type, row) || '').trim();
     if(activeRacewayFilter === 'missing') return !hasCompleteGeometry(row) || rowHasIssue(context.issues, type, index, ['missing','geometry','format']);
     if(activeRacewayFilter === 'duplicates') return rowHasIssue(context.issues, type, index, ['duplicate']);
-    if(activeRacewayFilter === 'unused') return id ? !context.assignedIds.has(id) : false;
-    if(activeRacewayFilter === 'assigned') return id ? context.assignedIds.has(id) : false;
+    if(activeRacewayFilter === 'unused') return id ? !isRacewayAssigned(context.assignedIds, id, row.ductbankTag) : false;
+    if(activeRacewayFilter === 'assigned') return isRacewayAssigned(context.assignedIds, id, row.ductbankTag);
     if(activeRacewayFilter === 'ductbank') return type === 'ductbank' && (row.conduits || []).length > 0;
     if(activeRacewayFilter === 'standalone') return type === 'conduit';
     return true;
