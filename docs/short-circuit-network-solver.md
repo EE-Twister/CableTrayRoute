@@ -121,7 +121,9 @@ A generator's impedance is kV² / rating × X″d, worked out on every run. An I
 field still at its library value is ignored beside one that is not. If two edited values disagree, the one
 that gives more fault current is used and the result carries a warning. With no X″d the current is withheld
 and the result asks for it, at every bus the generator reaches through closed devices, also where a utility
-feeds the same bus. A utility with no short-circuit capacity is treated the same way. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
+feeds the same bus. A utility with no short-circuit capacity is treated the same way. The utility's Source Impedance box (`source_impedance`) is a second way to type the source: in
+the property dialog, R + jX in ohms at the source voltage fills in the short-circuit capacity and the X/R ratio. The
+study itself reads those two. Where a saved box differs from them by more than 5%, the result carries a warning. `thevenin_mva` on a generator is a calculated display value (rating / X″d); it is
 read only when no rating was entered. In the property dialog, editing one name of the rating or of X″d updates
 the others.
 
@@ -301,11 +303,21 @@ one exists:
   three-winding, auto or grounding transformer is "unknown": the bus keeps z0 = z1 and the reason is
   recorded in `impedanceProvenance.zeroSequence.reason` (shown in the calculation, not as a warning,
   because it applies to every drawing whose transformer data is incomplete). The study never reports zero for missing data.
+- **The utility's Z0** comes from its Sequence Impedances box (`sequence_impedances`): `Z1=0.1+j1, Z0=0.3+j3`, or
+  three values in the order Z1, Z2, Z0. Only how large Z0 is against Z1 is read, so ohms and per unit both work as
+  long as both values use the same one, and Z1 stays the one of the short-circuit capacity. With Z0 three times Z1
+  a ground fault at the utility's own bus is 3/5 of the three-phase current. Sizes without a reactance
+  (`Z1=1, Z0=3`) take the source's X/R. Z2 is taken equal to Z1. Older versions did not read this box.
+- **Where the source's Z0 was not given**, it is taken equal to Z1, and the result says so in `lineToGroundNote`
+  wherever that source feeds the ground fault. The Short Circuit page marks the current with a star and prints the
+  note under the table, the IEC 60909 page shows it under Explain, and the exports and the project report list it
+  with the warnings. It is not a warning on the result, because a warning would replace the duty verdict. The real
+  current can be lower (a remote station) or higher (a station with delta-wye units close by).
 - An explicit `z0` on a component still wins.
 - Defaults that are assumptions, not data, are listed in
   `impedanceProvenance.zeroSequence.assumptions` and in the Show calculation text (not as warnings,
-  which would replace the over-duty verdict in the alerts): transformer Z0 equals Z1, source Z0 equals Z1, a
-  utility neutral that is not stated is solidly grounded, and cable and busway Z0 equals Z1 unless the
+  which would replace the over-duty verdict in the alerts): transformer Z0 equals Z1, source Z0 equals Z1
+  where none was typed, a utility neutral that is not stated is solidly grounded, and cable and busway Z0 equals Z1 unless the
   connection carries `z0` or `cableZeroSequenceRatio` is passed (typical 3-conductor cable is nearer
   3). Pass `zeroSequence: 'off'` to get the previous behaviour.
 

@@ -749,7 +749,7 @@ export function buildShortCircuitSection(studies = {}, approvals = {}, options =
       if (Object.prototype.hasOwnProperty.call(e, 'validity')) row.validity = e.validity;
       if (Object.prototype.hasOwnProperty.call(e, 'calculationStatus')) row.calculationStatus = e.calculationStatus;
       if (Array.isArray(e.requiredInputs)) row.requiredInputs = e.requiredInputs;
-      if (Array.isArray(e.warnings)) row.warnings = e.warnings;
+      if (Array.isArray(e.warnings) || e.lineToGroundNote) row.warnings = [...(Array.isArray(e.warnings) ? e.warnings : []), ...(e.lineToGroundNote ? [e.lineToGroundNote] : [])];
       if (Object.prototype.hasOwnProperty.call(e, 'provenance')) row.provenance = e.provenance;
       if (Object.prototype.hasOwnProperty.call(e, 'modelLimits')) row.modelLimits = e.modelLimits;
       if (Object.prototype.hasOwnProperty.call(e, 'studyOptions')) row.studyOptions = e.studyOptions;

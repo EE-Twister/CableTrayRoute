@@ -271,14 +271,17 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
   if (!table || !tbody || !summary || !details || !output) return;
 
   tbody.innerHTML = '';
+  /** What the line-ground currents rest on, each said once under the table. */
+  const groundNotes = new Map();
   faultResultRows(entries).forEach(([id, result]) => {
+    if (result.lineToGroundNote && !groundNotes.has(result.lineToGroundNote)) groundNotes.set(result.lineToGroundNote, `*${groundNotes.size ? groundNotes.size + 1 : ''}`);
     const row = document.createElement('tr');
     [
       result.equipmentTag || id,
       result.method || 'ANSI',
       Number.isFinite(result.prefaultKV) ? `${tidyNumber(result.prefaultKV, 2)} kV` : '–',
       formatKA(result.threePhaseKA),
-      formatKA(result.lineToGroundKA),
+      `${formatKA(result.lineToGroundKA)}${groundNotes.get(result.lineToGroundNote) || ''}`,
       formatKA(result.lineToLineKA),
       Number.isFinite(peakKA(result)) ? peakKA(result).toFixed(2) : '–',
       Number.isFinite(solvedXR(result)) ? tidyNumber(solvedXR(result), 1) : '–',
@@ -290,6 +293,15 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
     });
     tbody.appendChild(row);
   });
+  let notes = document.getElementById('shortcircuit-ground-notes');
+  if (!notes) {
+    notes = document.createElement('p');
+    notes.id = 'shortcircuit-ground-notes';
+    notes.className = 'field-hint';
+    table.after(notes);
+  }
+  notes.textContent = [...groundNotes].map(([note, mark]) => `${mark} ${note}`).join(' ');
+  notes.hidden = !groundNotes.size;
   const assumedCount = entries.filter(([, result]) => inputQuality(result) !== 'Complete').length;
   const updatedAt = resultTimestamp(results);
   const updatedLabel = updatedAt ? new Date(updatedAt).toLocaleString() : 'date not recorded';
@@ -359,6 +371,7 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
     });
     (result.requiredInputs || []).forEach(message => lines.push(`  Required: ${message}`));
     (result.warnings || []).forEach(message => lines.push(`  Assumption: ${message}`));
+    if (result.lineToGroundNote) lines.push(`  Line-ground: ${result.lineToGroundNote}`);
     return lines.join('\n');
   }).join('\n\n');
 }

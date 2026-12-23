@@ -70,14 +70,14 @@ function createGeneralLabelOverrides(getHarmonicProfileOptions) {
     source_voltage_base: { label: 'Source Voltage (kV)', help: 'Defines system base voltage. Reference point of system.' },
     short_circuit_capacity: { label: 'Short Circuit Capacity (MVA or kA)', help: 'Defines source strength. Used for fault calc.' },
     source_impedance: {
-      label: 'Source Impedance (R + jX)',
-      help: 'Sets Thevenin equivalent. Core short circuit input.',
-      placeholder: '0.01 + j0.08'
+      label: 'Source Impedance (R + jX, ohms)',
+      help: 'Another way to enter the source, in ohms at the source voltage. Typing it here fills in the short circuit capacity and the X/R ratio, which the studies use.',
+      placeholder: '0.04 + j0.38'
     },
     sequence_impedances: {
-      label: 'Sequence Impedances (Z1,Z2,Z0)',
-      help: 'For asymmetrical faults. Required for detailed calc.',
-      placeholder: 'Z1=, Z2=, Z0='
+      label: 'Sequence Impedances (Z1, Z2, Z0)',
+      help: 'For line-to-ground faults. Type Z1 and Z0 as the utility gives them, both in ohms or both in per unit. Short Circuit reads how large Z0 is against Z1. Left empty, Z0 is taken equal to Z1. Z2 is always taken equal to Z1.',
+      placeholder: 'Z1=0.1+j1, Z0=0.3+j3'
     },
     frequency_hz: { label: 'Frequency (Hz)', help: 'System operating frequency. Usually 50 or 60 Hz.' },
     grounding: { label: 'Grounding Type (solid, resistive)', help: 'Defines earth fault characteristics. Important for grounding model.' },

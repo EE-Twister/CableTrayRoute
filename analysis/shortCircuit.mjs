@@ -40,6 +40,7 @@ import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
+import { parseSequenceImpedances, parseTypedImpedance, zeroSequenceFromTyped } from '../utils/sourceImpedanceText.mjs';
 import { enteredXR, OLD_DEFAULT_BUS_XR } from '../utils/busXR.mjs';
 import { parseWindingConnection } from './windingConnection.mjs';
 import { splitAtWindings, windingResult } from './transformerFaultSides.mjs';
@@ -1190,14 +1191,24 @@ function createZeroSequenceAdapter(base, cableResolver, corrections, cableRatio)
       const raw = pickValue(comp, 'grounding') ?? pickValue(comp, 'grounding_type') ?? pickValue(comp, 'neutral_grounding');
       const grounding = classifyGrounding(raw);
       if (grounding === 'ungrounded') return /** @type {const} */ ({ kind: 'ungrounded' });
+      const box = pickValue(comp, 'sequence_impedances');
+      const typed = type === 'utility_source' ? parseSequenceImpedances(box) : null;
+      if (typed && typed !== 'unreadable') {
+        // Z0 of the grid as a multiple of its Z1, as IEC 60909 data gives it (X0/X, R0/X0).
+        return /** @type {const} */ ({ kind: 'grounded', z: zeroSequenceFromTyped(getSourceImpedance(comp, corrections), typed), entered: true });
+      }
       if (grounding === 'other') return /** @type {const} */ ({ kind: 'unknown', reason: `The ${type.replace('_', ' ')} neutral grounding "${raw}" has no ohm value to use.` });
       if (grounding === 'missing' && type === 'generator') return /** @type {const} */ ({ kind: 'unknown', reason: 'The generator neutral grounding is not specified.' });
       const entered = pickValue(comp, 'z0');
-      if (entered && typeof entered === 'object') return /** @type {const} */ ({ kind: 'grounded', z: toImpedance(entered) });
+      if (entered && typeof entered === 'object') return /** @type {const} */ ({ kind: 'grounded', z: toImpedance(entered), entered: true });
+      const tag = componentIdentity(comp) || comp.id;
       return /** @type {const} */ ({
         kind: 'grounded',
         z: getSourceImpedance(comp, corrections),
-        assumption: grounding === 'missing'
+        assumedFor: comp.id,
+        assumption: typed === 'unreadable'
+          ? `The Sequence Impedances box of ${tag} could not be read, so its zero-sequence impedance is taken equal to positive-sequence. Type Z1 and Z0 like this: Z1=0.1+j1, Z0=0.3+j3.`
+          : grounding === 'missing'
           ? 'The utility neutral is assumed solidly grounded and its zero-sequence impedance is taken equal to positive-sequence.'
           : 'Source zero-sequence impedance is taken equal to positive-sequence.'
       });
@@ -1385,6 +1396,14 @@ function buildImpedancePath(comp, comps, compMap, cableResolver, corrections = n
       if (!rating.xdppPu) requiredInputs.push(missingReactanceMessage(tag));
       rating.notes.forEach(note => assumptions.push(`${tag}: ${note}`));
     }
+    const typed = parseTypedImpedance(pickValue(current, 'source_impedance'));
+    if (typed) {
+      const used = getSourceImpedance(current);
+      const [z, size] = [used, typed].map(item => Math.hypot(item.r, item.x));
+      if (z > 0 && (typed.unit === 'pu' || Math.abs(size / z - 1) > 0.05)) {
+        assumptions.push(`${componentIdentity(current)}: the Source Impedance box holds ${pickValue(current, 'source_impedance')}, which the study does not use. It uses the short-circuit capacity and the X/R ratio, which give ${Number(used.r.toPrecision(3))} + j${Number(used.x.toPrecision(3))} ohm. Type the impedance again in ohms to fill those in.`);
+      }
+    }
     if (hasImpedance(impedance)) {
       segments.unshift(referred({
         type: 'source',
@@ -1550,6 +1569,20 @@ export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   const results = solveFaults(comps, cables, opts);
   reportTransformerSides(results, comps, cables, opts);
   return results;
+}
+
+/**
+ * What stands behind a line-to-ground current that rests on an assumed zero-sequence impedance.
+ * @param {any[]} sources sources with Z0 taken equal to Z1 that feed the fault
+ * @param {string | undefined} reason why the zero-sequence network could not be solved
+ */
+function lineToGroundNote(sources, reason) {
+  const doubt = 'The real line-to-ground current can be lower or higher.';
+  if (reason) return `Zero-sequence impedance is taken equal to positive-sequence for the whole network. ${doubt} ${reason}`;
+  if (!sources.length) return '';
+  const names = sources.map(source => `${componentIdentity(source) || source.id}${parseSequenceImpedances(pickValue(source, 'sequence_impedances')) === 'unreadable' ? ' (its Sequence Impedances box could not be read)' : ''}`);
+  const utility = sources.some(source => [source.type, source.subtype].includes('utility_source'));
+  return `No zero-sequence impedance is given for ${names.join(' and ')}, so it is taken equal to positive-sequence. ${doubt}${utility ? ' Ask the utility for Z1 and Z0 and type them in Sequence Impedances on the source.' : ''}`;
 }
 
 const TWO_WINDING_SUBTYPES = new Set(['', 'two_winding', 'auto_transformer']);
@@ -2165,6 +2198,11 @@ function solveFaults(drawn, cables, opts, only = null) {
       // Not a warning: this is the long-standing default, and it applies to every drawing whose
       // transformer data is incomplete. It is recorded where the calculation is explained.
       entry.impedanceProvenance.zeroSequence = { solver: 'positive-sequence-assumed', reason: zeroNetwork.notes.get(comp.id) };
+    }
+    if (!comp.z0 && !sourceList.length && entry.lineToGroundKA > 0) {
+      const assumed = zeroNode?.assumedSources ?? zeroNetwork?.sameAsPositive.get(comp.id) ?? [];
+      const note = lineToGroundNote(assumed.map(id => compMap.get(id)), zeroNetwork?.notes.get(comp.id));
+      if (note) entry.lineToGroundNote = note;
     }
     if (networkNode) {
       entry.impedanceProvenance.solver = 'network';

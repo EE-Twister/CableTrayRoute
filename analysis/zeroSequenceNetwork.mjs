@@ -20,11 +20,14 @@ import { DEFAULT_BASE_MVA, MAX_NETWORK_NODES, SLOTS, assignVoltages, find, findR
  * @typedef {PositiveAdapter & {
  *   ownZeroImpedance: (comp: any) => Impedance,
  *   connectionZeroImpedance: (connection: any, upstream: any, downstream: any) => Impedance,
- *   sourceZero: (comp: any) => { kind: 'grounded', z: Impedance, assumption?: string } | { kind: 'ungrounded' | 'none' } | { kind: 'unknown', reason: string },
+ *   sourceZero: (comp: any) => { kind: 'grounded', z: Impedance, assumption?: string, assumedFor?: string, entered?: boolean } | { kind: 'ungrounded' | 'none' } | { kind: 'unknown', reason: string },
  *   transformerZero: (xfmr: any) => { ok: true, windings: Winding[], zt: Impedance[], assumptions: string[], star?: Impedance[], sRefMVA?: number, grounding?: { z: Impedance, kva: number } } | { ok: false, reason: string }
  * }} ZeroAdapter
- * @typedef {{ z: Impedance | null, open: boolean, voltageKV: number, assumptions: string[] }} ZeroSolution
- * @typedef {{ solutions: Map<string, ZeroSolution>, notes: Map<string, string> }} ZeroResult
+ *   `assumedFor`: the source's id, where Z0 = Z1 was assumed; `entered`: Z0 was typed on the source
+ * @typedef {{ z: Impedance | null, open: boolean, voltageKV: number, assumptions: string[], assumedSources: string[] }} ZeroSolution
+ * @typedef {{ solutions: Map<string, ZeroSolution>, notes: Map<string, string>, sameAsPositive: Map<string, string[]> }} ZeroResult
+ *   `assumedSources`: sources with an assumed Z0 that a ground fault here is fed through. `sameAsPositive` lists them for
+ *   the parts of a drawing where nothing makes zero sequence differ from positive
  */
 
 const finite = (/** @type {unknown} */ value) => typeof value === 'number' && Number.isFinite(value);
@@ -40,12 +43,14 @@ const normalizePort = (/** @type {unknown} */ port) => (finite(Number(port)) ? N
 export function solveZeroSequenceNetwork(comps, adapter, options = {}) {
   const baseMVA = finite(options.baseMVA) && /** @type {number} */ (options.baseMVA) > 0 ? /** @type {number} */ (options.baseMVA) : DEFAULT_BASE_MVA;
   /** @type {ZeroResult} */
-  const result = { solutions: new Map(), notes: new Map() };
+  const result = { solutions: new Map(), notes: new Map(), sameAsPositive: new Map() };
   for (const { nodeList, sources, seeds, regionEdges } of findRegions(comps, adapter, true)) {
     const outcome = solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, seeds);
     if (typeof outcome === 'string') {
       nodeList.forEach(i => result.notes.set(comps[i].id, outcome));
-    } else if (outcome) {
+    } else if (Array.isArray(outcome)) {
+      nodeList.forEach(i => result.sameAsPositive.set(comps[i].id, outcome));
+    } else {
       outcome.forEach((solution, i) => result.solutions.set(comps[i].id, solution));
     }
   }
@@ -60,7 +65,7 @@ export function solveZeroSequenceNetwork(comps, adapter, options = {}) {
  * @param {number[]} sources
  * @param {import('./shortCircuitNetwork.mjs').RegionEdge[]} regionEdges
  * @param {number[]} [seeds] nodes that seed the voltage levels (the sources, or converters when there are none)
- * @returns {Map<number, ZeroSolution> | string | null} null when the region has nothing that makes zero sequence differ from positive
+ * @returns {Map<number, ZeroSolution> | string | string[]} a list of the sources with an assumed Z0 when the region has nothing that makes zero sequence differ from positive
  */
 function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges, seeds = sources) {
   const levels = assignVoltages(comps, adapter, nodeList, seeds, regionEdges);
@@ -94,7 +99,7 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
   const offRating = (/** @type {number | null} */ base, /** @type {number} */ kv) => (base && kv > 0 ? tapOf(base / kv) : 1);
   /** @type {Array<{ p: number, q: number, z: Impedance, tap: number }>} */
   const branches = [];
-  /** @type {Array<{ node: number, z: Impedance }>} */
+  /** @type {Array<{ node: number, z: Impedance, assumedFor?: string }>} */
   const shunts = [];
   /** @type {Set<string>} */
   const assumptions = new Set(['Cable and busway zero-sequence impedance is taken equal to positive-sequence unless a zero-sequence value is entered.']);
@@ -183,7 +188,8 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
         if (zero.assumption) assumptions.add(zero.assumption);
         const z = { r: (zero.z.r + own.r) / zBase(i), x: (zero.z.x + own.x) / zBase(i) };
         if (!finite(z.r) || !finite(z.x) || Math.hypot(z.r, z.x) < 1e-12) return 'A source in this network has no usable zero-sequence impedance.';
-        shunts.push({ node: outOf(i), z });
+        shunts.push({ node: outOf(i), z, assumedFor: zero.assumedFor });
+        if (zero.entered) differs = true;
       } else if (zero.kind === 'ungrounded') {
         differs = true;
       }
@@ -197,7 +203,8 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
     const scale = landing ? zBaseAt(landing) : zBase(edge.d);
     if (!connect(upTerminal(edge), downTerminal(edge), { r: z.r / scale, x: z.x / scale })) return 'A connection in this network has a non-numeric impedance.';
   }
-  if (!differs) return null;
+  const assumedFor = (/** @type {typeof shunts} */ list) => [...new Set(list.flatMap(shunt => (shunt.assumedFor ? [shunt.assumedFor] : [])))];
+  if (!differs) return assumedFor(shunts);
 
   // Islands: nodes still joined after the windings have blocked what they block.
   /** @type {Map<number, number>} */
@@ -247,10 +254,11 @@ function solveZeroRegion(comps, adapter, baseMVA, nodeList, sources, regionEdges
     const root = find(island, k);
     const inverse = inverses.get(root);
     const base = { voltageKV: levels.nominal(i), assumptions: [...assumptions] };
-    if (!inverse) { out.set(i, { ...base, z: null, open: true }); continue; }
+    if (!inverse) { out.set(i, { ...base, assumedSources: [], z: null, open: true }); continue; }
+    const assumedSources = assumedFor(shunts.filter(shunt => find(island, row(shunt.node)) === root));
     const n = /** @type {number} */ (inverse.local.get(k));
     const scale = zBase(i);
-    out.set(i, { ...base, open: false, z: { r: inverse.re[n * inverse.size + n] * scale, x: inverse.im[n * inverse.size + n] * scale } });
+    out.set(i, { ...base, assumedSources, open: false, z: { r: inverse.re[n * inverse.size + n] * scale, x: inverse.im[n * inverse.size + n] * scale } });
   }
   return out;
 }

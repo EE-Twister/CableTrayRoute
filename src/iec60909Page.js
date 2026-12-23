@@ -125,7 +125,7 @@ let placeDetail = null;
 function explainRow(id, r) {
   const lines = [
     ['Name on the One-Line', id], ['Voltage factor c', r.cFactor], ['Peak factor κ', r.kappa], ['Decay factor μ', r.mu],
-    ['Line to earth, I″k1 (kA)', r.lineToGroundKA], ['Line to line, I″k2 (kA)', r.lineToLineKA], ['Two lines to earth, I″k2E (kA)', r.doubleLineGroundKA],
+    ['Line to earth, I″k1 (kA)', r.lineToGroundKA], ['About line to earth', r.lineToGroundNote], ['Line to line, I″k2 (kA)', r.lineToLineKA], ['Two lines to earth, I″k2E (kA)', r.doubleLineGroundKA],
     ['Two lines to earth, phase B (kA)', r.doubleLineGroundPhaseBKA], ['Two lines to earth, phase C (kA)', r.doubleLineGroundPhaseCKA], ['Two lines to earth, through earth (kA)', r.doubleLineGroundEarthKA],
     ['Cable resistance', r.provenance?.cableResistance], ['Checked', r.validity], ['Status', r.calculationStatus], ['Compared with the project', resultFreshness(r)],
     ['Still needed', (r.requiredInputs || []).join('; ') || 'nothing'], ['Assumed', (r.warnings || []).join('; ') || 'nothing'],
@@ -347,7 +347,7 @@ csvBtn.addEventListener('click', () => {
                 r.threePhaseKA, r.lineToGroundKA, r.lineToLineKA, r.doubleLineGroundKA,
                 r.doubleLineGroundPhaseBKA, r.doubleLineGroundPhaseCKA, r.doubleLineGroundEarthKA,
                 r.ip, r.mu, r.Ib, r.Ith, r.validity, r.calculationStatus,
-                (r.requiredInputs || []).join('; '), (r.warnings || []).join('; '), JSON.stringify(r.provenance || {}), JSON.stringify(r.modelLimits || {}), JSON.stringify(r.studyOptions || {}), r.inputFingerprint, buildInputFingerprint(), resultFreshness(r), r.calculatedAt].map(csvCell).join(','));
+                (r.requiredInputs || []).join('; '), [...(r.warnings || []), ...(r.lineToGroundNote ? [r.lineToGroundNote] : [])].join('; '), JSON.stringify(r.provenance || {}), JSON.stringify(r.modelLimits || {}), JSON.stringify(r.studyOptions || {}), r.inputFingerprint, buildInputFingerprint(), resultFreshness(r), r.calculatedAt].map(csvCell).join(','));
   }
   const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a');

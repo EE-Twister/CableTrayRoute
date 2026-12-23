@@ -104,7 +104,7 @@ export function splitAtWindings(comps, { windingKVs, isSource, tagOf }) {
 
 const SIDE_FIELDS = [
   'method', 'prefaultKV', 'threePhaseKA', 'lineToGroundKA', 'lineToLineKA', 'doubleLineGroundKA', 'asymKA',
-  'cFactor', 'kappa', 'mu', 'ip', 'Ib', 'Ith', 'validity', 'calculationStatus', 'requiredInputs', 'warnings'
+  'cFactor', 'kappa', 'mu', 'ip', 'Ib', 'Ith', 'validity', 'calculationStatus', 'requiredInputs', 'warnings', 'lineToGroundNote'
 ];
 
 /**

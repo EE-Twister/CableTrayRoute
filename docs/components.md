@@ -28,6 +28,7 @@ For Phase 1 palette rollout and regression tracking, use the shared checklist in
 ## Source calculated fields
 
 - Utility, generator, and inverter sources show the `thevenin_mva` field as calculated output. The value derives from the short-circuit capacity and present base voltage. Entries such as `25 kA` are normalized to MVA using the current voltage base, while raw MVA inputs are passed through directly.
+- Typing a utility's **Source Impedance** in ohms fills in its short-circuit capacity and X/R ratio. Its **Sequence Impedances** give Short Circuit the Z0 for line-to-ground faults, as `Z1=0.1+j1, Z0=0.3+j3`.
 - Source base voltage fields (`baseKV`, `kV`, `kv`, and `prefault_voltage`) mirror the active source voltage automatically. Custom overrides are highlighted with the **Custom** badge so manual entries persist without being replaced by the auto-derived value.
 
 ## Generator study model fields
