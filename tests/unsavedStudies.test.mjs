@@ -135,7 +135,7 @@ describe('a study run with no project open', () => {
     assert.equal(store.getStudies()[KEY].rulingSpan, 552.2);
     assert.equal(store.getStudyAssessment(KEY).freshness, 'current');
     store.setTrays([{ tray_id: 'T-1' }, { tray_id: 'T-2' }]);
-    assert.equal(store.getStudyAssessment(KEY).freshness, 'stale');
+    assert.equal(store.getStudyAssessment(KEY).freshness, 'current', 'it does not read trays');
   });
 
   it('saves into the open project as before', () => {

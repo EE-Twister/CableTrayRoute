@@ -33,7 +33,7 @@ async function seed(store, { stale = false, released = false } = {}) {
   store.setStudyApproval('voltageStability', { status: 'approved', reviewedBy: 'D <K>' });
   cases.describeCase(set, 'case-1', { name: 'Normal feed <1>', note: 'Both $& mains' });
   const next = await cases.createCase(set, { name: 'Tie closed' });
-  if (stale) store.setLoads([{ id: 'L1', tag: 'P-1', kw: 10 }]);
+  if (stale) store.setCables([{ id: 'C1', tag: 'CBL-1', length: 10 }]);
   setShownCase(set.id, next.active);
   save('voltageStability', stability(20, 7), { load: 20 });
   save('generatorSizing', { selectedSizeKw: 350 }, { kw: 300 });

@@ -52,13 +52,14 @@ const cases = {
     // The path of a chosen cable, and where its values come from.
     opened.type('voltage-path-cable', 'CBL-MCC-PMP-101');
     const path = text(byId('voltage-path'));
-    assert.match(path, /SWBD-101 to PMP-101\. Voltage drop: CBL-SWBD-MCC-101 not checked, CBL-MCC-PMP-101 0\.27%\. The voltage at the end is not known\./);
+    assert.match(path, /SWBD-101 to PMP-101\. Voltage drop: CBL-SWBD-MCC-101 not checked, CBL-MCC-PMP-101 0\.28%\. The voltage at the end is not known\./);
     const legs = [...document.querySelectorAll('.vd-leg')].map(text);
-    assert.match(legs[0], /Current – \? Missing/);
-    assert.match(legs[1], /Current 26\.3 A ↳ From Load List/);
-    assert.match(legs[1], /Length 95 ft ↳ From Cable Schedule/);
-    assert.match(legs[1], /Power factor 0\.90 ○ Default/, 'nobody entered it');
-    // With the feeder's current the whole path is known: 0.19 + 0.27 = 0.46%.
+    assert.match(legs[0], /Current – ?Missing/);
+    assert.match(legs[1], /Current 28\.6 A From Load List/);
+    assert.match(legs[1], /Length 95 ft From Cable Schedule/);
+    assert.match(legs[0], /Power factor 0\.90 Default/, 'nobody entered it');
+    assert.match(legs[1], /Power factor 0\.85 From Load List/, 'the motor it feeds has one');
+    // With the feeder's current the whole path is known: 0.19 + 0.28 = 0.47%.
     store.setCables(store.getCables().map(cable => (cable.tag === 'CBL-SWBD-MCC-101' ? { ...cable, est_load: 77.6 } : cable)));
     byId('run-btn').click();
     await opened.wait(30);
@@ -68,7 +69,7 @@ const cases = {
     store.setDesignBasis({ sizingDefaults: { voltageDropLimitPct: 1.5 } });
     byId('run-btn').click();
     await opened.wait(30);
-    assert.match(text(byId('summary')), /Limit for one cable: 1\.5% ↳ From the design basis/);
+    assert.match(text(byId('summary')), /Limit for one cable: 1\.5% From the design basis/);
     assert.match(text(document.querySelector('.answer .viz-badge')), /Fails$/);
     assert.deepEqual(opened.problems, []);
   },

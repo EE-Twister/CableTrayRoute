@@ -38,6 +38,15 @@ const faults = result => {
   return [...extreme('Highest three-phase fault', entries, 'threePhaseKA', 'kA'), ...extreme('Lowest three-phase fault', entries, 'threePhaseKA', 'kA', true).slice(0, 1)];
 };
 
+/** Of the structural pages: the value of the one tray, or the worst of the schedule. @param {any} r @param {string} field */
+const everyTray = (r, field) => (r.mode === 'schedule' ? r.trays || [] : [r]).map((/** @type {any} */ row) => row?.[field]).filter(isNumber);
+/** @param {any} r @param {string} field */
+const highest = (r, field) => (everyTray(r, field).length ? Math.max(...everyTray(r, field)) : null);
+/** @param {any} r @param {string} field */
+const lowest = (r, field) => (everyTray(r, field).length ? Math.min(...everyTray(r, field)) : null);
+/** @param {number | null} ratio */
+const percentOf = ratio => (isNumber(ratio) ? /** @type {number} */ (ratio) * 100 : null);
+
 /** @type {Record<string, (result: any) => (KeyResult|null)[]>} */
 const READERS = {
   generatorSizing: r => [number('Generator size', r.exceedsCatalog ? null : r.selectedSizeKw, 'kW'), number('Required', r.requiredKw, 'kW'), number('Voltage dip', r.voltageDip?.dipPct, '%'), number('Fuel runtime', r.fuelRuntime?.runtimeHours, 'h')],
@@ -71,6 +80,10 @@ const READERS = {
   substationLayout: r => [number('Equipment', r.equipmentCount), number('Site width', r.siteBoundary?.width, 'ft'), number('Site depth', r.siteBoundary?.height, 'ft')],
   sustainabilityFootprint: r => [number('Total footprint', r._result?.totalTonnes, 't CO₂e'), number('Materials', r._result?.embodied?.totalKg, 'kg CO₂e'), number('Project life', r._result?.projectLifeYears, 'years')],
   transientStability: r => [verdict('Rotor', r.simulation?.stable, 'Stable', 'Unstable'), number('Largest rotor angle', r.simulation?.deltaMax_deg, '°'), number('Clearing time', r.inputs?.t_clear, 's'), number('Critical clearing time', r.cct?.cct_s, 's')],
+  windLoad: r => [number('Sideways wind load', highest(r, 'windForce_per_ft'), 'lb/ft')],
+  seismicBracing: r => [number('Sideways earthquake load', highest(r, 'lateralForce'), 'lb/ft'), words('Seismic design category', r.sdc)],
+  supportSpan: r => [number('Longest span', lowest(r, 'maxSpan'), 'ft'), number('Share of the rating', percentOf(highest(r, 'utilizationRatio')), '%')],
+  structuralCombinations: r => [number('Largest load', r.governingResultant?.demand_lbs_ft ?? highest(r, 'resultant_lbs_ft'), 'lb/ft'), number('Share of the capacity', percentOf(r.capacityCheck ? Math.max(...[r.capacityCheck.verticalUtilization, r.capacityCheck.lateralUtilization].filter(isNumber)) : highest(r, 'utilization')), '%')],
   voltageFlicker: r => [number('Worst short-term flicker (Pst)', r.worstPst), number('Long-term flicker (Plt)', r.plt), number('Load steps', r.loadStepResults?.length)],
   voltageStability: r => [number('Load margin', r.summary?.loadabilityMarginPct, '%'), number('Operating load', r.summary?.operatingLoadMW, 'MW'), number('Reactive margin', r.summary?.reactiveMarginMvar, 'MVAR')],
   loadFlow: r => [...extreme('Lowest bus voltage', listed(r.buses), 'Vm', 'pu', true), number('Losses', r.losses?.P, 'kW')],
