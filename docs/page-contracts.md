@@ -797,6 +797,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `studyResults.supportSpan` (study-result, optional): Planned support span.
+- `studyResults.windLoad` (study-result, optional): Height of the tray.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
@@ -826,6 +828,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
+- `studyResults.supportSpan` (study-result, optional): Planned support span.
+- `studyResults.seismicBracing` (study-result, optional): Height of the tray.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**

@@ -155,6 +155,9 @@
 
       <div id="site-strip-place"></div>
 
+      <div class="tool-columns">
+      <div class="tool-columns__sketch"><div id="combo-sketch"></div></div>
+      <div class="tool-columns__inputs">
       <!-- ---- What to run ---- -->
       <fieldset id="eval-mode-fieldset">
         <legend><strong>What to check</strong></legend>
@@ -190,7 +193,7 @@
         <legend><strong>Weight (D)</strong></legend>
         <div class="field-row">
           <label for="tray-weight">Tray self-weight (lbs/ft)</label>
-          <input type="number" id="tray-weight" min="0" step="any" value="2.0"
+          <input type="number" id="tray-weight" data-base-unit="lb/ft" min="0" step="any" value="2.0"
                  aria-describedby="trayWeightHint" aria-required="true">
           <p id="trayWeightHint" class="field-hint">
             From the maker's data. An empty ladder tray is typically 2 to 6 lbs/ft.
@@ -198,7 +201,7 @@
         </div>
         <div class="field-row">
           <label for="cable-weight">Cable load (lbs/ft)</label>
-          <input type="number" id="cable-weight" min="0" step="any" value="12.0"
+          <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="any" value="12.0"
                  aria-describedby="cableWeightHint" aria-required="true">
           <p id="cableWeightHint" class="field-hint">
             All cables, per foot of tray. Choose a tray above, or use
@@ -212,7 +215,7 @@
         <legend><strong>Snow (S)</strong></legend>
         <div class="field-row">
           <label for="snow-load">Snow load on the tray (lbs/ft)</label>
-          <input type="number" id="snow-load" min="0" step="any" value="0" aria-describedby="snowHint snow-suggestion">
+          <input type="number" id="snow-load" data-base-unit="lbf/ft" min="0" step="any" value="0" aria-describedby="snowHint snow-suggestion">
           <p id="snowHint" class="field-hint">
             0 indoors and where it does not snow. Use strength-level loads: ASCE 7-22 ground snow loads are.
             If your ground snow load comes from ASCE 7-16 or earlier, multiply it by 1.6 first.
@@ -231,8 +234,8 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-load"
                     aria-label="Help, basic wind speed">?</button>
           </label>
-          <input type="number" id="wind-speed" min="0" max="300" step="any"
-                 value="115" aria-describedby="windSpeedHint" aria-required="true">
+          <input type="number" id="wind-speed" data-base-unit="mph" min="0" max="300" step="any"
+                 placeholder="e.g. 115" aria-describedby="windSpeedHint" aria-required="true">
           <p id="windSpeedHint" class="field-hint">
             3-second gust from the ASCE 7-22 map for your risk category. Enter 0 for an indoor or sheltered tray.
             ASCE 7-10 and later speeds are strength level and take a 1.0 factor. If your speed comes
@@ -290,7 +293,7 @@
           <summary>More wind options</summary>
           <div class="field-row">
             <label for="wind-height">Height for the wind, if not the tray height below (ft)</label>
-            <input type="number" id="wind-height" min="0" step="any" placeholder="Same as the tray height" aria-describedby="windHeightHint">
+            <input type="number" id="wind-height" data-base-unit="ft" min="0" step="any" placeholder="Same as the tray height" aria-describedby="windHeightHint">
             <p id="windHeightHint" class="field-hint">Use it when the building does not stand at grade. Heights under 15 ft count as 15 ft.</p>
           </div>
           <div class="field-row">
@@ -316,7 +319,7 @@
                     aria-label="Help, SDS parameter">?</button>
           </label>
           <input type="number" id="sds" min="0" max="4" step="any"
-                 value="0.500" aria-describedby="sdsHint" aria-required="true">
+                 placeholder="Not entered" aria-describedby="sdsHint" aria-required="true">
           <p id="sdsHint" class="field-hint">
             From an ASCE 7 hazard tool for the site class. Typical range: 0.1 to 2.5 g.
           </p>
@@ -325,7 +328,7 @@
         <div class="field-row">
           <label for="sd1">S<sub>D1</sub>: design spectral acceleration, 1-second period (g)</label>
           <input type="number" id="sd1" min="0" max="4" step="any"
-                 value="0.200" aria-describedby="sd1Hint" aria-required="true">
+                 placeholder="Not entered" aria-describedby="sd1Hint" aria-required="true">
           <p id="sd1Hint" class="field-hint">Used with S<sub>DS</sub> to find the Seismic Design Category.</p>
         </div>
 
@@ -351,7 +354,7 @@
           <summary>More seismic options</summary>
           <div class="field-row">
             <label for="seismic-weight">Weight the earthquake moves, if not the dead load (lbs/ft)</label>
-            <input type="number" id="seismic-weight" min="0" step="any" placeholder="Same as the dead load">
+            <input type="number" id="seismic-weight" data-base-unit="lb/ft" min="0" step="any" placeholder="Same as the dead load">
           </div>
           <div class="field-row">
             <label for="ap-factor">a<sub>p</sub>: component amplification factor</label>
@@ -370,7 +373,7 @@
         <legend><strong>Installation Geometry</strong></legend>
         <div class="field-row">
           <label for="height">Tray height z (ft)</label>
-          <input type="number" id="height" min="0" step="any"
+          <input type="number" id="height" data-base-unit="ft" min="0" step="any"
                  value="20" aria-describedby="heightHint" aria-required="true">
           <p id="heightHint" class="field-hint">
             Where the tray is attached, above the base of the building. Used for the wind and the earthquake.
@@ -378,17 +381,17 @@
         </div>
         <div class="field-row">
           <label for="building-height">Average roof height h (ft)</label>
-          <input type="number" id="building-height" min="0" step="any"
+          <input type="number" id="building-height" data-base-unit="ft" min="0" step="any"
                  value="30" aria-describedby="buildingHtHint" aria-required="true">
           <p id="buildingHtHint" class="field-hint">Above the same base. The tray cannot be higher.</p>
         </div>
         <div class="field-row">
           <label for="tray-width">Tray inside width (in)</label>
-          <input type="number" id="tray-width" min="1" max="60" step="any" value="12" aria-required="true">
+          <input type="number" id="tray-width" data-base-unit="in" min="1" max="60" step="any" value="12" aria-required="true">
         </div>
         <div class="field-row">
           <label for="span-length">Support span length (ft)</label>
-          <input type="number" id="span-length" min="0.5" max="60" step="any"
+          <input type="number" id="span-length" data-base-unit="ft" min="0.5" max="60" step="any"
                  value="12" aria-describedby="spanHint" aria-required="true">
           <p id="spanHint" class="field-hint">
             Distance between supports. It turns the load per foot into the load on each support.
@@ -405,7 +408,7 @@
         </p>
         <div class="field-row">
           <label for="vert-capacity">Vertical capacity (lbs/ft)</label>
-          <input type="number" id="vert-capacity" min="0" step="any"
+          <input type="number" id="vert-capacity" data-base-unit="lbf/ft" min="0" step="any"
                  placeholder="Optional" aria-describedby="vertCapHint">
           <p id="vertCapHint" class="field-hint">
             Tray and support, per foot of tray. A capacity per support, divided by the span, gives it.
@@ -413,7 +416,7 @@
         </div>
         <div class="field-row">
           <label for="lat-capacity">Lateral capacity (lbs/ft)</label>
-          <input type="number" id="lat-capacity" min="0" step="any" placeholder="Optional">
+          <input type="number" id="lat-capacity" data-base-unit="lbf/ft" min="0" step="any" placeholder="Optional">
         </div>
       </fieldset>
 
@@ -421,10 +424,12 @@
         <button id="calc-btn" class="btn btn-primary primary-btn" type="button">Calculate Combined Loads</button>
         <button id="schedule-btn" class="btn btn-primary primary-btn" type="button" hidden>Evaluate Trays from Schedule</button>
       </div>
-
-      <!-- Results -->
-      <div id="results" role="region" aria-live="polite" aria-label="Load combination results" data-study-result="structuralCombinations"></div>
-      <div id="schedule-results" role="region" aria-live="polite" aria-label="Load combination results for every tray" data-study-result="structuralCombinations"></div>
+      </div>
+      <div class="tool-columns__answer">
+      <div id="results" data-units-text="lbf/ft lbf ft psf in" role="region" aria-live="polite" aria-label="Load combination results" data-study-result="structuralCombinations"></div>
+      </div>
+      </div>
+      <div id="schedule-results" data-units-text="lbf/ft lbf ft" role="region" aria-live="polite" aria-label="Load combination results for every tray" data-study-result="structuralCombinations"></div>
 
     </main>
   </div>

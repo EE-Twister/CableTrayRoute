@@ -1,4 +1,3 @@
-import { showAlertModal } from '../components/modal.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
 import {
   calcWindForce,
@@ -13,12 +12,19 @@ import {
 import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
-import { describeWindLoad } from '../../analysis/structuralAnswers.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
-import { answerBoxHtml } from '../components/structuralAnswerBox.mjs';
+import { createInputSketch } from '../components/inputSketch.mjs';
 import { createStructuralSaver } from '../structuralSave.mjs';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { inUnits } from '../units/unitLayer.mjs';
+import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
+import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
+import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
+import { otherPageInputs } from '../structural/otherPageInputs.mjs';
+import { followUnits } from '../structural/sketchFields.mjs';
+import { windSketch } from '../structural/structuralSketches.mjs';
+import { mountTrayPicker } from '../structural/trayPicker.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -51,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     extra: ['windSpeedBasis'],
   });
   const saver = createStructuralSaver('windLoad');
+  let picker = null;
 
   // Mode toggle. Each mode has its own button.
   function updateMode() {
@@ -138,8 +145,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return Number.isFinite(value) ? value.toFixed(2).replace(/\.?0+$/, '') : '—';
   }
 
+  const windProblems = ({ V, z_ft }) => [
+    ['wind-speed', !(V > 0), 'Enter the basic wind speed for your site. The ASCE 7 Hazard Tool gives it for an address.'],
+    ['tray-height', !(z_ft >= 0), inUnits('Enter the height of the tray, 0 ft or more.', 'ft')],
+  ];
+  const spanProblem = span => ['span-length', !(span > 0), inUnits('Enter the distance between supports. It must be more than 0 ft.', 'ft')];
+
   // ---- Single tray mode ----
-  function calculate(fail = showAlertModal, { save = 'later' } = {}) {
+  function calculate(fail = failBeside, { save = 'later' } = {}) {
     const V           = parseFloat(document.getElementById('wind-speed').value);
     const z_ft        = parseFloat(document.getElementById('tray-height').value);
     const exposure    = document.getElementById('exposure').value;
@@ -150,22 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cableWeight = parseFloat(document.getElementById('cable-weight').value) || 0;
     const nemaClass   = document.getElementById('nema-class').value;
 
-    if (!Number.isFinite(V) || V <= 0) {
-      fail('Input Error', inUnits('Basic wind speed V must be a positive value (mph).', 'mph'));
-      return;
-    }
-    if (!Number.isFinite(z_ft) || z_ft < 0) {
-      fail('Input Error', inUnits('Installation height must be ≥ 0 ft.', 'ft'));
-      return;
-    }
-    if (!Number.isFinite(trayWidth) || trayWidth <= 0) {
-      fail('Input Error', inUnits('Tray width must be a positive value (inches).', 'in'));
-      return;
-    }
-    if (!Number.isFinite(spanLength) || spanLength <= 0) {
-      fail('Input Error', inUnits('Span length must be a positive value (ft).', 'ft'));
-      return;
-    }
+    if (firstProblem(fail, [...windProblems({ V, z_ft }), ['tray-width', !(trayWidth > 0), inUnits('Enter the tray width. It must be more than 0 in.', 'in')], spanProblem(spanLength)])) return;
 
     let result;
     try {
@@ -179,7 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ...aerodynamicInputs,
       });
     } catch (err) {
-      fail('Calculation Error', err.message);
+      fail('Wind load not calculated', err.message);
       return;
     }
 
@@ -190,12 +188,12 @@ document.addEventListener('DOMContentLoaded', () => {
       spanLength_ft: spanLength,
     });
 
-    const inputs = { mode: 'single', V, z_ft, exposure, K_zt, trayWidth_in: trayWidth, spanLength_ft: spanLength, ...aerodynamicInputs, cableWeight_lbs_ft: cableWeight, nemaClass };
+    const inputs = { mode: 'single', V, z_ft, exposure, K_zt, trayWidth_in: trayWidth, spanLength_ft: spanLength, ...aerodynamicInputs, cableWeight_lbs_ft: cableWeight, nemaClass, trayId: picker?.trayId() || '' };
     const saved = { mode: 'single', inputs, ...result, capacity };
     renderSingleResult(saved);
-    saver[save](saved, inputs);
+    saver[save](saved, inputs, { dependencies: usedStudies() });
   }
-  calcBtn.addEventListener('click', () => calculate(showAlertModal, { save: 'now' }));
+  calcBtn.addEventListener('click', () => calculate(failBeside, { save: 'now' }));
   recalculateOnInput({ regions: ['results'], run: ['calc-btn'], recalculate: calculate });
 
   function renderSingleResult(r) {
@@ -207,8 +205,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const cardClass = overload ? 'result-fail' : '';
 
     resultsDiv.innerHTML = `
-      ${answerBoxHtml(describeWindLoad(r))}
-      <div class="result-card ${cardClass}" role="status" aria-live="polite">
+      ${studyAnswerHtml('windLoad', r)}
+      <div class="result-card ${cardClass}">
         <h2>Wind Load Results</h2>
         <table class="result-table" aria-label="Wind load results">
           <tbody>
@@ -256,11 +254,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
   if (scheduleBtn) {
-    const evaluateSchedule = (fail = showAlertModal, { save = 'later' } = {}) => {
+    const evaluateSchedule = (fail = failBeside, { save = 'later' } = {}) => {
       const trays = projectTrayLoads(getTrays(), getCables());
 
       if (!trays.length) {
-        fail('No Data', 'No trays found in the Raceway Schedule. Please add trays first.');
+        fail('No trays', 'There are no trays in the Raceway Schedule. Add trays there first.');
         return;
       }
 
@@ -272,24 +270,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const nemaClass = document.getElementById('nema-class').value;
       const spanLength = parseFloat(document.getElementById('span-length').value);
 
-      if (!Number.isFinite(V) || V <= 0 || !Number.isFinite(z_ft)) {
-        fail('Input Error', 'Please complete the wind parameters before evaluating trays.');
-        return;
-      }
-      if (!Number.isFinite(spanLength) || spanLength <= 0) {
-        fail('Input Error', inUnits('Span length must be a positive value (ft).', 'ft'));
-        return;
-      }
+      if (firstProblem(fail, [...windProblems({ V, z_ft }), spanProblem(spanLength)])) return;
 
+      const useElevations = document.getElementById('use-elevations').checked;
       const defaultWidth = parseFloat(document.getElementById('tray-width').value) || 12;
       const rows = trays.map(({ tray, load, trayWidth_in }) => {
         const trayWidth = trayWidth_in ?? defaultWidth;
+        const elevation = useElevations ? scheduleHeightFt(tray) : null;
+        const height = elevation !== null && elevation >= 0 ? elevation : z_ft;
         const aerodynamicInputs = scheduleAerodynamicInputs(tray, aerodynamicDefaults);
         let result = null;
         try {
           result = calcWindForce({
             V,
-            z_ft,
+            z_ft: height,
             exposure,
             K_zt,
             trayWidth_in: trayWidth,
@@ -304,40 +298,47 @@ document.addEventListener('DOMContentLoaded', () => {
           nemaClass,
           spanLength_ft: spanLength,
         }) : null;
-        return { tray, trayWidth, result, capacity, cableWeight, load, aerodynamicInputs };
+        return { tray, trayWidth, height, heightFrom: height === elevation ? 'Raceway Schedule' : 'typed above', result, capacity, cableWeight, load, aerodynamicInputs };
       });
 
       renderScheduleResults(rows, { V, z_ft, exposure, spanLength, nemaClass }, trays);
       const done = rows.filter(row => row.result);
-      const inputs = { mode: 'schedule', V, z_ft, exposure, K_zt, spanLength_ft: spanLength, ...aerodynamicDefaults, nemaClass };
+      const inputs = { mode: 'schedule', V, z_ft, exposure, K_zt, spanLength_ft: spanLength, ...aerodynamicDefaults, nemaClass, useElevations };
       const saved = {
         mode: 'schedule', inputs, trayCount: rows.length,
-        trays: done.map(({ tray, trayWidth, result, capacity, cableWeight, load }) => ({
-          tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, trayWidth_in: trayWidth, windForce_per_ft: result.windForce_per_ft, windForce_lbs: result.windForce_lbs, q_z_psf: result.q_z_psf, Cf: result.Cf,
+        trays: done.map(({ tray, trayWidth, height, result, capacity, cableWeight, load }) => ({
+          tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, trayWidth_in: trayWidth, z_ft: height, windForce_per_ft: result.windForce_per_ft, windForce_lbs: result.windForce_lbs, q_z_psf: result.q_z_psf, Cf: result.Cf,
           cableWeight_lbs_ft: cableWeight, cableCount: load.cableCount, weightMissing: load.missing.length > 0, capacityStatus: capacityStatus(capacity, load),
         })),
       };
-      scheduleResultsDiv.insertAdjacentHTML('afterbegin', answerBoxHtml(describeWindLoad(saved)));
-      saver[save](saved, inputs);
+      scheduleResultsDiv.insertAdjacentHTML('afterbegin', `${studyAnswerHtml('windLoad', saved)}${windBars(saved)}`);
+      saver[save](saved, inputs, { dependencies: usedStudies() });
     };
-    scheduleBtn.addEventListener('click', () => evaluateSchedule(showAlertModal, { save: 'now' }));
+    scheduleBtn.addEventListener('click', () => evaluateSchedule(failBeside, { save: 'now' }));
     recalculateOnInput({ regions: ['schedule-results'], run: ['schedule-btn'], recalculate: evaluateSchedule });
   }
 
+  /** The wind on every tray, so that the worst runs are seen at a glance. */
+  const windBars = saved => trayBarsHtml('Wind on every tray', saved.trays.map(row => ({
+    label: row.tray_id, value: row.windForce_per_ft, status: 'info', noBadge: true, valueLabel: `${row.windForce_per_ft.toFixed(1)} lb/ft`,
+    note: `${(row.windForce_per_ft * saved.inputs.spanLength_ft).toFixed(0)} lb on each support`,
+  })), { ariaLabel: 'Wind load of each tray, highest first' });
+
   function renderScheduleResults(rows, params, loads) {
-    const tableRows = rows.map(({ tray, trayWidth, result, capacity, cableWeight, load }) => {
+    const tableRows = rows.map(({ tray, trayWidth, height, heightFrom, result, capacity, cableWeight, load }) => {
       if (!result) {
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
-          <td>${esc(String(trayWidth))}"</td>
-          <td colspan="9">—</td>
+          <td>${esc(String(trayWidth))}</td>
+          <td colspan="10">—</td>
         </tr>`;
       }
       const status = capacityStatus(capacity, load);
       const rowClass = status === 'OK' ? 'result-ok' : ['—', 'No cables'].includes(status) ? 'result-na' : 'result-fail';
       return `<tr class="${rowClass}">
         <td>${esc(tray.tray_id)}</td>
-        <td>${esc(String(trayWidth))}"</td>
+        <td>${esc(String(trayWidth))}</td>
+        <td title="${esc(heightFrom)}">${height}</td>
         <td>${esc(result.trayConstructionLabel)}</td>
         <td>${esc(result.coverConditionLabel)}</td>
         <td>${esc(result.fillLevelLabel)}</td>
@@ -359,7 +360,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <thead>
           <tr>
             <th scope="col">Tray ID</th>
-            <th scope="col">Width</th>
+            <th scope="col" data-base-unit="in">Width (in)</th>
+            <th scope="col" data-base-unit="ft">Height (ft)</th>
             <th scope="col">Construction</th>
             <th scope="col">Cover</th>
             <th scope="col">Fill</th>
@@ -373,7 +375,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="method-note">Wind force per ASCE 7-22 §29.4 at z = ${esc(String(params.z_ft))} ft, span = ${esc(String(params.spanLength))} ft.
+      <p class="method-note">Wind force per ASCE 7-22 §29.4, span = ${esc(String(params.spanLength))} ft.
       Construction is inferred from Raceway Schedule tray type; cover is read from Raceway Schedule when present and otherwise uses the page default.
       Vertical cable load is the entered cable weights, or published 600 V copper cable weights by conductor count and size, for the cables assigned to each tray; verify with cable data sheets.</p>
       ${trayCountSentence(loads) ? `<p class="alert warning">${esc(trayCountSentence(loads))}</p>` : ''}
@@ -408,8 +410,42 @@ document.addEventListener('DOMContentLoaded', () => {
     singleModeRadio.checked = stored.mode !== 'schedule';
     updateMode();
     updateQzPreview();
+    document.getElementById('use-elevations').checked = stored.inputs.useElevations === true;
     if (stored.mode !== 'schedule') renderSingleResult(stored);
-    else scheduleResultsDiv.innerHTML = `${answerBoxHtml(describeWindLoad(stored))}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
+    else scheduleResultsDiv.innerHTML = `${studyAnswerHtml('windLoad', stored)}${windBars(stored)}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
+  }
+
+  // ---- What the project knows, and the drawing ----
+  const other = otherPageInputs('windLoad');
+  const sketch = followUnits(createInputSketch({ host: document.getElementById('wind-sketch'), ...windSketch }));
+  picker = mountTrayPicker({
+    host: document.getElementById('tray-pick'),
+    saved: stored?.inputs,
+    onFill: () => { updateQzPreview(); sketch.refresh(); if (resultsDiv.childElementCount) calculate(() => {}); },
+    fieldsFor: tray => ({
+      'tray-width': tray.widthIn,
+      'cable-weight': tray.cableLoadLbPerFt,
+      'tray-height': tray.found ? tray.heightFt : other.height_ft || missingValue('ft', 'Pick a tray, or type the height.', 'Raceway Schedule'),
+      'span-length': other.spanLength_ft || missingValue('ft', 'No span is saved on Support Span or Load Combinations.', 'Support Span'),
+      ...(tray.found ? trayMake(tray.row) : {}),
+    }),
+  });
+  updateQzPreview();
+  sketch.refresh();
+
+  /** Construction and cover of a scheduled tray, where the schedule says. */
+  function trayMake(row) {
+    const type = row.tray_type ?? row.trayType ?? row.type;
+    const cover = row.cover_condition ?? row.coverCondition ?? row.cover_type ?? row.coverType ?? row.cover;
+    return {
+      'tray-construction': projectValue(type ? normalizeTrayConstruction(type) : '', '', 'Raceway Schedule', type ? '' : 'No tray type is entered.'),
+      'cover-condition': projectValue(cover ? normalizeCoverCondition(cover) : '', '', 'Raceway Schedule', cover ? '' : 'No cover is entered.'),
+    };
+  }
+
+  /** Studies whose values still stand in the fields, so that a new run of one marks this result out of date. */
+  function usedStudies() {
+    return [...new Set(Object.values(picker.link.records()).filter(record => record.state === 'study').map(record => record.studyKey).filter(Boolean))];
   }
 
   function esc(s) {

@@ -1,0 +1,59 @@
+/**
+ * The drawings of the structural and raceway pages at the widths they are shown at, with nothing entered, with a
+ * normal case and with extreme values: no words over each other, cut off, too small or crossed by a line.
+ */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
+import { toMarkup } from '../src/components/svgKit.mjs';
+import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
+import { combinationsSketch, seismicSketch, spanSketch, windSketch } from '../src/structural/structuralSketches.mjs';
+
+const WIDTHS = [280, 320, 500, 540, 640];
+const valuesOf = (sketch, given) => Object.fromEntries(Object.entries(sketch.fields).map(([key, field]) => [key, readSketchField(key, {
+  ...field, optional: field.optional, input: undefined, value: key === 'everyTray' ? Boolean(given[key]) : given[key],
+})]));
+const words = (sketch, given, width = 640) => toMarkup(sketchNode({ ...sketch, width }, valuesOf(sketch, given)));
+
+const CASES = {
+  windSketch: [windSketch, [
+    { speed: 115, height: 20, width: 12, span: 12, cover: 'none', fill: 'partial', weight: 25, exposure: 'C', construction: 'ladder', kzt: 1 },
+    { speed: 300, height: 999, width: 48, span: 30, cover: 'solid', fill: 'full', weight: 12345.678, exposure: 'D', construction: 'solid-bottom', kzt: 3 },
+    { speed: 90, height: 0, width: 4, span: 1, cover: 'ventilated', fill: 'empty', weight: 0, exposure: 'B', construction: 'ladder', kzt: 1, everyTray: true },
+  ]],
+  seismicSketch: [seismicSketch, [
+    { sds: 1.1, sd1: 0.6, height: 20, roof: 30, weight: 25, risk: 'II', ip: '1.5' },
+    { sds: 3.123, sd1: 2, height: 1000, roof: 1000, weight: 12345.67, risk: 'IV', ip: '1.5' },
+    { sds: 0.1, sd1: 0.01, height: 0, roof: 30, weight: 25, risk: 'I', ip: '1.0' },
+    { sds: 1.1, sd1: 0.6, height: 20, roof: 30, weight: 25, risk: 'II', ip: '1.0', everyTray: true },
+  ]],
+  spanSketch: [spanSketch, [
+    { planned: 14, weight: 60, other: 20, loadClass: '16A' }, { planned: '', weight: 12.5, other: 0, loadClass: '8C' },
+    { planned: 1000, weight: 99999, other: 1234.5, loadClass: '20C' }, { planned: 2, weight: 40, other: 0, loadClass: '20A' }, { planned: 10, weight: '', other: 5, loadClass: '12B', everyTray: true },
+  ]],
+  combinationsSketch: [combinationsSketch, [
+    { speed: 115, sds: 1, height: 20, roof: 30, width: 24, span: 10, tray: 8, cables: 22, snow: 20, cover: 'none', fill: 'partial', down: 75, side: 30 },
+    { speed: 300, sds: 3.111, height: 1000, roof: 1000, width: 60, span: 60, tray: 88, cables: 2222, snow: 2000, cover: 'solid', fill: 'full', down: 12345.6, side: 12345.6 },
+    { speed: 0, sds: 0, height: 0, roof: 10, width: 1, span: 0.5, tray: 0, cables: 0, snow: 0, cover: 'none', fill: 'empty', everyTray: true },
+  ]],
+};
+
+for (const [name, [sketch, cases]] of Object.entries(CASES)) {
+  test(`${name} is readable at every width`, () => {
+    [...cases, {}].forEach((given, index) => WIDTHS.forEach(width => assert.deepEqual(
+      findLayoutProblems(sketchNode({ ...sketch, width }, valuesOf(sketch, given))), [], `case ${index} at ${width} px`,
+    )));
+  });
+}
+
+test('the drawings show what the pages work out', () => {
+  // 115 mph, exposure C, 20 ft, 12 in ladder tray: 41.5 lb/ft, and 498 lb on a 12 ft span (the review's example).
+  const wind = words(windSketch, CASES.windSketch[1][0]);
+  assert.match(wind, /41\.5 lb\/ft/);
+  assert.match(wind, /498 lb sideways each/);
+  // Class 16A is 50 lb/ft on 16 ft: 16 x √(50 / 80) = 12.65 ft for 60 + 20 lb/ft.
+  assert.match(words(spanSketch, CASES.spanSketch[1][0]), /Longest allowed 12\.[67]\d? ft/);
+  // Category A needs no braces.
+  assert.match(words(seismicSketch, CASES.seismicSketch[1][2]), /No braces needed in category A/);
+  assert.match(words(windSketch, {}), /\? mph/);
+});

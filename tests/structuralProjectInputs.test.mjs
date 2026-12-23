@@ -6,7 +6,10 @@ import { projectTrayLoads, snowOnTray, trayCountSentence } from '../analysis/pro
 import { structuralInputsFromProject } from '../analysis/structuralProjectInputs.mjs';
 import { describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad } from '../analysis/structuralAnswers.mjs';
 import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
-import { combinationChartSvg } from '../src/components/combinationChart.mjs';
+import { combinationCharts } from '../src/structural/combinationCharts.mjs';
+import { chartNode } from '../src/components/chartKit.mjs';
+import { toMarkup } from '../src/components/svgKit.mjs';
+import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 import { resolveSystemFrequencyHz } from '../analysis/systemFrequency.mjs';
 
 const check = (title, run) => { run(); console.log(`  ✓ ${title}`); };
@@ -86,12 +89,18 @@ check('the other pages answer in words, and nothing without a result', () => {
 });
 
 check('the chart draws every combination, the capacity lines and words for a screen reader', () => {
-  const result = calcStructuralCombinations(BASE);
-  const svg = combinationChartSvg(result.loadCombinations, { vertical: 60, lateral: null, governing: { down: result.governingVertical.id, side: result.governingLateral.id } });
+  const inputs = { ...BASE, verticalCapacity_lbs_ft: 40 };
+  const result = { ...calcStructuralCombinations(inputs), inputs };
+  const { down, side } = combinationCharts(result);
+  const svg = toMarkup(chartNode(down, { width: 500 }));
   result.loadCombinations.filter(row => row.applicable).forEach(row => assert.ok(svg.includes(row.id), row.id));
   assert.match(svg, /role="img"/);
-  assert.match(svg, /60/);
+  assert.match(svg, /Support holds 40\.0 lb\/ft/);
+  // 1.4 x 30 lb/ft = 42 lb/ft is more than the support holds, and the bar says so in words.
+  assert.match(svg, /LC-D1, over/);
   assert.doesNotMatch(svg, /NaN|undefined/);
+  assert.deepEqual(side.limits, [], 'no line for a capacity nobody entered');
+  for (const width of [280, 320, 500, 640]) for (const model of [down, side]) assert.deepEqual(findLayoutProblems(chartNode(model, { width })), []);
 });
 
 check('one frequency: the study option, then the site data, then the drawing, then 60 Hz', () => {

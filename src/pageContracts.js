@@ -459,7 +459,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'seismicBracing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Seismic force inputs, brace spacing, tray/equipment weights, and anchorage assumptions.'],
-    projectInputs: [trays, cables, siteData],
+    projectInputs: [
+      trays, cables, siteData,
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.'),
+      projectInput('studyResults.windLoad', 'study-result', false, 'Height of the tray.')
+    ],
     outputs: [
       output('studyResults.seismicBracing', 'study-result', 'Saved brace forces and spacing, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
@@ -532,7 +536,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'windload.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.'],
-    projectInputs: [trays, cables, siteData],
+    projectInputs: [
+      trays, cables, siteData,
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.'),
+      projectInput('studyResults.seismicBracing', 'study-result', false, 'Height of the tray.')
+    ],
     outputs: [
       output('studyResults.windLoad', 'study-result', 'Saved wind pressure and side force, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],

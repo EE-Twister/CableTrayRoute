@@ -1,0 +1,29 @@
+/* The structural and raceway calculators: the inputs beside their sketch and answer, the bars of every tray, and the list that takes the
+   values of a tray (src/structural/). */
+
+/* Under each other in a narrow place, the sketch first. From 62rem on the inputs stand left, the sketch and the answer right. */
+.tool-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.5rem; }
+.tool-columns > * { min-width: 0; }
+.tool-columns__sketch > .sketch { margin-top: 0; }
+@container main-content (min-width: 62rem) {
+  .tool-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: auto 1fr; grid-template-areas: "inputs sketch" "inputs answer"; }
+  .tool-columns__sketch { grid-area: sketch; }
+  .tool-columns__inputs { grid-area: inputs; }
+  .tool-columns__answer { grid-area: answer; }
+}
+@media print { .tool-columns { display: block; } }
+
+.tray-pick { margin: 0 0 1rem; }
+.tray-pick[hidden] { display: none; }
+.tray-pick > select { width: 100%; max-width: 32rem; }
+.tray-bars { margin: 1rem 0; }
+.tray-bars > h3 { margin: 0 0 0.5rem; }
+
+/* Load Combinations: one chart for each direction, beside each other where there is room. */
+.combo-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; margin: 0.75rem 0; }
+.lc-governing > td:first-child { font-weight: 700; }
+.lc-governing-cell { font-weight: 700; text-decoration: underline; }
+.lc-na { color: var(--color-text-muted); }
+.structural-more { margin: 0.5rem 0; }
+.structural-pull { margin: 0 0 1rem; }
+.structural-pull > .btn { margin-top: 0.5rem; }

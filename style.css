@@ -28,6 +28,7 @@
 @import "./src/styles/arc-flash.css" layer(pages);
 @import "./src/styles/result-viz.css" layer(components);
 @import "./src/styles/site-data.css" layer(components);
+@import "./src/styles/structural.css" layer(components);
 @import "./src/styles/routing.css" layer(pages);
 @import "./src/styles/scenarioComparison.css" layer(pages);
 @import "./src/styles/dataManager.css" layer(pages);

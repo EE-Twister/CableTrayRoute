@@ -18,11 +18,17 @@
 import { getSiteData, hasNamedProjectContext, on, off, updateSiteData, STORAGE_KEYS, getProjectMeta, getDuctbanks, getOneLine } from '../../dataStore.mjs';
 import { editSiteData, normalizeSiteData, siteValue } from '../../analysis/siteData.mjs';
 import { readSiteValue, siteDataSuggestions, siteField, siteValueProblem } from '../../analysis/siteDataFields.mjs';
+import { formatMeasure, inUnits, onUnitsChange } from '../units/unitLayer.mjs';
+import { createValueSourceTag, showValueSource } from './valueSourceTag.js';
 
-const STATE_TEXT = { typed: 'Typed here', default: 'Default', missing: 'Missing' };
+/** Base units that change with the Units setting. The others are shown as they are stored. */
+const CHANGING_UNITS = new Set(['mph', 'psf', 'in', 'ft']);
 
-/** What the tag of a value says, as on every page: "From site data", "Typed here", "Default" or "Missing". */
-export const siteTagText = record => STATE_TEXT[record.state] || (record.state === 'study' ? 'From the saved result' : `From ${record.source}`);
+/**
+ * The record of a value as the shared source tag takes it. A value of a saved result names the result and not the site data.
+ * @param {any} value
+ */
+const tagRecord = value => (value.state === 'study' && !value.source ? { ...value, source: 'the saved result' } : value);
 
 const make = (tag, className = '', text = '') => {
   const element = document.createElement(tag);
@@ -56,27 +62,9 @@ const announce = element => ['input', 'change'].forEach(type => element.dispatch
 
 const fieldSpec = spec => (typeof spec === 'string' ? { id: spec } : Array.isArray(spec) ? { id: spec[0], also: spec.slice(1) } : { id: '', ...spec });
 
-/**
- * Show where one field's value comes from, right after the field.
- * @param {HTMLElement | null} element @param {{ state: string, source: string, detail: string }} record
- */
-export function showSiteTag(element, record) {
-  if (!element) return;
-  let tag = document.getElementById(`${element.id}-site-tag`);
-  if (!tag) {
-    tag = make('span', 'site-tag');
-    tag.id = `${element.id}-site-tag`;
-    element.insertAdjacentElement('afterend', tag);
-    element.setAttribute('aria-describedby', `${element.getAttribute('aria-describedby') || ''} ${tag.id}`.trim());
-  }
-  tag.dataset.state = record.state;
-  tag.textContent = siteTagText(record);
-  if (record.detail) tag.title = record.detail;
-  else tag.removeAttribute('title');
-}
-
 const shortChoice = (field, value) => (field.options || []).find(option => sameValue(option.value, value))?.label.split(':')[0] || `${value}`;
-const showValue = (field, value) => (value === null || value === '' ? 'not entered' : field.type === 'choice' ? shortChoice(field, value) : `${value}${field.unit ? ` ${field.unit}` : ''}`);
+const showValue = (field, value) => (value === null || value === '' ? 'not entered' : field.type === 'choice' ? shortChoice(field, value)
+  : CHANGING_UNITS.has(field.unit) && Number.isFinite(Number(value)) ? formatMeasure(Number(value), field.unit) : `${value}${field.unit ? ` ${field.unit}` : ''}`);
 
 export function mountSiteDataStrip({ before = null, container = null, fields = {}, extra = [], title = 'Site data' }) {
   const specs = Object.fromEntries(Object.entries(fields).map(([key, spec]) => [key, fieldSpec(spec)]));
@@ -219,6 +207,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
       input.step = 'any';
       input.value = stored ?? '';
       input.placeholder = 'Not entered';
+      if (CHANGING_UNITS.has(field.unit)) input.dataset.baseUnit = field.unit;
     }
     input.dataset.stored = input.value;
     const error = make('p', 'site-strip__error');
@@ -258,12 +247,10 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     edit.setAttribute('aria-expanded', String(open));
     list.replaceChildren(...values.map(value => {
       const item = make('li', 'site-strip__value');
-      const tag = make('span', 'site-tag', siteTagText(value));
-      tag.dataset.state = value.state;
-      item.append(make('span', 'site-strip__name', siteField(value.key).short), ' ', make('b', '', showValue(siteField(value.key), value.value)), ' ', tag);
+      item.append(make('span', 'site-strip__name', siteField(value.key).short), ' ', make('b', '', showValue(siteField(value.key), value.value)), ' ', createValueSourceTag(tagRecord(value)));
       return item;
     }));
-    values.forEach(value => showSiteTag(elementOf(value.key), value));
+    values.forEach(value => showValueSource(elementOf(value.key), tagRecord(value)));
     drawNotices(values);
   }
 
@@ -298,7 +285,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     let firstWrong = null;
     inputs.forEach(input => {
       const problem = siteValueProblem(input.name, input.value) || (input.validity?.badInput ? 'Enter a number.' : '');
-      document.getElementById(`site-data-${input.name}-error`).textContent = problem;
+      document.getElementById(`site-data-${input.name}-error`).textContent = inUnits(problem, 'mph psf in ft');
       input.setAttribute('aria-invalid', String(Boolean(problem)));
       if (problem) firstWrong ||= input;
     });
@@ -327,6 +314,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
   // Undo, another page of the project in this tab, or a file that was opened.
   const refresh = () => { if (!open) { fill({ tell: true }); draw(); } };
   on(STORAGE_KEYS.siteData, refresh);
+  const stopUnits = onUnitsChange(drawValues);
 
   if (before) before.insertAdjacentElement('beforebegin', strip);
   else container?.prepend(strip);
@@ -340,7 +328,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     /** The page put its saved inputs back: values that differ from the site data belong to the saved result. */
     restored() { fromSavedResult = true; drawValues(); },
     refresh,
-    remove() { off(STORAGE_KEYS.siteData, refresh); strip.remove(); },
+    remove() { off(STORAGE_KEYS.siteData, refresh); stopUnits(); strip.remove(); },
   };
 }
 

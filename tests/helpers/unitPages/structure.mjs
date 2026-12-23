@@ -1,0 +1,71 @@
+/** Structural, fill, bend and sag pages for unitsBothWays.test.mjs. The keys are explained in ../unitPageList.mjs. */
+export default {
+  windload: {
+    press: '#calc-btn',
+    type: { 'wind-speed': ['120', '53.6448'], 'tray-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'cable-weight': ['25', '37.2040985892'] },
+    // 120 mph = 53.6 m/s; 10 ft = 3.05 m; A = 2 ft x 10 ft = 20 ft² = 1.858 m²; 25 lb/ft = 37.2 kg/m
+    shows: [/Basic Wind Speed53\.6 m\/s/, /Installation Height9\.14 m/, /Base Projected Area1\.858 m²/, /Vertical Load \(cable weight\) ?37\.2 kg\/m/, /at 3\.05 m span/, /Wind Force per Length[\d.]+ N\/m/],
+    neverShows: [/Installation Height[^|]*\bft\b[^|]*K z/, /psf/]
+  },
+  seismicBracing: {
+    press: '#calcBtn',
+    type: { sds: '0.5', sd1: '0.2', trayHeight: ['20', '6.096'], buildingHeight: ['40', '12.192'], wpPerFt: ['20', '29.7632788714'] },
+    // The most that braces may be apart, 12 ft and 40 ft, is 3.66 m and 12.2 m.
+    shows: [/Max Lateral Brace Spacing ?3\.66 m/, /Max Longitudinal Brace Spacing ?12\.2 m/, /Component Weight \(Wp\) ?29\.8 kg\/m/, /Lateral Brace Force ?[\d.]+ N\/m/]
+  },
+  supportspan: {
+    press: '#calcBtn',
+    type: { cableWeightPerFt: ['60', '89.2898366142'], 'planned-span': ['14', '4.2672'], 'other-load': ['5', '7.44081971786'] },
+    // 14 ft = 4.27 m; 5 lb/ft of snow = 7.44 kg/m
+    shows: [/Max Support Span ?[\d.]+ m/, /Actual Cable Load ?89\.29 kg\/m/]
+  },
+  structuralcombinations: {
+    press: '#calc-btn',
+    type: {
+      'tray-weight': ['8', '11.90531154856'], 'cable-weight': ['22', '32.7396067586'], 'snow-load': ['10', '145.939029372'], 'wind-speed': ['115', '51.4096'], sds: '1', sd1: '0.6',
+      height: ['20', '6.096'], 'building-height': ['30', '9.144'], 'tray-width': ['24', '609.6'], 'span-length': ['10', '3.048'], 'vert-capacity': ['60', '875.634176232'], 'lat-capacity': ['100', '1459.39029372']
+    },
+    // Weights are masses and loads are forces: 30 lb/ft x 14.5939 = 437.8 N/m, and the supports hold 60 lb/ft = 875.6 N/m
+    shows: [/Weight \(D\) ?43[78](\.\d)? N\/m/, /Support holds 87[56](\.6)? N\/m/, /3\.05 m spans/],
+    neverShows: [/Demand \(lbs/]
+  },
+  sagtension: {
+    press: '#st-form',
+    type: { spans: ['500, 600, 550', '152.4, 182.88, 167.64'], 'temp-min': ['14', '-10'], 'temp-max': ['104', '40'], 'temp-step': ['18', '10'] },
+    // Ruling span = sqrt((500³ + 600³ + 550³) / 1650) = 554.5 ft = 169.0 m
+    shows: [/Ruling span ?169\.0 ?m/, /Temp \(°C\)Horiz\. tension \(kN\)Support tension \(kN\)Sag \(m\)/, /District ?Temp \(°C\)Unit load \(N\/m\)/, /Stringing Table.*-10 56\.3/, /at 15\.6 °C is 29\.7% of UTS/],
+    neverShows: [/\(ft\)|\(lb\)/]
+  },
+  conduitfill: {
+    press: '#drawBtn',
+    start: page => { page.byId('conduitType').value = 'EMT'; page.byId('tradeSize').value = '2'; },
+    type: { '[name="tag"]': 'C-1', '[name="quantity"]': '3', '[name="od"]': ['0.5', '12.7'] },
+    regions: ['results', 'svgContainer'],
+    // EMT 2 has an inside diameter of 2.067 in = 52.5 mm. Trade size 2 is metric designator 53. Fill is a percentage either way.
+    shows: [/EMT 2" \(metric 53\) \(ID 52\.6 mm\)/, /ID: 52\.6 mm/, /C-1 ?12\.7 mm/, /Fill: 17\.[56] %/]
+  },
+  conduitbend: {
+    press: '#run-btn',
+    type: { '.bend-dim': ['10', '254'], '.bend-station': ['5', '1.524'], '.run-end-x': ['40', '12.192'], '.pb-y': ['-10', '-3.048'] },
+    regions: ['results', 'pullbox-results', 'conduit-iso-canvas'],
+    // A 10 in offset at 45°: marks 10 x 1.414 = 14.14 in = 359 mm apart, shrink 10 x 3/8 = 3.75 in = 95.3 mm.
+    shows: [/Dim \(mm\)Degrees ?Mark Spacing \(mm\)Shrink \(mm\)/, /254 mm 90° 359 mm 95\.3 mm/, /marks 359 mm apart, shrink 95\.3 mm/]
+  },
+  cabletrayfill: {
+    press: '#drawBtn',
+    start: page => {
+      if (!page.document.querySelector('#cableTable tbody').children.length) page.byId('addCableBtn').click();
+      const [row] = page.document.querySelector('#cableTable tbody').children;
+      ['tag', 'type', 'count', 'size', 'rating', 'voltage', 'od', 'weight'].forEach((name, index) => {
+        row.children[index].querySelector(name === 'type' ? 'select' : 'input').id = `row-${name}`;
+      });
+      page.byId('trayWidth').value = '24';
+      page.byId('trayWidth').dispatchEvent(new Event('change', { bubbles: true }));
+      page.byId('row-type').value = 'Power';
+    },
+    type: { trayDepth: ['4', '101.6'], 'row-tag': 'C-1', 'row-count': '3', 'row-size': '#3 AWG', 'row-od': ['1.25', '31.75'], 'row-weight': ['1.5', '2.23224591534'] },
+    regions: ['results', 'svgContainer', 'trayFillInfo'],
+    // Area = pi/4 x 1.25² = 1.227 in² = 792 mm². The tray is 24 in x 4 in = 610 x 102 mm. 1.5 lb/ft = 2.23 kg/m.
+    shows: [/Total Cable Weight: 2\.23 kg\/m/, /610 x 102 mm|610 mm x 102 mm/, /Cross-Sectional Area: 792 mm²/, /OD: 31\.8 mm Wt: 2\.23 kg\/m/]
+  }
+};

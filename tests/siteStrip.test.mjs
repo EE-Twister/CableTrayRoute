@@ -19,7 +19,12 @@ const pressIn = async (page, root, label) => {
   button.click();
   await page.wait(60);
 };
-const tag = (page, id) => text(page.byId(`${id}-site-tag`));
+/** The words of the source tag beside a field, without its explanation for screen readers. */
+const tag = (page, id) => {
+  const words = page.byId(id).getAttribute('aria-describedby').split(' ').map(part => page.document.getElementById(part)).find(element => element?.className === 'value-source')
+    .querySelector('.value-source__text');
+  return words.childNodes[0].textContent.trim();
+};
 const press = async (page, id) => { page.byId(id).click(); await page.wait(150); };
 
 /** The section of the report for a study that a page just saved. */
@@ -42,7 +47,8 @@ const CASES = {
   async 'with no project the strip fills this page and stores nothing'() {
     const page = await open('windload');
     assert.match(text(strip(page)), /No project open\. Used on this page only\./);
-    assert.equal(tag(page, 'wind-speed'), page.byId('wind-speed').value === '' ? 'Missing' : 'Default');
+    assert.equal(page.byId('wind-speed').value, '', 'a wind speed is never made up');
+    assert.equal(tag(page, 'wind-speed'), 'Missing');
     await pressIn(page, strip(page), 'Edit site data');
     page.byId('site-data-windSpeedMph').value = '90';
     page.byId('site-data-windSpeedBasis').value = 'asce7-05';
@@ -156,7 +162,7 @@ const CASES = {
     const results = page.byId('results');
     assert.ok(results.querySelector('svg'), 'the chart shows');
     assert.match(text(results), /Governing Vertical: LC-/);
-    assert.match(results.innerHTML, /[Cc]apacity/);
+    assert.match(results.innerHTML, /Support holds 40\.0 lb\/ft/);
     const section = await reportSection('structuralCombinations');
     filled(section);
     assert.ok(section.rows.some(row => /Down/.test(row.governs)));
@@ -181,6 +187,72 @@ const CASES = {
     assert.match(text(page.byId('schedule-results')), /T-1/);
     const section = await reportSection('structuralCombinations');
     assert.deepEqual(section.rows.map(row => [row.id, row.status]), [['T-1', 'Not checked'], ['T-2', 'Not checked']]);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'a tray of the project fills Wind Load and Seismic Bracing, with its source beside each field'() {
+    const page = await open('windload', {
+      project: 'Plant',
+      before: data => {
+        data.setTrays([{ ...TRAY, tray_type: 'Solid Bottom' }]);
+        data.setCables(CABLES);
+        data.updateSiteData({ windSpeedMph: 115, windExposure: 'C', windKzt: 1 }, { from: 'Entered' });
+      },
+    });
+    assert.equal(tag(page, 'tray-width'), 'Default', 'the 12 in of the page is nobody\'s value');
+    const picker = page.byId('tray-picker');
+    assert.match(text(picker), /T-1: 24 in wide, 7\.5 lb\/ft of cable/);
+    picker.value = 'T-1';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.deepEqual(['tray-width', 'cable-weight', 'tray-height', 'tray-construction'].map(id => page.byId(id).value), ['24', '7.5', '12', 'solid-bottom']);
+    assert.deepEqual([tag(page, 'tray-width'), tag(page, 'cable-weight')], ['From Raceway Schedule', 'From Cable Schedule']);
+    await press(page, 'calc-btn');
+    // The answer first, then the numbers. 7.5 lb/ft on 12 ft spans is held against the class.
+    const results = page.byId('results');
+    assert.match(text(results.querySelector('.answer__headline')), /^The wind pushes [\d,]+ lb sideways on each 12 ft span/);
+    assert.match(text(results.querySelector('.answer')), /Cables, down 7\.5 lb\/ft class 12B 75 lb\/ft/);
+    assert.ok(page.byId('wind-sketch').querySelector('svg'), 'the sketch is drawn');
+    assert.equal((await store()).getStudies().windLoad.inputs.trayId, 'T-1');
+    // Nothing typed is thrown away: a height of one's own stays, and says so.
+    page.type('tray-height', '40');
+    assert.equal(tag(page, 'tray-height'), 'Typed here');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'a missing wind speed is named beside its field and nothing is worked out'() {
+    const page = await open('windload');
+    await press(page, 'calc-btn');
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the basic wind speed for your site/);
+    assert.equal(text(page.byId('results')), '');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'every tray can take its own elevation'() {
+    const page = await open('seismicBracing', {
+      project: 'Plant',
+      before: data => {
+        data.setTrays([TRAY, { ...TRAY, tray_id: 'T-2', start_z: '30', end_z: '30' }]);
+        data.setCables([...CABLES, { tag: 'C-3', conductors: '3', conductor_size: '500 kcmil', weight_lb_ft: 7.5, route_preference: 'T-2' }]);
+        data.updateSiteData({ seismicSds: 1, seismicSd1: 0.6, riskCategory: 'II', seismicIp: 1 }, { from: 'Entered' });
+      },
+    });
+    page.byId('modeSchedule').checked = true;
+    page.byId('modeSingle').checked = false;
+    page.byId('modeSchedule').dispatchEvent(new Event('change', { bubbles: true }));
+    page.type('trayHeight', '12');
+    page.type('buildingHeight', '30');
+    await press(page, 'loadScheduleBtn');
+    const { getStudies } = await store();
+    const forces = () => getStudies().seismicBracing.trays.map(row => row.lateralForce / row.weight_lbs_ft);
+    const [first, second] = forces();
+    assert.ok(Math.abs(first - second) < 0.002, 'one height for both');
+    page.type('use-elevations', true);
+    await press(page, 'loadScheduleBtn');
+    // 0.4 x 1.0 / 2.5 x (1 + 2z/h): 0.16 x 1.8 = 0.288, under the least of 0.3, at 12 ft, and 0.16 x 3 = 0.48 on the roof at 30 ft.
+    const [low, high] = forces();
+    assert.ok(Math.abs(low - 0.3) < 0.002, `${low}`);
+    assert.ok(Math.abs(high - 0.48) < 0.002, `${high}`);
+    assert.equal(page.byId('scheduleResults').querySelectorAll('.viz-bar').length, 2, 'a bar for each tray');
     assert.deepEqual(page.problems, []);
   },
 
