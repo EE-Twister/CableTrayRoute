@@ -32,6 +32,7 @@ The study accepts a CSV or plain-text file with one row per timestep:
 - Lines beginning with `#` are comments and are ignored.
 - A header row starting with the word `hour` is ignored automatically.
 - `loadScale` and `genScale` are per-unit multipliers applied to the base-case load and generation respectively. `1.0` means 100% of the base case; `0.5` means 50%.
+- `hour` can have a fraction. For 15 min data use `0, 0.25, 0.5, 0.75, 1`. Each row then counts for a quarter of an hour. Earlier versions rounded the hour, so 15 min data gave four times the energy lost and 30 min data twice. A profile saved then has its hours rounded, so enter it again. A warning names how many rows share an hour.
 - If `hour` is omitted (1-column mode), hours are assigned automatically starting at 0.
 - For 8760-hour annual studies, hours run from 0 to 8759.
 

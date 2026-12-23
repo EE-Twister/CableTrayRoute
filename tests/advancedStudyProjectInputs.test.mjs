@@ -3,6 +3,9 @@ import {
   buildOpfProjectInputs,
   buildVoltageStabilityProjectInputs,
 } from '../analysis/advancedStudyProjectInputs.mjs';
+import { buildLoadFlowModel } from '../analysis/loadFlowModel.js';
+import { runLoadFlow } from '../analysis/loadFlow.js';
+import { buildPVCurve } from '../analysis/voltageStability.mjs';
 import { buildFrequencyScanProjectInputs } from '../analysis/frequencyScanProjectInputs.mjs';
 import { buildTransientStabilityProjectInputs } from '../analysis/transientStabilityProjectInputs.mjs';
 
@@ -46,6 +49,31 @@ assert.equal(voltage.ready, true);
 assert.equal(voltage.inputs.buses.length, 2);
 assert.equal(voltage.inputs.buses.find(bus => bus.id === 'B2').Pd, 1200);
 assert.equal(voltage.inputs.buses.find(bus => bus.id === 'B1').connections.length, 1);
+
+// A generator away from the source gives its kW and kvar, as in Load Flow, and a bus drawn as PV holds its voltage.
+// The voltage at today's load is then the one of Load Flow: 0.98840 pu with the 50 kvar, 0.98549 without.
+{
+  const plant = (bus = {}) => ({ sheets: [{ components: [
+    { id: 'U', type: 'utility_source', voltage: 13800, connections: [{ target: 'B1' }] },
+    { id: 'B1', type: 'bus', tag: 'B1', baseKV: 13.8, connections: [{ target: 'T1', sourcePort: 0, targetPort: 0 }] },
+    { id: 'T1', type: 'transformer', subtype: 'two_winding', kva: 1000, voltage_primary: 13800, voltage_secondary: 480, percent_z: 5.75, xr_ratio: 6, connections: [{ target: 'B2', sourcePort: 1 }] },
+    { id: 'B2', type: 'bus', tag: 'B2', baseKV: 0.48, connections: [{ target: 'L1' }], ...bus },
+    { id: 'L1', type: 'static_load', kw: 500, kvar: 200, connections: [] },
+    { id: 'G2', type: 'generator', subtype: 'synchronous', kw: 200, kvar: 50, connections: [{ target: 'B2' }] },
+  ] }] });
+  const compare = drawing => {
+    const imported = buildVoltageStabilityProjectInputs(drawing);
+    const flow = runLoadFlow(buildLoadFlowModel(drawing), { baseMVA: 100 }).buses.find(bus => bus.id === 'B2').Vm;
+    const today = buildPVCurve(imported.inputs.buses, { baseMVA: 100 }).points[0].buses.find(bus => bus.id === 'B2').Vm;
+    assert.ok(Math.abs(today - flow) < 1e-5, `${today} pu here, ${flow} pu in Load Flow`);
+    return { today, bus: imported.inputs.buses.find(bus => bus.id === 'B2'), warnings: imported.warnings };
+  };
+  const generator = compare(plant());
+  assert.deepEqual([generator.bus.type, generator.bus.Pg, generator.bus.Qg, generator.today.toFixed(4)], ['PQ', 200, 50, '0.9884']);
+  const held = compare(plant({ busType: 'PV', Vm: 1 }));
+  assert.deepEqual([held.bus.type, held.today, held.warnings], ['PV', 1, []]);
+  assert.ok(buildVoltageStabilityProjectInputs(plant({ busType: 'PV', Vm: 1.02 })).warnings.some(text => /held at 1\.0 pu here, not at the 1\.02 pu/.test(text)));
+}
 
 const opf = buildOpfProjectInputs(oneLine);
 assert.equal(opf.ready, true);

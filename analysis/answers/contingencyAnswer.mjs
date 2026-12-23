@@ -58,6 +58,7 @@ export function describeContingency(study, context = {}) {
     ],
     notes: [
       ...(already.length ? [`${countOf(already.length, 'problems')} ${already.length === 1 ? 'is' : 'are'} there with nothing out: ${already.slice(0, 3).map(item => `${item.element}, ${item.type === 'interrupted load' ? 'no supply' : item.type} ${item.value}`).join('; ')}${already.length > 3 ? `; and ${tidyNumber(already.length - 3, 0)} more` : ''}.`] : []),
+      ...(Array.isArray(study.warnings) ? study.warnings.map(String) : []),
       'The cable that ends at one load isn’t taken out, because that only takes its own load off.',
     ],
   };

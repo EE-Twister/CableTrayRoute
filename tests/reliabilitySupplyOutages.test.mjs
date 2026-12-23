@@ -21,8 +21,8 @@ const chain = (utilityType = 'utility_source') => [
 describe('series supply', () => {
   // Availability of the five in series: 0.999001 x 0.999952 x 0.999991 x 0.999912 x 0.999920 = 0.9987764,
   // so (1 - 0.9987764) x 8760 = 10.72 h a year. Interruptions: 8760 x (1/4000 + 1/500000 + 1/900000 +
-  // 1/1500000 + 1/300000) = 2.2523 a year. The screening leaves out states with two failures at once,
-  // which is why it gives 10.717 h.
+  // 1/1500000 + 1/300000) = 2.2523 a year. The screening adds the five, so the rare hours with two of them out
+  // count twice, which is why it gives 10.721 h.
   for (const type of ['utility_source', 'utility']) {
     it(`matches the hand calculation with a ${type}`, () => {
       const result = runReliability(chain(type), { loads });
