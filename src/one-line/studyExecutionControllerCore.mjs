@@ -83,6 +83,7 @@ export function createStudyExecutionController({
   // inputs, so the Cable Schedule and saved TCC settings travel explicitly.
   const buildShortCircuitOptions = async (solverInput, settings) => ({
     method: settings.shortCircuit.method,
+    ...(settings.shortCircuit.prefaultFactor ? { prefaultFactor: settings.shortCircuit.prefaultFactor } : {}),
     deviceCatalog: await loadReferencedProtectiveDevices(solverInput, { catalog: getProtectiveDeviceCatalog() }),
     ...(typeof getCables === 'function' ? { cables: getCables() } : {}),
     ...(typeof getTccSettings === 'function' ? { tccSettings: getTccSettings() } : {}),

@@ -15,14 +15,14 @@ export const conductorWords = (sets, size, material) => `${sets > 1 ? `${countOf
 /**
  * A feeder that needs more than one conductor per phase, in the shape of a normal result.
  * @param {any} result sizeFeeder()'s answer when no single conductor is enough
- * @param {{ loadAmps: number, continuous: boolean, material: string, ocpdRating: number | null, installationType?: string, ambientTempC?: number }} asked
+ * @param {{ loadAmps: number, continuous: boolean, continuousAmps?: number, requiredAmps?: number, material: string, ocpdRating: number | null, installationType?: string, ambientTempC?: number }} asked
  */
 export function parallelFeederResult(result, asked) {
   const found = result?.parallelSuggestion;
   if (!found) return null;
   return {
     ...asked, sets: found.count, conductorSize: found.size, installedAmpacity: found.installedAmpacity, conductorAmpacity: found.installedAmpacity,
-    requiredAmps: Math.round(asked.loadAmps * (asked.continuous ? 1.25 : 1) * 100) / 100, rule: found.note,
+    requiredAmps: asked.requiredAmps ?? Math.round(asked.loadAmps * (asked.continuous ? 1.25 : 1) * 100) / 100, rule: found.note,
   };
 }
 
@@ -35,6 +35,7 @@ export function describeFeederSize(result) {
   const installed = Number(result.installedAmpacity);
   const table = Number(result.conductorAmpacity);
   const share = Math.max(load / installed, needed / table) * 100;
+  const partly = result.continuous && Number(result.continuousAmps) < load - 1e-9;
   const governs = needed / table >= load / installed ? 'continuous' : 'installed';
   return {
     headline: result.ocpdRating
@@ -43,11 +44,11 @@ export function describeFeederSize(result) {
     ...(result.ocpdRating ? { label: 'Sized' } : { status: /** @type {const} */ ('fail') }),
     measures: [
       { label: 'Load', value: load, unit: 'A', digits: 1, max: installed, limitName: 'conductor carries here', warnAt: 1 },
-      ...(result.continuous ? [{ label: 'Load with 125% for running 3 hours or more', value: needed, unit: 'A', digits: 1, max: table, limitName: 'conductor before heat and grouping', warnAt: 1 }] : []),
+      ...(result.continuous ? [{ label: partly ? 'Load with 125% for the part that runs 3 hours or more' : 'Load with 125% for running 3 hours or more', value: needed, unit: 'A', digits: 1, max: table, limitName: 'conductor before heat and grouping', warnAt: 1 }] : []),
     ],
     meaning: [
       `${withUnit(share, '%', 0)} of the conductor is used.`,
-      governs === 'continuous' && result.continuous ? 'The 125% for a continuous load decides.' : Number(result.deratingFactor) < 1 ? 'The heat around it and the conductors beside it decide.' : '',
+      governs === 'continuous' && result.continuous ? partly ? 'The 125% for the continuous part of the load decides.' : 'The 125% for a continuous load decides.' : Number(result.deratingFactor) < 1 ? 'The heat around it and the conductors beside it decide.' : '',
       sets > 1 ? 'One conductor per phase isn’t enough, so each phase is split over equal sets of the same length.' : '',
     ].filter(Boolean).join(' '),
     next: [VOLTAGE_DROP],

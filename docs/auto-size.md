@@ -21,7 +21,7 @@ Without a project the page works from typed values alone.
 
 ## Feeders and branch circuits
 
-- The breaker is the next standard rating at or above 125% of a continuous load (100% of a non-continuous one).
+- The breaker is the next standard rating at or above 125% of a continuous load (100% of a non-continuous one). Where a load is partly continuous, enter the continuous part: 67.8 A of a 119.4 A load gives 67.8 × 1.25 + 51.6 = 136.35 A and a 150 A breaker.
 - The conductor must pass three checks. Before the ambient and conductor-count factors, its ampacity and its terminal-column ampacity must reach 125% of the continuous load. After those factors it must still carry the load itself (NEC 210.19(A)(1), 215.2(A)(1)). The breaker must protect that final ampacity (NEC 240.4): up to 800 A the next standard rating is allowed, above 800 A the ampacity must reach the rating.
 - Example: 100 A continuous at 40 °C with 75 °C insulation. #1 copper is 130 A, at least 125 A. Corrected it is 130 × 0.88 = 114.4 A, at least 100 A, and a 125 A breaker may protect it. The result is #1.
 - With no terminal rating entered, circuits of 100 A or less use the 60 °C column and larger ones the 75 °C column (NEC 110.14(C)(1)).

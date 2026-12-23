@@ -69,6 +69,8 @@ Checks that the conductor cross-section is sufficient for the available fault cu
 A_min = (I_fault_A × √t) / k   [mm²]
 ```
 
+Where the device clears within one cycle, I_fault is 1.3 times the symmetrical current, because the first half cycle is offset by a DC part (Eaton Bussmann series guide). The note says so. The fault current in the table stays the symmetrical one.
+
 | Insulation | Before → end of fault | k, copper | k, aluminum |
 |------------|-----------------------|-----------|-------------|
 | PVC, THWN, THW (75 °C) | 75 → 150 °C | 104.5 | 68.4 |
@@ -81,6 +83,13 @@ A cable drawn on the one-line is checked at both ends, and the worse result is r
 
 - **Fed end:** the fault current of the bus, breaker or transformer winding it is wired to, with the clearing time there. A fault just inside this end is not limited by the cable, so it is the larger current.
 - **Far end:** the Short Circuit result on the cable itself, with the cable's own clearing time, which can be longer.
+
+Cables in parallel sets (**Parallel Runs**) are checked for two different faults, and the note says which one decides:
+
+- **Fed end:** a fault inside one set, which carries the whole current. Each set has to survive it alone, as with a single cable.
+- **Far end:** a fault beyond the cable. The sets share the current, so two sets see half each.
+
+Because the fed end keeps the whole current, sharing only changes the result where the far end decides, which is where the device is slower at the lower current. The TCC damage curve is for a fault beyond the cable, so it adds the sets.
 
 Example: 200 ft of #2 from a 1500 kVA, 480 V transformer sees 6.7 kA at its far end and 31.8 kA at its fed end. At 0.05 s the far end needs 14 mm² and the fed end 68 mm², and #2 has 33.6 mm², so it fails. Where Arc Flash gives no time at the fed end, or the time there was typed on a bus for an arc at that bus, the cable's own time is used. A `clearing_time` entered on the cable applies to both ends.
 

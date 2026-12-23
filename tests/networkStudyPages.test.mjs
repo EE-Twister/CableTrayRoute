@@ -15,14 +15,14 @@ const cases = {
     assert.ok(page.byId('network-project').querySelector('.result-warn'));
     page.byId('run-loadflow-btn').click();
     await page.wait(50);
-    assert.match(answer(page), /Partly checked.*furthest from normal is 0\.986 pu at CMP-101.*145\.4 of 164\.1 kW included/);
+    assert.match(answer(page), /Partly checked.*furthest from normal is 0\.981 pu at CMP-101.*145\.4 of 164\.1 kW included/);
     assert.match(answer(page), /No branch has a rating on the One-Line, so loading isn’t part of this verdict/);
     assert.equal(page.byId('loadflow-output').firstElementChild.id, 'loadflow-answer', 'the answer comes first');
-    // 83.4 A in 2/0 or the like: the bars carry the word Estimate, never Pass.
+    // 83.8 A in 2/0 or the like: the bars carry the word Estimate, never Pass.
     const loading = textOf(page.document.querySelector('.viz-bars'));
-    assert.match(loading, /CBL-MCC2-CMP-101 56% i ?Estimate 83\.4 A of 150 A/);
-    // The feeder is drawn as a fuse only. The Cable Schedule has its cable, 500 kcmil: 380 A at 75 °C. 83.4 / 380 = 22%.
-    assert.match(loading, /FDR-MCC-101 22% i ?Estimate 83\.4 A of 380 A, NEC Table 310\.16 at 75 °C, no derating, for CBL-SWBD-MCC-101/);
+    assert.match(loading, /CBL-MCC2-CMP-101 56% i ?Estimate 83\.8 A of 150 A/);
+    // The feeder is drawn as a fuse only. The Cable Schedule has its cable, 500 kcmil: 380 A at 75 °C. 83.8 / 380 = 22%.
+    assert.match(loading, /FDR-MCC-101 22% i ?Estimate 83\.8 A of 380 A, NEC Table 310\.16 at 75 °C, no derating, for CBL-SWBD-MCC-101/);
     assert.match(textOf(page.byId('loadflow-picture')), /SWBD-101.*MCC-101.*PMP-101/);
     assert.match(textOf(page.byId('loadflow-output')), /VFD-101/);
     assert.doesNotMatch(textOf(page.byId('loadflow-output')), /CBL-MCC-VFD-101 to CBL-VFD-PMP-102 connection/, 'the drive has its own name');

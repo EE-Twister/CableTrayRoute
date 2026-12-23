@@ -5,7 +5,7 @@
 // A cable drawn on the One-Line has a short-circuit result of its own, for a fault at its far end. A
 // Cable Schedule row has none, so it is found on the drawing first, the way the studies find it: the
 // drawn cable or the wire that stands for it, else the equipment its From and To tags name.
-import { cableEndpoint, createCableScheduleResolver, isConductorSegment } from './drawnCableImpedance.mjs';
+import { cableEndpoint, createCableScheduleResolver, isConductorSegment, parallelSets } from './drawnCableImpedance.mjs';
 import { enteredValues, positiveNumber } from './equipmentRatings.mjs';
 import { governingFault } from './governingFault.mjs';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
@@ -23,7 +23,11 @@ export const PROTECTIVE_TYPES = new Set([
 ]);
 
 /** @typedef {{ seconds: number | null, note: string }} Clearing */
-/** @typedef {{ faultKA: number | null, seconds: number | null, note: string }} CableEnd */
+/**
+ * `sharedBy`: the sets that share the current. A fault beyond the cable is shared by all of its parallel
+ * sets. A fault inside one set, just past the end it is fed from, is carried by that set alone.
+ * @typedef {{ faultKA: number | null, seconds: number | null, note: string, sharedBy?: number }} CableEnd
+ */
 /**
  * `selfTimed`: the point is a protective device, so the time there is its own. That is the cable's
  * device at the end the cable is fed from, and another device at the far end.
@@ -57,6 +61,8 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
   let placed = null;
   /** @type {Map<string, any[]> | null} */
   let byName = null;
+  /** @type {ReturnType<typeof createCableScheduleResolver> | null} */
+  let resolver = null;
 
   /** Fault current and clearing time at one end. @param {Terminal} terminal @param {'from' | 'to'} [side] @returns {FaultPoint} */
   function faultPoint({ comp, port }, side = 'from') {
@@ -86,6 +92,9 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
    * @returns {CableEnd[]}
    */
   function drawn(comp) {
+    // The sets the short-circuit study uses for it: its Cable Schedule row's, else the symbol's.
+    resolver ??= createCableScheduleResolver(cables ?? []);
+    const sets = /** @type {any} */ (resolver.segment(comp).segment)?.parallelCount ?? parallelSets({ ...comp.props, ...comp.cable });
     const own = { faultKA: faultKAOf(sc[comp.id]), clearing: clearingFor(comp, arcFlash[comp.id]) };
     const entered = enteredValues(comp, ['clearing_time']).at(-1) ?? null;
     const wired = neighbours.get(comp.id) ?? [];
@@ -96,7 +105,7 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
     // A point with no more current than the cable's far end is the far end, which is already checked.
     const feeding = points.filter(point => point.faultKA !== null && point.faultKA > (own.faultKA ?? 0));
     /** @type {CableEnd[]} */
-    const ends = own.faultKA === null ? [] : [{ faultKA: own.faultKA, seconds: own.clearing.seconds, note: own.clearing.note }];
+    const ends = own.faultKA === null ? [] : [{ faultKA: own.faultKA, seconds: own.clearing.seconds, note: [sharedNote(sets), own.clearing.note].filter(Boolean).join(' '), sharedBy: sets }];
     for (const point of feeding) {
       // Without a time at the fed end, the time at the far end stands in: a device is no slower at more current.
       const seconds = entered ?? point.clearing.seconds ?? own.clearing.seconds;
@@ -105,10 +114,13 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
         seconds,
         note: [
           own.faultKA === null ? '' : `Fault at the end wired to ${point.label}; the far end sees ${shown(own.faultKA)} kA.`,
+          insideNote(sets),
           seconds === null ? (point.clearing.note || own.clearing.note) : ''
         ].filter(Boolean).join(' ')
       });
     }
+    // With no larger current where it is fed, a fault inside one of the sets still draws this current through that set.
+    if (sets > 1 && own.faultKA !== null && !feeding.length) ends.push({ faultKA: own.faultKA, seconds: own.clearing.seconds, note: insideNote(sets) });
     const unsolved = points.filter(point => point.faultKA === null);
     if (own.faultKA !== null && !feeding.length && unsolved.length) {
       ends.push({ faultKA: null, seconds: own.clearing.seconds, note: `No fault current at ${unsolved.map(point => point.label).join(' or ')}, so the end the cable is fed from could not be checked.` });
@@ -129,7 +141,7 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
     if (places) {
       return places.flatMap(place => ('segment' in place
         ? drawn(place.segment)
-        : endsBetween(faultPoint(place.from, 'from'), faultPoint(place.to, 'to'), entered)));
+        : endsBetween(faultPoint(place.from, 'from'), faultPoint(place.to, 'to'), entered, '', parallelSets(cable))));
     }
 
     const from = endOfRow(cable, 'from');
@@ -140,7 +152,8 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
       faultPoint(route?.device ?? { ...from.terminal, port: route?.fromPort ?? null }, 'from'),
       to.terminal ? faultPoint({ ...to.terminal, port: route?.toPort ?? null }, 'to') : null,
       entered,
-      to.problem
+      to.problem,
+      parallelSets(cable)
     );
   }
 
@@ -198,15 +211,21 @@ export function createCableFaultEnds({ components, cables, shortCircuit: sc, arc
   return { drawn, scheduled };
 }
 
+/** Which fault of a cable in parallel sets is checked. @param {number} sets */
+const insideNote = sets => (sets > 1 ? `The fault is inside one of the ${sets} sets, which carries the whole current.` : '');
+/** @param {number} sets */
+const sharedNote = sets => (sets > 1 ? `The fault is beyond the cable, so its ${sets} sets share the current.` : '');
+
 /**
  * The two ends of a cable that has no result of its own.
  * @param {FaultPoint} from
  * @param {FaultPoint | null} to
  * @param {number | null} entered clearing time entered on the cable
  * @param {string} [missing] why there is no far point
+ * @param {number} [sets] sets in parallel
  * @returns {CableEnd[]}
  */
-function endsBetween(from, to, entered, missing = '') {
+function endsBetween(from, to, entered, missing = '', sets = 1) {
   const reversed = to !== null && to.faultKA !== null && from.faultKA !== null && to.faultKA > from.faultKA;
   const near = reversed ? to : from;
   const far = reversed ? from : to;
@@ -216,7 +235,7 @@ function endsBetween(from, to, entered, missing = '') {
   }
   const seconds = entered ?? near.clearing.seconds ?? farSeconds;
   const nearEnd = { faultKA: near.faultKA, seconds, note: '' };
-  const notes = [`Fault at ${near.label}, where the cable is fed.`];
+  const notes = [`Fault at ${near.label}, where the cable is fed.`, insideNote(sets)];
   if (seconds === null) notes.push(near.clearing.note || (far && !far.selfTimed && far.clearing.note) || 'No clearing time there: run Arc Flash with the cable\'s device linked to a curve.');
   /** @type {CableEnd[]} */
   const ends = [nearEnd];
@@ -225,7 +244,7 @@ function endsBetween(from, to, entered, missing = '') {
   else if (far.faultKA < near.faultKA) {
     const time = entered ?? farSeconds;
     if (time !== null || (!far.selfTimed && far.clearing.note)) {
-      ends.push({ faultKA: far.faultKA, seconds: time, note: [`Fault at ${far.label}, the far end.`, time === null ? far.clearing.note : ''].filter(Boolean).join(' ') });
+      ends.push({ faultKA: far.faultKA, seconds: time, sharedBy: sets, note: [`Fault at ${far.label}, the far end.`, sharedNote(sets), time === null ? far.clearing.note : ''].filter(Boolean).join(' ') });
     } else {
       notes.push(`The far end was not checked: Arc Flash has no time for the cable's own device at ${far.label} (${shown(far.faultKA)} kA).`);
     }

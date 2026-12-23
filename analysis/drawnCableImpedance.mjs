@@ -162,6 +162,9 @@ const MATERIAL_FIELDS = ['conductor_material', 'conductorMaterial', 'material'];
 const RACEWAY_FIELDS = ['conduit_material', 'conduitMaterial', 'raceway_material', 'racewayMaterial', 'conduit_type'];
 const PARALLEL_FIELDS = ['parallel_count', 'parallel_runs', 'parallel_sets', 'parallelSets', 'parallels', 'parallel'];
 
+/** Sets in parallel, 1 when none are entered. @param {any} record */
+export const parallelSets = record => Math.max(1, Math.floor(firstPositive(record, PARALLEL_FIELDS) ?? 1));
+
 /** @param {any} record @param {string[]} fields @returns {number | null} */
 function firstPositive(record, fields) {
   for (const field of fields) {

@@ -885,6 +885,29 @@ export function deriveIBRProfile(comp) {
   };
 }
 
+/** A generator with a rotating machine, not an inverter. Its `kw` is its rating. */
+function isRotatingGenerator(comp) {
+  return !isIBRDevice(comp) && [comp?.type, comp?.subtype].some(kind => String(kind || '').toLowerCase().includes('generator'));
+}
+
+/** What a generator is running at, or null where no operating kW is entered. A rating says nothing about that. */
+function generatorOperatingPoint(comp) {
+  const kw = parseNumeric(pickNestedValue(comp, 'operating_kw'));
+  return kw === null ? null : { kw, kvar: parseNumeric(pickNestedValue(comp, 'operating_kvar')) ?? 0 };
+}
+
+/**
+ * The impedance of a utility behind its fault level, as megavolt-amperes and X/R, or null where no level is entered. A generator
+ * holds its own voltage with its regulator, so it has none here.
+ */
+function gridFaultLevel(comp) {
+  if (slackSourceRank(comp) !== 0) return null;
+  const mva = parseNumeric(pickNestedValue(comp, 'thevenin_mva'));
+  if (!(mva > 0)) return null;
+  const xr = parseNumeric(pickNestedValue(comp, 'xr_ratio'));
+  return { mva, xr: xr > 0.01 ? xr : DEFAULT_GRID_XR };
+}
+
 function deriveUpsOperatingProfile(comp) {
   if (!isUpsDevice(comp)) return null;
   const props = comp?.props && typeof comp.props === 'object' ? comp.props : {};
@@ -989,6 +1012,10 @@ function extractGenerationPQ(comp) {
   });
   // The library battery inverter has only a rated output; with no kW of its own it discharges at that.
   if (!total && bess?.kw > 0) return { kw: bess.kw, kvar: toNumber(comp?.kvar) };
+  if (!total && isRotatingGenerator(comp)) {
+    const running = generatorOperatingPoint(comp);
+    return running && (running.kw || running.kvar) ? running : null;
+  }
   if (!total && isGeneratorDevice(comp)) {
     let kw = toNumber(comp?.kw ?? comp?.kW ?? comp?.power_kw ?? comp?.output_kw);
     let kvar = toNumber(comp?.kvar ?? comp?.kVAr ?? comp?.reactive_kw);
@@ -1073,6 +1100,8 @@ function mapIslands(adjacency, busMap) {
 }
 
 const INVERTER_RANK = 2;
+/** X/R of a utility with none entered, as Short Circuit takes it. */
+const DEFAULT_GRID_XR = 10;
 
 /** A utility or other grid source is the reference first, then a generator, and an inverter last. */
 function slackSourceRank(comp) {
@@ -1596,11 +1625,29 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     }
   });
 
+  // A utility drawn on its reference bus feeds it through the impedance of its fault level. A bus set as the slack by hand is
+  // the point whose voltage is known, so it is held there.
+  const gridSourceIds = new Set();
+  referenceByIsland.forEach(({ bus, rank }) => {
+    if (rank !== 0) return;
+    const grids = drawnSources.filter(source => (nearestBusByNode.get(source.id) || source.id) === bus.id && gridFaultLevel(source));
+    if (!grids.length) return;
+    // Admittances add where two services feed one bus.
+    const total = grids.map(gridFaultLevel).reduce((sum, { mva, xr }) => {
+      const g = mva / Math.sqrt(1 + xr * xr);
+      return { g: sum.g + g, b: sum.b - g * xr };
+    }, { g: 0, b: 0 });
+    grids.forEach(source => gridSourceIds.add(source.id));
+    bus.gridSource = { label: grids.map(describeComponent).join(' and '), faultMVA: Math.hypot(total.g, total.b), xr: -total.b / total.g };
+  });
+
   if (wiredThrough.length) {
     warnings.push(`Wired on two sides, so taken as in series and their kvar not counted: ${wiredThrough.map(describeComponent).join(', ')}. Give a shunt capacitor or reactor one wire, to its bus.`);
   }
   const cutOffLoads = [];
   const unsizedLoads = [];
+  const idleGenerators = [];
+  const referenceSourceIds = new Set([...referenceByIsland.values()].map(({ source }) => source.id));
   components.forEach(comp => {
     const panelKw = comp?.id ? uncountedPanelKw(comp) : 0;
     if (panelKw) warnings.push(`The ${kvText(panelKw)} kW entered on ${describeComponent(comp)} is not in the study. Load flow counts the loads drawn on the One-Line, so draw its load there.`);
@@ -1627,6 +1674,9 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
     if ((isLoadDevice(comp) || isMotorSymbol(comp)) && !isSeriesDevice(comp) && !hasPowerEntry(comp)) unsizedLoads.push(describeComponent(comp));
     const gen = extractGenerationPQ(comp);
     if (gen) bus.generation = addPhaseAwarePQ(bus.generation, attachPhaseAssignment(gen, comp));
+    // What the bus makes for itself doesn't come through the utility's impedance.
+    if (gen && bus.gridSource && !gridSourceIds.has(comp.id)) bus.gridSource.beside = addPhaseAwarePQ(bus.gridSource.beside, attachPhaseAssignment({ ...gen }, comp));
+    if (!gen && isRotatingGenerator(comp) && !generatorOperatingPoint(comp) && !referenceSourceIds.has(comp.id)) idleGenerators.push(describeComponent(comp));
     const smallerKva = gen && isIBRDevice(comp)
       ? ['kva', 'rated_kva'].map(key => toNumber(comp[key] ?? comp.props?.[key])).find(kva => kva > 0 && gen.kw > kva * 1.001) : null;
     if (smallerKva) {
@@ -1639,6 +1689,9 @@ export function buildLoadFlowModel(oneLine = {}, { operatingState = 'normal', ca
 
   if (unsizedLoads.length) {
     warnings.push(`Counted as 0 kW, with no kW, kVA or hp entered: ${unsizedLoads.join(', ')}.`);
+  }
+  if (idleGenerators.length) {
+    warnings.push(`No operating kW is entered for ${idleGenerators.join(', ')}, so ${idleGenerators.length === 1 ? 'it is taken as not running' : 'each is taken as not running'}. Enter Operating Power (kW) in One-Line Properties, or 0 for a standby unit.`);
   }
   if (cutOffLoads.length) {
     warnings.push(`De-energized, with no bus on their side of an open device: ${cutOffLoads.join(', ')}. Their load is not in the study.`);

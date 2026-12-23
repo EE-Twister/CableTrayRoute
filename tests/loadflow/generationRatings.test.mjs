@@ -17,10 +17,11 @@ it('counts an inverter rating held in kVA, MVA and kW once', () => {
   assert.equal(generation(inverter({ rated_kw: '', kva: '' })).kw, 1000, 'MVA alone');
 });
 
-it('counts a generator with a kVA and an MVA rating once', () => {
-  // 2500 kVA at 0.8: 2000 kW and 1500 kvar.
-  const { kw, kvar } = generation(place('synchronous', 'G', { kw: '' }, ['B']));
-  assert.ok(Math.abs(kw - 2000) < 1e-9 && Math.abs(kvar - 1500) < 1e-6, `${kw} kW, ${kvar} kvar`);
+it('takes a generator at its operating kW, not at its rating', () => {
+  // The library generator is rated 2000 kW, 2500 kVA. What it is running at is another question.
+  assert.deepEqual(generation(place('synchronous', 'G', {}, ['B'])), { kw: 0, kvar: 0 });
+  assert.deepEqual(generation(place('synchronous', 'G', { operating_kw: 600 }, ['B'])), { kw: 600, kvar: 0 });
+  assert.deepEqual(generation(place('synchronous', 'G', { operating_kw: '600', operating_kvar: 200 }, ['B'])), { kw: 600, kvar: 200 });
 });
 
 it('sends 1000 kW of a 1000 kVA inverter back to the utility', () => {

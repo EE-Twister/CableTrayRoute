@@ -94,8 +94,8 @@ export function createProjectValues(project = {}) {
     return missingValue('s', arcFlash.reason ? `${arcFlash.reason} Run Arc Flash, or enter the clearing time.` : clearing.note || `Arc Flash has no clearing time at ${at}.`, 'Arc Flash');
   }
 
-  /** @param {ReturnType<typeof resolveProjectScope>} scope */
-  function circuitRecords(scope) {
+  /** @param {ReturnType<typeof resolveProjectScope>} scope @param {any} [cableRow] the Cable Schedule row, for a circuit */
+  function circuitRecords(scope, cableRow = null) {
     const { sources } = scope;
     const pf = sources.powerFactor
       ? projectValue(scope.powerFactor, '', sources.powerFactor)
@@ -109,12 +109,17 @@ export function createProjectValues(project = {}) {
       powerFactor: pf,
       currentA: projectValue(positive(scope.currentA), 'A', sources.current || where, sources.current ? 'Full-load current.' : `No load current or kW is entered for ${scope.label}.`),
       loadKw: projectValue(positive(rounded(scope.loadKw)), 'kW', scope.load ? 'Load List' : where, 'Electrical input at full load.'),
-      continuous: continuousRecord(scope.load),
+      continuous: continuousRecord(scope.load, cableRow),
     };
   }
 
-  /** Whether the load runs for three hours or more, as its duty says, or as the design basis has it. @param {any} row */
-  function continuousRecord(row) {
+  /**
+   * Whether the load runs for three hours or more, as its cable's row says, else its duty, else as the design basis has it.
+   * @param {any} row @param {any} [cable]
+   */
+  function continuousRecord(row, cable = null) {
+    const said = String(cable?.continuous_load ?? '').trim();
+    if (said) return projectValue(!/^no$/i.test(said), '', 'Cable Schedule', `Its Continuous Load says ${said.toLowerCase()}.`);
     const duty = String(row?.duty ?? '').trim();
     if (duty) return projectValue(/^continuous/i.test(duty), '', 'Load List', `Its duty is ${duty.toLowerCase()}.`);
     const policy = limits.continuousLoadPolicy;
@@ -176,7 +181,7 @@ export function createProjectValues(project = {}) {
       groundSize: own(String(row?.ground_size ?? '').trim(), '', 'ground conductor size'),
       ocpdA: own(positive(row?.ocpd_rating), 'A', 'breaker or fuse rating'),
       lengthFt: own(facts.lengthFt, 'ft', 'length'),
-      ...circuitRecords(scope ?? /** @type {any} */ (blankScope('circuit'))),
+      ...circuitRecords(scope ?? /** @type {any} */ (blankScope('circuit')), row),
       ...faultRecords(scope?.fault ?? savedFaultAt(studies, [], { assessments: studyAssessments, ...studyOptions })),
       clearingTimeS: clearingRecord(fedEnd ?? { seconds: null, note: '' }, `${cableFrom(row) || 'the end it is fed from'}, where ${named || 'the cable'} is fed`),
     };

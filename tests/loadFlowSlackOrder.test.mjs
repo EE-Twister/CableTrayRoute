@@ -72,8 +72,11 @@ describe('load flow reference bus choice', () => {
     ];
     const a = service('A');
     const b = service('B');
-    const apart = byId(solve([...a, ...b]));
-    assert.ok(apart.B1A < 0.99 && apart.B0A === 1 && apart.B0B === 1);
+    const both = solve([...a, ...b]);
+    const apart = byId(both);
+    // Each utility holds its own bus, a little under 1.0 pu behind its 50 MVA.
+    assert.deepEqual(both.buses.filter(bus => bus.type === 'slack').map(bus => bus.id), ['B0A', 'B0B']);
+    assert.ok(apart.B1A < 0.99 && apart.B0A > 0.99 && apart.B0A < 1 && apart.B0B === apart.B0A);
     const result = solve([...b.slice(1), ...a, b[0]]);
     assert.equal(result.converged, true);
     assert.deepEqual(byId(result), apart);

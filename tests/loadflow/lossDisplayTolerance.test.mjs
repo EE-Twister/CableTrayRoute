@@ -59,9 +59,13 @@ describe('formatRealPowerLoss', () => {
   });
 });
 
+/** The bundled sample with its utility held at 1.0 pu, whose losses come out as solver round-off below zero. */
+const heldSample = structuredClone(sample.oneLine);
+heldSample.sheets.flatMap(sheet => sheet.components).forEach(comp => { delete comp.thevenin_mva; if (comp.props) delete comp.props.thevenin_mva; });
+
 describe('Load Flow summary rendering', () => {
   it('shows a zero system loss for the bundled sample instead of -0.01 kW', () => {
-    const result = runLoadFlow(buildLoadFlowModel(sample.oneLine), { baseMVA: 100, balanced: true, maxIterations: 60 });
+    const result = runLoadFlow(buildLoadFlowModel(heldSample), { baseMVA: 100, balanced: true, maxIterations: 60 });
     assert.equal(result.converged, true);
     assert.ok(result.summary.totalLossKW < 0, 'the sample still exhibits solver round-off below zero');
     const html = renderLoadFlowResultsHtml(result);
@@ -72,7 +76,7 @@ describe('Load Flow summary rendering', () => {
   });
 
   it('applies the same tolerance to each phase of an A/B/C study', () => {
-    const result = runLoadFlow(buildLoadFlowModel(sample.oneLine), { baseMVA: 100, balanced: false, maxIterations: 60 });
+    const result = runLoadFlow(buildLoadFlowModel(heldSample), { baseMVA: 100, balanced: false, maxIterations: 60 });
     assert.equal(result.converged, true);
     assert.ok(Object.values(result.summary).some(phase => phase.totalLossKW < 0), 'a phase still exhibits round-off below zero');
     const html = renderLoadFlowResultsHtml(result);

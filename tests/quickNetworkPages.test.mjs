@@ -30,10 +30,10 @@ const cases = {
     assert.equal(page.document.querySelectorAll('.quick-form .field-message').length, 0, 'no mistakes before anything is typed');
 
     await typeAll(page, NETWORK);
-    assert.match(text(byId('quick-answer')), /The fault current at the equipment is 28\.1 kA\./, '28.046 kA by hand, see quickNetwork.test.mjs, given as 28.05');
+    assert.match(text(byId('quick-answer')), /The fault current at the equipment is 28\.1 kA\./, '28.113 kA by hand, see quickNetwork.test.mjs');
     assert.match(text(byId('quick-answer')), /at least 35 kA, the next standard size\. The rating has to cover 28\.5 kA.*The transformer holds it back most, with 85% of the impedance\./);
     assert.match(text(byId('quick-sketch')), /22 kA.*31\.3 kA.*28\.1 kA/, 'the current stands in the drawing at each point');
-    assert.match(text(byId('quick-detail')), /Three-phase21\.9631\.3228\.05/);
+    assert.match(text(byId('quick-detail')), /Three-phase21\.9631\.3228\.11/);
     assert.match(text(byId('quick-detail')), /105% of normal/);
 
     // A rating turns it into a verdict.
@@ -113,8 +113,8 @@ const cases = {
     assert.match(text(byId('qn-gap-mm').closest('[data-quick-field]')), /Typed here/);
     await typeAll(page, { 'qn-gap-mm': '5' });
     assert.match(text(byId('quick-answer')), /Outside IEEE 1584.*can’t be relied on/);
-    // The other way in: from the supply. Table 9 and the rest are in quickNetwork.test.mjs, 28.05 kA there. An arc is
-    // studied at the voltage before the fault: 28.05 / 1.05 = 26.71 kA.
+    // The other way in: from the supply. Table 9 and the rest are in quickNetwork.test.mjs. An arc is
+    // studied at the normal voltage and with the cable at 75 °C: 277.128 / 0.0103755 ohm = 26.71 kA.
     await typeAll(page, { ...NETWORK, 'qn-gap-mm': '32', 'qn-known': 'supply', 'qn-supply-xr': '10' });
     assert.match(text(byId('quick-detail')), /Bolted fault current26\.71 kA/);
     assert.match(text(byId('quick-answer')), /6\.4 cal\/cm²/);

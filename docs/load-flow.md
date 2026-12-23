@@ -36,6 +36,20 @@ A winding rated more than 20% from its bus is taken as a wrong entry. The study 
 
 Two studies built on the same network have no taps. Voltage Stability takes such a unit at the ratio of the bus voltages and names it on import. Network harmonics needs one voltage level, and does not run through a unit with a ratio in it.
 
+## The utility
+
+A utility drawn with a fault level (Thevenin MVA) holds 1.0 pu behind the impedance of that level: Un² / S at its X/R, or at 10 where none is entered. Its bus then reads what the load leaves of that, for example 0.9988 pu for 100 kW and 50 kvar on 50 MVA at 480 V. The solver works that voltage out again until it stands still, and the results say how the source was taken. Losses in the utility's network are not in the plant's. Two utilities on one bus are taken in parallel. If the load is more than the level can deliver, there is no result, and the message names the utility.
+
+A utility with no fault level holds its bus at 1.0 pu, and so does a bus set as the slack by hand. Contingency, probabilistic, quasi-dynamic and the tap review solve the same source. Voltage Stability holds its supply bus at 1.0 pu, so its voltage today can read a little higher.
+
+## Generators
+
+A drawn generator gives the network its **Operating Power (kW)** and **Operating Reactive Power (kvar)** from One-Line Properties. Its kW and kVA are its rating and say nothing about what it is running at. With no operating kW it is taken as not running, and the result names it; 0 is an answer for a standby unit. A generator that is the only source of its part of the network holds the voltage there and supplies whatever the loads take. Inverters and batteries still count at their rated kW.
+
+## Phases A, B and C
+
+With **Balanced three-phase** cleared, each phase is solved on its own. A current in one phase does not pull the others down as it does in a real line. On the unbalanced IEEE four-node test feeder the lowest phase read 3.8% high (1,903 V where 1,833 V is published).
+
 ## Capacitors and reactors
 
 A capacitor or reactor symbol is a shunt on the bus it is wired to, or at the end of its cable. Its susceptance is its rated kvar over its rated voltage squared, so its kvar follow the square of the solved voltage. All steps are taken as switched in, and a detuned bank at its rated kvar. A bank behind an open switch is out. The kvar it gives are listed as `shuntKvar` on the bus and totalled in the summary, apart from the load.
@@ -87,7 +101,7 @@ The enforced large-project contract converts and solves one common utility bus, 
 
 ## System loss display
 
-The results summary and the **Total Losses** line print a negative real-power loss as `0.00 kW` when it is within numerical tolerance of zero. The tolerance is the larger of 0.05 kW and the number of buses × the solver's reported maximum mismatch (kW). Ideal (zero-impedance) ties are solved as a very large admittance, and the round-off can appear as a slightly negative loss. The bundled Project Workflow Core sample, with two ideal-tie fuses, computes -0.007 kW. A more negative loss is printed as computed, with a warning that passive branches cannot generate real power. Negative reactive loss can be legitimate (line charging or shunt capacitance) and is shown unchanged. Saved study values are not modified.
+The results summary and the **Total Losses** line print a negative real-power loss as `0.00 kW` when it is within numerical tolerance of zero. The tolerance is the larger of 0.05 kW and the number of buses × the solver's reported maximum mismatch (kW). Ideal (zero-impedance) ties are solved as a very large admittance, and the round-off can appear as a slightly negative loss. The bundled Project Workflow Core sample, with two ideal-tie fuses, computes -0.007 kW when its utility is held at 1.0 pu. A more negative loss is printed as computed, with a warning that passive branches cannot generate real power. Negative reactive loss can be legitimate (line charging or shunt capacitance) and is shown unchanged. Saved study values are not modified.
 
 ## Branch loading and N-1 overloads
 

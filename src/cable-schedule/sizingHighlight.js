@@ -128,6 +128,7 @@ export function applyCableSizingHighlight({ tbody, table, tableData = [], limit 
       conduit_material: conduitMaterial,
       terminal_rating: row.terminal_temp_rating,
       ocpd_rating: row.ocpd_rating,
+      continuous_load: row.continuous_load,
       motor,
       maxVoltageDrop: limit
     };

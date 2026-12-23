@@ -17,7 +17,6 @@
 import {
   calcAmpacity,
   thermalResistances,
-  groupDerating,
   defaultInsulThickMm,
   MAX_TEMP_C,
 } from './iec60287.mjs';
@@ -253,7 +252,7 @@ const REFERENCE_AMBIENT_C = { air: 30, soil: 20 };
  * "Base" is the single-cable rating in that installation at the reference
  * ambient (30 °C air, 20 °C soil). Ambient and grouping then follow as real,
  * computed factors, so the waterfall multiplies exactly to the derated rating.
- * Grouping in tray uses the group table. Direct burial and duct bank use the
+ * Grouping in tray uses the factors of IEC 60364-5-52. Direct burial and duct bank use the
  * geometric image method, so cable spacing, rows and columns affect the result.
  * Cables in the conduit case share one conduit and its soil path when they fit,
  * and otherwise get a conduit each (see calcAmpacity).
@@ -474,7 +473,7 @@ export function buildDeratingWaterfall({ key, norm, iecResult, refBaseA }) {
       : key === 'conduit'
         ? `${iecResult.nCables} cables don't fit in one conduit, so one conduit each; mutual heating by the IEC 60287-2-1 image method`
         : `Mutual heating of ${iecResult.nCables} buried cables (IEC 60287-2-1 image method)`)
-    : `Screening group table, n=${iecResult.nCables}, ${iecResult.groupArrangement}`;
+    : `IEC 60364-5-52 group factors, n=${iecResult.nCables}, ${iecResult.groupArrangement}`;
   steps.push({
     label: STEP_LABELS.grouping,
     factor: round4(fGroup),

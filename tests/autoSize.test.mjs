@@ -260,6 +260,23 @@ describe('sizeFeeder — NEC 210.20 / 215.3 / 240.4', () => {
     assert.throws(() => sizeFeeder({ loadAmps: 0 }));
   });
 
+  it('takes 125% of the continuous part only', () => {
+    // 51.6 A noncontinuous and 67.8 A continuous, 8 conductors at 35 °C, 90 °C wire on 75 °C terminals: 51.6 + 1.25 x 67.8 =
+    // 136.35 A, so a 150 A breaker and 2/0. iaeimagazine.org/electrical-inspections/sizing-conductors-for-all-load-conditions/
+    const asked = { loadAmps: 119.4, tempRating: 90, terminalTempRating: 75, ambientTempC: 35, bundledConductors: 8 };
+    const r = sizeFeeder({ ...asked, continuousAmps: 67.8 });
+    assert.deepStrictEqual([r.requiredAmps, r.ocpdRating, r.conductorSize, r.continuous], [136.35, 150, '2/0 AWG', true]);
+    // Entered as 136.35 A noncontinuous it came out a size large.
+    assert.strictEqual(sizeFeeder({ ...asked, loadAmps: 136.35, continuous: false }).conductorSize, '3/0 AWG');
+    assert.deepStrictEqual(sizeFeeder({ ...asked, continuousAmps: 119.4 }), sizeFeeder(asked), 'all of it, as when the part is blank');
+    assert.strictEqual(sizeFeeder({ ...asked, continuousAmps: 0 }).requiredAmps, 119.4);
+    assert.strictEqual(sizeFeeder({ ...asked, continuous: false, continuousAmps: 67.8 }).requiredAmps, 119.4, 'an unticked box wins');
+    assert.throws(() => sizeFeeder({ ...asked, continuousAmps: 120 }), /not be more than the whole load/);
+    // 100 kW of which 40 kW is continuous: the current goes the same way.
+    const kw = sizeFeederFromKw({ kw: 100, continuousKw: 40, pf: 1, voltage: 480 });
+    assert.ok(Math.abs(kw.requiredAmps - 120.281 * 1.1) < 0.01, `${kw.requiredAmps}`);
+  });
+
   it('returns error for oversize load', () => {
     const r = sizeFeeder({ loadAmps: 99999 });
     assert.ok('error' in r);

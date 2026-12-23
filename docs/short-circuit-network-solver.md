@@ -97,8 +97,13 @@ result's own fields are the side away from the source, named in `reportedSide`, 
 always belong together. The Short Circuit table and PDF, the IEC 60909 page, CSV and PDF, and the project
 report list one row per side. A winding whose voltage was not entered is listed as not evaluated and says so.
 
-Arc flash takes its bolted current at the voltage before the fault, so it reads 5% below the current shown here at low
-voltage and by the method auto-selected above 1 kV up to 10% below. The factors 1.05 and c give the highest current for
+The maximum current takes cables at 20 °C by either method, which is the resistance of NEC Table 9 over 1.22. A cool cable
+lets more current through. An ANSI run that asks for the minimum keeps the 75 °C of the table; an IEC one takes the
+temperature at the end of the fault. An ANSI run takes 1.05 times the normal voltage before the fault. The Short Circuit
+page has a field for another value, from 0.8 to 1.2, and the One-Line, the curves page and the API use the same one.
+
+Arc flash takes its bolted current at the normal voltage and with cables at 75 °C, so it reads 5% below the current shown
+here at low voltage and up to 10% below it above 1 kV, and a little more behind a long cable. The factors 1.05 and c give the highest current for
 equipment ratings. In arc flash a higher current can make a device look faster and the energy lower.
 
 Arc flash works out the incident energy at each winding, with its own fault current and voltage, and reports

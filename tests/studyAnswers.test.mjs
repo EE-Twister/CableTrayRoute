@@ -86,7 +86,7 @@ it('uses the limit of the design basis for one cable, and never allows a path le
 it('reads Load Flow, Short Circuit and Arc Flash from what they save', () => {
   const flow = describeStudyAnswer('loadFlow', studies.loadFlow);
   assert.deepEqual([flow.status, flow.label], ['warn', 'Partly checked'], 'no cable of the sample has a rating on the One-Line');
-  assert.match(flow.headline, /^Every solved bus is between 0\.95 and 1\.05 pu\. The voltage furthest from normal is 0\.986 pu at CMP-101/);
+  assert.match(flow.headline, /^Every solved bus is between 0\.95 and 1\.05 pu\. The voltage furthest from normal is 0\.981 pu at CMP-101/);
   const fault = describeStudyAnswer('shortCircuit', studies.shortCircuit, { components });
   assert.match(fault.headline, /^Every rating that is entered covers its fault current\. The highest three-phase fault is 26\.5 kA at MAIN-SWBD-101\.$/);
   assert.equal(fault.label, 'Partly checked', 'most locations have no rating to compare with');

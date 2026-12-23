@@ -115,7 +115,7 @@
             <label><input type="checkbox" name="balanced" checked aria-describedby="balanced-hint"> Balanced three-phase</label>
           </div>
           <p id="basemva-hint" class="field-hint">Base MVA is only the base of the calculation. It doesn’t change the answer, so 100 fits most networks.</p>
-          <p id="balanced-hint" class="field-hint">Clear this for a study of phases A, B and C. Loads with no phase are divided evenly. Set Phase Assignment in One-Line Properties for single-phase and two-phase loads.</p>
+          <p id="balanced-hint" class="field-hint">Clear this for a study of phases A, B and C. Loads with no phase are divided evenly. Set Phase Assignment in One-Line Properties for single-phase and two-phase loads. The phases are solved one by one, so the lowest one can read about 4% high on a badly unbalanced feeder.</p>
           <button class="btn primary-btn" id="run-loadflow-btn" type="submit">Run Study</button>
           <button id="export-loadflow-btn" type="button" disabled>Export Valid Result</button>
         </form>

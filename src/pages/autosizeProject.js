@@ -122,6 +122,9 @@ export function initAutoSizeProject(prefix) {
     const fields = !now ? starting : isMotor ? motorFields(now.load, now.circuit) : feederFields(now.circuit);
     const cleared = Object.fromEntries(filled.filter(id => !(id in fields)).map(id => [id, missingValue('', 'Nothing is picked from the project.')]));
     filled = Object.keys(fields);
+    // The project says whether a load is continuous, not how much of it is.
+    const part = document.getElementById('feeder-continuous-part');
+    if (part && !isMotor) part.value = '';
     link.update({ ...cleared, ...fields }, { force: true });
   });
 

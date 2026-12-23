@@ -59,7 +59,7 @@ assert.equal(voltage.inputs.buses.find(bus => bus.id === 'B1').connections.lengt
     { id: 'T1', type: 'transformer', subtype: 'two_winding', kva: 1000, voltage_primary: 13800, voltage_secondary: 480, percent_z: 5.75, xr_ratio: 6, connections: [{ target: 'B2', sourcePort: 1 }] },
     { id: 'B2', type: 'bus', tag: 'B2', baseKV: 0.48, connections: [{ target: 'L1' }], ...bus },
     { id: 'L1', type: 'static_load', kw: 500, kvar: 200, connections: [] },
-    { id: 'G2', type: 'generator', subtype: 'synchronous', kw: 200, kvar: 50, connections: [{ target: 'B2' }] },
+    { id: 'G2', type: 'generator', subtype: 'synchronous', kw: 200, operating_kw: 200, operating_kvar: 50, connections: [{ target: 'B2' }] },
   ] }] });
   const compare = drawing => {
     const imported = buildVoltageStabilityProjectInputs(drawing);

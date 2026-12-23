@@ -39,6 +39,7 @@
  */
 
 import { R20_AL, R20_CU } from './iec60228.mjs';
+import { MAX_SPACED_CABLES, airFormation, airGroupFactor, airT4, threeCoreAirNote } from './cablesInAir.mjs';
 import {
   buriedGroupSources,
   bundleEnvelopeRatio,
@@ -298,6 +299,8 @@ export function dielectricLoss({
  * @param {boolean} [p.armoured=false] Whether cable has metallic armour
  * @param {string} [p.voltageClass]   Rated voltage U0/U such as '12/20kV'; sets the resistivity of EPR and PVC
  * @param {number} [p.U0_kV=0]        Phase-to-earth voltage (kV), used the same way
+ * @param {number} [p.temperatureRiseK] Conductor over air (K), for cables in air; from 30 °C air when left out
+ * @param {import('./cablesInAir.mjs').AirFormation} [p.formation='single'] How single-core cables lie, in air
  * @returns {{ T1: number, T2: number, T3: number, T4: number, lambdaSheath: number }}
  */
 export function thermalResistances({
@@ -313,6 +316,8 @@ export function thermalResistances({
   armoured = false,
   voltageClass = '',
   U0_kV = 0,
+  temperatureRiseK,
+  formation = 'single',
 }) {
   if (!finitePositive(sizeMm2)) throw new Error('Conductor cross-section must be a finite positive number.');
   if (!finitePositive(insulThickMm)) throw new Error('Insulation thickness must be a finite positive number.');
@@ -400,15 +405,6 @@ export function thermalResistances({
     const T4_wall = (RHO_DUCT / (2 * Math.PI)) * Math.log(D_duct_od / (D_duct_od * DUCT_ID_RATIO));
     T4 = T4_soil + T4_air + T4_wall;
     conduitParts = { soil: T4_soil, gap: T4_air, wall: T4_wall, outerDiameterMm: D_duct_od };
-  } else if (installMethod === 'tray') {
-    // Cable tray in air: natural convection + radiation (IEC 60287-2-1 §2.2.6)
-    // Simplified: T4 = 1/(h × π × D_e) where h ≈ 8 W/(m²·K) combined convection + radiation
-    const h = 8.0; // W/(m²·K) — free-air horizontal tray, single layer
-    T4 = 1 / (h * Math.PI * D_e);
-  } else {
-    // Free air: same natural convection formula
-    const h = 9.0; // slightly higher in free air vs. tray
-    T4 = 1 / (h * Math.PI * D_e);
   }
 
   // Sheath/screen loss factor λ1 (simplified — screen dissipation factor)
@@ -416,6 +412,15 @@ export function thermalResistances({
   // With the screens bonded at both ends it is not zero: 0.294 in CIGRE TB 880 Case 0.
   // The screen and its bonding are not inputs, so λ1 stays 0 and the result warns above 1 kV (lossWarnings).
   const lambdaSheath = 0.0;
+
+  if (T4 === undefined) {
+    // Free air, and a perforated tray or ladder, which IEC 60364-5-52 rates as free air (methods E and F).
+    const share = 1 + lambdaSheath + (armoured ? ARMOUR_LOSS : 0);
+    T4 = airT4({
+      diameterMm: D_e_mm, formation, riseK: temperatureRiseK ?? MAX_TEMP_C[insulation] - 30,
+      inside: T1 / nCores + (1 + lambdaSheath) * T2 + share * T3, share,
+    });
+  }
 
   if (![T1, T2, T3, T4, D_e_mm, d_c].every(Number.isFinite)) {
     throw new Error('Thermal geometry produced a non-finite result; check installation and cable dimensions.');
@@ -432,6 +437,9 @@ export function thermalResistances({
     ...(conduitParts ? { conduitParts } : {}),
   };
 }
+
+/** Armour loss factor λ2 for steel wire armour, simplified. */
+const ARMOUR_LOSS = 0.06;
 
 /** Duct inside diameter as a share of its outside diameter (wall about 4.5 % of OD). */
 const DUCT_ID_RATIO = 1 - 0.09;
@@ -491,36 +499,18 @@ function buriedGroupT4({ nCables, groupArrangement, burialDepthMm, soilResistivi
 // ---------------------------------------------------------------------------
 
 /**
- * Screening group factor for cables in air (tray, free air).
+ * Group factor for cables in air (tray, free air), from the tables of IEC 60364-5-52: see cablesInAir.mjs.
  *
- * Multiple cables laid in close proximity run hotter than a single cable because
- * mutual heating reduces each cable's ability to dissipate heat. The factors do
- * not depend on depth, soil or spacing and overrate buried groups by 12 to 29 %,
- * so calcAmpacity() uses the image method for those. The table's source has not
- * been substantiated.
+ * It does not depend on depth or soil, and overrates buried groups, so calcAmpacity() uses the image method
+ * for those.
  *
  * @param {number} n              Number of cables in the group (≥ 1)
  * @param {'flat'|'trefoil'|'flat-touching'} [arrangement='flat']
+ * @param {number} [nCores=3]
  * @returns {number} Derating factor f (0 < f ≤ 1.0)
  */
-export function groupDerating(n, arrangement = 'flat') {
-  if (n <= 1) return 1.0;
-
-  // Flat formation spaced one cable diameter apart, and touching in flat or trefoil
-  const flatSpaced = { 1: 1.00, 2: 0.90, 3: 0.82, 4: 0.77, 5: 0.73, 6: 0.70 };
-  const trefoilTouching = { 1: 1.00, 2: 0.87, 3: 0.79, 4: 0.75, 5: 0.72, 6: 0.69 };
-  const flatTouching = { 1: 1.00, 2: 0.85, 3: 0.76, 4: 0.72, 5: 0.69, 6: 0.66 };
-
-  const table = arrangement === 'trefoil'
-    ? trefoilTouching
-    : arrangement === 'flat-touching'
-    ? flatTouching
-    : flatSpaced;
-
-  if (n <= 6) return table[n];
-  // For n > 6: approximate linear extrapolation from n=5→6 slope
-  const slope = (table[6] - table[5]);
-  return Math.max(0.45, table[6] + slope * (n - 6));
+export function groupDerating(n, arrangement = 'flat', nCores = 3) {
+  return airGroupFactor(n, arrangement, nCores);
 }
 
 // ---------------------------------------------------------------------------
@@ -641,12 +631,14 @@ export function calcAmpacity({
   const deltaTheta = thetaMax - ambientTempC; // temperature rise budget (K)
 
   // --- Thermal resistances (and cable geometry) ---
-  const {
-    T1, T2, T3, T4: T4_self, lambdaSheath, D_e_mm, d_c_mm, conduitParts,
-  } = thermalResistances({
+  const resistances = (/** @type {import('./cablesInAir.mjs').AirFormation} */ formation) => thermalResistances({
     sizeMm2, insulation, insulThickMm, outerSheathMm,
     installMethod, burialDepthMm, soilResistivity, conduitOD_mm, nCores, armoured, voltageClass, U0_kV,
+    temperatureRiseK: deltaTheta, formation,
   });
+  const {
+    T1, T2, T3, T4: T4_self, lambdaSheath, D_e_mm, d_c_mm, conduitParts,
+  } = resistances('single');
 
   // --- AC resistance at operating temperature ---
   // Proximity-effect spacing s: cores touching inside a multi-core cable
@@ -668,11 +660,14 @@ export function calcAmpacity({
   const buriedGroup = nCables > 1 && (installMethod === 'direct-burial' || installMethod === 'conduit')
     ? buriedGroupT4({ nCables, groupArrangement, burialDepthMm, soilResistivity, D_e_mm, conduitParts })
     : null;
-  const T4 = buriedGroup ? round4(buriedGroup.T4) + T4_extra : T4_single;
+  const inAir = installMethod === 'tray' || installMethod === 'air';
+  const formation = airFormation(nCores, nCables, groupArrangement);
+  const T4 = buriedGroup ? round4(buriedGroup.T4) + T4_extra
+    : inAir && formation !== 'single' ? resistances(formation).T4 + T4_extra : T4_single;
 
   const lambda1 = lambdaSheath;
   // Armour loss factor λ2 — conservative simplified model for steel-wire armour
-  const lambda2 = armoured ? 0.06 : 0.0;
+  const lambda2 = armoured ? ARMOUR_LOSS : 0.0;
 
   const n = nCores; // number of load-carrying conductors
 
@@ -689,10 +684,9 @@ export function calcAmpacity({
 
   // --- Grouping ---
   // Buried: rate the hottest cable with its neighbours' heat in T4.
-  // In air: screening factor table.
-  const f_table = groupDerating(nCables, groupArrangement);
-  const I_rated = buriedGroup ? rate(T4) : I_base * f_table;
-  const f_group = buriedGroup ? I_rated / I_base : f_table;
+  // In air: the cooling of the formation, then the factor for more than one circuit or multicore cable.
+  const I_rated = rate(T4) * (buriedGroup ? 1 : groupDerating(nCables, groupArrangement, nCores));
+  const f_group = I_rated / I_base;
 
   // --- Conductor temperature at rated current (reverse-check) ---
   const thetaConductor = ambientTempC
@@ -726,11 +720,12 @@ export function calcAmpacity({
     // Grouping
     nCables, groupArrangement,
     f_group: round4(f_group),
-    groupingMethod: nCables > 1 ? (buriedGroup?.method ?? 'table') : 'none',
+    groupingMethod: nCables > 1 ? (buriedGroup?.method ?? 'iec-60364-table') : 'none',
     // Derived
     thetaConductorActual: Math.round(thetaConductor * 10) / 10,
     warnings: [
       ...(buriedGroup?.note ? [buriedGroup.note] : []),
+      ...(inAir ? airWarnings({ nCables, nCores, groupArrangement, ratedKv: ratedVoltageKv(voltageClass, U0_kV), sizeMm2, material, insulation, touching: () => rate(resistances(airFormation(nCores, nCables, 'flat-touching')).T4 + T4_extra) * groupDerating(nCables, 'flat-touching', nCores) }) : []),
       ...lossWarnings(nCores, ratedVoltageKv(voltageClass, U0_kV)),
       ...buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, installMethod, soilResistivity }),
     ],
@@ -760,6 +755,16 @@ function lossWarnings(nCores, ratedKv) {
   return [nCores === 1
     ? 'The heat of currents in the screens is not included. With the screens bonded at both ends, this rating can be about 7 % too high. The detailed direct-burial screen on the IEC 60287 page takes a sheath loss factor.'
     : 'The filling between the screened cores of cable above 1 kV holds back more heat than this model allows for. This rating can be about 6 % too high.'];
+}
+
+/** @param {{ nCables: number, nCores: number, groupArrangement: string, touching: () => number, ratedKv: number, sizeMm2: number, material: string, insulation: string }} cable */
+function airWarnings({ nCables, nCores, groupArrangement, touching, ratedKv, sizeMm2, material, insulation }) {
+  const spaced = groupArrangement === 'flat' && nCables > 1;
+  return [
+    ...(spaced && nCables <= MAX_SPACED_CABLES ? [`This rating needs a gap of one cable diameter between the cables along the whole run. Where they touch it is ${Math.round(touching())} A.`] : []),
+    ...(spaced && nCables > MAX_SPACED_CABLES ? [`The published factors for spaced cables stop at ${MAX_SPACED_CABLES}, so the factor for touching cables is used.`] : []),
+    ...(nCores === 3 && !(ratedKv > 1.1) ? [threeCoreAirNote({ sizeMm2, material, insulation })] : []),
+  ];
 }
 
 function buildWarnings({ sizeMm2, ambientTempC, thetaMax, f_group, I_rated, installMethod, soilResistivity }) {

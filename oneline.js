@@ -1739,9 +1739,9 @@ function normalizeStudySettings(raw = {}) {
         : defaultStudySettings.loadFlow.maxIterations
     },
     shortCircuit: {
-      method: typeof sc.method === 'string' && sc.method.trim().toUpperCase() === 'ANSI' ? 'ANSI' : 'IEC'
+      method: typeof sc.method === 'string' && sc.method.trim().toUpperCase() === 'ANSI' ? 'ANSI' : 'IEC', ...(sc.prefaultFactor ? { prefaultFactor: sc.prefaultFactor } : {})
     },
-    ...(raw?.arcFlash ? { arcFlash: raw.arcFlash } : {}) // set on the Arc Flash page
+    ...(raw?.arcFlash ? { arcFlash: raw.arcFlash } : {}) // set on the Arc Flash page, as the factor is on Short Circuit
   };
 }
 
