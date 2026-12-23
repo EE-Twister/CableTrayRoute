@@ -8,7 +8,7 @@ When successful route results exist, the estimator uses the signed, route-scoped
 
 Cable cost covers every parallel run in the Cable Schedule: conductors × length × **Parallel Runs** × unit price. Routed lengths are used when they exist, otherwise the schedule's **Length (ft)**. Trays and conduits without a typed length use the distance between their start and end points.
 
-When the price list has no entry for a size (for example 600 kcmil), the category's general figure is used. Those line items are marked "No price listed for this size" and totalled in a warning at the top of the results, and the workbook marks them under **Price Note**. A category with no general figure either (supports and ductbank construction, unless you import prices) is counted at $0: the warning names it and the workbook says "No price listed: counted at $0".
+When the price list has no entry for a size (for example 600 kcmil), the category's general figure is used. Those line items are marked "No price listed for this size" and named under the total, and the workbook marks them under **Price Note**. A category with no general figure either (supports and ductbank construction, unless you import prices) is counted at $0: the total is marked Incomplete, names it as not included, and the workbook says "No price listed: counted at $0".
 
 For detailed estimates — such as those submitted to a client or used for contractor bid comparison — you can import a **custom pricing book** from a CSV file. Typical sources include:
 
@@ -19,12 +19,16 @@ For detailed estimates — such as those submitted to a client or used for contr
 
 Imported pricing is saved in your browser and persists between sessions so you do not need to re-import on every visit.
 
+**Typed quantities** prices lines you type or paste, without a project and without saving. With empty schedules the page opens there. See [Quick network and typed tables](quick-network.md).
+
+The project estimate shows its total first, then a bar with each part of it. A part without a price is hatched. If the routes are older than the schedules the page says so and offers the lengths of the schedules instead. The last estimate shows again when you open the page, marked out of date when the project changed after it.
+
 ---
 
 ## Importing a Pricing Book
 
 1. Open **Cost Estimate** (`costestimate.html`).
-2. Expand **Price Overrides (optional)**.
+2. Expand **Prices and labor rates**.
 3. Click **Import Pricing CSV** and select your `.csv` file.
 4. A confirmation dialog reports how many entries were loaded and any warnings.
 5. The **pricing basis** line below the buttons updates to show the source name and date from your CSV.
@@ -34,7 +38,7 @@ Imported pricing is saved in your browser and persists between sessions so you d
 
 ## Regional and Date Escalation
 
-The **Estimate Basis & Escalation** section applies three independent factors:
+**Advanced: dates, region and price indexes** applies three independent factors:
 
 ```
 material factor = current PPI index / base PPI index

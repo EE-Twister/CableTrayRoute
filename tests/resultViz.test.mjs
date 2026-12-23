@@ -25,10 +25,14 @@ assert.strictEqual(ppeCategoryForEnergy(null).id, 'unknown');
 
 const scRows = shortCircuitBarRows([['a', { equipmentTag: 'MSB', threePhaseKA: 43 }], ['b', { threePhaseKA: 'x' }]]);
 assert.strictEqual(scRows.length, 1);
-assert.strictEqual(scRows[0].status, 'warn');
+assert.strictEqual(scRows[0].status, 'info', 'no verdict without a rating');
 assert.match(scRows[0].note, /50 kA/);
 
-assert.strictEqual(arcFlashBarRows([['x', { incidentEnergy: 12, boundary: 900 }]])[0].status, 'warn');
+const [twelve] = arcFlashBarRows([['x', { incidentEnergy: 12.04, boundary: 914.4 }]]);
+assert.strictEqual(twelve.status, 'warn');
+assert.match(twelve.valueLabel, /PPE rated at least 12\.1$/, 'rounded up, and no PPE category from an energy');
+assert.match(twelve.note, /914 mm \(3\.0 ft\)/);
+assert.deepStrictEqual([1.2, 1.3, 40, 41].map(incidentEnergy => arcFlashBarRows([['x', { incidentEnergy }]])[0].status), ['pass', 'warn', 'warn', 'fail']);
 // A stale or input-incomplete location never shows a pass/review/fail verdict.
 const notReady = arcFlashBarRows(
   [['x', { incidentEnergy: 3.8, boundary: 1067 }], ['y', { incidentEnergy: 0.9, boundary: 350 }]],
@@ -48,7 +52,7 @@ assert.strictEqual(scNotReady[0].status, 'na');
 assert.strictEqual(scNotReady[0].badgeLabel, 'Stale');
 assert.strictEqual(scNotReady[0].notReady, true);
 assert.match(scNotReady[0].note, /not current/);
-assert.strictEqual(scNotReady[1].status, 'pass');
+assert.strictEqual(scNotReady[1].status, 'info');
 const lfBuses = [{ id: 'B1', Vm: 0.9 }, { id: 'B2', Vm: 1.0 }];
 assert.strictEqual(loadFlowVoltageRows(lfBuses)[0].status, 'fail');
 const lfStale = loadFlowVoltageRows(lfBuses, bus => bus.id, { stale: true });

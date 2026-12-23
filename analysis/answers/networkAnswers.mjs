@@ -110,7 +110,23 @@ export function describeShortCircuit(result, { components = [] } = {}) {
   };
 }
 
+/** The IEC 60909 page keeps the same rows as Short Circuit, but no other page reads them. @param {any} result @param {AnswerContext} [context] @returns {AnswerInput | null} */
+export function describeIec60909(result, context = {}) {
+  const answer = describeShortCircuit(result, context);
+  if (!answer) return null;
+  const minimum = Object.values(result).some(row => row?.studyOptions?.cMode === 'min');
+  return {
+    ...answer,
+    // A minimum fault is for the protection. Holding it against an interrupting rating would pass equipment it shouldn't.
+    ...(minimum ? { status: /** @type {'info'} */ ('info'), headline: answer.headline.replace(/^.*(The highest three-phase fault)/, '$1').replace('fault is', 'minimum fault is'), measures: [], worst: null, coverage: null, meaning: 'Protection has to pick this current up. For interrupting and peak ratings, run the maximum.' } : {}),
+    notes: ['Arc Flash and Equipment Evaluation take their fault currents from the Short Circuit page, not from here.'],
+    next: [{ label: 'Open Short Circuit', href: 'shortCircuit.html' }],
+  };
+}
+
 const DANGER_CAL = 40;
+/** To one decimal, never down: 6.62 rounded to 6.6 would name clothing that is rated too low. @param {number} rating */
+export const roundedUp = rating => Math.ceil(rating * 10 - 1e-6) / 10;
 const MM_PER_FOOT = 304.8;
 
 /** @param {any} result a saved arcFlash result @returns {AnswerInput | null} */
@@ -125,6 +141,8 @@ export function describeArcFlash(result) {
   const next = [...(missed.length ? [{ label: 'Complete the inputs on the One-Line', href: 'oneline.html' }] : []), { label: 'Look at the clearing times in TCC', href: 'tcc.html' }];
   if (!worst || worst.energy === null) return { status: 'na', headline: 'No location has an incident energy that can be used.', coverage, next };
   const energy = worst.energy;
+  const guessed = rows.filter(item => item.row.calculationInputs?.clearingTimeSource === 'default-assumption').length;
+  const guess = guessed ? ` ${guessed === rows.length ? 'It rests' : 'Some places rest'} on an assumed trip time of 0.2 s, at ${tidyNumber(guessed, 0)} of ${countOf(rows.length, 'places')}.` : '';
   const over = rows.filter(item => (item.energy ?? 0) > DANGER_CAL).length;
   const small = ppeCategoryForEnergy(energy).rank === 0;
   const rating = numberOrNull(worst.row.minimumArcRatingCalCm2) || energy;
@@ -132,14 +150,14 @@ export function describeArcFlash(result) {
   return {
     status: over ? 'fail' : small ? 'pass' : 'warn',
     label: over ? 'Above 40 cal/cm²' : small ? 'Below 1.2 cal/cm²' : 'Arc-rated PPE needed',
-    headline: over ? `${countOf(over, 'locations')} ${over === 1 ? 'is' : 'are'} above ${DANGER_CAL} cal/cm². The highest is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`
-      : `The highest incident energy is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`,
+    headline: `${over ? `${countOf(over, 'locations')} ${over === 1 ? 'is' : 'are'} above ${DANGER_CAL} cal/cm². The highest is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`
+      : `The highest incident energy is ${withUnit(energy, 'cal/cm²', 1)} at ${worst.name}.`}${guess}`,
     measures: [{ label: 'Highest incident energy', value: energy, unit: 'cal/cm²', digits: 1, max: DANGER_CAL, scale: 'log', from: Math.min(1, 10 ** Math.floor(Math.log10(Math.max(energy, 0.01)))), item: worst.name, warnAt: 1.2 / DANGER_CAL }],
     worst: { item: worst.name, text: `${withUnit(energy, 'cal/cm²', 1)}${boundary ? `, boundary ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} (${withUnit(boundary, 'mm', 0)})` : ''}` },
     coverage,
     meaning: over ? 'Energized work is generally not permitted above 40 cal/cm². A faster trip or a lower fault current brings the energy down.'
       : small ? 'A second-degree burn on bare skin starts at about 1.2 cal/cm².'
-        : `Work there needs clothing and PPE with an arc rating of at least ${withUnit(rating, 'cal/cm²', 1)}.${boundary ? ` So does everyone within ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} of it.` : ''}`,
+        : `Work there needs clothing and PPE with an arc rating of at least ${withUnit(roundedUp(rating), 'cal/cm²', 1)}.${boundary ? ` So does everyone within ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} of it.` : ''}`,
     next,
   };
 }

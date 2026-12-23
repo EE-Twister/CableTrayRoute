@@ -1031,7 +1031,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: deliverables
 
 **Standalone Inputs**
-- Imported route workbook, manual route rows, QR options, and pull grouping controls.
+- One pull typed on the page: runs and bends, cable weight and diameter, conduit, friction, and limits. Not saved.
+- Imported route workbook and QR options.
 
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1047,6 +1048,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `cableSchedule` (schedule): The cable of a typed pull, added on request. Consumers: `cableschedule.html`.
 - `settings.pullPlanArtifact` (setting): Saved per-pull physical inputs, limits, direction comparison, jam screening, results, and coverage warnings. Consumers: `projectreport.html`, `submittal.html`, `fieldview.html`.
 - `settings.deliverableArtifacts` (setting): Source-fingerprinted current pull-plan record. Consumers: `projectreport.html`, `submittal.html`.
 - `export-only` (export): Pull cards, QR payloads, pull tables, and route visual exports. Consumers: `projectreport.html`.
@@ -1102,7 +1104,8 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: deliverables
 
 **Standalone Inputs**
-- Manual quantities, electrical/civil labor rates, mixed-unit productivity, regional wage basis, escalation indexes, custom price book imports, and estimate assumptions.
+- Quantities typed or pasted into the page, not saved.
+- Electrical/civil labor rates, mixed-unit productivity, regional wage basis, escalation indexes, custom price book imports, and estimate assumptions.
 
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1119,6 +1122,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
+- `cableSchedule` (schedule): Typed cable quantities added on request. Consumers: `cableschedule.html`.
 - `settings.customPricing` (setting): Custom electrical, support, fitting, and civil assembly pricing/productivity book. Consumers: `costestimate.html`.
 - `settings.costEstimateBasis` (setting): Regional wage and index escalation basis with source metadata. Consumers: `costestimate.html`, `projectreport.html`.
 - `settings.costEstimateArtifact` (setting): Latest estimate summary, governed pricing basis, signed route quantity and cost assurance, blockers, and line-item rows persisted for report and lifecycle packages. Consumers: `projectreport.html`, `submittal.html`.
@@ -1715,7 +1719,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Manual cable length/load rows, circuit classification, voltage, and conductor settings.
+- Cables typed or pasted into the page: size, material, sets, length, current, voltage, phases, power factor, and raceway. Not saved.
 
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
@@ -1726,7 +1730,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 
 **Outputs**
-- `cableSchedule` (schedule): Selected conductor-size recommendations applied through the governed cable schedule. Consumers: `cableschedule.html`, `scenarios.html`, `projectreport.html`.
+- `cableSchedule` (schedule): Selected conductor-size recommendations applied through the governed cable schedule, and typed cables added on request. Consumers: `cableschedule.html`, `scenarios.html`, `projectreport.html`.
 - `studyResults.voltageDropStudy` (study-result): Saved individual and feeder-plus-branch voltage-drop result with source traceability and sizing recommendations. Consumers: `scenarios.html`, `projectreport.html`.
 - `export-only` (export): Voltage drop reports and CSV exports. Consumers: `projectreport.html`.
 
@@ -1790,7 +1794,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Manual source impedance, fault location, equipment ratings, and device settings.
+- Quick network typed on the page: supply, transformer, cable, motors, and equipment rating. Not saved.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
@@ -1828,7 +1832,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- IEC network source data, transformer/cable impedance, voltage factor, and fault location inputs.
+- Quick network typed on the page: supply, transformer, cable, motors, and equipment rating. Not saved.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
@@ -1862,7 +1866,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Manual equipment data, working distance, clearing time, enclosure, and label options.
+- Quick network typed on the page: known fault current or supply, transformer and cable, gap, electrodes, enclosure, working distance, and clearing time or device. Not saved.
 
 **Project Inputs**
 - `settings.siteData` (setting, optional): Wind, seismic, snow, soil, ambient, elevation and frequency values entered once for the project. Pages with the site data strip can also change them.
@@ -1874,6 +1878,11 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
