@@ -1,3 +1,5 @@
+import { parseSpectrum } from '../../analysis/harmonicSpectrum.mjs';
+
 export const MANUAL_HARMONIC_PROFILE_ID = 'custom';
 
 export const BUILT_IN_HARMONIC_PROFILES = Object.freeze([
@@ -117,27 +119,8 @@ export function createCustomHarmonicProfile(label, spectrum) {
 }
 
 export function parseHarmonicSpectrumPoints(spectrum) {
-  const valuesByOrder = new Map();
-  if (!spectrum) return [];
-  if (Array.isArray(spectrum)) {
-    spectrum.forEach((value, index) => {
-      const percent = Number(value);
-      const order = index + 1;
-      if (Number.isFinite(percent) && percent > 0 && order > 1) valuesByOrder.set(order, percent);
-    });
-  } else if (typeof spectrum === 'string') {
-    spectrum.split(/[,\s]+/).forEach(part => {
-      if (!part) return;
-      const [orderPart, percentPart] = part.split(':');
-      const order = Number(orderPart);
-      const percent = Number(percentPart ?? orderPart);
-      if (Number.isFinite(order) && Number.isFinite(percent) && order > 1 && percent >= 0) {
-        valuesByOrder.set(order, percent);
-      }
-    });
-  }
-  return [...valuesByOrder.entries()]
-    .map(([order, pct]) => ({ order, pct }))
+  return Object.entries(parseSpectrum(spectrum))
+    .map(([order, pct]) => ({ order: Number(order), pct }))
     .sort((first, second) => first.order - second.order);
 }
 

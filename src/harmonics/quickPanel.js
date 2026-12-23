@@ -2,6 +2,7 @@
 import { buildAnswer, tidyNumber, withUnit } from '../../analysis/answerModel.mjs';
 import { voltageDistortionLimits } from '../../analysis/harmonicLimits.mjs';
 import { estimateHarmonicDistortion, parseSpectrum } from '../../analysis/harmonics.js';
+import { unreadSpectrumParts } from '../../analysis/harmonicSpectrum.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
@@ -72,7 +73,7 @@ function start() {
       capacitorKvar: readNumber('qh-cap') || 0,
       spectrum: parseSpectrum(spectrum.value),
     };
-    if (!Object.keys(inputs.spectrum).length) problems.push(['qh-spectrum', 'Enter each order with its percent, such as 5:20, 7:14.']);
+    if (!Object.keys(inputs.spectrum).length || unreadSpectrumParts(spectrum.value).length) problems.push(['qh-spectrum', 'Enter each order with its percent, such as 5:20, 7:14.']);
     if (reportProblems(problems, fail)) return;
     const result = checkOneSource(inputs);
     if (!byId('qh-answer')) {

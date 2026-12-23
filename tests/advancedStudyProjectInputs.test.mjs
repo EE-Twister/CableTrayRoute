@@ -79,6 +79,7 @@ const frequency = buildFrequencyScanProjectInputs(oneLine, {
 }, [{ id: 'C1', tag: 'C-1', r_ohm_per_kft: 0.05, x_ohm_per_kft: 0.04, length_ft: 500 }]);
 assert.equal(frequency.ready, true);
 assert.ok(frequency.inputs.scMva > 200);
-assert.equal(frequency.inputs.cables[0].lengthKft, 0.5);
+// The fault level is at the scanned bus, so no cable of the schedule stands between the source and the bus.
+assert.deepEqual(frequency.inputs.cables, []);
 
 console.log('advanced study project input tests passed');

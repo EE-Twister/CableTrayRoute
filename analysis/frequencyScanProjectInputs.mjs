@@ -1,7 +1,7 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
-import { cableLengthFt, drawnSymbolLengthFt } from '../utils/cableLength.mjs';
+import { isCapacitorBank, nearestNodes, readCapacitorBank } from './drawnCapacitors.mjs';
 
 function finite(...values) {
   for (const value of values) {
@@ -11,18 +11,11 @@ function finite(...values) {
   return null;
 }
 
+const round2 = value => Math.round(value * 100) / 100;
+
 function componentsFrom(oneLine = {}) {
   return (Array.isArray(oneLine.sheets) ? oneLine.sheets : [])
     .flatMap(sheet => Array.isArray(sheet?.components) ? sheet.components : []);
-}
-
-function propsOf(component = {}) {
-  return { ...component, ...(component.parameters || {}), ...(component.props || {}) };
-}
-
-function labelOf(component, index) {
-  const props = propsOf(component);
-  return props.tag || props.ref || props.name || props.label || component.id || `Item ${index + 1}`;
 }
 
 function findFirstNumber(value, keys, seen = new Set()) {
@@ -66,35 +59,20 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   const xrFields = ['xrRatio', 'xOverR', 'x_r_ratio', 'asymXR'];
   const xrRatio = findFirstNumber(atBus, xrFields) || findFirstNumber(shortCircuit, xrFields) || 10;
 
+  const baseFreqHz = resolveSystemFrequencyHz(components, options);
   const capacitorBanks = [];
   const filters = [];
-  components.forEach((component, index) => {
-    const props = propsOf(component);
-    const kind = `${component.type || ''} ${component.subtype || ''}`.toLowerCase();
-    if (!kind.includes('capacitor')) return;
-    const kvar = finite(props.rated_kvar, props.kvar, props.kVAr);
-    if (!(kvar > 0)) return;
-    const label = labelOf(component, index);
-    const explicitReactorPct = finite(props.reactor_percent, props.reactor_pct, props.detuning_percent);
-    const detunedHz = finite(props.detuned_hz, props.tuning_hz);
-    const reactorPct = explicitReactorPct || (detunedHz > 0 ? 100 * Math.pow(60 / detunedHz, 2) : null);
-    if (props.detuned === true || reactorPct > 0) filters.push({ reactorPct, kvar, label });
-    else capacitorBanks.push({ kvar, label });
+  const bankWarnings = [];
+  const kvOf = new Map(model.buses.map(bus => [bus.id, finite(bus.baseKV)]));
+  const busOf = nearestNodes(components, kvOf.keys());
+  components.filter(isCapacitorBank).forEach(component => {
+    const busKv = kvOf.get(busOf.get(component.id)) || systemKv;
+    const { label, kvar, reactorPct, detuned, problem } = readCapacitorBank(component, { busKv, frequencyHz: baseFreqHz });
+    if (problem) bankWarnings.push(`${label} ${problem}. Check its size and reactor before you run the scan.`);
+    if (kvar === null) return;
+    if (detuned) filters.push({ reactorPct: reactorPct === null ? null : round2(reactorPct), kvar: round2(kvar), label });
+    else capacitorBanks.push({ kvar: round2(kvar), label });
   });
-
-  const scheduleRows = Array.isArray(cableSchedule) ? cableSchedule : [];
-  const rawCables = components.filter(component => `${component.type || ''} ${component.subtype || ''}`.toLowerCase().includes('cable'));
-  const cableRows = scheduleRows.length ? scheduleRows : rawCables;
-  const cables = cableRows.map((component, index) => {
-    const props = propsOf(component);
-    const lengthFt = scheduleRows.length ? cableLengthFt(component) : drawnSymbolLengthFt(props);
-    return {
-      rOhmPerKft: finite(props.r_ohm_per_kft, props.rOhmPerKft, props.resistance_ohm_per_kft),
-      xOhmPerKft: finite(props.x_ohm_per_kft, props.xOhmPerKft, props.reactance_ohm_per_kft, 0) || 0,
-      lengthKft: lengthFt > 0 ? lengthFt / 1000 : null,
-      label: labelOf(component, index),
-    };
-  }).filter(cable => Number.isFinite(cable.rOhmPerKft) && cable.rOhmPerKft >= 0 && cable.lengthKft > 0);
 
   const warnings = [];
   if (!(systemKv > 0)) warnings.push('No valid One-Line bus voltage was found.');
@@ -102,22 +80,25 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
     ? 'Saved Short Circuit result is not eligible for this scenario; rerun it or provide independent short-circuit MVA.'
     : 'Run Short Circuit or provide short-circuit MVA at the scanned bus.');
   if (!capacitorBanks.length && !filters.length) warnings.push('No capacitor banks or detuned filters were found.');
-  if (!cables.length) warnings.push('No cable rows with R and length were found; the scan will use source impedance only.');
+  warnings.push(...bankWarnings);
+  if (scMva > 0 && !atBus) warnings.push('The saved fault level names no bus. Check that it is the one at this bus.');
 
   return {
     inputs: {
-      baseFreqHz: resolveSystemFrequencyHz(components, options),
+      baseFreqHz,
       systemKv,
       scMva,
       xrRatio,
       capacitorBanks,
       filters,
-      cables,
+      // The fault level is the one at the scanned bus, so it holds every cable ahead of it. The cables after
+      // the bus feed loads. Neither is between the source and the bus.
+      cables: [],
       harmonicRange: { min: 1, max: 50 },
     },
     ready: systemKv > 0 && scMva > 0,
     warnings,
     sourceStudyKey: shortCircuitKey || null,
-    sourceFingerprint: fingerprintStudySource({ oneLine, shortCircuit, cableSchedule: scheduleRows }),
+    sourceFingerprint: fingerprintStudySource({ oneLine, shortCircuit, cableSchedule: Array.isArray(cableSchedule) ? cableSchedule : [] }),
   };
 }

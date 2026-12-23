@@ -97,6 +97,8 @@ A **detuned reactor** is a series inductor placed in the capacitor branch. The L
 | 7% | 3.78 | 5th harmonic (wider margin) |
 | 14% | 2.68 | 3rd harmonic resonance |
 
+The tuning has to be below the lowest harmonic that is present ([Schneider guide](https://www.electrical-installation.org/enwiki/Possible_solutions_for_power-system_harmonics)). When the 3rd is ticked and a reactor is needed, the page therefore always asks for 14%. A 5.67% or 7% reactor would leave the bank resonating near the 3rd: 1200 kVAR on 25 MVA with 5.67% resonates at order 3.1. With the reactor the bank resonates at `1/√(p + kVAR_cap/kVA_sc)`, and the page gives that order.
+
 The detuned reactor increases the reactive power consumed by the capacitor branch (the net kVAR output is reduced by roughly the detuning percentage), so the bank must be sized slightly larger when a reactor is specified. Consult the manufacturer's datasheet for the exact correction factor.
 
 ---

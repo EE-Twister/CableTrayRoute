@@ -112,16 +112,23 @@ export function resonanceOrder({ kvaScMva, kvarCap, dominantHarmonics = DOMINANT
  * series resonant order of the LC cell.
  *
  * Standard detuning factors per manufacturer practice (ABB, Epcos, Schneider):
- *   p = 5.67%  →  h_tune = 4.30  (protects against 5th-harmonic resonance)
+ *   p = 5.67%  →  h_tune = 4.20  (protects against 5th-harmonic resonance)
  *   p = 7%     →  h_tune = 3.78  (protects against 5th-harmonic resonance, wider margin)
  *   p = 14%    →  h_tune = 2.68  (protects against 3rd-harmonic resonance)
  *
+ * The tuning has to be below the lowest harmonic that is present, so a 3rd harmonic always asks for 14%. With 5.67%
+ * or 7% the bank can resonate on the 3rd.
+ *   Schneider, https://www.electrical-installation.org/enwiki/Possible_solutions_for_power-system_harmonics
+ *     ("below the lowest harmonic frequency present in the system"; "14% is used with high level of 3rd harmonic voltages")
+ *   L&K, https://www.lk-ea.com/blogs/detuned-filters/ (14% when the 3rd is the lowest order, 7% when the 5th is)
+ *
  * @param {number} harmonicOrder  Resonant harmonic order from resonanceOrder()
  * @param {'safe'|'caution'|'danger'} riskLevel
+ * @param {readonly number[]} [harmonics] orders that the loads make
  * @returns {{ needed: boolean, detuningPct: number|null, tunedToOrder: number|null,
  *             rationale: string }}
  */
-export function detuningRecommendation(harmonicOrder, riskLevel) {
+export function detuningRecommendation(harmonicOrder, riskLevel, harmonics = []) {
   if (riskLevel === 'safe') {
     return {
       needed: false,
@@ -134,7 +141,13 @@ export function detuningRecommendation(harmonicOrder, riskLevel) {
   // Choose detuning factor based on proximity to a harmonic
   let detuningPct, tunedToOrder, rationale;
 
-  if (harmonicOrder < 3.5) {
+  const thirdPresent = harmonics.some(order => order <= 3);
+  if (thirdPresent && harmonicOrder >= 3.5) {
+    detuningPct = 14;
+    tunedToOrder = 2.68;
+    rationale = `Resonance order ${harmonicOrder} is near a harmonic that is present, and so is the 3rd. ` +
+      `Specify a 14% detuned reactor (h_tune = 2.68). A 5.67% or 7% reactor would move the resonance towards the 3rd.`;
+  } else if (harmonicOrder < 3.5) {
     // Near 3rd harmonic
     detuningPct = 14;
     tunedToOrder = 2.68;
@@ -161,6 +174,8 @@ export function detuningRecommendation(harmonicOrder, riskLevel) {
       `A 5.67% detuned reactor provides adequate protection in most cases.`;
   }
 
+  // h² (p + kvar / kVA_sc) = 1, and kvar / kVA_sc is 1 / harmonicOrder².
+  rationale += ` The bank then resonates with the supply at order ${(1 / Math.sqrt(detuningPct / 100 + 1 / harmonicOrder ** 2)).toFixed(1)}.`;
   rationale += ` Rate the capacitors for the higher voltage across a detuned cell (V_cap = V / (1 − p), about ` +
     `${(100 / (1 - detuningPct / 100) - 100).toFixed(0)}% above system voltage) and size the reactor for the harmonic current.`;
   return { needed: true, detuningPct, tunedToOrder, rationale };
@@ -339,7 +354,7 @@ export function runCapacitorBankAnalysis(inputs) {
     warnings.push(`The bank resonates at order ${unjudgedOrder}, but no harmonic order is ticked to compare it with. Tick the orders that the loads on this bus make.`);
   } else if (kvaScMva > 0) {
     resonance = resonanceOrder({ kvaScMva, kvarCap: bankResult.recommended, dominantHarmonics: harmonics });
-    detuning = detuningRecommendation(resonance.harmonicOrder, resonance.riskLevel);
+    detuning = detuningRecommendation(resonance.harmonicOrder, resonance.riskLevel, harmonics);
 
     if (resonance.riskLevel === 'danger') {
       warnings.push(

@@ -1,8 +1,13 @@
 import { voltageDistortionLimits } from './harmonicLimits.mjs';
-import { getCables, getOneLine } from '../dataStore.mjs';
+import { getCables, getOneLine, getSiteData } from '../dataStore.mjs';
 import { buildLoadFlowModel, busesFromSupply, isBusComponent } from './loadFlowModel.js';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { loadPower } from './loadPower.mjs';
+import { DEFAULT_FILTER_Q, tunedFilterAdmittance } from './harmonics.js';
+import { parseSpectrum, spectrumProblem } from './harmonicSpectrum.mjs';
+import { banksInService, nearestNodes, readCapacitorBank, withoutOpenSwitches } from './drawnCapacitors.mjs';
+import { siteValue } from './siteData.mjs';
+import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 
 const MIN_MAGNITUDE = 1e-12;
 
@@ -19,6 +24,11 @@ function multiply(a, b) {
     re: a.re * b.re - a.im * b.im,
     im: a.re * b.im + a.im * b.re
   };
+}
+
+function divide(a, b) {
+  const size = b.re * b.re + b.im * b.im;
+  return { re: (a.re * b.re + a.im * b.im) / size, im: (a.im * b.re - a.re * b.im) / size };
 }
 
 function magnitude(value) {
@@ -52,38 +62,7 @@ function truthy(value) {
   return ['1', 'true', 'yes', 'y', 'on'].includes(String(value).trim().toLowerCase());
 }
 
-export function parseHarmonicSpectrum(spec) {
-  const parsed = {};
-  if (!spec) return parsed;
-  if (Array.isArray(spec)) {
-    spec.forEach((value, index) => {
-      const percent = Number(value);
-      const order = index + 1;
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  if (typeof spec === 'object') {
-    Object.entries(spec).forEach(([orderValue, percentValue]) => {
-      const order = Number(orderValue);
-      const percent = Number(percentValue);
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  String(spec).replace(/%/g, '').split(/[,;\s]+/).forEach(token => {
-    if (!token) return;
-    const [orderValue, percentValue] = token.split(/[:=]/);
-    const order = Number(orderValue);
-    const percent = Number(percentValue ?? orderValue);
-    if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-  });
-  return parsed;
-}
-
-function parseAngleMap(value) {
-  return parseHarmonicSpectrum(value);
-}
+export { parseSpectrum as parseHarmonicSpectrum };
 
 function readVoltage(component, fallbackBus) {
   const volts = Number(readField(component, ['voltage', 'volts']));
@@ -256,6 +235,40 @@ function unsupported(reason, topology = {}) {
   };
 }
 
+/**
+ * The capacitor banks of the drawing at their buses. A bank changes the voltage distortion of every bus, so the
+ * network isn't judged while one of them is incomplete.
+ * @returns {{ banks: Array<{ id: string, label: string, busId: string, kvar: number, reactorPct: number | null }>, problem: string }}
+ */
+function readBanks(components, buses, frequencyHz) {
+  const drawn = banksInService(components);
+  if (!drawn.length) {
+    // An imported load can list capacitors of its own. Harmonics takes them beside that load alone.
+    const listed = components.find(component => ['capacitors', 'capacitorBanks', 'filters', 'harmonicFilters'].some(key => readField(component, [key])?.length));
+    return { banks: [], problem: listed ? `${listed.label || listed.id} lists capacitors of its own. Draw them as a capacitor bank.` : '' };
+  }
+  const busById = new Map(buses.map(bus => [bus.id, bus]));
+  const nearest = nearestNodes(withoutOpenSwitches(components), busById.keys());
+  buses.forEach(bus => (bus.terminalOf || []).forEach(id => nearest.set(id, bus.id)));
+  const read = drawn.filter(bank => nearest.has(bank.id)).map(bank => {
+    const busId = nearest.get(bank.id);
+    return { ...readCapacitorBank(bank, { busKv: Number(busById.get(busId).baseKV), frequencyHz }), busId };
+  });
+  const incomplete = read.find(bank => bank.problem);
+  return {
+    banks: read.map(({ id, label, busId, kvar, reactorPct }) => ({ id, label, busId, kvar: round(kvar, 2), reactorPct: round(reactorPct, 2) })),
+    problem: incomplete ? `The capacitor bank ${incomplete.label} ${incomplete.problem}, and a bank can multiply the distortion.` : '',
+  };
+}
+
+/** Admittance of a bank at a harmonic order, per phase, in siemens. */
+function bankAdmittance(order, { kvar, reactorPct }, lineVoltageV) {
+  const b1 = kvar * 1000 / (lineVoltageV * lineVoltageV);
+  if (!reactorPct) return complex(0, order * b1);
+  const { g, b } = tunedFilterAdmittance(order, { b1, order: Math.sqrt(100 / reactorPct), q: DEFAULT_FILTER_Q });
+  return complex(g, b);
+}
+
 export function runNetworkHarmonics(options = {}) {
   const oneLine = options.oneLine || getOneLine();
   const components = normalizeOneLineComponents(oneLine);
@@ -282,7 +295,13 @@ export function runNetworkHarmonics(options = {}) {
     });
   }
 
+  const frequencyHz = resolveSystemFrequencyHz(components, options, options.oneLine ? null : { siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
+  const { banks, problem } = readBanks(components, buses, frequencyHz);
+  if (problem) return unsupported(problem, { busCount: buses.length, branchCount: buses.length - 1, pccBusId });
+
   const busIndexById = new Map(buses.map((bus, index) => [bus.id, index]));
+  const banksAt = Array.from({ length: buses.length }, () => []);
+  banks.forEach(bank => banksAt[busIndexById.get(bank.busId)].push(bank));
   const nearestBus = buildNearestBusMap(components, new Set(busIndexById.keys()));
   // A load behind a cable has a node of its own at its terminals.
   buses.forEach(bus => (bus.terminalOf || []).forEach(id => nearestBus.set(id, bus.id)));
@@ -294,8 +313,10 @@ export function runNetworkHarmonics(options = {}) {
     const busId = busIndexById.has(component.id) ? component.id : nearestBus.get(component.id);
     const busIndex = busIndexById.get(busId);
     if (busIndex === undefined) return;
-    const spectrum = parseHarmonicSpectrum(readField(component, ['harmonics', 'harmonic_spectrum', 'spectrum']));
-    const angles = parseAngleMap(readField(component, ['harmonicAngles', 'harmonic_angles']));
+    const typedSpectrum = readField(component, ['harmonics', 'harmonic_spectrum', 'spectrum']);
+    const spectrum = parseSpectrum(typedSpectrum);
+    const spectrumIssue = spectrumProblem(typedSpectrum, spectrum);
+    const angles = parseSpectrum(readField(component, ['harmonicAngles', 'harmonic_angles']));
     const voltageV = readVoltage(component, buses[busIndex]);
     const fundamentalCurrentA = readFundamentalCurrent(component, voltageV);
     const sourceHarmonics = {};
@@ -319,7 +340,8 @@ export function runNetworkHarmonics(options = {}) {
       fundamentalCurrentA: round(fundamentalCurrentA),
       harmonicRmsA: round(harmonicRmsA),
       currentThdPct: fundamentalCurrentA > 0 ? round(harmonicRmsA / fundamentalCurrentA * 100) : 0,
-      harmonics: sourceHarmonics
+      harmonics: sourceHarmonics,
+      ...(spectrumIssue ? { spectrumIssue } : {})
     };
     localSources[busIndex].push(sources[component.id]);
   });
@@ -339,21 +361,32 @@ export function runNetworkHarmonics(options = {}) {
       const harmonic = source.harmonics[order];
       return harmonic ? add(sum, phasor(harmonic.currentA, harmonic.angleDeg)) : sum;
     }, complex()));
+    // Each bus with all that hangs on it is a current source I beside an admittance Y, which holds the capacitor
+    // banks. Seen through the branch Z from the next bus up, both are divided by 1 + Z Y. Without a bank that is 1.
+    const admittance = banksAt.map(items => items.reduce((sum, bank) => add(sum, bankAdmittance(order, bank, topology.baseKV * 1000)), complex()));
+    const throughBranch = index => {
+      const edge = topology.parentEdge[index];
+      const branchZ = complex(edge.r, edge.x * order);
+      return { branchZ, divisor: add(complex(1), multiply(branchZ, admittance[index])) };
+    };
     for (let cursor = topology.order.length - 1; cursor > 0; cursor--) {
       const child = topology.order[cursor];
       const parent = topology.parent[child];
-      accumulated[parent] = add(accumulated[parent], accumulated[child]);
+      const { divisor } = throughBranch(child);
+      accumulated[parent] = add(accumulated[parent], divide(accumulated[child], divisor));
+      admittance[parent] = add(admittance[parent], divide(admittance[child], divisor));
     }
     const sourceZ = complex(sourceImpedance.r, sourceImpedance.x * order);
-    busPhasors[topology.pccIndex][order] = multiply(sourceZ, accumulated[topology.pccIndex]);
-    downstreamCurrents[topology.pccIndex][order] = accumulated[topology.pccIndex];
+    const toSource = divide(accumulated[topology.pccIndex], add(complex(1), multiply(sourceZ, admittance[topology.pccIndex])));
+    busPhasors[topology.pccIndex][order] = multiply(sourceZ, toSource);
+    downstreamCurrents[topology.pccIndex][order] = toSource;
     for (let cursor = 1; cursor < topology.order.length; cursor++) {
       const child = topology.order[cursor];
-      const parent = topology.parent[child];
-      const edge = topology.parentEdge[child];
-      const branchZ = complex(edge.r, edge.x * order);
-      busPhasors[child][order] = add(busPhasors[parent][order], multiply(branchZ, accumulated[child]));
-      downstreamCurrents[child][order] = accumulated[child];
+      const { branchZ, divisor } = throughBranch(child);
+      const above = busPhasors[topology.parent[child]][order];
+      const current = divide(add(accumulated[child], multiply(complex(-above.re, -above.im), admittance[child])), divisor);
+      busPhasors[child][order] = add(above, multiply(branchZ, current));
+      downstreamCurrents[child][order] = current;
     }
   });
 
@@ -453,6 +486,7 @@ export function runNetworkHarmonics(options = {}) {
       pccBusId
     },
     sources,
+    ...(banks.length ? { capacitorBanks: banks } : {}),
     buses: busResults,
     branches: branchResults,
     pcc: {
@@ -473,7 +507,8 @@ export function runNetworkHarmonics(options = {}) {
       'Balanced positive-sequence radial screening with one common voltage base.',
       'Branch resistance is held constant and branch reactance scales with harmonic order.',
       'Source harmonic phase angles default to 0 degrees when they are not provided.',
-      'Capacitor, filter, transformer-ratio, and frequency-dependent skin-effect models require a detailed harmonic study.'
+      ...(banks.length ? ['Capacitor banks count with all their steps on and the kvar they give at the voltage of their bus. Only the source and the branches damp a resonance.'] : []),
+      'Transformer-ratio and frequency-dependent skin-effect models require a detailed harmonic study.'
     ]
   };
 }

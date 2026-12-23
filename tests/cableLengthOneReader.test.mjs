@@ -10,7 +10,6 @@ import { mergeScheduleRows } from '../src/cable-schedule/scheduleEditCommit.mjs'
 import { createCableScheduleResolver } from '../analysis/drawnCableImpedance.mjs';
 import { evaluateCable } from '../analysis/voltageDropStudy.mjs';
 import { isCableScheduleReady } from '../analysis/scheduleWorkflow.mjs';
-import { buildFrequencyScanProjectInputs } from '../analysis/frequencyScanProjectInputs.mjs';
 import { resolveProjectScope } from '../analysis/projectIntegration.mjs';
 import { openCoreSample } from './helpers/coreSampleProject.mjs';
 
@@ -54,7 +53,6 @@ it('gives every reader of one record the same length', () => {
   assert.equal(evaluateCable(cable).lengthFt, 300);
   assert.equal(isCableScheduleReady(cable), true);
   assert.equal(resolveProjectScope('circuit:c1', { cables: [cable] }).lengthFt, 300);
-  assert.equal(buildFrequencyScanProjectInputs({}, {}, [cable]).inputs.cables[0].lengthKft, 0.3);
   // 0.12 + j0.044 ohm per 1000 ft x 300 ft = 0.036 + j0.0132 ohm.
   const linked = createCableScheduleResolver([cable]).segment({ type: 'cable', scheduleLinks: { cable: 'C-1' } });
   near(linked.impedance.r, 0.036, 1e-9, 'R');

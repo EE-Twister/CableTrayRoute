@@ -5,7 +5,13 @@
 
 This guide documents the engineering basis used by the Frequency Scan study.
 
-Use **Import Project Source, Banks & Cables** to seed bus voltage from the One-Line, source strength and X/R from the saved Short Circuit result, capacitor/filter data from One-Line components, and cable R/X/length from the Cable Schedule. Missing source strength blocks the import; missing banks or cable impedance is reported as a warning rather than silently filled with demonstration values. Project-derived saved scans are marked stale after a source-data change.
+Use **Import Project Source and Banks** to seed bus voltage from the One-Line, source strength and X/R from the saved Short Circuit result, and capacitor/filter data from One-Line components. Missing source strength blocks the import; missing banks are reported as a warning rather than silently filled with demonstration values.
+
+No cable is imported. The fault level is the one at the scanned bus, so it already holds every cable ahead of it, and the cables after the bus feed loads. Type a cable under **Series Cables** only when the short-circuit strength you entered is the one at the far, source end of that cable.
+
+A bank rated above the voltage of its bus gives less than its rated kvar: kvar = rated kvar × (V / V_rated)². 250 kvar rated 600 V counts as 160 kvar on 480 V ([EC&M](https://www.ecmweb.com/archive/power-factor-correction-and-harmonic-resonance-volatile-mix)). A rated voltage that can't fit the bus (the bus below half of it, or above 110% of it) is reported, and the rated kvar is kept. A reactor given only as a tuning frequency is turned into a percent with the system frequency, 100 × (f / f_tune)².
+
+ Project-derived saved scans are marked stale after a source-data change.
 
 ## Purpose
 
@@ -131,7 +137,7 @@ This is the formula used in `analysis/capacitorBank.mjs` `resonanceOrder()`. The
 - Single-bus model. Multi-bus systems with distributed harmonic sources require a full Y-bus frequency sweep.
 - Resistance is treated as frequency-independent. Skin effect increases conductor resistance at higher harmonics; this is conserved for preliminary screening.
 - Loads are treated as open circuits unless a damping load (kW) is entered. Actual load admittance damps resonance peaks; with no damping load the model overstates peak impedance.
-- The scan grid is 0.5 harmonic orders; each detected resonance is then refined on the exact impedance curve at 0.01-order resolution, so the reported order is not limited by the grid.
+- The table and the curve have a point every 0.5 harmonic orders. Resonances are searched every 0.01 order, and closer still around the tuning of each filter, because a small filter has its parallel resonance just below its own tuning: h = 1 / √(p + Q_filter / S_sc).
 - Transformer magnetizing branch is not modelled.
 - Intended for screening-level filter design and resonance identification, not detailed harmonic power flow.
 

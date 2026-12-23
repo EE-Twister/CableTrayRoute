@@ -307,7 +307,7 @@ describe('singleHarmonicVTHD', () => {
 // Neutral current formula extracted from analysis/harmonics.js runHarmonicsUnbalanced.
 //
 // For triplen orders (h % 3 === 0, zero-sequence): harmonic currents from all
-// three phases sum arithmetically in the neutral.  Non-triplen orders cancel.
+// three phases sum arithmetically in the neutral.  Non-triplen orders cancel when the phases are equal.
 //
 //   I_Nh  = I_Ah + I_Bh + I_Ch   (triplen only)
 //   I_N   = sqrt( Σ I_Nh² )      (RMS over all triplen orders)
