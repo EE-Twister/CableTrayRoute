@@ -49,12 +49,16 @@ export const TAKE_UP = Object.freeze({
  * multiplier  — mark spacing = offset height × multiplier
  * shrinkPerIn — total conduit shrink per inch of offset height
  *
- * Standard values from Tom Henry's table; derivable from geometry as
- * shrink = height × (1/sin θ − 1/tan θ) but practical tables are rounded.
+ * Shrink follows from geometry as height × (1/sin θ − 1/tan θ): 0.087, 0.199, 0.268 and 0.414 per inch.
+ * Bending charts round it. 22.5°, 30° and 45° are the 3/16, 1/4 and 3/8 of the Klein, Gardner Bender and
+ * Bamford charts. At 10° the charts print 1/16, further from the geometry than the 3/32 used here.
+ *   https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf
+ *   https://images.toolsid.com/gardner-bender/items/pdf/b-0040-guide.pdf
+ *   https://www.mikeholt.com/documents/freestuff/Hand_bending_conduit_and_tubing_by_Bill_Bamford.pdf
  */
 export const OFFSET_TABLE = Object.freeze({
   10:   { multiplier: 5.76,  shrinkPerIn: 0.094, label: '10°' },
-  22.5: { multiplier: 2.60,  shrinkPerIn: 0.213, label: '22.5°' },
+  22.5: { multiplier: 2.60,  shrinkPerIn: 0.1875, label: '22.5°' },
   30:   { multiplier: 2.00,  shrinkPerIn: 0.250, label: '30°' },
   45:   { multiplier: 1.414, shrinkPerIn: 0.375, label: '45°' },
 });
@@ -154,7 +158,7 @@ export function bendGeometry(type, dimension, opts = {}) {
       // Outer-to-centre spacing = 2.5 × h (Tom Henry standard).
       const outerToCenter = round2(2.5 * h);
       const totalSpan     = round2(5 * h);
-      const shrink        = round2(h * 0.213); // matches 22.5° offset shrink ratio
+      const shrink        = round2(h * 0.1875); // 3/16 in per inch of obstacle, in the Klein and Bamford saddle charts
       return {
         type:        'saddle',
         dimension:   h,

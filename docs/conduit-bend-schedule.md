@@ -52,7 +52,7 @@ Two bends at the same angle, separated by the **mark spacing**:
 | Angle | Multiplier (mark spacing = height × M) | Shrink per inch |
 |---|---|---|
 | 10° | 5.76 | 0.094" |
-| 22.5° | 2.60 | 0.213" |
+| 22.5° | 2.60 | 0.1875" (3/16") |
 | 30° | 2.00 | 0.250" |
 | 45° | 1.414 | 0.375" |
 
@@ -63,7 +63,7 @@ A single bend at the specified angle. No shrink; mark spacing = height × multip
 #### 3-Bend Saddle
 
 Centre 45° bend with two outer 22.5° bends. Outer-to-centre spacing = **2.5 × height**.
-Total span = **5 × height**. Shrink ≈ 0.213" per inch of height.
+Total span = **5 × height**. Shrink = 3/16" per inch of height, as in the [Klein](https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf) and [Bamford](https://www.mikeholt.com/documents/freestuff/Hand_bending_conduit_and_tubing_by_Bill_Bamford.pdf) charts.
 
 ### NEC 358.26 — Cumulative Bend Limit
 

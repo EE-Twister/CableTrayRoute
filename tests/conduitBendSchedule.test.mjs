@@ -164,9 +164,11 @@ describe('bendGeometry() — 3-bend saddle', () => {
     assert.ok(Math.abs(g.run - 20) < 0.01, `Expected 20, got ${g.run}`);
   });
 
-  it('shrink ≈ 0.213 per inch', () => {
-    const g = bendGeometry('saddle', 8);
-    assert.ok(Math.abs(g.shrink - 1.70) < 0.05, `Expected ~1.70, got ${g.shrink}`);
+  // Klein 51609 chart: a saddle over 6 in shrinks 1-1/8 in and a 10 in offset at 22.5° 1-7/8 in.
+  // https://www.itm.com/pdfs/cache/www.itm.com/51609/manual/51609-manual.pdf
+  it('shrinks 3/16 in per inch, as a 22.5° offset does', () => {
+    assert.strictEqual(bendGeometry('saddle', 6).shrink, 1.13);
+    assert.strictEqual(bendGeometry('offset', 10, { angle: 22.5 }).shrink, 1.88);
   });
 });
 
