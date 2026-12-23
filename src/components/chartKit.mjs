@@ -329,6 +329,17 @@ function limitNames(limits, toX, width) {
   return { nodes, height: taken.length ? Math.max(...taken.map(box => box.y + box.height)) + 6 : 0 };
 }
 
+/**
+ * Where a number beside a bar starts: past the line of a limit that would run through it.
+ * @param {number} end of the bar @param {string} text @param {number[]} lines the limits, in px @param {number} width
+ */
+function besideLimit(end, text, lines, width) {
+  const wide = textWidth(text, SMALL, true);
+  const crossed = lines.filter(px => px > end && px < end + 8 + wide);
+  const past = Math.max(end, ...crossed) + 6;
+  return past + wide <= width ? past : end + 6;
+}
+
 /** @param {BuildUpModel} model @param {number} width */
 function buildUpNode(model, width) {
   const rows = buildUpRows(model);
@@ -358,7 +369,7 @@ function buildUpNode(model, width) {
       const y = top + index * pitch;
       return [
         beside ? label(left - 8, y + down + 13, fitText(row.label, left - 12, 13, row.total), { anchor: 'end', bold: row.total }) : label(0, y + 16, fitText(row.label, width - 2, 13, row.total), { bold: row.total, halo: true }),
-        label(scale.at(Math.max(row.from, row.to)) + 6, y + down + 13, texts[index], { size: SMALL, bold: true, halo: true }),
+        label(besideLimit(scale.at(Math.max(row.from, row.to)), texts[index], limits.map(limit => scale.at(limit.value)), width), y + down + 13, texts[index], { size: SMALL, bold: true, halo: true }),
       ];
     }));
 }

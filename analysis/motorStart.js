@@ -183,6 +183,12 @@ if (typeof document !== 'undefined') {
         missing: projectInputModel.missing,
         onRefresh: () => loadBtn.click(),
       });
+      // It says which motors have no source R and X. Once every row has them, nothing is missing any more.
+      const missingLine = document.querySelector('.project-input-panel__missing');
+      const checkMissing = () => { if (missingLine) missingLine.hidden = rowsNow().every(row => ['r', 'x'].every(name => row.querySelector(`.motor-${name}`)?.value.trim())); };
+      inputs.addEventListener('input', checkMissing);
+      loadBtn.addEventListener('click', checkMissing);
+      checkMissing();
     } else {
       loadBtn.hidden = true;
     }

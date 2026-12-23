@@ -80,7 +80,7 @@ export function drawChain(rows, load, { width }) {
       const row = step[place];
       const known = Number(row.mtbf) > 0 && String(row.mttr ?? '').trim() !== '';
       if (index) parts.push(line(center, y - 11, center, y));
-      parts.push(line(center, y + 50, center, y + 61), box(left + place * (wide + 10), wide, row.name, known ? `down ${hoursText((8760 / Number(row.mtbf)) * Number(row.mttr))}` : 'no data yet', known ? 'sk-body' : 'sk-hollow'));
+      parts.push(line(center, y + 50, center, y + 61), box(left + place * (wide + 10), wide, row.name, known ? `down ${hoursText((8760 * Number(row.mttr)) / (Number(row.mtbf) + Number(row.mttr)))}` : 'no data yet', known ? 'sk-body' : 'sk-hollow'));
     });
     y += 72;
   });

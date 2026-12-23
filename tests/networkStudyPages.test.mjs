@@ -75,6 +75,16 @@ const cases = {
     assert.equal(cell('comp-pmp-101', 'pf').value, '0.85', 'from the Load List');
     assert.match(textOf(cell('comp-pmp-101', 'inrush').closest('td')), /Default/);
     assert.match(textOf(cell('comp-pmp-101', 'inertia').closest('td')), /Missing/);
+    // The line about missing R and X goes once every motor has them.
+    const missing = page.document.querySelector('.project-input-panel__missing');
+    if (missing) {
+      const before = rows().map(row => ['r', 'x'].map(name => row.querySelector(`.motor-${name}`).value));
+      assert.ok(!missing.hidden);
+      rows().forEach(row => ['r', 'x'].forEach(name => put(row.querySelector(`.motor-${name}`), '0.01')));
+      assert.ok(missing.hidden, 'nothing is missing any more');
+      rows().forEach((row, index) => ['r', 'x'].forEach((name, place) => put(row.querySelector(`.motor-${name}`), before[index][place])));
+      assert.ok(!missing.hidden);
+    }
     // Each method names its own settings and brings its own defaults.
     put(cell('comp-pmp-101', 'starter'), 'autotransformer', 'change');
     assert.equal(cell('comp-pmp-101', 'setting').value, '0.65');
