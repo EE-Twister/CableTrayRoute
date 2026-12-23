@@ -650,23 +650,23 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:248 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:476 captureStudyRunContext()
-  - src/pages/demandschedule.js:137 captureStudyRunContext()
-  - src/pages/demandschedule.js:394 getStudyAssessment()
+  - src/pages/demandschedule.js:136 captureStudyRunContext()
+  - src/pages/demandschedule.js:393 getStudyAssessment()
   - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults`
-  - src/pages/demandschedule.js:394 getStudyAssessment()
-  - src/pages/demandschedule.js:416 getStudies()
+  - src/pages/demandschedule.js:393 getStudyAssessment()
+  - src/pages/demandschedule.js:415 getStudies()
   - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults.demandSchedule`
-  - src/pages/demandschedule.js:416 getStudies().demandSchedule
+  - src/pages/demandschedule.js:415 getStudies().demandSchedule
 
 **Detected Writes**
 - `settings.studyProvenance`
-  - src/pages/demandschedule.js:175 saveShownStudy()
+  - src/pages/demandschedule.js:174 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/demandschedule.js:175 saveShownStudy()
+  - src/pages/demandschedule.js:174 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
