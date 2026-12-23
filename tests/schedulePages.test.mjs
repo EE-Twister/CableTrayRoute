@@ -433,4 +433,24 @@ await runPageCases(import.meta.url, {
     assert.match(text(byId('equipment-arrangement-canvas')), /4 ft, Condition 1/);
     assert.deepEqual(page.problems, []);
   },
+
+  async 'field view'() {
+    const page = await openOnSample({ html: 'fieldview.html', scripts: ['src/fieldview.js'], change: store => {
+      store.setFieldExecutionRecords([{ recordType: 'cable', sourceId: 'CBL-MCC-PMP-101', status: 'tested' }, { recordType: 'cable', sourceId: 'CTL-MCC2-FAN-101', status: 'blocked' }]);
+    } });
+    const { byId, document } = page;
+    await page.wait(20);
+    assert.match(text(byId('fv-content')), /Cables.*1 of 14 tested or accepted.*1 blocked, 12 not started/);
+    const field = byId('fv-search');
+    field.value = 'pmp-101';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    assert.match(text(byId('fv-pick-list')), /^CBL-MCC-PMP-101 ?MCC-101 to PMP-101, #4 AWG.?.?Tested/);
+    window.location.hash = '#cable=CBL-MCC-PMP-101';
+    window.dispatchEvent(new Event('hashchange'));
+    const card = text(byId('fv-content'));
+    assert.match(card, /MCC-101.*CND-PMP-101.*PMP-101/);
+    assert.match(card, /Length ?95 ft/);
+    assert.ok(document.querySelector('[data-save-field-record]'));
+    assert.deepEqual(page.problems, []);
+  },
 });

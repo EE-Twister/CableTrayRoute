@@ -449,7 +449,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'It finds gaps in evidence. The asset owner decides which rules apply and accepts the evidence.'
   },
   'fieldview.html': {
-    enter: 'Scan the QR code on a pull card or a label, or open a link that names a cable or a tray.',
+    enter: 'Scan the QR code on a pull card or a label, or type part of a tag to find the cable or tray. The project has to be open in this browser.',
     get: 'The data of that one item, sized for a phone, with room to record what you find.',
     means: 'It shows the project as it is in this browser. Compare it with what is installed and record any difference.',
     open: false
