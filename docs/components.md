@@ -86,7 +86,7 @@ For Phase 1 palette rollout and regression tracking, use the shared checklist in
 ## Switchboard component fields
 
 - The one-line palette now includes a `switchboard` subtype for LV/MV lineup modeling.
-- Switchboard fields include `tag`, `description`, `manufacturer`, `model`, `rated_voltage_kv`, `phases`, `bus_rating_a`, `withstand_1s_ka`, `interrupting_ka`, `arc_resistant_type`, and `maintenance_mode_supported`.
+- Switchboard fields include `tag`, `description`, `manufacturer`, `model`, `rated_voltage_kv`, `phases`, `bus_rating_a`, `withstand_1s_ka`, `interrupting_ka`, `arc_resistant_type`, and `maintenance_mode_supported`. `peak_rating_ka` is optional.
 - Validation flags switchboard records missing any required short-circuit and protection metadata so study inputs are complete before execution.
 
 ## MCC component fields
@@ -120,6 +120,7 @@ For Phase 1 palette rollout and regression tracking, use the shared checklist in
 - Normalized fields include `tag`, `description`, `manufacturer`, `model`, `rated_voltage_kv`, `phases`, `interrupting_rating_ka`, `pickup_amps`, `time_dial_or_tms`, `curve_family`, `ground_fault_enabled`, `ground_pickup_a`, and `ground_time_delay_s`.
 - `interrupting_rating_ka` is valid for breakers, fuses, and reclosers; relay records always normalize this field to `null` because the controlled interrupter clears the fault.
 - `short_time_withstand_ka` and `short_time_withstand_cycles` are populated only from explicit withstand fields and are never inferred from AIC/SCCR.
+- `peak_rating_ka` (kA peak), `momentary_rating_ka` (kA rms asymmetrical), `fuse_type` and `interrupting_rating_asym_ka` are used by [Equipment Evaluation](equipment-evaluation.md). Blank means not entered.
 - The TCC selector filters by component kind, differential/overcurrent subtype, and LV/MV voltage class. CTs, PTs, contactors, and non-fused switches do not receive an unrelated TCC selector.
 - Differential relay components use their restraint fields (`pickup_pu`, slopes, breakpoint, and harmonic supervision) rather than treating the 87 characteristic as an ordinary time-current curve.
 

@@ -366,6 +366,7 @@ export const DOM_FREE_MODULES = Object.freeze([
   'src/one-line/diagramFileModel.mjs',
   'src/one-line/diagramModel.mjs',
   'src/one-line/diagramScale.mjs',
+  'src/one-line/dutyRatingFields.mjs',
   'src/one-line/orphanScheduleRows.mjs',
   'src/one-line/pixelCableLengths.mjs',
   'src/one-line/harmonicProfiles.mjs',

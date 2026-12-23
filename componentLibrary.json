@@ -103,6 +103,7 @@
         "arc_flash_side": "Load side of main",
         "withstand_1s_ka": 65,
         "interrupting_ka": 65,
+        "peak_rating_ka": null,
         "arc_resistant_type": "none",
         "maintenance_mode_supported": false
       }
@@ -930,6 +931,7 @@
       "iconIEC": "icons/components/iec/IEC_Breaker.svg",
       "props": {
         "interrupt_rating_ka": 65,
+        "peak_rating_ka": null,
         "frame_a": 1600,
         "breaker_type": "Molded case (UL 489)",
         "trip_unit": "LSIG",
@@ -1020,6 +1022,7 @@
       "iconIEC": "icons/components/iec/IEC_Breaker.svg",
       "props": {
         "interrupt_rating_ka": 25,
+        "peak_rating_ka": null,
         "frame_a": 1200,
         "trip_unit": "LSIG",
         "long_pickup_pu": 1.0,
@@ -1109,6 +1112,7 @@
       "iconIEC": "icons/components/iec/IEC_Breaker.svg",
       "props": {
         "interrupt_rating_ka": 63,
+        "peak_rating_ka": null,
         "frame_a": 2000,
         "trip_unit": "LSIG",
         "long_pickup_pu": 1.0,
@@ -1210,6 +1214,7 @@
       ],
       "props": {
         "class": "RK1",
+        "fuse_type": "Low voltage (UL 248)",
         "rating_a": 400,
         "speed": "time_delay",
         "voltage": 480,
@@ -1221,6 +1226,7 @@
         "working_distance": 455,
         "electrode_config": "VCB",
         "interrupt_rating_ka": 200,
+        "interrupting_rating_asym_ka": null,
         "let_through_i2t": 150000,
         "tag": "",
         "description": "",
@@ -1475,6 +1481,7 @@
         "rating_a": 600,
         "load_break_rating_a": 600,
         "momentary_rating_ka": 40,
+        "peak_rating_ka": null,
         "rated_voltage_kv": 15,
         "voltage": 13800,
         "baseKV": 13.8,
