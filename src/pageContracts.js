@@ -128,6 +128,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
       tccSettings,
       oneLineReconcilePending,
       designSynthesisReviewDraft,
+      siteData,
+      fieldExecutionRecords,
+      deliverableArtifacts,
+      pullPlanArtifact,
       projectInput('settings.activeSampleWorkflow', 'setting', false, 'Active sample context used to suppress redundant sample-loading guidance.'),
       projectInput('settings.workflowDashboardFocus', 'setting', false, 'Routing or full-engineering dashboard focus selected for this project.')
     ],
@@ -162,6 +166,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       scenarios,
     ],
     outputs: [
+      output('settings.scenarios', 'setting', 'A named copy of a scenario, when the user makes one.', ['oneline.html', 'scenarios.html']),
       exportOnly('Cross-domain scenario change register, engineering-study delta table, and comparison CSV.')
     ],
     readiness: ready('Ready when at least two named scenarios can be compared or a baseline scenario can be cloned.', ['Only one scenario exists or selected scenario data is empty.']),
@@ -171,7 +176,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'equipmentlist.html': contract({
     workflowStep: 'equipmentList',
     standaloneInputs: ['Manual equipment rows, starter records, imports, and bulk edit selections.'],
-    projectInputs: [equipment, oneLine, equipmentFilterPresets, designBasis],
+    projectInputs: [equipment, oneLine, loads, equipmentFilterPresets, designBasis],
     outputs: [
       output('equipment', 'schedule', 'Major equipment register with tags, ratings, arrangements, dimensions, and locations.', ['equipmentarrangements.html', 'mcclineup.html', 'loadlist.html', 'oneline.html', 'equipmentevaluation.html']),
       output('settings.equipmentColumns', 'setting', 'Equipment table display configuration.', ['equipmentlist.html']),
@@ -220,6 +225,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     projectInputs: [equipment, panels, oneLine, designBasis],
     outputs: [
       output('loadList', 'schedule', 'Load schedule with source, demand, power factor, duty, optional motor nameplate HP, and equipment links.', ['oneline.html', 'demandschedule.html', 'loadFlow.html', 'generatorsizing.html', 'mcclineup.html']),
+      output('equipment', 'schedule', 'An equipment row for a source the user chose to add from the list of unknown sources.', ['equipmentlist.html']),
       output('settings.loadListViewPreset', 'setting', 'Load list view and grouping preferences.', ['loadlist.html'])
     ],
     readiness: ready('At least one meaningful load row exists.', ['No load records exist or source relationships are not assigned for workflow handoff.']),
@@ -349,7 +355,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cableschedule.html': contract({
     workflowStep: 'cableSchedule',
     standaloneInputs: ['Manual cable rows, template selection, imports, inline edits, and report options.'],
-    projectInputs: [equipment, loads, panels, oneLine, trays, conduits, ductbanks, cableTagSettings, cableChangeLog, designBasis, designSynthesisReviewDraft, latestRouteResults, projectInput('settings.trayHardwareCatalogCustomProducts', 'setting', false, 'Project-owned governed cable constructions imported from the shared manufacturer catalog.')],
+    projectInputs: [equipment, loads, panels, oneLine, trays, conduits, ductbanks, cableTagSettings, cableChangeLog, designBasis, designSynthesisReviewDraft, latestRouteResults, projectInput('studyResults', 'study-result', false, 'A current Load Flow result, for the current of each cable.'), projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), studyProvenance, projectInput('settings.trayHardwareCatalogCustomProducts', 'setting', false, 'Project-owned governed cable constructions imported from the shared manufacturer catalog.')],
     outputs: [
       output('cableSchedule', 'schedule', 'Cable rows with tags, endpoints, conductor details, length, and raceway assignments.', ['racewayschedule.html', 'cabletrayfill.html', 'conduitfill.html', 'optimalRoute.html', 'voltagedropstudy.html']),
       output('settings.cableTemplates', 'setting', 'User-maintained cable templates.', ['cableschedule.html']),
@@ -504,8 +510,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'designrulechecker.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Rule toggles, accepted-risk notes, and manual validation runs.'],
-    projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, studies, latestRouteResults, designBasis],
+    projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, loads, studies, projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), latestRouteResults, designBasis],
     outputs: [
+      output('cableSchedule', 'schedule', 'Load currents from the Load List or Load Flow, for cables without one, when the user presses the button.', ['cableschedule.html']),
       output('settings.drcAcceptedFindings', 'setting', 'Accepted design rule findings with engineer notes.', ['designrulechecker.html', 'projectreport.html']),
       exportOnly('Design rule checker findings and CSV reports.', ['designcoach.html', 'projectreport.html'])
     ],
@@ -525,9 +532,10 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'spoolsheets.html': contract({
     workflowStep: 'deliverables',
-    standaloneInputs: ['Manual route geometry, spool grouping choices, and imported route data.'],
+    standaloneInputs: ['One typed tray run or the built-in example, with the grouping choices. Neither is saved.'],
     projectInputs: [trays, cables, conduits, ductbanks, studies, latestRouteResults, reportSnapshots, lifecyclePackages, designBasis],
     outputs: [
+      output('settings.spoolSheetSettings', 'setting', 'Section length, support spacing, group sizes, limits and allowances.', []),
       exportOnly('Spool sheets and geometry handoff packages.', ['projectreport.html'])
     ],
     readiness: ready('Ready when route geometry or saved route results are available for spool grouping.', ['No route geometry, no tray path coordinates, or no route results.']),

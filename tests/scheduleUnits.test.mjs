@@ -22,6 +22,15 @@ const PAGES = {
     read: store => store.getTrays(),
     stored: { end_x: 80, start_z: 10, inside_width: 24, start_x: 10 },
     headings: ['End X (m)', 'Start Z (m)', 'Inside Width (mm)']
+  },
+  equipmentlist: {
+    table: 'equipment-table',
+    // 5 ft = 1.524 m; 40 ft = 12.192 m
+    type: { width: ['5', '1.524'], x: ['40', '12.192'] },
+    read: store => store.getEquipment(),
+    stored: { width: 5, x: 40, height: 7.5 },
+    shown: { metric: { x: '12.192', height: '2.286' }, us: { x: '40' } },
+    headings: ['Width (m)', 'Height (m)', 'Plan X (m)']
   }
 };
 
@@ -41,6 +50,7 @@ if (name) {
       store = module;
       const { default: units } = await import('../units.js');
       units.setUnitSystem(system);
+      store.setEquipment([{ id: 'e-1', tag: 'E-1', voltage: '480', width: '3', depth: '2', height: '7.5', x: '10', y: '0', z: '0' }]);
       store.setTrays([{ tray_id: 'T-1', inside_width: '24', tray_depth: '4', ...ends }]);
       store.setCables([{ id: 'c-1', tag: 'C-1', from_tag: 'A', to_tag: 'B', length: '100', conductor_size: '#4 AWG', ...ends }]);
     }
@@ -75,8 +85,8 @@ for (const [page, spec] of Object.entries(PAGES)) {
   assert.deepEqual(us.stored, spec.stored, `${page} in US units`);
   assert.deepEqual(metric.stored, spec.stored, `${page} in metric`);
   spec.headings.forEach(heading => assert.ok(metric.headings.includes(heading), `${page} shows ${heading}`));
-  assert.equal(metric.shown.end_x, '24.384');
-  assert.equal(metric.shown.start_x, '3.048');
-  assert.equal(us.shown.end_x, '80');
+  const shown = spec.shown || { metric: { end_x: '24.384', start_x: '3.048' }, us: { end_x: '80' } };
+  Object.entries(shown.metric).forEach(([key, value]) => assert.equal(metric.shown[key], value));
+  Object.entries(shown.us).forEach(([key, value]) => assert.equal(us.shown[key], value));
   console.log(`✓ ${page} saves the same values from metric as from US units`);
 }

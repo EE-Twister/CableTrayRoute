@@ -23,6 +23,12 @@ confirmation. Missing material is never silently assumed to be copper.
 three parallel runs produces three physical cuts of the same product
 specification.
 
+## Where the lengths come from
+
+Choose the saved routes, the lengths in the Cable Schedule as an estimate, or cuts typed on the page. Typed cuts are not saved. A note says when the routes were made and whether the project has changed since.
+
+One bar for each reel shows its cuts and what is left over. A cable that is longer than the largest reel is marked: it needs a longer reel from the maker or a splice that the design allows.
+
 ## Data coverage
 
 Generation reports how many routed cables:

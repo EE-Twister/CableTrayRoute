@@ -327,6 +327,12 @@
 .spoolsheets-page .spool-constraint-card.has-warnings {
   border-color: #d97706;
   background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.spoolsheets-page .spool-constraint-card.has-warnings span,
+.spoolsheets-page .spool-constraint-card.has-warnings li {
+  color: inherit;
 }
 
 .spoolsheets-page .spool-constraint-card.is-clear {
@@ -356,7 +362,7 @@
   padding: .5rem .6rem;
   border: 1px solid rgba(100, 116, 139, .24);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--color-surface-strong) 72%, transparent);
+  background: transparent;
 }
 
 .spoolsheets-page .spool-constraint-item.is-warning {

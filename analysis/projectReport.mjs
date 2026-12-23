@@ -1473,6 +1473,24 @@ export function buildBessHazardSection(studies = {}, approvals = {}) {
 // Full package HTML renderer
 // ---------------------------------------------------------------------------
 
+/** "minArcDurationS" reads "min arc duration s": a record's own names in words, for a line in the report. */
+const spokenKey = key => String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]+/g, ' ').toLowerCase();
+
+/** A saved record as words in place of program text. Empty entries are left out. @param {any} value @returns {string} */
+export function plainWords(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (typeof value === 'boolean') return value ? 'yes' : 'no';
+  if (typeof value !== 'object') return String(value);
+  if (Array.isArray(value)) return value.map(plainWords).filter(Boolean).join('; ');
+  return Object.entries(value).map(([key, entry]) => [spokenKey(key), plainWords(entry)]).filter(([, words]) => words).map(([key, words]) => `${key}: ${words}`).join('; ');
+}
+
+/** Which project and scenario a result was worked out in. @param {any} provenance */
+function runPlace(provenance) {
+  const { projectIdentity = {}, scenario } = provenance && typeof provenance === 'object' ? provenance : {};
+  return [projectIdentity?.projectName || projectIdentity?.projectId, scenario ? `scenario ${scenario}` : ''].filter(Boolean).join(', ') || 'Not recorded';
+}
+
 /**
  * Render a ReportPackage to an HTML string for preview or export.
  * Handles all section types including the new Meta and Study sections.
@@ -1532,8 +1550,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 
   const jsonText = value => {
     if (value == null || value === '') return 'Not recorded';
-    if (typeof value === 'string') return value;
-    try { return JSON.stringify(value); } catch (_) { return String(value); }
+    if (typeof value !== 'object') return String(value);
+    return plainWords(value) || 'None recorded';
   };
   const listText = value => Array.isArray(value)
     ? (value.join('; ') || 'None recorded')
@@ -1562,7 +1580,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
         <div><dt>Independent derivation</dt><dd>${esc(jsonText(metadata.independentDerivation))}</dd></div>
         <div><dt>Warnings</dt><dd>${esc(warnings || 'None recorded')}</dd></div>
         <div><dt>Study options</dt><dd>${esc(jsonText(metadata.studyOptions))}</dd></div>
-        <div><dt>Provenance</dt><dd>${esc(jsonText(metadata.provenance))}</dd></div>
+        <div><dt>Run in</dt><dd>${esc(runPlace(metadata.provenance))}</dd></div>
       </dl></details>
     </div>`;
   };

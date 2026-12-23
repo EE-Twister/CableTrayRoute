@@ -2,6 +2,8 @@ import * as dataStore from '../../dataStore.mjs';
 import { saveProjectOnChange } from '../projectSaveState.js';
 import { openModal } from '../components/modal.js';
 import { equipmentVolts, workingSpaceCondition, workingSpaceDepthFt } from '../equipmentWorkingSpace.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { changedInList, describeRoom, spaceLabels } from '../equipment-arrangements/roomAnswer.mjs';
 import { equipmentListPatch, possiblyOverwrittenCoordinates } from '../roomPlacement.mjs';
 import { findMccLineupForEquipment, mccLineupDimensions, renderMccElevationSvg, renderMccOneLineSvg } from '../mccLineupModel.mjs';
 
@@ -522,7 +524,7 @@ function setVoltageControl(value) {
     // taken from whatever was selected before.
     matching = document.createElement('option');
     matching.value = voltage;
-    matching.textContent = voltage || 'Voltage not set';
+    matching.textContent = voltage || 'Select voltage';
     select.appendChild(matching);
   }
   select.value = matching.value;
@@ -1140,6 +1142,14 @@ function renderEquipment() {
     const hasViolation = state.violations.has(eq.id);
     drawRect(workspace, hasViolation ? 'equipment-clearance equipment-clearance-danger' : 'equipment-clearance', 0.35);
 
+    const space = workingSpace(eq);
+    // The longest wording that fits between the edges; about 0.55 of the type size for each letter.
+    const letter = (labelFontSize('meta') * 0.55) / state.scale;
+    const wording = spaceLabels(space, eq.voltage).find(text => text.length * letter < workspace.w - 0.1);
+    if (wording && workspace.h * state.scale > labelFontSize('meta') * 1.3) {
+      drawText(wording, workspace.x + workspace.w / 2 - (wording.length * letter) / 2, workspace.y + workspace.h / 2 + (labelFontSize('meta') * 0.35) / state.scale, 'equipment-block-meta', 'meta');
+    }
+
     const block = drawRect(eqRect, hasViolation ? 'equipment-block equipment-block-danger' : 'equipment-block');
     block.dataset.id = eq.id;
     if (state.selectedIds.has(eq.id)) {
@@ -1151,7 +1161,7 @@ function renderEquipment() {
     drawText(`${eq.name} (${eq.voltage || 'voltage not set'})`, textX, textY, 'equipment-block-label', 'block');
     if (eq.depth >= 1.2) {
       drawText(
-        `${eq.width.toFixed(1)}×${eq.depth.toFixed(1)} ft · ${eq.facing}`,
+        `${eq.width.toFixed(1)} x ${eq.depth.toFixed(1)} ft · ${eq.facing}`,
         textX,
         textY + Math.min(0.6, eq.depth * 0.35),
         'equipment-block-meta',
@@ -1192,17 +1202,17 @@ function renderLineups() {
 
 function renderDimensions() {
   if (!state.showDimensions) return;
-  drawHorizontalDimension(0, state.room.width, -1.2, `${state.room.width.toFixed(1)}' room width`);
-  drawVerticalDimension(-1.2, 0, state.room.depth, `${state.room.depth.toFixed(1)}' room depth`);
+  drawHorizontalDimension(0, state.room.width, -1.2, `${state.room.width.toFixed(1)} ft room width`);
+  drawVerticalDimension(-1.2, 0, state.room.depth, `${state.room.depth.toFixed(1)} ft room depth`);
 
   selectedEquipment().forEach(eq => {
-    drawHorizontalDimension(eq.x, eq.x + eq.width, Math.max(-0.55, eq.y - 0.45), `${eq.width.toFixed(1)}'`);
-    drawVerticalDimension(Math.min(state.room.width + 0.8, eq.x + eq.width + 0.45), eq.y, eq.y + eq.depth, `${eq.depth.toFixed(1)}'`);
+    drawHorizontalDimension(eq.x, eq.x + eq.width, Math.max(-0.55, eq.y - 0.45), `${eq.width.toFixed(1)} ft`);
+    drawVerticalDimension(Math.min(state.room.width + 0.8, eq.x + eq.width + 0.45), eq.y, eq.y + eq.depth, `${eq.depth.toFixed(1)} ft`);
     if (eq.x > 0.05) {
-      drawHorizontalDimension(0, eq.x, Math.min(state.room.depth + 0.8, eq.y + eq.depth + 0.45), `${eq.x.toFixed(1)}' from west`);
+      drawHorizontalDimension(0, eq.x, Math.min(state.room.depth + 0.8, eq.y + eq.depth + 0.45), `${eq.x.toFixed(1)} ft from west`);
     }
     if (eq.y > 0.05) {
-      drawVerticalDimension(Math.max(-0.55, eq.x - 0.45), 0, eq.y, `${eq.y.toFixed(1)}' from north`);
+      drawVerticalDimension(Math.max(-0.55, eq.x - 0.45), 0, eq.y, `${eq.y.toFixed(1)} ft from north`);
     }
   });
 }
@@ -1334,7 +1344,7 @@ function renderElevationGrid(baseY, left, top, wallLength, maxHeight, scale) {
       y: y + 4,
       class: 'equipment-elevation-axis-label',
       'text-anchor': 'end'
-    }, `${elev.toFixed(0)}'`);
+    }, `${elev.toFixed(0)} ft`);
   }
 
   for (let offset = 0; offset <= wallLength + 0.001; offset += 5) {
@@ -1351,7 +1361,7 @@ function renderElevationGrid(baseY, left, top, wallLength, maxHeight, scale) {
       y: baseY + 18,
       class: 'equipment-elevation-axis-label',
       'text-anchor': 'middle'
-    }, `${offset.toFixed(0)}'`);
+    }, `${offset.toFixed(0)} ft`);
   }
 }
 
@@ -1614,7 +1624,7 @@ function drawGapIndicator(x1ft, y1ft, x2ft, y2ft, gapFt, orientation) {
 
   const midX = (x1 + x2) / 2;
   const midY = (y1 + y2) / 2;
-  const label = `${gapFt.toFixed(2)}'`;
+  const label = `${gapFt.toFixed(2)} ft`;
   const bgW = Math.max(label.length * 6 + 8, 32);
 
   const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -1779,14 +1789,37 @@ function updateSummary() {
   const total = state.equipment.length;
   const violations = state.violations.size;
   if (!summaryEl) return;
-  const firstDetail = state.violationDetails.size
-    ? Array.from(state.violationDetails.values())[0]?.[0]
-    : '';
-  summaryEl.textContent = violations
-    ? `${violations} of ${total} equipment item${total === 1 ? '' : 's'} has NEC working-space/access violations. ${firstDetail || ''}`.trim()
-    : total
-      ? `No NEC workspace violations detected for ${total} equipment item${total === 1 ? '' : 's'}.`
-      : 'Add equipment to start layout checks.';
+  const answer = describeRoom(state.equipment, state.violationDetails);
+  renderAnswer(document.getElementById('arrangement-answer'), answer);
+  renderListChanges();
+  const blank = answer?.status === 'na' ? answer.headline : '';
+  const firstDetail = Array.from(state.violationDetails.values()).flat().find(text => !/^Voltage is not set/.test(text)) || '';
+  summaryEl.textContent = !total ? 'Add equipment to start layout checks.'
+    : blank || (violations
+      ? `${violations} of ${total} equipment item${total === 1 ? '' : 's'} ${violations === 1 ? 'has' : 'have'} NEC working-space or access violations. ${firstDetail}`.trim()
+      : `No NEC workspace violations detected for ${total} equipment item${total === 1 ? '' : 's'}.`);
+}
+
+/** A block keeps the size and voltage it was placed with until somebody takes the new ones over. */
+function renderListChanges() {
+  const host = document.getElementById('list-change-notice');
+  if (!host) return;
+  const changed = changedInList(state.equipment, dataStore.getEquipment());
+  host.hidden = !changed.length;
+  host.replaceChildren();
+  if (!changed.length) return;
+  const say = document.createElement('p');
+  say.textContent = `The Equipment List changed since ${changed.length === 1 ? 'this item was' : 'these items were'} placed: ${changed.map(({ block, changes }) => `${block.name}, ${changes.map(change => change.text).join(', ')}`).join('; ')}.`;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn';
+  button.textContent = 'Use the new values';
+  button.addEventListener('click', () => {
+    pushHistory();
+    changed.forEach(({ block, changes }) => changes.forEach(({ field, value }) => { block[field] = field === 'voltage' ? resolveEquipmentVoltage(value) : value; }));
+    render();
+  });
+  host.append(say, button);
 }
 
 /** Point out plant coordinates that look like room positions. The page changes none of them. */
@@ -2916,6 +2949,12 @@ function initialize() {
 
   ['wall-north', 'wall-south', 'wall-east', 'wall-west', 'interior-type'].forEach(id => populateSelect(id, WALL_TYPES));
   populateSelect('equipment-voltage', VOLTAGE_OPTIONS);
+  // No voltage is chosen for a new item, because the smallest one asks for the least space.
+  const chooseVoltage = document.createElement('option');
+  chooseVoltage.value = '';
+  chooseVoltage.textContent = 'Select voltage';
+  document.getElementById('equipment-voltage').prepend(chooseVoltage);
+  document.getElementById('equipment-voltage').value = '';
   populateEquipmentPreset();
   populateMccLineupPreset();
   saveProjectOnChange([ARRANGEMENTS_KEY]);

@@ -47,6 +47,12 @@ Conduit Fill, Tray Fill, the Design Rule Checker and Pull Cards need the cable's
 - Fill and routing pages use routing-ready cables. Studies and reporting can still use schedule-ready cable records when raceway assignment is not required.
 - Tag, From Tag, To Tag, and Actions stay visible while scrolling across the wide schedule.
 
+## Checks beside each cable
+
+Under each tag stand the size, the length and the worst of three checks: load current against ampacity, voltage drop of the cable alone, and voltage drop with its feeder. The limits come from the Design Basis. The bars above the table list the worst cables first. A check that is missing a value names that value. In a project with more than 1,500 cables the checks run when you ask for them.
+
+Only the tag column stays in place while the table scrolls sideways.
+
 ## Validation
 
 - Required schedule fields are Tag, From/To, Conductor Size, and Length.

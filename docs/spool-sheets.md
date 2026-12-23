@@ -10,8 +10,12 @@ The preview updates when any spool parameter changes:
 - **Grouping grid cell size** changes the plan grid cells used to combine nearby tray segments.
 - **Elevation band** changes which trays are treated as the same fabrication level.
 - **Max segments per spool** splits groups that exceed the handling limit.
+- **Support spacing** sets the number of brackets. It starts at 10 ft. The Tray Hardware BOM works from its own support span, so type the same number here to get the same brackets.
 - **Hardware assumptions** update splice plate pairs, cable tray clamp kits, grounding jumpers, expansion fittings, field-cut allowance, and spare hardware quantities.
 - **Shipping length and handling weight targets** flag spools that may need smaller shop breaks.
+- **Split longer runs at this length** cuts a run into pieces that can be shipped, in whole sections. The pieces together hold the same sections, supports, joints and expansion fittings as the whole run. Spare hardware is rounded up for each spool, so its total can be higher.
+
+The page first says whether every spool can be shipped, with the longest and the heaviest against their limits. The settings are kept with the project after you change one, and the generated sheets print them. With no trays in the project you can type one straight run or show a small example. Neither is saved.
 
 The SVG preview shows tray segments colored by spool. Selecting a spool in the visual or generated summary table updates the inspector with tray IDs, width, run length, section cuts, bracket count, estimated tray weight, and cable assignments.
 
@@ -62,4 +66,4 @@ Cables are assigned to a spool when their raceway list or `route_preference` nam
 
 ## Procurement Schedule
 
-The Procurement Schedule tab visualizes reel utilization for routed cables with known `total_length` values. It groups by conductor specification, applies the cable allowance used by the schedule, cuts one length for each parallel run, and shows reel utilization bars, offcut, and cut-length rows before XLSX export.
+The Procurement Schedule tab shows how the reels are used. It takes the lengths from the saved routes, as the Procurement Schedule page does, or from the Cable Schedule when there are no routes, and says which. It groups by conductor specification, applies the cable allowance used by the schedule, cuts one length for each parallel run, and shows reel utilization bars, offcut, and cut-length rows before XLSX export.

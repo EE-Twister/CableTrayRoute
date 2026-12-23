@@ -20,19 +20,19 @@ export const PAGE_HELP = Object.freeze({
   },
   'workflowdashboard.html': {
     enter: 'Nothing is needed for the figures: they come from the open project. To release a package, enter the revision, the author and the status.',
-    get: 'Progress for each step, the blockers in order, a code compliance matrix and the history of released packages.',
+    get: 'How much of each step is done, the next step, what every study answered, a code compliance matrix and the history of released packages.',
     means: 'Work on the first blocker first, because later steps use its result. A gate that is closed says that data is missing or out of date, not that the design is wrong.',
     open: false
   },
   'scenarios.html': {
-    enter: 'Pick a baseline scenario A and a scenario B from the project. Both must be saved first.',
-    get: 'Which records differ, the study results of each side by side, and which studies the changes affect.',
+    enter: 'Pick a baseline scenario A and a scenario B from the project, or make a copy of A here and change it on the other pages.',
+    get: 'Which records differ, with the old and new values, the results of both side by side, and which studies the changes affect.',
     means: 'A difference is B compared with A. Results that are marked out of date were run before the last change, so rerun that study before you choose.'
   },
   'equipmentlist.html': {
     enter: 'One row for each item: tag, description, voltage and location at least. You can also import a list from Excel or CSV.',
-    get: 'The equipment register that the Load List, One-Line, arrangements and reports read.',
-    means: 'The tag ties the pages together, so keep it the same everywhere. Ready means that the core fields are filled in, not that ratings have been checked.',
+    get: 'The equipment register that the Load List, One-Line, arrangements and reports read, with a bar for each kind of value that is still missing.',
+    means: 'The tag ties the pages together, so keep it the same everywhere. Tag and voltage come first. A full bar means that the value is entered, not that a rating has been checked.',
     open: false
   },
   'equipmentarrangements.html': {
@@ -48,9 +48,9 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'loadlist.html': {
-    enter: 'One row for each load: tag, source, voltage, power in kW, hp or kVA, power factor, and the demand and load factors.',
-    get: 'Connected and demand kVA for each load and for each source.',
-    means: 'Other pages read these loads: the One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages. Fill in power factor and efficiency for large motors, because they set the current.',
+    enter: 'One row for each load: tag, source, voltage, power in kW or hp, power factor, and the demand and load factors.',
+    get: 'The demand on each source, split by load type, and the full-load current of each load.',
+    means: 'The longest bar is the heavy source, and its colors say what drives it. The One-Line, the Demand Schedule, Voltage Drop and the MCC and panel pages read these loads.',
     open: false
   },
   'oneline.html': {
@@ -72,8 +72,8 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'switchingprocedures.html': {
-    enter: 'A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line and what is done to it.',
-    get: 'A numbered procedure to review, print and record.',
+    enter: 'A title, who prepares and who reviews, then one step at a time: the kind of step, the device from the One-Line or a tag you type, and what is done to it.',
+    get: 'A numbered procedure to review, print and record, and a chart of what is open, closed or grounded after each step.',
     means: 'The checks look at the order of steps and at devices that are missing. This is a planning record: it does not confirm that anything is de-energized or safe to work on.'
   },
   'demandschedule.html': {
@@ -84,18 +84,18 @@ export const PAGE_HELP = Object.freeze({
   'cableschedule.html': {
     enter: 'One row for each cable: tag, from, to, conductors, size, insulation, voltage, load current and length. Raceways can be typed or come from Optimal Route.',
     get: 'The cable list that fill, voltage drop, short circuit damage checks, pull cards and cost all read, with a flag on rows that need attention.',
-    means: 'Compare the load current with the ampacity in the row. A flag means that a value is missing or that a check fails.',
+    means: 'The chip under each tag gives the check that is nearest its limit: the load against the ampacity, or the voltage drop. Above 100% the cable is too small. “No length” or “No load current” means that it isn’t checked.',
     open: false
   },
   'panelschedule.html': {
-    enter: 'The panel’s voltage, phases, main rating and number of circuits, then assign loads from the Load List to breakers.',
-    get: 'The circuit directory with connected and demand load on each phase.',
-    means: 'Look at the difference between phases and move single-phase loads until it is small. Then compare the demand current with the rating of the main.',
+    enter: 'The panel’s voltage, phases, main rating and number of circuits, then the tag of a load on each breaker. Loads that the Load List feeds from the panel can be placed with one button.',
+    get: 'The amperes on each phase against the main, breakers that are smaller than their load, and the circuit directory.',
+    means: 'The phase with the longest bar decides. Move single-phase loads off it until the phases are even, and keep it under the main.',
     open: false
   },
   'racewayschedule.html': {
     enter: 'One row for each ductbank, tray and conduit: tag, size, and the start and end point as X, Y and Z.',
-    get: 'The raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.',
+    get: 'A plan drawn from the points, with gaps and open ends marked, and the raceways that Optimal Route, Tray Fill, clash checks, supports and the hardware list use.',
     means: 'Without start and end points a raceway cannot be routed, checked for clashes or counted for hardware. Use one origin for all points.',
     open: false
   },
@@ -153,12 +153,12 @@ export const PAGE_HELP = Object.freeze({
   'designcoach.html': {
     enter: 'Nothing new: it reads the results of the studies you have run. Run the main studies first.',
     get: 'Recommendations across all studies, the most serious first, each with a link to the page where it is fixed.',
-    means: 'Accept a finding to record why it is allowed, or dismiss it when it does not apply. No recommendations can also mean that no study has been run.'
+    means: 'Look first at which studies it is based on: one that is left out or not run gives no advice. A finding that you accept or dismiss comes back when it gets worse.'
   },
   'spoolsheets.html': {
-    enter: 'Trays with coordinates in the Raceway Schedule, then the section length, the size of a group and the shipping and handling limits.',
+    enter: 'Trays with coordinates in the Raceway Schedule, or one run typed here. Then the section length, the support spacing, the size of a group and the shipping and handling limits.',
     get: 'Spools of tray to build in the shop, each with its cuts, hardware, weight and cables.',
-    means: 'A spool that is over the shipping length or the handling weight has to be split. The groups come from position only, so check access and field welds yourself.'
+    means: 'A spool that is over the shipping length or the handling weight has to be split, and the page can split long runs for you. The groups come from position only, so check access and field welds yourself.'
   },
   'windload.html': {
     enter: 'Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.',
@@ -182,9 +182,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'There is no pass until the cable maker’s limits for tension and sidewall pressure are entered. Over a limit, add a pull point or use fewer or larger bends.'
   },
   'procurementschedule.html': {
-    enter: 'Routed cables from the project, the trim allowance and the reel sizes that your supplier offers.',
+    enter: 'Where the lengths come from: the routes, the Cable Schedule, or cuts typed here. Then the trim allowance and the reel sizes that your supplier offers.',
     get: 'Length to order for each cable specification, the reels, the cuts on each reel and what is left over.',
-    means: 'Check the coverage list first: a cable with no route or no specification is not in the totals.'
+    means: 'A lot left over means that another reel size may cost less. A cable without a length is not in the order. Lengths from the schedule are an estimate.'
   },
   'costestimate.html': {
     enter: 'Quantities typed or pasted on the page, or the schedules and routes of the project. Then the contingency and, if you have them, your own prices.',
@@ -193,8 +193,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'submittal.html': {
     enter: 'Project name, number, client, engineer, date and code edition, and the sections to include.',
-    get: 'A package of schedules with a cover, a transmittal and a signature block, to print or export.',
-    means: 'It shows the data as it is now. Empty columns or results that are out of date are printed as they are, so run the Design Rule Checker first.'
+    get: 'A package of schedules, study answers and tray fill with a cover, a compliance statement and a signature block, to print or export. Above it, a list of what is blank or fails.',
+    means: 'Send it when the list above it is clear. Study results that are out of date are withheld, and a subject nobody checked says so.'
   },
   'projectreport.html': {
     enter: 'Cover data, the revision table and the sections you want. A preset ticks the usual ones.',
@@ -449,7 +449,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'It finds gaps in evidence. The asset owner decides which rules apply and accepts the evidence.'
   },
   'fieldview.html': {
-    enter: 'Scan the QR code on a pull card or a label, or open a link that names a cable or a tray.',
+    enter: 'Scan the QR code on a pull card or a label, or type part of a tag to find the cable or tray. The project has to be open in this browser.',
     get: 'The data of that one item, sized for a phone, with room to record what you find.',
     means: 'It shows the project as it is in this browser. Compare it with what is installed and record any difference.',
     open: false

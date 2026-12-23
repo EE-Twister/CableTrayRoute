@@ -485,6 +485,8 @@ export function normalizeMccSpecRequirements(spec = {}) {
       ? text(source.busPlatingOther, DEFAULT_MCC_SPEC_REQUIREMENTS.busPlatingOther)
       : text(source.busPlatingOther, rawBusPlating),
     shortCircuitRatingKa: nonNegativeNumber(source.shortCircuitRatingKa, DEFAULT_MCC_SPEC_REQUIREMENTS.shortCircuitRatingKa),
+    // 'default' while the rating is the one the page starts with; blank for a lineup saved before this was kept.
+    ...(source.shortCircuitRatingBasis === 'default' || source.shortCircuitRatingBasis === 'entered' ? { shortCircuitRatingBasis: source.shortCircuitRatingBasis } : {}),
     incomingLinePower,
     incomingLinePowerOther: incomingLinePower === 'other'
       ? text(source.incomingLinePowerOther, DEFAULT_MCC_SPEC_REQUIREMENTS.incomingLinePowerOther)
@@ -593,7 +595,7 @@ export function mccSpecSummary(spec = {}) {
   return [
     `${normalized.busMaterial} bus`,
     `${mccBusPlatingLabel(normalized)} bus plating`,
-    `${normalized.shortCircuitRatingKa} kA SCCR`,
+    `${normalized.shortCircuitRatingKa} kA SCCR${normalized.shortCircuitRatingBasis === 'default' ? ' (starting value, not confirmed)' : ''}`,
     `incoming line power ${incomingLinePower}`,
     `${normalized.enclosureRating} enclosure`,
     `${specChoiceLabel(normalized.mccArrangement)} arrangement`,
@@ -625,7 +627,8 @@ export function createDefaultMccLineup(index = 0) {
     usableBucketHeightIn: DEFAULT_MCC_USABLE_BUCKET_HEIGHT_IN,
     sectionDepthIn: DEFAULT_MCC_SECTION_DEPTH_IN,
     arrangement: 'MCC Room',
-    specRequirements: DEFAULT_MCC_SPEC_REQUIREMENTS,
+    example: true,
+    specRequirements: { ...DEFAULT_MCC_SPEC_REQUIREMENTS, shortCircuitRatingBasis: 'default' },
     systemRequirements: DEFAULT_MCC_SYSTEM_REQUIREMENTS,
     installationRequirements: DEFAULT_MCC_INSTALLATION_REQUIREMENTS,
     sections: [
@@ -750,6 +753,7 @@ export function normalizeMccLineup(lineup = {}, index = 0) {
   const tag = text(lineup.tag, `MCC-${index + 1}`);
   const hasEquipmentTag = Object.prototype.hasOwnProperty.call(lineup, 'equipmentTag');
   const specRequirements = normalizeMccSpecRequirements(lineup.specRequirements || lineup.specificationRequirements || lineup.specification || {});
+  if (specRequirements.shortCircuitRatingBasis === 'default' && lineup.projectDataLinkedFields?.includes?.('specRequirements.shortCircuitRatingKa')) specRequirements.shortCircuitRatingBasis = 'entered';
   const reportTitleBlock = normalizeMccReportTitleBlock(lineup.reportTitleBlock || lineup.titleBlock || {});
   const systemRequirements = normalizeMccSystemRequirements(lineup.systemRequirements || lineup.systemRatingBasis || {});
   const installationRequirements = normalizeMccInstallationRequirements(lineup.installationRequirements || lineup.installationInterfaces || {});
@@ -759,6 +763,8 @@ export function normalizeMccLineup(lineup = {}, index = 0) {
 
   return {
     id: lineup.id || createMccUniqueId('mcc'),
+    // The page's own starting lineup, until somebody says that it is theirs.
+    ...(lineup.example === true ? { example: true } : {}),
     tag,
     name: text(lineup.name, tag),
     equipmentTag: hasEquipmentTag ? text(lineup.equipmentTag) : tag,
@@ -830,12 +836,19 @@ export function validateMccLineup(lineup) {
   if (!normalized.sections.length) {
     messages.push({ severity: 'error', message: 'Add at least one MCC section.' });
   }
-  if (!system.phases) messages.push({ severity: 'warning', message: 'System phase count is not specified.' });
-  if (!system.wires) messages.push({ severity: 'warning', message: 'System wire count is not specified.' });
-  if (!system.frequencyHz) messages.push({ severity: 'warning', message: 'System frequency is not specified.' });
-  if (!system.groundingConfiguration) messages.push({ severity: 'warning', message: 'System grounding configuration is not specified.' });
-  if (!system.availableFaultCurrentKa) messages.push({ severity: 'warning', message: 'Available fault current at the MCC bus is not specified.' });
-  if (!normalized.specRequirements.shortCircuitRatingKa) messages.push({ severity: 'warning', message: 'Required MCC short-circuit rating is not specified.' });
+  if (!system.phases) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.phases', message: 'System phase count is not specified.' });
+  if (!system.wires) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.wires', message: 'System wire count is not specified.' });
+  if (!system.frequencyHz) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.frequencyHz', message: 'System frequency is not specified.' });
+  if (!system.groundingConfiguration) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.groundingConfiguration', message: 'System grounding configuration is not specified.' });
+  if (!system.availableFaultCurrentKa) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.availableFaultCurrentKa', message: 'Available fault current at the MCC bus is not specified.' });
+  if (!normalized.specRequirements.shortCircuitRatingKa) messages.push({ severity: 'warning', kind: 'purchase', field: 'spec.shortCircuitRatingKa', message: 'Required MCC short-circuit rating is not specified.' });
+  if (normalized.specRequirements.shortCircuitRatingKa && normalized.specRequirements.shortCircuitRatingBasis === 'default') {
+    messages.push({
+      severity: 'warning',
+      field: 'spec.shortCircuitRatingKa',
+      message: `The ${round(normalized.specRequirements.shortCircuitRatingKa, 2)} kA short-circuit rating is the value this page starts with. Nobody has confirmed it.`
+    });
+  }
   if (system.availableFaultCurrentKa && normalized.specRequirements.shortCircuitRatingKa
     && system.availableFaultCurrentKa > normalized.specRequirements.shortCircuitRatingKa) {
     messages.push({
@@ -844,22 +857,22 @@ export function validateMccLineup(lineup) {
     });
   }
   if (/project summary/i.test(system.faultCurrentBasis)) {
-    messages.push({ severity: 'warning', message: 'Available fault current is linked from a project summary rather than a location-specific MCC bus result.' });
+    messages.push({ severity: 'warning', field: 'system.availableFaultCurrentKa', message: 'Available fault current is linked from a project summary rather than a location-specific MCC bus result.' });
   }
-  if (!system.serviceEntrance) messages.push({ severity: 'warning', message: 'Service-entrance requirement is not specified.' });
-  if (!system.certifications.length) messages.push({ severity: 'warning', message: 'Required MCC certifications and standards are not specified.' });
-  if (!system.arcResistantRequirement) messages.push({ severity: 'warning', message: 'Arc-resistant construction requirement is not specified.' });
-  if (!installation.installationLocation) messages.push({ severity: 'warning', message: 'MCC installation location is not specified.' });
-  if (!installation.incomingCableSummary) messages.push({ severity: 'warning', message: 'Incoming conductor and cable information is not specified.' });
-  if (!installation.cableEntryArea) messages.push({ severity: 'warning', message: 'Cable and conduit entry area is not specified.' });
-  if (!installation.accessRequirement) messages.push({ severity: 'warning', message: 'Front/rear access requirement is not specified.' });
-  if (!installation.shippingSplitRequirements) messages.push({ severity: 'warning', message: 'Shipping split and building-entry requirements are not specified.' });
+  if (!system.serviceEntrance) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.serviceEntrance', message: 'Service-entrance requirement is not specified.' });
+  if (!system.certifications.length) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.certifications', message: 'Required MCC certifications and standards are not specified.' });
+  if (!system.arcResistantRequirement) messages.push({ severity: 'warning', kind: 'purchase', field: 'system.arcResistantRequirement', message: 'Arc-resistant construction requirement is not specified.' });
+  if (!installation.installationLocation) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.installationLocation', message: 'MCC installation location is not specified.' });
+  if (!installation.incomingCableSummary) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.incomingCableSummary', message: 'Incoming conductor and cable information is not specified.' });
+  if (!installation.cableEntryArea) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.cableEntryArea', message: 'Cable and conduit entry area is not specified.' });
+  if (!installation.accessRequirement) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.accessRequirement', message: 'Front/rear access requirement is not specified.' });
+  if (!installation.shippingSplitRequirements) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.shippingSplitRequirements', message: 'Shipping split and building-entry requirements are not specified.' });
   if (installation.minAmbientTempC !== '' && installation.maxAmbientTempC !== ''
     && installation.minAmbientTempC > installation.maxAmbientTempC) {
     messages.push({ severity: 'error', message: 'Minimum ambient temperature cannot exceed maximum ambient temperature.' });
   }
-  if (!installation.environmentClassification) messages.push({ severity: 'warning', message: 'Installation environmental classification is not specified.' });
-  if (!installation.hazardousAreaClassification) messages.push({ severity: 'warning', message: 'Hazardous-area classification or explicit unclassified status is not specified.' });
+  if (!installation.environmentClassification) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.environmentClassification', message: 'Installation environmental classification is not specified.' });
+  if (!installation.hazardousAreaClassification) messages.push({ severity: 'warning', kind: 'purchase', field: 'installation.hazardousAreaClassification', message: 'Hazardous-area classification or explicit unclassified status is not specified.' });
   if (normalized.usableBucketHeightIn > normalized.sectionHeightIn) {
     messages.push({ severity: 'error', message: 'Usable bucket height cannot exceed section height.' });
   }
@@ -939,6 +952,7 @@ export function validateMccLineup(lineup) {
       if (bucket.bucketSizeEstimateKind === 'breaker-frame') {
         messages.push({
           severity: 'warning',
+          kind: 'purchase',
           sectionId: section.id,
           bucketId: bucket.id,
           message: `${section.name} ${bucketName} uses a generic amp-frame bucket-size estimate; confirm breaker and MCC manufacturer construction.`
@@ -1003,7 +1017,8 @@ export function mccLineupEquipmentSummary(lineup) {
     frequencyHz: normalized.systemRequirements.frequencyHz,
     groundingConfiguration: normalized.systemRequirements.groundingConfiguration,
     availableFaultCurrentKa: normalized.systemRequirements.availableFaultCurrentKa,
-    sccrKa: normalized.specRequirements.shortCircuitRatingKa,
+    // A rating nobody confirmed is not written into the Equipment List.
+    sccrKa: normalized.specRequirements.shortCircuitRatingBasis === 'default' ? '' : normalized.specRequirements.shortCircuitRatingKa,
     category: 'Electrical Distribution',
     subCategory: 'MCC',
     arrangement: normalized.arrangement,

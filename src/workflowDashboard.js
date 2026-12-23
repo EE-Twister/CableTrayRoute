@@ -11,19 +11,20 @@ import { pageLabel } from './components/navRoutes.js';
 import {
   getEquipment, getLoads, getCables, getTrays, getConduits, getDuctbanks, getStudies,
   getStudyAssessments,
-  getProjectInputFingerprint,
   getProjectReferenceDiagnostics,
   getStudyApprovals, getOneLine, getDesignBasis, setDesignBasis,
   getDesignGateApprovals, setDesignGateApprovals,
   setOneLine, setCables, setTrays, setConduits, setDuctbanks, setItem,
   getLifecyclePackages, getReportSnapshots, getItem, addLifecyclePackage, deleteLifecyclePackage,
   getFieldObservationQueue, getFieldObservations,
-  getProcurementRegister,
 } from '../dataStore.mjs';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
-import { buildStudyCaseRows } from '../analysis/studyCaseView.mjs';
 import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
-import { getStudiesForReport } from './studyCaseStore.mjs';
+import { readReleaseData } from './releasePackage.mjs';
+import { buildWorkflowFlow } from '../analysis/workflowFlow.mjs';
+import { workflowFlowHtml } from './components/workflowFlow.mjs';
+import { statusBadgeHtml } from './components/resultViz.mjs';
+import { confirmAutoBuild } from './components/autoBuildPreview.js';
 import { buildLifecyclePackage, summarizePackage } from '../analysis/lifecyclePackage.mjs';
 import { extractTrayFillRecs, runDesignCoach } from '../analysis/designCoach.mjs';
 import { evaluateEquipment, summariseEvaluation } from '../analysis/equipmentEvaluation.mjs';
@@ -53,9 +54,11 @@ const OTHER_STUDIES = [
   { key: 'trustCenter', href: 'trustcenter.html' },
 ].map(study => ({ ...study, label: pageLabel(study.href) }));
 const DASHBOARD_FOCUS_KEY = 'workflowDashboardFocus';
+/** An address that ends in this opens the Design Basis form. */
+const DESIGN_BASIS_HASH = '#design-basis';
 
 function getDashboardFocus() {
-  return getItem(DASHBOARD_FOCUS_KEY, 'routing') === 'full' ? 'full' : 'routing';
+  return getItem(DASHBOARD_FOCUS_KEY, 'full') === 'routing' ? 'routing' : 'full';
 }
 
 function applyDashboardFocus() {
@@ -199,12 +202,13 @@ function designRuleKpi({ errors, warnings, status }) {
   };
 }
 
-function trayFillKpi({ checked, notChecked }, violations) {
+function trayFillKpi({ checked, notChecked, near = 0 }, violations) {
   const base = { label: 'Tray fill warnings', href: 'cabletrayfill.html' };
-  const gaps = notChecked ? ` ${notChecked} tray(s) not checked for lack of cable or tray data.` : '';
+  const close = near ? ` ${near} more above 80% of it.` : '';
+  const gaps = `${close}${notChecked ? ` ${notChecked} tray(s) not checked for lack of cable or tray data.` : ''}`;
   if (violations) return { ...base, value: violations, helper: `Trays over their NEC fill allowance.${gaps}`, warn: true };
   if (!checked) return { ...base, value: 'Not checked', helper: gaps.trim() || 'No tray has cables in it yet.', na: true };
-  return { ...base, value: 0, helper: `No tray is over its NEC fill allowance, ${checked} checked.${gaps}`, na: notChecked > 0 };
+  return { ...base, value: 0, helper: `No tray is over its NEC fill allowance, ${checked} checked.${gaps}`, warn: near > 0, na: notChecked > 0 };
 }
 
 function getFieldObservationSummary() {
@@ -581,6 +585,12 @@ function renderKpiStrip(container) {
   container.appendChild(list);
 }
 
+/** Where the data stops, from equipment to deliverables. */
+function renderFlow(container) {
+  if (!container) return;
+  container.innerHTML = workflowFlowHtml(buildWorkflowFlow(currentCoreDiagnostics(), { studyRuns: countDashboardStudies(readDashboardStudies()) }));
+}
+
 function renderWorkflowSteps(container) {
   const { steps, completedCount, workflowCompletionPct, nextRequiredStep } = getWorkflowMetrics();
 
@@ -828,6 +838,7 @@ function canRunWorkflowAutomation() {
 
 function refreshDashboard() {
   applyDashboardFocus();
+  renderFlow(document.getElementById('dashboard-flow'));
   renderKpiStrip(document.getElementById('dashboard-kpi-strip'));
   renderWorkflowCoreDiagnostics();
   renderGuidedWorkflowRunner();
@@ -841,7 +852,7 @@ function refreshDashboard() {
   }
 }
 
-function handleAutoBuildWorkflow() {
+async function handleAutoBuildWorkflow() {
   const automation = buildMinimalDesignAutomation(currentProjectForAutomation());
   if (!automation.changed) {
     const statusEl = document.getElementById('dashboard-auto-build-status');
@@ -851,6 +862,7 @@ function handleAutoBuildWorkflow() {
     return;
   }
   const summaryText = automationSummaryText(automation.summary);
+  if (!(await confirmAutoBuild(automation, summaryText))) return;
   const gateText = automation.summary.reviewGates?.length
     ? ` ${automation.summary.reviewGates.length} review gate(s) remain active.`
     : '';
@@ -1036,13 +1048,11 @@ function workflowStatusLabel(status) {
 
 function renderGuidedAction(step, runner) {
   if (!step) return '';
-  if (step.id === 'designBasis') {
+  if (step.href.endsWith(DESIGN_BASIS_HASH)) {
     return '<button id="dashboard-guided-design-basis-btn" type="button" class="btn primary-btn">Open Design Basis Wizard</button>';
   }
-  if (step.id === 'autoBuild') {
-    return `<button id="dashboard-guided-auto-build-btn" type="button" class="btn primary-btn"${runner.readyForAutoBuild ? '' : ' disabled'}>Auto-Build Workflow</button>`;
-  }
-  return `<a class="btn primary-btn" href="${esc(step.href)}">${esc(step.actionLabel || 'Open Step')}</a>`;
+  return `<a class="btn primary-btn" href="${esc(step.href)}">${esc(step.actionLabel || 'Open Step')}</a>
+    ${runner.autoBuildRecommended ? '<button id="dashboard-guided-auto-build-btn" type="button" class="btn">Auto-Build Workflow</button>' : ''}`;
 }
 
 function renderGuidedWorkflowRunner() {
@@ -1147,23 +1157,15 @@ function renderWorkflowCoreDiagnostics() {
   const routingSteps = new Set(['Cable Schedule', 'Raceway Schedule', 'Fill / Routing']);
   const focusedBlockers = focus === 'routing'
     ? diagnostics.blockers.filter(item => (
-        routingSteps.has(item.step)
-        && item.label !== 'Complete deliverable cable fields'
+        item.severity === 'critical'
+        || (routingSteps.has(item.step) && item.label !== 'Complete deliverable cable fields')
       ))
     : diagnostics.blockers;
   const nextEl = document.getElementById('dashboard-next-action-strip');
   if (nextEl) {
-    const action = focus === 'routing'
-      ? (focusedBlockers.find(item => item.severity !== 'info') || {
-          severity: 'success',
-          step: 'Fill / Routing',
-          label: diagnostics.health.routeResults > 0 ? 'Review tray fill and create routing exports' : 'Run cable routing',
-          detail: diagnostics.health.routeResults > 0
-            ? `${diagnostics.health.routeResults} saved route result(s) are available for tray fill, pull cards, and route-based exports.`
-            : 'Cable and raceway inputs are coordinated. Run Optimal Route to create reproducible route results.',
-          href: diagnostics.health.routeResults > 0 ? 'cabletrayfill.html' : 'optimalRoute.html'
-        })
-      : diagnostics.nextAction;
+    // One rule for the next step, in both views and on Home (analysis/nextStep.mjs).
+    const action = diagnostics.nextAction;
+    const opensDesignBasis = action.href.endsWith(DESIGN_BASIS_HASH);
     const automationReady = canRunWorkflowAutomation();
     const activeSampleWorkflow = Boolean(getItem('activeSampleWorkflow'));
     const automationHasChanges = automationReady
@@ -1180,8 +1182,9 @@ function renderWorkflowCoreDiagnostics() {
         <span id="dashboard-auto-build-status" class="workflow-next-action__meta" aria-live="polite"></span>
       </div>
       <div class="workflow-next-action__actions">
-        <a class="btn primary-btn" href="${esc(action.href)}">Open Step</a>
-        ${focus === 'full' ? '<button id="dashboard-design-basis-btn" type="button" class="btn">Design Basis</button>' : '<a class="btn" href="cabletrayfill.html">Tray Fill</a>'}
+        ${opensDesignBasis ? '' : `<a class="btn primary-btn" href="${esc(action.href)}">Open Step</a>`}
+        <button id="dashboard-design-basis-btn" type="button" class="btn${opensDesignBasis ? ' primary-btn' : ''}">Design Basis</button>
+        ${focus === 'routing' ? '<a class="btn" href="cabletrayfill.html">Tray Fill</a>' : ''}
         ${automationHasChanges ? '<button id="dashboard-auto-build-btn" type="button" class="btn" title="Create missing one-line, cable, starter raceway, and initial route-result records from current equipment and loads.">Auto-Build Workflow</button>' : ''}
       </div>
     `;
@@ -1308,7 +1311,7 @@ function renderStudiesSummary(container) {
   list.className = 'dash-study-list';
   list.setAttribute('role', 'list');
 
-  readDashboardStudies().forEach(({ label, href, state, summary }) => {
+  readDashboardStudies().forEach(({ label, href, state, summary, answers }) => {
     const li = document.createElement('li');
     li.className = 'dash-study-item' + (state.key === 'current' ? ' dash-study-item--run' : '');
 
@@ -1327,6 +1330,12 @@ function renderStudiesSummary(container) {
       li.appendChild(casesEl);
     }
     li.appendChild(statusEl);
+    (answers || []).forEach(answer => {
+      const line = document.createElement('p');
+      line.className = `dash-study-answer${answer.outdated ? ' dash-study-answer--old' : ''}`;
+      line.innerHTML = `${statusBadgeHtml(answer.status, answer.label)} <span>${esc(answer.text)}</span>`;
+      li.appendChild(line);
+    });
     if (state.why) {
       const why = document.createElement('p');
       why.className = 'dash-study-why';
@@ -1444,28 +1453,7 @@ function initReleasePackageForm() {
       return;
     }
 
-    const projectData = {
-      cables:    getCables(),
-      trays:     getTrays(),
-      conduits:  getConduits(),
-      ductbanks: getDuctbanks(),
-      equipment: getEquipment(),
-      studies:   getStudies(),
-      studyCaseRows: buildStudyCaseRows(getStudiesForReport()),
-      approvals: getStudyApprovals(),
-      designBasis: getDesignBasis(),
-      designGateApprovals: getDesignGateApprovals(),
-      designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
-      tccSettings: getItem('tccSettings', null),
-      fieldObservations: getFieldObservations(),
-      fieldObservationQueue: getFieldObservationQueue(),
-      routeResults: getItem('latestRouteResults', null),
-      procurementRegister: getProcurementRegister(),
-      costEstimateArtifact: getItem('costEstimateArtifact', null),
-      currentInputFingerprint: getProjectInputFingerprint(),
-      oneLine:   getOneLine(),
-    };
-
+    const projectData = readReleaseData();
     const summary = summarizePackage(projectData);
     const pkg = buildLifecyclePackage({ revisionLabel, author, status, notes }, projectData);
 
@@ -1496,4 +1484,19 @@ window.addEventListener('DOMContentLoaded', async () => {
   refreshDashboard();
   renderStudiesSummary(document.getElementById('studies-summary'));
   initReleasePackageForm();
+  openFromAddress();
+  window.addEventListener('hashchange', openFromAddress);
 });
+
+/** Links on other pages lead straight to the Design Basis form or to the list of studies. */
+function openFromAddress() {
+  const { hash } = window.location;
+  if (hash === DESIGN_BASIS_HASH) {
+    // The address is cleaned, so that the same link opens the form again and a reload doesn't.
+    window.history?.replaceState?.(null, '', `${window.location.pathname}${window.location.search}`);
+    openDesignBasisWizard();
+  } else if (hash === '#studies-summary') {
+    const section = document.getElementById('studies-summary')?.closest('details');
+    if (section && !section.hidden) { section.open = true; section.scrollIntoView?.({ block: 'start' }); }
+  }
+}
