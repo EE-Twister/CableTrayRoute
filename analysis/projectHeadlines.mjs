@@ -7,6 +7,7 @@
 import { tidyNumber } from './answerModel.mjs';
 import { nearestLimit } from './answeredCases.mjs';
 import { describeStudyAnswer } from './answers/all.mjs';
+import { getStudyKeyResults } from './studyKeyResults.mjs';
 
 /** @typedef {{ label: string, value: string, status: 'pass' | 'warn' | 'fail' | 'info' | 'na', note: string, href: string }} Headline */
 
@@ -49,6 +50,12 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
       if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
       if (answer.outdated) return /** @type {Headline} */ ({ label, value: 'Out of date', status: 'na', note: `The last run said ${measure.valueText}. Run it again.`, href });
       const near = nearestLimit(answer);
+      // The answer leads with the place nearest to its rating, which is seldom where the fault current is highest.
+      const [highest, where] = studyKey === 'shortCircuit' ? getStudyKeyResults(studyKey, studies[studyKey]) : [];
+      if (typeof highest?.value === 'number' && where) {
+        const rated = near && measure.item ? `Nearest to its rating: ${measure.item}, ${[measure.valueText, measure.limitText].filter(Boolean).join(', ')}` : '';
+        return /** @type {Headline} */ ({ label, value: `${tidyNumber(highest.value, 1)} kA`, status: answer.status, href, note: [`${where.value}.`, rated && `${rated}.`].filter(Boolean).join(' ') });
+      }
       return /** @type {Headline} */ ({ label, value: measure.valueText, status: measure.status, href, note: [measure.item, near ? measure.limitText : ''].filter(Boolean).join(', ') });
     }),
   ];
