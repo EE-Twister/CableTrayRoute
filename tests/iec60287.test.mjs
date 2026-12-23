@@ -523,6 +523,48 @@ describe('calcAmpacity — PVC insulation (70 °C max)', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Rated voltage: insulation resistivity, and what the model leaves out
+// ---------------------------------------------------------------------------
+describe('calcAmpacity — rated voltage', () => {
+  // IEC 60287-2-1 Table 1: EPR 3.5 up to 3 kV and 5.0 above, PVC 5.0 and 6.0 K·m/W.
+  // https://www.cableizer.com/documentation/rho_i/ and
+  // https://www.buyawg.com/wp-content/uploads/thermal-resistivities-of-materials.pdf
+  const base = { sizeMm2: 95, insulThickMm: 5.5, nCores: 1, nCables: 3, groupArrangement: 'trefoil' };
+  const T1 = (insulation, more) => calcAmpacity({ ...base, insulation, ...more }).thermalResistances.T1;
+  const wall = rho => Math.round((rho / (2 * Math.PI)) * Math.log(1 + 11 / (2 * Math.sqrt(95 / Math.PI))) * 1e4) / 1e4;
+
+  it('EPR and PVC have a higher resistivity above 3 kV, XLPE does not', () => {
+    assert.strictEqual(T1('EPR', { voltageClass: '12/20kV' }), wall(5.0));
+    assert.strictEqual(T1('EPR', { U0_kV: 12 }), wall(5.0));
+    assert.strictEqual(T1('EPR', { voltageClass: '0.6/1kV' }), wall(3.5));
+    assert.strictEqual(T1('EPR', { U0_kV: 1.8 }), wall(3.5), '1.8/3 kV is not above 3 kV');
+    assert.strictEqual(T1('EPR'), wall(3.5));
+    assert.strictEqual(T1('PVC', { voltageClass: '3.6/6kV' }), wall(6.0));
+    assert.strictEqual(T1('XLPE', { voltageClass: '12/20kV' }), wall(3.5));
+  });
+
+  it('says how far off a screened cable can be', () => {
+    const warned = more => calcAmpacity({ ...base, ...more }).warnings.join(' ');
+    assert.match(warned({ voltageClass: '12/20kV' }), /currents in the screens is not included.*about 7 % too high/);
+    assert.match(warned({ voltageClass: '12/20kV', nCores: 3 }), /filling between the screened cores.*about 6 % too high/);
+    assert.doesNotMatch(warned({ voltageClass: '0.6/1kV' }), /too high/);
+    assert.doesNotMatch(warned({ nCores: 3 }), /too high/);
+  });
+
+  // The numbers in the warning. TB 880 Case 0 as calculated by Cableizer: 132 kV, 630 mm² copper, trefoil, 1 m deep,
+  // 1.0 K·m/W, 20 °C: 821.78 A with the screens bonded at both ends. Eupen MV data, 12/20 kV three-core copper,
+  // 0.8 m, 20 °C, 1.5 K·m/W: 262 A for 95 mm² and 434 A for 240 mm².
+  it('reads no more above the published ratings than the warnings say', () => {
+    const tb880 = calcAmpacity({ sizeMm2: 630, insulThickMm: 15.5, nCores: 1, nCables: 3, groupArrangement: 'trefoil', burialDepthMm: 1000, U0_kV: 76.2 }).I_rated;
+    assert.ok(tb880 / 821.78 > 1.05 && tb880 / 821.78 < 1.07, `${tb880} A`);
+    for (const [sizeMm2, published] of [[95, 262], [240, 434]]) {
+      const rated = calcAmpacity({ sizeMm2, insulThickMm: 6, nCores: 3, soilResistivity: 1.5, voltageClass: '12/20kV' }).I_rated;
+      assert.ok(rated / published > 1.05 && rated / published < 1.065, `${sizeMm2} mm²: ${rated} A`);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // calcAmpacity — input validation
 // ---------------------------------------------------------------------------
 describe('calcAmpacity — input validation', () => {
