@@ -57,7 +57,7 @@
 .quick-entry__notes:empty { display: none; }
 .quick-table .is-chosen { font-weight: 700; }
 .quick-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.quick-entry__messages { margin: 0.35rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--color-error); }
+.quick-entry__messages { margin: 0.35rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--error-text); }
 .quick-entry__messages:empty { display: none; }
 
 /* Pull Cards */
