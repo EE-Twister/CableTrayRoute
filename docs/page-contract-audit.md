@@ -16,7 +16,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
 - Routes with declared inputs not statically read: 49
-- Routes with explicitly indirect project inputs: 48
+- Routes with explicitly indirect project inputs: 47
 - Routes with declared outputs not statically written: 0
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
@@ -2237,7 +2237,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `analysis/busDuctSizing.mjs`, `analysis/siteData.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/valueRecord.mjs`, `busdust.js`, `src/busDuct.js`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`
+- Source files: `ampacity.mjs`, `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/autoSize.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/conductorData.mjs`, `analysis/designBasis.mjs`, `analysis/designLimits.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/generatorSizing.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/resultContract.mjs`, `analysis/siteData.mjs`, `analysis/siteDataFields.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/systemFrequency.mjs`, `analysis/systemVoltage.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageDropStudy.mjs`, `busdust.js`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/busDuct.js`, `src/components/answerStrip.mjs`, `src/components/inputSketch.mjs`, `src/components/projectInputBinding.js`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/busDuctSketch.mjs`, `src/sizing/siteBindings.mjs`, `src/sizing/sketchFields.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/voltageDrop.js`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
 - None
@@ -2249,7 +2249,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.projectMeta` - No static read/write evidence was detected for this declared input.
 
 **Declared Indirect Workflow Inputs**
-- `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
+- None
 
 **Declared Outputs Not Statically Written**
 - None
@@ -2259,43 +2259,46 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - busdust.js:40 getCables()
+  - busdust.js:51 getCables()
 - `equipment`
-  - busdust.js:40 getEquipment()
+  - busdust.js:51 getEquipment()
 - `loadList`
-  - busdust.js:40 getLoads()
+  - busdust.js:51 getLoads()
+- `settings.designBasis`
+  - busdust.js:135 getDesignBasis()
 - `settings.siteData`
-  - busdust.js:52 getSiteProjectMeta()
-  - busdust.js:87 getSiteProjectMeta()
+  - busdust.js:63 getSiteProjectMeta()
+  - busdust.js:97 getSiteProjectMeta()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - busdust.js:112 captureStudyRunContext()
-  - busdust.js:115 getStudyProvenance()
-  - busdust.js:358 getStudyAssessments()
-  - busdust.js:40 getStudyAssessments()
+  - busdust.js:138 captureStudyRunContext()
+  - busdust.js:141 getStudyProvenance()
+  - busdust.js:392 getStudyAssessments()
+  - busdust.js:51 getStudyAssessments()
+  - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults`
-  - busdust.js:115 getStudies()
-  - busdust.js:308 getStudies()
-  - busdust.js:358 getStudyAssessments()
-  - busdust.js:40 getStudies()
-  - busdust.js:40 getStudyAssessments()
-  - ... 2 more
+  - busdust.js:141 getStudies()
+  - busdust.js:341 getStudies()
+  - busdust.js:392 getStudyAssessments()
+  - busdust.js:51 getStudies()
+  - busdust.js:51 getStudyAssessments()
+  - ... 3 more
 - `studyResults.busDuctSizing`
-  - busdust.js:308 getStudies().busDuctSizing
-  - busdust.js:43 getStudies().busDuctSizing
-  - busdust.js:82 getStudies().busDuctSizing
+  - busdust.js:341 getStudies().busDuctSizing
+  - busdust.js:54 getStudies().busDuctSizing
+  - busdust.js:92 getStudies().busDuctSizing
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - busdust.js:124 saveShownStudy()
+  - busdust.js:150 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - busdust.js:124 saveShownStudy()
+  - busdust.js:150 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
@@ -2363,7 +2366,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/batteryRackLayout.mjs`, `analysis/batterySizing.mjs`, `analysis/generatorSizing.mjs`, `analysis/siteData.mjs`, `analysis/siteDataFields.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/systemFrequency.mjs`, `analysis/valueRecord.mjs`, `src/battery.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/projectInputBinding.js`, `src/components/projectLoadPicker.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/battery.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/batteryCharts.mjs`, `src/sizing/siteBindings.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/batteryRackLayout.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/generatorSizing.mjs`, `analysis/siteData.mjs`, `analysis/siteDataFields.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/systemFrequency.mjs`, `analysis/valueRecord.mjs`, `src/battery.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/projectInputBinding.js`, `src/components/projectLoadPicker.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/battery.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/batteryCharts.mjs`, `src/sizing/siteBindings.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None
@@ -2424,7 +2427,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/batterySizing.mjs`, `analysis/generatorSizing.mjs`, `analysis/siteData.mjs`, `analysis/siteDataFields.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/systemFrequency.mjs`, `analysis/valueRecord.mjs`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/projectInputBinding.js`, `src/components/projectLoadPicker.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/generatorsizing.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/generatorsizing.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/generatorChart.mjs`, `src/sizing/siteBindings.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/generatorSizing.mjs`, `analysis/siteData.mjs`, `analysis/siteDataFields.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/systemFrequency.mjs`, `analysis/valueRecord.mjs`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/projectInputBinding.js`, `src/components/projectLoadPicker.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/generatorsizing.js`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/generatorsizing.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/siteFieldMap.mjs`, `src/sizing/generatorChart.mjs`, `src/sizing/siteBindings.mjs`, `src/sizing/studyAnswerView.mjs`, `src/studyCases.mjs`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`
 
 **Undocumented Reads**
 - None

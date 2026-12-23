@@ -76,7 +76,7 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   voltageDropStudy: ['cables', 'loads', 'designBasis'],
   demandSchedule: ['loads'],
   voltageFlicker: SCHEDULED_LOAD,
-  busDuctSizing: [...SCHEDULED_LOAD, 'projectMeta'],
+  busDuctSizing: [...SCHEDULED_LOAD, 'designBasis', 'projectMeta'],
   insulationCoordination: [...SCHEDULED_LOAD, 'projectMeta'],
   generatorSizing: ['equipment', 'loads', 'projectMeta'],
   batterySizing: ['loads', 'designBasis', 'projectMeta'],

@@ -246,6 +246,7 @@ export function voltageDropBusDuct(params) {
     pf         = 0.85,
     phases     = 3,
     systemVoltageV,
+    limitPct   = 3,  // NEC 215.2(A)(4) feeders: 3% recommendation
   } = params;
 
   const I   = parseFloat(currentA)       || 0;
@@ -277,15 +278,14 @@ export function voltageDropBusDuct(params) {
 
   const vdPercent     = (vdLineToLineV / Vll) * 100;
 
-  const NEC_VD_PCT = 3;  // NEC 215.2(A)(4) feeders: 3% recommendation
-  const passNec    = vdPercent <= NEC_VD_PCT;
+  const passNec    = vdPercent <= limitPct;
 
   return {
     vdLineToNeutralV: round4(vdLineToNeutralV),
     vdLineToLineV: round4(vdLineToLineV),
     vdPercent: round4(vdPercent),
     passNec,
-    necThresholdPct: NEC_VD_PCT,
+    necThresholdPct: limitPct,
     rOhmTotal: round7(rOhmTotal),
     xOhmTotal: round7(xOhmTotal),
   };
@@ -474,6 +474,8 @@ export function runBusDuctStudy(inputs) {
     faultCurrentKA,
     conductorSpacingIn = 6,
     supportSpanFt      = 10,
+    powerFactor,
+    voltageDropLimitPct,
   } = inputs || {};
 
   const errors   = [];
@@ -490,7 +492,9 @@ export function runBusDuctStudy(inputs) {
   if (I  <= 0) errors.push('Load current must be greater than zero.');
   if (L  <= 0) errors.push('Run length must be greater than zero.');
   if (Vc <= 0) errors.push('System voltage must be greater than zero.');
-  if (Ik <= 0) errors.push('Fault current must be greater than zero.');
+  // Blank means unknown: the load and the voltage drop are still answered, and the span is left unchecked.
+  const faultUnknown = faultCurrentKA === undefined || faultCurrentKA === null || faultCurrentKA === '' || Number.isNaN(faultCurrentKA);
+  if (Ik <= 0 && !faultUnknown) errors.push('Fault current must be greater than zero.');
 
   if (errors.length > 0) {
     return { label, valid: false, errors, warnings, ampacity: null, selectedBusway: null, voltageDrop: null, faultStress: null };
@@ -574,32 +578,35 @@ export function runBusDuctStudy(inputs) {
   };
 
   // 3. Voltage drop
+  const enteredPf = positiveOrNull(powerFactor);
+  const pf = enteredPf === null ? 0.85 : Math.min(1, enteredPf);
   const vdResult = voltageDropBusDuct({
     currentA: I,
     rMohmPerFt: selectedBuswayResult.rMohmPerFt,
     xMohmPerFt: selectedBuswayResult.xMohmPerFt,
     lengthFt: L,
-    pf: 0.85,
+    pf,
+    limitPct: positiveOrNull(voltageDropLimitPct) ?? undefined,
     phases: parseInt(phases) === 1 ? 1 : 3,
     systemVoltageV: Vc,
   });
 
   if (!vdResult.passNec) {
     warnings.push(
-      `Voltage drop ${vdResult.vdPercent}% exceeds NEC 215.2(A)(4) recommendation of ${vdResult.necThresholdPct}%. ` +
+      `Voltage drop ${vdResult.vdPercent}% exceeds ${vdResult.necThresholdPct === 3 ? 'the NEC 215.2(A)(4) recommendation' : 'the project limit'} of ${vdResult.necThresholdPct}%. ` +
       `Consider a shorter run, higher-rated busway, or intermediate sub-feed.`
     );
   }
 
   // 4. Fault stress. Spacing and span come from the chosen product and drawings, so a blank one is not filled in.
   const spacing       = positiveOrNull(conductorSpacingIn);
-  const forcePerFt    = spacing === null ? null : busStressForcePerFt(Ik, spacing);
+  const forcePerFt    = spacing === null || faultUnknown ? null : busStressForcePerFt(Ik, spacing);
   const Sy            = ALLOWABLE_STRESS_PSI[mat];
   const ZEntry        = TYPICAL_SECTION_MODULUS[finalRating] || TYPICAL_SECTION_MODULUS[800];
   const Z             = ZEntry[mat];
-  const maxSpan       = spacing === null ? null : maxSupportSpan(forcePerFt, Sy, Z);
+  const maxSpan       = forcePerFt === null ? null : maxSupportSpan(forcePerFt, Sy, Z);
   const actualSpan    = positiveOrNull(supportSpanFt);
-  const spanMissing   = [spacing === null ? 'the conductor spacing' : '', actualSpan === null ? 'the installed support span' : ''].filter(Boolean).join(' and ');
+  const spanMissing   = [faultUnknown ? 'the available fault current' : '', spacing === null ? 'the conductor spacing' : '', actualSpan === null ? 'the installed support span' : ''].filter(Boolean).join(' and ');
   const spanPass      = spanMissing ? null : actualSpan <= maxSpan;
 
   if (spanMissing) {
@@ -612,7 +619,7 @@ export function runBusDuctStudy(inputs) {
   }
 
   const faultStressResult = {
-    faultCurrentKA:       Ik,
+    faultCurrentKA:       faultUnknown ? null : Ik,
     conductorSpacingIn:   spacing,
     forcePerFt,
     allowableStressPsi:   Sy,
@@ -626,6 +633,7 @@ export function runBusDuctStudy(inputs) {
   return {
     label,
     valid: true,
+    powerFactor: pf,
     calculationStatus: 'screening-only',
     standardCompliance: null,
     requiredInputs: [

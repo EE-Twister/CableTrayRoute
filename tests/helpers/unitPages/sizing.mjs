@@ -14,5 +14,13 @@ export default {
     type: { 'altitude-ft': ['5000', '1524'], 'fuel-cap-gal': ['100', '378.5411784'], 'motor-hp': '50' },
     shows: [/Altitude factor \(1524 m/, /\(379 L tank\)/],
     neverShows: [/\d ft\b/, /\d gal\b/]
+  },
+  busdust: {
+    press: '#calculate-btn',
+    regions: ['results', 'busduct-sketch', 'warnings-panel'],
+    // 100 ft = 30.48 m, 6 in = 152.4 mm, 10 ft = 3.048 m
+    type: { 'length-ft': ['100', '30.48'], 'spacing-in': ['6', '152.4'], 'span-ft': ['10', '3.048'], 'fault-ka': '65', 'current-a': '1500' },
+    shows: [/30.48 m/, /at most 0\.369 m/, /152\.4 mm/, /3.048 m installed/, /kg\/m/, /Ω\/km/, /cm³/],
+    neverShows: [/\d ft\b/, /\d psi\b/]
   }
 };

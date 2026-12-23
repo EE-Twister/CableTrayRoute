@@ -253,7 +253,7 @@ export const PAGE_HELP = Object.freeze({
     means: 'Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Fewer or softer starts lower it.'
   },
   'busdust.html': {
-    enter: 'Load current, run length, conductor, voltage, orientation, ambient temperature, stacked runs, fault current and support span.',
+    enter: 'Load current and power factor, run length, conductor, voltage, orientation, ambient temperature, stacked runs, and the fault current with the support span if you know them.',
     get: 'The standard busway rating to order, the voltage drop and the longest support span at the fault current.',
     means: 'The rating after all reductions must be at least the load current. The span check protects the bars from the fault forces: put supports closer if it fails.'
   },

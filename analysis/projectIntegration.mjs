@@ -656,18 +656,21 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
     inputs: {
       label: scope.label,
       phases: scope.phases,
-      systemVoltageV: scope.voltageV,
-      currentA: scope.currentA,
-      lengthFt: scope.lengthFt,
+      // 0 here means that nothing is entered. It must not go into the page as a number.
+      systemVoltageV: scope.voltageV || null,
+      currentA: scope.currentA || null,
+      lengthFt: scope.lengthFt || null,
+      powerFactor: scope.sources?.powerFactor ? scope.powerFactor : null,
       ambientC: meta.maxAmbientTempC,
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
       label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
       phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope' },
-      currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List' },
-      lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule' },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
+      lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
+      powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Maximum ambient' },
       faultCurrentKA: {
         sourcePath: faultCurrentLinked ? `studyResults.${scope.fault?.studyKey || 'shortCircuit'}` : 'manual.faultCurrentKA',

@@ -3,7 +3,17 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getSiteProjectMeta, captureStudyRunContext } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
+import { voltageDropLimits } from './analysis/designLimits.mjs';
+import { missingValue } from './analysis/valueRecord.mjs';
+import { createInputSketch } from './src/components/inputSketch.mjs';
+import { mountSiteDataStrip } from './src/components/siteDataStrip.js';
+import { linkFieldsToProject } from './src/components/valueSourceTag.js';
+import { siteFieldsFor } from './src/siteFieldMap.mjs';
+import { busDuctSketch } from './src/sizing/busDuctSketch.mjs';
+import { followSiteStrip, siteStartingValues } from './src/sizing/siteBindings.mjs';
+import { showStudyAnswer } from './src/sizing/studyAnswerView.mjs';
+import { measureHtml, onUnitsChange } from './src/units/unitLayer.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
@@ -18,9 +28,7 @@ import {
 } from './analysis/projectIntegration.mjs';
 import {
   applyLinkedValue,
-  attachProjectSourceBadge,
   bindProjectField,
-  renderProjectInputPanel,
   renderProjectScopeSelector,
   showProjectValueNote,
 } from './src/components/projectInputBinding.js';
@@ -36,6 +44,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const calculateBtn = document.getElementById('calculate-btn');
   const exportBtn    = document.getElementById('export-btn');
   const projectOverrides = new Set();
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('busdust.html') });
+  const sketch = createInputSketch({ host: document.getElementById('busduct-sketch'), ...busDuctSketch });
+  onUnitsChange(() => sketch.refresh());
   const projectData = () => ({
     equipment: getEquipment(), loads: getLoads(), cables: getCables(), studies: getStudies(), studyAssessments: getStudyAssessments(),
   });
@@ -52,25 +63,24 @@ document.addEventListener('DOMContentLoaded', () => {
     projectInputModel = buildBusDuctProjectInputs(scope, getSiteProjectMeta());
     const fieldIds = {
       label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
-      currentA: 'current-a', lengthFt: 'length-ft', ambientC: 'ambient-c', faultCurrentKA: 'fault-ka',
+      currentA: 'current-a', lengthFt: 'length-ft', powerFactor: 'power-factor', faultCurrentKA: 'fault-ka',
     };
+    followSiteStrip(site, { ambientC: 'ambientMaxC' }, projectInputModel.bindings, projectOverrides);
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
       bindProjectField(element, binding, projectOverrides, fieldName);
-      if (applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force })) {
-        attachProjectSourceBadge(element, binding.sourceLabel);
-      }
+      // The starting number of the page is no value of the load that was picked: what that load lacks is left blank.
+      if (fresh && fieldName !== 'powerFactor' && fieldName !== 'faultCurrentKA') element.dataset.projectLinkedValueAssigned = 'true';
+      applyLinkedValue(element, projectInputModel.inputs[fieldName], projectOverrides, fieldName, binding, { force });
     });
     const faultField = document.getElementById('fault-ka');
-    // The example value on the empty form says nothing about a run picked from the project.
-    if (fresh && !projectInputModel.inputs.faultCurrentKA && !projectOverrides.has('faultCurrentKA')
-        && faultField.value === faultField.defaultValue) faultField.value = '';
     showProjectValueNote(faultField, projectOverrides.has('faultCurrentKA') ? '' : projectInputModel.faultNote);
+    sketch.refresh();
   }
 
   const inputSection = calculateBtn.closest('section') || calculateBtn.parentElement;
-  renderProjectScopeSelector({
+  if (scopeOptions.length) renderProjectScopeSelector({
     container: inputSection,
     title: 'Bus duct project scope',
     options: scopeOptions,
@@ -87,16 +97,31 @@ document.addEventListener('DOMContentLoaded', () => {
     projectInputModel = buildBusDuctProjectInputs(resolveProjectScope(selectedScopeValue, projectData()), getSiteProjectMeta());
     // Without a load or cable to link to, the saved values are what was typed. Linking put zeros over them.
     if (selectedScopeValue) applyProjectScope(selectedScopeValue);
-    renderResults({ ...saved, ...restoredResult, _inputs: saved._inputs });
+    renderResults({ ...saved, ...restoredResult, _inputs: saved._inputs }, { saved: true });
     exportBtn.disabled = !restoredResult.valid;
   } else if (selectedScopeValue) {
     applyProjectScope(selectedScopeValue, { fresh: true });
-  } else {
-    renderProjectInputPanel({
-      container: inputSection,
-      title: 'Project data unavailable',
-      missing: ['Add a load or cable record to link this study.'],
-    });
+  }
+  if (!selectedScopeValue) showNoScope();
+
+  // Product values that no schedule holds: the page starts with an example, and the tag says so.
+  linkFieldsToProject({
+    fields: {
+      'spacing-in': missingValue('in', 'An example. Take it from the data sheet of the busway.'),
+      'span-ft': missingValue('ft', 'An example. Take it from the support drawing.'),
+    },
+    keep: saved?._inputs ? 'all' : [],
+  });
+  sketch.refresh();
+
+  function showNoScope() {
+    const line = document.createElement('p');
+    line.className = 'field-hint';
+    line.id = 'busduct-no-scope';
+    line.textContent = hasNamedProjectContext()
+      ? 'Type the values below. Loads from the Load List and cables from the Cable Schedule can be picked here once there are some.'
+      : 'Type the values below, or open a project to pick a load or a cable.';
+    inputSection.prepend(line);
   }
 
   // -------------------------------------------------------------------
@@ -107,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (selectedScopeValue) applyProjectScope(selectedScopeValue);
     else if (!projectInputModel) projectInputModel = { bindings: {} };
     const inputs = readInputs();
+    inputs.voltageDropLimitPct = voltageDropLimits(getDesignBasis()).feeder;
     const usesShortCircuit = !projectOverrides.has('faultCurrentKA')
       && projectInputModel?.bindings?.faultCurrentKA?.sourcePath?.startsWith('studyResults.');
     const runContext = captureStudyRunContext('busDuctSizing', {
@@ -118,7 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const snapshot = createStudyInputSnapshot('busDuctSizing', inputs, projectInputModel?.bindings || {}, projectOverrides);
     snapshot.scopeValue = selectedScopeValue;
-    const toStore = withStudyProvenance({ ...result, _inputs: inputs }, snapshot);
+    const toStore = withStudyProvenance({ ...result, startingValues: siteStartingValues(site, ['ambientMaxC']), _inputs: inputs }, snapshot);
     renderResults(toStore);
     exportBtn.disabled = !result.valid;
     saveShownStudy('busDuctSizing', toStore, runContext);
@@ -136,6 +162,7 @@ document.addEventListener('DOMContentLoaded', () => {
       systemVoltageV:     parseFloat(document.getElementById('system-voltage').value),
       currentA:           parseFloat(document.getElementById('current-a').value),
       lengthFt:           parseFloat(document.getElementById('length-ft').value),
+      powerFactor:        parseFloat(document.getElementById('power-factor').value),
       orientation:        document.getElementById('orientation').value,
       ambientC:           parseFloat(document.getElementById('ambient-c').value),
       stackedRuns:        parseInt(document.getElementById('stacked-runs').value, 10),
@@ -155,7 +182,10 @@ document.addEventListener('DOMContentLoaded', () => {
     set('current-a',     inputs.currentA);
     set('length-ft',     inputs.lengthFt);
     set('orientation',   inputs.orientation);
-    set('ambient-c',     inputs.ambientC);
+    // Before the page had this field, every result was worked out at 0.85.
+    set('power-factor',  inputs.powerFactor ?? 0.85);
+    if (!String(savedLink?.bindings?.ambientC?.sourcePath || '').startsWith('siteData.') || projectOverrides.has('ambientC')) set('ambient-c', inputs.ambientC);
+    site.restored();
     set('stacked-runs',  inputs.stackedRuns);
     set('fault-ka',      inputs.faultCurrentKA);
     set('spacing-in',    inputs.conductorSpacingIn);
@@ -165,7 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ('supportSpanFt' in inputs && !(inputs.supportSpanFt > 0)) document.getElementById('span-ft').value = '';
     const fieldIds = {
       label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
-      currentA: 'current-a', lengthFt: 'length-ft', ambientC: 'ambient-c', faultCurrentKA: 'fault-ka',
+      currentA: 'current-a', lengthFt: 'length-ft', powerFactor: 'power-factor', faultCurrentKA: 'fault-ka',
     };
     Object.entries(fieldIds).forEach(([fieldName, id]) => {
       const sourcePath = savedLink?.bindings?.[fieldName]?.sourcePath;
@@ -180,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Rendering
   // -------------------------------------------------------------------
 
-  function renderResults(result) {
+  function renderResults(result, options = {}) {
     result = normalizeBuswaySelection(result);
     renderWarnings(result);
 
@@ -200,7 +230,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const utilClass = a.utilizationPct > 100 ? 'fill-over' : a.utilizationPct > 80 ? 'fill-warn' : 'fill-ok';
     const vdClass   = vd.passNec ? 'fill-ok' : 'fill-over';
-    const known = (value, unit) => (value === null || value === undefined ? 'Not entered' : `${value} ${unit}`);
+    const known = (value, unit) => (value === null || value === undefined ? 'Not entered' : measureHtml(value, unit));
     const spanBadge = fs.spanPass === null
       ? `${statusBadgeHtml('na', 'Not checked')} ${escapeHtml(fs.spanUnchecked || '')}`
       : `<span class="fill-badge ${fs.spanPass ? 'fill-ok' : 'fill-over'}">${fs.spanPass ? '✓ Pass' : '✗ Exceeds max span'}</span>`;
@@ -212,9 +242,9 @@ document.addEventListener('DOMContentLoaded', () => {
     el.hidden = false;
     el.innerHTML = `
       <h2>${escapeHtml(result.label)}</h2>
-      <div class="warning-panel" role="alert">
-        <strong>Screening only.</strong> Generic impedance, derating, and mechanical values cannot establish a final busway product selection. Manufacturer-certified data governs.
-      </div>
+      <div id="busduct-answer" data-units-text="ft"></div>
+      <details class="sizing-details">
+      <summary>The working: ampacity, voltage drop and fault stress</summary>
 
       <!-- Ampacity card -->
       <section class="field-group" aria-label="Ampacity results" style="margin-bottom:1.5rem">
@@ -233,25 +263,26 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><td>Ambient temperature factor</td><td>${a.ambientFactor.toFixed(4)}</td><td></td></tr>
             <tr><td>Stacking factor</td><td>${a.stackingFactor.toFixed(2)}</td><td></td></tr>
             <tr><td>Combined derating factor</td><td><strong>${a.combinedFactor.toFixed(4)}</strong></td><td></td></tr>
-            <tr><td>Resistance (selected)</td><td>${sb.rMohmPerFt} mΩ/ft</td><td></td></tr>
-            <tr><td>Reactance (selected)</td><td>${sb.xMohmPerFt} mΩ/ft</td><td></td></tr>
-            <tr><td>Weight (indicative)</td><td>${sb.weightLbPerFt} lb/ft</td><td></td></tr>
+            <tr><td>Resistance (selected)</td><td>${measureHtml(sb.rMohmPerFt, 'ohm/kft', { digits: 4 })}</td><td></td></tr>
+            <tr><td>Reactance (selected)</td><td>${measureHtml(sb.xMohmPerFt, 'ohm/kft', { digits: 4 })}</td><td></td></tr>
+            <tr><td>Weight (indicative)</td><td>${measureHtml(sb.weightLbPerFt, 'lb/ft')}</td><td></td></tr>
           </tbody>
         </table>
       </section>
 
       <!-- Voltage drop card -->
       <section class="field-group" aria-label="Voltage drop results" style="margin-bottom:1.5rem">
-        <h3>Voltage Drop (NEC 215.2)</h3>
+        <h3>Voltage drop</h3>
         <table class="results-table" aria-label="Voltage drop summary">
           <tbody>
             <tr>
               <td>Voltage drop (%)</td>
               <td><strong>${vd.vdPercent}%</strong></td>
-              <td><span class="fill-badge ${vdClass}">${vd.passNec ? `✓ Within ${vd.necThresholdPct}% recommendation` : `✗ Exceeds ${vd.necThresholdPct}% recommendation`}</span></td>
+              <td><span class="fill-badge ${vdClass}">${vd.passNec ? `✓ Within ${vd.necThresholdPct}%` : `✗ Above ${vd.necThresholdPct}%`}</span></td>
             </tr>
             <tr><td>Voltage drop (V, L–L)</td><td>${vd.vdLineToLineV} V</td><td></td></tr>
             <tr><td>Voltage drop (V, L–N)</td><td>${vd.vdLineToNeutralV} V</td><td></td></tr>
+            <tr><td>Load power factor</td><td>${result.powerFactor ?? 0.85}</td><td></td></tr>
             <tr><td>Total run resistance</td><td>${vd.rOhmTotal} Ω</td><td></td></tr>
             <tr><td>Total run reactance</td><td>${vd.xOhmTotal} Ω</td><td></td></tr>
           </tbody>
@@ -265,24 +296,26 @@ document.addEventListener('DOMContentLoaded', () => {
           <tbody>
             <tr>
               <td>Support span check</td>
-              <td>${fs.spanPass === null ? '—' : `${fs.installedSpanFt} ft installed vs. ${fs.maxSupportSpanFt} ft max`}</td>
+              <td>${fs.spanPass === null ? '—' : `${measureHtml(fs.installedSpanFt, 'ft')} installed, at most ${measureHtml(fs.maxSupportSpanFt, 'ft')}`}</td>
               <td>${spanBadge}</td>
             </tr>
             <tr>
               <td>Short-circuit rating</td>
-              <td>${fs.faultCurrentKA} kA available</td>
+              <td>${fs.faultCurrentKA === null ? 'Not entered' : `${fs.faultCurrentKA} kA available`}</td>
               <td>${statusBadgeHtml('na', 'Not checked')} Compare it with the short-circuit rating on the manufacturer's data sheet.</td>
             </tr>
-            <tr><td>Fault current</td><td>${fs.faultCurrentKA} kA (sym. RMS)</td><td></td></tr>
+            <tr><td>Fault current</td><td>${fs.faultCurrentKA === null ? 'Not entered' : `${fs.faultCurrentKA} kA (sym. RMS)`}</td><td></td></tr>
             <tr><td>Conductor spacing</td><td>${known(fs.conductorSpacingIn, 'in')}</td><td></td></tr>
-            <tr><td>Force per foot</td><td>${fs.forcePerFt === null ? '—' : `${fs.forcePerFt} lbf/ft`}</td><td></td></tr>
-            <tr><td>Allowable stress</td><td>${fs.allowableStressPsi.toLocaleString()} psi (${escapeHtml(sb.material)})</td><td></td></tr>
-            <tr><td>Section modulus Z</td><td>${fs.sectionModulusIn3} in³</td><td></td></tr>
-            <tr><td>Max support span (IEEE 605)</td><td>${fs.maxSupportSpanFt === null ? '—' : `${fs.maxSupportSpanFt} ft`}</td><td></td></tr>
+            <tr><td>Force per foot</td><td>${fs.forcePerFt === null ? '—' : measureHtml(fs.forcePerFt, 'lbf/ft', { digits: 1 })}</td><td></td></tr>
+            <tr><td>Allowable stress</td><td>${measureHtml(fs.allowableStressPsi, 'psi', { digits: 0 })} (${escapeHtml(sb.material)})</td><td></td></tr>
+            <tr><td>Section modulus Z</td><td>${measureHtml(fs.sectionModulusIn3, 'in3')}</td><td></td></tr>
+            <tr><td>Max support span (IEEE 605)</td><td>${fs.maxSupportSpanFt === null ? '—' : measureHtml(fs.maxSupportSpanFt, 'ft')}</td><td></td></tr>
           </tbody>
         </table>
         <p class="hint" style="font-size:.8em">Factory-assembled busway enclosures typically withstand higher structural loads than bare conductors alone. Verify the selected product's short-time withstand and support span ratings with the manufacturer.</p>
-      </section>`;
+      </section>
+      </details>`;
+    showStudyAnswer(document.getElementById('busduct-answer'), 'busDuctSizing', result, options);
   }
 
   function renderWarnings(result) {
@@ -295,8 +328,8 @@ document.addEventListener('DOMContentLoaded', () => {
     el.hidden = false;
     el.innerHTML = `
       <div class="warning-panel">
-        <strong>⚠ Sizing Warnings</strong>
-        <ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
+        <strong>Please note</strong>
+        <ul data-units-text="ft">${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
       </div>`;
   }
 
@@ -335,7 +368,8 @@ document.addEventListener('DOMContentLoaded', () => {
       // Voltage drop
       ['Voltage Drop', 'VD line-to-line',   vd.vdLineToLineV,   'V',   ''],
       ['Voltage Drop', 'VD percent',        vd.vdPercent,       '%',   vd.passNec ? 'Within recommendation' : 'Above recommendation'],
-      ['Voltage Drop', 'NEC recommendation', vd.necThresholdPct, '%',   ''],
+      ['Voltage Drop', 'Voltage drop limit', vd.necThresholdPct, '%',   ''],
+      ['Voltage Drop', 'Load power factor', saved.powerFactor ?? 0.85, '', ''],
       ['Voltage Drop', 'Run resistance',    vd.rOhmTotal,       'Ω',   ''],
       ['Voltage Drop', 'Run reactance',     vd.xOhmTotal,       'Ω',   ''],
       // Fault stress

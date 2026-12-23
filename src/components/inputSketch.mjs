@@ -52,7 +52,8 @@ import { drawAtWidth, drawing, escapeXml, h, toMarkup } from './svgKit.mjs';
 
 const elementOf = (input, root) => (typeof input === 'string' ? root.querySelector(input) : input) || null;
 const limitOf = (own, element, name) => {
-  const limit = own ?? element?.getAttribute?.(name);
+  // The property gives the base unit of the field, as its value does; the attribute follows the Units setting.
+  const limit = own ?? (element?.[name] || element?.getAttribute?.(name));
   return limit === null || limit === undefined || limit === '' || !Number.isFinite(Number(limit)) ? null : Number(limit);
 };
 
@@ -87,7 +88,8 @@ export function readSketchField(key, field, element = null) {
   const held = field.read && field.min === undefined && field.max === undefined ? Number(raw) : number;
   const low = min !== null && held < min;
   const high = max !== null && held > max;
-  const range = min !== null && max !== null ? `${min} to ${withUnit(String(max))}` : min !== null ? `${withUnit(String(min))} or more` : `${withUnit(String(max))} or less`;
+  const words = value => (field.text ? field.text(value, unit) : withUnit(String(value)));
+  const range = min !== null && max !== null ? `${field.text ? words(min) : min} to ${words(max)}` : min !== null ? `${words(min)} or more` : `${words(max)} or less`;
   return {
     ...base, value: number, number, state: low || high ? 'range' : 'ok', text: show(number),
     problem: low || high ? `should be ${range}` : '', num: () => number,
