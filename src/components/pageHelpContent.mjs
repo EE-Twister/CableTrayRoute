@@ -265,7 +265,7 @@ export const PAGE_HELP = Object.freeze({
   'battery.html': {
     enter: 'Average and peak load, runtime, chemistry, temperature and margins. For a real cell selection, add the duty cycle and the maker’s discharge table.',
     get: 'Bank size in kWh, UPS size in kVA, runtime at other loads and a rack layout.',
-    means: 'The quick method is for budget and floor space. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.'
+    means: 'The quick method is for budget and floor space, and for a runtime of an hour or more. Order from the duty cycle method with the maker’s data, and remember that the bank must still do its job at the end of its life.'
   },
   'generatorsizing.html': {
     enter: 'Loads with demand factors, altitude, ambient temperature, the largest motor and how it starts, and the fuel tank.',

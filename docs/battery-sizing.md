@@ -98,6 +98,24 @@ Required provenance inputs are:
 
 ## Generic Energy-Screening Algorithm — Step by Step
 
+### The screen covers one hour and longer
+
+The screen takes the same energy out of a battery at any rate. A battery that is emptied fast gives much less. One
+12 V block of 93.2 Ah ([C&D UPS12-350MR](https://mitsubishicritical.com/wp-content/uploads/2025/02/cd-12_1029_0915-brochure.pdf),
+1.67 V per cell, 25 °C) needs this much 20-hour energy for 100 kW, with 1.25 for aging and 1.10 margin:
+
+| Discharge | W per cell | Share of the 20 h energy | From the maker's data | The screen's formula |
+|---|---|---|---|---|
+| 5 min | 619 | 28% | 41 kWh | 17 kWh |
+| 10 min | 440 | 39% | 58 kWh | 34 kWh |
+| 15 min | 350 | 47% | 73 kWh | 51 kWh |
+| 30 min | 216 | 58% | 119 kWh | 101 kWh |
+| 60 min | 123 | 66% | 208 kWh | 202 kWh |
+
+So for a discharge under 1 hour the study gives no battery size and reads **Incomplete**. Use the manufacturer-data
+method there. The UPS size is still given. A duty cycle of several periods counts as the time it would last at its
+highest power. The runtime table and chart leave out loads that would empty the bank in under 1 hour.
+
 ### Step 1: Net Energy (kWh)
 
 For a uniform constant load:
@@ -200,7 +218,7 @@ applicable battery standard govern the final margin.
 | Average load (kW) | Continuous load the battery must sustain | 1–10,000 kW |
 | Peak load (kW) | Instantaneous maximum for UPS kVA sizing | ≥ average |
 | Starting kVA of the largest motor | Blank when no motor starts on the UPS. Filled in from Motor Starting | |
-| Runtime (hours) | Required discharge duration | 0.25–8 h |
+| Runtime (hours) | Required discharge duration. Under 1 h only manufacturer data gives a battery size | 1–8 h |
 | Chemistry | Lead-acid, lithium-ion, or NiCd | See table above |
 | Ambient temp (°C) | Battery room / enclosure temperature | −40 to +40 °C |
 | Design margin (%) | User-entered screening allowance | 10–25% |
@@ -253,7 +271,7 @@ screening requirement. Generic increments: 10, 15, 20, 25, 30, 40, 50, 60, 75, 1
 specified average load, for the selected bank at the end of its life in the entered
 room temperature. It uses the same temperature and aging factors as the sizing, so a
 bank of exactly the required size gives exactly the required runtime. Use this to
-evaluate load shedding strategies.
+evaluate load shedding strategies. A load that would empty the bank in under 1 hour has no runtime there.
 
 **UPS kVA** — standard UPS size ≥ the larger of peak_kW / UPS_PF and the starting kVA
 of the largest motor on the UPS. A motor starts at a power factor of about 0.3, so its

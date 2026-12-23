@@ -1,4 +1,4 @@
-import { runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
+import { MAKER_DATA_NEEDED, SHORTEST_SCREEN_HOURS, energyScreenCovers, runBatterySizingAnalysis, runtimeCurve } from '../../analysis/batterySizing.mjs';
 import { buildBatteryRackLayoutModel } from '../../analysis/batteryRackLayout.mjs';
 import { getStudies, getStudyAssessments, getLoads, getDesignBasis, getSiteProjectMeta, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
@@ -200,7 +200,8 @@ document.addEventListener('DOMContentLoaded', () => {
         ...(usesMotorStart ? {} : { dependencies: [] }),
       });
       result = runBatterySizingAnalysis(inputs);
-      const rackLayout = buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs);
+      // No bank, no racks to count. What was entered for them stays.
+      const rackLayout = result.selectedBankKwh ? buildBatteryRackLayoutModel(result, inputs.rackLayoutInputs) : { inputs: inputs.rackLayoutInputs };
       result.sizingMethod = inputs.sizingMethod;
       result.servedLoads = servedLoads();
       if (usesMotorStart) result.startingPeak = projectInputModel.startingPeak;
@@ -402,7 +403,8 @@ document.addEventListener('DOMContentLoaded', () => {
     shown = [r, options];
     r = normalizeUpsResult(r);
     drawResults(r);
-    showStudyAnswer(document.getElementById('battery-answer'), 'batterySizing', r, options);
+    showStudyAnswer(document.getElementById('battery-answer'), 'batterySizing', r, { ...options, onAction: openMakerData });
+    if (!energyScreenCovers(r)) return;
     const duty = r.sizingMethod === 'manufacturer-duty-cycle';
     (duty ? [['battery-sections', dutySectionChart(r)]] : [['battery-buildup', batteryBuildUp(r)], ['battery-runtime', batteryRuntimeChart(r)]]).forEach(([id, model]) => {
       const host = document.getElementById(id);
@@ -410,8 +412,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function openMakerData() {
+    sizingMethodSelect.value = 'manufacturer-duty-cycle';
+    sizingMethodSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('duty-cycle-periods').focus();
+  }
+
+  /** Under an hour the page has the UPS and what to enter for the battery. */
+  function drawUnsizedBattery(r) {
+    racksDiv.innerHTML = '';
+    const warnings = (Array.isArray(r.warnings) ? r.warnings : []).filter(warning => !String(warning).includes(MAKER_DATA_NEEDED));
+    resultsDiv.innerHTML = `
+      <section class="results-panel" aria-labelledby="results-heading">
+        <h2 id="results-heading" class="sr-only">Battery and UPS size</h2>
+        <div id="battery-answer"></div>
+        <div class="alert-warn" role="note"><strong>Battery size: Incomplete.</strong>
+          The energy screen covers a discharge of ${SHORTEST_SCREEN_HOURS} hour or more. ${escHtml(MAKER_DATA_NEEDED)}</div>
+        ${warnings.length ? `<ul class="drc-findings">${warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${escHtml(String(warning))}</span></li>`).join('')}</ul>` : ''}
+        <div class="result-group">
+          <h3>UPS Sizing</h3>
+          <div class="result-row"><span class="result-label">Required UPS kVA</span><span class="result-value">${Number(r.kvaRequired).toFixed(1)} kVA</span></div>
+          <div class="result-row"><span class="result-label">Screening standard UPS size</span><span class="result-value"><strong>${formatUpsSelection(r)}</strong></span></div>
+        </div>
+        <p class="field-hint result-timestamp">Analysis run: ${new Date(r.timestamp).toLocaleString()}</p>
+      </section>`;
+  }
+
   function drawResults(r) {
     resultsDiv.innerHTML = '';
+    if (!energyScreenCovers(r)) { drawUnsizedBattery(r); return; }
 
     let rackLayoutModel = null;
     let rackLayoutError = '';
@@ -448,13 +477,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const runtimeRows = runtimePoints.map(pt => {
       const loadFraction = Number(pt?.loadFraction);
       const loadKw = Number(pt?.loadKw);
-      const runtimeHours = Number(pt?.runtimeHours);
-      if (!Number.isFinite(loadFraction) || !Number.isFinite(loadKw) || !Number.isFinite(runtimeHours)) return '';
+      const runtimeHours = pt?.runtimeHours;
+      if (!Number.isFinite(loadFraction) || !Number.isFinite(loadKw)) return '';
       const highlight = loadFraction === 1.00 ? ' style="font-weight:600"' : '';
       return `<tr${highlight}>
         <td>${Math.round(loadFraction * 100)}%</td>
         <td>${loadKw.toFixed(1)} kW</td>
-        <td>${runtimeHours.toFixed(2)} h</td>
+        <td>${Number.isFinite(runtimeHours) ? `${runtimeHours.toFixed(2)} h` : `Under ${SHORTEST_SCREEN_HOURS} h, needs maker data`}</td>
       </tr>`;
     }).join('');
 

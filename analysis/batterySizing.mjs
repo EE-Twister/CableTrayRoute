@@ -17,7 +17,34 @@
  * requires a defined dc duty cycle, end voltage, and manufacturer discharge
  * performance data for the selected cell. IEEE 485-2020 applies to lead-acid
  * batteries; it does not apply to lithium-ion batteries.
+ *
+ * The screen stops at one hour, see SHORTEST_SCREEN_HOURS.
  */
+
+/**
+ * The shortest discharge the energy screen covers. It takes the same kWh out of a battery at any rate, and a battery
+ * gives far less when it is emptied fast. C&D's UPS12-350MR, 12 V and 93.2 Ah at 20 h, gives 619, 440, 350, 216 and
+ * 123 W per cell for 5, 10, 15, 30 and 60 minutes to 1.67 V: 28, 39, 47, 58 and 66% of its 20 h energy.
+ * https://mitsubishicritical.com/wp-content/uploads/2025/02/cd-12_1029_0915-brochure.pdf
+ * 100 kW with 1.25 for aging and 1.10 margin then needs 41, 58, 73, 119 and 208 kWh. The screen gives 17, 34, 51, 101
+ * and 202 kWh.
+ */
+export const SHORTEST_SCREEN_HOURS = 1;
+
+export const MAKER_DATA_NEEDED = 'Enter the maker’s discharge table and the duty cycle, with the sizing basis set to manufacturer data.';
+
+/**
+ * Whether the energy screen may size this bank. A saved result from before the limit is judged on its runtime.
+ * @param {any} result a result or its inputs
+ */
+export function energyScreenCovers(result) {
+  if (result?.sizingMethod === 'manufacturer-duty-cycle') return true;
+  return Number(result?.dischargeHours ?? result?.runtimeHours) >= SHORTEST_SCREEN_HOURS;
+}
+
+/** Hours the whole duty would last at its highest power. A short peak empties the battery fast, however long the rest is. */
+const hoursAtHighestPower = periods => periods.reduce((energy, period) => energy + period.powerKw * period.durationHours, 0)
+  / Math.max(...periods.map(period => period.powerKw));
 
 /**
  * Battery chemistry parameters.
@@ -227,7 +254,8 @@ export function standardBankSize(kwhRequired) {
  * @param {number} nominalLoadKw Average / rated load (kW, > 0) — the 100% reference
  * @param {string} chemistry     Key from CHEMISTRY map
  * @param {number} ambientTempC  Ambient temperature (°C)
- * @returns {{ loadFraction: number, loadKw: number, runtimeHours: number }[]}
+ * @returns {{ loadFraction: number, loadKw: number, runtimeHours: number | null }[]} `runtimeHours` is null where the
+ *   bank would last less than the hour the screen covers
  */
 export function runtimeCurve(kwhSelected, nominalLoadKw, chemistry, ambientTempC) {
   if (!(kwhSelected > 0)) throw new Error('kwhSelected must be greater than zero.');
@@ -244,11 +272,14 @@ export function runtimeCurve(kwhSelected, nominalLoadKw, chemistry, ambientTempC
     * temperatureFactor(chemistry, ambientTempC) / chem.agingFactor;
   const fractions = [0.25, 0.50, 0.75, 1.00, 1.25];
 
-  return fractions.map(f => ({
-    loadFraction: f,
-    loadKw: Math.round(nominalLoadKw * f * 100) / 100,
-    runtimeHours: Math.round((usableKwh / (nominalLoadKw * f)) * 1000) / 1000,
-  }));
+  return fractions.map(f => {
+    const runtimeHours = Math.round((usableKwh / (nominalLoadKw * f)) * 1000) / 1000;
+    return {
+      loadFraction: f,
+      loadKw: Math.round(nominalLoadKw * f * 100) / 100,
+      runtimeHours: runtimeHours >= SHORTEST_SCREEN_HOURS ? runtimeHours : null,
+    };
+  });
 }
 
 /**
@@ -628,7 +659,7 @@ export function runManufacturerDutyCycleAnalysis(inputs) {
 /**
  * Run a preliminary battery / UPS energy screening analysis.
  *
- * Applies generic energy factors and returns a unified screening result.
+ * Applies generic energy factors and returns a unified screening result. Under an hour it sizes the UPS only.
  * Does NOT read from or write to the data store — the caller (battery.js) is
  * responsible for persistence.
  *
@@ -704,9 +735,11 @@ export function runBatterySizingAnalysis(inputs) {
   // --- Step 1: Net energy ---
   let kwhNet;
   let usingDutyCycle = false;
+  let dischargeHours = runtimeHours;
   if (Array.isArray(loadProfilePeriods) && loadProfilePeriods.length > 0) {
     kwhNet = requiredEnergyKwh(loadProfilePeriods);
     usingDutyCycle = true;
+    dischargeHours = round(hoursAtHighestPower(loadProfilePeriods));
     warnings.push(
       'Multi-period duty cycle provided — net energy computed from duty cycle periods ' +
       '(averageLoadKw × runtimeHours not used for energy calculation).'
@@ -715,14 +748,23 @@ export function runBatterySizingAnalysis(inputs) {
     kwhNet = Math.round(averageLoadKw * runtimeHours * 10000) / 10000;
   }
 
+  // Under an hour the bank is left open: no energy, no size and no runtimes. The UPS doesn't depend on it.
+  const covered = energyScreenCovers({ dischargeHours });
+  if (!covered) {
+    warnings.push(
+      `The energy screen covers a discharge of ${SHORTEST_SCREEN_HOURS} hour or more. A battery that is emptied faster gives ` +
+      `much less energy, so no battery size is given. ${MAKER_DATA_NEEDED}`
+    );
+  }
+
   // --- Step 2–5: Design capacity ---
-  const cap = designCapacityKwh(kwhNet, chemistry, ambientTempC, designMarginPct);
+  const cap = covered ? designCapacityKwh(kwhNet, chemistry, ambientTempC, designMarginPct) : null;
 
   // --- Step 6: Standard bank size ---
-  const bank = standardBankSize(cap.kwhFinal);
+  const bank = cap ? standardBankSize(cap.kwhFinal) : null;
 
   // --- Step 7: Runtime curve ---
-  const runtimeCurvePoints = runtimeCurve(bank.selectedKwh, averageLoadKw, chemistry, ambientTempC);
+  const runtimeCurvePoints = bank ? runtimeCurve(bank.selectedKwh, averageLoadKw, chemistry, ambientTempC) : [];
 
   // --- Step 8: UPS kVA ---
   const ups = upsKvaRequired(peakLoadKw, upsPowerFactor, peakStartingKva);
@@ -740,13 +782,13 @@ export function runBatterySizingAnalysis(inputs) {
       'Consider AGM or Lithium-Ion for cold environments.'
     );
   }
-  if (cap.kTempFactor < 0.85) {
+  if (cap && cap.kTempFactor < 0.85) {
     warnings.push(
       `Temperature correction factor K_temp = ${cap.kTempFactor} (>${Math.round((1 / cap.kTempFactor - 1) * 100)}% ` +
       'capacity increase needed). Consider a battery room heating system to reduce bank size.'
     );
   }
-  if (cap.kwhFinal > 750) {
+  if (cap && cap.kwhFinal > 750) {
     warnings.push(
       `Required capacity (${cap.kwhFinal} kWh) is large. Consider paralleling multiple battery ` +
       'strings rather than a single oversized bank for maintainability and availability.'
@@ -765,7 +807,7 @@ export function runBatterySizingAnalysis(inputs) {
       'cycle that should be entered as multi-period rather than a simple uniform load.'
     );
   }
-  if (bank.exceedsStandard) {
+  if (cap && bank?.exceedsStandard) {
     warnings.push(
       `Required capacity (${cap.kwhFinal} kWh) exceeds the largest standard bank size ` +
       `(${STANDARD_BANK_KWH[STANDARD_BANK_KWH.length - 1]} kWh). ` +
@@ -793,21 +835,22 @@ export function runBatterySizingAnalysis(inputs) {
     designMarginPct,
     upsPowerFactor,
     usingDutyCycle,
-    // Energy chain
+    dischargeHours,
+    // Energy chain. Null where the screen doesn't cover the discharge.
     kwhNet,
-    kwhDesign:        cap.kwhDesign,
-    kTempFactor:      cap.kTempFactor,
-    kwhTempCorrected: cap.kwhTempCorrected,
-    agingFactor:      cap.agingFactor,
-    kwhWithAging:     cap.kwhWithAging,
-    kwhFinal:         cap.kwhFinal,
-    dod:              cap.dod,
-    eta:              cap.eta,
+    kwhDesign:        cap?.kwhDesign ?? null,
+    kTempFactor:      cap?.kTempFactor ?? null,
+    kwhTempCorrected: cap?.kwhTempCorrected ?? null,
+    agingFactor:      chemObj.agingFactor,
+    kwhWithAging:     cap?.kwhWithAging ?? null,
+    kwhFinal:         cap?.kwhFinal ?? null,
+    dod:              chemObj.dod,
+    eta:              chemObj.eta,
     // Selected hardware
-    selectedBankKwh:  bank.selectedKwh,
-    nextLargerKwh:    bank.nextLargerKwh,
-    bankOptions:      bank.options,
-    exceedsStandard:  bank.exceedsStandard,
+    selectedBankKwh:  bank?.selectedKwh ?? null,
+    nextLargerKwh:    bank?.nextLargerKwh ?? null,
+    bankOptions:      bank?.options ?? [],
+    exceedsStandard:  bank?.exceedsStandard ?? false,
     // Runtime curve
     runtimeCurvePoints,
     // UPS sizing
@@ -820,7 +863,7 @@ export function runBatterySizingAnalysis(inputs) {
       ? { ...rackLayoutInputs }
       : undefined,
     // Metadata
-    calculationStatus: 'screening-only',
+    calculationStatus: covered ? 'screening-only' : 'incomplete',
     standardCompliance: null,
     requiredInputs,
     warnings,
