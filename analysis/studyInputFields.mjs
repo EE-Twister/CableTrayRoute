@@ -79,7 +79,8 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   busDuctSizing: [...SCHEDULED_LOAD, 'designBasis', 'projectMeta'],
   insulationCoordination: ['equipment', 'oneLine'],
   capacitorBank: ['equipment', 'loads', 'oneLine'],
-  dcShortCircuit: ['cables'],
+  // The Design Basis gives the conductor material of a cable that names none
+  dcShortCircuit: ['cables', 'designBasis'],
   derInterconnect: ['equipment', 'oneLine'],
   ibr: ['oneLine'],
   differentialProtection: ['oneLine'],
@@ -119,6 +120,10 @@ const UNREAD_VALUES = /** @type {Record<string, string[]>} */ ({
   // Only the voltage drop limit of the Design Basis
   voltageDropStudy: [
     'codeBasis.', 'routingDefaults.', 'sizingDefaults.conductorMaterial', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
+    'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
+  ],
+  dcShortCircuit: [
+    'codeBasis.', 'routingDefaults.', 'sizingDefaults.voltageDropLimitPct', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
     'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
   ],
   batterySizing: ['codeBasis.', 'routingDefaults.'],

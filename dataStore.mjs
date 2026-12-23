@@ -65,6 +65,7 @@ import { updateRecordStore } from './analysis/studyInputRecord.mjs';
 import { createRunSource } from './src/studyRunSource.mjs';
 import {
   assessStudyRun,
+  assessUsedStudies,
   buildStudyProvenance,
   captureStudyRunContext as captureLifecycleRunContext,
   dependencySnapshot,
@@ -203,14 +204,9 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
   Object.keys(studyProvenance).forEach(studyKey => getStudyDefinition(studyKey).settings.forEach(key => settingKeys.add(key)));
   const settings = Object.fromEntries([...settingKeys].sort().map(key => [key, read(key, null, scenario)]));
   const recordStore = read(EXTRA_KEYS.studyInputRecords, null, scenario);
-  const projectIdentity = {
-    projectId: projectMeta.id || projectMeta.projectId || null,
-    projectName: projectMeta.name || projectMeta.projectName || null,
-  };
+  // As a run records it, so that a scenario's results are not all "Not confirmed" in the comparison.
+  const projectIdentity = getStudyProjectIdentity(projectMeta);
   const currentContexts = {};
-  const assessments = {};
-  const visiting = new Set();
-  const dependencyAssessments = {};
   const dependencySnapshots = studyKey => {
     const savedDependencies = studyProvenance?.[studyKey]?.dependencies;
     const dependencyKeys = Array.isArray(savedDependencies)
@@ -219,17 +215,11 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
     return Object.fromEntries([...new Set(dependencyKeys)]
       .map(dependency => [dependency, dependencySnapshot(studies[dependency], studyProvenance?.[dependency])]));
   };
-  const visit = studyKey => {
-    if (assessments[studyKey] || visiting.has(studyKey)) return assessments[studyKey] || null;
-    visiting.add(studyKey);
-    getStudyDependencies(studyKey).forEach(dependency => {
-      if (Object.prototype.hasOwnProperty.call(studies, dependency)
-          || Object.prototype.hasOwnProperty.call(studyProvenance, dependency)) visit(dependency);
-    });
+  const assess = (studyKey, chain) => {
     const saved = studyProvenance?.[studyKey] || {};
     const definition = getStudyDefinition(studyKey);
     const studySettings = selectStudySettings(studyKey, key => settings[key]);
-    const context = captureLifecycleRunContext(studyKey, {
+    const context = currentContexts[studyKey] ??= captureLifecycleRunContext(studyKey, {
       inputs: saved.inputsSnapshot === undefined ? null : saved.inputsSnapshot,
       options: saved.optionsSnapshot === undefined ? null : saved.optionsSnapshot,
       settings: studySettings,
@@ -240,24 +230,10 @@ function getScenarioStudyLifecycleContext(scenario, snapshot) {
       modelRevision: definition.modelRevision,
       calculationRevision: definition.calculationRevision,
     });
-    currentContexts[studyKey] = context;
-    const assessment = assessStudyRun(
-      studyKey,
-      studies[studyKey],
-      saved,
-      context,
-      dependencyAssessments,
-      recordStore,
-    );
-    assessments[studyKey] = assessment;
-    dependencyAssessments[studyKey] = assessment;
-    visiting.delete(studyKey);
-    return assessment;
+    return assessStudyRun(studyKey, studies[studyKey], saved, context, assessUsedStudies(studyKey, saved, chain, assess), recordStore);
   };
-  [...new Set([...Object.keys(studies), ...Object.keys(studyProvenance)])]
-    .filter(studyKey => !studyKey.startsWith('_'))
-    .sort()
-    .forEach(visit);
+  const assessments = Object.fromEntries([...new Set([...Object.keys(studies), ...Object.keys(studyProvenance)])]
+    .filter(studyKey => !studyKey.startsWith('_')).sort().map(studyKey => [studyKey, assess(studyKey, new Set([studyKey]))]));
   return {
     schemaVersion: STUDY_LIFECYCLE_SCHEMA_VERSION,
     scenario,
@@ -1284,8 +1260,7 @@ export const getStudies = () => {
   return showsUnsavedStudies() ? withUnsavedStudies(stored) : stored;
 };
 
-export function getStudyProjectIdentity() {
-  const meta = getProjectMeta();
+export function getStudyProjectIdentity(meta = getProjectMeta()) {
   return {
     projectId: globalThis.window?.currentProjectId || meta?.id || meta?.projectId || null,
     projectName: meta?.name || meta?.projectName || getProjectState()?.name || null,
@@ -1687,19 +1662,9 @@ function getCurrentAssessmentContext(studyKey, options, studies, provenance) {
   });
 }
 
-function buildStudyAssessment(studyKey, options, studies, provenance, active = new Set()) {
-  if (active.has(studyKey)) {
-    return assessStudyRun(studyKey, studies?.[studyKey], provenance?.[studyKey], null);
-  }
-  const nextActive = new Set(active);
-  nextActive.add(studyKey);
+function buildStudyAssessment(studyKey, options, studies, provenance, chain = new Set([studyKey])) {
   const currentContext = options.currentContext || getCurrentAssessmentContext(studyKey, options, studies, provenance);
-  const dependencies = {};
-  const recordedDependencies = provenance?.[studyKey]?.dependencies;
-  const dependencyKeys = Array.isArray(recordedDependencies)
-    ? recordedDependencies.map(entry => entry?.studyKey).filter(Boolean)
-    : getStudyDependencies(studyKey);
-  dependencyKeys.forEach(dependency => {
+  const dependencies = assessUsedStudies(studyKey, provenance?.[studyKey], chain, (dependency, nextChain) => {
     const dependencyOptions = { ...options };
     delete dependencyOptions.currentContext;
     delete dependencyOptions.inputs;
@@ -1708,7 +1673,7 @@ function buildStudyAssessment(studyKey, options, studies, provenance, active = n
     delete dependencyOptions.projectSnapshot;
     delete dependencyOptions.modelRevision;
     delete dependencyOptions.calculationRevision;
-    dependencies[dependency] = buildStudyAssessment(dependency, dependencyOptions, studies, provenance, nextActive);
+    return buildStudyAssessment(dependency, dependencyOptions, studies, provenance, nextChain);
   });
   return assessStudyRun(studyKey, studies?.[studyKey], provenance?.[studyKey], currentContext, dependencies, read(EXTRA_KEYS.studyInputRecords, null));
 }

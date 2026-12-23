@@ -675,6 +675,24 @@ export function assessStudyResult(studyKey, result, provenance = null, currentCo
 }
 
 /**
+ * Assess the studies that a run used, each with the studies it used in turn. Two pages can take values from each other,
+ * such as Wind Load the height of Seismic Bracing and that one its span: a study that is already being assessed says
+ * nothing new about itself further down, so it is not asked again.
+ * @param {string} studyKey
+ * @param {any} provenance of the run
+ * @param {ReadonlySet<string>} chain the studies being assessed, this one included
+ * @param {(studyKey: string, chain: ReadonlySet<string>) => any} assess
+ * @returns {Record<string, any>}
+ */
+export function assessUsedStudies(studyKey, provenance, chain, assess) {
+  const recorded = provenance?.dependencies;
+  const keys = Array.isArray(recorded) ? recorded.map(entry => entry?.studyKey).filter(Boolean) : getStudyDependencies(studyKey);
+  return Object.fromEntries([...new Set(keys)].map(key => [key, chain.has(key)
+    ? { freshness: 'current', validity: { state: 'evaluated' }, eligible: true }
+    : assess(key, new Set([...chain, key]))]));
+}
+
+/**
  * assessStudyResult(), with what changed put in words when the result is out of date. Any run can be assessed,
  * also one that is not the study's active result: only its result and provenance count.
  * @param {string} studyKey

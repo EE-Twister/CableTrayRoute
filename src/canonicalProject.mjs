@@ -7,10 +7,10 @@ import {
 } from '../analysis/projectIntegration.mjs';
 import {
   assessStudyResult,
+  assessUsedStudies,
   captureStudyRunContext,
   dependencySnapshot,
   getStudyDefinition,
-  getStudyDependencies,
   normalizeStudySourceSnapshot,
 } from '../analysis/studyLifecycle.mjs';
 
@@ -154,36 +154,23 @@ function getCanonicalDependencyProvenance(project, studyKey) {
  * cached study. No global browser dataStore state is consulted.
  */
 export function assessCanonicalStudy(project = {}, studyKey = 'loadFlow', options = {}) {
-  return assessCanonicalStudyInternal(project, studyKey, options, new Set());
+  return assessCanonicalStudyInternal(project, studyKey, options);
 }
 
 function assessCanonicalStudyInternal(project = {}, studyKey = 'loadFlow', {
   projectName = '', projectIdentity,
-} = {}, active = new Set()) {
+} = {}, chain = new Set([studyKey])) {
   const provenance = getCanonicalStudyProvenance(project, studyKey);
   const result = getCanonicalStudyResult(project, studyKey);
   const identity = projectIdentity || getCanonicalStudyProjectIdentity(project, projectName);
-  if (active.has(studyKey)) {
-    return assessStudyResult(studyKey, result, provenance, null, {});
-  }
-  const nextActive = new Set(active);
-  nextActive.add(studyKey);
   const currentContext = captureCanonicalStudyRunContext(project, studyKey, {
     projectName,
     projectIdentity: identity,
     inputs: provenance?.inputsSnapshot === undefined ? null : provenance.inputsSnapshot,
     options: provenance?.optionsSnapshot === undefined ? null : provenance.optionsSnapshot,
   });
-  const dependencyAssessments = {};
-  const dependencyKeys = Array.isArray(provenance?.dependencies)
-    ? provenance.dependencies.map(entry => entry?.studyKey).filter(Boolean)
-    : getStudyDependencies(studyKey);
-  dependencyKeys.forEach(dependency => {
-    dependencyAssessments[dependency] = assessCanonicalStudyInternal(project, dependency, {
-      projectName,
-      projectIdentity: identity,
-    }, nextActive);
-  });
+  const dependencyAssessments = assessUsedStudies(studyKey, provenance, chain, (dependency, nextChain) => (
+    assessCanonicalStudyInternal(project, dependency, { projectName, projectIdentity: identity }, nextChain)));
   return assessStudyResult(studyKey, result, provenance, currentContext, dependencyAssessments);
 }
 

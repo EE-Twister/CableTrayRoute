@@ -245,3 +245,8 @@ test('a cable that moves to another conduit is not told as a conduit with a new 
   assert.deepEqual(wordsFor('iec60287', p => { p.ductbanks[0].conduits[1].type = 'PVC Sch 80'; }), ['DB-1 conduit C2 type was blank and is now PVC Sch 80.'], 'the conduit by its own tag, not in small letters');
   assert.equal(describeInputField('props.rated_hp').label, 'rating');
 });
+
+test('the default conductor material puts a DC fault study out of date, because a cable that names none takes it', () => {
+  assert.deepEqual(wordsFor('dcShortCircuit', p => { p.designBasis.sizingDefaults.conductorMaterial = 'aluminum'; }), ['The default conductor material in the Design Basis was blank and is now aluminum.']);
+  assert.deepEqual(wordsFor('dcShortCircuit', p => { p.designBasis.sizingDefaults.voltageDropLimitPct = 5; }), []);
+});
