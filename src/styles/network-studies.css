@@ -54,7 +54,7 @@
 .tcc-fault-fields > .field-hint { flex: 1 1 18rem; margin: 0; }
 .tcc-fault-line { color: var(--color-text); cursor: ew-resize; touch-action: none; }
 .tcc-fault-line text { paint-order: stroke; stroke: var(--color-surface-strong); stroke-width: 4px; stroke-linejoin: round; }
-.tcc-fault-line:focus { outline: none; }
+.tcc-fault-line:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
 .tcc-fault-line:focus-visible line { stroke: var(--color-primary); stroke-width: 4px; }
 .tcc-gap-close { fill: var(--error-text); font-weight: 650; }
 .tcc-reading { max-width: 1280px; margin-top: 1rem; }
