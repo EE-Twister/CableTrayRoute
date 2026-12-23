@@ -270,6 +270,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `traySchedule` (schedule, required): Tray IDs, dimensions, fill limits, material, and route geometry.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designSynthesisReviewDraft` (setting, optional): Persistent preliminary review-project status and issue restriction.

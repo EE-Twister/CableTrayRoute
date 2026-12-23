@@ -235,7 +235,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     workflowStep: 'oneLineDiagram',
     standaloneInputs: ['Manual diagram drawing, palette components, and imported sample diagrams within the active project.'],
     projectInputs: [
-      siteData, equipment, loads, panels, cables, trays, conduits, studies, tccSettings, designSynthesisReviewDraft, designBasis,
+      siteData, equipment, loads, panels, cables, trays, conduits, ductbanks, studies, tccSettings, designSynthesisReviewDraft, designBasis,
       projectInput('settings.manufacturerDefaults', 'setting', false, 'Manufacturer default selections for one-line component properties.'),
       projectInput('settings.diagramScale', 'setting', false, 'Diagram scale setting.'),
       projectInput('settings.oneLineCableLengthsReviewed', 'setting', false, 'Scenarios whose cable lengths were checked for values taken from the drawing.'),

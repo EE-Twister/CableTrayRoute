@@ -479,13 +479,15 @@ describe('DRC-09 Conductor/OCPD Protection', () => {
     assert.ok(drc09[0].message.includes('20 A'), 'Expected #12 copper 20 A limit in message');
   });
 
+  // #4 copper at 75 °C is 85 A. A 90 A breaker used to be expected to warn here, but it is the next standard rating
+  // above 85 A, which NEC 240.4(B) allows, so the warning belongs to 100 A.
   it('warns when OCPD exceeds terminal-temperature ampacity', () => {
     const cables = [makeCable('C1', {
       cable_type: 'Power',
       conductor_size: '#4 AWG',
       ground_size: '#8 AWG',
       terminal_temp_rating: 75,
-      ocpd_rating: 90,
+      ocpd_rating: 100,
     })];
     const { findings } = runDRC({ trays: [], cables, trayCableMap: {} });
     const drc09 = findings.filter(f => f.ruleId === 'DRC-09');
