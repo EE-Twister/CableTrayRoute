@@ -12,6 +12,7 @@ import { escapeHtml } from './src/htmlUtils.mjs';
 import { saveTextFile } from './src/structural/textOut.mjs';
 import { yardPlan } from './src/substation/drawing.mjs';
 import { measureHtml, onUnitsChange } from './src/units/unitLayer.mjs';
+import { gridLink } from './src/gridFromLink.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
 import { csvCell } from './utils/csv.mjs';
 
@@ -199,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <tr><th scope="row">Outline of the ground grid</th><td>${size(Math.abs(grid[1].x - grid[0].x), Math.abs(grid[2].y - grid[0].y))}</td></tr>
         ${result.siteBoundary ? `<tr><th scope="row">Land, with a strip outside the fence</th><td>${size(result.siteBoundary.width, result.siteBoundary.height)}</td></tr>` : ''}
       </tbody></table>
-      <p class="field-hint">Ground Grid does not read this layout. Type the two sizes of the outline there.</p>
+      <p><a class="btn" href="${gridLink({ lengthFt: Math.abs(grid[1].x - grid[0].x), widthFt: Math.abs(grid[2].y - grid[0].y) })}">Open Ground Grid with this outline</a></p>
       <h2>Where each item stands</h2>
       <div class="table-scroll-x" tabindex="0" role="region" aria-label="Equipment placement">
         <table class="data-table" aria-label="Equipment placement">

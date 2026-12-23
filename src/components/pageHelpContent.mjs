@@ -315,7 +315,7 @@ export const PAGE_HELP = Object.freeze({
   'substationlayout.html': {
     enter: 'The equipment, its type and its voltage, typed in or from the One-Line.',
     get: 'How much land the yard needs, and a plan to scale with every item, its clearance, the fence and the outline of the ground grid.',
-    means: 'Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
+    means: 'Use it for a first idea of the land, and open its outline in the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
   },
   'voltagestability.html': {
     enter: 'Buses with load and generation, and branches with resistance and reactance. In a project they come from the One-Line. Then how far to raise the load and the lowest voltage you accept.',

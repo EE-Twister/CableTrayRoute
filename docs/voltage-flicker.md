@@ -8,7 +8,8 @@ Screening assessment of short-term (Pst) and long-term (Plt) flicker severity at
 
    d = (ΔP·R + ΔQ·X) / V² = (ΔS / S_sc) · cos(ψ − φ)
 
-   A resistive step on a stiff source (X/R = 10) changes the voltage about ten times less than ΔP / S_sc; a low-power-factor motor start changes it about three times more. Enter the **load power factor** of the step (default 0.9 lagging; use the locked-rotor power factor for motor starts). A per-step `powerFactor` overrides the study value.
+   A resistive step on a stiff source (X/R = 10) changes the voltage about ten times less than ΔP / S_sc; a low-power-factor motor start changes it about three times more. Enter the **load power factor** of the step (default 0.9 lagging; use the locked-rotor power factor for motor starts). Each step can have a power factor of its own, which replaces the study value.
+   In a project a motor of the Load List comes in with its **starting** power and not its running power: the locked-rotor current and power factor of the Equipment List, or six times the running kVA at a power factor of 0.3 where they are not entered. A motor on a drive keeps its running power. A row called Motor Start with a power factor above 0.5 is shown as "Check the motor start" and never as a clean pass.
 2. **Pst** by the analytical method for sudden steps (IEC 61000-3-3 clause 4.2.3, with the constant 2.4 of the D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1, in place of 2.3). A change of d percent leaves a flicker impression of 2.4 · d^3.2 seconds, and
 
    Pst = (Σ impressions / 600 s)^(1/3.2)

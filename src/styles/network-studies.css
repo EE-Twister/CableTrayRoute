@@ -47,6 +47,7 @@
 /* Every motor and every item stays in view: a short box hid the rows below without a word. */
 .table-scroll:has(> .motor-start-input-table) { max-height: min(75vh, 46rem); }
 .table-scroll:has(> .study-table) { max-height: none; }
+.e-type { min-width: 11rem; }
 .motor-name { min-width: 9rem; text-align: left; }
 
 /* ---- voltage flicker ---- */

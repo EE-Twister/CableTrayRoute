@@ -68,7 +68,7 @@ export function drawChain(rows, load, { width }) {
   let y = 4;
   const box = (x, wide, name, detail, className) => {
     const lines = wrapText(name || '?', wide - 12, SMALL, 2);
-    return [rect(x, y, wide, 50, className, { rx: 5 }), lines.map((text, index) => label(x + wide / 2, y + 17 + index * 14, text, { anchor: 'middle', size: SMALL, bold: true })), detail && lines.length < 2 ? label(x + wide / 2, y + 36, detail, { anchor: 'middle', size: SMALL, className: 'sk-text--muted' }) : null];
+    return [rect(x, y, wide, 50, className, { rx: 5 }), lines.map((text, index) => label(x + wide / 2, (detail || lines.length > 1 ? y + 17 : y + 30) + index * 14, text, { anchor: 'middle', size: SMALL, bold: true })), detail && lines.length < 2 ? label(x + wide / 2, y + 36, detail, { anchor: 'middle', size: SMALL, className: 'sk-text--muted' }) : null];
   };
   steps.forEach((step, index) => {
     const wide = Math.min(190, (across - (step.length - 1) * 10) / step.length);

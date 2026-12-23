@@ -91,7 +91,7 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>The equipment, its type and its voltage, typed in or from the One-Line.</dd></div>
           <div><dt>What you get</dt><dd>How much land the yard needs, and a plan to scale with every item, its clearance, the fence and the outline of the ground grid.</dd></div>
-          <div><dt>What it means</dt><dd>Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.</dd></div>
+          <div><dt>What it means</dt><dd>Use it for a first idea of the land, and open its outline in the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -101,7 +101,7 @@
         <p>This study auto-generates a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into lanes by voltage level (highest at the top), each item is placed left-to-right with an electrical working-clearance envelope, and a security fence and ground-grid perimeter are computed around the whole yard.</p>
         <p><strong>Clearance envelope:</strong></p>
         <pre>Envelope = footprint + 2 × clearance(voltage)</pre>
-        <p>Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage (e.g. 13.8 kV → 3 ft, 138 kV → 9 ft, 230 kV → 13 ft). The fence is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft, and the ground-grid perimeter extends 3 ft beyond the fence . Type its size into the <a href="groundgrid.html">Ground Grid</a> study.</p>
+        <p>Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage (e.g. 13.8 kV → 3 ft, 138 kV → 9 ft, 230 kV → 13 ft). The fence is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft, and the ground-grid perimeter extends 3 ft beyond the fence. A button under the result opens it in the <a href="groundgrid.html">Ground Grid</a> study.</p>
         <p><strong>Inputs:</strong> type the equipment, load the example yard, or take it from the One-Line of the project. Buses, cables, relays and meters are not placed. A component without a type in this list becomes Other and is named.</p>
         <p><strong>References:</strong> IEEE Std 1119; NESC (IEEE C2) §124; IEEE Std 605.</p>
       </details>
@@ -161,7 +161,7 @@
       <ul>
         <li>Concept-stage substation and switchyard sizing.</li>
         <li>Estimating fenced area and land take for a given equipment list.</li>
-        <li>The outline of the ground grid, to type into Ground Grid.</li>
+        <li>The outline of the ground grid, with a button that opens it in Ground Grid.</li>
       </ul>
       <h3>Building the equipment list</h3>
       <ul>
