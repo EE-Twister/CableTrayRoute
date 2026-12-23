@@ -118,7 +118,7 @@ function drawResults(doc, target, summary) {
  *   devices: import('./transferStudyModel.mjs').SwitchingDevice[],
  *   steps: import('./transferStudyModel.mjs').EditorStep[],
  *   onStepsChange: (steps: import('./transferStudyModel.mjs').EditorStep[]) => void,
- *   run: (steps: import('./transferStudyModel.mjs').EditorStep[]) => import('../../analysis/transferStudy.mjs').TransferStudyResult
+ *   run: (steps: import('./transferStudyModel.mjs').EditorStep[]) => Promise<import('../../analysis/transferStudy.mjs').TransferStudyResult>
  * }} deps
  */
 export function openTransferStudyDialog({ doc, openModal, devices, steps, onStepsChange, run }) {
@@ -207,9 +207,9 @@ export function openTransferStudyDialog({ doc, openModal, devices, steps, onStep
           if (!filled.length) { status.textContent = 'Add at least one step with an operation, then run the study.'; results.replaceChildren(); return; }
           status.textContent = 'Running...';
           // let the status paint before the (synchronous) study runs
-          setTimeout(() => {
+          setTimeout(async () => {
             try {
-              drawResults(doc, results, summarizeTransferStudy(run(steps), devices));
+              drawResults(doc, results, summarizeTransferStudy(await run(steps), devices));
               status.textContent = '';
             } catch (error) {
               status.textContent = `The study could not run: ${/** @type {any} */ (error)?.message || String(error)}`;

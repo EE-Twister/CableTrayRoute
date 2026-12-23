@@ -7094,6 +7094,7 @@ async function init() {
     getItem,
     getOneLine,
     getOneLineViewSetting,
+    getShortCircuitOptions: studyExecutionController.getShortCircuitOptions,
     getViewportCenter,
     groupSelection,
     handleImport,

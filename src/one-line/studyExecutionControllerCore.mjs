@@ -207,5 +207,8 @@ export function createStudyExecutionController({
     }));
   };
 
-  return { bind, runArcFlashStudy, runLoadFlowStudy, runReliabilityStudy, runShortCircuitStudy };
+  /** What Short Circuit runs a drawing with, for a study that runs it on a changed copy. */
+  const getShortCircuitOptions = model => buildShortCircuitOptions(model, getStudySettings());
+
+  return { bind, getShortCircuitOptions, runArcFlashStudy, runLoadFlowStudy, runReliabilityStudy, runShortCircuitStudy };
 }

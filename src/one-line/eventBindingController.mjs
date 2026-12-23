@@ -100,6 +100,7 @@ export async function initializeOneLineEvents(context, state) {
     getItem,
     getOneLine,
     getOneLineViewSetting,
+    getShortCircuitOptions,
     getViewportCenter,
     groupSelection,
     handleImport,
@@ -634,7 +635,7 @@ export async function initializeOneLineEvents(context, state) {
   const reconcileBtn = document.getElementById('reconcile-schedules-btn');
   if (reconcileBtn) reconcileBtn.addEventListener('click', openScheduleReconcileModal);
   const transferStudyBtn = document.getElementById('transfer-study-btn');
-  if (transferStudyBtn) transferStudyBtn.addEventListener('click', () => openTransferStudy({ doc: document, openModal, getComponents: () => state.sheets.flatMap(sheet => sheet.components || []) }));
+  if (transferStudyBtn) transferStudyBtn.addEventListener('click', () => openTransferStudy({ doc: document, openModal, getShortCircuitOptions, getComponents: () => state.sheets.flatMap(sheet => sheet.components || []) }));
   const primaryReconcileBtn = document.getElementById('reconcile-schedules-primary-btn');
   if (primaryReconcileBtn) primaryReconcileBtn.addEventListener('click', openScheduleReconcileModal);
   const onelineExportBtn = document.getElementById('export-oneline-data-btn');

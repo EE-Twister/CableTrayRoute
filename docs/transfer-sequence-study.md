@@ -20,7 +20,9 @@ On the One-Line page, **Review → Transfer Study** opens the dialog.
    with over-duty buses first and a status in words (over duty, within rating, no rating entered).
    Skipped operations are listed.
 
-The drawing used is the one on the page now, with the project's cable schedule. A step that names a
+The drawing used is the one on the page now, with everything else as in the Short Circuit study: the
+method set for the project (IEC or ANSI), the cable schedule, the protective devices and their trip
+settings. The initial state therefore gives the same fault currents as Short Circuit. A step that names a
 device that has since been deleted is dropped when the dialog is reopened.
 
 ## Input
