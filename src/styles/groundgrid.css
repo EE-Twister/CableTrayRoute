@@ -36,7 +36,7 @@
 
 .groundgrid-eyebrow {
   margin: 0 0 0.25rem;
-  color: var(--groundgrid-blue);
+  color: var(--color-accent-strong);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -249,7 +249,7 @@
   border: 1px solid var(--groundgrid-line);
   border-radius: 16px;
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(240, 246, 255, 0.76)),
+    linear-gradient(135deg, color-mix(in srgb, var(--color-surface-strong) 86%, transparent), color-mix(in srgb, var(--info-bg) 76%, transparent)),
     radial-gradient(circle at 50% 48%, rgba(20, 99, 255, 0.08), transparent 58%);
   display: block;
 }

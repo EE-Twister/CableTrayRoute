@@ -361,20 +361,20 @@
                 <button id="spoolViewSelectedBtn" type="button" class="spool-view-preset" title="Focus selected spool">Selected</button>
               </div>
             </div>
-            <div id="spoolImpact" data-units-text="ft lb in" class="spool-impact-panel" aria-live="polite"></div>
+            <div id="spoolImpact" data-units-text="ft lb in" class="spool-impact-panel"></div>
           </div>
 
           <div id="spoolAnswer" data-units-text="ft lb in"></div>
           <div id="spoolKpis" data-units-text="ft lb in" class="spool-kpi-grid" aria-label="Spool preview metrics"></div>
-          <div id="spoolConstraintSummary" data-units-text="ft lb in" class="spool-constraint-summary" aria-live="polite"></div>
+          <div id="spoolConstraintSummary" data-units-text="ft lb in" class="spool-constraint-summary"></div>
 
           <div class="spool-preview-workspace">
-            <div id="spoolVisualCanvas" data-units-text="ft lb in" class="spool-visual-canvas" role="img"
-                 aria-label="Cable tray spool grouping preview" tabindex="0"></div>
-            <aside id="spoolInspector" data-units-text="ft lb in" class="spool-inspector" aria-live="polite"></aside>
+            <div class="chart-scroll"><div id="spoolVisualCanvas" data-units-text="ft lb in" class="spool-visual-canvas" role="img"
+                 aria-label="Cable tray spool grouping preview" tabindex="0"></div></div>
+            <aside id="spoolInspector" data-units-text="ft lb in" class="spool-inspector"></aside>
           </div>
 
-          <div id="spoolFabricationPackage" data-units-text="ft lb in" class="spool-fabrication-package" aria-live="polite"></div>
+          <div id="spoolFabricationPackage" data-units-text="ft lb in" class="spool-fabrication-package"></div>
           <div id="spoolBandSummary" data-units-text="ft lb in" class="spool-band-summary" aria-label="Grid and elevation grouping summary"></div>
         </section>
       </section>
@@ -387,7 +387,7 @@
       </div>
 
       <div id="panel-spools" role="tabpanel" aria-labelledby="tab-spools">
-        <div id="results" role="region" aria-live="polite" aria-label="Spool sheet results"></div>
+        <div id="results" role="region" data-say-result aria-label="Spool sheet results"></div>
       </div>
 
       <div id="panel-procurement" role="tabpanel" aria-labelledby="tab-procurement" hidden>
@@ -404,7 +404,7 @@
             <button type="button" id="exportProcurementBtn" disabled>Export (XLSX)</button>
           </div>
           <div id="spoolRouteAge" hidden></div>
-          <div id="procurementResults" data-units-text="ft lb in" role="region" aria-live="polite"
+          <div id="procurementResults" data-units-text="ft lb in" role="region" data-say-result
                aria-label="Procurement schedule results"></div>
         </section>
       </div>

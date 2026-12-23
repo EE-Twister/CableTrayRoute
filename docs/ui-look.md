@@ -42,6 +42,8 @@ function draw(result) {
 
 `npm run lint:css` fails when a page, a stylesheet or a script gains a fixed color. Use a token. If the color belongs to a sheet with its own background or to an export, raise the number for that file in `scripts/themeColorAllowances.json` and give the reason. After you remove colors, run `node scripts/checkThemeColors.mjs --update`.
 
+`tests/themeOnPages.test.mjs` puts the stylesheets on every page and on the HTML that the scripts write, and works out the contrast of each text with what is really behind it, and of the edge of each field, in the three themes. `scripts/cssCascade.mjs` does the work and can be asked about one element.
+
 ## Buttons
 
 - One main action on a page: `class="btn primary-btn"`. It is filled and as wide as its words.
@@ -53,6 +55,10 @@ function draw(result) {
 ## Tables
 
 Nothing to do. `src/components/tableBox.js` puts every table in `<main>`, also one that is drawn later, in a box that scrolls sideways when the table is wider than its place. The first column stays, a shadow and a line of text say that there is more, and the box takes the keyboard focus. Leave a table out with `data-no-table-box`.
+
+## Results for a screen reader
+
+Do not put `aria-live` on a results box, a table or a section: all of it is read out each time it is drawn again. Put `data-say-result` on the box instead. `src/components/resultAnnouncer.js` then says one line after a run or a change: the verdict and the headline of the answer, or else the first status in the box. It says nothing while the page opens, and nothing for a result that is hidden or outdated. A short line of its own, such as "3 rows added", may keep `role="status"`.
 
 ## Charts at the width of their place
 

@@ -112,14 +112,14 @@
         </dl>
       </details>
       <!-- /page-help -->
-      <div id="cable-answer" data-units-text="ft" aria-live="polite"></div>
+      <div id="cable-answer" data-units-text="ft" data-say-result></div>
       <section id="cable-checks" class="card cable-checks" aria-labelledby="cable-checks-title" hidden>
         <h2 id="cable-checks-title">Load and voltage drop, worst first</h2>
         <p class="field-hint">Each bar runs to the limit, the upright line. Pick a tag to go to its row.</p>
         <ul id="cable-checks-list" class="cable-checks__list" data-units-text="ft"></ul>
         <button type="button" id="cable-checks-more" class="btn btn-sm" hidden>Show all</button>
       </section>
-      <div id="schedule-summary" data-units-text="ft" class="study-chart" aria-live="polite"></div>
+      <div id="schedule-summary" data-units-text="ft" class="study-chart"></div>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
       <section class="card cable-schedule-card">
         <div class="schedule-card-header cable-schedule-header">
@@ -317,7 +317,7 @@
         <details class="cable-guidance-disclosure" data-no-print>
           <summary>Workflow guidance and readiness</summary>
           <div class="cable-guidance-disclosure__body">
-        <div id="routing-readiness-panel" class="routing-readiness-panel" aria-live="polite">
+        <div id="routing-readiness-panel" class="routing-readiness-panel">
           <div class="readiness-item readiness-total">
             <span class="readiness-value" data-metric="total">0</span>
             <span class="readiness-label">Total Cables</span>
@@ -351,7 +351,7 @@
             <span class="readiness-label">Last Change</span>
           </div>
         </div>
-        <div id="cable-workflow-next-action" class="workflow-next-action" aria-live="polite"></div>
+        <div id="cable-workflow-next-action" class="workflow-next-action"></div>
           </div>
         </details>
         <div class="table-search-container">

@@ -13,9 +13,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Selectors of tokens.css whose declarations apply in each theme, in order. */
+/** Selectors of tokens.css whose declarations apply in each theme, in order. The aliases come after the first: a theme's class on body weighs more. */
 const THEME_BLOCKS = {
-  light: [':root'],
+  light: [':root', 'body.theme-light, body.theme-high-contrast, .paper-sheet'],
   dark: [':root', 'body.dark-mode'],
   'high contrast': [':root', 'body.theme-light, body.theme-high-contrast, .paper-sheet', 'body.theme-high-contrast']
 };
@@ -23,7 +23,7 @@ const ALIASES = ':root, body, .paper-sheet';
 const NAMED = { white: [255, 255, 255, 1], black: [0, 0, 0, 1], transparent: [0, 0, 0, 0] };
 
 /** Split at a separator outside parentheses. */
-function splitTop(value, separator) {
+export function splitTop(value, separator) {
   const parts = [];
   let depth = 0;
   let part = '';
@@ -65,7 +65,7 @@ export function themeTokens(source = fs.readFileSync(path.join(root, 'src/styles
   const blocks = cssRules(source).filter(rule => !rule.context.length);
   return Object.fromEntries(Object.entries(THEME_BLOCKS).map(([theme, selectors]) => [
     theme,
-    Object.assign({}, ...[...selectors, ALIASES].map(selector => {
+    Object.assign({}, ...[selectors[0], ALIASES, ...selectors.slice(1)].map(selector => {
       const found = blocks.filter(rule => rule.selector === selector);
       if (!found.length) throw new Error(`tokens.css has no ${selector} block`);
       return Object.assign({}, ...found.map(rule => rule.declarations));
@@ -91,8 +91,9 @@ function pageTokens() {
   return ownTokens;
 }
 
-/** A CSS colour as [r, g, b, alpha], or null for one this cannot read (a gradient, currentColor, a page's own token). */
-export function parseColor(value, tokens, depth = 0) {
+/** A CSS colour as [r, g, b, alpha], or null for one this cannot read (a gradient, currentColor, a page's own token).
+ * `complete` says that `tokens` holds the page's own tokens too. */
+export function parseColor(value, tokens, depth = 0, complete = false) {
   const text = String(value || '').trim();
   if (depth > 12) return null;
   if (NAMED[text]) return NAMED[text];
@@ -107,8 +108,8 @@ export function parseColor(value, tokens, depth = 0) {
   const [, name, args] = call;
   if (name === 'var') {
     const [token, ...fallback] = splitTop(args, ',');
-    if (tokens[token] === undefined && pageTokens().has(token)) return null;
-    return parseColor(tokens[token] ?? fallback.join(', '), tokens, depth + 1);
+    if (!complete && tokens[token] === undefined && pageTokens().has(token)) return null;
+    return parseColor(tokens[token] ?? fallback.join(', '), tokens, depth + 1, complete);
   }
   if (name === 'rgb' || name === 'rgba') {
     const [r, g, b, a = 1] = args.split(/[\s,/]+/).filter(Boolean).map(part => (part.endsWith('%') ? parseFloat(part) / 100 : Number(part)));
@@ -119,7 +120,7 @@ export function parseColor(value, tokens, depth = 0) {
     if (space !== 'in srgb' || parts.length !== 2) return null;
     const mixed = parts.map(part => {
       const share = part.match(/\s([\d.]+)%$/);
-      return { color: parseColor(share ? part.slice(0, share.index) : part, tokens, depth + 1), share: share ? Number(share[1]) / 100 : null };
+      return { color: parseColor(share ? part.slice(0, share.index) : part, tokens, depth + 1, complete), share: share ? Number(share[1]) / 100 : null };
     });
     if (mixed.some(({ color }) => !color)) return null;
     const first = mixed[0].share ?? (mixed[1].share === null ? 0.5 : 1 - mixed[1].share);

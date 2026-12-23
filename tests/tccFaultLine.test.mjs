@@ -63,6 +63,13 @@ const cases = {
     page.key('ArrowRight');
     assert.ok(Number(page.line().getAttribute('aria-valuenow')) > Number(before));
     assert.ok(Number(page.byId('tcc-fault-ka').value) > 1, 'the field follows the line');
+    // The chart takes its colors when it is drawn. Before, a change of theme left the light theme's text on the dark page.
+    const styles = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = element => (element === document.body ? { getPropertyValue: name => (name === '--text-color' ? '#f8f9fa' : '') } : styles(element));
+    page.document.body.dataset.theme = 'dark';
+    await page.wait(400);
+    assert.equal(page.byId('tcc-chart').querySelector('.tick text').getAttribute('fill'), '#f8f9fa');
+    globalThis.getComputedStyle = styles;
     // Beyond the chart: the axis makes room.
     page.type('tcc-fault-ka', '900');
     await page.wait(400);

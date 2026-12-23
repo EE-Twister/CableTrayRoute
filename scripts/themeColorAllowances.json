@@ -20,11 +20,7 @@
     "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
   },
   "analysis/tcc/chartRenderer.mjs": {
-    "count": 5,
-    "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
-  },
-  "analysis/tcc/coordinationOrderView.mjs": {
-    "count": 1,
+    "count": 4,
     "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
   },
   "analysis/tcc/customCurveBuilderView.mjs": {
@@ -54,14 +50,6 @@
   "custom-components.js": {
     "count": 4,
     "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
-  },
-  "differentialprotection.js": {
-    "count": 1,
-    "reason": "A transparent tint or shadow over the color of the theme."
-  },
-  "directburial.html": {
-    "count": 1,
-    "reason": "A transparent tint or shadow over the color of the theme."
   },
   "exporters/image.js": {
     "count": 4,
@@ -182,14 +170,6 @@
   "src/pages/battery.js": {
     "count": 8,
     "reason": "A fixed set of colors that tells zones, strings, devices or people apart."
-  },
-  "src/tray-fill/largePicture.mjs": {
-    "count": 20,
-    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
-  },
-  "src/conduit-fill/largePicture.mjs": {
-    "count": 1,
-    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },
   "src/pages/dissimilarmetals.js": {
     "count": 15,
@@ -324,7 +304,7 @@
     "reason": "The One-Line sheet and its symbols, drawn on white paper in every theme."
   },
   "src/styles/panel-schedule.css": {
-    "count": 187,
+    "count": 178,
     "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
   },
   "src/styles/result-viz.css": {
@@ -332,7 +312,7 @@
     "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
   },
   "src/styles/routing.css": {
-    "count": 98,
+    "count": 91,
     "reason": "The 3D and plan views of a route, which have their own scene background."
   },
   "src/styles/scenarioComparison.css": {
@@ -363,13 +343,13 @@
     "count": 1,
     "reason": "White text on a filled mark whose color is fixed too."
   },
-  "style.css": {
-    "count": 218,
-    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
+  "src/tray-fill/largePicture.mjs": {
+    "count": 11,
+    "reason": "A drawing to scale or a picture of parts, on a sheet with its own background."
   },
-  "substationlayout.js": {
-    "count": 1,
-    "reason": "White text on a filled mark whose color is fixed too."
+  "style.css": {
+    "count": 209,
+    "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
   },
   "tour.js": {
     "count": 2,

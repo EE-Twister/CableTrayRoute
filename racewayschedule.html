@@ -99,7 +99,7 @@
         </dl>
       </details>
       <!-- /page-help -->
-      <div id="raceway-answer" data-units-text="ft" aria-live="polite"></div>
+      <div id="raceway-answer" data-units-text="ft" data-say-result></div>
       <section id="raceway-plan" class="card raceway-plan" aria-labelledby="raceway-plan-title" hidden>
         <h2 id="raceway-plan-title">Plan from the coordinates</h2>
         <p class="field-hint">Seen from above, with X to the right and Y to the top. Pick a raceway to go to its row.</p>
@@ -114,7 +114,7 @@
         </ul>
         <ul id="raceway-plan-findings" class="raceway-plan__findings" data-units-text="ft"></ul>
       </section>
-      <div id="schedule-summary" data-units-text="ft" class="study-chart" aria-live="polite"></div>
+      <div id="schedule-summary" data-units-text="ft" class="study-chart"></div>
       <p id="cross-link-bar" class="cross-link-bar" role="status" aria-live="polite" hidden></p>
       <div id="raceway-toolbar-primary" class="raceway-action-bar loadlist-action-bar mb-1" role="toolbar" aria-label="Raceway schedule actions" data-no-print>
         <div class="toolbar-group">
@@ -212,7 +212,7 @@
 
       <!-- Ductbank / Conduit Hierarchy -->
       <section class="raceway-overview card" aria-label="Raceway readiness summary">
-        <div id="raceway-summary-panel" class="raceway-summary-panel load-summary-panel" aria-live="polite">
+        <div id="raceway-summary-panel" class="raceway-summary-panel load-summary-panel">
           <div class="load-summary-card">
             <span id="raceway-total-count" class="load-summary-value">0</span>
             <span class="load-summary-label">Total Records</span>
@@ -259,7 +259,7 @@
           </div>
         </div>
         <p id="raceway-validation-summary" class="load-validation-summary" aria-live="polite"></p>
-        <div id="raceway-next-action" class="workflow-next-action" aria-live="polite" data-no-print></div>
+        <div id="raceway-next-action" class="workflow-next-action" data-no-print></div>
         <div class="raceway-filter-chips loadlist-filter-chips" role="group" aria-label="Raceway quick filters" data-no-print>
           <button class="loadlist-chip active" type="button" data-raceway-filter="all">All</button>
           <button class="loadlist-chip" type="button" data-raceway-filter="missing">Missing Geometry</button>

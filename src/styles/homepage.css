@@ -866,7 +866,7 @@ button.home-section__link[hidden] {
 }
 
 .tool-group-card a:hover {
-    color: var(--tool-accent);
+    color: color-mix(in srgb, var(--tool-accent) 45%, var(--color-text));
     background: color-mix(in srgb, var(--tool-accent) 7%, transparent);
     text-decoration: none;
 }
@@ -916,6 +916,10 @@ body.dark-mode .mini-oneline {
         linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 70%, transparent), transparent),
         repeating-linear-gradient(0deg, color-mix(in srgb, var(--color-border) 42%, transparent) 0 1px, transparent 1px 28px),
         repeating-linear-gradient(90deg, color-mix(in srgb, var(--color-border) 42%, transparent) 0 1px, transparent 1px 28px);
+}
+
+body.theme-high-contrast .mini-oneline {
+    background: var(--color-surface-strong);
 }
 
 body.dark-mode .mini-oneline__node,

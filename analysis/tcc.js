@@ -133,6 +133,7 @@ import {
 import { openTccViewOptionsModal } from './tcc/viewOptionsModal.mjs';
 import { openCustomCurveBuilderView } from './tcc/customCurveBuilderView.mjs';
 import { renderTccChart } from './tcc/chartRenderer.mjs';
+import { onThemeChange } from '../src/components/chartColors.mjs';
 import { deltaWyeCountToSource } from './tcc/transformerPhaseShift.mjs';
 import { buildTccPlotVoltageReferral, plottedAtMetricRows, projectFaultCurrent } from './tcc/voltageReferralModel.mjs';
 import { openDeviceSelectionModalView } from './tcc/deviceSelectionModal.mjs';
@@ -4019,6 +4020,8 @@ function safePlot() {
     console.warn('[tcc] plot refresh skipped:', error?.message || error);
   });
 }
+// The chart holds plain colors, because an exported picture has no stylesheet: draw it again in the new theme.
+onThemeChange(() => { if (activePlotted?.length) safePlot(); });
 function autoCoordinate() {
   if (!activePlotted || !activePlotted.length) {
     showCoordResults(null, false, 'Plot devices first before running Auto-Coordinate.');

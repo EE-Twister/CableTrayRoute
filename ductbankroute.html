@@ -195,7 +195,7 @@
  <span id="ductbank-step-export" class="ductbank-workflow-step" data-step="export">4. Export</span>
 </div>
 <div id="ductbank-schedule-changes" class="message warning" role="status" hidden></div>
-<div id="ductbank-answer" role="region" aria-live="polite" aria-label="Whether the cables fit their limits"></div>
+<div id="ductbank-answer" role="region" data-say-result aria-label="Whether the cables fit their limits"></div>
 <section id="ductbank-next-action" class="workflow-next-action" aria-label="Ductbank next action" data-no-print></section>
 <details class="method-panel">
   <summary>Method &amp; Assumptions</summary>
@@ -213,7 +213,7 @@
 </details>
 
 <section class="ductbank-overview card" aria-label="Ductbank readiness summary">
- <div id="ductbank-summary-panel" class="ductbank-summary-panel load-summary-panel" aria-live="polite">
+ <div id="ductbank-summary-panel" class="ductbank-summary-panel load-summary-panel">
   <div class="load-summary-card">
    <span id="ductbank-conduit-count" class="load-summary-value">0</span>
    <span class="load-summary-label">Conduits</span>
@@ -244,8 +244,8 @@
   </div>
  </div>
  <p id="ductbank-readiness-summary" class="load-validation-summary" aria-live="polite"></p>
- <div id="ductbank-ampacity-over-list" class="ductbank-ampacity-over-list" aria-live="polite" hidden></div>
- <div id="ductbank-warning-list" class="ductbank-warning-list" aria-live="polite" hidden></div>
+ <div id="ductbank-ampacity-over-list" class="ductbank-ampacity-over-list" hidden></div>
+ <div id="ductbank-warning-list" class="ductbank-warning-list" hidden></div>
  <div class="ductbank-filter-chips loadlist-filter-chips" role="group" aria-label="Ductbank quick filters" data-no-print>
   <button class="loadlist-chip active" type="button" aria-pressed="true" aria-controls="conduitTable cableTable" data-ductbank-filter="all">All</button>
   <button class="loadlist-chip" type="button" aria-pressed="false" aria-controls="conduitTable cableTable" data-ductbank-filter="assigned">Assigned</button>

@@ -154,6 +154,7 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .gap-bar .btn, .gap-bar__use { grid-column: 1 / -1; justify-self: start; }
 .gap-bar__use { color: var(--color-text-muted); }
 .cell-note { display: block; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.3; color: var(--color-text-muted); white-space: normal; }
+.sticky-table tbody tr:hover .cell-note:not(.cell-note--fault) { color: inherit; }
 .cell-note--fault { color: var(--error-text); font-weight: 600; }
 
 /* ---- MCC Lineups ---- */

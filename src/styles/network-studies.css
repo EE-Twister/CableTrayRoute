@@ -7,6 +7,9 @@
 .network-source__choice input { width: auto; margin: 0; }
 .network-typed__columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 .network-typed__columns > .sketch { position: sticky; top: 4.5rem; }
+/* .main-content is a scroll box as tall as everything in it (layout.css), and the window scrolls. A sketch sticks to the
+   nearest scroll box, so it never stayed in view. On a page with such a sketch .main-content is an ordinary box. */
+@media (min-width: 901px) { .main-content:has(.ts-picture, .network-typed__columns > .sketch) { overflow: visible; min-width: 0; } }
 .net-circuit { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; }
 .net-field { display: grid; gap: 0.15rem; flex: 0 1 7.5rem; min-width: 5.5rem; }
 .net-field label { margin: 0; font-size: 0.85rem; }
