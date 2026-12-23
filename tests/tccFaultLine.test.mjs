@@ -112,6 +112,30 @@ const cases = {
     assert.equal(field().value, '0.3');
     page.type('tcc-fault-ka', '5');
     assert.match(textOf(page.document.querySelector('.tcc-fault-fields')), /Typed here/);
+    assert.deepEqual(page.store.getItem('tccSettings').typedInputs, { faultKA: 5 }, 'kept for the next visit');
+    assert.deepEqual(page.problems, []);
+  },
+  async reopened() {
+    const relayOnDrawing = { id: 'main', type: 'breaker', subtype: 'breaker', label: 'Main relay', voltage: 480, tccId: 'iec_vi_relay', connections: [] };
+    const page = await openTcc(Object.assign(store => {
+      store.setOneLine({ activeSheet: 0, sheets: [{ name: 'Main', components: [relayOnDrawing], connections: [] }] });
+      store.setItem('tccSettings', { devices: ['iec_vi_relay'], typedInputs: { faultKA: 7.5, marginS: 0.2 } });
+    }, { project: 'Yard' }));
+    assert.equal(page.byId('tcc-fault-ka').value, '7.5');
+    assert.equal(page.byId('coord-margin').value, '0.2');
+    assert.match(textOf(page.document.querySelector('.tcc-fault-fields')), /Typed here/);
+    page.type('tcc-fault-ka', '');
+    assert.deepEqual(page.store.getItem('tccSettings').typedInputs, { marginS: 0.2 }, 'a cleared field is forgotten');
+    // The library relay on the chart is the one that the relay on the drawing uses. What is set on it stays on the chart.
+    await page.plot();
+    const dial = page.byId('device-settings').querySelector('[data-kind="library"]').querySelector('[data-field="tms"]');
+    dial.value = '0.7';
+    dial.dispatchEvent(new Event('change', { bubbles: true }));
+    await page.wait(400);
+    const kept = page.store.getItem('tccSettings');
+    assert.equal(kept.chartSettings.iec_vi_relay.tms, 0.7);
+    assert.deepEqual([kept.settings, kept.componentOverrides], [{}, {}], 'Short Circuit and Arc Flash read these');
+    assert.match(textOf(page.byId('tcc-trials')), /stays on this chart/);
     assert.deepEqual(page.problems, []);
   },
 };
@@ -252,4 +276,5 @@ describe('the device picker', () => {
 describe('the TCC page', () => {
   it('works for library devices and a typed fault current with no project', () => inOwnProcess('alone'));
   it('starts from the project and leaves the One-Line alone until settings are applied', () => inOwnProcess('project'));
+  it('opens again with what was typed, and keeps the settings of a library device on the chart', () => inOwnProcess('reopened'));
 });

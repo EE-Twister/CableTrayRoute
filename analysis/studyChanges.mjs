@@ -189,7 +189,7 @@ export function namedSettingChanges(studyKey, saved, current) {
     return [...new Set([...Object.keys(old), ...Object.keys(now)])].filter(field => JSON.stringify(old[field]) !== JSON.stringify(now[field])).map(field => {
       if (key === 'tccSettings') {
         const [group, device, ...rest] = field.split('.');
-        if (!['settings', 'componentOverrides'].includes(group) || !device || !rest.length) return 'The choices on the TCC page changed.';
+        if (!['settings', 'componentOverrides', 'chartSettings'].includes(group) || !device || !rest.length) return 'The choices on the TCC page changed.';
         const { label, unit } = describeInputField(rest.join('.'));
         return valueSentence(`The trip setting ${label} of ${device}`, old[field] ?? null, now[field] ?? null, unit);
       }

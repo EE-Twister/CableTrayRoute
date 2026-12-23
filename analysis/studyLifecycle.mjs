@@ -237,7 +237,12 @@ export function selectStudySettings(studyKey, readSetting) {
   if (!settings.length) return undefined;
   return Object.fromEntries(settings.map(key => {
     const value = readSetting(key);
-    if (key !== 'tccSettings' || !['shortCircuit', 'arcFlash'].includes(studyKey)) return [key, value];
+    if (key !== 'tccSettings') return [key, value];
+    if (!['shortCircuit', 'arcFlash'].includes(studyKey)) {
+      // The typed fault current only moves the line on the chart.
+      const { typedInputs: _typed, ...rest } = value || {};
+      return [key, value && rest];
+    }
     return [key, { settings: value?.settings || {}, componentOverrides: value?.componentOverrides || {} }];
   }));
 }

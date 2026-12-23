@@ -23,6 +23,7 @@ export function buildTccSettingsSnapshot({
       ...saved,
       devices: [...selectedIds],
       settings: trip.deviceSettings,
+      ...(Object.keys(trip.chartSettings).length || saved.chartSettings ? { chartSettings: trip.chartSettings } : {}),
       componentOverrides: trip.componentSettings,
       viewOptions: [...viewOptions],
       rangePreset,

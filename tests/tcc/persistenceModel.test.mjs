@@ -4,8 +4,7 @@ import {
   reconcileComponentOverrides,
   settingsEqual
 } from '../../analysis/tcc/persistenceModel.mjs';
-import { componentTripSettings, refreshComponentEntries } from '../../analysis/tcc/tripSettingsModel.mjs';
-import { snapOverridesToOptions } from '../../analysis/tcc/settingModel.mjs';
+import { componentTripSettings, libraryChartSettings } from '../../analysis/tcc/tripSettingsModel.mjs';
 
 console.log('TCC persistence model');
 
@@ -26,7 +25,8 @@ console.log('TCC persistence model');
     rangePreset: 'coordination'
   });
   assert.deepEqual(result.componentSettings, { 'CB-1': { pickup: 200 } });
-  assert.deepEqual(result.deviceSettings, { 'device-1': { time: 0.3 } });
+  assert.deepEqual(result.snapshot.chartSettings, { 'device-1': { time: 0.3 } });
+  assert.deepEqual(result.snapshot.settings, {}, 'the settings the studies read are not touched');
   assert.deepEqual(result.snapshot.devices, ['component:CB-1', 'library:device-1']);
   assert.deepEqual(result.snapshot.customCurves, saved.customCurves);
   assert.equal(result.snapshot.calloutScope, 'all');
@@ -107,7 +107,7 @@ console.log('TCC persistence model');
   // The device offers 0.1 s and 0.5 s, so 0.4 s is plotted as 0.5 s. The studies used 0.4 s: that is a change.
   const offered = { ...device, settingOptions: { time: [0.1, 0.5] } };
   const offValue = plot(saved, [{ entry: { ...library, baseDevice: offered }, overrides: { time: 0.5 } }]);
-  assert.deepEqual([offValue.changedDevices, offValue.snapshot.settings.brk], [['brk'], { time: 0.5 }]);
+  assert.deepEqual([offValue.changedDevices, offValue.snapshot.chartSettings.brk], [['brk'], { time: 0.5 }]);
 
   // 250 A is a change. What the form does not show is kept.
   const changed = plot(saved, [{ entry, overrides: { pickup: 250, time: 0.4 } }]);
@@ -118,12 +118,17 @@ console.log('TCC persistence model');
   const reset = plot(saved, [{ entry, overrides: { pickup: 200 } }]);
   assert.equal(reset.changedComponents['CB-1'].time, 0.2);
 
-  // A changed library device reaches the components that use it, so the page shows what the studies use.
+  // A library device on the chart has settings of its own. They used to reach every One-Line device that shares it,
+  // and through them Short Circuit and Arc Flash.
   const deviceChange = plot(saved, [{ entry: library, overrides: { time: 0.6 } }]);
   assert.deepEqual(deviceChange.changedDevices, ['brk']);
-  assert.deepEqual(refreshComponentEntries([entry, library], ['brk'], deviceChange.snapshot, snapOverridesToOptions), ['component:CB-1']);
-  assert.deepEqual(entry.overrideSource, { time: 0.6, pickup: 200, legacy: 1 });
-  assert.deepEqual(plot(saved, [{ entry: library, overrides: {} }]).snapshot.settings, { 'FDR-1': { ratingA: 400 } });
+  assert.deepEqual(deviceChange.snapshot.settings, saved.settings);
+  assert.deepEqual(componentTripSettings(component, deviceChange.snapshot), { time: 0.4, pickup: 200, legacy: 1 }, 'CB-1 keeps its 0.4 s');
+  assert.deepEqual(libraryChartSettings(deviceChange.snapshot, 'brk'), { time: 0.6 });
+  assert.deepEqual(libraryChartSettings(saved, 'brk'), { time: 0.4 }, 'an older project opens with what it had');
+  // Back at the defaults the chart does not fall back to the 0.4 s of the older project.
+  const atDefaults = plot(saved, [{ entry: library, overrides: {} }]).snapshot;
+  assert.deepEqual([atDefaults.settings, libraryChartSettings(atDefaults, 'brk')], [saved.settings, {}]);
   assert.equal(saved.settings.brk.time, 0.4, 'the saved object is not edited in place');
   console.log('  ✓ keeps every trip setting that the plot did not change');
 }

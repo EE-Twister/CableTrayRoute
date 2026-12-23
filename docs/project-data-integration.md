@@ -89,7 +89,7 @@ The data store also records a project-wide fingerprint in `settings.studyProvena
 
 A saved study belongs to the page, or the One-Line button, that runs it. Other pages read it and never replace it.
 
-- **Time-Current Curves** uses the fault currents of the saved Short Circuit study while that study matches the project. When it is missing or out of date, the page works the currents out itself, by the same method, and says so above the chart. It doesn't save them, and it doesn't save the duty check until Short Circuit has been run. Choosing curves, a chart range or notes there does not put Short Circuit or Arc Flash out of date. A changed trip setting does.
+- **Time-Current Curves** uses the fault currents of the saved Short Circuit study while that study matches the project. When it is missing or out of date, the page works the currents out itself, by the same method, and says so above the chart. It doesn't save them, and it doesn't save the duty check until Short Circuit has been run. Choosing curves, a chart range or notes there does not put Short Circuit or Arc Flash out of date. A trip setting applied to a One-Line device does. What you set on a library device stays on the chart, also where One-Line devices use the same one. The page keeps a typed fault current and margin for the next visit.
 - **Harmonics** and **Frequency Scan** each keep their own scan. In an older project, where both shared one record, each page finds its own scan again.
 - A run that is blocked or fails is shown but never stored over a usable result. The earlier result keeps its date, and reads as out of date once its inputs have changed.
 
