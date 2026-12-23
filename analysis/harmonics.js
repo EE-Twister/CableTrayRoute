@@ -2,60 +2,10 @@ import { getOneLine } from '../dataStore.mjs';
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { loadPower } from './loadPower.mjs';
 import { voltageDistortionLimits } from './harmonicLimits.mjs';
+import { parseSpectrum, spectrumWarnings } from './harmonicSpectrum.mjs';
 import { DRIVE_ORDERS, judgeResonance } from './resonanceRisk.mjs';
 
-// Convert spectrum description to a map of harmonic order to percent
-export function parseSpectrum(spec) {
-  const parsed = {};
-  if (!spec) return parsed;
-  if (Array.isArray(spec)) {
-    spec.forEach((value, index) => {
-      const percent = Number(value);
-      const order = index + 1;
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  if (typeof spec === 'object') {
-    Object.entries(spec).forEach(([orderValue, percentValue]) => {
-      const order = Number(orderValue);
-      const percent = Number(percentValue);
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  // Accept the notations people naturally type: "5:20%", "5=20", "5:20; 7:14".
-  String(spec).replace(/%/g, '').split(/[,;\s]+/).forEach(token => {
-    if (!token) return;
-    const [orderValue, percentValue] = token.split(/[:=]/);
-    const order = Number(orderValue);
-    const percent = Number(percentValue ?? orderValue);
-    if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-  });
-  return parsed;
-}
-
-/**
- * Plain-language problems with a harmonic spectrum that would otherwise show
- * up as a misleading 0% distortion.
- */
-export function spectrumWarnings(parsedSpectrum, rawSpectrum) {
-  const warnings = [];
-  const values = Object.values(parsedSpectrum || {}).map(Number);
-  const hasInput = Array.isArray(rawSpectrum)
-    ? rawSpectrum.length > 0
-    : rawSpectrum && typeof rawSpectrum === 'object'
-      ? Object.keys(rawSpectrum).length > 0
-      : String(rawSpectrum ?? '').trim() !== '';
-  if (!values.length) {
-    warnings.push(hasInput
-      ? 'The harmonic spectrum could not be read. Use "order:percent" pairs such as 5:20, 7:14, 11:9.'
-      : 'No harmonic spectrum was entered, so distortion is 0% by default. Enter "order:percent" pairs such as 5:20, 7:14, 11:9.');
-  } else if (Math.max(...values) <= 1) {
-    warnings.push('Every harmonic magnitude is 1% or less. Spectrum values are percent of the fundamental (20 means 20%, not 0.2).');
-  }
-  return warnings;
-}
+export { parseSpectrum, spectrumWarnings };
 
 const limitForVoltage = kv => voltageDistortionLimits(kv).thd;
 

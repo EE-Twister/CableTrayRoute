@@ -3,6 +3,7 @@ import { getCables, getOneLine } from '../dataStore.mjs';
 import { buildLoadFlowModel, busesFromSupply, isBusComponent } from './loadFlowModel.js';
 import { joinSheetLinks } from './sheetLinkJoin.mjs';
 import { loadPower } from './loadPower.mjs';
+import { parseSpectrum } from './harmonicSpectrum.mjs';
 
 const MIN_MAGNITUDE = 1e-12;
 
@@ -52,38 +53,7 @@ function truthy(value) {
   return ['1', 'true', 'yes', 'y', 'on'].includes(String(value).trim().toLowerCase());
 }
 
-export function parseHarmonicSpectrum(spec) {
-  const parsed = {};
-  if (!spec) return parsed;
-  if (Array.isArray(spec)) {
-    spec.forEach((value, index) => {
-      const percent = Number(value);
-      const order = index + 1;
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  if (typeof spec === 'object') {
-    Object.entries(spec).forEach(([orderValue, percentValue]) => {
-      const order = Number(orderValue);
-      const percent = Number(percentValue);
-      if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-    });
-    return parsed;
-  }
-  String(spec).replace(/%/g, '').split(/[,;\s]+/).forEach(token => {
-    if (!token) return;
-    const [orderValue, percentValue] = token.split(/[:=]/);
-    const order = Number(orderValue);
-    const percent = Number(percentValue ?? orderValue);
-    if (order > 1 && Number.isFinite(percent) && percent !== 0) parsed[order] = percent;
-  });
-  return parsed;
-}
-
-function parseAngleMap(value) {
-  return parseHarmonicSpectrum(value);
-}
+export { parseSpectrum as parseHarmonicSpectrum };
 
 function readVoltage(component, fallbackBus) {
   const volts = Number(readField(component, ['voltage', 'volts']));
@@ -294,8 +264,8 @@ export function runNetworkHarmonics(options = {}) {
     const busId = busIndexById.has(component.id) ? component.id : nearestBus.get(component.id);
     const busIndex = busIndexById.get(busId);
     if (busIndex === undefined) return;
-    const spectrum = parseHarmonicSpectrum(readField(component, ['harmonics', 'harmonic_spectrum', 'spectrum']));
-    const angles = parseAngleMap(readField(component, ['harmonicAngles', 'harmonic_angles']));
+    const spectrum = parseSpectrum(readField(component, ['harmonics', 'harmonic_spectrum', 'spectrum']));
+    const angles = parseSpectrum(readField(component, ['harmonicAngles', 'harmonic_angles']));
     const voltageV = readVoltage(component, buses[busIndex]);
     const fundamentalCurrentA = readFundamentalCurrent(component, voltageV);
     const sourceHarmonics = {};
