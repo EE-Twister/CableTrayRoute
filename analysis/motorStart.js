@@ -16,13 +16,14 @@ import {
   isMotorComponent,
   normalizeMotorStartInput,
   runMotorStart,
+  supplyUnconfirmed,
   unconfirmedWords,
   validateMotorStartInput
 } from './motorStartCalc.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { describeWhereSaved, saveShownStudy } from '../src/saveShownStudy.mjs';
 import { mountMotorDetail } from '../src/motor-start/motorDetail.mjs';
-import { LOAD_SHAPES_HTML, MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor, unconfirmedInRow } from '../src/motor-start/motorTable.mjs';
+import { LOAD_SHAPES_HTML, MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, showUnconfirmed, typedMotor } from '../src/motor-start/motorTable.mjs';
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { barChartHtml, statusBadgeHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { clearFieldMessages, showFieldMessage, showFieldMessages } from '../src/components/fieldMessage.js';
@@ -56,7 +57,7 @@ const timeText = result => (result.reachedSpeed === false ? 'Did not reach speed
 
 /** What a bar is missing, in words, or '' for one that is judged. */
 function openNote(result, value) {
-  const open = (result.unconfirmed || []).filter(part => value === 'accelTime' || part === 'supply');
+  const open = (result.unconfirmed || []).filter(part => value === 'accelTime' || supplyUnconfirmed([part]));
   if (result[value] === null) return 'Enter the load torque to work it out.';
   if (open.length) return `Not confirmed: ${unconfirmedWords(open)}, from the library symbol.`;
   return value === 'voltageSagPct' && result.checks?.voltageSag === null ? 'The start in wye only: the change to delta needs the load torque.' : '';
@@ -262,7 +263,7 @@ if (typeof document !== 'undefined') {
       open.forEach(({ missing }) => missing.forEach(([control, text]) => showFieldMessage(control, text)));
       const untimed = ready.filter((item, index) => results[index].accelTime === null);
       const unconfirmed = ready.filter(({ input }) => input.unconfirmed);
-      unconfirmed.forEach(({ row, input }) => unconfirmedInRow(row, input).forEach(([control, text]) => showFieldMessage(control, text)));
+      unconfirmed.forEach(({ row, input }) => showUnconfirmed(row, input));
       untimed.forEach(({ row }) => showFieldMessage(row.querySelector('.motor-load'), 'Enter the load torque to work out the time.'));
       saveShownStudy('motorStart', study, runContext);
       say(open.length || untimed.length || unconfirmed.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}${unconfirmed.length ? ` ${unconfirmed.length === 1 ? 'One motor rests' : `${unconfirmed.length} motors rest`} on values that came with the library symbol and that nobody confirmed.` : ''}`);

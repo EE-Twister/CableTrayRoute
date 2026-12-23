@@ -23,14 +23,26 @@ const cases = {
     [...page.document.querySelectorAll('.motor-selected')].forEach(box => { box.checked = box.closest('tr').dataset.id === 'm-1'; });
     const study = async () => { page.byId('run-motors-btn').click(); await page.wait(60); return page.store.getStudies().motorStart.results[0]; };
     const first = await study();
-    assert.deepEqual([first.status, first.unconfirmed, first.checks], ['incomplete', ['supply', 'inertia', 'load'], { voltageSag: null, accelerationTime: null }]);
-    assert.match(answer(page), /Partly checked.*0 of 1 motor.*M-1: nobody confirmed its supply R and X \(0\.02 and 0\.08 Ω\), inertia \(0\.5 kg·m²\) and load torque \(0:0 100:100\), which came with the library symbol/);
+    assert.deepEqual([first.status, first.unconfirmed, first.checks], ['incomplete', ['supplyR', 'supplyX', 'inertia', 'load'], { voltageSag: null, accelerationTime: null }]);
+    assert.match(answer(page), /Partly checked.*0 of 1 motor.*M-1: nobody confirmed its supply R \(0\.02 Ω\), supply X \(0\.08 Ω\), inertia \(0\.5 kg·m²\) and load torque \(0:0 100:100\), which came with the library symbol/);
     assert.doesNotMatch(answer(page), /stiff enough/);
-    assert.match(textOf(page.byId('motorstart-results')), /Incomplete.*Not confirmed: supply R and X/);
+    assert.match(textOf(page.byId('motorstart-results')), /Incomplete.*Not confirmed: supply R \(0\.02 Ω\) and supply X/);
     assert.match(textOf(cell('r').closest('td')), /came with the library symbol\. Type the real value, or the same one again to confirm it\./);
     assert.equal(JSON.stringify(page.store.getOneLine()), before, 'the drawing keeps its values');
-    // The same numbers, typed by a person.
-    [['r', '0.02'], ['inertia', '0.5'], ['load', '0:0 100:100']].forEach(([field, value]) => { cell(field).value = value; cell(field).dispatchEvent(new Event('input', { bubbles: true })); });
+    // Only R typed: X is still the library's, so the dip of 5 hp x 0.0806 ohm is no pass.
+    const type = (field, value) => { cell(field).value = value; cell(field).dispatchEvent(new Event('input', { bubbles: true })); };
+    [['r', '0.01'], ['inertia', '0.5'], ['load', '0:0 100:100']].forEach(([field, value]) => type(field, value));
+    const half = await study();
+    assert.deepEqual([half.status, half.unconfirmed, half.checks.voltageSag], ['incomplete', ['supplyX'], null]);
+    assert.match(answer(page), /Nobody confirmed the supply X \(0\.08 Ω\)\./);
+    assert.doesNotMatch(textOf(cell('r').closest('td')), /library symbol/);
+    // The library's own numbers, confirmed by a person: one typed again, the other with its button.
+    type('r', '0.02');
+    const confirm = cell('x').closest('td').querySelector('.motor-confirm-btn');
+    assert.equal(textOf(confirm), 'Confirm this X');
+    confirm.click();
+    assert.equal(cell('x').value, '0.08');
+    assert.doesNotMatch(textOf(cell('x').closest('td')), /library symbol/);
     const second = await study();
     assert.deepEqual([second.status, second.unconfirmed], ['pass', undefined]);
     assert.match(answer(page), /Passes/);
@@ -61,10 +73,13 @@ it('says what a new motor needs on the One-Line, and gives it no time', () => {
 it('names the library values of an old motor on the One-Line', () => {
   const result = run(oldMotor('A'));
   assert.ok(result.voltageSagPct > 0 && result.accelTime > 0, 'it is still worked out');
-  assert.deepEqual(result.unconfirmed, ['supply', 'inertia', 'load']);
-  assert.match(result.requiredInputs[0], /Confirmation of the supply R and X \(0\.02 and 0\.08 Ω\), which came with the library symbol/);
-  assert.deepEqual(run(oldMotor('A', { thevenin_x: 0.05, inertia: 4 })).unconfirmed, ['load']);
-  assert.deepEqual(run(oldMotor('A', { starter_type: 'vfd' })).unconfirmed, ['supply'], 'a drive needs no inertia and no load torque');
+  assert.deepEqual(result.unconfirmed, ['supplyR', 'supplyX', 'inertia', 'load']);
+  assert.match(result.requiredInputs[0], /Confirmation of the supply R \(0\.02 Ω\), which came with the library symbol/);
+  assert.match(result.requiredInputs[1], /Confirmation of the supply X \(0\.08 Ω\), which came with the library symbol/);
+  // R stays the library's when only X is entered, and the other way round.
+  assert.deepEqual(run(oldMotor('A', { thevenin_x: 0.05, inertia: 4 })).unconfirmed, ['supplyR', 'load']);
+  assert.deepEqual(run(oldMotor('A', { thevenin_r: 0.01, inertia: 4 })).unconfirmed, ['supplyX', 'load']);
+  assert.deepEqual(run(oldMotor('A', { starter_type: 'vfd' })).unconfirmed, ['supplyR', 'supplyX'], 'a drive needs no inertia and no load torque');
 });
 
 it('can fail a motor on library values, and never passes it', () => {

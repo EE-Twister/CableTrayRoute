@@ -1,7 +1,7 @@
 // @ts-check
 /** What the Motor Starting study says: the deepest voltage dip and the longest start, each against its criterion. */
 import { countOf, numberOrNull, withUnit } from '../answerModel.mjs';
-import { unconfirmedWords } from '../motorStartCalc.mjs';
+import { supplyUnconfirmed, unconfirmedWords } from '../motorStartCalc.mjs';
 import { LONGEST_START_S } from '../motorStartProfile.mjs';
 
 /** @template T @param {T[]} rows @param {(row: T) => number | null} sizeOf @returns {T | null} */
@@ -35,12 +35,12 @@ export function describeMotorStart(study) {
       ? `${nameOf(deepest)} pulls the voltage down by ${withUnit(deepest.voltageSagPct, '%', 1)}${slowest ? ` and takes ${time} to reach speed.` : '. Its time to reach speed is not worked out.'}`
       : `${failed.length ? `${countOf(failed.length, 'motors')} of ${rows.length} ${failed.length === 1 ? 'misses' : 'miss'} a criterion.` : untimed.length ? `No motor misses a criterion, but the time to reach speed is not worked out for ${countOf(untimed.length, 'motors')} of ${rows.length}.` : unconfirmed.length ? `No motor misses a criterion, but ${countOf(unconfirmed.length, 'motors')} of ${rows.length} ${unconfirmed.length === 1 ? 'rests' : 'rest'} on values that nobody confirmed.` : `All ${rows.length} motors meet both criteria.`} ${top}`,
     measures: [
-      { label: 'Deepest voltage dip', value: deepest.voltageSagPct, unit: '%', digits: 1, max: maxSag, item: nameOf(deepest), ...(deepest.unconfirmed?.includes('supply') ? { note: `Nobody confirmed the ${unconfirmedWords(['supply'])}.` } : deepest.checks?.voltageSag === null ? { note: 'In wye only. The change to delta is not checked.' } : {}) },
+      { label: 'Deepest voltage dip', value: deepest.voltageSagPct, unit: '%', digits: 1, max: maxSag, item: nameOf(deepest), ...(supplyUnconfirmed(deepest.unconfirmed) ? { note: `Nobody confirmed the ${unconfirmedWords(deepest.unconfirmed.filter(part => supplyUnconfirmed([part])))}.` } : deepest.checks?.voltageSag === null ? { note: 'In wye only. The change to delta is not checked.' } : {}) },
       { label: 'Longest time to reach speed', value: slowest ? slowest.accelTime : null, unit: 's', digits: 1, max: maxTime, ...(slowest ? { item: nameOf(slowest) } : { note: 'It needs the load torque.' }), ...(stalled ? { status: /** @type {'fail'} */ ('fail'), note: 'It does not reach speed in the 60 s this study looks at.' } : {}) },
     ],
     worst: failed.length ? { item: nameOf(failed[0].voltageSagPct > maxSag ? deepest : slowest), text: deepest.voltageSagPct > maxSag ? `${withUnit(deepest.voltageSagPct, '%', 1)} dip` : `${time} to reach speed` } : null,
     coverage: { done: full.length, total, unit: 'motors', missed: left, ...(untimed.length && !unconfirmed.length ? { text: `The dip was checked for ${countOf(rows.length, 'motors')} of ${total}, the time to reach speed for ${rows.length - untimed.length}.` } : {}) },
-    meaning: `${volts ? `${nameOf(deepest)} gets about ${withUnit(volts * (1 - deepest.voltageSagPct / 100), 'V', 0)} of ${withUnit(volts, 'V', 0)} at the deepest point of its start. ` : ''}${deepest.voltageSagPct > maxSag ? 'Contactors on the same supply can drop out and lights can dim.' : stalled || slowest?.accelTime > maxTime ? 'A long start heats the motor and can trip its overload protection.' : unconfirmed.some(row => row.unconfirmed.includes('supply')) ? '' : `The supply is stiff enough for these starts, one motor at a time.${untimed.length ? ' Enter the load torque to check the time as well.' : ''}`}${unconfirmed.length ? ' Enter the real values of the motors named above, or confirm the ones they have.' : ''}`.replace(/  +/g, ' '),
+    meaning: `${volts ? `${nameOf(deepest)} gets about ${withUnit(volts * (1 - deepest.voltageSagPct / 100), 'V', 0)} of ${withUnit(volts, 'V', 0)} at the deepest point of its start. ` : ''}${deepest.voltageSagPct > maxSag ? 'Contactors on the same supply can drop out and lights can dim.' : stalled || slowest?.accelTime > maxTime ? 'A long start heats the motor and can trip its overload protection.' : unconfirmed.some(row => supplyUnconfirmed(row.unconfirmed)) ? '' : `The supply is stiff enough for these starts, one motor at a time.${untimed.length ? ' Enter the load torque to check the time as well.' : ''}`}${unconfirmed.length ? ' Enter the real values of the motors named above, or confirm the ones they have.' : ''}`.replace(/  +/g, ' '),
     next: [
       ...(failed.length ? [{ label: `Try another starter for ${nameOf(deepest.voltageSagPct > maxSag ? deepest : slowest)}`, action: 'starter' }] : []),
       { label: 'Check the voltage while it runs', href: 'loadFlow.html' },

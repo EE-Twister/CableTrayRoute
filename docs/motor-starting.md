@@ -19,7 +19,7 @@ Linked fields have a green source edge. Editing one marks it as a local study ov
 
 A motor placed on the One-Line has no source R and X, no inertia and no load torque until somebody enters them. Motors drawn before December 2026 were given the same values by the library: 0.02 + j0.08 Ω, 0.5 kg·m² and a load torque that rises evenly (`0:0 100:100`). The drawing keeps them. A motor that still has any of them is studied on them and says which ones nobody confirmed. It can fail and it cannot pass: it reads **Incomplete**.
 
-To confirm a value, type the real one, or the same one again, in its field on this page. On the One-Line, enter the real values in the motor's properties. When the source R and X are cleared there, a current Short Circuit study fills them in here.
+R and X are checked one by one, so typing only one of them leaves the other unconfirmed. To confirm a value, type the real one in its field on this page, or press the button under the field. On the One-Line, enter the real values in the motor's properties. When the source R and X are cleared there, a current Short Circuit study fills them in here.
 
 A successful run stores its input provenance and the controlling motor's starting kVA and approximate starting kW. The starting kW is the starting kVA times the **starting power factor**, the motor's own at standstill. The page uses 0.3 where none is entered. A drive counts at the running power factor. Battery / UPS Sizing uses the starting kW as its peak load and the starting kVA for the size of the UPS, and Generator Sizing uses the controlling motor record ahead of a schedule-only largest-motor estimate.
 
