@@ -65,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'IEEE 80 rectangular screening applied to equivalent polygon area and perimeter for irregular grids',
       'Two-layer soil fitted by Nelder-Mead optimisation on Sunde image-method apparent resistivity (8 terms)',
       'Hazard map from simplified analytical superposition — not FEM/BEM numerical method',
+      'Hazard map step voltages are raised until the highest one equals Es',
       'Touch/step voltage limits: IEEE 80 Table 7 (Kh = 1.0)',
     ],
     limitations: [
@@ -178,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
       assumptions: [
         'IEEE 80 rectangular screening applied to equivalent polygon area and perimeter for irregular grids',
         'Hazard map uses simplified analytical superposition and is not a FEM/BEM solution',
+        'Hazard map step voltages are raised until the highest one equals Es',
       ],
       limitations: [
         'Full numerical accuracy requires SES CDEGS, XGSLab, or equivalent FEM/BEM solver',
@@ -1207,7 +1209,8 @@ document.addEventListener('DOMContentLoaded', () => {
         r.Rg,
         r.Etouch,
         r.Estep,
-        cellSize
+        cellSize,
+        r.Es
       );
       renderHazardMapSVG(hazardMapData, geom.bounds, document.getElementById('hazard-voltage-type')?.value || 'risk');
       document.getElementById('hazard-legend').hidden = false;

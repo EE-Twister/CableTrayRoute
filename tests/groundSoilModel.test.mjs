@@ -432,6 +432,49 @@ describe('hazard map step voltage takes the worst direction', () => {
   });
 });
 
+describe('hazard map step voltages are scaled to the analysis', () => {
+  // Balakrishnan, thesis, Montana State University 1990, table 2: square grids, 100 ohm-m, 10 mm conductor,
+  // step voltage in % of GPR by the RESIS program.
+  // https://scholarworks.montana.edu/bitstreams/81e41043-1c23-4936-8918-f92b708b5e80/download
+  const published = [
+    { side: 40, runs: 5, h: 1.0, stepPct: 8.40 },
+    { side: 60, runs: 7, h: 1.0, stepPct: 7.50 },
+    { side: 70, runs: 8, h: 0.5, stepPct: 11.32 },
+    { side: 80, runs: 9, h: 0.5, stepPct: 10.87 },
+  ];
+  const mapFor = ({ side, runs, h }, limitOfEs = 2, cells = 40) => {
+    const r = analyzeGroundGrid({ rho: 100, gridLx: side, gridLy: side, nx: runs, ny: runs, h, d: 0.01, Ig: 1000, tf: 0.5 });
+    const g = buildRectangularGeometry(side, side, runs, runs, h);
+    const limits = [1e9, r.Es * limitOfEs];
+    return { r, map: buildHazardMap(g, 100, 1000, r.Rg, ...limits, side / cells, r.Es), plain: buildHazardMap(g, 100, 1000, r.Rg, ...limits, side / cells) };
+  };
+  const highest = (cells, key = 'stepV') => Math.max(...cells.map(c => c[key]));
+
+  it('the highest step agrees with four published grids within 10%, where it read 35% or more low', () => {
+    for (const grid of published) {
+      const { r, map, plain } = mapFor(grid);
+      approx(highest(map) / r.GPR * 100, grid.stepPct, 0.10);
+      assert.ok(highest(plain) / r.GPR * 100 < 0.66 * grid.stepPct, 'the unscaled map reads low');
+      assert.strictEqual(highest(map), r.Es);
+      assert.strictEqual(highest(map, 'touchV'), highest(plain, 'touchV'), 'touch voltages stay');
+    }
+  });
+  it('shows a step risk when, and only when, the analysis fails on step voltage', () => {
+    const risky = limit => mapFor(published[2], limit).map.some(c => c.riskClass === 'step-risk');
+    assert.strictEqual(risky(0.99), true); // before, the map read 40% under Es and showed no risk
+    assert.strictEqual(risky(1), false);
+  });
+  it('does so on a coarse map too', () => {
+    const { r, map } = mapFor(published[2], 2, 20);
+    assert.strictEqual(highest(map), r.Es);
+  });
+  it('never lowers a map that already reads higher than the analysis', () => {
+    const { r, map, plain } = mapFor({ side: 10, runs: 2, h: 0.5 });
+    assert.ok(highest(plain) > r.Es);
+    assert.strictEqual(highest(map), highest(plain));
+  });
+});
+
 describe('polygon geometry with separate x and y spacing', () => {
   const total = g => g.totalConductorLength;
   it('30 x 24 m at 5 m by 4 m: 108 m perimeter + 5 runs of 24 m + 5 runs of 30 m = 378 m', () => {
