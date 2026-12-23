@@ -64,7 +64,7 @@ function aggregateAssessments(route, resultKeys = route.resultKeys) {
     studyKey,
     assessment: getStudyAssessment(studyKey),
     dirty: lifecycleState.dirtyByStudyKey[studyKey] === true || hidden.has(studyKey),
-  }));
+  })).filter(item => item.assessment?.present || resultKeys.length === 1 || !route.optionalResultKeys?.includes(item.studyKey));
   const present = assessments.filter(item => item.assessment?.present);
   const aggregate = summarizeStudyAssessments(present);
   // A route can declare several result keys while only one has been saved.

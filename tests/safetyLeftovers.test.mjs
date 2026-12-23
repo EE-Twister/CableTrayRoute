@@ -158,6 +158,16 @@ const cases = {
     page.clean();
   },
 
+  async heatTraceBar() {
+    const page = await open('heattracesizing', inProject);
+    await page.run('#heat-trace-form');
+    // One pipe, no list of branches: nothing is missing. The bar was grey with "Not run yet: Heat Trace Branch Schedule".
+    assert.equal(bar(page), 'current');
+    assert.equal(page.byId('heattrace-export-report-json').disabled, false);
+    assert.equal(page.byId('heattrace-export-linelist-csv').disabled, true, 'an empty list is still not exported');
+    page.clean();
+  },
+
   async heatTraceToLoadList() {
     const page = await open('heattracesizing', store => {
       // The row was worked out for 5 kW: 5.56 kVA at the usual power factor of 0.90.

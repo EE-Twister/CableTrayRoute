@@ -73,6 +73,8 @@ const DOM_ADAPTERS = Object.freeze({
   'dissimilarmetals.html': { inputScope: 'form', formIds: ['dissimilar-metals-form'], runControlIds: [], exportControlIds: [] },
   'autosize.html': { inputScope: 'page', formIds: ['feeder-form', 'motor-form', 'xfmr-form'], runControlIds: [], exportControlIds: [] },
   'heattracesizing.html': {
+    // A single pipe needs no list of branches, so an empty one leaves nothing open.
+    optionalResultKeys: ['heatTraceSizingCircuits'],
     inputScope: 'form',
     formIds: ['heat-trace-form'],
     runControlIds: [],
@@ -106,6 +108,7 @@ export const STUDY_PAGE_LIFECYCLE_REGISTRY = Object.freeze(studyRoutes.map(route
     label: route.label,
     mode: ephemeral ? 'ephemeral' : 'saved',
     resultKeys: route.resultKeys,
+    optionalResultKeys: Object.freeze([...(adapter.optionalResultKeys || [])]),
     inputScope: adapter.inputScope || 'page',
     formIds: Object.freeze([...(adapter.formIds || [])]),
     runControlIds: Object.freeze([...(adapter.runControlIds || [])]),
