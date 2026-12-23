@@ -19,7 +19,7 @@ const PART_OF_KEY = {
   ductbankSchedule: 'ductbanks', oneLineDiagram: 'oneLine', 'settings.projectMeta': 'projectMeta', 'settings.designBasis': 'designBasis',
 };
 /** Studies that are not in STUDY_ROUTE_METADATA under their key, because the page doesn't keep a saved result or lists it elsewhere. */
-const MORE_KEYS = { 'demandschedule.html': ['demandSchedule'], 'groundgrid.html': ['groundGrid'], 'equipmentevaluation.html': ['equipmentEvaluation'], 'conduitbend.html': ['conduitBendSchedule'], 'tcc.html': ['tcc'], 'oneline.html': ['transformerTapOptimization'] };
+const MORE_KEYS = { 'groundgrid.html': ['groundGrid'], 'equipmentevaluation.html': ['equipmentEvaluation'], 'conduitbend.html': ['conduitBendSchedule'], 'tcc.html': ['tcc'], 'oneline.html': ['transformerTapOptimization'] };
 
 /** Scripts that read project data only to show it or to mark a row. */
 const SHOWN_ONLY = ['src/components/studyBasis.js', 'src/crossProbe.js'];
@@ -28,6 +28,8 @@ const EXCEPTIONS = {
   frequencyScan: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   transientStability: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes' },
+  heatTraceSizing: { loads: 'only to find the row that a branch sent to the Load List updates' },
+  heatTraceSizingCircuits: { loads: 'only to find the row that a branch sent to the Load List updates' },
   harmonicScan: { oneLine: 'the panel scans the network typed in it' },
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),
   transformerTapOptimization: Object.fromEntries(['equipment', 'loads', 'panels', 'projectMeta', 'designBasis', 'trays', 'conduits', 'ductbanks'].map(part => [part, 'the One-Line page edits these; the review runs on the drawing and its cables'])),

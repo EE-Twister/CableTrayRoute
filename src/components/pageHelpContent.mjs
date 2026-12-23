@@ -399,8 +399,8 @@ export const PAGE_HELP = Object.freeze({
   },
   'heattracesizing.html': {
     enter: 'Pipe size, insulation, lowest ambient temperature, wind, the temperature to maintain, supply voltage and circuit length.',
-    get: 'Heat loss per foot, the cable rating needed, the circuit load and a bill of materials.',
-    means: 'The cable’s output at the maintain temperature must be at least the heat loss with margin. If the circuit is too long for its breaker, split it.'
+    get: 'The heat trace to use with its watts and amps, the heat lost against the heat installed, and a bill of materials.',
+    means: 'The heat installed must be at least the heat lost with your margin. If the circuit is too long for its limit, split it. A branch can be sent to the Load List.'
   },
   'reliability.html': {
     enter: 'Time between failures and time to repair for each One-Line component. Defaults are filled in and can be replaced.',

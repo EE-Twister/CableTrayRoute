@@ -1490,6 +1490,7 @@ Coverage: 80 contracts for 80 navigation routes.
 **Outputs**
 - `studyResults.heatTraceSizing` (study-result): Saved heat trace sizing active result. Consumers: `projectreport.html`.
 - `studyResults.heatTraceSizingCircuits` (study-result): Saved heat trace circuit case schedule. Consumers: `projectreport.html`.
+- `loadList` (schedule): A load for each branch that the user sends to the Load List. Consumers: `demandschedule.html`, `panelschedule.html`, `generatorsizing.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Heat trace calculation reports and circuit exports. Consumers: `projectreport.html`.
 

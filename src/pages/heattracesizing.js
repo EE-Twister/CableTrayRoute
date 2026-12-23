@@ -25,12 +25,16 @@ import {
   buildControllerSchedule as buildControllerScheduleOffMain,
 } from '../workers/heatTraceClient.js';
 import {
+  addLoad,
   captureStudyRunContext,
+  getLoads,
   getStudies,
+  hasNamedProjectContext,
+  setLoads,
   getStudyApprovals,
   getTrayHardwareCatalogCustomProducts,
 } from '../../dataStore.mjs';
-import { saveShownStudy } from '../saveShownStudy.mjs';
+import { describeWhereSaved, saveShownStudy } from '../saveShownStudy.mjs';
 import { getProjectState } from '../../projectStorage.js';
 import { fingerprintStudyValue } from '../../analysis/studyLifecycle.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -39,7 +43,12 @@ import {
   assessHeatTraceCase,
   buildHeatTraceCaseProvenance,
 } from '../components/heatTraceLifecycle.mjs';
-import { showModal } from '../components/modal.js';
+import { openModal, showModal } from '../components/modal.js';
+import { mountChart } from '../components/chartKit.mjs';
+import { mountSiteDataStrip } from '../components/siteDataStrip.js';
+import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { heatChart, loadRowOf, lossCaption, temperatureCaption } from '../sizing/heatTraceView.mjs';
+import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
 import { getUnitSystem } from '../../units.js';
 import { chooseUnits, onUnitsChange } from '../units/unitLayer.mjs';
@@ -118,6 +127,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let circuitCaseHandlersAttached = false;
   let componentAllowanceHandlersAttached = false;
   let editingCircuitCaseId = null;
+  /** The list before the last removal, for Undo. */
+  let removedCircuitCases = null;
 
   const sensitivityDrivers = [
     {
@@ -203,8 +214,13 @@ document.addEventListener('DOMContentLoaded', () => {
   attachComponentAllowanceHandlers();
   renderComponentAllowanceRows([]);
 
+  const site = mountSiteDataStrip({ before: document.getElementById('site-strip-place'), fields: siteFieldsFor('heattracesizing.html') });
   const saved = getStudies().heatTraceSizing;
-  if (saved) writeInputsToForm(saved);
+  if (saved) {
+    writeInputsToForm(saved);
+    site.restored();
+  }
+  showProjectName();
   const firstResult = shownResult();
   renderResults(firstResult);
   renderSystemOverview(firstResult);
@@ -231,7 +247,9 @@ document.addEventListener('DOMContentLoaded', () => {
     renderResults(liveResult);
     renderWorkspaceCharts(liveResult);
     renderSystemOverview(liveResult);
-    renderSensitivityModule();
+    // The sliders start from the case in the form.
+    captureSensitivityBaseline(liveResult);
+    showSavedState('Changed since the last run.');
   });
 
   form.addEventListener('submit', e => {
@@ -270,7 +288,19 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSystemOverview(result);
     renderWorkspaceCharts(result);
     captureSensitivityBaseline(result);
-    saveShownStudy('heatTraceSizing', completedResult, runContext);
+    const kept = saveShownStudy('heatTraceSizing', completedResult, runContext);
+    showSavedState(kept ? describeWhereSaved() : 'Not saved.');
+  }
+
+  /** What happened to the result, beside the button that saves it. */
+  function showSavedState(text) {
+    const place = document.getElementById('heattrace-saved-state');
+    if (place) place.textContent = text;
+  }
+
+  function showProjectName() {
+    const place = document.getElementById('heattrace-project-name');
+    if (place) place.textContent = hasNamedProjectContext() ? `Project: ${getProjectState()?.name || 'open project'}` : 'No project open';
   }
 
   sensitivitySetBaselineButton?.addEventListener('click', () => {
@@ -595,63 +625,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const displayInstalledLoad = result.unitSystem === 'metric'
       ? `${(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} W`
       : `${wattsToBtuHr(result.installedTotalWatts ?? result.totalCircuitWatts).toFixed(0)} BTU/hr`;
-    const effectiveMaxCircuitLengthFt = getEffectiveMaxCircuitLengthFt(result);
-    const lineLengthValue = result.unitSystem === 'metric'
-      ? `${imperialToMetric.lineLengthFt(result.effectiveTraceLengthFt ?? result.lineLengthFt).toFixed(1)} m`
-      : `${(result.effectiveTraceLengthFt ?? result.lineLengthFt).toFixed(0)} ft`;
-    const maxCircuitLengthValue = result.unitSystem === 'metric'
-      ? `${imperialToMetric.maxCircuitLengthFt(effectiveMaxCircuitLengthFt).toFixed(1)} m`
-      : `${effectiveMaxCircuitLengthFt.toFixed(0)} ft`;
     const coverageRatio = Number.isFinite(result.coverageRatio)
       ? result.coverageRatio * 100
       : (result.recommendedCableRatingWPerFt > 0 ? (result.requiredWPerFt / result.recommendedCableRatingWPerFt) * 100 : 0);
-    const currentVoltage = result.voltageV || readInputs().voltageV || 0;
-    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-    const circuitCheckPass = effectiveMaxCircuitLengthFt <= 0 || (result.effectiveTraceLengthFt ?? result.lineLengthFt) <= effectiveMaxCircuitLengthFt;
-    const statusClass = !warnings.length && circuitCheckPass ? 'success' : (circuitCheckPass ? 'warning' : 'error');
-    const statusTitle = statusClass === 'success'
-      ? 'System is configured within design limits.'
-      : 'System needs engineering review.';
-    const statusBody = statusClass === 'success'
-      ? 'All inputs are valid and the system should maintain the target temperature.'
-      : 'Review the warnings and circuit constraints before using this selection.';
-
-    resultsDiv.innerHTML = `
-      <section class="results-panel" aria-label="Heat trace sizing results">
-        <div class="heattrace-kpi-grid" role="list" aria-label="Heat trace sizing KPI summary">
-          <article class="heattrace-kpi-card" role="listitem">
-            <p class="heattrace-kpi-label">Heat Loss</p>
-            <p class="heattrace-kpi-value">${displayHeatLoss}</p>
-            <p class="heattrace-kpi-context">Before ${result.safetyMarginPct.toFixed(0)}% design margin</p>
-            <a href="#heattrace-panel-heatloss">View details</a>
-          </article>
-          <article class="heattrace-kpi-card" role="listitem">
-            <p class="heattrace-kpi-label">Required Heat Input</p>
-            <p class="heattrace-kpi-value">${displayRequiredOutput}</p>
-            <p class="heattrace-kpi-context">Includes ${result.safetyMarginPct.toFixed(0)}% margin</p>
-            <a href="#heattrace-panel-heatloss">View details</a>
-          </article>
-          <article class="heattrace-kpi-card" role="listitem">
-            <p class="heattrace-kpi-label">Installed Connected Load</p>
-            <p class="heattrace-kpi-value">${displayInstalledLoad}</p>
-            <p class="heattrace-kpi-context">${escHtml(displayInstalledOutput)} from ${result.traceRunCount || 1} trace run${(result.traceRunCount || 1) === 1 ? '' : 's'} @ ${currentVoltage.toFixed(0)} V</p>
-            <a href="#heattrace-panel-circuit">View details</a>
-          </article>
-          <article class="heattrace-kpi-card${circuitCheckPass ? '' : ' heattrace-kpi-card--alert'}" role="listitem">
-            <p class="heattrace-kpi-label">Circuit Check</p>
-            <p class="heattrace-kpi-value">${circuitCheckPass ? 'Within Limit' : 'Review'}</p>
-            <p class="heattrace-kpi-context">${escHtml(lineLengthValue)} / ${escHtml(maxCircuitLengthValue)}</p>
-            <a href="#heattrace-panel-circuit">View details</a>
-          </article>
-        </div>
-        <article class="heattrace-status-banner heattrace-status-banner--${statusClass}">
-          <span class="heattrace-status-icon" aria-hidden="true">${statusClass === 'success' ? '&#10003;' : '!'}</span>
-          <div>
-            <strong>${escHtml(statusTitle)}</strong>
-            <p>${escHtml(statusBody)}</p>
-          </div>
-        </article>
-      </section>`;
+    resultsDiv.innerHTML = '<div id="heattrace-answer" data-units-text="ft W/ft"></div><div id="heattrace-balance"></div>';
+    showStudyAnswer(document.getElementById('heattrace-answer'), 'heatTraceSizing', result);
+    const chart = heatChart(result);
+    if (chart) mountChart(document.getElementById('heattrace-balance'), chart);
 
     renderSideWarnings(result);
     renderDetailPanels(result, { displayDeltaT, displayHeatLoss, displayRequiredOutput, displaySelectedRating, displayInstalledOutput, displayInstalledLoad, coverageRatio });
@@ -1261,6 +1241,9 @@ document.addEventListener('DOMContentLoaded', () => {
     renderComponentRoutingGuide();
     renderTemperatureProfileChart(result);
     renderHeatLossBreakdownChart(result);
+    const caption = (id, text) => { const place = document.getElementById(id); if (place) place.textContent = text; };
+    caption('temperature-profile-caption', temperatureCaption(result, celsius => (activeUnitSystem === 'metric' ? `${celsius.toFixed(0)} °C` : `${cToF(celsius).toFixed(0)} °F`)));
+    caption('heatloss-breakdown-caption', lossCaption(result));
   }
 
   function renderTemperatureProfileChart(result) {
@@ -1620,6 +1603,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const recommendations = [];
 
     for (const driver of sensitivityDrivers) {
+      // Nobody can change the weather.
+      if (['ambientTempC', 'windSpeedMph'].includes(driver.key)) continue;
       const slider = sensitivityControls.querySelector(`#sensitivity-${driver.inputId}`);
       if (!slider) continue;
       const step = parseFloat(slider.step) || 1;
@@ -1733,6 +1718,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ? circuitCases.map((item, index) => index === existingIndex ? nextCase : item)
       : [...circuitCases, nextCase];
     editingCircuitCaseId = null;
+    removedCircuitCases = null;
     persistCircuitCases(new Set([nextCase.id]));
     updateCircuitCaseActionState();
     renderCircuitCaseList();
@@ -1740,6 +1726,47 @@ document.addEventListener('DOMContentLoaded', () => {
     if (circuitCaseNameInput) {
       circuitCaseNameInput.value = `HT-${circuitCases.length + 1}`;
     }
+  }
+
+  /** Store another list of branches and show it. */
+  function changeCircuitCases(next) {
+    circuitCases = next;
+    editingCircuitCaseId = null;
+    persistCircuitCases();
+    updateCircuitCaseActionState();
+    renderCircuitCaseList();
+    refreshReportIfVisible();
+  }
+
+  async function clearCircuitCases() {
+    const count = circuitCases.length;
+    if (!count) return;
+    const sure = await openModal({
+      title: 'Clear the branch list?', description: `This removes ${count === 1 ? 'the 1 branch' : `all ${count} branches`} from the list. You can undo it until you leave this page.`,
+      primaryText: 'Clear the list', secondaryText: 'Keep it', onSubmit: () => true,
+    });
+    if (!sure) return;
+    removedCircuitCases = circuitCases;
+    changeCircuitCases([]);
+  }
+
+  /** Adds a branch to the Load List, or offers to update the row that has its name. */
+  async function sendToLoadList(branch) {
+    if (!branch) return;
+    const loads = getLoads() || [];
+    const index = loads.findIndex(load => String(load.tag || '').trim().toLowerCase() === branch.name.trim().toLowerCase());
+    const row = loadRowOf(branch, index >= 0 ? loads[index] : null);
+    if (index >= 0) {
+      const sure = await openModal({
+        title: `Update ${branch.name} in the Load List?`,
+        description: `It has ${loads[index].kw || 'no'} kW at ${loads[index].voltage || 'no'} V there. This writes ${row.kw} kW at ${row.voltage} V, one phase and a power factor of 1.`,
+        primaryText: 'Update', secondaryText: 'Leave it', onSubmit: () => true,
+      });
+      if (!sure) return;
+      setLoads(loads.map((load, at) => (at === index ? row : load)));
+    } else addLoad(row);
+    const said = document.getElementById('heattrace-circuit-said');
+    if (said) said.textContent = `${branch.name} is in the Load List with ${row.kw} kW at ${row.voltage} V.`;
   }
 
   function attachCircuitCaseHandlers() {
@@ -1756,12 +1783,21 @@ document.addEventListener('DOMContentLoaded', () => {
       if (event.target.closest('#clear-circuit-cases')) {
         event.preventDefault();
         event.stopPropagation();
-        circuitCases = [];
-        editingCircuitCaseId = null;
-        persistCircuitCases();
-        updateCircuitCaseActionState();
-        renderCircuitCaseList();
-        refreshReportIfVisible();
+        clearCircuitCases();
+        return;
+      }
+      if (event.target.closest('#undo-circuit-cases')) {
+        event.preventDefault();
+        const back = removedCircuitCases;
+        removedCircuitCases = null;
+        changeCircuitCases(back || circuitCases);
+        return;
+      }
+      const sendButton = event.target.closest('[data-circuit-case-send]');
+      if (sendButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        sendToLoadList(circuitCases.find(item => item.id === sendButton.getAttribute('data-circuit-case-send')));
         return;
       }
       const editButton = event.target.closest('[data-circuit-case-edit]');
@@ -1783,6 +1819,7 @@ document.addEventListener('DOMContentLoaded', () => {
       event.preventDefault();
       event.stopPropagation();
       const id = deleteButton.getAttribute('data-circuit-case-delete');
+      removedCircuitCases = circuitCases;
       circuitCases = circuitCases.filter(item => item.id !== id);
       if (editingCircuitCaseId === id) {
         editingCircuitCaseId = null;
@@ -1948,8 +1985,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderCircuitCaseList() {
     if (!circuitCaseList) return;
     const schedule = buildHeatTraceBranchSchedule(getQualifiedCircuitCases());
+    const undo = removedCircuitCases ? `<p role="status">${removedCircuitCases.length - circuitCases.length === 1 ? '1 branch was' : `${removedCircuitCases.length - circuitCases.length} branches were`} removed. <button type="button" class="btn" id="undo-circuit-cases">Undo</button></p>` : '';
     if (!schedule.rows.length) {
-      circuitCaseList.innerHTML = '<p class="field-hint heattrace-circuit-empty">No heat-trace branches added yet. Configure the current run, then add it here to build a branch schedule.</p>';
+      circuitCaseList.innerHTML = `${undo}<p class="field-hint heattrace-circuit-empty">No heat-trace branches added yet. Set up the current run, then add it here to build a branch schedule.</p>`;
       return;
     }
 
@@ -1960,7 +1998,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${group.count} @ ${voltageLabel}: ${group.totalAmps.toFixed(1)} A`;
       })
       .join(' | ');
-    circuitCaseList.innerHTML = `
+    circuitCaseList.innerHTML = `${undo}<p id="heattrace-circuit-said" role="status"></p>
       <div class="heattrace-circuit-case-total">
         <span>${schedule.summary.branchCount} heat-trace branch${schedule.summary.branchCount === 1 ? '' : 'es'}</span>
         <strong>${schedule.summary.totalConnectedWatts.toFixed(0)} W (${schedule.summary.totalConnectedKw.toFixed(2)} kW) connected</strong>
@@ -1993,6 +2031,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   <button type="button" class="btn" data-circuit-case-edit="${escHtml(row.id)}">Edit</button>
                   <button type="button" class="btn" data-circuit-case-duplicate="${escHtml(row.id)}">Duplicate</button>
                   <button type="button" class="btn" data-circuit-case-delete="${escHtml(row.id)}">Remove</button>
+                  ${hasNamedProjectContext() && !['invalid'].includes(row.status) ? `<button type="button" class="btn" data-circuit-case-send="${escHtml(row.id)}">Send to Load List</button>` : ''}
                 </div>
               </td>
             </tr>
@@ -2035,7 +2074,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function getProjectName() {
     const state = getProjectState();
-    return state?.name || document.querySelector('.heattrace-footer-meta strong')?.textContent?.trim() || 'Untitled Project';
+    return state?.name || 'Untitled Project';
   }
 
   function getReportActiveResult(preferredResult = null) {
@@ -2553,6 +2592,12 @@ function initSaveAction() {
   saveActionButton.addEventListener('click', () => {
     primarySaveButton.click();
   });
+  // "How are these calculated?" and the like go to the part of the page that answers them.
+  document.querySelectorAll('[data-heattrace-open]').forEach(button => button.addEventListener('click', () => {
+    const tab = document.getElementById(button.dataset.heattraceOpen);
+    tab?.click();
+    tab?.focus();
+  }));
 }
 
 function roundForDisplay(value, fieldId) {

@@ -1159,6 +1159,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
     outputs: [
       output('studyResults.heatTraceSizing', 'study-result', 'Saved heat trace sizing active result.', ['projectreport.html']),
       output('studyResults.heatTraceSizingCircuits', 'study-result', 'Saved heat trace circuit case schedule.', ['projectreport.html']),
+      output('loadList', 'schedule', 'A load for each branch that the user sends to the Load List.', ['demandschedule.html', 'panelschedule.html', 'generatorsizing.html']),
       studyApprovalOutput,
       exportOnly('Heat trace calculation reports and circuit exports.', ['projectreport.html'])
     ],
