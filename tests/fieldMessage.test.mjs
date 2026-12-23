@@ -72,7 +72,7 @@ describe('the wording of a calculation error', () => {
 });
 
 describe('every message the pages write themselves', () => {
-  const SOURCES = ['battery', 'designrulechecker', 'iec60287', 'spoolsheets'].map(name => `src/pages/${name}.js`);
+  const SOURCES = ['battery', 'designrulechecker', 'iec60287'].map(name => `src/pages/${name}.js`);
 
   it('finds its field', () => {
     const lost = [];

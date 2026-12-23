@@ -108,6 +108,17 @@
         </dl>
       </details>
       <!-- /page-help -->
+      <div id="mcc-answer" data-units-text="ft in" aria-live="polite"></div>
+      <div id="mcc-example-note" class="example-note" role="note" hidden>
+        <p><strong>This is an example lineup.</strong> The main, the two pumps and fans, 1600 A and 65 kA are only there to show how the page works.</p>
+        <button id="mcc-start-empty" class="btn primary-btn" type="button">Start empty</button>
+        <button id="mcc-keep-example" class="btn" type="button">Keep it as my lineup</button>
+      </div>
+      <section class="card mcc-heights" aria-labelledby="mcc-heights-title">
+        <h2 id="mcc-heights-title">Room In Each Section</h2>
+        <p class="field-hint">The upright line is the height that buckets can use. Dashed parts are spares and spaces.</p>
+        <div id="mcc-section-bars" data-units-text="in"></div>
+      </section>
       <section class="card page-header-graphic page-visual-showcase" aria-label="Page visual overview">
         <div class="page-visual-copy">
           <p class="page-visual-kicker">Workspace Preview</p>
@@ -161,22 +172,22 @@
               <input type="text" data-mcc-lineup-field="arrangement" placeholder="e.g. Front accessible, left-to-right">
             </label>
             <label>Unit Height (in)
-              <input type="number" min="1" step="0.5" data-mcc-lineup-field="unitHeightIn" placeholder="6">
+              <input data-base-unit="in" type="number" min="1" step="0.5" data-mcc-lineup-field="unitHeightIn" placeholder="6">
             </label>
             <label>Section Height (in)
-              <input type="number" min="12" step="0.5" data-mcc-lineup-field="sectionHeightIn" placeholder="90">
+              <input data-base-unit="in" type="number" min="12" step="0.5" data-mcc-lineup-field="sectionHeightIn" placeholder="90">
             </label>
             <label>Top Horizontal Wireway (in)
-              <input type="number" min="0" step="0.5" data-mcc-lineup-field="topHorizontalWirewayHeightIn" placeholder="9">
+              <input data-base-unit="in" type="number" min="0" step="0.5" data-mcc-lineup-field="topHorizontalWirewayHeightIn" placeholder="9">
             </label>
             <label>Bottom Horizontal Wireway (in)
-              <input type="number" min="0" step="0.5" data-mcc-lineup-field="bottomHorizontalWirewayHeightIn" placeholder="9">
+              <input data-base-unit="in" type="number" min="0" step="0.5" data-mcc-lineup-field="bottomHorizontalWirewayHeightIn" placeholder="9">
             </label>
             <label>Usable Bucket Stack (in)
-              <input type="number" min="6" step="0.5" data-mcc-lineup-field="usableBucketHeightIn" placeholder="72">
+              <input data-base-unit="in" type="number" min="6" step="0.5" data-mcc-lineup-field="usableBucketHeightIn" placeholder="72">
             </label>
             <label>Section Depth (in)
-              <input type="number" min="6" step="0.5" data-mcc-lineup-field="sectionDepthIn" placeholder="20">
+              <input data-base-unit="in" type="number" min="6" step="0.5" data-mcc-lineup-field="sectionDepthIn" placeholder="20">
             </label>
           </div>
 
@@ -376,22 +387,22 @@
                 </select>
               </label>
               <label>Front Working Clearance (in)
-                <input type="number" min="0" step="1" data-mcc-installation-field="frontWorkingClearanceIn">
+                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="frontWorkingClearanceIn">
               </label>
               <label>Rear Working Clearance (in)
-                <input type="number" min="0" step="1" data-mcc-installation-field="rearWorkingClearanceIn">
+                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="rearWorkingClearanceIn">
               </label>
               <label class="mcc-spec-notes">Shipping Split Requirements
                 <textarea rows="3" data-mcc-installation-field="shippingSplitRequirements"></textarea>
               </label>
               <label>Maximum Shipping Width (in)
-                <input type="number" min="0" step="1" data-mcc-installation-field="maxShippingWidthIn">
+                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="maxShippingWidthIn">
               </label>
               <label>Maximum Shipping Height (in)
-                <input type="number" min="0" step="1" data-mcc-installation-field="maxShippingHeightIn">
+                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="maxShippingHeightIn">
               </label>
               <label>Maximum Shipping Depth (in)
-                <input type="number" min="0" step="1" data-mcc-installation-field="maxShippingDepthIn">
+                <input data-base-unit="in" type="number" min="0" step="1" data-mcc-installation-field="maxShippingDepthIn">
               </label>
               <label class="mcc-spec-notes">Building-Entry Restrictions
                 <textarea rows="3" data-mcc-installation-field="buildingEntryRestrictions"></textarea>
@@ -404,7 +415,7 @@
                 </select>
               </label>
               <label>Housekeeping Pad Height (in)
-                <input type="number" min="0" step="0.5" data-mcc-installation-field="housekeepingPadHeightIn">
+                <input data-base-unit="in" type="number" min="0" step="0.5" data-mcc-installation-field="housekeepingPadHeightIn">
               </label>
               <label class="mcc-spec-notes">Anchorage Requirements
                 <textarea rows="3" data-mcc-installation-field="anchorageRequirements"></textarea>
@@ -413,7 +424,7 @@
                 <textarea rows="3" data-mcc-installation-field="floorOpeningRequirements"></textarea>
               </label>
               <label>Site Altitude (ft)
-                <input type="number" min="0" step="1" data-mcc-installation-field="altitudeFt">
+                <input data-base-unit="ft" type="number" min="0" step="1" data-mcc-installation-field="altitudeFt">
               </label>
               <label>Minimum Ambient (°C)
                 <input type="number" step="1" data-mcc-installation-field="minAmbientTempC">
@@ -470,7 +481,7 @@
           <p id="mcc-sync-status" class="small-text" aria-live="polite"></p>
 
           <h2>Layout and Procurement Checks</h2>
-          <ul id="mcc-validation-list" class="mcc-validation-list" aria-live="polite"></ul>
+          <ul id="mcc-validation-list" data-units-text="ft in" class="mcc-validation-list" aria-live="polite"></ul>
         </aside>
 
         <div class="mcc-lineup-workspace">
@@ -478,7 +489,7 @@
             <h2>Elevation View</h2>
             <span id="mcc-lineup-stats" class="small-text" aria-live="polite"></span>
           </div>
-          <div id="mcc-elevation-preview" class="mcc-svg-preview paper-sheet"></div>
+          <div id="mcc-elevation-preview" data-units-text="ft in" class="mcc-svg-preview paper-sheet"></div>
 
           <div class="mcc-lineup-preview-header">
             <h2>Simple One-Line</h2>
@@ -495,7 +506,6 @@
     </main>
   </div>
 
-  <script type="module" src="dist/index.js" defer></script>
   <script type="module" src="dist/projectManager.js"></script>
 </body>
 </html>

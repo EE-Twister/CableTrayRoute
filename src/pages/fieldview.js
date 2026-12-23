@@ -26,7 +26,6 @@ import {
   FIELD_EXECUTION_STATUSES,
   findFieldExecutionRecord,
   normalizeFieldExecutionRecord,
-  summarizeFieldExecution,
   upsertFieldExecutionRecord,
 } from '../../analysis/fieldExecution.mjs';
 import {
@@ -37,6 +36,8 @@ import {
   summarizeFieldObservations,
   upsertFieldObservation,
 } from '../../analysis/fieldObservations.mjs';
+
+import { bindPicker, fieldItems, pickerHtml, progressHtml, routeStripHtml, shrinkPhoto, statusWords } from '../field-view/parts.js';
 
 const MAX_FIELD_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 
@@ -91,12 +92,7 @@ function fieldRow(label, value) {
     </div>`;
 }
 
-function statusLabel(status) {
-  return String(status || 'not-started')
-    .split('-')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
+const statusLabel = status => statusWords(status || 'not-started');
 
 function renderExecutionPanel(recordType, sourceId, options = {}) {
   if (options.preview) return '';
@@ -205,7 +201,7 @@ function renderObservationPanel(sourceType, sourceId, options = {}) {
       <label class="fv-execution-wide">As-built change
         <textarea data-field-observation="asBuiltChange" rows="2" placeholder="Describe any installed condition differing from the model"></textarea>
       </label>
-      <label class="fv-execution-wide">Photo attachment (max 2 MB)
+      <label class="fv-execution-wide">Photo
         <input data-field-observation="attachment" type="file" accept="image/*" capture="environment">
       </label>
       <div class="fv-actions">
@@ -217,11 +213,6 @@ function renderObservationPanel(sourceType, sourceId, options = {}) {
 
 function renderCableCard(cable, trays, options = {}) {
   const facts = cableFacts(cable);
-  const raceways = Array.isArray(cable.tray_ids) && cable.tray_ids.length ? cable.tray_ids : facts.raceways;
-  const trayDisplay = raceways.map(id => {
-    const tray = trays.find(record => trayFacts(record).id.toLowerCase() === String(id).toLowerCase());
-    return tray?.label || id;
-  }).join(' → ') || '—';
 
   const typeClass = {
     Power: 'fv-type-power',
@@ -259,14 +250,15 @@ function renderCableCard(cable, trays, options = {}) {
         <div class="fv-tag">${esc(cableTag)}</div>
         ${cable.cable_type ? `<span class="fv-type-badge ${typeClass}">${esc(cable.cable_type)}</span>` : ''}
       </header>
-      <div class="fv-fields">
-        ${fieldRow('From', facts.from)}
-        ${fieldRow('To', facts.to)}
+      ${routeStripHtml(options.preview ? { ...cable, preview: true } : cable, trays)}
+      <div class="fv-fields" data-units-text="ft in">
+        ${fieldRow('Length', facts.lengthFt ? `${facts.lengthFt} ft${Number(cable.length_assumed_ft) === Number(cable.length) && Number(cable.length) > 0 ? ' (assumed)' : ''}` : '')}
+        ${fieldRow('Operating Voltage', Number(cable.operating_voltage) > 0 ? `${cable.operating_voltage} V` : '')}
+        ${fieldRow('Cable Rating', facts.voltageRatingV ? `${facts.voltageRatingV} V` : '')}
         ${fieldRow('Conductors', cable.conductors)}
         ${fieldRow('Conductor Size', facts.size)}
         ${fieldRow('Cable OD', facts.diameterIn ? `${facts.diameterIn} in` : '')}
         ${fieldRow('Voltage Group', cable.allowed_cable_group)}
-        ${fieldRow(facts.racewaySource === 'Optimal Route' ? 'Tray Path (routed)' : 'Tray Path', trayDisplay)}
         ${fieldRow('Notes', cable.notes || cable.note || '')}
       </div>
       <div class="fv-actions">
@@ -286,7 +278,7 @@ function renderTrayCard(tray) {
         <div class="fv-tag">${esc(trayTag)}</div>
         ${tray.label ? `<span class="fv-tray-label">${esc(tray.label)}</span>` : ''}
       </header>
-      <div class="fv-fields">
+      <div class="fv-fields" data-units-text="ft in">
         ${fieldRow('Type', facts.type)}
         ${fieldRow('Width', facts.widthIn ? `${facts.widthIn} in` : '')}
         ${fieldRow('Depth', facts.depthIn ? `${facts.depthIn} in` : '')}
@@ -330,7 +322,7 @@ function renderNoData(kind) {
     <div class="fv-message fv-message-info" role="status">
       <div class="fv-message-icon" aria-hidden="true">&#8505;</div>
       <h2>No Project Loaded</h2>
-      <p>Open the project on this device first, then scan the QR code again.</p>
+      <p>The code names the ${kind}, but its data is in the project, and no project is open in this browser. Open it here, then scan the code again.</p>
       <a href="${kind === 'tray' ? 'racewayschedule.html' : 'cableschedule.html'}" class="fv-btn fv-btn-primary">
         Load Project
       </a>
@@ -348,26 +340,19 @@ function renderDesktopPreview() {
     </div>`;
 }
 
-function renderNoHash() {
-  const summary = summarizeFieldExecution(getFieldExecutionRecords());
+/** With no code scanned: find a tag in this project, and see how far the job is. */
+function renderNoHash(items) {
+  if (items.length) return `${progressHtml(items)}${pickerHtml(items)}`;
   return `
     ${renderDesktopPreview()}
-    <div class="fv-desktop-only">
-      <div class="fv-message fv-message-info" role="status">
-        <h2>Field execution summary</h2>
-        <p>${summary.total} tracked record(s), ${summary.complete} accepted, ${summary.blocked} blocked, and ${summary.punchOpen} with an open punch item.</p>
-        <p>Open a cable or tray QR link to update its shared installation record.</p>
-      </div>
-    </div>
-    <div class="fv-mobile-only">
-      <div class="fv-message fv-message-info" role="status">
-        <div class="fv-message-icon" aria-hidden="true">&#8505;</div>
-        <h2>Field View</h2>
-        <p>Scan a QR code from a pull card or tray hardware tag to see cable or tray details here.</p>
-        <a href="index.html" class="fv-btn fv-btn-secondary">Go to Home</a>
-      </div>
+    <div class="fv-message fv-message-info" role="status">
+      <h2>No project on this device</h2>
+      <p>A QR code holds the tag only. The project with its cables and trays has to be open in this browser: open it here, or load its file.</p>
+      <a href="index.html" class="fv-btn fv-btn-secondary">Go to Home</a>
     </div>`;
 }
+
+const backHtml = '<p class="fv-back"><a href="#">Find another cable or tray</a></p>';
 
 // ---------------------------------------------------------------------------
 // Main entry
@@ -410,11 +395,12 @@ function bindExecutionActions(container) {
   });
 }
 
-function readFieldAttachment(input) {
-  const file = input?.files?.[0];
-  if (!file) return Promise.resolve([]);
+async function readFieldAttachment(input) {
+  const chosen = input?.files?.[0];
+  if (!chosen) return [];
+  const file = await shrinkPhoto(chosen, MAX_FIELD_ATTACHMENT_BYTES);
   if (file.size > MAX_FIELD_ATTACHMENT_BYTES) {
-    return Promise.reject(new Error('Photo is larger than 2 MB. Choose a smaller image before saving.'));
+    throw new Error('This photo is over 2 MB and this browser can’t make it smaller. Choose a smaller one.');
   }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -476,7 +462,10 @@ function renderCurrentTarget() {
   const trayId   = getHashParam('tray');
 
   if (!cableTag && !trayId) {
-    container.innerHTML = renderNoHash();
+    const items = fieldItems(getCables(), getTrays(), getFieldExecutionRecords());
+    container.innerHTML = renderNoHash(items);
+    bindPicker(container, items);
+    document.title = 'Field View — CableTrayRoute';
     return;
   }
 
@@ -492,7 +481,7 @@ function renderCurrentTarget() {
       return;
     }
     const trays = getTrays();
-    container.innerHTML = renderCableCard(cable, trays);
+    container.innerHTML = backHtml + renderCableCard(cable, trays);
     bindExecutionActions(container);
     bindObservationActions(container);
     // Update page title to cable tag for easy identification
@@ -511,7 +500,7 @@ function renderCurrentTarget() {
     container.innerHTML = renderNotFound('tray', trayId);
     return;
   }
-  container.innerHTML = renderTrayCard(tray);
+  container.innerHTML = backHtml + renderTrayCard(tray);
   bindExecutionActions(container);
   bindObservationActions(container);
   document.title = `${trayId} — CableTrayRoute Field View`;
@@ -526,38 +515,4 @@ document.addEventListener('click', event => {
 });
 
 // Re-render if the user navigates to a different hash without reloading
-window.addEventListener('hashchange', () => {
-  const container = document.getElementById('fv-content');
-  if (!container) return;
-  // Trigger a soft reload of the content by re-dispatching DOMContentLoaded logic
-  const cableTag = getHashParam('cable');
-  const trayId   = getHashParam('tray');
-
-  if (!cableTag && !trayId) {
-    container.innerHTML = renderNoHash();
-    return;
-  }
-
-  if (cableTag) {
-    const cables = getCables();
-    if (!cables.length) { container.innerHTML = renderNoData('cable'); return; }
-    const cable = cables.find(c => (c.tag || c.name || c.cable_tag) === cableTag);
-    container.innerHTML = cable
-      ? renderCableCard(cable, getTrays())
-      : renderNotFound('cable', cableTag);
-    if (cable) bindExecutionActions(container);
-    if (cable) bindObservationActions(container);
-    if (cable) document.title = `${cableTag} — CableTrayRoute Field View`;
-    return;
-  }
-
-  const trays = getTrays();
-  if (!trays.length) { container.innerHTML = renderNoData('tray'); return; }
-  const tray = trays.find(t => String(t.tray_id || t.id) === String(trayId));
-  container.innerHTML = tray
-    ? renderTrayCard(tray)
-    : renderNotFound('tray', trayId);
-  if (tray) bindExecutionActions(container);
-  if (tray) bindObservationActions(container);
-  if (tray) document.title = `${trayId} — CableTrayRoute Field View`;
-});
+window.addEventListener('hashchange', renderCurrentTarget);

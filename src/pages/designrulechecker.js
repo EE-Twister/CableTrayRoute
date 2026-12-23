@@ -8,7 +8,7 @@ import { stackedBarHtml } from '../components/resultViz.mjs';
 import { ruleCoverageTableHtml, ruleOutcomeBarHtml } from '../components/ruleCoverageView.mjs';
 import { showAlertModal } from '../components/modal.js';
 import { runDRC, formatDrcReport, DRC_SEVERITY, DRC_STATUS_TEXT } from '../../analysis/designRuleChecker.mjs';
-import { getTrays, getConduits, getDesignBasis, getDuctbanks, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings } from '../../dataStore.mjs';
+import { getTrays, getConduits, getDesignBasis, getDuctbanks, getCables, getLoads, getEquipment, getItem, getDrcAcceptedFindings, setDrcAcceptedFindings, getStudies, getStudyAssessment, setCables } from '../../dataStore.mjs';
 import { openModal } from '../components/modal.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
 import { designLimits } from '../../analysis/designLimits.mjs';
@@ -16,6 +16,9 @@ import { buildOneLineProbeUrl } from '../crossProbe.js';
 import { normalizeRouteResultState } from '../../analysis/routeResults.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { showInputError } from '../components/fieldMessage.js';
+import { savedLoadFlow } from '../../analysis/savedStudyValues.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { currentsOnFile, describeRules, fixLinksHtml, racewayFillHtml, readKnownRows } from '../design-rule-checker/insights.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -195,10 +198,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     lastResult = result;
+    readKnownRows({ cables, trays, conduits, ductbanks: getDuctbanks() });
+    renderAnswer(document.getElementById('drc-answer'), describeRules(result));
+    document.getElementById('drc-raceway-fill').innerHTML = racewayFillHtml({ trays, conduits, ductbanks: getDuctbanks(), cables, routeSource: getItem('latestRouteResults', null) });
+    renderCurrents(result.coverage, cables);
     renderSummary(result);
     renderFindings(result);
     exportBtn.disabled = false;
     clearAcceptedBtn.disabled = acceptedFindings.length === 0;
+  }
+
+  /** A check that stays open over a number the project already holds is one click away from being made. */
+  function renderCurrents(coverage, cables) {
+    const host = document.getElementById('drc-currents');
+    const found = currentsOnFile(coverage, cables, getLoads(), savedLoadFlow(getStudies(), { loadFlow: getStudyAssessment('loadFlow') }).result);
+    host.hidden = !found.length;
+    if (!found.length) { host.innerHTML = ''; return; }
+    host.innerHTML = `<p><strong>${found.length === 1 ? 'One cable has' : `${found.length} cables have`} no load current, but the project holds it.</strong> Put it in the Est Load column of the Cable Schedule to check ${found.length === 1 ? 'its' : 'their'} ampacity.</p>
+      <ul>${found.slice(0, 8).map(({ tag, amps, source }) => `<li>${escapeHtml(tag)}: ${amps} A, from the ${escapeHtml(source)}</li>`).join('')}${found.length > 8 ? `<li>And ${found.length - 8} more</li>` : ''}</ul>
+      <button type="button" class="btn">Fill in ${found.length === 1 ? 'this current' : `these ${found.length} currents`}</button>`;
+    host.querySelector('button').addEventListener('click', () => {
+      const amps = new Map(found.map(item => [item.tag, item.amps]));
+      setCables(getCables().map(cable => {
+        const value = amps.get(String(cable.tag ?? cable.name));
+        return value === undefined || String(cable.est_load ?? '').trim() ? cable : { ...cable, est_load: String(value) };
+      }));
+      runAndRender();
+    });
   }
 
   function renderSummary({ summary, coverage }) {
@@ -305,6 +331,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <p class="drc-message">${escapeHtml(f.message)}</p>
           ${detail}
           ${remediation}
+          ${fixLinksHtml(f)}
           ${oneLineLink}
           <button class="drc-accept-btn" data-key="${escapeHtml(f.acceptedKey)}"
                   type="button" aria-label="Accept risk for ${escapeHtml(f.ruleId)} at ${escapeHtml(f.location)}">

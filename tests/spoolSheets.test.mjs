@@ -10,6 +10,7 @@
  */
 import assert from 'assert';
 import { generateSpoolSheets } from '../analysis/spoolSheets.mjs';
+import { buildSpoolSheetVisualModel } from '../analysis/spoolSheetVisualModel.mjs';
 
 function describe(name, fn) { console.log(name); fn(); }
 function it(name, fn) {
@@ -167,4 +168,21 @@ describe('spool quantity review regressions', () => {
     const spool = (result.spools ?? result.sheets ?? result)[0];
     assert.deepStrictEqual(spool.cables.map(c => c.cable_tag).sort(), ['C1', 'C2']);
   });
+});
+
+describe('long runs split for shipping', () => {
+  const options = { spareHardwarePct: 0, sectionLengthFt: 12, maxShippingLengthFt: 40 };
+  const totals = ['totalSections', 'totalBrackets', 'totalSplicePlatePairs', 'totalClampKits', 'totalExpansionFittings', 'totalLengthFt'];
+  for (const [length, spacing] of [[8, 10], [40, 10], [41, 10], [160, 10], [220, 16], [333.3, 8]]) {
+    it(`a ${length} ft run with a support every ${spacing} ft keeps its parts`, () => {
+      const run = [tray('T', 0, 0, 10, length, 0, 10)];
+      const cables = [{ cable_tag: 'C1', route_preference: 'T' }];
+      const whole = buildSpoolSheetVisualModel(run, cables, { ...options, supportSpacingFt: spacing });
+      const split = buildSpoolSheetVisualModel(run, cables, { ...options, supportSpacingFt: spacing, splitLongRuns: true });
+      for (const key of totals) assert.ok(Math.abs(split.summary[key] - whole.summary[key]) < 0.05, `${key}: ${split.summary[key]} and ${whole.summary[key]}`);
+      assert.ok(split.spools.every(spool => spool.totalLengthFt <= 40.001 && spool.cables.length === 1));
+      assert.strictEqual(split.spools.length > 1, length > 40);
+      assert.strictEqual(split.warnings.length, 0);
+    });
+  }
 });

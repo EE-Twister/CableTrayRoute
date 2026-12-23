@@ -109,7 +109,12 @@ function convertSentence(element, list, system) {
   // A table in a results box may declare its own columns. Their cells are converted there, and only there: changed
   // here as well, each would undo the other without end.
   const columns = new Set([...element.querySelectorAll('thead th[data-base-unit]')].flatMap(columnCells));
-  textNodes(element).filter(node => !columns.size || !columns.has(node.parentElement?.closest('td,th'))).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
+  // The same goes for any part inside that says its own unit.
+  const own = node => {
+    const part = node.parentElement?.closest(DECLARED);
+    return (!part || part === element || !element.contains(part)) && !(columns.size && columns.has(node.parentElement?.closest('td,th')));
+  };
+  textNodes(element).filter(own).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
 }
 
 /** A size that is a name keeps it. In metric its other name stands beside it. */

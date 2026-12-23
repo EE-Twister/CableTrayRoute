@@ -183,6 +183,39 @@
   </header>
   <div class="container">
     <main id="main-content" class="main-content">
+      <section class="home-section home-section--flow" id="home-project-state" aria-labelledby="home-flow-title" hidden>
+        <div class="home-section__header">
+          <div>
+            <h2 id="home-flow-title">Where The Project Stands</h2>
+            <p>Each step with what is done, and the main results with their limits.</p>
+          </div>
+          <a class="home-section__link" href="workflowdashboard.html">Project Dashboard</a>
+        </div>
+        <ul id="home-headlines" class="home-headlines" role="list" aria-label="Main results"></ul>
+        <div id="home-flow"></div>
+      </section>
+      <section class="home-section home-section--jobs" aria-labelledby="home-jobs-title">
+        <div class="home-section__header">
+          <div>
+            <h2 id="home-jobs-title">Do One Calculation</h2>
+            <p>No project is needed. Open a tool, type your values and read the answer. Search at the top of the page finds every other tool.</p>
+          </div>
+        </div>
+        <ul class="job-tiles" role="list">
+          <li><a class="job-tile" href="autosize.html"><img src="icons/cable.svg" alt="" loading="lazy" decoding="async"><strong>Cable size</strong><span>Conductor and breaker for a load</span></a></li>
+          <li><a class="job-tile" href="voltagedropstudy.html"><img src="icons/components/Feeder.svg" alt="" loading="lazy" decoding="async"><strong>Voltage drop</strong><span>Percent at the end of a run</span></a></li>
+          <li><a class="job-tile" href="conduitfill.html"><img src="icons/conduit.svg" alt="" loading="lazy" decoding="async"><strong>Conduit fill</strong><span>Which conduit holds the cables</span></a></li>
+          <li><a class="job-tile" href="cabletrayfill.html"><img src="icons/tray.svg" alt="" loading="lazy" decoding="async"><strong>Tray fill</strong><span>Which tray width is enough</span></a></li>
+          <li><a class="job-tile" href="shortCircuit.html"><img src="icons/components/Breaker.svg" alt="" loading="lazy" decoding="async"><strong>Short circuit</strong><span>Fault current at a bus</span></a></li>
+          <li><a class="job-tile" href="arcFlash.html"><img src="icons/toolbar/validate.svg" alt="" loading="lazy" decoding="async"><strong>Arc flash</strong><span>Incident energy and boundary</span></a></li>
+          <li><a class="job-tile" href="motorStart.html"><img src="icons/Motor.svg" alt="" loading="lazy" decoding="async"><strong>Motor starting</strong><span>Voltage dip while a motor starts</span></a></li>
+          <li><a class="job-tile" href="generatorsizing.html"><img src="icons/Generator.svg" alt="" loading="lazy" decoding="async"><strong>Generator size</strong><span>kW for the loads it has to carry</span></a></li>
+          <li><a class="job-tile" href="battery.html"><img src="icons/UPS.svg" alt="" loading="lazy" decoding="async"><strong>Battery size</strong><span>kWh for the hours of backup</span></a></li>
+          <li><a class="job-tile" href="supportspan.html"><img src="icons/raceway.svg" alt="" loading="lazy" decoding="async"><strong>Support span</strong><span>How far apart tray supports can be</span></a></li>
+          <li><a class="job-tile" href="groundgrid.html"><img src="icons/sources.svg" alt="" loading="lazy" decoding="async"><strong>Ground grid</strong><span>Touch and step voltage</span></a></li>
+          <li><a class="job-tile" href="panelschedule.html"><img src="icons/panel.svg" alt="" loading="lazy" decoding="async"><strong>Panel schedule</strong><span>Lay out one panel and balance it</span></a></li>
+        </ul>
+      </section>
       <section class="home-section home-section--projects" aria-labelledby="home-projects-title">
         <div class="home-section__header">
           <div>
@@ -201,7 +234,7 @@
         <summary>
           <span>
             <strong>Explore Workflow &amp; Tools</strong>
-            <small>Open the eight-step path, workspace examples, and complete tool directory</small>
+            <small>Open the eight-step path, workspace examples, and more tool shortcuts</small>
           </span>
         </summary>
         <div class="home-explore__body">
@@ -369,7 +402,7 @@
         <div class="home-section__header">
           <div>
             <h2 id="home-principles-title">How The Workspace Fits Together</h2>
-            <p>Use one module at a time or keep the project integrated with explicit reconciliation and readiness checks.</p>
+            <p>Use one module at a time, or work in a project where every module reads the same records.</p>
           </div>
         </div>
         <div class="principle-grid">

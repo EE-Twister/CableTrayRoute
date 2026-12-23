@@ -6,6 +6,8 @@ const procurementScript = fs.readFileSync(
   new URL('../src/pages/procurementschedule.js', import.meta.url),
   'utf8'
 );
+// Procurement and Spool Sheets read the routes through one reader.
+const savedRoutesScript = fs.readFileSync(new URL('../src/savedRoutes.js', import.meta.url), 'utf8');
 const pullCardsScript = fs.readFileSync(
   new URL('../src/pages/pullcards.js', import.meta.url),
   'utf8'
@@ -16,9 +18,9 @@ const ductbankScript = fs.readFileSync(
 );
 
 test('procurement schedule reads canonical latest route results before legacy caches', () => {
-  assert.match(procurementScript, /getItem\('latestRouteResults', null\)/);
-  assert.match(procurementScript, /normalizeRouteResults\(getItem\('latestRouteResults', null\)\)/);
-  assert.match(procurementScript, /normalizeRouteResults\(cached\)/);
+  assert.match(procurementScript, /readSavedRoutes\(\)/);
+  const [latest, cache] = [/getItem\('latestRouteResults', null\)/, /normalizeRouteResults\(cached\)/].map(part => savedRoutesScript.search(part));
+  assert.ok(latest > 0 && cache > latest);
 });
 
 test('pull cards imports the shared alert modal used by empty and error states', () => {

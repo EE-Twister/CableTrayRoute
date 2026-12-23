@@ -63,7 +63,13 @@ import {
   getPhasePowerValue
 } from "./panel-schedule/phaseLoadModel.js";
 
+import { missingText, renderPanelLoading } from "./panel-schedule/loadingView.js";
+import { panelLoading, planPlacement, wantedCircuit } from "./panel-schedule/panelLoading.js";
+
 const projectId = typeof window !== "undefined" ? window.currentProjectId : undefined;
+// Opening the page or choosing another panel only looks: what the page fills in by itself is saved with the first edit.
+let looking = true;
+const whenEditing = write => { if (!looking) write(); };
 
 function duplicatePanelDefinition(panel, panels) {
   return duplicatePanelModel(panel, panels, getPanelCircuitCount(panel));
@@ -114,7 +120,7 @@ function getOrCreatePanel(panelId = "P1") {
       fedFrom: ""
     };
     panels.push(panel);
-    dataStore.setPanels(panels);
+    whenEditing(() => dataStore.setPanels(panels));
   }
   let identifiersUpdated = false;
   let branchTypeUpdated = false;
@@ -143,7 +149,8 @@ function getOrCreatePanel(panelId = "P1") {
     panel.fedFrom = panel.fed_from;
   }
   if (panel.fedFrom == null) {
-    panel.fedFrom = "";
+    // The One-Line keeps the same fact as the panel's source.
+    panel.fedFrom = panel.source || "";
   }
   if (panel.tag && !panel.ref) {
     panel.ref = panel.tag;
@@ -164,7 +171,7 @@ function getOrCreatePanel(panelId = "P1") {
     identifiersUpdated = true;
   }
   if (identifiersUpdated || branchTypeUpdated) {
-    dataStore.setPanels(panels);
+    whenEditing(() => dataStore.setPanels(panels));
   }
   return { panel, panels };
 }
@@ -214,7 +221,8 @@ function getLoadDisplayId(load) {
 }
 
 function formatLoadLabel(load, index) {
-  const tag = load.ref || load.id || load.tag;
+  // The tag a person gave it, before the app's own id.
+  const tag = load.tag || load.ref || load.id;
   const desc = load.description;
   if (tag && desc) return `${tag} — ${desc}`;
   return tag || desc || `Load ${index + 1}`;
@@ -335,8 +343,13 @@ export function assignLoadToBreaker(panelId, loadIndex, breaker) {
       delete l.breakerPoles;
     }
   });
+  const panelName = getPanelDisplayName(panel);
+  const earlier = load.breaker;
   load.panelId = panelId;
   load.breaker = startCircuit;
+  // The Load List says the same: a blank source and circuit are filled in, and a circuit that named the old place moves along.
+  if (!String(load.source ?? "").trim()) load.source = panelName;
+  if (!String(load.circuit ?? "").trim() || (earlier && wantedCircuit(load, panel) === Number(earlier))) load.circuit = `${panelName}-${startCircuit}`;
   if (requiredPoles > 1) {
     load.breakerPoles = requiredPoles;
   } else {
@@ -440,15 +453,11 @@ function render(panelId = "P1") {
   container.appendChild(loadLabelList);
   const sanitizedLoads = sanitizeDcLoadBreakerPoles(loads, panel, panelId);
   const seeded = initializeLayoutFromLoads(panel, panelId, loads, circuitCount);
-  if (layoutAdjusted || seeded) {
-    dataStore.setPanels(panels);
-  }
-  if (sanitizedLoads) {
-    dataStore.setLoads(loads);
-  }
-  if (layoutAdjusted || seeded || sanitizedLoads) {
-    dataStore.saveProject(projectId);
-  }
+  whenEditing(() => {
+    if (layoutAdjusted || seeded) dataStore.setPanels(panels);
+    if (sanitizedLoads) dataStore.setLoads(loads);
+    if (layoutAdjusted || seeded || sanitizedLoads) dataStore.saveProject(projectId);
+  });
   const system = getPanelSystem(panel);
   const sequence = getPanelPhaseSequence(panel);
   const phaseSequence = sequence;
@@ -924,11 +933,12 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
     const customLoadInput = document.createElement("input");
     customLoadInput.type = "text";
     customLoadInput.className = "panel-slot-input";
-    customLoadInput.placeholder = "Describe load";
+    customLoadInput.placeholder = "Load tag or description";
     customLoadInput.dataset.breakerCustomLoad = String(primaryStart);
     customLoadInput.setAttribute("list", "panel-load-label-options");
     customLoadInput.setAttribute("aria-label", "Load served");
-    customLoadInput.value = customLoadLabel;
+    customLoadInput.value = assignedLoad ? formatLoadLabel(assignedLoad, assignedIndex) : customLoadLabel;
+    if (assignedLoad) customLoadInput.title = "Linked to the Load List. Clear the box to take the load off this breaker.";
     customLoad.appendChild(customLoadInput);
     const customLoadWrapper = document.createElement("div");
     customLoadWrapper.className = "panel-column-content";
@@ -1709,10 +1719,12 @@ window.addEventListener("DOMContentLoaded", () => {
       panel = state.panel;
       panels = state.panels;
       updatePanelFormInputs();
+      showLoading();
       return state;
     }
     const fallback = syncPanelState();
     updatePanelFormInputs();
+    showLoading();
     return fallback;
   };
   syncPanelState();
@@ -1741,6 +1753,77 @@ window.addEventListener("DOMContentLoaded", () => {
   const savePanels = () => {
     dataStore.setPanels(panels);
     dataStore.saveProject(projectId);
+    showLoading();
+  };
+
+  /** What the panel carries, above the circuits, with the breakers that are too small marked in the list. */
+  function showLoading() {
+    if (!panel) return;
+    const loads = dataStore.getLoads();
+    updatePanelStickySummary(panel, activePanelId, loads, getPanelCircuitCount(panel));
+    const loading = renderPanelLoading({
+      host: document.getElementById("panel-answer"), meter: document.getElementById("panel-sticky-summary"),
+      panel, panelId: activePanelId, loads, name: getPanelDisplayName(panel), onPlace: placeLoads
+    });
+    loading.small.forEach(check => {
+      const input = document.querySelector(`[data-breaker-rating="${check.circuits[0]}"]`);
+      input?.setAttribute("aria-invalid", "true");
+      if (input) input.title = `${check.name} needs ${check.needed.toFixed(1)} A here.`;
+    });
+  }
+
+  /** Loads the Load List feeds from this panel get a breaker and a circuit, the one named there where it is free. */
+  function placeLoads() {
+    const loads = dataStore.getLoads();
+    const count = getPanelCircuitCount(panel);
+    ensurePanelBreakerCapacity(panel, count);
+    const { layout } = ensurePanelBreakerLayout(panel, count);
+    const { placed, left } = planPlacement(panel, loads, computeBreakerSpan);
+    placed.forEach(({ circuit, poles }) => {
+      ensureBreakerDetail(panel, circuit).poles = poles;
+      computeBreakerSpan(circuit, poles, count).forEach((slot, position) => { layout[slot - 1] = { start: circuit, size: poles, position }; });
+    });
+    savePanels();
+    placed.forEach(({ index, circuit }) => assignLoadToBreaker(activePanelId, index, circuit));
+    updateOneline();
+    rerender();
+    const status = document.getElementById("panel-assignment-status");
+    if (status) {
+      status.textContent = [
+        placed.length ? `Placed ${placed.map(entry => `${entry.tag} on circuit ${entry.circuit}${entry.asked ? "" : " (first free place)"}`).join(", ")}. Enter the breaker ratings.` : "",
+        left.length ? `No room for ${left.join(", ")}.` : ""
+      ].filter(Boolean).join(" ");
+    }
+  }
+
+  /** Take the load on this breaker off the panel. The load stays in the Load List. */
+  function unassignBreaker(breaker) {
+    const loads = dataStore.getLoads();
+    const count = getPanelCircuitCount(panel);
+    const removed = loads.filter(load => load.panelId === activePanelId && getLoadBreakerSpan(load, panel, count).includes(breaker));
+    if (!removed.length) return false;
+    ensurePanelBreakerCapacity(panel, count);
+    removed.forEach(load => {
+      const span = getLoadBreakerSpan(load, panel, count);
+      const tag = getLoadDisplayId(load);
+      if (tag) clearPanelBreakerAssignments(panel, tag);
+      else span.forEach(slot => { if (slot <= panel.breakers.length) panel.breakers[slot - 1] = null; });
+      delete load.panelId;
+      delete load.breaker;
+      delete load.breakerPoles;
+    });
+    dataStore.setLoads(loads);
+    savePanels();
+    const fn = window.opener?.updateComponent || window.updateComponent;
+    if (fn) removed.forEach(load => { const id = load.ref || load.id || load.tag; if (id) fn(id, load); });
+    return true;
+  }
+
+  /** The Load List row that a typed text names: its tag, or the tag and description as the list offers them. */
+  const loadNamed = value => {
+    const wanted = value.trim().toLowerCase();
+    return dataStore.getLoads().findIndex((load, index) => [load.tag, load.ref, load.id, formatLoadLabel(load, index)]
+      .some(name => String(name ?? "").trim().toLowerCase() === wanted));
   };
 
   const updateOneline = () => {
@@ -1852,7 +1935,9 @@ window.addEventListener("DOMContentLoaded", () => {
 
     if (validationHints) {
       if (!hints.length) {
-        validationHints.textContent = 'All key panel inputs look valid.';
+        const { missing } = panelLoading(panel, activePanelId, []);
+        validationHints.textContent = missingText(missing);
+        validationHints.classList.toggle('panel-validation-hints--missing', missing.length > 0);
       } else {
         validationHints.textContent = '';
         hints.forEach(message => {
@@ -1939,8 +2024,10 @@ window.addEventListener("DOMContentLoaded", () => {
       defaultsChanged = true;
     }
     if (defaultsChanged) {
-      savePanels();
-      updateOneline();
+      whenEditing(() => {
+        savePanels();
+        updateOneline();
+      });
     }
   };
 
@@ -1949,6 +2036,7 @@ window.addEventListener("DOMContentLoaded", () => {
   refreshPanelSelector();
   rerender();
   updatePanelQueryParam(panel?.id || activePanelId);
+  looking = false;
 
   const setActivePanelId = (identifier, options = {}) => {
     if (!identifier) return;
@@ -2078,7 +2166,9 @@ window.addEventListener("DOMContentLoaded", () => {
     panelSelect.addEventListener("change", () => {
       const value = panelSelect.value;
       if (value && value !== activePanelId) {
+        looking = true;
         setActivePanelId(value);
+        looking = false;
       }
     });
   }
@@ -2127,16 +2217,10 @@ window.addEventListener("DOMContentLoaded", () => {
 
   if (jumpUnassignedBtn) {
     jumpUnassignedBtn.addEventListener("click", () => {
-      const panelContainer = document.getElementById("panel-container");
-      const firstUnassigned = panelContainer
-        ? panelContainer.querySelector("select[data-breaker][value=''], select[data-breaker]:not([value])")
-        : null;
-      const fallbackUnassigned = panelContainer
-        ? Array.from(panelContainer.querySelectorAll("select[data-breaker]")).find(select => !String(select.value || "").trim())
-        : null;
-      const target = firstUnassigned || fallbackUnassigned;
+      const boxes = Array.from(document.querySelectorAll("#panel-container [data-breaker-custom-load]"));
+      const target = boxes.find(box => !box.value.trim()) || document.querySelector("#panel-container [data-action='add-breaker']");
       if (!target) {
-        if (validationHints) validationHints.textContent = "All visible breaker positions currently have assignments.";
+        if (validationHints) validationHints.textContent = "Every circuit has a breaker, and every breaker has a load.";
         return;
       }
       target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2342,6 +2426,7 @@ window.addEventListener("DOMContentLoaded", () => {
       const payload = {
         id: equipmentId,
         ref: equipmentId,
+        tag: equipmentId,
         description: panel.description || `${equipmentId} Panelboard`,
         voltage: panel.voltage || panel.voltage_rating || "",
         manufacturer: panel.manufacturer || "",
@@ -2360,16 +2445,14 @@ window.addEventListener("DOMContentLoaded", () => {
       const uniqueSegments = Array.from(new Set(detailSegments.filter(Boolean)));
 
       const equipment = dataStore.getEquipment();
-      const idx = equipment.findIndex(item => item.id === equipmentId || item.ref === equipmentId);
+      const wantedTag = String(equipmentId).trim().toLowerCase();
+      const idx = equipment.findIndex(item => [item.tag, item.id, item.ref].some(name => String(name ?? "").trim().toLowerCase() === wantedTag));
       if (idx >= 0) {
         const existing = { ...equipment[idx] };
         Object.entries(payload).forEach(([key, value]) => {
-          if (key === "id") {
-            existing.id = value;
-            return;
-          }
-          if (key === "ref") {
-            existing.ref = value;
+          if (key === "id" || key === "ref" || key === "tag") {
+            // The row on the list keeps its own names.
+            if (!String(existing[key] ?? "").trim()) existing[key] = value;
             return;
           }
           if (key === "description") {
@@ -2409,6 +2492,7 @@ window.addEventListener("DOMContentLoaded", () => {
         });
         cleaned.id = equipmentId;
         cleaned.ref = equipmentId;
+        cleaned.tag = equipmentId;
         if (uniqueSegments.length) {
           cleaned.notes = uniqueSegments.join(" • ");
         }
@@ -2484,12 +2568,13 @@ window.addEventListener("DOMContentLoaded", () => {
         if (Number.isFinite(start)) {
           const detail = ensureBreakerDetail(panel, start);
           const value = e.target.value.trim();
-          if (value) {
-            detail.customLoad = value;
-          } else {
-            delete detail.customLoad;
-          }
+          const loadIndex = value ? loadNamed(value) : -1;
+          delete detail.customLoad;
+          if (value && loadIndex < 0) detail.customLoad = value;
           savePanels();
+          const linked = loadIndex >= 0 ? dataStore.getLoads()[loadIndex] : null;
+          if (!linked || linked.panelId !== activePanelId || Number(linked.breaker) !== start) unassignBreaker(start);
+          if (linked) assignLoadToBreaker(activePanelId, loadIndex, start);
           updateOneline();
           rerender();
         }
@@ -2531,60 +2616,9 @@ window.addEventListener("DOMContentLoaded", () => {
       if (e.target.matches("select[data-breaker]")) {
         const breaker = parseInt(e.target.dataset.breaker, 10);
         const loadIdx = e.target.value ? Number(e.target.value) : null;
-        if (loadIdx !== null) {
-          assignLoadToBreaker(activePanelId, loadIdx, breaker);
-        } else {
-          const loads = dataStore.getLoads();
-          const panelList = dataStore.getPanels();
-          const targetPanel = findPanelByIdentifier(panelList, activePanelId);
-          const circuitCount = targetPanel ? getPanelCircuitCount(targetPanel) : 0;
-          const removed = [];
-          loads.forEach(load => {
-            if (load.panelId !== activePanelId) return;
-            const span = getLoadBreakerSpan(load, targetPanel, circuitCount);
-            if (!span.length) return;
-            if (span.includes(breaker)) {
-              removed.push({ load, span });
-            }
-          });
-          const changed = [];
-          removed.forEach(({ load }) => {
-            delete load.panelId;
-            delete load.breaker;
-            delete load.breakerPoles;
-            changed.push(load);
-          });
-          dataStore.setLoads(loads);
-          if (targetPanel) {
-            ensurePanelBreakerCapacity(targetPanel, circuitCount);
-            if (removed.length) {
-              removed.forEach(({ load, span }) => {
-                const tag = getLoadDisplayId(load);
-                if (tag) {
-                  clearPanelBreakerAssignments(targetPanel, tag);
-                } else if (Array.isArray(targetPanel.breakers)) {
-                  span.forEach(slot => {
-                    const index = slot - 1;
-                    if (index >= 0 && index < targetPanel.breakers.length) {
-                      targetPanel.breakers[index] = null;
-                    }
-                  });
-                }
-              });
-            } else if (Array.isArray(targetPanel.breakers)) {
-              targetPanel.breakers[breaker - 1] = null;
-            }
-            dataStore.setPanels(panelList);
-          }
-          dataStore.saveProject(projectId);
-          const fn = window.opener?.updateComponent || window.updateComponent;
-          if (fn) {
-            changed.forEach(load => {
-              const id = load.ref || load.id || load.tag;
-              if (id) fn(id, load);
-            });
-          }
-        }
+        savePanels();
+        if (loadIdx !== null) assignLoadToBreaker(activePanelId, loadIdx, breaker);
+        else unassignBreaker(breaker);
         rerender();
       }
     });
@@ -2612,7 +2646,9 @@ window.addEventListener("DOMContentLoaded", () => {
   // Reload the panel view whenever a remote collaborator's patch is applied
   document.addEventListener('ctr:remote-applied', () => {
     panels = dataStore.getPanels();
+    looking = true;
     rerender();
+    looking = false;
   });
 });
 

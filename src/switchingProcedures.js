@@ -1,5 +1,10 @@
 import { getOneLine, getSwitchingProcedures, setSwitchingProcedures } from '../dataStore.mjs';
-import { exportSwitchingProcedureCsv, extractSwitchingDevices, normalizeSwitchingProcedure, SWITCHING_STEP_TYPES, validateSwitchingProcedure } from '../analysis/switchingProcedures.mjs';
+import { exportSwitchingProcedureCsv, extractSwitchingDevices, normalizeSwitchingProcedure, normalizeSwitchingStep, SWITCHING_STEP_TYPES, validateSwitchingProcedure } from '../analysis/switchingProcedures.mjs';
+import { checkAgainstDrawing, describeSwitching, switchingStates } from '../analysis/switchingStates.mjs';
+import { buildAnswer } from '../analysis/answerModel.mjs';
+import { renderAnswer } from './components/answerStrip.mjs';
+import { drawAtWidth, toMarkup } from './components/svgKit.mjs';
+import { narrowestChart, switchingChartNode } from './components/switchingChart.mjs';
 import { mountPersistentNavigation } from './components/navigation.js';
 import '../site.js';
 
@@ -14,6 +19,10 @@ const typeLabels = {
 let procedures = getSwitchingProcedures().map(normalizeSwitchingProcedure);
 let activeId = procedures[0]?.id || '';
 let pendingStepDevice = { id: '', label: '' };
+/** Where the step form writes: at the end, before a step, or over a step. */
+let target = { mode: 'end', stepId: '' };
+let chart = null;
+let states = null;
 
 function text(value) { return String(value ?? '').trim(); }
 
@@ -67,7 +76,11 @@ function render() {
   document.getElementById('procedure-prepared-by').value = procedure.preparedBy;
   document.getElementById('procedure-reviewed-by').value = procedure.reviewedBy;
   document.getElementById('procedure-notes').value = procedure.notes;
-  const validation = validateSwitchingProcedure(procedure);
+  states = switchingStates(procedure, getOneLine());
+  const validation = checkAgainstDrawing(validateSwitchingProcedure(procedure), states);
+  renderAnswer(document.getElementById('procedure-answer'), buildAnswer(describeSwitching(states, validation)));
+  document.getElementById('procedure-states').hidden = !states.devices.length;
+  chart?.redraw();
   const summary = document.getElementById('procedure-validation');
   summary.className = validation.ready ? 'procedure-validation ready' : 'procedure-validation blocked';
   summary.textContent = validation.ready ? 'Planning checks passed. Site authorization and an independent review are still required before field use.' : `${validation.issues.filter(issue => issue.severity === 'error').length} planning check(s) require attention.`;
@@ -81,11 +94,41 @@ function render() {
   const body = document.getElementById('procedure-steps-body');
   body.replaceChildren(...procedure.steps.map((step, index) => {
     const row = document.createElement('tr');
-    row.innerHTML = `<td>${index + 1}</td><td>${esc(typeLabels[step.type] || step.type)}</td><td>${esc(step.deviceLabel || step.deviceId || '—')}</td><td>${esc(step.type === SWITCHING_STEP_TYPES.operate ? step.action : '—')}</td><td>${esc(step.instruction)}</td><td><label><input type="checkbox" data-complete-step="${esc(step.id)}" ${step.completed ? 'checked' : ''}> Logged</label></td><td><button type="button" class="btn" data-remove-step="${esc(step.id)}">Remove</button></td>`;
+    if (step.id === target.stepId) row.className = 'step-row--target';
+    const move = (by, name, disabled) => `<button type="button" class="btn btn-sm" data-move-step="${esc(step.id)}" data-by="${by}" aria-label="Move step ${index + 1} ${name}"${disabled ? ' disabled' : ''}>${by < 0 ? '↑' : '↓'}</button>`;
+    row.innerHTML = `<td>${index + 1}</td><td>${esc(typeLabels[step.type] || step.type)}</td><td>${esc(step.deviceLabel || step.deviceId || '–')}</td><td>${esc(step.type === SWITCHING_STEP_TYPES.operate ? (step.action === 'close' ? 'Close' : 'Open') : '–')}</td><td>${esc(step.instruction)}</td><td><label><input type="checkbox" data-complete-step="${esc(step.id)}" ${step.completed ? 'checked' : ''}> Logged</label>${step.completedAt ? `<small>${esc(new Date(step.completedAt).toLocaleString())}</small>` : ''}</td><td class="step-actions" data-no-print>${move(-1, 'up', index === 0)}${move(1, 'down', index === procedure.steps.length - 1)}<button type="button" class="btn btn-sm" data-edit-step="${esc(step.id)}">Edit</button><button type="button" class="btn btn-sm" data-insert-step="${esc(step.id)}">Insert before</button><button type="button" class="btn btn-sm" data-remove-step="${esc(step.id)}">Remove</button></td>`;
     return row;
   }));
   const device = document.getElementById('step-device');
-  device.innerHTML = deviceOptions();
+  device.innerHTML = deviceOptions(pendingStepDevice.id);
+  showTarget(procedure);
+}
+
+/** The heading and button of the step form say where the step goes. */
+function showTarget(procedure) {
+  const place = procedure.steps.findIndex(step => step.id === target.stepId) + 1;
+  if (target.mode !== 'end' && !place) target = { mode: 'end', stepId: '' };
+  document.getElementById('step-form-title').textContent = target.mode === 'edit' ? `Edit step ${place}` : target.mode === 'before' ? `New step before step ${place}` : 'New step at the end';
+  document.getElementById('add-step').textContent = target.mode === 'edit' ? 'Save Step' : 'Add Step';
+  document.getElementById('cancel-step').hidden = target.mode === 'end';
+}
+
+function setStepForm(step = {}) {
+  const inDrawing = extractSwitchingDevices(getOneLine()).some(device => device.id === step.deviceId);
+  pendingStepDevice = inDrawing ? { id: step.deviceId, label: step.deviceLabel || '' } : { id: '', label: '' };
+  document.getElementById('step-type').value = step.type || SWITCHING_STEP_TYPES.operate;
+  document.getElementById('step-device').value = inDrawing ? step.deviceId : '';
+  document.getElementById('step-device-typed').value = inDrawing ? '' : step.deviceLabel || step.deviceId || '';
+  document.getElementById('step-action').value = step.action || 'open';
+  document.getElementById('step-instruction').value = step.instruction || '';
+}
+
+function aimAt(mode, stepId) {
+  target = { mode, stepId };
+  const step = activeProcedure()?.steps.find(item => item.id === stepId);
+  setStepForm(mode === 'edit' ? step : {});
+  render();
+  document.getElementById('step-type').focus();
 }
 
 function updateProcedure(fields) {
@@ -103,14 +146,33 @@ function addStep() {
   const type = document.getElementById('step-type').value;
   const deviceSelect = document.getElementById('step-device');
   const selectedDevice = deviceSelect.selectedOptions[0];
-  const deviceId = pendingStepDevice.id || text(deviceSelect.value);
-  const deviceLabel = pendingStepDevice.label || (deviceId ? text(selectedDevice?.textContent).replace(/\s+\([^)]*\)$/, '') : '');
+  const typed = text(document.getElementById('step-device-typed').value);
+  // A tag typed by hand that is in the drawing is that device.
+  const drawn = typed ? extractSwitchingDevices(getOneLine()).find(device => device.label.toLowerCase() === typed.toLowerCase()) : null;
+  const deviceId = typed ? drawn?.id || '' : pendingStepDevice.id || text(deviceSelect.value);
+  const deviceLabel = typed ? drawn?.label || typed : pendingStepDevice.label || (deviceId ? text(selectedDevice?.textContent).replace(/\s+\([^)]*\)$/, '') : '');
   const action = document.getElementById('step-action').value;
   const instruction = text(document.getElementById('step-instruction').value);
-  procedure.steps.push({ id: makeId(), type, deviceId, deviceLabel, action, instruction });
-  pendingStepDevice = { id: '', label: '' };
-  updateProcedure({ steps: procedure.steps });
-  document.getElementById('step-instruction').value = '';
+  const place = procedure.steps.findIndex(step => step.id === target.stepId);
+  const editing = target.mode === 'edit' && place >= 0;
+  const step = { ...(editing ? procedure.steps[place] : { id: makeId() }), type, deviceId, deviceLabel, action, instruction };
+  // The app's own sentence is written again for the new choices; one's own words stay.
+  if (editing && instruction === normalizeSwitchingStep({ ...procedure.steps[place], instruction: '' }).instruction) step.instruction = '';
+  const steps = [...procedure.steps];
+  if (editing) steps[place] = step;
+  else steps.splice(target.mode === 'before' && place >= 0 ? place : steps.length, 0, step);
+  target = { mode: 'end', stepId: '' };
+  setStepForm();
+  updateProcedure({ steps });
+}
+
+function moveStep(id, by) {
+  const steps = [...activeProcedure().steps];
+  const from = steps.findIndex(step => step.id === id);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= steps.length) return;
+  steps.splice(to, 0, ...steps.splice(from, 1));
+  updateProcedure({ steps });
 }
 
 function downloadCsv() {
@@ -135,7 +197,7 @@ function init() {
     save();
     render();
   });
-  document.getElementById('procedure-select').addEventListener('change', event => { activeId = event.target.value; render(); });
+  document.getElementById('procedure-select').addEventListener('change', event => { activeId = event.target.value; target = { mode: 'end', stepId: '' }; render(); });
   document.getElementById('procedure-editor').addEventListener('input', event => {
     const target = event.target;
     if (!target.matches('[data-procedure-field]')) return;
@@ -148,6 +210,7 @@ function init() {
   document.getElementById('procedure-editor').addEventListener('change', event => {
     const target = event.target;
     if (target.id === 'step-device') {
+      if (target.value) document.getElementById('step-device-typed').value = '';
       pendingStepDevice = {
         id: text(target.value),
         label: text(target.selectedOptions[0]?.textContent).replace(/\s+\([^)]*\)$/, '')
@@ -162,13 +225,21 @@ function init() {
     }
   });
   document.getElementById('procedure-editor').addEventListener('click', event => {
-    const removeId = event.target.closest('[data-remove-step]')?.dataset.removeStep;
+    const button = event.target.closest('button');
+    if (button?.dataset.moveStep) { moveStep(button.dataset.moveStep, Number(button.dataset.by)); return; }
+    if (button?.dataset.editStep) { aimAt('edit', button.dataset.editStep); return; }
+    if (button?.dataset.insertStep) { aimAt('before', button.dataset.insertStep); return; }
+    const removeId = button?.dataset.removeStep;
     if (removeId) {
       const procedure = activeProcedure();
       updateProcedure({ steps: procedure.steps.filter(step => step.id !== removeId) });
     }
   });
   document.getElementById('add-step').addEventListener('click', addStep);
+  document.getElementById('cancel-step').addEventListener('click', () => { target = { mode: 'end', stepId: '' }; setStepForm(); render(); });
+  document.getElementById('print-procedure').addEventListener('click', () => window.print());
+  const picture = document.getElementById('procedure-states-picture');
+  chart = drawAtWidth(picture, width => { picture.innerHTML = states?.devices.length ? toMarkup(switchingChartNode(states, { width: Math.max(width, narrowestChart(states)) })) : ''; });
   document.getElementById('export-procedure').addEventListener('click', downloadCsv);
   render();
 }
