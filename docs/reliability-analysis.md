@@ -11,9 +11,13 @@ Each eligible component requires:
 - A source reference
 - A source date
 
-Inputs may be stored on the One-Line component, entered as a component override, or populated from a shared source basis. Overrides, source references, source dates, and analyst notes persist in `settings.reliabilityInputs`.
+A load at the end of a line needs none, because its own breakdown is not counted. Inputs may be stored on the One-Line component, typed on the page for each item, filled in for every item of a type that has none, or populated from a shared source basis. The page holds no typical values. Overrides, source references, source dates, and analyst notes persist in `settings.reliabilityInputs`.
 
 Appropriate evidence may include owner maintenance history, manufacturer reliability data, or a documented industry reliability dataset. The page records the basis but does not assert that values from different populations or operating environments are interchangeable.
+
+## A supply typed on the page
+
+Without a project, list the items from the supply to the load. Items in line all have to work, and items beside each other back each other up. The last step can also have two items side by side, because the joint in front of the load is taken as one that never fails. This answer is not saved.
 
 ## Service metrics
 
@@ -26,7 +30,9 @@ Load List records are matched to One-Line components using stable IDs and tags. 
 - Critical-load EENS
 - Per-service-point availability, outage hours, interruption frequency, and EENS
 
-If no Load List service points can be matched, One-Line buses are used as a clearly labeled fallback.
+If no Load List service points can be matched, One-Line buses are used as a clearly labeled fallback. Where no load has a kW, each one counts the same in the average outage.
+
+The bars rank the failures by their part of the average outage: the share of the time that the failure lasts, times 8,760 h, times the share of the kW that it cuts off. The parts add up to the average outage.
 
 ## Minimal cut-set screening
 
@@ -48,7 +54,7 @@ Cable, feeder, and link connector elements define the graph topology but are not
 
 ## Saved-result readiness
 
-Incomplete MTBF/MTTR coverage is displayed as missing data. Incomplete source evidence is displayed as a governance warning. A result is saved and exportable only when both engineering-input coverage and source coverage are complete.
+Without the MTBF and MTTR of every item there is no result, because a missing one cannot be taken as an item that never fails. With all of them but without every source and date, the result is shown as “Screening only”. A result is saved and exportable only when both engineering-input coverage and source coverage are complete.
 
 The saved result includes run metadata and a source fingerprint. A change to the One-Line, Load List, or reliability inputs marks the saved result stale.
 

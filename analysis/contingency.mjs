@@ -213,6 +213,7 @@ function extractViolations(result, opts) {
       violations.push({
         type: deEnergized ? 'interrupted load' : 'not solved',
         element: bus.displayLabel || bus.id,
+        busId: bus.id,
         value: deEnergized
           ? `${(bus.unservedKW || 0).toFixed(1)} kW, no path to a source`
           : 'path from the source could not be followed',
@@ -227,6 +228,7 @@ function extractViolations(result, opts) {
       violations.push({
         type: 'voltage',
         element: label,
+        busId: bus.id,
         value: `${Number.isFinite(vm) ? vm.toFixed(4) : '?'} pu (${status})`,
         magnitude: Number.isFinite(vm) ? vm : null,
       });

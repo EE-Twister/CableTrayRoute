@@ -12,13 +12,13 @@ The Optimal Power Flow (OPF) / Economic Dispatch study schedules a fleet of disp
 ## Quick Start
 
 1. Navigate to **Studies → Power System → Optimal Power Flow**.
-2. Enter your generators in the fleet table, click **Import Project Generators & Load**, or click **Load Demonstration Fleet** for the textbook 3-unit example.
+2. In a project with generators on the One-Line, their outputs and the load are filled in. Otherwise the textbook example with 3 generators is loaded. Change the table to yours.
 3. Enter the **system demand** (MW) and an optional **transmission loss** percentage.
 4. Click **Run Economic Dispatch**.
-5. Review the system lambda, per-unit dispatch, total cost, and savings versus naive dispatch.
+5. Read whether the generators can carry the demand, the output and cost of each one, the cost of one more MW, and what is left if the largest one trips.
 6. Click **Export Results (CSV)** to download the dispatch schedule.
 
-Project import reads connected generator capacity and One-Line load. It does not invent missing fuel-cost coefficients: units without `b` and `c` remain visibly incomplete until project-specific cost curves are entered. A dispatch is saved and exportable only when the capacity balance is feasible. Project-derived results become stale when the One-Line generation or load source changes.
+Project import reads the generators and the load of the One-Line. A generator without a maximum output gets its rating in kW, MW, kVA or MVA, with its power factor. It does not invent missing fuel costs: a unit without `b` stays empty until you enter it, or work it out as heat rate (Btu/kWh) × fuel price ($ per million Btu) ÷ 1,000. A cost entered before is kept for the generator with the same name. A dispatch is saved and exportable only when the capacity balance is feasible. Project-derived results become stale when the One-Line generation or load source changes.
 
 ## Cost Model
 
@@ -45,7 +45,7 @@ At the least-cost optimum, **every unit operating strictly between its limits ru
 P_i(λ) = (λ − b_i) / (2·c_i),   clamped to [Pmin_i, Pmax_i]
 ```
 
-Units whose incremental cost already exceeds λ at `Pmin` are held at `Pmin`; units that would only reach λ beyond `Pmax` are capped at `Pmax`. Because `Σ P_i(λ)` is monotonic in λ, the value of λ that satisfies `Σ P_i = demand + losses` is found by bisection.
+Units whose incremental cost already exceeds λ at `Pmin` are held at `Pmin`; units that would only reach λ beyond `Pmax` are capped at `Pmax`. A unit with `c = 0` has one cost over its whole range, so it takes the part of the demand that is left at that cost. Because `Σ P_i(λ)` is monotonic in λ, the value of λ that satisfies `Σ P_i = demand + losses` is found by bisection.
 
 **Losses** are modelled at screening level as a flat percentage of demand:
 
@@ -87,10 +87,10 @@ All three units operate at the same incremental cost — the signature of an opt
 
 ## Interpreting Results
 
-- **System lambda** — the marginal cost of serving one more MW. This is the price signal used for energy bidding and marginal-cost recovery.
-- **Status** — a unit *At max* has no upward reserve; a unit *At min* is too expensive to load further; *Marginal* units set the system lambda.
-- **Savings vs. naive** — how much the economic schedule beats loading every unit proportionally to capacity.
-- **Warnings** — surfaced when demand exceeds total capacity (unserved load), falls below total minimum stable generation (surplus), or when units are pinned at their limits.
+- **Cost of one more MW for an hour** — the system lambda. This is the price signal used for energy bidding and marginal-cost recovery.
+- **State** — a unit *At its maximum* has no upward reserve; a unit *At its minimum* is too expensive to load further; units *Between its limits* set the system lambda.
+- **Saved against an equal share of each range** — how much the economic schedule beats loading every unit proportionally to its range.
+- **Fails** — the demand is above what the units can give together, or below the least they can run at. Such a run is not saved.
 
 ## Limitations
 

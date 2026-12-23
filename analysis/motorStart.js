@@ -1,4 +1,4 @@
-import { getEquipment, getLoads, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, saveStudyResult } from '../dataStore.mjs';
+import { getEquipment, getLoads, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext } from '../dataStore.mjs';
 import { downloadCSV } from '../reports/reporting.mjs';
 import { studyExportMetadata } from './studyExportMetadata.mjs';
 import {
@@ -9,10 +9,7 @@ import {
   buildMotorStartProjectInputs,
   summarizeMotorStartDemand,
 } from './motorStartProjectInputs.mjs';
-import {
-  bindProjectField,
-  renderProjectInputPanel,
-} from '../src/components/projectInputBinding.js';
+import { renderProjectInputPanel } from '../src/components/projectInputBinding.js';
 import {
   calculateMotorStartCase,
   getStarterProfile,
@@ -22,8 +19,15 @@ import {
   validateMotorStartInput
 } from './motorStartCalc.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
-import { describeWhereSaved } from '../src/saveShownStudy.mjs';
-import { drawToFit } from '../src/components/drawToFit.mjs';
+import { describeWhereSaved, saveShownStudy } from '../src/saveShownStudy.mjs';
+import { mountMotorDetail } from '../src/motor-start/motorDetail.mjs';
+import { MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor } from '../src/motor-start/motorTable.mjs';
+import { renderAnswer } from '../src/components/answerStrip.mjs';
+import { barChartHtml, statusBadgeHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { clearFieldMessages, showFieldMessage, showFieldMessages } from '../src/components/fieldMessage.js';
+import { withUnit } from './answerModel.mjs';
+import { describeStudyAnswer } from './studyAnswers.mjs';
+import './answers/power.mjs';
 
 export {
   calculateMotorStartCase,
@@ -33,14 +37,6 @@ export {
   runMotorStart,
   validateMotorStartInput
 };
-
-const STARTER_OPTIONS = [
-  ['dol', 'Direct-on-line'],
-  ['vfd', 'Variable-frequency drive'],
-  ['soft_starter', 'Soft starter'],
-  ['wye_delta', 'Wye-delta'],
-  ['autotransformer', 'Autotransformer']
-];
 
 function getProjectInputModel() {
   return buildMotorStartProjectInputs({
@@ -52,231 +48,203 @@ function getProjectInputModel() {
   });
 }
 
-function valueOrBlank(value) {
-  return Number.isFinite(value) && value !== 0 ? value : '';
-}
+const METHOD_NAMES = { dol: 'Direct-on-line', vfd: 'Drive', soft_starter: 'Soft starter', wye_delta: 'Wye-delta', autotransformer: 'Autotransformer' };
+const verdict = (pass, value, limit) => (!pass ? 'fail' : value > limit * 0.8 ? 'warn' : 'pass');
 
-function buildMotorRows(components, savedCasesById = new Map()) {
-  return components.map(component => {
-    const input = normalizeMotorStartInput(component, savedCasesById.get(component.id) || {});
-    const pf = input.powerFactor > 0 ? input.powerFactor : 0.9;
-    const efficiency = input.efficiency > 0 ? input.efficiency : 0.9;
-    const multiple = input.inrushMultiple > 0 ? input.inrushMultiple : 6;
-    const setting = input.type === 'vfd'
-      ? input.vfdCurrentLimitPu
-      : input.type === 'soft_starter'
-        ? input.initialVoltagePu
-        : input.type === 'autotransformer'
-          ? input.autotransformerTap
-          : 1;
-    const time = input.type === 'wye_delta' ? input.wyeDeltaSwitchTimeSec : input.rampTimeSec;
-    const options = STARTER_OPTIONS.map(([value, label]) => (
-      `<option value="${value}"${input.type === value ? ' selected' : ''}>${label}</option>`
-    )).join('');
-    return `<tr data-id="${escapeHtml(component.id)}">
-      <td><input class="motor-selected" type="checkbox" checked aria-label="Include ${escapeHtml(input.label)}"></td>
-      <td><strong>${escapeHtml(input.label)}</strong><br><small>${escapeHtml(component.id)}</small></td>
-      <td>${(component.projectSources || []).map(source => `<span class="project-input-chip">${escapeHtml(source.label)}</span>`).join(' ')}</td>
-      <td><input class="motor-hp" type="number" min="0.1" step="0.1" value="${escapeHtml(valueOrBlank(input.hp))}" aria-label="Horsepower for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-volts" type="number" min="1" step="1" value="${escapeHtml(valueOrBlank(input.volts))}" aria-label="Voltage for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-pf" type="number" min="0.01" max="1" step="0.01" value="${escapeHtml(pf)}" aria-label="Power factor for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-eff" type="number" min="0.01" max="1" step="0.01" value="${escapeHtml(efficiency)}" aria-label="Efficiency for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-inrush" type="number" min="0.1" step="0.1" value="${escapeHtml(multiple)}" aria-label="Locked rotor current multiple for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-r" type="number" min="0" step="0.001" value="${escapeHtml(valueOrBlank(input.theveninR))}" aria-label="Thevenin resistance for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-x" type="number" min="0" step="0.001" value="${escapeHtml(valueOrBlank(input.theveninX))}" aria-label="Thevenin reactance for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-inertia" type="number" min="0" step="0.01" value="${escapeHtml(valueOrBlank(input.inertia))}" aria-label="Combined inertia for ${escapeHtml(input.label)}"></td>
-      <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(input.label)}">${options}</select></td>
-      <td><input class="motor-setting" type="number" min="0.01" step="0.01" value="${escapeHtml(setting)}" aria-label="Starter setting for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-limit" type="number" min="0.1" step="0.1" value="${escapeHtml(valueOrBlank(input.softStartCurrentLimitPu ?? 0))}" aria-label="Soft-start current limit for ${escapeHtml(input.label)}"></td>
-      <td><input class="motor-time" type="number" min="0.1" step="0.1" value="${escapeHtml(time)}" aria-label="Starter time for ${escapeHtml(input.label)}"></td>
-    </tr>`;
-  }).join('');
-}
-
-function readNumber(row, selector) {
-  return Number(row.querySelector(selector)?.value);
-}
-
-function readMotorInput(row, source) {
-  const starterType = row.querySelector('.motor-starter').value;
-  const setting = readNumber(row, '.motor-setting');
-  const time = readNumber(row, '.motor-time');
-  return normalizeMotorStartInput(source, {
-    hp: readNumber(row, '.motor-hp'),
-    voltage: readNumber(row, '.motor-volts'),
-    pf: readNumber(row, '.motor-pf'),
-    efficiency: readNumber(row, '.motor-eff'),
-    inrushMultiple: readNumber(row, '.motor-inrush'),
-    thevenin_r: readNumber(row, '.motor-r'),
-    thevenin_x: readNumber(row, '.motor-x'),
-    inertia: readNumber(row, '.motor-inertia'),
-    starter_type: starterType,
-    vfd_current_limit_pu: setting,
-    current_limit_pu: row.querySelector('.motor-limit').value,
-    initial_voltage_pu: setting,
-    autotransformer_tap: setting,
-    ramp_time_s: time,
-    wye_delta_switch_time_s: time
-  });
-}
-
-function renderChart(svgElement, results, maxSag) {
-  const d3 = globalThis.d3;
-  if (!d3 || !svgElement) return;
-  const svg = d3.select(svgElement);
-  if (!results.length) return;
-
-  const width = Number(svgElement.getAttribute('width')) || 800;
-  const height = Number(svgElement.getAttribute('height')) || 360;
-  const margin = { top: 25, right: 25, bottom: 75, left: 65 };
-  const x = d3.scaleBand()
-    .domain(results.map(result => result.label))
-    .range([margin.left, width - margin.right])
-    .padding(0.2);
-  const yMaximum = Math.max(maxSag, d3.max(results, result => result.voltageSagPct) || 0) * 1.15;
-  const y = d3.scaleLinear().domain([0, yMaximum || 1]).nice().range([height - margin.bottom, margin.top]);
-
-  svg.append('g')
-    .attr('transform', `translate(0,${height - margin.bottom})`)
-    .call(d3.axisBottom(x))
-    .selectAll('text')
-    .attr('transform', 'rotate(-30)')
-    .style('text-anchor', 'end');
-  svg.append('g').attr('transform', `translate(${margin.left},0)`).call(d3.axisLeft(y).tickFormat(value => `${value}%`));
-  svg.append('line')
-    .attr('x1', margin.left)
-    .attr('x2', width - margin.right)
-    .attr('y1', y(maxSag))
-    .attr('y2', y(maxSag))
-    .attr('stroke', 'var(--chart-fail)')
-    .attr('stroke-dasharray', '6 4');
-  svg.append('text')
-    .attr('x', width - margin.right)
-    .attr('y', y(maxSag) - 6)
-    .attr('text-anchor', 'end')
-    .attr('fill', 'currentColor')
-    .text(`Limit ${maxSag}%`);
-  svg.selectAll('rect')
-    .data(results)
-    .enter()
-    .append('rect')
-    .attr('x', result => x(result.label))
-    .attr('y', result => y(result.voltageSagPct))
-    .attr('width', x.bandwidth())
-    .attr('height', result => y(0) - y(result.voltageSagPct))
-    .attr('fill', result => result.checks.voltageSag ? 'var(--chart-pass)' : 'var(--chart-fail)');
+/** Both criteria for each motor, worst first, then every number. */
+function resultHtml(study) {
+  const { results, criteria } = study;
+  const rows = (value, limit, unit, digits) => results.map(result => ({
+    label: result.label, value: result[value], limit, status: verdict(result[value] <= limit, result[value], limit),
+    valueLabel: withUnit(result[value], unit, digits), note: `Limit ${withUnit(limit, unit)}`,
+  }));
+  return `<h3>Voltage dip of each motor, worst first</h3>
+    ${barChartHtml(rows('voltageSagPct', criteria.maxVoltageSagPct, '%', 1), { unit: '%', ariaLabel: 'Voltage dip of each motor against the limit' })}
+    <h3>Time to reach speed, longest first</h3>
+    ${barChartHtml(rows('accelTime', criteria.maxAccelerationTimeSec, 's', 1), { unit: 's', ariaLabel: 'Time to reach speed against the limit' })}
+    ${statusLegendHtml()}
+    <div class="table-scroll"><table class="data-table" aria-label="Motor starting results">
+      <thead><tr><th>Motor</th><th>Status</th><th>Method</th><th>Full-load current (A)</th><th>Starting current (kA)</th><th>Voltage dip (%)</th><th>Time to reach speed (s)</th></tr></thead>
+      <tbody>${results.map(result => `<tr><th scope="row">${escapeHtml(result.label)}</th><td>${statusBadgeHtml(result.status === 'pass' ? 'pass' : 'fail')}</td><td>${escapeHtml(METHOD_NAMES[result.starterType] || result.starterType)}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}</td><td>${result.accelTime.toFixed(2)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
 }
 
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', () => {
-    const loadBtn = document.getElementById('load-motors-btn');
-    const runBtn = document.getElementById('run-motors-btn');
-    const exportBtn = document.getElementById('export-motors-btn');
-    const inputs = document.getElementById('motor-inputs');
-    const readiness = document.getElementById('motorstart-readiness');
-    const resultsElement = document.getElementById('motorstart-results');
-    const chart = document.getElementById('motorstart-chart');
-    if (!loadBtn || !runBtn || !exportBtn || !inputs || !readiness || !resultsElement || !chart) return;
-    const drawMotorChart = (results, maxSag) => drawToFit(chart, () => renderChart(chart, results, maxSag), { min: Math.max(280, 100 + results.length * 26) });
+    const byId = id => document.getElementById(id);
+    const loadBtn = byId('load-motors-btn');
+    const runBtn = byId('run-motors-btn');
+    const exportBtn = byId('export-motors-btn');
+    const inputs = byId('motor-inputs');
+    const readiness = byId('motorstart-readiness');
+    const resultsElement = byId('motorstart-results');
+    if (!loadBtn || !runBtn || !exportBtn || !inputs || !readiness || !resultsElement) return;
     const projectOverrides = new Set();
     let projectInputModel = getProjectInputModel();
     let sourceById = new Map();
     let lastStudy = null;
+    let typedCount = 0;
 
-    loadBtn?.addEventListener('click', () => {
-      projectOverrides.clear();
-      projectInputModel = getProjectInputModel();
-      const motors = projectInputModel.motors;
-      sourceById = new Map(motors.map(motor => [motor.id, motor]));
-      lastStudy = null;
-      exportBtn.disabled = true;
-      if (!motors.length) {
-        inputs.innerHTML = '<p class="result-fail">No motors were found. Add a motor with horsepower to the One-Line, Equipment List, or Load List first.</p>';
-        readiness.innerHTML = '<div class="result-card result-warn"><strong>No study inputs available.</strong></div>';
-        runBtn.disabled = true;
-        return;
-      }
-      inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table">
-        <thead><tr><th>Use</th><th>Motor</th><th>Project sources</th><th>HP</th><th>V</th><th>PF</th><th>Eff.</th><th>LRC × FLA</th><th>Rth (Ω)</th><th>Xth (Ω)</th><th>Inertia</th><th>Method</th><th>Setting (pu)</th><th>Soft-start limit (× FLA)</th><th>Time (s)</th></tr></thead>
-        <tbody>${buildMotorRows(motors)}</tbody>
-      </table></div>
-      <p class="field-hint">Green-edged fields remain linked to the displayed project sources. Editing a field marks it as a local study override. Defaults of 0.90 power factor, 0.90 efficiency, and 6× locked-rotor current remain screening assumptions where project values are unavailable. Rth and Xth are at the motor terminals, so include the motor's own cable. A soft starter with no current limit is taken at full locked-rotor current, because its ramp ends at full voltage.</p>`;
-      inputs.querySelectorAll('tbody tr').forEach(row => {
-        const binding = projectInputModel.bindingsById[row.dataset.id];
-        row.querySelectorAll('input, select').forEach((element, index) => {
-          bindProjectField(element, binding, projectOverrides, `${row.dataset.id}.${element.className || index}`);
-        });
-      });
-      readiness.innerHTML = `<div class="result-card result-warn"><strong>${motors.length} project motor${motors.length === 1 ? '' : 's'} loaded.</strong><p>Complete Thevenin impedance and combined inertia, then run the selected motors.</p></div>`;
-      runBtn.disabled = false;
+    const rowsNow = () => [...inputs.querySelectorAll('tbody tr')];
+    const rowOf = id => rowsNow().find(row => row.dataset.id === id);
+    const nameOf = row => row.querySelector('.motor-tag')?.value.trim() || row.querySelector('.motor-name strong')?.textContent || 'Motor';
+    const say = (kind, title, text) => { readiness.innerHTML = title ? `<div class="result-card result-${kind}"><strong>${escapeHtml(title)}</strong>${text ? `<p>${escapeHtml(text)}</p>` : ''}</div>` : ''; };
+
+    const detail = mountMotorDetail({
+      host: byId('motor-detail'), chart: byId('motorstart-chart'), inputs,
+      rows: () => rowsNow().map(row => ({ id: row.dataset.id, name: nameOf(row) })),
+      rowOf,
+      resultOf: id => lastStudy?.results.find(result => result.id === id) || null,
+      criteria: () => lastStudy?.criteria || readCriteria(),
     });
 
-    renderProjectInputPanel({
-      container: document.querySelector('.main-content > .card'),
-      title: 'Motor inputs linked across this project',
-      summary: 'Motor identities and electrical values are merged across the One-Line, Equipment List, and Load List. Editing a linked field creates a local study override.',
-      bindings: projectInputModel.panelBindings,
-      missing: projectInputModel.missing,
-      onRefresh: () => loadBtn?.click(),
-    });
-    if (loadBtn) {
-      loadBtn.textContent = 'Refresh Motors from Project';
-      loadBtn.click();
+    function readCriteria() {
+      return { maxVoltageSagPct: Number(byId('max-sag-pct').value), maxAccelerationTimeSec: Number(byId('max-accel-sec').value) };
     }
 
-    runBtn?.addEventListener('click', () => {
-      const rows = [...inputs.querySelectorAll('tbody tr')].filter(row => row.querySelector('.motor-selected')?.checked);
-      if (!rows.length) {
-        readiness.innerHTML = '<div class="result-card result-warn"><strong>Select at least one motor.</strong></div>';
-        return;
+    /** Prepares the rows a table was just given. */
+    function wireRows(rows) {
+      rows.forEach(row => {
+        const component = sourceById.get(row.dataset.id);
+        showStarterFields(row, component, { fill: true });
+        tagMotorRow(row, component, projectOverrides);
+        row.querySelector('.motor-starter').addEventListener('change', () => showStarterFields(row, component, { fill: true }));
+        row.querySelector('.motor-tag')?.addEventListener('input', () => detail.refresh());
+      });
+    }
+
+    function addTypedMotor() {
+      typedCount += 1;
+      const motor = typedMotor(typedCount);
+      sourceById.set(motor.id, motor);
+      inputs.querySelector('tbody').insertAdjacentHTML('beforeend', motorRowsHtml([motor]));
+      const row = rowOf(motor.id);
+      wireRows([row]);
+      return row;
+    }
+
+    function loadMotors() {
+      projectOverrides.clear();
+      projectInputModel = getProjectInputModel();
+      const { motors } = projectInputModel;
+      typedCount = 0;
+      sourceById = new Map(motors.map(motor => [motor.id, motor]));
+      inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table" aria-label="Motors to study">${MOTOR_TABLE_HEAD}<tbody>${motorRowsHtml(motors)}</tbody></table></div>`;
+      wireRows(rowsNow());
+      // With no motor in the project there is one blank row, so that a single motor can be studied at once.
+      if (!motors.length) addTypedMotor();
+      runBtn.disabled = false;
+      detail.refresh();
+    }
+
+    function showStudy(study, { assessment = null } = {}) {
+      lastStudy = study;
+      resultsElement.innerHTML = `<div id="motorstart-answer"></div>${resultHtml(study)}`;
+      renderAnswer(byId('motorstart-answer'), describeStudyAnswer('motorStart', study, { assessment }), {
+        onAction: () => {
+          const failing = study.results.filter(result => result.status !== 'pass').sort((a, b) => b.voltageSagPct - a.voltageSagPct)[0];
+          const starter = rowOf(failing?.id)?.querySelector('.motor-starter');
+          starter?.scrollIntoView?.({ block: 'center' });
+          starter?.focus();
+        },
+      });
+      exportBtn.disabled = false;
+      detail.refresh();
+    }
+
+    loadBtn.addEventListener('click', () => {
+      lastStudy = null;
+      exportBtn.disabled = true;
+      resultsElement.innerHTML = '<p class="field-hint" data-no-result>Not run yet.</p>';
+      say();
+      loadMotors();
+    });
+    loadMotors();
+
+    byId('add-motor-btn').addEventListener('click', () => {
+      const row = addTypedMotor();
+      detail.show(row.dataset.id);
+      row.querySelector('.motor-tag').focus();
+    });
+    inputs.addEventListener('click', event => {
+      const row = event.target.closest?.('.motor-remove-btn')?.closest('tr');
+      if (!row) return;
+      sourceById.delete(row.dataset.id);
+      row.remove();
+      detail.refresh();
+    });
+
+    if (projectInputModel.motors.length) {
+      renderProjectInputPanel({
+        container: document.querySelector('.main-content > .card'),
+        title: 'Motors of this project',
+        summary: 'Names and electrical values come from the One-Line, the Equipment List and the Load List. A drive or starter drawn above a motor says how that motor starts. What you change here stays in this study.',
+        bindings: projectInputModel.panelBindings,
+        missing: projectInputModel.missing,
+        onRefresh: () => loadBtn.click(),
+      });
+    } else {
+      loadBtn.hidden = true;
+    }
+
+    const saved = getStudies()?.motorStart;
+    if (Array.isArray(saved?.results) && saved.results.length && saved.results.every(result => Number.isFinite(result?.voltageSagPct))) {
+      if (saved.criteria) {
+        byId('max-sag-pct').value = saved.criteria.maxVoltageSagPct;
+        byId('max-accel-sec').value = saved.criteria.maxAccelerationTimeSec;
       }
-      const criteria = {
-        maxVoltageSagPct: Number(document.getElementById('max-sag-pct').value) || 15,
-        maxAccelerationTimeSec: Number(document.getElementById('max-accel-sec').value) || 10
-      };
-      const cases = rows.map(row => readMotorInput(row, sourceById.get(row.dataset.id)));
-      const invalid = cases.map(input => ({ input, validation: validateMotorStartInput(input) })).filter(item => !item.validation.ready);
-      if (invalid.length) {
-        readiness.innerHTML = `<div class="result-card result-warn"><h3>Input review required</h3><ul>${invalid.map(item => `<li><strong>${escapeHtml(item.input.label)}</strong>: add ${escapeHtml(item.validation.errors.join(', '))}</li>`).join('')}</ul><p><strong>No result was saved.</strong></p></div>`;
-        resultsElement.innerHTML = '<p class="field-hint">Complete the required inputs to run this study.</p>';
+      showStudy(saved, { assessment: getStudyAssessments().motorStart });
+    }
+
+    runBtn.addEventListener('click', () => {
+      clearFieldMessages(document.querySelector('main'));
+      const criteria = readCriteria();
+      const wrong = [['max-sag-pct', criteria.maxVoltageSagPct, 'Enter a voltage dip above 0%.'], ['max-accel-sec', criteria.maxAccelerationTimeSec, 'Enter a time above 0 s.']].filter(([, value]) => !(value > 0));
+      const picked = rowsNow().filter(row => row.querySelector('.motor-selected')?.checked);
+      const block = (title, text) => {
+        say('warn', title, text);
+        lastStudy = null;
+        resultsElement.innerHTML = '<p class="field-hint" data-no-result>No result for these inputs.</p>';
         exportBtn.disabled = true;
-        drawMotorChart([], criteria.maxVoltageSagPct);
+        detail.refresh();
+      };
+      if (wrong.length) { block('Input review required', 'Complete the marked fields.'); wrong.forEach(([id, , text]) => showFieldMessage(byId(id), text, { focus: true })); return; }
+      if (!picked.length) { block('Tick at least one motor.', ''); return; }
+      const all = picked.map(row => { const input = readMotorRow(row, sourceById.get(row.dataset.id)); return { row, input, missing: missingInRow(row, input) }; });
+      const ready = all.filter(({ input }) => validateMotorStartInput(input).ready);
+      const open = all.filter(item => !ready.includes(item));
+      const notChecked = open.map(({ row, input }) => ({ label: nameOf(row), reason: `needs ${validateMotorStartInput(input).errors.join(', ').replace('Thevenin R or X', 'supply R or X').replace('combined inertia', 'inertia')}` }));
+      if (!ready.length) {
+        block('Input review required', `${open.length === 1 ? 'The motor needs' : 'No motor can be studied yet. Each needs'} the marked values.`);
+        showFieldMessages(open.flatMap(({ missing }) => missing));
         return;
       }
 
+      const cases = ready.map(({ input }) => input);
       const runContext = captureStudyRunContext('motorStart', {
         inputs: { criteria, cases },
         options: { criteria },
         assumptions: ['Thevenin motor-start screening uses the selected motor cases and active project network inputs.'],
       });
       const results = cases.map(input => calculateMotorStartCase(input, criteria));
-      const demand = summarizeMotorStartDemand(cases, results);
-      const snapshot = createStudyInputSnapshot(
-        'motorStart',
-        { criteria, cases },
-        projectInputModel.bindingsById,
-        projectOverrides
-      );
-      lastStudy = withStudyProvenance({
+      const snapshot = createStudyInputSnapshot('motorStart', { criteria, cases }, projectInputModel.bindingsById, projectOverrides);
+      const study = withStudyProvenance({
         runAt: new Date().toISOString(),
         method: 'Thevenin screening',
         criteria,
         cases,
         results,
-        ...demand,
+        ...(notChecked.length ? { notChecked } : {}),
+        ...summarizeMotorStartDemand(cases, results),
       }, snapshot);
-      saveStudyResult('motorStart', lastStudy, runContext);
-      const passes = results.filter(result => result.status === 'pass').length;
-      readiness.innerHTML = `<div class="result-card ${passes === results.length ? 'result-ok' : 'result-warn'}"><strong>${passes} of ${results.length} motors meet both screening criteria.</strong><p>${describeWhereSaved()} Controlling starting demand: ${demand.startingKva.toFixed(1)} kVA / ${demand.startingKw.toFixed(1)} kW.</p></div>`;
-      resultsElement.innerHTML = `<div class="table-scroll"><table class="data-table">
-        <thead><tr><th>Motor</th><th>Method</th><th>FLA (A)</th><th>Start (kA)</th><th>Sag</th><th>Acceleration</th><th>Status</th></tr></thead>
-        <tbody>${results.map(result => `<tr class="${result.status === 'pass' ? 'result-ok' : 'result-warn'}"><td>${escapeHtml(result.label)}</td><td>${escapeHtml(result.starterType.replace(/_/g, ' '))}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}% ${result.checks.voltageSag ? '✓' : 'Review'}</td><td>${result.accelTime.toFixed(2)} s ${result.checks.accelerationTime ? '✓' : 'Review'}</td><td><strong>${result.status === 'pass' ? 'Pass' : 'Review'}</strong></td></tr>`).join('')}</tbody>
-      </table></div>`;
-      drawMotorChart(results, criteria.maxVoltageSagPct);
-      exportBtn.disabled = false;
+      showStudy(study);
+      detail.show(ready[0].row.dataset.id, { ifNone: true });
+      open.forEach(({ missing }) => missing.forEach(([control, text]) => showFieldMessage(control, text)));
+      saveShownStudy('motorStart', study, runContext);
+      say(open.length ? 'warn' : 'ok', `${results.length} of ${all.length} motors studied.`, `${describeWhereSaved()} Largest starting demand: ${study.startingKva.toFixed(1)} kVA, ${study.startingKw.toFixed(1)} kW, ${study.controllingMotor?.label || ''}.${open.length ? ' The others need the marked values.' : ''}`);
     });
 
-    exportBtn?.addEventListener('click', () => {
+    exportBtn.addEventListener('click', () => {
       if (!lastStudy) return;
       const headers = ['motor', 'starter', 'fullLoadAmps', 'startingKA', 'voltageSagPct', 'accelerationTimeSec', 'status', 'freshness', 'eligibility', 'resultStatus', 'calculationVersion', 'calculatedAt', 'assumptions', 'warnings', 'provenance'];
       const lifecycle = studyExportMetadata(lastStudy, { assessment: getStudyAssessments().motorStart });

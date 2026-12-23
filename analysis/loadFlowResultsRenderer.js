@@ -1,5 +1,6 @@
 import { barChartHtml, loadFlowVoltageRows, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { branchLoadings, loadingBarRows } from '../src/network-studies/loadFlowView.mjs';
 import { busStatusLabel } from './loadFlowBusStatus.mjs';
 
 function formatNumber(value, digits, fallback = '') {
@@ -256,7 +257,7 @@ function buildNonConvergenceInsights(res, busLabelMap) {
 function buildBranchConnectionsSection(summary, busLabelMap) {
   const entries = Array.isArray(summary?.branchConnections) ? summary.branchConnections : [];
   if (!entries.length) return '';
-  let html = '<h3>Branch Device Connections</h3>';
+  let html = '<details class="study-more"><summary>Branch Device Connections</summary>';
   html += '<div class="study-branch-connections">';
   const grouped = new Map();
   entries.forEach(entry => {
@@ -305,7 +306,7 @@ function buildBranchConnectionsSection(summary, busLabelMap) {
     });
     html += '</tbody></table>';
   });
-  html += '</div>';
+  html += '</div></details>';
   return html;
 }
 
@@ -339,7 +340,24 @@ function resolveBusLabel(id, fallback, map) {
   return id;
 }
 
-export function renderLoadFlowResultsHtml(res, { stale = false } = {}) {
+/** Loading of each branch, worst first, as bars. @param {ReturnType<typeof branchLoadings>} branches @param {boolean} stale */
+function buildLoadingSection(branches, stale) {
+  if (!branches.length) return '';
+  const estimated = branches.some(branch => branch.loadingPct !== null && !branch.checked);
+  const unrated = branches.filter(branch => branch.loadingPct === null).length;
+  return '<h3>Loading of Cables and Transformers</h3>'
+    + barChartHtml(loadingBarRows(branches, { stale }), { unit: '%', max: 110, ariaLabel: 'Loading of each branch in percent of its rating, worst first' })
+    + '<p class="field-hint">The upright line marks 100% of the rating.'
+    + (estimated ? ' “Estimate” compares the current with the NEC table value for the size in the Cable Schedule, before any derating. It is not a verdict. Enter the ampacity on the One-Line for one.' : '')
+    + (unrated ? ` ${unrated} ${unrated === 1 ? 'branch has' : 'branches have'} no rating to compare with.` : '')
+    + '</p>';
+}
+
+/**
+ * @param {any} res
+ * @param {{ stale?: boolean, cables?: any[], typed?: boolean }} [options] `cables` are the rows of the Cable Schedule, for branches with no ampacity of their own
+ */
+export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typed = false } = {}) {
   const buses = Array.isArray(res?.buses)
     ? res.buses
     : Array.isArray(res)
@@ -377,7 +395,9 @@ export function renderLoadFlowResultsHtml(res, { stale = false } = {}) {
   // then falls back to the round-off floor.
   const lossContext = { maxMismatchKW: res?.maxMismatchKW, busCount: countDistinctBuses(buses) };
   html += buildSummaryList(res?.summary, lossContext);
-  html += buildBranchConnectionsSection(res?.summary, busLabelMap);
+  const branches = branchLoadings(res, { cables, typed });
+  const loadingOf = new Map(branches.map(branch => [branch.line, branch]));
+  html += buildLoadingSection(branches, stale);
 
   if (buses.length) {
     const voltageRows = loadFlowVoltageRows(buses, bus => resolveBusLabel(bus.id, bus.displayLabel, busLabelMap), { stale });
@@ -417,7 +437,7 @@ export function renderLoadFlowResultsHtml(res, { stale = false } = {}) {
 
   if (lines.length) {
     html += '<h3>Line Flows</h3>';
-    html += '<table><thead><tr><th>From</th><th>To</th><th>Phase</th><th>P (kW)</th><th>Q (kvar)</th><th>I (A)</th><th>From (kV)</th><th>To (kV)</th><th>ΔV (%)</th></tr></thead><tbody>';
+    html += '<table><thead><tr><th>From</th><th>To</th><th>Phase</th><th>P (kW)</th><th>Q (kvar)</th><th>I (A)</th><th>Rating (A)</th><th>Loading (%)</th><th>From (kV)</th><th>To (kV)</th><th>ΔV (%)</th></tr></thead><tbody>';
     lines.forEach(line => {
       const fromLabel = resolveBusLabel(line.from, line.fromLabel, busLabelMap);
       const toLabel = resolveBusLabel(line.to, line.toLabel, busLabelMap);
@@ -428,6 +448,8 @@ export function renderLoadFlowResultsHtml(res, { stale = false } = {}) {
         + `<td>${formatNumber(line.P, 2, '0.00')}</td>`
         + `<td>${formatNumber(line.Q, 2, '0.00')}</td>`
         + `<td>${escapeHtml(formatLineCurrent(line, transformerIds))}</td>`
+        + `<td>${formatNumber(loadingOf.get(line)?.ratingA, 0, '—')}</td>`
+        + `<td>${formatNumber(loadingOf.get(line)?.loadingPct, 1, '—')}</td>`
         + `<td>${formatNumber(line.fromKV, 3, '')}</td>`
         + `<td>${formatNumber(line.toKV, 3, '')}</td>`
         + `<td>${escapeHtml(formatLineDrop(line, transformerIds))}</td>`
@@ -468,6 +490,8 @@ export function renderLoadFlowResultsHtml(res, { stale = false } = {}) {
     });
     html += '</tbody></table>';
   }
+
+  html += buildBranchConnectionsSection(res?.summary, busLabelMap);
 
   return html || '<p>No load flow results.</p>';
 }
