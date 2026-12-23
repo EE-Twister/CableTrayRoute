@@ -244,11 +244,11 @@ export const THERMAL_GROUND_BENCHMARKS = [
     description: 'Uses the same 95 mm² Cu XLPE cable to exercise two implemented installation branches and the expected change in heat rejection.',
     assumptions: [
       'Both variants use outerSheathMm = 3 mm, armoured = false, U0_kV = 0, nCables = 1, and groupArrangement = flat defaults.',
-      'Direct burial uses 0.8 m depth and 1.0 K·m/W soil; tray uses the implemented single-layer h = 8 W/(m²·K) free-air screen.',
+      'Direct burial uses 0.8 m depth and 1.0 K·m/W soil; a perforated tray cools as free air: h = 0.21 / De^0.6 + 3.94 with T4 = 1 / (π De h Δθs^¼), IEC 60287-2-1.',
     ],
-    independentDerivation: 'The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.2414 A unrounded; tray gives 247.2087 A unrounded. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.3 A and 247.2 A; 0.1 A tolerances cover that documented rounding.',
+    independentDerivation: 'The same unrounded IEC-style heat balance is evaluated for direct burial and tray, changing only external T4 and ambient temperature. Direct burial gives 315.2414 A unrounded; tray gives 307.2 A, against 298 A in IEC 60364-5-52 for method E. Production rounds thermal terms to four decimals and current to 0.1 A, yielding 315.3 A and 307.2 A; 0.1 A tolerances cover that documented rounding.',
     limitations: [
-      'The tray branch is a single-layer free-air screen with a fixed convection coefficient; tray geometry, wind, spacing, and mutual heating require project-specific review.',
+      'The tray branch is one cable in still, shaded air; tray geometry, wind, sun, spacing, and mutual heating require project-specific review.',
       'The direct-burial branch assumes homogeneous soil and does not validate manufacturer ampacity tables.',
     ],
     run() {
@@ -269,7 +269,7 @@ export const THERMAL_GROUND_BENCHMARKS = [
       {
         key: 'trayAmpacityA',
         description: 'Tray rating',
-        expectedVal: 247.2,
+        expectedVal: 307.2,
         tolerance: 0.1,
         unit: 'A RMS',
         toleranceBasis: 'Absolute 0.1 A matches one-decimal production display and detects tray convection/ambient-branch drift.',

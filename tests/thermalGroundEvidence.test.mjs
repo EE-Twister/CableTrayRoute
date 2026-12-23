@@ -40,9 +40,21 @@ function thermalAmpacityOracle({ installMethod, ambientTempC }) {
   const dCable = 2.16 * dCoreGroup;
   const t3 = (6 / (2 * Math.PI)) * Math.log(1 + (2 * 3) / dCable);
   const dE = dCable + 2 * 3;
+  // In air T4 = 1 / (pi De h dTs^0.25) with h = 0.21 / De^0.6 + 3.94, solved on the surface rise by bisection.
+  const inAir = () => {
+    const inside = t1 / nCores + 0.02 + t3;
+    const coolingPerK = Math.PI * (dE / 1000) * (0.21 / (dE / 1000) ** 0.6 + 3.94);
+    let [low, high] = [0, 90 - ambientTempC];
+    for (let step = 0; step < 80; step += 1) {
+      const surface = (low + high) / 2;
+      if (coolingPerK * surface ** 1.25 > (90 - ambientTempC - surface) / inside) high = surface;
+      else low = surface;
+    }
+    return 1 / (coolingPerK * low ** 0.25);
+  };
   const t4 = installMethod === 'direct-burial'
     ? (1 / (2 * Math.PI)) * Math.log(2 * 0.8 / (dE / 1000) + Math.sqrt((2 * 0.8 / (dE / 1000)) ** 2 - 1))
-    : 1 / (8 * Math.PI * (dE / 1000));
+    : inAir();
   const totalR = t1 + nCores * (0.02 + t3 + t4);
   const rAc = thermalResistanceOracle({ sizeMm2, operatingTempC: 90, frequencyHz: 50 }).rAc;
   const ampacity = Math.sqrt((90 - ambientTempC) / (rAc * totalR));
