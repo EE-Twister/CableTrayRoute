@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { loadSample } from '../samplePages.mjs';
-import { openPage } from '../sizingOpen.mjs';
+import { openPage, text } from '../sizingOpen.mjs';
 
 const FEEDER = 'CBL-SWBD-MCC-101';
 
@@ -35,6 +35,19 @@ async function followsLoadFlow({ name, key, press, field, alsoTyped = [] }) {
 const caseOf = (title, options) => ({ title: `${title} goes out of date when the Load Flow behind the current of a feeder is run again`, run: () => followsLoadFlow(options) });
 
 export default {
+  busductSavedZero: {
+    title: 'Bus Duct runs a study again that an older version saved with 0 for a fault current that nobody had',
+    async run() {
+      const _inputs = { label: 'Run 1', material: 'Al', phases: 3, systemVoltageV: 480, currentA: 500, lengthFt: 100, powerFactor: 0.85, orientation: 'horizontal', ambientC: 40, stackedRuns: 1, faultCurrentKA: 0, conductorSpacingIn: 6, supportSpanFt: 10 };
+      const { runBusDuctStudy } = await import('../../../analysis/busDuctSizing.mjs');
+      const page = await openPage('busdust', store => store.setStudies({ busDuctSizing: { ...runBusDuctStudy(_inputs), _inputs } }));
+      assert.equal(page.byId('fault-ka').value, '');
+      await page.run('#calculate-btn');
+      assert.deepEqual(page.all('.field-message').map(text), []);
+      assert.match(page.headline(), /aluminum busway/);
+      page.clean();
+    },
+  },
   iec60287FeederFlow: caseOf('IEC 60287', { name: 'iec60287', key: 'iec60287', press: '#iec60287-form', field: 'load-current-a' }),
   thermalEnvFeederFlow: caseOf('Cable Thermal Environment', { name: 'cablethermalenv', key: 'cableThermalEnvironment', press: '#ctenv-run-btn', field: 'ct-design-current' }),
   busductFeederFlow: caseOf('Bus Duct', { name: 'busdust', key: 'busDuctSizing', press: '#calculate-btn', field: 'current-a', alsoTyped: [['power-factor', '0.9']] }),

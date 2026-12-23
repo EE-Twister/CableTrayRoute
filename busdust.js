@@ -209,6 +209,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // A blank saved with the study stays blank. The page's starting value would look like something they entered.
     if ('conductorSpacingIn' in inputs && !(inputs.conductorSpacingIn > 0)) document.getElementById('spacing-in').value = '';
     if ('supportSpanFt' in inputs && !(inputs.supportSpanFt > 0)) document.getElementById('span-ft').value = '';
+    // Older versions saved 0 where the project had no fault current.
+    if ('faultCurrentKA' in inputs && !(inputs.faultCurrentKA > 0)) document.getElementById('fault-ka').value = '';
     const fieldIds = {
       label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
       currentA: 'current-a', lengthFt: 'length-ft', powerFactor: 'power-factor', faultCurrentKA: 'fault-ka',
