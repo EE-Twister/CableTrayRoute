@@ -899,9 +899,9 @@ export function sizeFeeder(params) {
     tempRating,
     ocpdRating: ocpd,
     nec: {
-      continuousRule: 'NEC 210.20(A) / 215.3 — 125% of the continuous load and 100% of the rest',
+      continuousRule: 'NEC 210.20(A) / 215.3: 125% of the continuous load and 100% of the rest',
       conductorRule: `NEC Table ${conductor.ampacityTable} — ${conductor.insulationTempRating}C insulation data with NEC 110.14(C) ${conductor.terminalTempRating}C terminal cap (Table 310.16)`,
-      adjustmentRule: conductor.deratingFactor < 1 && continuousPart > 0 ? 'NEC 210.19(A)(1) / 215.2(A)(1) — 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
+      adjustmentRule: conductor.deratingFactor < 1 && continuousPart > 0 ? 'NEC 210.19(A)(1) / 215.2(A)(1): 125% of the continuous load before ambient and bundling factors, 100% of it after' : null,
       terminalRule: `NEC 110.14(C) — conductor ampacity limited by ${conductor.terminalTempRating}C equipment termination rating`,
       ambientRule: ambientTempC !== 30 ? `NEC 310.15(B)(1)(a) — ambient ${ambientTempC}°C correction factor ${ambientTempFactor(ambientTempC, conductor.insulationTempRating).toFixed(2)}` : null,
       bundlingRule: bundledConductors > 3 && !isSingleConductorTray(installationType) ? `NEC 310.15(C)(1) — ${bundledConductors} conductors bundling factor ${bundlingFactor(bundledConductors).toFixed(2)}` : null,
