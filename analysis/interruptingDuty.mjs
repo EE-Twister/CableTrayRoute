@@ -21,17 +21,27 @@
 // 3.2.12 says a higher X/R "should be considered special and reviewed with the manufacturer", so no
 // factor is made up here: the check says it needs that review.
 //   https://law.resource.org/pub/us/cfr/ibr/inc/ieee/ieee.c37.010.2016.pdf
+// Fuses above 1 kV are sensitive to asymmetry as well, so they use the total-rms factor:
+//   power fuses: symmetrical ratings are "based on available short-circuit current at locations where the
+//   X/R ratio is 15" (S&C Specification Bulletin 242-31, Table 1);
+//   https://sandc.com/globalassets/sac-electric/documents/public---documents/sales-manual-library---external-view/specification-bulletin-242-31.pdf
+//   cutouts, distribution links and fuses of a type nobody entered: no one test X/R applies. Where the
+//   total rms current is above the symmetrical rating the check asks for the asymmetrical rating.
+//   An entered asymmetrical rating settles either: asymmetrical / symmetrical is the factor it was tested at.
 
-import { deviceInterruptingRating, ratingVoltageGap } from './equipmentRatings.mjs';
+import { DEVICE_INTERRUPTING_FIELDS, deviceInterruptingRating, enteredValues, ratingVoltageGap } from './equipmentRatings.mjs';
 import { governingFault } from './governingFault.mjs';
 
 /** X/R the ratings of breakers above 1 kV already cover. */
 export const MV_RATED_XR = 17;
 const POWER_BREAKER_TEST_XR = 6.6;
 const FUSED_TEST_XR = 4.9;
+const POWER_FUSE_TEST_XR = 15;
+/** Asymmetrical (total rms) interrupting rating of a fuse above 1 kV (kA). */
+export const ASYMMETRICAL_INTERRUPTING_FIELDS = Object.freeze(['interrupting_rating_asym_ka']);
 
 /**
- * @typedef {'ul489-breaker' | 'power-breaker' | 'fused-power-breaker' | 'lv-fuse' | 'mv-breaker' | 'other'} DutyClass
+ * @typedef {'ul489-breaker' | 'power-breaker' | 'fused-power-breaker' | 'lv-fuse' | 'mv-breaker' | 'mv-power-fuse' | 'mv-fuse' | 'other'} DutyClass
  * @typedef {{
  *   dutyKA: number, faultKA: number, kind: import('./governingFault.mjs').GoverningFault['kind'],
  *   factor: number, xr: number | null, testXR: number | null, dutyClass: DutyClass,
@@ -47,9 +57,9 @@ export function ul489TestXR(ratingKA) {
 }
 
 /** @param {number} xr */
-const peakTerm = xr => 1 + Math.exp(-Math.PI / xr);
+export const peakTerm = xr => 1 + Math.exp(-Math.PI / xr);
 /** @param {number} xr */
-const rmsTerm = xr => Math.sqrt(1 + 2 * Math.exp((-2 * Math.PI) / xr));
+export const rmsTerm = xr => Math.sqrt(1 + 2 * Math.exp((-2 * Math.PI) / xr));
 
 /**
  * @param {'peak' | 'rms'} basis
@@ -73,6 +83,20 @@ function describe(component, device, keys) {
 }
 
 /**
+ * Whether a fuse above 1 kV is a power fuse, whose symmetrical rating is for X/R 15. Anything else, a type
+ * not entered included, is 'mv-fuse': its test X/R is not known.
+ * @param {any} component @param {any} device
+ * @returns {'mv-power-fuse' | 'mv-fuse'}
+ */
+function mediumVoltageFuseClass(component, device) {
+  for (const words of [describe(null, device, ['subtype', 'voltageClass']), describe(component, null, ['subtype', 'fuse_type'])]) {
+    if (/distribution|cutout|dropout|capacitor|semiconductor|photovoltaic|\b(cef|cmf)\b/.test(words)) return 'mv-fuse';
+    if (/power fuse|medium voltage|\b[er] rated\b|potential transformer|\bmv\b/.test(words)) return 'mv-power-fuse';
+  }
+  return 'mv-fuse';
+}
+
+/**
  * How a piece of equipment is rated. A low-voltage breaker that says nothing about its construction is
  * taken as a UL 489 breaker, whose factor is the larger one.
  *
@@ -88,7 +112,7 @@ export function interruptingDutyClass(component, device, systemKV) {
   const medium = systemKV !== null && systemKV > 0
     ? systemKV > 1
     : /\b(mv|hv)\b|medium voltage|high voltage/.test(text);
-  if (kind === 'fuse') return medium ? 'other' : 'lv-fuse';
+  if (kind === 'fuse') return medium ? mediumVoltageFuseClass(component, device) : 'lv-fuse';
   // A panel's main_interrupting_ka is the rating of its main breaker.
   if (kind === 'panel' && !medium && Number(component?.main_interrupting_ka ?? component?.props?.main_interrupting_ka) > 0) {
     return /fus/i.test(String(component?.main_device_type ?? component?.props?.main_device_type ?? '')) ? 'lv-fuse' : 'ul489-breaker';
@@ -124,6 +148,8 @@ const CLASS_LABELS = Object.freeze({
   'fused-power-breaker': 'fused power breaker',
   'lv-fuse': 'low-voltage fuse',
   'mv-breaker': 'breaker above 1 kV',
+  'mv-power-fuse': 'power fuse above 1 kV',
+  'mv-fuse': 'fuse above 1 kV',
   other: 'equipment'
 });
 
@@ -135,13 +161,49 @@ const CLASS_LABELS = Object.freeze({
  * @param {number} studyKV
  * @param {number | null} kv
  */
-function interruptingVoltageGap(component, device, studyKV, kv) {
+export function interruptingVoltageGap(component, device, studyKV, kv) {
   if (device) {
     const own = deviceInterruptingRating(device, kv);
     if (own.ratingKA !== null) return '';
     if (own.notRatedForVoltage) return 'The linked device has no interrupting rating at this voltage.';
   }
   return component ? ratingVoltageGap(component, studyKV) : '';
+}
+
+/**
+ * Applies the asymmetry rule for fuses above 1 kV to a duty.
+ * @param {InterruptingDuty} duty @param {any} component @param {number | null} ratingKA @param {string} voltageGap
+ */
+function applyMediumVoltageFuse(duty, component, ratingKA, voltageGap) {
+  const { xr, faultKA } = duty;
+  const notes = voltageGap ? [voltageGap] : [];
+  const asymmetricalKA = enteredValues(component, ASYMMETRICAL_INTERRUPTING_FIELDS)[0] ?? null;
+  // The two entered ratings belong together, so a lower linked rating does not change what they say.
+  const symmetricalKA = enteredValues(component, DEVICE_INTERRUPTING_FIELDS)[0] ?? ratingKA;
+  const ratio = asymmetricalKA !== null && symmetricalKA !== null ? asymmetricalKA / symmetricalKA : null;
+  const ratioUsable = ratio !== null && ratio >= 1 && ratio <= rmsTerm(Infinity) + 0.01;
+  if (ratio !== null && !ratioUsable) notes.push(`The asymmetrical rating ${asymmetricalKA} kA is not 1 to 1.73 times the symmetrical ${symmetricalKA} kA, so it is not used.`);
+  if (!ratioUsable && duty.dutyClass === 'mv-power-fuse') duty.testXR = POWER_FUSE_TEST_XR;
+  const testedFactor = ratioUsable ? /** @type {number} */ (ratio) : duty.testXR === null ? null : rmsTerm(duty.testXR);
+  // Without an X/R, the highest factor there is: that of a circuit with no resistance.
+  const factor = Math.max(1, rmsTerm(xr ?? Infinity) / (testedFactor ?? 1));
+  if (testedFactor === null) {
+    if (ratingKA !== null && ratingKA < faultKA * factor) {
+      duty.needsReview = true;
+      notes.push(`The fault is up to ${(faultKA * factor).toFixed(2)} kA rms asymmetrical${xr === null ? '' : ` at X/R ${xrText(xr)}`}, and the X/R this fuse was tested at is not known. Enter its asymmetrical interrupting rating, or its fuse type.`);
+    }
+  } else if (xr === null) {
+    if (ratingKA !== null && ratingKA < faultKA * factor) duty.needsReview = true;
+    notes.push('No X/R is known here, so the rating was not checked for asymmetry.');
+  } else if (factor > 1) {
+    duty.factor = factor;
+    duty.dutyKA = faultKA * factor;
+    notes.push(ratioUsable
+      ? `At X/R ${xrText(xr)} the asymmetrical current is ${rmsTerm(xr).toFixed(3)} times the symmetrical, above the ${testedFactor.toFixed(3)} of the entered ratings, so ${faultKA.toFixed(2)} kA is multiplied by ${factor.toFixed(3)}.`
+      : `The system X/R ${xrText(xr)} is above the ${duty.testXR} a ${CLASS_LABELS[duty.dutyClass]} is rated at, so ${faultKA.toFixed(2)} kA is multiplied by ${factor.toFixed(3)}.`);
+  }
+  duty.note = notes.join(' ');
+  return duty;
 }
 
 /** @param {number} xr */
@@ -180,6 +242,7 @@ export function interruptingDuty(shortCircuit, { component = null, device = null
     }
     return duty;
   }
+  if (dutyClass === 'mv-power-fuse' || dutyClass === 'mv-fuse') return applyMediumVoltageFuse(duty, component, ratingKA, voltageGap);
   duty.testXR = dutyClass === 'ul489-breaker' ? ul489TestXR(ratingKA) : dutyClass === 'power-breaker' ? POWER_BREAKER_TEST_XR : FUSED_TEST_XR;
   const basis = dutyClass === 'ul489-breaker' || dutyClass === 'power-breaker' ? 'peak' : 'rms';
   if (xr === null) {

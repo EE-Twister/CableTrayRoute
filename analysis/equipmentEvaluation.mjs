@@ -11,6 +11,7 @@
  *   3. Cable short-circuit thermal duty (NEC 110.10, ICEA P-32-382 by insulation type), at the end
  *      of the cable where the fault heats it most
  *   4. SCCR (Short-Circuit Current Rating) for MCC / motor-control equipment
+ *   5. First-cycle peak (close and latch) and momentary (rms asymmetrical) ratings
  */
 
 import { parseConductorSize } from '../utils/conductorSize.mjs';
@@ -31,7 +32,9 @@ import {
 import { cableDamageConstant } from './cableDamage.mjs';
 import { governingFault } from './governingFault.mjs';
 import { PROTECTIVE_TYPES, clearingFor, createCableFaultEnds } from './cableFaultEnds.mjs';
-import { interruptingDuty } from './interruptingDuty.mjs';
+import { interruptingDuty, interruptingDutyClass, interruptingVoltageGap } from './interruptingDuty.mjs';
+import { MOMENTARY_RATING_FIELDS, checkFirstCycle, peakRating } from './peakDuty.mjs';
+import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
 import { guardSpreadsheetText } from '../utils/csv.mjs';
 import { checkNotes, EVAL_STATUS } from './equipmentChecks.mjs';
 
@@ -236,6 +239,7 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
 
   const catalogMap = new Map((deviceCatalog ?? []).map(d => [d.id, d]));
   const results = [];
+  const frequencyHz = resolveSystemFrequencyHz(components ?? []);
 
   // ── Evaluate protective devices on the one-line ─────────────────────────
   for (const comp of (components ?? [])) {
@@ -261,7 +265,13 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
     const withstand = { ...checkWithstand(rated.ratingKA, rated.cycles, faultKA, clearing.seconds), ..._note(clearing.note) };
     const sccr      = sccrKA != null ? _withVoltageGap(checkSccr(sccrKA, faultKA), voltageGap) : null;
 
-    const checks = { aic, withstand, ...(sccr ? { sccr } : {}) };
+    const firstCycle = _firstCycleChecks(comp, cat, compSc, {
+      mediumVoltageBreaker: interruptingDutyClass(comp, cat, systemKV) === 'mv-breaker',
+      interruptingKA: interrupting.ratingKA,
+      frequencyHz,
+    }, interruptingVoltageGap(comp, cat, Number(compSc.prefaultKV), systemKV));
+
+    const checks = { aic, withstand, ...(sccr ? { sccr } : {}), ...firstCycle };
     results.push({
       id:           comp.id,
       label:        tagOf(comp),
@@ -299,13 +309,15 @@ export function evaluateEquipment(components, cables, studies, deviceCatalog = [
 
     // An MCC is rated by its SCCR alone; the other two ratings are checked only where entered.
     const sccrKA = isMcc ? (enteredValues(comp, [...SCCR_FIELDS, 'short_circuit_rating_ka'])[0] ?? null) : null;
+    const firstCycle = _firstCycleChecks(comp, null, compSc, {}, voltageGap);
     const checks = isMcc
       ? {
         sccr: _withVoltageGap(checkSccr(sccrKA, faultKA), voltageGap),
         ...(interruptKA != null ? { aic } : {}),
         ...(rated.ratingKA != null ? { withstand } : {}),
+        ...firstCycle,
       }
-      : { aic, withstand };
+      : { aic, withstand, ...firstCycle };
     results.push({
       id:           comp.id,
       label:        tagOf(comp),
@@ -518,6 +530,23 @@ function _withstandRating(comp, device, systemKV) {
   return candidates.sort((a, b) => energy(a) - energy(b))[0] ?? { ratingKA: null, cycles: null };
 }
 
+/**
+ * Peak and momentary checks. Each is added only where its rating is known, except on a breaker above 1 kV,
+ * which always has a closing and latching duty.
+ */
+function _firstCycleChecks(comp, device, compSc, breaker, voltageGap) {
+  const peak = peakRating(comp, device, breaker);
+  const momentaryKA = enteredValues(comp, MOMENTARY_RATING_FIELDS)[0] ?? null;
+  const check = (ratingKA, basis, coveredXR, note) => {
+    const result = checkFirstCycle(ratingKA, compSc, basis, coveredXR);
+    return _withVoltageGap({ ...result, ..._note([note, result.note].filter(Boolean).join(' ')) }, voltageGap);
+  };
+  return {
+    ...(peak.ratingKA != null || breaker.mediumVoltageBreaker ? { peak: check(peak.ratingKA, 'peak', peak.coveredXR, peak.note) } : {}),
+    ...(momentaryKA != null ? { momentary: check(momentaryKA, 'rms', null, '') } : {}),
+  };
+}
+
 /** A pass on a rating that does not hold at this voltage is not a pass. A failure stays one. */
 function _withVoltageGap(result, voltageGap) {
   if (!voltageGap || result.status !== EVAL_STATUS.PASS) return result;
@@ -526,6 +555,7 @@ function _withVoltageGap(result, voltageGap) {
 
 function _checkRatingStr(checkName, result) {
   if (checkName === 'aic')      return result.ratingKA      != null ? String(result.ratingKA)   : '';
+  if (checkName === 'peak' || checkName === 'momentary') return result.ratingKA != null ? String(result.ratingKA) : '';
   if (checkName === 'withstand') return result.ratingKA     != null ? String(result.ratingKA)   : '';
   if (checkName === 'sccr')      return result.sccrKA       != null ? String(result.sccrKA)     : '';
   if (checkName === 'thermal')   return result.actualMm2    != null ? `${result.actualMm2} mm²` : '';

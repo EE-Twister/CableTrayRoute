@@ -243,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const rows = evaluationChecks(evals).filter(({ entry, status }) => (statusFilter === 'all' || status === statusFilter) && (typeFilter === 'all' || entryTypeGroup(entry.type) === typeFilter));
     const cables = rows.filter(row => row.check === 'thermal');
     fillTable('equip-table', 'equip-table-body', rows.filter(row => row.check !== 'thermal'), row => [
-      typeName(row.entry), CHECK_NAMES[row.check], badge(row.status), row.result.ratingKA ?? row.result.sccrKA, row.result.faultKA, row.result.marginKA,
+      typeName(row.entry), CHECK_NAMES[row.check], badge(row.status), withKind(row, row.result.ratingKA ?? row.result.sccrKA), withKind(row, row.result.faultKA), row.result.marginKA,
     ]);
     fillTable('equip-cable-table', 'equip-cable-body', cables, row => [badge(row.status), row.rating, row.duty, row.result.faultKA, row.result.clearingTimeS]);
     emptyMsg.hidden = rows.length > 0 || !evals.length;
@@ -363,6 +363,10 @@ function entryTypeGroup(type) {
   return 'other';
 }
 
+/** Peak and momentary values are not symmetrical rms like the others in the table. */
+const FIRST_CYCLE_UNITS = { peak: 'peak', momentary: 'asym.' };
+const withKind = (row, value) => (value !== null && value !== undefined && FIRST_CYCLE_UNITS[row.check] ? `${value} ${FIRST_CYCLE_UNITS[row.check]}` : value);
+
 /** @param {boolean} [single] for the item that is typed on this page: what is missing is entered here, not on the drawing */
 function _checkNoteUI(checkName, result, single = false) {
   const reason = _checkReasonUI(checkName, result);
@@ -375,6 +379,8 @@ function _checkReasonUI(checkName, result) {
     if (checkName === 'aic' && result.faultKA == null)        return 'Run Short Circuit study first.';
     if (checkName === 'aic')                                  return '';
     if (result.voltageGap)                                    return '';
+    if (checkName === 'peak' && result.ratingKA == null)      return 'Enter peak rating or interrupt rating in one-line properties.';
+    if (checkName === 'peak' || checkName === 'momentary')    return result.xrUnknown ? '' : 'Run Short Circuit study first.';
     if (result.durationMissing)                               return 'Enter how many cycles the withstand rating is for in one-line properties.';
     if (checkName === 'withstand' && result.ratingKA == null) return 'Enter withstand rating in one-line properties.';
     if (checkName === 'sccr' && result.sccrKA == null)        return 'Enter SCCR in one-line properties.';
@@ -388,6 +394,8 @@ function _checkReasonUI(checkName, result) {
   if (result.status === 'fail') {
     if (checkName === 'aic')       return `Fault ${result.dutyKA ?? result.faultKA} kA${result.xrFactor > 1 ? ' (with the X/R factor)' : ''} > rating ${result.ratingKA} kA.`;
     if (checkName === 'withstand') return `Fault ${result.faultKA} kA > adj. withstand ${result.adjustedRatingKA} kA.`;
+    if (checkName === 'peak')      return `Fault peak ${result.faultKA} kA > peak rating ${result.ratingKA} kA.`;
+    if (checkName === 'momentary') return `Fault ${result.faultKA} kA rms asymmetrical > momentary rating ${result.ratingKA} kA.`;
     if (checkName === 'sccr')      return `Fault ${result.faultKA} kA > SCCR ${result.sccrKA} kA.`;
     if (checkName === 'thermal')   return `Min ${result.minMm2} mm² > actual ${result.actualMm2} mm².`;
   }
