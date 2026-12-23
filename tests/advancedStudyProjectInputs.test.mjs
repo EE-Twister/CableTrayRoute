@@ -65,6 +65,15 @@ assert.equal(withArc('tcc').inputs.t_clear, 0.35);
 assert.equal(withArc('default-assumption').inputs.t_clear, null);
 assert.ok(withArc('default-assumption').warnings.some(line => /Run Arc Flash|run Arc Flash/.test(line)));
 
+// The frequency comes from the site data, then the generator, then the rest of the drawing. 60 Hz is no project value.
+assert.deepEqual([transient.inputs.f, transient.frequencySource], [60, '']);
+const with50Hz = structuredClone(oneLine);
+with50Hz.sheets[0].components[0].props = { frequency_hz: 50 };
+const drawnFrequency = buildTransientStabilityProjectInputs(with50Hz, {});
+assert.deepEqual([drawnFrequency.inputs.f, drawnFrequency.frequencySource], [50, 'One-Line']);
+const siteFrequency = buildTransientStabilityProjectInputs(with50Hz, {}, { siteFrequencyHz: 60 });
+assert.deepEqual([siteFrequency.inputs.f, siteFrequency.frequencySource], [60, 'Site data']);
+
 const frequency = buildFrequencyScanProjectInputs(oneLine, {
   shortCircuit: { availableFaultKa: 10, xrRatio: 12 },
 }, [{ id: 'C1', tag: 'C-1', r_ohm_per_kft: 0.05, x_ohm_per_kft: 0.04, length_ft: 500 }]);

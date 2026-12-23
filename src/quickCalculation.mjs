@@ -113,7 +113,7 @@ export const listHeld = () => [...state.held.values()].map(copy);
  * @param {any} stored What the project holds now.
  * @returns {{value: any, conflict: boolean}} `conflict` when a list was changed in both places.
  */
-export const mergeHeld = ({ key, base, value }, stored) => mergeParts(base, value, stored, NESTED_KEYS.has(key) ? 2 : 1);
+export const mergeHeld = ({ key, base, value }, stored) => mergeParts(base, value, stored, NESTED_KEYS.has(key || '') ? 2 : 1);
 
 /** @param {any} base @param {any} value @param {any} stored @param {number} depth @returns {{value: any, conflict: boolean}} */
 function mergeParts(base, value, stored, depth) {
