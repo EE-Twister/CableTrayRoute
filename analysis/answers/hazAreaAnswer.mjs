@@ -1,13 +1,13 @@
 // @ts-check
 /** What a hazardous area check says: which device may not stand where it stands, and which could not be judged. */
 import { countOf } from '../answerModel.mjs';
-import { equipmentStatus } from '../hazAreaClassification.mjs';
+import { equipmentStatus, sayIssue } from '../hazAreaClassification.mjs';
 
 /** The label that the study puts before each of its sentences says what the row already says. @param {any} row */
 const reasonOf = row => {
   const text = String([...(row.failures || []), ...(row.warnings || [])][0] || '');
   const plain = text.startsWith(`${row.label}: `) ? text.slice(String(row.label).length + 2) : text;
-  return plain.replace(/^Incomplete — /, '').replace('NOT rated', 'not rated').replace('NOT suitable', 'not suitable').replace('NOT cover', 'not cover').replace(/^[a-z]/, letter => letter.toUpperCase());
+  return sayIssue(plain).replace('NOT rated', 'not rated').replace('NOT suitable', 'not suitable').replace('NOT cover', 'not cover').replace(/^[a-z]/, letter => letter.toUpperCase());
 };
 /** @param {any} row */
 const nameOf = row => row.label || row.equipId || 'A device';

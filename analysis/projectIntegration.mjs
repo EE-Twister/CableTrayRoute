@@ -944,7 +944,8 @@ export function buildBessHazardProjectInputs(project = {}) {
   const battery = studyIsEligible(project.studyAssessments, 'batterySizing', project.allowUnassessedStudies)
     ? (project.studies?.batterySizing || {}) : {};
   const equipment = (Array.isArray(project.equipment) ? project.equipment : []).find(item => (
-    /battery|bess|ups|energy storage/i.test([item.category, item.subCategory, item.description, item.tag].filter(Boolean).join(' '))
+    // "UPS" as a word: "Pump groups" is no battery.
+    /battery|bess|(?<![a-z])ups(?![a-z])|energy storage/i.test([item.category, item.subCategory, item.description, item.tag].filter(Boolean).join(' '))
   )) || {};
   const rawChemistry = text(equipment.chemistry || battery.chemistry).toLowerCase();
   const chemistry = rawChemistry.includes('nicd') || rawChemistry.includes('nickel') ? 'NiCd'
@@ -962,11 +963,12 @@ export function buildBessHazardProjectInputs(project = {}) {
   const hasBatterySource = Object.keys(battery).length > 0 || Boolean(equipment.id);
   // The racks that Battery Sizing drew hold what will stand in the room, which is often more than the size it chose.
   const installedKwh = finite(battery.rackLayoutSummary?.installedKwh, 0);
-  const ratedKwh = finite(
-    equipment.ratedKwh || equipment.capacityKwh || equipment.energyKwh
-      || installedKwh || battery.selectedBankKwh || battery.selectedKwh || battery.kwhSelected,
-    0
-  );
+  const equipmentKwh = finite(equipment.ratedKwh || equipment.capacityKwh || equipment.energyKwh, 0);
+  const ratedKwh = equipmentKwh || finite(installedKwh || battery.selectedBankKwh || battery.selectedKwh || battery.kwhSelected, 0);
+  // Each value names the record it came from. A battery in the Equipment List without a capacity leaves that to Battery Sizing.
+  const fromEquipment = (field, given, otherPath, otherLabel) => (given
+    ? { sourcePath: `equipment.${equipment.id || equipment.tag || 'battery'}.${field}`, sourceLabel: 'Equipment' }
+    : { sourcePath: otherPath, sourceLabel: otherLabel });
   return {
     chemistryUnclear,
     inputs: {
@@ -978,10 +980,13 @@ export function buildBessHazardProjectInputs(project = {}) {
       ambientC: normalizeProjectMeta(project.projectMeta).maxAmbientTempC,
     },
     bindings: {
-      ratedKwh: { sourcePath: ratedKwh && equipment.id ? `equipment.${equipment.id}.ratedKwh` : `studyResults.batterySizing.${installedKwh ? 'rackLayoutSummary.installedKwh' : 'selectedBankKwh'}`, sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing', detail: !equipment.id && installedKwh ? `Installed in the racks drawn there. The size chosen is ${battery.selectedBankKwh ?? 'not saved'} kWh.` : '' },
-      chemistry: { state: chemistry ? undefined : rawChemistry ? 'missing' : 'default', detail: chemistryUnclear, sourcePath: equipment.id ? `equipment.${equipment.id}.chemistry` : 'studyResults.batterySizing.chemistry', sourceLabel: equipment.id ? 'Equipment' : 'Battery Sizing' },
-      cellsPerModule: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.cellsPerModule', sourceLabel: 'Battery rack layout' },
-      modulesPerRack: { sourcePath: 'studyResults.batterySizing.rackLayoutInputs.modulesPerRack', sourceLabel: 'Battery rack layout' },
+      ratedKwh: {
+        ...fromEquipment('ratedKwh', equipmentKwh, `studyResults.batterySizing.${installedKwh ? 'rackLayoutSummary.installedKwh' : 'selectedBankKwh'}`, 'Battery Sizing'),
+        detail: !equipmentKwh && installedKwh ? `Installed in the racks drawn there. The size chosen is ${battery.selectedBankKwh ?? 'not saved'} kWh.` : ''
+      },
+      chemistry: { state: chemistry ? undefined : rawChemistry ? 'missing' : 'default', detail: chemistryUnclear, ...fromEquipment('chemistry', equipment.chemistry, 'studyResults.batterySizing.chemistry', 'Battery Sizing') },
+      cellsPerModule: fromEquipment('cellsPerModule', Number.isFinite(finite(equipment.cellsPerModule, Number.NaN)), 'studyResults.batterySizing.rackLayoutInputs.cellsPerModule', 'Battery rack layout'),
+      modulesPerRack: fromEquipment('modulesPerRack', Number.isFinite(finite(equipment.modulesPerRack, Number.NaN)), 'studyResults.batterySizing.rackLayoutInputs.modulesPerRack', 'Battery rack layout'),
       ambientC: { sourcePath: 'siteData.ambientMaxC', sourceLabel: 'Maximum ambient' },
     },
     missing: ratedKwh ? [] : ['Run Battery Sizing or add BESS equipment capacity.'],

@@ -12,6 +12,7 @@ import {
   buildHazAreaMapModel,
   normalizeHazAreaLayout,
   equipmentStatus,
+  sayIssue,
   protectionTypesFor,
   zonesNeeded,
 } from '../../analysis/hazAreaClassification.mjs';
@@ -648,7 +649,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const devices = result.equipment.map(row => ({ ...row, status: equipmentStatus(row, result) }));
     const order = ['FAIL', 'INCOMPLETE', 'WARN', 'PASS'];
     const rows = [...devices].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status)).map(r => {
-      const issues = [...(r.failures || []), ...(r.warnings || []), ...(mapEquipment.get(r.equipId)?.geometryWarnings || [])];
+      const issues = [...(r.failures || []), ...(r.warnings || []), ...(mapEquipment.get(r.equipId)?.geometryWarnings || [])].map(sayIssue);
       return `
         <tr>
           <th scope="row"><code>${escapeHtml(r.equipId)}</code> ${escapeHtml(r.label || '')}</th>
@@ -821,7 +822,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ...(equipment.failures || []),
       ...(equipment.warnings || []),
       ...(equipment.geometryWarnings || [])
-    ];
+    ].map(sayIssue);
 
     mapInspectorEl.innerHTML = `
       <div class="haz-inspector-header">
@@ -1378,7 +1379,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ...(row.failures || []),
           ...(row.warnings || []),
           ...(mapped?.geometryWarnings || [])
-        ].join('; ');
+        ].map(sayIssue).join('; ');
         return [
           row.equipId,
           row.label,

@@ -694,8 +694,8 @@ describe('missing group or temperature class is incomplete, not a pass', () => {
   });
 
   const gaps = {
-    'equipment group': [hydrogen, { ...motor, exGroup: undefined }, /equipment gas\/dust group is not specified/],
-    'equipment T-rating': [hydrogen, { ...motor, tRating: undefined }, /equipment T-rating is not specified/],
+    'equipment group': [hydrogen, { ...motor, exGroup: undefined }, /equipment gas\/dust group is not specified/i],
+    'equipment T-rating': [hydrogen, { ...motor, tRating: undefined }, /equipment T-rating is not specified/i],
     'area group': [{ ...hydrogen, gasGroup: undefined }, motor, /area's gas\/dust group is not specified/],
     'area T-rating': [{ ...hydrogen, tRating: undefined }, motor, /area's minimum T-rating is not specified/],
   };

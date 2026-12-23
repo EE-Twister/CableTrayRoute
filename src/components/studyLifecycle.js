@@ -64,7 +64,7 @@ function aggregateAssessments(route, resultKeys = route.resultKeys) {
     studyKey,
     assessment: getStudyAssessment(studyKey),
     dirty: lifecycleState.dirtyByStudyKey[studyKey] === true || hidden.has(studyKey),
-  }));
+  })).filter(item => item.assessment?.present || resultKeys.length === 1 || !route.optionalResultKeys?.includes(item.studyKey));
   const present = assessments.filter(item => item.assessment?.present);
   const aggregate = summarizeStudyAssessments(present);
   // A route can declare several result keys while only one has been saved.
@@ -197,6 +197,16 @@ function gateControls(controls, gate, message) {
       delete control.dataset.studyLifecyclePreviousDisabled;
     }
   });
+}
+
+/**
+ * Switch an export on or off for a reason of the page, such as nothing to export. While the export is held because the
+ * study has to run again it stays off, and the page's word counts once the hold ends.
+ * @param {any} control @param {boolean} ready
+ */
+export function setExportReady(control, ready) {
+  if (control.dataset.studyLifecycleDisabled === 'true') control.dataset.studyLifecyclePreviousDisabled = String(!ready);
+  else control.disabled = !ready;
 }
 
 /** Why an export is held back, in the words of the notice. */
@@ -367,6 +377,20 @@ export function markStudyInputsChanged(studyKeys) {
     fields.find(field => (route ? isPageInput(field) : !field.disabled && !field.closest('[data-study-lifecycle-ignore],.study-review-panel')))
       ?.dispatchEvent(new Event('input', { bubbles: true }));
   });
+}
+
+/**
+ * Say that the inputs of these studies are again those of their result, for a page that compares them itself: a value
+ * typed back, or "Revert to last calculated inputs".
+ * @param {string[]} studyKeys
+ */
+export function markStudyInputsRestored(studyKeys) {
+  const marked = studyKeys.filter(studyKey => lifecycleState.dirtyByStudyKey[studyKey]);
+  if (!marked.length) return;
+  marked.forEach(studyKey => { lifecycleState.dirtyByStudyKey[studyKey] = false; });
+  lifecycleState.dirty = Object.values(lifecycleState.dirtyByStudyKey).some(Boolean);
+  // The bar, the exports and the line that offers to save a result all listen to this.
+  document.dispatchEvent(new CustomEvent(RESULT_FRESHNESS_EVENT, { detail: { outdated: false } }));
 }
 
 // A form that is cleared changes its inputs without an input event.

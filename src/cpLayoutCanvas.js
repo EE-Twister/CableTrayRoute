@@ -1,6 +1,6 @@
 import { escapeHtml } from './htmlSafety.mjs';
 import { getUnitSystem } from '../units.js';
-import { MAX_ATTENUATION_FACTOR, MIN_SEGMENT_EFFECTIVENESS } from './studies/cp/distributionModel.js';
+import { HOTSPOT_BANDS, assessHotspot, hotspotLines } from './safety/cpHotspots.mjs';
 
 const DEFAULT_VIEW = {
   width: 1200,
@@ -17,11 +17,6 @@ const LAYERS = {
 const VIEW_MODES = {
   design: 'design',
   measurement: 'measurement'
-};
-
-const HEATMAP_THRESHOLDS = {
-  medium: 0.4,
-  high: 0.7
 };
 
 const HEATMAP_PALETTE = [
@@ -484,82 +479,12 @@ export function initCpLayoutCanvas({
   }
 
   function buildSegmentAssessment(index) {
-    const assessment = state.assessmentData || {};
-    const profileData = assessment.profileData || {};
-    const conservativeScenario = profileData?.scenarios?.conservative || {};
-    const conservativeDemand = Array.isArray(conservativeScenario.currentDemand) ? conservativeScenario.currentDemand : [];
-    const conservativePotential = Array.isArray(conservativeScenario.potential) ? conservativeScenario.potential : [];
-    const attenuationRows = Array.isArray(profileData.attenuation) ? profileData.attenuation : [];
-    const thresholdBands = profileData.thresholdBands || {};
-    const distributionSegments = Array.isArray(assessment.distributionModel?.segments) ? assessment.distributionModel.segments : [];
-    const interferenceScore = toNumber(assessment.interferenceAssessment?.score, 0);
-    const safetyMarginPercent = toNumber(assessment.safetyMarginPercent, 0);
-    const safetyMarginYears = toNumber(assessment.safetyMarginYears, 0);
-    const lowSafetyMargin = safetyMarginYears < 0 || safetyMarginPercent < 15;
-
-    const attenuationValue = toNumber(attenuationRows[index]?.value ?? distributionSegments[index]?.attenuationFactor, 1);
-    const demandRatio = toNumber(conservativeDemand[index]?.passMetricValue, 1);
-    const potentialKnown = conservativePotential.length > 0 || Number.isFinite(assessment.measuredInstantOffPotentialMv);
-    const potentialMv = toNumber(conservativePotential[index]?.value, toNumber(assessment.measuredInstantOffPotentialMv, -850));
-
-    const demandLimit = toNumber(thresholdBands?.currentDemandRatio?.passWhenLessThanOrEqual, 1);
-    const potentialLimit = toNumber(thresholdBands?.potentialMv?.passWhenLessThanOrEqual, -850);
-
-    const attenuationFail = attenuationValue > MAX_ATTENUATION_FACTOR;
-    const demandFail = demandRatio > demandLimit;
-    const potentialFail = potentialMv > potentialLimit;
-    const failedCriteria = attenuationFail || demandFail || potentialFail;
-
-    const attenuationRisk = clamp01((MIN_SEGMENT_EFFECTIVENESS + 0.18 - (1 / Math.max(attenuationValue, 0.01))) / 0.33);
-    const demandRisk = clamp01((demandRatio - 0.82) / 0.55);
-    const potentialRisk = clamp01((potentialMv + 900) / 110);
-    const interferenceRisk = clamp01(interferenceScore / 20);
-    const safetyRisk = lowSafetyMargin ? clamp01((15 - Math.max(safetyMarginPercent, -25)) / 40) : 0;
     const segment = state.geometry.structureSegments[index];
-    const segmentMid = segment
-      ? { x: (segment.x1 + segment.x2) / 2, y: (segment.y1 + segment.y2) / 2 }
-      : null;
-    const nearestAnodeDistance = segmentMid && state.geometry.anodes.length
-      ? state.geometry.anodes.reduce((minDistance, anode) => {
-        const dx = anode.x - segmentMid.x;
-        const dy = anode.y - segmentMid.y;
-        const distance = Math.sqrt((dx ** 2) + (dy ** 2));
-        return Math.min(minDistance, distance);
-      }, Number.POSITIVE_INFINITY)
+    const mid = segment && { x: (segment.x1 + segment.x2) / 2, y: (segment.y1 + segment.y2) / 2 };
+    const anodeDistance = mid && state.geometry.anodes.length
+      ? Math.min(...state.geometry.anodes.map((anode) => Math.hypot(anode.x - mid.x, anode.y - mid.y)))
       : 0;
-    const geometricCoverageRisk = nearestAnodeDistance
-      ? clamp01((nearestAnodeDistance - 120) / 260)
-      : 0;
-
-    const rawSeverity = (demandRisk * 0.3)
-      + (attenuationRisk * 0.26)
-      + (potentialRisk * 0.2)
-      + (interferenceRisk * 0.16)
-      + (safetyRisk * 0.08)
-      + (geometricCoverageRisk * 0.12)
-      + (failedCriteria ? 0.08 : 0);
-    const severityScore = clamp01(rawSeverity);
-    const severityBand = severityScore >= HEATMAP_THRESHOLDS.high
-      ? 'high'
-      : (severityScore >= HEATMAP_THRESHOLDS.medium ? 'medium' : 'low');
-
-    return {
-      segmentIndex: index,
-      severityScore,
-      severityBand,
-      failedCriteria,
-      lowSafetyMargin,
-      demandRatio: roundTo(demandRatio, 3),
-      attenuationValue: roundTo(attenuationValue, 3),
-      potentialMv: potentialKnown ? roundTo(potentialMv, 1) : null,
-      interferenceScore: roundTo(interferenceScore, 2),
-      assumptions: {
-        thresholdDemandRatio: demandLimit,
-        thresholdAttenuation: MAX_ATTENUATION_FACTOR,
-        thresholdPotentialMv: potentialLimit,
-        targetLifeYears: assessment.targetLifeYears
-      }
-    };
+    return assessHotspot(state.assessmentData, { index, partCount: state.geometry.structureSegments.length, anodeDistance });
   }
 
   function passesFilters(segmentAssessment) {
@@ -581,21 +506,15 @@ export function initCpLayoutCanvas({
     if (!segmentAssessment) {
       hotspotInspector.innerHTML = `
         <h3>Hotspot inspector</h3>
-        <p class="field-hint">Click a hotspot on the layout canvas to inspect assumptions and contributing factors.</p>
+        <p class="field-hint">${state.assessmentData ? 'Click a hotspot on the layout canvas to see what it is based on.' : 'Nothing is calculated yet. The map gets its colors from the result.'}</p>
       `;
       return;
     }
     hotspotInspector.innerHTML = `
       <h3>Hotspot inspector · Segment ${segmentAssessment.segmentIndex + 1}</h3>
       <p class="field-hint">Severity: <strong>${segmentAssessment.severityBand.toUpperCase()}</strong> (${segmentAssessment.severityScore.toFixed(2)}).</p>
-      <ul>
-        <li>Demand ratio: ${segmentAssessment.demandRatio} (limit ≤ ${segmentAssessment.assumptions.thresholdDemandRatio}).</li>
-        <li>Attenuation factor: ${segmentAssessment.attenuationValue} (limit ≤ ${segmentAssessment.assumptions.thresholdAttenuation}).</li>
-        <li>Estimated instant-off potential: ${segmentAssessment.potentialMv === null ? 'not entered' : `${segmentAssessment.potentialMv} mV`} (limit ≤ ${segmentAssessment.assumptions.thresholdPotentialMv} mV).</li>
-        <li>Interference score contribution: ${segmentAssessment.interferenceScore} / 20.</li>
-        <li>Safety margin status: ${segmentAssessment.lowSafetyMargin ? 'Low safety margin flagged.' : 'Safety margin within preferred range.'}</li>
-      </ul>
-      <p class="field-hint">Contributing factors are drawn from distribution attenuation, profile demand/potential traces, and saved CP criteria assumptions.</p>
+      <ul>${hotspotLines(segmentAssessment).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+      <p class="field-hint">The severity is this app's own score to show where to look first. It is not a criterion from a standard.</p>
     `;
   }
 
@@ -709,22 +628,23 @@ export function initCpLayoutCanvas({
     for (let yPos = 0; yPos <= bounds.height; yPos += GRID_MAJOR_SPACING) {
       gridMajorLines.push(`<line x1="0" y1="${yPos}" x2="${bounds.width}" y2="${yPos}" class="cp-layout-grid-major"></line>`);
     }
-    const heatmapMarkup = state.heatmapEnabled
+    const heatmapMarkup = state.heatmapEnabled && state.assessmentData
       ? structureSegments.map((segment, index) => {
         const segmentAssessment = buildSegmentAssessment(index);
+        if (!segmentAssessment) return '';
         const visible = passesFilters(segmentAssessment);
         const severity = segmentAssessment.severityScore;
         const heatColor = getHeatColor(severity);
         const midX = (segment.x1 + segment.x2) / 2;
         const midY = (segment.y1 + segment.y2) / 2;
         const isSelected = state.selectedHotspotIndex === index;
-        const mediumContour = severity >= HEATMAP_THRESHOLDS.medium
+        const mediumContour = severity >= HOTSPOT_BANDS.medium
           ? `<line x1="${segment.x1}" y1="${segment.y1}" x2="${segment.x2}" y2="${segment.y2}" class="cp-layout-heat-contour cp-layout-heat-contour--medium"></line>`
           : '';
-        const highContour = severity >= HEATMAP_THRESHOLDS.high
+        const highContour = severity >= HOTSPOT_BANDS.high
           ? `<line x1="${segment.x1}" y1="${segment.y1}" x2="${segment.x2}" y2="${segment.y2}" class="cp-layout-heat-contour cp-layout-heat-contour--high"></line>`
           : '';
-        const zoneAria = `Hotspot segment ${index + 1}. Severity ${segmentAssessment.severityBand}, score ${segmentAssessment.severityScore.toFixed(2)}. Demand ratio ${segmentAssessment.demandRatio}.`;
+        const zoneAria = `Hotspot segment ${index + 1}. Severity ${segmentAssessment.severityBand}, score ${segmentAssessment.severityScore.toFixed(2)}. ${segmentAssessment.demandA === null ? '' : `Current demand ${roundTo(segmentAssessment.demandA, 3)} A.`}`;
         return `
           <g class="cp-layout-heat-zone-group ${isSelected ? 'is-selected' : ''}" ${visible ? '' : 'aria-hidden="true"'}>
             <line x1="${segment.x1}" y1="${segment.y1}" x2="${segment.x2}" y2="${segment.y2}" class="cp-layout-heat-zone ${visible ? '' : 'is-filtered'} ${isSelected ? 'is-selected' : ''}" stroke="${heatColor}" stroke-width="22" data-segment-index="${index}"></line>
@@ -1006,7 +926,8 @@ export function initCpLayoutCanvas({
     }
     state.hoveredSegmentIndex = normalizedIndex;
     if (typeof onSegmentHover === 'function') {
-      onSegmentHover(normalizedIndex);
+      // The profiles count the rows of the result, one for each anode.
+      onSegmentHover(normalizedIndex === null ? null : buildSegmentAssessment(normalizedIndex)?.rows[0] ?? null);
     }
     render();
   }
@@ -1267,8 +1188,13 @@ export function initCpLayoutCanvas({
     resetLayout,
     getState: serializeLayout,
     setAssessmentData,
-    setExternalHoverSegment: (segmentIndex) => {
-      const normalizedIndex = Number.isInteger(segmentIndex) && segmentIndex >= 0 ? segmentIndex : null;
+    /** @param rowIndex a row of the result, or null */
+    setExternalHoverSegment: (rowIndex) => {
+      const part = Number.isInteger(rowIndex) ? state.geometry.structureSegments.findIndex((_, index) => {
+        const rows = buildSegmentAssessment(index)?.rows;
+        return rows && rowIndex >= rows[0] && rowIndex < rows[1];
+      }) : -1;
+      const normalizedIndex = part >= 0 ? part : null;
       if (state.externalHoveredSegmentIndex === normalizedIndex) {
         return;
       }

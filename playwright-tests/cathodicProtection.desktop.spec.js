@@ -160,7 +160,8 @@ test.describe('Cathodic protection desktop buildout', () => {
 
     await expect(page.locator('#cp-layout-zoom-status')).toContainText('Readable route window');
     await expect(page.locator('#cp-layout-canvas svg')).toBeVisible();
-    await expect(page.locator('#cp-layout-canvas [data-segment-index]')).toHaveCount(12);
+    // A line and a label for each of the four parts. The colors of the map come with a result.
+    await expect(page.locator('#cp-layout-canvas [data-segment-index]')).toHaveCount(8);
     const canvasScale = await page.locator('#cp-layout-canvas svg > g').getAttribute('transform');
     const scaleMatch = canvasScale?.match(/scale\(([\d.]+)\)/);
     expect(Number(scaleMatch?.[1] || 0)).toBeGreaterThan(1);
