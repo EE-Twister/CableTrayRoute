@@ -5,7 +5,7 @@ let cached = 'imperial';
 function getUnitSystem(){
   const storage = globalThis.projectStorage;
   if (storage && typeof storage.getProjectState === 'function') {
-    try { return storage.getProjectState().settings?.units || 'imperial'; }
+    try { return (storage.getProjectUnits ? storage.getProjectUnits() : storage.getProjectState().settings?.units) || 'imperial'; }
     catch { return 'imperial'; }
   }
   return cached;

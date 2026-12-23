@@ -2748,6 +2748,9 @@ export function getProjectState() {
   return unpackProjectDeviceEvidence(cloneProject());
 }
 
+/** The Units setting without a copy of the whole project: every number on a page asks for it. */
+export const getProjectUnits = () => project.settings?.units;
+
 /**
  * The project name another tab gave the shared working copy (by opening or
  * renaming a project there) since this tab opened its own, or null. While it
@@ -3291,6 +3294,7 @@ const api = {
   migrateProject,
   initializeProjectStorage,
   getProjectState,
+  getProjectUnits,
   getProjectSchemaLoadError,
   isWorkingCopyOutOfDate,
   setProjectState,
