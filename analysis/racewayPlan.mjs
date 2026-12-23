@@ -100,10 +100,12 @@ export function buildRacewayPlan({ ductbanks = [], trays = [], conduits = [] }) 
   runs.forEach((run, index) => { run.group = names.indexOf(root(index)); });
 
   // Two ends that face each other are one gap, not two.
-  const gaps = ends.filter(end => end.state === 'gap').filter((end, index, all) => {
+  const facing = ends.filter(end => end.state === 'gap').filter((end, index, all) => {
     const twin = all.findIndex(other => other.run === end.to && end.target && distance(other.at, end.target) < JOINT_FT && other.to === end.run);
     return twin < 0 || twin > index;
   });
+  // Nor are two runs that pass each other: each end lies beside the other run, and one connection closes both.
+  const gaps = facing.filter((end, index) => !facing.slice(0, index).some(other => other.run === end.to && other.to === end.run));
   return { runs, ends, gaps, open: ends.filter(end => end.state === 'open'), zero, missing, groups: names.length, total: runs.length + zero.length + missing.length };
 }
 
@@ -138,7 +140,7 @@ export function describeRacewayPlan({ runs, gaps, open, zero, missing, groups, t
     ...(gaps.length ? { worst: { item: gaps[0].run.tag, text: gapText(gaps[0]) } } : {}),
     coverage,
     meaning: gaps.length
-      ? `Raceways join within ${feet(JOINT_FT)}. Across a gap Optimal Route adds a stretch outside the tray, so close it unless it is meant. ${open.length ? `${countOf(open.length, 'other ends')} ${open.length === 1 ? 'is' : 'are'} open, which is normal where a cable leaves for its equipment.` : ''}`.trim()
+      ? `Raceways join when they come within ${withUnit(Number((JOINT_FT * 12).toFixed(1)), 'in')}. Across a gap Optimal Route adds a stretch outside the tray, so close it unless it is meant. ${open.length ? `${countOf(open.length, 'other ends')} ${open.length === 1 ? 'is' : 'are'} open, which is normal where a cable leaves for its equipment.` : ''}`.trim()
       : groups > 1
         ? `A cable that has to pass from one run to another leaves the raceways in between. That is fine where a conduit or a drop is planned there. ${countOf(open.length, 'ends')} ${open.length === 1 ? 'is' : 'are'} open.`
         : 'A cable can go from any raceway here to any other without leaving them.',

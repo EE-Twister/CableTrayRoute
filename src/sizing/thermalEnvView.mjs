@@ -74,7 +74,7 @@ export function ratingChart(study) {
   const { cases, load, planned } = loadCheck(study);
   if (!cases.length) return null;
   return {
-    type: 'bars', title: 'What the cable can carry in each installation', unit: 'A', digits: 0, series: ['Rating'],
+    type: 'bars', title: 'What the cable can carry in each installation', unit: 'A', digits: load && cases.some(item => item.rating !== null && !item.carries && Math.round(item.rating) >= Math.round(load)) ? 1 : 0, series: ['Rating'],
     groups: cases.map(item => ({ label: item.label, values: [item.rating], governs: item.key === planned, note: item.rating === null ? item.reason : load ? (item.carries ? 'carries the load' : 'too small') : item.limit })),
     limits: load ? [{ value: load, label: `Load ${withUnit(load, 'A')}` }] : [],
   };

@@ -63,7 +63,7 @@ test('continuous cable span thermal coverage survives conductor trials, named Ap
 
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Cable Span Coverage Journey');
+  await page.locator('input[name="projectName"]').fill('Cable Span Coverage Journey');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible();
   await page.locator('[data-template-id="blank"]').click();

@@ -61,6 +61,37 @@ test('text no study reads never puts a result out of date', () => {
   }));
 });
 
+test('what the app writes down by itself is no change', () => {
+  // The first edit of any cable writes these columns on every row, and Load Flow then blamed 13 cables for it.
+  const columns = p => p.cables.forEach(cable => Object.assign(cable, { calc_ampacity: '230.00', voltage_drop_pct: '0.4', sizing_warning: 'Requires 250 kcmil', code_reference: 'NEC' }));
+  // Optimal Route writes down the tray that each cable was in already.
+  const routed = tray => p => p.cables.forEach(cable => { cable.route_segments = [{ type: 'field', length: 4 }, { type: 'tray', tray_id: tray, length: 91 }]; cable.voltage_drop_pct = 0.31; });
+  [...STUDIES, 'windLoad', 'tcc'].forEach(study => {
+    assert.equal(assess(study, project(), edited(columns)).freshness, 'current', `the worked-out columns set off ${study}`);
+    assert.equal(assess(study, project(), edited(routed('TR-1'))).freshness, 'current', `a route through the same tray set off ${study}`);
+  });
+  assert.deepEqual(wordsFor('loadFlow', p => { columns(p); routed('TR-1')(p); p.cables[2].length = 1200; }), ['CBL-3 length went from 95 to 1200 ft.'], 'the one real change, and nothing else');
+  // A cable that no row puts in a tray is in the one of its route, and that decides weights and derating.
+  const open = p => { p.cables[0].raceway_ids = []; };
+  const words = describeStudyChanges(assess('windLoad', edited(open), edited(p => { open(p); p.cables[0].route_segments = [{ type: 'tray', tray_id: 'TR-2', length: 91 }]; }))).items;
+  assert.deepEqual(words, ['CBL-1 raceway from Optimal Route was blank and is now TR-2.']);
+});
+
+test('a result saved while those columns still counted stays up to date', () => {
+  const provenance = clone(buildStudyProvenance('windLoad', { status: 'pass' }, captureStudyRunContext('windLoad', { scenario: 'base', projectIdentity: { projectName: 'Plant' }, inputs: {}, projectSnapshot: project() })));
+  const store = clone(updateRecordStore(null, [provenance]));
+  // The record as the older version kept it: with the columns, and under another fingerprint.
+  const { [provenance.inputRecord.parts.cables]: cables, ...others } = store.parts;
+  Object.assign(cables.rows.f, { calc_ampacity: { v: '230.00' }, sizing_warning: { v: 'x' }, 'route_segments.1.#': { v: 1 }, 'route_segments.1.tray_id': { v: 'TR-1' } });
+  store.parts = { ...others, old: cables };
+  provenance.inputRecord.parts.cables = 'old';
+  const now = after => captureStudyRunContext('windLoad', { scenario: 'base', projectIdentity: { projectName: 'Plant' }, inputs: {}, projectSnapshot: after });
+  const verdict = (after, kept) => { forgetSeenRows(); return assessStudyRun('windLoad', { status: 'pass' }, provenance, now(after), {}, kept); };
+  assert.equal(verdict(project(), store).freshness, 'current');
+  assert.deepEqual(describeStudyChanges(verdict(edited(p => { p.cables[0].length = 96; }), store)).items, ['CBL-1 length went from 95 to 96 ft.']);
+  assert.equal(verdict(project(), null).freshness, 'stale', 'without the rows nobody can tell');
+});
+
 test('every other field sets off each study that reads that part, also one nobody has thought of', () => {
   const parts = {
     cables: ['length', 'conductor_size', 'raceway_ids', 'operating_voltage', 'someNewField'],
@@ -235,4 +266,18 @@ test('leaves an old report assessment readable', () => {
   assert.equal(describeStudyChanges({ freshness: 'unknown', reasons: ['missing_provenance'] }).state, 'unknown');
   assert.equal(describeStudyChanges({ freshness: 'current', eligible: true, provenance: { capturedAt: '2026-12-22T10:00:00Z' } }).ranAt, '2026-12-22T10:00:00Z');
   assert.equal(describeStudyChanges({ freshness: 'current', eligible: false, reasons: [] }).text, 'Not complete. The saved result is not complete.');
+});
+
+test('a cable that moves to another conduit is not told as a conduit with a new name', () => {
+  const inConduit = edited(p => { p.cables[0].conduit_id = 'CND-1'; });
+  const { items } = describeStudyChanges(assess('loadFlow', inConduit, edited(p => { p.cables[0].conduit_id = 'CND-2'; })));
+  assert.deepEqual(items, ['CBL-1 conduit went from CND-1 to CND-2.']);
+  assert.deepEqual(wordsFor('iec60287', p => { p.conduits[0].id = 'x'; p.conduits[0].conduit_id = 'CND-9'; }).slice(0, 1), ['CND-9 was added to the Raceway Schedule.']);
+  assert.deepEqual(wordsFor('iec60287', p => { p.ductbanks[0].conduits[1].type = 'PVC Sch 80'; }), ['DB-1 conduit C2 type was blank and is now PVC Sch 80.'], 'the conduit by its own tag, not in small letters');
+  assert.equal(describeInputField('props.rated_hp').label, 'rating');
+});
+
+test('the default conductor material puts a DC fault study out of date, because a cable that names none takes it', () => {
+  assert.deepEqual(wordsFor('dcShortCircuit', p => { p.designBasis.sizingDefaults.conductorMaterial = 'aluminum'; }), ['The default conductor material in the Design Basis was blank and is now aluminum.']);
+  assert.deepEqual(wordsFor('dcShortCircuit', p => { p.designBasis.sizingDefaults.voltageDropLimitPct = 5; }), []);
 });

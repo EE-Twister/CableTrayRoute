@@ -818,7 +818,7 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
     ratingSelect.setAttribute("aria-label", `Breaker starting at circuit ${primaryStart} rating`);
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "Select rating";
+    placeholder.textContent = "Rating";
     ratingSelect.appendChild(placeholder);
     const renderRatingOption = value => {
       const option = document.createElement("option");
@@ -938,7 +938,7 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
     customLoadInput.setAttribute("list", "panel-load-label-options");
     customLoadInput.setAttribute("aria-label", "Load served");
     customLoadInput.value = assignedLoad ? formatLoadLabel(assignedLoad, assignedIndex) : customLoadLabel;
-    if (assignedLoad) customLoadInput.title = "Linked to the Load List. Clear the box to take the load off this breaker.";
+    if (assignedLoad) customLoadInput.title = `${customLoadInput.value}. Linked to the Load List. Clear the box to take the load off this breaker.`;
     customLoad.appendChild(customLoadInput);
     const customLoadWrapper = document.createElement("div");
     customLoadWrapper.className = "panel-column-content";
@@ -950,7 +950,7 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
     const loadPerPhaseInput = document.createElement("input");
     loadPerPhaseInput.type = "number";
     loadPerPhaseInput.className = "panel-slot-input";
-    loadPerPhaseInput.placeholder = "Load (VA) per Phase";
+    loadPerPhaseInput.placeholder = "VA per phase";
     loadPerPhaseInput.inputMode = "numeric";
     loadPerPhaseInput.step = "any";
     loadPerPhaseInput.min = "0";
@@ -1000,7 +1000,7 @@ function createCircuitCell(panel, panelId, loads, breaker, circuitCount, positio
     const loadPerPhaseInput = document.createElement("input");
     loadPerPhaseInput.type = "number";
     loadPerPhaseInput.className = "panel-slot-input";
-    loadPerPhaseInput.placeholder = "Load (VA) per Phase";
+    loadPerPhaseInput.placeholder = "VA per phase";
     loadPerPhaseInput.inputMode = "numeric";
     loadPerPhaseInput.step = "any";
     loadPerPhaseInput.min = "0";
@@ -1517,6 +1517,7 @@ function createBranchDeviceIcon(detail, poleCount, startCircuit, system, phaseLa
     const height = baseY + 3;
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("class", "panel-device-symbol-graphic panel-device-symbol--breaker");
+    svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.dataset.poles = String(poles);
@@ -1567,6 +1568,7 @@ function createBranchDeviceIcon(detail, poleCount, startCircuit, system, phaseLa
     const bodyY = midY - bodyHeight / 2;
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("class", "panel-device-symbol-graphic panel-device-symbol--fuse");
+    svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.dataset.poles = String(fusePoles);
@@ -1790,7 +1792,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const status = document.getElementById("panel-assignment-status");
     if (status) {
       status.textContent = [
-        placed.length ? `Placed ${placed.map(entry => `${entry.tag} on circuit ${entry.circuit}${entry.asked ? "" : " (first free place)"}`).join(", ")}. Enter the breaker ratings.` : "",
+        placed.length ? `Placed ${placed.map(entry => `${entry.tag} on circuit ${entry.circuit}${entry.asked ? "" : " (first free place)"}`).join(", ")}.` : "",
         left.length ? `No room for ${left.join(", ")}.` : ""
       ].filter(Boolean).join(" ");
     }
@@ -2263,7 +2265,7 @@ window.addEventListener("DOMContentLoaded", () => {
     helperText: 'Total available branch-circuit positions.'
   }));
   fieldAssistive.set('mainRating', ensureFieldAssistiveText(mainInput, {
-    helperText: 'Main ampere rating used for SCCR checks.'
+    helperText: 'Amperes of the main breaker or main lugs. The phases are compared with it.'
   }));
   fieldAssistive.set('shortCircuitRating', ensureFieldAssistiveText(sccrInput, {
     helperText: 'Panel SCCR must meet or exceed the main rating.'

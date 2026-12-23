@@ -7,7 +7,7 @@
  *
  * Method:
  *   1. Voltage change of each step:  d = (ΔP·R + ΔQ·X) / V²
- *   2. Pst by the analytical method for step changes (see FLICKER_IMPRESSION_S)
+ *   2. Pst by the analytical method for step changes (see FLICKER_IMPRESSION_S), never below the published curve
  *   3. Plt = (1/N × Σ Pst_i³)^(1/3)  over N = 12 observation periods (2 hr)
  *
  * Limits (IEC 61000-3-3 / IEEE 1453):
@@ -36,20 +36,31 @@ export const DEFAULT_LOAD_POWER_FACTOR = 0.9;
 export const PLT_OBSERVATION_PERIODS = 12;
 
 /**
- * The analytical method for step-like voltage changes, D-A-CH-CZ Technical Rules for the Assessment of Network
- * Disturbances, Part A (3rd edition), clause 4.2.1.1, equations 4-22 to 4-24: each change d (in percent) leaves a
- * flicker impression of 2.4 · d^3.2 seconds, and Pst = (sum of the impressions / 600 s)^(1/3.2). For r changes a minute
- * that is Pst = 0.365 · d · r^0.31. IEC 61000-3-3 has the same method with 2.3 in place of 2.4.
- * https://www.vde.com/resource/blob/2322558/93af3a295d6e610ab309ec17202a1fc7/vde-fnn-tecnical-rules-for-the-assessment-of-network-disturbance--a-data.pdf
- * It is for the 230 V, 60 W lamp of the flickermeter and for a sudden step (shape factor 1). At this page's rates, up to
- * one change a second, no correction for the rate is applied.
+ * The analytical method for step-like voltage changes. IEC 61000-3-3 clause 4.2.3 (eq. 5 and 6, read in the Indian
+ * adoption IS 14700-3-3:2008, https://law.resource.org/pub/in/bis/S04/is.14700.3.3.2008.pdf): each change d (in percent)
+ * leaves a flicker impression of 2.3 · (F · d)^3.2 seconds, F = 1 for a step, and Pst = (sum of the impressions /
+ * 600 s)^(1/3.2). It is "not recommended" when changes follow each other within 1 s. The D-A-CH-CZ Technical Rules,
+ * Part A, clause 4.2.1.1 use 2.4 in place of 2.3, which is 1.3% stricter and is what is used here. For r changes a
+ * minute that is Pst = 0.365 · d · r^0.31.
  */
 export const FLICKER_IMPRESSION_S = 2.4;
 export const FLICKER_EXPONENT = 3.2;
 const PST_PERIOD_S = 600;
 const PST_PERIODS_PER_HOUR = 6;
-/** Above one change a second the changes run into each other, and the method doesn't hold. */
+/** A load that starts also recovers or stops, so the worst ten minutes hold two changes, however rare the starts are. */
+const FEWEST_CHANGES = 2;
+/** Above one change a second the analytical method doesn't hold, and only the published curve counts. */
 export const HIGHEST_RATE_PER_HOUR = 3600;
+
+/**
+ * Points of the published Pst = 1 curve for rectangular changes: changes a minute and the change in percent.
+ * 1 to 110 a minute: flickermeter test of IEC 61000-4-15, 230 V, 50 Hz lamp, as printed in the Fluke 5520A PQ Option
+ * manual, table 6 (https://s3.amazonaws.com/download.flukecal.com/pub/literature/5520apq_omeng0000.pdf). The same table
+ * allows more for the 120 V, 60 Hz lamp (3.166% at 1 and 0.841% at 110 a minute), so the 230 V values are on the safe side.
+ * 1052 a minute, 0.29%: the lowest point of the curve (https://icrepq.com/icrepq'14/218.14-Albadi.pdf). The curve rises
+ * again after it (0.402% at 1620), and here it stays at 0.29%.
+ */
+export const FLICKER_CURVE_POINTS = Object.freeze([[1, 2.724], [2, 2.211], [7, 1.459], [39, 0.906], [110, 0.725], [1052, 0.29]]);
 
 function round(v, d = 4) {
   const p = 10 ** d;
@@ -93,31 +104,57 @@ export function calcVoltageDip(loadKw, systemKva, xrRatio = 10, powerFactor) {
   return { deltaVPercent, dipPu: round(dipPu, 6) };
 }
 
+/** The published curve between its points (a straight line on log scales); null below its first point. @param {number} perMinute */
+function curveStepPercent(perMinute) {
+  const points = FLICKER_CURVE_POINTS;
+  if (perMinute < points[0][0]) return null;
+  const next = points.findIndex(([rate]) => rate >= perMinute);
+  if (next < 0) return points[points.length - 1][1];
+  if (next === 0) return points[0][1];
+  const [[r1, d1], [r2, d2]] = [points[next - 1], points[next]];
+  return d1 * (d2 / d1) ** (Math.log(perMinute / r1) / Math.log(r2 / r1));
+}
+
 /**
- * Pst of equal voltage steps. The worst ten minutes hold at least one step, however rare they are.
+ * The largest step, in percent, that keeps Pst at a level: the flicker curve. It is the smaller one of the analytical
+ * method and the published curve, so it never allows more than either.
+ * @param {number} repetitionsPerHour @param {number} [level]
+ */
+export function allowedStepPercent(repetitionsPerHour, level = PST_LIMIT) {
+  const changes = Math.max(FEWEST_CHANGES, repetitionsPerHour / PST_PERIODS_PER_HOUR);
+  const byMethod = ((FLICKER_IMPRESSION_S * changes) / PST_PERIOD_S) ** (-1 / FLICKER_EXPONENT);
+  const lowest = FLICKER_CURVE_POINTS[FLICKER_CURVE_POINTS.length - 1][1];
+  const byCurve = curveStepPercent(changes / 10);
+  // Past the curve's lowest point the formula would go on falling; the curve doesn't.
+  return level * (byCurve === null ? byMethod : byCurve === lowest ? lowest : Math.min(byMethod, byCurve));
+}
+
+/**
+ * Pst of equal voltage steps. The worst ten minutes hold at least a start and its return, however rare they are.
  *
  * @param {number} deltaVPercent      Voltage change (%, > 0)
  * @param {number} repetitionsPerHour Voltage changes per hour (> 0)
  * @returns {number} Pst, rounded to 3 decimals
  */
 export function pstOfSteps(deltaVPercent, repetitionsPerHour) {
-  const changes = Math.max(1, Math.min(repetitionsPerHour, HIGHEST_RATE_PER_HOUR) / PST_PERIODS_PER_HOUR);
-  return round(deltaVPercent * ((FLICKER_IMPRESSION_S * changes) / PST_PERIOD_S) ** (1 / FLICKER_EXPONENT), 3);
+  return round(deltaVPercent / allowedStepPercent(repetitionsPerHour), 3);
 }
 
 /**
- * The largest step, in percent, that keeps Pst at a level: the flicker curve.
- * @param {number} repetitionsPerHour @param {number} [level]
+ * How often an hour a step may happen. Null when even one start with its return is too much, Infinity when the step is
+ * too small to matter at any rate.
+ * @param {number} deltaVPercent @param {number} [level]
  */
-export function allowedStepPercent(repetitionsPerHour, level = PST_LIMIT) {
-  const changes = Math.max(1, Math.min(repetitionsPerHour, HIGHEST_RATE_PER_HOUR) / PST_PERIODS_PER_HOUR);
-  return level / ((FLICKER_IMPRESSION_S * changes) / PST_PERIOD_S) ** (1 / FLICKER_EXPONENT);
-}
-
-/** How often an hour a step may happen, or null when even one in ten minutes is too much. @param {number} deltaVPercent @param {number} [level] */
 export function allowedRatePerHour(deltaVPercent, level = PST_LIMIT) {
-  const changes = (PST_PERIOD_S / FLICKER_IMPRESSION_S) * (level / deltaVPercent) ** FLICKER_EXPONENT;
-  return changes >= 1 ? Math.min(HIGHEST_RATE_PER_HOUR, changes * PST_PERIODS_PER_HOUR) : null;
+  let [low, high] = [FEWEST_CHANGES * PST_PERIODS_PER_HOUR, FLICKER_CURVE_POINTS[FLICKER_CURVE_POINTS.length - 1][0] * 60];
+  if (deltaVPercent > allowedStepPercent(low, level)) return null;
+  if (deltaVPercent <= allowedStepPercent(high, level)) return Infinity;
+  // The curve only falls with the rate, so halving a (log) range finds the one place where it meets the step.
+  for (let turn = 0; turn < 60; turn += 1) {
+    const middle = Math.sqrt(low * high);
+    if (deltaVPercent <= allowedStepPercent(middle, level)) low = middle; else high = middle;
+  }
+  return low;
 }
 
 /**
@@ -126,8 +163,11 @@ export function allowedRatePerHour(deltaVPercent, level = PST_LIMIT) {
  * @param {Array<{ deltaVPercent: number, repetitionsPerHour: number, pst: number }>} steps
  */
 export function combinedPstOf(steps) {
-  const impressions = steps.reduce((sum, step) => sum + FLICKER_IMPRESSION_S * step.deltaVPercent ** FLICKER_EXPONENT * (Math.min(step.repetitionsPerHour, HIGHEST_RATE_PER_HOUR) / PST_PERIODS_PER_HOUR), 0);
-  return round(Math.max((impressions / PST_PERIOD_S) ** (1 / FLICKER_EXPONENT), ...steps.map(step => step.pst)), 3);
+  const impressions = steps.reduce((sum, step) => {
+    const share = Math.min(1, step.repetitionsPerHour / PST_PERIODS_PER_HOUR / FEWEST_CHANGES);
+    return sum + share * (step.deltaVPercent / allowedStepPercent(step.repetitionsPerHour)) ** FLICKER_EXPONENT;
+  }, 0);
+  return round(Math.max(impressions ** (1 / FLICKER_EXPONENT), ...steps.map(step => step.pst)), 3);
 }
 
 /**
@@ -174,6 +214,7 @@ export function classifyFlickerRisk(pst, limit = PST_LIMIT) {
  * @param {object[]} inputs.loadSteps               One or more disturbance load steps
  * @param {string}   inputs.loadSteps[].label       Descriptive label
  * @param {number}   inputs.loadSteps[].loadKw      Step active power (kW, > 0)
+ * @param {number}   [inputs.loadSteps[].powerFactor] Power factor of this step, lagging. Left out, loadPowerFactor
  * @param {number}   inputs.loadSteps[].repetitionsPerHour  Events per hour (> 0)
  * @param {number[]} [inputs.pstSeriesForPlt]        Up to 12 measured Pst values for Plt
  * @returns {object} Study result — see return structure below
@@ -195,7 +236,8 @@ export function runVoltageFlickerStudy(inputs) {
   const loadStepResults = [];
 
   for (const step of loadSteps) {
-    const { deltaVPercent } = calcVoltageDip(step.loadKw, systemKva, xrRatio, step.powerFactor ?? loadPowerFactor);
+    const powerFactor = step.powerFactor ?? loadPowerFactor;
+    const { deltaVPercent } = calcVoltageDip(step.loadKw, systemKva, xrRatio, powerFactor);
     const pst = pstOfSteps(deltaVPercent, step.repetitionsPerHour);
     const pstRisk = classifyFlickerRisk(pst);
     const pstLimitPct = round((pst / PST_LIMIT) * 100, 1);
@@ -203,6 +245,8 @@ export function runVoltageFlickerStudy(inputs) {
     loadStepResults.push({
       label: step.label || 'Load Step',
       loadKw: step.loadKw,
+      powerFactor,
+      type: step.type || 'Other',
       repetitionsPerHour: step.repetitionsPerHour,
       deltaVPercent,
       pst,
@@ -233,9 +277,9 @@ export function runVoltageFlickerStudy(inputs) {
   if (plt > PLT_LIMIT) {
     warnings.push(`Plt = ${plt} exceeds the IEC 61000-3-3 long-term limit of ${PLT_LIMIT}.`);
   }
-  warnings.push('Pst is worked out with the analytical method for sudden steps and the 230 V, 60 W lamp of the flickermeter. Use it for screening, and confirm a close result with a measurement or the flicker study of the utility.');
+  warnings.push('Pst is worked out with the analytical method for sudden steps and the flicker curve of the 230 V, 60 W lamp. A 120 V lamp flickers less. Use it for screening, and confirm a close result with a measurement or the flicker study of the utility.');
   if (loadSteps.some(step => step.repetitionsPerHour > HIGHEST_RATE_PER_HOUR)) {
-    warnings.push(`A step repeats more than ${HIGHEST_RATE_PER_HOUR} times an hour. The method doesn't hold above one change a second, so that step counts as ${HIGHEST_RATE_PER_HOUR}.`);
+    warnings.push('A step repeats more than once a second. The analytical method doesn\'t hold there, so that step is read from the published flicker curve, on its safe side.');
   }
 
   if (combinedPst > PST_LIMIT) {
@@ -283,6 +327,9 @@ function validateInputs(inputs) {
     const s = inputs.loadSteps[i];
     if (!Number.isFinite(s.loadKw) || s.loadKw <= 0) {
       throw new Error(`loadSteps[${i}].loadKw must be greater than zero`);
+    }
+    if (s.powerFactor != null && !(s.powerFactor > 0 && s.powerFactor <= 1)) {
+      throw new Error(`loadSteps[${i}].powerFactor must be in (0, 1]`);
     }
     if (!Number.isFinite(s.repetitionsPerHour) || s.repetitionsPerHour <= 0) {
       throw new Error(`loadSteps[${i}].repetitionsPerHour must be greater than zero`);

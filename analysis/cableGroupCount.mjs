@@ -5,6 +5,8 @@ import { cableRacewayPlaces, cableTag, getCableAssignedRacewayIds, normalizedKey
 
 // These carry too little current to heat their neighbours.
 const NON_POWER_CABLE = /control|signal|instrument|comm|data|fib(er|re)/i;
+/** @param {any} cable */
+export const isPowerCable = cable => !NON_POWER_CABLE.test(String(cable?.cable_type || ''));
 
 /** @param {any} cable @returns {string[]} every raceway the row names, in any of its fields, and those of its saved route */
 const placesOf = cable => cableRacewayPlaces(cable, [
@@ -46,7 +48,7 @@ export function powerCablesTogether(cable, cables, raceways = []) {
       if (isItself(other)) return;
       const named = racewaysOf(other);
       if (!wanted.some(id => named.has(id))) return;
-      if (NON_POWER_CABLE.test(String(other?.cable_type || ''))) leftOut += 1;
+      if (!isPowerCable(other)) leftOut += 1;
       else count += cableRunCount(other);
     });
     if (!group.raceway || count > group.count) group = { count, raceway: name, leftOut };

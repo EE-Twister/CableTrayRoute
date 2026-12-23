@@ -18,6 +18,7 @@
 import { getSiteData, hasNamedProjectContext, on, off, updateSiteData, STORAGE_KEYS, getProjectMeta, getDuctbanks, getOneLine } from '../../dataStore.mjs';
 import { editSiteData, normalizeSiteData, siteValue } from '../../analysis/siteData.mjs';
 import { readSiteValue, siteDataSuggestions, siteField, siteValueProblem } from '../../analysis/siteDataFields.mjs';
+import { getUnitSystem } from '../../units.js';
 import { formatMeasure, inUnits, onUnitsChange } from '../units/unitLayer.mjs';
 import { createValueSourceTag, showValueSource } from './valueSourceTag.js';
 
@@ -88,6 +89,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
   let applying = false;
   let pageRecord = normalizeSiteData(null);
   let open = false;
+  let noticesFor = '';
 
   const inProject = () => hasNamedProjectContext();
   const record = () => (inProject() ? getSiteData() : pageRecord);
@@ -113,6 +115,31 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     if (shown === '') return { ...value, state: 'missing', source: '', detail: '' };
     if (!sameValue(shown, started[key])) return { ...value, state: fromSavedResult ? 'study' : 'typed', source: fromSavedResult ? 'the saved result' : '', detail: '' };
     return { ...value, state: 'default', source: '', detail: 'The starting value of this page. Nobody entered it.' };
+  }
+
+  /**
+   * A field's number in the unit of the site data, which is what the strip shows. A field in °F or in metres holds
+   * another number for the same temperature or height.
+   */
+  function inSiteUnits(key, shown) {
+    const { save, fieldUnit } = specs[key] || {};
+    if (!save || !fieldUnit || shown === null || `${shown}`.trim() === '') return shown;
+    const project = projectValue(key).value;
+    // The value of the project is shown as it was entered, not as it comes back from the field's rounding.
+    if (project !== null && sameValue(shown, project)) return siteValue(record(), key) ?? shown;
+    const value = save(`${shown}`)[key];
+    return value === undefined || Number.isNaN(value) ? shown : value;
+  }
+
+  /** A value of the strip in words, with what the field beside it reads when that is another number. */
+  function valueText(key, shown) {
+    const field = siteField(key);
+    const text = showValue(field, inSiteUnits(key, shown));
+    const base = elementOf(key)?.dataset.baseUnit;
+    const unit = specs[key]?.fieldUnit;
+    if (field.type === 'choice' || shown === null || `${shown}`.trim() === '' || !Number.isFinite(Number(shown))) return text;
+    const own = base ? formatMeasure(Number(shown), base.split('>')[0], { other: base.split('>')[1] }) : unit ? `${shown} ${unit}` : text;
+    return own === text ? text : `${text} (${own})`;
   }
 
   function fill({ force = false, tell = false } = {}) {
@@ -166,15 +193,24 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     notices.append(line);
   }
 
+  /** One message about what was just pressed. It goes with the next change. */
+  function say(text) { notice(text); noticesFor = ''; }
+
+  /** The notices are read aloud, so they are written again only when what they say or save has changed. */
   function drawNotices(values) {
+    const now = JSON.stringify([values.map(({ key, state, detail }) => [key, state, state === 'project' ? detail : '', projectValue(key).value]), inProject(), getUnitSystem()]);
+    if (now === noticesFor) return;
+    noticesFor = now;
+    const hadFocus = notices.contains(document.activeElement);
     notices.replaceChildren();
+    if (hadFocus) edit.focus?.();
     const project = inProject();
     const named = list => list.map(value => siteField(value.key).short).join(', ');
     const differing = values.filter(value => elementOf(value.key) && ['typed', 'study'].includes(value.state) && projectValue(value.key).value !== null
       && !sameValue(value.value ?? '', projectValue(value.key).value));
     const own = values.filter(value => value.state === 'typed' && projectValue(value.key).value === null);
     if (project && differing.length) {
-      const list = differing.map(value => `${siteField(value.key).short} ${showValue(siteField(value.key), projectValue(value.key).value)}`).join(', ');
+      const list = differing.map(value => `${siteField(value.key).short} ${valueText(value.key, projectValue(value.key).value)}`).join(', ');
       notice(`This page uses other values than the site data (${list}).`,
         button('Use site data', () => { fromSavedResult = false; fill({ force: true, tell: true }); draw(); }),
         button('Save to site data', () => saveFromFields(differing.map(value => value.key))));
@@ -256,7 +292,9 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     edit.setAttribute('aria-expanded', String(open));
     list.replaceChildren(...values.map(value => {
       const item = make('li', 'site-strip__value');
-      item.append(make('span', 'site-strip__name', siteField(value.key).short), ' ', make('b', '', showValue(siteField(value.key), value.value)), ' ', createValueSourceTag(tagRecord(value)));
+      item.append(make('span', 'site-strip__name', siteField(value.key).short), ' ', make('b', '', valueText(value.key, value.value)));
+      // A value that is only listed here, such as snow, is no gap in the page's inputs.
+      if (value.state !== 'missing' || specs[value.key].id) item.append(' ', createValueSourceTag(tagRecord(value)));
       return item;
     }));
     values.forEach(value => showValueSource(elementOf(value.key), tagRecord(value)));
@@ -281,8 +319,8 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
   function saveFromFields(list) {
     const patch = Object.assign({}, ...list.map(key => specs[key].save?.(elementOf(key).value) || { [key]: elementOf(key).value }));
     const problem = Object.entries(patch).map(([key, value]) => siteValueProblem(key, value)).find(Boolean);
-    if (problem) { draw(); notice(problem); return; }
-    if (!store(patch, document.querySelector('h1')?.textContent.trim() || 'Entered')) { draw(); notice('This browser could not store the site data. It may be out of space.'); return; }
+    if (problem) { draw(); say(problem); return; }
+    if (!store(patch, document.querySelector('h1')?.textContent.trim() || 'Entered')) { draw(); say('This browser could not store the site data. It may be out of space.'); return; }
     list.forEach(key => typed.delete(key));
     draw();
   }
@@ -302,7 +340,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     const doubtful = new Set(Object.entries(record().values).filter(([, entry]) => entry.check).map(([key]) => key));
     const patch = Object.fromEntries(inputs.filter(input => input.value !== input.dataset.stored || (doubtful.has(input.name) && input.value !== '')).map(input => [input.name, input.value]));
     if (Object.keys(patch).length && !store(patch, 'Entered')) {
-      notice('This browser could not store the site data. It may be out of space.');
+      say('This browser could not store the site data. It may be out of space.');
       return;
     }
     keys.filter(key => key in patch || (key === 'windSpeedMph' && 'windSpeedBasis' in patch)).forEach(key => typed.delete(key));

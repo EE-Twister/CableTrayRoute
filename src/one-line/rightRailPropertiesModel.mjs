@@ -87,23 +87,20 @@ export function computeOneLineReadiness(components, { isSourceComponent, schedul
 }
 
 /**
- * The readiness card's title and summary, from the shared readiness
- * vocabulary and the page contract's copy when it has one.
+ * The readiness card's title and summary: what is still open, in the words of
+ * the list below it.
  *
- * @param {number} score
- * @param {{ ready: string, missingInputs: string }} vocabulary
- * @param {{ messages?: { ready?: string, missingInputs?: string } } | null | undefined} copy
+ * @param {readonly ReadinessCheck[]} checks
+ * @param {{ messages?: { ready?: string } } | null | undefined} copy
  */
-export function readinessHeadline(score, vocabulary, copy) {
-  if (score === 100) {
-    return {
-      title: vocabulary.ready,
-      summary: copy?.messages?.ready || `${vocabulary.ready}: one-line handoff is complete.`
-    };
+export function readinessHeadline(checks, copy) {
+  const open = checks.filter(check => !check.ok);
+  if (!open.length) {
+    return { title: 'Ready', summary: copy?.messages?.ready || 'Ready: one-line handoff is complete.' };
   }
   return {
-    title: vocabulary.missingInputs,
-    summary: copy?.messages?.missingInputs || `${vocabulary.missingInputs}: complete diagram links and validation before handoff.`
+    title: `${checks.length - open.length} of ${checks.length} checks done`,
+    summary: `Still open: ${open.map(check => check.label.charAt(0).toLowerCase() + check.label.slice(1)).join(', ')}.`
   };
 }
 

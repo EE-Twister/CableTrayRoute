@@ -147,7 +147,7 @@ function buildSummaryList(summary, lossContext = {}) {
       : '';
     html += `<li><strong>${escapeHtml(label)}</strong>: Load ${loadKw} kW / ${loadKvar} kvar${unserved}, Generation ${genKw} kW / ${genKvar} kvar, Loss ${loss.text} kW / ${lossKvar} kvar</li>`;
   });
-  html += '</ul>';
+  html += '</ul><p class="field-hint">Load here is what the loads draw from the network. For a motor that is more than its kW in the Load List, which is what the shaft delivers, because the motor has losses.</p>';
   if (lossWarnings.length) {
     html += '<ul class="study-warning-list">';
     lossWarnings.forEach(msg => { html += `<li>${escapeHtml(msg)}</li>`; });
@@ -348,7 +348,7 @@ function buildLoadingSection(branches, stale) {
   return '<h3>Loading of Cables and Transformers</h3>'
     + barChartHtml(loadingBarRows(branches, { stale }), { unit: '%', max: 110, ariaLabel: 'Loading of each branch in percent of its rating, worst first' })
     + '<p class="field-hint">The upright line marks 100% of the rating.'
-    + (estimated ? ' “Estimate” compares the current with the NEC table value for the size in the Cable Schedule, before any derating. It is not a verdict. Enter the ampacity on the One-Line for one.' : '')
+    + (estimated ? ' “Estimate” compares the current with the 75 °C column of NEC Table 310.16 for the size in the Cable Schedule, before any derating and before the limit of the terminals. The Cable Schedule and the Design Rule Checker apply those, so their ampacity can be lower. It is not a verdict. Enter the ampacity on the One-Line for one.' : '')
     + (unrated ? ` ${unrated} ${unrated === 1 ? 'branch has' : 'branches have'} no rating to compare with.` : '')
     + '</p>';
 }
@@ -364,7 +364,12 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
       ? res
       : [];
   const lines = Array.isArray(res?.lines) ? res.lines : [];
-  const sources = Array.isArray(res?.sources) ? res.sources : [];
+  // The solver lists every bus here. One without a source carries only its rounding, which read as "-0.0 kW".
+  const sources = (Array.isArray(res?.sources) ? res.sources : []).filter(src => `${src?.type || ''}`.toUpperCase() !== 'PQ' || Math.hypot(Number(src?.Pg) || 0, Number(src?.Qg) || 0) >= LOSS_ROUNDOFF_FLOOR_KW);
+  // Only a result by phase has one to show.
+  const byPhase = [...buses, ...lines].some(row => row?.phase);
+  const phaseHead = byPhase ? '<th>Phase</th>' : '';
+  const phaseCell = row => (byPhase ? `<td>${escapeHtml(row.phase || '')}</td>` : '');
   const warnings = Array.isArray(res?.warnings) ? res.warnings.filter(Boolean) : [];
   const transformerIds = new Set((res?.summary?.branchConnections || []).filter(connection => `${connection?.componentType || ''}`.toLowerCase().includes('transformer') || `${connection?.componentSubtype || ''}`.toLowerCase().includes('transformer')).map(connection => String(connection.componentId || '')));
   const converged = res?.converged !== false;
@@ -408,8 +413,9 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
       html += statusLegendHtml();
       html += '<p class="field-hint">Bars span 0.90–1.10 pu. The tick marks the nearest 0.95 / 1.05 pu limit; buses beyond 3% off nominal are flagged for review.</p>';
     }
-    html += '<h3>Bus Voltages</h3>';
-    html += '<table><thead><tr><th>Bus</th><th>Type</th><th>Phase</th><th>Vm (pu)</th><th>Voltage</th><th>Angle (deg)</th><th>Load (kW)</th><th>Generation (kW)</th></tr></thead><tbody>';
+    // A bus without a voltage has no bar, so its table stays in view.
+    html += `<details class="study-more"${buses.some(busStatusLabel) || !voltageRows.length ? ' open' : ''}><summary>Bus Voltages</summary>`;
+    html += `<table><thead><tr><th>Bus</th><th>Type</th>${phaseHead}<th>Vm (pu)</th><th>Voltage</th><th>Angle (deg)</th><th>Load (kW)</th><th>Generation (kW)</th></tr></thead><tbody>`;
     buses.forEach(bus => {
       const volts = Number.isFinite(bus.voltageV)
         ? formatVoltage(bus.voltageV)
@@ -424,27 +430,27 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
       html += '<tr>'
         + `<td>${escapeHtml(busLabel)}</td>`
         + `<td>${escapeHtml(bus.type || '')}</td>`
-        + `<td>${escapeHtml(bus.phase || '')}</td>`
+        + phaseCell(bus)
         + `<td>${status || formatNumber(bus.Vm, 4, '—')}</td>`
         + `<td>${volts || '—'}</td>`
         + `<td>${formatNumber(bus.Va, 2, '—')}</td>`
         + `<td>${load}</td>`
-        + `<td>${formatNumber(bus.Pg, 1, '0.0')}</td>`
+        + `<td>${formatNumberNoNegativeZero(bus.Pg, 1, '0.0')}</td>`
         + '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></details>';
   }
 
   if (lines.length) {
-    html += '<h3>Line Flows</h3>';
-    html += '<table><thead><tr><th>From</th><th>To</th><th>Phase</th><th>P (kW)</th><th>Q (kvar)</th><th>I (A)</th><th>Rating (A)</th><th>Loading (%)</th><th>From (kV)</th><th>To (kV)</th><th>ΔV (%)</th></tr></thead><tbody>';
+    html += `<details class="study-more"${branches.length ? '' : ' open'}><summary>Line Flows</summary>`;
+    html += `<table><thead><tr><th>From</th><th>To</th>${phaseHead}<th>P (kW)</th><th>Q (kvar)</th><th>I (A)</th><th>Rating (A)</th><th>Loading (%)</th><th>From (kV)</th><th>To (kV)</th><th>ΔV (%)</th></tr></thead><tbody>`;
     lines.forEach(line => {
       const fromLabel = resolveBusLabel(line.from, line.fromLabel, busLabelMap);
       const toLabel = resolveBusLabel(line.to, line.toLabel, busLabelMap);
       html += '<tr>'
         + `<td>${escapeHtml(fromLabel)}</td>`
         + `<td>${escapeHtml(toLabel)}</td>`
-        + `<td>${escapeHtml(line.phase || '')}</td>`
+        + phaseCell(line)
         + `<td>${formatNumber(line.P, 2, '0.00')}</td>`
         + `<td>${formatNumber(line.Q, 2, '0.00')}</td>`
         + `<td>${escapeHtml(formatLineCurrent(line, transformerIds))}</td>`
@@ -455,7 +461,7 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
         + `<td>${escapeHtml(formatLineDrop(line, transformerIds))}</td>`
         + '</tr>';
     });
-    html += '</tbody></table>';
+    html += '</tbody></table></details>';
     if (res?.losses) {
       if (Number.isFinite(res.losses?.P)) {
         html += `<p>Total Losses: ${formatRealPowerLoss(res.losses.P, lossContext).text} kW / ${formatNumberNoNegativeZero(res.losses.Q, 2, '0.00')} kvar</p>`;
@@ -470,7 +476,7 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
 
   if (sources.length) {
     html += '<h3>Sources</h3>';
-    html += '<table><thead><tr><th>Bus</th><th>Type</th><th>Phase</th><th>P (kW)</th><th>Q (kvar)</th><th>Voltage</th><th>Angle (deg)</th></tr></thead><tbody>';
+    html += `<table><thead><tr><th>Bus</th><th>Type</th>${phaseHead}<th>P (kW)</th><th>Q (kvar)</th><th>Voltage</th><th>Angle (deg)</th></tr></thead><tbody>`;
     sources.forEach(src => {
       const volts = Number.isFinite(src.voltageV)
         ? formatVoltage(src.voltageV)
@@ -481,7 +487,7 @@ export function renderLoadFlowResultsHtml(res, { stale = false, cables = [], typ
       html += '<tr>'
         + `<td>${escapeHtml(srcLabel)}</td>`
         + `<td>${escapeHtml(src.type || '')}</td>`
-        + `<td>${escapeHtml(src.phase || '')}</td>`
+        + phaseCell(src)
         + `<td>${formatNumber(src.Pg, 1, '0.0')}</td>`
         + `<td>${formatNumber(src.Qg, 1, '0.0')}</td>`
         + `<td>${volts}</td>`

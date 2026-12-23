@@ -20,7 +20,7 @@
  *   Table B.1  Diversity factors by consumer count
  */
 
-import { enteredPowerFactor, loadPower } from './loadPower.mjs';
+import { ASSUMED_POWER_FACTOR, enteredPowerFactor, loadPower } from './loadPower.mjs';
 
 // ---------------------------------------------------------------------------
 // NEC 220 demand-factor library
@@ -222,6 +222,7 @@ export function normalizeDemandProfile(profile) {
  * @property {string}  categoryLabel
  * @property {number}  connectedKw     Connected kW for this uniquely tagged load
  * @property {number}  powerFactor
+ * @property {boolean} [powerFactorAssumed]  true where nobody entered one
  * @property {number}  connectedKva
  * @property {number}  demandFactor    Final factor applied (0-1)
  * @property {number}  demandKw
@@ -255,7 +256,7 @@ export function normalizeDemandProfile(profile) {
  * @returns {number}
  */
 function connectedKw(load) {
-  return loadPower({ ...load, hp: '', kva: '' }).runningKw;
+  return loadPower({ ...load, kva: '' }).runningKw;
 }
 
 /**
@@ -287,9 +288,10 @@ export function buildDemandSchedule(loads, options = {}) {
       ? load.necCategory
       : categorise(load.loadType);
     const connKw   = connectedKw(load);
-    const pf       = enteredPowerFactor(load) ?? 1;
+    const entered  = enteredPowerFactor(load);
+    const pf       = entered ?? ASSUMED_POWER_FACTOR;
     const connKva  = pf ? connKw / pf : connKw;
-    return { load, category, connKw, connKva, pf };
+    return { load, category, connKw, connKva, pf, pfAssumed: entered === null };
   });
 
   // -------------------------------------------------------------------------
@@ -488,7 +490,7 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
-function _makeRow({ load, category, connKw, connKva, pf }, df, note, standard) {
+function _makeRow({ load, category, connKw, connKva, pf, pfAssumed }, df, note, standard) {
   return {
     tag:           String(load.tag || ''),
     description:   String(load.description || ''),
@@ -498,6 +500,8 @@ function _makeRow({ load, category, connKw, connKva, pf }, df, note, standard) {
     categoryLabel: NEC_CATEGORIES[category]?.label || category,
     connectedKw:   round2(connKw),
     powerFactor:   round2(pf),
+    // Nobody entered it: 0.90, as in every other study.
+    ...(pfAssumed ? { powerFactorAssumed: true } : {}),
     connectedKva:  round2(connKva),
     demandFactor:  df,
     demandKw:      round2(connKw  * df),

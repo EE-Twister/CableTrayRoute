@@ -9,6 +9,7 @@
  * A study of the network sees what is drawn on the One-Line and nothing else, so a load that is only in the Load List
  * is not in its answer. The kW are the Load List's own, so that both numbers in the sentence count the same thing.
  */
+import { PARTLY_CHECKED } from './answerModel.mjs';
 import { isPowerCable } from './designRuleChecker.mjs';
 import { createCableRowFinder, drawnCableTag } from './drawnCableSchedule.mjs';
 import { loadPower } from './loadPower.mjs';
@@ -83,6 +84,16 @@ function loadCoverage({ loads = [], components = [] }, result) {
     left,
     href: left.some(item => item.reason === NOT_DRAWN) ? 'oneline.html' : 'loadlist.html',
   };
+}
+
+/**
+ * Transformers and panels on the One-Line that the network of a study doesn't have, as those that feed no drawn load.
+ * @param {any[]} components @param {any} model { buses, branches } @returns {string[]}
+ */
+export function drawnButNotInNetwork(components, model) {
+  const inside = new Set([...(model?.buses || []), ...(model?.branches || [])].flatMap(item => [item?.id, item?.componentId, ...(item?.terminalOf || [])]).map(value => String(value ?? '')).filter(Boolean));
+  return (components || []).filter(comp => /transformer|panel|switchboard/i.test(`${comp?.type} ${comp?.subtype}`) && comp.id && ![...inside].some(id => id === String(comp.id) || id.startsWith(`${comp.id}~`)))
+    .map(comp => String(comp.props?.tag || comp.label || comp.ref || comp.id));
 }
 
 /** @param {any} project @returns {Set<any>} the Cable Schedule rows that the One-Line draws */
@@ -162,4 +173,24 @@ export function answerCoverage(coverage) {
   if (!coverage) return null;
   const round = (/** @type {number} */ value) => Number(value.toFixed(1));
   return { done: round(coverage.included), total: round(coverage.total), unit: coverage.unit, missed: coverage.left.map(item => ({ label: item.tag, reason: item.reason })) };
+}
+
+/** The studies whose page says how much of the Load List the answer carries. */
+const SAYS_ITS_LOAD = new Set(['loadFlow', 'contingency', 'quasiDynamic', 'probabilisticLoadFlow']);
+
+/**
+ * The answer of a network study with the share of the Load List that it carries, so that its page, the Dashboard and the
+ * reports give the same verdict. A pass that leaves loads out reads "Partly checked".
+ * @param {string} studyKey @param {import('./answerModel.mjs').Answer | null} answer @param {any} result
+ * @param {{ loads?: any[], components?: any[] }} project
+ * @returns {import('./answerModel.mjs').Answer | null}
+ */
+export function answerWithLoad(studyKey, answer, result, { loads = [], components = [] }) {
+  // The study says what it could not solve. Only when it solved everything does the share of the load say more.
+  if (!answer || !SAYS_ITS_LOAD.has(studyKey) || (answer.coverage && !answer.coverage.complete)) return answer;
+  const load = studyCoverage(studyKey, { loads, components }, result).find(row => row.what === 'load');
+  const coverage = answerCoverage(load);
+  if (!load || !coverage) return answer;
+  const partly = !load.complete && answer.status === 'pass';
+  return { ...answer, coverage: { ...coverage, text: load.sentence, complete: load.complete }, ...(partly ? { status: 'warn', label: PARTLY_CHECKED } : {}) };
 }

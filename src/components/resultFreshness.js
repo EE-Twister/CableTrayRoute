@@ -48,7 +48,7 @@ const regionsOf = scope => [...elementsOf(scope.regions), ...elementsOf(scope.co
  */
 function hasResult(scope) {
   return elementsOf(scope.regions).some(region => !region.hidden && !region.classList.contains('hidden')
-    && !region.querySelector('[data-no-result]') && Boolean(region.childElementCount || region.textContent.trim()));
+    && !region.querySelector('[data-no-result]:not([hidden])') && Boolean(region.childElementCount || region.textContent.trim()));
 }
 
 function noteFor(scope, region) {
@@ -218,6 +218,15 @@ function handleClick(event) {
   });
 }
 
+/** Enter runs a page without a form too, as it does where there is one. */
+function handleEnter(event) {
+  const field = event.target;
+  if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || !field?.matches?.('input:is([type="number"], [type="text"]):not([list])') || field.closest('form')) return;
+  const scope = scopes.find(item => item.run && isInputOf(item, field) && elementsOf(item.run).some(isShown));
+  if (scope) elementsOf(scope.run).find(isShown).click();
+}
+const isShown = control => !control.disabled && Boolean(control.getClientRects?.().length);
+
 function handleSubmit(event) {
   if (event.target.closest(NOT_STUDY_FORMS)) return;
   scopes.filter(scope => inputHost(scope)?.contains(event.target)).forEach(runStarted);
@@ -260,6 +269,7 @@ function listen() {
   });
   document.addEventListener('click', handleClick, true);
   document.addEventListener('submit', handleSubmit, true);
+  document.addEventListener('keydown', handleEnter);
   document.addEventListener('reset', handleReset, true);
 }
 

@@ -8,7 +8,7 @@ import { MiniDocument, MiniEvent } from './helpers/miniDom.mjs';
 import { defaultValue, firstKnown, missingValue, projectValue, studyValue, typedValue, valueTagText } from '../analysis/valueRecord.mjs';
 
 globalThis.Event = MiniEvent;
-const { linkFieldsToProject, showValueSource } = await import('../src/components/valueSourceTag.js');
+const { linkFieldsToProject, removeValueSource, showValueSource } = await import('../src/components/valueSourceTag.js');
 const { applyLinkedValue, bindProjectField, renderProjectInputPanel } = await import('../src/components/projectInputBinding.js');
 
 function page(html) {
@@ -115,4 +115,45 @@ it('draws a tag once per field', () => {
   showValueSource($('a'), projectValue(1, '', 'Load List'));
   showValueSource($('a'), typedValue(2, ''));
   assert.equal(document.querySelectorAll('.value-source').length, 1);
+});
+
+it('a value typed with nothing in the project names no source for it', () => {
+  const $ = page('<label for="hours">Runtime</label><input id="hours" value="2"><label for="kw">Load</label><input id="kw" value="50">');
+  const overrides = new Set();
+  // The page asks the project again on every refresh, each time with new words for the source.
+  const fill = (id, value, sourceLabel) => applyLinkedValue($(id), value, overrides, id, { sourcePath: 'x', sourceLabel });
+  const fillAll = () => { fill('hours', '', 'Project metadata'); fill('kw', 40, 'Load List'); };
+  fillAll();
+  type($('hours'), '3');
+  assert.equal($('hours').title, '');
+  type($('kw'), '45');
+  fillAll();
+  assert.equal(words($('hours')), 'Typed here');
+  assert.doesNotMatch(tagOf($('hours')).textContent, /Project metadata/);
+  assert.match(tagOf($('kw')).textContent, /project's value comes from Load List/);
+});
+
+it('takes the tag and its description off a field, and leaves the hint', () => {
+  const $ = page('<label>A <input id="a" value="1" aria-describedby="hint"></label><p id="hint">Hint</p><label>B <input id="b"></label>');
+  ['a', 'b'].forEach(id => { showValueSource($(id), typedValue(1, '')); removeValueSource($(id)); });
+  assert.deepEqual([$('a').getAttribute('aria-describedby'), $('b').getAttribute('aria-describedby')], ['hint', null]);
+});
+
+it('names a field by its label and not by the help inside it', () => {
+  const $ = page('<label>Earth (°F) <span class="help-icon">?<span class="tooltip">Usually 50 to 80 °F.</span></span> <input id="a" value="68"></label>');
+  showValueSource($('a'), typedValue(68, '°F'));
+  assert.equal($('a').getAttribute('aria-label'), 'Earth (°F)');
+});
+
+it('keeps its button while a field reports its change, so that the press counts', () => {
+  const $ = page('<label for="a">A</label><input id="a" value="1">');
+  let runs = '';
+  showValueSource($('a'), typedValue(2, ''), { label: 'Use project value', run: () => { runs += 'old'; } });
+  const button = tagOf($('a')).querySelector('button');
+  showValueSource($('a'), typedValue(3, ''), { label: 'Use project value', run: () => { runs += 'new'; } });
+  assert.equal(tagOf($('a')).querySelector('button'), button);
+  button.click();
+  assert.equal(runs, 'new');
+  showValueSource($('a'), projectValue(1, '', 'Load List'));
+  assert.equal(tagOf($('a')).querySelector('button'), null);
 });

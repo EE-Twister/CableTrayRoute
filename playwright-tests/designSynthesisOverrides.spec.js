@@ -18,7 +18,7 @@ test('accepts a manual panel location, saves regenerated circuits, and removes t
   await page.locator('#synthesis-generate').click();
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Panel Override Acceptance');
+  await page.locator('input[name="projectName"]').fill('Panel Override Acceptance');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.locator('[data-template-id="blank"]').click();
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Use Template', exact: true }).click()]);

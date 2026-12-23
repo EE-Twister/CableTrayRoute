@@ -3,12 +3,12 @@ import { siteValue } from './analysis/siteData.mjs';
 import { createEntityIdFactory } from './src/one-line/entityIds.mjs';
 import { bootstrapPage } from './src/lifecycle/pageBootstrap.js';
 import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
-import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
+import { createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
 import { getOneLine, setOneLine, getEquipment, setEquipment, getPanels, setPanels, getLoads, setLoads, getCables, getOneLineScheduleCollections, setCables, setProjectEntityCollections, addRaceway, getItem, setItem, migrateLegacyItem, getStudies, setStudies, getDesignBasis, getStudyAssessment, getStudyAssessments, captureStudyRunContext, saveStudyResult, getStudyProjectIdentity, on, getCurrentScenario, switchScenario, STORAGE_KEYS, openProject, saveProject, keepSavedState, isRemoteChange, haveRunInputsChanged, rebaseStudyRunContext, getSiteData } from './dataStore.mjs';
 import { projectNameFromHash } from './src/projectContext.js';
-import { buildStudyProvenance, fingerprintStudyValue } from './analysis/studyLifecycle.mjs';
+import { buildStudyProvenance } from './analysis/studyLifecycle.mjs';
 import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analysis/scheduleReconcile.mjs';
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
@@ -30,7 +30,7 @@ import { createOneLineTour } from './src/one-line/onboardingTourView.mjs';
 import { applyCableResultToConnection, createConnectionBuilder, hasForwardConnection } from './src/one-line/connectionBuilderModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
-import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
+import { createBoundsAccumulator } from './src/one-line/canvasRenderModel.mjs';
 import { appendJunctionDots, appendSelectionMarquee, renderBackgroundUnderlay } from './src/one-line/canvasRenderView.mjs';
 import { alignmentGuidesFor } from './src/one-line/alignmentGuideModel.mjs';
 import {
@@ -82,7 +82,6 @@ import { askBeforeLosingRows } from './src/replaceWorkPrompt.js';
 import { applyLiveReadings, createLivePollingController, evaluateLiveAlarms, exportLiveTrendCsv, formatLiveReading, formatLiveAlarmRule, getLiveTrendMetrics, getLiveTrendSeries, isLiveReadingStale, normalizeLiveTagConfig, summarizeLiveTrend } from './analysis/liveTagAdapter.mjs';
 import { resolveOneLineProbe } from './src/crossProbe.js';
 import {
-  READINESS_VOCABULARY,
   getContractReadinessCopy
 } from './src/workflowStatus.js';
 import { normalizeVoltageToVolts, toBaseKV } from './utils/voltage.js';
@@ -299,7 +298,9 @@ import {
   getPropertyEditorDeviceLabel
 } from './src/one-line/propertyEditorController.mjs';
 import { renderConnections } from './src/one-line/connectionRenderController.mjs';
-import { resolveRenderedConnectionLabelCollisions, symmetricOffsets } from './src/one-line/connectionLabelLayout.mjs';
+import { layoutRenderedConnectionLabels } from './src/one-line/connectionLabelLayout.mjs';
+import { moveTagsOffLines } from './src/one-line/tagLayout.mjs';
+import { onCanvasResize } from './src/one-line/openingView.mjs';
 import { createLiveTelemetryViewController } from './src/one-line/liveTelemetryViewController.mjs';
 import { LIVE_TELEMETRY_DIALOG, openLiveTelemetryDialog } from './src/one-line/liveTelemetrySettingsView.mjs';
 import { nextFreshnessRedrawDelay } from './src/one-line/liveTelemetrySettingsModel.mjs';
@@ -329,7 +330,6 @@ import {
   formatVoltage,
   formatVoltageString,
   getFiniteVoltageMagnitudes,
-  getTransformerPortRole,
   getVoltageMagnitudeEntries,
   parseVoltageNumber,
   resolveComponentVoltageVolts,
@@ -1761,6 +1761,8 @@ let cursorPos = { x: 20, y: 20 };
 let cursorPosValid = false;
 let needsInitialViewportCenter = true;
 let pendingInitialCenter = null;
+/** The zoom a sheet opened at, until someone moves the view. */
+let openingZoom = null;
 let showOverlays = false;
 let showEnergizedState = false;    // Gap #36
 let showProtectionZones = false;   // Gap #50
@@ -2230,7 +2232,15 @@ function applyDiagramZoom({ adjustScroll = false, previousZoom, focusPoint } = {
     editor.scrollLeft = Math.max(0, nextLeft);
     editor.scrollTop = Math.max(0, nextTop);
     needsInitialViewportCenter = false;
+    // A drawing larger than the window opens whole, not on one corner.
     pendingInitialCenter = null;
+    const all = getComponentCollectionBounds(components);
+    if (all && Math.max((all.maxX - all.minX) * zoom / editor.clientWidth, (all.maxY - all.minY) * zoom / editor.clientHeight) > 1) {
+      zoomToBounds(all, { pad: 60, maxZoom: zoom });
+      openingZoom = zoom;
+      return;
+    }
+    openingZoom = zoom;
   }
   if (!adjustScroll) return;
   if (!(editor instanceof HTMLElement)) return;
@@ -2241,6 +2251,16 @@ function applyDiagramZoom({ adjustScroll = false, previousZoom, focusPoint } = {
   const nextTop = (focus.y - minY) * zoom - editor.clientHeight / 2;
   editor.scrollLeft = Math.max(0, nextLeft);
   editor.scrollTop = Math.max(0, nextTop);
+}
+
+// The canvas gets its size after the first drawing, so a sheet that nobody moved yet is put in the middle again.
+function refitOpeningView() {
+  if (openingZoom === null) return;
+  diagramZoom = openingZoom;
+  needsInitialViewportCenter = true;
+  pendingInitialCenter = { x: diagramViewport.minX + diagramViewport.width / 2, y: diagramViewport.minY + diagramViewport.height / 2 };
+  applyDiagramZoom();
+  updateZoomDisplay();
 }
 
 function updateDiagramViewport(bounds) {
@@ -2298,6 +2318,7 @@ function setDiagramZoom(nextZoom, { focusPoint } = {}) {
   const prev = diagramZoom || DEFAULT_DIAGRAM_ZOOM;
   const clamped = clampZoom(nextZoom, prev);
   if (clamped === diagramZoom) return;
+  openingZoom = null;
   diagramZoom = clamped;
   setOneLineViewSetting('diagramZoom', Number(diagramZoom.toFixed(2)));
   applyDiagramZoom({ adjustScroll: true, previousZoom: prev, focusPoint });
@@ -2325,6 +2346,7 @@ function getComponentCollectionBounds(items = []) {
 
 function zoomToBounds(bounds, { pad = 80, maxZoom = 1.25 } = {}) {
   if (!bounds) return false;
+  openingZoom = null;
   const svg = document.getElementById('diagram');
   const editor = svg?.parentElement;
   if (!(editor instanceof HTMLElement)) return false;
@@ -3197,7 +3219,6 @@ const studyExecutionController = createStudyExecutionController({
   saveStudyResult,
   haveRunInputsChanged,
   rebaseStudyRunContext,
-  fingerprintStudyValue,
   getStudyProjectIdentity,
   getCurrentScenario,
   buildStudyProvenance,
@@ -3578,7 +3599,6 @@ function renderRightRailProperties() {
       documentRef: document,
       getState: () => ({ components, selected, selection, connectionCount: getConnectionCount() }),
       getReadiness: computeOneLineReadiness,
-      readinessVocabulary: READINESS_VOCABULARY,
       readinessCopy: ONE_LINE_READINESS_COPY,
       getConnectionContext: selectedConnectionContext,
       buildConnectionProtection: context => connectionProtectionController.build(context),
@@ -4195,7 +4215,8 @@ function attachLabelInteractions(el, comp) {
     selected = comp;
     selection = [comp];
     selectedConnection = null;
-    const pos = getLabelPosition(comp);
+    // From where it is drawn: moveTagsOffLines may have moved it.
+    const pos = { ...getLabelPosition(comp), x: Number(el.getAttribute('x')) };
     const coords = toDiagramCoords(e);
     draggingLabel = {
       component: comp,
@@ -5794,14 +5815,8 @@ function render() {
   };
   const labelCollisionBoxes = components
     .filter(comp => !isHiddenByLayer(comp))
-    .map(componentVisualBounds)
+    .flatMap(comp => [componentBounds(comp), componentLabelBounds(comp)])
     .filter(Boolean);
-  const resolveConnectionLabelPosition = createConnectionLabelPlacer({
-    boxes: labelCollisionBoxes,
-    createIndex: createBoxSpatialIndex,
-    measureText: estimateTextWidth,
-    symmetricOffsets
-  });
   const connectionRenderResult = renderConnections({
     dropLimitPct: getDropLimitPct(),
     documentRef: document,
@@ -5842,11 +5857,9 @@ function render() {
     },
     isBusComponent,
     connectionLabelPosition,
-    getTransformerPortRole,
     dataStateOverlayMode,
     formatOverlayMetric,
-    getStudyProvenance,
-    resolveConnectionLabelPosition
+    getStudyProvenance
   });
   const junctionPoints = connectionRenderResult.junctions;
   if (connectionRenderResult.lengthsChanged) lengthsChanged = true;
@@ -5921,7 +5934,15 @@ function render() {
   });
   appendJunctionDots({ doc: document, svgNS, surface: renderSurface, points: junctionPoints });
   commitRenderSurface();
-  resolveRenderedConnectionLabelCollisions({ connectionLabels: Array.from(svg.querySelectorAll('.conn-label')), obstacleLabels: Array.from(svg.querySelectorAll('.component-label')) });
+  moveTagsOffLines({
+    svg, lines: connectionRenderResult.lines, offsetOf: id => componentById.get(id)?.labelOffset,
+    boxes: components.filter(comp => !isHiddenByLayer(comp)).map(componentBounds)
+  });
+  layoutRenderedConnectionLabels({
+    doc: document, svgNS, svg, surface: renderSurface,
+    placements: connectionRenderResult.labelPlacements, lines: connectionRenderResult.lines, obstacles: labelCollisionBoxes,
+    obstacleElements: Array.from(svg.querySelectorAll('.component-label, .transformer-port-label, .component-attribute, .component-datablock'))
+  });
   if (!engineeringPrint) applyValidationIssueMarkers(svg);
   if (!engineeringPrint) appendSelectionMarquee({ doc: document, svgNS, surface: renderSurface, marquee });
 
@@ -7624,6 +7645,7 @@ async function __oneline_init() {
   ]);
 
   await init();
+  onCanvasResize({ host: document.querySelector('.oneline-canvas-scroll'), refit: refitOpeningView, release: () => { openingZoom = null; } });
   scheduleSync.reset();
   showOrphanRows();
 

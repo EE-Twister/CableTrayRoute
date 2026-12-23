@@ -1,6 +1,6 @@
 import { buildAnswer } from '../../analysis/answerModel.mjs';
 import { describeEmf } from '../../analysis/answers/emfAnswer.mjs';
-import { buildThreePhaseConductors, checkCompliance, distanceBelowField, fieldFromConductorArray, fieldProfile } from '../../analysis/emf.mjs';
+import { atNearWall, buildThreePhaseConductors, checkCompliance, distanceBelowField, fieldFromConductorArray, fieldProfile } from '../../analysis/emf.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
@@ -16,6 +16,8 @@ import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { inUnits, measure, measureHtml, onUnitsChange, unitLabel } from '../units/unitLayer.mjs';
 
 const metres = inches => inches * 0.0254;
+/** More would not stand in one tray, and a current typed into this box would keep the page busy for minutes. */
+const MOST_SETS = 200;
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -44,7 +46,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputs = {
       frequency: Number(byId('frequency').value),
       currentA: needNumber('load-current', problems, 'Enter a load current above 0 A.', value => value > 0),
-      nCables: needNumber('n-cables', problems, 'Enter a whole number of cable sets, 1 or more.', value => Number.isInteger(value) && value >= 1),
+      nCables: needNumber('n-cables', problems, `Enter a whole number of cable sets from 1 to ${MOST_SETS}.`, value => Number.isInteger(value) && value >= 1 && value <= MOST_SETS),
       trayWidthIn: needNumber('tray-width', problems, inUnits('Enter a tray width above 0 in.', 'in'), value => value > 0),
       cableOdIn: needNumber('cable-od', problems, inUnits('Enter a cable diameter above 0 in.', 'in'), value => value > 0),
       measDistanceIn: needNumber('meas-distance', problems, inUnits('Enter a distance of 0 in or more.', 'in'), value => value >= 0),
@@ -60,13 +62,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const height = metres(inputs.measHeightIn);
     const conductors = buildThreePhaseConductors(inputs.currentA, inputs.nCables, trayWidth, metres(inputs.cableOdIn));
     const field = fieldFromConductorArray(conductors, { x: trayWidth / 2 + metres(inputs.measDistanceIn), y: height });
+    const nearWall = fieldFromConductorArray(atNearWall(conductors, trayWidth, metres(inputs.cableOdIn)), { x: trayWidth / 2 + metres(inputs.measDistanceIn), y: height });
     const compliance = checkCompliance(field.bRms_uT, inputs.frequency);
     const publicLimit = compliance.generalPublic.limit;
     const workLimit = compliance.occupational.limit;
     // Out to 120 in, or past the measured point when that is farther.
     const reach = Math.max(120, Math.ceil(inputs.measDistanceIn * 1.25));
     show({
-      inputs, field, compliance, publicLimit, workLimit,
+      inputs, field, nearWall, compliance, publicLimit, workLimit,
       publicFromIn: distanceBelowField(conductors, trayWidth, publicLimit, height) / 0.0254,
       workFromIn: distanceBelowField(conductors, trayWidth, workLimit, height) / 0.0254,
       profile: fieldProfile(conductors, trayWidth, Array.from({ length: 121 }, (_, index) => metres((reach * index) / 120)), height),
@@ -108,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
       chart = null;
     }
     renderAnswer(byId('emf-answer'), buildAnswer(describeEmf({
-      bRms_uT: result.field.bRms_uT, publicLimit: result.publicLimit, workLimit: result.workLimit,
+      bRms_uT: result.field.bRms_uT, nearWall_uT: result.nearWall.bRms_uT, publicLimit: result.publicLimit, workLimit: result.workLimit,
       distanceIn: result.inputs.measDistanceIn, publicFromIn: result.publicFromIn, workFromIn: result.workFromIn,
     })));
     if (chart) chart.update(chartModel(result)); else chart = mountChart(byId('emf-profile'), chartModel(result));

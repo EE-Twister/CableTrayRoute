@@ -397,3 +397,18 @@ assert.equal(motorMessages(0, 60).length, 0, 'no hp, no check');
 assert.equal(validateMccLineup(createDefaultMccLineup()).filter(message => /full-load current/.test(message.message)).length, 0, 'default sample lineup is clean');
 
 console.log('MCC lineup model tests passed');
+
+// A lineup without a tag goes by its name. The Core sample's MCC-101 opened as a made-up MCC-1 that matched nothing.
+{
+  const sampleLineup = { id: 'MCC-101', name: 'MCC-101', sections: [{ id: 'SEC-1' }] };
+  const named = normalizeMccLineup(sampleLineup, 0);
+  assert.deepEqual([named.tag, named.name, named.equipmentTag], ['MCC-101', 'MCC-101', 'MCC-101']);
+  assert.equal(normalizeMccLineup({ sections: [] }, 1).tag, 'MCC-2');
+  assert.equal(normalizeMccLineup({ tag: 'MCC-9', name: 'Pump house' }, 0).tag, 'MCC-9');
+  // An empty lineup was called "fits", in green.
+  const { describeMcc } = await import('../src/mcc-lineup/insights.js');
+  const empty = describeMcc(named, []);
+  assert.equal(empty.status, 'na');
+  assert.match(empty.headline, /MCC-101 has 1 section and no buckets yet, so nothing was checked/);
+  assert.deepEqual(empty.next, [{ label: 'Build from Load List', action: 'build' }]);
+}

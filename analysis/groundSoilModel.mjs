@@ -240,6 +240,8 @@ export function classifyRiskPoint(touchV, stepV, tolerableTouch, tolerableStep) 
 // Polygon grid geometry
 // ---------------------------------------------------------------------------
 
+const MOST_RUNS = 500;
+
 /**
  * Generate conductor segment list from a polygon perimeter + interior mesh.
  *
@@ -305,6 +307,11 @@ export function buildPolygonGeometry(vertices, meshSpacing, depth, rodLocations 
   let cx = 0, cy = 0;
   for (const v of vertices) { cx += v.x; cy += v.y; }
   const centroid = { x: cx / n, y: cy / n };
+
+  // The preview draws while a spacing is typed, so "0.001" on the way to a number must not lay out millions of runs.
+  if ((maxX - minX) / spacing.x > MOST_RUNS || (maxY - minY) / spacing.y > MOST_RUNS) {
+    throw new Error(`Enter a wider conductor spacing. This one needs more than ${MOST_RUNS} runs side by side.`);
+  }
 
   const conductors = [];
 

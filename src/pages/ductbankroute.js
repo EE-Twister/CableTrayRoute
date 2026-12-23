@@ -36,7 +36,7 @@ function forceShowResumeIfE2E() {
 
 window.E2E = E2E;
 
-import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, setDuctbanks, keepSavedState } from '../../dataStore.mjs';
+import { getItem, setItem, removeItem, getCables, getConduits, getDuctbanks, getLoads, setDuctbanks, keepSavedState } from '../../dataStore.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import { buildProjectDuctbankRoute, parseDuctbankRouteData } from '../ductbankProjectAdapter.mjs';
 import { buildDuctbankBOM, DEFAULT_DUCTBANK_BOM_ASSUMPTIONS, DEFAULT_DUCTBANK_BOM_OPTIONAL_MATERIALS } from '../../analysis/ductbankBom.mjs';
@@ -53,6 +53,7 @@ import {
 } from '../ductbank-route/thermalPrimitives.js';
 import { createDuctbankAmpacityModel } from '../ductbank-route/ampacityModel.js';
 import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
+import { fillRouteLoads, withKnownLoads } from '../ductbank-route/cableLoads.mjs';
 import { fitDrawing, overText, setAssumedValues, showDuctbankResult, showHeatScale, showScheduleDifferences } from '../ductbank-route/resultView.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
@@ -164,6 +165,8 @@ function initPanZoom(){
     place();
   }
   fitDuctbankDrawing=()=>{ if(!moved) fit(); };
+  // The window gets its size after the first drawing, and another one when the browser window changes.
+  if(typeof ResizeObserver==='function') new ResizeObserver(()=>fitDuctbankDrawing()).observe(wrapper);
   function apply(){
     moved=true;
     place();
@@ -660,7 +663,7 @@ function rowToCable(tr){
    conductor_size:getVal(4),
    insulation_thickness:parseFloat(getVal(5))||0,
    weight:parseFloat(getVal(6))||0,
-   est_load:parseFloat(getVal(7))||0,
+   est_load:Number.isFinite(parseFloat(getVal(7)))?parseFloat(getVal(7)):null,
    conduit_id:getVal(8),
    conductor_material:getVal(9),
    insulation_type:getVal(10),
@@ -1115,7 +1118,7 @@ document.addEventListener('ctr:remote-applied', () => { loadDuctbankSession(); }
 function loadCablesFromSchedule(){
   const tbody=document.querySelector('#cableTable tbody');
   if(!tbody||tbody.children.length>0) return;
-  const cables=getCables();
+  const cables=withKnownLoads(getCables(),getLoads());
   if(!cables||cables.length===0) return;
   const conduitSet=new Set(getAllConduits().map(c=>c.conduit_id));
   let added=false;
@@ -1286,8 +1289,8 @@ function autoPlaceConduits(){
      const cells=tr.querySelectorAll('td');
      const x=cells[3].querySelector('input');
      const y=cells[4].querySelector('input');
-     x.value=xCursor+(colMaxR[c]-Rin);
-     y.value=yCursor+(rowMaxR[r]-Rin);
+     x.value=Math.round((xCursor+(colMaxR[c]-Rin))*1000)/1000;
+     y.value=Math.round((yCursor+(rowMaxR[r]-Rin))*1000)/1000;
      xCursor+=2*colMaxR[c]+h;
    }
    yCursor+=2*rowMaxR[r];
@@ -1410,7 +1413,7 @@ function updateAmpacityReport(scroll=false){
  const terms=new Map(cables.map(c=>[c.tag,ampacityDetails(c,params,countMap[c.conduit_id],total)]));
  const checked=showDuctbankResult(cables.map(c=>{
   const d=terms.get(c.tag);
-  return {tag:c.tag,conduit:c.conduit_id,load:parseFloat(c.est_load)||0,screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
+  return {tag:c.tag,conduit:c.conduit_id,load:known(c.est_load),screening:known(reportNumber(d.ampacity,0)),finite:known(window.finiteAmpacity?.[c.tag]),
    tempC:known(window.cableThermalTemps?.[c.tag]),ratingC:d.rating,problem:d.problem?(typeof d.problem==='string'?d.problem:'It has no conductor data.'):''};
  }),terms,reportNumber,unratedCablesMessage(cables));
  if(window.cableOverLimit) checked.forEach((cable,tag)=>{window.cableOverLimit[tag]=cable.over;});
@@ -3918,7 +3921,7 @@ async function loadCompleteDuctbankExample(){
  await loadSampleCables({silent:true});
  validateDuctbankInputs({scrollToWarnings:false});
  saveDuctbankSession();
- showToast('Example loaded. CBL29 is over its limit on purpose.');
+ showToast('Example loaded. Press Thermal: one cable is over its limit on purpose.');
 }
 
 document.getElementById('addConduit').addEventListener('click',openConduitEntryModal);
@@ -4137,7 +4140,7 @@ function ductbankBomSpecificationCell(row){
    </select>
   </label>
   <label>Allowance (%)
-   <input type="number" min="0" step="0.5" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
+   <input type="number" min="0" step="any" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
   </label>
  </div>`;
 }
@@ -4644,7 +4647,7 @@ loadConductorProperties().then(()=>{
   applyDuctbankDefaults({onlyBlank:true,silent:true,persist:false});
   const projectDuctbanks=getDuctbanks();
   const projectConduits=getConduits();
-  const projectCables=getCables();
+  const projectCables=withKnownLoads(getCables(),getLoads());
   const requestedDuctbankId=new URLSearchParams(location.search).get('ductbank')||'';
   const storedSession=getItem('ductbankSession');
   const site=mountSiteDataStrip({before:document.getElementById('site-strip-place'),fields:siteFieldsFor('ductbankroute.html')});
@@ -4665,7 +4668,7 @@ loadConductorProperties().then(()=>{
   keepSavedState(()=>{
     const storedRoute=parseDuctbankRouteData(getItem('ductbankRouteData'));
     if(storedRoute&&!requestedDuctbankId){
-      applyDuctbankRouteData(storedRoute);
+      applyDuctbankRouteData(fillRouteLoads(storedRoute,projectCables));
       removeItem('ductbankRouteData');
     }else if(requestedDuctbankId||!storedSession){
       const projectRoute=buildProjectDuctbankRoute({

@@ -102,7 +102,7 @@
         <p><strong>Per-scenario model:</strong></p>
         <pre>loadScale ~ loadDist     Pd = Pd_base × loadScale
 genScale  ~ genDist      Pg = Pg_base × genScale</pre>
-        <p>The base case is taken from the current project's one-line diagram (draw it on the <a href="oneline.html">One-Line</a> page). A seeded random number generator makes every run fully reproducible: the same seed always yields identical results.</p>
+        <p>The base case is the network drawn on the <a href="oneline.html">One-Line</a> page, or the small one typed below. A seeded random number generator makes every run fully reproducible: the same seed always yields identical results.</p>
         <p><strong>Distributions supported:</strong> constant, normal (mean, sd), uniform (min, max), triangular (min, mode, max), beta (α, β on [0,1] — ideal for renewable capacity factor), and empirical (bootstrap from a sample list). Optional clamp bounds keep multipliers physical (e.g. load ≥ 0).</p>
         <p><strong>Voltage limits (ANSI C84.1 Range A):</strong> a scenario is counted as a violation if any bus falls outside 0.95–1.05 pu. The probability of violation is reported overall and per bus.</p>
         <p><strong>References:</strong> IEEE Std 399-1997 §14; Borkowska (1974), "Probabilistic Load Flow", IEEE Trans. PAS-93.</p>

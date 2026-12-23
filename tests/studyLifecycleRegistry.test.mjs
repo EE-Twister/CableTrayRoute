@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   STUDY_PAGE_LIFECYCLE_REGISTRY,
   getStudyLifecycleCoverage,
+  getStudyLifecycleRoute,
 } from '../src/components/studyLifecycleRegistry.js';
 import { NAV_ROUTES } from '../src/components/navigation.js';
 import { PAGE_CONTRACTS_BY_HREF } from '../src/pageContracts.js';
@@ -121,4 +122,12 @@ test('embedded harmonic frequency scans persist through lifecycle context', () =
   assert.match(controller, /captureStudyRunContext/);
   assert.match(controller, /saveShownStudy\('harmonicScan'/);
   assert.doesNotMatch(html, /studies\.frequencyScan\s*=\s*\{\s*params,\s*results/);
+});
+
+test('TCC, whose plot saves no result by itself, says nothing about a result it does not have', () => {
+  // Plotting devices of the library left "Not confirmed. Run it again" above the page, whatever was plotted.
+  assert.equal(getStudyLifecycleRoute('tcc.html').noticeNeedsResult, true);
+  assert.equal(getStudyLifecycleRoute('loadFlow.html').noticeNeedsResult, false);
+  const source = fs.readFileSync('src/components/studyLifecycle.js', 'utf8');
+  assert.match(source, /noticeNeedsResult && !aggregate\.assessments\.some/);
 });

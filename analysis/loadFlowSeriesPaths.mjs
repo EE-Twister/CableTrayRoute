@@ -346,7 +346,9 @@ export function joinSeriesPaths({ components, links, busIds, standIns, read }) {
     const at = [...(elementsAt.get(point) || [])].filter(element => live.has(element));
     if (!at.length) return null;
     const served = dutyAt.get(point) || [];
-    const label = served.length ? `${served.map(read.describe).join(', ')} terminals` : `${at.slice(0, 2).map(nameOf).join(' to ')} connection`;
+    // A drive or a disconnect between two cables is drawn there, so the place has its name.
+    const drawnHere = served.length ? [] : [...rewritten].filter(id => !elementById.has(id) && points.find(id) === point).map(id => read.describe(/** @type {Component} */ (byId.get(id))));
+    const label = drawnHere.length ? drawnHere.slice(0, 2).join(' and ') : served.length ? `${served.map(read.describe).join(', ')} terminals` : `${at.slice(0, 2).map(nameOf).join(' to ')} connection`;
     const id = uniqueId(served.length ? `${served[0].id}~terminals` : `${at.slice(0, 2).map(element => element.comp?.id || wireName(element.wire)).join('~')}~node`);
     nodeIds.set(point, id);
     added.push({

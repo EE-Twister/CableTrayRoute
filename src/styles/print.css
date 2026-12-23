@@ -67,7 +67,10 @@
     --color-text: #212529;
     --color-text-muted: #475569;
     --color-warning: #b45309;
-    --color-border: #dee2e6;
+    --color-border: #dee2e6; --color-control-border: #76869b; --row-divider-color: #dee2e6;
+    --color-progress-track: #e9ecef; --color-heading-accent: var(--primary-color);
+    --panel-phase-a: #f25c54; --panel-phase-b: #3a86ff; --panel-phase-c: #43aa8b; --panel-phase-pos: #f6aa1c; --panel-phase-neg: #495057;
+    --theme-control-bg: #ffffff; --theme-control-text: #212529;
   }
 
   body {
@@ -99,6 +102,10 @@
   .no-print,
   .print-hidden,
   /* Action toolbars */
+  main .btn,
+  .main-actions,
+  .view-switch,
+  .quick-entry__paste,
   .toolbar,
   .page-actions,
   .import-export-bar,
@@ -109,10 +116,6 @@
   .drag-handle,
   .row-actions,
   td .btn-icon,
-  /* Inline edit controls */
-  td input,
-  td select,
-  td textarea,
   /* Filter & search controls */
   .table-search-container,
   .cable-empty-state,
@@ -128,6 +131,29 @@
   .onboarding-overlay,
   .onboarding-modal {
     display: none !important;
+  }
+
+  /* A value typed in a table is printed as text. Without it the row would be blank. */
+  td :is(input, select, textarea) {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    outline: 0 !important;
+    background: none !important;
+    color: #212529 !important;
+    font: inherit !important;
+    appearance: none;
+  }
+
+  td input::placeholder {
+    color: transparent;
+  }
+
+  td input:is([type="checkbox"], [type="radio"]) {
+    width: auto !important;
+    appearance: auto;
   }
 
   /* --- Show print-only elements --- */

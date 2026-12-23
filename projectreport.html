@@ -150,6 +150,12 @@
 
     #rpt-source-row[hidden] { display: none !important; }
 
+    /* Readiness: the state first, then what is still open, both over the full width */
+    #rpt-deliverable-readiness { flex-direction: column; align-items: stretch; }
+    .report-readiness-reasons ol { display: grid; gap: .25rem; margin: .35rem 0 .6rem; padding-left: 1.3rem; }
+    .report-readiness-reasons li { font-size: .9rem; line-height: 1.35; }
+    #rpt-date, #rpt-notes { width: 100%; box-sizing: border-box; }
+
     /* Snapshot list */
     .rpt-snapshot-list { display: flex; flex-direction: column; gap: .35rem; }
     .rpt-snapshot-item {
@@ -185,10 +191,11 @@
        also recolours h4, which paper keeps as ink. */
     .report-preview h4 { color: inherit; }
     .report-preview .report-section { min-width: 0; }
-    .report-preview .report-scroll { max-width: 100%; overflow: visible; }
-    .report-preview .report-table { width: 100%; max-width: 100%; table-layout: fixed; font-size: clamp(.62rem, 1.1vw, .78rem); }
+    /* Columns take the room their words need, and a cell that is still too long wraps. */
+    .report-preview .report-table { width: 100%; table-layout: auto; font-size: clamp(.62rem, 1.1vw, .78rem); }
     .report-preview .report-table th,
-    .report-preview .report-table td { padding: .28rem; overflow-wrap: anywhere; vertical-align: top; }
+    .report-preview .report-table td { padding: .28rem; white-space: normal; overflow-wrap: break-word; vertical-align: top; }
+    .report-preview h4 { margin: .6rem 0 .2rem; }
     .report-assumptions { display: grid; gap: .75rem; color: var(--color-text, #111827); }
     .report-assumptions p,
     .report-assumptions ul { margin: 0; }
@@ -241,7 +248,7 @@
       .projectreport-page .method-panel { display: none; }
       #rpt-deliverable-readiness { padding: .55rem .65rem; }
       #rpt-deliverable-readiness p,
-      #rpt-deliverable-readiness > .workflow-next-action__meta { display: none; }
+      .report-readiness-reasons ol { display: none; }
       .report-readiness-tiers { flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; }
       .report-readiness-tier { flex: 0 0 auto; }
       .report-finding header span:last-child { width: 100%; margin-left: 0; }
@@ -262,6 +269,10 @@
       #help-modal { display: none !important; }
       .rpt-builder-layout { grid-template-columns: 1fr; }
       .report-section { page-break-inside: avoid; }
+      /* Paper can't scroll sideways, so a long word breaks before a column is lost. */
+      .report-preview .report-scroll { overflow: visible; }
+      .report-preview .report-table th,
+      .report-preview .report-table td { overflow-wrap: anywhere; }
       .report-cover { page-break-after: always; }
       .rpt-toc-section { page-break-after: always; }
     }
@@ -465,16 +476,16 @@
               <details>
                 <summary>Shared Site Conditions</summary>
                 <label class="field-label" for="rpt-altitude-ft">Altitude (ft MSL)
-                  <input type="number" id="rpt-altitude-ft" class="field-input" min="0" step="100">
+                  <input type="number" id="rpt-altitude-ft" class="field-input" min="0" step="any">
                 </label>
                 <label class="field-label" for="rpt-min-ambient-temp-c">Minimum Design Ambient (°C)
-                  <input type="number" id="rpt-min-ambient-temp-c" class="field-input" step="1">
+                  <input type="number" id="rpt-min-ambient-temp-c" class="field-input" step="any">
                 </label>
                 <label class="field-label" for="rpt-max-ambient-temp-c">Maximum Design Ambient (°C)
-                  <input type="number" id="rpt-max-ambient-temp-c" class="field-input" step="1">
+                  <input type="number" id="rpt-max-ambient-temp-c" class="field-input" step="any">
                 </label>
                 <label class="field-label" for="rpt-battery-runtime-hours">Default Battery Runtime (hours)
-                  <input type="number" id="rpt-battery-runtime-hours" class="field-input" min="0.01" step="0.25">
+                  <input type="number" id="rpt-battery-runtime-hours" class="field-input" min="0.01" step="any">
                 </label>
               </details>
             </div>
@@ -508,7 +519,7 @@
           <details class="rpt-config-section">
             <summary>Assumptions / Basis</summary>
             <div class="rpt-config-body">
-              <label class="field-label" for="rpt-assumptions">
+              <label class="field-label" for="rpt-assumptions">Assumptions and basis
                 <textarea id="rpt-assumptions" class="field-input" rows="6"
                   placeholder="Enter design assumptions, applicable codes, calculation basis, and limitations here."></textarea>
               </label>

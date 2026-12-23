@@ -60,7 +60,7 @@ export function describeLightning(result) {
       { ...strikeMeasure, note: `${sayStrikes(strikes).replace(/^a/, 'A')}. ${accept}` },
       { label: 'Strikes that must be stopped', value: needs, unit: '%', digits: 1, max: stops, limitName: `class ${lpl.level} stops`, status: riskOk ? 'pass' : 'fail' },
       Number.isFinite(result.requiredCoverageRadiusM) && Number.isFinite(result.mastProtectiveRadiusM)
-        ? { label: isArray ? 'Roof point farthest from a terminal' : 'Farthest point from the mast', value: result.requiredCoverageRadiusM, unit: 'm', digits: 1, max: Math.max(0, result.mastProtectiveRadiusM), limitName: 'protected out to', status: covered ? 'pass' : 'fail' }
+        ? { label: isArray ? 'Roof point farthest from a terminal' : 'Farthest point from the mast', value: result.requiredCoverageRadiusM, unit: 'm', digits: 2, max: Math.max(0, result.mastProtectiveRadiusM), limitName: 'protected out to', status: covered ? 'pass' : 'fail' }
         : { label: 'Coverage', value: null, note: 'The coverage was not worked out.' },
     ],
     coverage: checks.length ? { done: checks.length, total: checks.length, text: failed.length ? `${checks.length - failed.length} of ${countOf(checks.length, 'design checks')} of NFPA 780 and UL 96A pass.` : `All ${checks.length} design checks of NFPA 780 and UL 96A pass.` }

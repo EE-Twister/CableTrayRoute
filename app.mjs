@@ -41,6 +41,7 @@ import { buildPullGroupSuggestions } from './analysis/cablePullGroups.mjs';
 import { summarizeRouteScreening } from './analysis/routeScreeningSummary.mjs';
 import { buildLargeFacilityRoutingSample } from './analysis/largeFacilityRoutingSample.mjs';
 import { describeRoutes, editScopeText, useBarHtml } from './src/routing/routeAnswer.mjs';
+import { getTrayNecUse } from './src/routing/trayNecAdvisory.mjs';
 import { getRacewayReviewTarget, isRacewayOverloaded } from './analysis/racewayReviewTarget.mjs';
 import {
     compactCableReference,
@@ -94,7 +95,7 @@ import { clearConduitCache, getProjectState, setProjectState } from './projectSt
 import { calculateVoltageDrop } from './src/voltageDrop.js';
 import { exportRoutesDXF } from './bimExport.mjs';
 import { exportToGLTF2 } from './src/exporters/gltf2.mjs';
-import { buildRouteDecisionScore, buildRouteMetrics, buildRouteSceneModel } from './src/routing/routeSceneModel.mjs?v=4';
+import { buildRouteDecisionScore, buildRouteMetrics, buildRouteSceneModel, maxFillText } from './src/routing/routeSceneModel.mjs?v=5';
 import { buildDuctbankRouteHandoff } from './src/ductbankProjectAdapter.mjs';
 import { escapeAttr, escapeHtml, isSafeUrl } from './src/htmlSafety.mjs';
 import {
@@ -111,6 +112,8 @@ import {
     renderRouteSummaryPanel as renderRouteSummaryPanelView
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
+import { currentRouteInputs, getLatestRouteResults } from './src/savedRoutes.js';
+import { savedRoutesHtml } from './src/routing/savedRoutesPanel.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
 import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
@@ -248,7 +251,7 @@ async function initializeApp() {
             && !Array.isArray(meta.trayCableMap);
         // Results from before the last edit stay marked as from before it.
         const run = state.resultsRun;
-        if (run && !routeResultsAreStale()) run.fingerprint = getProjectInputFingerprint();
+        if (run && !routeResultsAreStale()) Object.assign(run, { fingerprint: getProjectInputFingerprint(), routeInputs: currentRouteInputs() });
         try {
             const compactTrayCableMap = hasValidMap
                 ? compactTrayCableMapForStorage(meta.trayCableMap)
@@ -260,6 +263,7 @@ async function initializeApp() {
                 ...meta,
                 ...(run ? { projectHash: routingResultHash(run.inputs, run.options) } : {}),
                 inputFingerprint: run?.fingerprint ?? getProjectInputFingerprint(),
+                routeInputs: run?.routeInputs ?? currentRouteInputs(),
                 ...(hasValidMap ? { trayCableMap: compactTrayCableMap } : {})
             }, { cables: state.cableList.map(compactCableReference) });
             const storedState = compactRouteResultStateForStorage(nextState);
@@ -603,7 +607,7 @@ async function initializeApp() {
         const messageHost = typeof elements !== 'undefined' ? elements.messages : null;
         messageHost?.querySelectorAll('.conduit-geometry-warning').forEach(message => message.remove());
         if (el) {
-            el.textContent = formatConduitCountText(count, hasSchedule);
+            el.textContent = formatConduitCountText(count, hasSchedule); el.hidden = !el.textContent;
         }
         if (count === 0 && hasSchedule) {
             console.warn('No valid conduits were loaded. Check geometry fields or conduit IDs.');
@@ -1092,8 +1096,16 @@ async function initializeApp() {
         freshnessTimer = setTimeout(showResultsFreshness, 200);
     };
 
+    // Routes from before a change are listed with their lengths until a new run replaces them.
+    const showSavedRoutes = (rows, saved) => {
+        const panel = document.getElementById('saved-routes');
+        if (!panel) return;
+        panel.innerHTML = savedRoutesHtml(rows, saved, formatRouteDistance);
+        panel.hidden = !panel.innerHTML;
+    };
+
     const hydrateSavedRouteResults = () => {
-        const saved = getItem('latestRouteResults', null);
+        const saved = getLatestRouteResults();
         const normalizedState = normalizeRouteResultState(saved, { cables: state.cableList });
         const rows = normalizedState.batchResults;
         if (!rows.length) return false;
@@ -1114,6 +1126,7 @@ async function initializeApp() {
         if (routeHashChanged || fingerprintChanged || structurallyStale) {
             state.latestRouteData = [];
             if (elements.resultsSection) elements.resultsSection.style.display = 'none';
+            showSavedRoutes(rows, saved);
             elements.routeViewerRouteList?.replaceChildren();
             if (elements.routeViewerRouteListCount) elements.routeViewerRouteListCount.textContent = '0';
             if (elements.routeSelectionStatus) {
@@ -1127,7 +1140,7 @@ async function initializeApp() {
         }
 
         state.latestRouteData = applyPullChecksToResults(structuredClone(rows));
-        state.resultsRun = run;
+        state.resultsRun = { ...run, fingerprint: saved?.inputFingerprint || null, routeInputs: saved?.routeInputs };
         state.trayCableMap = structuredClone(normalizedState.trayCableMap);
         state.finalTrays = Array.isArray(saved?.finalTrays)
             ? structuredClone(saved.finalTrays)
@@ -1252,7 +1265,7 @@ async function initializeApp() {
                 readinessItem(readiness.routableSegments.length, 'Raceway segments', readiness.routableSegments.length ? 'readiness-ready' : 'readiness-warning'),
                 readinessItem(readiness.diagnostics.invalidAssignedRefs.length, 'Invalid assignments', readiness.diagnostics.invalidAssignedRefs.length ? 'readiness-warning' : 'readiness-ready'),
                 readinessItem(readiness.missingGeometry.length, 'Geometry issues', readiness.missingGeometry.length ? 'readiness-warning' : 'readiness-ready'),
-                readinessItem(readiness.overLimit.length, 'Fill warnings', readiness.overLimit.length ? 'readiness-warning' : 'readiness-ready')
+                readinessItem(readiness.overLimit.length + readiness.necAdvisories.length, 'Fill warnings', readiness.overLimit.length + readiness.necAdvisories.length ? 'readiness-warning' : 'readiness-ready')
             ].join('');
         }
         if (elements.routeReadinessStatus) {
@@ -1535,6 +1548,7 @@ const openUtilizationReview = row => {
              before_pct: beforePct,
              full_pct: afterPct,
              delta_pct: afterPct - beforePct,
+             used_in2: (baseMax || 0) * afterPct / 100,
              available: Number(data.available_capacity || 0).toFixed(2),
              utilization: afterPct.toFixed(1)
          });
@@ -1844,7 +1858,7 @@ const renderRouteSummaryPanel = (results = []) => {
     renderRouteSummaryPanelView(elements.routeSummaryPanel, summary, {
         formatDistance: formatRouteDistance,
         escapeHtml,
-        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits }),
+        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: feet => formatRouteDistance(feet, feet >= 100 ? 0 : 1), inPageUnits, necUse: getTrayNecUse(state.updatedUtilData, state.trayData) }),
         onAction: focusOverloadedRaceways
     });
 };
@@ -1950,6 +1964,7 @@ let routeResultRenderVersion = 0;
 
 const renderBatchResults = async (results) => {
         const renderVersion = ++routeResultRenderVersion;
+        showSavedRoutes([], null);
         let totalLength = 0;
         let totalField = 0;
         let routedCount = 0;
@@ -3335,9 +3350,9 @@ const renderBatchResults = async (results) => {
         }
         if (elements.routeInspectorMetrics) {
             elements.routeInspectorMetrics.innerHTML = `
-                <span class="route-score" title="Length ${decisionScore.length.toFixed(0)} · Containment ${decisionScore.containment.toFixed(0)} · Capacity ${decisionScore.capacity.toFixed(0)} · Bends ${decisionScore.bends.toFixed(0)}"><strong>${decisionScore.overall}</strong>${decisionScore.grade}</span>
+                <span class="route-score" title="Length ${decisionScore.length.toFixed(0)} · Containment ${decisionScore.containment.toFixed(0)} · Capacity ${metrics.utilizationKnown ? decisionScore.capacity.toFixed(0) : 'not known'} · Bends ${decisionScore.bends.toFixed(0)}"><strong>${metrics.utilizationKnown ? decisionScore.overall : 'Not known'}</strong>${metrics.utilizationKnown ? decisionScore.grade : 'Score'}</span>
                 <span><strong>${metrics.bends}</strong>Bends</span>
-                <span><strong>${metrics.maxUtilizationPct.toFixed(0)}%</strong>Max fill</span>
+                <span><strong>${maxFillText(metrics)}</strong>Max fill</span>
                 <span><strong>${metrics.racewayCount}</strong>Raceways</span>
                 <span><strong>${containedText(metrics.total, metrics.field).replace(' contained', '')}</strong>Contained</span>
                 ${pullMetric}
@@ -3345,9 +3360,10 @@ const renderBatchResults = async (results) => {
         }
         if (elements.routeInspectorRationale) {
             const rationale = [];
-            rationale.push(`${decisionScore.grade} route score (${decisionScore.overall}/100) balances length, containment, available capacity, and bends.`);
+            if (metrics.utilizationKnown) rationale.push(`${decisionScore.grade} route score (${decisionScore.overall}/100) balances length, containment, available capacity, and bends.`);
             rationale.push(`${containedText(metrics.total, metrics.field).replace(' contained', '')} of the route stays inside mapped raceway.`);
-            if (metrics.maxUtilizationPct < 80) rationale.push('No selected raceway exceeds the 80% review threshold.');
+            if (!metrics.utilizationKnown) rationale.push(metrics.racewayCount ? 'The fill of its raceways is not known, so it has no score. Run the routing to get both.' : 'It uses no raceway, so it has no score for room in one.');
+            else if (metrics.maxUtilizationPct < 80) rationale.push('No selected raceway exceeds the 80% review threshold.');
             else rationale.push(`The limiting raceway reaches ${metrics.maxUtilizationPct.toFixed(0)}% utilization.`);
             if (metrics.ductbank > 0) rationale.push(`${formatRouteDistance(metrics.ductbank)} uses mapped ductbank conduit.`);
             else if (metrics.conduit > 0) rationale.push(`${formatRouteDistance(metrics.conduit)} uses standalone conduit.`);
@@ -3430,12 +3446,12 @@ const renderBatchResults = async (results) => {
             const card = document.createElement('article');
             card.className = 'route-comparison-card is-recommended';
             const title = document.createElement('h4');
-            title.textContent = `Recommended · ${decisionScore.overall}`;
+            title.textContent = metrics.utilizationKnown ? `Recommended · ${decisionScore.overall}` : 'Recommended';
             const comparisonRows = [
                 ['Length', formatRouteDistance(metrics.total), 100, 'route'],
                 ['Field routing', formatRouteDistance(metrics.field), metrics.total ? (metrics.field / metrics.total) * 100 : 0, 'field'],
                 ['Bends', String(metrics.bends), Math.min((metrics.bends / 12) * 100, 100), 'route'],
-                ['Max utilization', `${metrics.maxUtilizationPct.toFixed(0)}%`, metrics.maxUtilizationPct, 'route']
+                ['Max utilization', maxFillText(metrics), metrics.maxUtilizationPct, 'route']
             ];
             card.appendChild(title);
             comparisonRows.forEach(([label, value, width, kind]) => {

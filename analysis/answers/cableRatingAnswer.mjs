@@ -1,6 +1,6 @@
 // @ts-check
 /** What the cable rating pages say: the current a cable can carry where it lies, and what that leaves for the load. */
-import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, numberOrNull, tidyNumber, withUnit, tellApart } from '../answerModel.mjs';
 import { positive } from './sizingWords.mjs';
 
 /** @type {Record<string, string>} */
@@ -28,9 +28,10 @@ export function describeIec60287(result) {
   const alone = positive(result.I_base);
   const grouped = count > 1 && alone ? `${countOf(count, 'cables')} lie together. Alone it could carry ${withUnit(alone, 'A', 0)}.` : '';
   const degrees = load ? temperatureAtLoad(surroundings, hottest, load, rating) : null;
+  const apart = tellApart(load, rating, { limitDigits: 0 });
   return {
     headline: !load ? `The ${name} can carry ${withUnit(rating, 'A', 0)}.`
-      : load > rating ? `The ${name} is too small: it can carry ${withUnit(rating, 'A', 0)} and the load is ${withUnit(load, 'A')}.`
+      : load > rating ? `The ${name} is too small: it can carry ${apart.limit} A and the load is ${apart.value} A.`
         : `The ${name} is large enough: it can carry ${withUnit(rating, 'A', 0)}.`,
     measures: [load
       ? { label: 'Load on the cable', value: load, unit: 'A', digits: 1, max: rating, limitName: 'it can carry' }

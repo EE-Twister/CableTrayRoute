@@ -6,7 +6,7 @@ The Motor Starting page is a deliberate study workflow. It automatically assembl
 
 1. Set the project limits for maximum voltage sag and acceleration time.
 2. Review the motors automatically merged from the One-Line, Equipment List, and Load List. Schedule-only motors remain available even when they have not yet been placed on the One-Line.
-3. Select the motors to include and review the source chips beside each motor. Select **Refresh Motors from Project** to discard local study edits and reload current project values.
+3. Select the motors to include and review the source chips beside each motor. Select **Read the motors from the project again** to discard local study edits and reload current project values.
 4. Complete horsepower, rated voltage, power factor, efficiency, locked-rotor current multiple, Thevenin resistance/reactance, and combined motor-plus-load inertia.
 5. Select a starting method and enter its setting and time.
 6. Run the selected motors. A valid run is saved to the project and can be exported to CSV.

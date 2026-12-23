@@ -282,7 +282,7 @@ field-verified terminal layouts.
 | [Load Flow](../loadFlow.html) | Bus-level average P (kW) for sizing input |
 | [Short Circuit](../shortCircuit.html) | For DC arc flash analysis (Gap #58) if battery bank feeds DC switchgear |
 | [Arc Flash](../arcFlash.html) | UPS as an additional fault source for incident energy |
-| [Motor Start](../motorStart.html) | Starting transient of motors on UPS bus sets peak load |
+| [Motor Start](../motorStart.html) | Peak load: the start of the largest motor on the UPS plus the demand of everything else that runs. The page shows the sum under the field |
 
 ---
 

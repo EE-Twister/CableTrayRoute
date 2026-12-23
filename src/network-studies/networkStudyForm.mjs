@@ -6,7 +6,6 @@
  */
 import { captureStudyRunContext, getCables, getOneLine, getStudies, getStudyAssessments } from '../../dataStore.mjs';
 import { buildLoadFlowModel } from '../../analysis/loadFlowModel.js';
-import { answerCoverage } from '../../analysis/studyCoverage.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/power.mjs';
 import { validatePowerFlowStudyModel } from '../../analysis/studyResultReadiness.mjs';
@@ -14,7 +13,7 @@ import { clearFieldMessages } from '../components/fieldMessage.js';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { mountNetworkSource, TYPED_NOTE } from './networkSource.mjs';
-import { loadCoverage } from './shownProject.mjs';
+import { withLoadShare } from './shownProject.mjs';
 
 const pause = () => new Promise(resolve => { setTimeout(resolve, 20); });
 
@@ -23,14 +22,8 @@ const pause = () => new Promise(resolve => { setTimeout(resolve, 20); });
  * @param {string} studyKey @param {any} result @param {{ typed?: boolean, assessment?: any }} how
  */
 export function networkAnswer(studyKey, result, { typed = false, assessment = null } = {}) {
-  const load = typed ? null : loadCoverage(studyKey, result);
-  const answer = describeStudyAnswer(studyKey, result, { assessment });
-  // The study says what it could not solve. Only when it solved everything does the share of the load say more.
-  if (answer && load && (!answer.coverage || answer.coverage.complete)) {
-    const coverage = answerCoverage(load);
-    answer.coverage = { ...coverage, text: load.sentence, complete: load.complete };
-    if (!load.complete && answer.status === 'pass') Object.assign(answer, { status: 'warn', label: 'Partly checked' });
-  }
+  const own = describeStudyAnswer(studyKey, result, { assessment });
+  const answer = typed ? own : withLoadShare(studyKey, own, result);
   if (answer && typed) answer.notes.push(TYPED_NOTE);
   return answer;
 }

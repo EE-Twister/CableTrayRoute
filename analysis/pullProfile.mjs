@@ -28,6 +28,7 @@ export function typedPullProblems(input, runs) {
   runs.forEach(run => {
     const at = { row: run.row };
     if (!above(run.length) && !above(run.bendDeg)) problems.push({ ...at, field: 'length', message: 'enter a length or a bend.' });
+    else if (run.length === null || run.length === undefined) problems.push({ ...at, field: 'length', message: 'enter the length before the bend, 0 for none.' });
     if (Number(run.length) < 0) problems.push({ ...at, field: 'length', message: 'a length can’t be less than 0.' });
     if (Math.abs(Number(run.rise) || 0) > Number(run.length || 0)) problems.push({ ...at, field: 'rise', message: 'a run can’t rise more than its length.' });
     if (Number(run.bendDeg) < 0 || Number(run.bendDeg) > 180) problems.push({ ...at, field: 'bendDeg', message: 'a bend is between 0° and 180°.' });

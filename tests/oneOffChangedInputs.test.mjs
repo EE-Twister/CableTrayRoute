@@ -58,7 +58,7 @@ async function useOnce(name, stored) {
   const run = async () => { button.click(); await page.wait(300); await settled(); };
   const expectCurrent = when => {
     assert.deepEqual(outdated(page), [], `${when}: the result shows`);
-    assert.deepEqual(line(page), { text: name === 'cybercompliance' ? KEPT : NOT_SAVED, canSave: true }, when);
+    assert.deepEqual(line(page), { text: ['cybercompliance', 'cathodicprotection'].includes(name) ? KEPT : NOT_SAVED, canSave: true }, when);
     assert.doesNotMatch(banner(page), /stale/, when);
   };
   const expectChanged = when => {
@@ -210,13 +210,13 @@ const CASES = {
     page.type('avg-load-kw', '80');
     page.byId('avg-load-kw').value = '-5';
     await press(page, '#battery-form button[type="submit"]'); // refused, so nothing is drawn
-    assert.deepEqual(outdated(page), ['results']);
+    assert.deepEqual(outdated(page), ['results', 'battery-racks']);
     const bar = page.document.createElement('div');
     bar.setAttribute('data-auto-summary', '');
     page.byId('results').prepend(bar);
     bar.textContent = '2 pass';
     await page.wait(20);
-    assert.deepEqual(outdated(page), ['results'], 'the old result stays hidden');
+    assert.deepEqual(outdated(page), ['results', 'battery-racks'], 'the old result stays hidden');
   }
 };
 

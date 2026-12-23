@@ -535,10 +535,10 @@ export function classifyArea(area) {
 
   if (area.standard === 'NEC') {
     if (!['I', 'II', 'III'].includes(area.necClass)) {
-      errors.push('necClass must be I, II, or III for NEC areas');
+      errors.push('Choose class I, II or III');
     }
     if (!['1', '2'].includes(area.necDivision)) {
-      errors.push('necDivision must be 1 or 2 for NEC areas');
+      errors.push('Choose division 1 or 2');
     }
     if (area.necClass === 'I' && area.gasGroup &&
         !NEC_GAS_GROUPS.map(g => g.value).includes(area.gasGroup)) {
@@ -562,7 +562,7 @@ export function classifyArea(area) {
     const hasDust = area.dustZone && dustZoneValues.includes(area.dustZone);
 
     if (!hasGas && !hasDust) {
-      errors.push('IEC area must specify iecZone (0/1/2) or dustZone (20/21/22)');
+      errors.push('Choose a gas zone (0, 1 or 2) or a dust zone (20, 21 or 22)');
     }
     if (area.iecZone && !hasGas) {
       errors.push(`iecZone "${area.iecZone}" is invalid; must be 0, 1, or 2`);

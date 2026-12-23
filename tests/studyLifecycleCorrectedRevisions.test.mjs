@@ -61,6 +61,7 @@ const secondHalf = {
   bessHazard: 'calculation-v1',
   capacitorBank: 'calculation-v1',
   harmonicScan: 'calculation-v1',
+  dissimilarMetals: 'calculation-v1',
   loadFlow: 'load-flow-calculation-v8',
   contingency: 'contingency-calculation-v8',
   probabilisticLoadFlow: 'probabilisticLoadFlow-calculation-v8',

@@ -92,9 +92,12 @@ function showUnsavedLine(studyKeys) {
   if (!line.querySelector('button')) line.appendChild(saveButton());
   const changed = haveStudyInputsChanged();
   line.querySelector('button').disabled = changed || Boolean(runProblem);
+  const kept = !changed && !runProblem && Boolean(scratch.describe());
+  // The line under the heading then says the same, and its button saves the result too (messages.css).
+  line.classList.toggle('is-kept', kept);
   if (runProblem) say(line, `Not saved. ${runProblem}`);
   else if (changed) say(line, INPUTS_CHANGED);
-  else if (scratch.describe()) say(line, 'Not in a project. Kept in this browser with what you typed.');
+  else if (kept) say(line, 'Not in a project. Kept in this browser with what you typed.');
   else say(line, studyKeys.length > 1
     ? 'Not saved. These results are lost when you leave this page.'
     : 'Not saved. This result is lost when you leave this page.');

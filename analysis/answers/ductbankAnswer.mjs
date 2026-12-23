@@ -1,6 +1,6 @@
 // @ts-check
 /** What the Ductbank page says: whether every cable carries its load in this bank, and which one is closest to its limit. The result is not saved, so the page asks for it itself. */
-import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, numberOrNull, tidyNumber, withUnit, tellApart } from '../answerModel.mjs';
 
 /**
  * @typedef {{ tag: string, conduit?: string, load: any, screening?: any, finite?: any, tempC?: any, ratingC?: any, problem?: string }} DuctCable
@@ -14,13 +14,16 @@ import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs'
  */
 export function checkDuctCables(cables) {
   return (cables || []).map(cable => {
-    const load = numberOrNull(cable.load) ?? 0;
+    const known = numberOrNull(cable.load);
+    const load = known ?? 0;
+    // Without a load nothing is compared, and the heat of this cable is missing from the bank.
+    const problem = cable.problem || (known === null ? 'It has no load, so its heat is missing from the bank too.' : '');
     const estimates = [numberOrNull(cable.screening), numberOrNull(cable.finite)].filter(value => value !== null).map(Number);
-    const allowed = cable.problem || !estimates.length ? null : Math.min(...estimates);
+    const allowed = problem || !estimates.length ? null : Math.min(...estimates);
     const [temp, rating] = [numberOrNull(cable.tempC), numberOrNull(cable.ratingC)];
-    const tooHot = !cable.problem && temp !== null && rating !== null && temp > rating;
+    const tooHot = !problem && temp !== null && rating !== null && temp > rating;
     const share = allowed === null ? null : allowed > 0 ? load / allowed : load > 0 ? Infinity : 0;
-    return { ...cable, load, allowed, share, tooHot, noRoom: numberOrNull(cable.finite) === 0, over: tooHot || (allowed !== null && load > allowed) };
+    return { ...cable, problem, load, allowed, share, tooHot, noRoom: numberOrNull(cable.finite) === 0, over: tooHot || (allowed !== null && load > allowed) };
   }).sort((a, b) => (b.share ?? -1) - (a.share ?? -1) || Number(b.over) - Number(a.over));
 }
 
@@ -32,7 +35,8 @@ export function overReason(cable, { temperature = celsius => withUnit(celsius, '
   const limit = temperature(Number(cable.ratingC));
   if (cable.noRoom) return `The other cables already heat this conduit above ${limit}, so no current is left for it.`;
   if (cable.tooHot) return `Its conductor reaches ${temperature(Number(cable.tempC))}, and its insulation allows ${limit}.`;
-  return `It carries ${withUnit(cable.load, 'A')} and may carry ${withUnit(cable.allowed, 'A', 0)}.`;
+  const apart = tellApart(cable.load, cable.allowed, { limitDigits: 0 });
+  return `It carries ${apart.value} A and may carry ${apart.limit} A.`;
 }
 
 /** @param {CheckedCable} cable */
@@ -40,10 +44,10 @@ export const usedText = cable => (cable.share === null ? 'Not checked' : cable.s
 
 /**
  * @param {CheckedCable[]} cables from checkDuctCables()
- * @param {{ withHeat?: boolean, assumed?: string[], temperature?: (celsius: number) => string }} [context] `withHeat` once the thermal run is done, `assumed` names the starting values nobody entered
+ * @param {{ withHeat?: boolean, assumed?: string[], loadNote?: string, temperature?: (celsius: number) => string }} [context] `withHeat` once the thermal run is done, `assumed` names the starting values nobody entered
  * @returns {import('../answerModel.mjs').AnswerInput | null}
  */
-export function describeDuctbank(cables, { withHeat = false, assumed = [], temperature } = {}) {
+export function describeDuctbank(cables, { withHeat = false, assumed = [], loadNote = '', temperature } = {}) {
   if (!cables.length) return null;
   const checked = cables.filter(cable => cable.allowed !== null);
   const over = checked.filter(cable => cable.over);
@@ -55,6 +59,8 @@ export function describeDuctbank(cables, { withHeat = false, assumed = [], tempe
     ...(over.length || withHeat ? {} : { label: 'First estimate' }),
     headline: !checked.length ? 'No cable can be checked yet.'
       : over.length ? `${over.length === 1 ? `${over[0].tag} is` : `${allOver ? 'All' : ''} ${over.length}${allOver ? '' : ` of ${checked.length}`} cables are`.trim()} over ${over.length === 1 ? 'its' : 'their'} limit.`
+        // Without the heat of the bank a cable can look fine and still be over, so this is no verdict.
+        : !withHeat ? `By the quick estimate, which leaves out the heat between the conduits, ${checked.length === 1 ? `${tightest.tag} takes` : `the tightest cable is ${tightest.tag}, with`} ${usedText(tightest)} of what it may carry.`
         : `${checked.length === 1 ? `${tightest.tag} is within its limit` : `All ${checked.length} cables are within their limits`}, ${checked.length === 1 ? '' : `tightest is ${tightest.tag} `}at ${usedText(tightest)}.`,
     measures: tightest && tightest.allowed !== null && tightest.allowed > 0
       ? [{ label: `Load of ${tightest.tag}, the tightest`, value: tightest.load, unit: 'A', digits: 0, max: tightest.allowed, limitName: 'allowed here', warnAt: 1, ...(tightest.over ? { status: /** @type {const} */ ('fail') } : {}) }] : [],
@@ -62,9 +68,9 @@ export function describeDuctbank(cables, { withHeat = false, assumed = [], tempe
     meaning: [
       over.length ? overReason(over[0], { temperature }) : '',
       over.length > 1 && over.length === checked.length ? 'When every cable is over, the bank as a whole is too hot. Lower the loads, spread the conduits, or use a second bank.' : over.length ? 'Move it to an outer conduit, use a larger size, or lower the load.' : '',
-      withHeat ? '' : 'This is the quick estimate. Press Thermal to count the heat between the conduits.',
+      withHeat ? '' : 'Press Thermal to count that heat. A cable that passes here can still be over its limit then.',
     ].filter(Boolean).join(' '),
-    notes: [assumed.length ? `Nobody entered these, they are the page’s starting values: ${assumed.join(', ')}.` : '', 'It is an estimate for a first design, not a proof for the code.'].filter(Boolean),
+    notes: [loadNote, assumed.length ? `Nobody entered these, they are the page’s starting values: ${assumed.join(', ')}.` : '', 'It is an estimate for a first design, not a proof for the code.'].filter(Boolean),
     next: [],
   };
 }

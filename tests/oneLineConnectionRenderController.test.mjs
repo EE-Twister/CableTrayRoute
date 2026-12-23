@@ -80,11 +80,9 @@ describe('One-Line connection render controller', () => {
       onStartWaypointDrag: () => {},
       isBusComponent: () => false,
       connectionLabelPosition: () => ({ x: 5, y: 0, textAnchor: 'middle' }),
-      getTransformerPortRole: () => null,
       dataStateOverlayMode: 'none',
       formatOverlayMetric: () => '',
-      getStudyProvenance: () => ({ status: 'current' }),
-      resolveConnectionLabelPosition: position => position
+      getStudyProvenance: () => ({ status: 'current' })
     });
 
     assert.equal(result.lengthsChanged, true);
@@ -92,6 +90,7 @@ describe('One-Line connection render controller', () => {
     assert.deepEqual(children.map(child => child.tagName), ['polyline', 'text']);
     assert.equal(children[0].attributes.get('points'), '0,0 10,0');
     assert.equal(children[1].textContent, 'C-1');
+    assert.deepEqual(result.labelPlacements, [{ label: children[1], points: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }]);
     children[0].emit('click');
     assert.deepEqual(selected, [['source', 0]]);
   });

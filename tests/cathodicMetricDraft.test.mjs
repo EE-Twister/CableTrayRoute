@@ -39,7 +39,7 @@ for (const from of ['metric', 'imperial']) {
     const page = open(from, shown);
     assert.deepEqual(page.problems, []);
     assert.deepEqual(page.read, [500, 12, 100, 500, 55], `${from} draft, ${shown} page`);
-    assert.deepEqual(page.shown, shown === 'metric' ? [46.4515, 304.8, 30.48, 226.796, 55] : [500, 12, 100, 500, 55]);
+    assert.deepEqual(page.shown, shown === 'metric' ? [46.5, 305, 30.5, 227, 55] : [500, 12, 100, 500, 55]);
   }
 }
 console.log('✓ a Cathodic Protection draft saved in metric opens with the same case');

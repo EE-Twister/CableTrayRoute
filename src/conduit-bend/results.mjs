@@ -53,7 +53,7 @@ export const bendTablesHtml = runs => runs.map(runTableHtml).join('');
 
 export function pullBoxTablesHtml(boxes) {
   if (!boxes.length) return '';
-  return `<h3>Pull boxes (NEC 314.28)</h3>${boxes.map(box => {
+  return `<h3>Pull box sizes</h3>${boxes.map(box => {
     const name = escapeHtml(box.label);
     if (box.error) return `<p class="error-msg">${name}: ${escapeHtml(box.error)}</p>`;
     const standard = box.standardBox;

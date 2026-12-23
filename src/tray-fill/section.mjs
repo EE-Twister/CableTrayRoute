@@ -17,7 +17,7 @@ function rowsOf(layouts, without) {
   return [...rows.values()].sort((a, b) => a.row - b.row);
 }
 
-const tooltip = cable => ['Cable Tag: ' + cable.tag, 'Cable Type: ' + cable.cableType, 'Conductors: ' + cable.count, 'Size: ' + cable.size, `OD: ${formatMeasure(cable.OD, 'in', { digits: 2 })}`,
+const tooltip = cable => ['Cable Tag: ' + cable.tag, 'Cable Type: ' + cable.cableType, `Conductors: ${cable.count || 'not entered'}`, `Size: ${cable.size || 'not entered'}`, `OD: ${formatMeasure(cable.OD, 'in', { digits: 2 })}`,
   cable.weight > 0 ? `Wt: ${formatMeasure(cable.weight, 'lb/ft', { digits: 2 })}` : 'Wt: not entered'].join('\n');
 
 /**

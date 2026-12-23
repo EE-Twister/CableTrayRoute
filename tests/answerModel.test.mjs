@@ -92,3 +92,28 @@ it('takes the verdict away from an old result and keeps what it said', () => {
   assert.doesNotMatch(html, /viz-badge--pass/);
   assert.match(html, /CBL-1 length went from 95 to 300 ft\. The answer below is from Dec 1, 2026/);
 });
+
+it('keeps the focus in the answer when a next step draws it again', async () => {
+  const { MiniDocument } = await import('./helpers/miniDom.mjs');
+  const { renderAnswer } = await import('../src/components/answerStrip.mjs');
+  const document = new MiniDocument('<html><body><div id="host"></div><button id="run">Run</button></body></html>');
+  globalThis.document = document;
+  const host = document.getElementById('host');
+  const draw = next => renderAnswer(host, buildAnswer({ headline: 'Too small.', status: 'fail', next }), { onAction: () => {} });
+  draw([{ label: 'Next size up', action: 'larger' }]);
+  host.querySelector('button').focus();
+  draw([{ label: 'Next size up', action: 'larger' }]);
+  assert.equal(document.activeElement, host.querySelector('button'), 'the same step, ready to be pressed again');
+  draw([]);
+  assert.equal(document.activeElement, host.querySelector('.answer__headline'));
+  document.getElementById('run').focus();
+  draw([]);
+  assert.equal(document.activeElement.id, 'run', 'and nothing is taken from anywhere else');
+});
+
+it('never shows a value past its limit with the same digits as the limit', () => {
+  const words = (value, limit) => answerStripHtml(buildAnswer({ headline: 'x', status: 'fail', measures: [{ label: 'Load', value, unit: 'A', digits: 0, max: limit, limitName: 'limit' }] })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(words(250.4, 250), /250\.4 A.*limit 250 A/);
+  assert.match(words(310, 250), /310 A.*limit 250 A/, 'and adds no decimals where nobody needs them');
+  assert.match(words(249.6, 250), /250 A/, 'a value that passes may round to its limit');
+});

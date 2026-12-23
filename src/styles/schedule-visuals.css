@@ -120,6 +120,19 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .raceway-typed-length { grid-column: 1 / -1; margin: 0; }
 
 /* ---- Cable Schedule: load and voltage drop of each cable ---- */
+.schedule-overview { margin: 0.5rem 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm, 6px); background: var(--color-surface); }
+.schedule-overview > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; padding: 0.45rem 0.75rem; cursor: pointer; font-size: 0.95rem; }
+.schedule-overview > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.schedule-overview__line { flex: 1 1 20rem; }
+.schedule-overview__more { color: var(--color-primary); text-decoration: underline; white-space: nowrap; }
+.schedule-overview > :not(summary) { margin-inline: 0.75rem; }
+/* On a low window the verdict takes one line, so that the first cable stays in view. All of it is inside the fold. */
+@media (max-height: 640px) {
+  .schedule-overview { margin: 0.25rem 0; }
+  .schedule-overview > summary { flex-wrap: nowrap; padding: 0.15rem 0.6rem; font-size: 0.85rem; }
+  .schedule-overview__line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #cableScheduleTable .cable-chip { overflow: hidden; margin-top: 0.1rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+}
 .cable-checks { margin: 1rem 0; }
 .cable-checks h2 { margin: 0 0 0.25rem; font-size: 1.05rem; }
 .cable-checks__list { display: grid; gap: 0.5rem; margin: 0.5rem 0; padding: 0; list-style: none; }
@@ -135,6 +148,8 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .cable-chip--pass { --chip-edge: var(--chart-pass); }
 .cable-chip--warn { --chip-edge: var(--chart-warn); }
 .cable-chip--fail { --chip-edge: var(--chart-fail); border-color: var(--chart-fail); font-weight: 700; }
+/* The line under a tag is not wider than the tag's own field, or the fixed column would fill a narrow window. */
+@media (max-width: 900px) { #cableScheduleTable .cable-chip { max-width: 10rem; box-sizing: border-box; } }
 @media (max-width: 760px) {
   .cable-check { grid-template-columns: 1fr auto; padding-bottom: 0.5rem; border-bottom: 1px solid var(--color-border); }
   .cable-check__facts { grid-column: 1; }
@@ -208,6 +223,15 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .reel-bars { display: grid; gap: 0.35rem; }
 .not-set { color: var(--color-text-muted); font-style: italic; }
 .high-waste { font-weight: 700; }
+.procurementschedule-page .option-row { display: grid; gap: 0.5rem 1.25rem; grid-template-columns: repeat(auto-fill, minmax(8rem, max-content)); }
+.procurementschedule-page .option-row[role="radiogroup"] { grid-template-columns: minmax(0, 1fr); }
+.procurementschedule-page .option-row label { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; align-items: baseline; margin: 0; }
+.procurementschedule-page .option-row label input { width: auto; margin: 0; }
+#registerTable input, #registerTable select { box-sizing: border-box; min-width: 9rem; }
+#registerTable input[type="number"] { min-width: 6rem; }
+#coverageWarnings { margin-top: 0.75rem; }
+#coverageWarnings li + li { margin-top: 0.4rem; }
+#coverageWarnings .field-hint { display: block; margin: 0.3rem 0 0; }
 
 /* ---- Switching Procedures ---- */
 .procedure-states { margin: 1rem 0; }

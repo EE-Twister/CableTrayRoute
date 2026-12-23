@@ -1,5 +1,5 @@
 import { listScenarios, getCurrentScenario, switchScenario, cloneScenario, getOneLine, getRevisions, restoreRevision, getCablesForScenario, keepSavedState, saveProject } from '../dataStore.mjs';
-import { getKnownScenarioNames, getProjectState, isValidScenarioName, listSavedProjects } from '../projectStorage.js';
+import { getKnownScenarioNames, getProjectName, isValidScenarioName, listSavedProjects } from '../projectStorage.js';
 import { showAlertModal, openModal } from './components/modal.js';
 import { resolveActiveProjectName } from './projectContext.js';
 
@@ -16,7 +16,7 @@ const SAVE_FAILED_MESSAGE = 'The project could not be saved in this browser, so 
 function saveOpenProjectBeforeReload() {
   let storedName = '';
   try {
-    storedName = getProjectState()?.name || '';
+    storedName = getProjectName() || '';
   } catch {
     storedName = '';
   }

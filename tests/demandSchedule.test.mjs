@@ -5,6 +5,7 @@
  * largest-motor adder (NEC 430.24), and schedule rendering correctness.
  */
 import assert from 'assert';
+import { describeDemandSchedule } from '../analysis/answers/demandAnswer.mjs';
 import {
   buildDemandSchedule,
   categorise,
@@ -348,6 +349,15 @@ describe('buildDemandSchedule() — unique rows and power factor', () => {
     const result = buildDemandSchedule(loads, { mode: 'nec' });
     assert.strictEqual(result.rows[0].connectedKw, 5);
     assert.strictEqual(Object.hasOwn(result.rows[0], 'quantity'), false);
+  });
+
+  it('takes 0.90 where no power factor is entered, and says so', () => {
+    // It was 1.0: 90 kVA and 108 A at 480 V, where Load Flow and the panels had 100 kVA and 120 A for the same load.
+    const result = buildDemandSchedule([{ tag: 'P1', kw: '90', loadType: 'general' }]);
+    assert.equal(result.summary.totalDemandKva, 100);
+    assert.equal(result.rows[0].powerFactorAssumed, true);
+    assert.ok(describeDemandSchedule(result).notes.includes('P1 has no power factor, so 0.90 is taken.'));
+    assert.equal(buildDemandSchedule([{ tag: 'P1', kw: '90', loadType: 'general', powerFactor: '1' }]).rows[0].powerFactorAssumed, undefined);
   });
 
   it('computes kVA correctly from kW and power factor', () => {

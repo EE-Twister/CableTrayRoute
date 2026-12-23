@@ -1,5 +1,5 @@
 import { VALUE_SOURCE_PAGES, projectValue, defaultValue, missingValue, typedValue } from '../../analysis/valueRecord.mjs';
-import { showValueSource } from './valueSourceTag.js';
+import { removeValueSource, showValueSource } from './valueSourceTag.js';
 
 const STYLE_ID = 'project-input-binding-styles';
 
@@ -40,6 +40,9 @@ function offerProjectValue(element, value, overrides, fieldName, binding) {
     },
   });
 }
+/** Is the field, or the group it is in, marked as optional on the page? */
+const isOptional = element => /\boptional\b/i.test([globalThis.document?.querySelector(`label[for="${element.id}"]`), element.closest?.('label'), element.closest?.('fieldset')?.querySelector('legend')]
+  .map(part => part?.textContent || '').join(' '));
 const isBlank = value => value === null || value === undefined || value === '';
 
 function ensureStyles() {
@@ -54,7 +57,6 @@ function ensureStyles() {
     .project-input-chip[data-state="project"]::before,.project-input-chip[data-state="study"]::before{content:'✓';font-weight:700;color:var(--success-text)}.project-input-chip[data-state="default"]::before{content:'○';font-weight:700}.project-input-chip[data-state="missing"]{border-style:dashed}.project-input-chip[data-state="missing"]::before{content:'!';font-weight:700}.project-input-panel--missing{border-left-color:var(--warning-text)}.project-input-panel__missing{margin:.55rem 0 0;color:var(--warning-text);font-size:.82rem}
     [data-project-input-state="linked"]{border-left:3px solid var(--success-text)!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--success-text) 7%,transparent),transparent 35%)}
     [data-project-input-state="override"]{border-left:3px solid var(--warning-text)!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--warning-text) 8%,transparent),transparent 35%)}
-    .study-stale-banner{border:1px solid var(--warning-text);border-radius:7px;padding:.65rem .8rem;margin:0 0 1rem;background:var(--warning-bg);color:var(--warning-text)}
   `;
   document.head.appendChild(style);
 }
@@ -136,7 +138,8 @@ export function bindProjectField(element, binding, overrides, fieldName) {
     if (event.currentTarget.dataset.projectApplying === 'true') return;
     overrides.add(fieldName);
     event.currentTarget.dataset.projectInputState = 'override';
-    event.currentTarget.title = `Manual override; originally linked to ${binding.sourceLabel || binding.sourcePath}`;
+    const { sourceLabel, sourcePath } = binding;
+    event.currentTarget.title = sourceLabel === 'Manual input' ? '' : `Manual override; originally linked to ${sourceLabel || sourcePath}`;
     tagField(event.currentTarget, binding, 'typed');
   });
 }
@@ -155,7 +158,8 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
   if (isBlank(value)) offered.delete(element);
   else offerProjectValue(element, value, overrides, fieldName, binding);
   if (overrides.has(fieldName) && !force) {
-    tagField(element, binding, 'typed');
+    // With nothing in the project there is no other value to speak of.
+    tagField(element, isBlank(value) ? null : binding, 'typed');
     return false;
   }
   if (force) overrides.delete(fieldName);
@@ -170,7 +174,9 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
         binding.sourcePath = `manual.${fieldName}`;
         binding.sourceLabel = 'Manual input';
         binding.state = String(element.value ?? '').trim() ? 'default' : 'missing';
-        tagField(element, { detail: binding.detail }, binding.state);
+        // An empty box that is marked optional is no warning.
+        if (binding.state === 'missing' && isOptional(element)) removeValueSource(element);
+        else tagField(element, { detail: binding.detail }, binding.state);
       }
       element.dataset.projectInputState = 'manual';
       delete element.dataset.projectSource;
@@ -183,7 +189,7 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
     element.dataset.projectInputState = 'linked';
     delete element.dataset.projectApplying;
     if (binding) binding.state = 'missing';
-    tagField(element, binding, 'missing');
+    if (isOptional(element)) removeValueSource(element); else tagField(element, binding, 'missing');
     return false;
   }
   element.dataset.projectApplying = 'true';
@@ -195,6 +201,30 @@ export function applyLinkedValue(element, value, overrides, fieldName, binding, 
   if (binding && !['default', 'study'].includes(binding.state)) binding.state = 'project';
   tagField(element, binding, binding?.state === 'default' ? 'default' : 'project');
   return true;
+}
+
+/**
+ * Take a picked record out of the fields again: each goes back to what the page starts with, and what somebody typed for
+ * that record goes with it.
+ * @param {Record<string, string>} fields the id of each input @param {Set<string>} overrides
+ * @returns {Record<string, any>} the bindings of a page where everything is typed
+ */
+export function releaseProjectFields(fields, overrides) {
+  const bindings = {};
+  Object.entries(fields).forEach(([name, id]) => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    overrides.delete(name);
+    element.value = element.localName === 'select'
+      ? (element.querySelector('option[selected]') || element.querySelector('option'))?.value ?? '' : element.getAttribute('value') ?? '';
+    delete element.dataset.projectLinkedValueAssigned;
+    bindings[name] = { sourcePath: '', sourceLabel: 'Manual input' };
+    applyLinkedValue(element, null, overrides, name, bindings[name]);
+    element.title = '';
+    // Nothing is missing on a page where a person types what they know.
+    if (isBlank(element.value)) removeValueSource(element);
+  });
+  return bindings;
 }
 
 /** One line under a field that says where its value comes from, or why there is none. */
@@ -217,28 +247,36 @@ export function showProjectValueNote(element, message) {
   if (message && element.dataset.valueState && isBlank(element.value)) showValueSource(element, missingValue());
 }
 
-export function renderStudyStaleBanner(container, staleness, onRefresh = null) {
-  if (!container || !staleness?.stale || typeof document === 'undefined') return null;
-  ensureStyles();
-  const banner = document.createElement('div');
-  banner.className = 'study-stale-banner';
-  banner.setAttribute('role', 'status');
-  const fields = staleness.changedFields?.length ? ` Changed: ${staleness.changedFields.join(', ')}.` : '';
-  banner.appendChild(document.createTextNode(`Project inputs changed since this result was calculated.${fields}`));
-  if (typeof onRefresh === 'function') {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn secondary-btn';
-    button.style.marginLeft = '.65rem';
-    button.textContent = 'Load current inputs';
-    button.addEventListener('click', onRefresh);
-    banner.appendChild(button);
-  }
-  container.prepend(banner);
-  return banner;
+const FIELD_WORDS = {
+  averageLoadKw: ['Average load', 'kW'], peakLoadKw: ['Peak load', 'kW'], runtimeHours: ['Runtime', 'h'], chemistry: ['Battery type', ''],
+  ambientTempC: ['Battery room temperature', '°C'], designMarginPct: ['Design margin', '%'], upsPowerFactor: ['UPS power factor', ''],
+  sizingMethod: ['Sizing method', ''], rackLayoutInputs: ['The rack layout', ''], loads: ['The list of loads', ''],
+  altitudeFt: ['Site elevation', 'ft'], ambientC: ['Ambient temperature', '°C'], motorHp: ['Largest motor', 'hp'],
+  motorPf: ['Motor power factor', ''], motorEff: ['Motor efficiency', ''],
+};
+// A new name for the project or the system changes no result.
+const NAMES_ONLY = ['systemLabel', 'projectLabel'];
+
+/**
+ * What a page's fields hold now that the saved run didn't, one sentence each.
+ * @param {ReturnType<typeof import('../../analysis/projectIntegration.mjs').getStudyStaleness>} staleness
+ */
+export function staleFieldSentences(staleness) {
+  if (!staleness?.stale) return [];
+  if (!staleness.known) return ['The inputs of this page changed after the run.'];
+  const sentences = staleness.changedFields.filter(field => !NAMES_ONLY.includes(field)).map(field => {
+    const [name, unit] = FIELD_WORDS[field] || [];
+    if (!name) return 'Another input on this page changed after the run.';
+    const [before, after] = [staleness.before[field], staleness.after[field]];
+    if ([before, after].some(value => typeof value === 'object' && value !== null)) return `${name} changed.`;
+    const shown = value => (isBlank(value) ? 'blank' : `${value}${unit && unit !== '%' ? ' ' : ''}${unit}`);
+    return `${name} went from ${shown(before)} to ${shown(after)}.`;
+  });
+  return [...new Set(sentences)];
 }
 
-export function renderProjectScopeSelector({ container, title = 'Project scope', options = [], selectedValue = '', onSelect } = {}) {
+/** `typed` adds a first choice for a person who only wants to type the values. onSelect gets '' for it. */
+export function renderProjectScopeSelector({ container, title = 'Project scope', options = [], selectedValue = '', onSelect, typed = false } = {}) {
   if (!container || typeof document === 'undefined') return null;
   ensureStyles();
   const panel = document.createElement('section');
@@ -258,20 +296,20 @@ export function renderProjectScopeSelector({ container, title = 'Project scope',
     select.appendChild(option);
     select.disabled = true;
   } else {
-    options.forEach(item => {
+    [...(typed ? [{ value: '', label: 'Nothing picked, type the values' }] : []), ...options].forEach(item => {
       const option = document.createElement('option');
       option.value = item.value;
       option.textContent = item.label;
       select.appendChild(option);
     });
-    select.value = options.some(item => item.value === selectedValue) ? selectedValue : options[0].value;
+    select.value = options.some(item => item.value === selectedValue) ? selectedValue : typed ? '' : options[0].value;
   }
   label.appendChild(select);
   panel.appendChild(label);
   const hint = document.createElement('p');
   hint.className = 'project-input-panel__summary';
   hint.textContent = options.length
-    ? 'Select the project record this calculation represents. Linked values remain editable as study overrides.'
+    ? 'Pick what this calculation is for and its values fill the fields below. You can still change each of them.'
     : 'Add a compatible schedule record to enable project-linked inputs.';
   panel.appendChild(hint);
   select.addEventListener('change', () => onSelect?.(select.value, { force: true }));

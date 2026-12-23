@@ -6,6 +6,7 @@ import {
 } from '../../analysis/transientStability.mjs';
 import {
   getOneLine,
+  getSiteData,
   getStudies,
   getStudyAssessments,
   getStudyProvenance,
@@ -19,6 +20,7 @@ import { buildTransientStabilityProjectInputs } from '../../analysis/transientSt
 import { createStudyRunMetadata } from '../../analysis/studyResultReadiness.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/power.mjs';
+import { siteValue } from '../../analysis/siteData.mjs';
 import { transferLimits } from '../../analysis/transferLimits.mjs';
 import { defaultValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
@@ -144,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function importProjectInputs() {
-    const imported = buildTransientStabilityProjectInputs(getOneLine(), getStudies(), { studyAssessments: getStudyAssessments() });
+    const imported = buildTransientStabilityProjectInputs(getOneLine(), getStudies(), { studyAssessments: getStudyAssessments(), siteFrequencyHz: siteValue(getSiteData(), 'frequencyHz') });
     if (!imported.inputs) {
       sourceDiv.className = 'result-fail';
       sourceDiv.textContent = imported.warnings.join(' ');
@@ -159,6 +161,10 @@ document.addEventListener('DOMContentLoaded', () => {
       tag(id, key === 't_clear' ? studyValue(value, unit, 'Arc Flash', `Clearing time at ${imported.inputs.generatorLabel}`) : projectValue(value, unit, 'One-Line', imported.inputs.generatorLabel));
       field(id).dispatchEvent(new Event('change', { bubbles: true }));
     });
+    if (imported.frequencySource && [50, 60].includes(imported.inputs.f)) {
+      field('frequency').value = String(imported.inputs.f);
+      field('frequency').dispatchEvent(new Event('change', { bubbles: true }));
+    }
     importedSourceFingerprint = imported.sourceFingerprint;
     const sourceStudies = ['shortCircuit', 'arcFlash'].filter(key => getStudies()[key]);
     importedSourceStudyKey = sourceStudies[0] || null;

@@ -147,16 +147,16 @@ const cases = {
     assert.equal(page.document.querySelector('.project-input-panel'), null, 'nothing to link to');
     page.byId('flicker-form').requestSubmit();
     await page.wait(40);
-    // 1000 kW at pf 0.9 on 50 MVA with X/R 10: 1.163%. Ten an hour is 1.67 in ten minutes:
-    // 1.163 x (2.4 x 1.667 / 600)^(1/3.2) = 0.243. The old table gave 3.663 and a fail.
-    assert.equal(page.answer().headline, 'Flicker is not a problem here. Pst is 0.24, and the limit is 1.');
+    // 1000 kW at pf 0.9 on 50 MVA with X/R 10: 1.163%. Ten an hour is 1.67 in ten minutes, and at
+    // least a start and its return count: 1.163 x (2.4 x 2 / 600)^(1/3.2) = 0.257. The old table gave 3.663 and a fail.
+    assert.equal(page.answer().headline, 'Flicker is not a problem here. Pst is 0.26, and the limit is 1.');
     assert.match(page.answer().badge, /Passes$/);
     page.type('system-kva', '10000');
     page.byId('flicker-form').requestSubmit();
     await page.wait(40);
-    // 5.814%: 1.215. Allowed at that rate: 5.814 / 1.215 = 4.785%, or 823 kW.
+    // 5.814%: 1.286. Allowed at that rate: 5.814 / 1.286 = 4.522%, or 778 kW.
     assert.match(page.answer().badge, /Fails$/);
-    assert.match(page.answer().all, /a step of 823 kW or less/);
+    assert.match(page.answer().all, /a step of 778 kW or less/);
     // What is wrong is said beside the field, also in a row.
     page.document.querySelector('.load-kw').value = '0';
     page.byId('flicker-form').requestSubmit();
@@ -228,6 +228,23 @@ const cases = {
     assert.match(page.text('harmonics-chart'), /worst first PMP-101 terminals 0\.69 %/);
     assert.match(page.text('harmonic-spectrum-chart'), /One order 5%/);
     assert.equal(page.store.getStudyAssessments().harmonicNetwork.freshness, 'current');
+    assert.deepEqual(page.problems, []);
+  },
+  async 'harmonics takes the fault level typed at the supply'() {
+    const page = await open('harmonics.html', { project: 'Core sample', fill: async store => { await coreSample(store); await giveSpectrum(store); } });
+    await page.wait(400);
+    // No Short Circuit is saved. UTILITY-1 has 20 MVA and X/R 10, and feeds the switchboard through a fuse alone.
+    const network = page.store.getStudies().harmonicNetwork;
+    assert.deepEqual(network.faultLevel, { mva: 20, xrRatio: 10, xrAssumed: false, source: 'UTILITY-1 on the One-Line' });
+    assert.match(page.answer().all, /The supply is 20 MVA from UTILITY-1 on the One-Line/);
+    assert.match(page.text('harmonics-chart'), /worst first PMP-101 terminals 0\.69 %/, 'the same as with Short Circuit');
+    // A cable between the source and the bus lowers the fault level there, so the typed one doesn't count.
+    const { drawnSupplyAt } = await import('../analysis/drawnSupply.mjs');
+    const source = { id: 'U', type: 'source', subtype: 'utility_source', thevenin_mva: 20, baseKV: 0.48 };
+    const bus = { id: 'B', type: 'bus', baseKV: 0.48 };
+    assert.equal(drawnSupplyAt([{ ...source, connections: [{ target: 'B' }] }, bus], 'B').mva, 20);
+    assert.equal(drawnSupplyAt([{ ...source, connections: [{ target: 'B', cable: { tag: 'C-1' } }] }, bus], 'B'), null);
+    assert.equal(drawnSupplyAt([{ ...source, connections: [{ target: 'T' }] }, { id: 'T', type: 'transformer', subtype: 'two_winding', connections: [{ target: 'B' }] }, bus], 'B'), null);
     assert.deepEqual(page.problems, []);
   },
   async 'dcshortcircuit alone'() {
@@ -371,7 +388,7 @@ const cases = {
     // 100 MVA at 12.47 kV is 4.63 kA. 1 MVA with the same X/R moves the voltage a hundred times as far, out of Range A.
     assert.match(page.text('source-check'), /^100 MVA at 12\.5 kV is 4\.63 kA\./);
     page.type('sc-mva', '1');
-    assert.match(page.text('source-check'), /The existing fault current below is 5\.00 kA/);
+    assert.match(page.text('source-check'), /The existing fault current below is 4\.63 kA/);
     await run();
     assert.match(page.answer().headline, /^Screening: 1 of 6 checks fails\. Voltage at the connection: 1\.0981 pu/);
     assert.match(page.text('summary-tbody'), /^Voltage at the connection ✕Fail/);

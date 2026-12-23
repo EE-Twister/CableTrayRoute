@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 import { it } from 'node:test';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
+import { setUnitSystem } from '../units.js';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
@@ -24,8 +25,9 @@ for (const { charts = {}, sketches = {}, drawings = {} } of all) {
       for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(model, { width })), [], `${name} at ${width} px`);
     });
   }
-  for (const [name, { sketch, given }] of Object.entries(sketches)) {
-    it(`sketch: ${name}`, () => {
+  for (const [name, { sketch, given }] of Object.entries(sketches)) for (const system of ['imperial', 'metric']) {
+    it(`sketch: ${name}, ${system}`, () => {
+      setUnitSystem(system);
       const { title, draw, fields } = sketch;
       for (const width of WIDTHS) {
         for (const [index, item] of [{}, ...given].entries()) assert.deepEqual(findLayoutProblems(sketchNode({ title, draw, width }, values(fields, item))), [], `${name}, case ${index}, at ${width} px`);

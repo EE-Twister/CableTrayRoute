@@ -12,7 +12,7 @@ import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { conductorSizeLabel } from '../utils/conductorSize.mjs';
 import { designLimits, voltageDropLimits } from './designLimits.mjs';
 import { runVoltageDropStudy, NEC_LIMITS } from './voltageDropStudy.mjs';
-import { DRC_SEVERITY, trayFillPercent } from './designRuleChecker.mjs';
+import { DRC_SEVERITY, trayFillPercent, traySlotFillPercent } from './designRuleChecker.mjs';
 import { runProjectDesignRules } from './projectDesignRules.mjs';
 import { evaluateProjectTrayFill } from './trayFill.mjs';
 import { evaluateEquipment, EVAL_STATUS, uncheckedBuses } from './equipmentEvaluation.mjs';
@@ -229,7 +229,10 @@ export function extractTrayFillRecs(trays, cables = [], fillLimitPct = 40) {
       detail = `Tray ${id} uses ${pct.toFixed(1)}% of its NEC ${result.clause} allowance. ` +
         `Reroute cables to adjacent trays or increase tray width.`;
     } else {
-      const legacy = trayFillPercent(tray);
+      // As the Design Rule Checker does: with a typed area for each compartment, the fullest one counts.
+      const slots = Array.isArray(tray.slotFills) && tray.slotFills.length > 1
+        ? tray.slotFills.map((area, index) => traySlotFillPercent(tray, index, area)).filter(value => value !== null) : [];
+      const legacy = slots.length ? Math.max(...slots) : trayFillPercent(tray);
       if (legacy === null || legacy <= fillLimitPct) continue;
       pct = legacy;
       detail = `Tray ${id} is ${legacy.toFixed(1)}% full by the area typed for it, over the ${fillLimitPct}% fill limit of the design basis. ` +

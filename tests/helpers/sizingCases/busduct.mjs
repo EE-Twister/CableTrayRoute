@@ -53,4 +53,25 @@ export default {
       page.clean();
     },
   },
+  busductScratch: {
+    title: 'Bus Duct Sizing picks no load by itself when no project is open, and goes back to typed values',
+    async run() {
+      const page = await openPage('busdust', store => {
+        store.setLoads([{ id: 'L1', tag: 'P-1', description: 'Pump', kw: '300', voltage: '4160', powerFactor: '0.9' }]);
+      }, { project: undefined });
+      assert.deepEqual(['system-voltage', 'current-a', 'power-factor'].map(id => page.byId(id).value), ['480', '1500', '0.85'], 'the values the page starts with');
+      const picker = page.all('main select').find(select => /Nothing picked, type the values/.test(text(select)));
+      assert.equal(picker.value, '');
+      const choose = value => { picker.value = value; picker.dispatchEvent(new Event('change', { bubbles: true })); };
+      choose([...picker.querySelectorAll('option')].find(option => /Pump|P-1/.test(text(option))).getAttribute('value'));
+      assert.equal(page.byId('system-voltage').value, '4160');
+      assert.match(page.tag('system-voltage'), /From Load List/);
+      const again = page.all('main select').find(select => /Nothing picked, type the values/.test(text(select)));
+      again.value = '';
+      again.dispatchEvent(new Event('change', { bubbles: true }));
+      assert.equal(page.byId('system-voltage').value, '480');
+      assert.match(page.tag('system-voltage'), /^Default/);
+      page.clean();
+    },
+  },
 };
