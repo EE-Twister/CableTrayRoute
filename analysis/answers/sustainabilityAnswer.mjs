@@ -48,14 +48,13 @@ export function describeSustainability(stored) {
   const less = other ? total - other.totalKg : 0;
   const coverage = result.factorCoverage || {};
   const counted = Number(coverage.totalInputLines) > 0;
-  const missedEquipment = Number(stored._inputs?.equipmentNotCounted) || 0;
   return {
     status: 'info', label: 'Estimate',
     headline: `${result.operating ? `Materials and ${tidyNumber(life)} years of losses` : 'The materials'} add up to ${tonnes(total)}.`,
     worst: parts.length > 1 ? { item: largest.name, text: `${share}% of the total. Work on this part first.` } : null,
     ...(counted ? { coverage: {
       done: coverage.includedLines, total: coverage.totalInputLines, unit: 'items',
-text: `${coverage.includedLines} of ${countOf(coverage.totalInputLines, 'items')} counted.${missedEquipment ? ` The ${countOf(missedEquipment, 'items')} in the Equipment List ${missedEquipment === 1 ? 'is' : 'are'} not.` : ''}`,
+text: `${coverage.includedLines} of ${countOf(coverage.totalInputLines, 'items')} counted.${stored._inputs?.equipmentLeftOut ? ' Equipment is not in it.' : ''}`,
     } } : {}),
     meaning: [
       other ? Math.abs(less) < 0.5 ? 'The other design comes out the same.' : `The other design ${less > 0 ? 'saves' : 'adds'} ${tonnes(Math.abs(less))}, ${tidyNumber(Math.abs(less / total) * 100, 1)}%.` : '',

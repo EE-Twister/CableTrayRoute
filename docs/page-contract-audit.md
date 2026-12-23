@@ -13,15 +13,15 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Missing contracts: 0
 - Extra contracts: 0
 - Routes without source files: 0
-- Routes with undocumented reads: 1
+- Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
 - Routes with declared inputs not statically read: 48
-- Routes with explicitly indirect project inputs: 46
+- Routes with explicitly indirect project inputs: 47
 - Routes with declared outputs not statically written: 0
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
-- Actionable failures: 4
+- Actionable failures: 0
 - Warnings: 78
 
 ## Findings
@@ -2398,13 +2398,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Equipment Sizing
-- Source files: `ampacity.mjs`, `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/cableRatingAnswer.mjs`, `analysis/answers/demandAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/sustainabilityAnswer.mjs`, `analysis/answers/thermalEnvAnswer.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/autoSize.mjs`, `analysis/batteryRackLayout.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/cableFaultEnds.mjs`, `analysis/cableGroupCount.mjs`, `analysis/cableGroups.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/designBasis.mjs`, `analysis/designLimits.mjs`, `analysis/designSynthesisMotorClassification.mjs`, `analysis/designSynthesisMotorReadiness.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/ductbankConduitAssignment.mjs`, `analysis/equipmentRatings.mjs`, `analysis/generatorSizing.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/motorCircuit.mjs`, `analysis/projectValues.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/pullCards.mjs`, `analysis/pullWeightCorrection.mjs`, `analysis/racewayAssignments.mjs`, `analysis/resultContract.mjs`, `analysis/savedStudyValues.mjs`, `analysis/scheduleFacts.mjs`, `analysis/serviceSize.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/supportSpan.mjs`, `analysis/sustainabilityAlternative.mjs`, `analysis/sustainabilityBom.mjs`, `analysis/sustainabilityFootprint.mjs`, `analysis/sustainabilityLosses.mjs`, `analysis/systemVoltage.mjs`, `analysis/trayFill.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageDropStudy.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/necTable9.mjs`, `src/pages/sustainability.js`, `src/projectManagerEntry.js`, `src/projectValues.js`, `src/pullCalc.js`, `src/quickCalculation.mjs`, `src/routing/cableOdEstimate.mjs`, `src/routing/racewayGeometry.mjs`, `src/saveShownStudy.mjs`, `src/sizing/stackedBars.mjs`, `src/sizing/studyAnswerView.mjs`, `src/sizing/typedItems.mjs`, `src/studyCases.mjs`, `src/sustainability.js`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `src/voltageDrop.js`, `units.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/batteryAnswer.mjs`, `analysis/answers/busDuctAnswer.mjs`, `analysis/answers/cableRatingAnswer.mjs`, `analysis/answers/demandAnswer.mjs`, `analysis/answers/generatorAnswer.mjs`, `analysis/answers/sizing.mjs`, `analysis/answers/sizingWords.mjs`, `analysis/answers/sustainabilityAnswer.mjs`, `analysis/answers/thermalEnvAnswer.mjs`, `analysis/answers/voltageDropAnswer.mjs`, `analysis/autoSize.mjs`, `analysis/batterySizing.mjs`, `analysis/busDuctSizing.mjs`, `analysis/cableScheduleFields.mjs`, `analysis/generatorSizing.mjs`, `analysis/pullBoxSizing.mjs`, `analysis/serviceSize.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyExportMetadata.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/sustainabilityAlternative.mjs`, `analysis/sustainabilityBom.mjs`, `analysis/sustainabilityFootprint.mjs`, `analysis/sustainabilityLosses.mjs`, `src/components/answerStrip.mjs`, `src/components/fieldMessage.js`, `src/components/resultViz.mjs`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/htmlSafety.mjs`, `src/htmlUtils.mjs`, `src/pages/sustainability.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/routing/racewayGeometry.mjs`, `src/saveShownStudy.mjs`, `src/sizing/stackedBars.mjs`, `src/sizing/studyAnswerView.mjs`, `src/sizing/typedItems.mjs`, `src/studyCases.mjs`, `src/sustainability.js`, `src/units/unitLayer.mjs`, `src/units/unitTable.mjs`, `src/units/unitText.mjs`, `units.js`, `utils/cablePhases.js`, `utils/conductorSize.mjs`
 
 **Undocumented Reads**
-- `equipment`
-- `loadList`
-- `oneLineDiagram`
-- `studyResults.loadFlow`
+- None
 
 **Undocumented Writes**
 - None
@@ -2413,7 +2410,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - None
 
 **Declared Indirect Workflow Inputs**
-- None
+- `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
 
 **Declared Outputs Not Statically Written**
 - None
@@ -2423,59 +2420,40 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/sustainability.js:282 getCables()
-  - src/projectValues.js:17 getCables()
+  - src/pages/sustainability.js:280 getCables()
+  - src/pages/sustainability.js:289 getCables()
 - `conduitSchedule`
-  - src/pages/sustainability.js:282 getEveryConduit()
-  - src/projectValues.js:19 getConduits()
+  - src/pages/sustainability.js:280 getEveryConduit()
 - `ductbankSchedule`
-  - src/pages/sustainability.js:282 getEveryConduit()
-  - src/projectValues.js:20 getDuctbanks()
-- `equipment`
-  - src/pages/sustainability.js:121 getEquipment()
-  - src/projectValues.js:22 getEquipment()
-- `loadList`
-  - src/projectValues.js:21 getLoads()
-- `oneLineDiagram`
-  - src/projectValues.js:23 getOneLine()
-- `settings.designBasis`
-  - src/projectValues.js:26 getDesignBasis()
+  - src/pages/sustainability.js:280 getEveryConduit()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:213 getStudyApprovals()
 - `settings.studyProvenance`
-  - src/pages/sustainability.js:173 captureStudyRunContext()
+  - src/pages/sustainability.js:171 captureStudyRunContext()
   - src/pages/sustainability.js:531 getStudyAssessments()
-  - src/projectValues.js:25 getStudyAssessments()
   - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults`
-  - src/pages/sustainability.js:142 getStudies()
-  - src/pages/sustainability.js:289 getStudies()
+  - src/pages/sustainability.js:140 getStudies()
+  - src/pages/sustainability.js:287 getStudies()
   - src/pages/sustainability.js:531 getStudyAssessments()
-  - src/projectValues.js:24 getStudies()
-  - src/projectValues.js:25 getStudyAssessments()
-  - ... 1 more
+  - src/sizing/studyAnswerView.mjs:17 getStudyAssessment()
 - `studyResults.iec60287`
-  - src/pages/sustainability.js:289 getStudies().iec60287
-- `studyResults.loadFlow`
-  - analysis/projectValues.mjs:252 studies.loadFlow
-  - analysis/savedStudyValues.mjs:142 studies.loadFlow
-  - analysis/savedStudyValues.mjs:143 studies.loadFlow
+  - src/pages/sustainability.js:287 getStudies().iec60287
 - `studyResults.sustainabilityFootprint`
-  - src/pages/sustainability.js:142 getStudies().sustainabilityFootprint
+  - src/pages/sustainability.js:140 getStudies().sustainabilityFootprint
 - `traySchedule`
-  - src/pages/sustainability.js:282 getTrays()
-  - src/projectValues.js:18 getTrays()
+  - src/pages/sustainability.js:280 getTrays()
 
 **Detected Writes**
 - `settings.studyApprovals`
   - src/components/studyApproval.js:235 setStudyApproval()
   - src/components/studyApproval.js:243 clearStudyApproval()
 - `settings.studyProvenance`
-  - src/pages/sustainability.js:179 saveShownStudy()
+  - src/pages/sustainability.js:177 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/sustainability.js:179 saveShownStudy()
+  - src/pages/sustainability.js:177 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 

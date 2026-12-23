@@ -21,7 +21,7 @@ Type a few cables, trays, conduits or pieces of equipment, or only the losses. N
 
 ## Quantities
 
-Equipment in the Equipment List is not counted, because no weight or carbon figure is entered there. The page says how many items that leaves out.
+Equipment in the Equipment List is not counted, because no weight or carbon figure is entered there. The page says so.
 
 The material list is built from the project schedules. A cable counts conductors × length × parallel runs, using the Cable Schedule's length. Trays and conduits use their typed length, or the distance between their start and end points. Sizes may be written as in the schedule (`#4 AWG`, `1/0`, `500 kcmil`); a size that is not in the factor table uses the next larger band by conductor area.
 

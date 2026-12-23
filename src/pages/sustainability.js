@@ -3,17 +3,17 @@ import {
   embodiedCO2e,
   GRID_EMISSION_FACTORS,
 } from '../../analysis/sustainabilityFootprint.mjs';
-import { getCables, getTrays, getEveryConduit, getEquipment, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { getCables, getTrays, getEveryConduit, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
 import { studyLifecycleMetadataRows } from '../../analysis/studyExportMetadata.mjs';
 import { buildProjectBom } from '../../analysis/sustainabilityBom.mjs';
+import { cableLengthFt, cableRunCount } from '../../analysis/cableScheduleFields.mjs';
 import { aluminumDesign } from '../../analysis/sustainabilityAlternative.mjs';
 import { lossesOfRatedCable } from '../../analysis/sustainabilityLosses.mjs';
 import { footprintParts } from '../../analysis/answers/sustainabilityAnswer.mjs';
 import { clearFieldMessages, showFieldMessage } from '../components/fieldMessage.js';
-import { readProjectValues } from '../projectValues.js';
 import { mountStackedBars } from '../sizing/stackedBars.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { canShowItems, mountTypedItems } from '../sizing/typedItems.mjs';
@@ -118,16 +118,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── What is counted ───────────────────────────────────────────────────────
 
   const usesTyped = () => !projectBom().length || useTypedEl.checked;
-  const equipmentCount = () => (usesTyped() ? 0 : (getEquipment() || []).length);
   const many = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
   function showSource() {
     const bom = projectBom();
     const count = type => bom.filter(item => item.type === type).length;
-    const equipment = equipmentCount();
     document.getElementById('item-source').innerHTML = !bom.length
       ? 'The <a href="cableschedule.html">Cable Schedule</a> and <a href="racewayschedule.html">Raceway Schedule</a> have nothing to count, so type items here. Losses can be worked out without any item.'
       : useTypedEl.checked ? 'Uses the items typed here, not those of the schedules.'
-        : `Uses ${many(count('cable'), 'cable')}, ${many(count('tray'), 'tray')} and ${many(count('conduit'), 'conduit')} from the schedules.${equipment ? ` The ${many(equipment, 'item')} in the Equipment List ${equipment === 1 ? 'is' : 'are'} not counted, because no weight or carbon figure is entered there.` : ''}`;
+        : `Uses ${many(count('cable'), 'cable')}, ${many(count('tray'), 'tray')} and ${many(count('conduit'), 'conduit')} from the schedules. Equipment is not counted, because no weight or carbon figure is entered for it.`;
     useTypedEl.closest('label').hidden = !bom.length;
     typedHost.hidden = !usesTyped();
   }
@@ -221,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
       altMode,
       altBom,
       altLossesKw: Number.isFinite(altLossesKw) ? altLossesKw : null,
-      equipmentNotCounted: equipmentCount(),
+      equipmentLeftOut: !usesTyped(),
       ...(usesTyped() ? { typedItems: typedItems.rows() } : {}),
       ...(altMode === 'typed' ? { altRows: altItems.rows() } : {}),
     };
@@ -287,9 +285,11 @@ document.addEventListener('DOMContentLoaded', () => {
   /** The losses of the cable that the saved IEC 60287 study rated. */
   function studyLosses() {
     const study = getStudies().iec60287;
-    const scope = study?.projectLink?.scopeValue || '';
-    const cable = scope ? readProjectValues().cable(scope) : null;
-    return lossesOfRatedCable(study, cable?.found ? { tag: cable.tag, lengthFt: cable.lengthFt.value, sets: cable.sets.value, phases: cable.phases.value } : {});
+    const id = String(study?.projectLink?.scopeValue || '').replace(/^circuit:/, '');
+    const cable = id ? getCables().find(row => [row.id, row.tag, row.name].some(name => String(name ?? '') === id)) : null;
+    return lossesOfRatedCable(study, cable ? {
+      tag: cable.tag || cable.name || cable.id, lengthFt: cableLengthFt(cable), sets: cableRunCount(cable), phases: cable.phases ?? cable.operating_phases,
+    } : {});
   }
 
   // ── Rendering ─────────────────────────────────────────────────────────────

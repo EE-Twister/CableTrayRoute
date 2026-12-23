@@ -41,10 +41,9 @@ export default {
           { id: 'c1', tag: 'C-1', conductor_size: '4/0 AWG', conductor_material: 'Copper', conductors: 3, length: 1000, operating_voltage: 480, est_load: 100, phases: 3 },
           { id: 'c2', tag: 'C-2', conductors: 3, length: 100 },
         ]);
-        store.setEquipment([{ id: 'e1', tag: 'T-1' }]);
         store.saveStudyResult('iec60287', { I_rated: 200, R_ac: 0.0002, loadCurrentA: 100, projectLink: { scopeValue: 'circuit:c1' } }, store.captureStudyRunContext('iec60287', { inputs: {} }));
       });
-      assert.match(text(page.byId('item-source')), /Uses 2 cables, 0 trays and 0 conduits from the schedules\. The 1 item in the Equipment List is not counted/);
+      assert.match(text(page.byId('item-source')), /Uses 2 cables, 0 trays and 0 conduits from the schedules\. Equipment is not counted/);
       page.type('losses-source', 'study');
       assert.match(text(page.byId('losses-note')), /Only C-1, the cable of the IEC 60287 study: 100 A/);
       page.type('alt-mode', 'aluminum');
