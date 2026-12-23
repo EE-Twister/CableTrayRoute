@@ -1098,37 +1098,37 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/spoolsheets.js:1350 getCables()
-  - src/pages/spoolsheets.js:387 getCables()
-  - src/pages/spoolsheets.js:437 getCables()
+  - src/pages/spoolsheets.js:1352 getCables()
+  - src/pages/spoolsheets.js:389 getCables()
+  - src/pages/spoolsheets.js:439 getCables()
   - src/savedRoutes.js:13 getCables()
 - `conduitSchedule`
-  - src/pages/spoolsheets.js:386 getConduits()
-  - src/pages/spoolsheets.js:439 getConduits()
+  - src/pages/spoolsheets.js:388 getConduits()
+  - src/pages/spoolsheets.js:441 getConduits()
   - src/savedRoutes.js:13 getConduits()
 - `ductbankSchedule`
-  - src/pages/spoolsheets.js:386 getDuctbanks()
-  - src/pages/spoolsheets.js:440 getDuctbanks()
+  - src/pages/spoolsheets.js:388 getDuctbanks()
+  - src/pages/spoolsheets.js:442 getDuctbanks()
   - src/savedRoutes.js:13 getDuctbanks()
 - `settings.designBasis`
   - src/savedRoutes.js:13 getDesignBasis()
 - `settings.latestRouteResults`
   - src/savedRoutes.js:31 getItem(latestRouteResults)
 - `settings.lifecyclePackages`
-  - src/pages/spoolsheets.js:444 getLifecyclePackages()
+  - src/pages/spoolsheets.js:446 getLifecyclePackages()
 - `settings.reportSnapshots`
-  - src/pages/spoolsheets.js:443 getReportSnapshots()
+  - src/pages/spoolsheets.js:445 getReportSnapshots()
 - `settings.spoolSheetSettings`
   - src/spool-sheets/parts.js:17 getItem(spoolSheetSettings)
   - src/spool-sheets/parts.js:28 getItem(spoolSheetSettings)
 - `studyResults`
-  - src/pages/spoolsheets.js:441 getStudies()
+  - src/pages/spoolsheets.js:443 getStudies()
 - `traySchedule`
   - src/pages/spoolsheets.js:166 getTrays()
   - src/pages/spoolsheets.js:169 getTrays()
-  - src/pages/spoolsheets.js:386 getTrays()
-  - src/pages/spoolsheets.js:417 getTrays()
-  - src/pages/spoolsheets.js:438 getTrays()
+  - src/pages/spoolsheets.js:388 getTrays()
+  - src/pages/spoolsheets.js:419 getTrays()
+  - src/pages/spoolsheets.js:440 getTrays()
   - ... 2 more
 
 **Detected Writes**

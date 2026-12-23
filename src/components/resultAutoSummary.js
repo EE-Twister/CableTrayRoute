@@ -13,15 +13,21 @@ function anchorFor(table) {
   return table.closest('.table-box, .table-scroll, .table-scroll-container, .table-scroll-wrapper') || table;
 }
 
-function enhanceTable(table) {
+/** @param {HTMLTableElement} table @param {Set<Element>} served the sections whose first table with a status column has its bar */
+function enhanceTable(table, served) {
   if (table.closest('[data-no-auto-summary]') || table.closest('[data-no-print]')) return;
   const section = table.closest('section, .card, main') || document.body;
   const anchor = anchorFor(table);
   const existing = anchor.previousElementSibling?.matches?.('[data-auto-summary]')
     ? anchor.previousElementSibling
     : null;
-  // Pages that already render their own chart or stacked bar keep it.
-  if (!existing && section.querySelector('.viz-stack:not([data-auto-summary]), .viz-bars')) return;
+  // Pages that already render their own chart or stacked bar keep it. A bar from here is no such chart: it used to stop
+  // the next one, so that which table had a bar depended on which was drawn first.
+  const ownChart = [...section.querySelectorAll('.viz-stack, .viz-bars')].some(chart => !chart.closest('[data-auto-summary]'));
+  if (ownChart || served.has(section)) {
+    existing?.remove();
+    return;
+  }
   const summary = summarizeStatusColumn(bodyRows(table));
   if (!summary) {
     existing?.remove();
@@ -38,6 +44,7 @@ function enhanceTable(table) {
   host.setAttribute('data-auto-summary', '');
   host.innerHTML = html;
   if (!existing) anchor.parentNode.insertBefore(host, anchor);
+  served.add(section);
 }
 
 /**
@@ -47,7 +54,10 @@ function enhanceTable(table) {
 export function mountResultAutoSummary(root = document) {
   if (typeof MutationObserver === 'undefined' || !root?.body) return;
   let timer = null;
-  const refresh = () => root.querySelectorAll(SELECTOR).forEach(enhanceTable);
+  const refresh = () => {
+    const served = new Set();
+    root.querySelectorAll(SELECTOR).forEach(table => enhanceTable(table, served));
+  };
   const schedule = () => {
     clearTimeout(timer);
     timer = setTimeout(refresh, REFRESH_DELAY_MS);
