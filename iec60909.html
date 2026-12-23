@@ -107,12 +107,16 @@
         </dl>
       </details>
       <!-- /page-help -->
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      </div>
 
       <section class="callout warning" role="note" aria-label="IEC edition boundary">
         <strong>Edition boundary:</strong> this engine implements IEC 60909-0:2016. IEC published edition 3.0 in 2026; these results do not validate or claim compliance with the 2026 edition. The project reviewer must confirm the adopted edition before using results for design or equipment duties.
       </section>
 
-      <section class="card page-header-graphic page-visual-showcase" aria-label="Page visual overview">
+      <section data-page-view="project" class="card page-header-graphic page-visual-showcase" aria-label="Page visual overview">
         <div class="page-visual-copy">
           <p class="page-visual-kicker">IEC 60909-0:2016</p>
           <h2>Equivalent Voltage Source Method</h2>
@@ -191,13 +195,15 @@
             </span>
           </fieldset>
 
-          <div class="form-actions">
+          <div class="form-actions" data-page-view="project">
             <button class="btn primary-btn" type="submit" id="run-btn">Run IEC 60909 Study</button>
           </div>
         </form>
       </section>
 
-      <section class="card" id="results-section" aria-labelledby="results-heading" hidden>
+      <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
+
+      <section data-page-view="project" class="card" id="results-section" aria-labelledby="results-heading" hidden>
         <h2 id="results-heading">Results</h2>
 
         <div class="study-meta" id="study-meta" aria-live="polite"></div>
@@ -240,11 +246,11 @@
         </div>
       </section>
 
-      <section class="card">
+      <section data-page-view="project" class="card">
         <div id="study-basis-panel"></div>
       </section>
 
-      <section class="card" aria-labelledby="study-review-panel-heading">
+      <section data-page-view="project" class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>
 

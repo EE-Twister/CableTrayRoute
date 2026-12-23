@@ -107,7 +107,12 @@
         </dl>
       </details>
       <!-- /page-help -->
-      <section class="card study-workspace" aria-labelledby="shortcircuit-setup-heading">
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      </div>
+      <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
+      <section data-page-view="project" class="card study-workspace" aria-labelledby="shortcircuit-setup-heading">
         <div class="study-workspace__heading">
           <div>
             <p class="page-visual-kicker">Project-connected study</p>
@@ -159,8 +164,8 @@
           <pre id="shortcircuit-output"></pre>
         </details>
       </section>
-      <section class="card"><div id="study-basis-panel"></div></section>
-      <section class="card" aria-labelledby="study-review-panel-heading">
+      <section data-page-view="project" class="card"><div id="study-basis-panel"></div></section>
+      <section data-page-view="project" class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>
     </main>

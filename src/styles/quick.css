@@ -1,0 +1,33 @@
+/* The quick network of Short Circuit, Arc Flash and IEC 60909, and the typed tables (src/quick-network, src/quick-table). */
+.view-switch { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.view-switch[hidden], .quick-view-hidden, .quick-network [hidden] { display: none; }
+.view-switch [aria-pressed="true"] { border-color: var(--color-primary); box-shadow: inset 0 -3px 0 var(--color-primary); font-weight: 700; }
+
+.quick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.quick-head__label { margin: 0; }
+.quick-head__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.quick-layout { display: grid; gap: 1rem 2rem; grid-template-columns: minmax(0, 1fr); }
+.quick-layout > * { min-width: 0; }
+@media (min-width: 1000px) {
+  .quick-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-areas: "form picture" "form result"; grid-template-rows: auto 1fr; }
+  .quick-layout__picture { grid-area: picture; }
+  .quick-form { grid-area: form; }
+  .quick-layout__result { grid-area: result; }
+}
+.quick-form { display: grid; gap: 1rem; margin: 0; align-content: start; }
+.quick-form fieldset { min-width: 0; margin: 0; padding: 0.75rem 1rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.quick-form legend { font-weight: 700; padding: 0 0.35rem; }
+.quick-tick { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: 700; }
+.quick-tick input { width: auto; margin: 0; }
+.quick-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 0.75rem 1rem; }
+.quick-field { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.quick-field--wide { margin-bottom: 0.75rem; }
+.quick-field > input, .quick-field > select { width: 100%; max-width: 100%; margin: 0; box-sizing: border-box; }
+.quick-field .field-hint { font-size: 0.8rem; }
+.quick-device { margin-top: 0.75rem; }
+.quick-table { width: 100%; margin: 1rem 0; }
+.quick-table caption { text-align: left; font-weight: 700; padding-bottom: 0.35rem; }
+.quick-basis h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
+.quick-basis ul { margin: 0; padding-left: 1.2rem; }
+.quick-hazard { fill: color-mix(in srgb, var(--color-error) 14%, transparent); }
+.quick-boundary { stroke: var(--color-error); stroke-width: 2px; stroke-dasharray: 6 4; }

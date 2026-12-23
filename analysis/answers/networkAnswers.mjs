@@ -111,6 +111,8 @@ export function describeShortCircuit(result, { components = [] } = {}) {
 }
 
 const DANGER_CAL = 40;
+/** To one decimal, never down: 6.62 rounded to 6.6 would name clothing that is rated too low. @param {number} rating */
+export const roundedUp = rating => Math.ceil(rating * 10 - 1e-6) / 10;
 const MM_PER_FOOT = 304.8;
 
 /** @param {any} result a saved arcFlash result @returns {AnswerInput | null} */
@@ -139,7 +141,7 @@ export function describeArcFlash(result) {
     coverage,
     meaning: over ? 'Energized work is generally not permitted above 40 cal/cm². A faster trip or a lower fault current brings the energy down.'
       : small ? 'A second-degree burn on bare skin starts at about 1.2 cal/cm².'
-        : `Work there needs clothing and PPE with an arc rating of at least ${withUnit(rating, 'cal/cm²', 1)}.${boundary ? ` So does everyone within ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} of it.` : ''}`,
+        : `Work there needs clothing and PPE with an arc rating of at least ${withUnit(roundedUp(rating), 'cal/cm²', 1)}.${boundary ? ` So does everyone within ${withUnit(boundary / MM_PER_FOOT, 'ft', 1)} of it.` : ''}`,
     next,
   };
 }

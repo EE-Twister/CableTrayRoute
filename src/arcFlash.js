@@ -3,6 +3,9 @@ import '../studies/arcFlash.js';
 import './workflowStatus.js';
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
+import { readProjectValues } from './projectValues.js';
+import { getOneLineComponents } from './quick-network/drawnNetwork.js';
+import { mountQuickArcFlash } from './quick-network/quickArcFlash.js';
 
 function initializeArcFlashPanels() {
   initStudyBasisPanel('arcFlash', {
@@ -26,6 +29,8 @@ function initializeArcFlashPanels() {
     benchmarkId: 'ieee1584-arc-flash',
   });
   initStudyApprovalPanel('arcFlash');
+  const drawn = getOneLineComponents().length > 0;
+  mountQuickArcFlash({ host: document.getElementById('quick-network'), startQuick: !drawn, values: drawn ? readProjectValues() : null });
 }
 
 if (document.readyState === 'loading') {

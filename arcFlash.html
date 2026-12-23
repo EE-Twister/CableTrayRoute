@@ -107,7 +107,12 @@
         </dl>
       </details>
       <!-- /page-help -->
-      <section id="arcflash-readiness" class="arcflash-readiness" data-status="empty" aria-labelledby="arcflash-readiness-title">
+      <div id="page-view-switch" class="view-switch" role="group" aria-label="What to work on" hidden data-study-lifecycle-ignore>
+        <button type="button" class="btn" data-show-view="quick" aria-pressed="false">Quick network</button>
+        <button type="button" class="btn" data-show-view="project" aria-pressed="false">Project study</button>
+      </div>
+      <section id="quick-network" class="card quick-network" aria-label="Quick network" data-study-lifecycle-ignore hidden></section>
+      <section data-page-view="project" id="arcflash-readiness" class="arcflash-readiness" data-status="empty" aria-labelledby="arcflash-readiness-title">
         <div class="arcflash-readiness__copy">
           <p class="arcflash-readiness__eyebrow">Study readiness</p>
           <h2 id="arcflash-readiness-title">Run the study to establish readiness</h2>
@@ -120,7 +125,7 @@
           <div><dt>Outside model range</dt><dd id="arcflash-metric-range">0</dd></div>
         </dl>
       </section>
-      <section class="card study-workspace" aria-labelledby="arcflash-setup-heading">
+      <section data-page-view="project" class="card study-workspace" aria-labelledby="arcflash-setup-heading">
         <div class="study-workspace__heading">
           <div>
             <p class="page-visual-kicker">Project-connected study</p>
@@ -153,10 +158,10 @@
         </div>
         <details id="arcflash-details" hidden><summary>Calculation details and provenance</summary><pre id="arcflash-output"></pre></details>
       </section>
-      <section class="card">
+      <section data-page-view="project" class="card">
         <div id="study-basis-panel"></div>
       </section>
-      <section class="card" aria-labelledby="study-review-panel-heading">
+      <section data-page-view="project" class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>
       </section>
     </main>

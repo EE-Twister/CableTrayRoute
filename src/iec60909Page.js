@@ -10,6 +10,8 @@ import { downloadIEC60909PDF } from '../reports/iec60909Report.mjs';
 import { drawnFrequencyHz } from '../analysis/systemFrequency.mjs';
 import { siteValue } from '../analysis/siteData.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
+import { getOneLineComponents } from './quick-network/drawnNetwork.js';
+import { mountQuickShortCircuit } from './quick-network/quickShortCircuit.js';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -258,6 +260,17 @@ setInterval(() => {
   const fingerprint = buildInputFingerprint();
   if (fingerprint !== lastObservedFingerprint) renderResults(lastResults);
 }, 750);
+
+const quickPanel = mountQuickShortCircuit({
+  host: document.getElementById('quick-network'),
+  startQuick: !getOneLineComponents().length,
+  method: () => 'IEC',
+  options: () => ({
+    cMode: form.cMode.value,
+    ...Object.fromEntries(['lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'].map(key => [key, Number(form.elements.namedItem(key).value)]).filter(([, value]) => value > 0)),
+  }),
+});
+form.addEventListener('change', () => quickPanel?.update());
 
 pdfBtn.addEventListener('click', () => {
   if (!lastResults) return;
