@@ -142,7 +142,7 @@ exceeds that project threshold, either:
 - Install a soft-starter or VFD on the motor (reduces `LRC_multiplier`)
 - Specify a generator with a lower X'd (higher short-circuit capacity)
 
-### Step 5 — Check the engine during the motor start
+### Step 5: Check the engine during the motor start
 
 The dip is the alternator's limit. The engine has its own: it has to give the starting kW on top of everything that
 already runs. The largest motor is taken to start last:
@@ -164,7 +164,7 @@ A motor's kW rises while it speeds up, to about three times its rated power at f
 ([EC&M](https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting)). This check takes the kW at
 standstill, as the published examples do. For a load with high inertia, have the maker check the whole start.
 
-### Step 6 — Select a standard generator size
+### Step 6: Select a standard generator size
 
 The tool selects the smallest standard nameplate kW that is ≥ the site-derated required kW:
 
@@ -178,7 +178,7 @@ selectedKw = smallest standard size ≥ requiredKw
 
 Standard generator nameplate sizes (kW): 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 750, 1000, 1250, 1500, 1750, 2000. Requirements above 2,000 kW return no selection instead of silently selecting an undersized unit.
 
-### Step 7 — Calculate fuel runtime
+### Step 7: Calculate fuel runtime
 
 ```
 fuelRate (gal/hr) = loadKw × 1.341 [hp/kW] × SFC [lb/hp-hr] / 6.791 [lb/gal]

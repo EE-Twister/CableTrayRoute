@@ -33,8 +33,8 @@ document.addEventListener('DOMContentLoaded', () => {
     formulas: [
       'Ucw = Urp × Ks × Ka — coordination withstand voltage',
       'Ka = e^(m × H / 8150) — atmospheric correction (IEC 60071-2 §3.3)',
-      'U = Ures + 2 × S × L / 300, at most 2 × Ures — lightning voltage at the equipment (IEC 60071-2, 2.3.4.5)',
-      'Mp (%) = (selected BIL / U − 1) × 100 for lightning, (selected SIL / Ures − 1) × 100 for switching — protective margin',
+      'U = Ures + 2 × S × L / 300, at most 2 × Ures: lightning voltage at the equipment (IEC 60071-2, 2.3.4.5)',
+      'Mp (%) = (selected BIL / U − 1) × 100 for lightning, (selected SIL / Ures − 1) × 100 for switching: protective margin',
       'R ≈ Φ((μs − U50) / √(σs² + σw²)) — statistical risk of failure (Gaussian convolution)',
     ],
     assumptions: [
