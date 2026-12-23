@@ -18,6 +18,11 @@ describe('Contingency', () => {
     assert.equal(loop.status, 'fail');
     assert.match(loop.measures.find(measure => /branch/.test(measure.label)).item, /F2, without F1/);
     assert.equal(describeStudyAnswer('contingency', study([outage('F1', [])])).status, 'pass');
+    // The note said that no such cable was taken out, beside a table that had one.
+    const said = study([outage('F1', [lost('a', 40)]), outage('F2', [lost('a', 40)])]);
+    assert.doesNotMatch(describeStudyAnswer('contingency', said).notes.join(' '), /not taken out/);
+    assert.match(describeStudyAnswer('contingency', { ...said, endCablesLeftOut: 1 }).notes.join(' '), /^1 cable that runs from a bus to a single load was not taken out/);
+    assert.match(describeStudyAnswer('contingency', said).headline, /Losing F1 or F2 hurts most/, 'both are as bad');
   });
 
   it('puts an outage without a solution on top and never calls its loads fine', () => {

@@ -1,4 +1,5 @@
 import { classifyFlickerRisk, PLT_LIMIT, PST_LIMIT, runVoltageFlickerStudy } from '../../analysis/voltageFlicker.mjs';
+import { START_POWER_FACTOR } from '../../analysis/motorStartStep.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
 import { statusBadgeHtml } from '../components/resultViz.mjs';
@@ -88,8 +89,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((!projectOverrides.has('loadSteps') || force) && projectInputModel.inputs.loadSteps.length) {
       if (force) projectOverrides.delete('loadSteps');
       document.getElementById('load-steps-list').innerHTML = '';
-      projectInputModel.inputs.loadSteps.forEach(step => addLoadStepRow(step.label, step.loadKw, step.repetitionsPerHour, step.type));
+      projectInputModel.inputs.loadSteps.forEach(step => addLoadStepRow(step.label, step.loadKw, step.repetitionsPerHour, step.type, step.powerFactor));
     }
+    const note = document.getElementById('load-steps-note');
+    note.textContent = projectOverrides.has('loadSteps') ? '' : projectInputModel.stepNote;
+    note.hidden = !note.textContent;
   }
 
   projectInputModel = readProjectInputModel();
@@ -164,12 +168,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const wrong = [];
     const loadSteps = used.map(row => {
-      const [kw, rate] = [row.querySelector('.load-kw'), row.querySelector('.load-rph')];
+      const [kw, rate, pf] = [row.querySelector('.load-kw'), row.querySelector('.load-rph'), row.querySelector('.load-step-pf')];
       if (!(Number(kw.value) > 0)) wrong.push([kw, 'Enter a step above 0 kW.']);
       if (!(Number(rate.value) > 0)) wrong.push([rate, 'Enter how often it happens, above 0.']);
+      if (pf.value.trim() && !(Number(pf.value) > 0 && Number(pf.value) <= 1)) wrong.push([pf, 'Enter a power factor above 0 and up to 1, or leave it blank for the one above.']);
       return {
         label: row.querySelector('.load-label').value.trim() || 'Load Step',
         loadKw: Number(kw.value),
+        ...(pf.value.trim() ? { powerFactor: Number(pf.value) } : {}),
         repetitionsPerHour: Number(rate.value),
         type: row.querySelector('.load-type-select')?.value || 'Other',
       };
@@ -199,7 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return Number.isFinite(parsed) ? parsed : fallback;
   }
 
-  function addLoadStepRow(label = '', kw = 1000, rph = 10, type = 'Other') {
+  function addLoadStepRow(label = '', kw = 1000, rph = 10, type = 'Other', pf = null) {
     const container = document.getElementById('load-steps-list');
     const row = document.createElement('tr');
     const safeKw = sanitizeNumberForInput(kw, 1000);
@@ -208,12 +214,18 @@ document.addEventListener('DOMContentLoaded', () => {
     row.innerHTML = `
       <td><input type="text" class="load-label" value="${escapeHtml(label)}" placeholder="Such as Pump 1" aria-label="Name of the load step"></td>
       <td><input type="number" class="load-kw" min="0.001" step="any" value="${safeKw}" aria-label="Step load (kW)" required></td>
+      <td><input type="number" class="load-step-pf" min="0.05" max="1" step="any" value="${pf > 0 ? sanitizeNumberForInput(pf, '') : ''}" placeholder="As above" aria-label="Power factor of the step"></td>
       <td><input type="number" class="load-rph" min="0.001" step="any" value="${safeRph}" aria-label="Voltage changes per hour" required></td>
       <td><select class="load-type-select" aria-label="Load type">
         ${['Arc Furnace', 'Motor Start', 'Welder', 'Wind Turbine', 'Other'].map(name => `<option${type === name ? ' selected' : ''}>${name}</option>`).join('')}
       </select></td>
       <td><button type="button" class="btn btn-icon remove-row-btn" aria-label="Remove this load step">×</button></td>`;
     row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
+    // The power factor above is that of a running load.
+    row.querySelector('.load-type-select').addEventListener('change', event => {
+      const own = row.querySelector('.load-step-pf');
+      if (event.target.value === 'Motor Start' && !own.value) own.value = START_POWER_FACTOR;
+    });
     container.appendChild(row);
     bindLoadStepRow(row);
   }
@@ -233,7 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     document.getElementById('load-steps-list').innerHTML = '';
     // A step without a name is run as "Load Step"; the field was empty.
-    (inputs.loadSteps || []).forEach(s => addLoadStepRow(s.label === 'Load Step' ? '' : s.label, s.loadKw, s.repetitionsPerHour, s.type || 'Other'));
+    (inputs.loadSteps || []).forEach(s => addLoadStepRow(s.label === 'Load Step' ? '' : s.label, s.loadKw, s.repetitionsPerHour, s.type || 'Other', s.powerFactor));
   }
 
   // -----------------------------------------------------------------------
@@ -248,6 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <tr>
         <th scope="row">${escapeHtml(step.label)}</th>
         <td>${step.loadKw.toLocaleString()}</td>
+        <td>${step.powerFactor ?? result.inputs?.loadPowerFactor ?? ''}</td>
         <td>${step.repetitionsPerHour}</td>
         <td>${step.deltaVPercent.toFixed(3)}</td>
         <td><strong>${step.pst.toFixed(3)}</strong></td>
@@ -261,13 +274,13 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2 id="results-heading">Each load step, worst first</h2>
         <table class="data-table" aria-label="Flicker results by load step">
           <thead><tr>
-            <th scope="col">Load step</th><th scope="col">ΔP (kW)</th><th scope="col">Changes an hour</th><th scope="col">Voltage change (%)</th>
+            <th scope="col">Load step</th><th scope="col">ΔP (kW)</th><th scope="col">Power factor</th><th scope="col">Changes an hour</th><th scope="col">Voltage change (%)</th>
             <th scope="col">Pst</th><th scope="col">Share of the limit</th><th scope="col">Result</th>
           </tr></thead>
           <tbody>${rows}</tbody>
           <tfoot>
-            <tr><th scope="row" colspan="4">All steps together, Pst (limit ${PST_LIMIT})</th><td><strong>${all.toFixed(3)}</strong></td><td>${((all / PST_LIMIT) * 100).toFixed(1)}%</td><td>${badge(classifyFlickerRisk(all))}</td></tr>
-            <tr><th scope="row" colspan="4">Plt over two hours, ${pltSource === 'measured' ? 'from the measured series' : 'estimated'} (limit ${PLT_LIMIT})</th><td><strong>${plt.toFixed(3)}</strong></td><td>${((plt / PLT_LIMIT) * 100).toFixed(1)}%</td><td>${badge(result.pltRisk)}</td></tr>
+            <tr><th scope="row" colspan="5">All steps together, Pst (limit ${PST_LIMIT})</th><td><strong>${all.toFixed(3)}</strong></td><td>${((all / PST_LIMIT) * 100).toFixed(1)}%</td><td>${badge(classifyFlickerRisk(all))}</td></tr>
+            <tr><th scope="row" colspan="5">Plt over two hours, ${pltSource === 'measured' ? 'from the measured series' : 'estimated'} (limit ${PLT_LIMIT})</th><td><strong>${plt.toFixed(3)}</strong></td><td>${((plt / PLT_LIMIT) * 100).toFixed(1)}%</td><td>${badge(result.pltRisk)}</td></tr>
           </tfoot>
         </table>
         ${warnings.length ? `<h3>Notes</h3><ul class="drc-findings">${warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(warning)}</span></li>`).join('')}</ul>` : ''}

@@ -9,6 +9,7 @@ import { savedFaultAt } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
+import { motorStartStep } from './motorStartStep.mjs';
 import { siteValue } from './siteData.mjs';
 import { drawnFrequencyHz } from './systemFrequency.mjs';
 
@@ -722,8 +723,12 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   ].filter(Boolean).join(' ')));
   const selected = disturbanceScopes.length ? disturbanceScopes : scopes;
   // The study has one point. It is where a single load dips the voltage most, not where the first load happens to be.
-  const rated = selected.map(scope => ({ scope, strength: supplyStrength(scope) }));
-  const dip = ({ scope, strength }) => (strength.kva ? scope.loadKw / strength.kva : -1);
+  // A motor steps with its starting power, about six times the running one at a much lower power factor.
+  const isMotor = scope => /motor/i.test([scope.load?.loadType, scope.load?.description, scope.equipment?.category, scope.equipment?.subCategory].filter(Boolean).join(' '));
+  const stepOf = scope => (isMotor(scope) ? motorStartStep(scope) : { kw: scope.loadKw, powerFactor: null, kva: scope.loadKw / (scope.powerFactor || 0.9), how: '' });
+  const rated = selected.map(scope => ({ scope, step: stepOf(scope), strength: supplyStrength(scope) }));
+  const typical = rated.filter(({ step }) => step.how === 'typical').length;
+  const dip = ({ step, strength }) => (strength.kva ? step.kva / strength.kva : -1);
   const chosen = rated.length ? rated.reduce((worst, item) => (dip(item) > dip(worst) ? item : worst)) : null;
   const primary = chosen?.scope ?? null;
   const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
@@ -737,13 +742,15 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       nominalVoltageKv: primary?.voltageV > 0 ? primary.voltageV / 1000 : null,
       systemKva: systemKva ? Number(systemKva.toFixed(1)) : null,
       xrRatio: xrRatio ? Number(xrRatio.toFixed(2)) : null,
-      loadSteps: selected.map(scope => ({
+      loadSteps: rated.map(({ scope, step }) => ({
         label: scope.label,
-        loadKw: scope.loadKw,
+        loadKw: step.kw,
+        ...(step.powerFactor ? { powerFactor: step.powerFactor } : {}),
         repetitionsPerHour: Math.max(0.001, finite(scope.load?.repetitionsPerHour || scope.load?.startsPerHour, 10)),
-        type: /motor/i.test(scope.load?.loadType || '') ? 'Motor Start' : 'Other',
+        type: isMotor(scope) && step.how !== 'drive' ? 'Motor Start' : 'Other',
       })).filter(step => step.loadKw > 0),
     },
+    stepNote: !typical ? '' : `${typical === 1 ? 'One motor has' : `${typical} motors have`} no locked-rotor current in the Equipment List. ${typical === 1 ? 'Its start is' : 'Their starts are'} taken across the line, at six times the running kVA and a power factor of 0.3.`,
     bindings: {
       systemKva: { sourcePath: `studyResults.${studyKey}`, sourceLabel: fault.studyName || 'Short Circuit' },
       xrRatio: { sourcePath: `studyResults.${studyKey}.asymXR`, sourceLabel: fault.studyName || 'Short Circuit' },

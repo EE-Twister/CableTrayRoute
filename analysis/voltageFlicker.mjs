@@ -214,6 +214,7 @@ export function classifyFlickerRisk(pst, limit = PST_LIMIT) {
  * @param {object[]} inputs.loadSteps               One or more disturbance load steps
  * @param {string}   inputs.loadSteps[].label       Descriptive label
  * @param {number}   inputs.loadSteps[].loadKw      Step active power (kW, > 0)
+ * @param {number}   [inputs.loadSteps[].powerFactor] Power factor of this step, lagging. Left out, loadPowerFactor
  * @param {number}   inputs.loadSteps[].repetitionsPerHour  Events per hour (> 0)
  * @param {number[]} [inputs.pstSeriesForPlt]        Up to 12 measured Pst values for Plt
  * @returns {object} Study result — see return structure below
@@ -235,7 +236,8 @@ export function runVoltageFlickerStudy(inputs) {
   const loadStepResults = [];
 
   for (const step of loadSteps) {
-    const { deltaVPercent } = calcVoltageDip(step.loadKw, systemKva, xrRatio, step.powerFactor ?? loadPowerFactor);
+    const powerFactor = step.powerFactor ?? loadPowerFactor;
+    const { deltaVPercent } = calcVoltageDip(step.loadKw, systemKva, xrRatio, powerFactor);
     const pst = pstOfSteps(deltaVPercent, step.repetitionsPerHour);
     const pstRisk = classifyFlickerRisk(pst);
     const pstLimitPct = round((pst / PST_LIMIT) * 100, 1);
@@ -243,6 +245,8 @@ export function runVoltageFlickerStudy(inputs) {
     loadStepResults.push({
       label: step.label || 'Load Step',
       loadKw: step.loadKw,
+      powerFactor,
+      type: step.type || 'Other',
       repetitionsPerHour: step.repetitionsPerHour,
       deltaVPercent,
       pst,
@@ -323,6 +327,9 @@ function validateInputs(inputs) {
     const s = inputs.loadSteps[i];
     if (!Number.isFinite(s.loadKw) || s.loadKw <= 0) {
       throw new Error(`loadSteps[${i}].loadKw must be greater than zero`);
+    }
+    if (s.powerFactor != null && !(s.powerFactor > 0 && s.powerFactor <= 1)) {
+      throw new Error(`loadSteps[${i}].powerFactor must be in (0, 1]`);
     }
     if (!Number.isFinite(s.repetitionsPerHour) || s.repetitionsPerHour <= 0) {
       throw new Error(`loadSteps[${i}].repetitionsPerHour must be greater than zero`);

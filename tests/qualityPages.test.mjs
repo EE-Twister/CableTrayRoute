@@ -230,6 +230,23 @@ const cases = {
     assert.equal(page.store.getStudyAssessments().harmonicNetwork.freshness, 'current');
     assert.deepEqual(page.problems, []);
   },
+  async 'harmonics takes the fault level typed at the supply'() {
+    const page = await open('harmonics.html', { project: 'Core sample', fill: async store => { await coreSample(store); await giveSpectrum(store); } });
+    await page.wait(400);
+    // No Short Circuit is saved. UTILITY-1 has 20 MVA and X/R 10, and feeds the switchboard through a fuse alone.
+    const network = page.store.getStudies().harmonicNetwork;
+    assert.deepEqual(network.faultLevel, { mva: 20, xrRatio: 10, xrAssumed: false, source: 'UTILITY-1 on the One-Line' });
+    assert.match(page.answer().all, /The supply is 20 MVA from UTILITY-1 on the One-Line/);
+    assert.match(page.text('harmonics-chart'), /worst first PMP-101 terminals 0\.69 %/, 'the same as with Short Circuit');
+    // A cable between the source and the bus lowers the fault level there, so the typed one doesn't count.
+    const { drawnSupplyAt } = await import('../analysis/drawnSupply.mjs');
+    const source = { id: 'U', type: 'source', subtype: 'utility_source', thevenin_mva: 20, baseKV: 0.48 };
+    const bus = { id: 'B', type: 'bus', baseKV: 0.48 };
+    assert.equal(drawnSupplyAt([{ ...source, connections: [{ target: 'B' }] }, bus], 'B').mva, 20);
+    assert.equal(drawnSupplyAt([{ ...source, connections: [{ target: 'B', cable: { tag: 'C-1' } }] }, bus], 'B'), null);
+    assert.equal(drawnSupplyAt([{ ...source, connections: [{ target: 'T' }] }, { id: 'T', type: 'transformer', subtype: 'two_winding', connections: [{ target: 'B' }] }, bus], 'B'), null);
+    assert.deepEqual(page.problems, []);
+  },
   async 'dcshortcircuit alone'() {
     const page = await open('dcshortcircuit.html');
     const run = async () => { page.byId('dc-sc-form').requestSubmit(); await page.wait(60); };

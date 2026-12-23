@@ -304,7 +304,13 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
   };
 }
 
-/** Build downstream starting-demand values from completed motor cases. */
+/**
+ * Build downstream starting-demand values from completed motor cases.
+ *
+ * startingKw is the starting kVA times the RUNNING power factor. It is not the real power of the first moment, which is
+ * about half of that or less (locked-rotor power factor 0.2 to 0.4). Battery Sizing takes it as the UPS peak, where the
+ * starting current decides, so it stays on this high side and no page may call it the power drawn.
+ */
 export function summarizeMotorStartDemand(inputs = [], results = []) {
   const summaries = results.map((result, index) => {
     const input = inputs[index] || result || {};
