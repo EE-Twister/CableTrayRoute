@@ -116,7 +116,7 @@ export const IEC_EQUIPMENT_GROUPS = Object.freeze([
   { value: 'IIA',  label: 'Group IIA — Propane / low-hazard gases' },
   { value: 'IIB',  label: 'Group IIB — Ethylene / medium-hazard gases' },
   { value: 'IIC',  label: 'Group IIC — Hydrogen / acetylene (highest hazard)' },
-  { value: 'IIIA', label: 'Group IIIA — Flyings (conductive fibres)' },
+  { value: 'IIIA', label: 'Group IIIA — Combustible flyings (fibres and lint)' },
   { value: 'IIIB', label: 'Group IIIB — Non-conductive dust' },
   { value: 'IIIC', label: 'Group IIIC — Conductive dust (highest hazard)' },
 ]);

@@ -750,6 +750,13 @@ describe('missing group or temperature class is incomplete, not a pass', () => {
     assert.deepEqual(['ta', 'tb', 'tc', 't'].map(type => pass('2', type)), [true, true, true, true]);
   });
 
+  it('names Group IIIA after combustible flyings, not conductive ones', () => {
+    // "IIIA: combustible fibers and lint (flyings)"; conductive dust is IIIC.
+    //   https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf
+    const { label } = IEC_EQUIPMENT_GROUPS.find(group => group.value === 'IIIA');
+    assert.ok(/combustible flyings/i.test(label) && !/conductive/i.test(label), label);
+  });
+
   it('does not say pass for areas with no equipment in them', () => {
     const areas = [classifyArea({ id: 'a', label: 'Area', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T4' }).area];
     assert.strictEqual(classificationReport(areas, [], checkAllEquipment([], areas)).summary.status, 'NOT CHECKED');
