@@ -1316,7 +1316,7 @@ async function initializeApp() {
         } : h);
 
         let table = '<table><thead><tr>';
-        defs.forEach(h => table += `<th data-key="${h.key}">${h.label}</th>`);
+        defs.forEach(h => table += `<th data-key="${h.key}"${h.unit ? ` data-base-unit="${h.unit}"` : ''}>${h.label}</th>`);
         table += '</tr></thead><tbody>';
         data.forEach(row => {
             const style = styleFn ? styleFn(row) : '';
@@ -1360,12 +1360,12 @@ async function initializeApp() {
         const headers = [
             { label: 'Raceway ID', key: 'tray_id' },
             { label: 'Type', key: 'raceway_type' },
-            { label: 'Start (x,y,z) (ft)', key: 'start_xyz' },
-            { label: 'End (x,y,z) (ft)', key: 'end_xyz' },
-            { label: 'Max Capacity (in²)', key: 'max_capacity' },
-            { label: 'Current Fill (in²)', key: 'current_fill' },
+            { label: 'Start (x,y,z) (ft)', key: 'start_xyz', unit: 'ft' },
+            { label: 'End (x,y,z) (ft)', key: 'end_xyz', unit: 'ft' },
+            { label: 'Max Capacity (in²)', key: 'max_capacity', unit: 'in2' },
+            { label: 'Current Fill (in²)', key: 'current_fill', unit: 'in2' },
             { label: 'Utilization %', key: 'utilization_pct' },
-            { label: 'Available Space (in²)', key: 'available_space' },
+            { label: 'Available Space (in²)', key: 'available_space', unit: 'in2' },
             { label: 'Review', key: 'review' }
         ];
 
@@ -1379,7 +1379,7 @@ async function initializeApp() {
                     raceway_type: target.typeLabel,
                     start_xyz: enteredPointText([tray.start_x, tray.start_y, tray.start_z]),
                     end_xyz: enteredPointText([tray.end_x, tray.end_y, tray.end_z]),
-                    max_capacity: maxCapacity.toFixed(0),
+                    max_capacity: maxCapacity.toFixed(1),
                     current_fill: tray.current_fill,
                     utilization_pct: ((tray.current_fill / maxCapacity) * 100).toFixed(1),
                     available_space: (maxCapacity - tray.current_fill).toFixed(2),
@@ -1582,7 +1582,7 @@ const openUtilizationReview = row => {
              { label: 'Before', key: 'before_pct' },
              { label: 'After', key: 'full_pct' },
              { label: 'Delta', key: 'delta_pct' },
-             { label: 'Available (in²)', key: 'available' },
+             { label: 'Available (in²)', key: 'available', unit: 'in2' },
              { label: 'Review', key: 'review' }
          ],
          visibleRows,

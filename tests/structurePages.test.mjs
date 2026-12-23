@@ -209,6 +209,26 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'route: the raceway tables follow the Units setting'() {
+    const page = await open('optimalRoute');
+    Object.entries({ 't-id': 'TR-9', 't-sx': '0', 't-sy': '0', 't-sz': '10', 't-ex': '80', 't-ey': '0', 't-ez': '10', 't-w': '18', 't-h': '4', 't-fill': '10' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'add-tray-btn');
+    const cells = () => [...page.byId('tray-utilization-container').querySelectorAll('thead th, tbody td')].map(text);
+    // 40% of 18 in x 4 in is 28.8 in², 18.8 in² of it free.
+    assert.deepEqual(cells().slice(2, 8), ['Start (x,y,z) (ft)', 'End (x,y,z) (ft)', 'Max Capacity (in²)', 'Current Fill (in²)', 'Utilization %', 'Available Space (in²)']);
+    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 10)', '(80, 0, 10)', '28.8', '10', '34.7', '18.80']);
+    const { chooseUnits } = await import('../src/units/unitLayer.mjs');
+    chooseUnits('metric');
+    await page.wait(60);
+    // 80 ft is 24.4 m, and 28.8 in² x 645.16 is 18,581 mm².
+    assert.deepEqual(cells().slice(2, 8), ['Start (x,y,z) (m)', 'End (x,y,z) (m)', 'Max Capacity (mm²)', 'Current Fill (mm²)', 'Utilization %', 'Available Space (mm²)']);
+    assert.deepEqual(cells().slice(11, 17), ['(0, 0, 3.05)', '(24.4, 0, 3.05)', '18581', '6452', '34.7', '12129']);
+    chooseUnits('imperial');
+    await page.wait(60);
+    assert.equal(cells()[13], '28.8');
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'route: trays and cables typed with no project go with the work, and leaving does not write them into another project'() {
     const page = await open('optimalRoute');
     Object.entries({ 't-id': 'TR-9', 't-sx': '0', 't-sy': '0', 't-sz': '10', 't-ex': '80', 't-ey': '0', 't-ez': '10', 't-w': '18', 't-h': '4', 't-fill': '0' }).forEach(([id, value]) => page.type(id, value));
