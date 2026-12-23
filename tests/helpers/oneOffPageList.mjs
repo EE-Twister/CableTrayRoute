@@ -40,7 +40,10 @@ export const PAGES = {
   sagtension: { press: '#st-form', key: 'sagTension' },
   seismicBracing: { press: '#calcBtn', key: 'seismicBracing', type: { sds: '1.0', sd1: '0.6', wpPerFt: '30' } },
   structuralcombinations: { press: '#calc-btn', key: 'structuralCombinations', type: { 'tray-weight': '8', 'cable-weight': '22', 'wind-speed': '115', sds: '1.0', sd1: '0.6', 'span-length': '10' } },
-  substationlayout: { press: '#sl-form', key: 'substationLayout' },
+  substationlayout: {
+    press: '#sl-form', key: 'substationLayout',
+    start: page => { page.byId('load-sample-btn').click(); const kv = page.document.querySelector('.e-kv'); kv.value = '115'; ['input', 'change'].forEach(type => kv.dispatchEvent(new Event(type, { bubbles: true }))); },
+  },
   supportspan: { press: '#calcBtn', key: 'supportSpan', type: { cableWeightPerFt: '40', 'planned-span': '12' } },
   sustainability: { press: '#calculate-btn', key: 'sustainabilityFootprint' },
   transientstability: { press: '#calc-btn', key: 'transientStability' },

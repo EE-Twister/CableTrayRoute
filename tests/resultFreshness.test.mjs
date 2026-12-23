@@ -47,7 +47,7 @@ const HELD = [
   ['sagtension.html', 'sagtension.js', 'run-btn', 'results', 'temp-max', '90'],
   ['lightningprotection.html', 'lightningprotection.js', 'run-btn', 'results', 'height', '26'],
   ['optimalpowerflow.html', 'optimalpowerflow.js', 'run-btn', 'results', 'demand-mw', '90'],
-  ['substationlayout.html', 'substationlayout.js', 'run-btn', 'results', null, null],
+  ['substationlayout.html', 'substationlayout.js', 'run-btn', 'results', null, null, { '.e-kv': '138' }],
   ['voltagestability.html', 'voltagestability.js', 'run-btn', 'results', 'lambda-max', '3'],
   ['lighting.html', 'src/pages/lighting.js', 'calculate-btn', 'results', 'room-length', '80'],
   ['busdust.html', 'busdust.js', 'calculate-btn', 'results', 'current-a', '2000'],

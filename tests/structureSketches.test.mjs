@@ -21,6 +21,8 @@ import { productSketch } from '../src/product-config/drawing.mjs';
 import { detectClashes } from '../analysis/clashDetect.mjs';
 import { buildTrayHardwareBOM, buildTypedRunBOM } from '../analysis/trayHardware.mjs';
 import { takeoffPlan } from '../src/tray-hardware/drawing.mjs';
+import { runSubstationLayout } from '../analysis/substationLayout.mjs';
+import { yardPlan } from '../src/substation/drawing.mjs';
 import { clashViews, pairSketch } from '../src/clash/drawing.mjs';
 import { worstFirst } from '../src/clash/results.mjs';
 import { lineSketch, sagChart } from '../src/sag-tension/drawing.mjs';
@@ -233,4 +235,17 @@ test('the plan of the parts is readable for joined trays, a grid and typed runs,
   assert.deepEqual(['R', 'T', 'E'].map(letter => picture.split(`data-fitting="${letter}"`).length - 1), [2, 2, 3]);
   assert.match(picture, />2 elbows</);
   assert.equal(takeoffPlan([{ tray_id: 'no place' }], buildTrayHardwareBOM([{ tray_id: 'no place' }]), { width: 640 }), null);
+});
+
+test('the yard fits its picture, with four voltages or a long row, and small items keep their tag', () => {
+  const item = (tag, type, voltageKv) => ({ id: tag, tag, type, voltageKv });
+  const yards = [
+    [item('TX-1', 'transformer', 138), item('DS-1', 'disconnect_switch', 138), item('AR-1', 'surge_arrester', 138), item('SWGR-1', 'switchgear', 13.8), item('CTRL', 'control_building', 0.48)],
+    [item('AR', 'surge_arrester', 0)],
+    Array.from({ length: 40 }, (_, i) => item(`LONG-TAG-NAME-${i}`, ['circuit_breaker', 'surge_arrester', 'transformer'][i % 3], 345)),
+    [500, 230, 138, 69, 34.5, 13.8, 4.16, 0.48].flatMap(kv => [item(`CB-${kv}`, 'circuit_breaker', kv), item(`AR-${kv}`, 'surge_arrester', kv)]),
+  ].map(equipment => runSubstationLayout({ equipment }));
+  yards.forEach((yard, index) => [...WIDTHS, 960].forEach(width => assert.deepEqual(findLayoutProblems(yardPlan(yard, { width })), [], `yard ${index} at ${width} px`)));
+  const picture = toMarkup(yardPlan(yards[0], { width: 640 }));
+  ['AR-1', 'DS-1', '138 kV', '13.8 kV', '480 V'].forEach(words => assert.ok(picture.includes(`>${words}<`), words));
 });

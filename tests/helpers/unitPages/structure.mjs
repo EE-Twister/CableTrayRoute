@@ -51,6 +51,13 @@ export default {
     // 20 in² at half of 4 in: 12 in = 305 mm wide. 30 lb/ft = 44.6 kg/m of the 74.4 kg/m of Class 12A, on 3.05 of 3.66 m.
     shows: [/305 mm wide and 102 mm deep, Class 12A/, /Load used 44\.6 kg\/m Class 12A carries 74\.4 kg\/m/, /12,?903 mm²/, /Supports every 3\.05 m/]
   },
+  substationlayout: {
+    press: '#sl-form',
+    start: page => page.byId('load-sample-btn').click(),
+    regions: ['results'],
+    // 169 x 152 ft inside the fence.
+    shows: [/The fence encloses 51\.5 by 46\.3 m for 8 items/],
+  },
   trayhardwarebom: {
     press: '#generateBtn',
     type: { 'run-1-length': ['200', '60.96'], 'run-1-width': ['24', '609.6'], 'run-1-load': ['60', '89.2898366142'], sectionLength: ['12', '3.6576'] },

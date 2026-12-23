@@ -67,6 +67,7 @@ const TYPE_FIRST = {
   conduitbend: { '.bend-dim': '6' },
   seismicBracing: { '#sds': '1', '#sd1': '0.6', '#wpPerFt': '30' },
   structuralcombinations: { '#tray-weight': '8', '#cable-weight': '22', '#wind-speed': '115', '#sds': '1', '#sd1': '0.6', '#span-length': '10' },
+  substationlayout: { '.e-tag': 'TX-1', '.e-kv': '138' },
   windload: { '#wind-speed': '115' },
 };
 

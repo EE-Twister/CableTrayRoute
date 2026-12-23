@@ -154,6 +154,51 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'yard: the example is marked and not saved, and a typed yard is drawn whole'() {
+    const page = await open('substationlayout', { project: 'Plant' });
+    assert.equal(page.document.querySelectorAll('.equip-row').length, 1, 'the table starts empty');
+    const form = page.byId('sl-form');
+    const run = async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await page.wait(40); };
+    await run();
+    assert.match(text(page.document.querySelector('.field-message')), /Enter the tag and the voltage of the first item/);
+    await press(page, 'load-sample-btn');
+    assert.match(text(page.byId('table-note')), /^Example\./);
+    await run();
+    // Row 138 kV: 43 + 6 + 26 + 6 + 24 + 6 + 20 = 131 ft, and 9 + 10 ft on each side.
+    assert.equal(headline(page.byId('results')), 'The fence encloses 169 by 152 ft for 8 items.');
+    assert.match(text(page.byId('results')), /This is the example yard\. It was not saved/);
+    assert.equal(page.store.getStudies().substationLayout, undefined);
+    assert.equal(page.document.querySelectorAll('#sl-plan [data-item]').length, 8);
+    // A change makes it the person's own yard.
+    const kv = page.document.querySelectorAll('.e-kv')[7];
+    kv.value = '';
+    change(kv);
+    assert.equal(page.byId('table-note').hidden, true);
+    await run();
+    assert.equal(badge(page.byId('results')), 'Clearances are unsure');
+    assert.match(text(page.byId('yard-answer')), /CTRL.*no voltage, so the smallest clearance is drawn/);
+    assert.equal(page.store.getStudies().substationLayout.equipmentCount, 8);
+    // Another list can be taken back.
+    await press(page, 'clear-btn');
+    assert.equal(page.document.querySelectorAll('.equip-row').length, 1);
+    await press(page, 'undo-table');
+    assert.equal(page.document.querySelectorAll('.equip-row').length, 8);
+    assert.ok(page.byId('study-review-panel').textContent.trim(), 'the review panel is there');
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'yard: the One-Line brings its own types, and names what has none'() {
+    const page = await open('substationlayout', { sample: true });
+    await press(page, 'load-oneline-btn');
+    const rows = Object.fromEntries([...page.document.querySelectorAll('.equip-row')].map(row => [row.querySelector('.e-tag').value, [row.querySelector('.e-type').value, row.querySelector('.e-kv').value]]));
+    assert.deepEqual(rows['XFMR-101'], ['transformer', '0.48']);
+    assert.deepEqual(rows['PMP-101'], ['motor', '0.48']);
+    assert.deepEqual(rows['LP-101'], ['switchgear', '0.208']);
+    assert.equal(rows['UTILITY-1'], undefined, 'the utility is not equipment of the yard');
+    assert.match(text(page.byId('table-note')), /No type here for .*VFD-101.*set to Other/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'hardware: a typed run with no project, and a part chosen for it'() {
     const page = await open('trayhardwarebom');
     assert.equal(page.byId('mode-typed').checked, true, 'without trays the page offers a typed run');

@@ -951,15 +951,15 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'substationlayout.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Equipment list (tag, type, voltage) entered manually, loaded from the sample yard, or imported from the one-line.'],
+    standaloneInputs: ['Equipment list (tag, type, voltage) entered manually, loaded as an example, or imported from the one-line.'],
     projectInputs: [oneLine, designBasis, approvals],
     outputs: [
-      output('studyResults.substationLayout', 'study-result', 'Saved equipment placement, fenced area, and ground-grid perimeter.', ['groundgrid.html', 'projectreport.html']),
+      output('studyResults.substationLayout', 'study-result', 'Saved equipment placement, fenced area, and ground-grid perimeter.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Substation layout placement CSV exports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when at least one piece of placeable equipment is defined.', ['No equipment entered or imported from the one-line.']),
-    downstream: ['groundgrid.html', 'projectreport.html']
+    downstream: ['projectreport.html']
   }),
   'voltagestability.html': contract({
     workflowStep: 'studies',

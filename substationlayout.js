@@ -1,14 +1,19 @@
-import { showModal } from './src/components/modal.js';
-import {
-  runSubstationLayout,
-  extractEquipment,
-} from './analysis/substationLayout.mjs';
+import { runSubstationLayout, importEquipment, yardType } from './analysis/substationLayout.mjs';
 import { getStudies, getOneLine, getStudyAssessments, captureStudyRunContext } from './dataStore.mjs';
+import { describeStudyAnswer } from './analysis/studyAnswers.mjs';
+import './analysis/answers/structural.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
+import { renderAnswer } from './src/components/answerStrip.mjs';
+import { clearFieldMessages, showFieldMessage } from './src/components/fieldMessage.js';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { initStudyBasisPanel } from './src/components/studyBasis.js';
+import { drawAtWidth, toMarkup } from './src/components/svgKit.mjs';
 import { escapeHtml } from './src/htmlUtils.mjs';
+import { saveTextFile } from './src/structural/textOut.mjs';
+import { yardPlan } from './src/substation/drawing.mjs';
+import { measureHtml, onUnitsChange } from './src/units/unitLayer.mjs';
 import { studyLifecycleMetadataLines } from './analysis/studyExportMetadata.mjs';
+import { csvCell } from './utils/csv.mjs';
 
 const TYPE_OPTIONS = [
   ['transformer', 'Power Transformer'],
@@ -66,247 +71,161 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initStudyApprovalPanel('substationLayout');
 
-  const form        = document.getElementById('sl-form');
-  const tbody       = document.getElementById('equipment-rows');
-  const addBtn      = document.getElementById('add-row-btn');
-  const sampleBtn   = document.getElementById('load-sample-btn');
-  const onelineBtn  = document.getElementById('load-oneline-btn');
-  const resultsDiv  = document.getElementById('results');
-  const errorsDiv   = document.getElementById('calc-errors');
-  const exportBtn   = document.getElementById('export-csv-btn');
+  const byId = id => document.getElementById(id);
+  const form = byId('sl-form');
+  const tbody = byId('equipment-rows');
+  const resultsDiv = byId('results');
+  const exportBtn = byId('export-csv-btn');
+  const note = byId('table-note');
+  let shown = null;
+  let plan = null;
+  /** Set while the table holds the example as it was loaded. Such a yard is drawn and not saved. */
+  let isExample = false;
 
+  // -------------------------------------------------------------------------
+  // The equipment table
+  // -------------------------------------------------------------------------
   function rowHtml(e = {}) {
-    const opts = TYPE_OPTIONS.map(([v, l]) =>
-      `<option value="${v}"${e.type === v ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('');
+    const type = e.type ? yardType(e.type) : 'transformer';
+    const opts = TYPE_OPTIONS.map(([v, l]) => `<option value="${v}"${type === v ? ' selected' : ''}>${escapeHtml(l)}</option>`).join('');
     return `<tr class="equip-row">
       <td><input type="text" class="e-tag" value="${escapeHtml(String(e.tag ?? ''))}" aria-label="Equipment tag" placeholder="TX-1"></td>
       <td><select class="e-type" aria-label="Equipment type">${opts}</select></td>
-      <td><input type="number" class="e-kv" value="${e.voltageKv ?? ''}" step="any" min="0" aria-label="Voltage kV"></td>
-      <td><button type="button" class="btn btn-small remove-row" aria-label="Remove">✕</button></td>
+      <td><input type="number" class="e-kv" value="${e.voltageKv > 0 ? e.voltageKv : ''}" step="any" min="0" aria-label="Voltage in kV"></td>
+      <td><button type="button" class="btn btn-small remove-row" aria-label="Remove ${escapeHtml(String(e.tag || 'this item'))}">✕</button></td>
     </tr>`;
   }
 
-  function fillEquipmentTable(list) {
-    tbody.innerHTML = list.map(rowHtml).join('');
+  const rows = () => [...tbody.querySelectorAll('.equip-row')];
+  const readRow = row => {
+    const kv = parseFloat(row.querySelector('.e-kv').value);
+    return { row, tag: row.querySelector('.e-tag').value.trim(), type: row.querySelector('.e-type').value, voltageKv: Number.isFinite(kv) ? kv : 0 };
+  };
+  const filled = () => rows().map(readRow).filter(item => item.tag || item.voltageKv);
+  /** The result area follows typed changes by itself. A change made by a button has to say so. */
+  const tellChanged = () => tbody.dispatchEvent(new Event('change', { bubbles: true }));
+
+  function say(html = '') {
+    note.innerHTML = html;
+    note.hidden = !html;
   }
 
-  function readEquipment() {
-    return Array.from(tbody.querySelectorAll('.equip-row')).map((row, i) => {
-      const tag = row.querySelector('.e-tag')?.value.trim() || `EQ${i + 1}`;
-      const type = row.querySelector('.e-type')?.value || 'other';
-      const kv = parseFloat(row.querySelector('.e-kv')?.value);
-      return { id: tag, tag, type, voltageKv: Number.isFinite(kv) ? kv : 0 };
-    });
+  /** Puts a new list in the table. What was typed before can be brought back. */
+  function replaceTable(list, message) {
+    const before = isExample ? [] : filled().map(({ tag, type, voltageKv }) => ({ tag, type, voltageKv }));
+    tbody.innerHTML = (list.length ? list : [{}]).map(rowHtml).join('');
+    isExample = false;
+    clearFieldMessages(form);
+    say(`${message}${before.length ? ' <button type="button" class="btn btn-small" id="undo-table">Bring back what was in the table</button>' : ''}`);
+    byId('undo-table')?.addEventListener('click', () => { tbody.innerHTML = before.map(rowHtml).join(''); isExample = false; say(); tellChanged(); });
+    tellChanged();
   }
 
   tbody.addEventListener('click', e => {
-    if (e.target.closest('.remove-row')) e.target.closest('.equip-row').remove();
+    const button = e.target.closest('.remove-row');
+    if (!button) return;
+    button.closest('.equip-row').remove();
+    if (!rows().length) tbody.innerHTML = rowHtml();
+    tellChanged();
   });
-  addBtn.addEventListener('click', () => tbody.insertAdjacentHTML('beforeend', rowHtml()));
-  sampleBtn.addEventListener('click', () => fillEquipmentTable(SAMPLE_EQUIPMENT));
-  onelineBtn.addEventListener('click', () => {
-    try {
-      const eq = extractEquipment(getOneLine());
-      if (!eq.length) {
-        showModal('No Equipment', '<p>No placeable apparatus found on the one-line. Add transformers, breakers, or switchgear on the One-Line page first.</p>', 'info');
-        return;
-      }
-      fillEquipmentTable(eq);
-    } catch (err) {
-      showModal('Load Error', `<p>${escapeHtml(err.message)}</p>`, 'error');
-    }
+  ['input', 'change'].forEach(type => tbody.addEventListener(type, event => {
+    // Typing in the example makes it the person's own yard.
+    if (event.target !== tbody && isExample) { isExample = false; say(); }
+  }));
+  byId('add-row-btn').addEventListener('click', () => { tbody.insertAdjacentHTML('beforeend', rowHtml()); rows().at(-1).querySelector('.e-tag').focus(); });
+  byId('load-sample-btn').addEventListener('click', () => {
+    replaceTable(SAMPLE_EQUIPMENT, '<strong>Example.</strong> This yard is made up. It is drawn and not saved until you change it.');
+    isExample = true;
+  });
+  byId('clear-btn').addEventListener('click', () => replaceTable([], 'The table is empty.'));
+  byId('load-oneline-btn').addEventListener('click', () => {
+    const { equipment, other, indoors } = importEquipment(getOneLine());
+    if (!equipment.length) { say('The One-Line has no equipment to place yet. Add it on the <a href="oneline.html">One-Line</a>, or type it here.'); return; }
+    const noVoltage = equipment.filter(item => !(item.voltageKv > 0)).map(item => item.tag);
+    const names = list => escapeHtml(list.slice(0, 8).join(', ')) + (list.length > 8 ? ` and ${list.length - 8} more` : '');
+    replaceTable(equipment, [
+      `${equipment.length} item${equipment.length === 1 ? '' : 's'} from the One-Line. Remove what stands indoors.`,
+      other.length ? `No type here for ${names(other)}, so ${other.length === 1 ? 'it is' : 'they are'} set to Other.` : '',
+      indoors.length ? `Relays and meters were left out: ${names(indoors)}.` : '',
+      noVoltage.length ? `No voltage for ${names(noVoltage)}.` : '',
+    ].filter(Boolean).join(' '));
   });
 
-  // Restore saved, else seed the sample.
+  // -------------------------------------------------------------------------
+  // The run
+  // -------------------------------------------------------------------------
   const saved = getStudies().substationLayout;
-  if (saved && saved.inputs && Array.isArray(saved.inputs.equipment)) {
-    fillEquipmentTable(saved.inputs.equipment);
+  if (Array.isArray(saved?.inputs?.equipment)) {
+    tbody.innerHTML = saved.inputs.equipment.map(rowHtml).join('');
     renderResults(saved);
-    exportBtn.hidden = false;
   } else {
-    fillEquipmentTable(SAMPLE_EQUIPMENT);
+    tbody.innerHTML = rowHtml();
   }
 
   form.addEventListener('submit', e => {
     e.preventDefault();
-    const runBtn = document.getElementById('run-btn');
-    runBtn.disabled = true;
-    runBtn.textContent = 'Generating…';
-
-    let result;
-    try {
-      const equipment = readEquipment();
-      if (equipment.length === 0) throw new Error('Add at least one piece of equipment.');
-      result = runSubstationLayout({ equipment });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to generate the layout.';
-      errorsDiv.hidden = false;
-      errorsDiv.textContent = msg;
-      showModal('Input Error', `<p>${escapeHtml(msg)}</p>`, 'error');
-      runBtn.disabled = false;
-      runBtn.textContent = 'Generate Layout';
+    clearFieldMessages(form);
+    const items = filled();
+    const below = items.find(item => item.voltageKv < 0);
+    if (!items.length || below) {
+      showFieldMessage((below?.row || rows()[0]).querySelector(below ? '.e-kv' : '.e-tag'), below ? 'The voltage can’t be below 0.' : 'Enter the tag and the voltage of the first item. The example yard shows how it looks.', { focus: true });
       return;
     }
-
-    errorsDiv.hidden = true;
-    errorsDiv.textContent = '';
-
-    runBtn.disabled = false;
-    runBtn.textContent = 'Generate Layout';
-    renderResults(result);
-    exportBtn.hidden = false;
-    saveShownStudy('substationLayout', result, captureStudyRunContext('substationLayout', { inputs: result.inputs || {}, options: {} }));
+    const equipment = items.map((item, i) => { const tag = item.tag || `EQ${i + 1}`; return { id: tag, tag, type: item.type, voltageKv: item.voltageKv }; });
+    const result = runSubstationLayout({ equipment });
+    renderResults(result, isExample);
+    if (!isExample) saveShownStudy('substationLayout', result, captureStudyRunContext('substationLayout', { inputs: result.inputs, options: {} }));
   });
 
-  exportBtn.addEventListener('click', () => {
-    const s = getStudies().substationLayout;
-    if (s) download('substation-layout.csv', resultToCsv(s), 'text/csv');
-  });
+  exportBtn.addEventListener('click', () => { if (shown) saveTextFile('substation-layout.csv', resultToCsv(shown.result, shown.example)); });
+  onUnitsChange(() => { if (shown && resultsDiv.innerHTML) renderResults(shown.result, shown.example); });
 
   // -------------------------------------------------------------------------
-  // Rendering
+  // The result
   // -------------------------------------------------------------------------
-  function renderResults(r) {
-    const f = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '—');
-
-    const rows = r.footprints.map(p => `
-      <tr>
-        <td>${escapeHtml(p.tag)}</td>
-        <td>${escapeHtml(p.label)}</td>
-        <td>${f(p.voltageKv, 2)}</td>
-        <td>${f(p.x, 1)}, ${f(p.y, 1)}</td>
-        <td>${f(p.w, 0)} × ${f(p.h, 0)}</td>
-        <td>${f(p.setback, 0)}</td>
-      </tr>`).join('');
-
-    const warningHtml = r.warnings.length
-      ? `<ul class="drc-findings">${r.warnings.map(w =>
-          `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`).join('')}</ul>`
-      : '<p class="field-hint">No warnings.</p>';
-
-    const ggW = Math.abs(r.groundGridPolygon[1].x - r.groundGridPolygon[0].x);
-    const ggH = Math.abs(r.groundGridPolygon[2].y - r.groundGridPolygon[0].y);
-
+  function renderResults(result, example = false) {
+    shown = { result, example };
+    const ft = (value, digits = 0) => measureHtml(value, 'ft', { digits });
+    const size = (wide, deep) => `${ft(wide)} x ${ft(deep)}`;
+    const grid = result.groundGridPolygon;
     resultsDiv.innerHTML = `
-      <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Substation Layout</h2>
-
-        <div class="result-group">
-          <h3>Site Summary</h3>
-          <div class="result-cards">
-            <div class="result-card">
-              <div class="result-card-label">Equipment placed</div>
-              <div class="result-card-value">${r.equipmentCount}</div>
-              <div class="result-card-sub">${r.voltages.length} voltage lane(s)</div>
-            </div>
-            <div class="result-card">
-              <div class="result-card-label">Fenced area</div>
-              <div class="result-card-value">${f(r.fence.width, 0)} × ${f(r.fence.height, 0)}</div>
-              <div class="result-card-sub">ft (${f(r.fence.width * r.fence.height / 43560, 2)} acre)</div>
-            </div>
-            <div class="result-card">
-              <div class="result-card-label">Max voltage</div>
-              <div class="result-card-value">${f(r.maxVoltageKv, 1)}</div>
-              <div class="result-card-sub">kV</div>
-            </div>
-            <div class="result-card">
-              <div class="result-card-label">Ground grid</div>
-              <div class="result-card-value">${f(ggW, 0)} × ${f(ggH, 0)}</div>
-              <div class="result-card-sub">ft perimeter (seeds Ground Grid)</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="result-group">
-          <h3>Plan View</h3>
-          <div id="sl-plan">${planSvg(r)}</div>
-          <p class="field-hint">Dashed orange = security fence · dashed green = ground-grid perimeter · dashed grey = working-clearance envelope.</p>
-        </div>
-
-        <div class="result-group">
-          <h3>Equipment Placement</h3>
-          <div class="table-scroll">
-            <table class="data-table" aria-label="Equipment placement">
-              <thead><tr><th>Tag</th><th>Type</th><th>kV</th><th>Position (ft)</th><th>Footprint (ft)</th><th>Clearance (ft)</th></tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="result-group">
-          <h3>Warnings</h3>
-          ${warningHtml}
-        </div>
-      </section>`;
+      <div id="yard-answer" data-units-text="ft"></div>
+      ${example ? '<p class="field-hint">This is the example yard. It was not saved.</p>' : ''}
+      <div id="sl-plan"></div>
+      <h2>Sizes</h2>
+      <table class="data-table" aria-label="Sizes of the yard"><tbody>
+        <tr><th scope="row">Inside the fence</th><td>${size(result.fence.width, result.fence.height)}</td></tr>
+        <tr><th scope="row">Fenced area</th><td>${(result.fence.width * result.fence.height / 43560).toFixed(2)} acres (${(result.fence.width * result.fence.height * 0.3048 ** 2 / 10000).toFixed(2)} ha)</td></tr>
+        <tr><th scope="row">Outline of the ground grid</th><td>${size(Math.abs(grid[1].x - grid[0].x), Math.abs(grid[2].y - grid[0].y))}</td></tr>
+        ${result.siteBoundary ? `<tr><th scope="row">Land, with a strip outside the fence</th><td>${size(result.siteBoundary.width, result.siteBoundary.height)}</td></tr>` : ''}
+      </tbody></table>
+      <p class="field-hint">Ground Grid does not read this layout. Type the two sizes of the outline there.</p>
+      <h2>Where each item stands</h2>
+      <div class="table-scroll-x" tabindex="0" role="region" aria-label="Equipment placement">
+        <table class="data-table" aria-label="Equipment placement">
+          <thead><tr><th scope="col">Tag</th><th scope="col">Type</th><th scope="col">Voltage (kV)</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Width</th><th scope="col">Depth</th><th scope="col">Clearance</th></tr></thead>
+          <tbody>${result.footprints.map(p => `<tr><td>${escapeHtml(p.tag)}</td><td>${escapeHtml(p.typeKey === 'default' ? 'Other' : p.label)}</td><td>${p.voltageKv > 0 ? Number(p.voltageKv.toFixed(3)) : 'not entered'}</td>
+            <td>${ft(p.x, 1)}</td><td>${ft(p.y, 1)}</td><td>${ft(p.w)}</td><td>${ft(p.h)}</td><td>${ft(p.setback)}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      ${result.warnings.length ? `<h2>Look at these</h2><ul class="drc-findings" data-units-text="ft">${result.warnings.map(text => `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(text)}</span></li>`).join('')}</ul>` : ''}`;
+    renderAnswer(byId('yard-answer'), describeStudyAnswer('substationLayout', result));
+    plan?.stop();
+    const host = byId('sl-plan');
+    plan = drawAtWidth(host, width => { const node = yardPlan(result, { width }); host.innerHTML = node ? toMarkup(node) : ''; }, { min: 280, max: 960 });
+    exportBtn.hidden = false;
   }
 
-  function planSvg(r) {
-    const gp = r.groundGridPolygon;
-    const minX = Math.min(...gp.map(p => p.x));
-    const minY = Math.min(...gp.map(p => p.y));
-    const maxX = Math.max(...gp.map(p => p.x));
-    const maxY = Math.max(...gp.map(p => p.y));
-    const worldW = maxX - minX || 1;
-    const worldH = maxY - minY || 1;
-    const VW = 760, pad = 12;
-    const scale = (VW - 2 * pad) / worldW;
-    const VH = Math.min(560, worldH * scale + 2 * pad);
-    const sx = x => pad + (x - minX) * scale;
-    const sy = y => pad + (y - minY) * scale;
-
-    const gg = `<polygon points="${gp.map(p => `${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ')}"
-        fill="none" stroke="var(--chart-6)" stroke-width="1.5" stroke-dasharray="6 4"></polygon>`;
-    const fence = `<rect x="${sx(r.fence.x).toFixed(1)}" y="${sy(r.fence.y).toFixed(1)}"
-        width="${(r.fence.width * scale).toFixed(1)}" height="${(r.fence.height * scale).toFixed(1)}"
-        fill="none" stroke="var(--chart-2)" stroke-width="1.5" stroke-dasharray="5 3"></rect>`;
-
-    const items = r.footprints.map(p => {
-      const ex = sx(p.envX), ey = sy(p.envY), ew = p.envW * scale, eh = p.envH * scale;
-      const fx = sx(p.x), fy = sy(p.y), fw = p.w * scale, fh = p.h * scale;
-      const fill = p.voltageKv >= 100 ? 'var(--chart-1)' : p.voltageKv >= 10 ? 'var(--chart-3)' : 'var(--chart-5)';
-      const showLabel = fw > 26;
-      return `<g>
-        <rect x="${ex.toFixed(1)}" y="${ey.toFixed(1)}" width="${ew.toFixed(1)}" height="${eh.toFixed(1)}"
-          fill="none" stroke="var(--chart-axis)" stroke-width="0.75" stroke-dasharray="2 2"></rect>
-        <rect x="${fx.toFixed(1)}" y="${fy.toFixed(1)}" width="${fw.toFixed(1)}" height="${fh.toFixed(1)}"
-          fill="${fill}" opacity="0.8" rx="1"></rect>
-        ${showLabel ? `<text x="${(fx + fw / 2).toFixed(1)}" y="${(fy + fh / 2 + 3).toFixed(1)}" text-anchor="middle" font-size="9" fill="#fff">${escapeHtml(p.tag)}</text>` : ''}
-      </g>`;
-    }).join('');
-
-    return `<svg width="${VW}" height="${VH.toFixed(0)}" viewBox="0 0 ${VW} ${VH.toFixed(0)}" role="img"
-        aria-label="Substation plan view with equipment footprints, fence, and ground-grid perimeter">
-        <title>Generated substation arrangement (plan view, feet)</title>
-        ${gg}${fence}${items}
-      </svg>`;
-  }
-
-  // -------------------------------------------------------------------------
-  // CSV export
-  // -------------------------------------------------------------------------
-  function resultToCsv(r) {
-    const lines = [];
-    lines.push('# Substation Physical Layout');
-    lines.push(`# Fenced area (ft),${r.fence.width.toFixed(1)},x,${r.fence.height.toFixed(1)}`);
-    const ggW = Math.abs(r.groundGridPolygon[1].x - r.groundGridPolygon[0].x);
-    const ggH = Math.abs(r.groundGridPolygon[2].y - r.groundGridPolygon[0].y);
-    lines.push(`# Ground grid perimeter (ft),${ggW.toFixed(1)},x,${ggH.toFixed(1)}`);
-    lines.push(...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().substationLayout }));
+  function resultToCsv(r, example) {
+    const grid = r.groundGridPolygon;
+    const lines = [
+      ['Substation Layout'], ...(example ? [['Example yard']] : []),
+      ['Inside the fence (ft)', r.fence.width.toFixed(1), 'x', r.fence.height.toFixed(1)],
+      ['Ground grid outline (ft)', Math.abs(grid[1].x - grid[0].x).toFixed(1), 'x', Math.abs(grid[2].y - grid[0].y).toFixed(1)],
+    ].map(row => `# ${row.map(csvCell).join(',')}`);
+    if (!example) lines.push(...studyLifecycleMetadataLines(r, { assessment: getStudyAssessments().substationLayout }));
     lines.push('Tag,Type,kV,X_ft,Y_ft,Width_ft,Depth_ft,Clearance_ft');
-    r.footprints.forEach(p => lines.push(
-      [p.tag, p.label, p.voltageKv, p.x.toFixed(1), p.y.toFixed(1), p.w, p.h, p.setback].join(',')));
+    r.footprints.forEach(p => lines.push([p.tag, p.label, p.voltageKv, p.x.toFixed(1), p.y.toFixed(1), p.w, p.h, p.setback].map(csvCell).join(',')));
     return lines.join('\n');
-  }
-
-  function download(filename, text, mime) {
-    const blob = new Blob([text], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   }
 });

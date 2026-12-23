@@ -2682,7 +2682,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - Workflow step: studies
 
 **Standalone Inputs**
-- Equipment list (tag, type, voltage) entered manually, loaded from the sample yard, or imported from the one-line.
+- Equipment list (tag, type, voltage) entered manually, loaded as an example, or imported from the one-line.
 
 **Project Inputs**
 - `oneLineDiagram` (model, required): One-line components, connections, sheets, layers, and linked schedule references.
@@ -2691,7 +2691,7 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**
-- `studyResults.substationLayout` (study-result): Saved equipment placement, fenced area, and ground-grid perimeter. Consumers: `groundgrid.html`, `projectreport.html`.
+- `studyResults.substationLayout` (study-result): Saved equipment placement, fenced area, and ground-grid perimeter. Consumers: `projectreport.html`.
 - `settings.studyApprovals` (setting): Engineer approval records written by the shared study approval panel. Consumers: `projectreport.html`.
 - `export-only` (export): Substation layout placement CSV exports. Consumers: `projectreport.html`.
 
@@ -2700,7 +2700,6 @@ Coverage: 80 contracts for 80 navigation routes.
 - Blockers: No equipment entered or imported from the one-line.
 
 **Downstream Pages**
-- `groundgrid.html`
 - `projectreport.html`
 
 **Notes**

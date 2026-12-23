@@ -313,9 +313,9 @@ export const PAGE_HELP = Object.freeze({
     means: 'Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.'
   },
   'substationlayout.html': {
-    enter: 'The equipment and its voltage, from the One-Line or typed in.',
-    get: 'A first plan with working clearances, the fence and the outline of the ground grid.',
-    means: 'Use it for land area and to start the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
+    enter: 'The equipment, its type and its voltage, typed in or from the One-Line.',
+    get: 'How much land the yard needs, and a plan to scale with every item, its clearance, the fence and the outline of the ground grid.',
+    means: 'Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
   },
   'voltagestability.html': {
     enter: 'Buses with load, generation and shunts, branches with impedance, and how far to raise the load.',

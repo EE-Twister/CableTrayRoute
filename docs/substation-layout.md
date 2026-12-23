@@ -1,19 +1,19 @@
 # Substation Layout
 
-The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with electrical working-clearance envelopes per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid perimeter that seeds the **Ground Grid** study.
+The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with electrical working-clearance envelopes per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid outline to type into the **Ground Grid** study.
 
 ## When to Use
 
 - Concept-stage **substation and switchyard** sizing.
 - Estimating **fenced area and land take** for a given equipment list.
-- **Seeding the ground-grid perimeter** from the physical extent of the yard.
+- The **outline of the ground grid** from the physical extent of the yard.
 
 ## Quick Start
 
 1. Navigate to **Studies → Structural → Substation Layout**.
 2. Build the equipment list:
-   - **Import from One-Line** — pulls transformers, breakers, switchgear, and other apparatus from the project diagram (buses and cables are excluded).
-   - **Load Sample Yard** — a 138/13.8 kV demonstration substation.
+   - **Import from One-Line** takes the transformers, breakers, switches, switchgear and other equipment of the project with their voltage. A transformer takes its high side. Buses, cables, relays and meters are left out. A component without a type here becomes Other, and the page names it. What was in the table can be brought back.
+   - **Load the example yard** shows a made-up 138/13.8 kV yard. It is drawn but not saved until you change it.
    - Or add rows manually with a tag, type, and voltage.
 3. Click **Generate Layout** and review the plan view, fenced area, and ground-grid perimeter.
 4. **Export Results (CSV)** for the placement schedule.
@@ -42,7 +42,7 @@ Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage:
 
 A voltage between two rows takes the larger row, so 34.5 kV uses 4 ft. The study warns when an item has no voltage or is above 500 kV, because the clearance drawn may be too small.
 
-The **security fence** is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft. The **ground-grid perimeter** extends 3 ft beyond the fence — these dimensions carry directly into the Ground Grid study.
+The **security fence** is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft. The **ground-grid perimeter** extends 3 ft beyond the fence — type its size into the Ground Grid study.
 
 ### Equipment Footprints
 
@@ -50,9 +50,9 @@ Typical screening footprints (plan, feet) are used per equipment class — power
 
 ## Interpreting Results
 
-- **Plan view** — footprints (coloured by voltage) inside dashed working-clearance envelopes, the security fence (orange), and the ground-grid perimeter (green).
-- **Fenced area** — overall yard size and approximate land take in acres.
-- **Ground grid** — the perimeter dimensions to carry into the Ground Grid study.
+- **Answer** says how large the fence is, how much land is needed, and which items have no voltage, no type, or a voltage above the table.
+- **Plan view** is to scale and shows the whole yard: each item with its tag, its clearance (dotted), the fence (solid) with its size, the outline of the ground grid (dashed) and a scale bar. Each row has its voltage.
+- **Sizes** gives the fenced area in acres and hectares and the outline to type into the Ground Grid study.
 - **Equipment placement table** — each item's position, footprint, and clearance.
 
 The layout is **deterministic**: the same equipment list always yields the same geometry.

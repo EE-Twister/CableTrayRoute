@@ -58,3 +58,8 @@
 .pair-trays { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0 1rem; }
 .pair-trays h3 { margin: 0.5rem 0 0.25rem; }
 .clash-picture { margin: 1rem 0; }
+
+/* Substation Layout. Each outline has a dash of its own, so that color is not the only sign. */
+.yard-fence, .yard-grid, .yard-clearance { fill: none; stroke: var(--color-text); stroke-width: 2px; }
+.yard-grid { stroke: var(--color-text-muted); stroke-width: 1.5px; stroke-dasharray: 8 4; }
+.yard-clearance { stroke: var(--color-text-muted); stroke-width: 1px; stroke-dasharray: 2 3; }
