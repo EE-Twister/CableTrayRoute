@@ -9,7 +9,8 @@ import { answeredStudyKeys, describeStudyAnswer } from '../analysis/answers/all.
 import { answerInWords, symbolsOf } from '../analysis/answeredCases.mjs';
 import { hasStudyResult } from '../analysis/studyCaseView.mjs';
 import { answerWithLoad } from '../analysis/studyCoverage.mjs';
-import { getLoads, getOneLine } from '../dataStore.mjs';
+import { getLoads, getOneLine, getStudies, getStudyAssessments } from '../dataStore.mjs';
+import { pageLabel } from './components/navRoutes.js';
 
 /** @typedef {import('../analysis/studyCaseView.mjs').CaseState} CaseState */
 /** @typedef {{href: string, label: string, state: CaseState, cases: {name: string, active: boolean, state: CaseState}[], summary: string, answers: StudyAnswerLine[]}} DashboardStudy */
@@ -75,10 +76,24 @@ export function listDashboardStudies(others = []) {
   ];
 }
 
+// Studies without cases of their own.
+const OTHER_STUDIES = [
+  { key: 'demandSchedule', href: 'demandschedule.html' },
+  { key: 'trustCenter', href: 'trustcenter.html' },
+].map(study => ({ ...study, label: pageLabel(study.href) }));
+
+/** The studies of the open project, for the Dashboard and Home alike. */
+export function readDashboardStudies() {
+  const studies = getStudies();
+  const assessments = getStudyAssessments();
+  return listDashboardStudies(OTHER_STUDIES.map(study => ({ ...study, result: studies[study.key], assessment: assessments[study.key] })));
+}
+
 /** @param {DashboardStudy[]} studies */
 export function countDashboardStudies(studies) {
   const run = studies.filter(study => study.state.key !== 'none' || study.cases.some(entry => entry.state.key !== 'none'));
   const needsRun = study => [study.state, ...study.cases.map(entry => entry.state)].some(state => !['none', 'current'].includes(state.key));
-  return { total: studies.length, run: run.length, needAttention: run.filter(needsRun).length };
+  const names = run.filter(needsRun).map(study => study.label);
+  return { total: studies.length, run: run.length, needAttention: names.length, names };
 }
 

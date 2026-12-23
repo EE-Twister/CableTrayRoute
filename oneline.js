@@ -299,6 +299,8 @@ import {
 } from './src/one-line/propertyEditorController.mjs';
 import { renderConnections } from './src/one-line/connectionRenderController.mjs';
 import { layoutRenderedConnectionLabels } from './src/one-line/connectionLabelLayout.mjs';
+import { moveTagsOffLines } from './src/one-line/tagLayout.mjs';
+import { onCanvasResize } from './src/one-line/openingView.mjs';
 import { createLiveTelemetryViewController } from './src/one-line/liveTelemetryViewController.mjs';
 import { LIVE_TELEMETRY_DIALOG, openLiveTelemetryDialog } from './src/one-line/liveTelemetrySettingsView.mjs';
 import { nextFreshnessRedrawDelay } from './src/one-line/liveTelemetrySettingsModel.mjs';
@@ -1759,6 +1761,8 @@ let cursorPos = { x: 20, y: 20 };
 let cursorPosValid = false;
 let needsInitialViewportCenter = true;
 let pendingInitialCenter = null;
+/** The zoom a sheet opened at, until someone moves the view. */
+let openingZoom = null;
 let showOverlays = false;
 let showEnergizedState = false;    // Gap #36
 let showProtectionZones = false;   // Gap #50
@@ -2233,8 +2237,10 @@ function applyDiagramZoom({ adjustScroll = false, previousZoom, focusPoint } = {
     const all = getComponentCollectionBounds(components);
     if (all && Math.max((all.maxX - all.minX) * zoom / editor.clientWidth, (all.maxY - all.minY) * zoom / editor.clientHeight) > 1) {
       zoomToBounds(all, { pad: 60, maxZoom: zoom });
+      openingZoom = zoom;
       return;
     }
+    openingZoom = zoom;
   }
   if (!adjustScroll) return;
   if (!(editor instanceof HTMLElement)) return;
@@ -2245,6 +2251,16 @@ function applyDiagramZoom({ adjustScroll = false, previousZoom, focusPoint } = {
   const nextTop = (focus.y - minY) * zoom - editor.clientHeight / 2;
   editor.scrollLeft = Math.max(0, nextLeft);
   editor.scrollTop = Math.max(0, nextTop);
+}
+
+// The canvas gets its size after the first drawing, so a sheet that nobody moved yet is put in the middle again.
+function refitOpeningView() {
+  if (openingZoom === null) return;
+  diagramZoom = openingZoom;
+  needsInitialViewportCenter = true;
+  pendingInitialCenter = { x: diagramViewport.minX + diagramViewport.width / 2, y: diagramViewport.minY + diagramViewport.height / 2 };
+  applyDiagramZoom();
+  updateZoomDisplay();
 }
 
 function updateDiagramViewport(bounds) {
@@ -2302,6 +2318,7 @@ function setDiagramZoom(nextZoom, { focusPoint } = {}) {
   const prev = diagramZoom || DEFAULT_DIAGRAM_ZOOM;
   const clamped = clampZoom(nextZoom, prev);
   if (clamped === diagramZoom) return;
+  openingZoom = null;
   diagramZoom = clamped;
   setOneLineViewSetting('diagramZoom', Number(diagramZoom.toFixed(2)));
   applyDiagramZoom({ adjustScroll: true, previousZoom: prev, focusPoint });
@@ -2329,6 +2346,7 @@ function getComponentCollectionBounds(items = []) {
 
 function zoomToBounds(bounds, { pad = 80, maxZoom = 1.25 } = {}) {
   if (!bounds) return false;
+  openingZoom = null;
   const svg = document.getElementById('diagram');
   const editor = svg?.parentElement;
   if (!(editor instanceof HTMLElement)) return false;
@@ -4197,7 +4215,8 @@ function attachLabelInteractions(el, comp) {
     selected = comp;
     selection = [comp];
     selectedConnection = null;
-    const pos = getLabelPosition(comp);
+    // From where it is drawn: moveTagsOffLines may have moved it.
+    const pos = { ...getLabelPosition(comp), x: Number(el.getAttribute('x')) };
     const coords = toDiagramCoords(e);
     draggingLabel = {
       component: comp,
@@ -5915,6 +5934,10 @@ function render() {
   });
   appendJunctionDots({ doc: document, svgNS, surface: renderSurface, points: junctionPoints });
   commitRenderSurface();
+  moveTagsOffLines({
+    svg, lines: connectionRenderResult.lines, offsetOf: id => componentById.get(id)?.labelOffset,
+    boxes: components.filter(comp => !isHiddenByLayer(comp)).map(componentBounds)
+  });
   layoutRenderedConnectionLabels({
     doc: document, svgNS, svg, surface: renderSurface,
     placements: connectionRenderResult.labelPlacements, lines: connectionRenderResult.lines, obstacles: labelCollisionBoxes,
@@ -7622,6 +7645,7 @@ async function __oneline_init() {
   ]);
 
   await init();
+  onCanvasResize({ host: document.querySelector('.oneline-canvas-scroll'), refit: refitOpeningView, release: () => { openingZoom = null; } });
   scheduleSync.reset();
   showOrphanRows();
 

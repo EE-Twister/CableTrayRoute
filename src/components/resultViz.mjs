@@ -246,13 +246,15 @@ export function arcFlashBarRows(entries, { readiness = null } = {}) {
 }
 
 /** Voltage-drop results -> bar rows, each with its own limit tick. */
-export function voltageDropBarRows(results) {
+export function voltageDropBarRows(results, { stale = '' } = {}) {
   return (results || []).filter(result => result?.evaluated).map(result => ({
     label: result.tag,
     value: finite(result.dropPct) ?? 0,
     limit: finite(result.limitPct),
-    status: result.status === 'fail' ? 'fail' : result.status === 'warn' ? 'warn' : 'pass',
+    // An old result has no verdict: the bar keeps its length, not its color.
+    status: stale ? 'na' : result.status === 'fail' ? 'fail' : result.status === 'warn' ? 'warn' : 'pass',
     valueLabel: `${(finite(result.dropPct) ?? 0).toFixed(2)} %`,
+    ...(stale ? { badgeLabel: stale } : {}),
     note: finite(result.limitPct) !== null ? `Limit ${result.limitPct}%` : '',
   }));
 }

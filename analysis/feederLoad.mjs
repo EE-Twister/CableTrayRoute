@@ -5,6 +5,7 @@
  * phases, as Load Flow does. Where anything fed from there isn't in the list or has no power, there is no sum, because it
  * would be too low.
  */
+import { addToGroup } from '../utils/addToGroup.mjs';
 import { currentPhaseBasis, resolvePhaseCount } from '../utils/cablePhases.js';
 import { isPowerCable } from './cableGroupCount.mjs';
 import { loadPower } from './loadPower.mjs';
@@ -28,7 +29,7 @@ const TAGS = ['id', 'tag', 'ref', 'load_tag', 'equipment_tag'];
 /** @param {any[]} records @param {string[]} fields @returns {Map<string, any[]>} */
 function byName(records, fields) {
   const map = new Map();
-  records.forEach(record => names(record, fields).forEach(name => map.set(name, [...(map.get(name) || []), record])));
+  records.forEach(record => names(record, fields).forEach(name => addToGroup(map, name, record)));
   return map;
 }
 
@@ -55,11 +56,13 @@ export function createFeederLoadReader(cables, loads) {
   const list = Array.isArray(loads) ? loads : [];
   const [leaving, fedFrom, tagged] = [byName(power, FROM), byName(list, SOURCE), byName(list, TAGS)];
 
-  return cable => {
+  /** @param {string[]} from @param {string[]} to @returns {FedLoad | null} */
+  const add = (from, to) => {
     /** @type {Set<any>} */
     const counted = new Set();
-    const passed = new Set([cable]);
-    const seen = new Set(names(cable, FROM));
+    /** @type {Set<any>} */
+    const passed = new Set();
+    const seen = new Set(from);
     const sum = { kw: 0, kvar: 0, onePhaseKva: 0, count: 0, complete: true };
     /** @param {any} load */
     const addLoad = load => {
@@ -93,7 +96,18 @@ export function createFeederLoadReader(cables, loads) {
       });
       return own.length > 0 || fed.length > 0 || onward.length > 0;
     };
-    walk(names(cable, TO));
+    walk(to);
     return sum.count ? sum : null;
+  };
+
+  // Only the two ends decide, so cables between the same two places are added up once: a large schedule has thousands.
+  /** @type {Map<string, FedLoad | null>} */
+  const known = new Map();
+  return cable => {
+    const [from, to] = [names(cable, FROM), names(cable, TO)];
+    const ends = JSON.stringify([from, to]);
+    let fed = known.get(ends);
+    if (fed === undefined) known.set(ends, fed = add(from, to));
+    return fed;
   };
 }

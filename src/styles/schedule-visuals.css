@@ -147,6 +147,8 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 .cable-chip--pass { --chip-edge: var(--chart-pass); }
 .cable-chip--warn { --chip-edge: var(--chart-warn); }
 .cable-chip--fail { --chip-edge: var(--chart-fail); border-color: var(--chart-fail); font-weight: 700; }
+/* The line under a tag is not wider than the tag's own field, or the fixed column would fill a narrow window. */
+@media (max-width: 900px) { #cableScheduleTable .cable-chip { max-width: 10rem; box-sizing: border-box; } }
 @media (max-width: 760px) {
   .cable-check { grid-template-columns: 1fr auto; padding-bottom: 0.5rem; border-bottom: 1px solid var(--color-border); }
   .cable-check__facts { grid-column: 1; }
@@ -228,6 +230,7 @@ body.dark-mode .job-tile img { filter: invert(0.92); }
 #registerTable input[type="number"] { min-width: 6rem; }
 #coverageWarnings { margin-top: 0.75rem; }
 #coverageWarnings li + li { margin-top: 0.4rem; }
+#coverageWarnings .field-hint { display: block; margin: 0.3rem 0 0; }
 
 /* ---- Switching Procedures ---- */
 .procedure-states { margin: 1rem 0; }

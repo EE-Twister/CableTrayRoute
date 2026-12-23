@@ -54,6 +54,16 @@ it('takes the current of a cable to a drive, a transformer or a panel from what 
   assert.match(current.detail, /^The 3 loads fed through this cable, at full load and spread evenly/);
 });
 
+it('calls no drop on the Cable Schedule the highest while another one is higher', () => {
+  const checked = checkCables(sample.cables, { loads: sample.loads });
+  const { measures } = describeCableChecks(checked);
+  // It said "Highest voltage drop 0.82%" above a list that began with the control cable's 1.97%.
+  assert.deepEqual(measures.slice(1).map(bar => [bar.label, bar.value.toFixed(2), bar.item]), [
+    ['Highest drop in one power cable', '0.82', 'CBL-MCC2-CMP-101'], ['Highest drop in one control cable', '1.97', 'CTL-MCC2-FAN-101']]);
+  // Every row names the same kind of drop: 3% is the limit of one cable, 5% that of the whole way.
+  assert.ok(checked.every(cable => cable.worst?.name !== 'Drop with its feeder'));
+});
+
 it('takes the current Load Flow has in the cable itself', () => {
   const loadFlow = { converged: true, buses: [{ id: 'node', baseKV: 0.48 }], lines: [{ id: 'CBL-MCC-VFD-101', from: 'a', to: 'node', amps: 54.6, fromPowerKW: 39.93, fromPowerKvar: 21.47 }] };
   const row = rowOf(runVoltageDropStudy(sample.cables, { loads: sample.loads, loadFlow }), 'CBL-MCC-VFD-101');

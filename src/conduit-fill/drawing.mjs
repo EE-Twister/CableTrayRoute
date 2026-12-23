@@ -25,6 +25,16 @@ export function packCables(cables, R) {
         // Above the upper wall there is no room for it.
         if (x * x + y * y <= room * room + 1e-9 && (!best || y > best.y)) best = { x, y };
       }
+      // Finer steps around the best place, so that the cable touches what holds it on both sides.
+      for (let fine = step / 4; best && fine > R / 2000; fine /= 4) {
+        const around = best.x;
+        for (let turn = -4; turn <= 4; turn += 1) {
+          const x = around + turn * fine;
+          if (Math.abs(x) > room) continue;
+          const y = restAt(x);
+          if (x * x + y * y <= room * room + 1e-9 && y > best.y) best = { x, y };
+        }
+      }
     }
     placed.push({ ...cable, r, x: best?.x ?? 0, y: best?.y ?? 0, fits: Boolean(best) });
   });

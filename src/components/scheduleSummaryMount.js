@@ -1,4 +1,5 @@
 import * as dataStore from '../../dataStore.mjs';
+import { getLatestRouteResults } from '../savedRoutes.js';
 import { cableSummaryHtml, racewaySummaryHtml } from './scheduleSummary.mjs';
 
 /**
@@ -19,7 +20,7 @@ export function mountScheduleSummary(kind) {
           conduits: dataStore.getConduits(),
           ductbanks: dataStore.getDuctbanks(),
           cables: dataStore.getCables(),
-          routeSource: dataStore.getItem('latestRouteResults', null),
+          routeSource: getLatestRouteResults(),
         });
     } catch (error) {
       console.error('Schedule summary unavailable', error);

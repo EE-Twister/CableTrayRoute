@@ -57,7 +57,6 @@ function ensureStyles() {
     .project-input-chip[data-state="project"]::before,.project-input-chip[data-state="study"]::before{content:'✓';font-weight:700;color:var(--success-text)}.project-input-chip[data-state="default"]::before{content:'○';font-weight:700}.project-input-chip[data-state="missing"]{border-style:dashed}.project-input-chip[data-state="missing"]::before{content:'!';font-weight:700}.project-input-panel--missing{border-left-color:var(--warning-text)}.project-input-panel__missing{margin:.55rem 0 0;color:var(--warning-text);font-size:.82rem}
     [data-project-input-state="linked"]{border-left:3px solid var(--success-text)!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--success-text) 7%,transparent),transparent 35%)}
     [data-project-input-state="override"]{border-left:3px solid var(--warning-text)!important;background-image:linear-gradient(90deg,color-mix(in srgb,var(--warning-text) 8%,transparent),transparent 35%)}
-    .study-stale-banner{border:1px solid var(--warning-text);border-radius:7px;padding:.65rem .8rem;margin:0 0 1rem;background:var(--warning-bg);color:var(--warning-text)}
   `;
   document.head.appendChild(style);
 }
@@ -248,25 +247,32 @@ export function showProjectValueNote(element, message) {
   if (message && element.dataset.valueState && isBlank(element.value)) showValueSource(element, missingValue());
 }
 
-export function renderStudyStaleBanner(container, staleness, onRefresh = null) {
-  if (!container || !staleness?.stale || typeof document === 'undefined') return null;
-  ensureStyles();
-  const banner = document.createElement('div');
-  banner.className = 'study-stale-banner';
-  banner.setAttribute('role', 'status');
-  const fields = staleness.changedFields?.length ? ` Changed: ${staleness.changedFields.join(', ')}.` : '';
-  banner.appendChild(document.createTextNode(`Project inputs changed since this result was calculated.${fields}`));
-  if (typeof onRefresh === 'function') {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn secondary-btn';
-    button.style.marginLeft = '.65rem';
-    button.textContent = 'Load current inputs';
-    button.addEventListener('click', onRefresh);
-    banner.appendChild(button);
-  }
-  container.prepend(banner);
-  return banner;
+const FIELD_WORDS = {
+  averageLoadKw: ['Average load', 'kW'], peakLoadKw: ['Peak load', 'kW'], runtimeHours: ['Runtime', 'h'], chemistry: ['Battery type', ''],
+  ambientTempC: ['Battery room temperature', '°C'], designMarginPct: ['Design margin', '%'], upsPowerFactor: ['UPS power factor', ''],
+  sizingMethod: ['Sizing method', ''], rackLayoutInputs: ['The rack layout', ''], loads: ['The list of loads', ''],
+  altitudeFt: ['Site elevation', 'ft'], ambientC: ['Ambient temperature', '°C'], motorHp: ['Largest motor', 'hp'],
+  motorPf: ['Motor power factor', ''], motorEff: ['Motor efficiency', ''],
+};
+// A new name for the project or the system changes no result.
+const NAMES_ONLY = ['systemLabel', 'projectLabel'];
+
+/**
+ * What a page's fields hold now that the saved run didn't, one sentence each.
+ * @param {ReturnType<typeof import('../../analysis/projectIntegration.mjs').getStudyStaleness>} staleness
+ */
+export function staleFieldSentences(staleness) {
+  if (!staleness?.stale) return [];
+  if (!staleness.known) return ['The inputs of this page changed after the run.'];
+  const sentences = staleness.changedFields.filter(field => !NAMES_ONLY.includes(field)).map(field => {
+    const [name, unit] = FIELD_WORDS[field] || [];
+    if (!name) return 'Another input on this page changed after the run.';
+    const [before, after] = [staleness.before[field], staleness.after[field]];
+    if ([before, after].some(value => typeof value === 'object' && value !== null)) return `${name} changed.`;
+    const shown = value => (isBlank(value) ? 'blank' : `${value}${unit && unit !== '%' ? ' ' : ''}${unit}`);
+    return `${name} went from ${shown(before)} to ${shown(after)}.`;
+  });
+  return [...new Set(sentences)];
 }
 
 /** `typed` adds a first choice for a person who only wants to type the values. onSelect gets '' for it. */

@@ -1,4 +1,5 @@
 import { countGeneratedMotorProjections } from './designSynthesisMotorReadiness.mjs';
+import { studyName } from './studyNames.mjs';
 
 export const DESIGN_BASIS_STORAGE_KEY = 'designBasis';
 
@@ -465,7 +466,7 @@ export function buildDesignBasisReview(project = {}) {
           'study-result-review',
           'warning',
           'Review saved study results',
-          `${unreviewed.length} saved study result(s) need an approval record: ${unreviewed.join(', ')}.`,
+          `${unreviewed.length === 1 ? '1 saved study result needs' : `${unreviewed.length} saved study results need`} an approval record: ${unreviewed.map(studyName).join(', ')}.`,
           'demandschedule.html',
           { blocking: false, enforceOnDeliverables: true }
         );

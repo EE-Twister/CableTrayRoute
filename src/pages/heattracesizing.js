@@ -880,7 +880,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <line x1="${startX - 56}" y1="${centerY - pipeRadius}" x2="${startX - 56}" y2="${centerY + pipeRadius}" stroke="#98a2b3" stroke-width="1.3" marker-start="url(#ht-arrow)" marker-end="url(#ht-arrow)"></line>
       <line x1="${startX - 44}" y1="${centerY - pipeRadius}" x2="${startX - 4}" y2="${centerY - pipeRadius}" stroke="#cbd5e1"></line>
       <line x1="${startX - 44}" y1="${centerY + pipeRadius}" x2="${startX - 4}" y2="${centerY + pipeRadius}" stroke="#cbd5e1"></line>
-      <text x="${startX - 74}" y="${centerY + 5}" text-anchor="end" fill="#111827" font-size="16">${escHtml(npsText)}</text>
+      <text x="26" y="${centerY + pipeRadius + 28}" fill="#111827" font-size="16">${escHtml(npsText)}</text>
 
       <rect x="${startX + 118}" y="${insulationTop}" width="${lineBodyWidth - 112}" height="${insulationBottom - insulationTop}" rx="44" fill="url(#ht-insulation-grad)" stroke="#30343a" stroke-width="2.4"></rect>
       <rect x="${startX + 118}" y="${insulationTop}" width="${lineBodyWidth - 112}" height="${insulationBottom - insulationTop}" rx="44" fill="url(#ht-insulation-lines)" opacity="0.78"></rect>
@@ -1068,7 +1068,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderNumberMarker(number, x, y) {
-    return `<g>
+    return `<g class="ht-number">
       <circle cx="${x}" cy="${y}" r="16" fill="#1268f3"></circle>
       <text x="${x}" y="${y + 5}" fill="#fff" font-size="14" font-weight="700" text-anchor="middle">${number}</text>
     </g>`;
@@ -1089,8 +1089,6 @@ document.addEventListener('DOMContentLoaded', () => {
         title: 'Valve Body',
         subtitle: 'Loop around valve body and bonnet heat sink',
         note: 'Add cable on the valve mass before insulation kit is closed.',
-        x: 24,
-        y: 48,
         draw: renderValvePattern,
       },
       {
@@ -1098,8 +1096,6 @@ document.addEventListener('DOMContentLoaded', () => {
         title: 'Flange Pair',
         subtitle: 'Serpentine around both flange plates',
         note: 'Route around bolt circle area without crossing sharp edges.',
-        x: 492,
-        y: 48,
         draw: renderFlangePattern,
       },
       {
@@ -1107,8 +1103,6 @@ document.addEventListener('DOMContentLoaded', () => {
         title: 'Pipe Support',
         subtitle: 'Bridge around saddle / support heat sink',
         note: 'Keep trace against pipe where possible; avoid pinch points.',
-        x: 24,
-        y: 282,
         draw: renderSupportPattern,
       },
       {
@@ -1116,44 +1110,36 @@ document.addEventListener('DOMContentLoaded', () => {
         title: 'Instrument Tap',
         subtitle: 'Loop around branch, tap, and root valve area',
         note: 'Maintain bend radius and leave service clearance.',
-        x: 492,
-        y: 282,
         draw: renderInstrumentPattern,
       },
     ];
 
-    componentRoutingGuide.innerHTML = `
-      <defs>
-        <linearGradient id="routing-pipe-grad" x1="0" x2="1">
-          <stop offset="0" stop-color="#1f2937"></stop>
-          <stop offset="0.24" stop-color="#d7dde5"></stop>
-          <stop offset="0.55" stop-color="#7a8594"></stop>
-          <stop offset="1" stop-color="#111827"></stop>
-        </linearGradient>
-        <filter id="routing-shadow" x="-10%" y="-10%" width="120%" height="130%">
-          <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0f172a" flood-opacity=".16"></feDropShadow>
-        </filter>
-      </defs>
-      <rect x="0" y="0" width="960" height="520" rx="18" fill="#f8fbff"></rect>
-      <text x="32" y="30" fill="#0f172a" font-size="18" font-weight="900">Representative component installation patterns</text>
-      <text x="530" y="30" fill="#64748b" font-size="12" font-weight="700">Use manufacturer installation details for final routing, attachment spacing, and insulation kits.</text>
-      ${patterns.map(pattern => renderRoutingPatternPanel(pattern, counts[pattern.type] || 0)).join('')}
-    `;
+    componentRoutingGuide.innerHTML = patterns
+      .map((pattern, index) => renderRoutingPatternPanel(pattern, counts[pattern.type] || 0, index === 0))
+      .join('');
   }
 
-  function renderRoutingPatternPanel(pattern, activeCount) {
+  // The words stand beside the drawing and not in it, so they keep their size when the drawing shrinks.
+  function renderRoutingPatternPanel(pattern, activeCount, withDefs) {
     const visual = getComponentVisual(pattern.type);
     return `
-      <g transform="translate(${pattern.x} ${pattern.y})">
-        <rect x="0" y="0" width="444" height="206" rx="18" fill="#ffffff" stroke="#d8e3f3" filter="url(#routing-shadow)"></rect>
-        <rect x="16" y="16" width="52" height="30" rx="15" fill="${visual.fill}" stroke="${visual.color}" stroke-width="1.8"></rect>
-        <text x="42" y="37" text-anchor="middle" fill="${visual.color}" font-size="14" font-weight="900">${escHtml(visual.shortLabel)}</text>
-        <text x="80" y="31" fill="#0f172a" font-size="16" font-weight="900">${escHtml(pattern.title)}</text>
-        <text x="80" y="49" fill="#64748b" font-size="12" font-weight="700">${escHtml(pattern.subtitle)}</text>
-        ${activeCount > 0 ? `<text x="394" y="36" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">${activeCount} in case</text>` : ''}
-        ${pattern.draw(visual)}
-        <text x="24" y="188" fill="#475569" font-size="12" font-weight="700">${escHtml(pattern.note)}</text>
-      </g>
+      <figure class="heattrace-routing-pattern">
+        <svg viewBox="40 20 336 162" role="img" aria-label="${escHtml(`${pattern.title}: ${pattern.subtitle.toLowerCase()}`)}">
+          ${withDefs ? `<defs>
+            <linearGradient id="routing-pipe-grad" x1="0" x2="1">
+              <stop offset="0" stop-color="#1f2937"></stop>
+              <stop offset="0.24" stop-color="#d7dde5"></stop>
+              <stop offset="0.55" stop-color="#7a8594"></stop>
+              <stop offset="1" stop-color="#111827"></stop>
+            </linearGradient>
+          </defs>` : ''}
+          ${pattern.draw(visual)}
+        </svg>
+        <figcaption>
+          <strong><span class="legend-component-symbol" style="--component-color:${visual.color};--component-fill:${visual.fill}" aria-hidden="true">${escHtml(visual.shortLabel)}</span> ${escHtml(pattern.title)}${activeCount > 0 ? ` <small>${activeCount} in this case</small>` : ''}</strong>
+          <span>${escHtml(pattern.subtitle)}. ${escHtml(pattern.note)}</span>
+        </figcaption>
+      </figure>
     `;
   }
 
@@ -1161,7 +1147,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return `
       <rect x="${x1}" y="${y - 22}" width="${width}" height="44" rx="22" fill="url(#routing-pipe-grad)" stroke="#1f2937" stroke-width="2.2"></rect>
       <ellipse cx="${x1}" cy="${y}" rx="18" ry="22" fill="#4b5563" stroke="#1f2937" stroke-width="2.2"></ellipse>
-      <text x="${x1 + width - 8}" y="${y - 32}" text-anchor="end" fill="#64748b" font-size="11" font-weight="800">pipe</text>
     `;
   }
 
@@ -1174,7 +1159,6 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M 145 128 C 178 166, 270 166, 307 128" fill="none" stroke="${visual.color}" stroke-width="5.5" stroke-linecap="round"></path>
       <path d="M 188 82 C 154 68, 140 97, 172 119" fill="none" stroke="${visual.color}" stroke-width="4" stroke-linecap="round"></path>
       <path d="M 264 82 C 298 68, 312 97, 280 119" fill="none" stroke="${visual.color}" stroke-width="4" stroke-linecap="round"></path>
-      <text x="226" y="165" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">extra loop around valve mass</text>
     `;
   }
 
@@ -1189,7 +1173,6 @@ document.addEventListener('DOMContentLoaded', () => {
       <circle cx="245" cy="138" r="3" fill="#475569"></circle>
       <path d="M 138 130 C 178 162, 216 162, 254 130 S 318 98, 354 130" fill="none" stroke="#111827" stroke-width="8" opacity=".4" stroke-linecap="round"></path>
       <path d="M 138 124 C 178 153, 216 153, 254 124 S 318 94, 354 124" fill="none" stroke="${visual.color}" stroke-width="5" stroke-linecap="round"></path>
-      <text x="218" y="169" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">serpentine across flange pair</text>
     `;
   }
 
@@ -1201,7 +1184,6 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M 118 121 C 154 150, 186 151, 218 132 S 282 112, 332 134" fill="none" stroke="#111827" stroke-width="8" opacity=".4" stroke-linecap="round"></path>
       <path d="M 118 115 C 154 141, 186 142, 218 124 S 282 105, 332 126" fill="none" stroke="${visual.color}" stroke-width="5" stroke-linecap="round"></path>
       <path d="M 185 130 C 200 145, 236 145, 252 130" fill="none" stroke="${visual.color}" stroke-width="4" stroke-linecap="round"></path>
-      <text x="218" y="190" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">bridge around support heat sink</text>
     `;
   }
 
@@ -1214,7 +1196,6 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M 130 140 C 172 168, 250 168, 308 140" fill="none" stroke="#111827" stroke-width="8" opacity=".4" stroke-linecap="round"></path>
       <path d="M 130 134 C 172 158, 250 158, 308 134" fill="none" stroke="${visual.color}" stroke-width="5" stroke-linecap="round"></path>
       <path d="M 201 111 C 175 88, 190 58, 217 70 C 246 82, 242 106, 220 120" fill="none" stroke="${visual.color}" stroke-width="4.5" stroke-linecap="round"></path>
-      <text x="218" y="187" text-anchor="middle" fill="${visual.color}" font-size="12" font-weight="900">loop branch/tap before continuing</text>
     `;
   }
 
@@ -1324,15 +1305,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderEmptyChart(svg, message) {
+    svg.setAttribute('viewBox', '0 0 380 180');
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
-      <text x="380" y="185" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="15">${escHtml(message)}</text>
+      <rect x="2" y="2" width="376" height="176" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
+      <text x="190" y="95" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="15">${escHtml(message)}</text>
     `;
   }
 
   function renderLineChartSvg(svg, { series, xLabel, yLabel }) {
     const width = 760;
     const height = 360;
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const margin = { top: 24, right: 24, bottom: 58, left: 64 };
     const plotWidth = width - margin.left - margin.right;
     const plotHeight = height - margin.top - margin.bottom;
@@ -1389,17 +1372,13 @@ document.addEventListener('DOMContentLoaded', () => {
       return createArcPath(centerX, centerY, innerRadius, outerRadius, startAngle, endAngle, segment.color);
     }).join('');
 
-    const annotationX = 420;
+    // The list beside the ring is its key.
+    svg.setAttribute('viewBox', `${centerX - outerRadius - 6} ${centerY - outerRadius - 6} ${2 * outerRadius + 12} ${2 * outerRadius + 12}`);
     svg.innerHTML = `
-      <rect x="12" y="12" width="736" height="336" rx="12" fill="var(--chart-surface)" stroke="var(--border-color, #7d8790)" />
       ${arcs}
       <circle cx="${centerX}" cy="${centerY}" r="${innerRadius - 0.5}" fill="var(--chart-surface)"></circle>
       <text x="${centerX}" y="${centerY - 4}" text-anchor="middle" fill="var(--text-muted, #64748b)" font-size="12">Total</text>
       <text x="${centerX}" y="${centerY + 18}" text-anchor="middle" fill="var(--text-color, #1f2b3a)" font-size="16" font-weight="700">${total.toFixed(2)} ${escHtml(valueUnit)}</text>
-      ${segments.map((segment, idx) => `
-        <text x="${annotationX}" y="${102 + (idx * 34)}" fill="${segment.color}" font-size="13">●</text>
-        <text x="${annotationX + 18}" y="${102 + (idx * 34)}" fill="var(--text-color, #1f2b3a)" font-size="13">${escHtml(segment.label)}: ${segment.value.toFixed(2)} ${escHtml(valueUnit)}</text>
-      `).join('')}
     `;
   }
 

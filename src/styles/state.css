@@ -76,6 +76,11 @@ button.helpBtn::after {
     }
 }
 
+/* A card whose only part has nothing to say yet is an empty frame. */
+section.card:has(> :is(#study-basis-panel, #study-approval-panel):only-child:empty) {
+    display: none;
+}
+
 /* ---- A message beside the field it is about (src/components/fieldMessage.js) ---- */
 .field-message {
     margin: .25rem 0 .5rem;

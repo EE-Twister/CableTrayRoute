@@ -139,6 +139,18 @@ test('the sag chart shows the sag of the longest span and is readable', () => {
   for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(chartNode(chart, { width })), []);
 });
 
+test('lays each of three equal cables against the wall or another cable, on two sides', () => {
+  // Before: the third one stopped a grid step short of the wall and hung free beside it.
+  const [R, r] = [1.0335, 0.25];
+  const placed = packCables([1, 2, 3].map(row => ({ row, tag: `C-${row}`, odIn: 2 * r })), R);
+  const touching = (cable) => [R - r - Math.hypot(cable.x, cable.y), ...placed.filter(other => other !== cable).map(other => Math.hypot(cable.x - other.x, cable.y - other.y) - 2 * r)];
+  placed.slice(1).forEach(cable => {
+    const gaps = touching(cable);
+    assert.ok(gaps.every(gap => gap > -1e-6), 'no overlap');
+    assert.ok(gaps.filter(gap => gap < R * 0.01).length >= 2, `${cable.tag}: ${gaps.map(gap => gap.toFixed(3))}`);
+  });
+});
+
 test('the conduit section is readable, and says which cables have no room', () => {
   const conduits = [
     { type: 'EMT', tradeSize: '1', rows: [{ tag: 'C-1', quantity: 2, conductors: 3, conductor_size: '#12 AWG', od: 0.42 }] },
