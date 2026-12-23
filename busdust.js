@@ -3,7 +3,7 @@ import {
   STANDARD_BUSWAY_RATINGS,
   BUSWAY_LIBRARY,
 } from './analysis/busDuctSizing.mjs';
-import { getStudies, getStudyAssessments, getStudyDependencySnapshots, getStudyProvenance, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
+import { getStudies, getStudyAssessments, getLoads, getEquipment, getCables, getSiteProjectMeta, getDesignBasis, hasNamedProjectContext, captureStudyRunContext } from './dataStore.mjs';
 import { voltageDropLimits } from './analysis/designLimits.mjs';
 import { missingValue } from './analysis/valueRecord.mjs';
 import { clearFieldMessages, showFieldMessages } from './src/components/fieldMessage.js';
@@ -11,6 +11,7 @@ import { createInputSketch } from './src/components/inputSketch.mjs';
 import { mountSiteDataStrip } from './src/components/siteDataStrip.js';
 import { linkFieldsToProject } from './src/components/valueSourceTag.js';
 import { siteFieldsFor } from './src/siteFieldMap.mjs';
+import { studiesOfBindings } from './src/quality/usedStudies.mjs';
 import { busDuctSketch } from './src/sizing/busDuctSketch.mjs';
 import { followSiteStrip, siteStartingValues } from './src/sizing/siteBindings.mjs';
 import { showStudyAnswer } from './src/sizing/studyAnswerView.mjs';
@@ -136,12 +137,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (showFieldMessages(wrongFields())) return;
     const inputs = readInputs();
     inputs.voltageDropLimitPct = voltageDropLimits(getDesignBasis()).feeder;
-    const usesShortCircuit = !projectOverrides.has('faultCurrentKA')
-      && projectInputModel?.bindings?.faultCurrentKA?.sourcePath?.startsWith('studyResults.');
     const runContext = captureStudyRunContext('busDuctSizing', {
       inputs,
       options: inputs,
-      dependencies: usesShortCircuit ? getStudyDependencySnapshots('busDuctSizing', getStudies(), getStudyProvenance(), [projectInputModel.bindings.faultCurrentKA.sourcePath.split('.')[1]]) : [],
+      dependencies: studiesOfBindings(projectInputModel?.bindings, projectOverrides),
     });
     const result = runBusDuctStudy(inputs);
 

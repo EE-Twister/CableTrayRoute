@@ -31,6 +31,7 @@ import { DEFAULT_SYSTEM_FREQUENCY_HZ } from '../../analysis/systemFrequency.mjs'
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { studiesOfBindings } from '../quality/usedStudies.mjs';
 import { iec60287Sketch } from '../sizing/iec60287Sketch.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 
@@ -180,12 +181,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // on the page. The form takes today's project values, so the next run uses them.
   function updateRestoredProjectValues() {
     if (!saved.projectLink?.scopeValue || saved.projectLink.scopeValue !== selectedScopeValue) return;
-    const { nCables, sizeMm2 } = projectInputModel.inputs;
+    const { nCables, sizeMm2, loadCurrentA } = projectInputModel.inputs;
     const countField = document.getElementById('n-cables');
     const countChanged = !projectOverrides.has('nCables') && Number(countField.value) !== nCables;
     if (countChanged) countField.value = String(nCables);
+    // The next run belongs to today's Load Flow, so it can't keep the current of an earlier one.
+    const loadField = document.getElementById('load-current-a');
+    const flowChanged = projectInputModel.bindings.loadCurrentA.sourceLabel === 'Load Flow' && !projectOverrides.has('loadCurrentA') && Number(loadField.value) !== loadCurrentA;
+    if (flowChanged) loadField.value = String(loadCurrentA);
     showProjectNotes();
-    if (countChanged || (sizeMm2 === null && !projectOverrides.has('sizeMm2'))) markResultOutdated();
+    if (countChanged || flowChanged || (sizeMm2 === null && !projectOverrides.has('sizeMm2'))) markResultOutdated();
   }
 
   // --- Show/hide burial / conduit fields based on installation method ---
@@ -250,6 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const runContext = captureStudyRunContext('iec60287', {
       inputs,
       options: { scopeValue: selectedScopeValue },
+      dependencies: studiesOfBindings(projectInputModel?.bindings, projectOverrides),
     });
 
     let result;
