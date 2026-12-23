@@ -1,6 +1,7 @@
 import { buildLoadFlowModel, busesFromSupply } from './loadFlowModel.js';
 import { fingerprintStudySource } from './studyResultReadiness.mjs';
 import { resolveSystemFrequencyHz } from './systemFrequency.mjs';
+import { isSwitchOpen } from './switchState.mjs';
 import { isCapacitorBank, nearestNodes, readCapacitorBank } from './drawnCapacitors.mjs';
 
 function finite(...values) {
@@ -68,6 +69,8 @@ export function buildFrequencyScanProjectInputs(oneLine = {}, studies = {}, cabl
   components.filter(isCapacitorBank).forEach(component => {
     const busKv = kvOf.get(busOf.get(component.id)) || systemKv;
     const { label, kvar, reactorPct, detuned, problem } = readCapacitorBank(component, { busKv, frequencyHz: baseFreqHz });
+    if (isSwitchOpen(component)) { bankWarnings.push(`${label} is switched off, so it was left out.`); return; }
+    if (systemKv > 0 && Math.abs(busKv / systemKv - 1) > 0.1) bankWarnings.push(`${label} is on ${busKv} kV, not on the ${systemKv} kV of the scanned bus. Remove it, or scan its own bus.`);
     if (problem) bankWarnings.push(`${label} ${problem}. Check its size and reactor before you run the scan.`);
     if (kvar === null) return;
     if (detuned) filters.push({ reactorPct: reactorPct === null ? null : round2(reactorPct), kvar: round2(kvar), label });
