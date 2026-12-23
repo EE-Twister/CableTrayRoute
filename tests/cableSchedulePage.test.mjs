@@ -217,3 +217,16 @@ test('the Length cell shows the length that the studies use, and leaves the stor
   await page.type(TABLE, page.cell(TABLE, 2, 'length'), '100');
   assert.deepEqual(store.getCables().slice(1, 3).map(({ length, length_ft: feet, length_unit: unit }) => [length, feet, unit]), [[150, undefined, undefined], [100, undefined, undefined]]);
 });
+
+test('Route All says how many cables can be routed and opens Optimal Route', async () => {
+  const at = (id, start, end) => cable(id, { start_x: start, start_y: 0, start_z: 0, ...(end === undefined ? {} : { end_x: end, end_y: 0, end_z: 0 }) });
+  // One starts at 0, 0, 0, which is a point like any other.
+  store.setCables([at('r-1', 0, 50), at('r-2', 10, 90), at('r-3', 5)]);
+  page.fire('ctr:remote-applied', {});
+  page.press('auto-route-all-btn');
+  await page.wait(5);
+  assert.match(page.document.body.querySelectorAll('.modal-description').at(-1).textContent, /^2 cables have a start and an end point and can be routed there\. 1 without them is left out until the points are entered\.$/);
+  button('Open Optimal Route →').click();
+  await page.wait(5);
+  assert.match(String(globalThis.window.location.href), /optimalRoute\.html$/);
+});

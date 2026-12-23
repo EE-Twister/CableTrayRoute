@@ -10,6 +10,7 @@ import { confirmProjectEntityDeletion } from '../components/projectDeletionRevie
 import { start as startTour } from '../../tour.js';
 import {
   applyCableImport,
+  cableHasRoutingCoordinates,
   getCableEndpointOptions,
   previewCableImport,
   summarizeCableWorkflow
@@ -3214,32 +3215,24 @@ async function initCableSchedule() {
   if (autoRouteAllBtn) {
     autoRouteAllBtn.addEventListener('click', () => {
       const cables = getCableSchedule();
-      const routable = cables.filter(c => {
-        const hasStart = (parseFloat(c.start_x) || parseFloat(c.start_y) || parseFloat(c.start_z));
-        const hasEnd   = (parseFloat(c.end_x)   || parseFloat(c.end_y)   || parseFloat(c.end_z));
-        return hasStart && hasEnd;
-      });
-      const unroutable = cables.length - routable.length;
-
       if (cables.length === 0) {
         showAlertModal('No Cables', 'Add cables to the schedule before routing.');
         return;
       }
-
-      const body = `${routable.length} cable${routable.length !== 1 ? 's' : ''} with ` +
-        `start and end coordinates will be routed automatically.` +
-        (unroutable > 0
-          ? ` ${unroutable} cable${unroutable !== 1 ? 's' : ''} without coordinates will be skipped.`
-          : '') +
-        '\n\nOpen the Optimal Route tool and start routing?';
+      const routable = cables.filter(cableHasRoutingCoordinates).length;
+      const others = cables.length - routable;
+      const body = [
+        routable ? `${routable} cable${routable === 1 ? ' has a start and an end' : 's have a start and an end'} point and can be routed there.` : 'No cable has a start and an end point yet.',
+        others && routable ? `${others} without them ${others === 1 ? 'is' : 'are'} left out until the points are entered.` : ''
+      ].filter(Boolean).join(' ');
 
       openModal({
         title: 'Route All Cables',
         description: body,
         primaryText: 'Open Optimal Route →',
         secondaryText: 'Cancel',
-        onPrimary: () => {
-          window.location.href = 'optimalRoute.html?autoRoute=1';
+        onSubmit: () => {
+          window.location.href = 'optimalRoute.html';
         },
       });
     });
