@@ -142,6 +142,18 @@ describe('unit layer', () => {
     assert.equal(document.querySelector('.len').value, '1000');
   });
 
+  it('converts a table with declared columns once when it stands in a declared results box', async () => {
+    // Without a rule for who converts the cell, the box and the column undid each other for ever and the page froze.
+    metric();
+    byId('out').innerHTML = '<p>On 10 ft spans.</p><table><thead><tr><th>ID</th><th data-base-unit="lb/ft">Load (lbs/ft)</th><th>Note</th></tr></thead><tbody><tr><td>T-1</td><td>30.00</td><td>needs 5 ft</td></tr></tbody></table>';
+    await turn();
+    const [, load, note] = byId('out').querySelectorAll('td');
+    // 30 lb/ft x 1.48816 = 44.64 kg/m
+    assert.match(load.textContent, /^44\.6/);
+    assert.equal(note.textContent, 'needs 1.52 m');
+    assert.equal(byId('out').querySelector('p').textContent, 'On 3.05 m spans.');
+  });
+
   it('converts declared text again when the page writes it again', async () => {
     metric();
     assert.equal(byId('out').textContent, 'q = 0.958 kPa at 3.66 m, Zone 3');
