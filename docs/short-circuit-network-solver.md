@@ -97,6 +97,10 @@ result's own fields are the side away from the source, named in `reportedSide`, 
 always belong together. The Short Circuit table and PDF, the IEC 60909 page, CSV and PDF, and the project
 report list one row per side. A winding whose voltage was not entered is listed as not evaluated and says so.
 
+Arc flash takes its bolted current at the voltage before the fault, so it reads 5% below the current shown here at low
+voltage and by the method auto-selected above 1 kV up to 10% below. The factors 1.05 and c give the highest current for
+equipment ratings. In arc flash a higher current can make a device look faster and the energy lower.
+
 Arc flash works out the incident energy at each winding, with its own fault current and voltage, and reports
 the higher one. `transformerSide` names it and the notes give every side's figure. If a side could not be
 evaluated, the result is incomplete.

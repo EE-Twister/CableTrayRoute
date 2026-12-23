@@ -113,10 +113,11 @@ const cases = {
     assert.match(text(byId('qn-gap-mm').closest('[data-quick-field]')), /Typed here/);
     await typeAll(page, { 'qn-gap-mm': '5' });
     assert.match(text(byId('quick-answer')), /Outside IEEE 1584.*can’t be relied on/);
-    // The other way in: from the supply. Table 9 and the rest are in quickNetwork.test.mjs, 28.05 kA there.
+    // The other way in: from the supply. Table 9 and the rest are in quickNetwork.test.mjs, 28.05 kA there. An arc is
+    // studied at the voltage before the fault: 28.05 / 1.05 = 26.71 kA.
     await typeAll(page, { ...NETWORK, 'qn-gap-mm': '32', 'qn-known': 'supply', 'qn-supply-xr': '10' });
-    assert.match(text(byId('quick-detail')), /Bolted fault current28\.05 kA/);
-    assert.match(text(byId('quick-answer')), /6\.7 cal\/cm²/);
+    assert.match(text(byId('quick-detail')), /Bolted fault current26\.71 kA/);
+    assert.match(text(byId('quick-answer')), /6\.4 cal\/cm²/);
     assert.doesNotMatch(page.stored(), /quick|incidentEnergy/);
     assert.deepEqual(page.problems, []);
   },

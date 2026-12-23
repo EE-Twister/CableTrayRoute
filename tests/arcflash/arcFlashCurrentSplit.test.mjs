@@ -47,33 +47,34 @@ function modelEnergy(...steps) {
   }, 0);
   return Math.max(total('full'), total('reduced'));
 }
+// Every bolted current here is at the voltage before the fault: 29.8 kA is the 31.3 kA of Short Circuit without its 1.05.
 const share = (result, device) => result.calculationInputs.clearingBySource?.find(item => item.device === device);
 
-// ---- One source: exactly as before ----
+// ---- One source ----
 const single = (await study([utility('U', 'T1'), transformer('T1', 'M1'), main('M1', 'SWGR'), board()])).SWGR;
-close(single.calculationInputs.boltedFaultCurrentKA, 31.32, 0.02, 'one transformer bolted');
-close(single.clearingTime, 0.05, 1e-9, 'one main carries all 22 kA and trips instantaneously');
-close(single.incidentEnergy, 1.84, 0.005, 'one main energy');
+close(single.calculationInputs.boltedFaultCurrentKA, 29.82, 0.02, 'one transformer bolted');
+close(single.clearingTime, 0.05, 1e-9, 'one main carries all 21 kA and trips instantaneously');
+close(single.incidentEnergy, 1.76, 0.005, 'one main energy');
 assert.equal(single.upstreamDevice, 'LVPCB 2000');
 assert.equal(single.calculationInputs.clearingBySource, undefined);
 assert.ok(!single.notes.some(note => /split/.test(note)), single.notes.join(' | '));
 
 // ---- Double-ended board, one utility, both mains closed ----
-// 59.7 kA bolted, 33.3 kA arcing. Two equal transformers: 16.6 kA through each main, under the 17.6 kA
+// 56.8 kA bolted, 32.6 kA arcing. Two equal transformers: 16.3 kA through each main, under the 17.6 kA
 // where the instantaneous is certain, so each clears on short time at 0.36 s, not 0.05 s.
 const doubleEnded = (extra1 = {}, extra2 = {}, kva2 = 1500) => [
   utility('U', ['T1', 'T2']), transformer('T1', 'M1'), transformer('T2', 'M2', kva2), main('M1', 'SWGR', extra1), main('M2', 'SWGR', extra2), board()];
 const both = await study(doubleEnded());
 const two = both.SWGR;
-close(two.calculationInputs.boltedFaultCurrentKA, 59.68, 0.02, 'two transformers bolted');
-close(two.calculationInputs.arcingCurrentKA, 33.28, 0.02, 'total arcing current');
-close(share(two, 'M1').arcingCurrentKA, 16.64, 0.01, 'M1 share');
-close(share(two, 'M2').arcingCurrentKA, 16.64, 0.01, 'M2 share');
+close(two.calculationInputs.boltedFaultCurrentKA, 56.84, 0.02, 'two transformers bolted');
+close(two.calculationInputs.arcingCurrentKA, 32.59, 0.02, 'total arcing current');
+close(share(two, 'M1').arcingCurrentKA, 16.29, 0.01, 'M1 share');
+close(share(two, 'M2').arcingCurrentKA, 16.29, 0.01, 'M2 share');
 close(two.clearingTime, 0.36, 0.0005, 'short-time clearing');
-close(two.incidentEnergy, 20.88, 0.05, 'energy (2.9 when timed on the total)');
-close(two.incidentEnergy, modelEnergy([59.68, 0.36]), 0.01, 'both open together, so the full arcing current throughout');
+close(two.incidentEnergy, 20.35, 0.05, 'energy (2.9 when timed on the total)');
+close(two.incidentEnergy, modelEnergy([56.84, 0.36]), 0.01, 'both open together, so the full arcing current throughout');
 assert.equal(two.upstreamDevice, 'M1 + M2');
-assert.ok(two.notes.some(note => /split.*M1 16\.64 kA \(50%, 0\.360 s\); M2 16\.64 kA \(50%, 0\.360 s\)/.test(note)), two.notes.join(' | '));
+assert.ok(two.notes.some(note => /split.*M1 16\.29 kA \(50%, 0\.360 s\); M2 16\.29 kA \(50%, 0\.360 s\)/.test(note)), two.notes.join(' | '));
 assert.ok(two.notes.some(note => /until the last of these clears/.test(note)), two.notes.join(' | '));
 // The fault at a main's own load terminals is the same point as the board.
 close(both.M1.clearingTime, 0.36, 0.0005, 'main breaker row');
@@ -89,19 +90,19 @@ const uneven = (await study(doubleEnded({}, {}, 1000))).SWGR;
 close(share(uneven, 'M1').sharePct, 60, 0.1, '1500 kVA share');
 close(share(uneven, 'M2').sharePct, 40, 0.1, '1000 kVA share');
 // M1 set to trip at 4 kA instantaneous (0.05 s); M2 stays on short time (0.36 s). M2 keeps feeding the
-// arc after M1 opens. Its own transformer then gives the single-ended 31.32 kA bolted, more than the
-// 29.84 kA that was its half of 59.68 kA, so the energy is E(59.68 kA, 0.05 s) + E(31.32 kA, 0.31 s).
+// arc after M1 opens. Its own transformer then gives the single-ended 29.83 kA bolted, more than the
+// 28.42 kA that was its half of 56.84 kA, so the energy is E(56.84 kA, 0.05 s) + E(29.83 kA, 0.31 s).
 const staggered = (await study(doubleEnded({ tccOverrides: { instantaneous: 4000 } }))).SWGR;
 close(share(staggered, 'M1').clearingTimeSeconds, 0.05, 1e-9, 'M1 fast');
 close(share(staggered, 'M2').clearingTimeSeconds, 0.36, 0.0005, 'M2 slow');
 close(staggered.clearingTime, 0.36, 0.0005, 'last to clear sets the duration');
-assert.deepEqual(staggered.calculationInputs.arcStages.map(stage => [stage.startSeconds, stage.endSeconds, stage.boltedFaultCurrentKA]), [[0, 0.05, 59.68], [0.05, 0.36, 31.32]]);
-close(staggered.incidentEnergy, modelEnergy([59.68, 0.05], [31.32, 0.31]), 0.02, 'energy added up over the two steps');
-assert.ok(staggered.incidentEnergy > modelEnergy([59.68, 0.05], [29.84, 0.31]), 'not understated by freezing M2 at its first share');
+assert.deepEqual(staggered.calculationInputs.arcStages.map(stage => [stage.startSeconds, stage.endSeconds, stage.boltedFaultCurrentKA]), [[0, 0.05, 56.84], [0.05, 0.36, 29.83]]);
+close(staggered.incidentEnergy, modelEnergy([56.84, 0.05], [29.83, 0.31]), 0.02, 'energy added up over the two steps');
+assert.ok(staggered.incidentEnergy > modelEnergy([56.84, 0.05], [28.42, 0.31]), 'not understated by freezing M2 at its first share');
 assert.ok(staggered.incidentEnergy < two.incidentEnergy, 'less than both mains held to 0.36 s');
-assert.ok(staggered.notes.some(note => /energy adds up the arcing current left after each one opens: 33\.28 kA to 0\.050 s, then 22\.22 kA to 0\.360 s/.test(note)), staggered.notes.join(' | '));
+assert.ok(staggered.notes.some(note => /energy adds up the arcing current left after each one opens: 32\.59 kA to 0\.050 s, then 21\.35 kA to 0\.360 s/.test(note)), staggered.notes.join(' | '));
 // The boundary is where the two steps together give 1.2 cal/cm².
-const atBoundary = [[59.68, 0.05], [31.32, 0.31]].reduce((sum, [Ibf, seconds]) => {
+const atBoundary = [[56.84, 0.05], [29.83, 0.31]].reduce((sum, [Ibf, seconds]) => {
   const params = { EC: 'VCB', Voc_kV: 0.48, Ibf_kA: Ibf, G_mm: 32, D_mm: staggered.boundary };
   return sum + incidentEnergy(params, arcingCurrents({ ...params, ...box }), 'full', seconds).E_cal;
 }, 0);
@@ -141,8 +142,8 @@ const withMotor = await study([utility('U', 'T1'), transformer('T1', 'M1'), main
 const motor = withMotor.SWGR;
 assert.deepEqual(motor.calculationInputs.clearingBySource.map(item => item.device), ['M1']);
 const m1 = share(motor, 'M1');
-// The transformer path alone gives 31.32 kA, so the main carries 31.32 kA out of the total.
-close(m1.sharePct, 100 * 31.32 / motor.calculationInputs.boltedFaultCurrentKA, 0.6, 'main share with motors');
+// The transformer path alone gives 29.83 kA, so the main carries 29.83 kA out of the total.
+close(m1.sharePct, 100 * 29.83 / motor.calculationInputs.boltedFaultCurrentKA, 0.6, 'main share with motors');
 close(m1.sharePct + motor.calculationInputs.motorSharePct, 100, 0.2, 'shares add up');
 assert.ok(motor.notes.some(note => /Running motors supply/.test(note)), motor.notes.join(' | '));
 
@@ -167,7 +168,7 @@ assert.ok(!smallPv.notes.some(note => /maximum arc duration/.test(note)), smallP
 const unlinked = (await study(doubleEnded({ tccOverrides: { instantaneous: 4000 } }, { tccId: '' }))).SWGR;
 assert.equal(unlinked.calculationStatus, 'incomplete');
 close(unlinked.clearingTime, 0.2, 1e-9, 'the unlinked path is timed at the 0.2 s screening time');
-close(unlinked.incidentEnergy, modelEnergy([59.68, 0.05], [31.32, 0.15]), 0.02, 'unlinked path energy');
+close(unlinked.incidentEnergy, modelEnergy([56.84, 0.05], [29.83, 0.15]), 0.02, 'unlinked path energy');
 assert.ok(unlinked.requiredInputs.some(text => /every source path/.test(text)), unlinked.requiredInputs.join(' | '));
 assert.ok(unlinked.notes.some(note => /no linked device/.test(note)), unlinked.notes.join(' | '));
 

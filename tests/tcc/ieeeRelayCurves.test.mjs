@@ -281,7 +281,7 @@ describe('arc-flash clearing time from an IEEE relay', () => {
     const device = byId('ieee_vi_relay');
     setItem('tccSettings', { devices: [], settings: {} });
     setOneLine({ activeSheet: 0, sheets: [{ name: 'MV', components: [
-      { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: Math.sqrt(3) * 13.8 * 20 / 1.1, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
+      { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: Math.sqrt(3) * 13.8 * 20, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
       { id: 'cb', type: 'breaker', subtype: 'breaker', tccId: device.id, voltage: 13800, tccOverrides: { pickup: 1200, td: 2 }, connections: [{ target: 'swgr', sourcePort: 0, targetPort: 0 }] },
       { id: 'swgr', type: 'bus', subtype: 'Bus', kV: 13.8, enclosure: 'Box', gap: 152, working_distance: 914, electrode_config: 'VCB',
         enclosure_height: 1143, enclosure_width: 762, enclosure_depth: 762 }

@@ -96,7 +96,7 @@ it('reads Load Flow, Short Circuit and Arc Flash from what they save', () => {
   assert.deepEqual([arc.status, arc.label], ['warn', 'Arc-rated PPE needed']);
   assert.match(arc.coverage.text, /^0 of 20 locations have every input\./);
   // 1,669.4 mm is 5.48 ft.
-  assert.match(arc.worst.text, /^9\.6 cal\/cm², boundary 5\.5 ft \(1,669 mm\)$/);
+  assert.match(arc.worst.text, /^9\.1 cal\/cm², boundary 5\.3 ft \(1,621 mm\)$/);
 });
 
 it('says so when a bus is low, a cable is overloaded, a rating is too small or an energy is dangerous', () => {

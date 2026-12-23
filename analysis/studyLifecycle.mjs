@@ -83,7 +83,7 @@ const CORRECTED_CALCULATION_REVISIONS = {
   iec60909: 'iec60909-calculation-v5',
   duty: 'duty-calculation-v6',
   tcc: 'tcc-calculation-v2',
-  arcFlash: 'arc-flash-calculation-v6',
+  arcFlash: 'arc-flash-calculation-v7',
   reliability: 'reliability-calculation-v5',
   groundGrid: 'ground-grid-calculation-v3',
   hazAreaClassification: 'hazardous-area-calculation-v5',

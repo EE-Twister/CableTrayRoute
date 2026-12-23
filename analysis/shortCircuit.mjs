@@ -1538,6 +1538,8 @@ function computePrefaultKV(comp, comps, compMap, cache, visited = new Set(), not
  *   - sequence impedances `z1`,`z2`,`z0`
  *   - `xr_ratio` for momentary asymmetrical current, in place of the solved X/R
  *   - `method` ('ANSI' or 'IEC')
+ * With `opts.atPrefaultVoltage` every current is E/Z at the voltage before the fault: no 1.05 and no IEC voltage factor
+ * c, whatever method the component names. A `v_factor` entered on a component still counts. Arc flash uses this.
  */
 export function runShortCircuit(modelOrOpts = {}, maybeOpts = {}) {
   let comps, opts, cables;
@@ -1946,7 +1948,7 @@ function solveFaults(drawn, cables, opts, only = null) {
       prefaultKV = feedKV;
     }
     const xrInput = enteredXR(comp);
-    const methodCandidate = comp.method ?? opts.method ?? (prefaultKV > 1 ? 'IEC' : 'ANSI');
+    const methodCandidate = opts.atPrefaultVoltage ? 'ANSI' : comp.method ?? opts.method ?? (prefaultKV > 1 ? 'IEC' : 'ANSI');
     const method = typeof methodCandidate === 'string'
       ? methodCandidate.toUpperCase()
       : (prefaultKV > 1 ? 'IEC' : 'ANSI');
@@ -2095,7 +2097,7 @@ function solveFaults(drawn, cables, opts, only = null) {
       }
     } else {
       // ANSI/IEEE C37 calculation (unchanged)
-      const vFactor = comp.v_factor || 1.05;
+      const vFactor = comp.v_factor || (opts.atPrefaultVoltage ? 1 : 1.05);
       const V = (prefaultKV * vFactor) / Math.sqrt(3); // phase voltage in kV
 
       const I3 = incomplete ? null : (V / mag(z1)) * emfFactor + injectionKA;

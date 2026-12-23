@@ -470,7 +470,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `cableSchedule`
   - analysis/harmonicNetwork.mjs:277 getCables()
   - analysis/loadFlow.js:1557 getCables()
-  - analysis/shortCircuit.mjs:1565 getCables()
+  - analysis/shortCircuit.mjs:1567 getCables()
   - oneline.js:2808 getCables()
   - oneline.js:3363 getCables()
   - ... 11 more
@@ -493,7 +493,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/design-synthesis/preliminaryProjectNotice.mjs:11 getLoads()
   - ... 1 more
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:959 getOneLine()
+  - analysis/arcFlash.mjs:963 getOneLine()
   - analysis/harmonicNetwork.mjs:274 getOneLine()
   - analysis/harmonics.js:217 getOneLine()
   - analysis/harmonics.js:310 getOneLine()
@@ -534,10 +534,10 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `settings.onelineTemplates`
   - oneline.js:3917 migrateLegacyItem(..., onelineTemplates)
 - `settings.siteData`
-  - analysis/arcFlash.mjs:974 getSiteData()
+  - analysis/arcFlash.mjs:978 getSiteData()
   - analysis/harmonicNetwork.mjs:299 getSiteData()
   - analysis/harmonics.js:194 getSiteData()
-  - analysis/shortCircuit.mjs:1556 getSiteData()
+  - analysis/shortCircuit.mjs:1558 getSiteData()
   - oneline.js:3235 getSiteData()
 - `settings.studyProvenance`
   - analysis/motorStart.js:206 getStudyAssessments()
@@ -2052,18 +2052,18 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1565 getCables()
+  - analysis/shortCircuit.mjs:1567 getCables()
   - analysis/tcc.js:3039 getCables()
 - `oneLineDiagram`
-  - analysis/arcFlash.mjs:959 getOneLine()
-  - analysis/shortCircuit.mjs:1559 getOneLine()
+  - analysis/arcFlash.mjs:963 getOneLine()
+  - analysis/shortCircuit.mjs:1561 getOneLine()
   - analysis/tcc.js:2171 getOneLine()
   - analysis/tcc.js:2278 getOneLine()
   - analysis/tcc.js:3541 getOneLine()
   - ... 4 more
 - `settings.siteData`
-  - analysis/arcFlash.mjs:974 getSiteData()
-  - analysis/shortCircuit.mjs:1556 getSiteData()
+  - analysis/arcFlash.mjs:978 getSiteData()
+  - analysis/shortCircuit.mjs:1558 getSiteData()
 - `settings.studyProvenance`
   - analysis/tcc.js:2161 getStudyAssessment()
   - analysis/tcc.js:2168 getStudyProvenance()
@@ -2827,16 +2827,16 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1565 getCables()
+  - analysis/shortCircuit.mjs:1567 getCables()
   - studies/shortCircuit.js:33 getCables()
 - `oneLineDiagram`
-  - analysis/shortCircuit.mjs:1559 getOneLine()
+  - analysis/shortCircuit.mjs:1561 getOneLine()
   - src/quick-network/drawnNetwork.js:5 getOneLine()
   - studies/shortCircuit.js:28 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.siteData`
-  - analysis/shortCircuit.mjs:1556 getSiteData()
+  - analysis/shortCircuit.mjs:1558 getSiteData()
   - studies/shortCircuit.js:151 getSiteData()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:196 getStudyApprovals()
@@ -2901,17 +2901,17 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/shortCircuit.mjs:1565 getCables()
+  - analysis/shortCircuit.mjs:1567 getCables()
   - src/iec60909Page.js:119 getCables()
 - `oneLineDiagram`
-  - analysis/shortCircuit.mjs:1559 getOneLine()
+  - analysis/shortCircuit.mjs:1561 getOneLine()
   - src/iec60909Page.js:113 getOneLine()
   - src/iec60909Page.js:303 getOneLine()
   - src/quick-network/drawnNetwork.js:5 getOneLine()
 - `settings.designBasis`
   - src/components/studyBasis.js:37 getDesignBasis()
 - `settings.siteData`
-  - analysis/shortCircuit.mjs:1556 getSiteData()
+  - analysis/shortCircuit.mjs:1558 getSiteData()
   - src/iec60909Page.js:305 getSiteData()
 - `settings.studyApprovals`
   - src/components/studyApproval.js:196 getStudyApprovals()

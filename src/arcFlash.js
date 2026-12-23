@@ -18,7 +18,7 @@ function initializeArcFlashPanels() {
       'The three model voltages are interpolated to the system voltage, for the full and the reduced arcing current. The higher energy counts',
     ],
     assumptions: [
-      'Bolted fault current from the system short-circuit model',
+      'Bolted fault current from the system short-circuit model at the voltage before the fault, without the 5% or the IEC factor c that Short Circuit adds',
       'Person perpendicular to arc source at stated working distance',
       'Three-phase balanced system; single-phase not covered',
     ],

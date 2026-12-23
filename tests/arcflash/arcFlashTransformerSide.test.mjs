@@ -33,8 +33,8 @@ async function study({ kva, clearing = 0.5, secondaryKV = 0.48, change = () => {
 // Before, it was run at 0.76 kA (the 13.8 kV impedance at 480 V) and gave 0.52 cal/cm2.
 {
   const { MV, T, LV } = await study({ kva: 1500 });
-  assert.ok(Math.abs(LV.calculationInputs.boltedFaultCurrentKA - 31.32) < 0.011, `LV bus ${LV.calculationInputs.boltedFaultCurrentKA} kA`);
-  assert.ok(Math.abs(LV.incidentEnergy - 29.33) < 0.05, `LV bus ${LV.incidentEnergy}`);
+  assert.ok(Math.abs(LV.calculationInputs.boltedFaultCurrentKA - 29.82) < 0.011, `LV bus ${LV.calculationInputs.boltedFaultCurrentKA} kA`);
+  assert.ok(Math.abs(LV.incidentEnergy - 28.05) < 0.05, `LV bus ${LV.incidentEnergy}`);
   assert.ok(MV.incidentEnergy > LV.incidentEnergy);
   assert.equal(T.transformerSide, 'primary');
   assert.equal(T.nominalVoltage, 13800);
