@@ -31,3 +31,12 @@ export function sanitizeProjectSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return settings;
   return Object.fromEntries(Object.entries(settings).filter(([key]) => isProjectSettingKey(key)));
 }
+
+/** What Optimal Route keeps in its session: the rows on the page, beside the settings of the page. */
+const ROUTING_ROWS = new Set(['manualTrays', 'cableList', 'ductbankData', 'conduitData', 'sampleDataMode', 'largeFacilityTestMode']);
+
+/** The session without those rows, for when the project they belong to is closed. */
+export function sessionWithoutRows(session) {
+  if (!session || typeof session !== 'object') return session;
+  return Object.fromEntries(Object.entries(session).filter(([key]) => !ROUTING_ROWS.has(key)));
+}

@@ -36,6 +36,7 @@ import {
   withUnsavedStudies
 } from './src/unsavedStudies.mjs';
 import { endQuickCalculation, hold, holdsWrites, listHeld, mergeHeld, readHeld, withStoredProject } from './src/quickCalculation.mjs';
+import { withTypedRoutingRows } from './src/routing/typedRoutingRows.mjs';
 import { createScratchStore } from './src/scratchStore.mjs';
 import { giveStudiesTo } from './src/studyIdentity.mjs';
 import { isProjectSettingKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
@@ -2115,7 +2116,7 @@ export const scratch = createScratchStore({
   snapshot: () => {
     const names = getStoredScenarioNames();
     const current = getCurrentScenarioNameState();
-    return projectSaveSnapshot(!names.length || names.includes(current) ? current : names[0]);
+    return withTypedRoutingRows(projectSaveSnapshot(!names.length || names.includes(current) ? current : names[0]), getItem('ctrSession', null));
   },
   fingerprint: hashProjectInputs,
   importSnapshot: snapshot => {
@@ -2223,6 +2224,10 @@ export function saveScratchAsProject(projectId, unsaved = { studies: {}, provena
   const transaction = captureProjectTransactionSnapshot();
   try {
     projectsNotOpened.delete(projectName);
+    // Cables and trays that only Optimal Route holds go to the schedules of the project.
+    const schedules = { cables: getCables(), trays: getTrays() };
+    const full = withTypedRoutingRows(schedules, getItem('ctrSession', null));
+    if (full !== schedules && [setCables(full.cables), setTrays(full.trays)].includes(false)) throw new Error('This browser has no room for it.');
     setProjectState({ ...getProjectState(), name: projectName }, { captureUndo: false });
     if (typeof window !== 'undefined') window.currentProjectId = projectName;
     // The results already kept beside the rows belong to the project from now on.

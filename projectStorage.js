@@ -3,7 +3,7 @@
 import { browserStorage } from './src/storage/browserStorage.mjs';
 import { repairMojibakeDeep } from './src/textEncoding.js';
 import { COMPACT_SYNTHESIS_KEYS, isCompactSynthesisKey, isDeviceEvidenceEnvelope, packProjectDeviceEvidence, unpackDeviceEvidence, unpackProjectDeviceEvidence } from './utils/designSynthesisDeviceEvidenceCodec.mjs';
-import { isProjectSettingKey, isProjectStorageKey, sanitizeProjectSettings } from './src/projectSettingKeys.js';
+import { isProjectSettingKey, isProjectStorageKey, sanitizeProjectSettings, sessionWithoutRows } from './src/projectSettingKeys.js';
 import { migrateStudyCases } from './src/studyCases.mjs';
 import { normalizeStudyResultsArcFlashUnits } from './analysis/arcFlashResultUnits.mjs';
 import { withMigratedSiteData } from './analysis/siteData.mjs';
@@ -1734,7 +1734,7 @@ export function clearWorkingCopy() {
   if (refuseOutOfDateWrite()) return;
   const scenarios = [...getKnownScenarioNames(), ...listLeftoverScenarioNames()];
   const { session, collapsedGroups, units, theme, onboarding } = project.settings || {};
-  const kept = Object.fromEntries(Object.entries({ session, collapsedGroups, units, theme, onboarding })
+  const kept = Object.fromEntries(Object.entries({ session: sessionWithoutRows(session), collapsedGroups, units, theme, onboarding })
     .filter(([, value]) => value !== undefined));
   // Everything written here is smaller than what it replaces, so try even
   // after the browser has refused other saves.

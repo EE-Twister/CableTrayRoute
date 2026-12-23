@@ -58,6 +58,7 @@ import {
 } from './src/routing/routingFileModel.mjs';
 import { renderSharedRouteMetrics } from './src/routing/sharedRoutesView.mjs';
 import { mergeCanonicalCableRoutes, persistCanonicalCableEdit, removeCanonicalCable } from './src/routing/canonicalCableRouteMerge.mjs';
+import { markTyped, typedTraysBeside } from './src/routing/typedRoutingRows.mjs';
 import { createPullOptionElements, getPullAnalysisInputs, readPullCheckOptions, restorePullCheckOptions } from './src/routing/pullOptionsController.mjs';
 
 function emitSticky(name, flagKey) {
@@ -714,7 +715,7 @@ async function initializeApp() {
                 `Cables to Route Table (${state.cableList.length})`;
         }
         const scopeLine = document.getElementById('route-edit-scope');
-        if (scopeLine) scopeLine.textContent = editScopeText({ sample: state.sampleDataMode, inProject: hasNamedProjectContext(), keepsTyping: scratch.describe() !== null });
+        if (scopeLine) scopeLine.textContent = editScopeText({ sample: state.sampleDataMode, inProject: hasNamedProjectContext() });
         if (typeof updateRoutingReadiness === 'function') {
             updateRoutingReadiness();
         }
@@ -779,6 +780,13 @@ async function initializeApp() {
         state.routeViewer?.setLayerVisibility('pullSetups', state.pullChecksEnabled && state.pullSetupsVisible);
     };
 
+    // The rows of the session as this page stored or read them last.
+    let storedRows = null;
+    const rowsOf = session => JSON.stringify([session?.cableList || [], session?.manualTrays || []]);
+    // On the way out another project may be open already, or the page cleared. Its session is not this page's to write.
+    const saveSessionOnLeaving = () => { if (rowsOf(getItem('ctrSession')) === storedRows) saveSession(); };
+    const typedHere = row => markTyped(row, hasNamedProjectContext());
+
     const saveSession = () => {
         try {
             state.cableList.forEach(syncManualPath);
@@ -804,6 +812,7 @@ async function initializeApp() {
                 conduitData: state.conduitData,
             };
             setItem('ctrSession', data);
+            storedRows = rowsOf(data);
             if (typeof updateRoutingReadiness === 'function') {
                 updateRoutingReadiness();
             }
@@ -815,6 +824,7 @@ async function initializeApp() {
     const loadSession = () => {
         try {
             const data = getItem('ctrSession');
+            storedRows = rowsOf(data);
             if (data) {
                 state.manualTrays = (data.manualTrays || []).map(t => ({ ...t, raceway_type: t.raceway_type || 'tray' }));
                 state.cableList = data.cableList || [];
@@ -916,7 +926,8 @@ async function initializeApp() {
         state.conduitsByDb = normalizedRaceways.conduitsByDuctbank;
 
         if (trays.length > 0) {
-            state.manualTrays = normalizeTraySchedule(trays);
+            const beside = hasNamedProjectContext() ? [] : typedTraysBeside({ manualTrays: state.manualTrays }, trays);
+            state.manualTrays = [...normalizeTraySchedule(trays), ...beside];
         }
         if (cables.length > 0) {
             state.cableList = normalizeCableSchedule(cables, await ensureConductorProps(), {
@@ -1656,7 +1667,7 @@ const openUtilizationReview = row => {
             shape: document.getElementById('t-shape').value || 'STR',
             raceway_type: 'tray'
         };
-        state.manualTrays.push(newTray);
+        state.manualTrays.push(typedHere(newTray));
         rebuildTrayData();
         renderManualTrayTable();
         updateTrayDisplay();
@@ -1724,7 +1735,7 @@ const openUtilizationReview = row => {
                 saveSession();
             },
             onDuplicate: index => {
-                state.manualTrays.push({ ...state.manualTrays[index] });
+                state.manualTrays.push(typedHere(state.manualTrays[index]));
                 rebuildTrayData();
                 renderManualTrayTable();
                 updateTrayDisplay();
@@ -1755,7 +1766,7 @@ const openUtilizationReview = row => {
         const file = elements.importTraysFile.files[0];
         if(!file)return;
         handleImport(file,trayImportRequiredHeaders,rows=>{
-            state.manualTrays=rows.map(mapImportedTrayRow);
+            state.manualTrays=rows.map(row=>typedHere(mapImportedTrayRow(row)));
             rebuildTrayData();
             renderManualTrayTable();
             updateTrayDisplay();
@@ -1798,7 +1809,7 @@ const openUtilizationReview = row => {
                 manual_path:''
             }));
             newCables.forEach(c=>setRacewayIds(c,[]));
-            state.cableList=newCables;
+            state.cableList=newCables.map(typedHere);
             updateCableListDisplay();
             updateTableCounts();
             saveSession();
@@ -2148,7 +2159,7 @@ const renderBatchResults = async (results) => {
                 saveSession();
             },
             onDuplicate: index => {
-                const copy = structuredClone(state.cableList[index]);
+                const copy = typedHere(structuredClone(state.cableList[index]));
                 delete copy.id;
                 copy.name = nextCableName(copy.name);
                 state.cableList.splice(index + 1, 0, copy);
@@ -2265,7 +2276,7 @@ const renderBatchResults = async (results) => {
             manual_path: ''
         };
         setRacewayIds(newCable, []);
-        state.cableList.push(newCable);
+        state.cableList.push(typedHere(newCable));
         updateCableListDisplay();
         updateTableCounts();
         saveSession();
@@ -4221,7 +4232,7 @@ Plotly.newPlot(document.getElementById('plot'), data, layout, ${safeJson(plotCon
         if (e.key === 't') document.getElementById('manual-tray-table-details').open = !document.getElementById('manual-tray-table-details').open;
     });
 
-    window.addEventListener('beforeunload', saveSession);
+    window.addEventListener('beforeunload', saveSessionOnLeaving);
 
     // remove validation error highlight when typing
     document.querySelectorAll('input, select').forEach(el => {

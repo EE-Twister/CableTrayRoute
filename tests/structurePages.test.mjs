@@ -209,6 +209,25 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'route: trays and cables typed with no project go with the work, and leaving does not write them into another project'() {
+    const page = await open('optimalRoute');
+    Object.entries({ 't-id': 'TR-9', 't-sx': '0', 't-sy': '0', 't-sz': '10', 't-ex': '80', 't-ey': '0', 't-ez': '10', 't-w': '18', 't-h': '4', 't-fill': '0' }).forEach(([id, value]) => page.type(id, value));
+    await press(page, 'add-tray-btn');
+    await press(page, 'add-cable-btn');
+    const { store } = page;
+    assert.equal(store.scratch.describe()?.text, '1 cable and 1 tray');
+    assert.deepEqual(store.getTrays(), [], 'the schedules themselves change only when the work is saved');
+    assert.equal(store.saveScratchAsProject('Mine'), true);
+    const [tray] = store.getTrays();
+    assert.deepEqual([tray.tray_id, tray.inside_width, tray.tray_depth, tray.end_x, tray.typedWithoutProject], ['TR-9', 18, 4, 80, undefined]);
+    assert.deepEqual(store.getCables().map(cable => [cable.tag, cable.start_x, cable.typedWithoutProject]), [['Cable 1', undefined, undefined]]);
+    // Another project is opened from this page. The reload must not store this page's rows there.
+    store.createNewProject('Other');
+    dispatchEvent(new Event('beforeunload'));
+    assert.deepEqual([store.getCables(), store.getTrays(), store.getItem('ctrSession', {})?.manualTrays || []], [[], [], []]);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'route: the answer of a run stands above the routes, with the use of each raceway in words'() {
     const page = await open('optimalRoute', { sample: true });
     await page.wait(200);
