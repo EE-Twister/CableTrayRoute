@@ -91,7 +91,8 @@ const review = await evaluateTransformerTapOptimization(original, {
       warnings: [],
       buses: [
         { id: 'source', Vm: 1 },
-        { id: 'load-bus', Vm: ratio * 0.98 }
+        // As in Load Flow: the ratio sits on the 13.8 kV winding, so a higher one lowers the 480 V bus.
+        { id: 'load-bus', Vm: 0.98 / ratio }
       ]
     };
   }

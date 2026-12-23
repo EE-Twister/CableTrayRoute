@@ -13,7 +13,8 @@ import { previewScheduleReconcile, applyScheduleReconcilePreview } from './analy
 import { runLoadFlow } from './analysis/loadFlow.js';
 import { renderLoadFlowResultsHtml } from './analysis/loadFlowResultsRenderer.js';
 import { applyTapRatioToOneLine, evaluateTransformerTapOptimization } from './analysis/transformerTapOptimization.mjs';
-import { formatTapReviewPercent, formatTapReviewPu, isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
+import { isCurrentTransformerTapReview } from './src/one-line/transformerTapReviewGuard.mjs';
+import { tapReviewPosition } from './src/one-line/transformerTapReviewModel.mjs';
 import { renderTransformerTapReviewPanel } from './src/one-line/transformerTapReviewView.mjs';
 import { applyTreeLayout, shouldUseTreeLayout } from './src/one-line/treeLayoutModel.mjs';
 import { buildSequenceOfOperation } from './analysis/sequenceOfOperation.mjs';
@@ -3288,7 +3289,7 @@ async function applyTransformerTapRecommendation(transformerId, tapRatio) {
   }
   const approved = await confirmDialog(
     'Approve transformer tap change',
-    `Apply ${formatTapReviewPercent(candidate.tapPercent)} (${formatTapReviewPu(candidate.tapRatio)}) to ${record.label}? This changes the One-Line transformer setting and creates a revision-history entry.`,
+    `Apply tap ${tapReviewPosition(candidate)}${record.tapWinding ? ` on the ${record.tapWinding} winding` : ''} to ${record.label}? This changes the One-Line transformer setting and creates a revision-history entry.`,
     { primaryText: 'Approve & Apply' }
   );
   if (!approved) return;
