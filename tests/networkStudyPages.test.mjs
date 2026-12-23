@@ -10,6 +10,9 @@ const cases = {
   async loadFlow() {
     const page = await openSample({ html: 'loadFlow.html', scripts: ['src/loadFlow.js'] });
     assert.match(network(page), /9 buses, 8 branches and 1 source on the One-Line\. 145\.4 of 164\.1 kW included\. 18\.7 kW isn't drawn/);
+    // It was a green "The network is complete" with five loads and two transformers left out.
+    assert.match(network(page), /^The network can be solved, but a part of the project isn’t in it.*Drawn, but not in this network: XFMR-101, LP-101, XFMR-102, LP-102\./);
+    assert.ok(page.byId('network-project').querySelector('.result-warn'));
     page.byId('run-loadflow-btn').click();
     await page.wait(50);
     assert.match(answer(page), /Partly checked.*furthest from normal is 0\.986 pu at CMP-101.*145\.4 of 164\.1 kW included/);
@@ -19,6 +22,8 @@ const cases = {
     const loading = textOf(page.document.querySelector('.viz-bars'));
     assert.match(loading, /CBL-MCC2-CMP-101 56% i ?Estimate 83\.4 A of 150 A/);
     assert.match(textOf(page.byId('loadflow-picture')), /SWBD-101.*MCC-101.*PMP-101/);
+    assert.match(textOf(page.byId('loadflow-output')), /VFD-101/);
+    assert.doesNotMatch(textOf(page.byId('loadflow-output')), /CBL-MCC-VFD-101 to CBL-VFD-PMP-102 connection/, 'the drive has its own name');
     assert.equal(page.document.querySelector('.study-more').open, false, 'the device lists are folded');
     assert.ok(page.store.getStudies().loadFlow, 'the run is saved');
     // A wrong base says so at its field and keeps the saved result.
