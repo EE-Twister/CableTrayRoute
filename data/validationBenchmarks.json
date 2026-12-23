@@ -431,7 +431,7 @@
     {
       "id": "sc-smu20-25e-minimum-melting-vertical-segment",
       "title": "S&C SMU-20 25E minimum-melting vertical segment",
-      "studyPage": "protection.html",
+      "studyPage": "tcc.html",
       "standard": "S&C TCC 153-2, 25E minimum-melting curve",
       "clause": "S&C TCC 153-2, 25E minimum-melting curve",
       "description": "The curve evaluator must preserve duplicate-current source geometry and select the lower or upper boundary explicitly.",
@@ -951,7 +951,7 @@
     {
       "id": "ground-sverak-resistance-100rho",
       "title": "IEEE 80 grid resistance — Sverak equation",
-      "studyPage": "groundGrid.html",
+      "studyPage": "groundgrid.html",
       "standard": "IEEE Std 80-2000 Eq. (52)",
       "clause": "IEEE Std 80-2000 Eq. (52)",
       "description": "Checks the soil-resistivity, total-conductor-length, area, and burial-depth units in the implemented Sverak grid-resistance equation.",
@@ -996,7 +996,7 @@
     {
       "id": "ground-mesh-step-touch-eit-appendix-e-inputs",
       "title": "IEEE 80 mesh, step, and tolerable-voltage equations — EIT Appendix E input geometry",
-      "studyPage": "groundGrid.html",
+      "studyPage": "groundgrid.html",
       "standard": "IEEE Std 80-2000 Eqs. (85), (91), (93); EIT Appendix E published input geometry",
       "clause": "IEEE Std 80-2000 Eqs. (85), (91), (93); EIT Appendix E published input geometry",
       "description": "Uses publicly stated Appendix E geometry and soil inputs, then independently evaluates the implemented rectangular-grid mesh, step, touch, step-limit, and resistance equations. The EIT output images are not claimed as expected values.",
@@ -1585,7 +1585,7 @@
     {
       "id": "sc-smu20-tcc-source-points",
       "title": "S&C SMU-20 25E Fuse — Published Minimum-Melting Source Geometry",
-      "studyPage": "protectivedevices.html",
+      "studyPage": "tcc.html",
       "standard": "S&C TCC 153-2",
       "clause": "25E minimum-melting curve; spreadsheet range 153_2!P10:Q95",
       "description": "Manufacturer-published source points verify that the curve evaluator preserves the 49.5972 A vertical segment and selects the shortest time for the minimum-melting boundary. This validates curve-geometry handling only; it does not authorize coordination settings or calculation-ready device promotion.",
@@ -1614,7 +1614,7 @@
     {
       "id": "abb-fpm2555ts-motor-current",
       "title": "ABB/Baldor FPM2555TS — Published Full-Load and Starting Current",
-      "studyPage": "motorstarting.html",
+      "studyPage": "motorStart.html",
       "standard": "ABB/Baldor manufacturer performance data",
       "clause": "FPM2555TS 100 hp, 460 V, 60 Hz performance-data sheet",
       "description": "Published 100 hp, 460 V, 0.85 power-factor, 94.1% efficiency data independently checks the application's three-phase full-load-current conversion against the listed 117 A value. The 680 A starting-current check verifies application of the published current ratio; source-impedance voltage sag and acceleration time are outside this benchmark's scope.",
