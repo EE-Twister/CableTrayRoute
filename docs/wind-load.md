@@ -78,6 +78,10 @@ strength level too. Use `1.0W` in strength design (LRFD) and `0.6W` in allowable
 (ASD). The older `1.6W` belongs to the maps of ASCE 7-05 and earlier. If a speed comes from those
 maps, multiply it by √1.6 = 1.26 before you enter it.
 
+The earthquake force in those combinations is that of ASCE 7-16 §13.3.1, or of ASCE 7-22 when you choose that edition on
+the page. High in a building ASCE 7-22 asks for up to 44% more on a tray with braces. The page also shows the load on an
+anchor in concrete or masonry, for which the earthquake counts twice (overstrength factor 2.0, ASCE 7 §13.4.2).
+
 The Load Combinations page (`structuralcombinations.html`) replaced Structural Load Combinations,
 Seismic + Wind and LRFD Load Combinations. It reads one list of ASCE 7-22 combinations,
 `analysis/asceLoadCombinations.mjs`:

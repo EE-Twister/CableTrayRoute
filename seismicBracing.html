@@ -94,7 +94,7 @@
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight of the tray with its cables.</dd></div>
           <div><dt>What you get</dt><dd>The seismic design category, the force along the tray in each direction and the largest brace spacing.</dd></div>
-          <div><dt>What it means</dt><dd>Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. Choose the edition of ASCE 7 that your code names.</dd></div>
+          <div><dt>What it means</dt><dd>Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace for that load. Its anchor in concrete or masonry needs twice as much. Choose the edition of ASCE 7 that your code names.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
@@ -135,6 +135,9 @@ Hf = 1 + 2.5 z/h</pre>
           <li><strong>Longitudinal</strong>: <code>Fp × Wp</code> (ASCE 7 §13.3.1 applies the full Fp independently in each horizontal direction)</li>
           <li><strong>Vertical</strong>: <code>±0.2 × SDS × Wp</code> (I<sub>p</sub> does not multiply E<sub>v</sub>)</li>
         </ul>
+        <p><strong>Anchors in concrete or masonry</strong> take the horizontal force times the overstrength
+        factor, 2.0 for cable tray (ASCE 7 §13.4.2, for design by ACI 318). The page shows that force on its own line. The brace
+        keeps the force without the factor.</p>
         <p data-units-text="ft">Maximum brace spacing (SDC C–F): lateral ≤ 12 ft, longitudinal ≤ 40 ft.
         No bracing required for SDC A and B.</p>
         <p>Citations:

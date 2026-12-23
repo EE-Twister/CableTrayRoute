@@ -18,7 +18,7 @@
  * @module structuralLoadCombinations
  */
 
-import { calcBraceForces } from './seismicBracing.mjs';
+import { ANCHOR_OVERSTRENGTH, calcBraceForces } from './seismicBracing.mjs';
 import { calcWindForce, zeroWindDetail } from './windLoad.mjs';
 import { ASD_COMBINATIONS, LRFD_COMBINATIONS, factorLoads, formulaWithoutSnow } from './asceLoadCombinations.mjs';
 
@@ -129,6 +129,8 @@ const round2 = value => Math.round(value * 100) / 100;
  *   governingVertical: object,
  *   governingLateral: object,
  *   governingResultant: object,
+ *   anchorSeismic_lbs_ft: number, the earthquake sideways with the overstrength factor
+ *   governingAnchor: object, the largest sideways load on an anchor in concrete or masonry
  *   lightest: object, the least downward load; negative would be uplift
  *   capacityCheck: object,
  * }}
@@ -252,6 +254,10 @@ export function calcStructuralCombinations(params) {
     governingVertical: row.applicable && row.verticalDemand === down.verticalDemand,
     governingLateral: row.applicable && row.lateralDemand === side.lateralDemand,
   }));
+  // An anchor in concrete or masonry takes the earthquake force with the overstrength factor, and the wind as it is.
+  const anchorRows = buildCombinations(designMethod, { D, S: snow_lbs_ft, W, Eh: ANCHOR_OVERSTRENGTH * Eh, Ev }).filter(row => row.applicable);
+  const anchor = anchorRows.reduce((best, row) => (row.lateralDemand > best.lateralDemand ? row : best));
+
   const shown = id => loadCombinations.find(row => row.id === id);
   const govVerticalLC = shown(down.id);
   const govLateralLC = shown(side.id);
@@ -275,12 +281,17 @@ export function calcStructuralCombinations(params) {
     lateralAdequate: hasLatCap
       ? govLateralLC.lateralDemand_lbs_ft <= lateralCapacity_lbs_ft
       : null,
+    // Whether the capacity would also do for anchors in concrete or masonry. The page doesn't know what the capacity is of.
+    anchorAdequate: hasLatCap
+      ? round2(anchor.lateralDemand) <= lateralCapacity_lbs_ft
+      : null,
   };
 
   return {
     deadLoad_lbs_ft: Math.round(D * 100) / 100,
     windLateral_lbs_ft: Math.round(W * 100) / 100,
     seismicLateral_lbs_ft: Math.round(Eh * 100) / 100,
+    anchorSeismic_lbs_ft: round2(ANCHOR_OVERSTRENGTH * Eh),
     seismicVertical_lbs_ft: Math.round(Ev * 100) / 100,
     snow_lbs_ft: round2(snow_lbs_ft),
     designMethod,
@@ -290,6 +301,7 @@ export function calcStructuralCombinations(params) {
     governingVertical: governing(govVerticalLC, govVerticalLC.verticalDemand_lbs_ft),
     governingLateral: governing(govLateralLC, govLateralLC.lateralDemand_lbs_ft),
     governingResultant: governing(govResultantLC, govResultantLC.resultantDemand_lbs_ft),
+    governingAnchor: governing(anchor, round2(anchor.lateralDemand)),
     lightest: governing(shown(light.id), shown(light.id).verticalDemand_lbs_ft),
     capacityCheck,
   };

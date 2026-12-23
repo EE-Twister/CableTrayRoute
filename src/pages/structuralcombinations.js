@@ -8,7 +8,7 @@ import { showValueSource } from '../components/valueSourceTag.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { calcStructuralCombinations, evaluateTrayCombinations } from '../../analysis/structuralLoadCombinations.mjs';
-import { ASCE_7_16, ASCE_7_22, BRACED_NOTE, calcComponentForceFactor, calcSeismicDesignCategory, editionOf, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
+import { ANCHOR_NOTE, ANCHOR_OVERSTRENGTH, ASCE_7_16, ASCE_7_22, BRACED_NOTE, calcComponentForceFactor, calcSeismicDesignCategory, editionOf, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
 import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, calcVelocityPressure, windOnWidth } from '../../analysis/windLoad.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, snowOnTray, trayCountSentence, traySideForWind } from '../../analysis/projectTrayLoads.mjs';
@@ -286,9 +286,9 @@ document.addEventListener('DOMContentLoaded', () => {
     saver[save](result, result.inputs, { dependencies: usedStudies() });
   }
 
-  function capacityStatus({ verticalAdequate, lateralAdequate }) {
+  function capacityStatus({ verticalAdequate, lateralAdequate, anchorAdequate }) {
     const known = [verticalAdequate, lateralAdequate].filter(value => value !== null);
-    return known.length ? (known.every(Boolean) ? 'pass' : 'fail') : 'info';
+    return known.length ? (known.every(Boolean) ? (anchorAdequate === false ? 'incomplete' : 'pass') : 'fail') : 'info';
   }
 
   function renderSingle(result) {
@@ -315,6 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </table></div>
         <div class="governing-summary">
           <p><strong>Least downward load:</strong> ${esc(r.lightest.id)}, ${r.lightest.demand_lbs_ft.toFixed(2)} lbs/ft. ${r.lightest.demand_lbs_ft < 0 ? 'It is uplift: tie the tray down.' : 'No combination lifts the tray.'}</p>
+          ${r.anchorSeismic_lbs_ft > 0 ? `<p><strong>Sideways on an anchor in concrete or masonry:</strong> ${esc(r.governingAnchor.id)}, ${r.governingAnchor.demand_lbs_ft.toFixed(2)} lbs/ft. The earthquake counts ${ANCHOR_OVERSTRENGTH} times for it. ${ANCHOR_NOTE}</p>` : ''}
         </div>
       </section>
       <section class="card" aria-label="Load effects summary">
@@ -324,6 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <tr><th scope="row">Snow (S)</th><td>${r.snow_lbs_ft.toFixed(2)} lbs/ft</td></tr>
           <tr><th scope="row">Wind (W)</th><td>${r.windLateral_lbs_ft.toFixed(2)} lbs/ft sideways, ${(r.windLateral_lbs_ft * span).toFixed(0)} lbs per span. q_z = ${r.windResult.q_z_psf.toFixed(2)} psf, C_f = ${r.windResult.Cf}${r.windLateral_lbs_ft > 0 ? `. ${r.windResult.sideHeight_in ? `Side height ${esc(r.windResult.sideHeight_in)} in. ${SIDE_HEIGHT_NOTE}` : OLD_WIND_NOTE}` : ''}</td></tr>
           <tr><th scope="row">Earthquake sideways (E<sub>h</sub>)</th><td>${r.seismicLateral_lbs_ft.toFixed(2)} lbs/ft. Seismic Design Category ${esc(sdcName(r.seismicResult.sdc))}${r.seismicResult.bracingRequired ? `, F_p/W_p = ${(r.seismicResult.fpFactor * 100).toFixed(2)}%` : ', bracing not required'}</td></tr>
+          ${r.anchorSeismic_lbs_ft > 0 ? `<tr><th scope="row">Earthquake sideways for an anchor in concrete or masonry (${ANCHOR_OVERSTRENGTH} × E<sub>h</sub>)</th><td>${r.anchorSeismic_lbs_ft.toFixed(2)} lbs/ft</td></tr>` : ''}
           <tr><th scope="row">Earthquake vertical (E<sub>v</sub>)</th><td>±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</td></tr>
         </tbody></table></div>
       </section>
@@ -387,9 +389,10 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
         vertical_lbs_ft: result.governingVertical.demand_lbs_ft, governingVertical: result.governingVertical.id,
         lateral_lbs_ft: result.governingLateral.demand_lbs_ft, governingLateral: result.governingLateral.id,
         resultant_lbs_ft: result.governingResultant.demand_lbs_ft, governingResultant: result.governingResultant.id, governingLabel: result.governingResultant.label,
+        anchor_lbs_ft: result.governingAnchor.demand_lbs_ft, governingAnchor: result.governingAnchor.id, anchorAdequate: result.capacityCheck.anchorAdequate,
         utilization, utilizationSide: sideGoverns ? 'sideways' : 'down', utilizationCombination: sideGoverns ? result.governingLateral.id : result.governingVertical.id,
         weightMissing: trays[index].load.missing.length > 0, cableCount: trays[index].load.cableCount,
-        ...(utilization === null ? {} : { status: utilization > 1 ? 'fail' : 'pass' }),
+        ...(utilization === null ? {} : { status: utilization > 1 ? 'fail' : result.capacityCheck.anchorAdequate === false ? 'incomplete' : 'pass' }),
       };
     });
     const result = { mode: 'schedule', designMethod: inputs.designMethod, inputs: { ...inputs, trayWeight_lbs_ft: undefined, cableWeight_lbs_ft: undefined, seismicWeight_lbs_ft: undefined, mode: 'schedule' }, trays: rows };
@@ -404,13 +407,14 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
       const over = row.weightMissing ? 'over ' : '';
       const cause = `${limited ? row.utilizationCombination : row.governingResultant} governs.${row.weightMissing ? ' A cable weight is missing.' : ''}`;
       if (!limited) return { label: row.tray_id, value: row.resultant_lbs_ft, status: 'info', noBadge: true, valueLabel: `${over}${row.resultant_lbs_ft.toFixed(1)} lb/ft`, note: cause };
-      return { label: row.tray_id, value: row.utilization * 100, limit: 100, status: row.utilization > 1 ? 'fail' : row.weightMissing || windOnWidth(result) ? 'na' : 'pass', valueLabel: `${over}${(row.utilization * 100).toFixed(1)}% ${row.utilizationSide}`, note: cause };
+      return { label: row.tray_id, value: row.utilization * 100, limit: 100, status: row.utilization > 1 ? 'fail' : row.weightMissing || windOnWidth(result) || row.anchorAdequate === false ? 'na' : 'pass', valueLabel: `${over}${(row.utilization * 100).toFixed(1)}% ${row.utilizationSide}`, note: cause };
     }), { ariaLabel: 'Every tray, worst first', max: limited ? 100 : undefined });
   };
 
   function renderSchedule(result, loads) {
     const limited = result.trays.some(row => row.utilization !== null);
     const open = windOnWidth(result);
+    const verdict = row => (row.utilization > 1 ? 'OVER CAPACITY' : open ? 'Incomplete' : row.anchorAdequate === false ? 'Check the anchors' : 'OK');
     const rows = [...result.trays].sort((a, b) => (b.utilization ?? 0) - (a.utilization ?? 0) || b.resultant_lbs_ft - a.resultant_lbs_ft).map(row => {
       // Weights that are too low make every load too low.
       const over = row.weightMissing ? 'over ' : '';
@@ -418,8 +422,9 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
         <td>${esc(row.tray_id)}</td><td>${row.trayWidth_in}</td><td title="${esc(row.sideHeightFrom || '')}">${row.sideHeight_in ?? '–'}</td><td>${row.cableCount}</td><td>${over}${row.weight_lbs_ft.toFixed(2)}</td>
         <td>${row.windLateral_lbs_ft.toFixed(2)}</td><td>${over}${row.seismicLateral_lbs_ft.toFixed(2)}</td>
         <td>${over}${row.vertical_lbs_ft.toFixed(2)} (${esc(row.governingVertical)})</td><td>${over}${row.lateral_lbs_ft.toFixed(2)} (${esc(row.governingLateral)})</td>
+        <td>${Number.isFinite(row.anchor_lbs_ft) ? `${over}${row.anchor_lbs_ft.toFixed(2)} (${esc(row.governingAnchor)})` : '–'}</td>
         <td>${over}${row.resultant_lbs_ft.toFixed(2)} (${esc(row.governingResultant)})</td>
-        ${limited ? `<td class="status-badge ${row.weightMissing ? 'result-na' : row.utilization > 1 ? 'result-fail' : open ? 'result-na' : 'result-ok'}">${row.weightMissing ? `${over}${(row.utilization * 100).toFixed(1)}%, weight missing` : `${(row.utilization * 100).toFixed(1)}% ${row.utilization > 1 ? 'OVER CAPACITY' : open ? 'Incomplete' : 'OK'}`}</td>` : ''}</tr>`;
+        ${limited ? `<td class="status-badge ${row.weightMissing ? 'result-na' : row.utilization > 1 ? 'result-fail' : verdict(row) === 'OK' ? 'result-ok' : 'result-na'}">${row.weightMissing ? `${over}${(row.utilization * 100).toFixed(1)}%, weight missing` : `${(row.utilization * 100).toFixed(1)}% ${verdict(row)}`}</td>` : ''}</tr>`;
     }).join('');
     const missing = (loads || []).filter(row => row.load.missing.length).map(row => `<li>${esc(row.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
     const empty = loads ? trayCountSentence(loads) : '';
@@ -429,7 +434,7 @@ Ev = 0.2 × SDS × Wp = ±${r.seismicVertical_lbs_ft.toFixed(2)} lbs/ft</pre>
         <h2>Every tray, ${esc(result.designMethod)}</h2>
         <div class="table-responsive"><table class="result-table" aria-label="Schedule combined load results">
           <thead><tr><th scope="col">Tray ID</th><th scope="col" data-base-unit="in">Width (in)</th><th scope="col" data-base-unit="in">Side height (in)</th><th scope="col">Cables</th><th scope="col" data-base-unit="lb/ft">Weight (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Wind W (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Seismic E (lbs/ft)</th>
-            <th scope="col" data-base-unit="lbf/ft">Vertical (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Resultant (lbs/ft)</th>${limited ? '<th scope="col">Capacity used</th>' : ''}</tr></thead>
+            <th scope="col" data-base-unit="lbf/ft">Vertical (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Lateral, anchor in concrete or masonry (lbs/ft)</th><th scope="col" data-base-unit="lbf/ft">Resultant (lbs/ft)</th>${limited ? '<th scope="col">Capacity used</th>' : ''}</tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
         ${empty ? `<p class="alert warning">${esc(empty)}</p>` : ''}

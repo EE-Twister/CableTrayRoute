@@ -42,9 +42,9 @@ const TABLES = {
     const { inputs } = data;
     const rows = data.mode === 'schedule' ? data.trays || [] : [{ ...data, tray_id: ONE_TRAY, weight_lbs_ft: inputs.wp }];
     return {
-      headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', lateral: 'Sideways (lb/ft)', longitudinal: 'Lengthwise (lb/ft)', vertical: 'Vertical ± (lb/ft)', note: 'Note' }),
+      headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', lateral: 'Sideways (lb/ft)', longitudinal: 'Lengthwise (lb/ft)', anchor: 'Anchor in concrete or masonry (lb/ft)', vertical: 'Vertical ± (lb/ft)', note: 'Note' }),
       rows: rows.map((/** @type {any} */ row) => ({
-        id: row.tray_id, weight: number(row.weight_lbs_ft), lateral: number(row.lateralForce), longitudinal: number(row.longitudinalForce), vertical: number(row.verticalForce),
+        id: row.tray_id, weight: number(row.weight_lbs_ft), lateral: number(row.lateralForce), longitudinal: number(row.longitudinalForce), anchor: Number.isFinite(row.anchorForce) ? number(row.anchorForce) : 'Not in this result', vertical: number(row.verticalForce),
         note: row.weightMissing ? 'Too low: a cable weight is missing.' : '',
       })),
       inputs: {
@@ -73,10 +73,10 @@ const TABLES = {
     };
     if (data.mode === 'schedule') {
       return {
-        headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', down: 'Down (lb/ft)', downIn: 'Governed by', side: 'Sideways (lb/ft)', sideIn: 'Governed by', used: 'Capacity used', status: 'Result' }),
+        headers: head({ id: 'Tray', weight: 'Weight (lb/ft)', down: 'Down (lb/ft)', downIn: 'Governed by', side: 'Sideways (lb/ft)', sideIn: 'Governed by', anchor: 'Sideways, anchor in concrete or masonry (lb/ft)', used: 'Capacity used', status: 'Result' }),
         rows: (data.trays || []).map((/** @type {any} */ row) => ({
-          id: row.tray_id, weight: number(row.weight_lbs_ft), down: number(row.vertical_lbs_ft), downIn: row.governingVertical, side: number(row.lateral_lbs_ft), sideIn: row.governingLateral,
-          used: percent(row.utilization), status: row.weightMissing || (oldWind && row.status === 'pass') ? 'Not checked' : passFail(row),
+          id: row.tray_id, weight: number(row.weight_lbs_ft), down: number(row.vertical_lbs_ft), downIn: row.governingVertical, side: number(row.lateral_lbs_ft), sideIn: row.governingLateral, anchor: Number.isFinite(row.anchor_lbs_ft) ? number(row.anchor_lbs_ft) : 'Not in this result',
+          used: percent(row.utilization), status: row.weightMissing || (oldWind && row.status === 'pass') ? 'Not checked' : row.anchorAdequate === false && !(row.utilization > 1) ? 'Check the anchors' : passFail(row),
         })),
         inputs: shared,
       };
@@ -87,7 +87,7 @@ const TABLES = {
         id: row.id, formula: row.formula, down: number(row.verticalDemand_lbs_ft), side: number(row.lateralDemand_lbs_ft),
         governs: [row.id === data.governingVertical?.id && 'Down', row.id === data.governingLateral?.id && data.governingLateral.demand_lbs_ft > 0 && 'Sideways'].filter(Boolean).join(', '),
       })),
-      inputs: { 'Tray weight (lb/ft)': inputs.trayWeight_lbs_ft, 'Cable load (lb/ft)': inputs.cableWeight_lbs_ft, ...shared },
+      inputs: { 'Sideways on an anchor in concrete or masonry (lb/ft)': data.governingAnchor ? `${number(data.governingAnchor.demand_lbs_ft)}, in ${data.governingAnchor.id}` : null, 'Tray weight (lb/ft)': inputs.trayWeight_lbs_ft, 'Cable load (lb/ft)': inputs.cableWeight_lbs_ft, ...shared },
     };
   },
 };

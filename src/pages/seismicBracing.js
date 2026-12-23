@@ -1,5 +1,5 @@
 import { recalculateOnInput } from '../components/resultFreshness.js';
-import { ASCE_7_22, BRACED_NOTE, calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, editionOf, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
+import { ANCHOR_NOTE, ANCHOR_OVERSTRENGTH, ASCE_7_22, BRACED_NOTE, calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, editionOf, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
 import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
@@ -156,6 +156,8 @@ ${governs}`;
              <td><strong>${r.lateralForce.toFixed(2)} lbs/ft</strong></td></tr>
          <tr><th scope="row">Longitudinal Brace Force</th>
              <td>${r.longitudinalForce.toFixed(2)} lbs/ft</td></tr>
+         ${Number.isFinite(r.anchorForce) ? `<tr><th scope="row">Force for an Anchor in Concrete or Masonry (${ANCHOR_OVERSTRENGTH} times)</th>
+             <td><strong>${r.anchorForce.toFixed(2)} lbs/ft</strong>, lateral or longitudinal</td></tr>` : ''}
          <tr><th scope="row">Max Lateral Brace Spacing</th>
              <td>${r.maxLateralSpacing} ft</td></tr>
          <tr><th scope="row">Max Longitudinal Brace Spacing</th>
@@ -191,6 +193,9 @@ ${governs}`;
           <p>These are forces per foot. Multiply by the length of tray each brace restrains to get the brace load:
             at the maximum spacing, ${(r.lateralForce * r.maxLateralSpacing).toFixed(0)} lbs lateral (${r.maxLateralSpacing} ft)
             and ${(r.longitudinalForce * r.maxLongSpacing).toFixed(0)} lbs longitudinal (${r.maxLongSpacing} ft).</p>
+          ${Number.isFinite(r.anchorForce) ? `<p>An anchor in concrete or masonry takes the force times the overstrength factor Ω<sub>0</sub> = ${ANCHOR_OVERSTRENGTH} (ASCE 7 §13.4.2):
+            ${(r.anchorForce * r.maxLateralSpacing).toFixed(0)} lbs lateral and ${(r.anchorForce * r.maxLongSpacing).toFixed(0)} lbs longitudinal at the maximum spacing. ${ANCHOR_NOTE}
+            The brace itself doesn't need the factor.</p>` : ''}
           <p>Vertical force = ±0.2 × SDS × Wp = ±${r.verticalForce.toFixed(2)} lbs/ft</p>
         </details>` : ''}`);
   }
@@ -237,7 +242,7 @@ ${governs}`;
       mode: 'schedule', inputs, sdc, edition, ap, rp, car, rpo, bracingRequired, maxLateralSpacing, maxLongSpacing,
       trays: done.map(({ tray, wp, load, height, result }) => ({
         tray_id: `${tray.tray_id ?? tray.id ?? '?'}`, weight_lbs_ft: Number(wp.toFixed(2)), z_ft: height, cableCount: load.cableCount, weightMissing: load.missing.length > 0,
-        lateralForce: result.lateralForce, longitudinalForce: result.longitudinalForce, verticalForce: result.verticalForce,
+        lateralForce: result.lateralForce, longitudinalForce: result.longitudinalForce, anchorForce: result.anchorForce, verticalForce: result.verticalForce,
       })),
     };
     scheduleResultsDiv.insertAdjacentHTML('afterbegin', `${studyAnswerHtml('seismicBracing', saved)}${braceBars(saved)}`);
@@ -266,7 +271,7 @@ ${governs}`;
         return `<tr>
           <td>${esc(tray.tray_id)}</td>
           <td>${esc(tray.tray_type || '—')}</td>
-          <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
+          <td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td>
         </tr>`;
       }
       const rowClass = result.bracingRequired ? 'result-na' : 'result-ok';
@@ -280,6 +285,7 @@ ${governs}`;
         <td>${incomplete ? 'over ' : ''}${wp.toFixed(2)}</td>
         <td>${force(result.lateralForce)}</td>
         <td>${force(result.longitudinalForce)}</td>
+        <td>${force(result.anchorForce)}</td>
         <td class="status-badge ${rowClass}">${result.bracingRequired ? 'Required' : 'Not Required'}${incomplete ? ', weight missing' : ''}</td>
       </tr>`;
     }).join('');
@@ -298,12 +304,13 @@ ${governs}`;
             <th scope="col" data-base-unit="lb/ft">W<sub>p</sub> (lbs/ft)</th>
             <th scope="col" data-base-unit="lbf/ft">Lateral Force (lbs/ft)</th>
             <th scope="col" data-base-unit="lbf/ft">Long. Force (lbs/ft)</th>
+            <th scope="col" data-base-unit="lbf/ft">Anchor in Concrete or Masonry (lbs/ft)</th>
             <th scope="col">Bracing</th>
           </tr>
         </thead>
         <tbody>${tableRows}</tbody>
       </table>
-      <p class="method-note">Forces use the ${esc(editionSel.value)} §13.3.1 equation. W<sub>p</sub> includes
+      <p class="method-note">Forces use the ${esc(editionSel.value)} §13.3.1 equation. An anchor in concrete or masonry takes ${ANCHOR_OVERSTRENGTH} times the force of its brace. W<sub>p</sub> includes
       an estimated ladder tray self-weight (add solid bottoms and covers yourself). Cable weights are the entered weights,
       or published 600 V copper cable weights by conductor count and size.</p>
       ${missingWeights.length ? `<h3>Cable weights to enter</h3><ul>${missingWeights.join('')}</ul>` : ''}`;

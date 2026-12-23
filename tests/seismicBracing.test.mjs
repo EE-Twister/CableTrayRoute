@@ -398,6 +398,25 @@ describe('ASCE 7-22', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Anchors in concrete or masonry
+// ---------------------------------------------------------------------------
+describe('anchors in concrete or masonry', () => {
+  // Overstrength factor 2.0 for conduit and cable trays: Eaton's OPM-0052, page MRH 1-18, https://hcai.ca.gov/document/OPM-0052
+  // 20 lb/ft, SDS 0.825, z/h 2/3: Fp = 0.4 x 2.5 x 0.825 / 6 x 2.3333 x 20 = 6.42 lb/ft, and 12.84 for the anchor.
+  const site = { sds: 0.825, sd1: 0.4, riskCategory: 'II', wp: 20, z: 20, h: 30 };
+  it('take twice the force of the brace, which itself stays', () => {
+    const { lateralForce, longitudinalForce, anchorForce } = calcBraceForces(site);
+    assert.deepStrictEqual([lateralForce, longitudinalForce, anchorForce], [6.42, 6.42, 12.84]);
+    // ASCE 7-22: 0.4 x 0.825 x 2.6667 / 1.3 / 1.5 x 20 = 9.03, and 18.06.
+    const newer = calcBraceForces({ ...site, edition: 'ASCE 7-22' });
+    assert.deepStrictEqual([newer.lateralForce, newer.anchorForce], [9.03, 18.06]);
+  });
+  it('are not needed where no bracing is', () => {
+    assert.strictEqual(calcBraceForces({ ...site, sds: 0.1, sd1: 0.03 }).anchorForce, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // evaluateTraysBracing
 // ---------------------------------------------------------------------------
 describe('evaluateTraysBracing', () => {

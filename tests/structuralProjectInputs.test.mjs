@@ -143,6 +143,27 @@ check('a result with the old earthquake factors says so', () => {
   assert.doesNotMatch(combined({ ap: 2.5, rp: 6 }), /ap 1\.0/);
 });
 
+check('anchors in concrete or masonry are named with twice the earthquake, and a capacity too small for them is no pass', () => {
+  const bracing = { mode: 'single', ...calcBraceForces({ sds: 1, sd1: 0.6, riskCategory: 'II', wp: 25, z: 20, h: 30 }), inputs: { sds: 1 } };
+  // 25 x 0.4 x 2.5 / 6 x 2.3333 = 9.72 lb/ft, 19.44 for the anchor: 233 lb on 12 ft and 778 lb on 40 ft.
+  assert.match(describeSeismicBracing(bracing).meaning, /An anchor in concrete or masonry takes twice the force of its brace: 233 lb lateral, 778 lb longitudinal/);
+  const { anchorForce: _anchor, ...before } = bracing;
+  assert.doesNotMatch(describeSeismicBracing(before).meaning, /anchor|NaN|undefined/i);
+  const run = extra => { const inputs = { ...BASE, windSpeed_mph: 0, sideHeight_in: 6, verticalCapacity_lbs_ft: 500, ...extra }; const result = { mode: 'single', ...calcStructuralCombinations(inputs), inputs }; return { result, answer: describeStructuralCombinations(result) }; };
+  const { result } = run({});
+  const { demand_lbs_ft: side } = result.governingLateral;
+  assert.ok(Math.abs(result.governingAnchor.demand_lbs_ft - 2 * side) <= 0.011, 'LRFD counts the earthquake once');
+  const between = run({ lateralCapacity_lbs_ft: side * 1.5 });
+  assert.deepEqual([between.answer.status, between.answer.label], ['warn', 'Check the anchors']);
+  assert.match(between.answer.headline, /The support holds.*If the capacity sideways is that of anchors in concrete or masonry, it is too small/);
+  assert.equal(run({ lateralCapacity_lbs_ft: side * 2.1 }).answer.status, 'pass');
+  assert.equal(run({ lateralCapacity_lbs_ft: side * 0.9 }).answer.status, 'fail');
+  assert.match(run({ designMethod: 'ASD' }).answer.meaning, /allowable stress level\. Run strength design/);
+  assert.equal(run({ sds: 0, sd1: 0 }).result.anchorSeismic_lbs_ft, 0);
+  // The wind counts once: with more wind than twice the earthquake the anchor has no line of its own.
+  assert.doesNotMatch(run({ windSpeed_mph: 180, sideHeight_in: 24 }).answer.meaning, /Anchors in concrete/);
+});
+
 check('the other pages answer in words, and nothing without a result', () => {
   assert.deepEqual([describeWindLoad(null), describeSeismicBracing({}), describeSupportSpan(undefined)], [null, null, null]);
   const span = describeSupportSpan({ mode: 'single', inputs: { loadClass: '16A', plannedSpan_ft: 16 }, maxSpan: 12.65, utilizationRatio: 1.6 });

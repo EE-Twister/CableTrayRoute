@@ -8,7 +8,7 @@
  *
  * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
-import { ASCE_7_16, ASCE_7_22, BRACED_NOTE, NEWER_EDITION_NOTE, OLD_FACTORS_NOTE, editionOf, sdcName, sdcNote } from './seismicBracing.mjs';
+import { ANCHOR_NOTE, ASCE_7_16, ASCE_7_22, BRACED_NOTE, NEWER_EDITION_NOTE, OLD_FACTORS_NOTE, editionOf, sdcName, sdcNote } from './seismicBracing.mjs';
 import { DEFAULT_SIDE_HEIGHT_IN, DEFAULT_SIDE_NOTE, OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_FROM, SIDE_HEIGHT_NOTE, sideOf, windOnWidth, windRows } from './windLoad.mjs';
 
 /** @param {number | null | undefined} value @param {number} [digits] */
@@ -90,6 +90,8 @@ export function describeSeismicBracing(result) {
     return { status: 'info', headline: `No seismic bracing is required in ${category}.`, meaning: 'ASCE 7 exempts cable tray in categories A and B. Check with the authority that approves the project.', next };
   }
   const perBrace = (/** @type {any} */ row) => `Lateral: ${n(row.lateralForce * result.maxLateralSpacing, 0)} lb each, every ${result.maxLateralSpacing} ft. Longitudinal: ${n(row.longitudinalForce * result.maxLongSpacing, 0)} lb each, every ${result.maxLongSpacing} ft.`;
+  /** A result saved before the anchor force was shown doesn't hold it. @param {any} row */
+  const anchors = row => (Number.isFinite(row.anchorForce) ? ` An anchor in concrete or masonry takes twice the force of its brace: ${n(row.anchorForce * result.maxLateralSpacing, 0)} lb lateral, ${n(row.anchorForce * result.maxLongSpacing, 0)} lb longitudinal. ${ANCHOR_NOTE}` : '');
   const edition = editionOf(result);
   const rule = `Force from the ${edition} equation, ${category}. ${edition === ASCE_7_22 ? BRACED_NOTE : NEWER_EDITION_NOTE} The spacing is NEMA VE 2 guidance.${result.ap || edition === ASCE_7_22 ? '' : ` ${OLD_FACTORS_NOTE}`}${sdcNote(result.sdc) ? ` ${sdcNote(result.sdc)}` : ''}`;
   if (result.mode === 'schedule') {
@@ -101,13 +103,13 @@ export function describeSeismicBracing(result) {
     return {
       status: 'info', label: 'Bracing required', headline: `Brace every tray. The heaviest, ${worst.tray_id}, needs braces for ${n(worst.lateralForce * result.maxLateralSpacing, 0)} lb sideways.`,
       measures: ranked.map((/** @type {any} */ row) => ({ label: `Sideways on ${row.tray_id}`, value: row.lateralForce, unit: 'lb/ft', digits: 2, note: row.weightMissing ? 'Too low: a cable weight is missing.' : '' })),
-      worst: { item: worst.tray_id, text: perBrace(worst) }, coverage: { done: rows.length - missed.length, total: rows.length, unit: 'trays', missed }, meaning: rule, next,
+      worst: { item: worst.tray_id, text: perBrace(worst) }, coverage: { done: rows.length - missed.length, total: rows.length, unit: 'trays', missed }, meaning: `${anchors(worst).replace(' An anchor', `On ${worst.tray_id} an anchor`)} ${rule}`.trim(), next,
     };
   }
   return {
     status: 'info', label: 'Bracing required', headline: perBrace(result),
-    measures: [{ label: 'Sideways load', value: result.lateralForce, unit: 'lb/ft', digits: 2 }, { label: 'Vertical load, up or down', value: result.verticalForce, unit: 'lb/ft', digits: 2 }],
-    meaning: rule, next,
+    measures: [{ label: 'Sideways load', value: result.lateralForce, unit: 'lb/ft', digits: 2 }, ...(Number.isFinite(result.anchorForce) ? [{ label: 'The same for an anchor in concrete or masonry', value: result.anchorForce, unit: 'lb/ft', digits: 2 }] : []), { label: 'Vertical load, up or down', value: result.verticalForce, unit: 'lb/ft', digits: 2 }],
+    meaning: `${anchors(result)} ${rule}`.trim(), next,
   };
 }
 
@@ -165,6 +167,15 @@ function loadsInWords(result, span) {
 /** Said only where the wind decides. @param {any} side */
 const windFace = side => (/wind/i.test(side.label || '') && side.demand_lbs_ft > 0 ? ' The wind counts the full tray width as its face, which is high for a wide tray that lies flat.' : '');
 
+const CHECK_ANCHORS = 'Check the anchors';
+
+/** What anchors in concrete or masonry must hold sideways, where the earthquake makes it more. @param {any} result one tray */
+function anchorWords(result) {
+  const { governingAnchor: anchor, governingLateral: side } = result;
+  if (!(anchor?.demand_lbs_ft > side.demand_lbs_ft)) return '';
+  return ` Anchors in concrete or masonry must hold ${n(anchor.demand_lbs_ft, 2)} lb/ft sideways, in ${anchor.id}, because the earthquake counts double for them.${result.designMethod === 'ASD' ? ' That is at allowable stress level. Run strength design (LRFD) for anchors designed by ACI 318.' : ''}`;
+}
+
 /** Whether what governs is gravity, wind, an earthquake or snow. @param {string} label */
 export function governingLoadName(label = '') {
   if (/seismic/i.test(label)) return 'the earthquake';
@@ -199,11 +210,14 @@ export function describeStructuralCombinations(result) {
     }
     const worst = [...limited].sort((a, b) => b.utilization - a.utilization)[0];
     const over = limited.filter((/** @type {any} */ row) => row.utilization > 1);
+    // The capacity holds the tray, but would not do for an anchor in concrete or masonry.
+    const doubtful = limited.filter((/** @type {any} */ row) => row.anchorAdequate === false && !(row.utilization > 1));
+    const anchorLine = doubtful.length ? ` If the capacity sideways is that of anchors in concrete or masonry, it is too small on ${count(doubtful.length, 'tray', 'trays')}: the earthquake counts double for them.` : '';
     const open = [Number(result.inputs.verticalCapacity_lbs_ft) > 0 ? '' : 'down', Number(result.inputs.lateralCapacity_lbs_ft) > 0 ? '' : 'sideways'].filter(Boolean);
     return {
-      status: over.length ? 'fail' : open.length || oldWind ? 'warn' : 'pass', ...((open.length || oldWind) && !over.length ? { label: oldWind ? 'Incomplete' : 'Partly checked' } : {}),
-      headline: oldWind && !over.length ? OLD_WIND_NOTE : over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked${open.length ? ` ${open[0] === 'down' ? 'sideways' : 'down'}` : ''}. The worst is at ${n(worst.utilization * 100)}%.${open.length ? ` The capacity ${open[0]} was not entered.` : ''}`,
-      measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity', ...(oldWind && !(row.utilization > 1) ? { status: /** @type {'na'} */ ('na') } : {}) })),
+      status: over.length ? 'fail' : open.length || oldWind || doubtful.length ? 'warn' : 'pass', ...((open.length || oldWind || doubtful.length) && !over.length ? { label: oldWind ? 'Incomplete' : doubtful.length ? CHECK_ANCHORS : 'Partly checked' } : {}),
+      headline: oldWind && !over.length ? OLD_WIND_NOTE : over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked${open.length ? ` ${open[0] === 'down' ? 'sideways' : 'down'}` : ''}. The worst is at ${n(worst.utilization * 100)}%.${open.length ? ` The capacity ${open[0]} was not entered.` : ''}${anchorLine}`,
+      measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity', ...((oldWind || row.anchorAdequate === false) && !(row.utilization > 1) ? { status: /** @type {'na'} */ ('na') } : {}) })),
       worst: { item: worst.tray_id, text: `${n(worst.utilization * 100)}% ${worst.utilizationSide}, in ${worst.utilizationCombination}.` }, coverage, meaning: editions, next: [{ label: 'Shorten the spans', href: 'supportspan.html' }],
     };
   }
@@ -213,12 +227,12 @@ export function describeStructuralCombinations(result) {
     return {
       status: 'info', headline: `Design the supports for ${n(down.demand_lbs_ft, 2)} lb/ft down and ${n(side.demand_lbs_ft, 2)} lb/ft sideways.`,
       measures: [{ label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: down.id }, { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: side.id }],
-      meaning: `${words}${windFace(side)} No capacity was entered, so nothing was checked. ${editions}`, next: [],
+      meaning: `${words}${anchorWords(result)}${windFace(side)} No capacity was entered, so nothing was checked. ${editions}`, next: [],
     };
   }
   const measures = [
     { label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.verticalCapacity_lbs_ft ?? null, limitName: 'capacity', note: down.id },
-    { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.lateralCapacity_lbs_ft ?? null, limitName: 'capacity', note: side.id, ...(oldWind && check.lateralAdequate ? { status: /** @type {'na'} */ ('na') } : {}) },
+    { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, max: result.inputs.lateralCapacity_lbs_ft ?? null, limitName: 'capacity', note: side.id, ...((oldWind || check.anchorAdequate === false) && check.lateralAdequate ? { status: /** @type {'na'} */ ('na') } : {}) },
   ];
   const sides = [
     { name: 'down', use: check.verticalUtilization, ok: check.verticalAdequate, row: down },
@@ -228,13 +242,14 @@ export function describeStructuralCombinations(result) {
   const worst = known.reduce((best, item) => (item.use > best.use ? item : best));
   const open = sides.filter(item => item.use === null).map(item => item.name);
   const failed = known.filter(item => !item.ok);
+  const doubtful = !failed.length && check.anchorAdequate === false;
   return {
-    status: failed.length ? 'fail' : open.length || oldWind ? 'warn' : 'pass', ...((open.length || oldWind) && !failed.length ? { label: oldWind ? 'Incomplete' : 'Partly checked' } : {}),
+    status: failed.length ? 'fail' : open.length || oldWind || doubtful ? 'warn' : 'pass', ...((open.length || oldWind || doubtful) && !failed.length ? { label: oldWind ? 'Incomplete' : doubtful ? CHECK_ANCHORS : 'Partly checked' } : {}),
     headline: oldWind && !failed.length ? OLD_WIND_NOTE : failed.length
       ? `The support is overloaded ${failed.map(item => item.name).join(' and ')}: ${n(worst.use * 100)}% of its capacity, in ${worst.row.id}.`
-      : `The support holds${open.length ? ` ${known.map(item => item.name).join(' and ')}` : ''}, at ${n(worst.use * 100)}% of its capacity ${worst.name}.${open.length ? ` The capacity ${open.join(' and ')} was not entered.` : ''}`,
+      : `The support holds${open.length ? ` ${known.map(item => item.name).join(' and ')}` : ''}, at ${n(worst.use * 100)}% of its capacity ${worst.name}.${open.length ? ` The capacity ${open.join(' and ')} was not entered.` : ''}${doubtful ? ' If the capacity sideways is that of anchors in concrete or masonry, it is too small: the earthquake counts double for them.' : ''}`,
     measures, worst: { item: worst.row.id, text: `${governingLoadName(worst.row.label)} governs ${worst.name}.` },
-    meaning: `${words}${windFace(side)} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
+    meaning: `${words}${anchorWords(result)}${windFace(side)} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
     next: failed.length ? [{ label: 'Shorten the span', href: 'supportspan.html' }] : [],
   };
 }

@@ -128,7 +128,7 @@ export const PAGE_HELP = Object.freeze({
   'seismicBracing.html': {
     enter: 'SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight of the tray with its cables.',
     get: 'The seismic design category, the force along the tray in each direction and the largest brace spacing.',
-    means: 'Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. Choose the edition of ASCE 7 that your code names.'
+    means: 'Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace for that load. Its anchor in concrete or masonry needs twice as much. Choose the edition of ASCE 7 that your code names.'
   },
   'cableFaultBracing.html': {
     enter: 'Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.',

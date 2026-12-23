@@ -175,6 +175,16 @@ export const editionOf = result => (result?.edition === ASCE_7_22 ? ASCE_7_22 : 
 export const NEWER_EDITION_NOTE = 'Where ASCE 7-22 applies, as under IBC 2024, choose that edition: it asks for up to 44% more force above grade.';
 /** What the ASCE 7-22 force counts on. */
 export const BRACED_NOTE = 'It is for supports with braces (CAR 1.0). On rods in bending or cantilever posts without braces the factor is 2.2 above grade.';
+/**
+ * Overstrength factor for the anchors of a tray support in concrete or masonry: 2.0 in both editions.
+ * ASCE 7-16 Table 13.6-1, conduit and cable trays, in Eaton's OPM-0052, page MRH 1-18: "Ωo = 2.0" (https://hcai.ca.gov/document/OPM-0052).
+ * ASCE 7-22 Table 13.6-1, distribution system supports with steel bracing, and "Ω0p is required to increase the load
+ * effects for anchors in concrete or masonry" (Section 13.4.2):
+ * https://nibs.org/files/pdfs/20211209_2020NEHRP-training-materials_CH-8_Nonstructural-Components-Reduced.pdf
+ */
+export const ANCHOR_OVERSTRENGTH = 2;
+/** What the anchor force leaves out. */
+export const ANCHOR_NOTE = 'It is the sideways or lengthwise force alone. The angle of the brace, prying and the vertical load add to it.';
 /** For a result with the factors that these pages used to start with, which are not those of cable tray. */
 export const OLD_FACTORS_NOTE = 'This result has ap 1.0 and Rp 2.5. ASCE 7-16 has ap 2.5 and Rp 6 for cable tray, which gives up to 4% more earthquake force.';
 
@@ -261,6 +271,7 @@ export function calcComponentForceFactor(params) {
  *   wpPerFt:           number,  // lbs/ft
  *   lateralForce:      number,  // lbs per linear foot of tray
  *   longitudinalForce: number,  // lbs per linear foot (= lateral, ASCE 7 §13.3.1)
+ *   anchorForce:       number,  // lbs per linear foot, for an anchor in concrete or masonry, in either direction
  *   verticalForce:     number,  // lbs per linear foot (±0.2 × SDS × Wp)
  *   maxLateralSpacing: number|null,  // ft
  *   maxLongSpacing:    number|null,  // ft
@@ -293,6 +304,7 @@ export function calcBraceForces(params) {
       wpPerFt:           wp,
       lateralForce:      0,
       longitudinalForce: 0,
+      anchorForce:       0,
       verticalForce:     Math.round(0.2 * sds * wp * 100) / 100,
       maxLateralSpacing: null,
       maxLongSpacing:    null,
@@ -317,6 +329,7 @@ export function calcBraceForces(params) {
     `longitudinal at ≤ ${spacing.longitudinal} ft. ` +
     `Lateral force = ${lateralForce.toFixed(2)} lbs/ft, ` +
     `longitudinal = ${longitudinalForce.toFixed(2)} lbs/ft, ` +
+    `${ANCHOR_OVERSTRENGTH} times that for an anchor in concrete or masonry, ` +
     `vertical = ±${verticalForce.toFixed(2)} lbs/ft (per ${edition} §13.3.1).`;
 
   return {
@@ -327,6 +340,7 @@ export function calcBraceForces(params) {
     wpPerFt:           wp,
     lateralForce,
     longitudinalForce,
+    anchorForce:       Math.round(ANCHOR_OVERSTRENGTH * lateralForce * 100) / 100,
     verticalForce,
     maxLateralSpacing:  spacing.lateral,
     maxLongSpacing:     spacing.longitudinal,
