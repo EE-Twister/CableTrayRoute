@@ -41,6 +41,8 @@
     font-size: var(--font-size-xs);
     font-weight: 600;
 }
+/* On a low window the first rows matter more than this line. */
+@media (max-height: 640px) { .table-box.is-wide::before { display: none; } }
 /* The right edge fades while there is more to see, but not over the buttons of a row that stay in view there. */
 .table-box.is-wide:not(.is-at-end):not(:has(.sticky-action-col)) {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));

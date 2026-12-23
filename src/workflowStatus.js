@@ -454,6 +454,10 @@ export function getStepStatus(key, overrides = {}) {
         hint: 'Run the studies again that are out of date, not complete or not confirmed. The Project Dashboard names them.'
       };
     }
+    // The strip of a step's own page counts the results without checking them, so it can't call the step done.
+    if (count > 0 && !overrides.studies && overrides.studyAssessments && !Object.keys(overrides.studyAssessments).length) {
+      return { complete: false, label: `${pluralize(count, 'study result', 'study results')} saved`, hint: 'The Project Dashboard says which of them are current.' };
+    }
     if (count > 0) return { complete: true, label: pluralize(count, 'study result', 'study results') };
     return { complete: false, label: 'No studies saved', hint: 'Run demand, load flow, short-circuit, arc flash, or other studies.' };
   }
