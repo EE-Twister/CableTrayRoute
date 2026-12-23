@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initStudyBasisPanel('substationLayout', {
     standard: 'IEEE Std 1119 (fence safety clearances); NESC (IEEE C2) §124; IEEE Std 605 (physical layout)',
-    clause: 'Voltage-lane equipment placement with working-clearance envelopes from the one-line topology',
+    clause: 'Voltage-lane equipment placement with clearance envelopes from the one-line topology',
     formulas: [
       'Envelope = footprint + 2 × clearance(voltage)',
       'Equipment grouped into lanes by voltage level (HV → LV)',
@@ -60,10 +60,11 @@ document.addEventListener('DOMContentLoaded', () => {
     assumptions: [
       'Single-bus, single-row-per-voltage screening arrangement',
       'Footprints are typical screening sizes (refine against vendor GA drawings)',
-      'IEEE 1119 / NESC working clearances by maximum system voltage',
+      'Clearance to unguarded live parts outdoors by system voltage, at or above National Grid ESB 752, figure 2',
     ],
     limitations: [
       'No bay-internal phase spacing, road/crane access, or oil-containment sizing',
+      'The working space in front of equipment (OSHA 1910.303, NEC 110.34) is deeper and is not drawn',
       'Single row per voltage; multi-row yards need manual arrangement',
       'A starting point for civil/structural and ground-grid design, not a final GA',
     ],

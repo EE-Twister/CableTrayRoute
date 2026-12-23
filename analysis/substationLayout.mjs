@@ -2,8 +2,8 @@
  * Substation Physical Layout Generator (Gap #89)
  *
  * Generates a screening-level 2D physical arrangement from a one-line
- * topology: equipment footprints snapped into voltage-level lanes, electrical
- * working clearances per IEEE 1119 / NESC, a perimeter fence, and a
+ * topology: equipment footprints snapped into voltage-level lanes, clearances
+ * to live parts by voltage, a perimeter fence, and a
  * ground-grid outline, whose sizes are typed into the Ground Grid study.
  *
  * Coordinates and dimensions are in feet (US substation practice). The layout
@@ -11,7 +11,8 @@
  *
  * References:
  *   IEEE Std 1119 — Guide for Fence Safety Clearances in Electric-Supply Stations.
- *   NESC (IEEE C2) §124 — Working clearances.
+ *   NESC (IEEE C2) §124 — Guarding live parts.
+ *   National Grid ESB 752, figure 2 — Outdoor structure electrical clearances.
  *   IEEE Std 605 — Bus design / substation physical layout practice.
  */
 
@@ -46,12 +47,17 @@ export const EQUIPMENT_FOOTPRINTS = {
 };
 
 /**
- * Electrical working-clearance setback by maximum system voltage (kV → ft).
- * Applied as a setback on every side of the footprint (IEEE 1119 / NESC §124).
+ * Horizontal clearance to unguarded live parts outdoors, by system voltage (kV → ft). Applied as a setback on
+ * every side of the footprint. It keeps people on foot away from live parts; it is not the working space in
+ * front of equipment (OSHA 1910.303, NEC 110.34), which is deeper.
+ *
+ * National Grid ESB 752, figure 2, row E: 3 ft 4 in at 2.4 to 7.2 kV, 3 ft 6 in at 12 and 13.2 kV, 3 ft 9 in at 23 kV,
+ * 4 ft at 34.5 kV, 4 ft 11 in at 69 kV, 6 ft 1 in at 115 kV, 6 ft 8 in at 138 kV, 7 ft 4 in to 10 ft at 230 kV,
+ * 11 ft 8 in at 345 kV. The rows here are at or above it.
  */
 export const CLEARANCE_TABLE_FT = [
   { kv: 1,   ft: 3 },
-  { kv: 15,  ft: 3 },
+  { kv: 15,  ft: 3.5 },
   { kv: 35,  ft: 4 },
   { kv: 69,  ft: 6 },
   { kv: 115, ft: 8 },
@@ -94,7 +100,7 @@ export function footprintFor(typeKey) {
 }
 
 /**
- * Working-clearance setback (ft) for a system voltage (kV): the first row at or
+ * Clearance to live parts (ft) for a system voltage (kV): the first row at or
  * above it, so 34.5 kV takes the 35 kV row. Above the last row it returns that
  * row's setback, which is too small; generateLayout() warns about it.
  */

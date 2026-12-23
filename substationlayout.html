@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Substation Layout Generator — auto-arrange equipment footprints from the one-line topology into voltage lanes with IEEE 1119 / NESC working clearances, a security fence, and a ground-grid perimeter." />
+  <meta name="description" content="Substation Layout Generator — auto-arrange equipment footprints from the one-line topology into voltage lanes with clearances to live parts, a security fence, and a ground-grid perimeter." />
   <title>Substation Layout — CableTrayRoute</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/favicon.svg">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Substation Layout — CableTrayRoute">
-  <meta property="og:description" content="Auto-generate a 2D substation arrangement from the one-line: equipment footprints, working clearances, fence, and ground-grid perimeter.">
+  <meta property="og:description" content="Auto-generate a 2D substation arrangement from the one-line: equipment footprints, clearances, fence, and ground-grid perimeter.">
   <meta property="og:image" content="https://cabletrayroute.com/icons/og-preview.png">
   <meta property="og:site_name" content="CableTrayRoute">
   <meta property="og:url" content="substationlayout.html">
@@ -98,12 +98,12 @@
 
       <details class="method-panel">
         <summary>Method &amp; Assumptions</summary>
-        <p>This study auto-generates a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into lanes by voltage level (highest at the top), each item is placed left-to-right with an electrical working-clearance envelope, and a security fence and ground-grid perimeter are computed around the whole yard.</p>
+        <p>This study auto-generates a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into lanes by voltage level (highest at the top), each item is placed left-to-right with an clearance envelope, and a security fence and ground-grid perimeter are computed around the whole yard.</p>
         <p><strong>Clearance envelope:</strong></p>
         <pre>Envelope = footprint + 2 × clearance(voltage)</pre>
-        <p>Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage (e.g. 13.8 kV → 3 ft, 138 kV → 9 ft, 230 kV → 13 ft). The fence is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft, and the ground-grid perimeter extends 3 ft beyond the fence . Type its size into the <a href="groundgrid.html">Ground Grid</a> study.</p>
+        <p>The clearance is the horizontal distance to unguarded live parts outdoors, by system voltage (13.8 kV: 3.5 ft, 34.5 kV: 4 ft, 138 kV: 9 ft, 230 kV: 13 ft). It is at or above National Grid ESB 752, figure 2. The working space in front of equipment is deeper and is not drawn. The fence is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft, and the ground-grid perimeter extends 3 ft beyond the fence . Type its size into the <a href="groundgrid.html">Ground Grid</a> study.</p>
         <p><strong>Inputs:</strong> type the equipment, load the example yard, or take it from the One-Line of the project. Buses, cables, relays and meters are not placed. A component without a type in this list becomes Other and is named.</p>
-        <p><strong>References:</strong> IEEE Std 1119; NESC (IEEE C2) §124; IEEE Std 605.</p>
+        <p><strong>References:</strong> IEEE Std 1119; NESC (IEEE C2) §124; National Grid ESB 752, figure 2; IEEE Std 605.</p>
       </details>
 
       <div class="tool-columns">
