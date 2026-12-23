@@ -106,17 +106,17 @@ export const PAGE_HELP = Object.freeze({
     open: false
   },
   'cabletrayfill.html': {
-    enter: 'Inside width and load depth of the tray, the tray type, and each cable with its size, conductors, outside diameter and weight.',
-    get: 'A cross-section to scale, the fill allowed by NEC 392.22 with the fill used, and the weight per foot.',
-    means: 'Pass or fail comes from the NEC 392.22 rule that is named beside it. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.'
+    enter: 'Inside width and load depth of the tray, the tray type, and each cable with its conductors, size, outside diameter and weight. The conductors and the size are enough to start from typical values.',
+    get: 'A cross-section to scale, the share of the NEC 392.22 allowance that the cables use, and the weight per foot.',
+    means: 'At 100% of the allowance the tray is at the code limit, and the rule behind it is named below the answer. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.'
   },
   'conduitfill.html': {
-    enter: 'Conduit type and trade size, then each cable with its outside diameter, which is on the cable’s data sheet.',
-    get: 'A cross-section to scale and the fill as a percentage of the inside area.',
+    enter: 'Conduit type and trade size, then each cable with its outside diameter from the data sheet. Without one, enter the conductors and the size to start from a typical diameter.',
+    get: 'A cross-section to scale, the fill against the limit in use, and the smallest size that passes.',
     means: 'NEC Chapter 9 allows 53 percent for one cable, 31 for two and 40 for three or more. Also look at the jam ratio when three cables of one size are pulled together.'
   },
   'conduitbend.html': {
-    enter: 'For each run: trade size and the bends in order, with their heights and angles. Coordinates are only needed for the 3D view.',
+    enter: 'For each run: trade size and the bends in order, with their heights and angles. Coordinates are only needed for the 3D view. In a project, a run can take a conduit of the Raceway Schedule.',
     get: 'Mark spacing and shrink for each bend, the total degrees of the run and the smallest pull box.',
     means: 'More than 360 degrees between pull points is not allowed (NEC 358.26), so add a pull point. The marks are for bending in the field: check them against the bender’s own chart.'
   },
@@ -131,19 +131,19 @@ export const PAGE_HELP = Object.freeze({
     means: 'Multiply the force per foot by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.'
   },
   'cableFaultBracing.html': {
-    enter: 'Symmetrical fault current and X/R from Short Circuit, the cable arrangement and spacing, and the distance between cleats.',
-    get: 'Peak current, the force between the cables and the cleat strength that is needed with its safety factor.',
+    enter: 'Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.',
+    get: 'The strength a cleat needs with its safety factor, a pass or a fail against its rating, and how far apart it may stand. Or the same for every cable of the project.',
     means: 'The cleat’s rated strength must be at least the strength shown. If it is not, put the cleats closer together or choose a stronger one: the force grows with the square of the current.'
   },
   'trayhardwarebom.html': {
-    enter: 'Trays with start and end points in the Raceway Schedule, the load class, the cable weight and the length of a straight section.',
-    get: 'Straight sections, fittings, splice plates and supports with quantities, ready to export.',
-    means: 'Quantities come from the geometry alone, so add your own allowance for waste and field changes. Trays without coordinates are left out.'
+    enter: 'The load class and the length of a straight section. The trays, their covers and their cable weights come from the project, or type the length, width and fittings of a run here.',
+    get: 'Sections, covers, fittings and supports with quantities, and a plan that shows where each one goes. A product from the catalog puts its part number and price on the line.',
+    means: 'This is a count to order from, not a check. Add your own allowance for waste and field changes. The answer names the trays that were left out and those with no cover or cable weight entered.'
   },
   'clashdetect.html': {
-    enter: 'Trays with start and end points, width and depth in the Raceway Schedule, and the smallest clearance that you accept.',
-    get: 'Each pair of trays that touch or come too close, with the place and the distance.',
-    means: 'A hard clash is two trays in the same space. A clearance warning is a pair closer than your limit. Only trays are compared, not steel, pipe or ducts.'
+    enter: 'The smallest clearance that you accept. The trays come from the Raceway Schedule with their start and end points, or type two trays here.',
+    get: 'The trays from above and from the side with a number at each place that is too close, and a table with the distance and the X, Y and Z.',
+    means: 'A hard clash is two trays in the same space. Too close is a pair nearer than your limit. Only trays are compared, not steel, pipe or ducts.'
   },
   'designrulechecker.html': {
     enter: 'Nothing new: it reads the Cable Schedule, the Raceway Schedule and the routes. Set the fill limit and the checks to skip.',
@@ -202,8 +202,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'A section marked out of date holds a result from before the last change: rerun that study and generate the preview again.'
   },
   'productconfig.html': {
-    enter: 'Cable weight, support span, cable area, the environment and the kind of cable.',
-    get: 'A tray type, NEMA load class, width, depth, material and finish, with the reason for each.',
+    enter: 'Cable weight, support span, cable area, the environment and the kind of cable. In a project, a tray of the Raceway Schedule fills in the first ones.',
+    get: 'A tray type, NEMA load class, width, depth, material and finish, how much of the load and the area is used, and the text for a specification.',
     means: 'It is a specification to start from. Confirm it against a maker’s catalog, since classes and sizes in stock differ.'
   },
   'intlCableSize.html': {
@@ -308,14 +308,14 @@ export const PAGE_HELP = Object.freeze({
     means: 'Read it as risk: 5 percent is about one hour in twenty at the conditions you described. Run more scenarios if the answer moves when you change the seed.'
   },
   'sagtension.html': {
-    enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength.',
-    get: 'Sag and tension under ice, wind and heat, and a stringing table for the crew.',
+    enter: 'The conductor, the spans in the section, the NESC loading district and the design tension as a percentage of strength. The height of the attachments and the clearance needed are optional.',
+    get: 'The largest sag, the clearance to ground, the tension under ice, wind and heat, and a stringing table for the crew.',
     means: 'Use the largest sag to check clearance to ground and the largest tension for the structures. The crew uses the row for the temperature on the day.'
   },
   'substationlayout.html': {
-    enter: 'The equipment and its voltage, from the One-Line or typed in.',
-    get: 'A first plan with working clearances, the fence and the outline of the ground grid.',
-    means: 'Use it for land area and to start the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
+    enter: 'The equipment, its type and its voltage, typed in or from the One-Line.',
+    get: 'How much land the yard needs, and a plan to scale with every item, its clearance, the fence and the outline of the ground grid.',
+    means: 'Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
   },
   'voltagestability.html': {
     enter: 'Buses with load, generation and shunts, branches with impedance, and how far to raise the load.',

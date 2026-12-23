@@ -6,10 +6,7 @@
  * Plain objects in the shape of AnswerInput (analysis/answerModel.mjs), so analysis/answers/structural.mjs can register
  * them as they are.
  *
- * @typedef {{ label: string, value: number | null, unit?: string, digits?: number, max?: number | null, limitName?: string, item?: string, status?: string, note?: string }} Measure
- * @typedef {{ headline: string, status?: 'pass' | 'warn' | 'fail' | 'info' | 'na', label?: string, measures?: Measure[],
- *   worst?: { item: string, text?: string } | null, coverage?: { done: number, total: number, unit?: string, missed?: Array<{ label: string, reason?: string }> } | null,
- *   meaning?: string, next?: Array<{ label: string, href?: string }>, notes?: string[] }} StructuralAnswer
+ * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
 
 /** @param {number | null | undefined} value @param {number} [digits] */
@@ -19,6 +16,13 @@ const count = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 /** @param {any[]} rows */
 const missedWeights = rows => rows.filter(row => row.weightMissing).map(row => ({ label: row.tray_id, reason: 'A cable weight is missing.' }));
 
+/** The pages show a bar for every tray below the answer, so the answer itself keeps to the worst ones. */
+const WORST_SHOWN = 3;
+/** @param {any[]} rows @param {(row: any) => number | null} rank larger is worse */
+const worstFirst = (rows, rank) => [...rows].sort((a, b) => (rank(b) ?? -Infinity) - (rank(a) ?? -Infinity)).slice(0, WORST_SHOWN);
+
+/** The span was shortened below the rated one to carry more than the class: worked out, but not what the class was tested for. */
+const ASK_THE_MAKER = 'Ask the maker';
 const LOAD_LEVEL = 'It is strength level: use all of it in strength design (LRFD) and 0.6 of it in allowable stress design (ASD).';
 
 /** @param {any} result @returns {StructuralAnswer | null} */
@@ -29,19 +33,32 @@ export function describeWindLoad(result) {
   const next = [{ label: 'Combine it with weight and earthquake', href: 'structuralcombinations.html' }];
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
-    const worst = [...rows].sort((a, b) => b.windForce_per_ft - a.windForce_per_ft)[0];
+    const ranked = worstFirst(rows, row => row.windForce_per_ft);
+    const [worst] = ranked;
     if (!worst) return null;
+    // The cable load is held against the class. The wind has no limit on this page.
+    const heavy = rows.filter((/** @type {any} */ row) => ['Over', 'Beyond rated span'].includes(row.capacityStatus));
     return {
-      status: 'info', headline: `The most wind is ${n(worst.windForce_per_ft)} lb/ft, on ${worst.tray_id}.`,
-      measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.windForce_per_ft, unit: 'lb/ft', digits: 1 })),
+      status: heavy.length ? 'fail' : 'info',
+      headline: `${heavy.length ? `${heavy.length === 1 ? `${heavy[0].tray_id} carries` : `${heavy.length} trays carry`} more cable than class ${result.inputs.nemaClass} allows on ${n(spanLength_ft)} ft spans. ` : ''}The most wind is ${n(worst.windForce_per_ft)} lb/ft, on ${worst.tray_id}.`,
+      measures: ranked.map((/** @type {any} */ row) => ({ label: `Wind on ${row.tray_id}`, value: row.windForce_per_ft, unit: 'lb/ft', digits: 1 })),
       worst: { item: worst.tray_id, text: `${n(worst.windForce_per_ft * spanLength_ft, 0)} lb sideways on each ${n(spanLength_ft)} ft span.` },
       coverage: { done: rows.length, total: result.trayCount ?? rows.length, unit: 'trays' }, meaning: `${where} ${LOAD_LEVEL}`, next,
     };
   }
+  const { cableWeight_lbs_ft: cables, nemaClass } = result.inputs;
+  const { capacity } = result;
+  const weighed = cables > 0 && Number.isFinite(capacity?.verticalCapacity_lbs_ft);
+  const tooMuch = weighed && (capacity.overCapacity || capacity.beyondRatedSpan);
+  const push = `The wind pushes ${n(result.windForce_lbs, 0)} lb sideways on each ${n(spanLength_ft)} ft span (${n(result.windForce_per_ft)} lb/ft).`;
   return {
-    status: 'info', headline: `The wind pushes ${n(result.windForce_lbs, 0)} lb sideways on each ${n(spanLength_ft)} ft span (${n(result.windForce_per_ft)} lb/ft).`,
-    measures: [{ label: 'Sideways load', value: result.windForce_per_ft, unit: 'lb/ft', digits: 1 }],
-    meaning: `${where} ${LOAD_LEVEL} The supports must take it: this page has no limit for it.`, next,
+    status: tooMuch ? 'fail' : 'info',
+    headline: !tooMuch ? push : `${capacity.overCapacity ? `The cables are too heavy for class ${nemaClass} on a ${n(spanLength_ft)} ft span.` : `Class ${nemaClass} isn’t rated for a ${n(spanLength_ft)} ft span.`} ${push}`,
+    measures: [
+      { label: 'Wind, sideways', value: result.windForce_per_ft, unit: 'lb/ft', digits: 1, note: 'No limit is known here, so the wind itself isn’t checked.' },
+      ...(weighed ? [{ label: 'Cables, down', value: cables, unit: 'lb/ft', digits: 1, max: capacity.verticalCapacity_lbs_ft, limitName: `class ${nemaClass}`, ...(capacity.beyondRatedSpan ? { status: /** @type {'fail'} */ ('fail'), note: 'The class is rated for a shorter span.' } : {}) }] : []),
+    ],
+    meaning: `${where} ${LOAD_LEVEL} Each support and its bracing must take this load.`, next,
   };
 }
 
@@ -57,12 +74,13 @@ export function describeSeismicBracing(result) {
   const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
-    const worst = [...rows].sort((a, b) => b.lateralForce - a.lateralForce)[0];
+    const ranked = worstFirst(rows, row => row.lateralForce);
+    const [worst] = ranked;
     if (!worst) return null;
     const missed = missedWeights(rows);
     return {
       status: 'info', label: 'Bracing required', headline: `Brace every tray. The heaviest, ${worst.tray_id}, needs braces for ${n(worst.lateralForce * result.maxLateralSpacing, 0)} lb sideways.`,
-      measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.lateralForce, unit: 'lb/ft', digits: 2, note: row.weightMissing ? 'Too low: a cable weight is missing.' : '' })),
+      measures: ranked.map((/** @type {any} */ row) => ({ label: `Sideways on ${row.tray_id}`, value: row.lateralForce, unit: 'lb/ft', digits: 2, note: row.weightMissing ? 'Too low: a cable weight is missing.' : '' })),
       worst: { item: worst.tray_id, text: perBrace(worst) }, coverage: { done: rows.length - missed.length, total: rows.length, unit: 'trays', missed }, meaning: rule, next,
     };
   }
@@ -89,12 +107,13 @@ export function describeSupportSpan(result) {
     const tooFar = planned ? checked.filter((/** @type {any} */ row) => planned > row.maxSpan) : [];
     const overloaded = checked.filter((/** @type {any} */ row) => row.utilizationRatio > 1);
     const fails = planned ? tooFar.length : overloaded.length;
+    const askMaker = !fails && overloaded.length;
     return {
-      status: fails ? 'fail' : 'pass',
-      headline: fails
+      status: fails ? 'fail' : askMaker ? 'warn' : 'pass', ...(askMaker ? { label: ASK_THE_MAKER } : {}),
+      headline: askMaker ? `Supports every ${n(planned)} ft are close enough by calculation, but ${count(overloaded.length, 'tray carries', 'trays carry')} more than class ${loadClass} is rated for.` : fails
         ? planned ? `${count(tooFar.length, 'tray needs', 'trays need')} supports closer than the ${n(planned)} ft you plan.` : `${count(overloaded.length, 'tray carries', 'trays carry')} more than a class ${loadClass} tray is rated for.`
         : planned ? `Supports every ${n(planned)} ft hold every tray that was checked.` : `Every tray that was checked is within the class ${loadClass} rating.`,
-      measures: checked.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.utilizationRatio * 100, unit: '%', digits: 1, max: 100, limitName: 'rating', note: `Longest span ${n(row.maxSpan, 2)} ft` })),
+      measures: worstFirst(checked, row => row.utilizationRatio).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: row.utilizationRatio * 100, unit: '%', digits: 1, max: 100, limitName: 'rating', note: `Longest span ${n(row.maxSpan, 2)} ft` })),
       worst: { item: worst.tray_id, text: `Longest span ${n(worst.maxSpan, 2)} ft, at ${n(worst.utilizationRatio * 100)}% of the rating.` },
       coverage, meaning: `Every tray was checked as class ${loadClass}, because the Raceway Schedule has no class. ${meaning}`, next,
     };
@@ -102,8 +121,10 @@ export function describeSupportSpan(result) {
   const load = { label: 'Cable load against the rating', value: result.utilizationRatio * 100, unit: '%', digits: 1, max: 100, limitName: 'rating' };
   if (planned) {
     const fits = planned <= result.maxSpan;
+    const askMaker = fits && result.utilizationRatio > 1;
     return {
-      status: fits ? 'pass' : 'fail', headline: fits ? `Supports every ${n(planned)} ft are close enough. The longest allowed span is ${n(result.maxSpan, 2)} ft.` : `Supports every ${n(planned)} ft are too far apart. The longest allowed span is ${n(result.maxSpan, 2)} ft.`,
+      status: askMaker ? 'warn' : fits ? 'pass' : 'fail', ...(askMaker ? { label: ASK_THE_MAKER } : {}),
+      headline: askMaker ? `Supports every ${n(planned)} ft are close enough by calculation, but the load is more than class ${loadClass} is rated for. Ask the maker for the load table.` : fits ? `Supports every ${n(planned)} ft are close enough. The longest allowed span is ${n(result.maxSpan, 2)} ft.` : `Supports every ${n(planned)} ft are too far apart. The longest allowed span is ${n(result.maxSpan, 2)} ft.`,
       measures: [{ label: 'Planned span', value: planned, unit: 'ft', max: result.maxSpan, limitName: 'longest' }, load], meaning, next,
     };
   }
@@ -145,7 +166,7 @@ export function describeStructuralCombinations(result) {
       const worst = [...rows].sort((a, b) => b.resultant_lbs_ft - a.resultant_lbs_ft)[0];
       return {
         status: 'info', headline: `The largest load is ${n(worst.resultant_lbs_ft, 2)} lb/ft on ${worst.tray_id}. No capacity was entered, so nothing was checked.`,
-        measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.resultant_lbs_ft, unit: 'lb/ft', digits: 2, note: row.governingResultant })),
+        measures: worstFirst(rows, row => row.resultant_lbs_ft).map((/** @type {any} */ row) => ({ label: row.tray_id, value: row.resultant_lbs_ft, unit: 'lb/ft', digits: 2, note: row.governingResultant })),
         worst: { item: worst.tray_id, text: `${governingLoadName(worst.governingLabel)} governs, in ${worst.governingResultant}.` }, coverage, meaning: editions, next: [],
       };
     }
@@ -154,7 +175,7 @@ export function describeStructuralCombinations(result) {
     return {
       status: over.length ? 'fail' : 'pass',
       headline: over.length ? `${count(over.length, 'tray loads', 'trays load')} the supports beyond their capacity.` : `The supports hold every tray that was checked. The worst is at ${n(worst.utilization * 100)}%.`,
-      measures: rows.map((/** @type {any} */ row) => ({ label: row.tray_id, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity' })),
+      measures: worstFirst(limited, row => row.utilization).map((/** @type {any} */ row) => ({ label: `Load on ${row.tray_id}`, value: Number.isFinite(row.utilization) ? row.utilization * 100 : null, unit: '%', digits: 1, max: 100, limitName: 'capacity' })),
       worst: { item: worst.tray_id, text: `${n(worst.utilization * 100)}% ${worst.utilizationSide}, in ${worst.utilizationCombination}.` }, coverage, meaning: editions, next: [{ label: 'Shorten the spans', href: 'supportspan.html' }],
     };
   }

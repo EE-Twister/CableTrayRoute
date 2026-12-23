@@ -94,7 +94,7 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   cableThermalEnvironment: [],
   capacitorBank: [],
   cathodicProtection: [],
-  conduitBendSchedule: [],
+  conduitBendSchedule: ['conduits', 'ductbanks'],
   dcShortCircuit: [],
   derInterconnect: [],
   differentialProtection: [],

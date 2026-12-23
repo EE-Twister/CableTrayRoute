@@ -1,13 +1,19 @@
-import { showAlertModal } from '../components/modal.js';
 import { recalculateOnInput } from '../components/resultFreshness.js';
 import { calcMaxSpan, cableUnitWeight, evaluateTrays, iceOnTray, missingWeightMessage, NEMA_LOAD_CLASSES, CABLE_WEIGHT_LB_FT } from '../../analysis/supportSpan.mjs';
 import { cablesAssignedToTray } from '../../analysis/trayFill.mjs';
 import { getSiteData, getTrays, getCables, getStudies, on, STORAGE_KEYS } from '../../dataStore.mjs';
-import { describeSupportSpan } from '../../analysis/structuralAnswers.mjs';
 import { snowOnTray } from '../../analysis/projectTrayLoads.mjs';
 import { siteValue, strengthGroundSnow } from '../../analysis/siteData.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
-import { answerBoxHtml } from '../components/structuralAnswerBox.mjs';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { createValueSourceTag } from '../components/valueSourceTag.js';
+import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
+import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
+import { followUnits } from '../structural/sketchFields.mjs';
+import { spanSketch } from '../structural/structuralSketches.mjs';
+import { mountTrayPicker } from '../structural/trayPicker.mjs';
+import { formatMeasure } from '../units/unitLayer.mjs';
 import { createStructuralSaver } from '../structuralSave.mjs';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 
@@ -38,7 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
     opt.textContent = `Class ${cls} — ${NEMA_LOAD_CLASSES[cls].ratedLoad} lbs/ft`;
     loadClassSel.appendChild(opt);
   });
-  loadClassSel.value = '16A'; // sensible default
+  // Nobody chose this class yet, and the tag beside it says so.
+  loadClassSel.value = '16A';
 
   // Build cable size datalist from weight table
   const sizeSet = new Set();
@@ -56,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const plannedInput = document.getElementById('planned-span');
   const otherLoadInput = document.getElementById('other-load');
   const saver = createStructuralSaver('supportSpan');
+  let sketch = null;
+  let picker = null;
   mountSiteDataStrip({
     before: document.getElementById('site-strip-place'),
     fields: siteFieldsFor('supportspan.html'),
@@ -78,20 +87,22 @@ document.addEventListener('DOMContentLoaded', () => {
   showWeatherLoads();
   on(STORAGE_KEYS.siteData, showWeatherLoads);
 
-  /** The two boxes both modes use, or null after saying what is wrong with them. */
-  function readCommon(fail) {
-    const other = otherLoadInput.value === '' ? 0 : parseFloat(otherLoadInput.value);
-    const planned = plannedInput.value === '' ? null : parseFloat(plannedInput.value);
-    if (!Number.isFinite(other) || other < 0) { fail('Enter the other load on the tray, 0 lbs/ft or more.'); return null; }
-    if (planned !== null && !(planned > 0)) { fail('The planned span must be more than 0 ft, or blank.'); return null; }
-    return { other, planned };
-  }
+  /** The two boxes both modes use. */
+  const readCommon = () => ({
+    other: otherLoadInput.value === '' ? 0 : parseFloat(otherLoadInput.value),
+    planned: plannedInput.value === '' ? null : parseFloat(plannedInput.value),
+  });
+  const commonProblems = ({ other, planned }) => [
+    ['other-load', !(other >= 0), 'Enter the other load on the tray, 0 or more.'],
+    ['planned-span', planned !== null && !(planned > 0), 'The planned span must be more than 0, or blank.'],
+  ];
 
   // Mode toggle
   function updateMode() {
     const isManual = manualModeRadio.checked;
     manualSection.hidden = !isManual;
     scheduleSection.hidden = isManual;
+    sketch?.refresh();
     resultsDiv.innerHTML = '';
     scheduleResultsDiv.innerHTML = '';
   }
@@ -121,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return tr;
   }
 
+  let listTotal = null;
   function updateRowWeights() {
     let totalWeight = 0;
     let unknownRows = 0;
@@ -137,9 +149,32 @@ document.addEventListener('DOMContentLoaded', () => {
       if (unit.weightLbFt === null) unknownRows += 1;
       totalWeight += rowWeight;
     });
+    listTotal = totalWeight > 0 && !unknownRows ? Number(totalWeight.toFixed(4)) : null;
     // A partial sum would pass as the tray's load, so leave the total to the user.
-    cableWeightInput.value = totalWeight > 0 && !unknownRows ? totalWeight.toFixed(4) : '';
+    cableWeightInput.value = listTotal ?? '';
+    showWeightSource();
+    sketch?.refresh();
   }
+
+  /** Says whether the total is the sum of the list, was typed over it or comes from a tray of the project. */
+  function showWeightSource() {
+    const place = document.getElementById('weight-from');
+    const shown = parseFloat(cableWeightInput.value);
+    const tray = picker?.trayId() ? picker.link.records().cableWeightPerFt : null;
+    const fromTray = tray?.state === 'project' && tray.value === shown;
+    if (listTotal !== null && Math.abs(shown - listTotal) < 5e-4) {
+      place.replaceChildren(createValueSourceTag(projectValue(listTotal, 'lb/ft', 'the cable list', 'The sum of the rows above.', '')));
+      return;
+    }
+    if (listTotal === null || !Number.isFinite(shown)) { place.replaceChildren(); return; }
+    const use = document.createElement('button');
+    use.type = 'button';
+    use.className = 'btn';
+    use.textContent = 'Use the list';
+    use.addEventListener('click', updateRowWeights);
+    place.replaceChildren(`${fromTray ? `This is the load of ${picker.trayId()}` : 'This total was typed'}. The cable list above adds up to ${formatMeasure(listTotal, 'lb/ft', { digits: 2 })}. `, use);
+  }
+  cableWeightInput.addEventListener('input', showWeightSource);
 
   const readCableRows = () => [...cableEntryBody.querySelectorAll('tr')].map(tr => ({
     conductors: tr.querySelector('.row-conductors').value, size: tr.querySelector('.row-size').value, qty: tr.querySelector('.row-qty').value,
@@ -147,39 +182,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
   addCableRowBtn.addEventListener('click', () => makeWeightRow(3, '#4 AWG', 1));
 
-  // Seed one row on load
-  makeWeightRow(3, '#4 AWG', 1);
-
-  function calculate(fail = showAlertModal, { save = 'later' } = {}) {
+  function calculate(fail = failBeside, { save = 'later' } = {}) {
     const loadClass = loadClassSel.value;
     const rawWeight = parseFloat(cableWeightInput.value);
 
-    if (!loadClass) {
-      fail('Please select a NEMA load class.');
-      return;
-    }
-    if (!Number.isFinite(rawWeight) || rawWeight <= 0) {
-      fail('Enter a positive cable weight per foot, or add cable rows to compute it. The total stays blank while a row has an unknown weight.');
-      return;
-    }
+    const common = readCommon();
+    if (firstProblem(fail, [
+      ['cableWeightPerFt', !(rawWeight > 0), 'Enter the weight of the cables, or add them to the list above. The total stays blank while a row has an unknown weight.'],
+      ...commonProblems(common),
+    ])) return;
 
-    const common = readCommon(fail);
-    if (!common) return;
     let result;
     try {
       result = calcMaxSpan(rawWeight + common.other, loadClass);
     } catch (err) {
-      fail(`Calculation error: ${err.message}`);
+      fail('Span not calculated', err.message);
       return;
     }
 
-    const inputs = { mode: 'single', loadClass, cableWeight_lbs_ft: rawWeight, otherLoad_lbs_ft: common.other, plannedSpan_ft: common.planned, cableRows: readCableRows() };
+    const inputs = { mode: 'single', loadClass, cableWeight_lbs_ft: rawWeight, otherLoad_lbs_ft: common.other, plannedSpan_ft: common.planned, cableRows: readCableRows(), trayId: picker?.trayId() || '' };
     const saved = { mode: 'single', inputs, ...result, load_lbs_ft: rawWeight + common.other, status: spanStatus(result, common.planned) };
     renderManualResult({ ...saved, status: result.status }, saved.load_lbs_ft, loadClass);
     saver[save](saved, inputs);
   }
-  const spanStatus = (result, planned) => (result.status !== 'OK' && planned === null || planned !== null && planned > result.maxSpan ? 'fail' : 'pass');
-  calcBtn.addEventListener('click', () => calculate(showAlertModal, { save: 'now' }));
+  // A planned span that fits only because it was shortened for more load than the class is rated for needs the maker's word.
+  function spanStatus(result, planned) {
+    const overloaded = result.status !== 'OK';
+    if (planned === null) return overloaded ? 'fail' : 'pass';
+    if (planned > result.maxSpan) return 'fail';
+    return overloaded ? 'warn' : 'pass';
+  }
+  calcBtn.addEventListener('click', () => calculate(failBeside, { save: 'now' }));
   recalculateOnInput({ regions: ['results'], run: ['calcBtn'], recalculate: calculate });
 
   function renderManualResult(result, actualLoad, loadClass) {
@@ -187,8 +220,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const utilPct = (result.utilizationRatio * 100).toFixed(1);
 
     resultsDiv.innerHTML = `
-      ${answerBoxHtml(describeSupportSpan(result))}
-      <div class="result-card ${statusClass}" role="status" aria-live="polite">
+      ${studyAnswerHtml('supportSpan', result)}
+      <div class="result-card ${statusClass}">
         <h2>Result — Class ${loadClass}</h2>
         <table class="result-table" aria-label="Span calculation results">
           <tbody>
@@ -199,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tr><th scope="row">Actual Cable Load</th>
                 <td>${(actualLoad - (result.inputs.otherLoad_lbs_ft || 0)).toFixed(3)} lbs/ft</td></tr>
             ${result.inputs.otherLoad_lbs_ft ? `<tr><th scope="row">Snow, ice or other load</th>
-                <td>${result.inputs.otherLoad_lbs_ft} lbs/ft</td></tr>` : ''}
+                <td>${Number(result.inputs.otherLoad_lbs_ft.toFixed(2))} lbs/ft</td></tr>` : ''}
             <tr><th scope="row">Rated Load (Class ${loadClass})</th>
                 <td>${result.ratedLoad} lbs/ft at ${result.ratedSpan} ft span</td></tr>
             <tr><th scope="row">Load Utilization</th>
@@ -226,18 +259,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---- Schedule mode ----
 
-  function evaluateSchedule(fail = showAlertModal, { save = 'later' } = {}) {
+  function evaluateSchedule(fail = failBeside, { save = 'later' } = {}) {
     const trays = getTrays();
     const cables = getCables();
 
     if (!trays.length) {
-      fail('No trays found in the Raceway Schedule. Please add trays first.');
+      fail('No trays', 'There are no trays in the Raceway Schedule. Add trays there first.');
       return;
     }
 
     const loadClass = loadClassSel.value;
-    const common = readCommon(fail);
-    if (!common) return;
+    const common = readCommon();
+    if (firstProblem(fail, commonProblems(common))) return;
 
     const evaluated = evaluateTrays(
       trays.map(tray => ({ ...tray, cables: cablesAssignedToTray(tray, cables) })),
@@ -260,11 +293,22 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       }),
     };
-    scheduleResultsDiv.insertAdjacentHTML('afterbegin', answerBoxHtml(describeSupportSpan(saved)));
+    scheduleResultsDiv.insertAdjacentHTML('afterbegin', `${studyAnswerHtml('supportSpan', saved)}${spanBars(saved)}`);
     saver[save](saved, inputs);
   }
-  loadScheduleBtn.addEventListener('click', () => evaluateSchedule(showAlertModal, { save: 'now' }));
+  loadScheduleBtn.addEventListener('click', () => evaluateSchedule(failBeside, { save: 'now' }));
   recalculateOnInput({ regions: ['scheduleResults'], run: ['loadScheduleBtn'], recalculate: evaluateSchedule });
+
+  /** The share of the class each tray uses, and the span that leaves. A tray that was not checked stays in the list. */
+  const spanBars = saved => trayBarsHtml(`Load on every tray, against class ${saved.inputs.loadClass}`, saved.trays.map(row => {
+    const planned = saved.inputs.plannedSpan_ft;
+    if (!Number.isFinite(row.utilizationRatio)) return { label: row.tray_id, value: null, missing: true, note: row.reason };
+    const used = row.utilizationRatio * 100;
+    return {
+      label: row.tray_id, value: used, limit: 100, status: row.status || 'pass', valueLabel: `${used.toFixed(1)}%`,
+      note: `Longest span ${row.maxSpan} ft${planned ? `, ${planned} ft planned` : ''}. ${row.cableCount} cable${row.cableCount === 1 ? '' : 's'}.`,
+    };
+  }), { ariaLabel: 'Load on each tray against its class, highest first', max: 100 });
 
   function renderScheduleResults(rows, loadClass) {
     if (!rows.length) {
@@ -351,15 +395,31 @@ document.addEventListener('DOMContentLoaded', () => {
     manualModeRadio.checked = stored.mode !== 'schedule';
     updateMode();
     if (stored.mode === 'schedule') {
-      scheduleResultsDiv.innerHTML = `${answerBoxHtml(describeSupportSpan(stored))}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
+      scheduleResultsDiv.innerHTML = `${studyAnswerHtml('supportSpan', stored)}${spanBars(stored)}<p class="field-hint">This is the saved answer. Press Evaluate Trays from Schedule for the full table.</p>`;
     } else {
       cableEntryBody.innerHTML = '';
       (Array.isArray(stored.inputs.cableRows) ? stored.inputs.cableRows : []).forEach(row => makeWeightRow(row.conductors, row.size, row.qty));
       // A total typed over the cable list wins, as it did when it was saved.
       cableWeightInput.value = weight;
+      showWeightSource();
       renderManualResult({ ...stored, status: stored.utilizationRatio > 1 ? 'OVERLOADED' : 'OK' }, stored.load_lbs_ft, loadClass);
     }
   }
+
+  // ---- What the project knows, and the drawing ----
+  sketch = followUnits(createInputSketch({ host: document.getElementById('span-sketch'), ...spanSketch }));
+  picker = mountTrayPicker({
+    host: document.getElementById('tray-pick'),
+    saved: stored?.inputs,
+    onFill: () => { showWeightSource(); sketch.refresh(); if (resultsDiv.childElementCount) calculate(() => {}); },
+    // The load class isn't in the Raceway Schedule, so the class the page starts with stays a default until it is chosen.
+    fieldsFor: tray => ({
+      cableWeightPerFt: tray.cableLoadLbPerFt,
+      loadClass: missingValue('', 'The Raceway Schedule has no load class. Choose the one stamped on the tray.', 'Raceway Schedule', ''),
+    }),
+  });
+  showWeightSource();
+  sketch.refresh();
 
   function esc(s) {
     return String(s)

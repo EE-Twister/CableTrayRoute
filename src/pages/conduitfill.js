@@ -1,525 +1,255 @@
-import { getItem, removeItem, getCables, getConduits, getDuctbanks } from '../../dataStore.mjs';
-import { showAlertModal } from '../components/modal.js';
-import { createFillGauge } from '../components/fillGauge.js';
+/** Conduit Fill (conduitfill.html): the cables of one conduit, how full it is against NEC Chapter 9, and the smallest size that passes. */
+import { getCables, getConduits, getDuctbanks, getItem, removeItem } from '../../dataStore.mjs';
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { cableOutsideDiameterIn, CONDUIT_INTERNAL_AREA_IN2, physicalCableCount } from '../../analysis/conduitFill.mjs';
+import { checkConduit, describeConduitFill, MAX_CABLES, tradeSizesOf } from '../../analysis/conduitFillCheck.mjs';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
-import { CONDUIT_INTERNAL_AREA_IN2, JAM_RATIO_OVALITY_FACTOR, conduitFillLimit, cableOutsideDiameterIn, looseConductorCount, physicalCableCount } from '../../analysis/conduitFill.mjs';
+import { typicalCable } from '../../analysis/typicalCableSize.mjs';
+import { defaultValue, missingValue, projectValue } from '../../analysis/valueRecord.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { clearFieldMessages, showFieldMessage } from '../components/fieldMessage.js';
+import { openModal } from '../components/modal.js';
+import { recalculateOnInput } from '../components/resultFreshness.js';
+import { drawAtWidth, toMarkup } from '../components/svgKit.mjs';
+import { removeValueSource, showValueSource } from '../components/valueSourceTag.js';
+import { conduitSection } from '../conduit-fill/drawing.mjs';
+import { largePictureSvg } from '../conduit-fill/largePicture.mjs';
 import { buildProjectConduitFillContext, listProjectConduits } from '../conduitFillProjectAdapter.mjs';
+import { mountPictureWindow } from '../fill/pictureWindow.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { onUnitsChange } from '../units/unitLayer.mjs';
 import '../units/sizeNames.mjs';
 
-checkPrereqs([{key:'conduitSchedule',page:'racewayschedule.html',label:'Raceway Schedule'}]);
+checkPrereqs([{ key: 'conduitSchedule', page: 'racewayschedule.html', label: 'Raceway Schedule' }]);
 
-    function readStoredList(reader) {
-      try {
-        const value = reader();
-        return Array.isArray(value) ? value : [];
-      } catch (error) {
-        console.warn('Unable to read conduit workflow handoff data', error);
-        return [];
-      }
+const ROW_FIELDS = ['tag', 'cable_type', 'quantity', 'conductors', 'conductor_size', 'od'];
+/** The address of an empty conduit, so that a reload keeps it. */
+const BLANK = 'blank';
+
+function readStoredList(reader) {
+  try {
+    const value = reader();
+    return Array.isArray(value) ? value : [];
+  } catch (error) {
+    console.warn('Unable to read the project for Conduit Fill', error);
+    return [];
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initSettings();
+  initDarkMode();
+  initCompactMode();
+  initHelpModal('help-btn', 'help-modal', 'close-help-btn');
+  initNavToggle();
+  const byId = id => document.getElementById(id);
+  const dirty = createDirtyTracker();
+  const typeSelect = byId('conduitType');
+  const sizeSelect = byId('tradeSize');
+  const tableBody = document.querySelector('#cableTable tbody');
+  const results = byId('results');
+  const pictureWindow = mountPictureWindow({ title: 'Print Conduit', onUsed: () => dirty.markClean() });
+  let drawn = null;
+
+  // ---- The conduit ----
+  const options = names => names.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('');
+  const listSizes = () => { sizeSelect.innerHTML = options(tradeSizesOf(typeSelect.value)); };
+  typeSelect.innerHTML = options(Object.keys(CONDUIT_INTERNAL_AREA_IN2));
+  listSizes();
+  // Another type keeps the trade size where it has it.
+  typeSelect.addEventListener('change', () => {
+    const size = sizeSelect.value;
+    listSizes();
+    if (tradeSizesOf(typeSelect.value).includes(size)) sizeSelect.value = size;
+  });
+
+  // ---- The rows ----
+  const field = (row, name) => row.querySelector(`[name="${name}"]`);
+  const readRow = row => Object.fromEntries(ROW_FIELDS.map(name => [name, field(row, name).value.trim()]));
+  const readRows = () => [...tableBody.children].map(readRow);
+  const fillRow = (row, values) => ROW_FIELDS.forEach(name => { field(row, name).value = values[name] ?? ''; });
+
+  /** A typical diameter fills an empty box, or replaces a typical one. A typed one stays. */
+  function suggestDiameter(row) {
+    const input = field(row, 'od');
+    if (input.value && !row.dataset.typicalOd) return;
+    const typical = typicalCable(field(row, 'conductors').value, field(row, 'conductor_size').value);
+    input.value = typical ? String(typical.odIn) : '';
+    if (typical) {
+      row.dataset.typicalOd = 'true';
+      showValueSource(input, defaultValue(typical.odIn, 'in', typical.detail));
+    } else {
+      delete row.dataset.typicalOd;
+      removeValueSource(input);
     }
+  }
 
-    function renderConduitFillHandoff(context = {}) {
-      const el = document.getElementById('conduit-fill-handoff');
-      if (!el) return;
-      const cables = readStoredList(getCables);
-      const conduits = readStoredList(getConduits);
-      const ductbanks = readStoredList(getDuctbanks);
-      const schedule = summarizeCableWorkflow(cables);
-      const loadedCables = Array.isArray(context.cables) ? context.cables.length : 0;
-      const projectConduits = listProjectConduits({ conduits, ductbanks });
-      const conduitCount = projectConduits.length;
-      const label = [context.type, context.tradeSize].filter(Boolean).join(' ');
-      const title = loadedCables
-        ? `Reviewing ${[context.conduitId, label].filter(Boolean).join(' · ') || 'selected conduit'}`
-        : (conduitCount ? 'Select a conduit from Routing or Raceway Schedule' : 'Add conduits before project fill review');
-      const detail = loadedCables
-        ? `${loadedCables} cable(s) are loaded for this conduit fill check. ${schedule.routingReady} cable schedule row(s) are routing-ready.`
-        : (conduitCount
-            ? `${conduitCount} conduit record(s) are available. Open a routed conduit segment for a project-specific fill check.`
-            : 'Conduit Fill still works standalone, but integrated workflow data starts in the Raceway Schedule and Cable Schedule.');
-      const conduitOptions = (context.availableConduits || []).map(conduit => `
-        <option value="${escapeHtml(conduit.id)}"${conduit.id === context.conduitId ? ' selected' : ''}>
-          ${escapeHtml([conduit.id, conduit.ductbankId, `${conduit.cableCount} cable(s)`].filter(Boolean).join(' · '))}
-        </option>
-      `).join('');
-      el.innerHTML = `
-        <div>
-          <strong>${escapeHtml(title)}</strong>
-          <p>${escapeHtml(detail)}</p>
-        </div>
-        <span>
-          ${conduitOptions ? `<label class="visually-hidden" for="conduit-fill-project-select">Project conduit</label><select id="conduit-fill-project-select" aria-label="Project conduit">${conduitOptions}</select>` : ''}
-          <a class="btn" href="racewayschedule.html">Raceway Schedule</a>
-          <a class="btn" href="cableschedule.html">Cable Schedule</a>
-          <a class="btn" href="optimalRoute.html">Routing</a>
-        </span>
-      `;
-    }
-
-    const MAX_CONDUCTORS = 500;
-    const CONDUIT_SPECS = CONDUIT_INTERNAL_AREA_IN2;
-
-    document.addEventListener('DOMContentLoaded', () => {
-      initSettings();
-      initDarkMode();
-      initCompactMode();
-      initHelpModal('help-btn','help-modal','close-help-btn');
-      initNavToggle();
-      const conduitGauge = createFillGauge('fill-gauge-container', { label: 'Conduit Fill %' });
-      const dirty = createDirtyTracker();
-      const markSaved = () => { dirty.markClean(); };
-      const markUnsaved = () => { dirty.markDirty(); };
-
-      const typeSel = document.getElementById('conduitType');
-      const sizeSel = document.getElementById('tradeSize');
-      const tableBody = document.querySelector('#cableTable tbody');
-
-      function populateTypes() {
-        Object.keys(CONDUIT_SPECS).forEach(t => {
-          const opt = document.createElement('option');
-          opt.value = t;
-          opt.textContent = t;
-          typeSel.appendChild(opt);
-        });
-      }
-
-      function parseSize(sz) {
-        if (sz.includes('-')) {
-          const [whole, frac] = sz.split('-');
-          const [num, den] = frac.split('/');
-          return parseFloat(whole) + parseFloat(num) / parseFloat(den);
-        } else if (sz.includes('/')) {
-          const [num, den] = sz.split('/');
-          return parseFloat(num) / parseFloat(den);
-        }
-        return parseFloat(sz);
-      }
-
-      function populateSizes() {
-        sizeSel.innerHTML = '';
-        const sizes = CONDUIT_SPECS[typeSel.value] || {};
-        Object.keys(sizes)
-          .sort((a, b) => parseSize(a) - parseSize(b))
-          .forEach((sz) => {
-            const opt = document.createElement('option');
-            opt.value = sz;
-            opt.textContent = sz;
-            sizeSel.appendChild(opt);
-          });
-      }
-
-      const ROW_FIELDS = ['tag', 'cable_type', 'quantity', 'conductors', 'conductor_size', 'od'];
-      const rowField = (row, name) => row.querySelector(`[name="${name}"]`);
-      const readRow = row => Object.fromEntries(ROW_FIELDS.map(name => [name, rowField(row, name).value.trim()]));
-      const fillRow = (row, values) => ROW_FIELDS.forEach(name => { rowField(row, name).value = values[name] ?? ''; });
-
-      function createCableRow() {
-        const tr = document.createElement('tr');
-
-        const tdTag = document.createElement('td');
-        const inpTag = document.createElement('input');
-        inpTag.type = 'text';
-        inpTag.name = 'tag';
-        inpTag.style.width = '120px';
-        tdTag.appendChild(inpTag);
-        tr.appendChild(tdTag);
-
-        const tdType = document.createElement('td');
-        const selType = document.createElement('select');
-        selType.name = 'cable_type';
-        ['Power','Control','Signal'].forEach(t => {
-          const o = document.createElement('option');
-          o.value = t; o.textContent = t; selType.appendChild(o);
-        });
-        selType.style.width = '100px';
-        tdType.appendChild(selType);
-        tr.appendChild(tdType);
-
-        const countInput = (name, label, value) => {
-          const td = document.createElement('td');
-          const input = document.createElement('input');
-          input.type = 'number';
-          input.name = name;
-          input.min = '1';
-          input.step = '1';
-          input.value = value;
-          input.style.width = '60px';
-          input.setAttribute('aria-label', label);
-          td.appendChild(input);
-          tr.appendChild(td);
-          return input;
-        };
-        const inpQty = countInput('quantity', 'Cables of this kind in the conduit', '1');
-        const inpCount = countInput('conductors', 'Conductors in each cable', '');
-
-        const tdSize = document.createElement('td');
-        const inpSize = document.createElement('input');
-        inpSize.type = 'text';
-        inpSize.name = 'conductor_size';
-        inpSize.setAttribute('list','sizeList');
-        inpSize.style.width = '100px';
-        tdSize.appendChild(inpSize);
-        tr.appendChild(tdSize);
-
-        const tdOD = document.createElement('td');
-        const inpOD = document.createElement('input');
-        inpOD.type = 'number';
-        inpOD.name = 'od';
-        inpOD.step = '0.01';
-        inpOD.style.width = '80px';
-        tdOD.appendChild(inpOD);
-        tr.appendChild(tdOD);
-
-        const tdDup = document.createElement('td');
-        const btnDup = document.createElement('button');
-        btnDup.type = 'button';
-        btnDup.textContent = '⧉';
-        btnDup.className = 'duplicateBtn';
-        btnDup.addEventListener('click', () => {
-          const clone = createCableRow();
-          fillRow(clone, readRow(tr));
-          tableBody.insertBefore(clone, tr.nextSibling);
-        });
-        tdDup.appendChild(btnDup);
-        tr.appendChild(tdDup);
-
-        const tdRm = document.createElement('td');
-        const btnRm = document.createElement('button');
-        btnRm.type = 'button';
-        btnRm.textContent = '✖';
-        btnRm.className = 'removeBtn';
-        btnRm.addEventListener('click', () => {
-          tableBody.removeChild(tr);
-        });
-        tdRm.appendChild(btnRm);
-        tr.appendChild(tdRm);
-
-        return tr;
-      }
-
-      document.getElementById('addCableBtn').addEventListener('click', () => {
-        tableBody.appendChild(createCableRow());
-        markUnsaved();
-      });
-
-      populateTypes();
-      populateSizes();
-      document.getElementById('addCableBtn').click();
-      typeSel.addEventListener('change', e=>{populateSizes(); markUnsaved();});
-
-      function packCircles(cables, R) {
-        const placed = [];
-        cables.sort((a, b) => b.r - a.r);
-
-        function yAtBoundary(x, r) {
-          return Math.sqrt(Math.max(0, (R - r) * (R - r) - x * x));
-        }
-
-        for (const c of cables) {
-          let best = null;
-          let bestY = -Infinity;
-          const maxX = R - c.r;
-          const step = Math.max(0.05, c.r / 4);
-          for (let x = -maxX; x <= maxX; x += step) {
-            let y = yAtBoundary(x, c.r);
-            for (const p of placed) {
-              const dx = x - p.x;
-              if (Math.abs(dx) < p.r + c.r) {
-                const dy = Math.sqrt((p.r + c.r) * (p.r + c.r) - dx * dx);
-                y = Math.min(y, p.y - dy);
-              }
-            }
-            if (y > bestY) {
-              bestY = y;
-              best = { x, y };
-            }
-          }
-          if (best) {
-            let y = yAtBoundary(best.x, c.r);
-            for (const p of placed) {
-              const dx = best.x - p.x;
-              if (Math.abs(dx) < p.r + c.r) {
-                const dy = Math.sqrt((p.r + c.r) * (p.r + c.r) - dx * dx);
-                y = Math.min(y, p.y - dy);
-              }
-            }
-            placed.push({ x: best.x, y, r: c.r, tag: c.tag });
-          } else {
-            placed.push({ x: 0, y: 0, r: c.r, tag: c.tag });
-          }
-        }
-        return placed;
-      }
-
-      let lastR = null;
-      let lastPlaced = null;
-
-      function calcFont(tag, r, scale, min) {
-        const maxSize = r * scale;
-        const fit = (2 * r * scale * 0.8) / (Math.max(1, tag.length) * 0.6);
-        return Math.max(min, Math.min(maxSize, fit));
-      }
-
-      function drawSVG(R, placed){
-        const SCALE = 40;
-        const margin = 10;
-        const size = 2*R*SCALE + margin*2;
-        const center = margin + R*SCALE;
-        let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
-        svg += `<circle cx="${center}" cy="${center}" r="${R*SCALE}" fill="none" stroke="black" stroke-width="2"/>`;
-        svg += `<text x="${center}" y="${center - R*SCALE + 16}" font-size="12" text-anchor="middle">ID: ${(2*R).toFixed(2)}\"</text>`;
-        placed.forEach(p=>{
-          svg += `<circle cx="${center + p.x*SCALE}" cy="${center + p.y*SCALE}" r="${p.r*SCALE}" fill="lightblue" stroke="black" stroke-width="1"/>`;
-          if(p.tag){
-            let fs = calcFont(p.tag, p.r, SCALE, 8);
-            fs = Math.min(fs, p.r * SCALE * 0.9);
-            const cx = center + p.x*SCALE;
-            const cy = center + p.y*SCALE;
-            svg += `<text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle">${escapeHtml(p.tag)}</text>`;
-            svg += `<text x="${cx}" y="${cy + fs*0.8}" font-size="${Math.max(6,fs*0.7)}" text-anchor="middle" dominant-baseline="hanging">${(2*p.r).toFixed(2)}\"</text>`;
-          }
-        });
-        svg += `</svg>`;
-        document.getElementById('svgContainer').innerHTML = svg;
-        lastR = R;
-        lastPlaced = placed;
-      }
-
-      document.getElementById('drawBtn').addEventListener('click', () => {
-        const type = typeSel.value;
-        const size = sizeSel.value;
-        const area = CONDUIT_SPECS[type]?.[size];
-        if(!area){
-          document.getElementById('results').innerHTML = '<p class="warning">Choose a conduit type and trade size. The one in the Raceway Schedule is not in the list.</p>';
-          document.getElementById('svgContainer').innerHTML = '';
-          return;
-        }
-        const R = Math.sqrt(area / Math.PI);
-
-        const rows = Array.from(tableBody.querySelectorAll('tr'));
-        const cables = [];
-        const notes = [];
-        for(const row of rows){
-          const cable = readRow(row);
-          const { tag } = cable;
-          const od = parseFloat(cable.od);
-          if(!tag){ showAlertModal('Validation Error', 'Each cable requires a Tag.'); return; }
-          if(!(od > 0)){ showAlertModal('Validation Error', 'Each cable requires an OD greater than 0.'); return; }
-          // One circle per cable: its conductors are inside its OD. The exception is a row whose OD is too
-          // small to hold its conductors, which is loose single conductors with the OD of one of them.
-          const loose = looseConductorCount(cable);
-          if(loose > 1) notes.push(`${tag}: an OD of ${od} in is too small for ${loose} conductors of ${cable.conductor_size} in one cable, so it is counted as ${loose} single conductors of that OD.`);
-          const count = physicalCableCount(cable) * loose;
-          for(let i = 0; i < count; i++){
-            cables.push({tag,r:od/2});
-          }
-        }
-        if(cables.length===0){ showAlertModal('Validation Error', 'Add at least one cable.'); return; }
-        if(cables.length > MAX_CONDUCTORS){ showAlertModal('Validation Error', `Limit is ${MAX_CONDUCTORS} cables per conduit (entered ${cables.length}).`); return; }
-        const placed = packCircles(cables,R);
-
-        const sumArea = cables.reduce((s,c)=> s + Math.PI*(c.r**2),0);
-        const fillPct = (sumArea / area) * 100;
-        const allowed = Math.round(conduitFillLimit(cables.length) * 100);
-        conduitGauge.update(fillPct, allowed);
-        let results = `<p><strong>Conduit:</strong> ${escapeHtml(type)} <span data-size-name="trade">${escapeHtml(size)}"</span> (ID ${(2*R).toFixed(2)}")</p>`;
-        results += `<p><strong>Fill:</strong> ${fillPct.toFixed(1)} % (Allowed ${allowed}% )</p>`;
-        results += `<p><strong>Counted:</strong> ${cables.length} cable${cables.length === 1 ? '' : 's'}</p>`;
-        results += notes.map(note => `<p>${escapeHtml(note)}</p>`).join('');
-        if(fillPct > allowed){
-          results += `<p class="warning">WARNING: Fill exceeds allowable limit.</p>`;
-        }
-        // Smallest listed size of this conduit type that passes the NEC Chapter 9 fill limit.
-        const passing = Object.keys(CONDUIT_SPECS[type])
-          .sort((a, b) => parseSize(a) - parseSize(b))
-          .find(sz => sumArea / CONDUIT_SPECS[type][sz] * 100 <= allowed);
-        if(passing){
-          if(fillPct > allowed) results += `<p><strong>Smallest passing size:</strong> ${escapeHtml(type)} <span data-size-name="trade">${escapeHtml(passing)}"</span> (${(sumArea / CONDUIT_SPECS[type][passing] * 100).toFixed(1)} % of ${allowed}% allowed)</p>`;
-        } else {
-          results += `<p class="warning">No ${escapeHtml(type)} size in the table is large enough for this fill; split the cables across multiple conduits.</p>`;
-        }
-
-        let jamRatioVal = null;
-        if(cables.length === 3){
-          for(const c of cables){
-            // 1.05·D/d: conduit bends are slightly oval.
-            const jr = JAM_RATIO_OVALITY_FACTOR * R / c.r;
-            if(jr >= 2.8 && jr <= 3.2){ jamRatioVal = jr; break; }
-          }
-        }
-        if(jamRatioVal!==null){
-          results += `<p class="warning">WARNING: Jam ratio ${jamRatioVal.toFixed(2)} (between 2.8 and 3.2) for one or more cables.</p>`;
-        }
-
-        document.getElementById('results').innerHTML = results;
-        drawSVG(R, placed);
-      });
-
-      // Expand Image button
-      document.getElementById('expandBtn').addEventListener('click', () => {
-        if(!lastPlaced){
-          showAlertModal('Action Required', 'Please draw the conduit first, then expand.');
-          return;
-        }
-        const SCALE = 160;
-        const margin = 10;
-        const size = 2*lastR*SCALE + margin*2;
-        const center = margin + lastR*SCALE;
-        let svg = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">`;
-        svg += `<circle cx="${center}" cy="${center}" r="${lastR*SCALE}" fill="none" stroke="black" stroke-width="2"/>`;
-        svg += `<text x="${center}" y="${center - lastR*SCALE + 20}" font-size="20" text-anchor="middle">ID: ${(2*lastR).toFixed(2)}\"</text>`;
-        lastPlaced.forEach(p=>{
-          svg += `<circle cx="${center + p.x*SCALE}" cy="${center + p.y*SCALE}" r="${p.r*SCALE}" fill="lightblue" stroke="black" stroke-width="1"/>`;
-          if(p.tag){
-            const fs = calcFont(p.tag, p.r, SCALE, 16);
-            const cx = center + p.x*SCALE;
-            const cy = center + p.y*SCALE;
-            svg += `<text x="${cx}" y="${cy}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle">${escapeHtml(p.tag)}</text>`;
-            svg += `<text x="${cx}" y="${cy + fs*0.9}" font-size="${Math.max(8,fs*0.8)}" text-anchor="middle" dominant-baseline="hanging">${(2*p.r).toFixed(2)}\"</text>`;
-          }
-        });
-        svg += `</svg>`;
-        document.getElementById('expandedSVG').innerHTML = svg;
-        document.getElementById('overlay').style.display = 'flex';
-      });
-
-      // Copy SVG
-      document.getElementById('copyBtn').addEventListener('click', () => {
-        const svgElem = document.getElementById('expandedSVG').querySelector('svg');
-        if(!svgElem){ showAlertModal('Notice', 'No expanded SVG found to copy.'); return; }
-        const svgText = svgElem.outerHTML;
-        navigator.clipboard.writeText(svgText).then(()=>{
-          showAlertModal('Copied', 'SVG markup copied to clipboard!');
-        }).catch(err=>{
-          showAlertModal('Copy Error', 'Error copying SVG: ' + err);
-        });
-      });
-
-      // Print SVG
-      document.getElementById('printBtn').addEventListener('click', () => {
-        const svgElem = document.getElementById('expandedSVG').querySelector('svg');
-        if(!svgElem){ showAlertModal('Notice', 'No expanded SVG found to print.'); return; }
-        const svgText = svgElem.outerHTML;
-        const w = window.open('', '_blank');
-        w.document.write(`<!DOCTYPE html><html><head><title>Print Conduit</title></head><body style="margin:0;">${svgText}</body></html>`);
-        w.document.close();
-        w.focus();
-        setTimeout(()=>{ w.print(); }, 200);
-      });
-
-      // Copy PNG
-      document.getElementById('copyPngBtn').addEventListener('click', () => {
-        const svgElem = document.getElementById('expandedSVG').querySelector('svg');
-        if(!svgElem){ showAlertModal('Notice', 'No expanded SVG found to copy as PNG.'); return; }
-        const serializer = new XMLSerializer();
-        const svgString = serializer.serializeToString(svgElem);
-        const blob = new Blob([svgString], {type:'image/svg+xml;charset=utf-8'});
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = svgElem.getAttribute('width');
-          canvas.height = svgElem.getAttribute('height');
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0,0,canvas.width,canvas.height);
-          ctx.drawImage(img,0,0);
-          canvas.toBlob(pngBlob => {
-            if(!pngBlob){ showAlertModal('Export Error', 'Failed to create PNG blob.'); URL.revokeObjectURL(url); return; }
-            const item = new ClipboardItem({'image/png': pngBlob});
-            navigator.clipboard.write([item]).then(()=>{
-              showAlertModal('Copied', 'PNG copied to clipboard!');
-              URL.revokeObjectURL(url);
-            }).catch(err=>{
-              showAlertModal('Copy Error', 'Error copying PNG: ' + err);
-              URL.revokeObjectURL(url);
-            });
-          }, 'image/png');
-        };
-        img.onerror = () => { showAlertModal('Export Error', 'Failed to load SVG for PNG conversion.'); URL.revokeObjectURL(url); };
-        img.src = url;
-      });
-
-      // Close overlay
-      document.getElementById('popupClose').addEventListener('click', () => {
-        document.getElementById('overlay').style.display = 'none';
-      });
-      ['conduitType','tradeSize'].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('input',markUnsaved);el.addEventListener('change',markUnsaved);}});
-      tableBody.addEventListener('input',markUnsaved);
-      tableBody.addEventListener('click',e=>{if(e.target.tagName==='BUTTON') markUnsaved();});
-      ['copyPngBtn','printBtn','copyBtn'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',markSaved);});
-
-      const projectData = {
-        cables: readStoredList(getCables),
-        conduits: readStoredList(getConduits),
-        ductbanks: readStoredList(getDuctbanks),
-      };
-
-      function applyConduitHandoffContext(context) {
-        if (!context) return;
-        const { type, tradeSize, cables } = context;
-        const conduitHandoffContext = { ...context, cables: Array.isArray(cables) ? cables : [] };
-        try {
-          if (type) {
-            typeSel.value = type;
-            populateSizes();
-          }
-          if (tradeSize) {
-            sizeSel.value = tradeSize;
-          }
-          if (Array.isArray(cables)) {
-            tableBody.innerHTML = '';
-            cables.forEach(c => {
-              const row = createCableRow();
-              const od = cableOutsideDiameterIn(c);
-              fillRow(row, {
-                tag: c.name || c.tag || '',
-                cable_type: c.cable_type || '',
-                // Parallel sets are separate cables. All of them are taken to be in this conduit.
-                quantity: String(physicalCableCount(c)),
-                conductors: c.conductors || '',
-                conductor_size: c.conductor_size || '',
-                od: od ? od.toFixed(3) : '',
-              });
-              tableBody.appendChild(row);
-            });
-            if (!cables.length) tableBody.appendChild(createCableRow());
-          }
-          document.getElementById('drawBtn').click();
-          renderConduitFillHandoff(conduitHandoffContext);
-          const projectSelect = document.getElementById('conduit-fill-project-select');
-          projectSelect?.addEventListener('change', () => {
-            const next = buildProjectConduitFillContext({ ...projectData, selectedConduitId: projectSelect.value });
-            applyConduitHandoffContext(next);
-            const url = new URL(location.href);
-            url.searchParams.set('conduit', projectSelect.value);
-            history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-          });
-        } catch (e) {
-          console.error('Failed to load conduitFillData', e);
-        }
-      }
-
-      const requestedConduitId = new URLSearchParams(location.search).get('conduit') || '';
-      const stored = getItem('conduitFillData');
-      let conduitHandoffContext = null;
-      if (requestedConduitId || !stored) {
-        conduitHandoffContext = buildProjectConduitFillContext({ ...projectData, selectedConduitId: requestedConduitId });
-      } else if (stored) {
-        const { type, tradeSize, cables, conduitId } = stored;
-        conduitHandoffContext = {
-          type,
-          tradeSize,
-          conduitId,
-          cables: Array.isArray(cables) ? cables : [],
-          availableConduits: buildProjectConduitFillContext({ ...projectData, selectedConduitId: conduitId })?.availableConduits || [],
-        };
-      }
-      if (conduitHandoffContext) applyConduitHandoffContext(conduitHandoffContext);
-      else renderConduitFillHandoff({});
-      if (stored) {
-        removeItem('conduitFillData');
-      }
+  function createCableRow(values = {}) {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td><input type="text" name="tag" aria-label="Tag"></td>
+      <td><select name="cable_type" aria-label="Cable type">${options(['Power', 'Control', 'Signal'])}</select></td>
+      <td><input type="number" name="quantity" min="1" step="1" aria-label="Cables of this kind in the conduit"></td>
+      <td><input type="number" name="conductors" min="1" step="1" aria-label="Conductors in each cable"></td>
+      <td><input type="text" name="conductor_size" list="sizeList" aria-label="Conductor size"></td>
+      <td><input type="number" name="od" min="0" step="0.01" aria-label="Outside diameter"></td>
+      <td><button type="button" class="duplicateBtn" aria-label="Duplicate this cable">⧉</button></td>
+      <td><button type="button" class="removeBtn" aria-label="Remove this cable">✖</button></td>`;
+    fillRow(row, { quantity: '1', cable_type: 'Power', ...values });
+    row.querySelector('.duplicateBtn').addEventListener('click', () => {
+      const copy = createCableRow(readRow(row));
+      row.insertAdjacentElement('afterend', copy);
+      if (row.dataset.typicalOd) { field(copy, 'od').value = ''; suggestDiameter(copy); }
+      changed();
     });
-  
+    row.querySelector('.removeBtn').addEventListener('click', () => { row.remove(); changed(); });
+    ['conductors', 'conductor_size'].forEach(name => ['input', 'change'].forEach(type => field(row, name).addEventListener(type, () => suggestDiameter(row))));
+    field(row, 'od').addEventListener('input', () => { delete row.dataset.typicalOd; removeValueSource(field(row, 'od')); });
+    return row;
+  }
+
+  // ---- The picture, which follows the inputs from the start ----
+  const check = () => checkConduit({ type: typeSelect.value, tradeSize: sizeSelect.value, rows: readRows().filter(row => row.od || row.tag || row.conductors) });
+  const picture = drawAtWidth(byId('svgContainer'), width => {
+    const now = check();
+    byId('svgContainer').innerHTML = now && now.cables.length <= MAX_CABLES ? toMarkup(conduitSection(now, { width })) : '';
+  }, { min: 280, max: 620, usual: 560 });
+  function changed() {
+    dirty.markDirty();
+    picture.redraw();
+  }
+  document.querySelector('.tool-columns__inputs').addEventListener('input', changed);
+  document.querySelector('.tool-columns__inputs').addEventListener('change', changed);
+  onUnitsChange(() => picture.redraw());
+
+  byId('addCableBtn').addEventListener('click', () => { tableBody.append(createCableRow()); changed(); });
+  tableBody.append(createCableRow());
+
+  // ---- The result ----
+  function drawResult(now) {
+    results.innerHTML = `<div id="fill-answer"></div>
+      <p><strong>Conduit:</strong> ${escapeHtml(now.type)} <span data-size-name="trade">${escapeHtml(now.tradeSize)}"</span> (ID ${now.insideDiameterIn.toFixed(2)}")</p>
+      ${now.cables.length ? `<p><strong>Fill:</strong> ${now.noDiameter.length ? 'at least ' : ''}${now.fillPct.toFixed(1)} % (allowed ${now.limitPct}%)</p>` : ''}
+      <p><strong>Counted:</strong> ${now.cables.length} cable${now.cables.length === 1 ? '' : 's'}${now.noDiameter.length ? `, without ${escapeHtml(now.noDiameter.join(', '))}` : ''}</p>
+      ${now.passingSize ? `<p><strong>Smallest passing size:</strong> ${escapeHtml(now.type)} <span data-size-name="trade">${escapeHtml(now.passingSize)}"</span> (${now.passingFillPct.toFixed(1)} % of ${now.limitPct}% allowed)</p>` : ''}`;
+    renderAnswer(results.querySelector('#fill-answer'), buildAnswer(describeConduitFill(now)), {
+      onAction: action => {
+        if (action !== 'use-passing') return;
+        sizeSelect.value = now.passingSize;
+        sizeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+    });
+    drawn = now;
+  }
+
+  /** @param {((title: string, message?: string) => void) | null} [fail] given while somebody types: the result area then says what is wrong */
+  function calculate(fail = null) {
+    clearFieldMessages();
+    const wrong = (control, text) => { if (fail) fail('Check the inputs', text); else showFieldMessage(control, text, { focus: true }); };
+    const now = check();
+    if (!now) { wrong(typeSelect, 'Choose a conduit type and trade size. The one in the Raceway Schedule is not in the list.'); return; }
+    if (!now.cableCount) {
+      const first = tableBody.children[0];
+      wrong(first ? field(first, 'od') : byId('addCableBtn'), first ? 'Enter the outside diameter, or the conductors and size for a typical one.' : 'Add a cable first.');
+      return;
+    }
+    if (now.cables.length > MAX_CABLES) { wrong(byId('addCableBtn'), `At most ${MAX_CABLES} cables in one conduit.`); return; }
+    drawResult(now);
+    byId('expandBtn').disabled = !now.cables.length;
+  }
+  byId('drawBtn').addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['drawBtn'], exports: ['expandBtn'], recalculate: calculate });
+  onUnitsChange(() => { if (drawn && results.innerHTML) drawResult(drawn); });
+  byId('expandBtn').disabled = true;
+  byId('expandBtn').addEventListener('click', () => { if (drawn) pictureWindow.show(largePictureSvg(drawn)); });
+
+  // ---- The conduits of the project ----
+  const project = { cables: readStoredList(getCables), conduits: readStoredList(getConduits), ductbanks: readStoredList(getDuctbanks) };
+  const conduitCount = listProjectConduits(project).length;
+
+  function drawHandoff(context) {
+    const name = context ? [context.conduitId, [context.type, context.tradeSize].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : '';
+    const cables = context?.cables?.length || 0;
+    const title = context ? `Reviewing ${name || 'selected conduit'}` : conduitCount ? 'Reviewing a blank conduit' : 'No conduits in a project yet';
+    const detail = context
+      ? `${cables ? `${cables} cable${cables === 1 ? '' : 's'} from the Cable Schedule` : 'No cables are assigned to this conduit yet'}. ${summarizeCableWorkflow(project.cables).routingReady} cable schedule row(s) are routing-ready. Changes here are not written back to the schedules.`
+      : conduitCount ? `${conduitCount} conduit${conduitCount === 1 ? ' is' : 's are'} in the project. Pick one to load its size and cables.` : 'Type a conduit and its cables below. In a project, conduits come from the Raceway Schedule and cables from the Cable Schedule.';
+    const list = (context?.availableConduits?.length ? context.availableConduits : buildProjectConduitFillContext(project)?.availableConduits || []).map(conduit =>
+      `<option value="${escapeHtml(conduit.id)}"${conduit.id === context?.conduitId ? ' selected' : ''}>${escapeHtml([conduit.id, conduit.ductbankId, `${conduit.cableCount} cable(s)`].filter(Boolean).join(' · '))}</option>`).join('');
+    byId('conduit-fill-handoff').innerHTML = `
+      <div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p></div>
+      <span>
+        ${list ? `<label for="conduit-fill-project-select">Project conduit</label><select id="conduit-fill-project-select" data-study-lifecycle-ignore="true"><option value="">New blank conduit</option>${list}</select>` : ''}
+        <a class="btn" href="racewayschedule.html">Raceway Schedule</a>
+        <a class="btn" href="cableschedule.html">Cable Schedule</a>
+        <a class="btn" href="optimalRoute.html">Routing</a>
+      </span>`;
+    const select = byId('conduit-fill-project-select');
+    if (select && !context?.conduitId) select.value = '';
+    select?.addEventListener('change', () => openConduit(select, context));
+  }
+
+  async function openConduit(select, before) {
+    const id = select.value;
+    const replace = !dirty.isDirty() || await openModal({
+      title: 'Replace conduit inputs?', description: `Your conduit and cable entries will be replaced by ${id || 'a new blank conduit'}.`,
+      primaryText: 'Replace', secondaryText: 'Cancel',
+    });
+    if (!replace) { select.value = before?.conduitId || ''; return; }
+    const url = new URL(location.href);
+    url.searchParams.delete(BLANK);
+    url.searchParams.delete('conduit');
+    url.searchParams.set(id ? 'conduit' : BLANK, id || '1');
+    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    if (id) { load(buildProjectConduitFillContext({ ...project, selectedConduitId: id })); return; }
+    tableBody.replaceChildren(createCableRow());
+    results.innerHTML = '';
+    clearFieldMessages();
+    drawHandoff(null);
+    picture.redraw();
+    dirty.markClean();
+  }
+
+  function load(context) {
+    const cables = Array.isArray(context.cables) ? context.cables : [];
+    if (context.type) { typeSelect.value = context.type; listSizes(); }
+    if (context.tradeSize) sizeSelect.value = context.tradeSize;
+    tableBody.replaceChildren(...(cables.length ? cables : [null]).map(cable => {
+      if (!cable) return createCableRow();
+      const od = cableOutsideDiameterIn(cable);
+      const row = createCableRow({
+        tag: cable.name || cable.tag || '', cable_type: cable.cable_type || 'Power',
+        // Parallel sets are separate cables. All of them are taken to be in this conduit.
+        quantity: String(physicalCableCount(cable)), conductors: cable.conductors || '', conductor_size: cable.conductor_size || '', od: od ? od.toFixed(3) : '',
+      });
+      const input = field(row, 'od');
+      if (od) showValueSource(input, projectValue(Number(od.toFixed(3)), 'in', 'Cable Schedule'));
+      else {
+        const typical = typicalCable(cable.conductors, cable.conductor_size);
+        // A diameter that nobody entered must not turn into a pass by itself: it is offered, not filled in.
+        showValueSource(input, missingValue('in', `No outside diameter in the Cable Schedule.${typical ? ` ${typical.detail.split('.')[0]}: ${typical.odIn} in.` : ''}`), typical ? { label: 'Use it', run: () => { suggestDiameter(row); input.dispatchEvent(new Event('change', { bubbles: true })); } } : null);
+      }
+      return row;
+    }));
+    clearFieldMessages();
+    results.innerHTML = '';
+    drawHandoff(context);
+    picture.redraw();
+    if (cables.length) calculate();
+    dirty.markClean();
+  }
+
+  const search = new URLSearchParams(location.search);
+  const requested = search.get('conduit') || '';
+  const stored = getItem('conduitFillData');
+  if (requested || !stored) {
+    const context = search.has(BLANK) && !requested ? null : buildProjectConduitFillContext({ ...project, selectedConduitId: requested });
+    if (context) load(context); else drawHandoff(null);
+  } else {
+    load({
+      type: stored.type, tradeSize: stored.tradeSize, conduitId: stored.conduitId, cables: stored.cables,
+      availableConduits: buildProjectConduitFillContext({ ...project, selectedConduitId: stored.conduitId })?.availableConduits || [],
+    });
+  }
+  if (stored) removeItem('conduitFillData');
+});

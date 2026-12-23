@@ -97,6 +97,6 @@ describe('trayFillRowFromCable', () => {
 describe('Cable Tray Fill page', () => {
   it('builds its rows with the shared mapper', () => {
     const page = readFileSync(new URL('../src/pages/cabletrayfill.js', import.meta.url), 'utf8');
-    assert.match(page, /cables = storedCables\.map\(trayFillRowFromCable\);/);
+    assert.match(page, /table\.set\(list\.map\(cable => \{ const row = trayFillRowFromCable\(cable\);/);
   });
 });

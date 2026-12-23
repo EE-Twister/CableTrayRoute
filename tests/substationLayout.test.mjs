@@ -10,6 +10,7 @@ import {
   extractEquipment,
   generateLayout,
   runSubstationLayout,
+  importEquipment,
 } from '../analysis/substationLayout.mjs';
 
 const approx = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg} (got ${a}, expected ${b} ±${tol})`);
@@ -196,6 +197,21 @@ const FIXTURE = [
 
   assert.throws(() => runSubstationLayout({ equipment: [] }), /No equipment/i, 'empty equipment rejected');
   assert.throws(() => runSubstationLayout({}), /No equipment/i, 'no input rejected');
+})();
+
+// The One-Line's own type names. They used to fall back to the first type in the list, a power transformer.
+(function testImport() {
+  const part = (id, type, subtype, more = {}) => ({ id, type, subtype, voltage: 13800, ...more });
+  const { equipment, other, indoors } = importEquipment({ components: [
+    part('T1', 'transformer', 'two_winding', { voltage: 480, props: { volts_primary: 13800, volts_secondary: 480 } }), part('B1', 'breaker', 'hv_cb'), part('S1', 'switch', 'single_throw'),
+    part('C1', 'ct', 'ct'), part('P1', 'vt', 'pt_vt'), part('M1', 'motor_load', 'motor_load'), part('V1', 'motor_controller', 'vfd'), part('R1', 'relay', 'relay_87'),
+    part('U1', 'utility_source', 'utility'), part('W1', 'busway', 'busway'), part('N1', 'annotation', 'text_box'), part('Q1', 'panel', 'mcc'),
+  ] });
+  assert.deepEqual(equipment.map(e => [e.id, e.type]), [['T1', 'transformer'], ['B1', 'circuit_breaker'], ['S1', 'disconnect_switch'], ['C1', 'instrument_transformer'], ['P1', 'instrument_transformer'], ['M1', 'motor'], ['V1', 'other'], ['Q1', 'switchgear']]);
+  assert.equal(equipment[0].voltageKv, 13.8, 'a transformer stands with its high side');
+  assert.deepEqual([other, indoors], [['V1'], ['R1']]);
+  assert.equal(classifyEquipment('control_building'), 'control_building', 'the page sends its own type name');
+  assert.equal(classifyEquipment('switchboard'), 'switchgear');
 })();
 
 console.log('substationLayout.test.mjs — all assertions passed');

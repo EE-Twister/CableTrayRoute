@@ -294,9 +294,16 @@ test.describe('Tray Hardware BOM', () => {
     await expect(page.locator('#loadClass')).toBeVisible();
   });
 
-  test('clicking generate with no raceway data does not crash', async ({ page }) => {
+  test('a typed run gives a list and a plan, and exports to Excel', async ({ page }) => {
+    await page.locator('#mode-typed').check();
+    await page.fill('#run-1-length', '200');
+    await page.fill('#run-1-width', '24');
     await page.click('#generateBtn');
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('#results .answer__headline')).toContainText('17 straight sections and 14 supports');
+    await expect(page.locator('#takeoff-plan svg')).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.click('#exportXlsxBtn');
+    expect((await download).suggestedFilename()).toMatch(/^tray-hardware-bom-.*\.xlsx$/);
   });
 });
 
@@ -477,8 +484,17 @@ test.describe('Conduit Bend Schedule 3D layout', () => {
     await dismissOnboarding(page);
   });
 
-  test('renders the 3D layout after calculate and highlights selected bends', async ({ page }) => {
+  test('draws the bend beside the form and gives where the marks go', async ({ page }) => {
+    await page.locator('#runs-container .bend-dim').first().fill('6');
     await page.click('#run-btn');
+    await expect(page.locator('#bend-sketch svg')).toBeVisible();
+    await expect(page.locator('#results .answer__headline')).toContainText('Put the marks 8.48 in apart');
+    await page.locator('#runs-container .bend-dim').first().fill('12');
+    await expect(page.locator('#results .answer__headline')).toContainText('Put the marks 16.97 in apart');
+  });
+
+  test('renders the 3D layout after calculate and highlights selected bends', async ({ page }) => {
+    await page.click('#example-btn');
     await expect(page.locator('#conduit-iso-canvas svg')).toBeVisible();
     await expect(page.locator('#conduit-iso-summary')).toContainText('run');
 
@@ -492,7 +508,7 @@ test.describe('Conduit Bend Schedule 3D layout', () => {
 
   test('keeps the 3D layout usable on mobile width', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 820 });
-    await page.click('#run-btn');
+    await page.click('#example-btn');
     await expect(page.locator('#conduit-iso-canvas svg')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(2);
@@ -842,7 +858,7 @@ test.describe('Clash Detection', () => {
   });
 
   test('has clearance input', async ({ page }) => {
-    await expect(page.locator('#clearanceFt')).toBeVisible();
+    await expect(page.locator('#clearance')).toHaveValue('3');
   });
 
   test('results region is present', async ({ page }) => {
@@ -853,9 +869,12 @@ test.describe('Clash Detection', () => {
     await expect(page.locator('#showSoft')).toBeChecked();
   });
 
-  test('running with no route data does not crash', async ({ page }) => {
+  test('checks two typed trays with no project', async ({ page }) => {
+    await expect(page.locator('#mode-pair')).toBeChecked();
+    for (const [id, value] of [['width-a', '24'], ['depth-a', '4'], ['bottom-a', '0'], ['width-b', '12'], ['depth-b', '4'], ['bottom-b', '6']]) await page.fill(`#${id}`, value);
+    await page.check('#pair-crossing');
     await page.click('#runBtn');
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('#results .answer__headline')).toHaveText('The trays are 2 in apart, and 3 in is wanted.');
   });
 
   test('results shows no-data message when no routes loaded', async ({ page }) => {

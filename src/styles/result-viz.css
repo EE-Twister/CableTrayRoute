@@ -86,5 +86,3 @@ table[data-result-stale]::before { display: table-caption; }
 @media print { .study-change-run { display: none; } }
 .dash-study-item:has(> .dash-study-why) { flex-wrap: wrap; }
 .dash-study-why { flex-basis: 100%; margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--muted-text, #5b6673); }
-.fill-gauge { display: inline-grid; justify-items: center; max-width: 11rem; text-align: center; }
-.fill-gauge-caption { margin: .2rem 0 0; color: var(--color-text-muted); font-size: .78rem; line-height: 1.3; }

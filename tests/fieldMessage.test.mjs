@@ -72,8 +72,8 @@ describe('the wording of a calculation error', () => {
 });
 
 describe('every message the pages write themselves', () => {
-  const SOURCES = ['differentialprotection.js', 'src/trayhardwarebom.js',
-    ...['battery', 'capacitorbank', 'clashdetect', 'dcshortcircuit', 'derinterconnect', 'designrulechecker', 'iec60287', 'spoolsheets', 'transientstability'].map(name => `src/pages/${name}.js`)];
+  const SOURCES = ['differentialprotection.js',
+    ...['battery', 'capacitorbank', 'dcshortcircuit', 'derinterconnect', 'designrulechecker', 'iec60287', 'spoolsheets', 'transientstability'].map(name => `src/pages/${name}.js`)];
 
   it('finds its field', () => {
     const lost = [];

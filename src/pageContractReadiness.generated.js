@@ -759,7 +759,6 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
       ]
     },
     "downstream": [
-      "groundgrid.html",
       "projectreport.html"
     ],
     "studyOutput": "substationLayout"

@@ -1,7 +1,19 @@
-import { showAlertModal } from '../components/modal.js';
-import { detectClashes, overallSeverity, CLASH_SEVERITY } from '../../analysis/clashDetect.mjs';
-import { getTrays } from '../../dataStore.mjs';
-import { showInputError } from '../components/fieldMessage.js';
+/** Clash Detection (clashdetect.html): the trays of the project against each other, or two typed ones. */
+import { buildAnswer } from '../../analysis/answerModel.mjs';
+import { CLASH_SEVERITY, detectClashes } from '../../analysis/clashDetect.mjs';
+import { defaultValue } from '../../analysis/valueRecord.mjs';
+import { getTrays, on, STORAGE_KEYS } from '../../dataStore.mjs';
+import { clashViews, pairSketch, typedPair } from '../clash/drawing.mjs';
+import { clashCsv, clashSummaryHtml, clashTableHtml, describeClashes, worstFirst } from '../clash/results.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { recalculateOnInput } from '../components/resultFreshness.js';
+import { drawAtWidth, toMarkup } from '../components/svgKit.mjs';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
+import { followUnits } from '../structural/sketchFields.mjs';
+import { saveTextFile } from '../structural/textOut.mjs';
+import { onUnitsChange } from '../units/unitLayer.mjs';
 
 document.addEventListener('DOMContentLoaded', () => {
   initSettings();
@@ -9,123 +21,75 @@ document.addEventListener('DOMContentLoaded', () => {
   initCompactMode();
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
+  const byId = id => document.getElementById(id);
+  const results = byId('results');
+  const pairMode = byId('mode-pair');
+  const number = id => { const value = parseFloat(byId(id).value); return Number.isFinite(value) ? value : null; };
+  const projectTrays = () => { const trays = getTrays(); return Array.isArray(trays) ? trays : []; };
+  let shown = null;
+  let picture = null;
 
-  const clearanceInput = document.getElementById('clearanceFt');
-  const showSoftChk    = document.getElementById('showSoft');
-  const runBtn         = document.getElementById('runBtn');
-  const resultsDiv     = document.getElementById('results');
+  // ---- The form ----
+  function showMode() {
+    const pair = pairMode.checked;
+    byId('pair-form').hidden = !pair;
+    byId('pair-sketch').hidden = !pair;
+    byId('project-options').hidden = pair;
+    byId('pair-apart-row').hidden = byId('pair-crossing').checked;
+    const count = projectTrays().length;
+    byId('project-count').textContent = count ? `${count} tray${count === 1 ? '' : 's'} in the Raceway Schedule.` : 'No trays in the Raceway Schedule yet.';
+  }
+  if (!projectTrays().length) { pairMode.checked = true; byId('mode-project').checked = false; }
+  ['mode-project', 'mode-pair', 'pair-crossing'].forEach(id => byId(id).addEventListener('change', showMode));
+  const sketch = followUnits(createInputSketch({ host: byId('pair-sketch'), ...pairSketch }));
+  linkFieldsToProject({ fields: { clearance: { record: defaultValue(3, 'in', 'The space NEMA VE 2 recommends beside a tray for work on it.') } } });
+  showMode();
+  sketch.refresh();
 
-  runBtn.addEventListener('click', () => {
-    const trays = getTrays();
-    if (!trays || trays.length === 0) {
-      resultsDiv.innerHTML = '<p class="field-hint" role="status">No trays found in the Raceway Schedule. Add trays with 3D coordinates first.</p>';
-      showAlertModal('No Data', 'No trays found in the Raceway Schedule. Add trays with 3D coordinates first.');
-      return;
-    }
+  // ---- The check ----
+  const PAIR_FIELDS = { widthA: 'width-a', depthA: 'depth-a', bottomA: 'bottom-a', widthB: 'width-b', depthB: 'depth-b', bottomB: 'bottom-b', apart: 'pair-apart' };
 
-    const clearanceFt = parseFloat(clearanceInput.value);
-    if (!Number.isFinite(clearanceFt) || clearanceFt < 0) {
-      showInputError('Minimum clearance must be a non-negative number.');
-      return;
-    }
-
-    let report;
-    try {
-      report = detectClashes(trays, { clearanceFt });
-    } catch (err) {
-      showAlertModal('Detection Error', err.message);
-      return;
-    }
-
-    const showSoft = showSoftChk.checked;
-    renderResults(report, showSoft, clearanceFt);
-  });
-
-  function renderResults(report, showSoft, clearanceFt) {
-    const { clashes, stats } = report;
-    const visible = showSoft
-      ? clashes
-      : clashes.filter(c => c.severity === CLASH_SEVERITY.HARD);
-
-    const severity = overallSeverity(clashes);
-    const compared = stats.pairs > 0;
-    const statusClass = !compared ? 'result-na'
-      : severity === 'fail' ? 'result-fail'
-      : severity === 'warning' ? 'result-warn'
-      : 'result-ok';
-
-    const statusLabel = !compared
-      ? 'Not Checked'
-      : severity === 'fail'
-      ? `${stats.hardClashes} Hard Clash${stats.hardClashes !== 1 ? 'es' : ''} Detected`
-      : severity === 'warning'
-      ? `${stats.softClashes} Clearance Violation${stats.softClashes !== 1 ? 's' : ''} Detected`
-      : 'No Clashes Detected';
-
-    let html = `
-      <div class="result-card ${statusClass}" role="status" aria-live="polite">
-        <h2>Result: ${esc(statusLabel)}</h2>
-        <table class="result-table" aria-label="Clash detection summary">
-          <tbody>
-            <tr><th scope="row">Trays Analysed</th><td>${stats.totalTrays}</td></tr>
-            <tr><th scope="row">Pairs Checked</th><td>${stats.pairs}</td></tr>
-            <tr><th scope="row">Joined Pairs</th><td>${stats.joints}</td></tr>
-            <tr><th scope="row">Hard Clashes</th>
-                <td class="${stats.hardClashes > 0 ? 'result-fail' : ''}">${stats.hardClashes}</td></tr>
-            <tr><th scope="row">Clearance Violations (< ${clearanceFt} ft)</th>
-                <td class="${stats.softClashes > 0 ? 'result-warn' : ''}">${stats.softClashes}</td></tr>
-          </tbody>
-        </table>
-        ${stats.notChecked.length ? `<p class="field-hint">Not checked, because the Raceway Schedule gives no start and end point: ${esc(stats.notChecked.join(', '))}.</p>` : ''}
-      </div>`;
-
-    if (visible.length > 0) {
-      const rows = visible.map(c => {
-        const rowClass = c.severity === CLASH_SEVERITY.HARD ? 'result-fail' : 'result-warn';
-        const severityLabel = c.severity === CLASH_SEVERITY.HARD ? 'Hard Clash' : 'Clearance Violation';
-        const gapOrOverlap = c.severity === CLASH_SEVERITY.HARD
-          ? `${Math.abs(c.minGapFt).toFixed(3)} ft overlap`
-          : `${c.minGapFt.toFixed(3)} ft gap`;
-        return `<tr class="${rowClass}">
-          <td>${esc(c.trayA)}</td>
-          <td>${esc(c.trayB)}</td>
-          <td><span class="status-badge ${rowClass}">${esc(severityLabel)}</span></td>
-          <td>${esc(gapOrOverlap)}</td>
-          <td>${esc(c.description)}</td>
-        </tr>`;
-      }).join('');
-
-      html += `
-        <section>
-          <h2>Clash Details (${visible.length} ${showSoft ? 'total' : 'hard'} clash${visible.length !== 1 ? 'es' : ''})</h2>
-          <table class="result-table" aria-label="Clash details">
-            <thead>
-              <tr>
-                <th scope="col">Tray A</th>
-                <th scope="col">Tray B</th>
-                <th scope="col">Type</th>
-                <th scope="col">Gap / Overlap</th>
-                <th scope="col">Description</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </section>`;
-    } else if (!compared) {
-      html += '<p class="result-na">Nothing was compared. Clash detection needs two or more trays with a start and end point in the <a href="racewayschedule.html">Raceway Schedule</a>.</p>';
-    } else if (severity !== 'fail' && severity !== 'warning') {
-      html += '<p class="result-ok">All tray pairs that could be checked pass the clash and clearance checks.</p>';
-    } else if (!showSoft && stats.softClashes > 0) {
-      html += `<p class="field-hint">Soft clash warnings are hidden. Enable "Include soft clash warnings" to view them.</p>`;
-    }
-
-    resultsDiv.innerHTML = html;
+  /** @param {(title: string, text: string, fieldId: string) => void} [fail] */
+  function calculate(fail = failBeside) {
+    const pair = pairMode.checked;
+    const clearanceIn = number('clearance');
+    const crossing = byId('pair-crossing').checked;
+    const positive = (id, words) => [id, pair && !(number(id) > 0), `Enter the ${words}, more than 0.`];
+    if (firstProblem(fail, [
+      ['clearance', clearanceIn === null || clearanceIn < 0, 'Enter the clearance you want, 0 or more.'],
+      positive('width-a', 'inside width of tray A'), positive('depth-a', 'depth of tray A'), ['bottom-a', pair && number('bottom-a') === null, 'Enter the height of the bottom of tray A.'],
+      positive('width-b', 'inside width of tray B'), positive('depth-b', 'depth of tray B'), ['bottom-b', pair && number('bottom-b') === null, 'Enter the height of the bottom of tray B.'],
+      ['pair-apart', pair && !crossing && !(number('pair-apart') >= 0), 'Enter the distance between the center lines.'],
+    ])) return;
+    const trays = pair ? typedPair(key => (key === 'crossing' ? crossing : number(PAIR_FIELDS[key]))) : projectTrays();
+    draw({ trays, pair, clearanceIn, report: detectClashes(trays, { clearanceFt: clearanceIn / 12 }), when: new Date() });
   }
 
-  function esc(s) {
-    return String(s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+  function draw(run) {
+    shown = run;
+    const { trays, pair, clearanceIn, report } = run;
+    const withSoft = byId('showSoft').checked;
+    const listed = worstFirst(report.clashes).filter(clash => withSoft || clash.severity === CLASH_SEVERITY.HARD);
+    run.listed = listed;
+    const hidden = report.clashes.length - listed.length;
+    results.innerHTML = `<div id="clash-answer" data-units-text="in"></div>
+      ${pair ? '' : `<div id="clash-picture" class="clash-picture"></div>
+      ${clashTableHtml(listed, report.stats)}
+      ${hidden && !withSoft ? `<p class="field-hint">${hidden} pair${hidden === 1 ? ' is' : 's are'} closer than the clearance and not listed. Tick the box above to see ${hidden === 1 ? 'it' : 'them'}.</p>` : ''}
+      ${clashSummaryHtml(report.stats, clearanceIn)}`}`;
+    renderAnswer(byId('clash-answer'), buildAnswer(describeClashes(report, { clearanceIn, pair })), { onAction: () => { pairMode.checked = true; byId('mode-project').checked = false; pairMode.dispatchEvent(new Event('change', { bubbles: true })); } });
+    picture?.stop();
+    picture = null;
+    const host = byId('clash-picture');
+    if (host) picture = drawAtWidth(host, width => { const node = clashViews(trays, listed, { width }); host.innerHTML = node ? toMarkup(node) : ''; }, { min: 280, max: 960 });
+    byId('export-btn').disabled = pair || !report.stats.pairs;
+    byId('print-btn').disabled = false;
   }
+
+  byId('runBtn').addEventListener('click', () => calculate());
+  recalculateOnInput({ regions: ['results'], run: ['runBtn'], exports: ['export-btn'], recalculate: calculate });
+  onUnitsChange(() => { if (shown && results.innerHTML) draw(shown); });
+  on(STORAGE_KEYS.trays, () => { showMode(); if (shown && !shown.pair && results.innerHTML) calculate(() => {}); });
+  byId('export-btn').addEventListener('click', () => { if (shown) saveTextFile('clash-list.csv', clashCsv(shown.listed, shown.report.stats, shown.clearanceIn, shown.when)); });
+  byId('print-btn').addEventListener('click', () => window.print());
 });

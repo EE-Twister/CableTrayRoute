@@ -21,7 +21,7 @@ export const STRUCTURAL_SECTIONS = Object.freeze([
 const ONE_TRAY = 'Tray entered on the page';
 const number = (/** @type {any} */ value, digits = 2) => (Number.isFinite(value) ? Number(Number(value).toFixed(digits)) : null);
 const percent = (/** @type {any} */ ratio) => (Number.isFinite(ratio) ? `${(ratio * 100).toFixed(1)}%` : null);
-const passFail = (/** @type {any} */ row) => (row.status === 'pass' ? 'PASS' : row.status === 'fail' ? 'FAIL' : 'Not checked');
+const passFail = (/** @type {any} */ row) => (row.status === 'pass' ? 'PASS' : row.status === 'fail' ? 'FAIL' : row.status === 'warn' ? 'Ask the maker' : 'Not checked');
 const head = (/** @type {Record<string, string>} */ labels) => Object.entries(labels).map(([key, label]) => ({ key, label }));
 
 /** @type {Record<string, (data: any) => { headers: Array<{ key: string, label: string }>, rows: any[], inputs: Record<string, any> }>} */
@@ -116,7 +116,7 @@ export function buildStructuralSections(studies = {}, approvals = {}, options = 
     const answer = describe(data);
     return [key, studySection({
       key, title, studyKey: key, data, approvals, options, headers: table.headers, rows: table.rows, identityKeys: ['formula'],
-      summary: { Result: answer?.headline, Check: VERDICT[answer?.status || 'na'], ...table.inputs },
+      summary: { Result: answer?.headline, Check: answer?.status === 'warn' && answer.label ? answer.label : VERDICT[answer?.status || 'na'], ...table.inputs },
       warnings: (answer?.coverage?.missed || []).map(item => `${item.label}: ${item.reason}`),
     })];
   });

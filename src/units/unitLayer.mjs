@@ -106,7 +106,10 @@ function convertDeclaredText(element, base, other, system) {
 }
 
 function convertSentence(element, list, system) {
-  textNodes(element).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
+  // A table in a results box may declare its own columns. Their cells are converted there, and only there: changed
+  // here as well, each would undo the other without end.
+  const columns = new Set([...element.querySelectorAll('thead th[data-base-unit]')].flatMap(columnCells));
+  textNodes(element).filter(node => !columns.size || !columns.has(node.parentElement?.closest('td,th'))).forEach(node => showText(node, text => convertText(text, list, system, { labels: false })));
 }
 
 /** A size that is a name keeps it. In metric its other name stands beside it. */
@@ -356,20 +359,25 @@ function cellAt(row, column) {
   return null;
 }
 
+/** The cells under a heading, without those that say or keep their own unit. */
+function columnCells(th) {
+  const table = th.closest('table');
+  if (!table) return [];
+  const column = columnOf(th);
+  const key = th.dataset.columnKey;
+  return [...table.querySelectorAll('tbody tr, tfoot tr')].filter(row => row.closest('table') === table)
+    // Headings above a group of columns shift the count, so tables that name their columns go by the name.
+    .map(row => (key ? [...row.children].find(item => item.dataset.columnKey === key) : cellAt(row, column)))
+    .filter(cell => cell && !cell.hasAttribute('data-base-unit') && !cell.hasAttribute('data-units-skip'));
+}
+
 function convertColumn(th, base, other, system) {
   const unit = shownUnit(base, system, other);
   const nodes = labelNodes(headingOf(th)).filter(node => convertLabel(baseTextOf(node), base, unit) !== null);
   // Cells with a unit of their own can be converted without the heading saying it.
-  const column = columnOf(th);
-  const key = th.dataset.columnKey;
-  const table = th.closest('table');
-  if (!table) return;
+  if (!th.closest('table')) return;
   const heading = nodes.length > 0;
-  table.querySelectorAll('tbody tr, tfoot tr').forEach(row => {
-    if (row.closest('table') !== table) return;
-    // Headings above a group of columns shift the count, so tables that name their columns go by the name.
-    const cell = key ? [...row.children].find(item => item.dataset.columnKey === key) : cellAt(row, column);
-    if (!cell || cell.hasAttribute('data-base-unit') || cell.hasAttribute('data-units-skip')) return;
+  columnCells(th).forEach(cell => {
     const fields = cell.querySelectorAll(FIELDS);
     fields.forEach(field => { if (!field.dataset.baseUnit && !field.closest('[data-units-skip]') && !/^(checkbox|radio|button|hidden)$/.test(field.type)) convertField(field, base, other, th, system); });
     if (fields.length) return;
