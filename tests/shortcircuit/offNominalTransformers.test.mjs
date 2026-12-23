@@ -120,10 +120,9 @@ const three = (id, lv) => ({ id, type: 'transformer', subtype: 'three_winding', 
   volts_hv: 400000, volts_lv: 120000, volts_tv: 30000, z_hv_lv_percent: 21, z_hv_tv_percent: 10, z_lv_tv_percent: 7, xr_ratio: 21 / 0.26,
   primary_connection: 'Wye (Grounded)', secondary_connection: 'Wye (Grounded)', tertiary_connection: 'Delta',
   connections: [{ target: 'B2', sourcePort: 1 }, { target: lv, sourcePort: 2 }] });
-/** @param {number} factor voltage factor left out of (1.1) or already in (1) the grid fault levels */
-const iecTestNetwork = factor => [
-  utility('Q1', 380000, (38 * 380 * Math.sqrt(3)) / factor, ['B1']),
-  utility('Q2', 110000, (16 * 110 * Math.sqrt(3)) / factor, ['B5']),
+const iecTestNetwork = () => [
+  utility('Q1', 380000, 38 * 380 * Math.sqrt(3), ['B1']),
+  utility('Q2', 110000, 16 * 110 * Math.sqrt(3), ['B5']),
   bus('B1', 380000, [{ target: 'T3', targetPort: 0 }, { target: 'T4', targetPort: 0 }]),
   three('T3', 'H'), three('T4', 'B8'),
   bus('B2', 110000, [{ target: 'B3', impedance: line(20, 0.12, 0.39) }, { target: 'B5', impedance: line(5, 0.12, 0.39, 2) }]),
@@ -133,9 +132,19 @@ const IEC_TEST_NETWORK_KA = { B1: 40.339, B2: 28.413, B3: 14.2095, B5: 28.7195, 
 
 describe('IEC TR 60909-4 test network with its true 400/120 kV ratings', () => {
   it('matches the published three-phase currents', () => {
-    const results = run(iecTestNetwork(1.1), { method: 'IEC', cMode: 'max', freqHz: 50 });
+    const results = run(iecTestNetwork(), { method: 'IEC', cMode: 'max', freqHz: 50 });
     for (const [id, published] of Object.entries(IEC_TEST_NETWORK_KA)) close(results[id].threePhaseKA, published, 0.01, id);
   });
+});
+
+describe('IEC 60909 grid at its declared fault level', () => {
+  // Z_Q = c x Un / (sqrt(3) x I"kQ): a grid declared at 10 kA gives 10 kA at its own bus, whatever c is.
+  for (const [kv, cMode] of [[20, 'max'], [110, 'max'], [20, 'min'], [0.48, 'min']]) {
+    it(`gives 10 kA back at ${kv} kV, ${cMode}`, () => {
+      const result = run([utility('Q', kv * 1000, 10 * kv * Math.sqrt(3), ['B']), bus('B', kv * 1000)], { method: 'IEC', cMode }).B;
+      close(result.threePhaseKA, 10, 0.01, 'declared');
+    });
+  }
 });
 
 describe('Studies that use the fault current', () => {

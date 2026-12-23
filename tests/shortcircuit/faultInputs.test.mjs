@@ -102,9 +102,9 @@ describe('minimum IEC 60909 fault (45)', () => {
   const min = { method: 'IEC', cMode: 'min' };
 
   it('leaves out running motors', () => {
-    // 0.90 x 20 MVA / (1.732 x 0.48 kV) = 21.65 kA from the utility alone
+    // 20 MVA / (1.732 x 0.48 kV) = 24.06 kA from the utility alone: its impedance has the factor c in it (IEC 60909)
     const bus = run(plant, min).B;
-    close(bus.threePhaseKA, 21.65, 0.01, 'minimum');
+    close(bus.threePhaseKA, 24.06, 0.01, 'minimum');
     assert.match(explainFaultCurrent(bus).join('\n'), /Motor contribution was not included: a minimum fault/);
     assert.ok(run(plant, { ...min, motorContribution: 'on' }).B.threePhaseKA > 25, 'motors can still be asked for');
     assert.ok(run(plant, { method: 'IEC', cMode: 'max' }).B.threePhaseKA > 26.5 + 4, 'the maximum keeps them');
@@ -112,7 +112,7 @@ describe('minimum IEC 60909 fault (45)', () => {
 
   it('leaves out inverters where another source feeds the bus, and keeps them where nothing else does', () => {
     const bess = place('bess_inverter', 'S', {}, ['B']);
-    close(run([placeUtility('U', 0.48, 20, ['B']), placeBus('B', 0.48), bess], min).B.threePhaseKA, 21.65, 0.01, 'with a utility');
+    close(run([placeUtility('U', 0.48, 20, ['B']), placeBus('B', 0.48), bess], min).B.threePhaseKA, 24.06, 0.01, 'with a utility');
     close(run([placeBus('B', 0.48), bess], min).B.threePhaseKA, 2.38, 0.01, 'alone');
   });
 });

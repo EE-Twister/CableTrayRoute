@@ -641,6 +641,11 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
       if (kG !== null) zMag *= kG;
     }
   }
+  // Z_Q = c x Un / (sqrt(3) x I"kQ), so that a fault at the grid's own bus gives back the declared fault level.
+  // https://mycableengineering.com/iec-60909-fault-calculations/
+  if (corrections && [comp?.type, comp?.subtype].includes('utility_source')) {
+    zMag *= iecCFactor(kv, corrections.cMode === 'min' ? 'min' : 'max', corrections.lvTolerancePct);
+  }
   const xr = parseNumeric(pickValue(comp, 'xr_ratio'));
   if (xr && Math.abs(xr) > 0.01) {
     const r = zMag / Math.sqrt(1 + xr * xr);
