@@ -21,6 +21,8 @@
  *   IEEE 446-1995  — Recommended Practice for Emergency Power Systems in Commercial Buildings
  */
 
+import { ASSUMED_STARTING_POWER_FACTOR } from './loadPower.mjs';
+
 /** Standard generator nameplate kW ratings per EGSA / ISO 8528 commercial availability. */
 export const STANDARD_GEN_SIZES_KW = [
   15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250,
@@ -135,6 +137,7 @@ export function derateForTemperature(ratedKw, ambientC) {
  * @param {number} params.powerFactor     Motor running power factor (0–1, default 0.85)
  * @param {number} params.efficiency      Motor full-load efficiency (0–1, default 0.92)
  * @param {number} params.lrcMultiplier   LRC multiplier (typically 5–7, default 6)
+ * @param {number} params.startingPowerFactor Motor power factor at standstill (0–1, default 0.3). It gives the starting kW.
  * @returns {{ startingKva: number, startingKw: number, recommendedGenKw: number }}
  */
 export function largestMotorStepLoad({
@@ -142,15 +145,18 @@ export function largestMotorStepLoad({
   powerFactor = 0.85,
   efficiency = 0.92,
   lrcMultiplier = 6,
+  startingPowerFactor = ASSUMED_STARTING_POWER_FACTOR,
 }) {
   if (!(motorHp > 0)) throw new Error('motorHp must be greater than zero');
   if (powerFactor <= 0 || powerFactor > 1) throw new Error('powerFactor must be in (0, 1]');
   if (efficiency <= 0 || efficiency > 1) throw new Error('efficiency must be in (0, 1]');
   if (!(lrcMultiplier > 0)) throw new Error('lrcMultiplier must be greater than zero');
 
+  if (!(startingPowerFactor > 0 && startingPowerFactor <= 1)) throw new Error('startingPowerFactor must be in (0, 1]');
+
   const runningKw = (motorHp * 0.746) / efficiency;
   const startingKva = Math.round((runningKw / powerFactor) * lrcMultiplier * 10) / 10;
-  const startingKw = Math.round(startingKva * powerFactor * 10) / 10;
+  const startingKw = Math.round(startingKva * startingPowerFactor * 10) / 10;
   // Generator sizing from step load — assume 0.80 pf rating on generator nameplate
   const recommendedGenKw = Math.ceil(startingKva * 0.80);
 
@@ -306,6 +312,7 @@ export function selectStandardSize(requiredKw) {
  * @param {number}  [inputs.motorPf=0.85]         Largest motor running power factor
  * @param {number}  [inputs.motorEff=0.92]        Largest motor full-load efficiency
  * @param {number}  [inputs.lrcMultiplier=6]      Motor locked-rotor current multiplier
+ * @param {number}  [inputs.motorStartPf=0.3]     Largest motor power factor at standstill
  * @param {number}  [inputs.xdPrimePct=25]        Generator transient reactance X'd (%)
  * @param {number}  [inputs.voltageDipLimitPct=35] Project-specific voltage-dip screening limit (%)
  * @param {number}  [inputs.fuelCapGal=0]         Fuel tank capacity (gal), 0 = skip
@@ -324,6 +331,7 @@ export function runGeneratorSizingAnalysis(inputs) {
     motorPf = 0.85,
     motorEff = 0.92,
     lrcMultiplier = 6,
+    motorStartPf = ASSUMED_STARTING_POWER_FACTOR,
     xdPrimePct = 25,
     voltageDipLimitPct = 35,
     fuelCapGal = 0,
@@ -360,6 +368,7 @@ export function runGeneratorSizingAnalysis(inputs) {
       powerFactor: motorPf,
       efficiency: motorEff,
       lrcMultiplier,
+      startingPowerFactor: motorStartPf,
     });
 
     // Determine required kW accounting for motor start: the smallest set whose
@@ -466,6 +475,7 @@ export function runGeneratorSizingAnalysis(inputs) {
     motorPf,
     motorEff,
     lrcMultiplier,
+    motorStartPf,
     xdPrimePct,
     stepLoad,
     stepRequiredKw,

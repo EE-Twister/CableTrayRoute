@@ -30,7 +30,7 @@ export function startChartModel(result, criteria) {
 export function startChartNote(result) {
   const type = result.starterType || result.type;
   const shape = ['vfd', 'soft_starter'].includes(type) ? 'The starter is taken to hold its current limit through the ramp.' : 'The speed is taken to rise evenly, and the current falls as the motor nears full speed.';
-  return `The dip and the time are the study’s. ${shape}${type === 'wye_delta' ? ' A second, shorter dip can follow the change to delta. This study doesn’t include it.' : ''}`;
+  return `The dip and the time are the study’s. ${shape}${type === 'wye_delta' ? ' The deepest dip can come at the change to delta, later than it is drawn here.' : ''}`;
 }
 
 export function mountMotorDetail({ host, chart, inputs, rows, rowOf, resultOf, criteria }) {

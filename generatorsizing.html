@@ -115,7 +115,8 @@ altitudeFactor = 1 − 0.01 × max(0, (altitude_ft − 500) / 1000)   [turbochar
         <pre>requiredNameplateKW = requiredSiteKW / (altitudeFactor × tempFactor)</pre>
 
         <p><strong>Motor start step load</strong> (IEEE 446 §5.3):</p>
-        <pre>startingKVA = (HP × 0.746) / (PF × efficiency) × LRC_multiplier</pre>
+        <pre>startingKVA = (HP × 0.746) / (PF × efficiency) × LRC_multiplier
+startingKW = startingKVA × starting power factor</pre>
 
         <p><strong>Transient voltage dip</strong> (IEEE 446 §5.4):</p>
         <pre>dip% = (stepLoadKVA / genKVA) × X'd%</pre>
@@ -278,6 +279,16 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           <div class="field-row">
             <label for="motor-eff">Motor full-load efficiency</label>
             <input type="number" id="motor-eff" min="0.1" max="1" step="0.01" value="0.92">
+          </div>
+
+          <div class="field-row">
+            <label for="motor-start-pf">Motor starting power factor</label>
+            <input type="number" id="motor-start-pf" min="0.05" max="1" step="0.01" value="0.3"
+                   aria-describedby="motor-start-pf-hint">
+            <p id="motor-start-pf-hint" class="field-hint">
+              The power factor of the motor at standstill, from its data sheet. It gives the starting kW, not the
+              generator size. About 0.2 to 0.3 for large motors, higher for small ones. 0.3 is used when you have no value.
+            </p>
           </div>
 
           <div class="field-row">

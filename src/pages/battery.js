@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
     host: document.getElementById('battery-loads'), name: 'battery', what: 'this UPS',
     loads: projectLoadRows(getLoads()), chosen: savedStudy?.servedLoads?.ids || null,
     onChange: () => {
-      ['averageLoadKw', 'peakLoadKw'].forEach(field => projectOverrides.delete(field));
+      ['averageLoadKw', 'peakLoadKw', 'peakStartingKva'].forEach(field => projectOverrides.delete(field));
       applyProjectInputs();
     },
   });
@@ -120,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
       systemLabel: 'system-label',
       averageLoadKw: 'avg-load-kw',
       peakLoadKw: 'peak-load-kw',
+      peakStartingKva: 'peak-starting-kva',
       runtimeHours: 'runtime-hours',
       upsPowerFactor: 'ups-pf',
     };
@@ -152,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreManufacturerDutyCycleInputs(saved);
     (saved.projectLink?.overrides || []).forEach(field => projectOverrides.add(field));
     const savedFieldIds = {
-      systemLabel: 'system-label', averageLoadKw: 'avg-load-kw', peakLoadKw: 'peak-load-kw',
+      systemLabel: 'system-label', averageLoadKw: 'avg-load-kw', peakLoadKw: 'peak-load-kw', peakStartingKva: 'peak-starting-kva',
       runtimeHours: 'runtime-hours', ambientTempC: 'ambient-temp-c', upsPowerFactor: 'ups-pf',
     };
     Object.entries(savedFieldIds).forEach(([fieldName, id]) => {
@@ -192,8 +193,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let result;
     let runContext;
     try {
-      const usesMotorStart = !projectOverrides.has('peakLoadKw')
-        && projectInputModel?.bindings?.peakLoadKw?.sourcePath === 'studyResults.motorStart';
+      const usesMotorStart = ['peakLoadKw', 'peakStartingKva'].some(field => !projectOverrides.has(field)
+        && projectInputModel?.bindings?.[field]?.sourcePath?.startsWith('studyResults.motorStart'));
       runContext = captureStudyRunContext('batterySizing', {
         inputs,
         options: inputs,
@@ -233,6 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const averageLoadKw   = getFloat('avg-load-kw');
     const peakLoadKw      = getFloat('peak-load-kw');
+    const peakStartingKva = getFloat('peak-starting-kva') || null;
     const runtimeHours    = getFloat('runtime-hours');
     const chemistry       = get('chemistry').value;
     const ambientTempC    = getFloat('ambient-temp-c');
@@ -293,6 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
       systemLabel,
       averageLoadKw,
       peakLoadKw,
+      peakStartingKva,
       runtimeHours,
       chemistry,
       ambientTempC,
@@ -578,7 +581,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <span class="result-value">${r.kvaRequired.toFixed(1)} kVA</span>
           </div>
           <p class="field-hint result-formula">
-            kVA = ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF = ${r.kvaRequired.toFixed(1)} kVA
+            ${r.peakStartingKva > r.peakLoadKw / r.upsPowerFactor
+    ? `The motor start of ${r.kvaRequired.toFixed(1)} kVA sets it. ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF is less.`
+    : `kVA = ${r.peakLoadKw} kW / ${r.upsPowerFactor} PF = ${r.kvaRequired.toFixed(1)} kVA`}
           </p>
           <div class="result-row">
             <span class="result-label">Screening standard UPS size</span>

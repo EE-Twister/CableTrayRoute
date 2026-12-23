@@ -20,6 +20,11 @@ export function tapReviewSummary(review) {
   return `Evaluated ${count} transformer${review.transformers?.length === 1 ? '' : 's'} · ${review.balanced ? 'balanced' : 'A/B/C'} load flow · ${limitLabel} ${formatTapReviewPu(review.voltageLimits?.minPu)} to ${formatTapReviewPu(review.voltageLimits?.maxPu)}`;
 }
 
+/** A tap in percent of the winding that carries it, with its volts, or the Load Flow ratio in a review saved without them. @param {TapRecord} at */
+export function tapReviewPosition(at) {
+  return `${formatTapReviewPercent(at.tapPercent)} (${Number.isFinite(at.tapVolts) ? `${formatTapReviewNumber(at.tapVolts, 1)} V` : formatTapReviewPu(at.tapRatio)})`;
+}
+
 /** @param {TapRecord} record */
 export function tapReviewIneligibleText(record) {
   return `${record.reasonText || 'Tap constraints are incomplete.'} Add or verify LTC enabled state, range, and step in transformer properties.`;
@@ -30,7 +35,8 @@ export function tapReviewDetails(record) {
   const rangeText = Number.isFinite(record.minTapVolts) && Number.isFinite(record.maxTapVolts)
     ? `${formatTapReviewNumber(record.minTapVolts, 1)}–${formatTapReviewNumber(record.maxTapVolts, 1)} V`
     : `${formatTapReviewPercent((record.minRatio - 1) * 100)} to ${formatTapReviewPercent((record.maxRatio - 1) * 100)}`;
-  return `Permitted range ${rangeText} · step ${formatTapReviewPercent(record.stepPercent)} · setpoint ${formatTapReviewPu(record.setpointPu)} · voltage limits ${formatTapReviewPu(record.minVoltagePu)} to ${formatTapReviewPu(record.maxVoltagePu)} · controlled bus ${record.controlledBusId || 'secondary bus'}`;
+  const winding = record.tapWinding ? ` on the ${record.tapWinding} winding` : '';
+  return `Permitted range ${rangeText}${winding} · step ${formatTapReviewPercent(record.stepPercent)} · setpoint ${formatTapReviewPu(record.setpointPu)} · voltage limits ${formatTapReviewPu(record.minVoltagePu)} to ${formatTapReviewPu(record.maxVoltagePu)} · controlled bus ${record.controlledBusId || 'secondary bus'}`;
 }
 
 /**
@@ -42,9 +48,11 @@ export function tapReviewRecommendation(record) {
     return { text: record.recommendationReason || 'No feasible permitted tap step was found.', warning: true };
   }
   const reason = record.recommendationReason || '';
+  const at = ratio => record.cases?.find(item => item.tapRatio === ratio) || { tapRatio: ratio, tapPercent: (ratio - 1) * 100 };
+  const winding = record.tapWinding ? ` on the ${record.tapWinding} winding` : '';
   const text = record.recommendedTapRatio === record.currentTapRatio
-    ? `Recommendation: keep the current ${formatTapReviewPercent((record.currentTapRatio - 1) * 100)} tap. ${reason}`
-    : `Recommendation: ${formatTapReviewPercent((record.recommendedTapRatio - 1) * 100)} tap (${formatTapReviewPu(record.recommendedTapRatio)} ratio). ${reason}`;
+    ? `Recommendation: keep the current tap, ${tapReviewPosition(at(record.currentTapRatio))}${winding}. ${reason}`
+    : `Recommendation: tap ${tapReviewPosition(at(record.recommendedTapRatio))}${winding}. ${reason}`;
   return { text, warning: false };
 }
 
@@ -69,7 +77,7 @@ export function tapReviewCaseRow(record, candidate) {
   return {
     current: Boolean(candidate.isCurrent),
     recommended,
-    tap: `${formatTapReviewPercent(candidate.tapPercent)} (${formatTapReviewPu(candidate.tapRatio)})`,
+    tap: tapReviewPosition(candidate),
     controlledBus: `${formatTapReviewPu(candidate.targetVoltagePu)}${candidate.targetVoltagePu !== null ? ` · ${formatTapReviewPercent(candidate.deltaVoltagePct)}` : ''}`,
     delta: candidate.isCurrent ? 'Current' : formatTapReviewPu(candidate.deltaVoltagePu),
     systemRange: `${formatTapReviewPu(candidate.systemMinPu)}–${formatTapReviewPu(candidate.systemMaxPu)}`,

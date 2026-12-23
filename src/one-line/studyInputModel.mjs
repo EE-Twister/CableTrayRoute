@@ -93,6 +93,7 @@ export function createStudyInputFieldSpecs({
       { name: 'full_load_amps', label: 'Full-Load Amps (A)', type: 'number', required: false, defaultValue: component => component.rated_current_a || component.rated_current || '' },
       { name: 'pf', label: 'Power Factor', type: 'number', required: false, defaultValue: 0.88 },
       { name: 'efficiency', label: 'Efficiency (%)', type: 'number', required: false, defaultValue: 95 },
+      { name: 'starting_pf', label: 'Starting Power Factor', type: 'number', required: false, defaultValue: '' },
       { name: 'lr_current_pu', label: 'Locked-Rotor Current (x FLA)', type: 'number', required: false, defaultValue: 6 },
       { name: 'inrushMultiple', label: 'Inrush Multiple (x FLA)', type: 'number', required: false, defaultValue: 6 },
       { name: 'thevenin_r', label: 'Thevenin R (ohm)', type: 'number', required: false, defaultValue: '' },

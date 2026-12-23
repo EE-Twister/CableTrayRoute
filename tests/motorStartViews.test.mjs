@@ -15,13 +15,15 @@ import { convert } from '../src/units/unitTable.mjs';
 
 const widths = [280, 320, 500, 640];
 const criteria = { maxVoltageSagPct: 15, maxAccelerationTimeSec: 10 };
-const motor = more => calculateMotorStartCase(normalizeMotorStartInput({ id: 'm', tag: 'P-1', hp: 100, voltage: 480, pf: 0.9, efficiency: 0.9, inrushMultiple: 6, thevenin_r: 0.01, thevenin_x: 0.05, inertia: 2.107, ...more }), criteria);
+const motor = more => calculateMotorStartCase(normalizeMotorStartInput({ id: 'm', tag: 'P-1', hp: 100, voltage: 480, pf: 0.9, efficiency: 0.9, inrushMultiple: 6, thevenin_r: 0.01, thevenin_x: 0.05, inertia: 2.107, load_torque_curve: '0:0 100:0', ...more }), criteria);
 
 it('draws the dip and the recovery with the study’s own numbers', () => {
   // 100 hp: FLA 110.8 A, start 664.7 A over 0.05099 ohm: 1.732 x 664.7 x 0.05099 / 480 = 12.2%.
-  // Running takes 110.8 / 664.7 = 1/6 of it: 2.0%. T = 2.107 x 188.5 / 395.8 = 1.00 s.
+  // Running takes 110.8 / 664.7 = 1/6 of it: 2.0%.
+  // The time is the study's own, stepped with no load torque.
   const profile = motorStartProfile(motor({}));
-  assert.ok(Math.abs(profile.lowestPct - 87.8) < 0.05 && Math.abs(profile.runningPct - 97.96) < 0.05 && Math.abs(profile.seconds - 1) < 0.01);
+  assert.equal(profile.seconds, motor({}).accelTime);
+  assert.ok(Math.abs(profile.lowestPct - 87.8) < 0.05 && Math.abs(profile.runningPct - 97.96) < 0.05 && Math.abs(profile.seconds - 1.03) < 0.01);
   assert.equal(Math.min(...profile.points.map(point => point[1])), profile.lowestPct);
   const volts = profile.points.filter(([time]) => time >= 0).slice(1).map(point => point[1]);
   assert.ok(volts.every((value, index) => index === 0 || value >= volts[index - 1] - 1e-9), 'it only recovers');
@@ -31,7 +33,7 @@ it('draws the dip and the recovery with the study’s own numbers', () => {
   assert.equal(drive.seconds, 10);
   assert.equal(motorStartProfile({}), null);
   assert.equal(motorStartProfile(motor({ inertia: 9000 })).stalled, true);
-  assert.match(startChartNote({ starterType: 'wye_delta' }), /second, shorter dip/);
+  assert.match(startChartNote({ starterType: 'wye_delta' }), /can come at the change to delta/);
 });
 
 it('turns a fault current into ohms, and lb·ft² into kg·m²', () => {
@@ -77,5 +79,10 @@ it('answers for a pass, a failure, a stalled motor and motors left out', () => {
   assert.equal(failing.status, 'fail');
   assert.match(failing.headline, /^1 motor of 2 misses a criterion\. The deepest voltage dip is 48\.\d%, P-9 started direct on line/);
   assert.match(say([motor({ inertia: 9000 })]).measures[1].note, /does not reach speed/);
+  assert.equal(say([motor({ inertia: 9000 })], { criteria: { maxVoltageSagPct: 15, maxAccelerationTimeSec: 90 } }).status, 'fail', 'a stalled motor misses a limit above 60 s too');
+  const untimed = say([motor({ thevenin_x: 0.01, load_torque_curve: '' })]);
+  assert.deepEqual([untimed.status, untimed.label, untimed.measures[1].valueText], ['warn', 'Partly checked', 'Not checked']);
+  assert.match(untimed.headline, /pulls the voltage down by \d\.\d%\. Its time to reach speed is not worked out\.$/);
+  assert.match(say([motor({ thevenin_x: 0.01, load_torque_curve: '' }), motor({ thevenin_x: 0.01 })]).headline, /^No motor misses a criterion, but the time to reach speed is not worked out for 1 motor of 2\./);
   assert.equal(describeStudyAnswer('motorStart', { m1: { voltageSagPct: 3 } }).status, 'na', 'the results saved from the One-Line have another shape');
 });

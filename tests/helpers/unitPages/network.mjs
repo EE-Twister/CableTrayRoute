@@ -16,8 +16,8 @@ export default {
     press: '#run-motors-btn',
     type: {
       '#motor-inputs .motor-hp': '100', '#motor-inputs .motor-volts': '480', '#motor-inputs .motor-r': '0.01', '#motor-inputs .motor-x': '0.05',
-      // 50 lb·ft² x 0.45359237 x 0.3048² = 2.1070 kg·m². The start then takes 2.107 x 188.5 / 395.8 = 1.00 s.
-      '#motor-inputs .motor-inertia': ['50', '2.10700554'],
+      // 50 lb·ft² x 0.45359237 x 0.3048² = 2.1070 kg·m². With no load torque the default motor curve takes it to speed in 1.03 s.
+      '#motor-inputs .motor-inertia': ['50', '2.10700554'], '#motor-inputs .motor-load': '0:0 100:0',
     },
     regions: ['motorstart-results', 'motor-sketch'],
     shows: [/takes 1\.0 s to reach speed/, /Turning mass 2\.107\d* kg·m²/],

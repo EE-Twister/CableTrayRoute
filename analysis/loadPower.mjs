@@ -16,6 +16,12 @@ import { enteredVoltage, readSystemVoltage } from './systemVoltage.mjs';
 export const KW_PER_HP = 0.746;
 /** Used where nobody entered one; the caller has to show them as assumed. */
 export const ASSUMED_POWER_FACTOR = 0.9;
+/**
+ * A motor's power factor at standstill, where nobody entered one. Published examples use 0.25 for 200 hp
+ * (https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting) and 0.20 for motors under
+ * 1000 hp, with "much higher" for small ones (https://www.cedengineering.com/userfiles/Introduction%20to%20Motor%20Starting%20Analysis-R1.pdf).
+ */
+export const ASSUMED_STARTING_POWER_FACTOR = 0.3;
 const ASSUMED_MOTOR_EFFICIENCY = 0.9;
 
 const KW_FIELDS = ['kw', 'kW', 'power_kw', 'powerKw', 'load_kw'];

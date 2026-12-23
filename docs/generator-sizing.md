@@ -100,7 +100,10 @@ Starting a large motor across-the-line creates a momentary high-current demand (
 
 ```
 startingKVA = (HP × 0.746) / (PF × efficiency) × LRC_multiplier
+startingKW  = startingKVA × starting power factor
 ```
+
+The running power factor sets the full-load current, and with it the starting kVA. The starting kW needs the motor's power factor at standstill, which is far lower: 0.3 unless you enter one. A 200 hp motor of 1,180 kVA at a starting power factor of 0.25 takes 295 kW ([EC&M example](https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting)).
 
 Typical LRC multipliers:
 
@@ -197,7 +200,7 @@ runtime.
 | `DIESEL_SFC_LB_PER_HP_HR` | Default SFC constant (0.38 lb/hp-hr) |
 | `derateForAltitude(ratedKw, altitudeFt, aspiration)` | Altitude derating per NFPA 110 Annex B |
 | `derateForTemperature(ratedKw, ambientC)` | Temperature derating per ISO 8528-1 |
-| `largestMotorStepLoad({ motorHp, powerFactor, efficiency, lrcMultiplier })` | Motor starting kVA demand (IEEE 446 §5.3) |
+| `largestMotorStepLoad({ motorHp, powerFactor, efficiency, lrcMultiplier, startingPowerFactor })` | Motor starting kVA and kW demand (IEEE 446 §5.3) |
 | `estimateVoltageDip({ stepLoadKva, genKva, xdPrimePct })` | Transient voltage dip check (IEEE 446 §5.4) |
 | `continuousLoad(loads)` | Sum all loads with demand factors |
 | `fuelRuntime({ loadKw, fuelCapGal, sfcLbPerHpHr })` | Fuel consumption rate and runtime |

@@ -153,8 +153,17 @@ describe('largestMotorStepLoad — IEEE 446 §5.3 motor starting demand', () => 
     });
     // runningKw = 100×0.746/0.92 = 81.09; startingKva = 81.09/0.85 × 6 = 572.4
     approx(r.startingKva, 572.4, 0.01);
-    assert.ok(r.startingKw > 0, 'startingKw must be positive');
+    // At standstill the power factor is 0.3 unless entered: 572.4 x 0.3 = 171.7 kW, not 572.4 x 0.85.
+    approx(r.startingKw, 171.7, 0.01);
     assert.ok(r.recommendedGenKw > 0, 'recommendedGenKw must be positive');
+  });
+
+  it('gives the starting kW of a published example', () => {
+    // https://www.ecmweb.com/basics/article/20885994/sizing-gen-sets-for-large-motor-starting : 200 hp code G, 5.9 kVA/hp,
+    // 1180 kVA, starting power factor 0.25, 295 kW. 1180 x 0.92 x 0.91 / (200 x 0.746) = 6.6212 is the multiple that gives 1180 kVA.
+    const r = largestMotorStepLoad({ motorHp: 200, powerFactor: 0.91, efficiency: 0.92, lrcMultiplier: 6.6212, startingPowerFactor: 0.25 });
+    approx(r.startingKva, 1180, 0.001);
+    approx(r.startingKw, 295, 0.001);
   });
 
   it('recommendedGenKw = ceil(startingKva × 0.80)', () => {

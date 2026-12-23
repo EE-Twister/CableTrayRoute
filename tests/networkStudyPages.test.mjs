@@ -88,6 +88,7 @@ const cases = {
     put(cell('comp-pmp-101', 'pf'), '0.9');
     put(cell('comp-pmp-101', 'eff'), '0.9');
     put(cell('comp-pmp-101', 'inertia'), '2.107');
+    put(cell('comp-pmp-101', 'load'), '0:0 25:6 50:25 75:56 100:100');
     page.byId('motor-detail-pick').value = 'comp-pmp-101';
     page.type('motor-fault-ka', '10');
     page.type('motor-fault-xr', '4');
@@ -117,8 +118,20 @@ const cases = {
     [['hp', '100'], ['volts', '480'], ['r', '0.01'], ['x', '0.05'], ['inertia', '50']].forEach(([field, value]) => { cell(field).value = value; cell(field).dispatchEvent(new Event('input', { bubbles: true })); });
     page.byId('run-motors-btn').click();
     await page.wait(60);
-    // 664.7 A x 0.05099 ohm x 1.732 / 480 = 12.2%. 50 kg·m² x 188.5 / 395.8 N·m = 23.8 s.
-    assert.match(answer(page), /Fails.*12\.2%.*23\.8 s/);
+    // 664.7 A x 0.05099 ohm x 1.732 / 480 = 12.2%. Without the load torque there is no time, and no pass.
+    assert.match(answer(page), /Partly checked|Near the limit/);
+    assert.match(answer(page), /12\.2%.*Its time to reach speed is not worked out/);
+    assert.match(textOf(page.byId('motorstart-results')), /Incomplete/);
+    assert.match(textOf(cell('load').closest('td')), /Enter the load torque/);
+    // Words are no curve.
+    cell('load').value = 'fan'; cell('load').dispatchEvent(new Event('input', { bubbles: true }));
+    page.byId('run-motors-btn').click();
+    assert.match(textOf(cell('load').closest('td')), /Enter pairs of speed and torque/);
+    // A fan at the motor's full torque: 50 kg·m² takes 32.5 s.
+    cell('load').value = '0:0 25:6 50:25 75:56 100:100'; cell('load').dispatchEvent(new Event('input', { bubbles: true }));
+    page.byId('run-motors-btn').click();
+    await page.wait(60);
+    assert.match(answer(page), /Fails.*12\.2%.*32\.\d s/);
     assert.match(page.line().textContent, /Not saved/i);
     page.byId('add-motor-btn').click();
     assert.equal(page.document.querySelectorAll('.motor-tag').length, 2);

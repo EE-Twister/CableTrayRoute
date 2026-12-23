@@ -80,6 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
       motorHp: 'motor-hp',
       motorPf: 'motor-pf',
       motorEff: 'motor-eff',
+      motorStartPf: 'motor-start-pf',
     };
     if (force) site.refresh();
     followSiteStrip(site, SITE_INPUTS, projectInputModel.bindings, projectOverrides);
@@ -166,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const usesMotorStart = ['motorHp', 'motorPf', 'motorEff']
+    const usesMotorStart = ['motorHp', 'motorPf', 'motorEff', 'motorStartPf']
       .some(fieldName => projectInputModel?.bindings?.[fieldName]?.sourcePath?.startsWith('studyResults.motorStart'));
     const runContext = captureStudyRunContext('generatorSizing', {
       inputs,
@@ -240,6 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const motorHp = getFloat('motor-hp') || 0;
     const motorPf = getFloat('motor-pf') || 0.85;
     const motorEff = getFloat('motor-eff') || 0.92;
+    const motorStartPf = Math.min(1, getFloat('motor-start-pf')) || 0.3;
     const lrcMultiplier = getFloat('lrc-multiplier') || 6;
     const xdPrimePct = getFloat('xd-prime');
     if (motorHp > 0 && !(xdPrimePct > 0 && xdPrimePct < 100)) {
@@ -261,6 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
       motorHp,
       motorPf,
       motorEff,
+      motorStartPf,
       lrcMultiplier,
       xdPrimePct,
       voltageDipLimitPct,
@@ -287,6 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
     set('motor-hp', r.motorHp);
     set('motor-pf', r.motorPf);
     set('motor-eff', r.motorEff);
+    set('motor-start-pf', r.motorStartPf);
     set('xd-prime', r.xdPrimePct);
     set('lrc-multiplier', r.lrcMultiplier);
     set('voltage-dip-limit', r.voltageDip?.limit);

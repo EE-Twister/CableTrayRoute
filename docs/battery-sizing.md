@@ -199,6 +199,7 @@ applicable battery standard govern the final margin.
 |-------|-------------|---------------|
 | Average load (kW) | Continuous load the battery must sustain | 1–10,000 kW |
 | Peak load (kW) | Instantaneous maximum for UPS kVA sizing | ≥ average |
+| Starting kVA of the largest motor | Blank when no motor starts on the UPS. Filled in from Motor Starting | |
 | Runtime (hours) | Required discharge duration | 0.25–8 h |
 | Chemistry | Lead-acid, lithium-ion, or NiCd | See table above |
 | Ambient temp (°C) | Battery room / enclosure temperature | −40 to +40 °C |
@@ -254,7 +255,9 @@ room temperature. It uses the same temperature and aging factors as the sizing, 
 bank of exactly the required size gives exactly the required runtime. Use this to
 evaluate load shedding strategies.
 
-**UPS kVA** — standard UPS size ≥ peak_kW / UPS_PF. For requirements above the
+**UPS kVA** — standard UPS size ≥ the larger of peak_kW / UPS_PF and the starting kVA
+of the largest motor on the UPS. A motor starts at a power factor of about 0.3, so its
+starting kW alone would give a UPS that can't deliver the current. For requirements above the
 1,000 kVA catalog maximum, the standard selection is unavailable and the warning
 identifies the required kVA and the need for an engineered or manufacturer-specific
 selection. This screen does not establish inverter overload, crest-factor,
@@ -282,7 +285,7 @@ field-verified terminal layouts.
 | [Load Flow](../loadFlow.html) | Bus-level average P (kW) for sizing input |
 | [Short Circuit](../shortCircuit.html) | For DC arc flash analysis (Gap #58) if battery bank feeds DC switchgear |
 | [Arc Flash](../arcFlash.html) | UPS as an additional fault source for incident energy |
-| [Motor Start](../motorStart.html) | Starting transient of motors on UPS bus sets peak load |
+| [Motor Start](../motorStart.html) | Starting kW and starting kVA of the largest motor on the UPS bus |
 
 ---
 
@@ -332,7 +335,7 @@ All functions are exported from `analysis/batterySizing.mjs` with no DOM depende
 | `designCapacityKwh(kwhNet, chemistry, tempC, margin)` | Generic five-step screening chain |
 | `standardBankSize(kwhRequired)` | Select nearest standard bank kWh |
 | `runtimeCurve(kwhSelected, loadKw, chemistry, tempC)` | Runtime at 25/50/75/100/125% load |
-| `upsKvaRequired(peakKw, upsPF)` | UPS kVA requirement and standard size |
+| `upsKvaRequired(peakKw, upsPF, startingKva)` | UPS kVA requirement and standard size |
 | `normalizeManufacturerDischargeTable(rows)` | Validate and order entered product discharge data |
 | `interpolateManufacturerDischargeCurrent(rows, duration)` | Bounded log-log interpolation without extrapolation |
 | `sizeManufacturerDutyCycle(inputs)` | Evaluate every duty-cycle section and select parallel strings |
