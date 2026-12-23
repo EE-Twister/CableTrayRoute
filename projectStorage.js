@@ -780,10 +780,11 @@ function writeRawStorage(key, value, options = {}) {
     if (value === null || value === undefined) {
       storage.removeItem(key);
     } else {
-      storage.setItem(key, value);
+      setItemMakingRoom(storage, key, value);
     }
   } catch (e) {
-    handleStorageWriteError('project storage write failed', key, e);
+    // The rows of a run are left out when they don't fit. That is no reason to stop storing the rest.
+    if (!isDroppedRecord(key)) handleStorageWriteError('project storage write failed', key, e);
     written = false;
   }
   updateStorageScanLengths();
@@ -2309,6 +2310,34 @@ function isQuotaExceeded(error) {
   return message.toLowerCase().includes('quota') || message.toLowerCase().includes('exceeded');
 }
 
+// The rows that saved runs were worked out from. They only name what changed since a run, so a full browser without
+// IndexedDB gives them up before it stops storing the project itself.
+const INPUT_RECORDS_KEY = 'studyInputRecords';
+
+/**
+ * Make room in a full localStorage by dropping those rows, in every scenario of the open project.
+ * @returns {boolean} whether anything was freed, so that the refused write is worth another try
+ */
+function dropStudyInputRecords(storage, error) {
+  if (browserStorage || !isQuotaExceeded(error)) return false;
+  let freed = false;
+  for (const scenario of new Set([...scenarioListCache, currentScenarioName])) {
+    const key = scenarioStorageKey(scenario, INPUT_RECORDS_KEY);
+    if (memoryStorage.delete(key)) freed = true;
+    if (safeGet(storage, key) !== null) {
+      try { storage.removeItem(key); freed = true; } catch { /* nothing to gain here */ }
+    }
+    missingStorageKeys.add(key);
+  }
+  if (project.settings?.[INPUT_RECORDS_KEY]) {
+    const { [INPUT_RECORDS_KEY]: _rows, ...settings } = project.settings;
+    project.settings = settings;
+    freed = true;
+  }
+  if (freed) console.warn('The list of inputs of the saved runs was dropped to make room for the project.');
+  return freed;
+}
+
 function handleStorageWriteError(prefix, keyOrError, maybeError) {
   const error = maybeError ?? keyOrError;
   const args = maybeError === undefined ? [prefix, error] : [prefix, keyOrError, error];
@@ -2339,10 +2368,22 @@ function handleStorageWriteError(prefix, keyOrError, maybeError) {
   }
 }
 
+const isDroppedRecord = key => !browserStorage && String(key).endsWith(`:${INPUT_RECORDS_KEY}`);
+
+/** Store a value, and when the browser is full try once more after dropping what can be spared. */
+function setItemMakingRoom(storage, key, value) {
+  try {
+    storage.setItem(key, value);
+  } catch (error) {
+    if (!dropStudyInputRecords(storage, error) || isDroppedRecord(key)) throw error;
+    storage.setItem(key, value);
+  }
+}
+
 function trySetStorage(storage, key, value, label = 'project save failed') {
   if (!storage || storageWriteBlocked) return false;
   try {
-    storage.setItem(key, value);
+    setItemMakingRoom(storage, key, value);
     return true;
   } catch (e) {
     handleStorageWriteError(label, key, e);
@@ -2499,7 +2540,7 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
         sessionOnlyProjectKeys.forEach(key => {
           if (persistedProject.settings) delete persistedProject.settings[key];
         });
-        const serializedProject = JSON.stringify(persistedProject);
+        let serializedProject = JSON.stringify(persistedProject);
         // Other tabs read the project as soon as it is stored, so say first
         // which scenario it holds.
         const scenarioBefore = readProjectScenario();
@@ -2507,7 +2548,14 @@ function persistProject({ notify = true, changeSet = null, mutationType = 'persi
           throw new Error('The browser refused to store which scenario is open.');
         }
         try {
-          storage.setItem(PROJECT_KEY, serializedProject);
+          try {
+            storage.setItem(PROJECT_KEY, serializedProject);
+          } catch (error) {
+            if (!dropStudyInputRecords(storage, error)) throw error;
+            if (persistedProject.settings) delete persistedProject.settings[INPUT_RECORDS_KEY];
+            serializedProject = JSON.stringify(persistedProject);
+            storage.setItem(PROJECT_KEY, serializedProject);
+          }
         } catch (e) {
           if (scenarioBefore !== currentScenarioName) writeRawStorage(PROJECT_SCENARIO_KEY, scenarioBefore || null);
           throw e;
