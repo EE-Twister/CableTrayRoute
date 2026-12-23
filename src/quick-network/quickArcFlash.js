@@ -67,7 +67,7 @@ export function mountQuickArcFlash({ host, startQuick, values = null }) {
     },
     currents: ({ location }) => ({ atBus: location.calculationInputs.boltedFaultCurrentKA }),
     detail: ({ location }, input, detailHost) => {
-      const notes = [...new Set([...(input.known === 'equipment' ? ['The fault current is used as entered.'] : quickAssumptions(input)), ...(location.notes || [])])];
+      const notes = [...new Set([...(input.known === 'equipment' ? ['The fault current is used as entered.'] : quickAssumptions(input, { arc: true })), ...(location.notes || [])])];
       detailHost.innerHTML = `<div id="quick-energy-chart"></div>
         <table class="results-table quick-table"><caption>The numbers behind it</caption><tbody>${resultRows(location).map(([name, text]) => `<tr><th scope="row">${name}</th><td>${text}</td></tr>`).join('')}</tbody></table>
         <div class="quick-basis"><h3>What was assumed</h3><ul>${notes.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>

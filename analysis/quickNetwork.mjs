@@ -218,14 +218,14 @@ export function runQuickShortCircuit(input, options = {}) {
 
 /**
  * What the solver took because a field was left blank, in words.
- * @param {QuickSupply} input @param {{ method?: string, cMode?: string, endTemperatureC?: any }} [options]
+ * @param {QuickSupply} input `arc` is for an arc flash @param {{ arc?: boolean, method?: string, cMode?: string, endTemperatureC?: any }} [options]
  * @returns {string[]}
  */
-export function quickAssumptions(input, { method = 'ANSI', ...options } = {}) {
+export function quickAssumptions(input, { method = 'ANSI', arc = false, ...options } = {}) {
   if (isKnown(input)) return ['The fault current is used as entered.'];
   return [
-    method === 'IEC'
-      ? 'The impedance of the supply includes the voltage factor c of IEC 60909, so the current at the supply reads as entered.'
+    arc ? 'The fault current is at normal voltage, without the 5% that Short Circuit adds. A higher current could make the energy look lower.'
+      : method === 'IEC' ? 'The impedance of the supply includes the voltage factor c of IEC 60909, so the current at the supply reads as entered.'
       : 'The voltage before the fault is taken as 105% of normal, as in the project study. So the current at the supply reads 5% above the one entered.',
     `The zero-sequence impedance of the supply is taken equal to its positive-sequence impedance, so the line-to-ground current ${input.hasTransformer && input.xfmrConnection !== 'wye-wye' ? 'at the supply ' : ''}can really be lower or higher.`,
     ...(above(input.supplyXr) ? [] : ['The X/R ratio of the supply is taken as 10.']),

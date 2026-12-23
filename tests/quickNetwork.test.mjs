@@ -134,8 +134,8 @@ describe('quick arc flash', () => {
     near(now.energy, location.incidentEnergy, 0.01, 'the curve goes through the result');
     near(now.boundaryMm, location.boundary, 1, 'and so does the boundary');
     near(half.energy * 2, now.energy, 1e-9, 'half the time, half the energy');
-    // 6.655 cal/cm² in 0.2 s, so 8 cal/cm² takes 0.2 x 8 / 6.655 = 0.2404 s.
-    near(longestTimeFor(location, 8), 0.2404, 0.0002, 'time to 8 cal/cm²');
+    // 6.358 cal/cm² in 0.2 s, so 8 cal/cm² takes 0.2 x 8 / 6.358 = 0.2516 s.
+    near(longestTimeFor(location, 8), 0.2516, 0.0002, 'time to 8 cal/cm²');
   });
 
   for (const [name, change] of Object.entries({

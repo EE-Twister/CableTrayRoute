@@ -24,11 +24,11 @@ const catalog = JSON.parse(fs.readFileSync(new URL('../../data/protectiveDevices
 const close = (actual, expected, tol, label) => assert.ok(Math.abs(actual - expected) <= tol, `${label}: ${actual} vs ${expected}`);
 const box = { height_mm: 1143, width_mm: 762, depth_mm: 762 };
 
-// 13.8 kV switchgear, about 22.7 kA bolted and 21 kA arcing.
+// 13.8 kV switchgear, about 23 kA bolted and 21 kA arcing.
 async function study(device, tccOverrides) {
   setItem('tccSettings', { devices: [], settings: {}, componentOverrides: {} });
   setOneLine({ activeSheet: 0, sheets: [{ name: 'MV', components: [
-    { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: 500, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
+    { id: 'src', type: 'utility_source', voltage: 13800, thevenin_mva: 550, connections: [{ target: 'cb', sourcePort: 0, targetPort: 0 }] },
     { id: 'cb', type: 'breaker', subtype: 'breaker', tccId: device.id, voltage: 13800, tccOverrides, connections: [{ target: 'swgr', sourcePort: 0, targetPort: 0 }] },
     { id: 'swgr', type: 'bus', subtype: 'Bus', kV: 13.8, enclosure: 'Box', gap: 152, working_distance: 914, electrode_config: 'VCB',
       enclosure_height: box.height_mm, enclosure_width: box.width_mm, enclosure_depth: box.depth_mm }

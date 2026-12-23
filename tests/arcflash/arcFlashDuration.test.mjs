@@ -21,7 +21,7 @@ const board = (id, extra = {}) => ({ id, type: 'bus', subtype: 'Bus', kV: 0.48, 
   enclosure_height: 508, enclosure_width: 508, enclosure_depth: 508, connections: [], ...extra });
 const link = (...targets) => targets.map(target => ({ target, sourcePort: 0, targetPort: 0 }));
 // About 20 kA bolted at 480 V: arcing currents near 15 and 13 kA.
-const source = target => ({ id: 'src', type: 'utility_source', voltage: 480, thevenin_mva: (Math.sqrt(3) * 0.48 * 20) / 1.1, connections: link(target) });
+const source = target => ({ id: 'src', type: 'utility_source', voltage: 480, thevenin_mva: Math.sqrt(3) * 0.48 * 20, connections: link(target) });
 const draw = components => setOneLine({ activeSheet: 0, sheets: [{ name: 'S', components }] });
 const radial = (tccId, bus = {}, cb = {}) => draw([source('cb'), { id: 'cb', type: 'breaker', subtype: 'breaker', tag: 'CB', voltage: 480, tccId, connections: link('bus'), ...cb }, board('bus', bus)]);
 const lv = (id, extra) => ({ id, name: id, type: 'breaker', voltageClass: 'LV', subtype: 'molded_case_circuit_breaker', tolerance: { timeLower: 1, timeUpper: 1 }, ...extra });

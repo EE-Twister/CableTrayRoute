@@ -38,8 +38,8 @@
   ],
   "expected": {
     "BUS1": {
-      "incidentEnergy": 0.97,
-      "boundary": 398.9,
+      "incidentEnergy": 0.93,
+      "boundary": 386.6,
       "ppeCategory": null,
       "clearingTime": 0.025
     }

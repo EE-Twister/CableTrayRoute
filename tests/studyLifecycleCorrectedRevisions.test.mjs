@@ -88,6 +88,8 @@ const publishedExamples = {
   iec60287: 'iec60287-calculation-v4',
   cableThermalEnvironment: 'cable-thermal-environment-calculation-v3',
 };
+// Arc flash took the 1.05 or c of Short Circuit into its fault current up to here.
+const arcFlashVoltage = { arcFlash: 'arc-flash-calculation-v6' };
 const base = {
   projectSnapshot: { projectMeta: { projectId: 'p1' }, oneLine: { sheets: [] } },
   projectIdentity: { projectId: 'p1', projectName: 'P1' },
@@ -128,8 +130,8 @@ for (const [studyKey, calculationRevision] of Object.entries(secondHalf)) {
   });
 }
 
-for (const [studyKey, calculationRevision] of Object.entries(publishedExamples)) {
-  test(`${studyKey} results from before the check against published examples read as out of date`, () => {
+for (const [studyKey, calculationRevision] of [...Object.entries(publishedExamples), ...Object.entries(arcFlashVoltage)]) {
+  test(`${studyKey} results of ${calculationRevision}, from before the check against published examples, read as out of date`, () => {
     const current = captureStudyRunContext(studyKey, base);
     const before = captureStudyRunContext(studyKey, { ...base, calculationRevision });
     const old = assessStudyResult(studyKey, result, buildStudyProvenance(studyKey, result, before), current);
