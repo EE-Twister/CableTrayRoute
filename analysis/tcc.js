@@ -2052,7 +2052,7 @@ function handleExportReview() {
 function readOverrideFromInput(input) {
   const field = input.dataset.field;
   if (!field) return null;
-  const raw = input.value;
+  const raw = input.dataset.heldValue ?? input.value; // a refused value is not read (settingControlView.mjs)
   const defaultRaw = input.dataset.defaultValue ?? '';
   const valueType = input.dataset.valueType || (input.tagName === 'SELECT' ? 'string' : 'number');
   if (valueType === 'number') {
