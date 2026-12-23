@@ -84,3 +84,11 @@ test('a load is itself among several on one panel, and fed by its power cable', 
   assert.ok(resolveProjectScope('equipment:fan', records).currentA > 20, 'not the 1.5 A of the control cable');
   assert.ok(buildProjectScopeOptions(records).length > 0);
 });
+
+test('Design Coach and the Design Rule Checker read the typed fill of a divided tray alike', async () => {
+  const { extractTrayFillRecs } = await import('../analysis/designCoach.mjs');
+  // 12 x 6 in in two halves of 36 in², with 18 and 10 in² typed: the fuller half is 50% full. The Coach added both to one half, 78%.
+  const tray = { tray_id: 'TR-1', inside_width: 12, tray_depth: 6, num_slots: 2, current_fill: 28, slotFills: [18, 10] };
+  assert.equal(extractTrayFillRecs([tray], [], 40)[0].level, 50);
+  assert.deepEqual(extractTrayFillRecs([tray], [], 60), []);
+});
