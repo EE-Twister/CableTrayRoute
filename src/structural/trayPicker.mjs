@@ -5,7 +5,7 @@
  *   const picker = mountTrayPicker({ host, fieldsFor: tray => ({ 'tray-width': tray.widthIn }), saved: stored?.inputs, onFill: preview });
  *   picker.trayId();   // to save with the inputs
  */
-import { getCables, getTrays, hasNamedProjectContext, on, STORAGE_KEYS } from '../../dataStore.mjs';
+import { getCables, getStudies, getTrays, hasNamedProjectContext, on, STORAGE_KEYS } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
 import { cableOutsideDiameterIn, physicalCableCount } from '../../analysis/conduitFill.mjs';
@@ -14,6 +14,7 @@ import { cablesAssignedToTray, trayUsableDepthIn } from '../../analysis/trayFill
 import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
 import { escapeHtml } from '../htmlSafety.mjs';
+import { formatMeasure, onUnitsChange } from '../units/unitLayer.mjs';
 
 /** The cross-section of a tray's cables, and which of them have no diameter. @param {any} tray */
 function cableAreaOf(tray) {
@@ -49,7 +50,16 @@ function structuralTray(id) {
   };
 }
 
-const describeOption = row => [row.trayWidth_in && `${row.trayWidth_in} in wide`, `${row.cableWeight_lbs_ft.toFixed(1)} lb/ft of cable`, row.load.missing.length ? 'a weight is missing' : ''].filter(Boolean).join(', ');
+const describeOption = row => [row.trayWidth_in && `${formatMeasure(row.trayWidth_in, 'in')} wide`, `${formatMeasure(row.cableWeight_lbs_ft, 'lb/ft', { digits: 1 })} of cable`, row.load.missing.length ? 'a weight is missing' : ''].filter(Boolean).join(', ');
+
+/** Pages that keep the tray they were filled from. */
+const TRAY_PAGES = [['windLoad', 'Wind Load'], ['supportSpan', 'Support Span'], ['seismicBracing', 'Seismic Bracing']];
+/** The tray another page took last, so that it needs no second search. @param {any[]} rows */
+function trayOfOtherPage(rows) {
+  const studies = getStudies() || {};
+  const [key, page] = TRAY_PAGES.find(([study]) => rows.some(row => row.tray_id === studies[study]?.inputs?.trayId)) || [];
+  return key ? { id: studies[key].inputs.trayId, page } : null;
+}
 
 /**
  * @param {{ host: HTMLElement | null, fieldsFor: (tray: any) => Record<string, any>, saved?: any, onFill?: (() => void) | null }} options
@@ -69,12 +79,22 @@ export function mountTrayPicker({ host, fieldsFor, saved = null, onFill = null }
     `<option value="${escapeHtml(row.tray_id)}">${escapeHtml(row.tray_id)}: ${escapeHtml(describeOption(row))}</option>`).join('')}</select>`;
     const select = host.querySelector('select');
     select.value = rows.some(row => row.tray_id === chosen) ? chosen : '';
-    select.addEventListener('change', () => {
-      chosen = select.value;
+    const take = id => {
+      chosen = id;
       link.update(fieldsFor(structuralTray(chosen)), { force: true });
-    });
+    };
+    select.addEventListener('change', () => { take(select.value); draw(); });
+    const other = chosen ? null : trayOfOtherPage(rows);
+    if (!other) return;
+    const same = document.createElement('button');
+    same.type = 'button';
+    same.className = 'btn secondary-btn';
+    same.textContent = `Take ${other.id}, as on ${other.page}`;
+    same.addEventListener('click', () => { take(other.id); draw(); host.querySelector('select').focus(); });
+    host.append(same);
   }
   draw();
+  onUnitsChange(draw);
   // The schedule changed under the page: the list and what was not typed over follow.
   const refresh = () => { draw(); link.update(fieldsFor(structuralTray(chosen))); };
   [STORAGE_KEYS.trays, STORAGE_KEYS.cables].forEach(key => on(key, refresh));

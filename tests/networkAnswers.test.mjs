@@ -5,6 +5,16 @@ import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/power.mjs';
 import { outageGrid, outageTableHtml } from '../src/network-studies/contingencyView.mjs';
 
+describe('Voltage Stability', () => {
+  it('says where Range A ends when the limit is lower', () => {
+    const point = (lambda, Vm) => ({ converged: true, lambda, totalLoadMW: 5 * lambda, buses: [{ id: 'S', Vm: 1 }, { id: 'B', Vm }] });
+    const study = { summary: { voltageLimitedMarginMW: null, loadabilityMarginPct: 200, loadabilityMarginMW: 10 }, inputs: { buses: [{ id: 'S', type: 'slack' }] }, pvCurve: { minVoltagePu: 0.9, points: [point(1, 0.98), point(1.75, 0.948), point(3, 0.93)] } };
+    assert.match(describeStudyAnswer('voltageStability', study).notes.join(' '), /^B falls below 0\.95 pu.* at about 1\.75 times today’s load, 8,?750 kW/);
+    study.pvCurve.points[1] = point(1.75, 0.96); study.pvCurve.points[2] = point(3, 0.955);
+    assert.deepEqual(describeStudyAnswer('voltageStability', study).notes.filter(Boolean), []);
+  });
+});
+
 describe('Contingency', () => {
   const lost = (busId, kW) => ({ type: 'interrupted load', element: busId.toUpperCase(), busId, value: `${kW} kW, no path to a source`, magnitude: kW });
   const outage = (branchName, violations, more = {}) => ({ branchId: branchName, branchName, branchType: 'cable', converged: true, violations, preExistingViolations: [], critical: violations.length > 0, interruptedLoadKW: violations.reduce((sum, item) => sum + (item.type === 'interrupted load' ? item.magnitude : 0), 0), deEnergizedBuses: [], transientStability: { checked: false, stable: null }, ...more });
@@ -18,6 +28,11 @@ describe('Contingency', () => {
     assert.equal(loop.status, 'fail');
     assert.match(loop.measures.find(measure => /branch/.test(measure.label)).item, /F2, without F1/);
     assert.equal(describeStudyAnswer('contingency', study([outage('F1', [])])).status, 'pass');
+    // The note said that no such cable was taken out, beside a table that had one.
+    const said = study([outage('F1', [lost('a', 40)]), outage('F2', [lost('a', 40)])]);
+    assert.doesNotMatch(describeStudyAnswer('contingency', said).notes.join(' '), /not taken out/);
+    assert.match(describeStudyAnswer('contingency', { ...said, endCablesLeftOut: 1 }).notes.join(' '), /^1 cable that runs from a bus to a single load was not taken out/);
+    assert.match(describeStudyAnswer('contingency', said).headline, /Losing F1 or F2 hurts most/, 'both are as bad');
   });
 
   it('puts an outage without a solution on top and never calls its loads fine', () => {

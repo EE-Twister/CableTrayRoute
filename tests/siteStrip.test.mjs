@@ -173,7 +173,7 @@ const CASES = {
     assert.equal(getStudyAssessment('structuralCombinations').freshness, 'current');
     const results = page.byId('results');
     assert.ok(results.querySelector('svg'), 'the chart shows');
-    assert.match(text(results), /Governing Vertical: LC-/);
+    assert.match(text(results), /LC-\w+ .*Governs down/);
     assert.match(results.innerHTML, /Support holds 40\.0 lb\/ft/);
     const section = await reportSection('structuralCombinations');
     filled(section);

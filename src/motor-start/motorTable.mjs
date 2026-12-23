@@ -27,6 +27,8 @@ const NUMBERS = [
   ['hp', 'Horsepower', 0.1, 0.1], ['volts', 'Voltage', 1, 1], ['pf', 'Power factor', 0.01, 0.01], ['eff', 'Efficiency', 0.01, 0.01],
   ['inrush', 'Locked rotor current multiple', 0.1, 0.1], ['r', 'Source resistance', 0, 0.001], ['x', 'Source reactance', 0, 0.001], ['inertia', 'Inertia of motor and load', 0, 0.01],
 ];
+/** Power and voltage come first, then the starter: it is what one changes after a deep dip. */
+const RATING_COLUMNS = 2;
 const known = value => (Number.isFinite(value) && value !== 0 ? value : '');
 
 /** A motor typed on the page. @param {number} index */
@@ -63,22 +65,24 @@ export function motorRowsHtml(components) {
     const { input, records } = motorValues(component);
     const starters = STARTERS.map(([value, label]) => `<option value="${value}"${input.type === value ? ' selected' : ''}>${label}</option>`).join('');
     const tag = component.typed ? component.tag : input.label;
+    const cells = columns => columns.map(([field, label, min, step]) => numberCell(component.id, field, label, min, step, known(records[field].value), tag)).join('');
     const name = component.typed
       ? `<input class="motor-tag" type="text" value="${escapeHtml(tag)}" aria-label="Name of the motor"> <button type="button" class="btn motor-remove-btn" aria-label="Remove this motor">Remove</button>`
       : `<strong>${escapeHtml(tag)}</strong>${component.startedBy ? `<br><small>Fed by ${escapeHtml(component.startedBy)}</small>` : ''}<br>${(component.projectSources || []).map(source => `<span class="project-input-chip">${escapeHtml(source.label)}</span>`).join(' ')}`;
     return `<tr data-id="${escapeHtml(component.id)}">
       <td><input class="motor-selected" type="checkbox" checked aria-label="Include ${escapeHtml(tag)}"></td>
       <th scope="row" class="motor-name">${name}</th>
-      ${NUMBERS.map(([field, label, min, step]) => numberCell(component.id, field, label, min, step, known(records[field].value), tag)).join('')}
+      ${cells(NUMBERS.slice(0, RATING_COLUMNS))}
       <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(tag)}">${starters}</select></td>
       ${['setting', 'limit', 'time'].map(field => `<td><span class="motor-starter-label" data-for="${field}"></span><input class="motor-${field}" type="number" min="0.01" step="any"></td>`).join('')}
+      ${cells(NUMBERS.slice(RATING_COLUMNS))}
     </tr>`;
   }).join('');
 }
 
 export const MOTOR_TABLE_HEAD = `<thead>
-  <tr><td colspan="2"></td><th colspan="5" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td><th colspan="4" scope="colgroup">Starter</th></tr>
-  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
+  <tr><td colspan="2"></td><th colspan="2" scope="colgroup">Rating</th><th colspan="4" scope="colgroup">Starter</th><th colspan="3" scope="colgroup">Motor data</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td></tr>
+  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th></tr></thead>`;
 
 /** Names the starter fields for the chosen method, and fills in that method's own settings when `fill` is set. */
 export function showStarterFields(row, component, { fill = false } = {}) {

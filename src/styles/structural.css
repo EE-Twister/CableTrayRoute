@@ -4,6 +4,7 @@
 .tray-pick { margin: 0 0 1rem; }
 .tray-pick[hidden] { display: none; }
 .tray-pick > select { width: 100%; max-width: 32rem; }
+.tray-pick > .btn { margin-top: 0.5rem; }
 .tray-bars { margin: 1rem 0; }
 .tray-bars > h3 { margin: 0 0 0.5rem; }
 

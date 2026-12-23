@@ -12,6 +12,9 @@ import {
   PST_PASS_THRESHOLD,
   PLT_OBSERVATION_PERIODS,
 } from '../analysis/voltageFlicker.mjs';
+import { describeVoltageFlicker } from '../analysis/answers/voltageFlickerAnswer.mjs';
+import { motorStartStep } from '../analysis/motorStartStep.mjs';
+import { buildVoltageFlickerProjectInputs } from '../analysis/projectIntegration.mjs';
 
 // ---------------------------------------------------------------------------
 // Helper
@@ -313,4 +316,28 @@ console.log('✓ voltage flicker tests passed');
   const r = runVoltageFlickerStudy({ ...baseInputs(), pstSeriesForPlt: Array(12).fill(0.7) });
   assert.equal(r.pltRisk, 'fail');
   assert.ok(r.warnings.some(w => /long-term limit/.test(w)));
+})();
+
+(function testMotorStartIsNotTheRunningLoad() {
+  // The review's pump: 20.217 kW at 0.85 runs at 23.78 kVA. Six times that is 142.7 kVA, at 0.3 that is 42.8 kW.
+  const pump = { loadKw: 20.217, powerFactor: 0.85, voltageV: 480 };
+  const typical = motorStartStep(pump);
+  assert.deepEqual([Math.round(typical.kva * 10) / 10, typical.kw, typical.powerFactor, typical.how], [142.7, 42.81, 0.3, 'typical']);
+  // 172 A at 480 V: 1.7321 x 480 x 172 / 1000 = 143.0 kVA, at the entered 0.35 that is 50.05 kW.
+  const nameplate = motorStartStep({ ...pump, equipment: { motorLockedRotorCurrentA: '172', motorLockedRotorPowerFactor: '0.35' } });
+  assert.deepEqual([nameplate.kw, nameplate.powerFactor, nameplate.how], [50.05, 0.35, 'nameplate']);
+  assert.equal(motorStartStep({ ...pump, load: { loadType: 'Motor VFD' } }).kw, 20.217, 'a drive ramps it up');
+
+  const { inputs, stepNote } = buildVoltageFlickerProjectInputs({ loads: [{ id: 'P-1', tag: 'P-1', description: 'Pump motor', loadType: 'Motor', kw: 20.217, ratingsBasis: 'input', powerFactor: 0.85, voltage: 480, phases: 3 }] });
+  assert.deepEqual([inputs.loadSteps[0].loadKw, inputs.loadSteps[0].powerFactor, inputs.loadSteps[0].type], [42.81, 0.3, 'Motor Start']);
+  assert.match(stepNote, /six times the running kVA/);
+  // 142.7 kVA / 50,000 kVA x cos(atan 10 - acos 0.3) = 0.2854% x cos(84.29 - 72.54) = 0.2794%. The running load gave 0.0235%.
+  const run = steps => runVoltageFlickerStudy({ systemKva: 50000, xrRatio: 10, loadPowerFactor: 0.9, loadSteps: steps });
+  assert.ok(Math.abs(run(inputs.loadSteps).loadStepResults[0].deltaVPercent - 0.2794) < 2e-4);
+
+  // A motor start at the running power factor is no clean pass, also in a result saved earlier.
+  const old = describeVoltageFlicker(run([{ label: 'P-1', loadKw: 20.217, repetitionsPerHour: 10, type: 'Motor Start' }]));
+  assert.equal(old.status, 'warn');
+  assert.match(old.headline, /the start of P-1 was entered with a running power factor/);
+  assert.match(describeVoltageFlicker(run(inputs.loadSteps)).headline, /^Flicker is not a problem here/);
 })();

@@ -360,6 +360,9 @@ body.dark-mode .table-row-focusable:focus-within::after {
     font-size: var(--font-size-lg);
 }
 
+/* .field-hint pulls itself up by 4px, which put a note under a table behind its last line. */
+:is(table, .table-box, .table-scroll, .table-scroll-x) + .field-hint { margin-top: 0.5rem; }
+
 /* .field-hint pulls itself up by 4px, onto a heading that has no margin. */
 .load-list-header .field-hint,
 .source-summary-header .field-hint {

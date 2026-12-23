@@ -138,6 +138,19 @@ export function buildThreePhaseConductors(currentA, nCables, trayWidthM, cableOd
 }
 
 /**
+ * The same cables pushed against the tray wall nearest the point, where a cable may lie in practice. They are spread
+ * evenly in buildThreePhaseConductors(), so the field there can be higher than the calculated one.
+ * @param {Array} conductors
+ * @param {number} trayWidthM
+ * @param {number} cableOdM
+ */
+export function atNearWall(conductors, trayWidthM, cableOdM) {
+  const last = Math.max(...conductors.map(conductor => conductor.x));
+  const shift = Math.max(0, trayWidthM / 2 - Math.min(cableOdM, trayWidthM) / 2 - last);
+  return conductors.map(conductor => ({ ...conductor, x: conductor.x + shift }));
+}
+
+/**
  * Evaluate field profile across a range of distances from the tray edge.
  *
  * @param {Array} conductors - Conductor array

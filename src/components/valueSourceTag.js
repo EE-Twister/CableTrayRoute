@@ -216,7 +216,8 @@ export function linkFieldsToProject({ fields, keep = [], onFill = null, root = g
     const present = fieldIO.read(field);
     if (item.typed) {
       item.shown = typedValue(present, record.unit, value === null ? '' : `The project has ${shownValue(value, item.unit ?? record.unit)}${record.source ? ` in ${record.source}` : ''}.`);
-      const back = value !== null ? value : isBlank(item.initial) || sameEntry(item.initial, present) ? null : item.initial;
+      // A field that starts blank here has no default to go back to.
+      const back = value !== null ? value : item.whenMissing === 'blank' || isBlank(item.initial) || sameEntry(item.initial, present) ? null : item.initial;
       showValueSource(field, item.shown, back === null ? null : {
         label: value !== null && record.state !== 'default' ? 'Use project value' : 'Use default',
         run: () => reset(item.id),

@@ -5,7 +5,7 @@ import { tidyNumber } from '../../analysis/answerModel.mjs';
 /** Range A of ANSI C84.1 for the service voltage. */
 export const RANGE_A_LOW = 0.95;
 const MOST_LINES = 4;
-const NAMES = { slack: 'utility', PV: 'generator', PQ: 'motor' };
+const NAMES = { slack: 'utility', PV: 'generator', PQ: 'load' };
 
 /** kW for a plant, MW for a grid. @param {number} mostMW */
 export const loadUnit = mostMW => (mostMW < 10 ? { unit: 'kW', times: 1000 } : { unit: 'MW', times: 1 });
