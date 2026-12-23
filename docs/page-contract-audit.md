@@ -266,7 +266,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `studyResults.every`
   - analysis/scenarioReport.mjs:63 studies.every
 - `studyResults.filter`
-  - analysis/scenarioComparison.mjs:466 studies.filter
+  - analysis/scenarioComparison.mjs:475 studies.filter
 - `studyResults.flatMap`
   - src/scenarioPanels.js:12 studies.flatMap
 - `studyResults.forEach`
