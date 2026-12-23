@@ -52,7 +52,9 @@ input drawing is not changed: the states are written to a copy, where the shared
 - `worstCase`: per bus, the largest duty over the energized steps, the step it occurs at, and the margin
   to the rating (negative when over duty).
 - `issues[]`: an unknown device, a component that is not a switching device, or an invalid state. A bad
-  operation is reported and skipped; the sequence carries on.
+  operation is reported and skipped; the sequence carries on. A bus that is energized at a step but gets no
+  fault current there (the short-circuit result is incomplete) is listed too, and its worst case reads
+  Incomplete unless another step already puts it over its rating.
 
 ## What it means
 
