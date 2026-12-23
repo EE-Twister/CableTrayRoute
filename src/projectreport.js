@@ -524,7 +524,7 @@ function constructionSectionData(projectData) {
       rows: pullRows,
       summary: {
         'Saved pull records': pullRows.length,
-        ...(outdatedPulls ? { 'Pulls to recalculate': `${outdatedPulls} saved before the weight correction for several cables; save the pull plan again before issue` } : {}),
+        ...(outdatedPulls ? { 'Pulls to recalculate': `${outdatedPulls} saved before the tension and sidewall pressure of several cables were corrected; save the pull plan again before issue` } : {}),
       },
     },
     procurement: {

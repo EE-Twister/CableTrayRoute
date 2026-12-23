@@ -17,7 +17,7 @@
 import { tracePullTension } from '../src/pullCalc.js';
 import { resolveRouteResultConduits } from './ductbankConduitAssignment.mjs';
 import { JAM_RATIO_OVALITY_FACTOR } from './conduitFill.mjs';
-import { pullWeightCorrection } from './pullWeightCorrection.mjs';
+import { cablesAlike, pullWeightCorrection, sidewallPressureShare } from './pullWeightCorrection.mjs';
 
 export { JAM_RATIO_OVALITY_FACTOR };
 
@@ -175,8 +175,10 @@ function segmentRaceway(segment) {
  * @param {Object} assumptions
  * @param {number} [weightCorrection=1] factor for several cables in one conduit. It applies to every
  *   step that is not a tray: cables on tray rollers do not wedge, while an unidentified step may be conduit.
+ * @param {number} [sidewallShare=1] part of the tension on the worst cable of the bundle, in bends that touch no tray
  */
-function buildEngineeringSegments(segments = [], assumptions, weightCorrection = 1) {
+function buildEngineeringSegments(segments = [], assumptions, weightCorrection = 1, sidewallShare = 1) {
+  const shareFor = segment => (segmentRaceway(segment) === 'tray' ? 1 : sidewallShare);
   const correctionFor = segment => (segmentRaceway(segment) === 'tray' ? 1 : weightCorrection);
   const angle = assumptions.bendAngleDeg * Math.PI / 180;
   const engineeringSegments = [];
@@ -196,6 +198,7 @@ function buildEngineeringSegments(segments = [], assumptions, weightCorrection =
         inferred: true,
         routeStepIndex: index,
         weightCorrectionFactor: Math.max(correctionFor(previous), correctionFor(segment)),
+        sidewallShare: Math.max(shareFor(previous), shareFor(segment)),
       });
     }
     if (type === 'bend') {
@@ -209,6 +212,7 @@ function buildEngineeringSegments(segments = [], assumptions, weightCorrection =
         length: finiteNonNegative(segment.length) ?? ownRadius * ownAngle,
         routeStepIndex: index,
         weightCorrectionFactor: correctionFor(segment),
+        sidewallShare: shareFor(segment),
       });
     } else {
       engineeringSegments.push({ ...segment, routeStepIndex: index, weightCorrectionFactor: correctionFor(segment) });
@@ -629,11 +633,13 @@ export function buildPullCard(pull, options = {}) {
       })
     : { factor: 1, configuration: 'tray', ratio: null, assumed: false, note: 'No weight correction: the whole pull is in tray.' };
   if (weightCorrection.factor === null) coverageWarnings.push(`${weightCorrection.note} Tension is not calculated.`);
-  const forwardSegments = buildEngineeringSegments(sourceEngineeringSegments, assumptions, weightCorrection.factor ?? 1);
+  const sidewallShare = sidewallPressureShare(weightCorrection, cablesAlike(pull.cables.map(cable => cable.diameter)) || pull.cables.length === 1);
+  const forwardSegments = buildEngineeringSegments(sourceEngineeringSegments, assumptions, weightCorrection.factor ?? 1, sidewallShare.share);
   const reverseEngineeringSegments = buildEngineeringSegments(
     reverseSegments(sourceEngineeringSegments),
     assumptions,
-    weightCorrection.factor ?? 1
+    weightCorrection.factor ?? 1,
+    sidewallShare.share
   );
   if (!sourceEngineeringSegments.length) {
     coverageWarnings.push('Route engineering segments are missing; tension is not calculated.');
@@ -779,6 +785,7 @@ export function buildPullCard(pull, options = {}) {
     tension_trace: selectedTension?.tensionTrace || [],
     jam_check: jamCheck,
     weight_correction: weightCorrection,
+    sidewall_share: sidewallShare,
     assumptions,
     coverage_warnings: [...new Set(coverageWarnings)],
     input_coverage_complete: coverageWarnings.length === 0,
@@ -839,10 +846,10 @@ export function buildPullTable(routeResults = [], cableList = [], options = {}) 
   };
 }
 
-/** Saved pulls of several cables whose tension was worked out before the weight correction for several cables existed. */
+/** Saved pulls of several cables worked out before the weight correction or the sidewall pressure share for several cables existed. */
 export function countPullsWithoutWeightCorrection(artifact) {
   const pulls = artifact?.pulls && typeof artifact.pulls === 'object' ? Object.values(artifact.pulls) : [];
-  return pulls.filter(pull => (pull?.cableTags?.length || 0) > 1 && pull.results && pull.results.weightCorrection === undefined).length;
+  return pulls.filter(pull => (pull?.cableTags?.length || 0) > 1 && pull.results && (pull.results.weightCorrection === undefined || pull.results.sidewallShare === undefined)).length;
 }
 
 /**
@@ -881,6 +888,7 @@ export function createPullPlanArtifact(pulls = [], metadata = {}) {
           sidewallStatus: pull.sidewall_status,
           jamCheck: pull.jam_check,
           weightCorrection: pull.weight_correction ?? null,
+          sidewallShare: pull.sidewall_share ?? null,
         },
         coverageWarnings: [...(pull.coverage_warnings || [])],
         constructabilityEvidence: deepClonePullEvidence(pull.constructability_evidence),
