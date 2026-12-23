@@ -14,13 +14,16 @@ import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs'
  */
 export function checkDuctCables(cables) {
   return (cables || []).map(cable => {
-    const load = numberOrNull(cable.load) ?? 0;
+    const known = numberOrNull(cable.load);
+    const load = known ?? 0;
+    // Without a load nothing is compared, and the heat of this cable is missing from the bank.
+    const problem = cable.problem || (known === null ? 'It has no load, so its heat is missing from the bank too.' : '');
     const estimates = [numberOrNull(cable.screening), numberOrNull(cable.finite)].filter(value => value !== null).map(Number);
-    const allowed = cable.problem || !estimates.length ? null : Math.min(...estimates);
+    const allowed = problem || !estimates.length ? null : Math.min(...estimates);
     const [temp, rating] = [numberOrNull(cable.tempC), numberOrNull(cable.ratingC)];
-    const tooHot = !cable.problem && temp !== null && rating !== null && temp > rating;
+    const tooHot = !problem && temp !== null && rating !== null && temp > rating;
     const share = allowed === null ? null : allowed > 0 ? load / allowed : load > 0 ? Infinity : 0;
-    return { ...cable, load, allowed, share, tooHot, noRoom: numberOrNull(cable.finite) === 0, over: tooHot || (allowed !== null && load > allowed) };
+    return { ...cable, problem, load, allowed, share, tooHot, noRoom: numberOrNull(cable.finite) === 0, over: tooHot || (allowed !== null && load > allowed) };
   }).sort((a, b) => (b.share ?? -1) - (a.share ?? -1) || Number(b.over) - Number(a.over));
 }
 

@@ -32,10 +32,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initStudyBasisPanel('voltageFlicker', {
     standard: 'IEC 61000-4-15 (Pst, Plt), IEC 61000-3-3 (limits)',
-    clause: 'Analytical method for step changes: D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1',
+    clause: 'Analytical method for step changes: IEC 61000-3-3 clause 4.2.3, D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1',
     formulas: [
       'd = (ΔP·R + ΔQ·X) / V²: voltage change of a step at the PCC',
       'Pst = (Σ 2.4 · d^3.2 / 600 s)^(1/3.2), about 0.365 · d · r^0.31 for r changes a minute',
+      'Never below the published Pst = 1 curve, which alone counts above one change a second',
       'Plt = (1/N × Σ Pst_i³)^(1/3): long-term flicker over N = 12 periods',
     ],
     assumptions: [
@@ -46,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
     limitations: [
       'Not a flickermeter: measured or irregular voltage waveforms need one',
       'Ramps and slow changes flicker less than shown here',
-      'Curves for 120 V lamps (IEEE 1453) are not included',
+      'Curves for 120 V lamps (IEEE 1453) are not included. They allow larger steps',
     ],
     benchmarkId: 'iec61000-4-15',
   });

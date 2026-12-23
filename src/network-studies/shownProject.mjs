@@ -3,7 +3,7 @@
  * bus has. None of it goes into a calculation, so it is left out of analysis/studyInputFields.mjs (see studyInputScope.test.mjs).
  */
 import { getCables, getLoads, getOneLine } from '../../dataStore.mjs';
-import { studyCoverage } from '../../analysis/studyCoverage.mjs';
+import { answerWithLoad, studyCoverage } from '../../analysis/studyCoverage.mjs';
 
 export const drawnComponents = () => (getOneLine()?.sheets ?? []).flatMap(sheet => sheet.components ?? []);
 
@@ -11,3 +11,6 @@ export const drawnComponents = () => (getOneLine()?.sheets ?? []).flatMap(sheet 
 export function loadCoverage(studyKey, result = null) {
   return studyCoverage(studyKey, { loads: getLoads() || [], cables: getCables() || [], components: drawnComponents() }, result).find(row => row.what === 'load') || null;
 }
+
+/** The answer of a network study with the share of the Load List that it carries. @param {string} studyKey @param {any} answer @param {any} result */
+export const withLoadShare = (studyKey, answer, result) => answerWithLoad(studyKey, answer, result, { loads: getLoads() || [], components: drawnComponents() });

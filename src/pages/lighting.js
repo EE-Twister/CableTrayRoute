@@ -225,6 +225,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function calculate() {
     clearFieldMessages();
+    // The study has its own usual values for these. A blank field must not take one unseen.
+    const blank = [['workplane-height', 'Enter the height, 0 for the floor.'], ['llf', 'Enter a light loss factor above 0 and up to 1.']]
+      .map(([id, text]) => [document.getElementById(id), text]).filter(([field]) => !Number.isFinite(parseFloat(field.value)));
+    if (blank.length) {
+      renderResults({ valid: false, errors: blank });
+      exportBtn.disabled = true;
+      showFieldMessages(blank);
+      return;
+    }
     const inputs = readInputs();
     const runContext = captureStudyRunContext('lighting', { inputs, options: inputs });
     const result = runLightingStudy(inputs);

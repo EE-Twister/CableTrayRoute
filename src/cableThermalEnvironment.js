@@ -157,6 +157,20 @@ function optionalNumber(id, key) {
   return Number.isFinite(value) ? { [key]: value } : {};
 }
 
+/** A temperature that one of the ticked installations uses. A blank one is not 0 °C. */
+function temperature(id, name) {
+  const field = document.getElementById(id);
+  if (field.value.trim() === '' && !field.closest('[hidden]')) throw new Error(`${name} must be a number`);
+  return Number(field.value);
+}
+
+/** More than the field allows would keep the browser busy for minutes. */
+function cableCount() {
+  const count = Number(document.getElementById('ct-ncables').value);
+  if (count > 50) throw new Error('Number of cables in group must be 50 or less');
+  return count;
+}
+
 function readForm() {
   const hourlyRaw = (document.getElementById('ct-profile-hourly').value || '').trim();
   const hourly = hourlyRaw
@@ -172,12 +186,12 @@ function readForm() {
       voltageClass: document.getElementById('ct-voltageclass').value,
     },
     ambient: {
-      tempC:       Number(document.getElementById('ct-ambient-air').value),
-      soilTempC:   Number(document.getElementById('ct-ambient-soil').value),
+      tempC:       temperature('ct-ambient-air', 'Air ambient temperature'),
+      soilTempC:   temperature('ct-ambient-soil', 'Soil ambient temperature'),
       frequencyHz: Number(document.getElementById('ct-frequency').value),
     },
     grouping: {
-      nCables:     Number(document.getElementById('ct-ncables').value),
+      nCables:     cableCount(),
       arrangement: document.getElementById('ct-arrangement').value,
     },
     installations: {

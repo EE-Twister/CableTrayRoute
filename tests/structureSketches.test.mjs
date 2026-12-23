@@ -154,6 +154,11 @@ test('the conduit answer holds the fill against the limit for that many cables',
   const part = describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '2', rows: [{ tag: 'A', od: 0.4 }, { tag: 'B', od: '' }] }));
   assert.deepEqual([part.status, part.headline], ['na', 'Not calculated: B has no diameter.']);
   assert.equal(describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '1/2', rows: [{ tag: 'A', od: 0.6 }, { tag: 'B', od: '' }] })).status, 'fail');
+  // A blank number was taken as 1 and -5 as 5, and both passed.
+  for (const quantity of ['', '0', '-5']) {
+    const none = describeConduitFill(checkConduit({ type: 'EMT', tradeSize: '2', rows: [{ tag: 'A', quantity: '1', od: 1.3 }, { tag: 'B', quantity, od: 0.4 }] }));
+    assert.deepEqual([none.status, none.headline], ['na', 'Not calculated: B has no number of cables.']);
+  }
 });
 
 test('a typical cable comes from the list, or is worked out from its conductors', () => {

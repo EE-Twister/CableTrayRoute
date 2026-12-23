@@ -22,6 +22,7 @@ export function describeVoltageFlicker(result) {
     headline: over ? `People will see the lights flicker. Pst is ${tidyNumber(pst, 2)}, and the limit is ${PST_LIMIT}.`
       : overLong ? `Short-term flicker is within its limit at ${tidyNumber(pst, 2)}. Long-term flicker is not: ${tidyNumber(plt, 2)}, limit ${PLT_LIMIT}.`
         : pst > PST_PASS_THRESHOLD ? `Flicker is under the limit but above the planning level of ${PST_PASS_THRESHOLD}. Pst is ${tidyNumber(pst, 2)}.`
+          : plt !== null && plt > PLT_LIMIT * PST_PASS_THRESHOLD ? `Short-term flicker is low at ${tidyNumber(pst, 2)}, but long-term flicker is close to its limit of ${PLT_LIMIT}, at ${tidyNumber(plt, 2)}.`
           : `Flicker is not a problem here. Pst is ${tidyNumber(pst, 2)}, and the limit is ${PST_LIMIT}.`,
     measures: [
       { label: steps.length > 1 ? 'Short-term flicker (Pst), all steps together' : 'Short-term flicker (Pst)', value: pst, digits: 2, max: PST_LIMIT },
@@ -33,7 +34,7 @@ export function describeVoltageFlicker(result) {
     worst: { item: name, text: `a change of ${withUnit(worst.deltaVPercent, '%', 2)}, ${tidyNumber(worst.repetitionsPerHour)} times an hour, Pst ${tidyNumber(worst.pst, 2)}` },
     meaning: over
       ? `${name[0].toUpperCase()}${name.slice(1)} alone would meet the limit with a step of ${withUnit(smaller, 'kW', 0)} or less at the same rate${rate ? `, or at ${tidyNumber(rate, rate < 10 ? 1 : 0)} times an hour with the same step` : '. Fewer starts don’t help, because even one is too much'}.`
-      : `At its rate ${name} could change the voltage by up to ${withUnit(allowedStepPercent(worst.repetitionsPerHour), '%', 2)} before the limit is reached.`,
+      : `At its rate ${name} could change the voltage by up to ${withUnit(allowedStepPercent(worst.repetitionsPerHour), '%', 2)} before the short-term limit is reached.`,
     notes: [steps.length > 1 ? `${countOf(steps.length, 'steps')} are added together.` : ''],
     next: over || overLong ? [{ label: 'Change the load steps', action: 'steps' }] : [],
   };

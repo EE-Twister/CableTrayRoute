@@ -18,6 +18,7 @@ export function describeDemandSchedule(result) {
   const kva = withUnit(demand, 'kVA', 1);
   const at = service ? `${withUnit(service.amps, 'A', 0)} at ${withUnit(service.voltageV, 'V')}` : '';
   const empty = (result.rows || []).filter((/** @type {any} */ row) => !(Number(row.connectedKva) > 0)).length;
+  const assumed = (result.rows || []).filter((/** @type {any} */ row) => row.powerFactorAssumed && Number(row.connectedKva) > 0);
   return {
     status: service?.tooLarge ? 'fail' : 'info',
     label: service?.mainA ? 'Sized' : service?.tooLarge ? 'Too large' : 'Demand',
@@ -36,6 +37,7 @@ export function describeDemandSchedule(result) {
       motor ? 'The largest motor counts at 125% (NEC 430.24).' : '',
     ].filter(Boolean).join(' '),
     notes: [
+      assumed.length ? `${assumed.length === 1 ? `${assumed[0].tag || 'One load'} has` : `${countOf(assumed.length, 'loads')} have`} no power factor, so ${assumed[0].powerFactor.toFixed(2)} is taken.` : '',
       iec ? '' : 'Loads that run for 3 hours or more need another 25% before you pick the main (NEC 230.42 and 215.3). This page doesn’t add it.',
       service ? '' : 'Enter the service voltage to see the current and the main.',
     ].filter(Boolean),

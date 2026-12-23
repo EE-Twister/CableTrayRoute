@@ -4,7 +4,7 @@
  * tray, the worst voltage drop, the highest fault current and the highest arc energy. A number that nobody worked out
  * says so and links to the page that does.
  */
-import { tidyNumber } from './answerModel.mjs';
+import { PARTLY_CHECKED, tidyNumber } from './answerModel.mjs';
 import { nearestLimit } from './answeredCases.mjs';
 import { describeStudyAnswer } from './answers/all.mjs';
 
@@ -49,7 +49,9 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
       if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
       if (answer.outdated) return /** @type {Headline} */ ({ label, value: 'Out of date', status: 'na', note: `The last run said ${measure.valueText}. Run it again.`, href });
       const near = nearestLimit(answer);
-      return /** @type {Headline} */ ({ label, value: measure.valueText, status: measure.status, href, note: [measure.item, near ? measure.limitText : ''].filter(Boolean).join(', ') });
+      // A good number is no pass while the study left something out.
+      const partly = measure.status === 'pass' && answer.label === PARTLY_CHECKED;
+      return /** @type {Headline} */ ({ label, value: measure.valueText, status: partly ? 'warn' : measure.status, href, note: `${[measure.item, near ? measure.limitText : ''].filter(Boolean).join(', ')}${partly && answer.coverage ? `. ${answer.coverage.text}` : ''}` });
     }),
   ];
 }

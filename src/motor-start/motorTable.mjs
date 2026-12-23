@@ -122,6 +122,8 @@ export function tagMotorRow(row, component, overrides) {
 /** The motor of a row as the study takes it. */
 export function readMotorRow(row, source) {
   const number = field => Number(row.querySelector(`.motor-${field}`)?.value);
+  // A blank resistance or reactance is missing, and 0 has to be typed: with the reactance taken as 0 the dip looks far smaller.
+  const ohms = field => (row.querySelector(`.motor-${field}`)?.value.trim() ? number(field) : NaN);
   const setting = number('setting');
   const time = number('time');
   const name = row.querySelector('.motor-tag')?.value.trim();
@@ -134,7 +136,7 @@ export function readMotorRow(row, source) {
     ...(name ? { tag: name } : {}),
     hp: number('hp'),
     voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'),
-    thevenin_r: number('r'), thevenin_x: number('x'), inertia: number('inertia'), starter_type: type,
+    thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), starter_type: type,
     vfd_current_limit_pu: type === 'vfd' ? setting : undefined,
     current_limit_pu: type === 'soft_starter' ? row.querySelector('.motor-limit').value : undefined,
     initial_voltage_pu: type === 'soft_starter' ? setting : undefined,
@@ -149,7 +151,8 @@ export function missingInRow(row, input) {
   const say = [
     ['hp', input.hp > 0, 'Enter the horsepower.'], ['volts', input.volts > 0, 'Enter the voltage.'],
     ['pf', input.powerFactor > 0 && input.powerFactor <= 1, 'Enter a power factor above 0 and up to 1.'], ['eff', input.efficiency > 0 && input.efficiency <= 1, 'Enter an efficiency above 0 and up to 1.'],
-    ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Math.hypot(input.theveninR, input.theveninX) > 0, 'Enter R and X, or use a fault current below.'],
+    ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Number.isFinite(input.theveninR) && (Math.hypot(input.theveninR, input.theveninX) > 0 || !Number.isFinite(input.theveninX)), 'Enter R and X, or use a fault current below.'],
+    ['x', Number.isFinite(input.theveninX) || !Number.isFinite(input.theveninR), 'Enter X as well, or use a fault current below.'],
     ['inertia', input.type === 'vfd' || input.inertia > 0, 'Enter the inertia.'],
   ];
   return say.filter(([, fine]) => !fine).map(([field, , words]) => [row.querySelector(`.motor-${field}`), words]);

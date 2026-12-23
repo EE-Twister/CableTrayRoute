@@ -4,6 +4,7 @@
  * submittal and a released package. The words are those of the study's own page (analysis/answers/).
  */
 import { describeStudyAnswer } from './answers/all.mjs';
+import { answerWithLoad } from './studyCoverage.mjs';
 import { STUDY_CASE_COLUMNS, buildStudyCaseRows, hasStudyResult } from './studyCaseView.mjs';
 
 /** @typedef {import('./answerModel.mjs').Answer} Answer */
@@ -42,15 +43,15 @@ export function nearestLimit(answer) {
  * The rows of buildStudyCaseRows with the verdict and the answer of each. A result that isn't current keeps its state
  * and gives no answer, as its values are withheld too.
  * @param {StudyWithCases[]} listed from getStudiesForReport
- * @param {{ components?: any[] }} [context] the One-Line symbols, for studies that compare with a rating entered there
+ * @param {{ components?: any[], loads?: any[] }} [context] the One-Line symbols, for studies that compare with a rating entered there, and the Load List, for how much of it a network study carries
  */
-export function buildAnsweredCaseRows(listed, { components = [] } = {}) {
+export function buildAnsweredCaseRows(listed, { components = [], loads = [] } = {}) {
   const rows = buildStudyCaseRows(listed);
   const entries = listed.flatMap(study => study.cases.filter(entry => hasStudyResult(entry.result)).map(entry => ({ study, entry })));
   return rows.map((row, index) => {
     if (row.results === 'Withheld') return { ...row, verdict: row.state, answer: 'Withheld', status: 'na', nearest: null };
     const { study, entry } = entries[index];
-    const answer = describeStudyAnswer(study.studyKey, entry.result, { components });
+    const answer = answerWithLoad(study.studyKey, describeStudyAnswer(study.studyKey, entry.result, { components }), entry.result, { loads, components });
     if (!answer) return { ...row, verdict: '', answer: '', status: 'info', nearest: null };
     return { ...row, verdict: answer.label, answer: answerInWords(answer), status: answer.status, nearest: nearestLimit(answer) };
   });

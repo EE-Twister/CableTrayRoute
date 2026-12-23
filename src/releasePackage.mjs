@@ -28,7 +28,7 @@ export function readReleaseData() {
     studies: getStudies(),
     studyAssessments: getStudyAssessments(),
     studyProvenance: getStudyProvenance(),
-    studyCaseRows: buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(oneLine) }),
+    studyCaseRows: buildAnsweredCaseRows(getStudiesForReport(), { components: symbolsOf(oneLine), loads }),
     approvals: getStudyApprovals(),
     siteData: getSiteData(),
     drcRun: { findings: rules.findings, summary: rules.summary, coverage: rules.coverage },

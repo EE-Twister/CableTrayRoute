@@ -108,9 +108,10 @@ const SEVERITY = { fail: 4, warn: 3, pass: 2, info: 1, na: 0 };
 export const worstStatus = statuses => statuses.reduce((worst, status) => (SEVERITY[status] > SEVERITY[worst] ? status : worst), /** @type {AnswerStatus} */ ('na'));
 
 /** @param {Coverage} coverage */
-function describeCoverage({ done, total, unit = 'items', text }) {
+function describeCoverage({ done, total, unit = 'items', text, missed = [] }) {
   if (text) return text;
   if (!total) return `There are no ${unit} to check.`;
+  if (done >= total && missed.length) return `${countOf(missed.length, 'entries')} ${missed.length === 1 ? 'was' : 'were'} left out.`;
   if (done >= total) return total === 1 ? `The only ${countOf(1, unit).slice(2)} was checked.` : `All ${tidyNumber(total, 0)} ${unit} were checked.`;
   return `${tidyNumber(done, 0)} of ${countOf(total, unit)} ${done === 1 ? 'was' : 'were'} checked. ${tidyNumber(total - done, 0)} ${total - done === 1 ? 'was' : 'were'} not.`;
 }
@@ -122,7 +123,7 @@ function describeCoverage({ done, total, unit = 'items', text }) {
  */
 export function buildAnswer(input) {
   const measures = (input.measures || []).map(buildMeasure);
-  const coverage = input.coverage ? { ...input.coverage, text: describeCoverage(input.coverage), complete: input.coverage.done >= input.coverage.total && input.coverage.total > 0 } : null;
+  const coverage = input.coverage ? { ...input.coverage, text: describeCoverage(input.coverage), complete: input.coverage.done >= input.coverage.total && input.coverage.total > 0 && !input.coverage.missed?.length } : null;
   const status = input.status || worstStatus(measures.map(measure => measure.status));
   const partly = status === 'pass' && ((coverage && !coverage.complete) || measures.some(measure => measure.status === 'na'));
   return {

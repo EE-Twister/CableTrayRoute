@@ -141,12 +141,18 @@ function renderCandidateControls() {
 
 function readForm() {
   const value = id => document.getElementById(id).value;
+  // The study has its own starting values for these. A field that was cleared must not fall back on them unseen.
+  const entered = (id, name) => {
+    if (value(id).trim() === '') throw Object.assign(new Error(`${name} must be a number`), { field: id });
+    return value(id);
+  };
+  if (value('db-circuits').trim() !== '' && !(Number(value('db-circuits')) >= 1)) throw new Error('Circuits needed must be 1 or more, or blank to find the most that fit');
   const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(el => el.value);
 
   return {
     requiredCurrentA: value('db-current'),
-    continuousFactor: value('db-continuous'),
-    designMarginPct: value('db-margin'),
+    continuousFactor: entered('db-continuous', 'Continuous-load multiplier'),
+    designMarginPct: entered('db-margin', 'Model margin'),
     requiredCircuits: value('db-circuits'),
     cover: { coverMm: Number(value('db-cover')) * MM_PER_IN },
     cable: {
@@ -155,8 +161,8 @@ function readForm() {
       arrangement: value('db-arrangement'),
     },
     soil: {
-      resistivityKmW: value('db-rho'),
-      tempC: value('db-soil-temp'),
+      resistivityKmW: entered('db-rho', 'Soil thermal resistivity'),
+      tempC: entered('db-soil-temp', 'Soil temperature'),
     },
     frequencyHz: value('db-frequency'),
     sizes: checked('db-size'),
@@ -173,7 +179,7 @@ function showError(error, form) {
   // The words stay in the region, so that a corrected input is worked out at once again.
   document.getElementById('db-result').innerHTML = '<p>No result until the marked input is right.</p>';
   document.getElementById('db-all').hidden = true;
-  showInputError(error, { title: 'Nothing was calculated', form });
+  showInputError(error, { title: 'Nothing was calculated', form, field: error.field || null });
 }
 
 function renderTable({ inputs, rows, best }) {
