@@ -52,7 +52,7 @@ export function describeProbabilistic(study) {
   const percent = value => (value > 0 && value < 0.001 ? 'under 0.1%' : value < 1 && value > 0.999 ? 'over 99.9%' : withUnit(value * 100, '%', value > 0 && value < 1 ? 1 : 0));
   const loss = study.lossStats || {};
   const measures = [
-    { label: 'Runs with a voltage out of range', value: share * 100, unit: '%', digits: 1, status: /** @type {const} */ (share === 0 ? 'pass' : share > 0.5 ? 'fail' : 'warn'), from: 0, to: 100 },
+    { label: 'Runs with a voltage out of range', value: share * 100, unit: '%', digits: 1, status: /** @type {import('../answerModel.mjs').AnswerStatus} */ (share === 0 ? 'pass' : share > 0.5 ? 'fail' : 'warn'), from: 0, to: 100 },
     ...(numberOrNull(low.p05) === null ? [] : [{ label: 'Voltage that 1 run in 20 goes below', value: low.p05, unit: 'pu', digits: 3, min: VOLTAGE_LOW_PU, limitName: 'limit' }]),
     ...(numberOrNull(loss.mean) === null ? [] : [{ label: 'Average loss', value: loss.mean, unit: 'kW', digits: 1, note: `19 of 20 runs lose less than ${withUnit(loss.p95, 'kW', 1)}` }]),
   ];

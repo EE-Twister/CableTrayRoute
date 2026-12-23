@@ -72,7 +72,7 @@ test.describe('Load Flow', () => {
   test('renders a readable study state', async ({ page }) => {
     await page.locator('#loadflow-form button[type="submit"]').click();
     const text = await page.locator('#loadflow-output').textContent();
-    expect(text).toMatch(/Study not run|Load Flow Results/i);
+    expect(text).toMatch(/Study not run|Voltage furthest from normal/i);
   });
 });
 

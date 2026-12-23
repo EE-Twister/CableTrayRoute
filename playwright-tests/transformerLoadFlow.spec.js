@@ -66,10 +66,10 @@ test.describe('Transformer load-flow presentation', () => {
     await page.evaluate(oneLine => { oneLine.sheets[0].components.find(item => item.id === 'TX').coreLossKw = 'not-a-number'; window.dataStore.setOneLine(oneLine); }, transformerOneLine());
     await page.reload();
     await page.waitForLoadState('networkidle');
-    await expect(page.locator('#loadflow-readiness')).toContainText('coreLossKw');
+    await expect(page.locator('#network-project')).toContainText('coreLossKw');
     await expect(page.locator('#export-loadflow-btn')).toBeDisabled();
     await page.locator('#loadflow-form button[type="submit"]').click();
-    await expect(page.locator('#loadflow-output')).toContainText('Study not run');
+    await expect(page.locator('#loadflow-readiness')).toContainText('Study not run');
     await expect(page.locator('#export-loadflow-btn')).toBeDisabled();
   });
 });

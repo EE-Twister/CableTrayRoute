@@ -219,7 +219,8 @@ test.describe('N-1 Contingency Analysis', () => {
     await expect(page.locator('#contingency-results-section')).toBeAttached();
   });
 
-  test('contingency tbody is present for results table', async ({ page }) => {
+  test('a run without a project fills the results table', async ({ page }) => {
+    await page.locator('#contingency-form button[type="submit"]').first().click();
     await expect(page.locator('#contingency-tbody')).toBeAttached();
   });
 
