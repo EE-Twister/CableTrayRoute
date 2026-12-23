@@ -311,6 +311,52 @@ const cases = {
     assert.match(answer(page), /Enough anode for 20 years, but coverage falls short at all 10 stretches/);
     assert.deepEqual(page.problems, []);
   },
+
+  async metals() {
+    const page = await open('dissimilarmetals');
+    await inMetric();
+    const run = async () => { page.byId('dissimilar-metals-form').requestSubmit(); await page.wait(60); };
+    // Aluminum −0.75 V beside passive stainless steel −0.20 V: 0.55 V apart.
+    assert.match(text(page.byId('metal-scale')), /0\.55 V apart, over the 0\.25 V limit.*Aluminum alloy.*Stainless steel 304/);
+    assert.match(text(page.byId('anode-area-label')), /Aluminum alloy, exposed area/);
+    page.type('anode-area', '10');
+    page.type('cathode-area', '900');
+    // Beside titanium the stainless hardware corrodes first, so its 900 cm² is now the first area. Each part keeps its area.
+    page.type('primary-metal', 'titanium');
+    assert.deepEqual([text(page.byId('anode-area-label')), page.byId('anode-area').value, page.byId('cathode-area').value], ['Stainless steel 304 (passive), exposed area (cm²)', '900', '10']);
+    page.type('primary-metal', 'aluminum');
+    assert.deepEqual([page.byId('anode-area').value, page.byId('cathode-area').value], ['10', '900']);
+    await run();
+    assert.match(answer(page), /risk Aluminum alloy corrodes first where it touches Stainless steel 304 \(passive\)\. By estimate the 1\.5 mm allowance lasts about/);
+    const results = page.byId('results');
+    assert.match(text(results.querySelector('[aria-current="true"]')), /▲ Here: [\d.]+ mm\/year/);
+    assert.equal(results.querySelectorAll('.corrosion-action-disclosure').filter(item => item.hasAttribute('open')).length, 2);
+    assert.notEqual(text(results.querySelector('[data-corrosion-loss]')), '0.000 mm', 'the picture starts at the first inspection');
+    assert.match(text(results), /How long the allowance lasts with each kind of isolation.*No isolation.*Basic washers\/sleeves \(now\)/);
+    page.type('corrosion-allowance', '');
+    await run();
+    assert.match(text(page.byId('corrosion-allowance').closest('.field-row')), /Available corrosion allowance.*must be more than 0/i);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async metalsSaved() {
+    let stored = '';
+    const page = await open('dissimilarmetals', {
+      project: 'Plant',
+      before: async store => {
+        const { estimateDissimilarMetalsRisk } = await import('../analysis/dissimilarMetalsModel.mjs');
+        const input = { primaryMetal: 'carbonSteel', secondaryMetal: 'copper', environment: 'industrialOutdoor', exposureDuty: 'intermittentlyWet', isolationQuality: 'none', anodeArea: 77, cathodeArea: 300, corrosionAllowanceMm: 3, initialThicknessMm: null, minimumThicknessMm: null, temperatureC: 30 };
+        // As an earlier version may have worked it out. It is shown and kept, not replaced.
+        store.saveStudyResult('dissimilarMetals', { ...estimateDissimilarMetalsRisk(input), severity: 'Moderate', timestamp: '2026-01-02T03:04:05.000Z' }, store.captureStudyRunContext('dissimilarMetals', { inputs: input, options: {} }));
+        stored = JSON.stringify(store.getStudies().dissimilarMetals);
+      },
+    });
+    assert.match(answer(page), /Moderate risk Carbon steel corrodes first/);
+    assert.equal(page.byId('anode-area').value, '77');
+    const { getStudies } = await import('../dataStore.mjs');
+    assert.equal(JSON.stringify(getStudies().dissimilarMetals), stored);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {

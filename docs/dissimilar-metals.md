@@ -15,6 +15,14 @@ Primary references:
 - ASTM G71, Standard Guide for Conducting and Evaluating Galvanic Corrosion Tests in Electrolytes
 - ASTM G82, Standard Guide for Development and Use of a Galvanic Series for Predicting Galvanic Corrosion Performance
 
+## Reading the page
+
+- The scale under the two metals shows how far apart they stand. The shaded part is the 0.25 V limit, measured from the metal that corrodes first.
+- Each area belongs to a part. When you change a metal and the other one now corrodes first, the areas move with their parts.
+- The answer on top says which metal corrodes, how long the allowance lasts by estimate, and how sure that is.
+- A saved study is shown as it was worked out. Run it again to use the present model.
+- The severity follows the estimated rate in mm per year: below 0.01 negligible, below 0.05 low, below 0.20 moderate, below 0.50 high, and severe from there.
+
 ## Calculation sequence
 
 1. The material with the more negative representative group potential is assigned as the anodic member.

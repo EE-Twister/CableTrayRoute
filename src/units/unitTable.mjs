@@ -60,6 +60,7 @@ pair('sizes', ['in', IN, 'in', []], ['cm', 0.01, 'cm', []]);
 pair('distances', ['mi', MI, 'mi', ['miles', 'mile']], ['km', 1000, 'km', ['kilometres', 'kilometers']]);
 pair('areas', ['ft2', FT * FT, 'ft²', ['sq ft', 'ft^2', 'ft2', 'square feet']], ['m2', 1, 'm²', ['m^2', 'm2', 'square metres']]);
 pair('section areas', ['in2', IN * IN, 'in²', ['sq in', 'in^2', 'in2', 'square inches']], ['mm2', 1e-6, 'mm²', ['mm^2', 'mm2']]);
+pair('section areas', ['in2', IN * IN, 'in²', ['sq in', 'in^2', 'in2', 'square inches']], ['cm2', 1e-4, 'cm²', ['cm^2', 'cm2']]);
 pair('volumes', ['ft3', FT ** 3, 'ft³', ['cu ft', 'ft^3', 'ft3']], ['m3', 1, 'm³', ['m^3', 'm3']]);
 pair('volumes', ['yd3', 0.9144 ** 3, 'yd³', ['cu yd', 'yd^3', 'yd3', 'CY']], ['m3', 1, 'm³', []]);
 pair('volumes', ['in3', IN ** 3, 'in³', ['cu in', 'in^3', 'in3']], ['cm3', 1e-6, 'cm³', ['cm^3', 'cm3']]);

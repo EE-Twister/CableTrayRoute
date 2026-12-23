@@ -368,7 +368,7 @@
     "reason": "White text on a filled mark whose color is fixed too."
   },
   "style.css": {
-    "count": 219,
+    "count": 218,
     "reason": "Rules for one theme, transparent overlays and drawings that existed when this check was added. tests/themeContrast.test.mjs checks that their text can be read."
   },
   "substationlayout.js": {

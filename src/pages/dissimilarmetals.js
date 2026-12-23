@@ -1,8 +1,15 @@
 
-import { showModal } from '../components/modal.js';
 import { getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { escapeHtml } from '../htmlUtils.mjs';
+import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
+import '../../analysis/answers/equipment.mjs';
+import { severityStatus } from '../../analysis/answers/dissimilarMetalsAnswer.mjs';
+import { renderAnswer } from '../components/answerStrip.mjs';
+import { barChartHtml } from '../components/resultViz.mjs';
+import { clearFieldMessages, showInputError } from '../components/fieldMessage.js';
+import { drawAtWidth, toMarkup } from '../components/svgKit.mjs';
+import { metalScaleNode } from '../safety/metalScale.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 // Worker-routed entry points for user-initiated calculate / export actions.
 // Hot paths (the corrosion-timeline slider's `input` handler and per-row
@@ -40,6 +47,9 @@ import {
   getExposureDutyProfile,
 } from '../../analysis/dissimilarMetalsModel.mjs';
 
+/** Names that the study uses for the fields. */
+const FIELDS = { primaryMetal: 'primary-metal', secondaryMetal: 'secondary-metal', environment: 'environment-type', exposureDuty: 'exposure-duty', isolationQuality: 'isolation-quality', anodeArea: 'anode-area', cathodeArea: 'cathode-area', corrosionAllowanceMm: 'corrosion-allowance', initialThicknessMm: 'initial-thickness', minimumThicknessMm: 'minimum-thickness', temperatureC: 'temperature-c' };
+
 export {
   buildAssumptionRows,
   buildCompatibilityWarning,
@@ -66,17 +76,22 @@ if (typeof document !== 'undefined') {
     const secondarySelect = document.getElementById('secondary-metal');
     const resetButton = document.getElementById('reset-corrosion-form');
     const resultsEl = document.getElementById('results');
-    const errorsEl = document.getElementById('calc-errors');
     const saved = getStudies().dissimilarMetals;
 
     populateMetalSelects(primarySelect, secondarySelect);
     populateAssemblyPresetSelect(assemblyPresetSelect);
     updateAssemblyPresetHint('');
     updateAreaRoleGuidance();
-    primarySelect.addEventListener('change', updateAreaRoleGuidance);
-    secondarySelect.addEventListener('change', updateAreaRoleGuidance);
+    const scaleHost = document.getElementById('metal-scale');
+    const scale = drawAtWidth(scaleHost, width => { scaleHost.innerHTML = toMarkup(metalScaleNode({ primary: primarySelect.value, secondary: secondarySelect.value }, { width })); }, { max: 720 });
+    [primarySelect, secondarySelect].forEach(select => select.addEventListener('change', () => {
+      moveAreasWithMetals();
+      updateAreaRoleGuidance();
+      scale.redraw();
+    }));
     assemblyPresetSelect?.addEventListener('change', () => {
       applyAssemblyPreset(assemblyPresetSelect.value);
+      scale.redraw();
       updateAssemblyPresetHint(assemblyPresetSelect.value);
     });
     markPresetCustomOnManualEdit(form, assemblyPresetSelect);
@@ -86,28 +101,26 @@ if (typeof document !== 'undefined') {
         assemblyPresetSelect.value = '';
       }
       updateAssemblyPresetHint('');
+      primaryWasAnodic = isPrimaryAnodic();
       updateAreaRoleGuidance();
-      errorsEl.hidden = true;
-      errorsEl.textContent = '';
+      scale.redraw();
+      clearFieldMessages(form);
+      form.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
     if (saved?.input) {
-      const refreshedSavedResult = refreshSavedResult(saved);
-      if (refreshedSavedResult) {
-        applyInputValues(refreshedSavedResult.input);
-        updateAreaRoleGuidance();
-        renderResults(refreshedSavedResult, resultsEl);
-        saveShownStudy('dissimilarMetals', refreshedSavedResult, captureStudyRunContext('dissimilarMetals', { inputs: refreshedSavedResult.input, options: {} }));
-      }
+      applyInputValues(saved.input);
+      updateAreaRoleGuidance();
+      scale.redraw();
+      // The saved result is shown as it was worked out. The bar above it says when the study has changed since.
+      const shown = Number.isFinite(saved.drivingPotentialV) && Array.isArray(saved.recommendation) && Number.isFinite(saved.areaRatio) ? saved : refreshSavedResult(saved);
+      if (shown) renderResults(shown, resultsEl);
     }
 
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       runSubmitCalculation().catch(error => {
-        const message = error instanceof Error ? error.message : 'Unable to evaluate galvanic corrosion risk.';
-        errorsEl.hidden = false;
-        errorsEl.textContent = message;
-        showModal('Input Error', `<p>${escapeHtml(message)}</p>`, 'error');
+        showInputError(error, { title: 'Corrosion risk not estimated', form, fields: FIELDS });
       });
     });
 
@@ -115,8 +128,7 @@ if (typeof document !== 'undefined') {
       const inputs = readFormInput();
       const runContext = captureStudyRunContext('dissimilarMetals', { inputs, options: {} });
       const result = await estimateDissimilarMetalsRiskOffMain(inputs);
-      errorsEl.hidden = true;
-      errorsEl.textContent = '';
+      clearFieldMessages(form);
       renderResults(result, resultsEl);
       saveShownStudy('dissimilarMetals', result, runContext);
     }
@@ -168,6 +180,23 @@ function applyAssemblyPreset(presetId) {
   updateAreaRoleGuidance();
 }
 
+/** The study wants the area of the metal that corrodes first and that of the other one. Which metal that is depends on the pair. */
+function isPrimaryAnodic() {
+  const potentialOf = id => METAL_SERIES[document.getElementById(id)?.value]?.potentialV ?? 0;
+  return potentialOf('primary-metal') <= potentialOf('secondary-metal');
+}
+let primaryWasAnodic = true;
+
+/** When the other metal now corrodes first, each area goes along with its part. */
+function moveAreasWithMetals() {
+  const now = isPrimaryAnodic();
+  if (now !== primaryWasAnodic) {
+    const [anode, cathode] = [document.getElementById('anode-area'), document.getElementById('cathode-area')];
+    [anode.value, cathode.value] = [cathode.value, anode.value];
+  }
+  primaryWasAnodic = now;
+}
+
 function applyInputValues(values = {}) {
   const setValue = (id, value) => {
     const element = document.getElementById(id);
@@ -187,6 +216,7 @@ function applyInputValues(values = {}) {
   setValue('initial-thickness', values.initialThicknessMm ?? '');
   setValue('minimum-thickness', values.minimumThicknessMm ?? '');
   setValue('temperature-c', values.temperatureC);
+  primaryWasAnodic = isPrimaryAnodic();
 }
 
 function refreshSavedResult(saved) {
@@ -271,20 +301,12 @@ function updateAreaRoleGuidance() {
   const cathodeLabel = document.getElementById('cathode-area-label');
   const areaHint = document.getElementById('area-role-hint');
 
-  if (anodeLabel) {
-    anodeLabel.textContent = samePotentialGroup
-      ? 'First material exposed area (cm²)'
-      : 'Anodic area (cm²)';
-  }
-  if (cathodeLabel) {
-    cathodeLabel.textContent = samePotentialGroup
-      ? 'Second material exposed area (cm²)'
-      : 'Cathodic area (cm²)';
-  }
+  if (anodeLabel) anodeLabel.textContent = `${anodicMetal.label}, exposed area (cm²)`;
+  if (cathodeLabel) cathodeLabel.textContent = `${cathodicMetal.label}${cathodicMetal === anodicMetal ? ', other part' : ''}, exposed area (cm²)`;
   if (areaHint) {
     areaHint.textContent = samePotentialGroup
-      ? 'The selected materials share a representative potential group; specific alloy testing may be needed to assign roles.'
-      : `${anodicMetal.label} corrodes first. ${cathodicMetal.label} is cathodic.`;
+      ? 'These two are in the same group, so neither is known to corrode first.'
+      : `${anodicMetal.label} corrodes first. A small area of it beside a large area of ${cathodicMetal.label} corrodes faster.`;
   }
 }
 
@@ -300,9 +322,6 @@ function renderResults(result, container) {
   const exposureDutyFactor = finiteNumber(result.exposureDutyFactor, exposureDuty.wetnessFactor);
   const resultActionsHtml = renderResultActions(result);
   const compatibilityWarningHtml = renderCompatibilityWarning(result);
-  const overviewHtml = renderResultOverview(result, {
-    estimatedLife
-  });
   const assessmentDetailsHtml = renderAssessmentDetails(result, {
     estimatedLife,
     environmentLabel,
@@ -323,7 +342,8 @@ function renderResults(result, container) {
         </div>
         <span class="corrosion-severity-badge corrosion-severity-badge--${getSeverityClass(result.severity)}">${escapeHtml(result.severity)}</span>
       </div>
-      ${overviewHtml}
+      <div data-corrosion-answer></div>
+      ${renderSeverityScale(result)}
       ${compatibilityWarningHtml}
       <div class="corrosion-result-body-grid">
         ${mitigationsHtml}
@@ -349,37 +369,28 @@ function renderResults(result, container) {
     </section>
   `;
 
+  renderAnswer(container.querySelector('[data-corrosion-answer]'), describeStudyAnswer('dissimilarMetals', result), {
+    heading: 'h3',
+    onAction: action => {
+      const target = document.getElementById({ actions: 'corrosion-actions-heading', isolation: 'corrosion-comparison-heading', milestones: 'corrosion-milestones-heading' }[action]);
+      if (!target) return;
+      target.tabIndex = -1;
+      target.scrollIntoView({ block: 'center' });
+      target.focus({ preventScroll: true });
+    },
+  });
   initResultActions(container, result);
   initCorrosionTimeline(container, result);
 }
 
-function renderResultOverview(result, { estimatedLife }) {
-  const potentialCompatibility = result.potentialCompatibility
-    || buildPotentialCompatibility(result.drivingPotentialV);
+/** The five steps of the severity on one line, with the step of this result marked. */
+function renderSeverityScale(result) {
+  const steps = [['Negligible', 'below 0.01'], ['Low', '0.01 to 0.05'], ['Moderate', '0.05 to 0.20'], ['High', '0.20 to 0.50'], ['Severe', '0.50 and more']];
   return `
-    <div class="corrosion-result-summary-grid" aria-label="Assessment summary">
-      <article class="corrosion-kpi-card corrosion-kpi-card--${getSeverityClass(result.severity)}">
-        <span>Severity</span>
-        <strong>${escapeHtml(result.severity)}</strong>
-        <small>${escapeHtml(getSeverityDescription(result.severity))}</small>
-      </article>
-      <article class="corrosion-kpi-card">
-        <span>Heuristic screening rate</span>
-        <strong>${escapeHtml(formatRateMmYear(result))}</strong>
-        <small>${escapeHtml(formatRateMpy(result))}</small>
-      </article>
-      <article class="corrosion-kpi-card">
-        <span>Screening interval</span>
-        <strong>${escapeHtml(estimatedLife)}</strong>
-        <small>${escapeHtml(formatMm(result.input?.corrosionAllowanceMm))} allowance</small>
-      </article>
-      <article class="corrosion-kpi-card">
-        <span>0.25 V compatibility screen</span>
-        <strong>${escapeHtml(potentialCompatibility.exceedsLimit ? 'Exceeds limit' : 'Within limit')}</strong>
-        <small>${result.drivingPotentialV.toFixed(3)} V representative separation</small>
-      </article>
-    </div>
-  `;
+    <figure class="corrosion-rate-scale" data-units-skip>
+      <figcaption>Estimated corrosion rate, mm per year</figcaption>
+      <ol>${steps.map(([name, range]) => `<li class="corrosion-rate-scale__step corrosion-rate-scale__step--${name.toLowerCase()}"${name === result.severity ? ' aria-current="true"' : ''}><strong>${name}</strong><span>${range}</span>${name === result.severity ? `<em>▲ Here: ${escapeHtml(formatRateMmYear(result))}</em>` : ''}</li>`).join('')}</ol>
+    </figure>`;
 }
 
 function renderAssessmentDetails(result, {
@@ -411,9 +422,10 @@ function renderAssessmentDetails(result, {
 }
 
 function renderRecommendedMitigations(result) {
-  const actionHtml = result.recommendation.map(item => `
+  // The first two come open, because they do the most.
+  const actionHtml = result.recommendation.map((item, index) => `
     <li>
-      <details class="corrosion-action-disclosure">
+      <details class="corrosion-action-disclosure"${index < 2 ? ' open' : ''}>
         <summary>${escapeHtml(summarizeMitigationAction(item))}</summary>
         <p>${escapeHtml(item)}</p>
       </details>
@@ -645,10 +657,18 @@ function renderMitigationComparison(result) {
       <div class="corrosion-card-heading">
         <div>
           <p class="corrosion-timeline-kicker">Mitigation comparison</p>
-          <h3 id="corrosion-comparison-heading">Isolation Strategy Impact</h3>
+          <h3 id="corrosion-comparison-heading">How long the allowance lasts with each kind of isolation</h3>
         </div>
         <p class="field-hint">Same study, different isolation.</p>
       </div>
+      ${barChartHtml(rows.map(row => ({
+        label: row.isCurrent ? `${row.label} (now)` : row.label,
+        value: Number.isFinite(row.estimatedLifeYears) ? row.estimatedLifeYears : null,
+        missing: true,
+        status: severityStatus(row.severity),
+        valueLabel: formatLifeYears(row.estimatedLifeYears),
+        note: Number.isFinite(row.estimatedLifeYears) ? `${row.severity} risk` : 'No loss of metal in this estimate',
+      })), { unit: 'years', sort: 'none', ariaLabel: 'Years that the allowance lasts with each kind of isolation' })}
       <div class="corrosion-table-wrap">
         <table class="data-table corrosion-comparison-table">
           <thead>
@@ -669,7 +689,9 @@ function renderMitigationComparison(result) {
 
 function renderCorrosionTimeline(result) {
   const config = getCorrosionTimelineConfig(result);
-  const initialState = buildCorrosionTimelineState(result, 0);
+  // At 0 years every part looks clean. The first inspection is the date to look at.
+  const startYears = Math.min(config.maxYears, buildInspectionMilestones(result)[0]?.years ?? 0);
+  const initialState = buildCorrosionTimelineState(result, startYears);
   const maxYearsText = formatYears(config.maxYears);
   const allowanceText = formatMm(initialState.corrosionAllowanceMm);
   const thicknessProjectionHtml = renderThicknessProjection(initialState);
@@ -728,9 +750,9 @@ function renderCorrosionTimeline(result) {
         <div class="corrosion-controls-panel">
           <label class="corrosion-slider-label" for="corrosion-years-slider">
             <span>Time in service</span>
-            <strong data-corrosion-years>0.0 years</strong>
+            <strong data-corrosion-years>${escapeHtml(formatYears(startYears))}</strong>
           </label>
-          <input id="corrosion-years-slider" data-corrosion-slider type="range" min="0" max="${config.maxYears}" step="${config.step}" value="0">
+          <input id="corrosion-years-slider" data-corrosion-slider type="range" min="0" max="${config.maxYears}" step="${config.step}" value="${startYears}">
           <div class="corrosion-slider-scale" aria-hidden="true">
             <span>0 years</span>
             <span>${escapeHtml(maxYearsText)}</span>

@@ -389,7 +389,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'dissimilarmetals.html': {
     enter: 'The two metals, the environment, how often the joint is wet, both exposed areas and how well they are isolated.',
-    get: 'The driving voltage between the metals, a relative risk and what lowers it.',
+    get: 'Which metal corrodes first, how long the allowance lasts by estimate, and how much each kind of isolation adds.',
     means: 'A small anode beside a large cathode is the worst case. The risk ranks one joint against another and does not predict a corrosion rate.'
   },
   'autosize.html': {

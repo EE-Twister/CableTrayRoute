@@ -49,4 +49,14 @@ export default {
     shows: [/2400 m² plan area · 200\.0 m perimeter/, /one strike every 9\.5 years/, /20 m rolling sphere/],
     neverShows: [/\d+(\.\d+)? ft²/]
   },
+  dissimilarmetals: {
+    press: '#dissimilar-metals-form',
+    type: {
+      'anode-area': ['20', '129.032'], 'cathode-area': ['50', '322.58'], 'temperature-c': ['86', '30'], 'corrosion-allowance': ['0.1', '2.54'],
+      'initial-thickness': ['0.25', '6.35'], 'minimum-thickness': ['0.125', '3.175'],
+    },
+    // 0.1 in = 2.54 mm. The rate is always given in both mm and mils a year.
+    shows: [/the 2\.54 mm allowance lasts about/, /mm\/year/, /2\.5 : 1|2\.50 : 1/],
+    neverShows: [/\d in\b/]
+  },
 };

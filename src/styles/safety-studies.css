@@ -25,3 +25,15 @@
 .light-band--key { stroke: var(--color-text-muted); stroke-width: 1px; }
 .light-map__edge { fill: none; stroke: var(--color-text); stroke-width: 1.5px; }
 .light-map__dark { fill: none; stroke: var(--color-text); stroke-width: 2.5px; paint-order: stroke; }
+
+/* Dissimilar metals: the steps of the corrosion rate on one line, with the result on its step. */
+.metal-scale { max-width: 45rem; }
+.corrosion-rate-scale { margin: 0 0 1rem; }
+.corrosion-rate-scale figcaption { margin-bottom: 0.35rem; font-weight: 600; }
+.corrosion-rate-scale ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.corrosion-rate-scale__step { display: grid; align-content: start; gap: 0.1rem; padding: 0.4rem 0.5rem; border-top: 5px solid var(--chart-pass); }
+.corrosion-rate-scale__step--moderate { border-top-color: var(--chart-warn); }
+.corrosion-rate-scale__step:is(.corrosion-rate-scale__step--high, .corrosion-rate-scale__step--severe) { border-top-color: var(--chart-fail); }
+.corrosion-rate-scale__step span { color: var(--color-text-muted); font-size: 0.85rem; }
+.corrosion-rate-scale__step em { font-style: normal; font-weight: 700; }
+.corrosion-rate-scale__step[aria-current] { outline: 2px solid var(--color-text); outline-offset: -2px; }

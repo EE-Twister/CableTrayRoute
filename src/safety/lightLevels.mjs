@@ -57,9 +57,10 @@ export function lightMapNode(grid, room, { width, say }) {
     sx += room2;
     return node;
   });
-  const words = dark ? `Darkest: ${say.light(dark.fc)}` : '';
+  // The study's own rounded number, so that the map, the chart and the answer print the same.
+  const words = dark ? `Darkest: ${say.light(grid.minFc)}` : '';
   const from = Math.min(Math.max(2, dx - textWidth(words) / 2), Math.max(2, width - textWidth(words) - 2));
-  return drawing({ width, height: sy + 8, title: 'Light on the floor, from above', description: dark ? `The darkest spot gets ${say.light(dark.fc)}, ${say.distance(dark.alongFt)} along and ${say.distance(dark.acrossFt)} across. The brightest gets ${say.light(grid.maxFc)}` : '', className: 'light-map' },
+  return drawing({ width, height: sy + 8, title: 'Light on the floor, from above', description: dark ? `The darkest spot gets ${say.light(grid.minFc)}, ${say.distance(dark.alongFt)} along and ${say.distance(dark.acrossFt)} across. The brightest gets ${say.light(grid.maxFc)}` : '', className: 'light-map' },
     cells, rect(x, top, w, height, 'light-map__edge'),
     (room.positions || []).map(spot => circle(x + (Math.min(room.length, Math.max(0, spot.x)) / room.length) * w, top + height - (Math.min(room.width, Math.max(0, spot.y)) / room.width) * height, 3, 'sk-ink')),
     dark ? [circle(dx, dy, 6, 'light-map__dark'), line(dx, dy + 6, dx, top + height + 6, 'sk-line'), label(from, top + height + 19, words, { bold: true })] : null,
@@ -86,7 +87,7 @@ export function lightAlongPath(grid, room, { feet = value => value, light = valu
     type: 'line', title: 'Light along the path', x: { label: 'Along the room', unit: distanceUnit, min: 0, max: feet(room.length) }, y: { label: 'Light', unit: lightUnit, scale: 'log' },
     series: [{ name: 'Middle of the path', points: columns.map(column => [column.x, shown(column.middle)]) }, { name: 'Darkest spot across it', points: columns.map(column => [column.x, shown(column.low)]) }],
     limits: [{ value: light(NFPA_EGRESS_AVG_FC), label: `Average needed, ${unit(NFPA_EGRESS_AVG_FC)}` }, { value: light(NFPA_EGRESS_MIN_FC), label: `Least at any point, ${unit(NFPA_EGRESS_MIN_FC)}` }],
-    points: [{ x: darkest.x, y: shown(darkest.low), label: `Darkest: ${unit(darkest.low)}`, status: darkest.low < NFPA_EGRESS_MIN_FC ? 'fail' : 'pass' }],
+    points: [{ x: darkest.x, y: shown(darkest.low), label: `Darkest: ${unit(grid.minFc)}`, status: darkest.low < NFPA_EGRESS_MIN_FC ? 'fail' : 'pass' }],
     marker: { x: darkest.x },
   };
 }

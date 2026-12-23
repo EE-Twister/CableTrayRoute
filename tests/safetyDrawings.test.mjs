@@ -11,6 +11,8 @@ import { shareHue, shownCheck, voltageScaleNode } from '../src/safety/groundVolt
 import { drawAnodes } from '../src/safety/anodeSketch.mjs';
 import { coverageChart } from '../src/safety/anodeCoverage.mjs';
 import { runCathodicProtectionAnalysis } from '../src/studies/cp/analysisEngine.js';
+import { METAL_SERIES } from '../analysis/dissimilarMetalsModel.mjs';
+import { metalScaleNode } from '../src/safety/metalScale.mjs';
 import { drawBessDistances } from '../src/safety/bessDistanceSketch.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
@@ -73,4 +75,9 @@ it('draws where along the pipe the protection falls short', () => {
     const chart = coverageChart(runCathodicProtectionAnalysis({ ...input, ...more }), { distance: metres => metres / 0.3048, unit: 'ft' });
     WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(chartNode(chart, { width })), [], `${JSON.stringify(more)} at ${width}`));
   }
+});
+
+it('draws any two metals on the scale', () => {
+  const metals = Object.keys(METAL_SERIES);
+  metals.forEach(primary => metals.forEach(secondary => WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(metalScaleNode({ primary, secondary }, { width })), [], `${primary} and ${secondary} at ${width}`))));
 });
