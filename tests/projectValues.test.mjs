@@ -50,8 +50,8 @@ assert.match(pump.faultKA.detail, /at MCC-101\.$/);
 at = values.location('MCC-101');
 near(at.loadKw.value, 20.217 + 39.681, 0.5, 'load through MCC-101');
 assert.equal(at.loadKw.state, 'study');
-// 1.732 x 0.48 kV x 16.89 kA = 14.04 MVA.
-near(at.faultMva.value, 14.042, 0.005, 'fault MVA');
+// 1.732 x 0.48 kV x 17.13 kA = 14.24 MVA.
+near(at.faultMva.value, 14.242, 0.005, 'fault MVA');
 assert.equal(values.location('comp-mcc-101').faultKA.value, at.faultKA.value, 'by component id as well as by tag');
 
 // Tray: five cables, weights from the Cable Schedule.

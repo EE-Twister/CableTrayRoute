@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { place, placeBus, placeTransformer, placeUtility } from '../helpers/oneLinePlacementFixture.mjs';
+// The utilities here have no fault level, so they hold their bus at 1.0 pu; gridAndGenerators.test.mjs has the ones that do.
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { buildLoadFlowModel } = await import('../../analysis/loadFlowModel.js');
@@ -31,7 +32,7 @@ describe('capacitor and reactor symbols', () => {
     for (let step = 0; step < 40; step += 1) {
       const y = (v * v * 1000) / (1.681 ** 2 + 1.261 ** 2);
       solved = solve([
-        placeUtility('G', 0.48, 500, [wire('B1')]),
+        placeUtility('G', 0.48, null, [wire('B1')]),
         placeBus('B1', 0.48, [wire('T1', 1, 0)]),
         placeTransformer('T1', { kva: 1000, z: Math.hypot(1, 4), xr: 4, primaryKV: 0.48, secondaryKV: 13.8 }, 'LINE'),
         place('cable', 'LINE', { length_ft: 1000, r_ohm_per_kft: 1.5, x_ohm_per_kft: 10 }, [wire('T2', 1, 0)]),
@@ -64,7 +65,7 @@ describe('capacitor and reactor symbols', () => {
   });
 
   const onBus = (extra, busWires, options) => solve([
-    placeUtility('U', 13.8, 500, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
+    placeUtility('U', 13.8, null, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
     placeTransformer('T', { kva: 1500, z: 5.75, xr: 8, primaryKV: 13.8, secondaryKV: 0.48 }, 'LV'),
     placeBus('LV', 0.48, [wire('L'), ...busWires]), load('L', 1000, 619.7), ...extra
   ], options);
@@ -115,7 +116,7 @@ describe('capacitor and reactor symbols', () => {
     near(single.bus('LV', 'B').shuntKvar, 300 * single.bus('LV', 'B').Vm ** 2, 1e-5, 'all on B');
     assert.equal(single.bus('LV', 'A').shuntKvar, undefined);
     // On A + B it is jQ/V_LL² between the lines: half the kvar on each, and ±Q/(2√3) of kW handed from one to the other.
-    const pair = buildLoadFlowModel(drawing([placeUtility('U', 0.48, 500, [wire('B')]), placeBus('B', 0.48, [wire('SH')]), shunt('shunt_capacitor_bank', { phase_assignment: 'A + B' })]))
+    const pair = buildLoadFlowModel(drawing([placeUtility('U', 0.48, null, [wire('B')]), placeBus('B', 0.48, [wire('SH')]), shunt('shunt_capacitor_bank', { phase_assignment: 'A + B' })]))
       .buses.find(bus => bus.id === 'B').shunt.phases;
     const unit = 300 / 1000 / 0.48 ** 2;
     near(pair.A.b, 1.5 * unit, 1e-12, 'b on A');
@@ -126,7 +127,7 @@ describe('capacitor and reactor symbols', () => {
   });
 
   it('says what the Voltage Stability page leaves out', () => {
-    const oneLine = drawing([placeUtility('U', 13.8, 500, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
+    const oneLine = drawing([placeUtility('U', 13.8, null, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
       placeTransformer('T', { kva: 1500, z: 5.75, xr: 8, primaryKV: 13.2, secondaryKV: 0.48 }, 'LV'), placeBus('LV', 0.48, [wire('SH')]), shunt('shunt_capacitor_bank')]);
     const { warnings } = buildVoltageStabilityProjectInputs(oneLine);
     assert.ok(warnings.some(text => /no capacitors or reactors, so those at LV are left out/.test(text)));
@@ -142,7 +143,7 @@ describe('transformers rated away from the bus voltages', () => {
     // 2640 V side, shunt admittance (1.92 - j8.52) x 10⁻⁴ S. The book solves one phase, which in per unit is the same.
     const zPercent = (100 * Math.hypot(0.01222, 0.0235)) / (2640 ** 2 / 825000);
     const { result, model, bus } = solve([
-      placeUtility('U', 2.4, 500, [wire('S')]),
+      placeUtility('U', 2.4, null, [wire('S')]),
       placeBus('S', 2.4, [wire('T', 1, 0)], { Vm: 2406.0 / 2400 }),
       place('auto_transformer', 'T', {
         kva: 825, percent_z: zPercent, xr_ratio: 0.0235 / 0.01222, volts_primary: 2400, volts_secondary: 2640,
@@ -165,7 +166,7 @@ describe('transformers rated away from the bus voltages', () => {
     // units j0.1, Tb stepping up 1.05 more. Adding the two currents: 2.05 V1 = 2 + j0.1 (0.8 - j0.6), V1 = 1.00488 + j0.03902.
     // Ia = (V1 - 1)/j0.1 = 0.3902 - j0.0488 and Ib = (1.05 V1 - 1)/j0.1 = 0.4098 - j0.5512.
     const { result, bus } = solve([
-      placeUtility('U', 13.8, 500, [wire('HV')]),
+      placeUtility('U', 13.8, null, [wire('HV')]),
       placeBus('HV', 13.8, [wire('TA', 1, 0), wire('TB', 1, 0)], { Vm: Math.hypot(2.06 / 2.05, 0.08 / 2.05) }),
       placeTransformer('TA', { kva: 1000, z: 10, xr: 1e6, primaryKV: 13.8, secondaryKV: 0.48 }, 'LV'),
       // j0.1 on 480 V is 10 % x (480/504)² on this unit's own 504 V.
@@ -190,7 +191,7 @@ describe('transformers rated away from the bus voltages', () => {
   const nameplate = { kva: 1500, z: 5.75, xr: 8 };
   it('is right whichever way round the unit is drawn', () => {
     near(handVolts, 444.1, 0.05, 'hand solution');
-    const feed = [placeUtility('U', 13.2, 500, [wire('HV')])];
+    const feed = [placeUtility('U', 13.2, null, [wire('HV')])];
     const lv = [placeBus('LV', 0.48, [wire('L')]), load('L', 1000, 619.7)];
     const down = [...feed, placeBus('HV', 13.2, [wire('T', 1, 0)]), placeTransformer('T', { ...nameplate, primaryKV: 13.8, secondaryKV: 0.48 }, 'LV'), ...lv];
     // The same unit entered as a 0.48/13.8 kV step-up, its primary on the 480 V bus.
@@ -203,7 +204,7 @@ describe('transformers rated away from the bus voltages', () => {
   });
 
   it('multiplies an entered tap by the rated ratio, and keeps a phase shift', () => {
-    const net = props => [placeUtility('U', 13.8, 500, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
+    const net = props => [placeUtility('U', 13.8, null, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
       placeTransformer('T', { ...nameplate, primaryKV: 13.2, secondaryKV: 0.48 }, 'LV', props), placeBus('LV', 0.48)];
     const both = solve(net({ tap: 0.975 }));
     near(both.bus('LV').Vm, 13.8 / 13.2 / 0.975, 1e-9, 'no-load voltage');
@@ -212,7 +213,7 @@ describe('transformers rated away from the bus voltages', () => {
   });
 
   it('gives each winding of a three-winding unit its own ratio', () => {
-    const { bus } = solve([placeUtility('U', 13.2, 500, [wire('HV')]), placeBus('HV', 13.2, [wire('T', 1, 0)]),
+    const { bus } = solve([placeUtility('U', 13.2, null, [wire('HV')]), placeBus('HV', 13.2, [wire('T', 1, 0)]),
       place('three_winding', 'T', { kva_hv: 5000, kva_lv: 3000, kva_tv: 2000, volts_hv: 13800, volts_lv: 4160, volts_tv: 480 }, [wire('LV', 1), wire('TV', 2)]),
       placeBus('LV', 4, [], {}), placeBus('TV', 0.48)]);
     near(bus('LV').voltageV, 4160 * (13.2 / 13.8), 0.01, 'LV');
@@ -220,7 +221,7 @@ describe('transformers rated away from the bus voltages', () => {
   });
 
   it('keeps the bus ratio for a rating more than 20 % away, and says so', () => {
-    const net = secondaryKV => solve([placeUtility('U', 13.8, 500, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
+    const net = secondaryKV => solve([placeUtility('U', 13.8, null, [wire('HV')]), placeBus('HV', 13.8, [wire('T', 1, 0)]),
       placeTransformer('T', { ...nameplate, primaryKV: 13.8, secondaryKV }, 'LV'), placeBus('LV', 0.48, [wire('L')]), load('L', 1000, 619.7)]);
     const wrong = net(0.6);
     near(wrong.bus('LV').Vm, net(0.48).bus('LV').Vm, 1e-12, 'voltage');
@@ -230,7 +231,7 @@ describe('transformers rated away from the bus voltages', () => {
 });
 
 describe('loads that used to count as nothing', () => {
-  const onBus = (...components) => solve([placeUtility('U', 0.48, 50, [wire('B')]), placeBus('B', 0.48, components.map(comp => wire(comp.id))), ...components]);
+  const onBus = (...components) => solve([placeUtility('U', 0.48, null, [wire('B')]), placeBus('B', 0.48, components.map(comp => wire(comp.id))), ...components]);
   const motor = (props = {}) => {
     const values = { rated_hp: 100, rated_kw: 74.6, rated_voltage_kv: 0.48, full_load_efficiency_pct: 95, full_load_pf: 0.9, ...props };
     return { id: 'M', type: 'motor', subtype: 'motor', label: 'M', ...values, props: values, connections: [] };
@@ -254,7 +255,7 @@ describe('loads that used to count as nothing', () => {
   it('solves a network of very small loads on the default 100 MVA base', () => {
     // 760 W on a 1 kVA 480/120 V unit of 4 %, X/R 1: r = x = 0.028284, V⁴ + (2Pr - 1)V² + z²P² = 0.
     const lamps = Array.from({ length: 8 }, (_, index) => load(`L${index}`, 0.095, 0));
-    const { bus, result } = solve([placeUtility('U', 0.48, 50, [wire('B')]), placeBus('B', 0.48, [wire('T', 1, 0)]),
+    const { bus, result } = solve([placeUtility('U', 0.48, null, [wire('B')]), placeBus('B', 0.48, [wire('T', 1, 0)]),
       placeTransformer('T', { kva: 1, z: 4, xr: 1, primaryKV: 0.48, secondaryKV: 0.12 }, 'P'), placeBus('P', 0.12, lamps.map(comp => wire(comp.id))), ...lamps]);
     const b = 1 - 2 * 0.76 * 0.04 / Math.SQRT2;
     near(bus('P').voltageV, 120 * Math.sqrt((b + Math.sqrt(b * b - 4 * (0.04 * 0.76) ** 2)) / 2), 1e-4, 'panel volts');
@@ -268,7 +269,7 @@ describe('loads between two phases', () => {
   const cases = [['A + B', 'A', 'B', 'C'], ['B + C', 'B', 'C', 'A'], ['A + C', 'C', 'A', 'B']];
   it('draws the line-to-line current in both lines and keeps the total', () => {
     cases.forEach(([phase_assignment, leading, lagging, idle]) => {
-      const { result, bus } = solve([placeUtility('U', 0.48, 5000, [wire('S')]), placeBus('S', 0.48, [wire('C')]),
+      const { result, bus } = solve([placeUtility('U', 0.48, null, [wire('S')]), placeBus('S', 0.48, [wire('C')]),
         place('cable', 'C', { length_ft: 1, r_ohm_per_kft: 0.001, x_ohm_per_kft: 0.001 }, [wire('L', 1, 0)]), load('L', 60, 20, { phase_assignment })], { balanced: false });
       const amps = phase => result.lines.find(line => line.phase === phase && line.id === 'C').fromCurrentA;
       [leading, lagging].forEach(phase => near(amps(phase), Math.hypot(60, 20) / 0.48, 0.01, `${phase_assignment} on ${phase}`));

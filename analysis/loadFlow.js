@@ -476,6 +476,61 @@ function calcRadialPQ(model, Vm, Va) {
   return { P, Q };
 }
 
+/** Where the voltage at the utility is worked out to, in per unit, and how often it may be worked out again. */
+const GRID_VOLTAGE_TOLERANCE_PU = 1e-7;
+const MAX_GRID_PASSES = 12;
+
+/**
+ * The voltage at a utility bus that takes the power `s` through impedance `z` from a source held at `emf`, all in per unit:
+ * |V + Z S* / V*| = E, so V⁴ + (2 Re(Z S*) - E²) V² + |Z S|² = 0. The upper root is the running one. Null where there is
+ * none: the utility can't deliver that much.
+ * @param {number} emf @param {{ re: number, im: number }} z @param {{ re: number, im: number }} s @returns {number | null}
+ */
+export function voltageBehindImpedance(emf, z, s) {
+  const half = emf * emf / 2 - (z.re * s.re + z.im * s.im);
+  const root = half * half - (z.re ** 2 + z.im ** 2) * (s.re ** 2 + s.im ** 2);
+  return root >= 0 && half > 0 ? Math.sqrt(half + Math.sqrt(root)) : null;
+}
+
+/**
+ * Solve one phase with each utility behind its fault level. The network is solved with the utility bus held, then the bus is set
+ * to what is left of the voltage behind it, until that no longer moves. Losses in the utility's own network are not counted.
+ * @param {Object[]} buses as solvePhase takes them, with `gridSource` on a bus a utility feeds
+ * @param {number} baseMVA
+ * @param {{maxIterations?: number, phaseCount?: 1 | 3, [key: string]: any}} [options]
+ */
+function solveWithGrid(buses, baseMVA, options = {}) {
+  const grids = buses.filter(bus => bus.type === 'slack' && bus.gridSource);
+  let result = solvePhase(buses, baseMVA, options);
+  if (!grids.length) return result;
+  const powerBaseKW = baseMVA * 1000 * (options.phaseCount === 1 ? 1 / 3 : 1);
+  const held = new Map(grids.map(bus => [bus.id, bus.Vm]));
+  let overloaded = null;
+  for (let pass = 0; pass < MAX_GRID_PASSES && result.converged && !overloaded; pass++) {
+    let moved = 0;
+    for (const { id, Vm, gridSource } of grids) {
+      const row = result.buses.find(bus => bus.id === id);
+      const r = baseMVA / gridSource.faultMVA / Math.hypot(1, gridSource.xr);
+      const taken = { re: (row.Pg - gridSource.beside.kw) / powerBaseKW, im: (row.Qg - gridSource.beside.kvar) / powerBaseKW };
+      const next = voltageBehindImpedance(Vm, { re: r, im: r * gridSource.xr }, taken);
+      if (next === null) { overloaded = gridSource; break; }
+      moved = Math.max(moved, Math.abs(next - held.get(id)));
+      held.set(id, next);
+    }
+    if (overloaded || moved < GRID_VOLTAGE_TOLERANCE_PU) break;
+    result = solvePhase(buses.map(bus => (held.has(bus.id) ? { ...bus, Vm: held.get(bus.id) } : bus)), baseMVA, options);
+  }
+  if (overloaded) {
+    return { ...result, converged: false, warnings: [...result.warnings, `${overloaded.label} can't deliver this load at the ${Number(overloaded.faultMVA.toFixed(1))} MVA fault level entered. Check the fault level and the loads.`] };
+  }
+  const byId = new Map(grids.map(bus => [bus.id, bus]));
+  const withGrid = row => {
+    const bus = byId.get(row.id);
+    return bus ? { ...row, noLoadVm: bus.Vm, faultMVA: bus.gridSource.faultMVA, gridLabel: bus.gridSource.label } : row;
+  };
+  return { ...result, sources: result.sources.map(withGrid) };
+}
+
 /**
  * Solve one phase (or the balanced network) using Newton–Raphson, or a
  * radial sweep for large radial networks.
@@ -1641,6 +1696,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
         Pg: genPQ.kw,
         Qg: genPQ.kvar,
         ibrProfile,
+        ...(c.gridSource ? { gridSource: { ...c.gridSource, beside: extractPhasePQ(c.gridSource.beside, phase, balanced) } } : {}),
         shunt,
         connections: (c.connections || []).filter(conn => {
           if (!busIds.includes(conn.target)) return false;
@@ -1670,7 +1726,7 @@ export function runLoadFlow(modelOrOpts = {}, maybeOpts = {}) {
     });
     const unsolvedRows = busComps.filter(bus => unsolved.has(bus.id))
       .map(bus => unsolvedBusRow(bus, unsolved.get(bus.id), extractPhasePQ(bus.load, phase, balanced)));
-    phaseResults[phase] = withUnsolvedBuses(solvePhase(buses, baseMVA, {
+    phaseResults[phase] = withUnsolvedBuses(solveWithGrid(buses, baseMVA, {
       maxIterations,
       phaseCount: balanced ? 3 : 1,
       radialOptimization: balanced && radialOptimization

@@ -9,6 +9,8 @@ export const generatorStudyFieldSpecs = [
     const baseKv = Number(comp?.kV ?? comp?.baseKV ?? comp?.props?.kV ?? comp?.props?.baseKV);
     return Number.isFinite(baseKv) && baseKv > 0 ? baseKv : 0.48;
   } },
+  { name: 'operating_kw', label: 'Operating Power (kW)', type: 'number', required: false, defaultValue: '' },
+  { name: 'operating_kvar', label: 'Operating Reactive Power (kvar)', type: 'number', required: false, defaultValue: '' },
   { name: 'xdpp_pu', label: "X''d (pu)", type: 'number', required: true, defaultValue: 0.2 },
   { name: 'xdp_pu', label: "X'd (pu)", type: 'number', required: true, defaultValue: 0.3 },
   { name: 'xd_pu', label: 'Xd (pu)', type: 'number', required: true, defaultValue: 1.8 },

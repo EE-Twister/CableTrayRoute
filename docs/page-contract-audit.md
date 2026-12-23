@@ -469,7 +469,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/harmonicNetwork.mjs:277 getCables()
-  - analysis/loadFlow.js:1557 getCables()
+  - analysis/loadFlow.js:1612 getCables()
   - analysis/shortCircuit.mjs:1589 getCables()
   - oneline.js:2808 getCables()
   - oneline.js:3363 getCables()
@@ -497,7 +497,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/harmonicNetwork.mjs:274 getOneLine()
   - analysis/harmonics.js:217 getOneLine()
   - analysis/harmonics.js:310 getOneLine()
-  - analysis/loadFlow.js:1557 getOneLine()
+  - analysis/loadFlow.js:1612 getOneLine()
   - ... 22 more
 - `panelSchedule`
   - oneline.js:7472 getPanels()
@@ -2703,7 +2703,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - analysis/loadFlow.js:1557 getCables()
+  - analysis/loadFlow.js:1612 getCables()
   - src/network-studies/shownProject.mjs:12 getCables()
   - studies/loadFlow.js:20 getCables()
   - studies/loadFlow.js:201 getCables()
@@ -2711,7 +2711,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/network-studies/shownProject.mjs:12 getLoads()
   - src/network-studies/shownProject.mjs:16 getLoads()
 - `oneLineDiagram`
-  - analysis/loadFlow.js:1557 getOneLine()
+  - analysis/loadFlow.js:1612 getOneLine()
   - src/network-studies/networkSource.mjs:158 getOneLine()
   - src/network-studies/shownProject.mjs:8 getOneLine()
   - studies/loadFlow.js:20 getOneLine()
@@ -3783,7 +3783,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `cableSchedule`
   - analysis/contingency.mjs:310 getCables()
-  - analysis/loadFlow.js:1557 getCables()
+  - analysis/loadFlow.js:1612 getCables()
   - src/network-studies/networkStudyForm.mjs:47 getCables()
   - src/network-studies/shownProject.mjs:12 getCables()
   - studies/contingency.js:41 getCables()
@@ -3792,7 +3792,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/network-studies/shownProject.mjs:16 getLoads()
 - `oneLineDiagram`
   - analysis/contingency.mjs:309 getOneLine()
-  - analysis/loadFlow.js:1557 getOneLine()
+  - analysis/loadFlow.js:1612 getOneLine()
   - analysis/motorStartCalc.mjs:419 getOneLine()
   - src/network-studies/networkSource.mjs:158 getOneLine()
   - src/network-studies/networkStudyForm.mjs:47 getOneLine()

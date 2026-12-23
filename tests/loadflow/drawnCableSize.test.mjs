@@ -10,6 +10,7 @@ import { buildVoltageStabilityProjectInputs } from '../../analysis/advancedStudy
 import { evaluateTransformerTapOptimization } from '../../analysis/transformerTapOptimization.mjs';
 import { createCableScheduleResolver } from '../../analysis/drawnCableImpedance.mjs';
 import { place, placeBus, placeTransformer, placeUtility } from '../helpers/oneLinePlacementFixture.mjs';
+// The utilities here have no fault level, so they hold their bus at 1.0 pu; gridAndGenerators.test.mjs has the ones that do.
 
 const near = (actual, expected, tolerance, message) => assert.ok(
   Math.abs(actual - expected) <= tolerance,
@@ -22,7 +23,7 @@ const row = (extra = {}) => ({
 const load = { id: 'L', type: 'static_load', load: { kw: 75, kvar: 36.3 }, connections: [] };
 const cable = (props = {}, extra = {}) => Object.assign(place('cable', 'C', props, [{ target: 'B', sourcePort: 1, targetPort: 0 }]), extra);
 const linked = value => ({ cableRef: value, scheduleLinks: { cable: value } });
-const feeder = segment => [placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, ['C']), segment, placeBus('B', 0.48, ['L']), load];
+const feeder = segment => [placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, ['C']), segment, placeBus('B', 0.48, ['L']), load];
 const oneLine = components => ({ sheets: [{ name: 'Sheet 1', components }] });
 const solve = (components, cables = []) => {
   const model = buildLoadFlowModel(oneLine(components), { cables });
@@ -104,16 +105,16 @@ describe('a cable set on a wire in load flow', () => {
   const breaker = (connections = [{ target: 'B', sourcePort: 1, targetPort: 0 }]) => ({ id: 'CB', type: 'breaker', subtype: 'lv_cb', label: 'CB', impedance: { r: 0, x: 0 }, connections });
 
   it('counts between two buses, and on either side of a breaker', () => {
-    const direct = solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, [{ target: 'B', ...onWire() }]), placeBus('B', 0.48, ['L']), load]);
+    const direct = solve([placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, [{ target: 'B', ...onWire() }]), placeBus('B', 0.48, ['L']), load]);
     near(direct.vm('B') * 480, 462.826, 0.01, 'bus to bus');
-    const after = solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, ['CB']), breaker([{ target: 'B', sourcePort: 1, targetPort: 0, ...onWire() }]), placeBus('B', 0.48, ['L']), load]);
+    const after = solve([placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, ['CB']), breaker([{ target: 'B', sourcePort: 1, targetPort: 0, ...onWire() }]), placeBus('B', 0.48, ['L']), load]);
     nearZ(after.z, 0.095, 0.0225, 'past the breaker');
-    const before = solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, [{ target: 'CB', ...onWire() }]), breaker(), placeBus('B', 0.48, ['L']), load]);
+    const before = solve([placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, [{ target: 'CB', ...onWire() }]), breaker(), placeBus('B', 0.48, ['L']), load]);
     nearZ(before.z, 0.095, 0.0225, 'ahead of the breaker');
   });
 
   it('takes the size and length from the Cable Schedule row with its tag', () => {
-    const { z } = solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, ['CB']), breaker([{ target: 'B', ...onWire() }]), placeBus('B', 0.48, ['L']), load],
+    const { z } = solve([placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, ['CB']), breaker([{ target: 'B', ...onWire() }]), placeBus('B', 0.48, ['L']), load],
       [row({ from_tag: 'CB', conductor_size: '4/0 AWG' })]);
     nearZ(z, 0.031, 0.0205, '4/0 AWG');
   });
@@ -124,7 +125,7 @@ describe('a cable set on a wire in load flow', () => {
       Object.assign(unit.connections[0], connection);
       return unit;
     };
-    const plant = (primary, secondary) => solve([placeUtility('U', 4.16, 200, ['A']), placeBus('A', 4.16, [{ target: 'T', targetPort: 0, ...primary }]), transformer(secondary), placeBus('B', 0.48, ['L']), load]).z;
+    const plant = (primary, secondary) => solve([placeUtility('U', 4.16, null, ['A']), placeBus('A', 4.16, [{ target: 'T', targetPort: 0, ...primary }]), transformer(secondary), placeBus('B', 0.48, ['L']), load]).z;
     const bare = plant({}, {});
     // Z = 5 % x 4160^2 / 500 kVA = 1.7306 ohm on the primary, at X/R 5.
     near(Math.hypot(bare.r, bare.x), 1.73056, 1e-4, 'nameplate');
@@ -144,7 +145,7 @@ describe('a cable set on a wire in load flow', () => {
 
   it('names a cable that still has no size, and keeps ohms typed on the wire', () => {
     const blank = { tag: 'CBL-CB-B', conductor_size: 'TBD', conductor_material: 'TBD', length: '', provisional: true };
-    const plant = extra => solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, ['CB']), breaker([{ target: 'B', cable: blank, ...extra }]), placeBus('B', 0.48, ['L']), load]);
+    const plant = extra => solve([placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, ['CB']), breaker([{ target: 'B', cable: blank, ...extra }]), placeBus('B', 0.48, ['L']), load]);
     assert.ok(plant({}).result.warnings.some(text => /missing: CBL-CB-B\./.test(text)));
     const typed = plant({ impedance: { r: 0.01, x: 0.005 } });
     nearZ(typed.z, 0.01, 0.005, 'typed');
@@ -185,7 +186,7 @@ describe('the studies that share the load-flow network read the Cable Schedule t
     const transformer = placeTransformer('T', { kva: 500, z: 5, xr: 5, primaryKV: 4.16, secondaryKV: 0.48 }, 'B', {
       ltc: { enabled: true, controlled_bus_id: 'B', min_tap_volts: 460, max_tap_volts: 500, step_percent: 2.5, setpoint_pu: 1 }
     });
-    const drawing = oneLine([placeUtility('U', 4.16, 200, ['A']), placeBus('A', 4.16, ['T']), transformer, placeBus('B', 0.48, ['L']), load]);
+    const drawing = oneLine([placeUtility('U', 4.16, null, ['A']), placeBus('A', 4.16, ['T']), transformer, placeBus('B', 0.48, ['L']), load]);
     const review = await evaluateTransformerTapOptimization(drawing, {
       cables: [row()], runStudy: (_snapshot, options) => { seen.push(options.cables); return { converged: true, buses: [{ id: 'B', Vm: 0.97 }], losses: { P: 1 } }; }
     });

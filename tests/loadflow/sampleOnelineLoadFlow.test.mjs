@@ -68,7 +68,9 @@ describe('Published sample one-line load flow', () => {
     assert.strictEqual(result.buses.length, 1, 'Study should produce a single slack bus');
     const [slack] = result.buses;
     assert.strictEqual(slack.id, 'n1');
-    assert(Math.abs(slack.Vm - 1) < 1e-9, 'Slack voltage magnitude should remain at 1.0 pu');
+    // The UPS on battery and the capacitor send 75 kW and 336 kvar back through the 25 MVA of the utility, which raises the
+    // bus: X = 0.0395 pu on 1 MVA, so about 0.336 x 0.0395 + 0.075 x 0.0066 = 0.0138 pu.
+    assert(Math.abs(slack.Vm - 1.0136) < 5e-4, `Slack voltage behind the fault level of the utility: ${slack.Vm}`);
     assert(Math.abs(slack.Va) < 1e-9, 'Slack voltage angle should remain at 0°');
     assert(Array.isArray(result.lines));
     assert.strictEqual(result.lines.length, 0, 'No line flows expected in single-bus system');

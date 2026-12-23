@@ -12,6 +12,7 @@ import { applyLoadFlowResultsToDiagram } from '../../src/one-line/studyResultPro
 import { resolveCableStudyInputs } from '../../analysis/voltageDropStudy.mjs';
 import { validateLoadFlowModel } from '../../studies/loadFlow.js';
 import { place, placeBus, placeTransformer, placeUtility } from '../helpers/oneLinePlacementFixture.mjs';
+// The utilities here have no fault level, so they hold their bus at 1.0 pu; gridAndGenerators.test.mjs has the ones that do.
 
 const near = (actual, expected, tolerance, message) => assert.ok(
   Math.abs(actual - expected) <= tolerance,
@@ -37,7 +38,7 @@ const endVolts = (v0, p, q, r, x) => {
 };
 
 describe('devices in series', () => {
-  const board = (first, ...rest) => [placeUtility('U', 13.8, 500, ['MV']), placeBus('MV', 13.8, [first]), ...rest, placeBus('LV', 0.48, ['L']), load('L', 1000, 500)];
+  const board = (first, ...rest) => [placeUtility('U', 13.8, null, ['MV']), placeBus('MV', 13.8, [first]), ...rest, placeBus('LV', 0.48, ['L']), load('L', 1000, 500)];
 
   it('solves a breaker, a transformer and a breaker with no bus between them', () => {
     const { result, bus, flow } = solve(board('CB1', breaker('CB1', 'T1'), unit('T1', 'CB2'), breaker('CB2', 'LV')));
@@ -84,14 +85,14 @@ describe('devices in series', () => {
   });
 
   it('ties two buses through two breakers in a row', () => {
-    const { model, bus, flow } = solve([placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, ['CB1']), breaker('CB1', 'CB2'), breaker('CB2', 'B'), placeBus('B', 0.48, ['L']), load('L')]);
+    const { model, bus, flow } = solve([placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, ['CB1']), breaker('CB1', 'CB2'), breaker('CB2', 'B'), placeBus('B', 0.48, ['L']), load('L')]);
     assert.equal(model.branches.length, 1);
     near(bus('B').Vm, 1, 1e-6, 'B');
     near(flow(model.branches[0].id).P, 75, 0.01, 'tie kW');
   });
 
   it('counts the transformer between a utility and the first bus', () => {
-    const plant = [placeUtility('U', 13.8, 500, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ['L']), load('L', 1000, 500)];
+    const plant = [placeUtility('U', 13.8, null, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ['L']), load('L', 1000, 500)];
     const { model, bus } = solve(plant);
     near(bus('LV').Vm, 0.97347, 2e-5, 'LV');
     assert.equal(bus('U').type, 'slack');
@@ -100,7 +101,7 @@ describe('devices in series', () => {
 });
 
 describe('the cable to a load', () => {
-  const feeder = (...rest) => [placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, [rest[0].id]), ...rest];
+  const feeder = (...rest) => [placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, [rest[0].id]), ...rest];
 
   it('drops the voltage at the load terminals and loses power', () => {
     // 500 ft of #2: 0.095 + j0.0225 ohm. 75 kW + 36.3 kvar at 480 V: 462.83 V at the load, 3.079 kW lost.
@@ -121,7 +122,7 @@ describe('the cable to a load', () => {
   });
 
   it('counts when it is set on the wire, by its own data or its Cable Schedule row', () => {
-    const wired = data => [placeUtility('U', 0.48, 50, ['A']), placeBus('A', 0.48, [{ target: 'L', ...data }]), load('L')];
+    const wired = data => [placeUtility('U', 0.48, null, ['A']), placeBus('A', 0.48, [{ target: 'L', ...data }]), load('L')];
     const inline = solve(wired({ cable: { tag: 'C-101', conductor_size: '#2 AWG', conductor_material: 'Copper', length: 500 } }));
     near(inline.volts('L'), 462.826, 0.01, 'inline');
     assert.ok(inline.flow('C-101'));
@@ -169,7 +170,7 @@ describe('many loads behind cables', () => {
   const plant = (count, kw) => {
     const ids = Array.from({ length: count }, (_, index) => index);
     return buildLoadFlowModel(drawing([
-      placeUtility('U', 13.8, 500, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ids.map(id => `C${id}`)),
+      placeUtility('U', 13.8, null, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ids.map(id => `C${id}`)),
       ...ids.flatMap(id => [cable(`C${id}`, `L${id}`, { length_ft: 100 + id }), load(`L${id}`, kw, kw / 2)])
     ]));
   };
@@ -193,7 +194,7 @@ describe('many loads behind cables', () => {
 
 describe('a drawing with no bus', () => {
   it('keeps the transformer impedance and the cable', () => {
-    const { volts, bus, flow } = solve([placeUtility('U', 13.8, 500, ['CB1']), breaker('CB1', 'T1'), unit('T1', 'CB2'), breaker('CB2', 'C'), cable('C', 'L'), { ...load('L'), volts: 460 }]);
+    const { volts, bus, flow } = solve([placeUtility('U', 13.8, null, ['CB1']), breaker('CB1', 'T1'), unit('T1', 'CB2'), breaker('CB2', 'C'), cable('C', 'L'), { ...load('L'), volts: 460 }]);
     // Transformer 0.00145197 + j0.00871183 ohm at 480 V (above) and cable 0.095 + j0.0225, in series: 461.88 V.
     near(endVolts(480, 75e3, 36.3e3, 0.09645197, 0.03121183), 461.88, 0.01, 'hand calculation');
     near(volts('L'), 461.88, 0.01, 'load');
@@ -204,14 +205,14 @@ describe('a drawing with no bus', () => {
   it('carries the source voltage through switches to equipment with no voltage entered', () => {
     // 300 kW at 13.8 kV through 200 ft of 500 kcmil, 0.0054 ohm: 12.55 A and 0.0026 kW lost, not the 2.1 kW of 480 V.
     const junction = (id, ...targets) => ({ id, type: 'junction', connections: targets.map(target => ({ target })) });
-    const { bus, result } = solve([placeUtility('U', 13.8, 500, ['CB']), breaker('CB', 'J1'), junction('J1', 'C'), cable('C', 'L', { size_awg_kcmil: '500 kcmil', length_ft: 200 }), { ...load('L', 300, 0), volts: undefined }]);
+    const { bus, result } = solve([placeUtility('U', 13.8, null, ['CB']), breaker('CB', 'J1'), junction('J1', 'C'), cable('C', 'L', { size_awg_kcmil: '500 kcmil', length_ft: 200 }), { ...load('L', 300, 0), volts: undefined }]);
     assert.deepEqual(['J1', 'L'].map(id => bus(id).baseKV), [13.8, 13.8]);
     near(result.losses.P, 3 * 12.551 ** 2 * 0.0054 / 1000, 0.001, 'kW lost');
   });
 });
 
 describe('studies that share the network', () => {
-  const plant = () => [placeUtility('U', 13.8, 500, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ['C', 'CB']), cable('C', 'M'), load('M'), breaker('CB', 'L2'), load('L2', 50, 0)];
+  const plant = () => [placeUtility('U', 13.8, null, ['T1']), unit('T1', 'LV'), placeBus('LV', 0.48, ['C', 'CB']), cable('C', 'M'), load('M'), breaker('CB', 'L2'), load('L2', 50, 0)];
 
   it('N-1 takes out the transformer and not the cable that ends at one load', () => {
     const { contingencies } = runContingency(buildLoadFlowModel(drawing(plant())), { baseMVA: 1 });
@@ -220,7 +221,7 @@ describe('studies that share the network', () => {
   });
 
   it('the N-1 study takes out the cable of the only supply', () => {
-    const { contingencies } = runContingency(buildLoadFlowModel(drawing([placeUtility('U', 0.48, 50, ['F']), cable('F', 'LV', { size_awg_kcmil: '500 kcmil' }), placeBus('LV', 0.48, ['C']), cable('C', 'L'), load('L')])), { baseMVA: 1 });
+    const { contingencies } = runContingency(buildLoadFlowModel(drawing([placeUtility('U', 0.48, null, ['F']), cable('F', 'LV', { size_awg_kcmil: '500 kcmil' }), placeBus('LV', 0.48, ['C']), cable('C', 'L'), load('L')])), { baseMVA: 1 });
     assert.deepEqual(contingencies.map(row => [row.branchId, row.critical, row.interruptedLoadKW]), [['F', true, 75]]);
   });
 
@@ -254,7 +255,7 @@ describe('studies that share the network', () => {
 describe('voltage drop fed by a load flow whose loads have their own nodes', () => {
   // SWBD, 100 ft of 500 kcmil, MCC. On the MCC: 30 kW + 14.5 kvar and 40 kW + 19.4 kvar on their own cables and
   // 10 kW + 4.8 kvar wired straight to it. The feeder carries all 80 kW: 80 / (1.732 x 0.48 x 0.9) = 107 A.
-  const drawn = [placeUtility('U', 0.48, 50, ['SWBD']), placeBus('SWBD', 0.48, ['F']), cable('F', 'MCC', { length_ft: 100, size_awg_kcmil: '500 kcmil' }),
+  const drawn = [placeUtility('U', 0.48, null, ['SWBD']), placeBus('SWBD', 0.48, ['F']), cable('F', 'MCC', { length_ft: 100, size_awg_kcmil: '500 kcmil' }),
     placeBus('MCC', 0.48, ['C1', 'C2', 'L3']), cable('C1', 'L1', { length_ft: 20 }), cable('C2', 'L2', { length_ft: 20 }), load('L1', 30, 14.5), load('L2', 40, 19.4), load('L3', 10, 4.8)];
   const schedule = [{ tag: 'F', from: 'SWBD', to: 'MCC', conductor_size: '500 kcmil', conductor_material: 'Copper', length: 100, phases: 3 }];
 

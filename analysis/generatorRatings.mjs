@@ -16,7 +16,7 @@ const above0 = (component, ...keys) => keys.flatMap(key => [component, component
 const ratedKva = component => above0(component, 'kva', 'rated_kva') || above0(component, 'mva', 'rated_mva') * 1000;
 
 /** A machine with no output in the model turns no rotor there. @param {any} component */
-const runs = component => above0(component, 'kw', 'power_kw', 'output_kw', 'pf', 'power_factor', 'powerFactor') > 0
+const runs = component => above0(component, 'operating_kw') > 0
   || [component.generation, component.props?.generation].some(output => Number(output?.kw ?? output?.p ?? output) > 0);
 
 const isInverter = component => isIBRDevice(component) || /\b(ups|bess|bess_inverter)\b/i.test(kindOf(component));

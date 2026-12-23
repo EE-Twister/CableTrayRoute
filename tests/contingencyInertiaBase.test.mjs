@@ -54,7 +54,7 @@ describe('the rating on the One-Line', () => {
     ...source,
   ];
   const run = (components, clearing) => { draw(components); return check(buildLoadFlowModel(getOneLine()), clearing); };
-  const machine = (id, more = {}) => ({ id, type: 'generator', subtype: 'synchronous', kw: 2500, kva: 6250, connections: [{ target: 'CB' }], ...more });
+  const machine = (id, more = {}) => ({ id, type: 'generator', subtype: 'synchronous', kw: 2500, operating_kw: 2500, kva: 6250, connections: [{ target: 'CB' }], ...more });
 
   it('counts the kVA of a machine that runs at part load', () => {
     // 2.5 MW on 6.25 MVA is 0.4 pu: t = 0.214 x sqrt(1 / 0.4) = 0.339 s.
@@ -64,7 +64,7 @@ describe('the rating on the One-Line', () => {
 
   it('does not lend the inertia of a machine that is not running', () => {
     // The spare has no output, so 2.5 MW still turns on 2.5 MVA: 0.214 s.
-    const at = clearing => run(plant([machine('G1', { kva: 2500 }), machine('G2', { kw: 0 })]), clearing);
+    const at = clearing => run(plant([machine('G1', { kva: 2500 }), machine('G2', { operating_kw: 0 })]), clearing);
     assert.deepEqual([at(0.21).stable, at(0.225).stable], [true, false]);
   });
 
