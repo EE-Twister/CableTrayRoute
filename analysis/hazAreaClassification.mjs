@@ -143,10 +143,21 @@ export const T_RATINGS = Object.freeze([
  * "Ex t" and "Ex p" without a level letter do not say which zone they were made for: ta is for Zone 20 and
  * tc only for Zone 22; px and py are for Zones 1 and 21 and pz only for Zones 2 and 22. Their own zones are
  * those of the lowest level, and `bestLevel` holds those of the highest, for which the level has to be known.
+ * Ex d, e and o got levels too: da is for Zone 0, db, eb and ob for Zone 1, and dc, ec and oc for Zone 2 only.
+ *   https://backend.r-stahl.com/fileadmin/user_upload/mitarbeiter/02_EN/01_Home/04_Services_and_Seminars/02_Explosion_Protection_Knowledge/02_Technical_Principles/ex-marking-electrical-equipment-rstahl.pdf
+ *   https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf
+ * An older nameplate with only the letter shows the level as its EPL (Gb) or ATEX category (2G).
  */
 export const EX_PROTECTION_TYPES = Object.freeze([
-  { value: 'd',   label: 'Ex d — Flameproof enclosure',           zones: ['1','2'],     dustZones: [] },
-  { value: 'e',   label: 'Ex e — Increased safety',               zones: ['1','2'],     dustZones: [] },
+  { value: 'd',   label: 'Ex d — Flameproof enclosure (level not stated)', zones: ['2'], dustZones: [],
+    bestLevel: { name: 'db', zones: ['1','2'], dustZones: [], older: 'EPL Gb or category 2G is db' } },
+  { value: 'da',  label: 'Ex da — Flameproof enclosure (Zone 0)',  zones: ['0','1','2'], dustZones: [] },
+  { value: 'db',  label: 'Ex db — Flameproof enclosure (Zone 1)',  zones: ['1','2'],     dustZones: [] },
+  { value: 'dc',  label: 'Ex dc — Flameproof enclosure (Zone 2 only)', zones: ['2'],     dustZones: [] },
+  { value: 'e',   label: 'Ex e — Increased safety (level not stated)', zones: ['2'],     dustZones: [],
+    bestLevel: { name: 'eb', zones: ['1','2'], dustZones: [], older: 'EPL Gb or category 2G is eb' } },
+  { value: 'eb',  label: 'Ex eb — Increased safety (Zone 1)',      zones: ['1','2'],     dustZones: [] },
+  { value: 'ec',  label: 'Ex ec — Increased safety (Zone 2 only)', zones: ['2'],         dustZones: [] },
   { value: 'ia',  label: 'Ex ia — Intrinsic safety (Cat ia)',      zones: ['0','1','2'], dustZones: ['20','21','22'] },
   { value: 'ib',  label: 'Ex ib — Intrinsic safety (Cat ib)',      zones: ['1','2'],     dustZones: ['21','22'] },
   { value: 'ic',  label: 'Ex ic — Intrinsic safety (Cat ic)',      zones: ['2'],         dustZones: ['22'] },
@@ -156,7 +167,10 @@ export const EX_PROTECTION_TYPES = Object.freeze([
   { value: 'n',   label: 'Ex n — Non-sparking (Zone 2 only)',      zones: ['2'],         dustZones: [] },
   { value: 'nA',  label: 'Ex nA — Non-sparking (Zone 2)',          zones: ['2'],         dustZones: [] },
   { value: 'nC',  label: 'Ex nC — Sparking parts (Zone 2)',        zones: ['2'],         dustZones: [] },
-  { value: 'o',   label: 'Ex o — Oil immersion',                   zones: ['1','2'],     dustZones: [] },
+  { value: 'o',   label: 'Ex o — Oil immersion (level not stated)', zones: ['2'],        dustZones: [],
+    bestLevel: { name: 'ob', zones: ['1','2'], dustZones: [], older: 'EPL Gb or category 2G is ob' } },
+  { value: 'ob',  label: 'Ex ob — Oil immersion (Zone 1)',         zones: ['1','2'],     dustZones: [] },
+  { value: 'oc',  label: 'Ex oc — Oil immersion (Zone 2 only)',    zones: ['2'],         dustZones: [] },
   { value: 'p',   label: 'Ex p — Pressurization (level not stated)', zones: ['2'],       dustZones: ['22'],
     bestLevel: { name: 'px or py', zones: ['1','2'], dustZones: ['21','22'] } },
   { value: 'px',  label: 'Ex px — Pressurized (Zone 1/21)',        zones: ['1','2'],     dustZones: ['21','22'] },
@@ -598,7 +612,7 @@ export function classifyArea(area) {
  * @param {object} equip
  * @param {string} equip.id
  * @param {string} equip.label
- * @param {string} [equip.exProtection]  — e.g. 'd', 'e', 'ia'
+ * @param {string} [equip.exProtection]  — e.g. 'db', 'eb', 'ia'
  * @param {string} [equip.exGroup]       — e.g. 'IIB', 'IIIC'
  * @param {string} [equip.tRating]       — e.g. 'T3'
  * @param {string} [equip.certNumber]    — ATEX/IECEx cert reference
@@ -629,7 +643,7 @@ export function checkEquipmentCompatibility(equip, area) {
   const covers = (list, zone) => {
     if (protDef[list].includes(zone)) return true;
     if (!protDef.bestLevel?.[list].includes(zone)) return false;
-    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate`);
+    missing.push(`${equip.label}: Incomplete — Ex ${equip.exProtection} does not state its level, and Zone ${zone} needs Ex ${protDef.bestLevel.name}. Select the level on the nameplate${protDef.bestLevel.older ? `. On a nameplate without a level, ${protDef.bestLevel.older}` : ''}`);
     return true;
   };
   if (area.standard === 'IEC') {

@@ -112,14 +112,14 @@ const cases = {
     assert.equal(text(find('.equip-area-problem')), 'No area has this ID.');
     set(find('.equip-area-id'), 'pumps');
     assert.match(text(page.byId('haz-map-inspector')), /–Not checked/);
-    set(find('.equip-protection'), 'd');
+    set(find('.equip-protection'), 'db');
     set(find('.equip-group'), 'IIB');
     set(find('.equip-t-rating'), 'T4');
     page.byId('run-study-btn').click();
     await page.wait(20);
-    // Ex d is for Zones 1 and 2. The area list, the device list and the answer say the same.
-    assert.match(answer(page), /Not allowed Pump junction box may not stand in Pump room\..*Ex d is not rated for Zone 0 \(permitted zones: 1, 2\)/);
-    assert.match(text(find('.haz-zones')), /Ex d ?✕ ?Here, not allowed ?Allowed ?Allowed/);
+    // Ex db is for Zones 1 and 2. The area list, the device list and the answer say the same.
+    assert.match(answer(page), /Not allowed Pump junction box may not stand in Pump room\..*Ex db is not rated for Zone 0 \(permitted zones: 1, 2\)/);
+    assert.match(text(find('.haz-zones')), /Ex db ?✕ ?Here, not allowed ?Allowed ?Allowed/);
     assert.match(text(page.byId('area-results')), /pumps ?Pump room ?✕ ?Fail 1.*Ex ia, Ex ma/);
     set(find('.equip-protection'), 'ia');
     page.byId('run-study-btn').click();
@@ -130,6 +130,25 @@ const cases = {
     page.byId('run-study-btn').click();
     await page.wait(20);
     assert.match(answer(page), /^✓ ?Suitable Pump junction box suits its area\. What/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async hazareaSaved() {
+    // A project saved when Ex e had no level: it opens with what was saved, and asks for the level when it is run again.
+    const area = { id: 'z1', label: 'Pump room', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3', geometry: {} };
+    const device = { id: 'M-1', label: 'Motor', hazAreaId: 'z1', exProtection: 'e', exGroup: 'IIC', tRating: 'T4', certNumber: 'X 1' };
+    const saved = { areas: [{ id: 'z1', label: 'Pump room', standard: 'IEC', iecZone: '1', designation: 'Zone 1', gasGroup: 'IIB', tRating: 'T3', equipCount: 1, status: 'PASS' }],
+      equipment: [{ equipId: 'M-1', label: 'Motor', areaId: 'z1', areaLabel: 'Pump room', pass: true, incomplete: false, warnings: [], failures: [], status: 'PASS' }],
+      summary: { totalAreas: 1, totalEquipment: 1, passCount: 1, failCount: 0, incompleteCount: 0, warnCount: 0, status: 'PASS' }, _inputs: { layout: {}, areas: [area], equipment: [device] } };
+    const page = await open('hazareaclassification', { project: 'Plant', before: store => store.setStudies({ hazAreaClassification: saved }) });
+    const find = selector => page.document.querySelector(selector);
+    const { getStudies } = await import('../dataStore.mjs');
+    assert.equal(find('.equip-protection').value, 'e');
+    assert.deepEqual(getStudies().hazAreaClassification._inputs.equipment, [device], 'opening the page changes nothing');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Partly checked Motor can’t be judged.*Ex e does not state its level, and Zone 1 needs Ex eb\. Select the level on the nameplate/);
+    assert.match(text(find('.haz-zones')), /Here, level unknown/);
     assert.deepEqual(page.problems, []);
   },
 

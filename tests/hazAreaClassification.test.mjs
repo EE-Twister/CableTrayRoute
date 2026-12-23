@@ -342,11 +342,20 @@ describe('checkEquipmentCompatibility — protection type vs zone', () => {
     assert.ok(failures.length > 0);
   });
 
-  it('Ex e passes Zone 1', () => {
-    const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'JB', exProtection: 'e', ...gas }, zone1
-    );
-    assert.ok(pass);
+  it('Ex d, e and o go by their level: db, eb and ob for Zone 1, dc, ec and oc for Zone 2 only', () => {
+    // Marking tables of R. Stahl and Beckhoff (addresses in the module): da Zone 0; db, eb, ob Zone 1; dc, ec, oc Zone 2.
+    const passIn = (exProtection, area) => checkEquipmentCompatibility({ id: 'e1', label: 'JB', exProtection, certNumber: 'X', ...gas }, area).pass;
+    const zone2t = { ...zone2, tRating: 'T4', gasGroup: 'IIB' };
+    const zone1t = { ...zone1, tRating: 'T4', gasGroup: 'IIB' };
+    ['db', 'eb', 'ob', 'da'].forEach(type => assert.deepEqual([passIn(type, zone1t), passIn(type, zone2t)], [true, true], type));
+    ['dc', 'ec', 'oc'].forEach(type => assert.deepEqual([passIn(type, zone1t), passIn(type, zone2t)], [false, true], type));
+    assert.deepEqual(['da', 'db', 'eb', 'ob'].map(type => passIn(type, { ...zone1t, iecZone: '0' })), [true, false, false, false]);
+    // Saved projects hold the bare letter. In Zone 1 it asks for the level and is not a pass.
+    ['d', 'e', 'o'].forEach(type => {
+      assert.deepEqual([passIn(type, zone1t), passIn(type, zone2t)], [null, true], type);
+      const { warnings } = checkEquipmentCompatibility({ id: 'e1', label: 'JB', exProtection: type, ...gas }, zone1t);
+      assert.ok(warnings.some(text => text.includes(`Ex ${type} does not state its level, and Zone 1 needs Ex ${type}b`)), warnings.join('; '));
+    });
   });
 
   it('Ex n passes Zone 2', () => {
@@ -422,21 +431,21 @@ describe('checkEquipmentCompatibility — T-rating', () => {
 
   it('T4 equipment passes T4 area requirement', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'e', exGroup: 'IIB', tRating: 'T4' }, zone_t4
+      { id: 'e1', label: 'Motor', exProtection: 'eb', exGroup: 'IIB', tRating: 'T4' }, zone_t4
     );
     assert.ok(pass);
   });
 
   it('T6 equipment (85°C) passes T4 area (135°C) — more restrictive T6 is fine', () => {
     const { pass } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Motor', exProtection: 'e', exGroup: 'IIB', tRating: 'T6' }, zone_t4
+      { id: 'e1', label: 'Motor', exProtection: 'eb', exGroup: 'IIB', tRating: 'T6' }, zone_t4
     );
     assert.ok(pass);
   });
 
   it('T2 equipment (300°C) fails T4 area (135°C) — surface temp too high', () => {
     const { pass, failures } = checkEquipmentCompatibility(
-      { id: 'e1', label: 'Heater', exProtection: 'e', exGroup: 'IIB', tRating: 'T2' }, zone_t4
+      { id: 'e1', label: 'Heater', exProtection: 'eb', exGroup: 'IIB', tRating: 'T2' }, zone_t4
     );
     assert.ok(!pass);
     assert.ok(failures.some(f => /T2/.test(f) && /T4/.test(f)));
@@ -485,7 +494,7 @@ describe('checkAllEquipment', () => {
 
   it('counts pass and fail correctly', () => {
     const equipment = [
-      { id: 'e1', label: 'OK Device', hazAreaId: 'z1', exProtection: 'e', exGroup: 'IIB', tRating: 'T3' },
+      { id: 'e1', label: 'OK Device', hazAreaId: 'z1', exProtection: 'eb', exGroup: 'IIB', tRating: 'T3' },
       { id: 'e2', label: 'Bad Device', hazAreaId: 'z1', exProtection: 'n', exGroup: 'IIB', tRating: 'T3' },
     ];
     const { passCount, failCount, results } = checkAllEquipment(equipment, areas);
@@ -512,7 +521,7 @@ describe('checkAllEquipment', () => {
 // ---------------------------------------------------------------------------
 describe('classificationReport', () => {
   const areas = [{ id: 'z1', label: 'Zone 1 Area', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3' }];
-  const equipment = [{ id: 'e1', label: 'JB', hazAreaId: 'z1', exProtection: 'e', exGroup: 'IIB', tRating: 'T4' }];
+  const equipment = [{ id: 'e1', label: 'JB', hazAreaId: 'z1', exProtection: 'eb', exGroup: 'IIB', tRating: 'T4' }];
 
   it('returns correct summary structure', () => {
     const checkResult = checkAllEquipment(equipment, areas);
@@ -583,8 +592,8 @@ describe('runHazAreaStudy — integration', () => {
       { id: 'dust', label: 'Dust Zone', standard: 'IEC', dustZone: '21' },
     ],
     equipment: [
-      { id: 'jb1', label: 'Junction Box', hazAreaId: 'pump', exProtection: 'e', exGroup: 'IIB', tRating: 'T4', certNumber: 'IECEx ABC 22.0001' },
-      { id: 'mo1', label: 'Motor', hazAreaId: 'pump', exProtection: 'd', exGroup: 'IIB', tRating: 'T3', certNumber: 'IECEx XYZ 22.0002' },
+      { id: 'jb1', label: 'Junction Box', hazAreaId: 'pump', exProtection: 'eb', exGroup: 'IIB', tRating: 'T4', certNumber: 'IECEx ABC 22.0001' },
+      { id: 'mo1', label: 'Motor', hazAreaId: 'pump', exProtection: 'db', exGroup: 'IIB', tRating: 'T3', certNumber: 'IECEx XYZ 22.0002' },
       { id: 'ht1', label: 'Heat Trace Panel', hazAreaId: 'dust', exProtection: 'tb', tRating: 'T5' },
     ],
   };
@@ -683,7 +692,7 @@ describe('review regressions — group type and newer protection types', () => {
 // ---------------------------------------------------------------------------
 describe('missing group or temperature class is incomplete, not a pass', () => {
   const hydrogen = { id: 'h2', label: 'Hydrogen skid', standard: 'IEC', iecZone: '1', gasGroup: 'IIC', tRating: 'T1' };
-  const motor = { id: 'm1', label: 'Motor', hazAreaId: 'h2', exProtection: 'd', exGroup: 'IIC', tRating: 'T4', certNumber: 'IECEx 1' };
+  const motor = { id: 'm1', label: 'Motor', hazAreaId: 'h2', exProtection: 'db', exGroup: 'IIC', tRating: 'T4', certNumber: 'IECEx 1' };
   const study = (area, equipment) => runHazAreaStudy({ areas: [area], equipment: [equipment] }).result;
 
   it('a complete, suitable motor still passes', () => {

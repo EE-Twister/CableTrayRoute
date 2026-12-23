@@ -35,7 +35,7 @@ const statusBadge = status => statusBadgeHtml(...(STATUS_WORDS[status] || ['na',
 
 const EXAMPLE = {
   area: { id: 'zone-1', label: 'Pump Room', standard: 'IEC', iecZone: '1', gasGroup: 'IIB', tRating: 'T3', geometry: { shape: 'circle', xFt: 40, yFt: 25, radiusFt: 12, zMinFt: 0, zMaxFt: 12 } },
-  device: { id: 'e1', label: 'Junction Box', hazAreaId: 'zone-1', exProtection: 'e', exGroup: 'IIB', tRating: 'T3', xFt: 40, yFt: 25, zFt: 4 },
+  device: { id: 'e1', label: 'Junction Box', hazAreaId: 'zone-1', exProtection: 'eb', exGroup: 'IIB', tRating: 'T3', xFt: 40, yFt: 25, zFt: 4 },
 };
 
 document.addEventListener('DOMContentLoaded', () => {
