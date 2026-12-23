@@ -47,7 +47,7 @@ import { openModal, showModal } from '../components/modal.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
-import { heatChart, loadRowOf, lossCaption, temperatureCaption } from '../sizing/heatTraceView.mjs';
+import { heatChart, loadRowOf, lossCaption, panelPlaceHtml, temperatureCaption } from '../sizing/heatTraceView.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 import { guardSpreadsheetText } from '../../utils/csv.mjs';
 import { getUnitSystem } from '../../units.js';
@@ -1772,7 +1772,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setLoads(loads.map((load, at) => (at === index ? row : load)));
     } else addLoad(row);
     const said = document.getElementById('heattrace-circuit-said');
-    if (said) said.textContent = `${branch.name} is in the Load List with ${row.kw} kW at ${row.voltage} V.`;
+    if (said) said.innerHTML = `${escHtml(branch.name)} is in the Load List with ${escHtml(row.kw)} kW at ${escHtml(row.voltage)} V. ${panelPlaceHtml(row)}`;
   }
 
   function attachCircuitCaseHandlers() {
