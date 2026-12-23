@@ -7,7 +7,6 @@
  *   - analysis/projectReport.mjs  (section builders, renderPackageHTML)
  */
 
-import { READINESS_VOCABULARY } from './workflowStatus.js';
 import '../site.js';
 import {
   getCables, getTrays, getEveryConduit, getDuctbanks,
@@ -43,6 +42,7 @@ import { addAnswersToSections, addCasesToSections, buildStudyCasesSection, build
 import { buildAnsweredCaseRows, symbolsOf } from '../analysis/answeredCases.mjs';
 import { packageGaps, packageStudyAssessments } from '../analysis/lifecyclePackage.mjs';
 import { getStudiesForReport } from './studyCaseStore.mjs';
+import { branchLoadings } from './network-studies/loadFlowView.mjs';
 import {
   SECTION_REGISTRY,
   PRESET_CONFIGS,
@@ -647,7 +647,7 @@ function assemblePackage(config, projectData) {
     oneLine: projectData.oneLine || null,
   };
 
-  const sectionOptions = { ...studyOptions, siteData: projectData.siteData };
+  const sectionOptions = { ...studyOptions, siteData: projectData.siteData, branchLoadings: result => branchLoadings(result, { cables }) };
   // Build per-section data for study and DRC sections
   const sectionData = {
     drc:          buildDRCSection(drcResults, projectData.drcRun),
@@ -1248,9 +1248,9 @@ function renderReportReadiness() {
   const blocker = workflow.issueBlockers.find(item => item.label === next?.label) || workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
   const issueActionsBlocked = !workflow.readyForDeliverables;
   const blockerLabel = blocker?.label || action.label || 'Complete workflow readiness';
-  const actionLabel = issueActionsBlocked || action.severity === 'warning' || action.severity === 'critical'
-    ? `${READINESS_VOCABULARY.missingInputs}: ${issueActionsBlocked ? blockerLabel : action.label}`
-    : `${READINESS_VOCABULARY.downstreamHandoff}: ${action.label}`;
+  const savedRoutes = activeLifecyclePkg ? routeCount : normalizeRouteResultState(getItem('latestRouteResults', null) || {}).batchResults.length;
+  // Every reason at once: with one named and "3 more after it", nobody could tell how far off a print is.
+  const reasons = issueActionsBlocked ? [...new Set([blocker, ...workflow.issueBlockers, ...workflow.designReview.deliverableBlockers].filter(Boolean))] : [];
   const blockerHref = globalThis.projectScopedHref?.(blocker?.href || action.href || 'workflowdashboard.html')
     || blocker?.href
     || action.href
@@ -1261,7 +1261,7 @@ function renderReportReadiness() {
     <div>
       <strong>${reportContentLabel}</strong>
       <p>Choose the sections to include, then generate a preview. Section availability is separate from issue readiness.</p>
-      <p>${routeCount} route result(s), ${diagnostics.health.pullGroups} pull group(s), ${diagnostics.health.spoolCount} spool(s), ${snapshotCount} saved snapshot(s), and ${packageCount} release package(s).</p>
+      <p>${routeCount} route result(s)${savedRoutes > routeCount ? ` that match the project as it is now (${savedRoutes} saved, some from before a later change: run Optimal Route again)` : ''}, ${diagnostics.health.pullGroups} pull group(s), ${diagnostics.health.spoolCount} spool(s), ${snapshotCount} saved snapshot(s), and ${packageCount} release package(s).</p>
       <div class="report-readiness-tiers" aria-label="Report readiness tiers">
         <span class="report-readiness-tier ${reportInputCount > 0 ? 'is-ready' : 'is-warning'}">Data package: ${reportInputCount > 0 ? 'available' : 'missing'}</span>
         <span class="report-readiness-tier ${drcTier}">Validation: ${drcErrors} error(s), ${drcWarnings} warning(s)${drcChecked}</span>
@@ -1269,11 +1269,11 @@ function renderReportReadiness() {
         <span class="report-readiness-tier ${workflow.readyForDeliverables ? 'is-ready' : 'is-warning'}">Issue readiness: ${workflow.readyForDeliverables ? 'ready' : 'blocked'}</span>
       </div>
     </div>
-    <span class="workflow-next-action__meta">
-      ${escAttr(actionLabel)}
-      ${issueActionsBlocked && blocker?.detail ? `<small>${escAttr(blocker.detail)} ${workflow.issueBlockers.length > 1 ? `${workflow.issueBlockers.length - 1} more after it.` : ''} Printing and saving open when nothing is left.</small>` : ''}
-      ${issueActionsBlocked ? `<a class="btn" href="${escAttr(blockerHref)}">Review blocker</a>` : ''}
-    </span>`;
+    <div class="report-readiness-reasons">
+      ${issueActionsBlocked ? `<p><strong>Printing and saving open when ${reasons.length === 1 ? 'this is' : `these ${reasons.length} are`} done. The preview works now.</strong></p>
+      <ol>${reasons.map(item => `<li><b>${escAttr(item.label)}.</b> ${escAttr(item.detail || '')}</li>`).join('')}</ol>
+      <a class="btn" href="${escAttr(blockerHref)}">Review blocker</a>` : `<p>Next: ${escAttr(action.label)}</p>`}
+    </div>`;
   const gatedButtonIds = [
     'rpt-print-btn',
     'rpt-xlsx-btn',

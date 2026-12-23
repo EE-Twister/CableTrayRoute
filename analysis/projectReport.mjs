@@ -278,7 +278,7 @@ function fillTableHTML(fill, { esc, fmt, statusBadge }) {
       <td>${esc(r.id)}</td><td>${esc(r.type)}</td>
       <td>${fmt(r.areaIn2)}</td><td>${fmt(r.fillIn2)}</td>
       <td>${fmt(r.usedPct)}</td><td>${fmt(r.limitPct)}</td>
-      <td>${statusBadge(r.status)}</td>
+      <td>${r.status === 'ok' && !r.fillIn2 ? 'No cables' : statusBadge(r.status)}</td>
       <td>${esc(r.basis)}${r.note ? `<br><span class="report-note">${esc(r.note)}</span>` : ''}</td>
     </tr>`;
   return `<p class="report-note">${fmt(fill.summary.overCount)} over limit &nbsp;·&nbsp; ${fmt(fill.summary.nearCount)} near limit &nbsp;·&nbsp; ${fmt(fill.summary.incompleteCount ?? 0)} incomplete</p>
@@ -883,20 +883,24 @@ export function buildLoadFlowSection(studies = {}, approvals = {}, options = {})
   const branchLabels = new Map((data.summary?.branchConnections || [])
     .filter(conn => conn?.componentId)
     .map(conn => [conn.componentId, conn.componentLabel || conn.componentName || conn.componentRef]));
+  // The study page works out a loading for cables the solver had no rating for; the report gives the same figure.
+  const loadings = new Map((options.branchLoadings?.(data) || []).map(branch => [branch.line, branch]));
   const branchRows = branchResults.map(br => ({
     id:          withPhase(br.componentLabel || br.componentName || branchLabels.get(br.componentId ?? br.id) || br.id || br.branchId || '—', br),
     fromBus:     br.fromBus  ?? br.fromLabel ?? br.from ?? '—',
     toBus:       br.toBus    ?? br.toLabel   ?? br.to   ?? '—',
     flowKW:      br.flowKW   ?? br.flow_kw   ?? br.fromPowerKW   ?? br.P ?? '—',
     flowKVAR:    br.flowKVAR ?? br.flow_kvar ?? br.fromPowerKvar ?? br.Q ?? '—',
-    loading_pct: br.loading_pct ?? br.loadingPct ?? '—',
+    loading_pct: br.loading_pct ?? br.loadingPct ?? loadings.get(br)?.loadingPct ?? '—',
   }));
+  const bases = [...new Set([...loadings.values()].filter(branch => branch.loadingPct !== null && !branch.checked).map(branch => branch.basis))];
 
   return {
     key: 'loadFlow',
     title: 'Load Flow Analysis',
     busRows: decorateStudyRows(busRows, assessment, options),
     branchRows: decorateStudyRows(branchRows, assessment, options),
+    ...(bases.length && assessment.eligible ? { loadingNote: `Loading without a rating on the One-Line is held against: ${bases.join('; ')}. It shows where to look and is no verdict.` } : {}),
     studyMetadata: assessment,
     approval,
   };
@@ -1485,6 +1489,39 @@ export function plainWords(value) {
   return Object.entries(value).map(([key, entry]) => [spokenKey(key), plainWords(entry)]).filter(([, words]) => words).map(([key, words]) => `${key}: ${words}`).join('; ');
 }
 
+const NOTHING_SAVED = new Set(['Not recorded', 'None recorded']);
+const REPORT_META_KEYS = new Set(['cover', 'toc', 'revisions', 'assumptions', 'siteData']);
+
+/** A list of facts about a saved result. What was not recorded is named once at the end, not line by line. @param {[string, string][]} facts @param {(text: any) => string} esc */
+function factListHTML(facts, esc) {
+  const missing = facts.filter(([, text]) => NOTHING_SAVED.has(text)).map(([label]) => label.toLowerCase());
+  return `<dl class="report-summary-list">${facts.filter(([, text]) => !NOTHING_SAVED.has(text)).map(([label, text]) => `
+        <div><dt>${esc(label)}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>${missing.length ? `<p class="report-note">Not recorded with this result: ${esc(missing.join(', '))}.</p>` : ''}`;
+}
+
+/** A saved time in the reader's own date and clock. @param {any} value */
+function reportTime(value) {
+  const time = typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) ? new Date(value) : null;
+  return time && Number.isFinite(time.getTime()) ? time.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : value;
+}
+
+/** A result with the decimals its study page shows. @param {any} value @param {number} decimals @param {(value: any) => string} fmt */
+function rounded(value, decimals, fmt) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fmt(value);
+  const text = value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return /[1-9]/.test(text) ? text : text.replace('-', '');
+}
+
+/** The sections of the report in the order of its table of contents. @param {string} html @param {string[]} keys */
+function inContentsOrder(html, keys) {
+  const place = part => {
+    const index = keys.indexOf(part.match(/ id="rpt-([^"]+)"/)?.[1] || '');
+    return index < 0 ? keys.length : index;
+  };
+  return html.split(/(?=\n<(?:header|nav|section) class="report-)/).map((part, index) => ({ part, index, place: part.trim() ? place(part) : -1 }))
+    .sort((a, b) => a.place - b.place || a.index - b.index).map(item => item.part).join('');
+}
+
 /** Which project and scenario a result was worked out in. @param {any} provenance */
 function runPlace(provenance) {
   const { projectIdentity = {}, scenario } = provenance && typeof provenance === 'object' ? provenance : {};
@@ -1556,38 +1593,38 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   const listText = value => Array.isArray(value)
     ? (value.join('; ') || 'None recorded')
     : jsonText(value);
+  /** What was saved with a result beside its numbers. @returns {[string, string][]} */
+  const resultFacts = metadata => [
+    ['Input fingerprint', metadata.sourceFingerprint || 'Not recorded'],
+    ['Current input fingerprint', metadata.currentInputFingerprint || 'Not recorded'],
+    ['Calculation version', metadata.calculationVersion ? `${metadata.calculationVersion} (${metadata.calculationVersionStatus || 'unknown'})` : 'Not recorded'],
+    ['Calculated at', reportTime(metadata.runAt) || 'Not recorded'],
+    ['Input sources', jsonText(metadata.inputSources)],
+    ['Source record', jsonText(metadata.source)],
+    ['Input source', jsonText(metadata.inputSource)],
+    ['Assumptions', jsonText(metadata.assumptions)],
+    ['Model limits', jsonText(metadata.modelLimits)],
+    ['Limitations', jsonText(metadata.limitations)],
+    ['Expected units', jsonText(metadata.units)],
+    ['Evidence class', metadata.evidenceClass || 'Not recorded'],
+    ['Independent derivation', jsonText(metadata.independentDerivation)],
+    ['Warnings', listText(metadata.warnings)],
+    ['Study options', jsonText(metadata.studyOptions)],
+    ['Run in', runPlace(metadata.provenance)],
+  ];
   const studyMetadataHTML = metadata => {
     if (!metadata) return '';
-    const warnings = Array.isArray(metadata.warnings)
-      ? metadata.warnings.join('; ')
-      : jsonText(metadata.warnings);
     return `<div class="report-study-metadata">
       <strong>Result status:</strong> ${esc(metadata.statusReason || `${metadata.label || 'Not confirmed'}.`)}
       ${metadata.present !== false && !metadata.eligible ? 'The values below are withheld until the study is run again.' : ''}
-      <details class="report-detail"><summary>Saved result context</summary><dl class="report-summary-list">
-        <div><dt>Input fingerprint</dt><dd>${esc(metadata.sourceFingerprint || 'Not recorded')}</dd></div>
-        <div><dt>Current input fingerprint</dt><dd>${esc(metadata.currentInputFingerprint || 'Not recorded')}</dd></div>
-        <div><dt>Calculation version</dt><dd>${esc(metadata.calculationVersion || 'Not recorded')} (${esc(metadata.calculationVersionStatus || 'unknown')})</dd></div>
-        <div><dt>Calculated at</dt><dd>${esc(metadata.runAt || 'Not recorded')}</dd></div>
-        <div><dt>Input sources</dt><dd>${esc(jsonText(metadata.inputSources))}</dd></div>
-        <div><dt>Source record</dt><dd>${esc(jsonText(metadata.source))}</dd></div>
-        <div><dt>Input source</dt><dd>${esc(jsonText(metadata.inputSource))}</dd></div>
-        <div><dt>Assumptions</dt><dd>${esc(jsonText(metadata.assumptions))}</dd></div>
-        <div><dt>Model limits</dt><dd>${esc(jsonText(metadata.modelLimits))}</dd></div>
-        <div><dt>Limitations</dt><dd>${esc(jsonText(metadata.limitations))}</dd></div>
-        <div><dt>Expected units</dt><dd>${esc(jsonText(metadata.units))}</dd></div>
-        <div><dt>Evidence class</dt><dd>${esc(metadata.evidenceClass || 'Not recorded')}</dd></div>
-        <div><dt>Independent derivation</dt><dd>${esc(jsonText(metadata.independentDerivation))}</dd></div>
-        <div><dt>Warnings</dt><dd>${esc(warnings || 'None recorded')}</dd></div>
-        <div><dt>Study options</dt><dd>${esc(jsonText(metadata.studyOptions))}</dd></div>
-        <div><dt>Run in</dt><dd>${esc(runPlace(metadata.provenance))}</dd></div>
-      </dl></details>
+      <details class="report-detail"><summary>Saved result context</summary>${factListHTML(resultFacts(metadata), esc)}</details>
     </div>`;
   };
 
   const sections = pkg.sections;
   const cover    = sections.cover?.data || pkg.config?.coverSheet || {};
   const orderedKeys = pkg.config?.sections || Object.keys(sections);
+  const studyIndexRows = Object.values(pkg.studyContextIndex || {});
 
   let html = '';
 
@@ -1606,7 +1643,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 
   // ── Table of contents ─────────────────────────────────────────────────────
   if (sections.toc) {
-    const entries = sections.toc.entries || [];
+    const entries = [...(sections.toc.entries || [])];
+    if (studyIndexRows.length) entries.splice(entries.filter(entry => REPORT_META_KEYS.has(entry.key)).length, 0, { key: 'study-index', label: 'Saved Studies' });
     html += `
 <nav class="report-section report-toc-section" id="rpt-toc" aria-label="Table of contents">
   <h2>Table of Contents</h2>
@@ -1642,24 +1680,20 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 </section>`;
   }
 
-  const studyIndexRows = Object.values(pkg.studyContextIndex || {});
   if (studyIndexRows.length) {
     html += `
 <section class="report-section" id="rpt-study-index">
   <h2>Saved Studies</h2>
   <p class="report-note">Every saved study, and whether its result still matches the project. Values of a result that is out of date, not confirmed or not complete are withheld in the sections below.</p>
   <div class="report-scroll"><table class="report-table">
-    <thead><tr><th>Study</th><th>Status</th><th>What changed</th><th>Values</th><th>Calculation Version</th><th>Calculated At</th><th>Source</th><th>Input Sources</th><th>Assumptions</th><th>Limitations</th><th>Expected Units</th><th>Study Options</th><th>Warnings</th></tr></thead>
+    <thead><tr><th>Study</th><th>Status</th><th>What changed</th><th>Values</th><th>Calculated</th></tr></thead>
     <tbody>${studyIndexRows.map(row => `<tr>
       <td>${esc(studyName(row.studyKey))}</td><td>${esc(row.label || 'Not confirmed')}</td>
       <td>${esc((row.statusReason || '').replace(`${row.label}. `, '') || '—')}</td><td>${esc(row.eligible ? 'Shown' : 'Withheld')}</td>
-      <td>${esc(row.calculationVersion || 'Not recorded')}</td>
-      <td>${esc(row.runAt || 'Not recorded')}</td><td>${esc(jsonText(row.source))}</td>
-      <td>${esc(jsonText(row.inputSources))}</td><td>${esc(jsonText(row.assumptions))}</td>
-      <td>${esc(jsonText(row.limitations))}</td><td>${esc(jsonText(row.units))}</td>
-      <td>${esc(jsonText(row.studyOptions))}</td><td>${esc(jsonText(row.warnings))}</td>
+      <td>${esc(reportTime(row.runAt) || 'Not recorded')}</td>
     </tr>`).join('')}</tbody>
   </table></div>
+  ${studyIndexRows.map(row => `<details class="report-detail"><summary>${esc(studyName(row.studyKey))}: what was saved with the result</summary>${factListHTML(resultFacts(row), esc)}</details>`).join('')}
 </section>`;
   }
 
@@ -1772,7 +1806,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   <dl class="report-summary-list">
     ${s.summary.status != null ? `<div><dt>Status</dt><dd>${esc(s.summary.status)}</dd></div>` : ''}
     ${s.summary.availableFaultKa != null ? `<div><dt>Available fault current</dt><dd>${fmt(s.summary.availableFaultKa)} kA</dd></div>` : ''}
-    ${s.summary.updatedAt != null ? `<div><dt>Updated</dt><dd>${esc(s.summary.updatedAt)}</dd></div>` : ''}
+    ${s.summary.updatedAt != null ? `<div><dt>Updated</dt><dd>${esc(reportTime(s.summary.updatedAt))}</dd></div>` : ''}
   </dl>` : '';
     html += `
 <section class="report-section" id="rpt-shortCircuit">
@@ -1792,13 +1826,13 @@ export function renderPackageHTML(pkg, baseReport = {}) {
    ${(s.rows || []).map(r => `<details class="report-detail"><summary>${esc(r.id)} calculation contract</summary><dl class="report-summary-list">
      <div><dt>Required inputs</dt><dd>${esc(listText(r.requiredInputs))}</dd></div>
      <div><dt>Warnings</dt><dd>${esc(listText(r.warnings))}</dd></div>
-     <div><dt>Input provenance</dt><dd>${esc(JSON.stringify(r.provenance || {}))}</dd></div>
-     <div><dt>Model limits</dt><dd>${esc(JSON.stringify(r.modelLimits || {}))}</dd></div>
-     <div><dt>Study options</dt><dd>${esc(JSON.stringify(r.studyOptions || {}))}</dd></div>
+     <div><dt>Input provenance</dt><dd>${esc(jsonText(r.provenance))}</dd></div>
+     <div><dt>Model limits</dt><dd>${esc(jsonText(r.modelLimits))}</dd></div>
+     <div><dt>Study options</dt><dd>${esc(jsonText(r.studyOptions))}</dd></div>
      <div><dt>Input fingerprint</dt><dd>${esc(r.inputFingerprint || 'Not recorded')}</dd></div>
      <div><dt>Current input fingerprint</dt><dd>${esc(r.currentInputFingerprint || 'Not recorded')}</dd></div>
      <div><dt>Freshness</dt><dd>${esc(r.freshness || 'unknown')}</dd></div>
-     <div><dt>Calculated at</dt><dd>${esc(r.calculatedAt || 'Not recorded')}</dd></div>
+     <div><dt>Calculated at</dt><dd>${esc(reportTime(r.calculatedAt) || 'Not recorded')}</dd></div>
    </dl></details>`).join('')}` : ''}`}
 </section>`;
   }
@@ -1815,8 +1849,8 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   <div class="report-scroll"><table class="report-table">
     <thead><tr><th>Bus</th><th>Voltage (pu)</th><th>Voltage (kV)</th><th>Angle (°)</th><th>Load (kW)</th><th>Load (kVAR)</th></tr></thead>
     <tbody>${(s.busRows || []).map(r => `<tr>
-      <td>${esc(r.id)}</td><td>${fmt(r.voltagePu)}</td><td>${fmt(r.voltageKv)}</td>
-      <td>${fmt(r.angleDeg)}</td><td>${fmt(r.loadKW)}</td><td>${fmt(r.loadKVAR)}</td>
+      <td>${esc(r.id)}</td><td>${rounded(r.voltagePu, 4, fmt)}</td><td>${rounded(r.voltageKv, 3, fmt)}</td>
+      <td>${rounded(r.angleDeg, 2, fmt)}</td><td>${rounded(r.loadKW, 1, fmt)}</td><td>${rounded(r.loadKVAR, 1, fmt)}</td>
     </tr>`).join('')}</tbody>
   </table></div>
   ${(s.branchRows || []).length ? `
@@ -1825,9 +1859,10 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     <thead><tr><th>Branch</th><th>From Bus</th><th>To Bus</th><th>Flow (kW)</th><th>Flow (kVAR)</th><th>Loading (%)</th></tr></thead>
     <tbody>${s.branchRows.map(r => `<tr>
       <td>${esc(r.id)}</td><td>${esc(r.fromBus)}</td><td>${esc(r.toBus)}</td>
-      <td>${fmt(r.flowKW)}</td><td>${fmt(r.flowKVAR)}</td><td>${fmt(r.loading_pct)}</td>
+      <td>${rounded(r.flowKW, 1, fmt)}</td><td>${rounded(r.flowKVAR, 1, fmt)}</td><td>${rounded(r.loading_pct, 0, fmt)}</td>
     </tr>`).join('')}</tbody>
-  </table></div>` : ''}`}
+  </table></div>
+  ${s.loadingNote ? `<p class="report-note">${esc(s.loadingNote)}</p>` : ''}` : ''}`}
 </section>`;
   }
 
@@ -1883,17 +1918,24 @@ export function renderPackageHTML(pkg, baseReport = {}) {
     `<div><dt>${esc(label)}</dt><dd>${typeof value === 'number' ? fmt(value) : esc(value)}</dd></div>`
   ).join('')}</dl>
   <div class="report-scroll"><table class="report-table">
-     <thead><tr><th>Cable / Circuit</th><th>From</th><th>To</th><th>Current Source</th><th>Path</th><th>Drop (%)</th><th>Limit (%)</th><th>Status</th><th>Combined Drop (%)</th><th>Combined Limit (%)</th><th>Combined Status</th><th>Recommended Size</th><th>Result Validity</th><th>Result Sources</th><th>Diagnostics</th></tr></thead>
+    <thead><tr><th>Cable</th><th>From and to</th><th>Drop (%)</th><th>Limit (%)</th><th>Status</th><th>Whole path (%)</th><th>Path limit (%)</th><th>Path status</th><th>Recommended Size</th></tr></thead>
     <tbody>${(s.rows || []).map(r => `<tr>
-      <td>${esc(r.id)}</td><td>${esc(r.from)}</td><td>${esc(r.to)}</td>
-      <td>${esc(r.inputSource)}</td><td>${esc(r.path)}</td>
-      <td>${fmt(r.dropPct)}</td><td>${fmt(r.limitPct)}</td><td>${statusBadge(r.status)}</td>
-      <td>${fmt(r.combinedDropPct)}</td><td>${fmt(r.combinedLimitPct)}</td>
-       <td>${statusBadge(r.combinedStatus)}</td><td>${esc(r.recommendation)}</td>
-       <td>${esc(r.resultValidity)}</td><td>${esc(JSON.stringify(r.resultInputSources))}</td>
-       <td>${esc(JSON.stringify({ assumptions: r.resultAssumptions, limits: r.resultModelLimits, warnings: r.resultWarnings, fingerprint: r.inputFingerprint }))}</td>
+      <td>${esc(r.id)}</td><td>${esc(r.from)} to ${esc(r.to)}</td>
+      <td>${rounded(r.dropPct, 2, fmt)}</td><td>${fmt(r.limitPct)}</td><td>${statusBadge(r.status)}</td>
+      <td>${rounded(r.combinedDropPct, 2, fmt)}</td><td>${fmt(r.combinedLimitPct)}</td>
+      <td>${statusBadge(r.combinedStatus)}</td><td>${esc(r.recommendation)}</td>
     </tr>`).join('')}</tbody>
   </table></div>
+  ${(s.rows || []).length ? `<details class="report-detail"><summary>Path and source of each cable's values</summary>${s.rows.map(r => `<h4>${esc(r.id)}</h4>${factListHTML([
+    ['Path', r.path && r.path !== '—' ? r.path : 'Not recorded'],
+    ['Current from', r.inputSource && r.inputSource !== '—' ? r.inputSource : 'Not recorded'],
+    ['Input sources', jsonText(r.resultInputSources)],
+    ['Result', r.resultValidity || 'Not recorded'],
+    ['Assumptions', jsonText(r.resultAssumptions)],
+    ['Model limits', jsonText(r.resultModelLimits)],
+    ['Warnings', listText(r.resultWarnings)],
+    ['Input fingerprint', r.inputFingerprint || 'Not recorded'],
+  ], esc)}`).join('')}</details>` : ''}
   ${(s.warnings || []).length ? `<div class="report-alert report-alert--warning"><strong>Study warnings:</strong><ul>${s.warnings.map(warning => `<li>${esc(warning)}</li>`).join('')}</ul></div>` : ''}`}
 </section>`;
   }
@@ -1920,7 +1962,7 @@ export function renderPackageHTML(pkg, baseReport = {}) {
   <p class="report-readiness-note ${readinessClass}">
     ${esc(s.readiness?.validityLabel || 'Validity not recorded')}
     &nbsp;·&nbsp; Source: ${esc(s.readiness?.source || 'not recorded')}
-    ${s.readiness?.runAt ? ` &nbsp;·&nbsp; Run: ${esc(s.readiness.runAt)}` : ''}
+    ${s.readiness?.runAt ? ` &nbsp;·&nbsp; Run: ${esc(reportTime(s.readiness.runAt))}` : ''}
   </p>
   ${s.readiness?.convergence ? `<p class="report-note">${esc(s.readiness.convergence)}</p>` : ''}
   ${summaryEntries.length ? `<dl class="report-summary-list">${summaryEntries.map(([label, value]) =>
@@ -1985,8 +2027,10 @@ export function renderPackageHTML(pkg, baseReport = {}) {
       continue;
     }
     const rows = Array.isArray(section.rows) ? section.rows : [];
-    const headers = Array.isArray(section.headers) && section.headers.length
-      ? section.headers
+    // A table with more columns than fit on paper names the ones for the page; the workbook has them all.
+    const columns = section.pageHeaders || section.headers;
+    const headers = Array.isArray(columns) && columns.length
+      ? columns
       : (rows.length ? Object.keys(rows[0]).map(field => ({ key: field, label: field })) : []);
     html += `
 <section class="report-section" id="rpt-${esc(key)}">
@@ -2005,5 +2049,6 @@ export function renderPackageHTML(pkg, baseReport = {}) {
 </section>`;
   }
 
-  return html;
+  const meta = orderedKeys.filter(key => REPORT_META_KEYS.has(key));
+  return inContentsOrder(html, [...meta, 'study-index', ...orderedKeys.filter(key => !REPORT_META_KEYS.has(key))]);
 }
