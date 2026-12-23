@@ -154,6 +154,9 @@ assert.ok(diagnostics.every(issue => issue.href && issue.actionLabel));
   assert.deepEqual(others, components.slice(1));
   assert.equal(run('480', '480/277').changed, false, 'the same voltage in other words');
   assert.equal(run('480', '').changed, false, 'a cleared voltage takes nothing away');
+  // '120/208V' and '277/480V' name the voltage between lines second. Load Flow got 0.277 kV for a 480 V panel.
+  assert.equal(run('480', '120/208V').value.sheets[0].components[0].baseKV, 0.208);
+  assert.equal(run('277/480V', '4160').value.sheets[0].components[0].baseKV, 4.16);
 }
 
 console.log('✓ canonical entity lifecycle propagation and orphan diagnostics');

@@ -5,6 +5,7 @@
  * do. Reading takes the shared value first, and a change goes to every name that holds it.
  */
 import { normalizeVoltageToVolts } from '../utils/voltage.js';
+import { readSystemVoltage } from './systemVoltage.mjs';
 
 /** The rating of these parts is not the voltage of the system they stand in. */
 const OWN_RATING_TYPES = new Set(['breaker', 'fuse', 'recloser', 'relay', 'switch', 'contactor', 'ct', 'vt', 'pt', 'meter', 'cable', 'busway']);
@@ -23,9 +24,11 @@ const positive = value => {
 const places = component => [component, component?.props].filter(place => place && typeof place === 'object');
 const round = value => Number(value.toPrecision(10));
 
-/** Schedule text such as '480/277' or '13.8 kV' in kV. A plain number of 100 or more is volts. */
+/** Schedule text such as '480/277', '120/208' or '13.8 kV' in kV. A plain number of 100 or more is volts. */
 function voltsToKv(value) {
-  const volts = normalizeVoltageToVolts(String(value ?? '').replace(/,(?=\d{3}(?!\d))/g, ''));
+  const text = String(value ?? '').replace(/,(?=\d{3}(?!\d))/g, '');
+  // Two numbers name one system, in either order: '120/208' is 208 V between lines.
+  const volts = normalizeVoltageToVolts((text.match(/\d+(?:\.\d+)?/g) || []).length > 1 ? readSystemVoltage(text).volts : text);
   return volts > 0 ? round(volts / 1000) : null;
 }
 
