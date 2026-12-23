@@ -54,4 +54,21 @@ describe('generator fault current follows the rating and X"d that were entered',
     // The ratio I"kG / I_rG depends on X"d and K_G only: c_max / (X"d x K_G), K_G = 1.1 / (1 + 0.2 x 0.6)
     close(iec.generatorRatioIkgIrg, 1.1 / (0.2 * (1.1 / 1.12)), 0.06, 'ratio to rated current');
   });
+
+  it('puts X"d on the rated voltage where it is off the system voltage, on an IEC run', () => {
+    // 100 MVA, 10.5 kV, X"d 0.18, pf 0.85 on a 10 kV system. Z_G = 0.18 x 10.5² / 100 = 0.19845 ohm,
+    // K_G = (10 / 10.5) x 1.1 / (1 + 0.18 x 0.5268) = 0.95689, I"k = 1.1 x 10 / (sqrt3 x 0.95689 x 0.19845) = 33.44 kA.
+    const at = (ratedKV, options = { method: 'IEC' }) => runShortCircuit([
+      place('synchronous', 'G', { rated_mva: 100, rated_kv: ratedKV, volts: 10000, baseKV: 10, kV: 10, prefault_voltage: 10, xdpp_pu: 0.18, xd_double_prime_pu: 0.18, pf: 0.85 }, ['B']),
+      placeBus('B', 10)
+    ], options).B.threePhaseKA;
+    const expected = ur => (1.1 * 10 / Math.sqrt(3)) / ((10 / ur) * (1.1 / (1 + 0.18 * Math.sqrt(1 - 0.85 ** 2))) * 0.18 * ur ** 2 / 100);
+    close(expected(10.5), 33.44, 0.01, 'by hand');
+    close(at(10.5), expected(10.5), 0.011, '10.5 kV'); // 36.87 before
+    close(at(9.5), expected(9.5), 0.011, '9.5 kV');
+    close(at(10), expected(10), 0.011, 'on the system voltage');
+    // The library's 13.8 kV left behind on a 10 kV machine is not a rating of it.
+    close(at(13.8), expected(10), 0.011, 'left behind');
+    assert.equal(at(10.5, { method: 'ANSI' }), at(10, { method: 'ANSI' }), 'ANSI runs are as they were');
+  });
 });

@@ -5,7 +5,7 @@ import { siteValue } from './siteData.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 
-/** @typedef {{ cMode?: string, lvTolerancePct?: number }} IecCorrections */
+/** @typedef {{ cMode?: string, lvTolerancePct?: number, cable?: { temperatureC: number, text: string } }} IecCorrections */
 /** @typedef {import('./drawnCableImpedance.mjs').CableResolver} CableResolver */
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { resolvePtVtForComponent } from './ptVtMetadata.mjs';
@@ -26,13 +26,14 @@ import {
   computeDoubleLineGroundCurrents,
   motorBreakingCurrent,
   cFactor as iecCFactor,
+  cableTemperature,
   generatorCorrectionKG,
   transformerCorrectionKT,
   xrFromImpedance,
   METHOD_C_FREQUENCY_RATIO
 } from './iec60909.mjs';
 import { ibrFaultContribution, IBR_DEFAULTS } from './ibrModeling.mjs';
-import { solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
+import { MAX_VOLTAGE_RATIO, solveShortCircuitNetwork } from './shortCircuitNetwork.mjs';
 import { createFaultCurrentSplit } from './faultCurrentSplit.mjs';
 import { explicitSwitchState, isSwitchOpen } from './switchState.mjs';
 import { solveZeroSequenceNetwork } from './zeroSequenceNetwork.mjs';
@@ -532,7 +533,8 @@ function createIecCorrectionContext(opts = {}) {
   if (requested !== 'IEC') return null;
   return {
     cMode: opts.cMode || 'max',
-    lvTolerancePct: opts.lvTolerancePct ?? 10
+    lvTolerancePct: opts.lvTolerancePct ?? 10,
+    cable: cableTemperature(opts)
   };
 }
 
@@ -627,19 +629,30 @@ function getSourceImpedance(comp, corrections = null, negative = false) {
     if (!xdpp) return { r: 0, x: 0 };
     const x2 = negative ? parseNumeric(pickValue(comp, 'x2_pu')) : null;
     zMag *= x2 && x2 > 0 ? x2 : xdpp;
+    // Z_G = x"d x U_rG² / S_rG: X"d is on the machine's rated voltage, which can be off the system's (10.5 on 10 kV).
+    // A rated voltage from another class is one left behind when the generator's voltage was changed.
+    // https://raw.githubusercontent.com/e2nIEE/pandapower/master/pandapower/shortcircuit/ppc_conversion.py
+    const rated = corrections ? pickKV(comp, ['rated_kv', 'volts']) : null;
+    const ratedKV = rated && rated / kv <= MAX_VOLTAGE_RATIO && kv / rated <= MAX_VOLTAGE_RATIO ? rated : kv;
+    zMag *= (ratedKV / kv) ** 2;
     // Z_GK = K_G × Z_G (IEC 60909-0:2016 §6.6.1). K_G is defined for
     // synchronous machines; induction (asynchronous) generators have their own
     // treatment in the standard and are left uncorrected here.
     if (corrections && comp.subtype !== 'asynchronous') {
       const kG = generatorCorrectionKG({
         unKV: kv,
-        urgKV: pickKV(comp, ['rated_kv', 'volts']) || kv,
+        urgKV: ratedKV,
         xdppPu: xdpp,
         ratedPF: parseNumeric(pickValue(comp, 'pf') ?? pickValue(comp, 'full_load_pf')),
         cMax: iecCFactor(kv, 'max', corrections.lvTolerancePct)
       });
       if (kG !== null) zMag *= kG;
     }
+  }
+  // Z_Q = c x Un / (sqrt(3) x I"kQ), so that a fault at the grid's own bus gives back the declared fault level.
+  // https://mycableengineering.com/iec-60909-fault-calculations/
+  if (corrections && [comp?.type, comp?.subtype].includes('utility_source')) {
+    zMag *= iecCFactor(kv, corrections.cMode === 'min' ? 'min' : 'max', corrections.lvTolerancePct);
   }
   const xr = parseNumeric(pickValue(comp, 'xr_ratio'));
   if (xr && Math.abs(xr) > 0.01) {
@@ -1607,7 +1620,8 @@ function solveFaults(comps, cables, opts, only = null) {
   });
   const impedanceCache = new Map();
   const iecCorrections = createIecCorrectionContext(opts);
-  const cableResolver = createCableScheduleResolver(cables);
+  const cableResolver = createCableScheduleResolver(cables, { temperatureC: iecCorrections?.cable?.temperatureC ?? null });
+  const cableNote = { cableResistance: iecCorrections?.cable?.text ?? 'NEC Table 9 resistance at 75 °C.', cableTemperatureC: iecCorrections?.cable?.temperatureC ?? 75 };
   const voltageCache = new Map();
   const voltageNotes = new Map();
   const systemFrequencyHz = resolveSystemFrequencyHz(comps, opts);
@@ -1953,7 +1967,7 @@ function solveFaults(comps, cables, opts, only = null) {
         calculationStatus: 'incomplete',
         requiredInputs: missingInputs,
         warnings: [],
-        provenance: { standard: 'IEC 60909-0:2016', method: 'equivalent-voltage-source' },
+        provenance: { ...cableNote, standard: 'IEC 60909-0:2016', method: 'equivalent-voltage-source' },
         modelLimits: {
           thermalEquivalent: 'Screening-only simplified m+n approximation; verify against the adopted study method before issue.',
           nearGeneratorThermal: 'Near-generator thermal decay is not a validated time-domain integration.'
@@ -1990,7 +2004,8 @@ function solveFaults(comps, cables, opts, only = null) {
         meshed: Boolean(network?.notes.has(comp.id)),
         generatorContributionKA: iRatedKA === null || ikTotalKA === null ? null : ikTotalKA * sourceFraction,
         generatorRatedCurrentKA: iRatedKA,
-        minTimeDelayS: opts.minTimeDelayS ?? 0.05
+        minTimeDelayS: opts.minTimeDelayS ?? 0.05,
+        provenance: cableNote
       });
       entry = {
         method: 'IEC',

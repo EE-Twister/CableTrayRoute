@@ -1,6 +1,6 @@
 import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { initStudyBasisPanel } from './components/studyBasis.js';
-import { usedVoltageFactors } from '../analysis/iec60909.mjs';
+import { DEFAULT_END_TEMPERATURE_C, END_TEMPERATURE_RANGE_C, usedVoltageFactors } from '../analysis/iec60909.mjs';
 import { runShortCircuit } from '../analysis/shortCircuit.mjs';
 import { getCables, getOneLine, getStudies, getStudyAssessments, captureStudyRunContext, getProjectInputFingerprint, getSiteData } from '../dataStore.mjs';
 import { isStudyResultStale, staleResultWords } from '../analysis/studyResultReadiness.mjs';
@@ -39,6 +39,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Equivalent voltage source at fault location (no pre-fault load currents)',
       'Voltage factor c applied to nominal voltage per IEC 60909-0 Table 1',
       'A minimum calculation leaves out running motors and, where another source feeds the bus, inverters',
+      'The impedance of a grid is c × Un / (√3 × I″kQ), so a fault at its own bus gives back the fault level entered for it. For a minimum calculation, enter the minimum fault level of the grid',
+      'NEC Table 9 cable resistance is brought from 75 °C to 20 °C for the maximum current and to the end temperature for the minimum, with 0.004 per °C. Ohms entered for a cable are used as entered',
       'K_G and K_T correct each element impedance before the cascade; they apply only when the IEC method is selected',
       'μ decays the synchronous-machine share of I″k; other infeed is carried through undecayed',
       'Minimum time delay t_min defaults to 0.05 s and is interpolated between the tabulated μ curves',
@@ -73,8 +75,15 @@ function buildInputFingerprint(options = {}) {
     faultDurationS: options.faultDurationS ?? Number(form?.faultDurationS?.value),
     freqHz: options.freqHz ?? Number(form?.freqHz?.value),
     minTimeDelayS: options.minTimeDelayS ?? Number(form?.minTimeDelayS?.value),
+    endTemperatureC: 'cMode' in options ? options.endTemperatureC : enteredEndTemperature(),
   })}`;
 }
+
+/** The end temperature typed on the page, undefined when blank, so that it stays out of the options. */
+const enteredEndTemperature = () => {
+  const text = String(form?.endTemperatureC?.value ?? '').trim();
+  return text ? Number(text) : undefined;
+};
 
 const csvCell = value => {
   const text = value == null ? '' : String(value);
@@ -118,7 +127,7 @@ function explainRow(id, r) {
     ['Name on the One-Line', id], ['Voltage factor c', r.cFactor], ['Peak factor κ', r.kappa], ['Decay factor μ', r.mu],
     ['Line to earth, I″k1 (kA)', r.lineToGroundKA], ['Line to line, I″k2 (kA)', r.lineToLineKA], ['Two lines to earth, I″k2E (kA)', r.doubleLineGroundKA],
     ['Two lines to earth, phase B (kA)', r.doubleLineGroundPhaseBKA], ['Two lines to earth, phase C (kA)', r.doubleLineGroundPhaseCKA], ['Two lines to earth, through earth (kA)', r.doubleLineGroundEarthKA],
-    ['Checked', r.validity], ['Status', r.calculationStatus], ['Compared with the project', resultFreshness(r)],
+    ['Cable resistance', r.provenance?.cableResistance], ['Checked', r.validity], ['Status', r.calculationStatus], ['Compared with the project', resultFreshness(r)],
     ['Still needed', (r.requiredInputs || []).join('; ') || 'nothing'], ['Assumed', (r.warnings || []).join('; ') || 'nothing'],
     ['Limits of the method', Object.values(r.modelLimits || {}).join(' ')],
   ].filter(([, value]) => value !== null && value !== undefined && value !== '');
@@ -162,6 +171,7 @@ function renderResults(res) {
   metaEl.textContent =
     `Method: IEC 60909-0:2016 | c = ${usedVoltageFactors(entries.map(([, value]) => value))} | ` +
     `Voltage factor mode: ${sampleEntry.studyOptions?.cMode === 'max' ? 'Maximum (c_max)' : 'Minimum (c_min)'} | ` +
+    (sampleEntry.provenance?.cableTemperatureC ? `Cable resistance at ${sampleEntry.provenance.cableTemperatureC} °C | ` : '') +
     `Status: ${sampleEntry.calculationStatus || 'screening-only'} | ${resultStatus(sampleEntry).text}`;
 
   for (const [id, r] of faultResultRows(entries)) {
@@ -223,6 +233,16 @@ form.addEventListener('submit', async ev => {
       freqHz: readRequiredNumber('freqHz'),
       minTimeDelayS: readRequiredNumber('minTimeDelayS'),
     };
+    const endTemperatureC = enteredEndTemperature();
+    if (endTemperatureC !== undefined) {
+      const [low, high] = END_TEMPERATURE_RANGE_C;
+      if (!(endTemperatureC >= low && endTemperatureC <= high)) {
+        const message = `Enter an end temperature from ${low} to ${high} °C, or leave it blank for ${DEFAULT_END_TEMPERATURE_C} °C.`;
+        showFieldMessage(form.endTemperatureC, message, { focus: true });
+        throw new Error(message);
+      }
+      opts.endTemperatureC = endTemperatureC;
+    }
     if (!['max', 'min'].includes(opts.cMode) || ![opts.lvTolerancePct, opts.faultDurationS, opts.freqHz, opts.minTimeDelayS].every(Number.isFinite)
       || opts.lvTolerancePct < 0 || opts.faultDurationS <= 0 || opts.freqHz <= 0 || opts.minTimeDelayS <= 0) {
       throw new Error('Study options must be finite and positive (LV tolerance may be zero).');
@@ -272,7 +292,7 @@ const savedResults = getStudies().iec60909;
 if (savedResults && typeof savedResults === 'object') {
   const savedOptions = Object.values(savedResults).find(isFaultResult)?.studyOptions;
   const savedValue = key => (key === 'lvTolerancePct' ? (Number(savedOptions[key]) <= 6 ? 6 : 10) : savedOptions[key]);
-  const optionKeys = ['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'];
+  const optionKeys = ['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS', 'endTemperatureC'];
   if (savedOptions) optionKeys.forEach(key => {
     const control = form.elements.namedItem(key);
     if (control && savedOptions[key] != null) control.value = savedValue(key);
@@ -286,7 +306,7 @@ if (savedResults && typeof savedResults === 'object') {
   if ([50, 60].includes(systemHz)) form.elements.namedItem('freqHz').value = String(systemHz);
 }
 
-['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'].forEach(key => {
+['cMode', 'lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS', 'endTemperatureC'].forEach(key => {
   const refreshFreshness = () => { if (lastResults) renderResults(lastResults); };
   form[key]?.addEventListener('input', refreshFreshness);
   form[key]?.addEventListener('change', refreshFreshness);
@@ -307,7 +327,7 @@ const quickPanel = mountQuickShortCircuit({
   method: () => 'IEC',
   options: () => ({
     cMode: form.cMode.value,
-    ...Object.fromEntries(['lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS'].map(key => [key, Number(form.elements.namedItem(key).value)]).filter(([, value]) => value > 0)),
+    ...Object.fromEntries(['lvTolerancePct', 'faultDurationS', 'freqHz', 'minTimeDelayS', 'endTemperatureC'].map(key => [key, Number(form.elements.namedItem(key).value)]).filter(([, value]) => value > 0)),
   }),
 });
 form.addEventListener('change', () => quickPanel?.update());
