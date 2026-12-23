@@ -1,7 +1,7 @@
 /** The rows of the Motor Starting page: what each motor's fields hold, where each value is from, and how they are read back. */
 import { escapeHtml } from '../htmlSafety.mjs';
 import { ASSUMED_STARTING_POWER_FACTOR, enteredPowerFactor } from '../../analysis/loadPower.mjs';
-import { getStarterProfile, normalizeMotorStartInput } from '../../analysis/motorStartCalc.mjs';
+import { getStarterProfile, loadTorqueState, normalizeMotorStartInput } from '../../analysis/motorStartCalc.mjs';
 import { defaultValue, missingValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
 import { showValueSource } from '../components/valueSourceTag.js';
 
@@ -53,6 +53,7 @@ function motorValues(component) {
       startpf: input.startingPowerFactor ? own(input.startingPowerFactor) : defaultValue(ASSUMED_STARTING_POWER_FACTOR, ''),
       r: ohms(input.theveninR), x: ohms(input.theveninX),
       inertia: input.inertia > 0 ? own(input.inertia) : missingValue(''),
+      load: loadTorqueState(input.loadTorqueCurve) === 'missing' ? missingValue('') : own([input.loadTorqueCurve].flat().join(' ')),
     },
   };
 }
@@ -72,15 +73,22 @@ export function motorRowsHtml(components) {
       <td><input class="motor-selected" type="checkbox" checked aria-label="Include ${escapeHtml(tag)}"></td>
       <th scope="row" class="motor-name">${name}</th>
       ${NUMBERS.map(([field, label, min, step]) => numberCell(component.id, field, label, min, step, known(records[field].value), tag)).join('')}
+      <td><input class="motor-load" type="text" list="motor-load-shapes" value="${escapeHtml(records.load.value ?? '')}" aria-label="Load torque for ${escapeHtml(tag)}"></td>
       <td><select class="motor-starter" aria-label="Starting method for ${escapeHtml(tag)}">${starters}</select></td>
       ${['setting', 'limit', 'time'].map(field => `<td><span class="motor-starter-label" data-for="${field}"></span><input class="motor-${field}" type="number" min="0.01" step="any"></td>`).join('')}
     </tr>`;
   }).join('');
 }
 
+/** Shapes to pick for the load torque, in percent of synchronous speed and of the motor's rated torque. A fan's goes with the square of its speed. */
+export const LOAD_SHAPES_HTML = `<datalist id="motor-load-shapes">
+  <option value="0:0 25:6 50:25 75:56 100:100">Fan or centrifugal pump at the motor’s full torque</option>
+  <option value="0:100 100:100">Constant torque, such as a conveyor</option>
+  <option value="0:0 100:100">Torque that rises evenly with speed</option></datalist>`;
+
 export const MOTOR_TABLE_HEAD = `<thead>
-  <tr><td colspan="2"></td><th colspan="6" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><td></td><th colspan="4" scope="colgroup">Starter</th></tr>
-  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>Starting power factor</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
+  <tr><td colspan="2"></td><th colspan="6" scope="colgroup">Motor</th><th colspan="2" scope="colgroup">Supply at the motor, per phase</th><th colspan="2" scope="colgroup">Driven machine</th><th colspan="4" scope="colgroup">Starter</th></tr>
+  <tr><th>Use</th><th>Name</th><th>Power (hp)</th><th>Voltage (V)</th><th>Power factor</th><th>Efficiency</th><th>Locked-rotor current (× FLA)</th><th>Starting power factor</th><th>R (Ω)</th><th>X (Ω)</th><th data-base-unit="kg-m2">Inertia, motor and load (kg·m²)</th><th>Load torque (speed %:torque %)</th><th>Method</th><th>Setting</th><th>Limit</th><th>Time</th></tr></thead>`;
 
 /** Names the starter fields for the chosen method, and fills in that method's own settings when `fill` is set. */
 export function showStarterFields(row, component, { fill = false } = {}) {
@@ -138,7 +146,7 @@ export function readMotorRow(row, source) {
     ...(name ? { tag: name } : {}),
     hp: number('hp'),
     voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'), starting_pf: number('startpf'),
-    thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), starter_type: type,
+    thevenin_r: ohms('r'), thevenin_x: ohms('x'), inertia: number('inertia'), load_torque_curve: row.querySelector('.motor-load').value.trim(), starter_type: type,
     vfd_current_limit_pu: type === 'vfd' ? setting : undefined,
     current_limit_pu: type === 'soft_starter' ? row.querySelector('.motor-limit').value : undefined,
     initial_voltage_pu: type === 'soft_starter' ? setting : undefined,
@@ -156,6 +164,7 @@ export function missingInRow(row, input) {
     ['inrush', input.inrushMultiple > 0, 'Enter the locked-rotor current.'], ['r', Number.isFinite(input.theveninR) && (Math.hypot(input.theveninR, input.theveninX) > 0 || !Number.isFinite(input.theveninX)), 'Enter R and X, or use a fault current below.'],
     ['x', Number.isFinite(input.theveninX) || !Number.isFinite(input.theveninR), 'Enter X as well, or use a fault current below.'],
     ['inertia', input.type === 'vfd' || input.inertia > 0, 'Enter the inertia.'],
+    ['load', input.type === 'vfd' || loadTorqueState(input.loadTorqueCurve) !== 'invalid', 'Enter pairs of speed and torque in percent, such as 0:0 50:25 100:100.'],
   ];
   return say.filter(([, fine]) => !fine).map(([field, , words]) => [row.querySelector(`.motor-${field}`), words]);
 }

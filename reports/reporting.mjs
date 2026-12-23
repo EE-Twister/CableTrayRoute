@@ -187,7 +187,7 @@ export function buildMotorStartRows(result = {}) {
       id: entry.label || entry.id,
       inrushKA: entry.inrushKA,
       voltageSagPct: entry.voltageSagPct,
-      accelTime: entry.accelTime,
+      accelTime: entry.reachedSpeed === false ? 'Did not reach speed' : entry.accelTime ?? 'Not checked',
       starterType: entry.starterType,
       status: entry.status
     }));

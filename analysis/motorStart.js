@@ -21,7 +21,7 @@ import {
 import { escapeHtml } from '../src/htmlSafety.mjs';
 import { describeWhereSaved, saveShownStudy } from '../src/saveShownStudy.mjs';
 import { mountMotorDetail } from '../src/motor-start/motorDetail.mjs';
-import { MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor } from '../src/motor-start/motorTable.mjs';
+import { LOAD_SHAPES_HTML, MOTOR_TABLE_HEAD, missingInRow, motorRowsHtml, readMotorRow, showStarterFields, tagMotorRow, typedMotor } from '../src/motor-start/motorTable.mjs';
 import { renderAnswer } from '../src/components/answerStrip.mjs';
 import { barChartHtml, statusBadgeHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { clearFieldMessages, showFieldMessage, showFieldMessages } from '../src/components/fieldMessage.js';
@@ -51,12 +51,14 @@ function getProjectInputModel() {
 const METHOD_NAMES = { dol: 'Direct-on-line', vfd: 'Drive', soft_starter: 'Soft starter', wye_delta: 'Wye-delta', autotransformer: 'Autotransformer' };
 const verdict = (pass, value, limit) => (!pass ? 'fail' : value > limit * 0.8 ? 'warn' : 'pass');
 
+const timeText = result => (result.reachedSpeed === false ? 'Did not reach speed' : Number.isFinite(result.accelTime) ? result.accelTime.toFixed(2) : 'Not checked');
+
 /** Both criteria for each motor, worst first, then every number. */
 function resultHtml(study) {
   const { results, criteria } = study;
   const rows = (value, limit, unit, digits) => results.map(result => ({
-    label: result.label, value: result[value], limit, status: verdict(result[value] <= limit, result[value], limit),
-    valueLabel: withUnit(result[value], unit, digits), note: `Limit ${withUnit(limit, unit)}`,
+    label: result.label, value: result[value], limit, missing: true, badgeLabel: 'Incomplete', status: verdict(result[value] <= limit, result[value], limit),
+    valueLabel: withUnit(result[value], unit, digits), note: result[value] === null ? 'Enter the load torque to work it out.' : `Limit ${withUnit(limit, unit)}${result.starterType === 'wye_delta' && result.accelTime === null ? '. The start in wye only: the change to delta needs the load torque.' : ''}`,
   }));
   return `<h3>Voltage dip of each motor, worst first</h3>
     ${barChartHtml(rows('voltageSagPct', criteria.maxVoltageSagPct, '%', 1), { unit: '%', ariaLabel: 'Voltage dip of each motor against the limit' })}
@@ -65,7 +67,7 @@ function resultHtml(study) {
     ${statusLegendHtml()}
     <div class="table-scroll"><table class="data-table" aria-label="Motor starting results">
       <thead><tr><th>Motor</th><th>Status</th><th>Method</th><th>Full-load current (A)</th><th>Starting current (kA)</th><th>Voltage dip (%)</th><th>Time to reach speed (s)</th></tr></thead>
-      <tbody>${results.map(result => `<tr><th scope="row">${escapeHtml(result.label)}</th><td>${statusBadgeHtml(result.status === 'pass' ? 'pass' : 'fail')}</td><td>${escapeHtml(METHOD_NAMES[result.starterType] || result.starterType)}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}</td><td>${result.accelTime.toFixed(2)}</td></tr>`).join('')}</tbody>
+      <tbody>${results.map(result => `<tr><th scope="row">${escapeHtml(result.label)}</th><td>${result.status === 'incomplete' ? statusBadgeHtml('na', 'Incomplete') : statusBadgeHtml(result.status === 'pass' ? 'pass' : 'fail')}</td><td>${escapeHtml(METHOD_NAMES[result.starterType] || result.starterType)}</td><td>${result.fullLoadAmps.toFixed(1)}</td><td>${result.inrushKA.toFixed(3)}</td><td>${result.voltageSagPct.toFixed(2)}</td><td>${timeText(result)}</td></tr>`).join('')}</tbody>
     </table></div>`;
 }
 
@@ -129,7 +131,7 @@ if (typeof document !== 'undefined') {
       const { motors } = projectInputModel;
       typedCount = 0;
       sourceById = new Map(motors.map(motor => [motor.id, motor]));
-      inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table" aria-label="Motors to study">${MOTOR_TABLE_HEAD}<tbody>${motorRowsHtml(motors)}</tbody></table></div>`;
+      inputs.innerHTML = `<div class="table-scroll"><table class="data-table motor-start-input-table" aria-label="Motors to study">${MOTOR_TABLE_HEAD}<tbody>${motorRowsHtml(motors)}</tbody></table></div>${LOAD_SHAPES_HTML}`;
       wireRows(rowsNow());
       // With no motor in the project there is one blank row, so that a single motor can be studied at once.
       if (!motors.length) addTypedMotor();
@@ -240,8 +242,10 @@ if (typeof document !== 'undefined') {
       showStudy(study);
       detail.show(ready[0].row.dataset.id, { ifNone: true });
       open.forEach(({ missing }) => missing.forEach(([control, text]) => showFieldMessage(control, text)));
+      const untimed = ready.filter((item, index) => results[index].status === 'incomplete');
+      untimed.forEach(({ row }) => showFieldMessage(row.querySelector('.motor-load'), 'Enter the load torque to work out the time.'));
       saveShownStudy('motorStart', study, runContext);
-      say(open.length ? 'warn' : 'ok', `${results.length} of ${all.length} motors studied.`, `${describeWhereSaved()} Largest starting demand: ${study.startingKva.toFixed(1)} kVA, ${study.startingKw.toFixed(1)} kW, ${study.controllingMotor?.label || ''}.${open.length ? ' The others need the marked values.' : ''}`);
+      say(open.length || untimed.length ? 'warn' : 'ok', `${results.length} of ${all.length} motors studied.`, `${describeWhereSaved()} Largest starting demand: ${study.startingKva.toFixed(1)} kVA, ${study.startingKw.toFixed(1)} kW, ${study.controllingMotor?.label || ''}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}`);
     });
 
     exportBtn.addEventListener('click', () => {
@@ -254,7 +258,7 @@ if (typeof document !== 'undefined') {
         fullLoadAmps: result.fullLoadAmps,
         startingKA: result.inrushKA,
         voltageSagPct: result.voltageSagPct,
-        accelerationTimeSec: result.accelTime,
+        accelerationTimeSec: result.accelTime === null || result.reachedSpeed === false ? timeText(result) : result.accelTime,
         status: result.status,
         freshness: lifecycle.freshness,
         eligibility: lifecycle.resultEligibility,

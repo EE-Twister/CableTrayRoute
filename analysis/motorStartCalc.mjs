@@ -237,6 +237,9 @@ export function normalizeMotorStartInput(component = {}, overrides = {}) {
     theveninR: Number(merged.thevenin_r ?? props.thevenin_r ?? merged.theveninR ?? props.theveninR),
     theveninX: Number(merged.thevenin_x ?? props.thevenin_x ?? merged.theveninX ?? props.theveninX),
     inertia: Number(merged.inertia ?? props.inertia),
+    loadTorqueCurve: merged.load_torque_curve ?? merged.load_torque ?? props.load_torque_curve ?? props.load_torque ?? null,
+    locked_rotor_torque_pct: firstPositive(merged.locked_rotor_torque_pct, props.locked_rotor_torque_pct),
+    breakdown_torque_pct: firstPositive(merged.breakdown_torque_pct, props.breakdown_torque_pct),
     speedRpm: firstPositive(merged.speed, merged.synchronous_speed_rpm, props.synchronous_speed_rpm, props.speed) || 1800,
     ...getStarterProfile(merged)
   };
@@ -251,10 +254,90 @@ export function validateMotorStartInput(input = {}) {
   if (!(input.inrushMultiple > 0)) errors.push('locked-rotor current multiple');
   if (!(Math.hypot(input.theveninR, input.theveninX) > 0)) errors.push('Thevenin R or X');
   if (input.type !== 'vfd' && !(input.inertia > 0)) errors.push('combined inertia');
+  if (input.type !== 'vfd' && loadTorqueState(input.loadTorqueCurve) === 'invalid') errors.push('load torque as pairs of speed and torque');
   return {
     ready: errors.length === 0,
     errors
   };
+}
+
+/**
+ * Steps a motor up to speed: the torque of its speed-torque curve at the voltage it gets, less the load's torque, over
+ * the inertia. The One-Line study and the Motor Starting page both use it.
+ * https://www.aerovent.com/wp-content/uploads/2018/12/Application-Guide-for-Selecting-AC-Motors-Capable-of-Overcoming-Fan-Inertia-FE-1800.pdf
+ * does the same by hand: t = WR2 x (rpm2 - rpm1) / (308 x T), T being motor torque less fan torque at each step.
+ * @returns {{ peakLineAmps: number, deepestDip: number, accelTime: number | null, reachedSpeed: boolean }}
+ *   `accelTime` is null without an inertia, and 60 with `reachedSpeed` false when the motor stalls
+ */
+function stepMotorStart({ hp, volts, lockedRotorAmps, inrushMultiple, zThevenin, supply, inertia, speedRpm, profile, loadCurve, curve }) {
+  const wSync = 2 * Math.PI * speedRpm / 60;
+  const baseTorque = hp ? (hp * 746) / wSync : 0;
+  let deepestDip = 0;
+  let peakLineAmps = 0;
+  /**
+   * The voltage the starter gives the motor, per unit, and the line current per unit of locked-rotor current,
+   * at a time and slip. Torque goes with the square of that voltage.
+   */
+  const starterOutput = (time, slip) => {
+    if (profile.type === 'soft_starter') {
+      const voltage = profile.initialVoltagePu + (1 - profile.initialVoltagePu) * Math.min(time / profile.rampTimeSec, 1);
+      const limit = profile.softStartCurrentLimitPu ? profile.softStartCurrentLimitPu / (inrushMultiple * curve.current(slip)) : Infinity;
+      return { voltage, line: voltage, limit };
+    }
+    if (profile.type === 'wye_delta') {
+      // Each winding sees 1/sqrt(3) of line voltage in wye: a third of the line current and torque.
+      return time < profile.wyeDeltaSwitchTimeSec ? { voltage: 1 / Math.sqrt(3), line: 1 / 3 } : { voltage: 1, line: 1 };
+    }
+    if (profile.type === 'autotransformer') {
+      // The motor sees tap x voltage and draws tap x its locked-rotor current; the line carries tap^2 of it.
+      return { voltage: profile.autotransformerTap, line: profile.autotransformerTap ** 2 };
+    }
+    return { voltage: 1, line: 1 };
+  };
+  /** Record the current and sag of one moment and give the motor torque there, in N.m. */
+  const sample = (time, slip) => {
+    const { voltage, line, limit = Infinity } = starterOutput(time, slip);
+    const fullAmps = lockedRotorAmps * curve.current(slip);
+    peakLineAmps = Math.max(peakLineAmps, fullAmps * Math.min(line, limit));
+    const x = Math.sqrt(3) * fullAmps * zThevenin / volts;
+    const freeDip = startingDipPu(x * line, supply);
+    // A soft starter at its limit holds the current there, however far the supply sags.
+    deepestDip = Math.max(deepestDip, Math.min(freeDip, x * limit));
+    return baseTorque * curve.torque(slip) * Math.min(voltage * (1 - freeDip), limit) ** 2;
+  };
+
+  if (!(inertia > 0)) {
+    // With no inertia the motor can only be taken at standstill, where the starter ends at its highest output.
+    sample(Infinity, 1);
+    return { peakLineAmps, deepestDip, accelTime: null, reachedSpeed: true };
+  }
+  let w = 0;
+  let time = 0;
+  for (let steps = 0; time < 60 && steps < 7000; steps += 1) {
+    const slip = Math.max(1 - w / wSync, 0.001);
+    const net = sample(time, slip) - baseTorque * loadCurve(w / wSync);
+    // Up to speed: past the breakdown point with the torque down to what the load takes, or near synchronous.
+    if (slip < 0.01 || (slip <= curve.breakdownSlip && net <= 0.02 * baseTorque)) {
+      // A motor that reaches speed in wye still draws a second peak when it is switched to delta.
+      if (profile.type === 'wye_delta' && time < profile.wyeDeltaSwitchTimeSec) sample(profile.wyeDeltaSwitchTimeSec, slip);
+      return { peakLineAmps, deepestDip, accelTime: time, reachedSpeed: true };
+    }
+    // At most 1 % of speed a step, so a light rotor is followed too.
+    const accel = net / inertia;
+    const dt = Math.min(0.01, 0.01 * wSync / Math.max(Math.abs(accel), 1e-9));
+    // A load the motor cannot turn holds it at standstill; it does not drive it backwards.
+    w = Math.max(0, w + accel * dt);
+    time += dt;
+  }
+  return { peakLineAmps, deepestDip, accelTime: 60, reachedSpeed: false };
+}
+
+/** Whether a load torque curve is entered: at least one point, and every point speed:torque in numbers. */
+export function loadTorqueState(spec) {
+  const points = Array.isArray(spec) ? spec : String(spec ?? '').split(/[,\s]+/).filter(Boolean);
+  if (!points.length) return 'missing';
+  const wrong = points.some(point => { const values = String(point).split(':'); return values.length !== 2 || values.some(value => !value.trim() || !(Number(value) >= 0)); });
+  return wrong || points.length > MOTOR_START_LIMITS.curvePoints ? 'invalid' : 'entered';
 }
 
 export function calculateMotorStartCase(input = {}, criteria = {}) {
@@ -265,30 +348,34 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
     / (Math.sqrt(3) * input.volts * input.powerFactor * input.efficiency);
   const lockedRotorAmps = fullLoadAmps * input.inrushMultiple;
   let startingAmps = lockedRotorAmps;
-  let accelerationTime;
+  // Null until it is worked out. A starter's own timer says when it switches or ends its ramp, not when the motor is up to speed.
+  let accelerationTime = null;
+  let reachedSpeed = true;
 
   if (input.type === 'vfd') {
     startingAmps = fullLoadAmps * input.vfdCurrentLimitPu;
+    // A drive controls the speed itself, so its ramp is the time.
     accelerationTime = input.rampTimeSec;
   } else if (input.type === 'soft_starter') {
     // The ramp goes on to full voltage, so the entered limit is what holds the current down, not the initial
     // voltage. With no limit the current can reach the locked-rotor value.
     startingAmps = Math.min(lockedRotorAmps, input.softStartCurrentLimitPu ? fullLoadAmps * input.softStartCurrentLimitPu : lockedRotorAmps);
-    accelerationTime = input.rampTimeSec;
   } else if (input.type === 'wye_delta') {
     startingAmps = lockedRotorAmps / 3;
-    accelerationTime = input.wyeDeltaSwitchTimeSec;
   } else if (input.type === 'autotransformer') {
     startingAmps = lockedRotorAmps * input.autotransformerTap * input.autotransformerTap;
   }
 
-  if (!Number.isFinite(accelerationTime)) {
-    const synchronousSpeed = 2 * Math.PI * input.speedRpm / 60;
-    const ratedTorque = (input.hp * 746) / synchronousSpeed;
-    const torqueFactor = input.type === 'autotransformer'
-      ? input.autotransformerTap * input.autotransformerTap
-      : 1;
-    accelerationTime = Math.min(60, input.inertia * synchronousSpeed / Math.max(ratedTorque * torqueFactor, 0.001));
+  if (input.type !== 'vfd' && loadTorqueState(input.loadTorqueCurve) === 'entered') {
+    const stepped = stepMotorStart({
+      hp: input.hp, volts: input.volts, lockedRotorAmps, inrushMultiple: input.inrushMultiple, zThevenin: Math.hypot(input.theveninR, input.theveninX),
+      // With no angle, as the dip of this page is worked out: the deepest dip, so the longest start.
+      supply: {}, inertia: input.inertia, speedRpm: input.speedRpm, profile: input, loadCurve: parseTorqueCurve(input.loadTorqueCurve), curve: motorSpeedCurve(input)
+    });
+    accelerationTime = stepped.accelTime;
+    reachedSpeed = stepped.reachedSpeed;
+    // The change to delta can draw more than the start in wye.
+    if (input.type === 'wye_delta') startingAmps = Math.max(startingAmps, stepped.peakLineAmps);
   }
 
   // Balanced three-phase: the line-to-line drop is sqrt(3) * I * Z (Z per phase),
@@ -296,7 +383,8 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
   const voltageSagPct = Math.sqrt(3) * startingAmps * Math.hypot(input.theveninR, input.theveninX) / input.volts * 100;
   const maxVoltageSagPct = Number(criteria.maxVoltageSagPct) || 15;
   const maxAccelerationTimeSec = Number(criteria.maxAccelerationTimeSec) || 10;
-  const passes = voltageSagPct <= maxVoltageSagPct && accelerationTime <= maxAccelerationTimeSec;
+  const sagPasses = voltageSagPct <= maxVoltageSagPct;
+  const timePasses = accelerationTime === null ? null : reachedSpeed && accelerationTime <= maxAccelerationTimeSec;
   return {
     ...input,
     ready: true,
@@ -304,13 +392,12 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
     fullLoadAmps: Number(fullLoadAmps.toFixed(1)),
     inrushKA: Number((startingAmps / 1000).toFixed(3)),
     voltageSagPct: Number(voltageSagPct.toFixed(2)),
-    accelTime: Number(accelerationTime.toFixed(2)),
+    accelTime: accelerationTime === null ? null : Number(accelerationTime.toFixed(2)),
+    ...(reachedSpeed ? {} : { reachedSpeed: false }),
     starterType: input.type,
-    status: passes ? 'pass' : 'review',
-    checks: {
-      voltageSag: voltageSagPct <= maxVoltageSagPct,
-      accelerationTime: accelerationTime <= maxAccelerationTimeSec
-    }
+    // Without the load torque the time isn't worked out, and a start without a time is no pass.
+    status: !sagPasses || timePasses === false ? 'review' : timePasses === null ? 'incomplete' : 'pass',
+    checks: { voltageSag: sagPasses, accelerationTime: timePasses }
   };
 }
 
@@ -376,7 +463,6 @@ export function runMotorStart(input = {}) {
     const inertia = Number(c.inertia ?? c.props?.inertia) || 0;
     const noImpedance = Zth > 0 ? [] : ['Thevenin R or X (source impedance at the motor terminals)'];
     const speed   = firstPositive(c.speed, c.synchronous_speed_rpm, c.props?.synchronous_speed_rpm, c.props?.speed) || 1800;
-    const baseTorque = hp ? (hp * 746) / (2 * Math.PI * speed / 60) : 0;
     const loadCurve = parseTorqueCurve(
       c.load_torque_curve ?? c.load_torque ?? c.props?.load_torque_curve ?? c.props?.load_torque
     );
@@ -395,77 +481,15 @@ export function runMotorStart(input = {}) {
       return;
     }
 
-    const wSync = 2 * Math.PI * speed / 60;
-    const curve = motorSpeedCurve(c);
-    let maxDrop = 0;
-    let peakLineI = 0;
-    /**
-     * The voltage the starter gives the motor, per unit, and the line current per unit of locked-rotor current,
-     * at a time and slip. Torque goes with the square of that voltage.
-     */
-    const starterOutput = (time, slip) => {
-      if (profile.type === 'soft_starter') {
-        const voltage = profile.initialVoltagePu + (1 - profile.initialVoltagePu) * Math.min(time / profile.rampTimeSec, 1);
-        const limit = profile.softStartCurrentLimitPu ? profile.softStartCurrentLimitPu / (multiple * curve.current(slip)) : Infinity;
-        return { voltage, line: voltage, limit };
-      }
-      if (profile.type === 'wye_delta') {
-        // Each winding sees 1/sqrt(3) of line voltage in wye: a third of the line current and torque.
-        return time < profile.wyeDeltaSwitchTimeSec ? { voltage: 1 / Math.sqrt(3), line: 1 / 3 } : { voltage: 1, line: 1 };
-      }
-      if (profile.type === 'autotransformer') {
-        // The motor sees tap x voltage and draws tap x its locked-rotor current; the line carries tap^2 of it.
-        return { voltage: profile.autotransformerTap, line: profile.autotransformerTap ** 2 };
-      }
-      return { voltage: 1, line: 1 };
-    };
-    /** Record the current and sag of one moment and give the motor torque there, in N.m. */
-    const sample = (time, slip) => {
-      const { voltage, line, limit = Infinity } = starterOutput(time, slip);
-      const fullI = Ilr * curve.current(slip);
-      peakLineI = Math.max(peakLineI, fullI * Math.min(line, limit));
-      const x = Math.sqrt(3) * fullI * Zth / V;
-      const freeDip = startingDipPu(x * line, supply);
-      // A soft starter at its limit holds the current there, however far the supply sags.
-      const dip = Math.min(freeDip, x * limit);
-      maxDrop = Math.max(maxDrop, dip);
-      return baseTorque * curve.torque(slip) * Math.min(voltage * (1 - freeDip), limit) ** 2;
-    };
-
-    let accelTime = null;
-    let reachedSpeed = true;
-    if (inertia > 0) {
-      reachedSpeed = false;
-      let w = 0;
-      let time = 0;
-      for (let steps = 0; time < 60 && steps < 7000; steps += 1) {
-        const slip = Math.max(1 - w / wSync, 0.001);
-        const net = sample(time, slip) - baseTorque * loadCurve(w / wSync);
-        // Up to speed: past the breakdown point with the torque down to what the load takes, or near synchronous.
-        if (slip < 0.01 || (slip <= curve.breakdownSlip && net <= 0.02 * baseTorque)) {
-          reachedSpeed = true;
-          // A motor that reaches speed in wye still draws a second peak when it is switched to delta.
-          if (profile.type === 'wye_delta' && time < profile.wyeDeltaSwitchTimeSec) sample(profile.wyeDeltaSwitchTimeSec, slip);
-          break;
-        }
-        // At most 1 % of speed a step, so a light rotor is followed too.
-        const accel = net / inertia;
-        const dt = Math.min(0.01, 0.01 * wSync / Math.max(Math.abs(accel), 1e-9));
-        // A load the motor cannot turn holds it at standstill; it does not drive it backwards.
-        w = Math.max(0, w + accel * dt);
-        time += dt;
-      }
-      accelTime = reachedSpeed ? time : 60;
-    } else {
-      // With no inertia the motor can only be taken at standstill, where the starter ends at its highest output.
-      sample(Infinity, 1);
-    }
+    const { peakLineAmps, deepestDip, accelTime, reachedSpeed } = stepMotorStart({
+      hp, volts: V, lockedRotorAmps: Ilr, inrushMultiple: multiple, zThevenin: Zth, supply, inertia, speedRpm: speed, profile, loadCurve, curve: motorSpeedCurve(c)
+    });
 
     const requiredInputs = [...noImpedance, ...(inertia > 0 ? [] : ['Combined motor and load inertia'])];
     results[c.id] = {
       // The highest line current the starter draws, which is what produced the reported sag.
-      inrushKA: Number((peakLineI / 1000).toFixed(2)),
-      voltageSagPct: noImpedance.length ? null : Number((maxDrop * 100).toFixed(2)),
+      inrushKA: Number((peakLineAmps / 1000).toFixed(2)),
+      voltageSagPct: noImpedance.length ? null : Number((deepestDip * 100).toFixed(2)),
       accelTime: accelTime === null ? null : Number(accelTime.toFixed(2)),
       starterType: profile.type,
       ...(reachedSpeed ? {} : { reachedSpeed: false }),
