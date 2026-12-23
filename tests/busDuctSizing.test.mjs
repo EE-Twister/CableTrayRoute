@@ -283,6 +283,18 @@ describe('busStressForcePerFt()', () => {
     assert.ok(approx(f, expected, expected * 0.002), `Expected ~${expected.toFixed(1)} lbf/ft, got ${f}`);
   });
 
+  // Schneider ECT162, chapter 4 (sti.eduscol.education.fr ... 3347-ect162.pdf): F/l = 0.87 (or 1) x 2e-7 x Ip² / d, "1 if the
+  // fault is two phase". 10 kA, peak 17 kA, 6 in: 5.4e-7 x 17000² / 6 = 26.0 lbf/ft. The one-phase run used to get 22.5.
+  it('a one-phase run has two conductors with the same current, so no √3/2', () => {
+    assert.ok(approx(busStressForcePerFt(10, 6, undefined, 1), 26.01, 0.01));
+    assert.ok(approx(busStressForcePerFt(10, 6), 22.53, 0.01));
+    const run = phases => runBusDuctStudy({ label: 'R', phases, systemVoltageV: 480, currentA: 700, lengthFt: 50, material: 'Cu', faultCurrentKA: 10, conductorSpacingIn: 6, supportSpanFt: 5 }).faultStress;
+    assert.ok(approx(run(1).forcePerFt, 26.01, 0.01));
+    assert.ok(approx(run(3).forcePerFt, 22.53, 0.01));
+    // The span goes with the square root of the force: 1 / sqrt(0.866) = 1.0746.
+    assert.ok(approx(run(3).maxSupportSpanFt / run(1).maxSupportSpanFt, 1.0746, 0.002));
+  });
+
   it('force follows the peak current: about 5x the old RMS-only value at 65 kA', () => {
     const rmsOnly = 0.54 * 65 * 65 / 6; // previous formula: 380 lbf/ft
     assert.ok(busStressForcePerFt(65, 6) / rmsOnly > 4, 'peak-current force must exceed the RMS-only value several-fold');

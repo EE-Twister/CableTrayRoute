@@ -63,6 +63,8 @@ Maximum electromagnetic force per unit length on a flat three-phase bus during a
 F/L [lbf/ft] = (√3/2) × 5.4×10⁻⁷ × I_peak² / d_in        I_peak = k_p × I_rms
 ```
 
+With one phase, two conductors carry the same current out and back, and the factor is 1 instead of √3/2 (Schneider Cahier Technique 162, chapter 4).
+
 `I_rms` is the symmetrical RMS fault current (A), `d_in` the centre-to-centre conductor spacing (in), and the peak factor `k_p` follows the UL 857 / NEMA BU 1.1 busway test levels: 1.7 up to 10 kA, 2.0 from 10 to 20 kA, 2.2 above 20 kA. (An earlier version used the RMS value directly and understated the force about five-fold.)
 
 Maximum support span from simply-supported beam mechanics:

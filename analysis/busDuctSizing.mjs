@@ -312,12 +312,15 @@ export function peakFactorForFault(faultCurrentKA) {
 
 /**
  * IEEE 605-2008 §5.2 / IEC 60865-1 — maximum electromagnetic force on a bus conductor during
- * a three-phase fault. The force follows the PEAK (first-cycle, asymmetrical) current, not the
+ * a fault, three-phase unless `phases` is 1. The force follows the PEAK (first-cycle, asymmetrical) current, not the
  * symmetrical RMS value:
  *
  *   F/L = (√3 / 2) × (μ₀ / 2π) × I_peak² / d
  *   with μ₀/2π = 2×10⁻⁷ N/A², which in lbf/ft with d in inches is 5.4×10⁻⁷ × I_peak² / d_in,
  *   so F/L [lbf/ft] = 0.866 × 5.4×10⁻⁷ × I_peak² / d_in
+ *
+ * The √3/2 belongs to three currents out of phase. Two conductors that carry the same current out and back have
+ * the factor 1 (Schneider Cahier Technique 162, chapter 4: "0.87 if the fault is three phase, 1 if the fault is two phase").
  *
  * I_peak = peakFactor × I_rms. Using I_rms directly (as an earlier version did) understates
  * the force by the square of the peak factor, about 5×.
@@ -325,15 +328,16 @@ export function peakFactorForFault(faultCurrentKA) {
  * @param {number} faultCurrentKA  Symmetrical RMS fault current (kA)
  * @param {number} conductorSpacingIn  Centre-to-centre conductor spacing (in)
  * @param {number} [peakFactor]  I_peak / I_rms; default from peakFactorForFault()
+ * @param {1|3} [phases=3]
  * @returns {number}  Maximum electromagnetic force per foot of bus (lbf/ft)
  */
-export function busStressForcePerFt(faultCurrentKA, conductorSpacingIn, peakFactor) {
+export function busStressForcePerFt(faultCurrentKA, conductorSpacingIn, peakFactor, phases = 3) {
   const I = parseFloat(faultCurrentKA)    || 0;
   const d = parseFloat(conductorSpacingIn)|| 0;
   if (d <= 0) return 0;
   const kp = Number.isFinite(peakFactor) && peakFactor > 0 ? peakFactor : peakFactorForFault(I);
   const peakA = I * 1000 * kp;
-  return round4((Math.sqrt(3) / 2) * 5.4e-7 * peakA * peakA / d);
+  return round4((phases === 1 ? 1 : Math.sqrt(3) / 2) * 5.4e-7 * peakA * peakA / d);
 }
 
 /**
@@ -600,7 +604,7 @@ export function runBusDuctStudy(inputs) {
 
   // 4. Fault stress. Spacing and span come from the chosen product and drawings, so a blank one is not filled in.
   const spacing       = positiveOrNull(conductorSpacingIn);
-  const forcePerFt    = spacing === null || faultUnknown ? null : busStressForcePerFt(Ik, spacing);
+  const forcePerFt    = spacing === null || faultUnknown ? null : busStressForcePerFt(Ik, spacing, undefined, parseInt(phases) === 1 ? 1 : 3);
   const Sy            = ALLOWABLE_STRESS_PSI[mat];
   const ZEntry        = TYPICAL_SECTION_MODULUS[finalRating] || TYPICAL_SECTION_MODULUS[800];
   const Z             = ZEntry[mat];
