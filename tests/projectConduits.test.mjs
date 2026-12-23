@@ -7,6 +7,7 @@ import { createProjectValues } from '../analysis/projectValues.mjs';
 import { compareProjectScenarios } from '../analysis/scenarioComparison.mjs';
 import { buildWorkflowCoreDiagnostics } from '../analysis/projectWorkflowCore.mjs';
 import { racewaySummaryHtml } from '../src/components/scheduleSummary.mjs';
+import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
 
 const ductbanks = [
   { id: 'DB-001', tag: 'DB-01', from: 'A', to: 'B', conduits: [{ conduit_id: 'C1', type: 'PVC Sch 40', trade_size: '4', material: '' }, { conduit_id: 'C2', type: 'PVC Sch 40', trade_size: '4' }] }
@@ -70,4 +71,13 @@ test('two scenarios are compared conduit by conduit, each in its ductbank', () =
   // The change in DB-1 did not show: the C1 of DB-2 stood in its place.
   assert.deepEqual([changed.counts.before, changed.changes.map(change => [change.label, change.fields])], [2, [['DB-1-C1', ['trade_size']]]]);
   assert.deepEqual(conduitsOf([bank('DB-1', '4')], [bank('DB-1', '3')]).changes.map(change => change.label), ['C1']);
+});
+
+test('a saved route through a ductbank is kept, as Optimal Route names its conduits', () => {
+  const route = segment => [{ cable: 'A', status: 'Success', total_length: 10, route_segments: [{ type: 'ductbank', length: 10, ...segment }] }];
+  const project = { cables: [{ tag: 'A' }], ductbanks: [{ id: 17.5, tag: 'DB-1', conduits: [{ conduit_id: 'C1' }] }] };
+  const kept = segment => filterRouteResultsForProject(route(segment), project).length;
+  // Pull Cards showed 10 of the 14 routed cables of the core sample: these four were thrown away.
+  assert.equal(kept({ tray_id: 'DB-1-C1', conduit_id: 'C1', ductbankTag: 'DB-1' }), 1);
+  assert.equal(kept({ tray_id: 'DB-1-C2', conduit_id: 'C2', ductbankTag: 'DB-1' }), 0, 'a conduit that is gone');
 });
