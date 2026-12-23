@@ -455,6 +455,7 @@ function ensureCables({ equipment, loads, cables }, options, assumptions, warnin
       source_tag: sourceTag,
       load_tag: targetTag,
       voltage: sourceVoltageFor(load, sourceEquipment) || '',
+      operating_voltage: sourceVoltageFor(load, sourceEquipment) || '',
       phases: fieldValue(load, ['phases', 'phase']) || '',
       kw: connectedKw(load) || '',
       powerFactor: loadPowerFactor(load, options.defaultPowerFactor),

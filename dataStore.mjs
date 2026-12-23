@@ -920,7 +920,8 @@ export function normalizeOneLineScheduleCollections(raw = {}) {
     equipment,
     loads: list(raw.loads).map(ensureLoadFields),
   }).loads;
-  const cables = normalizeProjectEntities({ equipment, loads, cables: list(raw.cables) }).cables;
+  // Opening a project fills a blank operating voltage from `voltage`. That must not read as a change since a run.
+  const cables = normalizeProjectEntities({ equipment, loads, cables: normalizeCableOperatingVoltage(list(raw.cables)) }).cables;
   return new Map([
     ['equipment', equipment],
     ['panel', panels],

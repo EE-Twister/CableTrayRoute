@@ -135,6 +135,17 @@ test('a study that is run again with the same answer leaves the studies that use
   assert.equal(store.getStudyAssessment('arcFlash').freshness, 'current');
 });
 
+test('what opening a project fills in by itself does not put a study out of date', () => {
+  const schedule = store.getCables();
+  // As Auto-Build and older files write a cable: `voltage` only. Opening the project copies it to the Cable Schedule's column.
+  store.setCables(schedule.map(({ operating_voltage: volts, ...cable }) => ({ ...cable, voltage: volts || cable.voltage })));
+  saveVoltageDrop();
+  assert.equal(store.importProject(clone(store.exportProject())), true);
+  assert.ok(store.getCables().every(cable => cable.operating_voltage));
+  assert.deepEqual(words('voltageDropStudy').text, 'Up to date.');
+  store.setCables(schedule);
+});
+
 test('names a study that was run again, and the change behind a study it uses', async () => {
   await runShortCircuitStudy({ method: 'IEC' });
   await runArcFlashStudy();
