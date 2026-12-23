@@ -98,7 +98,8 @@ test.describe('shared project data integration', () => {
     expect(summary.projectLink.overrides).toContain('pmp-101.motor-r');
 
     await page.goto(pageUrl('battery.html'));
-    await expect(page.locator('#peak-load-kw')).toHaveValue(String(summary.peakLoadKw));
+    // The start of the pump plus the 3.2 kW of lighting that runs beside it.
+    await expect(page.locator('#peak-load-kw')).toHaveValue(String(Number((summary.startingKw + 3.2).toFixed(3))));
     await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Starting');
 
     await page.goto(pageUrl('generatorsizing.html'));
@@ -145,7 +146,8 @@ test.describe('shared project data integration', () => {
       window.dataStore.setLoads(current);
     });
     await page.reload();
-    await expect(page.getByText(/Project inputs changed since this result was calculated/)).toBeVisible();
+    // 28.6 kW / 0.92 = 31.087 kW, and the lighting 3.2 kW.
+    await expect(page.locator('.study-global-freshness')).toContainText('Average load went from 23.417 kW to 34.287 kW.');
   });
 
   test('Report Builder edits and reuses canonical project metadata', async ({ page }) => {

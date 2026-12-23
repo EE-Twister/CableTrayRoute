@@ -2,6 +2,7 @@
 /** What Battery Sizing says: the bank and the UPS to use, how long they run and what the size rests on. */
 import { countOf, numberOrNull, withUnit } from '../answerModel.mjs';
 import { runtimeCurve } from '../batterySizing.mjs';
+import { startingPeakWords } from '../startingPeak.mjs';
 import { aOrAn, positive, servedLoadsNote, startingValuesNote } from './sizingWords.mjs';
 
 const SCREENING = 'This is a screening size from typical battery data. Order from the maker’s discharge table and the full duty cycle.';
@@ -23,13 +24,18 @@ export function batteryRuntimeHours(result, bankKwh = positive(result?.selectedB
 function upsMeasure(result) {
   const size = result.upsAdequate === false ? null : positive(result.standardKva);
   const largest = positive(result.upsCatalogMaximum) ?? 1000;
+  const note = result.startingPeak ? { note: startingPeakWords(result.startingPeak) } : {};
   return size
-    ? { label: 'Peak load on the UPS', value: numberOrNull(result.kvaRequired), unit: 'kVA', digits: 1, max: size, limitName: 'UPS size', warnAt: 1 }
-    : { label: 'Peak load on the UPS', value: numberOrNull(result.kvaRequired), unit: 'kVA', digits: 1, max: largest, limitName: 'largest listed UPS', warnAt: 1 };
+    ? { label: 'Peak load on the UPS', value: numberOrNull(result.kvaRequired), unit: 'kVA', digits: 1, max: size, limitName: 'UPS size', warnAt: 1, ...note }
+    : { label: 'Peak load on the UPS', value: numberOrNull(result.kvaRequired), unit: 'kVA', digits: 1, max: largest, limitName: 'largest listed UPS', warnAt: 1, ...note };
 }
 
 /** @param {any} result */
 const upsWords = result => (result.upsAdequate === false || !positive(result.standardKva) ? 'no listed UPS is large enough' : `${aOrAn(withUnit(result.standardKva, 'kVA'))} UPS`);
+
+/** The kW of a start is less than what the UPS has to give for it. @param {any} result */
+const startNote = result => (positive(result.startingPeak?.startKva)
+  ? `The start of ${result.startingPeak.motor || 'the largest motor'} alone takes ${withUnit(result.startingPeak.startKva, 'kVA', 0)}. Have the maker confirm that the UPS carries it on top of the other loads.` : '');
 
 /** @type {import('../studyAnswers.mjs').DescribeStudy} */
 export function describeBatterySizing(result) {
@@ -48,7 +54,7 @@ export function describeBatterySizing(result) {
       ],
       meaning: `Period ${duty.controllingSection} of the duty cycle sets the size. The bank still carries the duty cycle when it has aged to ${withUnit(Number(duty.endOfLifeCapacityPct), '%')} of its capacity.`,
       next,
-      notes: ['It rests on the discharge table that was typed in. The maker still has to confirm the cell.', servedLoadsNote(result), startingValuesNote(result)],
+      notes: ['It rests on the discharge table that was typed in. The maker still has to confirm the cell.', startNote(result), servedLoadsNote(result), startingValuesNote(result)],
     };
   }
   const runtime = batteryRuntimeHours(result);
@@ -71,6 +77,6 @@ export function describeBatterySizing(result) {
       : [runtime !== null && asked !== null ? `The bank keeps ${withUnit(Number(result.averageLoadKw), 'kW')} running for ${withUnit(runtime, 'h', 2)}, ${withUnit(Math.max(0, runtime - asked), 'h', 2)} more than you asked for. A new bank runs longer.` : '',
         installed && installedRuntime !== null ? `The racks drawn below hold ${withUnit(installed, 'kWh', 0)}, because strings come whole, and run for ${withUnit(installedRuntime, 'h', 2)}.` : ''].filter(Boolean).join(' '),
     next,
-    notes: [SCREENING, servedLoadsNote(result), startingValuesNote(result)],
+    notes: [SCREENING, startNote(result), servedLoadsNote(result), startingValuesNote(result)],
   };
 }
