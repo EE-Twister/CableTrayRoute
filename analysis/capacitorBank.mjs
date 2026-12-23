@@ -28,8 +28,8 @@ export const STANDARD_KVAR_SIZES = [25, 50, 100, 150, 200, 300, 400, 600, 900, 1
 const DOMINANT_HARMONICS = [5, 7, 11, 13];
 
 /** Resonance proximity threshold (in harmonic orders) for danger / caution classification. */
-const DANGER_BAND = 0.5;
-const CAUTION_BAND = 1.0;
+export const DANGER_BAND = 0.5;
+export const CAUTION_BAND = 1.0;
 
 /**
  * Compute the capacitor kVAR required to correct from an existing power factor
@@ -92,18 +92,11 @@ export function resonanceOrder({ kvaScMva, kvarCap, dominantHarmonics = DOMINANT
   let riskLevel = 'safe';
   let nearestDominant = null;
 
-  for (const h of dominantHarmonics) {
-    const dist = Math.abs(hr - h);
-    if (dist <= DANGER_BAND) {
-      riskLevel = 'danger';
-      nearestDominant = h;
-      break;
-    } else if (dist <= CAUTION_BAND) {
-      if (riskLevel !== 'danger') {
-        riskLevel = 'caution';
-        nearestDominant = h;
-      }
-    }
+  const nearest = [...dominantHarmonics].sort((a, b) => Math.abs(hr - a) - Math.abs(hr - b))[0];
+  const dist = Math.abs(hr - nearest);
+  if (dist <= CAUTION_BAND) {
+    riskLevel = dist <= DANGER_BAND ? 'danger' : 'caution';
+    nearestDominant = nearest;
   }
 
   return {
@@ -243,7 +236,8 @@ function achievedPowerFactor(pKw, tanDeltaExisting, selectedKvar) {
  * @param {number}  inputs.pfTarget          Target power factor (e.g. 0.95)
  * @param {number}  inputs.voltageKv         System voltage (kV), used for annotation only
  * @param {number}  inputs.kvaScMva          Short-circuit MVA at bus (for resonance check)
- * @param {number[]} [inputs.dominantHarmonics] Dominant harmonic orders present (default [5,7])
+ * @param {number[]} [inputs.dominantHarmonics] Dominant harmonic orders present (default [5,7]). An empty
+ *   list means that none was ticked: the resonance is worked out but not judged.
  * @returns {object} Full analysis result
  */
 export function runCapacitorBankAnalysis(inputs) {
@@ -340,9 +334,13 @@ export function runCapacitorBankAnalysis(inputs) {
   let detuning = { needed: false, detuningPct: null, tunedToOrder: null,
     rationale: 'Short-circuit MVA not provided — resonance check skipped.' };
 
-  if (kvaScMva > 0) {
-    // Screen against the caller's dominant harmonics (the default list is only a fallback)
-    const harmonics = Array.isArray(dominantHarmonics) && dominantHarmonics.length ? dominantHarmonics : DOMINANT_HARMONICS;
+  const harmonics = Array.isArray(dominantHarmonics) ? dominantHarmonics : DOMINANT_HARMONICS;
+  let unjudgedOrder = null;
+  if (kvaScMva > 0 && !harmonics.length) {
+    unjudgedOrder = resonanceOrder({ kvaScMva, kvarCap: bankResult.recommended }).harmonicOrder;
+    detuning = { ...detuning, rationale: 'No harmonic order is ticked, so the resonance was not judged.' };
+    warnings.push(`The bank resonates at order ${unjudgedOrder}, but no harmonic order is ticked to compare it with. Tick the orders that the loads on this bus make.`);
+  } else if (kvaScMva > 0) {
     resonance = resonanceOrder({ kvaScMva, kvarCap: bankResult.recommended, dominantHarmonics: harmonics });
     detuning = detuningRecommendation(resonance.harmonicOrder, resonance.riskLevel);
 
@@ -379,6 +377,8 @@ export function runCapacitorBankAnalysis(inputs) {
     standardSizes: bankResult.options,
     achievedPf: achievedPowerFactor(pKw, kvarResult.tanDeltaExisting, bankResult.recommended),
     bankSelection: { adequate: true, exceedsCatalog: false, status: 'selected' },
+    dominantHarmonics: harmonics,
+    ...(unjudgedOrder === null ? {} : { unjudgedOrder }),
     resonance,
     detuning,
     warnings,

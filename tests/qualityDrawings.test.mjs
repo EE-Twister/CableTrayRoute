@@ -8,7 +8,9 @@ import { buildThreePhaseConductors, distanceBelowField, fieldProfile } from '../
 import { chartNode } from '../src/components/chartKit.mjs';
 import { readSketchField, sketchNode } from '../src/components/inputSketch.mjs';
 import { findLayoutProblems } from '../src/components/svgLayoutCheck.mjs';
+import * as capacitor from '../src/quality/capacitorDrawing.mjs';
 import * as emf from '../src/quality/emfDrawing.mjs';
+import { orderScaleNode } from '../src/quality/orderScale.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
 const texts = node => (typeof node === 'string' ? node : node ? (node.children || []).map(texts).join(node.tag === 'text' ? '' : '\n') : '');
@@ -51,5 +53,25 @@ describe('magnetic field', () => {
     assert.ok(Math.abs(at(edge) - 200) < 0.01, `${at(edge)}`);
     assert.ok(at(edge - 0.0254) > 200 && at(edge + 0.5) < 200);
     assert.equal(distanceBelowField(buildThreePhaseConductors(100, 1, 0.3048, 0.0254), 0.3048, 200, 0.6096), 0);
+  });
+});
+
+describe('capacitor bank', () => {
+  it('draws the power triangle', () => {
+    // 1000 x (0.75 - 0.3287) = 421 kvar
+    assert.match(checkSketch(capacitor, { power: 1000, now: 0.8, target: 0.95 }), /Bank 421 kvar/);
+    assert.match(checkSketch(capacitor, {}), /\? kvar/);
+    assert.match(checkSketch(capacitor, { power: 5, now: 0.95, target: 0.9 }), /No bank needed/);
+    checkSketch(capacitor, { power: 1234567.8, now: 0.05, target: 0.9999 });
+    checkSketch(capacitor, { power: 5, now: 1, target: 1 });
+  });
+  it('places the resonance on the harmonic orders', () => {
+    const cases = [
+      { present: [5, 7], resonances: [{ order: 5.77, status: 'warn' }] }, { present: [3, 5, 7, 11, 13], resonances: [{ order: 4.08, status: 'warn' }] },
+      { present: [], resonances: [{ order: 40.8, status: 'na' }] }, { present: [5, 7], resonances: [{ order: 1.02, status: 'pass' }] },
+      { present: [5, 7, 11, 13], resonances: [{ order: 4.9, status: 'fail', name: 'Peak' }, { order: 5.6, status: 'warn', name: 'Peak' }, { order: 24.9, status: 'pass', name: 'Peak' }] }
+    ];
+    cases.forEach(options => WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(orderScaleNode({ width, title: 'Resonance', danger: 0.5, caution: 1, ...options })), [], `${width} px`)));
+    assert.match(texts(orderScaleNode({ width: 500, title: 'Resonance', danger: 0.5, caution: 1, ...cases[1] })), /Resonance 4\.1/);
   });
 });

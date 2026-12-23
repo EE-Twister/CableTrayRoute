@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
+import fs from 'node:fs';
 import { it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +20,13 @@ async function open(html, { script = `src/${html.replace('.html', '.js')}`, proj
     headline: text(page.document.querySelector('.answer__headline')), badge: text(page.document.querySelector('.answer .viz-badge')), all: text(page.document.querySelector('.answer'))
   });
   return Object.assign(page, { store, answer, text: id => text(page.byId(id)), tag: id => tagOf(page, id) });
+}
+
+/** The gallery's Project Workflow Core sample, with no saved studies unless `studies` says so. */
+async function coreSample(store, { studies = false } = {}) {
+  const { migrateSampleProject, sampleProjectToImportPayload } = await import('../analysis/sampleGallery.mjs');
+  store.importProject(sampleProjectToImportPayload(migrateSampleProject(JSON.parse(fs.readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8')))));
+  if (!studies) store.setStudies({});
 }
 
 const cases = {
@@ -71,6 +79,52 @@ const cases = {
     page.byId('calc-btn').click();
     await page.wait(30);
     assert.match(page.answer().badge, /Passes$/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'capacitorbank alone'() {
+    const page = await open('capacitorbank.html');
+    assert.match(page.tag('kva-sc-mva'), /^Default/);
+    page.byId('cap-bank-form').requestSubmit();
+    await page.wait(30);
+    // 1000 kW x (0.750 - 0.329) = 421 kvar, so 600. Order = sqrt(10,000 / 600) = 4.08, 0.92 from the 5th.
+    assert.equal(page.answer().headline, 'Install 600 kvar. It resonates at harmonic order 4.1, near the 5th.');
+    assert.match(page.answer().badge, /Resonance caution$/);
+    assert.match(page.answer().all, /0\.92 orders/);
+    // sqrt(15,000 / 600) = 5.00: on the 5th.
+    page.type('kva-sc-mva', '15');
+    page.byId('cap-bank-form').requestSubmit();
+    await page.wait(30);
+    assert.match(page.answer().badge, /Resonance danger$/);
+    // No order ticked is not a pass, and no fault level isn't either.
+    page.document.querySelectorAll('.harmonic-cb').forEach(box => { box.checked = false; });
+    page.byId('cap-bank-form').requestSubmit();
+    await page.wait(30);
+    assert.match(page.answer().badge, /Partly checked$/);
+    assert.match(page.answer().headline, /no harmonic order was ticked/);
+    page.type('kva-sc-mva', '');
+    page.byId('cap-bank-form').requestSubmit();
+    await page.wait(30);
+    assert.match(page.answer().headline, /short-circuit MVA is missing/);
+    assert.match(page.answer().badge, /Partly checked$/);
+    // More than 2400 kvar has no standard bank.
+    page.type('p-kw', '10000');
+    page.byId('cap-bank-form').requestSubmit();
+    await page.wait(30);
+    assert.match(page.answer().badge, /No standard bank fits$/);
+    assert.deepEqual(page.problems, []);
+  },
+  async 'capacitorbank project'() {
+    const page = await open('capacitorbank.html', { project: 'Core sample', fill: coreSample });
+    // Nothing picked: the running load of the Load List, and no invented fault level.
+    const plant = (await import('../src/projectValues.js')).readProjectValues().plant();
+    assert.equal(Number(page.byId('p-kw').value), plant.runningKw.value);
+    assert.match(page.tag('p-kw'), /^From Load List/);
+    assert.equal(page.byId('kva-sc-mva').value, '');
+    assert.match(page.tag('kva-sc-mva'), /^Missing/);
+    page.byId('cap-bank-form').requestSubmit();
+    await page.wait(60);
+    assert.match(page.answer().badge, /Partly checked$/);
+    assert.equal(page.store.getStudies().capacitorBank.pKw, plant.runningKw.value);
     assert.deepEqual(page.problems, []);
   },
 };

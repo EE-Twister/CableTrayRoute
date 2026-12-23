@@ -737,7 +737,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'capacitorbank.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Power factor target, load kW/kVAR, short-circuit strength, and capacitor step settings.'],
-    projectInputs: [loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Bus P/Q values used to seed existing power factor.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Short-circuit strength used for resonance checks.'), designBasis, approvals],
+    projectInputs: [loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Bus P/Q values used to seed existing power factor.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Short-circuit strength used for resonance checks.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [loads, designBasis])],
     outputs: [
       output('studyResults.capacitorBank', 'study-result', 'Saved capacitor bank sizing, step recommendation, and resonance warning result.', ['frequencyscan.html', 'projectreport.html']),
       studyApprovalOutput,

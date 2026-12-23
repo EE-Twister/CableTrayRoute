@@ -117,7 +117,7 @@
         <p><strong>Detuned reactor</strong> — a series reactor placed in the capacitor branch shifts
         the LC resonance below the nearest harmonic. Standard detuning factors:</p>
         <ul>
-          <li><strong>5.67%</strong> — series resonance at h = 4.30 (protects against 5th harmonic)</li>
+          <li><strong>5.67%</strong> — series resonance at h = 4.20 (protects against 5th harmonic)</li>
           <li><strong>7%</strong> — series resonance at h = 3.78 (wider margin, protects against 5th)</li>
           <li><strong>14%</strong> — series resonance at h = 2.68 (protects against 3rd harmonic)</li>
         </ul>
@@ -128,7 +128,14 @@
         <a href="shortCircuit.html">Short Circuit</a>.</p>
       </details>
 
-      <form id="cap-bank-form" novalidate>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch">
+        <div id="cap-sketch"></div>
+      </div>
+
+      <form id="cap-bank-form" class="tool-columns__inputs" novalidate>
+
+        <div id="cap-project" hidden></div>
 
         <!-- Bus / Load Identification -->
         <fieldset>
@@ -156,12 +163,11 @@
               P — Real power load (kW)
               <button type="button" class="helpBtn" aria-label="Help — real power">?</button>
             </label>
-            <input type="number" id="p-kw" min="0.1" step="0.1" value="1000"
+            <input type="number" id="p-kw" min="0.1" step="any" value="1000"
                    required aria-describedby="p-kw-hint">
             <p id="p-kw-hint" class="field-hint">
-              Total real power demand of the load group to be corrected. Obtain from the
-              <a href="loadFlow.html">Load Flow</a> study bus results (P column) or from
-              monthly utility billing kWh ÷ operating hours.
+              Real power of the load to be corrected. In a project, pick a bus above to take it from
+              <a href="loadFlow.html">Load Flow</a>. Or use the monthly kWh of the bill divided by the operating hours.
             </p>
           </div>
 
@@ -170,11 +176,10 @@
               PF<sub>existing</sub> — Existing power factor (lagging)
               <button type="button" class="helpBtn" aria-label="Help — existing power factor">?</button>
             </label>
-            <input type="number" id="pf-existing" min="0.01" max="1.0" step="0.01" value="0.80"
+            <input type="number" id="pf-existing" min="0.01" max="1.0" step="any" value="0.80"
                    required aria-describedby="pf-existing-hint">
             <p id="pf-existing-hint" class="field-hint">
-              Current power factor. Read from the utility billing statement ("demand power factor"),
-              the <a href="loadFlow.html">Load Flow</a> study, or a power quality analyzer.
+              Power factor without the bank, from Load Flow, the utility bill or a power quality analyzer.
               Typical industrial value: 0.75–0.85 lagging.
             </p>
           </div>
@@ -184,7 +189,7 @@
               PF<sub>target</sub> — Target power factor
               <button type="button" class="helpBtn" aria-label="Help — target power factor">?</button>
             </label>
-            <input type="number" id="pf-target" min="0.01" max="1.0" step="0.01" value="0.95"
+            <input type="number" id="pf-target" min="0.01" max="1.0" step="any" value="0.95"
                    required aria-describedby="pf-target-hint">
             <p id="pf-target-hint" class="field-hint">
               Desired corrected power factor. Most utilities levy a power factor penalty below
@@ -197,7 +202,7 @@
             <label for="voltage-kv">
               V — System voltage (kV)
             </label>
-            <input type="number" id="voltage-kv" min="0.001" step="0.001" value="0.48"
+            <input type="number" id="voltage-kv" min="0.001" step="any" value="0.48"
                    aria-describedby="voltage-kv-hint">
             <p id="voltage-kv-hint" class="field-hint">
               Line-to-line voltage at the installation bus. Used for annotation and to help
@@ -216,13 +221,13 @@
               MVA<sub>sc</sub> — Short-circuit MVA at bus
               <button type="button" class="helpBtn" aria-label="Help — short-circuit MVA">?</button>
             </label>
-            <input type="number" id="kva-sc-mva" min="0" step="0.1" value="10"
+            <input type="number" id="kva-sc-mva" min="0" step="any" value="10"
                    aria-describedby="kva-sc-mva-hint">
             <p id="kva-sc-mva-hint" class="field-hint">
-              Three-phase short-circuit MVA at the bus where the capacitor bank will be installed.
-              Obtain from the <a href="shortCircuit.html">Short Circuit</a> study results
+              Three-phase short-circuit MVA at the bus where the bank will stand. In a project it comes from
+              <a href="shortCircuit.html">Short Circuit</a> for the bus you pick
               (MVA<sub>sc</sub> = √3 × V<sub>kV</sub> × I<sub>sc,kA</sub>).
-              Leave at 0 to skip the resonance check.
+              Leave it blank to size the bank without a resonance check.
             </p>
           </div>
 
@@ -230,7 +235,7 @@
             <label>Dominant harmonic orders present at this bus</label>
             <div class="checkbox-group" aria-describedby="harmonics-hint">
               <label class="checkbox-label">
-                <input type="checkbox" class="harmonic-cb" value="3"> 3rd (triplen — transformers, single-phase loads)
+                <input type="checkbox" class="harmonic-cb" id="harmonic-3" value="3"> 3rd (triplen — transformers, single-phase loads)
               </label>
               <label class="checkbox-label">
                 <input type="checkbox" class="harmonic-cb" value="5" checked> 5th (six-pulse VFDs, rectifiers)
@@ -247,9 +252,8 @@
             </div>
             <p id="harmonics-hint" class="field-hint">
               Select the harmonic orders produced by non-linear loads on this bus.
-              The resonance check will flag a danger warning if the capacitor bank creates a
-              parallel resonance near any selected order. Use the
-              <a href="harmonics.html">Harmonics</a> study to identify dominant orders.
+              The resonance is compared with the ticked orders only. With none ticked it is worked out but not judged.
+              The <a href="harmonics.html">Harmonics</a> study shows which orders matter.
             </p>
           </div>
         </fieldset>
@@ -258,7 +262,10 @@
 
       </form>
 
-      <div id="results" role="region" aria-live="polite" aria-label="Capacitor bank sizing results"></div>
+      <div class="tool-columns__answer">
+        <div id="results" role="region" aria-live="polite" aria-label="Capacitor bank sizing results"></div>
+      </div>
+      </div>
 
       <!-- Engineer Review / Approval Panel -->
       <section class="card" aria-labelledby="study-review-panel-heading">
@@ -282,20 +289,20 @@
       for harmonic resonance risk per <strong>IEEE 18-2012</strong> and <strong>IEEE 519-2022</strong>.</p>
       <h3>Workflow</h3>
       <ol>
-        <li>Enter the real power load (kW) and existing power factor from the
-          <a href="loadFlow.html">Load Flow</a> study or utility billing.</li>
+        <li>In a project, pick a bus. The load and power factor come from <a href="loadFlow.html">Load Flow</a>, the voltage
+          and short-circuit MVA from <a href="shortCircuit.html">Short Circuit</a>, and the tag under each field says so.
+          Without a pick, the running load of the Load List is used. By itself, type the real power and power factor.</li>
         <li>Set the target power factor (typically 0.95 to avoid utility penalties).</li>
-        <li>Enter the short-circuit MVA from the <a href="shortCircuit.html">Short Circuit</a>
-          study. This enables the harmonic resonance check.</li>
+        <li>Enter the short-circuit MVA. Without it the resonance is not checked, and the answer says so.</li>
         <li>Select which harmonic orders are dominant at this bus (from the
           <a href="harmonics.html">Harmonics</a> study).</li>
-        <li>Click <strong>Run Analysis</strong> to see required kVAR, recommended bank size,
-          and resonance risk.</li>
+        <li>Press <strong>Run Analysis</strong>. The answer names the bank, the power factor with it and
+          the distance of its resonance from the nearest ticked order.</li>
       </ol>
       <h3>Interpreting results</h3>
       <ul>
         <li><strong>Required kVAR</strong> — capacitor reactive power to achieve the target PF.</li>
-        <li><strong>Standard bank size</strong> — nearest NEMA standard rating ≥ required kVAR.</li>
+        <li><strong>Standard bank size</strong> — next standard rating at or above the required kVAR.</li>
         <li><strong>2-stage option</strong> — two equal switched stages to avoid leading PF at light load.</li>
         <li><strong>Resonance order h<sub>r</sub></strong>:
           <ul>

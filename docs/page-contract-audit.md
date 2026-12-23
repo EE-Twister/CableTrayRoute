@@ -15,14 +15,14 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - Routes without source files: 0
 - Routes with undocumented reads: 0
 - Routes with undocumented writes: 0
-- Routes with declared inputs not statically read: 48
-- Routes with explicitly indirect project inputs: 48
+- Routes with declared inputs not statically read: 47
+- Routes with explicitly indirect project inputs: 47
 - Routes with declared outputs not statically written: 1
 - Direct browser storage hits: 2
 - Unclassified direct browser storage hits: 0
 - Direct browser storage classifications: session-handoff=2
 - Actionable failures: 1
-- Warnings: 75
+- Warnings: 74
 
 ## Findings
 
@@ -2108,54 +2108,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - ... 2 more
 - `studyResults.harmonicsPhaseInputs`
   - src/harmonics/unbalancedPanel.js:24 studies.harmonicsPhaseInputs
-
-### Capacitor Bank Sizing (`capacitorbank.html`)
-
-- Section: Studies
-- Group: Power Quality
-- Source files: `analysis/capacitorBank.mjs`, `src/capacitorbank.js`, `src/components/fieldMessage.js`, `src/components/studyApproval.js`, `src/components/studyLifecycleMetadata.js`, `src/pages/capacitorbank.js`, `src/projectManagerEntry.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`
-
-**Undocumented Reads**
-- None
-
-**Undocumented Writes**
-- None
-
-**Declared Inputs Not Statically Read**
-- `loadList` - No static read/write evidence was detected for this declared input.
-
-**Declared Indirect Workflow Inputs**
-- `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
-
-**Declared Outputs Not Statically Written**
-- None
-
-**Direct Browser Storage**
-- None
-
-**Detected Reads**
-- `settings.studyApprovals`
-  - src/components/studyApproval.js:213 getStudyApprovals()
-- `settings.studyProvenance`
-  - src/pages/capacitorbank.js:23 getStudyProvenance()
-  - src/pages/capacitorbank.js:36 captureStudyRunContext()
-- `studyResults`
-  - src/pages/capacitorbank.js:21 getStudies()
-- `studyResults.capacitorBank`
-  - src/pages/capacitorbank.js:21 getStudies().capacitorBank
-
-**Detected Writes**
-- `settings.studyApprovals`
-  - src/components/studyApproval.js:235 setStudyApproval()
-  - src/components/studyApproval.js:243 clearStudyApproval()
-- `settings.studyProvenance`
-  - src/pages/capacitorbank.js:44 saveShownStudy()
-  - src/saveShownStudy.mjs:33 saveShownStudy()
-  - src/saveShownStudy.mjs:37 saveStudyResult()
-- `studyResults`
-  - src/pages/capacitorbank.js:44 saveShownStudy()
-  - src/saveShownStudy.mjs:33 saveShownStudy()
-  - src/saveShownStudy.mjs:37 saveStudyResult()
 
 ### Frequency Scan (`frequencyscan.html`)
 

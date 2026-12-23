@@ -1,6 +1,16 @@
-import { showModal } from '../components/modal.js';
-import { runCapacitorBankAnalysis } from '../../analysis/capacitorBank.mjs';
-import { getStudies, getStudyProvenance, captureStudyRunContext } from '../../dataStore.mjs';
+import { capacitorBankFacts } from '../../analysis/answers/capacitorBankAnswer.mjs';
+import { CAUTION_BAND, DANGER_BAND, runCapacitorBankAnalysis } from '../../analysis/capacitorBank.mjs';
+import { missingValue } from '../../analysis/valueRecord.mjs';
+import { captureStudyRunContext, getStudies, getStudyProvenance, hasNamedProjectContext } from '../../dataStore.mjs';
+import { createInputSketch } from '../components/inputSketch.mjs';
+import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
+import { mountProjectPicker } from '../components/projectPicker.js';
+import { linkFieldsToProject } from '../components/valueSourceTag.js';
+import { escapeHtml } from '../htmlSafety.mjs';
+import { readProjectValues } from '../projectValues.js';
+import { draw, fields, title } from '../quality/capacitorDrawing.mjs';
+import { mountOrderScale } from '../quality/orderScale.mjs';
+import { goToField, showStudyAnswer } from '../quality/studyAnswer.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { showInputError } from '../components/fieldMessage.js';
@@ -12,8 +22,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initHelpModal('help-btn', 'help-modal', 'close-help-btn');
   initNavToggle();
 
-  const form = document.getElementById('cap-bank-form');
-  const resultsDiv = document.getElementById('results');
+  const byId = id => document.getElementById(id);
+  const form = byId('cap-bank-form');
+  const resultsDiv = byId('results');
 
   initStudyApprovalPanel('capacitorBank');
 
@@ -21,8 +32,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const saved = getStudies().capacitorBank;
   if (saved) {
     restoreFormInputs(getStudyProvenance().capacitorBank?.inputsSnapshot);
-    renderResults(saved);
+    renderResults(saved, { restored: true });
   }
+
+  // --- The project's load, voltage and fault level at a bus, or the running load of the whole plant ---
+  const values = readProjectValues();
+  const places = values.locationOptions();
+  const link = linkFieldsToProject({ fields: projectFields(places.find(place => saved && place.label === byId('bus-label').value)?.value), keep: saved ? 'all' : [] });
+  mountProjectPicker({
+    host: byId('cap-project'), id: 'cap-project-item', label: 'Bus or equipment where the bank stands', options: places, none: 'Whole plant (Load List)',
+    value: places.find(place => saved && place.label === byId('bus-label').value)?.value,
+    hint: 'Fills the load, power factor, voltage and short-circuit MVA. You can type over each of them.',
+    onPick: (place, label) => {
+      byId('bus-label').value = label;
+      link.update(projectFields(place), { force: true });
+      sketch.refresh();
+    },
+  });
+  const sketch = createInputSketch({ host: byId('cap-sketch'), title, fields, draw });
 
   // --- Form submission ---
   form.addEventListener('submit', e => {
@@ -46,6 +73,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --------------------------------------------------------------------------
 
+  function projectFields(place) {
+    const plant = values.plant();
+    const at = place ? values.location(place) : {
+      loadKw: plant.runningKw, powerFactor: plant.powerFactor,
+      voltageV: missingValue('V', 'Pick a bus to take its voltage.'), supplyMva: missingValue('MVA', 'Pick a bus to take its fault level from Short Circuit.', 'Short Circuit'),
+    };
+    return {
+      'p-kw': at.loadKw,
+      'pf-existing': at.powerFactor,
+      'voltage-kv': { record: at.voltageV, toField: volts => volts / 1000, unit: 'kV' },
+      // A resonance worked out with an invented fault level would read as a check. In a project it stays blank until it is known.
+      'kva-sc-mva': { record: at.supplyMva, unit: 'MVA', ...(hasNamedProjectContext() ? { whenMissing: 'blank' } : {}) },
+    };
+  }
+
   /** The result holds no form values; the record of its run does. */
   function restoreFormInputs(inputs) {
     if (!inputs) return;
@@ -62,205 +104,57 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function readFormInputs() {
-    const get = id => document.getElementById(id);
-    const getFloat = id => parseFloat(get(id).value);
-
-    const pKw = getFloat('p-kw');
-    const pfExisting = getFloat('pf-existing');
-    const pfTarget = getFloat('pf-target');
-    const voltageKv = getFloat('voltage-kv');
-    const kvaScMva = getFloat('kva-sc-mva') || 0;
-    const busLabel = get('bus-label').value.trim();
-
-    if (!pKw || pKw <= 0) {
-      showInputError('Real power P (kW) must be greater than zero.', { field: 'p-kw' });
-      return null;
-    }
-    if (pfExisting <= 0 || pfExisting > 1) {
-      showInputError('Existing power factor must be between 0 and 1.0.');
-      return null;
-    }
-    if (pfTarget <= 0 || pfTarget > 1) {
-      showInputError('Target power factor must be between 0 and 1.0.');
-      return null;
-    }
-
-    const dominantHarmonics = [];
-    document.querySelectorAll('.harmonic-cb:checked').forEach(cb => {
-      dominantHarmonics.push(parseInt(cb.value, 10));
-    });
-    if (dominantHarmonics.length === 0) dominantHarmonics.push(5, 7);
-
-    return { busLabel, pKw, pfExisting, pfTarget, voltageKv, kvaScMva, dominantHarmonics };
-  }
-
-  function renderResults(r) {
-    const safe = normalizeResult(r);
-    resultsDiv.innerHTML = '';
-
-    if (safe.kvarRequired === 0) {
-      resultsDiv.innerHTML = `
-        <section class="results-panel">
-          <div class="result-badge result-badge--pass" role="status">
-            ✓ Power factor is already at or above target — no capacitor bank required.
-          </div>
-          <p class="field-hint">Existing PF: ${safe.pfExisting} &nbsp;|&nbsp; Target PF: ${safe.pfTarget}</p>
-        </section>`;
-      return;
-    }
-
-    if (safe.bankSelection.status === 'unavailable') {
-      resultsDiv.innerHTML = `
-        <section class="results-panel" aria-labelledby="results-heading">
-          <h2 id="results-heading">Capacitor Bank Sizing Results</h2>
-          <div class="result-badge result-badge--fail" role="status">
-            <strong>No adequate standard bank available.</strong>
-            Required compensation is ${safe.kvarRequired} kVAR; the largest catalog size is ${safe.catalogMaximum} kVAR.
-          </div>
-          <div class="result-group">
-            <div class="result-row"><span class="result-label">Required reactive compensation</span><span class="result-value">${safe.kvarRequired} kVAR</span></div>
-            <div class="result-row"><span class="result-label">Standard bank selection</span><span class="result-value">Unavailable</span></div>
-            <p class="field-hint">Use engineered staging or a custom bank and rerun the resonance check with the actual selected capacity.</p>
-          </div>
-          ${safe.warnings.length ? `<ul class="drc-findings">${safe.warnings.map(w => `<li class="drc-finding drc-warn"><span class="drc-msg">${w}</span></li>`).join('')}</ul>` : ''}
-        </section>`;
-      return;
-    }
-
-    const riskColors = { safe: 'result-badge--pass', caution: 'result-badge--warn', danger: 'result-badge--fail' };
-    const riskIcons  = { safe: '✓', caution: '⚠', danger: '✗' };
-
-    const resonanceHtml = safe.resonance
-      ? `<div class="result-badge ${riskColors[safe.resonance.riskLevel]}" role="status">
-           ${riskIcons[safe.resonance.riskLevel]} Resonance order h<sub>r</sub> = ${safe.resonance.harmonicOrder}
-           — <strong>${safe.resonance.riskLevel.toUpperCase()}</strong>
-           ${safe.resonance.nearestDominant ? `(near h=${safe.resonance.nearestDominant})` : ''}
-         </div>`
-      : `<p class="field-hint">Resonance check skipped — short-circuit MVA not provided.</p>`;
-
-    const detuningHtml = safe.detuning.needed
-      ? `<div class="alert-warn" role="note">
-           <strong>Detuned reactor recommended:</strong>
-           ${safe.detuning.detuningPct}% detuning factor
-           (series resonant order h = ${safe.detuning.tunedToOrder}).<br>
-           <span class="field-hint">${safe.detuning.rationale}</span>
-         </div>`
-      : `<p class="field-hint">${safe.detuning.rationale}</p>`;
-
-    const warningsHtml = safe.warnings.length
-      ? `<ul class="drc-findings">${safe.warnings.map(w =>
-          `<li class="drc-finding drc-warn"><span class="drc-msg">${w}</span></li>`).join('')}</ul>`
-      : '';
-
-    const sizeOptionsHtml = safe.standardSizes.map(s =>
-      `<span class="tag${s === safe.bankSize ? ' tag--primary' : ''}">${s} kVAR</span>`
-    ).join(' ');
-
-    resultsDiv.innerHTML = `
-      <section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">Capacitor Bank Sizing Results</h2>
-        ${safe.busLabel ? `<p class="field-hint">Bus / Node: <strong>${safe.busLabel}</strong></p>` : ''}
-
-        <div class="result-group">
-          <div class="result-row">
-            <span class="result-label">Required reactive compensation</span>
-            <span class="result-value">${safe.kvarRequired} kVAR</span>
-          </div>
-          <p class="field-hint result-formula">
-            Q<sub>cap</sub> = P × (tan(cos⁻¹(${safe.pfExisting})) − tan(cos⁻¹(${safe.pfTarget})))
-            = ${safe.pKw} × (${safe.tanDeltaExisting} − ${safe.tanDeltaTarget}) = ${safe.kvarRequired} kVAR
-          </p>
-        </div>
-
-        <div class="result-group">
-          <div class="result-row">
-            <span class="result-label">Recommended standard bank size</span>
-            <span class="result-value">${safe.bankSize} kVAR</span>
-          </div>
-          <div class="result-row">
-            <span class="result-label">2-stage switched option</span>
-            <span class="result-value">2 × ${safe.stageKvar} kVAR</span>
-          </div>
-          <div class="result-row">
-            <span class="result-label">Achieved power factor (selected bank)</span>
-            <span class="result-value">${safe.achievedPf}</span>
-          </div>
-          <p class="field-hint">Standard sizes near required: ${sizeOptionsHtml}</p>
-        </div>
-
-        <div class="result-group">
-          <h3>Harmonic Resonance Check</h3>
-          ${resonanceHtml}
-          ${detuningHtml}
-        </div>
-
-        ${warningsHtml}
-
-        <p class="field-hint result-timestamp">Analysis run: ${new Date(safe.timestamp).toLocaleString()}</p>
-      </section>`;
-  }
-
-
-  function normalizeResult(result) {
-    const safeWarnings = Array.isArray(result.warnings) ? result.warnings.map(w => escHtml(String(w))) : [];
-    const safeSizes = Array.isArray(result.standardSizes)
-      ? result.standardSizes.map(s => Number(s)).filter(Number.isFinite)
-      : [];
-
-    const safeResonance = result.resonance
-      ? {
-          riskLevel: ['safe', 'caution', 'danger'].includes(result.resonance.riskLevel) ? result.resonance.riskLevel : 'safe',
-          harmonicOrder: Number(result.resonance.harmonicOrder),
-          nearestDominant: Number.isFinite(Number(result.resonance.nearestDominant)) ? Number(result.resonance.nearestDominant) : null
-        }
-      : null;
-    const catalogMaximum = Number(result.catalogMaximum || 2400);
-    const requiredKvar = Number(result.kvarRequired);
-    const savedBankSize = result.bankSize == null ? null : Number(result.bankSize);
-    const savedSelection = result.bankSelection || {};
-    // Older saved results capped an oversized requirement at the largest
-    // catalog bank. Reclassify that record on display so reload cannot present
-    // the capped value as an adequate recommendation.
-    const savedSelectionUnavailable = Number.isFinite(requiredKvar) && (
-      requiredKvar > catalogMaximum ||
-      savedSelection.status === 'unavailable' ||
-      savedSelection.exceedsCatalog === true
-    );
-    const safeBankSize = savedSelectionUnavailable ? null : savedBankSize;
-    const safeStageKvar = savedSelectionUnavailable ? null : (result.stageKvar == null ? null : Number(result.stageKvar));
-    const safeAchievedPf = savedSelectionUnavailable ? null : (result.achievedPf == null ? null : Number(result.achievedPf));
-
-    return {
-      busLabel: escHtml(String(result.busLabel || '')),
-      pfExisting: Number(result.pfExisting),
-      pfTarget: Number(result.pfTarget),
-      pKw: Number(result.pKw),
-      tanDeltaExisting: Number(result.tanDeltaExisting),
-      tanDeltaTarget: Number(result.tanDeltaTarget),
-      kvarRequired: requiredKvar,
-      bankSize: safeBankSize,
-      stageKvar: safeStageKvar,
-      achievedPf: safeAchievedPf,
-      catalogMaximum,
-      bankSelection: {
-        adequate: savedSelectionUnavailable ? false : savedSelection.adequate !== false,
-        exceedsCatalog: savedSelectionUnavailable || Boolean(savedSelection.exceedsCatalog),
-        status: savedSelectionUnavailable ? 'unavailable' : (savedSelection.status || (safeBankSize == null ? 'unavailable' : 'selected')),
-      },
-      timestamp: result.timestamp,
-      detuning: {
-        needed: Boolean(result.detuning?.needed),
-        detuningPct: Number(result.detuning?.detuningPct),
-        tunedToOrder: Number(result.detuning?.tunedToOrder),
-        rationale: escHtml(String(result.detuning?.rationale || ''))
-      },
-      warnings: safeWarnings,
-      standardSizes: safeSizes,
-      resonance: savedSelectionUnavailable ? null : safeResonance
+    const problems = [];
+    const inPf = value => value > 0 && value <= 1;
+    const inputs = {
+      busLabel: byId('bus-label').value.trim(),
+      pKw: needNumber('p-kw', problems, 'Enter a load above 0 kW.', value => value > 0),
+      pfExisting: needNumber('pf-existing', problems, 'Enter a power factor above 0 and up to 1.', inPf),
+      pfTarget: needNumber('pf-target', problems, 'Enter a target above 0 and up to 1.', inPf),
+      voltageKv: readNumber('voltage-kv'),
+      kvaScMva: readNumber('kva-sc-mva') || 0,
+      dominantHarmonics: [...document.querySelectorAll('.harmonic-cb:checked')].map(checkbox => Number(checkbox.value)),
     };
+    return reportProblems(problems) ? null : inputs;
   }
 
-  function escHtml(str) {
-    return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /** @param {{ restored?: boolean }} [options] `restored` for the result that was saved earlier */
+  function renderResults(result, { restored = false } = {}) {
+    const facts = capacitorBankFacts(result);
+    const detuning = result.detuning || {};
+    resultsDiv.innerHTML = `
+      <div id="cap-answer"></div>
+      <div id="cap-orders"></div>
+      ${facts.required > 0 ? `<section class="results-panel" aria-labelledby="results-heading">
+        <h2 id="results-heading">The numbers</h2>
+        ${facts.unavailable ? `<div class="result-badge result-badge--fail"><strong>No adequate standard bank available.</strong></div>` : ''}
+        <table class="result-table" aria-label="Capacitor bank sizing">
+          <tbody>
+            <tr><th scope="row">Required reactive compensation</th><td>${facts.required} kVAR</td></tr>
+            <tr><th scope="row">Recommended standard bank size</th><td>${facts.bank === null ? 'Unavailable' : `${facts.bank} kVAR`}</td></tr>
+            ${facts.bank === null ? '' : `<tr><th scope="row">2-stage switched option</th><td>2 × ${facts.bank / 2} kVAR</td></tr>
+            <tr><th scope="row">Achieved power factor (selected bank)</th><td>${facts.achievedPf ?? '—'}${facts.leadingKvar > 0 ? ' leading' : ''}</td></tr>
+            <tr><th scope="row">Resonance order h<sub>r</sub></th><td>${facts.order ?? 'Not checked'}</td></tr>`}
+          </tbody>
+        </table>
+        <p class="field-hint result-formula">
+          Q<sub>cap</sub> = P × (tan(cos⁻¹(${facts.pfExisting})) − tan(cos⁻¹(${facts.pfTarget})))
+          = ${facts.pKw} × (${Number(result.tanDeltaExisting)} − ${Number(result.tanDeltaTarget)}) = ${facts.required} kVAR
+        </p>
+        ${facts.bank === null ? '' : `<p class="field-hint">Standard sizes near required: ${(result.standardSizes || []).map(Number).filter(Number.isFinite).map(size => `<span class="tag${size === facts.bank ? ' tag--primary' : ''}">${size} kVAR</span>`).join(' ')}</p>
+        ${facts.order === null ? '' : `<h3>Reactor</h3><p>${escapeHtml(String(detuning.rationale || ''))}</p>`}`}
+        ${result.warnings?.length ? `<ul class="drc-findings">${result.warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(String(warning))}</span></li>`).join('')}</ul>` : ''}
+        <p class="field-hint result-timestamp">Analysis run: ${new Date(result.timestamp).toLocaleString()}</p>
+      </section>` : ''}`;
+    showStudyAnswer(byId('cap-answer'), 'capacitorBank', result, {
+      restored,
+      onAction: action => goToField({ fault: 'kva-sc-mva', target: 'pf-target', orders: 'harmonic-3' }[action]),
+    });
+    if (facts.order !== null && facts.bank) {
+      mountOrderScale(byId('cap-orders'), {
+        title: 'Where the bank resonates', present: facts.orders ?? (facts.nearest === null ? [] : [facts.nearest]), danger: DANGER_BAND, caution: CAUTION_BAND,
+        resonances: [{ order: facts.order, status: { safe: 'pass', caution: 'warn', danger: 'fail' }[facts.risk] || 'na' }],
+      });
+    }
   }
 });
