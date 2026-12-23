@@ -47,7 +47,7 @@ To add a page, declare its result in `src/components/resultFreshnessRegistry.js`
 
 ## Out of date: what changed
 
-A saved study is compared only with the project data it reads. Typing a client's name, a cover-sheet note, a reviewer or a label, or moving a symbol on the One-Line, changes no result. Changing a cable length puts every study that reads cables out of date, and each one says so: "CBL-MCC-PMP-101 length went from 95 to 300 ft."
+A saved study is compared only with the project data it reads. Typing a client's name, a cover-sheet note, a reviewer or a label, or moving a symbol on the One-Line, changes no result. Changing a cable length puts every study that reads cables out of date, and each one says so: "CBL-MCC-PMP-101 length went from 95 to 300 ft." The size, length, current and voltage of cables come first in the list. Which breaker of a panel feeds a load changes no study. Putting a load on another panel does, and reads "2 loads were placed on LP-101: LTG-101 and REC-101."
 
 What a user sees on the study's page:
 

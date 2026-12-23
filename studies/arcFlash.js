@@ -252,7 +252,7 @@ function renderReadiness(results = null, options = {}) {
   const metrics = {
     'arcflash-metric-locations': readiness.total,
     'arcflash-metric-eligible': readiness.labelEligible,
-    'arcflash-metric-incomplete': readiness.incomplete,
+    'arcflash-metric-incomplete': readiness.total - readiness.labelEligible,
     'arcflash-metric-range': readiness.outsideModelRange,
   };
   Object.entries(metrics).forEach(([id, value]) => {
@@ -326,8 +326,8 @@ function initializeArcFlashPage() {
         if (status) {
           status.textContent = latestResults.persisted === false
             ? latestResults.persistenceWarning
-            : readiness.incomplete
-            ? `Study saved. ${readiness.incomplete} location(s) need input confirmation; only eligible label drafts will export.`
+            : readiness.labelEligible < readiness.total
+            ? `Study saved. ${readiness.total - readiness.labelEligible} location(s) need input confirmation; only eligible label drafts will export.`
             : 'Study saved. Results are calculation-complete; engineer review is still required before field use.';
         }
       } catch (error) {

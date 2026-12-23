@@ -36,7 +36,7 @@ export function boxesOverlap(a, b, padding = 0) {
 }
 
 /** @param {Point[]} points */
-function lineSegments(points = []) {
+export function lineSegments(points = []) {
   return points.slice(1).map((second, index) => {
     const first = points[index];
     return { first, second, length: Math.hypot(second.x - first.x, second.y - first.y) };
@@ -44,7 +44,7 @@ function lineSegments(points = []) {
 }
 
 /** @param {{ first: Point, second: Point }} segment @returns {Box} */
-const segmentBox = ({ first, second }) => ({
+export const segmentBox = ({ first, second }) => ({
   left: Math.min(first.x, second.x),
   right: Math.max(first.x, second.x),
   top: Math.min(first.y, second.y),
@@ -167,6 +167,26 @@ export function labelLeader(place, size, points) {
 }
 
 /**
+ * Measures a drawn element in diagram units, whatever the zoom.
+ *
+ * @param {SVGSVGElement} svg
+ * @returns {(element: Element) => Box}
+ */
+export function diagramMeasure(svg) {
+  const matrix = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+  const { a: scaleX = 1, d: scaleY = 1, e: originX = 0, f: originY = 0 } = matrix || {};
+  return element => {
+    const box = element.getBoundingClientRect();
+    return {
+      left: (box.left - originX) / scaleX,
+      right: (box.right - originX) / scaleX,
+      top: (box.top - originY) / scaleY,
+      bottom: (box.bottom - originY) / scaleY
+    };
+  };
+}
+
+/**
  * Moves the drawn names to their places and draws the leaders. Sizes come from
  * the drawing itself, turned back into diagram units, so zoom doesn't matter.
  *
@@ -177,18 +197,7 @@ export function labelLeader(place, size, points) {
  * }} input
  */
 export function layoutRenderedConnectionLabels({ doc, svgNS, svg, surface, placements, lines = placements.map(item => item.points), obstacles = [], obstacleElements = [] }) {
-  const matrix = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
-  const { a: scaleX = 1, d: scaleY = 1, e: originX = 0, f: originY = 0 } = matrix || {};
-  /** @param {Element} element */
-  const measure = element => {
-    const box = element.getBoundingClientRect();
-    return {
-      left: (box.left - originX) / scaleX,
-      right: (box.right - originX) / scaleX,
-      top: (box.top - originY) / scaleY,
-      bottom: (box.bottom - originY) / scaleY
-    };
-  };
+  const measure = diagramMeasure(svg);
   const labels = placements.map(({ label, points }) => {
     const box = measure(label);
     return { points, width: box.right - box.left, height: box.bottom - box.top };

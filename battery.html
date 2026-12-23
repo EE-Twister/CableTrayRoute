@@ -272,9 +272,9 @@ Ah_required = reference_units &times; Ah_reference &divide; K_temp &times; K_agi
             <input type="number" id="peak-load-kw" min="0.1" step="any" value="50"
                    required aria-describedby="peak-load-hint">
             <p id="peak-load-hint" class="field-hint">
-              Maximum instantaneous load, including motor starting transients. Used to determine
-              the minimum UPS kVA rating. Must be ≥ average load. Obtain from the
-              <a href="motorStart.html">Motor Starting</a> study if large motors are present.
+              The most the UPS carries at one moment: the start of its largest motor plus everything else that
+              runs. It sets the UPS kVA and can’t be less than the average load. With a
+              <a href="motorStart.html">Motor Starting</a> result in the project, the page adds this up.
             </p>
           </div>
 

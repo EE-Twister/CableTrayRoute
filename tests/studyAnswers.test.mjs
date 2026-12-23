@@ -32,7 +32,9 @@ it('says what passed, what was left out and what a cable still allows', () => {
   assert.equal(answer.coverage.missed[0].reason, 'no current');
   assert.equal(answer.coverage.missed[0].href, 'cableschedule.html?highlight=CBL-MCC-VFD-101&from=Voltage+Drop');
   // 205 ft at 0.8198% reaches 3% at 205 x 3 / 0.8198 = 750 ft.
-  assert.match(answer.meaning, /CMP-101 gets about 476 V of 480 V\. At 82\.2 A the same cable CBL-MCC2-CMP-101 could be about 750 ft long\./);
+  // With its feeder 1.36%, and 480 x (1 - 0.0136) = 473 V, as in Load Flow. It said 476 V, the cable's own 0.82%.
+  assert.equal(answer.worst.label, 'Worst power cable');
+  assert.match(answer.meaning, /CMP-101 gets about 473 V of 480 V, after 1\.3\d% on the whole way from the source\. At 82\.2 A the same cable CBL-MCC2-CMP-101 could be about 750 ft long\./);
   assert.equal(answer.measures[1].item, 'CBL-SWBD-MCC-102 and CBL-MCC2-CMP-101', 'the worst path names its cables');
   assert.deepEqual([answer.measures[2].item, answer.measures[2].valueText], ['CTL-MCC2-FAN-101', '1.97%'], 'the control cables have a bar of their own');
 });

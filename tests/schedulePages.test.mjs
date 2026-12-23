@@ -42,6 +42,12 @@ if (!(process.send && process.argv[2])) {
     const own = placed(loads);
     own.breakerDetails = { 1: { rating: '20' } };
     assert.equal(buildAnswer(describePanel(panelLoading(own, 'LP-1', loads), 'LP-1')).label, 'Partly checked');
+    // A breaker without a rating leaves no load out of the amperes.
+    own.breakerDetails = {};
+    const open = buildAnswer(describePanel(panelLoading(own, 'LP-1', loads.slice(0, 1)), 'LP-1'));
+    assert.deepEqual([open.status, open.label, open.coverage.text], ['warn', 'Partly checked', 'The only load was checked.']);
+    assert.match(open.notes[0], /^1 breaker has no rating yet: L1\. Its load is in the amperes above/);
+    assert.deepEqual(open.next, [{ label: 'Enter the breaker rating for L1', action: 'rating' }]);
     own.mainRating = '';
     assert.equal(buildAnswer(describePanel(panelLoading(own, 'LP-1', loads), 'LP-1')).status, 'na');
   });

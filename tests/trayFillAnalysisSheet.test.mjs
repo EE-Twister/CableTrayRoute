@@ -158,20 +158,18 @@ describe('Tray Fill analysis sheet', () => {
   });
 });
 
-globalThis.window ??= globalThis;
+globalThis.window ??= globalThis; // tableUtils.mjs, which the table of cables uses, belongs to a page
 const { exportTrayWorkbook } = await import('../src/tray-fill/workbook.mjs');
 describe('Tray Fill Export Excel', () => {
-  it('writes the table, the compartments and the analysis of the same cables, in that order', () => {
-    let written;
-    const library = { ...XLSX, writeFile: (book, name) => { written = { book, name }; } };
-    const { cables, ...tray } = baseInput;
-    const typed = cables.map(({ OD, ...cable }) => ({ ...Object.fromEntries(Object.entries(cable).map(([key, value]) => [key, String(value)])), od: String(OD) }));
-    exportTrayWorkbook(library, { ...tray, cables: [{ ...typed[0], parallelCount: '3' }, ...typed.slice(1)] });
-    assert.equal(written.name, 'CableList.xlsx');
-    assert.deepEqual(written.book.SheetNames, ['Cables', 'Compartments', TRAY_FILL_ANALYSIS_SHEET]);
-    const rowsOf = name => XLSX.utils.sheet_to_json(written.book.Sheets[name], { header: 1, defval: '' });
-    assert.equal(rowsOf('Cables')[1][FIRST_SHEET_SIZE], cables[0].size);
-    const expected = buildTrayFillAnalysisRows({ ...tray, cables: [{ ...cables[0], parallelCount: 3 }, ...cables.slice(1)] });
-    assert.deepEqual(dataRow(rowsOf(TRAY_FILL_ANALYSIS_SHEET), 'Power'), dataRow(expected, 'Power'));
+  it('writes the sheets an import reads first, then the check with each set of a cable counted', () => {
+    const appended = [];
+    const fake = { utils: { book_new: () => ({}), aoa_to_sheet: rows => rows, book_append_sheet: (_book, rows, name) => appended.push([name, rows]) }, writeFile() {} };
+    // Rows as they stand in the table: everything is text.
+    const typed = { tag: 'P-1', cableType: 'Power', count: '3', size: '#2 AWG', rating: '600', voltage: '480', od: '1', weight: '1', zone: '1', circuitGroup: '', parallelCount: '2' };
+    exportTrayWorkbook(fake, { ...baseInput, cables: [typed] });
+    assert.deepEqual(appended.map(([name]) => name), ['Cables', 'Compartments', TRAY_FILL_ANALYSIS_SHEET]);
+    assert.equal(appended[0][1][1][3], '#2 AWG');
+    // Two sets of 1 in: 2 x 0.7854 in² = 1.571 in²
+    assert.ok(Math.abs(dataRow(appended[2][1], 'Power')['Used cable area (in²)'] - 2 * Math.PI / 4) < 0.01);
   });
 });

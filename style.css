@@ -2566,6 +2566,7 @@ body.heattracesizing-page {
   font-size: .98rem;
 }
 .heattracesizing-page .heattrace-title-icon {
+  flex: none;
   width: 54px;
   height: 54px;
   border-radius: 12px;
@@ -2876,19 +2877,42 @@ body.heattracesizing-page {
   border-radius: 12px;
   background: var(--color-surface);
 }
-.heattracesizing-page .heattrace-routing-visual-wrap {
-  border: 1px solid #d8e3f3;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #f8fbff 0%, #f1f7ff 100%);
-  overflow: hidden;
+.heattracesizing-page .heattrace-overview-visual-wrap {
+  container-type: inline-size;
 }
 .heattracesizing-page .heattrace-routing-visual {
-  display: block;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: .9rem;
+}
+.heattracesizing-page .heattrace-routing-pattern {
+  display: grid;
+  gap: .45rem;
+  align-content: start;
+  margin: 0;
+}
+.heattracesizing-page .heattrace-routing-pattern svg {
   width: 100%;
-  min-height: 360px;
+  border: 1px solid #d8e3f3;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+.heattracesizing-page .heattrace-routing-pattern strong {
+  display: flex;
+  gap: .4rem;
+  align-items: center;
+  color: var(--ht-text);
+}
+.heattracesizing-page .heattrace-routing-pattern figcaption > span {
+  color: var(--color-text-muted);
+  font-size: .82rem;
 }
 .heattracesizing-page .heattrace-chart-svg {
   min-height: 245px;
+}
+.heattracesizing-page #heatloss-breakdown-chart {
+  max-width: 16rem;
+  margin-inline: auto;
 }
 .heattracesizing-page .heattrace-overview-legend {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3432,6 +3456,21 @@ body.dark-mode.heattracesizing-page .heattrace-circuit-case-row.is-editing {
 body.dark-mode.heattracesizing-page .heattrace-circuit-case-item.is-editing {
   background: #172554;
 }
+/* The pipe drawing shrinks with its card. Its numbers and sizes don't, or nobody could read them. */
+@container (max-width: 640px) {
+  .heattracesizing-page .heattrace-overview-visual {
+    height: auto;
+    min-height: 0;
+  }
+  .heattracesizing-page .heattrace-overview-visual > text {
+    font-size: 27px;
+  }
+  .heattracesizing-page .heattrace-overview-visual .ht-number {
+    transform: scale(1.75);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
 /* Beside the inputs, three columns need a window of about 1,700 px. Below that the results were cut off on the right. */
 @media (max-width: 1700px) {
   .heattracesizing-page .heattrace-overview-grid {
@@ -3491,10 +3530,10 @@ body.dark-mode.heattracesizing-page .heattrace-circuit-case-item.is-editing {
     align-items: stretch;
     flex-direction: column;
   }
+  /* In a column the 32rem of the row would be its height. Wrapped, all nine tabs can be seen. */
   .heattracesizing-page .heattrace-tabs {
+    flex: 0 0 auto;
     width: 100%;
-    overflow-x: auto;
-    flex-wrap: nowrap;
   }
   .heattracesizing-page .heattrace-tab[role="tab"] {
     flex: 0 0 auto;

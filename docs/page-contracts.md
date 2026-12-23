@@ -626,6 +626,7 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
+- `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
 - `conduitSchedule` (schedule, required): Conduit IDs, trade sizes, fill limits, material, and route geometry.
 - `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
 - `settings.ductbankPanZoom` (setting, optional): Ductbank canvas pan and zoom state.

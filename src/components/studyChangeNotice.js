@@ -26,7 +26,7 @@ const HEADLINES = {
 const NEXT_STEP = {
   stale: 'The old result below is kept for reference. Do not issue it.',
   unknown: 'Run it again before you use or issue it.',
-  incomplete: 'The answer below says what is missing. Add it and run the study again before you issue the result.',
+  incomplete: 'Add what the answer below names as missing, if anything, and run the study again before you issue the result.',
 };
 
 /**
@@ -39,7 +39,7 @@ const NEXT_STEP = {
 export function studyNoticeContent(state, assessments, { inProject = true, single = assessments.length < 2 } = {}) {
   const present = assessments.filter(item => item.assessment?.present);
   // A first visit has nothing to confirm, and nothing to run again.
-  if (state === 'unknown' && !present.length) return { headline: '', items: [], shown: 0, next: 'No result yet. Run the study to see one.', run: 'Run' };
+  if (state === 'unknown' && !present.length) return { headline: '', items: [], shown: 0, next: 'No result is saved yet. Run the study to save one.', run: 'Run' };
   const dates = [...new Set(present.map(item => runDate(item.assessment?.provenance?.capturedAt)).filter(Boolean))];
   if (state === 'current') {
     const run = dates.length ? ` (run ${dates[0]})` : '';

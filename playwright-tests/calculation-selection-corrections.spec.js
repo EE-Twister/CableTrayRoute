@@ -109,7 +109,7 @@ test.describe('calculation selection and validation corrections', () => {
     await page.locator('#pf-existing').fill('0.70');
     await page.locator('#pf-target').fill('0.95');
     await page.locator('#cap-bank-form button[type="submit"]').click();
-    await expect(page.locator('#results')).toContainText('No adequate standard bank available');
+    await expect(page.locator('#results')).toContainText('No standard bank is large enough');
     await expect(page.locator('#results')).toContainText('Unavailable');
     const stored = await readStoredStudy(page, 'capacitorBank');
     expect(stored.bankSize).toBeNull();
@@ -127,7 +127,7 @@ test.describe('calculation selection and validation corrections', () => {
       localStorage.setItem('base:studyResults', JSON.stringify(studies));
     });
     await page.reload();
-    await expect(page.locator('#results')).toContainText('No adequate standard bank available');
+    await expect(page.locator('#results')).toContainText('No standard bank is large enough');
     await expect(page.locator('#results')).toContainText('Unavailable');
     await expect(page.locator('#results')).not.toContainText('h =');
   });
@@ -220,7 +220,7 @@ test.describe('calculation selection and validation corrections', () => {
     await page.reload();
     await expect(notice).toContainText('Out of date');
     await expect(notice.getByRole('listitem')).toContainText(['went from 10 to 12 kW.']);
-    const old = page.locator('[data-result-stale]');
+    const old = page.locator('#results[data-result-stale]');
     await expect(old).toBeVisible();
     await expect(old).toHaveAttribute('data-result-stale', /^Old result, run /);
     await expect(old).toHaveCSS('filter', 'grayscale(1)');

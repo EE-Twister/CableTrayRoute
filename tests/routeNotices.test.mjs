@@ -27,7 +27,7 @@ test('a run in the field counts once, however many legs it has', () => {
   assert.equal(countFieldJumps([route(['field']), route(['tray']), route([])]), 1);
   // Saved routes name conduits and ductbanks too. Each of them used to count as a jump.
   assert.equal(countFieldJumps([route(['conduit', 'ductbank', 'raceway']), route(['conduit', 'field', 'conduit'])]), 1);
-  assert.equal(countFieldJumps([{ segments: [{ tray_id: 'TR-1' }, {}] }]), 1, 'without a type the raceway tells');
+  assert.equal(countFieldJumps([route(['conduit']), route(['tray', 'ductbank'])]), 0);
 });
 
 test('the reasons cables failed and slots with mixed groups are spelled out', () => {

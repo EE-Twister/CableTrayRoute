@@ -1,4 +1,4 @@
-import { isFieldSegment } from './fieldSegment.mjs';
+import { inRaceway } from './routeNotices.mjs';
 export const ROUTE_COLORS = {
     route: '#2563eb',
     field: '#f59e0b',
@@ -50,7 +50,7 @@ const segmentLength = segment => {
 export function getRouteVisualizationMetrics(route = {}) {
     const segments = route.route_segments || route.segments || [];
     const total = segments.reduce((sum, segment) => sum + segmentLength(segment), 0);
-    const field = segments.filter(isFieldSegment)
+    const field = segments.filter(segment => !inRaceway(segment))
         .reduce((sum, segment) => sum + segmentLength(segment), 0);
     return { segments: segments.length, total, field };
 }
@@ -73,7 +73,7 @@ const routePointKey = point => point.map(value => (Number(value) || 0).toFixed(3
 
 const routeSegmentKey = segment => {
     const endpoints = [routePointKey(segment.start), routePointKey(segment.end)].sort();
-    return `${isFieldSegment(segment) ? 'field' : 'tray'}|${endpoints.join('|')}`;
+    return `${inRaceway(segment) ? 'tray' : 'field'}|${endpoints.join('|')}`;
 };
 
 export function aggregateRouteSegments(routes = []) {
@@ -84,7 +84,7 @@ export function aggregateRouteSegments(routes = []) {
             const key = routeSegmentKey(segment);
             if (!segmentMap.has(key)) {
                 segmentMap.set(key, {
-                    type: isFieldSegment(segment) ? 'field' : 'tray',
+                    type: inRaceway(segment) ? 'tray' : 'field',
                     start: segment.start,
                     end: segment.end,
                     routeIndices: new Set(),

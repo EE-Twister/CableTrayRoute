@@ -5,6 +5,7 @@
  * A rule with no findings can mean three different things: everything it looked at is fine, there was nothing
  * of that kind in the project, or it could not look because data was missing. Only the first is a pass.
  */
+import { addToGroup } from '../utils/addToGroup.mjs';
 
 /**
  * @typedef {{ item: string, reason: string }} MissedItem
@@ -139,7 +140,7 @@ export const checkedCountText = rule => `${rule.checked}${rule.compartments ? ` 
 /** Items that were not checked, grouped by reason: "No load current: C1, C2." */
 export function missedText(missed, limit = 5) {
   const byReason = new Map();
-  missed.forEach(({ item, reason }) => byReason.set(reason, [...(byReason.get(reason) ?? []), item]));
+  missed.forEach(({ item, reason }) => addToGroup(byReason, reason, item));
   return [...byReason].map(([reason, items]) => {
     const more = items.length > limit ? ` and ${items.length - limit} more` : '';
     return `${reason[0].toUpperCase()}${reason.slice(1)}: ${items.slice(0, limit).join(', ')}${more}.`;

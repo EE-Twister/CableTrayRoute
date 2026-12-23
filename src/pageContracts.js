@@ -410,7 +410,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'ductbankroute.html': contract({
     workflowStep: 'fillRouting',
     standaloneInputs: ['Ductbank route length and segment geometry, conduit assignments, cable selections, thermal report options, and material takeoff allowances.'],
-    projectInputs: [cables, conduits, ductbanks, ductbankPanZoom, ductbankSession, ductbankRouteData, designBasis],
+    projectInputs: [cables, loads, conduits, ductbanks, ductbankPanZoom, ductbankSession, ductbankRouteData, designBasis],
     outputs: [
       output('ductbankSchedule', 'schedule', 'Ductbank rows updated with station/profile geometry, structures, variable cover, and route takeoff metadata.', ['optimalRoute.html', 'projectreport.html']),
       output('settings.ductbankPanZoom', 'setting', 'Ductbank canvas pan and zoom state.', ['ductbankroute.html']),

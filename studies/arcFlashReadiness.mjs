@@ -73,14 +73,15 @@ export function summarizeArcFlashResults(results = {}, scope = 'project') {
     const source = String(result.calculationInputs?.clearingTimeSource || '');
     return ASSUMED_CLEARING_SOURCES.has(source);
   }).length;
-  const status = !total ? 'empty' : incomplete || outsideModelRange || invalid ? 'review' : 'ready';
+  const status = !total ? 'empty' : incomplete || outsideModelRange || invalid || labelEligible < total ? 'review' : 'ready';
 
   let title = 'Run the study to establish readiness';
   let summary = 'Label eligibility is determined only after both arcing-current cases and their clearing-time evidence are checked.';
   if (status === 'review') {
     const followUp = entries.filter(([, result]) => isIncompleteArcFlashResult(result)
       || result.calculationInputs?.withinModelRange === false
-      || !isArcFlashResultPlausible(result)).length;
+      || !isArcFlashResultPlausible(result)
+      || !isArcFlashLabelEligible(result)).length;
     title = `${followUp} location(s) need engineering follow-up`;
     summary = `${labelEligible} of ${total} location(s) are eligible for draft label generation. Incomplete results remain in the draft report with their required inputs and provenance.`;
     if (invalid) {

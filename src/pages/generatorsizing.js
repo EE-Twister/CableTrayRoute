@@ -13,12 +13,13 @@ import {
   applyLinkedValue,
   bindProjectField,
   renderProjectInputPanel,
-  renderStudyStaleBanner,
+  staleFieldSentences,
 } from '../components/projectInputBinding.js';
 import { clearFieldMessages, showFieldMessages, showInputError } from '../components/fieldMessage.js';
 import { mountChart } from '../components/chartKit.mjs';
 import { needNumber, readNumber, reportProblems } from '../components/numberFields.js';
 import { mountLoadPicker } from '../components/projectLoadPicker.js';
+import { reportFieldChanges } from '../components/studyLifecycle.js';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { generatorSizeChart } from '../sizing/generatorChart.mjs';
@@ -116,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentInputs = readFormInputs();
     if (currentInputs) {
       const currentSnapshot = createStudyInputSnapshot('generatorSizing', currentInputs, projectInputModel.bindings, projectOverrides);
-      renderStudyStaleBanner(resultsDiv, getStudyStaleness(saved, currentSnapshot), () => applyProjectInputs(true));
+      reportFieldChanges('generatorSizing', staleFieldSentences(getStudyStaleness(saved, currentSnapshot)));
     }
   } else {
     applyProjectInputs(false);

@@ -6,7 +6,7 @@
  */
 import { hasNamedProjectContext, saveQuickCalculation, scratch } from '../../dataStore.mjs';
 import {
-  clearWorkingCopy, getOutOfDateTabMessage, getProjectState, getProjectStorageDiagnostics, isWorkingCopyOutOfDate,
+  clearWorkingCopy, getOutOfDateTabMessage, getProjectName, getProjectStorageDiagnostics, isWorkingCopyOutOfDate,
   readProjectSessionValue, writeProjectSessionValue
 } from '../../projectStorage.js';
 import { PROJECT_SAVE_STATE_EVENT } from '../projectSaveState.js';
@@ -73,7 +73,7 @@ let notice = '';
 function readNow() {
   const page = describePage(pageFileName());
   const isNamed = hasNamedProjectContext();
-  const projectName = normalizeActiveProjectName(getProjectState()?.name);
+  const projectName = normalizeActiveProjectName(getProjectName());
   const hidden = new Set(readProjectSessionValue(HIDDEN_KEY, []) || []);
   return {
     page,

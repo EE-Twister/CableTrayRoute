@@ -94,6 +94,11 @@ select:user-invalid:not(:focus) {
     display: block;
 }
 
+/* In a table cell it follows a line of text, and moving up would put it on that line. */
+td .field-hint {
+    margin-top: 0.15rem;
+}
+
 /* One main button a page: .primary-btn (or .btn-primary), filled. Every other
    button in the page body is quiet, so the main one is found at a glance.
    docs/ui-look.md has the rules. */

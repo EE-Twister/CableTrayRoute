@@ -766,7 +766,8 @@
 .project-actions-trigger:hover,
 .project-actions-trigger:focus-visible {
     border-color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-strong));
+    /* Its own background: the one that every button gets under the pointer is dark, and so is this text. */
+    background: color-mix(in srgb, var(--color-surface-strong) 78%, var(--color-primary) 22%);
     color: var(--color-text);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
 }
@@ -837,6 +838,13 @@
 .project-sync-status--error {
     background: color-mix(in srgb, var(--danger-bg, #f8d7da) 82%, transparent);
     color: var(--danger-text, #842029);
+}
+
+/* In high contrast the lines are black, and a tint of them is a dark gray. */
+body.theme-high-contrast .project-sync-status:not(.project-sync-status--saved, .project-sync-status--ready, .project-sync-status--dirty, .project-sync-status--error) {
+    background: transparent;
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
 }
 
 .project-actions-panel {

@@ -2,6 +2,7 @@ import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { isBrowserKeeping } from '../keptDraft.mjs';
+import { readOncePerDraw } from '../readOncePerDraw.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
 import { shownCableLength, shownCableLengthNote } from '../cable-schedule/shownLength.mjs';
 import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
@@ -224,7 +225,7 @@ async function initCableSchedule() {
     });
   }
 
-  const columns = createCableScheduleColumns({ getEquipmentOptions, getRacewayOptions, getPanelOptions });
+  const columns = createCableScheduleColumns({ getEquipmentOptions: readOncePerDraw(getEquipmentOptions), getRacewayOptions: readOncePerDraw(getRacewayOptions), getPanelOptions: readOncePerDraw(getPanelOptions) });
   Object.assign(columns.find(column => column.key === 'length'), { shownValue: shownCableLength, shownNote: shownCableLengthNote });
 
   const {

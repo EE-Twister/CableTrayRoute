@@ -38,7 +38,7 @@ function contentTests() {
 
   // Nobody ran it yet: it said "Not confirmed. Run it again before you use or issue it."
   const none = studyNoticeContent('unknown', [{ studyKey: 'batterySizing', assessment: { present: false } }]);
-  assert.deepEqual([none.headline, none.next, none.run], ['', 'No result yet. Run the study to see one.', 'Run']);
+  assert.deepEqual([none.headline, none.next, none.run], ['', 'No result is saved yet. Run the study to save one.', 'Run']);
 
   const typed = studyNoticeContent('stale', [{ studyKey: 'batterySizing', dirty: true, assessment: assessment('current') }]);
   assert.deepEqual(typed.items, ['An input on this page changed after the run.']);

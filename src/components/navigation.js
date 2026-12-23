@@ -1,4 +1,4 @@
-import { getAuthRole, getProjectState } from '../../projectStorage.js';
+import { getAuthRole, getProjectName } from '../../projectStorage.js';
 import { mountProfileControl } from '../authProfileControl.js';
 import { observeMojibake, repairMojibakeDocument } from '../textEncoding.js';
 import { mountSiteHelp } from './siteHelp.js';
@@ -182,7 +182,7 @@ function buildProjectActionsControl(existingProjectDisplay) {
   let projectName = display.textContent.replace(/^Project:\s*/i, '').trim();
   if (!projectName) {
     try {
-      projectName = String(getProjectState()?.name || '').trim();
+      projectName = String(getProjectName() || '').trim();
     } catch {
       projectName = '';
     }

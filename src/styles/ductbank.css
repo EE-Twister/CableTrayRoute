@@ -171,6 +171,8 @@ body.dark-mode .db-table td {
 
 .filter-btn {
     margin-left: 4px;
+    /* The padding of a button would leave 4 of its 28 px for the picture. */
+    padding: 0;
     background: transparent;
     border: none;
     cursor: pointer;
@@ -189,6 +191,7 @@ body.dark-mode .db-table td {
 .filter-btn svg {
     width: 0.9rem;
     height: 0.9rem;
+    flex: none;
     fill: currentColor;
 }
 
@@ -1297,7 +1300,10 @@ body.ductbank-page .toolbar-btn[aria-disabled="true"] {
 
 .ductbank-page .db-table td input,
 .ductbank-page .db-table td select {
+    box-sizing: border-box;
+    width: 100%;
     min-width: 7rem;
+    margin: 0;
 }
 
 .ductbank-page #conduitTable td:nth-child(6),

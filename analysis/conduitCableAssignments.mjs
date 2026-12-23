@@ -4,6 +4,7 @@
  * A conduit in a ductbank is numbered per ductbank, so C1 can exist in several of them. Cables call it "C1" or
  * "DB-1-C1". Where only the full name says which conduit is meant, the conduit is reported by its full name.
  */
+import { addToGroup } from '../utils/addToGroup.mjs';
 import { buildConduitCableMap, extractRacewayIds, recordId } from './conduitFill.mjs';
 import { listEveryConduit } from './projectConduits.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
@@ -60,7 +61,7 @@ export function assignConduitCables({ conduits = [], ductbanks = [], cables = []
         // So can the ductbank, named beside it.
         const beside = parents.flatMap(parent => [...(byName.get(key(`${parent}-${name}`)) ?? [])]);
         if (beside.length) { beside.forEach(label => found.add(label)); return; }
-        unclear.set(name, [...(unclear.get(name) ?? []), cable]);
+        addToGroup(unclear, name, cable);
         labels.filter(label => key(label) === key(name)).forEach(label => found.add(label));
       });
       found.forEach(label => cablesById.get(label)?.push(cable));

@@ -2819,6 +2819,9 @@ export function getProjectState() {
 /** The Units setting without a copy of the whole project: every number on a page asks for it. */
 export const getProjectUnits = () => project.settings?.units;
 
+/** The open project's name, also without a copy of it: each saved study is held against it. */
+export const getProjectName = () => project.name;
+
 /**
  * The project name another tab gave the shared working copy (by opening or
  * renaming a project there) since this tab opened its own, or null. While it
@@ -3364,6 +3367,7 @@ const api = {
   initializeProjectStorage,
   getProjectState,
   getProjectUnits,
+  getProjectName,
   getProjectSchemaLoadError,
   isWorkingCopyOutOfDate,
   setProjectState,
