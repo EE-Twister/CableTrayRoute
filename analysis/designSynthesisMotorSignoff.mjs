@@ -1,6 +1,5 @@
-import { fingerprintStudyValue } from './studyLifecycle.mjs';
-import { MOTOR_REQUIREMENT_LABELS } from './designSynthesisMotorRequirements.mjs';
-import { countGeneratedMotorProjections } from './designSynthesisMotorReadiness.mjs';
+import { MOTOR_REQUIREMENT_LABELS, countGeneratedMotorProjections } from './designSynthesisMotorReadiness.mjs';
+import { fingerprintProjectRecordHex } from '../utils/projectRecordFingerprint.mjs';
 
 export const MOTOR_SIGNOFF_GATE_ID = 'design-synthesis-motor-protection-unresolved';
 
@@ -31,9 +30,9 @@ function comparable(value) {
 }
 
 const pick = (record, fields) => Object.fromEntries(fields.map(field => [field, record?.[field]]));
-const hash = value => fingerprintStudyValue(comparable(value) ?? null);
+const hash = value => fingerprintProjectRecordHex(comparable(value) ?? null);
 /** The same item can be held in several places. Equal copies count once, in any order. */
-const hashAll = values => fingerprintStudyValue([...new Set(values.map(value => JSON.stringify(comparable(value) ?? null)))].sort());
+const hashAll = values => fingerprintProjectRecordHex([...new Set(values.map(value => JSON.stringify(comparable(value) ?? null)))].sort());
 
 const cableSize = cable => ({
   size: cable.conductor_size ?? cable.conductorSize,
@@ -115,7 +114,7 @@ export function motorDesignParts(project = {}) {
     const own = cableNames(cable);
     const slots = nodes.flatMap(node => Object.values(isRecord(node.breakerDetails) ? node.breakerDetails : {}))
       .filter(slot => own.has(key(slot?.cableTag))).map(slot => pick(slot, ['deviceType', 'poles', 'rating']));
-    parts[`Breaker for ${name}`] = fingerprintStudyValue([hash(cable.protectiveDevice), hashAll(slots)]);
+    parts[`Breaker for ${name}`] = fingerprintProjectRecordHex([hash(cable.protectiveDevice), hashAll(slots)]);
     parts[`One-line circuit ${name}`] = hashAll(connections
       .filter(item => overlaps(own, names([item.cable.id, item.cable.tag, item.cableRef, item.cableId])))
       .map(item => ({ ...cableSize(item.cable), device: item.cable.protectiveDevice, starter: item.cable.motor?.starter, motor: motorData(item.cable.motor) })));
@@ -127,7 +126,7 @@ export function motorDesignParts(project = {}) {
     parts[`Starter for ${tag}`] = hash(starter);
     const records = [...rows(project.equipment), ...rows(project.loads)].filter(item => overlaps(recordNames(item), own));
     const drawn = components.filter(item => overlaps(recordNames(item), own));
-    parts[`Motor ${tag}`] = fingerprintStudyValue([
+    parts[`Motor ${tag}`] = fingerprintProjectRecordHex([
       hash(motor), hashAll(records.map(ratingData)),
       hashAll(drawn.flatMap(item => [item.motor, item.physical?.motor]).filter(isRecord).map(motorData)),
     ]);
@@ -186,7 +185,11 @@ export function evaluateMotorSignoff(project = {}, approval = null) {
   const reasons = motorCables.map(incompleteReason).filter(Boolean);
   if (reasons.length) return blocked(`${reasons.join(' ')} Complete the motor in Design Synthesis and apply it again.`);
   const uncovered = uncoveredRecords(project, motorCables);
-  if (uncovered.length) return blocked(`${uncovered.map(own => [...own][0].toUpperCase()).filter((name, index, all) => all.indexOf(name) === index).join(', ')} has no motor cable with a saved starter. Generate and apply the design again.`);
+  if (uncovered.length) {
+    const unnamed = 'A motor record without a tag';
+    const labels = [...new Set(uncovered.map(own => [...own][0]?.toUpperCase() || unnamed))];
+    return blocked(`No motor cable with a saved starter covers: ${labels.join(', ')}. Generate and apply the design again.`);
+  }
 
   const parts = motorDesignParts(project);
   const checked = isRecord(approval?.checkedDesign) ? approval.checkedDesign : null;
@@ -195,7 +198,7 @@ export function evaluateMotorSignoff(project = {}, approval = null) {
   const recheck = changed.filter(name => !name.startsWith(LENGTH_PREFIX));
   if (recheck.length) return blocked(`Changed since the motor checks ran: ${recheck.join(', ')}. The checks and references no longer apply. Undo the change, or make it in Design Synthesis and apply again.`);
 
-  const design = fingerprintStudyValue(parts);
+  const design = fingerprintProjectRecordHex(parts);
   const motors = motorCables.map(cable => ({
     tag: text(cable.to_tag || cable.motor.id),
     basis: text(cable.motor.starter.basis),

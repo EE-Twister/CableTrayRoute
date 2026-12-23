@@ -202,7 +202,7 @@ test('incomplete records, a missing motor cable, an older Apply and a review cop
   withEdit(store.getCables, store.setCables, rows => { motorCable(rows).motor.starter.requirements.find(item => item.id === 'installation').reference = ''; }, closed(/L-03 still needs: Enclosure/));
   withEdit(store.getCables, store.setCables, rows => { delete motorCable(rows).motor.starter; }, closed(/no saved starter/));
   const project = readWorkflowProject();
-  closed(/no motor cable/)(gate({ ...project, cables: project.cables.filter(cable => !cable.motor) }));
+  closed(/No motor cable with a saved starter covers: L-03/)(gate({ ...project, cables: project.cables.filter(cable => !cable.motor) }));
   const { checkedDesign: _checked, ...older } = project.designGateApprovals[MOTOR_SIGNOFF_GATE_ID];
   closed(/before motor sign-off was available/)(gate({ ...project, designGateApprovals: { [MOTOR_SIGNOFF_GATE_ID]: older } }));
   store.setItem('designSynthesisReviewDraft', { status: 'preliminary-review-only' });
