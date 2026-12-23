@@ -234,3 +234,28 @@ console.log('sagTension.test.mjs — all assertions passed');
   assert.throws(() => runSagTension({ conductor: { ...DRAKE, area: 0 }, rulingSpan: 400 }), /area/);
   assert.throws(() => runSagTension({ conductor: DRAKE, rulingSpan: 400, stringingTemps: { min: 0, max: 1e6, step: 1 } }), /too many rows/);
 })();
+
+// The sag to hold against the ground is that of the longest span at its worst, which here is the hot bare conductor.
+{
+  const conductor = CONDUCTOR_LIBRARY[0];
+  const base = { conductor, spans: [500, 600, 550], district: 'heavy', designTensionPct: 50, stringingTemps: { min: 0, max: 120, step: 20 } };
+  const hot = runSagTension({ ...base, maxOperatingTempF: 167, attachmentHeightFt: 35, requiredClearanceFt: 20 });
+  assert.equal(hot.longestSpanFt, 600);
+  assert.equal(hot.maximumSag.key, 'hot');
+  assert.ok(hot.maximumSag.sagFt > hot.sagStates.find(state => state.key === 'loaded').sagFt, 'the iced sag is not the largest');
+  // Iced: 6.13 ft in the ruling span of 554.5 ft x (600 / 554.5)² = 7.17 ft.
+  approx(hot.sagStates.find(state => state.key === 'loaded').sagFt, hot.designSagFt * (600 / hot.rulingSpan) ** 2, 1e-9, 'loaded sag of the longest span');
+  approx(hot.groundClearanceFt, 35 - hot.maximumSag.sagFt, 1e-9, 'clearance');
+  assert.equal(hot.status, 'pass');
+  assert.equal(runSagTension({ ...base, maxOperatingTempF: 167, attachmentHeightFt: 35, requiredClearanceFt: 30 }).status, 'fail');
+  const open = runSagTension(base);
+  assert.deepEqual([open.status, open.groundClearanceFt, open.maximumSag.tempF], ['info', null, 120], 'no clearance, no verdict');
+
+  const { describeStudyAnswer } = await import('../analysis/studyAnswers.mjs');
+  await import('../analysis/answers/structural.mjs');
+  assert.match(describeStudyAnswer('sagTension', open).headline, /^The 600 ft span sags 8\.1 ft at most \(hot, 120 °F\)\.$/);
+  // A result saved before the longest span was worked out still gets its largest sag, from its table.
+  const { maximumSag, sagStates, longestSpanFt, ...old } = open;
+  assert.match(describeStudyAnswer('sagTension', old).headline, /^The 554 ft span sags 6\.9 ft at most \(hot, 120 °F\)\.$|^The 555 ft span sags 6\.9 ft/);
+  assert.equal(describeStudyAnswer('sagTension', { ...open, loadingCases: [{ tensionPctUts: 65 }] }).status, 'fail', 'over the NESC limit');
+}

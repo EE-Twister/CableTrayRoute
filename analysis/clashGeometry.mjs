@@ -135,6 +135,28 @@ export function boxGap(a, b) {
 }
 
 /**
+ * Where two boxes come closest: midway between the nearest points of their center lines, and midway along the stretch
+ * that two parallel ones share.
+ * @param {Box} a @param {Box} b @returns {Vector}
+ */
+export function closestPlace(a, b) {
+  const [u, v] = [a.axes[0], b.axes[0]];
+  const offset = subtract(b.center, a.center);
+  const uv = dot(u, v);
+  /** The station on `box` nearest to a point. @param {Vector} point @param {Box} box @param {Vector} axis */
+  const station = (point, box, axis) => clamp(dot(subtract(point, box.center), axis), -box.half[0], box.half[0]);
+  let s;
+  if (1 - uv * uv < 1e-9) {
+    const middle = dot(offset, u);
+    const [low, high] = [Math.max(-a.half[0], middle - b.half[0]), Math.min(a.half[0], middle + b.half[0])];
+    s = clamp((low + high) / 2, -a.half[0], a.half[0]);
+  } else s = clamp((dot(offset, u) - uv * dot(offset, v)) / (1 - uv * uv), -a.half[0], a.half[0]);
+  const onB = along(b.center, v, station(along(a.center, u, s), b, v));
+  const onA = along(a.center, u, station(onB, a, u));
+  return [(onA[0] + onB[0]) / 2, (onA[1] + onB[1]) / 2, (onA[2] + onB[2]) / 2];
+}
+
+/**
  * Whether an end of a tray lands on this leg: on its run, or within its width at the same height.
  * @param {Vector} point @param {Leg} leg @param {number} tolerance
  */

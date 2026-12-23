@@ -40,15 +40,25 @@ Each cable is placed in a compartment by, in order:
 
 If any assigned cable cannot be placed, the tray is reported as **incomplete** with the unassigned cables listed; a whole-tray average is never substituted. Raceways that cannot be evaluated for any reason (single-conductor arrangements, missing cable diameters, unlisted widths) appear as **incomplete** with the reason in the report, never as 0 % "ok".
 
-The Tray Fill page's **Packing Density** gauge and per-zone stackable/non-stackable percentages are geometric layout screens. They are not the NEC 392.22 allowance; the Article 392 result on the same page is the code check.
+### On the Tray Fill page
+
+- The answer at the top is the share of the NEC 392.22 allowance that the cables use, with 100% as the limit. With several compartments each has its own bar, and the fullest one decides.
+- A tray with a cable that has no diameter reads **Not calculated**. It is never a pass. **Fill in typical diameters** starts from the app's list, or from an estimate made from the conductors, and marks each such number **Default**. Replace them with the data sheet's values.
+- A missing weight doesn't stop the fill. Only the total weight waits, and it says for which cables.
+- **Packing density** in the table below the answer is the area of the cables divided by width times depth. It is a layout screen, not the NEC 392.22 allowance.
+- Parallel cables from the Cable Schedule are drawn and weighed one by one.
+
+### On the Conduit Fill page
+
+The answer holds the filled area against the limit for the number of cables in the conduit (53%, 31% or 40%) and names the smallest size of that conduit type that passes. The section numbers each cable as in the table and says how many have no room. In a project, a conduit loads with its cables from the schedules, and **New blank conduit** starts an empty one. Neither page writes to the schedules.
 
 ### Tray Fill Excel export
 
 **Export Excel** on the Tray Fill page writes three sheets. **Cables** and **Compartments** hold the inputs and remain the template that **Import Excel** reads. **Fill Analysis** reports, for each compartment, the selected Article 392 result that **Draw Tray** shows: arrangement, NEC 2023 clause, NEC table column (for example Table 392.22(A)(1) Column 1 or Table 392.22(A)(5) Column 2), used and allowable cable area or cable diameter sum (4/0-and-larger cables, or all cables over 2000 V), utilization of the selected allowance, status (selected-rule pass, selected-rule exceedance, or evidence incomplete), and which compartment governs. The overall status and governing compartment follow the compartmented-tray rule above: any exceedance fails the tray, the fullest compartment governs, and incomplete evidence or a cable assigned to a compartment that does not exist makes the result incomplete. Incomplete compartments show a blank utilization, never 0 %.
 
-The sheet also lists each compartment's geometric packing density (total cable cross-sectional area ÷ compartment width × depth, the gauge's formula), labelled as not an NEC limit. The on-screen stackable/non-stackable split depends on the drawn layout and is not repeated in the export.
+The sheet also lists each compartment's geometric packing density (total cable cross-sectional area ÷ compartment width × depth), labelled as not an NEC limit. The on-screen stackable/non-stackable split depends on the drawn layout and is not repeated in the export.
 
-The analysis is evaluated when you export, from the cables and compartments in the same workbook, so it always matches the inputs in the file. If you edited the table after the last **Draw Tray**, click **Draw Tray** again to bring the on-screen result up to date.
+The analysis is evaluated when you export, from the cables and compartments in the same workbook, so it always matches the inputs in the file. The result on the page follows every change once **Draw Tray** has been pressed.
 
 Conduit checks use the recognized wiring method and trade-size internal area plus the NEC Chapter 9 count-based 53%, 31%, or 40% screen. Installation-specific conditions, exact conductor/cable construction, nipples, and adopted-code requirements still require qualified review.
 

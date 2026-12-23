@@ -20,11 +20,11 @@ const OUTDATED = 'Inputs changed. Run again.';
 // Pages that calculate again on every change: [page, script, button, result, input, new value, first fill].
 const LIVE = [
   ['emf.html', 'src/pages/emf.js', 'calc-btn', 'results', 'load-current', '20000'],
-  ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180'],
-  ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2'],
-  ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180'],
-  ['cableFaultBracing.html', 'src/pages/cableFaultBracing.js', 'calcBtn', 'results', 'faultCurrent', '80'],
+  ['structuralcombinations.html', 'src/pages/structuralcombinations.js', 'calc-btn', 'results', 'wind-speed', '180', { 'wind-speed': '115', sds: '0.5', sd1: '0.2' }],
+  ['windload.html', 'src/pages/windload.js', 'calc-btn', 'results', 'wind-speed', '180', { 'wind-speed': '115' }],
+  ['seismicBracing.html', 'src/pages/seismicBracing.js', 'calcBtn', 'results', 'sds', '1.2', { sds: '0.5', sd1: '0.2' }],
+  ['supportspan.html', 'src/pages/supportspan.js', 'calcBtn', 'results', 'cableWeightPerFt', '180', { cableWeightPerFt: '30' }],
+  ['cableFaultBracing.html', 'src/pages/cableFaultBracing.js', 'calcBtn', 'results', 'faultCurrent', '80', { faultCurrent: '25', xrRatio: '10', spacing: '50' }],
   ['intlCableSize.html', 'src/pages/intlCableSize.js', 'calcBtn', 'results', 'loadAmps', '300', { loadAmps: '60' }],
   ['productconfig.html', 'src/pages/productconfig.js', 'configure-btn', 'results-section', 'span', '20', { 'cable-weight': '20', 'cable-csa': '10' }],
   ['autosize.html', 'src/pages/autosize.js', '#feeder-form [type="submit"]', 'feeder-results', 'feeder-amps', '300', { 'feeder-amps': '60' }],
@@ -47,7 +47,7 @@ const HELD = [
   ['sagtension.html', 'sagtension.js', 'run-btn', 'results', 'temp-max', '90'],
   ['lightningprotection.html', 'lightningprotection.js', 'run-btn', 'results', 'height', '26'],
   ['optimalpowerflow.html', 'optimalpowerflow.js', 'run-btn', 'results', 'demand-mw', '90'],
-  ['substationlayout.html', 'substationlayout.js', 'run-btn', 'results', null, null],
+  ['substationlayout.html', 'substationlayout.js', 'run-btn', 'results', null, null, { '.e-kv': '138' }],
   ['voltagestability.html', 'voltagestability.js', 'run-btn', 'results', 'lambda-max', '3'],
   ['lighting.html', 'src/pages/lighting.js', 'calculate-btn', 'results', 'room-length', '80'],
   ['busdust.html', 'busdust.js', 'calculate-btn', 'results', 'current-a', '2000'],
@@ -125,6 +125,7 @@ const EXTRA = {
     store.setTrays([{ tray_id: 'TR-1', inside_width: 12, tray_depth: 4 }]);
     page.byId('mode-schedule').checked = true;
     await page.set('mode-schedule', true);
+    for (const [id, value] of [['wind-speed', '115'], ['sds', '0.5'], ['sd1', '0.2']]) await page.set(id, value);
     await page.click('schedule-btn');
     const first = page.shown('schedule-results');
     assert.match(first, /TR-1/);
@@ -132,21 +133,26 @@ const EXTRA = {
     assert.notEqual(page.shown('schedule-results'), first);
     await page.set('wind-speed', '');
     assert.equal(page.shown('schedule-results'), '', 'a blank wind speed is not zero wind');
-    assert.match(page.notes()[0], /Enter a basic wind speed/);
+    assert.match(page.notes()[0], /Enter the basic wind speed/);
   },
   async exportsAndRows() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('conduitbend.html', 'src/pages/conduitbend.js', { registry: true });
-    if (!page.document.querySelector('#runs-container input')) await page.click('add-run-btn');
+    const height = page.document.querySelector('.bend-dim');
+    await page.set(height, '6');
     await page.click('run-btn');
-    assert.ok(page.shown('results'));
+    const first = page.shown('results');
+    assert.match(first, /8\.48/);
     assert.equal(page.byId('export-btn').disabled, false);
-    await page.set(page.document.querySelector('#runs-container input[type="number"]') || page.document.querySelector('#runs-container select'), '45');
+    await page.set(height, '10');
+    assert.match(page.shown('results'), /14\.1/, 'the list follows the drawing');
+    await page.set(height, '');
     assert.equal(page.shown('results'), '');
+    assert.match(page.notes()[0], /Enter the offset height/);
     assert.equal(page.byId('export-btn').disabled, true, 'the CSV of the old list is blocked');
-    await page.click('run-btn');
+    await page.set(height, '6');
     assert.equal(page.byId('export-btn').disabled, false);
-    // Removing a row is a change without an input event.
+    // Adding a row is a change without an input event, and the new run has no height yet.
     await page.click('add-run-btn');
     assert.equal(page.shown('results'), '');
   },

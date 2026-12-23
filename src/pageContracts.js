@@ -437,7 +437,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'conduitbend.html': contract({
     workflowStep: 'fillRouting',
     standaloneInputs: ['Conduit run bend list, pull-box locations, layout inputs, and imported route bends.'],
-    projectInputs: [conduits, cables, designBasis, approvals],
+    projectInputs: [{ ...conduits, required: false }, ductbanks, designBasis, approvals],
     outputs: [
       output('studyResults.conduitBendSchedule', 'study-result', 'Conduit bend schedule results, pull-box recommendations, and visual layout inputs.', ['projectreport.html']),
       studyApprovalOutput,
@@ -459,7 +459,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'seismicBracing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Seismic force inputs, brace spacing, tray/equipment weights, and anchorage assumptions.'],
-    projectInputs: [trays, cables, siteData],
+    projectInputs: [
+      trays, cables, siteData,
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.'),
+      projectInput('studyResults.windLoad', 'study-result', false, 'Height of the tray.')
+    ],
     outputs: [
       output('studyResults.seismicBracing', 'study-result', 'Saved brace forces and spacing, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
@@ -469,7 +473,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'cableFaultBracing.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Fault current, cable spacing, cleat spacing, system type, and safety factor inputs.'],
-    projectInputs: [cables, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current results used to seed bracing current inputs.'), designBasis],
+    projectInputs: [cables, designBasis, ...optionalUnless(sharedValueInputs, [cables, designBasis])],
     outputs: [
       exportOnly('Fault cable bracing requirements and cleat force reports.', ['projectreport.html'])
     ],
@@ -478,7 +482,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'trayhardwarebom.html': contract({
     workflowStep: 'fillRouting',
-    standaloneInputs: ['Tray segment geometry, product catalog selections, cover options, and QR settings.'],
+    standaloneInputs: ['Typed runs with their length, width and fittings, load class, section length, cover choice, and catalog product selections.'],
     projectInputs: [trays, cables, designBasis],
     outputs: [
       output('settings.trayHardwareCatalogCustomProducts', 'setting', 'Custom tray hardware catalog rows.', ['trayhardwarebom.html']),
@@ -532,7 +536,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'windload.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Wind speed, exposure, height, tray dimensions, cover condition, and fill profile.'],
-    projectInputs: [trays, cables, siteData],
+    projectInputs: [
+      trays, cables, siteData,
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.'),
+      projectInput('studyResults.seismicBracing', 'study-result', false, 'Height of the tray.')
+    ],
     outputs: [
       output('studyResults.windLoad', 'study-result', 'Saved wind pressure and side force, for one tray or every tray.', ['structuralcombinations.html', 'projectreport.html'])
     ],
@@ -640,7 +648,11 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'productconfig.html': contract({
     workflowStep: 'deliverables',
     standaloneInputs: ['Tray loading, environment, material, width/depth, and application selections.'],
-    projectInputs: [cables, trays, designBasis],
+    projectInputs: [
+      cables, trays, designBasis,
+      projectInput('studyResults.windLoad', 'study-result', false, 'Span between supports.'),
+      projectInput('studyResults.supportSpan', 'study-result', false, 'Planned support span.')
+    ],
     outputs: [
       exportOnly('Product configuration recommendations and specification text.', ['procurementschedule.html', 'projectreport.html'])
     ],
@@ -939,15 +951,15 @@ export const PAGE_CONTRACTS_BY_HREF = {
   }),
   'substationlayout.html': contract({
     workflowStep: 'studies',
-    standaloneInputs: ['Equipment list (tag, type, voltage) entered manually, loaded from the sample yard, or imported from the one-line.'],
+    standaloneInputs: ['Equipment list (tag, type, voltage) entered manually, loaded as an example, or imported from the one-line.'],
     projectInputs: [oneLine, designBasis, approvals],
     outputs: [
-      output('studyResults.substationLayout', 'study-result', 'Saved equipment placement, fenced area, and ground-grid perimeter.', ['groundgrid.html', 'projectreport.html']),
+      output('studyResults.substationLayout', 'study-result', 'Saved equipment placement, fenced area, and ground-grid perimeter.', ['projectreport.html']),
       studyApprovalOutput,
       exportOnly('Substation layout placement CSV exports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when at least one piece of placeable equipment is defined.', ['No equipment entered or imported from the one-line.']),
-    downstream: ['groundgrid.html', 'projectreport.html']
+    downstream: ['projectreport.html']
   }),
   'voltagestability.html': contract({
     workflowStep: 'studies',

@@ -4,7 +4,7 @@
  * Generates a screening-level 2D physical arrangement from a one-line
  * topology: equipment footprints snapped into voltage-level lanes, electrical
  * working clearances per IEEE 1119 / NESC, a perimeter fence, and a
- * ground-grid polygon that can seed the Ground Grid study.
+ * ground-grid outline, whose sizes are typed into the Ground Grid study.
  *
  * Coordinates and dimensions are in feet (US substation practice). The layout
  * is deterministic — the same equipment list always yields the same geometry.
@@ -75,7 +75,7 @@ export function classifyEquipment(typeOrSubtype) {
   const s = String(typeOrSubtype || '').toLowerCase();
   if (/transformer/.test(s) && !/instrument|potential|current|\bct\b|\bpt\b/.test(s)) return 'transformer';
   if (/breaker/.test(s)) return 'circuit_breaker';
-  if (/disconnect|switch(?!gear)|isolator/.test(s)) return 'disconnect';
+  if (/disconnect|switch(?!gear|board)|isolator/.test(s)) return 'disconnect';
   if (/switchgear|mcc|switchboard|panel/.test(s)) return 'switchgear';
   if (/capacitor/.test(s)) return 'capacitor_bank';
   if (/reactor|inductor/.test(s)) return 'reactor';
@@ -83,7 +83,7 @@ export function classifyEquipment(typeOrSubtype) {
   if (/motor/.test(s)) return 'motor';
   if (/arrester|surge/.test(s)) return 'arrester';
   if (/\bct\b|\bpt\b|instrument|potential transformer|current transformer|meter/.test(s)) return 'instrument';
-  if (/control building|control house|relay house/.test(s)) return 'control_building';
+  if (/control[ _](building|house)|relay[ _]house/.test(s)) return 'control_building';
   if (/load|motor_controller/.test(s)) return 'load';
   return 'default';
 }
@@ -107,8 +107,34 @@ export function clearanceForVoltage(kv) {
 // One-line extraction
 // ---------------------------------------------------------------------------
 
-/** Component types that are not placeable footprints (lanes / connections). */
-const NON_PLACEABLE = /^(bus|busbar|cable|line|annotation|dimension|sheet|link|node)$/i;
+/** Component types that are not placeable footprints (lanes, connections, notes and the utility). */
+const NON_PLACEABLE = /^(bus|busbar|busway|cable|line|feeder|annotation|text_box|dimension|sheet|sheet_link|link|link_source|link_target|node|subsystem|block|pin|source|utility|utility_source)$/i;
+
+/** Types of this page for a component of the One-Line. What isn't here is placed as "Other". */
+const YARD_TYPES = {
+  transformer: 'transformer', circuit_breaker: 'circuit_breaker', disconnect: 'disconnect_switch', switchgear: 'switchgear', capacitor_bank: 'capacitor_bank', reactor: 'reactor',
+  generator: 'generator', motor: 'motor', arrester: 'surge_arrester', instrument: 'instrument_transformer', control_building: 'control_building',
+};
+const INDOORS = /^(relay|relay_.*|overcurrent_relay|meter|ct_switch)$/i;
+
+/** The type in the list of this page. @param {string} type a type of this page or of the One-Line @param {string} [family] its wider type there, for a subtype such as "two_winding" */
+export function yardType(type, family = '') {
+  const text = String(type || '');
+  if (/^(ct|vt|pt|pt_vt)$/i.test(text)) return 'instrument_transformer';
+  if (/recloser/i.test(text)) return 'circuit_breaker';
+  if (/motor_(controller|starter)|^vfd$|starter|^ats$/i.test(text)) return 'other';
+  return YARD_TYPES[/** @type {'transformer'} */ (classifyEquipment(text))] || (family ? yardType(family) : 'other');
+}
+
+/** The highest voltage a component carries, in kV, or 0. A transformer stands with the equipment of its high side. @param {any} component */
+function componentKv(component) {
+  const holders = [component, component.props].filter(item => item && typeof item === 'object');
+  const read = (/** @type {string[]} */ keys, asKv = false) => holders.flatMap(holder => keys.map(key => toBaseKV(asKv ? { kV: holder[key] } : holder[key]))).filter(kv => Number.isFinite(kv) && kv > 0);
+  const sides = /transformer/i.test(`${component.type} ${component.subtype}`) ? read(['volts_primary', 'voltage_primary', 'volts_secondary', 'voltage_secondary']) : [];
+  const own = read(['voltage', 'volts', 'rated_voltage']);
+  const base = read(['kV', 'kv', 'baseKV'], true);
+  return Math.max(0, ...(sides.length ? [...sides, ...own] : own.length ? own.slice(0, 1) : base.slice(0, 1)));
+}
 
 /**
  * Flatten a one-line model into a placeable equipment list.
@@ -126,16 +152,29 @@ export function extractEquipment(oneLine) {
     for (const c of comps) {
       const type = c.subtype || c.type || '';
       if (!type || NON_PLACEABLE.test(String(c.type || '')) || NON_PLACEABLE.test(String(type))) continue;
-      const kv = toBaseKV(c.voltage) ?? 0;
       out.push({
         id: c.id || c.ref || c.label || `EQ${out.length + 1}`,
-        tag: c.ref || c.label || c.id || `EQ${out.length + 1}`,
+        tag: c.ref || c.tag || c.label || c.id || `EQ${out.length + 1}`,
         type,
-        voltageKv: Number.isFinite(kv) ? kv : 0,
+        ...(c.type && c.type !== type ? { family: c.type } : {}),
+        voltageKv: componentKv(c),
       });
     }
   }
   return out;
+}
+
+/**
+ * The equipment of the One-Line in the types of this page, and what needs a look.
+ * @param {any} oneLine
+ * @returns {{ equipment: Array<{ id: string, tag: string, type: string, voltageKv: number }>, other: string[], indoors: string[] }}
+ *   `other` have no type here and get a general footprint. `indoors` are relays and meters, which stand in a building and are left out.
+ */
+export function importEquipment(oneLine) {
+  const found = extractEquipment(oneLine);
+  const indoors = found.filter(item => INDOORS.test(item.type));
+  const equipment = found.filter(item => !indoors.includes(item)).map(({ family, ...item }) => ({ ...item, type: yardType(item.type, family) }));
+  return { equipment, other: equipment.filter(item => item.type === 'other').map(item => item.tag), indoors: indoors.map(item => item.tag) };
 }
 
 // ---------------------------------------------------------------------------
@@ -247,10 +286,10 @@ export function generateLayout(equipment, opts = {}) {
 
   const warnings = [];
   if (!footprints.length) {
-    warnings.push('No placeable equipment found. Add transformers, breakers, switchgear, or other apparatus to the one-line.');
+    warnings.push('There is no equipment to place.');
   }
   if (voltages.length > 4) {
-    warnings.push(`${voltages.length} distinct voltage levels detected — verify the lane grouping matches the intended bus arrangement.`);
+    warnings.push(`${voltages.length} voltage levels were found. Check that the rows match the buses you want.`);
   }
   const tags = items => items.map(f => f.tag).join(', ');
   const noVoltage = footprints.filter(f => !(f.voltageKv > 0));
@@ -262,9 +301,8 @@ export function generateLayout(equipment, opts = {}) {
   if (aboveTable.length) {
     warnings.push(`The clearances here stop at ${maxTableKv} kV. ${tags(aboveTable)} needs more than the ${CLEARANCE_TABLE_FT.at(-1).ft} ft drawn; use the project's own clearances.`);
   }
-  const unclassified = footprints.filter(f => f.typeKey === 'default').length;
-  if (unclassified > 0) {
-    warnings.push(`${unclassified} component(s) used a generic footprint — refine the equipment type for an accurate arrangement.`);
+  if (footprints.some(f => f.typeKey === 'default')) {
+    warnings.push(`${tags(footprints.filter(f => f.typeKey === 'default'))}: no type, so a general footprint of ${EQUIPMENT_FOOTPRINTS.default.w} x ${EQUIPMENT_FOOTPRINTS.default.h} ft is drawn. Pick a type if one fits.`);
   }
 
   return {

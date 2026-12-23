@@ -52,7 +52,8 @@ import { drawAtWidth, drawing, escapeXml, h, toMarkup } from './svgKit.mjs';
 
 const elementOf = (input, root) => (typeof input === 'string' ? root.querySelector(input) : input) || null;
 const limitOf = (own, element, name) => {
-  const limit = own ?? element?.getAttribute?.(name);
+  // A field the unit layer converts shows its limits in the shown unit. Its property has them in the unit of its value.
+  const limit = own ?? (element?.dataset?.baseUnit ? element[name] : null) ?? element?.getAttribute?.(name);
   return limit === null || limit === undefined || limit === '' || !Number.isFinite(Number(limit)) ? null : Number(limit);
 };
 
@@ -84,10 +85,12 @@ export function readSketchField(key, field, element = null) {
   }
   const [min, max] = [limitOf(field.min, element, 'min'), limitOf(field.max, element, 'max')];
   // The limits of an input are in what it shows. A value read another way is only held against limits given here.
-  const held = field.read && field.min === undefined && field.max === undefined ? Number(raw) : number;
+  const own = !field.read || field.min !== undefined || field.max !== undefined;
+  const held = own ? number : Number(raw);
+  const limitText = limit => (own && field.text ? field.text(limit, unit) : withUnit(String(limit)));
   const low = min !== null && held < min;
   const high = max !== null && held > max;
-  const range = min !== null && max !== null ? `${min} to ${withUnit(String(max))}` : min !== null ? `${withUnit(String(min))} or more` : `${withUnit(String(max))} or less`;
+  const range = min !== null && max !== null ? `${own && field.text ? limitText(min) : min} to ${limitText(max)}` : min !== null ? `${limitText(min)} or more` : `${limitText(max)} or less`;
   return {
     ...base, value: number, number, state: low || high ? 'range' : 'ok', text: show(number),
     problem: low || high ? `should be ${range}` : '', num: () => number,

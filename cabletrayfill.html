@@ -94,9 +94,9 @@
         <details id="page-help" class="page-help" open>
           <summary>How to use this page</summary>
           <dl class="page-help__lines">
-            <div><dt>What to enter</dt><dd>Inside width and load depth of the tray, the tray type, and each cable with its size, conductors, outside diameter and weight.</dd></div>
-            <div><dt>What you get</dt><dd>A cross-section to scale, the fill allowed by NEC 392.22 with the fill used, and the weight per foot.</dd></div>
-            <div><dt>What it means</dt><dd>Pass or fail comes from the NEC 392.22 rule that is named beside it. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.</dd></div>
+            <div><dt>What to enter</dt><dd>Inside width and load depth of the tray, the tray type, and each cable with its conductors, size, outside diameter and weight. The conductors and the size are enough to start from typical values.</dd></div>
+            <div><dt>What you get</dt><dd>A cross-section to scale, the share of the NEC 392.22 allowance that the cables use, and the weight per foot.</dd></div>
+            <div><dt>What it means</dt><dd>At 100% of the allowance the tray is at the code limit, and the rule behind it is named below the answer. Packing density only shows how crowded the tray looks, so a tray may pass at a high density and fail at a low one.</dd></div>
           </dl>
         </details>
         <!-- /page-help -->
@@ -115,6 +115,9 @@
 
         <section id="tray-fill-handoff" class="workflow-next-action" aria-live="polite" data-no-print></section>
 
+  <div class="tool-columns">
+  <div class="tool-columns__sketch"><div id="svgContainer"></div></div>
+  <div class="tool-columns__inputs">
         <!-- TRAY PARAMETERS -->
         <fieldset id="trayParameters" class="card tray-fill-card tray-step" data-step-label="Tray">
     <legend><strong>Tray Parameters</strong></legend>
@@ -156,6 +159,7 @@
         <input type="text" id="trayName" placeholder="e.g. Main Power Run" />
       </div>
     </div>
+    <label class="tray-fill-checkbox"><input type="checkbox" id="largeSpacing" /> Leave one diameter between the large cables (4/0 and up)</label>
   </fieldset>
 
   <!-- COMPARTMENT CONFIGURATION -->
@@ -165,41 +169,16 @@
     <button id="addCompartmentBtn" type="button">+ Add Compartment</button>
     <p id="compartmentWidthWarning" data-units-text="in" class="warning" hidden></p>
   </fieldset>
-
-  <!-- PROFILE CONTROLS -->
-  <section id="profileControls" class="card tray-fill-card tray-profile-card" aria-labelledby="profile-title">
-    <div class="schedule-card-header">
-      <div>
-        <h2 id="profile-title">Profiles <button class="helpBtn" data-help="Profiles are saved locally to your browser." data-doc="docs/tutorial.html#trayfill">?</button></h2>
-        <p class="field-hint">Save common cable sets and reload them when analyzing similar tray runs.</p>
-      </div>
-      <button id="saveProfileBtn" class="btn toolbar-btn" type="button" title="Save this tray cable profile">
-        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
-        Save Profile
-      </button>
-    </div>
-    <div class="tray-profile-actions">
-      <label for="profileList">Load Profile</label>
-      <select id="profileList">
-        <option value="">-- no profiles saved --</option>
-      </select>
-      <button id="loadProfileBtn" class="btn toolbar-btn" type="button">
-        <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
-        Load
-      </button>
-      <button id="deleteProfileBtn" class="btn btn-danger toolbar-btn" type="button">
-        <img src="icons/toolbar/trash.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
-        Delete
-      </button>
-    </div>
-  </section>
+  </div>
+  <div class="tool-columns__answer"><div id="tray-answer" data-units-text="in lb/ft" aria-live="polite"></div></div>
+  </div>
 
   <!-- CABLE ENTRY TABLE -->
   <section class="card cable-schedule-card tray-cable-entry-card tray-step" data-step-label="Cables" aria-labelledby="cable-entry-title">
     <div class="schedule-card-header">
       <div>
         <h2 id="cable-entry-title">Cable Entries</h2>
-        <p class="field-hint">Enter required cable data, then draw the tray to validate fill and placement.</p>
+        <p class="field-hint">One row for each cable. Its number stands on the cable in the section above.</p>
       </div>
       <button id="addCableBtn" class="btn btn-accent toolbar-btn" type="button">
         <img src="icons/toolbar/add-arrangement.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -221,13 +200,13 @@
         <tr>
           <th scope="col" data-filter-label="Tag">
             <div class="tray-table-heading">
-              <span class="tray-column-label">Tag<span class="required">*</span></span>
+              <span class="tray-column-label">Tag</span>
               <span class="tray-column-actions"><button class="helpBtn" data-help="Unique identifier or label for the cable." data-doc="docs/tutorial.html#trayfill">?</button></span>
             </div>
           </th>
           <th scope="col" data-filter-label="Cable Type">
             <div class="tray-table-heading">
-              <span class="tray-column-label">Cable Type<span class="required">*</span></span>
+              <span class="tray-column-label">Cable Type</span>
               <span class="tray-column-actions"><button class="helpBtn" data-help="Classify as Power, Control, or Signal." data-doc="docs/tutorial.html#trayfill">?</button></span>
             </div>
           </th>
@@ -263,7 +242,7 @@
           </th>
           <th scope="col" data-filter-label="Weight" data-base-unit="lb/ft">
             <div class="tray-table-heading">
-              <span class="tray-column-label">Weight (lbs/ft)<span class="required">*</span></span>
+              <span class="tray-column-label">Weight (lbs/ft)</span>
               <span class="tray-column-actions"><button class="helpBtn" data-help="Cable weight per length of cable." data-doc="docs/tutorial.html#trayfill">?</button></span>
             </div>
           </th>
@@ -288,10 +267,7 @@
       </tbody>
     </table>
     </div>
-    <p class="info-text">
-      <strong>Conductors/Size:</strong> Enter the number of conductors and conductor size or pick one of the defaults.<br>
-      OD & Weight auto-fill if you select a default.
-    </p>
+    <p class="info-text">Enter the conductors and the size to start from a typical diameter and weight, or take a cable from the list under OD. Both can be typed over. Without a weight the fill is still checked, only the total weight waits.</p>
     <!-- DATASOURCE for default configurations -->
     <datalist id="sizeList">
       <!-- Populated by script -->
@@ -299,41 +275,11 @@
   </section>
 
   <section class="card tray-fill-results-card" aria-label="Tray fill results">
-    <div class="tray-fill-results-header">
-      <div>
-        <h2>Fill Analysis</h2>
-        <p class="field-hint">Draw the tray to generate the scaled cross-section and compartment warnings.</p>
-      </div>
-      <aside class="tray-fill-gauge-card" aria-label="Tray fill gauge summary" aria-live="polite">
-        <div class="tray-fill-gauge-meta">
-          <span class="tray-fill-gauge-title">Packing Density Gauge</span>
-          <span id="trayFillStatus" class="tray-fill-status is-ok">Ready</span>
-        </div>
-        <p class="field-hint tray-fill-gauge-note">Geometric screen, not the NEC 392.22 allowance — see the Article 392 result for compliance.</p>
-        <div class="tray-fill-gauge-content">
-          <div id="fill-gauge-container" class="fill-gauge-wrapper"></div>
-          <dl class="tray-fill-gauge-stats">
-            <div>
-              <dt>Packing density</dt>
-              <dd id="trayFillValue">0.0%</dd>
-            </div>
-            <div>
-              <dt>Review threshold</dt>
-              <dd id="trayFillLimit">50%</dd>
-            </div>
-          </dl>
-        </div>
-      </aside>
-    </div>
+    <h2>Fill Analysis</h2>
+    <p class="field-hint">Draw Tray gives the answer beside the tray at the top, and the figures behind it here. After that both follow your changes.</p>
 
-    <!-- CONTROLS: Spacing Checkbox + Draw, Expand, Import/Export -->
+    <!-- CONTROLS: Draw, Expand, Import/Export -->
     <div id="controls" class="cable-toolbar tray-fill-toolbar" role="toolbar" aria-label="Tray fill actions">
-      <div class="toolbar-group tray-fill-option-group">
-        <label class="tray-fill-checkbox">
-          <input type="checkbox" id="largeSpacing" />
-          Add one-diameter spacing between Non-Stackable Cables
-        </label>
-      </div>
       <div class="toolbar-group">
         <button id="drawBtn" class="btn btn-accent toolbar-btn" type="button">
           <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
@@ -381,7 +327,34 @@
     </div>
 
     <div id="results" data-units-text="in in2 lb/ft"></div>
-    <div id="svgContainer" data-units-text="in lb/ft" class="paper-sheet"></div>
+  </section>
+
+  <!-- PROFILE CONTROLS -->
+  <section id="profileControls" class="card tray-fill-card tray-profile-card" aria-labelledby="profile-title">
+    <div class="schedule-card-header">
+      <div>
+        <h2 id="profile-title">Profiles <button class="helpBtn" data-help="Profiles are saved locally to your browser." data-doc="docs/tutorial.html#trayfill">?</button></h2>
+        <p class="field-hint">Save common cable sets and reload them when analyzing similar tray runs.</p>
+      </div>
+      <button id="saveProfileBtn" class="btn toolbar-btn" type="button" title="Save this tray cable profile">
+        <img src="icons/toolbar/validate.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+        Save Profile
+      </button>
+    </div>
+    <div class="tray-profile-actions">
+      <label for="profileList">Load Profile</label>
+      <select id="profileList">
+        <option value="">-- no profiles saved --</option>
+      </select>
+      <button id="loadProfileBtn" class="btn toolbar-btn" type="button">
+        <img src="icons/toolbar/import.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+        Load
+      </button>
+      <button id="deleteProfileBtn" class="btn btn-danger toolbar-btn" type="button">
+        <img src="icons/toolbar/trash.svg" alt="" aria-hidden="true" class="control-icon" loading="lazy" decoding="async">
+        Delete
+      </button>
+    </div>
   </section>
 
   <nav class="step-nav" aria-label="Workflow navigation">
@@ -416,17 +389,17 @@
           <h3>Profile Management</h3>
           <p>Save or load groups of cables as profiles stored in your browser.</p>
           <h3>Entering Cables</h3>
-          <p>Use <em>Add Cable</em> to create rows. Each column's <strong>?</strong> button explains the field.</p>
+          <p>Use <em>Add Cable</em> to create rows. With the conductors and the size a typical diameter and weight are filled in and marked Default. Type the values of the data sheet over them. Each column's <strong>?</strong> button explains the field.</p>
           <h3>Controls</h3>
           <ul>
-            <li><strong>Add one-diameter spacing</strong> adds separation for non-stackable cables.</li>
-            <li><strong>Draw Tray</strong> generates a small tray diagram.</li>
-            <li><strong>Expand Image</strong> opens a larger graphic with copy and print options.</li>
+            <li><strong>Leave one diameter</strong> spreads the large cables in the drawing. It doesn’t change the code result.</li>
+            <li><strong>Draw Tray</strong> gives the answer. From then on it follows your changes.</li>
+            <li><strong>Expand</strong> opens a larger picture with copy and print options.</li>
             <li><strong>Import/Export Excel</strong> transfers the cable list to and from Excel.</li>
             <li><strong>Import Help</strong> shows tips for formatting Excel files.</li>
           </ul>
           <h3>Results</h3>
-          <p>After drawing, tray size recommendations and fill details appear along with the graphic.</p>
+          <p>The answer says how much of the NEC 392.22 allowance the cables use, for each compartment. 100% is the code limit. If a cable has no diameter, the tray reads Not calculated.</p>
           <p>Use the blue help buttons throughout the page for quick explanations of specific fields.</p>
         </div>
       </div>

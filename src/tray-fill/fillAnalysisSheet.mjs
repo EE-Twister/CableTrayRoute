@@ -3,10 +3,10 @@ import { evaluateTrayFill, summarizeTrayFillResult, trayFillTableReference, NEC_
 /**
  * Pure builder for the Tray Fill page's "Fill Analysis" workbook sheet.
  *
- * Each compartment is evaluated exactly as the page's Draw Tray handler does:
+ * Each compartment is evaluated exactly as the page does:
  * cables are grouped by their one-based compartment (`zone`), and
  * evaluateTrayFill receives the compartment's own width and depth. The
- * geometric packing density uses the page gauge's formula and is reported
+ * geometric packing density is reported
  * separately because it is a layout screen, not an NEC limit.
  */
 
@@ -123,7 +123,7 @@ export function buildTrayFillAnalysisRows(input = {}) {
     ['Tray', input.trayName || '(unnamed)'],
     ['Tray type', TRAY_TYPE_LABELS[input.trayType] || String(input.trayType || 'not set')],
     ['Code basis', `${basis.standard} ${basis.edition} ${basis.article}, ${basis.table} (selected Article 392 rules)`],
-    ['Evaluated', 'At export, from the Cables and Compartments sheets in this workbook. Click Draw Tray to refresh the on-screen result.'],
+    ['Evaluated', 'At export, from the Cables and Compartments sheets in this workbook.'],
     ['Overall Article 392 status', trayFillStatusLabel(analysis.status)],
     ['Governing compartment', analysis.governingCompartment || ''],
     [],
@@ -163,7 +163,7 @@ export function buildTrayFillAnalysisRows(input = {}) {
   rows.push([]);
   rows.push(['Notes']);
   rows.push(['Utilization is the share of the selected NEC 2023 Article 392.22(A) allowance in use; above 100 % exceeds it. "Evidence incomplete" means the selected rules could not be applied, so no utilization is reported.']);
-  rows.push(['Geometric packing density = total cable cross-sectional area ÷ (compartment width × depth). It is a layout screen, not an NEC limit; the page\'s 40 %/50 % density review thresholds are not code limits.']);
+  rows.push(['Geometric packing density = total cable cross-sectional area ÷ (compartment width × depth). It is a layout screen, not an NEC limit; it is no code result.']);
   if (analysis.unassignedCables.length) {
     rows.push([`Not evaluated: ${analysis.unassignedCables.join(', ')} ${analysis.unassignedCables.length === 1 ? 'is' : 'are'} assigned to a compartment that does not exist, so the overall status is incomplete.`]);
   }
