@@ -161,6 +161,68 @@ const cases = {
     assert.match(text(page.byId('mounting-height').closest('label').nextElementSibling), /Mounting height must be above the workplane height/);
     assert.deepEqual(page.problems, []);
   },
+
+  async groundGrid() {
+    const page = await open('groundgrid', {
+      project: 'Plant',
+      before: store => {
+        store.updateSiteData({ soilResistivityOhmM: 180 }, { from: 'Test' });
+        store.setOneLine({ activeSheet: 0, sheets: [{ name: 'One', components: [{ id: 'swgr', type: 'bus', label: 'SWGR-1', connections: [] }, { id: 'mcc', type: 'bus', label: 'MCC-1', connections: [] }] }] });
+        const save = (key, result) => store.saveStudyResult(key, result, store.captureStudyRunContext(key, { inputs: { fixture: 1 }, options: {}, dependencies: [] }));
+        save('shortCircuit', { swgr: { threePhaseKA: 20, lineToGroundKA: 3 } });
+        save('arcFlash', { swgr: { clearingTime: 0.4, calculationInputs: { clearingTimeSource: 'protective-device-total-clearing-curve' } } });
+      },
+    });
+    const run = async () => { page.byId('ground-grid-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await page.wait(60); };
+    const fieldNote = id => text(page.byId(id).closest('.field-row'));
+    assert.equal(page.byId('soil-rho').value, '180', 'soil resistivity of the site');
+    assert.equal(page.byId('irr-rho').value, '180', 'and the second tab follows');
+    assert.match(answer(page), /Not checked yet/);
+    // The earth fault of a place on the One-Line. A place without a study leaves the field blank and says so.
+    page.type('gg-fault-place', 'swgr');
+    assert.deepEqual([page.byId('grid-current').value, page.byId('fault-duration').value, page.byId('irr-current').value], ['3000', '0.4', '3000']);
+    assert.match(fieldNote('grid-current'), /From Short Circuit/);
+    assert.equal(page.byId('grid-current-basis').hidden, false);
+    page.type('gg-fault-place', 'mcc');
+    assert.equal(page.byId('grid-current').value, '');
+    assert.match(fieldNote('grid-current'), /Missing/);
+    await run();
+    assert.match(fieldNote('grid-current'), /Grid current must be more than 0\. It is empty now/);
+    assert.equal(text(page.byId('results')), '');
+    page.type('gg-fault-place', 'swgr');
+    await run();
+    assert.match(answer(page), /^✕ ?Fails Someone who touches the equipment in a fault can get [\d,]+ V, and \d+ V is the limit\./);
+    assert.match(text(page.byId('results')), /Touch Voltage.*✕ FAIL.*Step Voltage/);
+    // The colors and their scale are about one check, and the scale says which.
+    const map = () => text(page.byId('ground-grid-preview-top'));
+    assert.match(map(), /Touch voltage, share of its limit/);
+    page.type('overlay-check', 'step');
+    assert.match(map(), /Step voltage, share of its limit/);
+    page.type('soil-rho', '20');
+    assert.equal(text(page.byId('results')), '', 'an edit takes the old result away');
+    assert.match(answer(page), /Not checked yet/);
+    page.type('grid-current', '400');
+    await run();
+    assert.match(answer(page), /Touch and step voltage are within their limits/);
+    // Example measurements never reach a study of this site.
+    page.byId('soil-fit-btn').click();
+    assert.match(text(page.byId('soil-message')), /Enter at least 3 measurements\. There are none yet/);
+    page.byId('soil-example-btn').click();
+    page.byId('soil-fit-btn').click();
+    assert.match(text(page.byId('soil-message')), /fitted to the example measurements/);
+    assert.equal(page.byId('soil-use-in-analysis-btn').disabled, true);
+    assert.equal(page.byId('irr-soil-source').querySelector('[value="fitted"]').disabled, true);
+    // The irregular grid names the field that is wrong, and gives the same kind of answer.
+    page.type('irr-depth', '');
+    page.byId('irregular-analyze-btn').click();
+    await page.wait(40);
+    assert.match(fieldNote('irr-depth'), /Enter a burial depth above 0/);
+    page.type('irr-depth', '0.5');
+    page.byId('irregular-analyze-btn').click();
+    await page.wait(40);
+    assert.match(text(page.byId('irr-answer')), /Touch voltage [\d,]+ V/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 if (process.argv[2] in cases) {

@@ -7,6 +7,7 @@ import { runLightingStudy } from '../analysis/lighting.mjs';
 import { chartNode } from '../src/components/chartKit.mjs';
 import { lightAlongPath, lightMapNode } from '../src/safety/lightLevels.mjs';
 import { drawLightingRoom } from '../src/safety/lightingSketch.mjs';
+import { shareHue, shownCheck, voltageScaleNode } from '../src/safety/groundVoltageScale.mjs';
 import { drawBessDistances } from '../src/safety/bessDistanceSketch.mjs';
 
 const WIDTHS = [280, 320, 500, 640];
@@ -41,4 +42,16 @@ it('draws the light on the floor and along the path', () => {
       assert.deepEqual(findLayoutProblems(chartNode(lightAlongPath(pointEstimate, { length, width }), { width: screen })), [], `path of ${length} x ${width} at ${screen}`);
     }
   }
+});
+
+it('draws the scale of the ground grid map, and red only from the limit on', () => {
+  for (const [Em, Etouch, Es, Estep] of [[900, 700, 300, 2300], [1, 700, 2, 2300], [99999, 150, 88888, 500], [600, 700, 2299, 2300]]) {
+    for (const chosen of ['governing', 'touch', 'step']) {
+      const node = voltageScaleNode(shownCheck({ Em, Etouch, Es, Estep }, chosen), { x: 10, y: 14 });
+      assert.deepEqual(findLayoutProblems({ tag: 'svg', attrs: { viewBox: '0 0 220 130' }, children: [node] }), [], `${chosen}: ${Em} of ${Etouch}`);
+    }
+  }
+  assert.equal(shownCheck({ Em: 600, Etouch: 700, Es: 2299, Estep: 2300 }).kind, 'step', 'the one closer to its limit');
+  assert.deepEqual([0, 0.5, 1, 1.4].map(shareHue), [145, 48, 0, 0]);
+  assert.ok(shareHue(0.99) > 0);
 });

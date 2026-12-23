@@ -1102,8 +1102,9 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'groundgrid.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Grid geometry, soil resistivity, fault current, clearing time, surface layer, and risk points.'],
-    projectInputs: [siteData, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis],
+    projectInputs: [siteData, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Fault current context for ground grid checks.'), designBasis, ...optionalUnless(sharedValueInputs, ['studyResults.shortCircuit'])],
     outputs: [
+      output('settings.siteData', 'setting', 'Site values corrected in the strip above the soil section.', ['groundgrid.html', 'cathodicprotection.html']),
       exportOnly('Ground grid safety reports and hazard map exports.', ['projectreport.html'])
     ],
     readiness: ready('Ready when grid geometry, soil model, and fault clearing inputs are valid.', ['Missing grid dimensions, soil data, fault current, or clearing time.']),

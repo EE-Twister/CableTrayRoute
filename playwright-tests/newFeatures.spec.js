@@ -192,7 +192,7 @@ test.describe('Ground Grid Analysis', () => {
     await page.fill('#grid-current', '5000');
     await page.fill('#fault-duration', '0.5');
 
-    await page.click('button[type="submit"]');
+    await page.click('#ground-grid-form button[type="submit"]');
 
     const results = page.locator('#results');
     await expect(results).not.toBeEmpty();
@@ -204,7 +204,7 @@ test.describe('Ground Grid Analysis', () => {
     await page.fill('#grid-current', '1000');
     await page.fill('#fault-duration', '0.5');
 
-    await page.click('button[type="submit"]');
+    await page.click('#ground-grid-form button[type="submit"]');
 
     // Should render a results table
     const table = page.locator('#results table');
@@ -252,7 +252,7 @@ test.describe('Ground Grid Analysis', () => {
     await page.fill('#surface-rho', '300');
     await page.fill('#surface-hs', '0.1');
 
-    await page.click('button[type="submit"]');
+    await page.click('#ground-grid-form button[type="submit"]');
 
     const results = page.locator('#results');
     await expect(results).toContainText('Step Voltage');

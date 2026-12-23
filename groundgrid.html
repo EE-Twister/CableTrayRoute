@@ -86,23 +86,16 @@
           <p class="groundgrid-eyebrow">IEEE 80-2013 Safety Study</p>
           <h1>Ground Grid</h1>
           <p class="groundgrid-hero-copy">
-            Build the grid geometry, inspect touch and step-voltage risk, and review practical design actions from one visual workspace.
+            Draw the buried grid, see whether a person can touch and step safely during a fault, and see what to change if not.
           </p>
-        </div>
-        <div class="groundgrid-hero-status" id="ground-grid-status" role="status" aria-live="polite">
-          <span class="groundgrid-status-dot groundgrid-status-dot--pending" aria-hidden="true"></span>
-          <div>
-            <strong>Awaiting Analysis</strong>
-            <span>Run analysis to calculate IEEE 80 safety margins.</span>
-          </div>
         </div>
       </header>
       <!-- page-help -->
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, the grid current, the clearing time and the surface rock.</dd></div>
-          <div><dt>What you get</dt><dd>Grid resistance, ground potential rise, and touch and step voltages with their tolerable limits.</dd></div>
+          <div><dt>What to enter</dt><dd>Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, and the surface rock. Pick the place of the earth fault to take its current and clearing time from the project, or type them.</dd></div>
+          <div><dt>What you get</dt><dd>Touch and step voltage against their limits, the rise of the whole grid, and a map with the voltage in colors.</dd></div>
           <div><dt>What it means</dt><dd>Touch and step voltage must both be below the limit. If touch voltage fails, put conductors closer together or add rods at the edge. Crushed rock raises the limit.</dd></div>
         </dl>
       </details>
@@ -155,13 +148,13 @@
       <div id="gg-panel-ieee80" role="tabpanel" aria-labelledby="gg-tab-ieee80">
       <div class="groundgrid-shell">
         <aside class="groundgrid-input-panel" aria-label="Ground grid study inputs">
+          <div id="gg-site-place"></div>
           <form id="ground-grid-form" novalidate>
             <div class="groundgrid-panel-header">
               <div>
                 <p class="groundgrid-eyebrow">Inputs</p>
                 <h2>Study Setup</h2>
               </div>
-              <span class="groundgrid-input-count">5 sections</span>
             </div>
 
             <div class="field-row groundgrid-unit-row">
@@ -302,6 +295,13 @@
 
             <fieldset class="groundgrid-input-section">
               <legend><strong>Electrical Parameters</strong></legend>
+              <div class="field-row" id="gg-fault-place-row" hidden>
+                <label for="gg-fault-place">Where is the earth fault?</label>
+                <select id="gg-fault-place" aria-describedby="gg-fault-place-hint"><option value="">Type the values</option></select>
+                <p id="gg-fault-place-hint" class="field-hint">
+                  Pick a place on the One-Line to take its earth fault current and clearing time from the saved studies.
+                </p>
+              </div>
               <div class="field-row">
                 <label for="grid-current">
                   I<sub>g</sub> - Maximum grid current (A)
@@ -311,6 +311,9 @@
                        value="5000" required aria-describedby="grid-current-hint">
                 <p id="grid-current-hint" class="field-hint">
                   Maximum grid current I<sub>G</sub> = decrement factor × current split factor × symmetrical ground fault current (3I0). Use the asymmetrical value, not the raw fault current. Obtain 3I0 from the Short Circuit study.
+                </p>
+                <p id="grid-current-basis" class="field-hint" hidden>
+                  This is the whole earth fault current of the Short Circuit study. If part of it returns through overhead ground wires or neutrals, multiply it by the split factor. Then multiply it by the decrement factor.
                 </p>
               </div>
 
@@ -366,34 +369,13 @@
 
             <div id="controls" class="groundgrid-sticky-actions">
               <button type="submit" class="primary-btn">Analyze Ground Grid</button>
-              <p class="field-hint">The map updates live. The dashboard updates after analysis.</p>
+              <p class="field-hint">The drawing follows every change. The answer needs a new analysis.</p>
             </div>
           </form>
         </aside>
 
         <section class="groundgrid-visual-workspace" aria-labelledby="grid-visual-title">
-          <div class="groundgrid-kpi-grid" id="ground-grid-kpis" aria-label="Ground grid safety dashboard">
-            <article class="groundgrid-kpi-card groundgrid-kpi-card--pending">
-              <span>Touch Voltage</span>
-              <strong>--</strong>
-              <small>Run analysis for Em / Etouch</small>
-            </article>
-            <article class="groundgrid-kpi-card groundgrid-kpi-card--pending">
-              <span>Step Voltage</span>
-              <strong>--</strong>
-              <small>Run analysis for Es / Estep</small>
-            </article>
-            <article class="groundgrid-kpi-card groundgrid-kpi-card--pending">
-              <span>GPR</span>
-              <strong>--</strong>
-              <small>Transferred-voltage review appears here</small>
-            </article>
-            <article class="groundgrid-kpi-card groundgrid-kpi-card--pending">
-              <span>Grid Resistance</span>
-              <strong>--</strong>
-              <small>Calculated from grid area and buried length</small>
-            </article>
-          </div>
+          <div id="ground-grid-answer" role="region" aria-label="Ground grid answer" aria-live="polite"></div>
 
           <section class="results-panel grid-visual-panel" aria-labelledby="grid-visual-title">
             <div class="groundgrid-map-header">
@@ -407,16 +389,24 @@
               <div class="grid-overlay-controls">
                 <label>
                   <input type="checkbox" id="show-step-overlay" checked>
-                  Show voltage-risk overlay
+                  Show voltage colors
+                </label>
+                <label for="overlay-check">
+                  Colors show
+                  <select id="overlay-check">
+                    <option value="governing" selected>The voltage closer to its limit</option>
+                    <option value="touch">Touch voltage</option>
+                    <option value="step">Step voltage</option>
+                  </select>
                 </label>
                 <label for="step-overlay-opacity">
-                  Overlay opacity
+                  Strength of the colors
                   <input type="range" id="step-overlay-opacity" min="0.1" max="1" step="0.1" value="0.6">
                 </label>
               </div>
             </div>
             <p id="step-overlay-hint" class="groundgrid-overlay-hint">
-              Overlay is estimated from conductor spacing. Run analysis to scale overlay by IEEE 80 results.
+              The colors show where the voltage tends to be high. Analyze the grid to see how high.
             </p>
             <div class="ground-grid-preview-wrap">
               <div class="ground-grid-preview-panel ground-grid-preview-panel--primary">
@@ -438,7 +428,7 @@
             <article class="groundgrid-coach-card">
               <div class="groundgrid-card-heading">
                 <p class="groundgrid-eyebrow">Design Coach</p>
-                <h2>Recommended Actions</h2>
+                <h2 id="ground-grid-coach-title" tabindex="-1">Recommended Actions</h2>
               </div>
               <div id="ground-grid-design-coach" class="groundgrid-coach-list" aria-live="polite">
                 <p class="field-hint">Run analysis to receive ranked design actions.</p>
@@ -467,9 +457,9 @@
         <div class="gg-panel-content">
           <h2>Two-Layer Soil Model Fitting</h2>
           <p class="field-hint">
-            Enter Wenner four-electrode apparent resistivity measurements (ANSI/ASTM G57).
-            Requires at least 3 measurements. The tool fits rho&#x2081;, rho&#x2082;, and h
-            using Sunde's image method with Nelder-Mead optimisation.
+            Enter at least 3 Wenner four-electrode measurements (ANSI/ASTM G57), each with its electrode
+            spacing. The fit gives the resistivity of the top layer (&#x3C1;&#x2081;), of the ground below it
+            (&#x3C1;&#x2082;) and the depth where they meet (h).
           </p>
 
           <div class="gg-soil-table-wrap">
@@ -490,8 +480,11 @@
 
           <div class="gg-soil-controls">
             <button type="button" id="soil-add-row-btn" class="btn">+ Add Measurement</button>
+            <button type="button" id="soil-example-btn" class="btn">Load an example</button>
             <button type="button" id="soil-fit-btn" class="primary-btn">Fit Two-Layer Soil Model</button>
           </div>
+
+          <p id="soil-message" class="alert-info" role="status" hidden></p>
 
           <div id="soil-fit-results" class="gg-soil-results" aria-live="polite" hidden>
             <h3>Fitted Parameters</h3>
@@ -555,6 +548,7 @@
               <button type="button" id="polygon-add-vertex-btn" class="btn">+ Add Vertex</button>
 
               <h3>Mesh &amp; Electrical Parameters</h3>
+              <p class="field-hint">Soil, current, time, body weight, depth and conductor follow the first tab until you type them here.</p>
               <div class="field-row">
                 <label for="irr-spacing-x">Mesh spacing X (m)</label>
                 <input type="number" id="irr-spacing-x" data-base-unit="m" min="0.5" step="0.5" value="3">
@@ -613,6 +607,7 @@
 
               <div id="irr-results" class="gg-irr-results" aria-live="polite" hidden>
                 <h3>Screening Results</h3>
+                <div id="irr-answer"></div>
                 <div class="gg-soil-kpi-row" id="irr-kpi-row" data-units-text="m m2"></div>
                 <p id="irr-soil-used" class="field-hint"></p>
               </div>

@@ -373,8 +373,8 @@ export const PAGE_HELP = Object.freeze({
     means: 'NFPA 101 asks for an average of 1 fc and at least 0.1 fc at any point when the lights start on emergency power. An estimate is never a pass.'
   },
   'groundgrid.html': {
-    enter: 'Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, the grid current, the clearing time and the surface rock.',
-    get: 'Grid resistance, ground potential rise, and touch and step voltages with their tolerable limits.',
+    enter: 'Soil resistivity from a Wenner test, the size of the grid, its conductors and rods, and the surface rock. Pick the place of the earth fault to take its current and clearing time from the project, or type them.',
+    get: 'Touch and step voltage against their limits, the rise of the whole grid, and a map with the voltage in colors.',
     means: 'Touch and step voltage must both be below the limit. If touch voltage fails, put conductors closer together or add rods at the edge. Crushed rock raises the limit.'
   },
   'lightningprotection.html': {

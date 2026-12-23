@@ -401,6 +401,9 @@ export function analyzeGroundGrid(params) {
     // Inputs the hazard map needs again
     Ig,
     effectiveRho: rho,
+    // The person and the time that the limits hold for
+    bw,
+    tf,
     // Correction factors
     Km,
     Ks,
@@ -527,6 +530,6 @@ export function analyzeIrregularGrid(params, soilModel = null) {
     touchSafe: Em <= Etouch, stepSafe: Es <= Estep, gprExceedsTouch: GPR > Etouch,
     isIrregular: true, vertices,
     polygonArea: area, polygonPerimeter: perimeter,
-    usedTwoLayer: Boolean(soilModel && soilModel.rho1 > 0), effectiveRho,
+    usedTwoLayer: Boolean(soilModel && soilModel.rho1 > 0), effectiveRho, bw, tf,
   };
 }
