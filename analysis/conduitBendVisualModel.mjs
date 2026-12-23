@@ -355,7 +355,7 @@ export function buildConduitBendVisualModel(result = {}) {
       id: `pullbox-${index}`,
       kind: 'pullbox',
       shape: 'diamond',
-      status: resultBox.error || resultBox.standardBox?.adequate === false ? 'warn' : 'ok',
+      status: resultBox.error || resultBox.incomplete || resultBox.standardBox?.adequate === false ? 'warn' : 'ok',
       point,
       label: pullBox.label || resultBox.label || `PB${index + 1}`
     });
@@ -369,6 +369,6 @@ export function buildConduitBendVisualModel(result = {}) {
 
   model.summary.hasWarnings = model.warnings.length > 0
     || (result.runs || []).some(run => run.nec358_24Pass === false)
-    || (result.pullBoxResults || []).some(box => box.error || box.standardBox?.adequate === false);
+    || (result.pullBoxResults || []).some(box => box.error || box.incomplete || box.standardBox?.adequate === false);
   return model;
 }

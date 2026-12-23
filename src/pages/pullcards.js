@@ -537,7 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="pull-engineering-header">
           <div>
             <h3 id="pull-engineering-title-${pull.pull_number}">Limits and assumptions</h3>
-            <p class="field-hint">For this pull only. The limits come from the cable maker. Applying them saves the pull plan in the project.</p>
+            <p class="field-hint">For this pull only. The limits come from the cable maker. The tension limit is compared with the tension of all the cables together, and the sidewall pressure limit is that of one cable. Applying them saves the pull plan in the project.</p>
           </div>
           ${pullVerdictHtml(pull)}
         </div>
@@ -602,6 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
               <tr><th scope="row">Total Length</th><td>${pull.total_length_ft} ft</td></tr>
               <tr><th scope="row">Combined Weight</th><td>${formatEngineeringValue(pull.total_weight_lb_ft)} lb/ft</td></tr>
               <tr><th scope="row">Weight Correction</th><td>${esc(pull.weight_correction?.note || '')}</td></tr>
+              <tr><th scope="row">Sidewall Pressure Basis</th><td>${esc(pull.sidewall_share?.note || '')}</td></tr>
               <tr><th scope="row">Max Cable OD</th><td>${formatEngineeringValue(pull.max_diameter_in)} in</td></tr>
               <tr><th scope="row">Total Cross-Section</th><td>${formatEngineeringValue(pull.total_cross_section_area_sqin)} sq in</td></tr>
               <tr><th scope="row">Segment Count</th><td>${pull.segment_count}</td></tr>
@@ -837,6 +838,8 @@ document.addEventListener('DOMContentLoaded', () => {
       'Jam Ratio': p.jam_check?.ratio ?? '',
       'Weight Correction Factor': p.weight_correction?.factor ?? '',
       'Weight Correction Basis': p.weight_correction?.note || '',
+      'Sidewall Pressure Share': p.sidewall_share?.share ?? '',
+      'Sidewall Pressure Basis': p.sidewall_share?.note || '',
       'Warnings': (p.coverage_warnings || []).join('; '),
     }));
     const wsEngineering = XLSX.utils.json_to_sheet(engineeringRows);

@@ -1,4 +1,4 @@
-import { runConduitBendSchedule, OFFSET_TABLE } from '../../analysis/conduitBendSchedule.mjs';
+import { BEND_CONDUIT_TYPES, bendConduitType, runConduitBendSchedule, OFFSET_TABLE } from '../../analysis/conduitBendSchedule.mjs';
 import {
   buildConduitBendVisualModel,
   normalizeBendLayout,
@@ -120,6 +120,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function sizeOf(conduit) { return parseTradeSizeList(`${conduit?.trade_size ?? ''}`).sizes[0]; }
 
+  const typeOf = conduit => conduit?.type || conduit?.conduit_type || conduit?.material || '';
+
   /** The list "Take a conduit of the project" of each run, and the tag of its trade size. */
   function drawConduitPickers() {
     const conduits = projectConduits();
@@ -151,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const set = (selector, value) => { if (value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value))) card.querySelector(selector).value = String(Number(value)); };
       card.querySelector('.run-label').value = id;
       if (TRADE_SIZES.includes(sizeOf(conduit))) set('.run-trade-size', sizeOf(conduit));
+      card.querySelector('.run-conduit-type').value = bendConduitType(typeOf(conduit));
       ['start', 'end'].forEach(end => ['x', 'y', 'z'].forEach(axis => set(`.run-${end}-${axis}`, conduit[`${end}_${axis}`])));
       runsHost.dispatchEvent(new Event('change', { bubbles: true }));
       card.querySelector('.run-label').dispatchEvent(new Event('change', { bubbles: true }));
@@ -162,10 +165,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // Run card builder
   // -------------------------------------------------------------------
 
-  function addRunCard(label = '', tradeSize = 1, bends = [], layout = null, conduitId = '') {
+  function addRunCard(label = '', tradeSize = 1, bends = [], layout = null, conduitId = '', conduitType = '') {
     runCount++;
     const id  = `run-${runCount}`;
     const container = document.getElementById('runs-container');
+    // A run saved before the page asked takes the type of its project conduit, else EMT.
+    const chosenType = conduitType || bendConduitType(conduitId && typeOf(projectConduits().find(item => conduitRecordId(item) === conduitId)));
     const normalizedLayout = normalizeConduitRunLayout({ layout: layout || {} }, { bends }, runCount - 1);
 
     const card = document.createElement('div');
@@ -185,6 +190,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <label>Trade size (inches)
           <select class="run-trade-size" data-size-name="trade" aria-label="Trade size">
             ${tradeSizeOptions(tradeSize)}
+          </select>
+        </label>
+        <label>Conduit
+          <select class="run-conduit-type" aria-label="Conduit">
+            ${Object.entries(BEND_CONDUIT_TYPES).map(([value, name]) => `<option value="${value}" ${value === chosenType ? 'selected' : ''}>${name}</option>`).join('')}
           </select>
         </label>
         <button type="button" class="btn btn-sm remove-run-btn" aria-label="Remove this run">Remove Run</button>
@@ -316,9 +326,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Pull-box card builder
   // -------------------------------------------------------------------
 
-  function addPullBoxCard(label = '', pullType = 'straight', wallA = [], wallB = [], position = null, wallAName = 'Wall A', wallBName = 'Wall B') {
+  function addPullBoxCard(label = '', pullType = 'straight', wallA = [], wallB = [], position = null, wallAName = 'Wall A', wallBName = 'Wall B', fittingWidth = null) {
     pbCount++;
     const container = document.getElementById('pullbox-container');
+    // Every conduit on one wall is a U pull. It used to share one choice with the angle pull.
+    if (pullType === 'angle' && Math.min(wallA.length, wallB.length) === 0 && wallA.length + wallB.length > 1) { pullType = 'u'; if (!wallA.length) [wallA, wallB] = [wallB, []]; }
     const normalizedPosition = normalizePullBoxPosition({ position: position || {} }, pbCount - 1);
 
     const card = document.createElement('div');
@@ -333,7 +345,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <label>Pull type
           <select class="pb-type" aria-label="Pull type">
             <option value="straight" ${pullType === 'straight' ? 'selected' : ''}>Straight Pull</option>
-            <option value="angle"    ${pullType === 'angle'    ? 'selected' : ''}>Angle / U Pull</option>
+            <option value="angle"    ${pullType === 'angle'    ? 'selected' : ''}>Angle Pull</option>
+            <option value="u"        ${pullType === 'u'        ? 'selected' : ''}>U Pull</option>
           </select>
         </label>
         <button type="button" class="btn btn-sm remove-pb-btn" aria-label="Remove pull box">Remove</button>
@@ -363,9 +376,12 @@ document.addEventListener('DOMContentLoaded', () => {
         </label>
       </div>
       <div class="pb-angle-section" hidden>
-        <p class="hint">Enter trade sizes of all conduits entering each wall (comma-separated).</p>
+        <p class="hint pb-angle-only">Enter trade sizes of all conduits entering each wall (comma-separated).</p>
+        <p class="hint pb-u-only">Both conduits are on one wall. Enter the trade sizes of all conduits on it (comma-separated).</p>
         <label>Wall A conduit sizes (in): <input type="text" class="pb-walla" placeholder="e.g. 2, 1-1/2, 1" value="${escapeHtml(sanitizeTradeSizeList(wallA).join(', '))}"></label>
-        <label>Wall B conduit sizes (in): <input type="text" class="pb-wallb" placeholder="e.g. 2, 1-1/2" value="${escapeHtml(sanitizeTradeSizeList(wallB).join(', '))}"></label>
+        <label class="pb-angle-only">Wall B conduit sizes (in): <input type="text" class="pb-wallb" placeholder="e.g. 2, 1-1/2" value="${escapeHtml(sanitizeTradeSizeList(wallB).join(', '))}"></label>
+        <label class="pb-u-only">Width of each locknut or bushing (in): <input type="number" class="pb-fitting" data-base-unit="in" min="0" step="any" placeholder="Optional" value="${fittingWidth > 0 ? inputNumber(fittingWidth) : ''}"></label>
+        <p class="hint pb-u-only" data-units-text="in">About 3 in for a 2 in conduit. Without it the box is shown as incomplete.</p>
       </div>
     `;
 
@@ -377,6 +393,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const isAngle = typeSelect.value !== 'straight';
       straightSec.hidden = isAngle;
       angleSec.hidden    = !isAngle;
+      card.querySelectorAll('.pb-angle-only').forEach(part => { part.hidden = typeSelect.value !== 'angle'; });
+      card.querySelectorAll('.pb-u-only').forEach(part => { part.hidden = typeSelect.value !== 'u'; });
     }
     typeSelect.addEventListener('change', toggleSections);
     toggleSections();
@@ -435,6 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
       label:     card.querySelector('.run-label').value.trim(),
       ...(card.dataset.conduitId ? { conduitId: card.dataset.conduitId } : {}),
       tradeSize: parseFloat(card.querySelector('.run-trade-size').value),
+      conduitType: card.querySelector('.run-conduit-type').value === 'rigid' ? 'rigid' : 'emt',
       layout: {
         start: {
           xFt: parseNumber(card.querySelector('.run-start-x').value),
@@ -477,10 +496,11 @@ document.addEventListener('DOMContentLoaded', () => {
         };
       }
       const wallALists = parseTradeSizeList(card.querySelector('.pb-walla').value);
-      const wallBLists = parseTradeSizeList(card.querySelector('.pb-wallb').value);
+      const wallBLists = pullType === 'u' ? { sizes: [], invalid: [] } : parseTradeSizeList(card.querySelector('.pb-wallb').value);
       return {
         label:    card.querySelector('.pb-label').value.trim(),
-        pullType: card.querySelector('.pb-type').value,
+        pullType,
+        ...(pullType === 'u' && parseNumber(card.querySelector('.pb-fitting').value) > 0 ? { fittingWidth: parseNumber(card.querySelector('.pb-fitting').value) } : {}),
         wallA:    wallALists.sizes,
         wallB:    wallBLists.sizes,
         invalidSizes: [...wallALists.invalid, ...wallBLists.invalid],
@@ -643,6 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
       runs: (result.runs || []).map((run, index) => ({
         label: run.label || `Conduit Run ${index + 1}`,
         tradeSize: run.tradeSize || 1,
+        conduitType: run.conduitType,
         layout: normalizeConduitRunLayout({}, run, index),
         bends: (run.bends || []).map((bend, bendIndex) => ({
           type: bend.type || 'offset',
@@ -667,14 +688,15 @@ document.addEventListener('DOMContentLoaded', () => {
   function restoreInputs(inputs) {
     if (!inputs) return;
     const { runs = [], pullBoxes = [] } = inputs;
-    for (const r of runs) addRunCard(r.label, r.tradeSize, r.bends || [], r.layout || null, r.conduitId || '');
+    for (const r of runs) addRunCard(r.label, r.tradeSize, r.bends || [], r.layout || null, r.conduitId || '', r.conduitType || '');
     for (const pb of pullBoxes) {
       addPullBoxCard(pb.label, pb.pullType,
         pb.wallA || (pb.largestTradeSize ? [pb.largestTradeSize] : []),
         pb.wallB || [],
         pb.position || null,
         pb.wallAName || 'Wall A',
-        pb.wallBName || 'Wall B');
+        pb.wallBName || 'Wall B',
+        pb.fittingWidth ?? null);
     }
   }
 

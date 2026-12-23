@@ -69,6 +69,7 @@ const CASES = {
   bendSketch: [{ ...bendSketch, fields: bendSketch.fields(() => null) }, [
     { type: 'offset', height: 6, angle: 45, size: 1 }, { type: '90', height: 12, angle: 45, size: 0.5 }, { type: 'kick', height: 10, angle: 30, size: 2 },
     { type: 'saddle', height: 3, angle: 30, size: 2 }, { type: '90', height: 4, angle: 45, size: 4 }, { type: 'offset', height: 99999.5, angle: 10, size: 1 }, { type: 'saddle', height: 0, size: 1 },
+    { type: '90', height: 40, angle: 45, size: 2, conduitType: 'rigid' },
   ]],
   productSketch: [productSketch, [
     { weight: 30, span: 10, area: 20, fill: 50, depth: 4, type: '', environment: 'indoorDry', application: 'power' },

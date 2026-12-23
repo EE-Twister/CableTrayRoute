@@ -2,6 +2,7 @@
 import { escapeHtml } from '../htmlUtils.mjs';
 import { csvCell } from '../../utils/csv.mjs';
 import { barChartHtml } from '../components/resultViz.mjs';
+import { BEND_CONDUIT_TYPES } from '../../analysis/conduitBendSchedule.mjs';
 import { DEGREES_BETWEEN_PULL_POINTS } from '../../analysis/answers/conduitBendAnswer.mjs';
 import { bendName } from './drawing.mjs';
 
@@ -26,8 +27,8 @@ function runTableHtml(run) {
           <td>${escapeHtml(bendName(bend))}</td>
           <td>${tidy(bend.dimension)}"</td>
           <td>${tidy(bend.degrees)}°</td>
-          <td>${tidy(bend.markSpacing)}"</td>
-          <td>${tidy(bend.shrink)}"</td>
+          <td>${bend.noTakeUp ? 'Incomplete' : `${tidy(bend.markSpacing)}"`}</td>
+          <td>${bend.noTakeUp ? '–' : `${tidy(bend.shrink)}"`}</td>
           <td>${escapeHtml(bend.note)}</td>
         </tr>`).join('');
   return `
@@ -57,16 +58,18 @@ export function pullBoxTablesHtml(boxes) {
     const name = escapeHtml(box.label);
     if (box.error) return `<p class="error-msg">${name}: ${escapeHtml(box.error)}</p>`;
     const standard = box.standardBox;
+    const badge = !standard.adequate ? ['fill-over', 'Larger than the standard boxes. Order a custom box'] : box.incomplete ? ['fill-warn', `Incomplete: ${box.incomplete}`] : ['fill-ok', 'Standard size selected'];
     return `
           <div class="field-group">
-            <strong>${name}</strong> (${box.pullType === 'straight' ? 'Straight pull' : 'Angle or U pull'})
+            <strong>${name}</strong> (${{ straight: 'Straight pull', u: 'U pull' }[box.pullType] || 'Angle pull'})
             <table class="results-table" aria-label="Pull box sizing for ${name}">
               <tbody>
-                <tr><td>Min length</td><td>${box.minLength}"</td><td><em data-units-skip>${escapeHtml(box.formulaLength)}</em></td></tr>
-                <tr><td>Min width</td><td>${box.minWidth}"</td><td><em data-units-skip>${escapeHtml(box.formulaWidth)}</em></td></tr>
+                <tr><td>${box.pullType === 'u' ? 'Min depth from the wall' : 'Min length'}</td><td>${box.minLength}"</td><td><em data-units-skip>${escapeHtml(box.formulaLength)}</em></td></tr>
+                <tr><td>${box.pullType === 'u' ? 'Min size along the wall' : 'Min width'}</td><td>${box.incomplete ? 'More than ' : ''}${box.minWidth}"</td><td><em data-units-skip>${escapeHtml(box.formulaWidth)}</em></td></tr>
+                ${box.entrySpacing ? `<tr><td>Between entries with the same conductors</td><td>At least ${box.entrySpacing}"</td><td><em data-units-skip>${escapeHtml(box.formulaSpacing)}</em></td></tr>` : ''}
                 <tr>
                   <td>Standard box</td><td>${standard.length}" × ${standard.width}"</td>
-                  <td><span class="fill-badge ${standard.adequate ? 'fill-ok' : 'fill-over'}">${standard.adequate ? 'Standard size selected' : 'Larger than the standard boxes. Order a custom box'}</span></td>
+                  <td><span class="fill-badge ${badge[0]}">${escapeHtml(badge[1])}</span></td>
                 </tr>
               </tbody>
             </table>
@@ -76,13 +79,14 @@ export function pullBoxTablesHtml(boxes) {
 
 /** The schedule for the shop, in inches. */
 export function bendCsv(runs) {
-  const rows = [['Run', 'Trade Size (in)', 'Bend #', 'Type', 'Height (in)', 'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes']];
+  const rows = [['Run', 'Trade Size (in)', 'Conduit', 'Bend #', 'Type', 'Height (in)', 'Degrees', 'Mark Spacing (in)', 'Shrink (in)', 'Total Degrees', 'NEC 358.26', 'Notes']];
   runs.forEach(run => {
+    const conduit = BEND_CONDUIT_TYPES[run.conduitType] || BEND_CONDUIT_TYPES.emt;
     const verdict = run.nec358_24Pass ? 'Pass' : 'FAIL';
-    if (!run.bends.length) rows.push([run.label, run.tradeSize, '', '', '', '', '', '', run.totalDegrees, verdict, run.nec358_24Message]);
+    if (!run.bends.length) rows.push([run.label, run.tradeSize, conduit, '', '', '', '', '', '', run.totalDegrees, verdict, run.nec358_24Message]);
     run.bends.forEach((bend, index) => {
       const last = index === run.bends.length - 1;
-      rows.push([run.label, run.tradeSize, index + 1, bend.type, bend.dimension, bend.degrees, bend.markSpacing, bend.shrink, last ? run.totalDegrees : '', last ? verdict : '', bend.note]);
+      rows.push([run.label, run.tradeSize, conduit, index + 1, bend.type, bend.dimension, bend.degrees, bend.markSpacing ?? '', bend.shrink ?? '', last ? run.totalDegrees : '', last ? verdict : '', bend.note]);
     });
   });
   return rows.map(row => row.map(csvCell).join(',')).join('\n');

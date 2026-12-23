@@ -44,7 +44,7 @@ Ductbank route segments use the shared scope-qualified `ductbank:conduit` identi
 
 ## Tension model
 
-Each straight run adds `w · L · (μ·cosφ + sinφ)`, where sinφ is the elevation gain divided by the run length along the pull direction. A horizontal run adds `w·μ·L`; a 30 ft vertical riser pulled upward adds `w × 30` lbf on top of friction, and a riser pulled downward reduces the tension (floored at zero, flagged as gravity-assisted). Elevation comes from the route segment coordinates, so pulling the same route from the other end gives a different result. Bends use the capstan exponential plus a bending-stiffness term, and sidewall pressure is tension divided by bend radius. The bend model does not add a separate weight term for vertical-to-horizontal transitions.
+Each straight run adds `w · L · (μ·cosφ + sinφ)`, where sinφ is the elevation gain divided by the run length along the pull direction. A horizontal run adds `w·μ·L`; a 30 ft vertical riser pulled upward adds `w × 30` lbf on top of friction, and a riser pulled downward reduces the tension (floored at zero, flagged as gravity-assisted). Elevation comes from the route segment coordinates, so pulling the same route from the other end gives a different result. Bends use the capstan exponential plus a bending-stiffness term, and sidewall pressure is tension divided by bend radius, times the share described below when several cables are pulled together. The bend model does not add a separate weight term for vertical-to-horizontal transitions.
 
 ### Several cables in one conduit
 
@@ -61,6 +61,25 @@ Without a conduit inside diameter, two and three cables take the factor of the f
 
 Sources: [Southwire Power Cable Installation Guide](https://www.southwire.com/medias/sys_master/installation-manuals/installation-manuals/h29/hb6/8887676141598/PowerCableInstallGuidepdf.pdf), [Polywater on the weight correction factor](https://www.polywater.com/en/knowledge-hub/weight-correction-factor-in-pulling-tension-calculations/), [Pull-Planner help](https://www.polywater.com/wp-content/uploads/2022/03/PP40HelpEN.pdf).
 
+### Sidewall pressure of several cables
+
+A cable maker gives the sidewall pressure limit for one cable. When several cables go round a conduit bend together, the page therefore shows the pressure on the cable pressed hardest, `share × T / R`, with `w` the weight correction factor above:
+
+| Cables | Share |
+|---|---|
+| 1 | 1 |
+| 2, and 3 in a triangle | w / 2 |
+| 3 cradled | (3w − 2) / 3 |
+| 4 or more | w / 2 |
+
+The formulas are for like cables in a conduit. The whole tension is taken on one cable (share 1) when the diameters differ by more than 10%, when one is missing, and in any bend that touches a tray. The card, the typed pull and the XLSX export say which share was used. Pull sets on Optimal Route use the same shares and compare the result with the lowest limit of one cable in the set.
+
+Example: three 4/0 AWG cables of 0.626 in in 2 in EMT (2.067 in inside) with 948 lbf after a bend of 2.91 ft radius. w = 1.25, the share is 0.585 and the pressure is 191 lbf/ft, not 326 lbf/ft.
+
+A limit typed for a whole bundle has to be replaced by the limit of one cable.
+
+Sources: [Polywater, sidewall pressure for one to four and more cables](https://www.polywater.com/en/knowledge-hub/coefficient-in-cable-pulling-part-4/), [Okonite Technical bulletin 5](https://okonite.com/media/wysiwyg/Engineering%20Technical%20Center/Tech_05.pdf), [Cerrowire installation information](https://www.cerrowire.com/wp-content/uploads/2018/09/Cerrowire_Installation-Information_2013.pdf).
+
 ## Per-Pull Engineering Inputs
 
 Open a card and use **Limits and assumptions** to edit the following values for
@@ -69,8 +88,8 @@ that pull:
 | Input | Use |
 |---|---|
 | Friction coefficient | Straight-run and capstan friction calculation |
-| Allowable tension | Pull-level pass/fail screening limit |
-| Allowable sidewall pressure | Bend sidewall-pressure screening limit |
+| Allowable tension | Compared with the tension of all the cables together. The limit of a Cable Schedule cable is that of one cable, so for several cables the check is stricter than cable makers ask. Type the limit of the whole pull to use another one |
+| Allowable sidewall pressure | Limit of one cable, compared with the pressure on the cable pressed hardest |
 | Default bend radius and angle | Applied to bend-type route segments |
 | Conduit inside diameter | Three-cable jam-ratio screening and the weight correction factor |
 | Incoming tension | Tension entering the first route segment |

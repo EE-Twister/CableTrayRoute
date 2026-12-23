@@ -451,8 +451,27 @@ const CASES = {
     assert.deepEqual(page.problems, []);
   },
 
+  async 'bend: a U pull has its own choice, and is incomplete without the locknuts'() {
+    const page = await open('conduitbend');
+    page.document.querySelector('.bend-dim').value = '6';
+    page.byId('add-pullbox-btn').click();
+    const card = page.document.querySelector('#pullbox-container .dynamic-card');
+    const set = (name, value) => { const field = card.querySelector(name); field.value = value; change(field); };
+    set('.pb-type', 'u');
+    set('.pb-walla', '2, 2');
+    assert.equal(card.querySelector('.pb-wallb').closest('label').hidden, true);
+    await press(page, 'run-btn');
+    const boxes = page.byId('pullbox-results');
+    assert.match(text(boxes), /U pull.*Min depth from the wall ?14".*More than 16".*At least 12".*18" × 18" ?Incomplete/);
+    assert.notEqual(badge(page.byId('results')), 'Passes');
+    set('.pb-fitting', '3');
+    await page.wait(60);
+    assert.match(text(boxes), /Min size along the wall ?18".*Standard size selected/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async 'bend: a conduit of the project fills its run'() {
-    const page = await open('conduitbend', { project: 'Plant', run: store => store.setConduits([{ conduit_id: 'C-7', trade_size: '2', type: 'EMT', start_x: 1, start_y: 2, start_z: 3, end_x: 41, end_y: 2, end_z: 3 }]) });
+    const page = await open('conduitbend', { project: 'Plant', run: store => store.setConduits([{ conduit_id: 'C-7', trade_size: '2', type: 'RMC', start_x: 1, start_y: 2, start_z: 3, end_x: 41, end_y: 2, end_z: 3 }]) });
     const card = page.document.querySelector('#runs-container .dynamic-card');
     const pick = card.querySelector('.run-conduit-pick select');
     pick.value = 'C-7';
@@ -464,6 +483,17 @@ const CASES = {
     card.querySelector('.run-trade-size').value = '1';
     change(card.querySelector('.run-trade-size'));
     assert.match(text(card), /The project has 2 in for C-7/);
+    // Its type comes along: 2 in rigid conduit has no take-up here, so the stub-up is incomplete and its degrees still count.
+    assert.equal(card.querySelector('.run-conduit-type').value, 'rigid');
+    card.querySelector('.run-trade-size').value = '2';
+    change(card.querySelector('.run-trade-size'));
+    card.querySelector('.bend-type').value = '90';
+    change(card.querySelector('.bend-type'));
+    card.querySelector('.bend-dim').value = '40';
+    await press(page, 'run-btn');
+    assert.match(headline(page.byId('results')), /no take-up for this size.*uses 90° of the 360°/);
+    assert.equal(badge(page.byId('results')), 'Partly checked');
+    assert.match(text(page.byId('results')), /90° Incomplete/);
     assert.deepEqual(page.problems, []);
   },
 

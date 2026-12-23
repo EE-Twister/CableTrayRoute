@@ -3,7 +3,7 @@ import { buildPullConstructabilityEvidence } from './pullConstructability.mjs';
 import { conductorMaterialOf, parseConductorSize } from '../utils/conductorSize.mjs';
 import { cableOutsideDiameterIn } from './conduitFill.mjs';
 import { normalizePullCable } from './pullCards.mjs';
-import { pullWeightCorrection } from './pullWeightCorrection.mjs';
+import { pullWeightCorrection, sidewallPressureShare } from './pullWeightCorrection.mjs';
 
 const EPSILON = 1e-6;
 
@@ -71,10 +71,12 @@ const normalizeContainment = segment => {
   return 'tray';
 };
 
-const analysisSegments = (pieces, defaultBendRadiusFt, weightCorrection = 1) => {
+const analysisSegments = (pieces, defaultBendRadiusFt, weightCorrection = 1, sidewallShare = 1) => {
   const segments = [];
   // Several cables wedge together in a conduit, not on tray rollers.
   const correctionFor = piece => (piece.containment === 'tray' ? 1 : weightCorrection);
+  // The published sidewall formulas for several cables are for conduit.
+  const shareFor = piece => (piece.containment === 'tray' ? 1 : sidewallShare);
   pieces.forEach((piece, index) => {
     if (index > 0) {
       const angle = bendAngle(pieces[index - 1], piece);
@@ -90,6 +92,7 @@ const analysisSegments = (pieces, defaultBendRadiusFt, weightCorrection = 1) => 
           radius,
           length: radius * angle,
           weightCorrectionFactor: Math.max(correctionFor(pieces[index - 1]), correctionFor(piece)),
+          sidewallShare: Math.max(shareFor(pieces[index - 1]), shareFor(piece)),
           point: piece.start.slice(),
           pieceIndex: index
         });
@@ -163,6 +166,7 @@ const cablePullProperties = (cable, options) => {
   return {
     weight,
     weightCorrection,
+    sidewallShare: sidewallPressureShare(weightCorrection, cable?.bundleCablesAlike === true),
     coeffFriction: finitePositive(cable?.coeffFriction, cable?.mu, options.coeffFriction) || 0.35,
     cableMaxTension,
     maxTension: limits.weakest?.value || cableMaxTension,
@@ -196,7 +200,7 @@ const cablePullProperties = (cable, options) => {
 };
 
 const traceForPieces = (pieces, properties, settings) => {
-  const inputs = analysisSegments(pieces, settings.defaultBendRadiusFt, properties.weightCorrection.factor);
+  const inputs = analysisSegments(pieces, settings.defaultBendRadiusFt, properties.weightCorrection.factor, properties.sidewallShare.share);
   return { inputs, trace: tracePullTension(inputs, properties) };
 };
 
@@ -254,10 +258,12 @@ const pointKey = point => point.map(value => Number(value).toFixed(4)).join(':')
 
 const buildGuideInventory = (pieces, sections, properties, settings) => {
   const tensionAtPoint = new Map();
+  const shareAtPoint = new Map();
   sections.forEach(section => {
     section.analysisInputs.forEach((input, inputIndex) => {
       if (input.type !== 'bend' || !input.point) return;
       const result = section.traceSegments[inputIndex];
+      shareAtPoint.set(pointKey(input.point), input.sidewallShare);
       tensionAtPoint.set(pointKey(input.point), Math.max(
         tensionAtPoint.get(pointKey(input.point)) || 0,
         Number(result?.tensionOut) || 0
@@ -278,7 +284,7 @@ const buildGuideInventory = (pieces, sections, properties, settings) => {
     const point = current.start.slice();
     const tension = tensionAtPoint.get(pointKey(point)) || properties.incomingTension;
     const actualRadiusFt = finitePositive(current.radius, previous.radius, settings.defaultBendRadiusFt) || 1;
-    const sidewallRadiusFt = properties.maxSidewallPressure > 0 ? tension / properties.maxSidewallPressure : 0;
+    const sidewallRadiusFt = properties.maxSidewallPressure > 0 ? tension * (shareAtPoint.get(pointKey(point)) ?? 1) / properties.maxSidewallPressure : 0;
     const recommendedRadiusFt = Math.max(actualRadiusFt, properties.minBendRadiusFt || 0, sidewallRadiusFt);
     const reactionLbf = angle > EPSILON
       ? 2 * tension * Math.sin(angle / 2)
@@ -597,6 +603,7 @@ export function buildCablePullPlan(routeSegments = [], cable = {}, options = {})
     assumptions: {
       coeffFriction: properties.coeffFriction,
       weightCorrection: properties.weightCorrection,
+      ...(properties.weightCorrection.configuration === 'single' ? {} : { sidewallShare: properties.sidewallShare }),
       defaultBendRadiusFt: settings.defaultBendRadiusFt,
       maxPullLengthFt: settings.maxPullLengthFt,
       incomingTensionLbf: properties.incomingTension,
