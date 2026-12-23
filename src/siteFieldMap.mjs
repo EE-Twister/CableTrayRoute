@@ -49,6 +49,7 @@ export const PAGE_SITE_FIELDS = Object.freeze({
   'cathodicprotection.html': { soilResistivityOhmM: 'soil-resistivity' },
   'transientstability.html': { frequencyHz: 'frequency' },
   'frequencyscan.html': { frequencyHz: 'base-freq' },
+  'derinterconnect.html': { frequencyHz: 'system-freq' },
   'emf.html': { frequencyHz: 'frequency' },
   // Filled by the page itself, from analysis/projectIntegration.mjs or its own saved options.
   'generatorsizing.html': { ambientMaxC: 'ambient-c', elevationFt: 'altitude-ft' },
@@ -71,6 +72,7 @@ export const STRIP_PAGES = new Set([
   'windload.html', 'seismicbracing.html', 'structuralcombinations.html', 'supportspan.html',
   'battery.html', 'generatorsizing.html', 'busdust.html', 'autosize.html', 'cablethermalenv.html', 'directburial.html', 'intlcablesize.html', 'ductbankroute.html', 'heattracesizing.html',
   'besshazard.html', 'groundgrid.html', 'cathodicprotection.html', 'lightningprotection.html',
+  'emf.html', 'frequencyscan.html', 'insulationcoordination.html', 'derinterconnect.html',
 ]);
 /** Pages that fill these fields themselves, or where the value needs a choice on the page first. */
 const SELF_FILLED = new Set(['iec60287.html', 'iec60909.html', 'projectreport.html']);

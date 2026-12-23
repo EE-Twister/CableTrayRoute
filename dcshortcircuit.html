@@ -141,7 +141,11 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
         <a href="arcFlash.html">AC Arc Flash</a>.</p>
       </details>
 
-      <form id="dc-sc-form" novalidate>
+      <div class="tool-columns">
+      <div class="tool-columns__sketch">
+        <div id="dc-sketch"></div>
+      </div>
+      <form id="dc-sc-form" class="tool-columns__inputs" novalidate>
 
         <!-- Study Identification -->
         <fieldset>
@@ -186,9 +190,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
             <input type="number" id="cell-count" min="1" step="1" value="24"
                    aria-describedby="cell-count-hint">
             <p id="cell-count-hint" class="field-hint">
-              The number of cells connected in series determines the string voltage.
-              A 48 V lead-acid string uses 24 cells (24 × 2.0 V = 48 V).
-              A 125 V string uses 60 cells; a 250 V string uses 120 cells.
+              Sets the voltage below. For lead-acid: 24 cells for 48 V, 60 for 125 V, 120 for 250 V.
             </p>
           </div>
 
@@ -197,12 +199,10 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
               V<sub>oc</sub> — DC bus voltage (V)
               <button type="button" class="helpBtn" aria-label="Help — DC voltage">?</button>
             </label>
-            <input type="number" id="battery-voltage" min="1" step="1" value="48" required
+            <input type="number" id="battery-voltage" min="0.1" step="any" value="48" required
                    aria-describedby="voltage-hint">
             <p id="voltage-hint" class="field-hint">
-              Open-circuit (no-load) voltage of the DC source. Auto-populated when you enter the
-              cell count and chemistry above. Common values: 24 V, 48 V, 125 V, 250 V.
-              Use the nameplate voltage for PV combiner boxes or rectifier outputs.
+              Voltage with no load. It follows the cells above, and you can type over it, for example for a rectifier or a PV combiner box.
             </p>
           </div>
 
@@ -211,7 +211,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
               R<sub>battery</sub> — Battery internal resistance (m&Omega;)
               <button type="button" class="helpBtn" aria-label="Help — battery resistance">?</button>
             </label>
-            <input type="number" id="battery-resistance" min="0.001" step="0.1" value="10" required
+            <input type="number" id="battery-resistance" min="0.001" step="any" value="10" required
                    aria-describedby="batt-res-hint">
             <p id="batt-res-hint" class="field-hint">
               Total DC internal resistance of ONE battery string in milliohms (mΩ).
@@ -239,18 +239,17 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
         <fieldset>
           <legend><strong>Circuit Impedance</strong></legend>
 
+          <div id="dc-cable" hidden></div>
           <div class="field-row">
             <label for="cable-resistance">
               R<sub>cable</sub> — DC cable resistance (m&Omega;)
               <button type="button" class="helpBtn" aria-label="Help — cable resistance">?</button>
             </label>
-            <input type="number" id="cable-resistance" min="0" step="0.1" value="5"
+            <input type="number" id="cable-resistance" min="0" step="any" value="5"
                    aria-describedby="cable-res-hint">
             <p id="cable-res-hint" class="field-hint">
-              One-way resistance of the cable from the battery to the fault point in milliohms.
-              Use the <a href="autosize.html">Auto-Size Equipment</a> tool to calculate cable resistance
-              from conductor size and length. For NEC §240.21, the fault point is typically at the
-              overcurrent device or load terminals.
+              From the battery to the fault, one way. The way back is added by the calculation. With no cable resistance
+              you get the fault current at the battery terminals, which is the highest.
             </p>
           </div>
 
@@ -259,7 +258,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
               R<sub>bus</sub> — Busbar resistance (m&Omega;)
               <button type="button" class="helpBtn" aria-label="Help — bus resistance">?</button>
             </label>
-            <input type="number" id="bus-resistance" min="0" step="0.1" value="1"
+            <input type="number" id="bus-resistance" min="0" step="any" value="1"
                    aria-describedby="bus-res-hint">
             <p id="bus-res-hint" class="field-hint">
               Resistance of busbars, connections, and terminations in milliohms.
@@ -273,7 +272,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
               L — Circuit inductance (mH)
               <button type="button" class="helpBtn" aria-label="Help — inductance">?</button>
             </label>
-            <input type="number" id="inductance" min="0" step="0.1" value="0"
+            <input type="number" id="inductance" min="0" step="any" value="0"
                    aria-describedby="inductance-hint">
             <p id="inductance-hint" class="field-hint">
               Total loop inductance of the DC circuit in millihenries. Used only to compute the
@@ -301,7 +300,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
                 t<sub>arc</sub> — Arc / clearing time (ms)
                 <button type="button" class="helpBtn" aria-label="Help — arc duration">?</button>
               </label>
-              <input type="number" id="arc-duration" min="1" step="1" value="50"
+              <input type="number" id="arc-duration" min="0.1" step="any" value="50"
                      aria-describedby="arc-dur-hint">
               <p id="arc-dur-hint" class="field-hint">
                 Time from arc initiation to clearing (ms). Use the upstream fuse or breaker clearing
@@ -316,12 +315,10 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
                 g — Electrode gap (mm)
                 <button type="button" class="helpBtn" aria-label="Help — electrode gap">?</button>
               </label>
-              <input type="number" id="gap-mm" min="1" step="1" value="25"
+              <input type="number" id="gap-mm" data-base-unit="mm" min="1" step="any" value="25"
                      aria-describedby="gap-hint">
-              <p id="gap-hint" class="field-hint">
-                Distance between electrodes (conductors) in mm. Typical values per NFPA 70E:
-                13 mm (MCC / switchboard buswork), 25 mm (panel / switchboard terminals),
-                50 mm (open busbars). Larger gaps generally reduce arcing current.
+              <p id="gap-hint" class="field-hint" data-units-text="mm">
+                Between the conductors. Typical: 13 mm in an MCC or switchboard bus, 25 mm at panel terminals, 50 mm for open busbars.
               </p>
             </div>
 
@@ -330,13 +327,10 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
                 D — Working distance (mm)
                 <button type="button" class="helpBtn" aria-label="Help — working distance">?</button>
               </label>
-              <input type="number" id="working-distance" min="100" step="25" value="455"
+              <input type="number" id="working-distance" data-base-unit="mm" min="0.1" step="any" value="455"
                      aria-describedby="wd-hint">
-              <p id="wd-hint" class="field-hint">
-                Distance from the arc source to the worker's face/chest in mm.
-                Default 455 mm (18 in) per NFPA 70E for 240 V panels.
-                Use 610 mm (24 in) for MCC / switchgear; 900 mm (36 in) for switchyard work.
-                Document the actual working distance for the arc flash label.
+              <p id="wd-hint" class="field-hint" data-units-text="mm">
+                From the arc to the worker's face and chest. Typical: 455 mm at a panel, 610 mm at an MCC or switchgear, 900 mm in a switchyard.
               </p>
             </div>
 
@@ -366,6 +360,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
             A device with no DC interrupt rating or no DC voltage rating reads Not checked.
             If you entered an inductance, also enter the L/R that the device's DC interrupt rating is based on.
           </p>
+          <div class="table-scroll-x">
           <table class="data-table" id="device-table" aria-label="Protection devices">
             <thead>
               <tr>
@@ -383,6 +378,7 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
               <!-- Rows populated by JS -->
             </tbody>
           </table>
+          </div>
           <button type="button" id="add-device-btn" class="btn">+ Add Device</button>
         </fieldset>
 
@@ -390,7 +386,10 @@ LV switchgear: D<sub>af</sub> = &radic;(0.312E<sub>arc</sub> / E<sub>threshold</
 
       </form>
 
-      <div id="results" role="region" aria-live="polite" aria-label="DC short-circuit results"></div>
+      <div class="tool-columns__answer">
+        <div id="results" role="region" aria-live="polite" aria-label="DC short-circuit results"></div>
+      </div>
+      </div>
 
       <!-- Engineer Review / Approval Panel -->
       <section class="card" aria-labelledby="study-review-panel-heading">

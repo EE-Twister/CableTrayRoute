@@ -88,7 +88,8 @@ async function inChild(name, stage, payload, out) {
     && !field.closest('[hidden],.hidden,.study-review-panel,[data-study-lifecycle-ignore]') && field.getAttribute('data-project-input-state') !== 'linked');
   /** Give each number another valid value, so a page that forgets one is found. */
   const nudge = times => editable().filter(field => field.type === 'number' && field.value !== '').forEach(field => {
-    const step = Number(field.getAttribute('step')) || 1;
+    // A field that takes any number (step="any") changes by a fiftieth.
+    const step = Number(field.getAttribute('step')) || Math.abs(Number(field.value)) / 50 || 1;
     const [min, max] = ['min', 'max'].map(name => field.getAttribute(name));
     // Up by the step, else down, else half of the way to the upper limit: a page may refuse what is outside its limits.
     const fits = value => (max === null || value <= Number(max)) && (min === null || value >= Number(min));

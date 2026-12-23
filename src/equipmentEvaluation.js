@@ -8,9 +8,11 @@ import './workflowStatus.js';
 import '../site.js';
 
 import {
+  CHECK_NAMES,
   evaluateEquipment,
+  evaluateOneItem,
+  evaluationChecks,
   buildEquipmentReport,
-  summariseEvaluation,
   uncheckedBuses,
   REPORT_HEADERS,
 } from '../analysis/equipmentEvaluation.mjs';
@@ -30,7 +32,20 @@ import {
 } from '../analysis/studyLifecycle.mjs';
 import { studyExportMetadata, unsavedRunAssessment } from '../analysis/studyExportMetadata.mjs';
 import { createCrossProbeLink } from './crossProbe.js';
-import { stackedBarHtml } from './components/resultViz.mjs';
+import { buildAnswer } from '../analysis/answerModel.mjs';
+import { describeEquipmentEvaluation } from '../analysis/answers/equipmentEvaluationAnswer.mjs';
+import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
+import { STUDY_LABELS } from '../analysis/studyNames.mjs';
+import { renderAnswer } from './components/answerStrip.mjs';
+import { needNumber, readNumber, reportProblems } from './components/numberFields.js';
+import { mountProjectPicker } from './components/projectPicker.js';
+import { barChartHtml, stackedBarHtml, statusBadgeHtml } from './components/resultViz.mjs';
+import { linkFieldsToProject } from './components/valueSourceTag.js';
+import { missingValue } from '../analysis/valueRecord.mjs';
+import { readProjectValues } from './projectValues.js';
+import { placeOptions } from './quality/placeOptions.mjs';
+import { goToField } from './quality/studyAnswer.mjs';
+import '../analysis/answers/quality.mjs';
 import { createProtectiveDeviceCatalogLoader } from './protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './protectiveDevices/calculationCatalog.mjs';
 
@@ -47,9 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const filterStatus   = document.getElementById('equip-filter-status');
   const filterType     = document.getElementById('equip-filter-type');
   const exportCsvBtn   = document.getElementById('equip-export-csv-btn');
-  const tableWrap      = document.getElementById('equip-table-wrap');
-  const table          = document.getElementById('equip-table');
-  const tbody          = document.getElementById('equip-table-body');
+  const results        = document.getElementById('equip-results');
   const emptyMsg       = document.getElementById('equip-empty-msg');
 
   let lastEvaluations = null;
@@ -60,6 +73,20 @@ document.addEventListener('DOMContentLoaded', () => {
   runBtn.addEventListener('click', runAndRender);
   filterStatus.addEventListener('change', () => { if (lastEvaluations) renderTable(lastEvaluations); });
   filterType.addEventListener('change',   () => { if (lastEvaluations) renderTable(lastEvaluations); });
+  initOneItem();
+  // With nothing drawn, one item is all there is to check.
+  document.getElementById('one-item').open = !flattenComponents(getOneLine()).length;
+
+  /** Takes the answer, the bars and both tables away together, so that no old number stays. */
+  function hideResults(message) {
+    results.hidden = true;
+    ['equip', 'equip-cable'].forEach(name => {
+      document.getElementById(`${name}-table`).hidden = true;
+      document.getElementById(`${name === 'equip' ? 'equip-table' : name}-body`).innerHTML = '';
+    });
+    emptyMsg.hidden = false;
+    emptyMsg.textContent = message;
+  }
 
   function clearEphemeralResult() {
     runSequence += 1;
@@ -67,10 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lastRunContext = null;
     lastRunProvenance = null;
     exportCsvBtn.disabled = true;
-    table.hidden = true;
-    tbody.innerHTML = '';
-    emptyMsg.hidden = false;
-    emptyMsg.textContent = 'Project or study inputs changed. Run the evaluation again.';
+    hideResults('Project or study inputs changed. Run the evaluation again.');
   }
 
   [
@@ -157,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
       lastRunContext = runContext;
       lastRunProvenance = buildStudyProvenance('equipmentEvaluation', evaluations, runContext, { validity: 'evaluated' });
       exportCsvBtn.disabled = false;
-      renderKpis(lastEvaluations);
+      renderSummary(lastEvaluations);
       renderTable(lastEvaluations);
       renderUncheckedBuses(uncheckedBuses(currentInputs.components));
       document.dispatchEvent(new CustomEvent('ctr:study-ephemeral-complete', {
@@ -169,10 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
         lastRunContext = null;
         lastRunProvenance = null;
         exportCsvBtn.disabled = true;
-        table.hidden = true;
-        tbody.innerHTML = '';
-        emptyMsg.hidden = false;
-        emptyMsg.textContent = `Evaluation could not be completed: ${error?.message || error}`;
+        hideResults(`Evaluation could not be completed: ${error?.message || error}`);
       }
       console.error('[equipment-evaluation] run failed', error);
     } finally {
@@ -190,90 +211,125 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
   }
 
-  function renderKpis(evals) {
-    const { total, pass, fail, incomplete } = summariseEvaluation(evals);
-    document.getElementById('kpi-total').textContent      = total;
-    document.getElementById('kpi-pass').textContent       = pass;
-    document.getElementById('kpi-fail').textContent       = fail;
-    document.getElementById('kpi-incomplete').textContent = incomplete;
-    const bar = document.getElementById('equip-kpi-bar');
-    if (bar) {
-      bar.innerHTML = stackedBarHtml([
-        { label: 'Pass', count: pass, status: 'pass' },
-        { label: 'Fail', count: fail, status: 'fail' },
-        { label: 'Incomplete', count: incomplete, status: 'warn' },
-      ], { ariaLabel: 'Equipment evaluation results' });
-    }
+  function renderSummary(evals) {
+    results.hidden = false;
+    emptyMsg.hidden = true;
+    const assessments = getStudyAssessments();
+    const outdatedStudies = ['shortCircuit', 'arcFlash'].filter(key => getStudies()?.[key] && assessments?.[key] && assessments[key].eligible !== true).map(key => STUDY_LABELS[key]);
+    // Nothing drawn is an answer of its own, and not a study that wasn't run.
+    const answer = evals.length ? describeStudyAnswer('equipmentEvaluation', evals, { outdatedStudies }) : buildAnswer(describeEquipmentEvaluation(evals));
+    renderAnswer(document.getElementById('equip-answer'), answer, { onAction: openOneItem });
+    const checks = evaluationChecks(evals);
+    const count = status => checks.filter(check => check.status === status).length;
+    document.getElementById('equip-kpi-bar').innerHTML = checks.length ? stackedBarHtml([
+      { label: 'Passed', count: count('pass'), status: 'pass' },
+      { label: 'Failed', count: count('fail'), status: 'fail' },
+      { label: 'Need a value', count: count('incomplete'), status: 'warn' },
+    ], { ariaLabel: `${checks.length} checks by result` }) : '';
+    const known = checks.filter(check => check.share !== null);
+    const shown = known.slice(0, BARS);
+    document.getElementById('equip-bars').innerHTML = shown.length
+      ? `${barChartHtml(shown.map(check => ({
+        label: `${check.entry.label}: ${CHECK_NAMES[check.check].toLowerCase()}`, value: check.share * 100, limit: 100, status: check.status === 'incomplete' ? 'na' : check.status,
+        valueLabel: `${(check.share * 100).toFixed(0)}%`, badgeLabel: check.status === 'incomplete' ? 'Not checked' : undefined, note: `${check.duty} of ${check.rating} ${check.unit}`,
+      })), { unit: '%', ariaLabel: 'Share of each rating that is used, the highest first' })}
+        <p class="field-hint">The mark is the full rating.${known.length > shown.length ? ` ${known.length - shown.length} more ${known.length - shown.length === 1 ? 'check is' : 'checks are'} in the tables.` : ''}</p>`
+      : '<p class="field-hint">No item has both a rating and a fault current yet.</p>';
   }
 
   function renderTable(evals) {
     const statusFilter = filterStatus.value;
     const typeFilter   = filterType.value;
+    const rows = evaluationChecks(evals).filter(({ entry, status }) => (statusFilter === 'all' || status === statusFilter) && (typeFilter === 'all' || entryTypeGroup(entry.type) === typeFilter));
+    const cables = rows.filter(row => row.check === 'thermal');
+    fillTable('equip-table', 'equip-table-body', rows.filter(row => row.check !== 'thermal'), row => [
+      typeName(row.entry), CHECK_NAMES[row.check], badge(row.status), withKind(row, row.result.ratingKA ?? row.result.sccrKA), withKind(row, row.result.faultKA), row.result.marginKA,
+    ]);
+    fillTable('equip-cable-table', 'equip-cable-body', cables, row => [badge(row.status), row.rating, row.duty, row.result.faultKA, row.result.clearingTimeS]);
+    emptyMsg.hidden = rows.length > 0 || !evals.length;
+    emptyMsg.textContent = 'No items match the current filter.';
+  }
 
-    // Expand evaluations to per-check rows for filtering
-    const rows = [];
-    for (const entry of evals) {
-      for (const [checkName, result] of Object.entries(entry.checks)) {
-        if (!result) continue;
-        const typeGroup = entryTypeGroup(entry.type);
-        if (statusFilter !== 'all' && result.status !== statusFilter) continue;
-        if (typeFilter   !== 'all' && typeGroup  !== typeFilter)       continue;
-        rows.push({ entry, checkName, result });
-      }
-    }
-
-    tbody.innerHTML = '';
-
-    if (rows.length === 0) {
-      table.hidden = true;
-      emptyMsg.hidden = false;
-      emptyMsg.textContent = evals.length === 0
-        ? 'No equipment found. Add components to the one-line diagram and run studies first.'
-        : 'No items match the current filter.';
-      return;
-    }
-
-    table.hidden  = false;
-    emptyMsg.hidden = true;
-
-    for (const { entry, checkName, result } of rows) {
-      const tr  = document.createElement('tr');
-      const aic = checkName === 'aic'      ? result.ratingKA      : null;
-      const wst = checkName === 'withstand' ? result.ratingKA     : null;
-      const fst = checkName === 'peak' || checkName === 'momentary' ? result.ratingKA : null;
-      const scc = checkName === 'sccr'     ? result.sccrKA        : null;
-      const thm = checkName === 'thermal'  ? result.actualMm2     : null;
-
-      const ratingStr  = aic  != null ? `${aic} kA`
-                       : wst  != null ? `${wst} kA`
-                       : fst  != null ? `${fst} kA ${firstCycleUnit(checkName)}`
-                       : scc  != null ? `${scc} kA`
-                       : thm  != null ? `${thm} mm²`
-                       : '—';
-      const faultStr   = result.faultKA  != null ? `${result.faultKA}${fst != null ? ` ${firstCycleUnit(checkName)}` : ''}` : '—';
-      const marginStr  = result.marginKA != null ? `${result.marginKA}` : '—';
-      const notes      = _checkNoteUI(checkName, result);
-
-      tr.innerHTML = `
-        <td>${esc(entry.label)}</td>
-        <td>${esc(entry.type)}${entry.subtype ? ` / ${esc(entry.subtype)}` : ''}</td>
-        <td>${esc(checkLabel(checkName))}</td>
-        <td><span class="status-badge status-badge--${result.status}">${esc(result.status)}</span></td>
-        <td>${esc(ratingStr)}</td>
-        <td>${esc(faultStr)}</td>
-        <td>${esc(marginStr)}</td>
-        <td class="equip-notes">${esc(notes)}</td>
-      `;
+  /** @param {(row: any) => any[]} cells between the name and the notes; a badge is an object with its markup */
+  function fillTable(tableId, bodyId, rows, cells) {
+    const body = document.getElementById(bodyId);
+    document.getElementById(tableId).hidden = !rows.length;
+    body.innerHTML = '';
+    rows.forEach(row => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<th scope="row">${esc(row.entry.label)}</th>${cells(row).map(cell => `<td>${cell?.html ?? esc(cell ?? '–')}</td>`).join('')}<td class="equip-notes">${esc(_checkNoteUI(row.check, row.result))}</td>`;
       const probeCell = document.createElement('td');
       probeCell.appendChild(createCrossProbeLink(
-        { componentId: entry.id, tag: entry.label, probeType: 'study' },
+        { componentId: row.entry.id, tag: row.entry.label, probeType: 'study' },
         { probeType: 'study', label: 'Show' }
       ));
       tr.appendChild(probeCell);
-      tbody.appendChild(tr);
-    }
+      body.appendChild(tr);
+    });
   }
 });
+
+/** Bars before the rest is left to the tables. */
+const BARS = 15;
+const badge = status => ({ html: { pass: statusBadgeHtml('pass', 'Pass'), fail: statusBadgeHtml('fail', 'Fail') }[status] || statusBadgeHtml('na', 'Not checked') });
+/** "breaker / lv_cb" as people write it. */
+const typeName = entry => [entry.type, entry.subtype].filter((name, index, all) => name && all.indexOf(name) === index).join(', ').replaceAll('_', ' ');
+
+// ---------------------------------------------------------------------------
+// One item by itself
+// ---------------------------------------------------------------------------
+
+function openOneItem(field = 'one-fault') {
+  document.getElementById('one-item').open = true;
+  goToField(field);
+}
+
+/** The form for one item. It answers as you type and stores nothing. */
+function initOneItem() {
+  const form = document.getElementById('one-item-form');
+  const host = document.getElementById('one-answer');
+  const values = readProjectValues();
+  const fieldsAt = place => {
+    const at = place ? values.location(place) : null;
+    const starting = missingValue('', 'The starting number of this page. Type your own.');
+    return {
+      'one-fault': at ? { record: at.highestFaultKA, whenMissing: 'blank', unit: 'kA' } : starting,
+      'one-xr': at ? { record: at.xrRatio, whenMissing: 'blank' } : starting,
+      'one-time': at ? { record: at.clearingTimeS, whenMissing: 'blank', unit: 's' } : missingValue('s', 'From the curve of the device, or from Arc Flash.'),
+      'one-rating': at ? { record: missingValue('kA', 'From the nameplate.'), whenMissing: 'blank' } : starting,
+    };
+  };
+  const link = linkFieldsToProject({ fields: fieldsAt('') });
+  let place = '';
+  mountProjectPicker({
+    host: document.getElementById('one-project'), id: 'one-place', label: 'Where it stands', options: placeOptions(values),
+    hint: 'Fills the fault current and X/R from Short Circuit, and the clearing time.',
+    onPick: (picked, label) => { place = picked ? label : ''; link.update(fieldsAt(picked), { force: true }); answer(); },
+  });
+
+  function answer() {
+    const problems = [];
+    const optional = (id, text) => (readNumber(id) === null ? null : needNumber(id, problems, text, value => value > 0));
+    const item = {
+      tag: place, device: document.getElementById('one-device').value,
+      faultKA: needNumber('one-fault', problems, 'Enter the fault current, above 0 kA.', value => value > 0),
+      xr: optional('one-xr', 'Enter an X/R above 0, or leave it blank.'),
+      ratingKA: optional('one-rating', 'Enter a rating above 0 kA.'),
+      withstandKA: optional('one-withstand', 'Enter a rating above 0 kA, or leave it blank.'),
+      withstandCycles: optional('one-cycles', 'Enter the cycles, above 0.'),
+      clearingTimeS: optional('one-time', 'Enter a time above 0 s.'),
+    };
+    if (reportProblems(problems, () => host.replaceChildren())) return;
+    const evaluation = evaluateOneItem(item);
+    renderAnswer(host, describeStudyAnswer('equipmentEvaluation', evaluation, { single: true }));
+    const notes = [...new Set(evaluationChecks(evaluation).map(check => _checkNoteUI(check.check, check.result, true)).filter(Boolean))];
+    host.insertAdjacentHTML('beforeend', notes.map(note => `<p class="field-hint">${esc(note)}</p>`).join(''));
+  }
+  form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('input', answer);
+  form.addEventListener('change', answer);
+  answer();
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -303,24 +359,13 @@ function entryTypeGroup(type) {
 }
 
 /** Peak and momentary values are not symmetrical rms like the others in the table. */
-function firstCycleUnit(checkName) {
-  return checkName === 'peak' ? 'peak' : 'asym.';
-}
+const FIRST_CYCLE_UNITS = { peak: 'peak', momentary: 'asym.' };
+const withKind = (row, value) => (value !== null && value !== undefined && FIRST_CYCLE_UNITS[row.check] ? `${value} ${FIRST_CYCLE_UNITS[row.check]}` : value);
 
-function checkLabel(name) {
-  const LABELS = {
-    aic:      'AIC (Interrupting)',
-    withstand: 'Withstand (I²t)',
-    peak:     'Peak (Close and Latch)',
-    momentary: 'Momentary (Asymmetrical)',
-    sccr:     'SCCR',
-    thermal:  'Cable I²t Duty',
-  };
-  return LABELS[name] ?? name;
-}
-
-function _checkNoteUI(checkName, result) {
-  return [_checkReasonUI(checkName, result), result.note].filter(Boolean).join(' ');
+/** @param {boolean} [single] for the item that is typed on this page: what is missing is entered here, not on the drawing */
+function _checkNoteUI(checkName, result, single = false) {
+  const reason = _checkReasonUI(checkName, result);
+  return [single ? reason.replace(' in one-line properties', '').replace('Run Arc Flash for a clearing time, or enter one', 'Enter the clearing time') : reason, result.note].filter(Boolean).join(' ');
 }
 
 function _checkReasonUI(checkName, result) {

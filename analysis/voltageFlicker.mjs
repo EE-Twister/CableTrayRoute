@@ -2,15 +2,12 @@
  * Voltage Flicker Assessment — IEC 61000-4-15 Pst / Plt
  *
  * Computes short-term (Pst) and long-term (Plt) flicker severity indices
- * for fluctuating loads at the point of common coupling (PCC), using the
- * simplified rectangular voltage-change method from IEC 61000-4-15 Annex A
- * and IEEE 1453-2022.
+ * for fluctuating loads at the point of common coupling (PCC), for sudden,
+ * rectangular voltage changes.
  *
  * Method:
- *   1. Single-event voltage dip:  ΔV% = (ΔP_kW / S_sc_kVA) × 100
- *      (IEC 61000-3-3 §4, Thevenin equivalent, unity-PF load step)
- *   2. Pst lookup via bilinear log-log interpolation on the iso-Pst matrix
- *      derived from IEC 61000-4-15 Figure A.1 (rectangular voltage changes)
+ *   1. Voltage change of each step:  d = (ΔP·R + ΔQ·X) / V²
+ *   2. Pst by the analytical method for step changes (see FLICKER_IMPRESSION_S)
  *   3. Plt = (1/N × Σ Pst_i³)^(1/3)  over N = 12 observation periods (2 hr)
  *
  * Limits (IEC 61000-3-3 / IEEE 1453):
@@ -38,45 +35,21 @@ export const DEFAULT_LOAD_POWER_FACTOR = 0.9;
 /** Number of 10-minute Pst periods in a standard 2-hour Plt observation. */
 export const PLT_OBSERVATION_PERIODS = 12;
 
-// ---------------------------------------------------------------------------
-// Pst look-up table — IEC 61000-4-15 Annex A iso-Pst contours
-// Rows: ΔV/V levels (%)
-// Cols: repetition rates (events/hour)
-// Values: Pst for a rectangular voltage change of ΔV% at r events/hr
-// ---------------------------------------------------------------------------
-const DV_BREAKPOINTS = [0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 7.0, 10.0];
-const R_BREAKPOINTS  = [0.00028, 0.0017, 0.01, 0.05, 0.1, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 360, 720, 1800, 3600];
-
-// Each row corresponds to a ΔV/V level (same order as DV_BREAKPOINTS).
-// Each column corresponds to a repetition rate (same order as R_BREAKPOINTS).
-const PST_TABLE = [
-  // ΔV = 0.1 %
-  [0.02, 0.03, 0.05, 0.08, 0.10, 0.14, 0.18, 0.22, 0.30, 0.38, 0.45, 0.52, 0.65, 0.78, 0.95, 1.10, 1.35, 1.55],
-  // ΔV = 0.2 %
-  [0.04, 0.06, 0.10, 0.15, 0.20, 0.27, 0.35, 0.43, 0.58, 0.72, 0.84, 0.97, 1.18, 1.40, 1.65, 1.90, 2.25, 2.55],
-  // ΔV = 0.3 %
-  [0.06, 0.09, 0.15, 0.23, 0.30, 0.41, 0.53, 0.64, 0.85, 1.05, 1.22, 1.40, 1.68, 1.95, 2.30, 2.60, 3.00, 3.40],
-  // ΔV = 0.5 %
-  [0.10, 0.15, 0.25, 0.38, 0.50, 0.67, 0.87, 1.05, 1.38, 1.68, 1.95, 2.22, 2.65, 3.00, 3.50, 3.90, 4.50, 5.00],
-  // ΔV = 0.7 %
-  [0.14, 0.21, 0.35, 0.53, 0.70, 0.93, 1.20, 1.45, 1.90, 2.30, 2.65, 3.00, 3.55, 4.00, 4.60, 5.10, 5.80, 6.40],
-  // ΔV = 1.0 %
-  [0.20, 0.30, 0.50, 0.75, 1.00, 1.32, 1.70, 2.05, 2.65, 3.20, 3.65, 4.10, 4.80, 5.40, 6.10, 6.70, 7.55, 8.25],
-  // ΔV = 1.5 %
-  [0.30, 0.45, 0.75, 1.12, 1.50, 1.97, 2.52, 3.00, 3.85, 4.60, 5.20, 5.80, 6.70, 7.50, 8.40, 9.10, 10.2, 11.0],
-  // ΔV = 2.0 %
-  [0.40, 0.60, 1.00, 1.48, 1.98, 2.60, 3.30, 3.95, 5.05, 6.00, 6.75, 7.55, 8.65, 9.60, 10.8, 11.6, 12.9, 14.0],
-  // ΔV = 3.0 %
-  [0.60, 0.90, 1.50, 2.22, 2.95, 3.87, 4.92, 5.85, 7.45, 8.80, 9.90, 11.0, 12.5, 13.8, 15.4, 16.6, 18.4, 19.9],
-  // ΔV = 4.0 %
-  [0.80, 1.20, 1.99, 2.95, 3.93, 5.13, 6.50, 7.70, 9.80, 11.6, 13.0, 14.4, 16.3, 18.0, 20.0, 21.5, 23.8, 25.7],
-  // ΔV = 5.0 %
-  [1.00, 1.49, 2.49, 3.69, 4.90, 6.38, 8.08, 9.55, 12.1, 14.3, 16.0, 17.8, 20.1, 22.1, 24.6, 26.4, 29.2, 31.5],
-  // ΔV = 7.0 %
-  [1.40, 2.08, 3.47, 5.15, 6.83, 8.88, 11.2, 13.2, 16.7, 19.7, 22.1, 24.5, 27.6, 30.4, 33.7, 36.1, 39.9, 43.0],
-  // ΔV = 10.0 %
-  [2.00, 2.97, 4.95, 7.32, 9.71, 12.6, 15.9, 18.7, 23.6, 27.8, 31.1, 34.4, 38.8, 42.6, 47.2, 50.6, 55.8, 60.1],
-];
+/**
+ * The analytical method for step-like voltage changes, D-A-CH-CZ Technical Rules for the Assessment of Network
+ * Disturbances, Part A (3rd edition), clause 4.2.1.1, equations 4-22 to 4-24: each change d (in percent) leaves a
+ * flicker impression of 2.4 · d^3.2 seconds, and Pst = (sum of the impressions / 600 s)^(1/3.2). For r changes a minute
+ * that is Pst = 0.365 · d · r^0.31. IEC 61000-3-3 has the same method with 2.3 in place of 2.4.
+ * https://www.vde.com/resource/blob/2322558/93af3a295d6e610ab309ec17202a1fc7/vde-fnn-tecnical-rules-for-the-assessment-of-network-disturbance--a-data.pdf
+ * It is for the 230 V, 60 W lamp of the flickermeter and for a sudden step (shape factor 1). At this page's rates, up to
+ * one change a second, no correction for the rate is applied.
+ */
+export const FLICKER_IMPRESSION_S = 2.4;
+export const FLICKER_EXPONENT = 3.2;
+const PST_PERIOD_S = 600;
+const PST_PERIODS_PER_HOUR = 6;
+/** Above one change a second the changes run into each other, and the method doesn't hold. */
+export const HIGHEST_RATE_PER_HOUR = 3600;
 
 function round(v, d = 4) {
   const p = 10 ** d;
@@ -121,53 +94,40 @@ export function calcVoltageDip(loadKw, systemKva, xrRatio = 10, powerFactor) {
 }
 
 /**
- * Look up Pst for a rectangular voltage change using bilinear log-log interpolation
- * on the IEC 61000-4-15 Annex A iso-Pst matrix.
+ * Pst of equal voltage steps. The worst ten minutes hold at least one step, however rare they are.
  *
- * Both the ΔV/V axis and the repetition-rate axis are logarithmically spaced in the
- * standard, so interpolation is performed in log space on both axes.
- *
- * @param {number} deltaVPercent      Voltage change magnitude (%, > 0)
- * @param {number} repetitionsPerHour Disturbance repetition rate (events/hour, > 0)
- * @returns {number} Pst (dimensionless flicker severity index), rounded to 3 d.p.
+ * @param {number} deltaVPercent      Voltage change (%, > 0)
+ * @param {number} repetitionsPerHour Voltage changes per hour (> 0)
+ * @returns {number} Pst, rounded to 3 decimals
  */
-export function pstFromTable(deltaVPercent, repetitionsPerHour) {
-  const dv = Math.max(DV_BREAKPOINTS[0], Math.min(DV_BREAKPOINTS[DV_BREAKPOINTS.length - 1], deltaVPercent));
-  const r  = Math.max(R_BREAKPOINTS[0],  Math.min(R_BREAKPOINTS[R_BREAKPOINTS.length - 1], repetitionsPerHour));
+export function pstOfSteps(deltaVPercent, repetitionsPerHour) {
+  const changes = Math.max(1, Math.min(repetitionsPerHour, HIGHEST_RATE_PER_HOUR) / PST_PERIODS_PER_HOUR);
+  return round(deltaVPercent * ((FLICKER_IMPRESSION_S * changes) / PST_PERIOD_S) ** (1 / FLICKER_EXPONENT), 3);
+}
 
-  // Find bounding row indices for ΔV
-  let i1 = 0;
-  for (let i = 0; i < DV_BREAKPOINTS.length - 1; i++) {
-    if (DV_BREAKPOINTS[i] <= dv && dv <= DV_BREAKPOINTS[i + 1]) { i1 = i; break; }
-    if (i === DV_BREAKPOINTS.length - 2) i1 = i;
-  }
-  const i2 = Math.min(i1 + 1, DV_BREAKPOINTS.length - 1);
+/**
+ * The largest step, in percent, that keeps Pst at a level: the flicker curve.
+ * @param {number} repetitionsPerHour @param {number} [level]
+ */
+export function allowedStepPercent(repetitionsPerHour, level = PST_LIMIT) {
+  const changes = Math.max(1, Math.min(repetitionsPerHour, HIGHEST_RATE_PER_HOUR) / PST_PERIODS_PER_HOUR);
+  return level / ((FLICKER_IMPRESSION_S * changes) / PST_PERIOD_S) ** (1 / FLICKER_EXPONENT);
+}
 
-  // Find bounding column indices for r
-  let j1 = 0;
-  for (let j = 0; j < R_BREAKPOINTS.length - 1; j++) {
-    if (R_BREAKPOINTS[j] <= r && r <= R_BREAKPOINTS[j + 1]) { j1 = j; break; }
-    if (j === R_BREAKPOINTS.length - 2) j1 = j;
-  }
-  const j2 = Math.min(j1 + 1, R_BREAKPOINTS.length - 1);
+/** How often an hour a step may happen, or null when even one in ten minutes is too much. @param {number} deltaVPercent @param {number} [level] */
+export function allowedRatePerHour(deltaVPercent, level = PST_LIMIT) {
+  const changes = (PST_PERIOD_S / FLICKER_IMPRESSION_S) * (level / deltaVPercent) ** FLICKER_EXPONENT;
+  return changes >= 1 ? Math.min(HIGHEST_RATE_PER_HOUR, changes * PST_PERIODS_PER_HOUR) : null;
+}
 
-  // Bilinear log-log interpolation
-  const alpha = i1 === i2
-    ? 0
-    : (Math.log(dv) - Math.log(DV_BREAKPOINTS[i1])) /
-      (Math.log(DV_BREAKPOINTS[i2]) - Math.log(DV_BREAKPOINTS[i1]));
-  const beta = j1 === j2
-    ? 0
-    : (Math.log(r) - Math.log(R_BREAKPOINTS[j1])) /
-      (Math.log(R_BREAKPOINTS[j2]) - Math.log(R_BREAKPOINTS[j1]));
-
-  const logPst =
-    (1 - alpha) * (1 - beta) * Math.log(PST_TABLE[i1][j1]) +
-    alpha       * (1 - beta) * Math.log(PST_TABLE[i2][j1]) +
-    (1 - alpha) * beta       * Math.log(PST_TABLE[i1][j2]) +
-    alpha       * beta       * Math.log(PST_TABLE[i2][j2]);
-
-  return round(Math.exp(logPst), 3);
+/**
+ * Pst of all steps together: their flicker impressions add up. Each step counts as often as it happens on average, so
+ * several rare steps aren't all put in the same ten minutes; the result is never below that of the worst step alone.
+ * @param {Array<{ deltaVPercent: number, repetitionsPerHour: number, pst: number }>} steps
+ */
+export function combinedPstOf(steps) {
+  const impressions = steps.reduce((sum, step) => sum + FLICKER_IMPRESSION_S * step.deltaVPercent ** FLICKER_EXPONENT * (Math.min(step.repetitionsPerHour, HIGHEST_RATE_PER_HOUR) / PST_PERIODS_PER_HOUR), 0);
+  return round(Math.max((impressions / PST_PERIOD_S) ** (1 / FLICKER_EXPONENT), ...steps.map(step => step.pst)), 3);
 }
 
 /**
@@ -236,7 +196,7 @@ export function runVoltageFlickerStudy(inputs) {
 
   for (const step of loadSteps) {
     const { deltaVPercent } = calcVoltageDip(step.loadKw, systemKva, xrRatio, step.powerFactor ?? loadPowerFactor);
-    const pst = pstFromTable(deltaVPercent, step.repetitionsPerHour);
+    const pst = pstOfSteps(deltaVPercent, step.repetitionsPerHour);
     const pstRisk = classifyFlickerRisk(pst);
     const pstLimitPct = round((pst / PST_LIMIT) * 100, 1);
 
@@ -253,6 +213,8 @@ export function runVoltageFlickerStudy(inputs) {
 
   const worstPst = Math.max(...loadStepResults.map(r => r.pst));
   const worstPstRisk = classifyFlickerRisk(worstPst);
+  const combinedPst = combinedPstOf(loadStepResults);
+  const combinedPstRisk = classifyFlickerRisk(combinedPst);
 
   // Plt: use provided series or fall back to worst-case constant estimate
   let plt;
@@ -261,25 +223,28 @@ export function runVoltageFlickerStudy(inputs) {
     plt = pltFromPst(pstSeriesForPlt);
     pltSource = 'measured';
   } else {
-    plt = pltFromPst([worstPst]);
+    plt = pltFromPst([combinedPst]);
     pltSource = 'estimated';
     warnings.push(
-      'Plt is estimated from the worst-case Pst (conservative). Enter a series of 12 measured Pst values for an accurate long-term assessment.'
+      'Plt is estimated from the short-term value of all steps, as if it lasted two hours (conservative). Enter a series of 12 measured Pst values for an accurate long-term assessment.'
     );
   }
   const pltRisk = classifyFlickerRisk(plt, PLT_LIMIT);
   if (plt > PLT_LIMIT) {
     warnings.push(`Plt = ${plt} exceeds the IEC 61000-3-3 long-term limit of ${PLT_LIMIT}.`);
   }
-  warnings.push('Pst is read from an approximate iso-Pst matrix that has not been verified against IEC 61000-4-15 Table 5; treat it as a screening estimate and confirm with a flickermeter measurement or the utility flicker study.');
+  warnings.push('Pst is worked out with the analytical method for sudden steps and the 230 V, 60 W lamp of the flickermeter. Use it for screening, and confirm a close result with a measurement or the flicker study of the utility.');
+  if (loadSteps.some(step => step.repetitionsPerHour > HIGHEST_RATE_PER_HOUR)) {
+    warnings.push(`A step repeats more than ${HIGHEST_RATE_PER_HOUR} times an hour. The method doesn't hold above one change a second, so that step counts as ${HIGHEST_RATE_PER_HOUR}.`);
+  }
 
-  if (worstPst > PST_LIMIT) {
+  if (combinedPst > PST_LIMIT) {
     warnings.push(
-      `Worst-case Pst = ${worstPst} exceeds the IEC 61000-3-3 / IEEE 1453 limit of ${PST_LIMIT} at the PCC. Mitigation required (voltage stabiliser, SVC, or load scheduling).`
+      `Pst = ${combinedPst} is above the IEC 61000-3-3 / IEEE 1453 limit of ${PST_LIMIT} at the PCC. Make the steps smaller, space them out, or add fast voltage support such as an SVC.`
     );
-  } else if (worstPst > PST_PASS_THRESHOLD) {
+  } else if (combinedPst > PST_PASS_THRESHOLD) {
     warnings.push(
-      `Worst-case Pst = ${worstPst} exceeds the planning level of ${PST_PASS_THRESHOLD}. Verify utility allocation and consider mitigation.`
+      `Pst = ${combinedPst} is above the planning level of ${PST_PASS_THRESHOLD}. Ask the utility which share of the limit you may use.`
     );
   }
 
@@ -288,6 +253,8 @@ export function runVoltageFlickerStudy(inputs) {
     loadStepResults,
     worstPst,
     worstPstRisk,
+    combinedPst,
+    combinedPstRisk,
     plt,
     pltRisk,
     pltSource,

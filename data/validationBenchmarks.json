@@ -1975,14 +1975,14 @@
       "studyPage": "voltageflicker.html",
       "scope": "Short-term (Pst) and long-term (Plt) flicker severity at the PCC",
       "assumptions": [
-        "Simplified rectangular voltage-change method (IEC 61000-4-15 Annex A)",
-        "Thevenin short-circuit impedance at PCC: ΔV% = ΔP_kW / S_sc_kVA × 100",
-        "Pst look-up from IEC 61000-4-15 Figure A.1 iso-Pst contours via bilinear interpolation"
+        "Sudden, rectangular voltage changes (shape factor 1)",
+        "Voltage change of a step from the source R and X and the load power factor: d = (ΔP·R + ΔQ·X) / V²",
+        "Pst by the analytical method of the D-A-CH-CZ Technical Rules, Part A, clause 4.2.1.1: Pst = (Σ 2.4·d^3.2 / 600)^(1/3.2)"
       ],
       "limitations": [
         "Time-domain flickermeter waveform simulation not implemented (IEC 61000-4-15 §4)",
         "Only rectangular voltage changes modeled; ramp or sinusoidal changes not supported",
-        "IEEE 1453 North American 120 V / 60 Hz weighting curves not separately validated"
+        "For the 230 V, 60 W lamp of the flickermeter. IEEE 1453 curves for 120 V lamps are not included"
       ]
     },
     {

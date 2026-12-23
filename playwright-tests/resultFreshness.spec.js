@@ -21,12 +21,12 @@ test.describe('a result never stays on screen for other inputs', () => {
     await page.locator('#run-study-btn').click();
     await expect(page.locator('#study-results')).toBeVisible();
     await page.locator('#ai-trip-time').fill('3');
-    await expect(page.locator('#overall-badge')).toBeHidden();
+    await expect(page.locator('#der-answer')).toBeHidden();
     await expect(page.locator('.result-outdated')).toBeVisible();
     await expect(page.locator('.result-outdated')).toContainText('Inputs changed. Run again.');
     await page.locator('#run-study-btn').click();
     await expect(page.locator('#summary-tbody')).toContainText('3.00 s');
-    await expect(page.locator('#overall-badge')).toBeVisible();
+    await expect(page.locator('#der-answer')).toBeVisible();
     await expect(page.locator('.result-outdated')).toHaveCount(0);
   });
 
