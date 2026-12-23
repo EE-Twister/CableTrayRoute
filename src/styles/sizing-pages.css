@@ -23,3 +23,9 @@
 .method-picker__item svg { display: block; }
 .demand-table-box { overflow-x: auto; }
 .typed-loads input[type="number"] { width: 7rem; }
+.heat-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0.5rem 0; font-size: 0.85rem; }
+.heat-scale[hidden] { display: none; }
+.heat-scale__bar { position: relative; flex: 0 1 16rem; min-width: 8rem; height: 0.9rem; border: 1px solid var(--color-border); }
+.heat-scale__limit { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid var(--color-text); outline: 1px solid var(--color-surface-strong); }
+.heat-scale__words { flex-basis: 100%; }
+.ductbank-bars { margin: 0.75rem 0 1rem; }

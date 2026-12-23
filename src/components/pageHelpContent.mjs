@@ -101,7 +101,7 @@ export const PAGE_HELP = Object.freeze({
   },
   'ductbankroute.html': {
     enter: 'Cover depth, concrete, soil and earth temperature, the conduits by row and column, and the cable with its current in each conduit.',
-    get: 'Conduit fill, conductor temperature, and the ampacity of each cable with all of them loaded.',
+    get: 'Whether every cable fits its limit and which one is closest, with conduit fill, temperatures and a heat map.',
     means: 'A cable passes when its current is below its ampacity in this bank. The center conduits run hottest, so move the heaviest cables outward before you increase a size.',
     open: false
   },

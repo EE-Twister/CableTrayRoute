@@ -18,6 +18,13 @@ const altitudeInMetres = {
   save: value => ({ elevationFt: Number((Number(value) / 0.3048).toFixed(0)) }),
 };
 
+/** A temperature field in °F for a site value in °C. @param {string} id @param {string} key @returns {SiteFieldSpec} */
+const inFahrenheit = (id, key) => ({
+  id,
+  read: record => { const value = siteValue(record, key); return { value: value === null ? null : Math.round((value * 1.8 + 32) * 10) / 10, note: '' }; },
+  save: value => ({ [key]: Math.round(((Number(value) - 32) / 1.8) * 10) / 10 }),
+});
+
 /** A field that takes the wind speed at strength level, whichever map the project's speed is from. @type {SiteFieldSpec} */
 const strengthWind = { id: 'wind-speed', read: strengthWindSpeed, save: value => ({ windSpeedMph: value, windSpeedBasis: 'asce7-10' }) };
 
@@ -50,7 +57,7 @@ export const PAGE_SITE_FIELDS = Object.freeze({
   'iec60909.html': { frequencyHz: 'freq-hz' },
   'lightningprotection.html': { flashDensityPerKm2Yr: 'ng' },
   'ductbankroute.html': {
-    soilTempC: 'earthTemp', ambientMaxC: 'airTemp',
+    soilTempC: inFahrenheit('earthTemp', 'soilTempC'), ambientMaxC: inFahrenheit('airTemp', 'ambientMaxC'),
     soilThermalKmW: {
       id: 'soilResistivity',
       read: record => { const value = siteValue(record, 'soilThermalKmW'); return { value: value === null ? null : Math.round(value * 100), note: '' }; },
@@ -62,10 +69,10 @@ export const PAGE_SITE_FIELDS = Object.freeze({
 /** Pages whose own strip fills their fields. */
 export const STRIP_PAGES = new Set([
   'windload.html', 'seismicbracing.html', 'structuralcombinations.html', 'supportspan.html',
-  'battery.html', 'generatorsizing.html', 'busdust.html', 'autosize.html', 'cablethermalenv.html', 'directburial.html', 'intlcablesize.html',
+  'battery.html', 'generatorsizing.html', 'busdust.html', 'autosize.html', 'cablethermalenv.html', 'directburial.html', 'intlcablesize.html', 'ductbankroute.html',
 ]);
 /** Pages that fill these fields themselves, or where the value needs a choice on the page first. */
-const SELF_FILLED = new Set(['iec60287.html', 'iec60909.html', 'lightningprotection.html', 'ductbankroute.html', 'projectreport.html']);
+const SELF_FILLED = new Set(['iec60287.html', 'iec60909.html', 'lightningprotection.html', 'projectreport.html']);
 
 const LABELS = /** @type {Record<string, string>} */ ({
   ambientMinC: 'Minimum ambient', ambientMaxC: 'Maximum ambient', elevationFt: 'Site altitude', soilTempC: 'Site soil temperature',
