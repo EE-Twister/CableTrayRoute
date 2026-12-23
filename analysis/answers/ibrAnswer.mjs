@@ -94,7 +94,7 @@ const NAMES = { pv: 'PV Array', bess: 'BESS', fault: 'Fault Contribution', voltV
 
 /**
  * @param {any} saved
- * @param {{ tab?: string }} [context] the answer of one tab; without it, all that were run
+ * @param {{ tab?: string, [more: string]: any }} [context] the answer of one tab; without it, all that were run
  * @returns {AnswerInput | null}
  */
 export function describeIbr(saved, { tab = '' } = {}) {

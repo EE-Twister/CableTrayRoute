@@ -3045,9 +3045,9 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/equipmentEvaluation.js:123 getCables()
-  - src/equipmentEvaluation.js:158 getCables()
-  - src/equipmentEvaluation.js:172 getCables()
+  - src/equipmentEvaluation.js:125 getCables()
+  - src/equipmentEvaluation.js:160 getCables()
+  - src/equipmentEvaluation.js:174 getCables()
   - src/projectValues.js:17 getCables()
 - `conduitSchedule`
   - src/projectValues.js:19 getConduits()
@@ -3062,24 +3062,24 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - src/crossProbe.js:139 getOneLine()
   - src/crossProbe.js:152 getOneLine()
   - src/crossProbe.js:201 getOneLine()
-  - src/equipmentEvaluation.js:122 getOneLine()
-  - src/equipmentEvaluation.js:157 getOneLine()
-  - ... 2 more
+  - src/equipmentEvaluation.js:124 getOneLine()
+  - src/equipmentEvaluation.js:159 getOneLine()
+  - ... 3 more
 - `settings.designBasis`
   - src/projectValues.js:26 getDesignBasis()
 - `settings.studyProvenance`
   - analysis/studyLifecycle.mjs:248 captureStudyRunContext()
   - analysis/studyLifecycle.mjs:476 captureStudyRunContext()
-  - src/equipmentEvaluation.js:126 captureStudyRunContext()
-  - src/equipmentEvaluation.js:160 captureStudyRunContext()
-  - src/equipmentEvaluation.js:176 getStudyAssessments()
+  - src/equipmentEvaluation.js:128 captureStudyRunContext()
+  - src/equipmentEvaluation.js:162 captureStudyRunContext()
+  - src/equipmentEvaluation.js:178 getStudyAssessments()
   - ... 3 more
 - `studyResults`
-  - src/equipmentEvaluation.js:124 getStudies()
-  - src/equipmentEvaluation.js:159 getStudies()
-  - src/equipmentEvaluation.js:173 getStudies()
-  - src/equipmentEvaluation.js:176 getStudyAssessments()
-  - src/equipmentEvaluation.js:215 getStudyAssessments()
+  - src/equipmentEvaluation.js:126 getStudies()
+  - src/equipmentEvaluation.js:161 getStudies()
+  - src/equipmentEvaluation.js:175 getStudies()
+  - src/equipmentEvaluation.js:178 getStudyAssessments()
+  - src/equipmentEvaluation.js:217 getStudyAssessments()
   - ... 4 more
 - `studyResults.arcFlash`
   - analysis/equipmentEvaluation.mjs:232 studies?.arcFlash

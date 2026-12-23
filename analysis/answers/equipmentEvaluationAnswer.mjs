@@ -15,7 +15,7 @@ const STEPS = {
 
 /**
  * @param {any} evaluations from evaluateEquipment() or evaluateOneItem()
- * @param {{ outdatedStudies?: string[], single?: boolean }} [context] `outdatedStudies` are the names of saved studies that were not used because they don't fit the project any more
+ * @param {{ outdatedStudies?: string[], single?: boolean, [more: string]: any }} [context] `outdatedStudies` are the names of saved studies that were not used because they don't fit the project any more
  * @returns {import('../answerModel.mjs').AnswerInput | null}
  */
 export function describeEquipmentEvaluation(evaluations, { outdatedStudies = [], single = false } = {}) {
