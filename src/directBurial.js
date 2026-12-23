@@ -90,9 +90,9 @@ document.addEventListener('DOMContentLoaded', () => {
     rememberTrench(result);
     const { tag } = result.best && hasNamedProjectContext() ? readCableRecords(picker.value) : { tag: '' };
     const host = document.getElementById('db-result');
-    host.innerHTML = `<div id="db-answer" data-units-text="in"></div>
+    host.innerHTML = `<div id="db-answer" data-units-text="in $/ft"></div>
       ${tag ? `<p><button type="button" class="btn" id="db-send">Send this size to ${escapeHtml(tag)}</button> <span id="db-sent" role="status"></span></p>` : ''}
-      <ul class="db-notes" id="db-notes">${result.notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
+      <ul class="db-notes" id="db-notes" data-units-text="in">${result.notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
       ${optionGridHtml(result)}
       ${cheapestHtml(result)}`;
     renderAnswer(document.getElementById('db-answer'), buildAnswer(describeDirectBurial(result)));
