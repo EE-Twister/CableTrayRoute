@@ -27,6 +27,12 @@ describe('the line about a result', () => {
     assert.equal(resultLine(open('<table><tr><td>1</td></tr></table>').getElementById('results')), 'Drop results: updated.');
   });
 
+  it('is a short note itself, when that is all there is', () => {
+    // From intlCableSize.js. Before: "Drop results: updated.", as if there were a size.
+    assert.equal(resultLine(open('<p>No size until the marked input is right.</p>').getElementById('results')), 'No size until the marked input is right.');
+    assert.equal(resultLine(open('<h3>Spools</h3><p>12 of them</p>').getElementById('results')), 'Drop results: updated.');
+  });
+
   it('is empty before a run, for a hidden or outdated result, and where an alert speaks for itself', () => {
     assert.equal(resultLine(open('<p data-no-result>Not run yet.</p>').getElementById('results')), '');
     assert.equal(resultLine(open(ANSWER, 'hidden').getElementById('results')), '');

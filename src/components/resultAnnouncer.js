@@ -3,8 +3,8 @@
  * read out from its first heading to the last cell of its last table each time it is drawn again.
  *
  * A page marks the box with data-say-result and does no more. When what is in it changes after the person did
- * something, the line says the verdict and the headline of the answer, or else the first status, or that the
- * box has a new result. What a page draws while it opens is not said.
+ * something, the line says the verdict and the headline of the answer, or else the first status, or the whole
+ * text when that is a short note, or that the box has a new result. What a page draws while it opens is not said.
  */
 const LINE_ID = 'result-said';
 const WAIT_MS = 700;
@@ -37,6 +37,9 @@ export function resultLine(region) {
   }
   const status = shown(STATUS);
   if (status) return shorten(sentence(words(status)));
+  // A short note, such as "No size until the marked input is right.", is the whole outcome.
+  const all = words(region);
+  if (all.length <= LONGEST && !region.querySelector('table, svg, h1, h2, h3, h4')) return sentence(all);
   const name = region.getAttribute('aria-label') || words(shown('h1, h2, h3, h4, caption'));
   return `${name || 'Results'}: updated.`;
 }
