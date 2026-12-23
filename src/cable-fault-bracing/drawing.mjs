@@ -57,7 +57,7 @@ function crossSection(box, values, result) {
       arrow({ x1: cx, y1: top - r - 4, x2: cx, y2: top - r - 30 }),
       arrow({ x1: cx - pitch / 2 - 21, y1: bottom + 12, x2: cx - pitch / 2 - 44, y2: bottom + 25 }),
       arrow({ x1: cx + pitch / 2 + 21, y1: bottom + 12, x2: cx + pitch / 2 + 44, y2: bottom + 25 }),
-      full ? label(cx + 10, top - r - 16, `${full} on each`, { halo: true }) : null),
+      full ? label(cx + 10, top - r - 16, fitText(`${full} on each`, box.x + box.width - cx - 12), { halo: true }) : null),
     dimension({ field: spacing.key, x1: cx - pitch / 2, y1: bottom, x2: cx + pitch / 2, y2: bottom, offset: r + 14, text: '' }),
     part(spacing.key, label(cx, bottom + r + 36, fitText(`${spacing.text} between centers`, box.width), { anchor: 'middle' })));
 }
@@ -73,7 +73,7 @@ function cleatedRun(box, values, result) {
     line(box.x + 2, y + 7, box.x + box.width - 2, y + 7, 'sk-cable'),
     [from, middle, to].map(cleat),
     part('rating', label(box.x, box.y + 34, fitText(values.rating.number ? `Cleats rated ${values.rating.text}` : 'No cleat rating entered', box.width))),
-    need ? label(box.x, box.y + 52, fitText(`Each needs ${need}`, box.width), { bold: true }) : null,
+    need ? label(box.x, box.y + 52, fitText(`Each needs ${need}`, box.width, undefined, true), { bold: true }) : null,
     dimension({ field: 'interval', x1: from, y1: y + 22, x2: middle, y2: y + 22, offset: 30, text: fitText(values.interval.text, middle - from - 6) }),
     part('factor', label(box.x, y + 84, fitText(`Safety factor ${values.factor.text}`, box.width))));
 }

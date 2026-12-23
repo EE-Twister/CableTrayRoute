@@ -5,12 +5,13 @@ import { applyCableScheduleToSheets, sheetConnectionWithRow } from './drawnCable
 import { createEntityOwnership } from './scheduleRowOwners.mjs';
 import { KW_PER_HP, enteredCableCurrent, enteredPowerFactor, loadCurrent, loadPower } from './loadPower.mjs';
 import { firstVoltage, readSystemVoltage } from './systemVoltage.mjs';
-import { savedFaultAt } from './savedStudyValues.mjs';
+import { cableLoadFlow } from './loadFlowPlaces.mjs';
+import { savedFaultAt, savedStudyResult } from './savedStudyValues.mjs';
 import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 import { siteValue } from './siteData.mjs';
-import { drawnFrequencyHz } from './systemFrequency.mjs';
+import { DEFAULT_SYSTEM_FREQUENCY_HZ, drawnFrequencyHz } from './systemFrequency.mjs';
 
 const PROJECT_META_DEFAULTS = Object.freeze({
   schemaVersion: 1,
@@ -618,11 +619,16 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
   const enteredPf = enteredPowerFactor(load) ?? enteredPowerFactor(item);
   const pf = enteredPf ?? 0.9;
   const equipmentPower = loadRow ? null : loadPower(item || {}, { basis: 'input' });
-  const kw = loadRow?.kw || equipmentPower?.inputKw || finite(cable?.load_kw, 0);
+  const ownKw = loadRow?.kw || equipmentPower?.inputKw || finite(cable?.load_kw, 0);
   const cableCurrent = enteredCableCurrent(cable);
-  const current = cableCurrent
+  const loadAmps = cableCurrent
     || (load ? loadCurrent(load, { volts: voltage, phases }).amps : 0)
-    || loadCurrent({ kw, powerFactor: pf, phases }, { volts: voltage, phases, basis: 'input' }).amps || 0;
+    || loadCurrent({ kw: ownKw, powerFactor: pf, phases }, { volts: voltage, phases, basis: 'input' }).amps || 0;
+  // A feeder has no load of its own. What it carries is in the saved Load Flow, as Voltage Drop reads it.
+  const flow = loadAmps || !cable || !isPowerCable(cable) || studies?.loadFlow?.converged !== true ? null
+    : cableLoadFlow(cable, savedStudyResult('loadFlow', studies, studyAssessments, { allowUnassessed: allowUnassessedStudies }).result, { volts: voltage, phases });
+  const current = loadAmps || flow?.amps || 0;
+  const kw = ownKw || flow?.kw || 0;
   // A run is braced for the fault where it is fed from, which is higher than at its far end. That bus is also
   // where a load's starts are felt by the others.
   const supply = [cable ? cableFrom(cable) : '', load?.source, cable?.sourceEquipmentId].map(value => text(value)).filter(Boolean);
@@ -642,13 +648,15 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
     /** The schedule each value came from, '' where nothing is entered. */
     sources: {
       voltage: circuit.source,
-      current: cableCurrent ? 'Cable Schedule' : !current ? '' : loadRow ? 'Load List' : 'Equipment List',
-      powerFactor: enteredPowerFactor(load) ? 'Load List' : enteredPf ? 'Equipment List' : '',
+      current: cableCurrent ? 'Cable Schedule' : !current ? '' : flow ? 'Load Flow' : loadRow ? 'Load List' : 'Equipment List',
+      powerFactor: enteredPowerFactor(load) ? 'Load List' : enteredPf ? 'Equipment List' : flow ? 'Load Flow' : '',
       length: cable ? 'Cable Schedule' : '',
     },
     phases,
-    powerFactor: pf,
+    powerFactor: enteredPf ?? flow?.powerFactor ?? 0.9,
     loadKw: kw,
+    /** Where in the Load Flow the current was read, '' when it came from a schedule. */
+    flowAt: flow?.at || '',
     currentA: Number(current.toFixed(2)),
     lengthFt: cableLengthFt(cable),
     faultCurrentKA: fault.highestKA,
@@ -825,7 +833,7 @@ function describeCableGroup(cable, group, studyBasisCount) {
 
 /**
  * Soil, ambient and frequency for a cable rating: what was saved for this cable, then its duct bank, then the site
- * data, then the reference condition of the IEC tables (20 °C soil, 30 °C air, 1 K·m/W, 50 Hz), named as a default.
+ * data, then the reference condition of the IEC tables (20 °C soil, 30 °C air, 1 K·m/W) and the app's 60 Hz, named as a default.
  */
 function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis, project }) {
   const pick = (...candidates) => {
@@ -844,7 +852,7 @@ function thermalSiteBasis({ buried, sampleInputs, assignedDuctbank, designBasis,
       [soilOf(assignedDuctbank?.soilThermalResistivity), `ductbankSchedule.${assignedDuctbank ? projectDuctbankId(assignedDuctbank) : ''}.soilThermalResistivity`, 'Ductbank'],
       site('soilThermalKmW', 'Soil thermal resistivity'), [1, 'default.soilResistivity', 'Default 1.0 K·m/W']),
     frequencyHz: pick([sampleInputs.frequencyHz ? Math.round(finite(sampleInputs.frequencyHz)) : null, 'sampleStudyInputs.iec60287.frequencyHz', 'Study basis'],
-      site('frequencyHz', 'Frequency'), [drawnFrequencyHz(project.components), 'oneLineDiagram.frequency_hz', 'One-Line'], [designBasis.system?.frequencyHz, 'designBasis.system.frequencyHz', 'Design Basis'], [50, 'default.frequencyHz', 'Default 50 Hz']),
+      site('frequencyHz', 'Frequency'), [drawnFrequencyHz(project.components), 'oneLineDiagram.frequency_hz', 'One-Line'], [designBasis.system?.frequencyHz, 'designBasis.system.frequencyHz', 'Design Basis'], [DEFAULT_SYSTEM_FREQUENCY_HZ, 'default.frequencyHz', `Default ${DEFAULT_SYSTEM_FREQUENCY_HZ} Hz`]),
   };
 }
 
@@ -929,7 +937,7 @@ export function buildCableThermalProjectInputs(scope, project = {}) {
         ? { sourcePath: 'sampleStudyInputs.iec60287.nCables', sourceLabel: 'Study basis' }
         : { state: group.raceway ? undefined : 'default', sourcePath: `cableSchedule.raceway_ids.${group.raceway}`, sourceLabel: group.raceway ? `Cables in ${group.raceway}` : 'Rated alone' },
       groupArrangement: { state: text(sampleInputs.groupArrangement) ? undefined : 'default', sourcePath: 'sampleStudyInputs.iec60287.groupArrangement', sourceLabel: 'Study basis' },
-      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: !scope.currentA ? 'No current is entered for this cable or its load.' : sets > 1 ? `${Number(scope.currentA.toFixed(1))} A shared by ${sets} parallel sets.` : '' },
+      loadCurrentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Cable Schedule', detail: !scope.currentA ? 'No current is entered for this cable or its load. Load Flow gives the current of a feeder.' : sets > 1 ? `${Number(scope.currentA.toFixed(1))} A shared by ${sets} parallel sets.` : '' },
     },
     sizeNote: rawSizeMm2 > 0 ? '' : `${text(cable.tag || cable.name || cable.id, 'This cable')} has no conductor size in the Cable Schedule that can be read. Enter it there or choose one here.`,
     groupNote: describeCableGroup(cable, group, finite(sampleInputs.nCables, 0)),

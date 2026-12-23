@@ -492,6 +492,47 @@ const CASES = {
     assert.ok(page.byId('line-sketch').querySelector('svg'));
     assert.deepEqual(page.problems, []);
   },
+
+  async 'sag: an empty or negative box is asked for and not replaced'() {
+    const page = await open('sagtension');
+    const run = async () => { page.byId('st-form').requestSubmit(); await page.wait(40); };
+    const said = () => text(page.document.querySelector('.field-message'));
+    // Each was taken: a blank tension as 50%, a step of -20 as 10, a clearance of -5 as met, a span of -550 left out.
+    for (const [id, value, words] of [
+      ['design-pct', '', /^Enter the design tension/], ['design-pct', '-10', /^Enter the design tension/],
+      ['temp-step', '-20', /^Enter the step/], ['temp-step', '', /^Enter the step/],
+      ['required-clearance', '-5', /must be 0 or more/], ['attachment-height', '0', /must be more than 0/],
+      ['spans', '500, 600, -550', /^Span 3 must be a number above 0/], ['spans', '500, 6OO', /^Span 2 must be a number/], ['spans', '1,200', /^Span 1 is less than 10 ft/],
+    ]) {
+      const before = page.byId(id).value;
+      page.type(id, value);
+      await run();
+      assert.match(said(), words, `${id} ${value}`);
+      assert.equal(page.byId('results').querySelector('.answer'), null, 'no result with a wrong input');
+      page.type(id, before);
+    }
+    await run();
+    assert.match(headline(page.byId('results')), /^The 600 ft span sags 8\.1 ft/);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'yard: a row with only a type is drawn and named, not skipped'() {
+    const page = await open('substationlayout');
+    const submit = async () => { page.byId('sl-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await page.wait(40); };
+    const cell = (row, name) => page.document.querySelectorAll('.equip-row')[row].querySelector(name);
+    const fill = (row, name, value) => { const field = cell(row, name); field.value = value; change(field); };
+    fill(0, '.e-tag', 'TX-1');
+    fill(0, '.e-kv', '138');
+    await press(page, 'add-row-btn');
+    fill(1, '.e-type', 'reactor');
+    await submit();
+    assert.match(headline(page.byId('results')), /for 2 items\.$/);
+    assert.match(text(page.byId('yard-answer')), /EQ2.*no voltage/);
+    fill(1, '.e-kv', '-13.8');
+    await submit();
+    assert.match(text(page.document.querySelector('.field-message')), /can’t be below 0/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const [, self, stage] = process.argv;

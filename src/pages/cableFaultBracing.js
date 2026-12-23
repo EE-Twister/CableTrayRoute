@@ -143,6 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const commonChecks = p => [
     ['cleatSpacing', !(p.cleatSpan > 0), inUnits('Enter the distance between cleats. It must be more than 0 mm.', 'mm')],
     ['safetyFactor', !(p.sf >= 1), 'Enter a safety factor of 1 or more. IEC 61914 uses 2.5.'],
+    ['cleatRating', typed('cleatRating') !== null && !(typed('cleatRating') > 0), 'The cleat rating must be more than 0, or blank.'],
   ];
 
   function calculate(fail = failBeside) {

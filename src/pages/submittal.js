@@ -11,6 +11,8 @@ import {
   getOneLine,
   getProjectInputFingerprint,
   getProjectMeta,
+  getStudies,
+  getStudyAssessments,
   getTrays,
   getEveryConduit,
   setProjectMeta,
@@ -492,7 +494,7 @@ function currentCompliance(info) {
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
     designBasis: getDesignBasis(),
-  }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition });
+  }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition, studies: getStudies(), studyAssessments: getStudyAssessments() });
 }
 
 function buildSignatureSection(info) {

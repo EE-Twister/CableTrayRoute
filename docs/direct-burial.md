@@ -30,7 +30,7 @@ Use the Ductbank page when cables run in conduits. Use this page when they are d
 
 ## Results
 
-The answer names the conductor size, the number of circuits, the distance between them and the trench width, with the cost for each foot of trench. The trench beside it is drawn to scale. Below it a grid shows the cost of every size and distance, so you see what each step costs. **Show every size and distance** opens the full table, and the CSV export contains the same table with inches in both unit systems.
+The answer names the conductor size, the number of circuits, the distance between them and the trench width, with the cost of the trench per foot, or per meter in metric. The trench beside it is drawn to scale. Below it a grid shows the cost of every size and distance, so you see what each step costs. **Show every size and distance** opens the full table, and the CSV export contains the same table with inches in both unit systems.
 
 No resistance is listed for 6 AWG aluminum, so that size is left out for aluminum and a note says so.
 

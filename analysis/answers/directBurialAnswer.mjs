@@ -1,6 +1,6 @@
 // @ts-check
 /** What Direct Burial Circuits says: the cheapest size and spacing that carries every circuit. The result is not saved, so the page asks for it itself. */
-import { countOf, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, withUnit } from '../answerModel.mjs';
 
 /** Clear distance in inches. @param {number} mm */
 export const inches = mm => Math.round((mm / 25.4) * 10) / 10;
@@ -33,7 +33,7 @@ export function describeDirectBurial(result) {
       { label: 'Current in each circuit, with your margin', value: targetAmpacityA, unit: 'A', digits: 0, max: best.ampacityAtEvaluatedA, limitName: 'it can carry there', warnAt: 1 },
       { label: 'Circuits side by side', value: count, digits: 0, max: best.maxCircuits, limitName: best.maxCircuits >= inputs.maxCircuits ? 'at least' : 'at most', warnAt: 1 },
     ],
-    meaning: `It costs about $${tidyNumber(best.cost.totalCostPerFt, 2)} for each foot of trench, cable and digging together. That is the cheapest of ${countOf(works, 'combinations')} that work, out of ${rows.length}.`,
+    meaning: `It costs about ${best.cost.totalCostPerFt.toFixed(2)} $/ft of trench, cable and digging together. That is the cheapest of ${countOf(works, 'combinations')} that work, out of ${rows.length}.`,
     next,
   };
 }

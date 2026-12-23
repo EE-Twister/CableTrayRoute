@@ -10,6 +10,7 @@
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
+import { aliases, buildAliasMap, CABLE_END_KEYS, loadFlowPlaces, normalizedIdentifier, powerFactorFromPQ } from './loadFlowPlaces.mjs';
 import { enteredPowerFactor, loadCurrent } from './loadPower.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
 import { phaseConductorLabels, resolvePhaseCount } from '../utils/cablePhases.js';
@@ -31,86 +32,6 @@ function finiteNumber(...values) {
     if (Number.isFinite(number)) return number;
   }
   return 0;
-}
-
-function normalizedIdentifier(value) {
-  return String(value ?? '').trim().toLowerCase();
-}
-
-function aliases(record, keys) {
-  return keys
-    .map(key => normalizedIdentifier(record?.[key]))
-    .filter(Boolean);
-}
-
-function buildAliasMap(records, keys) {
-  const map = new Map();
-  (Array.isArray(records) ? records : []).forEach(record => {
-    aliases(record, keys).forEach(alias => {
-      if (!map.has(alias)) map.set(alias, record);
-    });
-  });
-  return map;
-}
-
-/**
- * Each bus row with the power that passes through it in `Pd` and `Qd`: its own load plus what leaves it by its
- * branches. A load drawn on its own cable has a node of its own, so the row of the MCC that feeds it holds none
- * of its kW, and a feeder read from the row alone would be left without a current or with part of it.
- * @param {any} loadFlowResult
- */
-function busesWithThroughPower(loadFlowResult) {
-  const keyOf = (id, phase) => `${phase || ''}|${id}`;
-  const leaving = new Map();
-  const add = (id, phase, kw, kvar) => {
-    if (!(kw > 0)) return;
-    const sum = leaving.get(keyOf(id, phase)) || { kw: 0, kvar: 0 };
-    leaving.set(keyOf(id, phase), { kw: sum.kw + kw, kvar: sum.kvar + (Number(kvar) || 0) });
-  };
-  (Array.isArray(loadFlowResult?.lines) ? loadFlowResult.lines : []).forEach(line => {
-    add(line?.from, line?.phase, Number(line?.fromPowerKW ?? line?.P), line?.fromPowerKvar ?? line?.Q);
-    add(line?.to, line?.phase, Number(line?.toPowerKW), line?.toPowerKvar);
-  });
-  return (Array.isArray(loadFlowResult?.buses) ? loadFlowResult.buses : []).map(bus => {
-    const out = leaving.get(keyOf(bus?.id, bus?.phase));
-    return out ? { ...bus, Pd: (Number(bus.Pd) || 0) + out.kw, Qd: (Number(bus.Qd) || 0) + out.kvar } : bus;
-  });
-}
-
-/**
- * One record per bus. An A/B/C Load Flow result lists each bus once per phase with that phase's kW, so
- * reading one row as the bus total would give a third of the current. `Pd` and `Qd` become the bus total,
- * and `linePd` and `lineQd` the three-phase power whose line current is that of the heaviest phase.
- * @param {any[]} buses
- */
-function combinePhaseRows(buses) {
-  const records = new Map();
-  (Array.isArray(buses) ? buses : []).forEach((bus, index) => {
-    const phase = String(bus?.phase || '').toUpperCase();
-    const key = ['A', 'B', 'C'].includes(phase) ? String(bus.id) : `row-${index}`;
-    if (!records.has(key)) records.set(key, []);
-    records.get(key).push(bus);
-  });
-  return [...records.values()].map(rows => {
-    if (rows.length === 1) return rows[0];
-    const kva = row => Math.hypot(Number(row.Pd) || 0, Number(row.Qd) || 0);
-    const heaviest = rows.reduce((worst, row) => (kva(row) > kva(worst) ? row : worst));
-    const total = field => rows.reduce((sum, row) => sum + (Number(row[field]) || 0), 0);
-    return {
-      ...heaviest,
-      Pd: total('Pd'),
-      Qd: total('Qd'),
-      linePd: 3 * (Number(heaviest.Pd) || 0),
-      lineQd: 3 * (Number(heaviest.Qd) || 0),
-    };
-  });
-}
-
-function powerFactorFromPQ(kw, kvar, fallback = 0.9) {
-  const p = Math.abs(Number(kw) || 0);
-  const q = Math.abs(Number(kvar) || 0);
-  const kva = Math.hypot(p, q);
-  return kva > 0 ? Math.min(1, Math.max(0.01, p / kva)) : fallback;
 }
 
 export function currentFromLoad(load = {}, voltageOverride = 0, phaseOverride = 0) {
@@ -149,14 +70,10 @@ export function resolveCableStudyInputs(cables = [], loads = [], loadFlowResult 
     'id', 'tag', 'ref', 'load_tag', 'equipment_tag', 'name', 'description',
   ]);
   const loadsByEquipment = buildAliasMap(loads, ['equipmentId']);
-  const flowMap = buildAliasMap(validLoadFlow ? combinePhaseRows(busesWithThroughPower(loadFlowResult)) : [], [
-    'id', 'name', 'label', 'ref', 'displayLabel',
-  ]);
+  const flowMap = validLoadFlow ? loadFlowPlaces(loadFlowResult) : new Map();
 
   const resolved = (Array.isArray(cables) ? cables : []).map(cable => {
-    const destinationAliases = aliases(cable, [
-      'to_location', 'destination', 'to_tag', 'to', 'load_id', 'load_tag',
-    ]);
+    const destinationAliases = aliases(cable, CABLE_END_KEYS);
     const flowBus = destinationAliases.map(alias => flowMap.get(alias)).find(Boolean);
     // Equipment that was given another tag keeps its id, and the load row still points to that id.
     const load = destinationAliases.map(alias => loadMap.get(alias)).find(Boolean)

@@ -109,8 +109,8 @@
         <pre>max_span = L_rated × min(1, √(w_rated / w_actual))</pre>
         <p>Variables:</p>
         <ul>
-          <li><strong>w_actual</strong> — total cable weight per linear foot of tray (lbs/ft)</li>
-          <li><strong>w_rated</strong> — NEMA load-class working load (lbs/ft)</li>
+          <li><strong>w_actual</strong> — total cable weight per linear foot of tray (lb/ft)</li>
+          <li><strong>w_rated</strong> — NEMA load-class working load (lb/ft)</li>
           <li><strong>L_rated</strong> — class test span identified by the numeric class prefix</li>
         </ul>
         <p>The rated load is cable load only, so the tray's own weight is not part of
@@ -141,7 +141,7 @@
         <p id="loadClassHint" class="field-hint" data-units-text="ft lb/ft">
           Select the load class stamped on the tray or specified by the manufacturer.
           In traditional NEMA classes, the number is the rated span and A/B/C
-          correspond to 50/75/100 lbs/ft. For example, 12A is 50 lbs/ft at 12 ft.
+          correspond to 50/75/100 lb/ft. For example, 12A is 50 lb/ft at 12 ft.
         </p>
         <div class="field-row">
           <label for="planned-span">Planned span (ft, optional)</label>
@@ -149,7 +149,7 @@
           <p id="plannedSpanHint" class="field-hint">The support spacing you intend to use. The page then says whether it is close enough.</p>
         </div>
         <div class="field-row">
-          <label for="other-load">Snow, ice or other load on the tray (lbs/ft)</label>
+          <label for="other-load">Snow, ice or other load on the tray (lb/ft)</label>
           <input type="number" id="other-load" data-base-unit="lb/ft" min="0" step="any" value="0" aria-describedby="otherLoadHint weather-load-hint">
           <p id="otherLoadHint" class="field-hint">Counted with the cables against the load class. Leave 0 indoors.</p>
           <p id="weather-load-hint" class="field-hint" hidden></p>
@@ -187,7 +187,7 @@
                           aria-label="Help — conductor sizes">?</button>
                 </th>
                 <th scope="col">Quantity</th>
-                <th scope="col" data-base-unit="lb/ft">Weight (lbs/ft)</th>
+                <th scope="col" data-base-unit="lb/ft">Weight (lb/ft)</th>
                 <th scope="col">Remove</th>
               </tr>
             </thead>
@@ -201,7 +201,7 @@
         <fieldset>
           <legend><strong>Total Cable Weight</strong></legend>
           <label for="cableWeightPerFt">
-            Cable weight per length of tray (lbs/ft)
+            Cable weight per length of tray (lb/ft)
             <button class="helpBtn" data-doc="docs/standards.html#cable-weights"
                     aria-label="Help — cable weights">?</button>
           </label>

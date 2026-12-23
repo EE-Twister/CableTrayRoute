@@ -101,7 +101,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const kv = parseFloat(row.querySelector('.e-kv').value);
     return { row, tag: row.querySelector('.e-tag').value.trim(), type: row.querySelector('.e-type').value, voltageKv: Number.isFinite(kv) ? kv : 0 };
   };
-  const filled = () => rows().map(readRow).filter(item => item.tag || item.voltageKv);
+  // A row where only a type was picked counts too: it is drawn, and named as one without a voltage.
+  const filled = () => rows().map(readRow).filter(item => item.tag || item.voltageKv || item.type !== TYPE_OPTIONS[0][0]);
   /** The result area follows typed changes by itself. A change made by a button has to say so. */
   const tellChanged = () => tbody.dispatchEvent(new Event('change', { bubbles: true }));
 

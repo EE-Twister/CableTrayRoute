@@ -13,6 +13,7 @@ import { describeStudyChanges } from './studyChanges.mjs';
 const STUDY_NAMES = /** @type {Record<string, string>} */ ({
   shortCircuit: 'Short Circuit', iec60909: 'IEC 60909', loadFlow: 'Load Flow', arcFlash: 'Arc Flash', motorStart: 'Motor Start',
   batterySizing: 'Battery Sizing', demandSchedule: 'Demand Schedule', groundGrid: 'Ground Grid', voltageDropStudy: 'Voltage Drop',
+  supportSpan: 'Support Span',
 });
 const FAULT_STUDIES = ['shortCircuit', 'iec60909'];
 // Short Circuit and IEC 60909 save threePhaseKA. The other names are from imported and older results.

@@ -21,6 +21,7 @@
  */
 import units, { getUnitSystem } from '../../units.js';
 import { convert, isUnit, kindOf, shownUnit, tidy, unitOf } from './unitTable.mjs';
+import { hasLongNumber, shortenNumbers } from './longNumbers.mjs';
 import { convertLabel, convertSpokenLabel, convertText, hasUnitWord, parseUnitList } from './unitText.mjs';
 
 export const UNITS_CHANGED_EVENT = 'ctr:units-changed';
@@ -43,6 +44,8 @@ const sizeNames = {};
 const listeners = new Set();
 let observer = null;
 let shownSystem = '';
+/** Whether a table holds a long number, for one sweep. @type {WeakMap<object, boolean>} */
+let longTables = new WeakMap();
 /** Nothing has been converted yet, so parts already in their base unit need no work. */
 let untouched = true;
 
@@ -163,6 +166,7 @@ const LIST_NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
 
 /** Base text to shown text. Text that isn't a number is shown as it is. */
 function toShown(state, text) {
+  if (state.unit === state.base) return shortenNumbers(text);
   if (state.list) return text.replace(LIST_NUMBER, number => sixDigits(convert(Number(number), state.base, state.unit)));
   const number = text.trim() === '' ? NaN : Number(text);
   return Number.isFinite(number) ? sixDigits(convert(number, state.base, state.unit)) : text;
@@ -171,7 +175,7 @@ function toShown(state, text) {
 /** Typed text to base text. Text with a number the layer can't place reads as empty, never as base. */
 function toBase(state, text) {
   const trimmed = text.trim();
-  if (trimmed === '') return text;
+  if (trimmed === '' || state.unit === state.base) return text;
   const change = number => String(convert(number, state.unit, state.base));
   if (state.list) return text.replace(LIST_NUMBER, number => change(Number(number)));
   for (const name of LIMITS) if (state.limits[name] && trimmed === state.limits[name].shown) return state.limits[name].base;
@@ -208,7 +212,7 @@ function writeBase(state, value) {
 
 function showLimits(state) {
   const { element } = state;
-  for (const name of LIMITS) {
+  for (const name of state.unit === state.base ? [] : LIMITS) {
     const now = element.getAttribute(name);
     const known = state.limits[name];
     const base = known && known.shown === now ? known.base : now;
@@ -300,7 +304,8 @@ function convertField(field, base, other, column, system) {
   const spec = other ? `${base}>${other}` : base;
   const nodes = hosts.flatMap(labelNodes).filter(node => convertLabel(baseTextOf(node), base, unit === base ? base : unit) !== null);
   const state = fieldStates.get(field);
-  if (state && (state.unit !== unit || !nodes.length)) release(field);
+  // A field in its own unit is only taken over while it holds more digits than anybody typed.
+  if (state && (state.unit !== unit || !nodes.length || (unit === base && !state.resetting && !hasLongNumber(readBase(state))))) release(field);
   if (!nodes.length) {
     if (!warned.has(field)) {
       warned.add(field);
@@ -311,11 +316,11 @@ function convertField(field, base, other, column, system) {
   if (field.localName === 'select') convertOptions(field, base, unit, system);
   else if (unit !== base && !fieldStates.has(field)) {
     if (!takeOver(field, base, unit)) return;
-  } else if (unit !== base) {
+  } else if (fieldStates.has(field)) {
     const known = fieldStates.get(field);
     showLimits(known);
     refreshNative(known);
-  }
+  } else if (hasLongNumber(field.value)) takeOver(field, base, base);
   nodes.forEach(node => showText(node, text => (unit === base ? text : convertLabel(text, base, unit))));
   const change = text => (unit === base ? text : convertSpokenLabel(text, base, unit));
   showAttribute(field, 'aria-label', change);
@@ -424,9 +429,24 @@ function showForSystem(root, system) {
   parts.forEach(part => { part.hidden = part.dataset.unitsOnly !== system; });
 }
 
+/** The long numbers of a part that is in its own unit already. A heading looks through its table once in each sweep. */
+function shortenIn(element, system, rows) {
+  if (element.dataset.baseUnit === undefined) return;
+  const { base, other } = splitUnit(element.dataset.baseUnit);
+  if (isField(element)) { if (hasLongNumber(element.value)) convertField(element, base, other, null, system); return; }
+  const table = element.localName === 'th' && element.closest('thead') ? element.closest('table') : null;
+  if (!table) return;
+  const longIn = part => [...part.querySelectorAll('input')].some(field => hasLongNumber(field.value));
+  if (!rows && !longTables.has(table)) longTables.set(table, longIn(table));
+  if (rows ? ![...rows].some(longIn) : !longTables.get(table)) return;
+  columnCells(element, rows).forEach(cell => cell.querySelectorAll('input').forEach(field => {
+    if (!field.dataset.baseUnit && !field.closest('[data-units-skip]') && hasLongNumber(field.value)) convertField(field, base, other, element, system);
+  }));
+}
+
 /** `rows` are the changed rows of a heading's table, so that one cell of a long schedule doesn't bring all of it along. */
 function applyTo(element, system, rows = null) {
-  if (isAsWritten(element, system)) return;
+  if (isAsWritten(element, system)) { shortenIn(element, system, rows); return; }
   untouched = false;
   if (element.dataset.sizeName !== undefined) nameSizes(element, system);
   if (element.dataset.unitsText !== undefined) convertSentence(element, element.dataset.unitsText, system);
@@ -445,6 +465,7 @@ function applyTo(element, system, rows = null) {
 export function refreshUnits(root = document) {
   const system = getUnitSystem();
   shownSystem = system;
+  longTables = new WeakMap();
   showForSystem(root, system);
   declaredIn(root).forEach(element => {
     try { applyTo(element, system); } catch (error) { console.warn('Units: this part keeps its unit.', error); }
@@ -560,6 +581,11 @@ export function initUnitLayer() {
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   document.addEventListener('reset', handleReset, true);
   document.addEventListener('formdata', handleFormData, true);
+  // A page puts saved values in its fields after this start, and tells nobody. Later ones come with an event.
+  globalThis.addEventListener?.('load', () => setTimeout(refreshUnits, 0));
+  document.addEventListener('change', event => {
+    if (!event.isTrusted && event.target?.dataset?.baseUnit && isField(event.target)) applyTo(event.target, getUnitSystem());
+  }, true);
   // Back and forward show the page as it was left, maybe before the unit was changed elsewhere.
   globalThis.addEventListener?.('pageshow', event => { if (event.persisted && getUnitSystem() !== shownSystem) announceUnits(); });
   refreshUnits();
