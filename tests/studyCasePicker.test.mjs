@@ -80,6 +80,10 @@ const STEPS = {
     dialog().querySelectorAll('button').find(node => text(node).startsWith('Delete')).click();
     await reloaded();
   },
+  async noProject({ page, out, picker }) {
+    out.shown = picker() !== null;
+    out.stored = page.stored();
+  },
   async removed({ page, out, picker }) {
     out.picker = text(picker());
     out.kw = page.document.querySelector('.load-kw').value;
@@ -127,9 +131,9 @@ const STEPS = {
 async function inChild(step, storage) {
   const { openBlankPage } = await import('./helpers/blankPage.mjs');
   const page = await openBlankPage({
-    html: 'generatorsizing.html', scripts: ['site.js', 'src/pages/generatorsizing.js'], project: 'Plant', storage,
+    html: 'generatorsizing.html', scripts: ['site.js', 'src/pages/generatorsizing.js'], project: step === 'noProject' ? '' : 'Plant', storage,
     before: store => {
-      if (storage) return;
+      if (storage || step === 'noProject') return;
       store.createNewProject('Plant');
       if (step.startsWith('linked')) store.setProjectMeta({ altitudeFt: 1000 });
     }
@@ -230,4 +234,10 @@ it('shows the project\'s value in a linked field when a case comes back, and say
   assert.equal(end.altitude, '6000', 'a linked field follows the project, also in an older case');
   assert.equal(end.kw, '250', 'what was typed is the case\'s own');
   assert.match(end.picker, /Case 1.*?(Out of date|Inputs changed) ?Shown on this page/);
+});
+
+it('is not on a page used without a project', async () => {
+  const { shown, stored } = await open('noProject');
+  assert.equal(shown, false);
+  assert.doesNotMatch(String(stored), /studyCases/);
 });
