@@ -2,7 +2,7 @@
 
 Provides preliminary P-V and Q-V sensitivity sweeps using sequential Newton-Raphson power flows. Solver nonconvergence is reported as a numerical boundary only; it is not treated as a physical voltage-collapse nose. The Q-V sweep records voltage response to reactive injection but does not claim a reactive margin.
 
-In a project the page starts from the One-Line: buses, loads, generation, and modeled branch impedances. **Use the One-Line of the project** reads it again. Without a project it starts with an example of three buses. Ideal ties and missing impedance are identified in the import banner. A result is saved and exportable only when the base P-V and Q-V operating points converge; project-derived results become stale when the One-Line changes.
+In a project the page starts from the One-Line: buses, loads, generation, and modeled branch impedances. **Use the One-Line of the project** reads it again. A generator comes in with its kW and kvar, as in Load Flow, and only a bus set as `PV` on the One-Line holds its voltage, at 1.0 pu. Without a project it starts with an example of three buses. Ideal ties and missing impedance are identified in the import banner. A result is saved and exportable only when the base P-V and Q-V operating points converge; project-derived results become stale when the One-Line changes.
 
 > **Screening limitation:** Final voltage-stability margins require continuation
 > power flow or another independently validated method, complete generator
@@ -26,6 +26,7 @@ In a project the page starts from the One-Line: buses, loads, generation, and mo
 | Pd (kW) | Active load at this bus (λ = 1 base case) | 0 |
 | Qd (kVAR) | Reactive load at this bus | 0 |
 | Pg (kW) | Active generation at this bus | 0 |
+| Qg (kVAR) | Reactive output of a generator at a `PQ` bus. It stays the same as the load grows. Not used at a `PV` bus | 0 |
 | Branch R / X | Series resistance and reactance in ohms | — |
 | λ\_max | Maximum load factor to attempt | 3.0 |
 | Δλ | Load step size | 0.05 |
