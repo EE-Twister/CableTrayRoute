@@ -649,7 +649,7 @@ test.describe('Design synthesis workspace', () => {
     await expect(page.locator('#synthesis-apply')).toBeEnabled();
     await page.click('#synthesis-apply');
     await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible({ timeout: 10000 });
-    await page.locator('input[id^="project-name-"]').fill('Design Synthesis E2E');
+    await page.locator('input[name="projectName"]').fill('Design Synthesis E2E');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible({ timeout: 10000 });
     await page.locator('[data-template-id="blank"]').click();
@@ -714,7 +714,7 @@ test.describe('Design synthesis workspace', () => {
     await expect(page.locator('#synthesis-apply')).toBeEnabled();
     await page.click('#synthesis-apply');
     await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible({ timeout: 10000 });
-    await page.locator('input[id^="project-name-"]').fill('Design Synthesis Normal 50');
+    await page.locator('input[name="projectName"]').fill('Design Synthesis Normal 50');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible({ timeout: 10000 });
     await page.locator('[data-template-id="blank"]').click();
@@ -758,7 +758,7 @@ test.describe('Design synthesis workspace', () => {
     await page.click('#synthesis-generate');
     await page.click('#synthesis-apply');
     await page.getByRole('heading', { name: 'Create New Project' }).waitFor();
-    await page.locator('input[id^="project-name-"]').fill('Manual Override Acceptance');
+    await page.locator('input[name="projectName"]').fill('Manual Override Acceptance');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.locator('[data-template-id="blank"]').click();
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Use Template', exact: true }).click()]);
@@ -788,7 +788,7 @@ test.describe('Design synthesis workspace', () => {
     await page.click('#synthesis-generate');
     await page.click('#synthesis-apply');
     await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible({ timeout: 10000 });
-    await page.locator('input[id^="project-name-"]').fill('Design Synthesis Template E2E');
+    await page.locator('input[name="projectName"]').fill('Design Synthesis Template E2E');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible({ timeout: 10000 });
     await page.locator('[data-template-id]:not([data-template-id="blank"])').first().click();

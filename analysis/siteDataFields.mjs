@@ -42,7 +42,7 @@ export const SITE_FIELDS = Object.freeze([
   choice('riskCategory', 'Risk category', 'Risk category', 'Seismic', [['I', 'I: low hazard to people'], ['II', 'II: ordinary'], ['III', 'III: substantial hazard'], ['IV', 'IV: essential facility']]),
   choice('seismicIp', 'Component importance factor Ip', 'Ip', 'Seismic', [['1.0', '1.0: standard'], ['1.5', '1.5: life safety, hazardous contents or needed in risk category IV']]),
   number('elevationFt', 'Elevation above sea level', 'Elevation', 'ft', 'Climate', { step: 10 }),
-  number('ambientMinC', 'Lowest design ambient', 'Lowest ambient', '°C', 'Climate', { step: 1, help: 'Used where cold is the hard case, such as heat trace and batteries.' }),
+  number('ambientMinC', 'Lowest design ambient', 'Lowest ambient', '°C', 'Climate', { step: 1, help: 'Used where cold is the hard case, such as heat trace. Outdoor air: a battery room has its own temperature on Battery Sizing.' }),
   number('ambientMaxC', 'Highest design ambient', 'Highest ambient', '°C', 'Climate', { step: 1, help: 'Used where heat is the hard case, such as cable ampacity.' }),
   number('soilTempC', 'Soil temperature at burial depth', 'Soil temperature', '°C', 'Soil', { step: 1 }),
   number('soilThermalKmW', 'Soil thermal resistivity', 'Soil thermal resistivity', 'K·m/W', 'Soil', { step: 0.05, help: '1 K·m/W is 100 °C·cm/W.' }),
@@ -80,8 +80,8 @@ export function readSiteValue(record, key, { fallback = null, components = [] } 
   if (entry) return { ...base, value: entry.value, state: 'project', source: SITE_DATA_SOURCE, detail: entry.check || (entry.from === 'Entered' ? '' : `From ${entry.from}.`) };
   const drawn = key === 'frequencyHz' ? drawnFrequencyHz(components) : null;
   if (drawn !== null) return { ...base, value: drawn, state: 'project', source: 'One-Line', detail: 'Entered on the drawing.', href: 'oneline.html' };
-  if (fallback !== null && fallback !== '') return { ...base, value: fallback, state: 'default', source: '', detail: 'Not entered for this project.' };
-  return { ...base, value: null, state: 'missing', source: '', detail: 'Not entered for this project.' };
+  if (fallback !== null && fallback !== '') return { ...base, value: fallback, state: 'default', source: '', detail: 'Not entered in the site data.' };
+  return { ...base, value: null, state: 'missing', source: '', detail: 'Not entered in the site data.' };
 }
 
 /** @param {any[]} list @param {(item: any) => string} name */

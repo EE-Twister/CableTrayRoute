@@ -165,10 +165,10 @@
                         </label>
 
                         <label for="pull-group-max-size">Maximum cables per suggested pull set</label>
-                        <input type="number" id="pull-group-max-size" value="4" min="2" max="12" step="1">
+                        <input type="number" id="pull-group-max-size" value="4" min="2" max="12" step="any">
 
                         <label for="pull-max-length">Max pull section length (ft)</label>
-                        <input type="number" id="pull-max-length" value="500" min="10" step="10">
+                        <input type="number" id="pull-max-length" value="500" min="10" step="any">
 
                         <label class="pull-group-suggestion-toggle pull-hand-pull-toggle" for="allow-hand-pulls">
                             <input type="checkbox" id="allow-hand-pulls" checked>
@@ -176,26 +176,26 @@
                         </label>
 
                         <label for="hand-pull-max-length">Maximum hand-pull distance (ft)</label>
-                        <input type="number" id="hand-pull-max-length" value="25" min="1" step="5">
+                        <input type="number" id="hand-pull-max-length" value="25" min="1" step="any">
 
                         <label for="hand-pull-max-tension">Maximum calculated hand-pull tension (lbf)</label>
-                        <input type="number" id="hand-pull-max-tension" value="200" min="1" step="25">
+                        <input type="number" id="hand-pull-max-tension" value="200" min="1" step="any">
                         <p class="field-hint pull-hand-pull-hint">A hand-pull recommendation is a planning instruction, not a crew-capacity certification. Confirm staffing, access, grip method, cable control, and site safety.</p>
 
                         <label for="pull-max-tension">Default cable tension limit (lbf)</label>
-                        <input type="number" id="pull-max-tension" value="1000" min="1" step="50">
+                        <input type="number" id="pull-max-tension" value="1000" min="1" step="any">
 
                         <label for="pull-max-sidewall">Default allowable sidewall pressure (lbf/ft)</label>
-                        <input type="number" id="pull-max-sidewall" value="500" min="1" step="25">
+                        <input type="number" id="pull-max-sidewall" value="500" min="1" step="any">
 
                         <label for="pull-cable-limit-source">Cable pulling-limit source</label>
                         <input type="text" id="pull-cable-limit-source" placeholder="Manufacturer, document, revision/page">
 
                         <label for="pull-friction">Coefficient of friction</label>
-                        <input type="number" id="pull-friction" value="0.35" min="0.05" max="1" step="0.05">
+                        <input type="number" id="pull-friction" value="0.35" min="0.05" max="1" step="any">
 
                         <label for="pull-bend-radius">Default bend radius (ft)</label>
-                        <input type="number" id="pull-bend-radius" value="3" min="0.25" step="0.25">
+                        <input type="number" id="pull-bend-radius" value="3" min="0.25" step="any">
 
                         <label class="pull-group-suggestion-toggle" for="pull-bend-geometry-confirmed">
                             <input type="checkbox" id="pull-bend-geometry-confirmed">
@@ -205,29 +205,29 @@
                         <input type="text" id="pull-bend-geometry-source" placeholder="Fitting schedule, model revision, or field layout">
 
                         <label for="pull-incoming-tension">Reel payoff tension (lbf)</label>
-                        <input type="number" id="pull-incoming-tension" value="0" min="0" step="25">
+                        <input type="number" id="pull-incoming-tension" value="0" min="0" step="any">
 
                         <span class="pull-check-options-heading">Field equipment working limits</span>
                         <label for="pull-puller-capacity">Puller continuous rating (lbf)</label>
-                        <input type="number" id="pull-puller-capacity" value="3000" min="1" step="100">
+                        <input type="number" id="pull-puller-capacity" value="3000" min="1" step="any">
 
                         <label for="pull-rope-capacity">Pulling rope WLL (lbf)</label>
-                        <input type="number" id="pull-rope-capacity" value="5000" min="1" step="100">
+                        <input type="number" id="pull-rope-capacity" value="5000" min="1" step="any">
 
                         <label for="pull-grip-capacity">Grip / pulling eye rating (lbf)</label>
-                        <input type="number" id="pull-grip-capacity" value="1000" min="1" step="50">
+                        <input type="number" id="pull-grip-capacity" value="1000" min="1" step="any">
 
                         <label for="pull-anchorage-capacity">Anchorage rating (lbf)</label>
-                        <input type="number" id="pull-anchorage-capacity" value="3000" min="1" step="100">
+                        <input type="number" id="pull-anchorage-capacity" value="3000" min="1" step="any">
 
                         <label for="pull-sheave-capacity">Sheave support rating (lbf)</label>
-                        <input type="number" id="pull-sheave-capacity" value="4000" min="1" step="100">
+                        <input type="number" id="pull-sheave-capacity" value="4000" min="1" step="any">
 
                         <label for="pull-equipment-ratings-source">Field-equipment rating source</label>
                         <input type="text" id="pull-equipment-ratings-source" placeholder="Puller/rope/grip/sheave data and revision">
 
                         <label for="pull-roller-spacing">Max tray roller spacing (ft)</label>
-                        <input type="number" id="pull-roller-spacing" value="10" min="1" step="1">
+                        <input type="number" id="pull-roller-spacing" value="10" min="1" step="any">
                         <label for="pull-point-access-source">Default pull-point evidence source</label>
                         <input type="text" id="pull-point-access-source" placeholder="Site plan, vault/manhole schedule, or field walkdown">
                         <p class="field-hint">After calculation, confirm access separately for every reel, intermediate, and receiving point in the selected cable field plan.</p>
@@ -243,32 +243,32 @@
                             <span id="proximity-help" class="tooltip">The maximum distance a cable can jump from its start or end point to connect to a nearby tray or ductbank segment.</span>
                         </span>
                     </label>
-                    <input type="number" id="proximity-threshold" value="72" min="0" step="1">
+                    <input type="number" id="proximity-threshold" value="72" min="0" step="any">
 
                     <label for="max-field-edge">Max Field Connection Distance (ft)
                         <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="max-field-help">?
                             <span id="max-field-help" class="tooltip">Maximum straight-line (Manhattan) distance in feet, in the same units as the raceway coordinates, between automatically generated field connections. Increase for large networks to keep them connectable.</span>
                         </span>
                     </label>
-                    <input type="number" id="max-field-edge" value="1000" min="0" max="10000" step="1">
+                    <input type="number" id="max-field-edge" value="1000" min="0" max="10000" step="any">
 
                     <label for="field-route-penalty">Field Route Cost Multiplier
                         <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="field-penalty-help">?
                             <span id="field-penalty-help" class="tooltip">This makes field routing (not in a tray) more expensive than routing within a tray. A value of 3 means every inch of field routing costs as much as 3 inches of tray routing, encouraging the algorithm to use trays whenever possible.</span>
                         </span>
                     </label>
-                    <input type="number" id="field-route-penalty" value="3.0" min="0.1" step="0.1">
+                    <input type="number" id="field-route-penalty" value="3.0" min="0.1" step="any">
 
                     <label for="shared-field-penalty">Shared Field Route Cost Multiplier
                         <span class="help-icon" tabindex="0" role="button" aria-label="Help" aria-expanded="false" aria-describedby="shared-field-help">?
                             <span id="shared-field-help" class="tooltip">Multiplier applied to the part of a field run that lies beside a run already made for a cable of the same group. Use a value less than 1 to make shared field routes cheaper than new field routes.</span>
                         </span>
                     </label>
-                    <input type="number" id="shared-field-penalty" value="0.5" min="0.1" step="0.1">
+                    <input type="number" id="shared-field-penalty" value="0.5" min="0.1" step="any">
                  </details>
 
                  <div id="route-context" class="route-context" role="status" aria-live="polite">Add trays and cables to enable route calculation.</div>
-                 <button id="tour-btn" class="btn" title="Interactive tour of this page">Take Tour</button>
+                 <button id="tour-btn" class="btn secondary-btn" title="Interactive tour of this page">Take Tour</button>
                  <button id="calculate-route-btn" class="primary-btn">Run Routing</button>
                  <div id="progress-container" style="display:none;">
                      <div id="progress-bar" role="progressbar" aria-label="Routing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
@@ -327,6 +327,7 @@
                 </div>
                 <div id="route-readiness-panel" class="routing-readiness-panel" data-units-text="in2"></div>
                 <div id="route-readiness-actions" class="route-readiness-actions"></div>
+                <details id="saved-routes" hidden></details>
             </section>
 
       <div id="empty-state-banner" class="card empty-state-banner" role="region" aria-label="Getting started" hidden>
@@ -347,7 +348,7 @@
       <div class="route-page-actions">
         <button id="import-schedules-btn" class="btn">Import From Schedules</button>
         <button id="load-large-facility-btn" class="btn large-facility-sample-btn">Load Large Facility Test</button>
-        <span class="route-page-action-note">200 cables · 75 modeled raceways (71 routable segments + 4 ductbanks)</span>
+        <span class="route-page-action-note">The test brings its own 200 cables and 75 raceways. It is not this project.</span>
       </div>
 
       <details class="card route-source-data-panel">
@@ -388,15 +389,15 @@
                         <summary>Advanced manual tray entry</summary>
                         <div class="tray-form">
                              <input type="text" id="t-id" aria-label="Tray ID" placeholder="Tray ID">
-                             <input type="number" id="t-sx" aria-label="Start X (ft)" placeholder="Start X (ft)" step="0.1">
-                             <input type="number" id="t-sy" aria-label="Start Y (ft)" placeholder="Start Y (ft)" step="0.1">
-                             <input type="number" id="t-sz" aria-label="Start Z (ft)" placeholder="Start Z (ft)" step="0.1">
-                             <input type="number" id="t-ex" aria-label="End X (ft)" placeholder="End X (ft)" step="0.1">
-                             <input type="number" id="t-ey" aria-label="End Y (ft)" placeholder="End Y (ft)" step="0.1">
-                             <input type="number" id="t-ez" aria-label="End Z (ft)" placeholder="End Z (ft)" step="0.1">
-                             <input type="number" id="t-w" aria-label="Width (in)" placeholder="Width (in)" min="0" step="0.1">
-                             <input type="number" id="t-h" aria-label="Height (in)" placeholder="Height (in)" min="0" step="0.1">
-                             <input type="number" id="t-fill" aria-label="Current Fill (in²)" placeholder="Current Fill (in²)" min="0" step="0.1">
+                             <input type="number" id="t-sx" aria-label="Start X (ft)" placeholder="Start X (ft)" step="any">
+                             <input type="number" id="t-sy" aria-label="Start Y (ft)" placeholder="Start Y (ft)" step="any">
+                             <input type="number" id="t-sz" aria-label="Start Z (ft)" placeholder="Start Z (ft)" step="any">
+                             <input type="number" id="t-ex" aria-label="End X (ft)" placeholder="End X (ft)" step="any">
+                             <input type="number" id="t-ey" aria-label="End Y (ft)" placeholder="End Y (ft)" step="any">
+                             <input type="number" id="t-ez" aria-label="End Z (ft)" placeholder="End Z (ft)" step="any">
+                             <input type="number" id="t-w" aria-label="Width (in)" placeholder="Width (in)" min="0" step="any">
+                             <input type="number" id="t-h" aria-label="Height (in)" placeholder="Height (in)" min="0" step="any">
+                             <input type="number" id="t-fill" aria-label="Current Fill (in²)" placeholder="Current Fill (in²)" min="0" step="any">
                              <select id="t-shape" aria-label="Tray shape">
                                  <option value="STR">Straight</option>
                                  <option value="90B">90° Bend</option>

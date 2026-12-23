@@ -63,7 +63,8 @@ export const SITE_KEYS_BY_STUDY = /** @type {Readonly<Record<string, ReadonlyArr
   structuralCombinations: ['windSpeedMph', 'windSpeedBasis', 'windExposure', 'windKzt', 'groundSnowPsf', 'groundSnowBasis', 'seismicSds', 'seismicSd1', 'riskCategory', 'seismicIp'],
   supportSpan: [],
   heatTraceSizing: ['ambientMinC'],
-  batterySizing: ['ambientMinC'],
+  // The battery room has a temperature of its own (Battery Sizing), so no site value.
+  batterySizing: [],
   generatorSizing: ['ambientMaxC', 'elevationFt'],
   busDuctSizing: ['ambientMaxC'],
   bessHazard: ['ambientMaxC'],

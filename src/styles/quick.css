@@ -1,10 +1,12 @@
 /* The quick network of Short Circuit, Arc Flash and IEC 60909, and the typed tables (src/quick-network, src/quick-table). */
 .view-switch { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
-.view-switch[hidden], .quick-view-hidden, .quick-network [hidden] { display: none; }
+.view-switch[hidden], .quick-view-hidden, .quick-network [hidden],
+.shows-quick-view :is(.study-global-freshness, .unsaved-result-line) { display: none; }
 .view-switch [aria-pressed="true"] { border-color: var(--color-primary); box-shadow: inset 0 -3px 0 var(--color-primary); font-weight: 700; }
 
 .quick-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .quick-head__label { margin: 0; }
+[data-page-view].quick-view-hidden { display: none; }
 .quick-head__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .quick-layout { display: grid; gap: 1rem 2rem; grid-template-columns: minmax(0, 1fr); }
 .quick-layout > * { min-width: 0; }
@@ -46,7 +48,9 @@
 .quick-entry__table th { text-align: left; font-size: 0.85rem; vertical-align: bottom; padding: 0.25rem; }
 .quick-entry__table td { padding: 0.15rem 0.25rem; }
 .quick-entry__table input, .quick-entry__table select { width: 100%; min-width: 4.5rem; margin: 0; box-sizing: border-box; }
-.quick-entry__table .quick-cell--text { min-width: 7rem; }
+.quick-entry__table .quick-cell--text { min-width: 5.5rem; }
+/* A list is as wide as what is chosen in it: "Coppe" and "500 kc" were cut. */
+@supports (field-sizing: content) { .quick-entry__table select { width: auto; min-width: 100%; field-sizing: content; } }
 .quick-entry__table [aria-invalid="true"] { outline: 2px solid var(--color-error); outline-offset: -1px; }
 .quick-entry__remove { width: 2rem; min-height: 2rem; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: none; color: var(--color-text); font-size: 1.1rem; line-height: 1; cursor: pointer; }
 .quick-entry__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
@@ -90,4 +94,9 @@
 @media (max-width: 640px) {
   .quick-explain { grid-template-columns: minmax(0, 1fr); }
   .quick-explain dd { margin-bottom: 0.4rem; }
+}
+
+/* The results table of Voltage Drop is wide and scrolls sideways, so its tags stay on one line. */
+.vd-cable-link {
+    white-space: nowrap;
 }

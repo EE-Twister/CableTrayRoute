@@ -102,8 +102,10 @@ for (const theme of ['dark', 'high-contrast']) {
     await open(page, 'groundgrid.html');
     await page.locator('#settings-btn').click();
     await page.locator('#theme-select').selectOption(theme);
+    await expect(page.locator('body')).toHaveClass(theme === 'dark' ? /dark-mode/ : /theme-high-contrast/);
     const weak = await page.evaluate(() => {
-      const channels = color => (color.match(/[\d.]+/g) || []).map(Number);
+      // A mixed color is given as color(srgb 0.9 0.95 1), from 0 to 1 and not to 255.
+      const channels = color => (color.match(/[\d.]+/g) || []).map((value, index) => Number(value) * (color.startsWith('color(srgb') && index < 3 ? 255 : 1));
       const luminance = ([r, g, b]) => [r, g, b].map(value => value / 255).map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
         .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
       const behind = element => {

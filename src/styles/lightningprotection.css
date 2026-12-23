@@ -11,8 +11,8 @@
   --lp-warning: var(--warning-text);
   --lp-danger: var(--error-text);
   background:
-    radial-gradient(circle at 78% 7%, rgba(10, 169, 215, 0.12), transparent 28rem),
-    linear-gradient(180deg, #f8fbff 0%, var(--background, #f3f6fa) 38rem);
+    radial-gradient(circle at 78% 7rem, rgba(10, 169, 215, 0.12), transparent 28rem) no-repeat,
+    var(--background);
 }
 
 .lp-container {
@@ -138,6 +138,7 @@
 
 .lp-input-panel form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .lp-panel-header,
@@ -577,6 +578,7 @@
 
 .lp-visual-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
 }
@@ -1684,12 +1686,6 @@
   line-height: 1.45;
 }
 
-body.dark-mode.lightningprotection-page {
-  background:
-    radial-gradient(circle at 78% 7%, rgba(26, 181, 223, 0.11), transparent 28rem),
-    linear-gradient(180deg, #111821 0%, var(--background, #171b20) 38rem);
-}
-
 body.dark-mode .lp-visual-stage {
   background:
     linear-gradient(180deg, rgba(20, 30, 43, 0.98) 0 62%, rgba(29, 40, 54, 0.98) 62% 100%),
@@ -1721,7 +1717,7 @@ body.theme-high-contrast.lightningprotection-page .results-panel {
 @media (max-width: 1180px) {
   .lp-workspace,
   .lp-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lp-hero {
@@ -1744,7 +1740,7 @@ body.theme-high-contrast.lightningprotection-page .results-panel {
 
 @media (max-width: 760px) {
   .lp-compliance-checks {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lp-main {
     padding-inline: 0.25rem;
@@ -1769,11 +1765,11 @@ body.theme-high-contrast.lightningprotection-page .results-panel {
   .lp-result-grid,
   .lp-arrester-flow,
   .lp-arrester-flow--review {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lp-bom-topology {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lp-bom-topology > i {

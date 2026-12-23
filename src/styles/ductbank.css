@@ -1915,74 +1915,11 @@ body.dark-mode.ductbank-page .ductbank-row-warning td {
 body.conduitfill-page {
     margin: 0;
 }
-body.conduitfill-page h1 {
-    margin-bottom: 8px;
-    font-size: 1.4rem;
-}
-body.conduitfill-page label {
-    display: inline-block;
-    margin-bottom: 4px;
-    font-size: 0.9rem;
-}
-body.conduitfill-page input[type="text"],
-body.conduitfill-page input[type="number"],
-body.conduitfill-page select {
-    width: auto;
-    padding: 2px 4px;
-    font-size: 0.9rem;
-    margin-right: 8px;
-    margin-bottom: 0;
-    background: var(--secondary-color);
-    color: var(--text-color);
-    border: 1px solid var(--color-control-border);
-}
-body.conduitfill-page button {
-    padding: var(--button-padding);
-    font-size: 0.9rem;
-    margin: var(--button-margin);
-    cursor: pointer;
-}
-body.conduitfill-page table {
-    border-collapse: collapse;
-    width: 100%;
-    margin-top: 12px;
-}
-body.conduitfill-page table,
-body.conduitfill-page th,
-body.conduitfill-page td {
-    border: 1px solid var(--border-color);
-}
-body.conduitfill-page th,
-body.conduitfill-page td {
-    padding: 6px;
-    text-align: center;
-    font-size: 0.9rem;
-}
-body.conduitfill-page th {
-    background: var(--secondary-color);
-    color: var(--text-color);
-}
-body.conduitfill-page td {
-    background: var(--color-surface-strong);
-}
-body.conduitfill-page #controls {
-    margin-bottom: 12px;
-}
-body.conduitfill-page #results {
-    margin-top: 16px;
-    font-size: 0.95rem;
-}
 body.conduitfill-page #expandedSVG {
     display: block;
     margin-top: 48px;
     background: var(--paper-bg);
     color: var(--paper-text);
-}
-body.conduitfill-page .removeBtn,
-body.conduitfill-page .duplicateBtn {
-    padding: 4px 8px;
-    font-size: 0.85rem;
-    cursor: pointer;
 }
 body.conduitfill-page .warning {
     color: var(--warning-text);

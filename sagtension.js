@@ -203,6 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
           `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(w)}</span></li>`).join('')}</ul>`
       : '';
 
+    const moreOpen = Boolean(resultsDiv.querySelector('.study-more')?.open);
     resultsDiv.innerHTML = `
       <div id="line-answer"></div>
       <div id="st-chart-container" data-units-skip></div>
@@ -210,6 +211,18 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2 id="results-heading">Sag-Tension Results</h2>
         ${warningHtml}
 
+        <div class="result-group">
+          <h3>Stringing Table (bare conductor)</h3>
+          <div class="table-scroll">
+            <table class="data-table" aria-label="Stringing table">
+              <thead><tr><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf&gt;kN">Horiz. tension (lb)</th><th data-base-unit="lbf&gt;kN">Support tension (lb)</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
+              <tbody>${stringRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="study-more"${moreOpen ? ' open' : ''}>
+          <summary>Design condition, the longest span and the three NESC districts</summary>
         <div class="result-group">
           <h3>Design condition</h3>
           <table class="data-table" aria-label="Design condition"><tbody>
@@ -239,16 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </table>
           </div>
         </div>
-
-        <div class="result-group">
-          <h3>Stringing Table (bare conductor)</h3>
-          <div class="table-scroll">
-            <table class="data-table" aria-label="Stringing table">
-              <thead><tr><th data-base-unit="degF">Temp (°F)</th><th data-base-unit="lbf&gt;kN">Horiz. tension (lb)</th><th data-base-unit="lbf&gt;kN">Support tension (lb)</th><th data-base-unit="ft">Sag (ft)</th></tr></thead>
-              <tbody>${stringRows}</tbody>
-            </table>
-          </div>
-        </div>
+        </details>
       </section>`;
     drawPictures();
   }

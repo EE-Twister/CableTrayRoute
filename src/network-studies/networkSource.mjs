@@ -6,7 +6,8 @@
  *   const source = mountNetworkSource({ host, readProject: () => ({ model, readiness }), onChange });
  *   const { model, readiness, typed } = source.read({ report: true });
  */
-import { hasNamedProjectContext } from '../../dataStore.mjs';
+import { getOneLine, hasNamedProjectContext } from '../../dataStore.mjs';
+import { drawnButNotInNetwork } from '../../analysis/studyCoverage.mjs';
 import { exampleNetwork, typedNetworkModel } from '../../analysis/typedNetwork.mjs';
 import { NEC_AMPACITY_TABLE } from '../../analysis/autoSize.mjs';
 import { validatePowerFlowStudyModel } from '../../analysis/studyResultReadiness.mjs';
@@ -77,7 +78,7 @@ export function typedPicture(typed, { withFields = true } = {}) {
 }
 
 /** Whether the One-Line holds nothing at all to study. */
-const isEmpty = readiness => !readiness?.counts?.buses && !readiness?.counts?.branches;
+const isEmpty = readiness => readiness?.counts?.buses === 0 && !readiness.counts.branches;
 
 /**
  * @param {{
@@ -153,10 +154,14 @@ export function mountNetworkSource({ host, readProject, studyKey = 'loadFlow', o
       return;
     }
     const load = ready ? loadCoverage(studyKey, loadsOfModel(model)) : null;
+    const absent = ready && model ? drawnButNotInNetwork((getOneLine()?.sheets || []).flatMap(sheet => sheet?.components || []), model) : [];
+    // Green is for a network that takes in all of the project.
+    const whole = ready && load?.complete !== false && !absent.length;
     const list = items => (items.length ? `<ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '');
-    box.innerHTML = `<div class="result-card ${ready ? 'result-ok' : 'result-warn'}"><strong>${ready ? 'The network is complete' : 'The network needs attention'}</strong>
+    box.innerHTML = `<div class="result-card ${whole ? 'result-ok' : 'result-warn'}"><strong>${whole ? 'The network is complete' : ready ? 'The network can be solved, but a part of the project isn’t in it' : 'The network needs attention'}</strong>
       <p>${count(counts.buses || 0, 'bus', 'buses')}, ${count(counts.branches || 0, 'branch', 'branches')} and ${count(counts.slackBuses || 0, 'source', 'sources')} on the <a href="oneline.html">One-Line</a>.
-      ${load ? `${escapeHtml(load.sentence)} ${escapeHtml(load.detail)}${load.complete ? '' : ` <a href="${escapeHtml(load.href)}">Fix it</a>`}` : ''}</p>
+      ${load ? `${escapeHtml(load.sentence)} ${escapeHtml(load.detail)}${load.complete ? '' : ` <a href="${escapeHtml(load.href)}">Fix it</a>`}` : ''}
+      ${absent.length ? `Drawn, but not in this network: ${escapeHtml(absent.length > 6 ? `${absent.slice(0, 6).join(', ')} and ${absent.length - 6} more` : absent.join(', '))}. Check that the loads they feed are drawn too.` : ''}</p>
       ${list(errors)}${list(warnings)}</div>`;
   }
 

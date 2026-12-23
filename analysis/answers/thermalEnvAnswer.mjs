@@ -1,6 +1,6 @@
 // @ts-check
 /** What Cable Thermal Environment says: which installations carry the load, and first the one that is planned. */
-import { countOf, numberOrNull, tidyNumber, withUnit } from '../answerModel.mjs';
+import { countOf, numberOrNull, tellApart, tidyNumber, withUnit } from '../answerModel.mjs';
 import { temperatureAtLoad } from './cableRatingAnswer.mjs';
 import { positive } from './sizingWords.mjs';
 
@@ -39,6 +39,8 @@ export function describeCableThermalEnvironment(study) {
   const unrated = cases.filter(item => item.rating === null);
   const left = unrated.length ? ` No rating could be worked out for the cable ${unrated.map(item => IN_WORDS[item.key] || item.label).join(' or ')}.` : '';
   const { sizeMm2, material } = study.inputs?.cable || {};
+  // A gap under 1 A is said with its decimal, so that a cable is never "0 A short".
+  const gap = (/** @type {number} */ amps) => withUnit(amps, 'A', amps < 1 ? 1 : 0);
   const cable = `${withUnit(numberOrNull(sizeMm2), 'mm²')} ${/^al/i.test(material) ? 'aluminum' : 'copper'} cable`;
   const words = (/** @type {{ key: string, label: string }} */ item) => IN_WORDS[item.key] || item.label;
   const sorted = [...rated].sort((a, b) => Number(b.rating) - Number(a.rating));
@@ -54,8 +56,8 @@ export function describeCableThermalEnvironment(study) {
     const heat = chosen.limit ? ` ${chosen.limit} takes the most off its rating.` : '';
     return {
       headline: !load ? `The ${cable} can carry ${withUnit(chosen.rating, 'A', 0)} ${words(chosen)}.${left}`
-        : chosen.carries ? `The ${cable} carries ${withUnit(load, 'A')} ${words(chosen)}, with ${withUnit(Number(chosen.rating) - load, 'A', 0)} to spare.${left}`
-          : `The ${cable} is ${withUnit(load - Number(chosen.rating), 'A', 0)} short ${words(chosen)}.${left}`,
+        : chosen.carries ? `The ${cable} carries ${withUnit(load, 'A')} ${words(chosen)}, with ${gap(Number(chosen.rating) - load)} to spare.${left}`
+          : `The ${cable} is ${gap(load - Number(chosen.rating))} short ${words(chosen)}.${left}`,
       measures: [measure(chosen)],
       meaning: `${load && chosen.carries && chosen.tempAtLoadC !== null ? `At this load the conductor runs at about ${tidyNumber(chosen.tempAtLoadC, 0)} °C.` : ''}${heat}${others}`.trim(),
       coverage, next,

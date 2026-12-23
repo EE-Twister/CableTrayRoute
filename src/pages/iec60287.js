@@ -21,6 +21,7 @@ import {
 import {
   applyLinkedValue,
   bindProjectField,
+  releaseProjectFields,
   renderProjectScopeSelector,
   showProjectValueNote,
 } from '../components/projectInputBinding.js';
@@ -32,7 +33,6 @@ import { DEFAULT_SYSTEM_FREQUENCY_HZ } from '../../analysis/systemFrequency.mjs'
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { linkFieldsToProject } from '../components/valueSourceTag.js';
-import { studiesOfBindings } from '../quality/usedStudies.mjs';
 import { iec60287Sketch } from '../sizing/iec60287Sketch.mjs';
 import { showStudyAnswer } from '../sizing/studyAnswerView.mjs';
 
@@ -71,7 +71,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedIsResult = Number.isFinite(Number(saved?.I_rated)) && (!scopeAskedFor || saved?.projectLink?.scopeValue === scopeAskedFor);
   let selectedScopeValue = scopeAskedFor
     ? scopeAskedFor
-    : (savedIsResult ? saved?.projectLink?.scopeValue : '') || scopeOptions[0]?.value || '';
+    // With no project open nobody has picked a cable yet, so none of the typed ones is taken as the choice.
+    : savedIsResult ? saved?.projectLink?.scopeValue || '' : hasNamedProjectContext() ? scopeOptions[0]?.value || '' : '';
+  let siteLink = null;
+  const linkedFields = {
+    sizeMm2: 'size-mm2', material: 'material', insulation: 'insulation', nCores: 'n-cores',
+    voltageClass: 'voltage-class', installMethod: 'install-method', burialDepthMm: 'burial-depth-mm',
+    soilResistivity: 'soil-resistivity', conduitOD_mm: 'conduit-od-mm', ambientTempC: 'ambient-temp-c',
+    frequencyHz: 'frequency-hz', U0_kV: 'u0-kv', nCables: 'n-cables', groupArrangement: 'group-arrangement', loadCurrentA: 'load-current-a',
+  };
   let projectInputModel = null;
   const sketch = createInputSketch({ host: document.getElementById('iec60287-sketch'), ...iec60287Sketch });
 
@@ -107,16 +115,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function applyProjectScope(scopeValue = selectedScopeValue, { force = false } = {}) {
     selectedScopeValue = scopeValue;
+    if (!scopeValue) {
+      releaseProjectFields(linkedFields, projectOverrides);
+      projectInputModel = null;
+      [sizeMm2Sel, document.getElementById('n-cables')].forEach(field => showProjectValueNote(field, ''));
+      useSiteValues({ fresh: true });
+      tryUpdateDefaultThickness();
+      updateInstallFields();
+      markResultOutdated();
+      sketch.refresh();
+      return;
+    }
     projectInputModel = buildCableThermalProjectInputs(resolveProjectScope(scopeValue, projectData()), {
       ...projectData(), chosenInstallMethod: projectOverrides.has('installMethod') && !force ? installMethodSel.value : '',
     });
-    const fields = {
-      sizeMm2: 'size-mm2', material: 'material', insulation: 'insulation', nCores: 'n-cores',
-      voltageClass: 'voltage-class', installMethod: 'install-method', burialDepthMm: 'burial-depth-mm',
-      soilResistivity: 'soil-resistivity', conduitOD_mm: 'conduit-od-mm', ambientTempC: 'ambient-temp-c',
-      frequencyHz: 'frequency-hz', U0_kV: 'u0-kv', nCables: 'n-cables', groupArrangement: 'group-arrangement', loadCurrentA: 'load-current-a',
-    };
-    Object.entries(fields).forEach(([fieldName, id]) => {
+    Object.entries(linkedFields).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       if (fieldName === 'sizeMm2') ensureSizeOption(projectInputModel.inputs.sizeMm2);
       const binding = projectInputModel.bindings[fieldName];
@@ -132,7 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (scopeOptions.length) renderProjectScopeSelector({
     container: form,
-    title: 'Cable project scope',
+    title: 'Which cable is this for?',
+    typed: true,
     options: scopeOptions,
     selectedValue: selectedScopeValue,
     onSelect: applyProjectScope,
@@ -152,18 +166,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (hasNamedProjectContext()) {
     // Which of these applies depends on the installation, so the strip only lists and edits them.
     mountSiteDataStrip({ before: form, fields: { ambientMaxC: '', soilTempC: '', soilThermalKmW: '', frequencyHz: '' } });
-    if (selectedScopeValue) on(STORAGE_KEYS.siteData, () => applyProjectScope());
+    on(STORAGE_KEYS.siteData, () => { if (selectedScopeValue) applyProjectScope(); });
   }
 
   /** With no cable to pick, every value is typed. The surroundings still come from the site data, or the usual start of each installation. */
-  function useSiteValues() {
-    const line = document.createElement('p');
-    line.className = 'field-hint';
-    line.id = 'iec60287-no-scope';
-    line.textContent = hasNamedProjectContext()
-      ? 'Type the values below. Cables from the Cable Schedule can be picked here once there are some.'
-      : 'Type the values below, or open a project to pick a cable from its Cable Schedule.';
-    form.prepend(line);
+  function useSiteValues({ fresh = false } = {}) {
+    if (!scopeOptions.length) showNoScope();
     const fields = () => {
       const record = getSiteData();
       const isBuried = ['direct-burial', 'conduit'].includes(installMethodSel.value);
@@ -173,9 +181,20 @@ document.addEventListener('DOMContentLoaded', () => {
         'frequency-hz': readSiteValue(record, 'frequencyHz', { fallback: String(DEFAULT_SYSTEM_FREQUENCY_HZ), components: projectData().components }),
       };
     };
-    const link = linkFieldsToProject({ fields: fields(), keep: savedIsResult ? 'all' : [], onFill: () => sketch.refresh() });
-    installMethodSel.addEventListener('change', () => { link.update(fields()); sketch.refresh(); });
-    on(STORAGE_KEYS.siteData, () => link.update(fields()));
+    if (siteLink) { siteLink.update(fields(), { force: fresh }); return; }
+    siteLink = linkFieldsToProject({ fields: fields(), keep: savedIsResult && !fresh ? 'all' : [], onFill: () => sketch.refresh() });
+    installMethodSel.addEventListener('change', () => { if (!selectedScopeValue) { siteLink.update(fields()); sketch.refresh(); } });
+    on(STORAGE_KEYS.siteData, () => { if (!selectedScopeValue) siteLink.update(fields()); });
+  }
+
+  function showNoScope() {
+    const line = document.createElement('p');
+    line.className = 'field-hint';
+    line.id = 'iec60287-no-scope';
+    line.textContent = hasNamedProjectContext()
+      ? 'Type the values below. Cables from the Cable Schedule can be picked here once there are some.'
+      : 'Type the values below, or open a project to pick a cable from its Cable Schedule.';
+    form.prepend(line);
   }
 
   // A result saved before cables in one raceway were counted, or for a cable without a size, keeps its rating

@@ -97,6 +97,13 @@ describe('the pulls of a project', () => {
     assert.match(rows.find(row => row.status === 'fail').label, /MCC-1 to P-1/);
     assert.equal(rows.filter(row => row.missing).length, 2);
   });
+  it('is near the limit from 80%, as on the other pages', () => {
+    // 400 ft x 1 lb/ft x 0.35 = 140 lbf: 88% of 160 lbf, 70% of 200 lbf.
+    const at = allowableTension => buildPullTable([route('B', 400, { allowableTension, allowableSidewallPressure: 500 })], cables.map(cable => ({ ...cable, max_tension: undefined }))).pulls
+      .map(pull => ({ ...pull, allowable_tension_lbs: allowableTension, allowable_sidewall_pressure: 500, max_tension_lbs: 140, tension_status: 'pass', sidewall_status: 'pass' }));
+    assert.deepEqual([describePulls(at(160)).status, pullBarRows(at(160))[0].status], ['warn', 'warn']);
+    assert.deepEqual([describePulls(at(200)).status, pullBarRows(at(200))[0].status], ['pass', 'pass']);
+  });
   it('keeps a weight that was estimated apart', () => {
     const { pulls } = buildPullTable([route('C', 50)], [{ tag: 'C', weight_lb_ft: 1.2, weight_basis: 'estimate' }]);
     assert.equal(pulls[0].cables[0].weight_source, 'estimate');

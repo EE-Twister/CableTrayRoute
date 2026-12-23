@@ -41,6 +41,7 @@ import { buildPullGroupSuggestions } from './analysis/cablePullGroups.mjs';
 import { summarizeRouteScreening } from './analysis/routeScreeningSummary.mjs';
 import { buildLargeFacilityRoutingSample } from './analysis/largeFacilityRoutingSample.mjs';
 import { describeRoutes, editScopeText, useBarHtml } from './src/routing/routeAnswer.mjs';
+import { getTrayNecUse } from './src/routing/trayNecAdvisory.mjs';
 import { getRacewayReviewTarget, isRacewayOverloaded } from './analysis/racewayReviewTarget.mjs';
 import {
     compactCableReference,
@@ -112,6 +113,7 @@ import {
     renderRouteSummaryPanel as renderRouteSummaryPanelView
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
+import { savedRoutesHtml } from './src/routing/savedRoutesPanel.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
 import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
@@ -604,7 +606,7 @@ async function initializeApp() {
         const messageHost = typeof elements !== 'undefined' ? elements.messages : null;
         messageHost?.querySelectorAll('.conduit-geometry-warning').forEach(message => message.remove());
         if (el) {
-            el.textContent = formatConduitCountText(count, hasSchedule);
+            el.textContent = formatConduitCountText(count, hasSchedule); el.hidden = !el.textContent;
         }
         if (count === 0 && hasSchedule) {
             console.warn('No valid conduits were loaded. Check geometry fields or conduit IDs.');
@@ -1104,6 +1106,14 @@ async function initializeApp() {
         freshnessTimer = setTimeout(showResultsFreshness, 200);
     };
 
+    // Routes from before a change are listed with their lengths until a new run replaces them.
+    const showSavedRoutes = (rows, saved) => {
+        const panel = document.getElementById('saved-routes');
+        if (!panel) return;
+        panel.innerHTML = savedRoutesHtml(rows, saved, formatRouteDistance);
+        panel.hidden = !panel.innerHTML;
+    };
+
     const hydrateSavedRouteResults = () => {
         const saved = getItem('latestRouteResults', null);
         const normalizedState = normalizeRouteResultState(saved, { cables: state.cableList });
@@ -1126,6 +1136,7 @@ async function initializeApp() {
         if (routeHashChanged || fingerprintChanged || structurallyStale) {
             state.latestRouteData = [];
             if (elements.resultsSection) elements.resultsSection.style.display = 'none';
+            showSavedRoutes(rows, saved);
             elements.routeViewerRouteList?.replaceChildren();
             if (elements.routeViewerRouteListCount) elements.routeViewerRouteListCount.textContent = '0';
             if (elements.routeSelectionStatus) {
@@ -1264,7 +1275,7 @@ async function initializeApp() {
                 readinessItem(readiness.routableSegments.length, 'Raceway segments', readiness.routableSegments.length ? 'readiness-ready' : 'readiness-warning'),
                 readinessItem(readiness.diagnostics.invalidAssignedRefs.length, 'Invalid assignments', readiness.diagnostics.invalidAssignedRefs.length ? 'readiness-warning' : 'readiness-ready'),
                 readinessItem(readiness.missingGeometry.length, 'Geometry issues', readiness.missingGeometry.length ? 'readiness-warning' : 'readiness-ready'),
-                readinessItem(readiness.overLimit.length, 'Fill warnings', readiness.overLimit.length ? 'readiness-warning' : 'readiness-ready')
+                readinessItem(readiness.overLimit.length + readiness.necAdvisories.length, 'Fill warnings', readiness.overLimit.length + readiness.necAdvisories.length ? 'readiness-warning' : 'readiness-ready')
             ].join('');
         }
         if (elements.routeReadinessStatus) {
@@ -1547,6 +1558,7 @@ const openUtilizationReview = row => {
              before_pct: beforePct,
              full_pct: afterPct,
              delta_pct: afterPct - beforePct,
+             used_in2: (baseMax || 0) * afterPct / 100,
              available: Number(data.available_capacity || 0).toFixed(2),
              utilization: afterPct.toFixed(1)
          });
@@ -1856,7 +1868,7 @@ const renderRouteSummaryPanel = (results = []) => {
     renderRouteSummaryPanelView(elements.routeSummaryPanel, summary, {
         formatDistance: formatRouteDistance,
         escapeHtml,
-        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits }),
+        answer: describeRoutes(results, state.updatedUtilData, { formatDistance: formatRouteDistance, inPageUnits, necUse: getTrayNecUse(state.updatedUtilData, state.trayData) }),
         onAction: focusOverloadedRaceways
     });
 };
@@ -1962,6 +1974,7 @@ let routeResultRenderVersion = 0;
 
 const renderBatchResults = async (results) => {
         const renderVersion = ++routeResultRenderVersion;
+        showSavedRoutes([], null);
         let totalLength = 0;
         let totalField = 0;
         let routedCount = 0;

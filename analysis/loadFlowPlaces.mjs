@@ -107,6 +107,19 @@ export function loadFlowPlaces(loadFlowResult) {
   return found;
 }
 
+/** The study's row of the cable itself, the heaviest phase of an A/B/C result. @param {any} loadFlowResult @returns {Map<string, any>} */
+export function flowLinesByCable(loadFlowResult) {
+  const map = new Map();
+  (Array.isArray(loadFlowResult?.lines) ? loadFlowResult.lines : []).forEach((/** @type {any} */ line) => {
+    if (!(Number(line?.amps) > 0)) return;
+    new Set(aliases(line, ['id', 'componentId'])).forEach(name => { if (!(map.get(name)?.amps > line.amps)) map.set(name, line); });
+  });
+  return map;
+}
+
+/** The names of a cable itself. */
+export const CABLE_NAME_KEYS = ['tag', 'cable_tag', 'id'];
+
 /** The names a cable's far end goes by. */
 export const CABLE_END_KEYS = ['to_location', 'destination', 'to_tag', 'to', 'load_id', 'load_tag'];
 
@@ -120,7 +133,20 @@ export const CABLE_END_KEYS = ['to_location', 'destination', 'to_tag', 'to', 'lo
 export function cableLoadFlow(cable, loadFlowResult, { volts = 0, phases = 3 } = {}) {
   const map = loadFlowPlaces(loadFlowResult);
   const bus = aliases(cable, CABLE_END_KEYS).map(name => map.get(name)).find(Boolean);
-  if (!bus) return null;
+  const atEnd = bus ? endFlow(bus, volts, phases) : null;
+  if (atEnd) return atEnd;
+  // A cable to a drive or a transformer ends at no bus. Load Flow then has the current in the cable itself.
+  const lines = flowLinesByCable(loadFlowResult);
+  const line = aliases(cable, CABLE_NAME_KEYS).map(name => lines.get(name)).find(Boolean);
+  if (!line) return null;
+  // A row of one phase holds that phase's kW.
+  const share = ['A', 'B', 'C'].includes(String(line.phase || '').toUpperCase()) && phases === 3 ? 3 : 1;
+  const kw = share * Math.abs(Number(line.fromPowerKW ?? line.P) || 0);
+  return { amps: Number(line.amps), kw, powerFactor: powerFactorFromPQ(kw, share * Number(line.fromPowerKvar ?? line.Q)), at: aliases(cable, CABLE_END_KEYS)[0] || String(line.id) };
+}
+
+/** @param {any} bus @param {number} volts @param {number} phases */
+function endFlow(bus, volts, phases) {
   const voltage = volts || Number(bus.voltageV) || Number(bus.baseKV) * 1000 || 0;
   const kw = Number(phases === 3 ? bus.linePd ?? bus.Pd : bus.Pd) || 0;
   const powerFactor = powerFactorFromPQ(kw, phases === 3 ? bus.lineQd ?? bus.Qd : bus.Qd);

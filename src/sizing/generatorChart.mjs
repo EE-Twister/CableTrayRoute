@@ -19,7 +19,7 @@ export function generatorSizeChart(result) {
       { label: 'Running load', value: load, total: true },
       { label: 'Altitude and heat', value: derated - load, note: `${withUnit(Number(result.siteCapacityFactor) * 100, '%', 0)} of the rating is left` },
       { label: motor ? 'Rating for the load' : 'Rating for the load, decides', value: derated, total: true },
-      ...(result.stepLoad ? [{ label: motor ? 'Rating to start the motor, decides' : 'Rating to start the motor', value: Number(result.stepRequiredKw), total: true, note: `${withUnit(Number(result.motorHp), 'hp')}, ${withUnit(Number(result.lrcMultiplier))} times its full-load current` }] : []),
+      ...(result.stepLoad ? [{ label: motor ? 'To start the motor, decides' : 'To start the motor', value: Number(result.stepRequiredKw), total: true, note: `${withUnit(Number(result.motorHp), 'hp')}, ${withUnit(Number(result.lrcMultiplier))} times its full-load current` }] : []),
       ...(size ? [{ label: 'Set chosen', value: size, total: true, status: 'pass' }] : []),
     ],
     limits: smaller ? [{ value: smaller, label: `Next smaller set ${withUnit(smaller, 'kW')}` }] : [],

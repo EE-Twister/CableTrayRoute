@@ -117,6 +117,9 @@ export function panelLoading(panel, panelId, loads) {
   };
 }
 
+/** "3", "3 and 5", "3, 5 and 9". @param {any[]} words */
+const joinWords = words => (words.length < 2 ? String(words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
 /** The panel's answer for the answer strip. @param {ReturnType<typeof panelLoading>} loading @param {string} name */
 export function describePanel(loading, name) {
   const { highest, rating, small, unevenPct, unplaced, breakers, unrated, disagreeing } = loading;
@@ -125,9 +128,15 @@ export function describePanel(loading, name) {
     ...disagreeing.slice(0, 3).map(entry => `${entry.tag} is on a circuit here, but the Load List feeds it from ${entry.source}.`),
     loading.hasLoad && loading.volts ? "Amperes are the demand VA of each phase divided by the volts to neutral." : ""
   ];
-  const place = unplaced.length ? [{ label: unplaced.length === 1 ? "Place it on a circuit" : `Place ${unplaced.length} loads on circuits`, action: "place" }] : [];
+  const named = unplaced.filter(entry => entry.circuit);
+  const all = unplaced.length > 0 && named.length === unplaced.length;
+  const place = unplaced.length ? [{ label: all ? `Place ${unplaced.length === 1 ? "it" : "them"} on ${joinWords(named.map(entry => entry.circuit))}` : unplaced.length === 1 ? "Place it on a circuit" : `Place ${unplaced.length} loads on circuits`, action: "place" }] : [];
+  if (named.length) notes.splice(1, 0, `The Load List names a circuit for ${!all ? `${named.length} of them` : named.length === 1 ? "it" : "them"}: ${named.slice(0, 6).map(entry => `${entry.tag} on ${entry.circuit}`).join(", ")}${named.length > 6 ? `, and ${named.length - 6} more` : ""}.`);
+  if (!loading.hasLoad && unplaced.length) {
+    return { status: "na", label: "Loads to place", headline: `${name} feeds ${unplaced.length === 1 ? "1 load" : `${unplaced.length} loads`} in the Load List, and none is on a circuit here yet.`, meaning: "Until they are placed, the current on each phase can’t be worked out.", notes, next: place };
+  }
   if (!loading.hasLoad) {
-    return { status: "na", label: "No load yet", headline: `${name} has no load on its circuits yet.`, meaning: "Put a load on a breaker, or type its VA, to see the current on each phase.", notes, next: place.length ? place : [{ label: "Open the Load List", href: "loadlist.html" }] };
+    return { status: "na", label: "No load yet", headline: `${name} has no load on its circuits yet.`, meaning: "Put a load on a breaker, or type its VA, to see the current on each phase.", notes, next: [{ label: "Open the Load List", href: "loadlist.html" }] };
   }
   if (!highest) {
     return { status: "na", headline: "Enter the panel’s voltage to see the current on each phase.", notes, next: place };

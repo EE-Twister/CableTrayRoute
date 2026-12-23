@@ -21,8 +21,8 @@ const TRAY_TYPE_LABELS = Object.freeze({
 });
 
 const STATUS_LABELS = Object.freeze({
-  pass: 'Selected-rule pass',
-  fail: 'Selected-rule exceedance',
+  pass: 'Passes the rule used',
+  fail: 'Over the rule used',
 });
 
 /** Same wording as the page's Article 392 result list. */

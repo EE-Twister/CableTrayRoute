@@ -1,6 +1,6 @@
 import { buildAnswer } from '../../analysis/answerModel.mjs';
 import { describeEmf } from '../../analysis/answers/emfAnswer.mjs';
-import { buildThreePhaseConductors, checkCompliance, distanceBelowField, fieldFromConductorArray, fieldProfile } from '../../analysis/emf.mjs';
+import { atNearWall, buildThreePhaseConductors, checkCompliance, distanceBelowField, fieldFromConductorArray, fieldProfile } from '../../analysis/emf.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { mountChart } from '../components/chartKit.mjs';
 import { createInputSketch } from '../components/inputSketch.mjs';
@@ -62,13 +62,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const height = metres(inputs.measHeightIn);
     const conductors = buildThreePhaseConductors(inputs.currentA, inputs.nCables, trayWidth, metres(inputs.cableOdIn));
     const field = fieldFromConductorArray(conductors, { x: trayWidth / 2 + metres(inputs.measDistanceIn), y: height });
+    const nearWall = fieldFromConductorArray(atNearWall(conductors, trayWidth, metres(inputs.cableOdIn)), { x: trayWidth / 2 + metres(inputs.measDistanceIn), y: height });
     const compliance = checkCompliance(field.bRms_uT, inputs.frequency);
     const publicLimit = compliance.generalPublic.limit;
     const workLimit = compliance.occupational.limit;
     // Out to 120 in, or past the measured point when that is farther.
     const reach = Math.max(120, Math.ceil(inputs.measDistanceIn * 1.25));
     show({
-      inputs, field, compliance, publicLimit, workLimit,
+      inputs, field, nearWall, compliance, publicLimit, workLimit,
       publicFromIn: distanceBelowField(conductors, trayWidth, publicLimit, height) / 0.0254,
       workFromIn: distanceBelowField(conductors, trayWidth, workLimit, height) / 0.0254,
       profile: fieldProfile(conductors, trayWidth, Array.from({ length: 121 }, (_, index) => metres((reach * index) / 120)), height),
@@ -110,7 +111,7 @@ document.addEventListener('DOMContentLoaded', () => {
       chart = null;
     }
     renderAnswer(byId('emf-answer'), buildAnswer(describeEmf({
-      bRms_uT: result.field.bRms_uT, publicLimit: result.publicLimit, workLimit: result.workLimit,
+      bRms_uT: result.field.bRms_uT, nearWall_uT: result.nearWall.bRms_uT, publicLimit: result.publicLimit, workLimit: result.workLimit,
       distanceIn: result.inputs.measDistanceIn, publicFromIn: result.publicFromIn, workFromIn: result.workFromIn,
     })));
     if (chart) chart.update(chartModel(result)); else chart = mountChart(byId('emf-profile'), chartModel(result));

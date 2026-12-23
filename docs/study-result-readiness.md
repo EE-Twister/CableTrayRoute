@@ -16,7 +16,7 @@ Until coverage is complete, system and service availability remain unavailable r
 
 ## Voltage Drop
 
-Every cable must have usable length and conductor data plus current and voltage from an explicit cable value, a valid converged Load Flow result, or a matched Load List record. The page identifies the source used by each circuit.
+Every cable must have usable length and conductor data plus current and voltage from an explicit cable value, a valid converged Load Flow result, a matched Load List record, or the sum of the loads the cable feeds. The page identifies the source used by each circuit.
 
 Only complete individual and assembled feeder-plus-branch path results are saved. A saved result becomes stale when the Cable Schedule, Load List, or Load Flow source changes. Applying a conductor recommendation updates only the selected Cable Schedule rows and immediately reruns the study.
 

@@ -1069,10 +1069,10 @@ if (typeof window !== 'undefined') {
       html += `<article class="source-summary-card">
         <h4>${escapeHtml(label)}</h4>
         <dl>
-          <div><dt>kW</dt><dd>${totals.kW.toFixed(2)}</dd></div>
-          <div><dt>kVA</dt><dd>${totals.kVA.toFixed(2)}</dd></div>
-          <div><dt>Demand kW</dt><dd>${totals.demandKW.toFixed(2)}</dd></div>
-          <div><dt>Demand kVA</dt><dd>${totals.demandKVA.toFixed(2)}</dd></div>
+          <div><dt title="What the loads deliver at full load, as entered">Connected kW (delivered)</dt><dd>${totals.kW.toFixed(2)}</dd></div>
+          <div><dt title="What the supply delivers in normal running: with the efficiency, the power factor and the load factor">Running kVA (drawn)</dt><dd>${totals.kVA.toFixed(2)}</dd></div>
+          <div><dt title="What the supply has to be sized for: the running load times each demand factor, 125% for motors included">Demand kW (drawn)</dt><dd>${totals.demandKW.toFixed(2)}</dd></div>
+          <div><dt>Demand kVA (drawn)</dt><dd>${totals.demandKVA.toFixed(2)}</dd></div>
         </dl>
       </article>`;
     }

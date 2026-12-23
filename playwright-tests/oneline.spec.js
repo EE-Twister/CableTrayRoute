@@ -227,13 +227,13 @@ test('transformer tap review shows expected voltage impact and requires approval
     window.dataStore.setItem('studyProvenance', provenance);
   });
   await page.locator('[data-tap-apply="1"]').click();
-  await expect(page.locator('.modal[role="dialog"]')).toContainText('previous solver version');
-  await page.locator('.modal[role="dialog"]').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.locator('.component-modal[role="dialog"]')).toContainText('previous solver version');
+  await page.locator('.component-modal[role="dialog"]').getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('#run-tap-optimization-btn').click();
   await expect.poll(() => page.evaluate(() => window.dataStore.getStudyAssessments().transformerTapOptimization?.eligible)).toBe(true);
 
   await page.locator('[data-tap-apply="1"]').click();
-  const staleDuringApproval = page.locator('.modal[role="dialog"]');
+  const staleDuringApproval = page.locator('.component-modal[role="dialog"]');
   await expect(staleDuringApproval).toBeVisible();
   await page.evaluate(() => {
     const provenance = window.dataStore.getStudyProvenance();
@@ -241,9 +241,9 @@ test('transformer tap review shows expected voltage impact and requires approval
     window.dataStore.setItem('studyProvenance', provenance);
   });
   await staleDuringApproval.getByRole('button', { name: 'Approve & Apply', exact: true }).click();
-  await expect(page.locator('.modal[role="dialog"]')).toContainText('changed while approval was open');
+  await expect(page.locator('.component-modal[role="dialog"]')).toContainText('changed while approval was open');
   await expect.poll(() => page.evaluate(() => window.dataStore.getOneLine().sheets[0].components.find(component => component.id === 'xfmr-review')?.tap_ratio)).toBe(1.025);
-  await page.locator('.modal[role="dialog"]').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.locator('.component-modal[role="dialog"]').getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('#run-tap-optimization-btn').click();
   await expect.poll(() => page.evaluate(() => window.dataStore.getStudyAssessments().transformerTapOptimization?.eligible)).toBe(true);
 
@@ -255,7 +255,7 @@ test('transformer tap review shows expected voltage impact and requires approval
   const approveButton = page.locator('[data-tap-apply="1"]');
   await expect(approveButton).toHaveCount(1);
   await approveButton.click();
-  const approvalDialog = page.locator('.modal[role="dialog"]');
+  const approvalDialog = page.locator('.component-modal[role="dialog"]');
   await expect(approvalDialog).toBeVisible();
   await approvalDialog.getByRole('button', { name: 'Approve & Apply', exact: true }).click();
 

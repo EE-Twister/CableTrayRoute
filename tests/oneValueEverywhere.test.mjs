@@ -32,7 +32,8 @@ function readersAgree(name, project) {
   cables.filter(cable => !/control|instrument/i.test(cable.cable_type || '')).forEach(cable => {
     const row = drop.find(item => item.id === cable.id);
     const { currentA, lengthFt } = values.cable(`circuit:${cable.id}`);
-    near(currentA.value ?? 0, row.currentA, `${name} ${cable.tag}, current in Voltage Drop`);
+    // A feeder has no load of its own. Voltage Drop then adds up what it feeds, which is no value of the cable.
+    if (!row.inputSource.feeds) near(currentA.value ?? 0, row.currentA, `${name} ${cable.tag}, current in Voltage Drop`);
     near(lengthFt.value ?? 0, row.lengthFt, `${name} ${cable.tag}, length in Voltage Drop`);
   });
   const plant = plantLoad(loads);
@@ -103,6 +104,27 @@ test('Design Coach and the Design Rule Checker read the typed fill of a divided 
   assert.deepEqual(extractTrayFillRecs([tray], [], 60), []);
 });
 
+test('Home compares the demand with what the loads draw, not with what they deliver', async () => {
+  const { projectHeadlines } = await import('../analysis/projectHeadlines.mjs');
+  const { loads } = JSON.parse(readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8'));
+  const [load] = projectHeadlines({ plant: createProjectValues({ loads }).plant() });
+  // 164.1 kW delivered are 175.0 kW drawn. The demand is 165.8, which read as "165.8 kW, 164.1 kW connected".
+  assert.deepEqual([load.value, load.note], ['165.8 kW', '175.0 kW drawn with every load at full load']);
+  const [motor] = projectHeadlines({ plant: createProjectValues({ loads: [row('M', { kw: '10', efficiency: '100', demandFactor: '125' })] }).plant() });
+  assert.deepEqual([motor.value, motor.note], ['12.5 kW', '10.0 kW drawn with every load at full load. Motors count 125% in the demand']);
+});
+
+test('the Load List is green only for sources that have a rating', async () => {
+  const { describeLoadList } = await import('../analysis/loadSources.mjs');
+  const { buildAnswer } = await import('../analysis/answerModel.mjs');
+  const { loads, panels, equipment } = JSON.parse(readFileSync(new URL('../samples/project-workflow-core.json', import.meta.url), 'utf8'));
+  const answer = project => buildAnswer(describeLoadList(loads, demandBySource(loads, project), []));
+  // Only the two lighting panels have one. The MCCs carry 92% of the demand.
+  assert.deepEqual([answer({ panels, equipment }).status, answer({ panels, equipment }).label], ['warn', 'Partly checked']);
+  assert.match(answer({ panels, equipment }).coverage.text, /^2 of 5 sources have a rating to compare with\. All 10 loads have a kW\.$/);
+  assert.deepEqual([answer({}).status, answer({}).label], ['info', 'For information'], 'it said Not checked above a sum of every load');
+});
+
 test('Home shows the highest fault current, not the one nearest to its rating', async () => {
   const { projectHeadlines } = await import('../analysis/projectHeadlines.mjs');
   const shortCircuit = { main: { equipmentTag: 'SWBD-1', threePhaseKA: 26.49, lineToGroundKA: 20, prefaultKV: 0.48 }, panel: { equipmentTag: 'LP-1', threePhaseKA: 4.39, lineToGroundKA: 4, prefaultKV: 0.48 } };
@@ -113,4 +135,7 @@ test('Home shows the highest fault current, not the one nearest to its rating', 
   const headline = projectHeadlines({ studies: { shortCircuit }, components }).find(item => item.label === 'Highest fault current');
   assert.equal(headline.value, '26.5 kA');
   assert.match(headline.note, /^SWBD-1\. Nearest to its rating: LP-1, 4\.4 kA/);
+  // An old result is told by the same number. It said "The last run said 4.4 kA".
+  const old = projectHeadlines({ studies: { shortCircuit }, components, assessments: { shortCircuit: { present: true, freshness: 'stale', reasons: [] } } }).find(item => item.label === 'Highest fault current');
+  assert.deepEqual([old.value, old.note], ['Out of date', 'The last run said 26.5 kA at SWBD-1. Run it again.']);
 });

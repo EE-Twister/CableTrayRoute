@@ -220,6 +220,7 @@ test.describe('N-1 Contingency Analysis', () => {
   });
 
   test('a run without a project fills the results table', async ({ page }) => {
+    await page.locator('#network-from-typed').check();
     await page.locator('#contingency-form button[type="submit"]').first().click();
     await expect(page.locator('#contingency-tbody')).toBeAttached();
   });
@@ -840,7 +841,7 @@ test.describe('Procurement route quantity basis', () => {
     await expect(page.locator('#routeQuantitySection')).toBeVisible();
     await expect(page.locator('#routeQuantityStatus')).toContainText('160.0 ft of cable runs');
     await expect(page.locator('#routeQuantityStatus')).toContainText('80.0 ft of tray');
-    await expect(page.locator('#routeQuantityStatus')).toContainText(/signature [0-9a-f]{8}/);
+    await expect(page.locator('#routeQuantityStatus')).toContainText(/Check number [0-9a-f]{8}/);
     await expect(page.locator('#routeQuantityTable tbody tr')).toHaveCount(3);
   });
 });
@@ -882,10 +883,9 @@ test.describe('Clash Detection', () => {
     await expect(page.locator('#results .answer__headline')).toHaveText('The trays are 2 in apart, and 3 in is wanted.');
   });
 
-  test('results shows no-data message when no routes loaded', async ({ page }) => {
+  test('asks for the sizes of the trays when none are typed', async ({ page }) => {
     await page.click('#runBtn');
-    const results = page.locator('#results');
-    const text = await results.textContent();
-    expect(text.trim().length).toBeGreaterThan(0);
+    await expect(page.locator('.field-message').first()).toBeVisible();
+    await expect(page.locator('#results')).toBeEmpty();
   });
 });

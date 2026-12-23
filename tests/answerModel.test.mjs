@@ -122,3 +122,10 @@ it('never shows a value beside its limit as the limit itself', () => {
   // A resonance exactly half an order away is in the danger band.
   assert.deepEqual(measure({ value: 0.5, digits: 2, unit: 'orders', min: 0.5, above: true, limitName: 'needed' }), ['fail', '0.50 orders', 'needed more than 0.5 orders']);
 });
+
+it('never shows a value past its limit with the same digits as the limit', () => {
+  const words = (value, limit) => answerStripHtml(buildAnswer({ headline: 'x', status: 'fail', measures: [{ label: 'Load', value, unit: 'A', digits: 0, max: limit, limitName: 'limit' }] })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(words(250.4, 250), /250\.4 A.*limit 250 A/);
+  assert.match(words(310, 250), /310 A.*limit 250 A/, 'and adds no decimals where nobody needs them');
+  assert.match(words(249.6, 250), /250 A/);
+});

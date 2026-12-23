@@ -161,7 +161,7 @@
       border-radius: 999px;
       background: var(--surface-2, #f0f4f8);
       color: var(--color-muted, #555);
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
     .sample-card__desc {
       font-size: 0.88rem;
@@ -197,6 +197,7 @@
       padding: 1.25rem;
       background: var(--surface-2, #f7f9fc);
       margin-bottom: 1.5rem;
+      scroll-margin-top: 5.5rem;
     }
     .checklist-panel[hidden] { display: none; }
     .checklist-header {
@@ -368,7 +369,7 @@
       <!-- Filter bar -->
       <div class="gallery-toolbar" role="search" aria-label="Find sample projects">
         <label for="gallery-search">Search samples</label>
-        <input id="gallery-search" class="gallery-search" type="search" placeholder="Name, industry, workflow, or tag" autocomplete="off">
+        <input id="gallery-search" class="gallery-search" type="search" placeholder="Name, industry or tag" autocomplete="off">
         <div class="gallery-filter-group">
           <span class="gallery-filter-label">Popular filters</span>
           <div id="tag-filter-bar" style="display:flex;flex-wrap:wrap;gap:0.4rem;" role="group" aria-label="Popular tag filters">

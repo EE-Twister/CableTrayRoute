@@ -25,6 +25,9 @@ export function describeContingency(study, context = {}) {
   const limits = study.criteria || {};
   const already = Array.isArray(study.baseCaseViolations) ? study.baseCaseViolations : [];
   const lost = lostBy(biggest);
+  // Several outages often cut off the same loads. The name of one alone would read as if the others were less.
+  const alike = lost ? outages.filter(outage => Math.abs(lostBy(outage) - lost) < 0.05) : [];
+  const names = alike.length > 2 ? `any of ${alike.length} branches, such as ${nameOf(biggest)},` : alike.map(nameOf).join(' or ');
   // An outage lists only what it adds. A network that is outside its limits with nothing out doesn't pass because of that.
   const badNow = already.some(item => item.type !== 'interrupted load');
   const worst = lost ? { item: nameOf(biggest), text: `cuts off ${withUnit(lost, 'kW', 1)}` } : strained.length ? { item: nameOf(strained[0]), text: '' } : null;
@@ -32,8 +35,10 @@ export function describeContingency(study, context = {}) {
     ...(badNow ? ['The network is outside its limits before anything fails.'] : already.length ? ['A load has no supply before anything fails.'] : []),
     ...(unsolved.length ? [`${countOf(unsolved.length, 'outages')} ${unsolved.length === 1 ? 'has' : 'have'} no solution.`] : []),
     hurt.length ? `${hurt.length} of ${countOf(outages.length, 'single outages', 'single outage')} ${strained.length ? (hurt.length === 1 ? 'causes a problem' : 'cause a problem') : hurt.length === 1 ? 'cuts off a load' : 'cut off loads'}.` : already.length ? 'No single outage makes it worse.' : `No single outage cuts off a load, overloads a branch or moves a voltage out of range.`,
-    ...(lost ? [`Losing ${nameOf(biggest)} hurts most: it cuts off ${withUnit(lost, 'kW', 1)}.`] : []),
+    ...(lost ? [`Losing ${names} hurts most: it cuts off ${withUnit(lost, 'kW', 1)}.`] : []),
   ];
+  // Older results don't say what was left out.
+  const leftOut = numberOrNull(study.endCablesLeftOut);
   return {
     status: strained.length || unsolved.length || unstable.length || badNow ? 'fail' : hurt.length || already.length ? 'warn' : 'pass',
     label: strained.length || unsolved.length || unstable.length || badNow ? undefined : hurt.length ? 'No second path' : already.length ? 'A load has no supply' : undefined,
@@ -58,7 +63,7 @@ export function describeContingency(study, context = {}) {
     ],
     notes: [
       ...(already.length ? [`${countOf(already.length, 'problems')} ${already.length === 1 ? 'is' : 'are'} there with nothing out: ${already.slice(0, 3).map(item => `${item.element}, ${item.type === 'interrupted load' ? 'no supply' : item.type} ${item.value}`).join('; ')}${already.length > 3 ? `; and ${tidyNumber(already.length - 3, 0)} more` : ''}.`] : []),
-      'The cable that ends at one load isn’t taken out, because that only takes its own load off.',
+      leftOut ? `${countOf(leftOut, 'cables that run', 'cable that runs')} from a bus to a single load ${leftOut === 1 ? 'was' : 'were'} not taken out, because that only takes ${leftOut === 1 ? 'its' : 'their'} own load off.` : '',
     ],
   };
 }

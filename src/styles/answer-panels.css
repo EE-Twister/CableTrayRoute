@@ -10,6 +10,8 @@
 .answer--info { --answer-edge: var(--color-primary); }
 .answer--na { --answer-edge: var(--color-text-muted); }
 .answer--na { border-left-style: dashed; }
+/* Brought into view after a run (src/components/answerInView.js), under the bar at the top. */
+.answer { scroll-margin-top: 5rem; }
 .answer__verdict { display: grid; gap: 0.5rem; justify-items: start; }
 .answer__headline { margin: 0; font-size: 1.2rem; font-weight: 650; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
 .answer__outdated { margin: 0; font-weight: 600; }
@@ -63,6 +65,7 @@
 .sk-brace { stroke-width: 3px; }
 .sk-jacket { fill: color-mix(in srgb, var(--color-text-muted) 70%, var(--color-surface-strong)); stroke: var(--color-text); stroke-width: 1px; }
 .sk-copper { fill: var(--sketch-copper); stroke: var(--color-text); stroke-width: 0.75px; }
+.sk-aluminum { fill: color-mix(in srgb, var(--color-text-muted) 45%, var(--color-surface-strong)); stroke: var(--color-text); stroke-width: 0.75px; }
 .sk-earth { fill: var(--sketch-earth); stroke: var(--color-text); stroke-width: 0.75px; }
 .sk-cable { stroke-width: 5px; stroke: color-mix(in srgb, var(--color-text-muted) 80%, var(--color-text)); }
 .sk-soft { fill: color-mix(in srgb, var(--color-warning) 18%, var(--color-surface-strong)); stroke: var(--color-text-muted); stroke-width: 1px; }

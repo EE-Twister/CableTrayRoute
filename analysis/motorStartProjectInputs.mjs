@@ -290,21 +290,29 @@ export function buildMotorStartProjectInputs({ oneLine = {}, equipment = [], loa
     loads: loadMotors.length,
     loadFlow: loadFlow?.persisted || loadFlow?.converged ? 1 : 0,
   };
+  // How many of the motors below take something from each list, so that the count agrees with the tag beside each motor.
+  const taking = label => { const count = motors.filter(motor => motor.projectSources.some(source => source.label === label)).length; return `${label} (${count} ${count === 1 ? 'motor' : 'motors'})`; };
   return {
     motors,
     bindingsById,
     sourceCounts,
     panelBindings: {
-      oneLine: { sourcePath: 'oneLineDiagram', sourceLabel: `One-Line (${sourceCounts.oneLine} motors)` },
-      equipment: { sourcePath: 'equipment', sourceLabel: `Equipment List (${sourceCounts.equipment} motors)` },
-      loads: { sourcePath: 'loadList', sourceLabel: `Load List (${sourceCounts.loads} motors)` },
+      oneLine: { sourcePath: 'oneLineDiagram', sourceLabel: taking('One-Line') },
+      equipment: { sourcePath: 'equipment', sourceLabel: taking('Equipment List') },
+      loads: { sourcePath: 'loadList', sourceLabel: taking('Load List') },
       ...(sourceCounts.loadFlow ? { loadFlow: { sourcePath: 'studyResults.loadFlow', sourceLabel: 'Load Flow' } } : {}),
     },
     missing: motors.length ? describeMissingSupply(withoutSupply) : ['Add a motor with horsepower to the One-Line, Equipment List, or Load List.'],
   };
 }
 
-/** Build downstream starting-demand values from completed motor cases. */
+/**
+ * Build downstream starting-demand values from completed motor cases.
+ *
+ * startingKw is the starting kVA times the RUNNING power factor. It is not the real power of the first moment, which is
+ * about half of that or less (locked-rotor power factor 0.2 to 0.4). Battery Sizing takes it as the UPS peak, where the
+ * starting current decides, so it stays on this high side and no page may call it the power drawn.
+ */
 export function summarizeMotorStartDemand(inputs = [], results = []) {
   const summaries = results.map((result, index) => {
     const input = inputs[index] || result || {};

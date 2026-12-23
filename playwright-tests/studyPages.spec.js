@@ -82,9 +82,8 @@ test.describe('Harmonic Analysis', () => {
   test('page loads with correct heading', async ({ page }) => {
     await expect(page.locator('h1')).toContainText('Harmonic');
     const startupScripts = startupScriptsByPage.get(page) || [];
-    // d3, the page, its network model, and the patch library that the shared header's undo uses.
-    expect(startupScripts).toHaveLength(4);
-    expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/d3.min.js'))).toBe(true);
+    // The page, its network model, and the patch library that the shared header's undo uses.
+    expect(startupScripts).toHaveLength(3);
     expect(startupScripts.some(pathname => /\/dist\/harmonics(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dist/harmonicNetwork.lazy.js'))).toBe(true);
     expect(startupScripts.some(pathname => pathname.endsWith('/dataStore.mjs'))).toBe(false);
@@ -620,7 +619,7 @@ test.describe('Battery / UPS Sizing', () => {
     await page.fill('#rack-cell-capacity-ah', '100');
     await page.locator('#battery-form').evaluate(form => form.requestSubmit());
 
-    await expect(page.getByRole('heading', { name: 'Manufacturer-Data Duty-Cycle Results' })).toBeVisible();
+    await expect(page.locator('#battery-answer .answer__headline')).toBeVisible();
     await expect(page.locator('.result-row').filter({ hasText: 'Minimum corrected capacity' })).toContainText('206.3 Ah');
     await expect(page.locator('.result-row').filter({ hasText: 'Required parallel strings' })).toContainText('3');
     await expect(page.getByText('Example manufacturer manual, Rev A, Table 4')).toBeVisible();

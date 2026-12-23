@@ -16,7 +16,7 @@ import {
   getTrays,
   getEveryConduit,
   setProjectMeta,
-  upsertDeliverableArtifact,
+  upsertDeliverableArtifact
 } from '../../dataStore.mjs';
 import { buildCatalogTraceabilityReport, buildCatalogWarnings } from '../../analysis/manufacturerCatalog.mjs';
 import { buildArtifactRegisterRows, normalizeDeliverableArtifact } from '../../analysis/deliverableArtifacts.mjs';
@@ -499,7 +499,9 @@ function currentCompliance(info) {
     equipment: getEquipment(),
     routeResults: getItem('latestRouteResults', null),
     designBasis: getDesignBasis(),
-  }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition, studies: getStudies(), studyAssessments: getStudyAssessments() });
+    studies: getStudies(),
+    studyAssessments: getStudyAssessments(),
+  }, { acceptedFindings: getDrcAcceptedFindings(), necEdition: info.necEdition });
 }
 
 function buildSignatureSection(info) {

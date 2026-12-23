@@ -205,10 +205,18 @@ body.dark-mode .large-facility-sample-btn {
   margin-bottom: 0;
 }
 
-.range-field span {
+.range-field > span {
   justify-self: end;
   font-weight: 700;
   color: var(--color-text, #0f172a);
+}
+
+/* Where the value comes from stands under the slider, not in the narrow column of its figure. */
+.range-field > .value-source {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  font-weight: 400;
 }
 
 .advanced-routing-settings,
@@ -919,6 +927,9 @@ body.dark-mode .large-facility-sample-btn {
 .route-plan-view .route-plan-route { stroke: #0284c7; stroke-width: 2; cursor: pointer; }
 .route-plan-view .route-plan-route.is-field { stroke: #ea580c; stroke-dasharray: 6 4; }
 .route-plan-view .route-plan-route.is-selected { stroke-width: 5; }
+.route-plan-view .route-plan-mark { fill: var(--color-text, #0f172a); stroke: var(--color-text, #0f172a); pointer-events: none; }
+.route-plan-view .route-plan-mark.is-ring { fill: var(--color-surface-strong, #ffffff); }
+.route-plan-view .route-plan-name { fill: var(--color-text, #0f172a); pointer-events: none; }
 
 .route-review-kpis {
   display: grid;

@@ -2436,7 +2436,27 @@ function isProjectTransactionStorageKey(key) {
     || scenarioListCache.some(scenario => key.startsWith(`${scenario}:`));
 }
 
+// A page runs several bundles, each with its own copy of this module and of the project. The Units setting is asked
+// for by every number on the page, whichever copy answers, so a copy that changes it tells the others at once.
+/** @type {Set<(units: string | undefined) => void>} */
+const unitTakers = globalThis[Symbol.for('cabletrayroute.projectUnits')] || new Set();
+globalThis[Symbol.for('cabletrayroute.projectUnits')] = unitTakers;
+let knownUnits = project.settings?.units;
+/** @param {string | undefined} units */
+const takeUnits = units => {
+  knownUnits = units;
+  if (project.settings?.units !== units) project = { ...project, settings: { ...project.settings, units } };
+};
+unitTakers.add(takeUnits);
+
+function shareUnits() {
+  const units = project.settings?.units;
+  if (units === knownUnits) return;
+  unitTakers.forEach(take => take(units));
+}
+
 function notifyChange() {
+  shareUnits();
   const snapshot = unpackProjectDeviceEvidence(cloneProject());
   listeners.forEach(fn => {
     try {
@@ -3333,6 +3353,7 @@ if (!projectSchemaLoadError) {
   if (projectScenario !== currentScenarioName) loadScenarioIntoProject(projectScenario);
   else if (!recordedScenario) loadScenarioIntoProject();
 }
+knownUnits = project.settings?.units;
 watchWorkingCopy();
 
 const api = {

@@ -170,7 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <thead><tr><th scope="col">Item</th><th scope="col">Type</th><th scope="col">Time between failures (h)</th><th scope="col">Time to repair (h)</th><th scope="col">Source</th><th scope="col">Date of the source</th></tr></thead>
           <tbody>${eligible.map(component => `<tr>
             <th scope="row">${esc(nameOn(component))}</th><td>${esc(typeText(component.type))}</td>
-            ${box(component, 'ov-mtbf', 'number', 'Time between failures', 'min="1" step="1"')}${box(component, 'ov-mttr', 'number', 'Time to repair', 'min="0" step="0.1"')}
+            ${box(component, 'ov-mtbf', 'number', 'Time between failures', 'min="1" step="any"')}${box(component, 'ov-mttr', 'number', 'Time to repair', 'min="0" step="any"')}
             ${box(component, 'ov-source', 'text', 'Source')}${box(component, 'ov-source-date', 'date', 'Date of the source')}</tr>`).join('')}</tbody>
         </table>
       </div>${left ? '<p class="field-hint">Cables, notes and loads at the end of a line are not listed. They need no failure data here.</p>' : ''}`;
@@ -201,8 +201,8 @@ document.addEventListener('DOMContentLoaded', () => {
     field('fill-by-type').hidden = open.length === 0;
     field('fill-by-type-rows').innerHTML = `<div class="table-scroll"><table class="study-table"><thead><tr><th scope="col">Type</th><th scope="col">Without data</th><th scope="col">Time between failures (h)</th><th scope="col">Time to repair (h)</th></tr></thead>
       <tbody>${open.map(([type, empty]) => `<tr data-fill-type="${esc(type)}"><th scope="row">${esc(typeText(type))}</th><td>${countOf(empty, 'items')}</td>
-        <td><input type="number" class="fill-mtbf" min="1" step="1" aria-label="Time between failures of each ${esc(typeText(type))}"></td>
-        <td><input type="number" class="fill-mttr" min="0" step="0.1" aria-label="Time to repair of each ${esc(typeText(type))}"></td></tr>`).join('')}</tbody></table></div>`;
+        <td><input type="number" class="fill-mtbf" min="1" step="any" aria-label="Time between failures of each ${esc(typeText(type))}"></td>
+        <td><input type="number" class="fill-mttr" min="0" step="any" aria-label="Time to repair of each ${esc(typeText(type))}"></td></tr>`).join('')}</tbody></table></div>`;
   }
 
   field('fill-by-type-btn').addEventListener('click', () => {

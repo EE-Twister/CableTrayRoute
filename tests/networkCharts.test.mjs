@@ -161,6 +161,9 @@ it('draws a typed supply and works it out as series and parallel', () => {
   assert.match(causeBars(result), /Transformer 1 and Transformer 2/);
   assert.ok(!/typed-/.test(causeBars(result)));
   assert.deepEqual([hoursText(0.000123), hoursText(8.7512), hoursText(1234.5)], ['0.00012 h a year', '8.75 h a year', '1,235 h a year']);
+  // A cycle is the time to failure and the repair: 8760 x 200 / (900 + 200) = 1,593 h. Without the repair in it 1,947 h, which no bar shows.
+  const drawnWords = node => (typeof node === 'string' ? node : Array.isArray(node) ? node.map(drawnWords).join(' ') : node ? drawnWords(node.children || []) : '');
+  assert.match(drawnWords(drawChain([item('Old transformer', 900, 200)], load, { width: 500 })), /down 1,593 h a year/);
   const many = [item('A very long name for the incoming utility supply', '', ''), ...Array.from({ length: 4 }, (_, index) => item(`Transformer with a long name ${index}`, 1, 99999, index > 0))];
   for (const chain of [rows, [item('', '', '')], many]) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(drawChain(chain, load, { width })), [], `${chain.length} items at ${width} px`);
 });
@@ -168,6 +171,9 @@ it('draws a typed supply and works it out as series and parallel', () => {
 it('draws the demand against the generators, also when they can\'t meet it', () => {
   const units = [{ name: 'Gas engine 1', pmin: 0.5, pmax: 2, output: 1.8 }, { name: 'Diesel 2', pmin: 0, pmax: 1.5, output: 0.7 }];
   const plain = units.map(({ output, ...unit }) => unit);
+  const told = example => JSON.stringify(drawFleet({ units: plain, required: 2.5, example }, { width: 500 }));
+  assert.match(told(true), /Example, all together/, 'the numbers of the textbook are not taken for the project');
+  assert.doesNotMatch(told(false), /Example/);
   const long = Array.from({ length: 5 }, (_, index) => ({ name: `Combined heat and power unit number ${index}`, pmin: 1234.567, pmax: 98765.432, output: 5000 }));
   const fleets = [{ units, required: 2.5 }, { units: plain, required: 9 }, { units: plain, required: 0.1 }, { units: plain, required: null }, { units: [], required: 5 }, { units: long, required: 25000 }, { units: [{ name: '', pmin: 0, pmax: null }], required: 0 }];
   for (const fleet of fleets) for (const width of WIDTHS) assert.deepEqual(findLayoutProblems(drawFleet(fleet, { width })), [], `${JSON.stringify(fleet).slice(0, 80)} at ${width} px`);

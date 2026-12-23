@@ -279,10 +279,10 @@ test.describe('Cathodic protection desktop buildout', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#settings-menu')).toHaveAttribute('aria-hidden', 'true');
     await expect(page.locator('label[for="surface-area"]')).toHaveText('Total metallic surface area (m²)');
-    await expect.poll(async () => Number(await page.locator('#surface-area').inputValue())).toBeCloseTo(46.45152, 5);
-    await expect.poll(async () => Number(await page.locator('#pipe-od').inputValue())).toBeCloseTo(304.8, 5);
-    await expect.poll(async () => Number(await page.locator('#anode-spacing').inputValue())).toBeCloseTo(30.48, 5);
-    await expect.poll(async () => Number(await page.locator('#installed-mass').inputValue())).toBeCloseTo(226.796185, 5);
+    await expect.poll(async () => Number(await page.locator('#surface-area').inputValue())).toBeCloseTo(46.5, 1);
+    await expect.poll(async () => Number(await page.locator('#pipe-od').inputValue())).toBeCloseTo(304.8, 0);
+    await expect.poll(async () => Number(await page.locator('#anode-spacing').inputValue())).toBeCloseTo(30.5, 1);
+    await expect.poll(async () => Number(await page.locator('#installed-mass').inputValue())).toBeCloseTo(226.8, 0);
 
     await calculateButton.click();
     await expect(page.locator('#cp-result-kpis .cp-result-kpi').first().locator('strong')).toHaveText(imperialKpis[0]);

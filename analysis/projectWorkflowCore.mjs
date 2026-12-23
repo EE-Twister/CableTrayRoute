@@ -237,7 +237,8 @@ function studiesRunItem(project, count) {
     .filter(key => ['stale', 'incomplete', 'unknown'].includes(savedStudyState(project, key)));
   const detail = !count
     ? 'No saved study results are available yet.'
-    : `${count} saved study result set(s) found.${outOfDate.length ? ` ${outOfDate.length} out of date, not complete or not confirmed: ${outOfDate.map(studyName).join(', ')}.` : ''}`;
+    // The Dashboard counts the studies. Here they are named, so that no second number stands beside that one.
+    : outOfDate.length ? `Out of date, not complete or not confirmed: ${outOfDate.map(studyName).join(', ')}.` : 'Every saved study result is up to date.';
   return matrixItem('studies-run', count > 0 && !outOfDate.length ? 'pass' : 'warn', 'Study results saved', detail, 'demandschedule.html');
 }
 

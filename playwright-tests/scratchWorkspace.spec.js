@@ -46,6 +46,7 @@ async function addEquipment(page, tag) {
 const equipmentTags = page => page.evaluate(() => window.dataStore.getEquipment().map(row => row.tag));
 
 test('entries are kept without a project, set aside for one, and saved as one', async ({ page }) => {
+  test.setTimeout(90_000); // nine page loads
   await openPage(page, 'equipmentlist.html');
   await expect(lines(page)).toContainText('Not in a project. What you enter is kept in this browser.');
   await addEquipment(page, 'SWBD-1');

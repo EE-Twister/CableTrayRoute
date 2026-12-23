@@ -22,10 +22,26 @@ function listText(value) {
   return value === null || value === undefined ? '' : String(value);
 }
 
+/** Why the line-ground current of a place is only the three-phase current again, or ''. @param {any} result */
+export function assumedGroundFault(result) {
+  const zero = result?.impedanceProvenance?.zeroSequence;
+  const side = result?.groundFaultAssumed; // the side of a transformer the study does not report on
+  if (side) return typeof side === 'string' ? side : 'The zero-sequence data is missing.';
+  return zero?.solver === 'positive-sequence-assumed' ? String(zero.reason || 'The zero-sequence data is missing.') : '';
+}
+
+/** One line for the page: where the line-ground current was not worked out, and why. @param {Array<[string, any]>} entries */
+export function groundFaultNote(entries) {
+  const assumed = entries.filter(([, result]) => assumedGroundFault(result));
+  if (!assumed.length) return '';
+  const reasons = [...new Set(assumed.map(([, result]) => assumedGroundFault(result)))];
+  return `Line-ground was not worked out at ${assumed.length === entries.length ? 'any place' : `${assumed.length} of ${entries.length} places`}. It repeats the three-phase current there, and close to a grounded transformer the real one can be higher. ${reasons.slice(0, 2).join(' ')}`;
+}
+
 export function shortCircuitInputQuality(result = {}) {
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
   const required = Array.isArray(result.requiredInputs) ? result.requiredInputs : [];
-  return required.length ? `${required.length} required input(s)` : warnings.length ? `${warnings.length} assumption(s)` : 'Complete';
+  return required.length ? `${required.length} required input(s)` : warnings.length ? `${warnings.length} assumption(s)` : assumedGroundFault(result) ? 'Line-ground assumed' : 'Complete';
 }
 
 /**

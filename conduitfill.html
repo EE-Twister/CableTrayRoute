@@ -117,16 +117,20 @@
       <div class="tool-columns__sketch"><div id="svgContainer" data-units-text="in"></div></div>
       <div class="tool-columns__inputs">
       <fieldset>
-        <legend><strong>Conduit Parameters</strong></legend>
-        <label for="conduitType">Type:<button class="helpBtn" data-doc="docs/nec_reference.html#conduit-fill">?</button></label>
-        <select id="conduitType"></select>
-
-        <label for="tradeSize">Trade Size:<button class="helpBtn" data-doc="docs/nec_reference.html#conduit-fill">?</button></label>
-        <select id="tradeSize" data-size-name="trade"></select>
+        <legend>Conduit</legend>
+        <div class="field-row">
+          <label for="conduitType">Type <button class="helpBtn" type="button" data-doc="docs/nec_reference.html#conduit-fill" aria-label="About the conduit type">?</button></label>
+          <select id="conduitType"></select>
+        </div>
+        <div class="field-row">
+          <label for="tradeSize">Trade size <button class="helpBtn" type="button" data-doc="docs/nec_reference.html#conduit-fill" aria-label="About the trade size">?</button></label>
+          <select id="tradeSize" data-size-name="trade"></select>
+        </div>
       </fieldset>
 
       <fieldset>
-        <legend><strong>Enter Cables</strong></legend>
+        <legend>Cables</legend>
+        <div class="conduit-cables table-viewport" tabindex="0" role="region" aria-label="Cables in the conduit">
         <table id="cableTable">
       <caption class="visually-hidden">Cable entries for conduit fill calculation</caption>
       <thead>
@@ -143,7 +147,8 @@
       </thead>
       <tbody></tbody>
     </table>
-    <button id="addCableBtn" type="button">Add Cable</button>
+    </div>
+    <button id="addCableBtn" type="button" class="btn">Add Cable</button>
     <p class="field-hint">Enter the conductors and the size to start from a typical outside diameter, or type the diameter from the data sheet.</p>
     <datalist id="sizeList">
       <option value="#22 AWG"></option>
@@ -176,7 +181,7 @@
 
       <div id="controls">
         <button class="btn primary-btn" id="drawBtn" type="button">Draw Conduit</button>
-        <button id="expandBtn" type="button">Expand Image</button>
+        <button class="btn" id="expandBtn" type="button">Expand Image</button>
       </div>
       </div>
       <div class="tool-columns__answer"><div id="results" data-units-text="in" data-say-result></div></div>

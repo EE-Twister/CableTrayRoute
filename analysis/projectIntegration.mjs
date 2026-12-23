@@ -11,6 +11,7 @@ import { cableRacewayPlaces } from './racewayAssignments.mjs';
 import { isPowerCable, powerCablesTogether } from './cableGroupCount.mjs';
 import { cableFrom, cableRunCount } from './cableScheduleFields.mjs';
 import { locateConduit } from './projectConduits.mjs';
+import { motorStartStep } from './motorStartStep.mjs';
 import { siteValue } from './siteData.mjs';
 import { DEFAULT_SYSTEM_FREQUENCY_HZ, drawnFrequencyHz } from './systemFrequency.mjs';
 
@@ -204,7 +205,8 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
   const sizingDefaults = designBasis?.sizingDefaults || {};
   const meta = normalizeProjectMeta(projectMeta);
   const rawMeta = projectMeta && typeof projectMeta === 'object' ? projectMeta : {};
-  const rawAmbient = rawMeta.batteryAmbientTempC ?? rawMeta.minAmbientTempC;
+  // The room the battery stands in. The site's lowest ambient is outdoor air: a heated room is warmer, and -10 °C would size a far larger bank.
+  const rawAmbient = rawMeta.batteryAmbientTempC;
   const hasAmbient = rawAmbient !== undefined && rawAmbient !== null && String(rawAmbient).trim() !== '';
   const hasRuntime = rawMeta.batteryRuntimeHours !== undefined
     && rawMeta.batteryRuntimeHours !== null
@@ -231,7 +233,7 @@ export function buildBatteryProjectInputs({ loads = [], studies = {}, studyAsses
       averageLoadKw: { sourcePath: 'loads', sourceLabel: choice.sourceLabel },
       peakLoadKw: { sourcePath: peakFromStudy ? 'studyResults.motorStart' : 'loads', sourceLabel: peakFromStudy ? 'Motor Starting' : choice.sourceLabel },
       runtimeHours: { sourcePath: 'projectMeta.batteryRuntimeHours', sourceLabel: 'Project metadata' },
-      ambientTempC: { sourcePath: 'siteData.ambientMinC', sourceLabel: 'Lowest ambient, site data' },
+      ambientTempC: { sourcePath: 'projectMeta.batteryAmbientTempC', sourceLabel: 'Project details' },
       upsPowerFactor: { sourcePath: 'designBasis.sizingDefaults.defaultPowerFactor', sourceLabel: 'Design Basis' }
     },
     missing: linkedLoads.length ? [] : [choice.rows.length ? 'No load is ticked. Tick the loads this UPS feeds.' : 'Add at least one load with a kW, kVA, watts, or horsepower value.']
@@ -670,6 +672,7 @@ export function resolveProjectScope(scopeValue, { equipment = [], loads = [], ca
 export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
   const meta = normalizeProjectMeta(projectMeta);
   const faultCurrentLinked = Number.isFinite(scope.faultCurrentKA) && scope.faultCurrentKA > 0;
+  const from = { load: 'Load List', circuit: 'Cable Schedule', equipment: 'Equipment List' }[String(scope.scopeValue || '').split(':')[0]] || 'Selected project scope';
   return {
     inputs: {
       label: scope.label,
@@ -683,9 +686,9 @@ export function buildBusDuctProjectInputs(scope, projectMeta = {}) {
       faultCurrentKA: scope.faultCurrentKA,
     },
     bindings: {
-      label: { sourcePath: scope.scopeValue, sourceLabel: 'Selected project scope' },
-      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: 'Selected project scope' },
-      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || 'Selected project scope', detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
+      label: { sourcePath: scope.scopeValue, sourceLabel: from },
+      phases: { sourcePath: `${scope.scopeValue}.phases`, sourceLabel: from },
+      systemVoltageV: { sourcePath: `${scope.scopeValue}.voltage`, sourceLabel: scope.sources?.voltage || from, detail: scope.voltageV ? '' : `${scope.label} has no voltage. Enter it there or type it here.` },
       currentA: { sourcePath: `${scope.scopeValue}.load`, sourceLabel: scope.sources?.current || 'Load List', detail: scope.currentA ? '' : `${scope.label} has no current, or no power and voltage to work it out from.` },
       lengthFt: { sourcePath: `${scope.scopeValue}.length`, sourceLabel: 'Cable Schedule', detail: scope.lengthFt ? '' : `${scope.label} has no cable with a length. Type the length of the busway.` },
       powerFactor: { sourcePath: `${scope.scopeValue}.powerFactor`, sourceLabel: scope.sources?.powerFactor || 'Load List', detail: scope.sources?.powerFactor ? '' : `${scope.label} has no power factor.` },
@@ -733,8 +736,12 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
   ].filter(Boolean).join(' ')));
   const selected = disturbanceScopes.length ? disturbanceScopes : scopes;
   // The study has one point. It is where a single load dips the voltage most, not where the first load happens to be.
-  const rated = selected.map(scope => ({ scope, strength: supplyStrength(scope) }));
-  const dip = ({ scope, strength }) => (strength.kva ? scope.loadKw / strength.kva : -1);
+  // A motor steps with its starting power, about six times the running one at a much lower power factor.
+  const isMotor = scope => /motor/i.test([scope.load?.loadType, scope.load?.description, scope.equipment?.category, scope.equipment?.subCategory].filter(Boolean).join(' '));
+  const stepOf = scope => (isMotor(scope) ? motorStartStep(scope) : { kw: scope.loadKw, powerFactor: null, kva: scope.loadKw / (scope.powerFactor || 0.9), how: '' });
+  const rated = selected.map(scope => ({ scope, step: stepOf(scope), strength: supplyStrength(scope) }));
+  const typical = rated.filter(({ step }) => step.how === 'typical').length;
+  const dip = ({ step, strength }) => (strength.kva ? step.kva / strength.kva : -1);
   const chosen = rated.length ? rated.reduce((worst, item) => (dip(item) > dip(worst) ? item : worst)) : null;
   const primary = chosen?.scope ?? null;
   const fault = primary?.fault || savedFaultAt(project.studies, [], { assessments: project.studyAssessments, allowUnassessed: project.allowUnassessedStudies });
@@ -748,13 +755,15 @@ export function buildVoltageFlickerProjectInputs(project = {}) {
       nominalVoltageKv: primary?.voltageV > 0 ? primary.voltageV / 1000 : null,
       systemKva: systemKva ? Number(systemKva.toFixed(1)) : null,
       xrRatio: xrRatio ? Number(xrRatio.toFixed(2)) : null,
-      loadSteps: selected.map(scope => ({
+      loadSteps: rated.map(({ scope, step }) => ({
         label: scope.label,
-        loadKw: scope.loadKw,
+        loadKw: step.kw,
+        ...(step.powerFactor ? { powerFactor: step.powerFactor } : {}),
         repetitionsPerHour: Math.max(0.001, finite(scope.load?.repetitionsPerHour || scope.load?.startsPerHour, 10)),
-        type: /motor/i.test(scope.load?.loadType || '') ? 'Motor Start' : 'Other',
+        type: isMotor(scope) && step.how !== 'drive' ? 'Motor Start' : 'Other',
       })).filter(step => step.loadKw > 0),
     },
+    stepNote: !typical ? '' : `${typical === 1 ? 'One motor has' : `${typical} motors have`} no locked-rotor current in the Equipment List. ${typical === 1 ? 'Its start is' : 'Their starts are'} taken across the line, at six times the running kVA and a power factor of 0.3.`,
     bindings: {
       systemKva: { sourcePath: `studyResults.${studyKey}`, sourceLabel: fault.studyName || 'Short Circuit' },
       xrRatio: { sourcePath: `studyResults.${studyKey}.asymXR`, sourceLabel: fault.studyName || 'Short Circuit' },

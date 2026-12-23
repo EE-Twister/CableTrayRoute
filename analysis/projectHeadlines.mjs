@@ -18,11 +18,15 @@ const STUDIES = [
   ['arcFlash', 'Highest arc energy', 'arcFlash.html'],
 ];
 
-/** @param {any} demandKw a value record of analysis/projectValues.mjs @param {any} ratedKw @returns {Headline} */
-function plantLoad(demandKw, ratedKw) {
+/**
+ * Both numbers are what the supply delivers. The kW as entered are what the loads deliver, and beside those the demand
+ * read as more than is connected: 165.8 of 164.1 kW.
+ * @param {any} demandKw a value record of analysis/projectValues.mjs @param {any} inputKw @returns {Headline}
+ */
+function plantLoad(demandKw, inputKw) {
   const demand = demandKw?.value;
   if (!(demand > 0)) return { label: 'Demand load', value: 'No loads yet', status: 'na', note: 'Add loads with a kW value.', href: 'loadlist.html' };
-  return { label: 'Demand load', value: `${tidyNumber(demand, 1)} kW`, status: 'info', note: ratedKw?.value > 0 ? `${tidyNumber(ratedKw.value, 1)} kW connected` : 'From the Load List', href: 'loadlist.html' };
+  return { label: 'Demand load', value: `${tidyNumber(demand, 1)} kW`, status: 'info', note: inputKw?.value > 0 ? `${tidyNumber(inputKw.value, 1)} kW drawn with every load at full load${demand > inputKw.value ? '. Motors count 125% in the demand' : ''}` : 'From the Load List', href: 'loadlist.html' };
 }
 
 /** @param {{ checked: number, notChecked: number, highest: { tray: string, percent: number } | null }} trayFill @returns {Headline} */
@@ -37,7 +41,7 @@ function trayFill({ checked, notChecked, highest }) {
 }
 
 /**
- * @param {{ studies: any, assessments: any, components?: any[], trayFill: any, plant?: { demandKw?: any, ratedKw?: any }, activeCases?: Record<string, { name: string, count: number }> }} project
+ * @param {{ studies: any, assessments: any, components?: any[], trayFill: any, plant?: { demandKw?: any, inputKw?: any }, activeCases?: Record<string, { name: string, count: number }> }} project
  *   `activeCases` names the case that a study with several cases shows here
  * @returns {Headline[]}
  */
@@ -48,16 +52,19 @@ export function projectHeadlines({ studies = {}, assessments = {}, components = 
     return shown?.count > 1 && headline.value !== 'Not run' ? { ...headline, note: `${headline.note.replace(/([^.])$/, '$1.')} Case ${shown.name}, one of ${shown.count}.`.trim() } : headline;
   };
   return [
-    plantLoad(plant.demandKw, plant.ratedKw),
+    plantLoad(plant.demandKw, plant.inputKw),
     trayFill(fill || { checked: 0, notChecked: 0, highest: null }),
     ...STUDIES.map(([studyKey, label, href]) => ofCase(studyKey, (() => {
       const answer = describeStudyAnswer(studyKey, studies[studyKey], { assessment: assessments[studyKey] || null, components });
       const measure = answer?.measures.find(item => item.value !== null);
       if (!answer || !measure) return /** @type {Headline} */ ({ label, value: 'Not run', status: 'na', note: 'Run the study to see it.', href });
-      if (answer.outdated) return /** @type {Headline} */ ({ label, value: answer.label, status: 'na', note: `The last run said ${measure.valueText}. Run it again.`, href });
-      const near = nearestLimit(answer);
       // The answer leads with the place nearest to its rating, which is seldom where the fault current is highest.
       const [highest, where] = studyKey === 'shortCircuit' ? getStudyKeyResults(studyKey, studies[studyKey]) : [];
+      if (answer.outdated) {
+        const said = typeof highest?.value === 'number' && where ? `${tidyNumber(highest.value, 1)} kA at ${where.value}` : measure.valueText;
+        return /** @type {Headline} */ ({ label, value: answer.label, status: 'na', note: `The last run said ${said}. Run it again.`, href });
+      }
+      const near = nearestLimit(answer);
       if (typeof highest?.value === 'number' && where) {
         const rated = near && measure.item ? `Nearest to its rating: ${measure.item}, ${[measure.valueText, measure.limitText].filter(Boolean).join(', ')}` : '';
         return /** @type {Headline} */ ({ label, value: `${tidyNumber(highest.value, 1)} kA`, status: answer.status, href, note: [`${where.value}.`, rated && `${rated}.`].filter(Boolean).join(' ') });

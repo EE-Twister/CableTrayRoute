@@ -16,7 +16,7 @@ import {
   protectionTypesFor,
   zonesNeeded,
 } from '../../analysis/hazAreaClassification.mjs';
-import { getEquipment, getStudies, getStudyAssessments, captureStudyRunContext } from '../../dataStore.mjs';
+import { getEquipment, getStudies, getStudyAssessments, captureStudyRunContext, hasNamedProjectContext } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import { escapeHtml } from '../htmlUtils.mjs';
@@ -112,6 +112,8 @@ document.addEventListener('DOMContentLoaded', () => {
     addAreaRow(EXAMPLE.area);
     addEquipRow(EXAMPLE.device);
     handleStudyInputChanged();
+    // The example shows its result at once. In a project a run is kept, so there the button decides.
+    if (!hasNamedProjectContext()) runStudy();
   });
   exportBtn.addEventListener('click', exportCsv);
 

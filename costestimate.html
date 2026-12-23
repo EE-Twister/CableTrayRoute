@@ -109,7 +109,7 @@
       <details class="method-panel">
         <summary>Method &amp; Pricing Basis</summary>
         <p>When successful route results are available, material costs use a signed route-scoped
-        quantity ledger: cable length includes physical-run multiplicity, while shared installed
+        quantity ledger: cable length counts each parallel run, while shared installed
         trays and conduits are counted once by schedule identity. Without routes, schedule quantities
         remain available as a conceptual fallback.</p>
         <p>Labor costs use built-in conceptual productivity allowances for linear electrical work:</p>
@@ -138,7 +138,7 @@
       <div id="cost-settings" class="cost-settings">
         <div class="form-row">
           <label for="contingency-pct">Contingency (%)</label>
-          <input type="number" id="contingency-pct" min="0" max="100" step="1" value="15"
+          <input type="number" id="contingency-pct" min="0" max="100" step="any" value="15"
                  aria-describedby="contingency-hint">
           <p id="contingency-hint" class="field-hint">Added to the total for what is not known yet. 15% is typical early on.</p>
         </div>
@@ -148,19 +148,19 @@
         <p class="field-hint">Leave a field empty to use the price list. The numbers in grey are the built-in ones.</p>
         <div class="form-row">
           <label for="labor-cable-rate">Cable pull labor ($/hr)</label>
-          <input type="number" id="labor-cable-rate" min="0" step="0.5" placeholder="75">
+          <input type="number" id="labor-cable-rate" min="0" step="any" placeholder="75">
         </div>
         <div class="form-row">
           <label for="labor-tray-rate">Tray install labor ($/hr)</label>
-          <input type="number" id="labor-tray-rate" min="0" step="0.5" placeholder="90">
+          <input type="number" id="labor-tray-rate" min="0" step="any" placeholder="90">
         </div>
         <div class="form-row">
           <label for="labor-conduit-rate">Conduit install labor ($/hr)</label>
-          <input type="number" id="labor-conduit-rate" min="0" step="0.5" placeholder="85">
+          <input type="number" id="labor-conduit-rate" min="0" step="any" placeholder="85">
         </div>
         <div class="form-row">
           <label for="fitting-price">Tray fitting unit price ($)</label>
-          <input type="number" id="fitting-price" min="0" step="1" placeholder="35">
+          <input type="number" id="fitting-price" min="0" step="any" placeholder="35">
         </div>
         <div class="form-row">
           <button type="button" id="import-pricing-btn">Import Pricing CSV</button>
@@ -197,18 +197,18 @@
         </div>
         <div class="form-row">
           <label for="national-electrician-wage">National electrician wage ($/hr)</label>
-          <input type="number" id="national-electrician-wage" min="0.01" step="0.01" value="29.98">
+          <input type="number" id="national-electrician-wage" min="0.01" step="any" value="29.98">
           <label for="local-electrician-wage">Local electrician wage ($/hr)</label>
-          <input type="number" id="local-electrician-wage" min="0.01" step="0.01" value="29.98">
+          <input type="number" id="local-electrician-wage" min="0.01" step="any" value="29.98">
         </div>
         <p class="field-hint">Regional factor = local wage ÷ national wage. The national reference is the BLS OEWS May 2024 median annual electrician wage ($62,350 ÷ 2,080 hr). Enter the comparable local OEWS value; this factor scales the loaded contractor labor rates, not the wage itself.</p>
 
         <h3>Material Escalation</h3>
         <div class="form-row">
           <label for="material-base-index">Base PPI index</label>
-          <input type="number" id="material-base-index" min="0.001" step="0.001" value="100">
+          <input type="number" id="material-base-index" min="0.001" step="any" value="100">
           <label for="material-current-index">Current PPI index</label>
-          <input type="number" id="material-current-index" min="0.001" step="0.001" value="100">
+          <input type="number" id="material-current-index" min="0.001" step="any" value="100">
         </div>
         <div class="form-row">
           <label for="material-series-id">BLS PPI series ID</label>
@@ -220,9 +220,9 @@
         <h3>Labor Escalation</h3>
         <div class="form-row">
           <label for="labor-base-index">Base ECI index</label>
-          <input type="number" id="labor-base-index" min="0.001" step="0.001" value="100">
+          <input type="number" id="labor-base-index" min="0.001" step="any" value="100">
           <label for="labor-current-index">Current ECI index</label>
-          <input type="number" id="labor-current-index" min="0.001" step="0.001" value="100">
+          <input type="number" id="labor-current-index" min="0.001" step="any" value="100">
         </div>
         <div class="form-row">
           <label for="labor-series-id">BLS ECI series ID</label>

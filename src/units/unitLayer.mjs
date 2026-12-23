@@ -164,12 +164,27 @@ function limitText(value, name) {
 
 const LIST_NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
 
+/**
+ * A number as a person would write it: 44.2 and not 44.196. The field keeps the exact value until somebody types in it.
+ * The figure a page starts with is round in its own unit, so three digits say all there is. Others get four.
+ */
+function shownNumber(state, base) {
+  const { element, limits } = state;
+  const value = convert(base, state.base, state.unit);
+  const starting = element.id && String(base) === startingValue(element) && !element.closest('table');
+  const whole = Math.abs(value) >= 1 ? Math.floor(Math.log10(Math.abs(value))) + 1 : 0;
+  const short = Number(value.toPrecision(Math.max(starting ? 3 : 4, whole)));
+  // Rounded past its own limit, a good value would be marked as wrong.
+  const outside = short < Number(limits.min?.shown ?? -Infinity) || short > Number(limits.max?.shown ?? Infinity);
+  return outside ? sixDigits(value) : String(short);
+}
+
 /** Base text to shown text. Text that isn't a number is shown as it is. */
 function toShown(state, text) {
   if (state.unit === state.base) return shortenNumbers(text);
-  if (state.list) return text.replace(LIST_NUMBER, number => sixDigits(convert(Number(number), state.base, state.unit)));
+  if (state.list) return text.replace(LIST_NUMBER, number => shownNumber(state, Number(number)));
   const number = text.trim() === '' ? NaN : Number(text);
-  return Number.isFinite(number) ? sixDigits(convert(number, state.base, state.unit)) : text;
+  return Number.isFinite(number) ? shownNumber(state, number) : text;
 }
 
 /** Typed text to base text. Text with a number the layer can't place reads as empty, never as base. */

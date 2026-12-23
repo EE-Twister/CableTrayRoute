@@ -51,7 +51,7 @@ Q_cap = 1000 × (tan(cos⁻¹(0.80)) − tan(cos⁻¹(0.95)))
       = 421 kVAR
 ```
 
-The tool then selects the nearest standard NEMA bank size ≥ the required kVAR. Standard sizes (kVAR): 25, 50, 100, 150, 200, 300, 400, 600, 900, 1200, 1800, 2400. If the requirement exceeds 2,400 kVAR, no standard size is claimed; the UI marks the selection unavailable and reports the required compensation for follow-up engineering.
+The tool then selects the nearest standard NEMA bank size ≥ the required kVAR. Standard sizes (kVAR): 25, 50, 100, 150, 200, 300, 400, 600, 900, 1200, 1800, 2400. Up to 1 kV there are also banks of 5, 7.5, 10, 15 and 20 kVAR (Eaton lists them for 480 V in CA08100004E, 2018, page V3-T2-57). Without a bus voltage only the common sizes count. If the requirement exceeds 2,400 kVAR, no standard size is claimed; the UI marks the selection unavailable and reports the required compensation for follow-up engineering.
 
 **2-stage option:** For facilities with a variable load profile, a 2-stage switched bank (two equal halves) avoids leading PF at light load. Each stage is switched in and out by a power factor controller relay.
 
@@ -120,7 +120,7 @@ The detuned reactor increases the reactive power consumed by the capacitor branc
 | `requiredKvar({ pKw, pfExisting, pfTarget })` | Compute required capacitor kVAR |
 | `resonanceOrder({ kvaScMva, kvarCap })` | Compute parallel resonance order and risk level |
 | `detuningRecommendation(harmonicOrder, riskLevel)` | Recommend detuning factor |
-| `standardBankSizes(kvarRequired)` | Select nearest standard NEMA kVAR rating |
+| `standardBankSizes(kvarRequired, voltageKv)` | Select nearest standard NEMA kVAR rating |
 | `runCapacitorBankAnalysis(inputs)` | Run complete analysis and return unified result object |
 | `STANDARD_KVAR_SIZES` | Array of standard capacitor bank kVAR ratings |
 

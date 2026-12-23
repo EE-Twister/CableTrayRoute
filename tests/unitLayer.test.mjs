@@ -55,7 +55,7 @@ describe('unit layer', () => {
   it('shows metric while scripts still read the base value, limits included', () => {
     metric();
     const span = byId('span');
-    assert.equal(native(span), '3.6576'); // 12 x 0.3048
+    assert.equal(native(span), '3.66'); // 12 x 0.3048 = 3.6576, shown as a person would write it
     assert.equal(span.value, '12');
     assert.equal(span.valueAsNumber, 12);
     assert.equal(document.querySelector('label[for="span"]').textContent, 'Span (m)');
@@ -147,9 +147,21 @@ describe('unit layer', () => {
     assert.equal(native(byId('plain')), '7');
   });
 
+  it('rounds what a box shows, never past its limit and never what is stored', () => {
+    metric();
+    const span = byId('span');
+    span.value = '29.87'; // 9.104376 m
+    assert.equal(native(span), '9.104');
+    assert.equal(span.value, '29.87');
+    span.value = '30'; // the largest allowed: 9.144 m
+    assert.equal(native(span), '9.144');
+    span.value = '1.0003'; // 0.30489 m, just above the smallest allowed, 0.3048 m
+    assert.ok(Number(native(span)) >= 0.3048);
+  });
+
   it('converts a list, and a choice list by what it shows only', () => {
     metric();
-    assert.equal(native(byId('spans')), '152.4, 182.88, 167.64');
+    assert.equal(native(byId('spans')), '152.4, 182.9, 167.6');
     assert.equal(byId('spans').value, '500, 600, 550');
     typeOnScreen(byId('spans'), '100, 200');
     assert.equal(byId('spans').value, '328.083989501, 656.167979003');
@@ -171,7 +183,7 @@ describe('unit layer', () => {
     const [row] = byId('rows').children;
     assert.equal(row.children[0].textContent, '12');
     assert.equal(row.children[1].textContent, '18.6');
-    assert.equal(native(row.querySelector('.len')), '28.956');
+    assert.equal(native(row.querySelector('.len')), '28.96');
     assert.equal(row.querySelector('.len').value, '95');
     assert.equal(byId('rows').children[1].textContent, 'No cables 5');
     byId('rows').innerHTML = '<tr><td>1</td><td>100.0</td><td><input type="number" class="len" value="1000"></td></tr>';
@@ -212,7 +224,7 @@ describe('unit layer', () => {
     assert.equal(byId('span').value, '12');
     await turn();
     assert.equal(byId('span').value, '12');
-    assert.equal(native(byId('span')), '3.6576');
+    assert.equal(native(byId('span')), '3.66');
   });
 
   it('is not fooled when the starting value looks like the converted one', async () => {
@@ -222,12 +234,12 @@ describe('unit layer', () => {
     byId('f').reset();
     assert.equal(byId('span').value, '12');
     await turn();
-    assert.equal(native(byId('span')), '3.6576');
+    assert.equal(native(byId('span')), '3.66');
   });
 
   it('gives FormData the base value', () => {
     metric();
-    const formData = new Map([['span', '3.6576']]);
+    const formData = new Map([['span', '3.66']]);
     document.hear(Object.assign(new MiniEvent('formdata', { bubbles: true, formData }), { target: byId('f') }), 'capture');
     assert.equal(formData.get('span'), '12');
   });

@@ -127,7 +127,7 @@
     --color-debug-text: #4ade80;
     /* Backward-compatible aliases */
     --primary-color: #17a2b8; --color-heading-accent: #3dd5e8;
-    --secondary-color: #343a40;
+    --secondary-color: var(--color-surface);
     --border-color: #495057;
     --text-color: #f8f9fa;
     --table-row-alt-bg: #27344a;
@@ -141,7 +141,7 @@
     --button-bg: #2563eb;
     --button-hover-bg: #1558b0;
     --card-bg: #1e293b;
-    --theme-control-bg: #1e293b; --color-control-border: #8492a6;
+    --theme-control-bg: #0f172a; --color-control-border: #8492a6;
     --theme-control-text: #f1f5f9;
     --panel-phase-a: #ff8a80;
     --panel-phase-b: #74c0fc;
@@ -176,7 +176,7 @@ body.dark-mode {
   --color-accent-strong: #9bc6fb; --color-info-dark: #9bc6fb; --page-header-glow: 12%;
   /* Backward-compatible aliases */
   --primary-color: #17a2b8; --color-heading-accent: #3dd5e8;
-  --secondary-color: #343a40;
+  --secondary-color: var(--color-surface);
   --border-color: #495057;
   --text-color: #f8f9fa;
   --table-row-alt-bg: #27344a;
@@ -190,7 +190,7 @@ body.dark-mode {
   --button-bg: #2563eb;
   --button-hover-bg: #1558b0;
   --card-bg: #1e293b;
-  --theme-control-bg: #1e293b; --color-control-border: #8492a6;
+  --theme-control-bg: #0f172a; --color-control-border: #8492a6;
   --theme-control-text: #f1f5f9;
   --panel-phase-a: #ff8a80;
   --panel-phase-b: #74c0fc;
@@ -348,6 +348,8 @@ body,
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--focus-ring-color) 28%, transparent);
   --focus-color: var(--focus-ring-color);
   --color-focus: var(--focus-ring-color);
+  /* Boxes to type in and lists to pick from: one background in every theme */
+  --field-bg: var(--theme-control-bg);
   /* Quiet buttons: every button that is not the page's main one */
   --button-quiet-bg: var(--color-surface-strong);
   --button-quiet-text: var(--color-text);

@@ -1,5 +1,5 @@
 import { recalculateOnInput } from '../components/resultFreshness.js';
-import { calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, maxBraceSpacing } from '../../analysis/seismicBracing.mjs';
+import { calcBraceForces, calcComponentForceFactor, calcSeismicDesignCategory, maxBraceSpacing, sdcName, sdcNote } from '../../analysis/seismicBracing.mjs';
 import { getTrays, getCables, getStudies } from '../../dataStore.mjs';
 import { missingWeightMessage } from '../../analysis/supportSpan.mjs';
 import { projectTrayLoads, trayCountSentence } from '../../analysis/projectTrayLoads.mjs';
@@ -7,7 +7,7 @@ import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { createInputSketch } from '../components/inputSketch.mjs';
 import { missingValue } from '../../analysis/valueRecord.mjs';
 import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
-import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { numbersHtml, redraw, studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
 import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
 import { otherPageInputs } from '../structural/otherPageInputs.mjs';
 import { followUnits } from '../structural/sketchFields.mjs';
@@ -79,11 +79,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (spacing.required) {
       preview.textContent =
-        `SDC ${sdc}: Seismic bracing review required — NEMA VE 2 screening guidance: ` +
-        `lateral ≤ ${spacing.lateral} ft, longitudinal ≤ ${spacing.longitudinal} ft.`;
+        `Seismic Design Category ${sdcName(sdc)}: bracing required, lateral every ${spacing.lateral} ft at most and longitudinal every ` +
+        `${spacing.longitudinal} ft at most (NEMA VE 2 guidance). ${sdcNote(sdc)}`.trim();
       preview.dataset.sdc = sdc;
     } else {
-      preview.textContent = `SDC ${sdc}: Seismic bracing not required by ASCE 7.`;
+      preview.textContent = `Seismic Design Category ${sdcName(sdc)}: ASCE 7 requires no seismic bracing.`;
       preview.dataset.sdc = sdc;
     }
   }
@@ -145,9 +145,7 @@ ${governs}`;
   }
 
   function renderSingleResult(r, params) {
-    // Bracing is work to do, not a check that failed.
-    const sdcBadgeClass = r.bracingRequired ? 'result-na' : 'result-ok';
-    const bracingLabel  = r.bracingRequired ? 'Required' : 'Not Required';
+    const bracingLabel  = r.bracingRequired ? 'Required' : 'Not required';
 
     const lateralRow = r.bracingRequired
       ? `<tr><th scope="row">Lateral Brace Force</th>
@@ -160,26 +158,23 @@ ${governs}`;
              <td>${r.maxLongSpacing} ft</td></tr>`
       : '';
 
-    resultsDiv.innerHTML = `
+    redraw(resultsDiv, `
       ${studyAnswerHtml('seismicBracing', r)}
-      <div class="result-card ${sdcBadgeClass}">
-        <h2>Result — SDC ${esc(r.sdc)}</h2>
-        <table class="result-table" aria-label="Seismic bracing results">
+      ${numbersHtml(`<table class="result-table" aria-label="Seismic bracing results">
           <tbody>
             <tr><th scope="row">Seismic Design Category</th>
-                <td class="status-badge ${sdcBadgeClass}">${esc(r.sdc)}</td></tr>
+                <td>${esc(sdcName(r.sdc))}</td></tr>
             <tr><th scope="row">Seismic Bracing</th>
-                <td class="status-badge ${sdcBadgeClass}">${bracingLabel}</td></tr>
+                <td>${bracingLabel}</td></tr>
             <tr><th scope="row">Fp / Wp (design force factor)</th>
-                <td>${r.bracingRequired ? (r.fpFactor * 100).toFixed(3) + '% g' : 'N/A'}</td></tr>
+                <td>${r.bracingRequired ? `${(r.fpFactor * 100).toFixed(1)}% of the weight` : 'N/A'}</td></tr>
             ${lateralRow}
             <tr><th scope="row">Vertical Force</th>
                 <td>±${r.verticalForce.toFixed(2)} lb/ft</td></tr>
             <tr><th scope="row">Component Weight (W<sub>p</sub>)</th>
                 <td data-base-unit="lb/ft">${params.wp.toFixed(2)} lb/ft</td></tr>
           </tbody>
-        </table>
-        <div class="result-recommendation">${esc(r.recommendation)}</div>
+        </table>`)}
         ${r.bracingRequired ? `
         <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
@@ -192,8 +187,7 @@ ${governs}`;
             at the maximum spacing, ${(r.lateralForce * r.maxLateralSpacing).toFixed(0)} lb lateral (${r.maxLateralSpacing} ft)
             and ${(r.longitudinalForce * r.maxLongSpacing).toFixed(0)} lb longitudinal (${r.maxLongSpacing} ft).</p>
           <p>Vertical force = ±0.2 × SDS × Wp = ±${r.verticalForce.toFixed(2)} lb/ft</p>
-        </details>` : ''}
-      </div>`;
+        </details>` : ''}`);
   }
 
   // ---- Schedule mode ----
@@ -289,7 +283,7 @@ ${governs}`;
       .map(row => `<li>${esc(row.tray.tray_id)}: ${esc(missingWeightMessage(row.load))}</li>`);
 
     scheduleResultsDiv.innerHTML = `
-      <h2>Tray Schedule Results — SDC ${esc(sdc ?? '?')}</h2>
+      <h2>Every tray, Seismic Design Category ${esc(sdcName(sdc))}</h2>
       <table class="result-table schedule-result-table" aria-label="Tray seismic bracing results">
         <thead>
           <tr>

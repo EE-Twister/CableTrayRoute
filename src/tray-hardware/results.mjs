@@ -79,7 +79,7 @@ export function detailsHtml(bom, typed) {
   const notes = bom.supports.filter(row => row.load_note);
   const link = row => (row.field_view_url && !typed ? `<a href="${esc(row.field_view_url)}">Open</a>` : '–');
   const support = new Map(bom.supports.map(row => [row.tray_id, row]));
-  return `<details class="structural-more" open><summary>${typed ? 'Run by run' : 'Tray by tray'}</summary>
+  return `<details class="structural-more"${bom.sections.length > 1 ? ' open' : ''}><summary>${typed ? 'Run by run' : 'Tray by tray'}</summary>
     ${table(typed ? 'Run by run' : 'Tray by tray', [typed ? 'Run' : 'Tray', 'Type', 'Width', 'Length', 'Sections', 'Cover', 'Covers', 'Cable load', 'Largest span', 'Supports', ...(typed ? [] : ['Field view'])], bom.sections.map(row => {
     const held = support.get(row.tray_id);
     return [esc(row.tray_id), cell(row.tray_type), inch(row.width), foot(row.length_ft), row.straight_sections, esc(row.cover === 'none' ? 'No cover' : row.cover.replace(/^\w/, letter => letter.toUpperCase())), row.cover_sections, held.cable_load_lb_ft > 0 ? measureHtml(held.cable_load_lb_ft, 'lb/ft', { digits: 1 }) : 'none entered', foot(held.max_span_ft), held.bracket_qty, ...(typed ? [] : [link(row)])];

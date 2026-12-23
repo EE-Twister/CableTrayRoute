@@ -116,7 +116,7 @@ function renderExecutionPanel(recordType, sourceId, options = {}) {
           <select data-field-execution="status">${statusOptions}</select>
         </label>
         <label>Quantity complete
-          <input data-field-execution="quantityComplete" type="number" min="0" step="0.1" value="${esc(record.quantityComplete)}">
+          <input data-field-execution="quantityComplete" type="number" min="0" step="any" value="${esc(record.quantityComplete)}">
         </label>
         <label>Crew
           <input data-field-execution="crew" type="text" value="${esc(record.crew)}" autocomplete="off">

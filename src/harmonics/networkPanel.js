@@ -3,6 +3,7 @@ import { withUnit } from '../../analysis/answerModel.mjs';
 import { busesWorstFirst } from '../../analysis/answers/harmonicsAnswer.mjs';
 import { voltageDistortionLimits } from '../../analysis/harmonicLimits.mjs';
 import { runHarmonics } from '../../analysis/harmonics.js';
+import { drawnSupplyAt } from '../../analysis/drawnSupply.mjs';
 import { hasValue } from '../../analysis/valueRecord.mjs';
 import { assertStudyRunContextCurrent, captureStudyRunContext, getOneLine, getStudies, getStudyDependencySnapshots, getStudyProvenance, keepSavedState, saveStudyResult } from '../../dataStore.mjs';
 import { mountChart } from '../components/chartKit.mjs';
@@ -20,13 +21,20 @@ const BUSES_SHOWN = 25;
 
 /**
  * The network study. A supply bus without a fault level on the drawing gets the one of the saved Short Circuit study,
- * without the running motors, and the result says so.
+ * without the running motors. Where there is none that still counts, it gets the one typed at the utility source that
+ * feeds the bus directly. The result says which.
  */
 function runNetwork(runNetworkHarmonics, options = {}) {
   const network = runNetworkHarmonics(options);
   if (network.calculationStatus !== 'unsupported' || !/PCC source impedance/.test(network.requiredInputs?.[0] || '')) return network;
   const { supplyMva, xrRatio } = readProjectValues().location(network.topology?.pccBusId);
-  if (!hasValue(supplyMva)) return network;
+  if (!hasValue(supplyMva)) {
+    const components = (getOneLine()?.sheets || []).flatMap(sheet => sheet?.components || []);
+    const drawn = drawnSupplyAt(components, network.topology?.pccBusId);
+    if (!drawn) return { ...network, faultLevelReason: supplyMva?.detail || '' };
+    const faultLevel = { mva: drawn.mva, xrRatio: drawn.xrRatio ?? 10, xrAssumed: drawn.xrRatio === null, source: `${drawn.name} on the One-Line` };
+    return { ...runNetworkHarmonics({ ...options, shortCircuitMva: faultLevel.mva, xrRatio: faultLevel.xrRatio }), faultLevel };
+  }
   const faultLevel = { mva: supplyMva.value, xrRatio: hasValue(xrRatio) ? xrRatio.value : 10, xrAssumed: !hasValue(xrRatio), source: supplyMva.source };
   return { ...runNetworkHarmonics({ ...options, shortCircuitMva: faultLevel.mva, xrRatio: faultLevel.xrRatio }), faultLevel };
 }

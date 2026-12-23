@@ -122,6 +122,17 @@ export function calcSeismicDesignCategory(sds, sd1, riskCategory) {
 }
 
 /**
+ * The category as the pages may state it. Tables 11.6-1 and 11.6-2 end at D, and E or F needs S1, which isn't asked for.
+ * So the stand-in E or F reads "D or higher". The calculation keeps the letter: forces and spacing are the same from D to F.
+ * @param {string} sdc
+ */
+export const sdcName = sdc => (sdc === 'E' || sdc === 'F' ? 'D or higher' : `${sdc ?? '?'}`);
+
+/** Why the page can't say more than "D or higher". Empty for the other categories. @param {string} sdc */
+export const sdcNote = sdc => (sdc === 'E' || sdc === 'F'
+  ? 'Category E or F applies where the mapped S1 is 0.75 g or more, and this page does not ask for S1. The forces and the brace spacing here are the same from D to F.' : '');
+
+/**
  * Screening brace-spacing guidance based on NEMA VE 2 installation practice.
  * These values are not literal ASCE 7 maximum-spacing requirements.
  *
@@ -228,7 +239,7 @@ export function calcBraceForces(params) {
       maxLongSpacing:    null,
       bracingRequired:   false,
       recommendation:
-        `SDC ${sdc}: Seismic bracing of cable trays is not required by ASCE 7 for ` +
+        `SDC ${sdcName(sdc)}: Seismic bracing of cable trays is not required by ASCE 7 for ` +
         `this Seismic Design Category and Risk Category. Verify with local AHJ.`,
     };
   }
@@ -243,7 +254,7 @@ export function calcBraceForces(params) {
   const verticalForce     = Math.round(0.2 * sds * wp * 100) / 100;
 
   const rec =
-    `SDC ${sdc}: Lateral bracing required at ≤ ${spacing.lateral} ft, ` +
+    `SDC ${sdcName(sdc)}: Lateral bracing required at ≤ ${spacing.lateral} ft, ` +
     `longitudinal at ≤ ${spacing.longitudinal} ft. ` +
     `Lateral force = ${lateralForce.toFixed(2)} lb/ft, ` +
     `longitudinal = ${longitudinalForce.toFixed(2)} lb/ft, ` +

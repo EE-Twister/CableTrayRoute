@@ -36,10 +36,12 @@ const custom = (input, text, base, options) => ({ ...(base ? measured(input, tex
 export function lineOf(values) {
   const spans = readSpans(values.spans.raw);
   if (!spans.length) return null;
+  const [min, max] = [values.cold.num(0), values.hot.num(120)];
   return attempt(() => runSagTension({
     conductor: conductorOf({ index: values.conductor.value, custom: { diameter: optional(values.diameter), area: optional(values.area), weight: optional(values.weight), uts: optional(values.uts), e: optional(values.e), alpha: optional(values.alpha) } }),
     spans, district: values.district.value, designTensionPct: values.tension.num(50),
-    stringingTemps: { min: values.cold.num(0), max: values.hot.num(120), step: 1000 }, maxOperatingTempF: optional(values.service), attachmentHeightFt: optional(values.height), requiredClearanceFt: optional(values.clearance),
+    // Two rows are enough here: the coldest and the hottest.
+    stringingTemps: { min, max, step: Math.max(max - min, 1) }, maxOperatingTempF: optional(values.service), attachmentHeightFt: optional(values.height), requiredClearanceFt: optional(values.clearance),
   }));
 }
 

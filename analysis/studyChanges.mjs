@@ -9,7 +9,7 @@
  * Only describeStudyChanges() is meant for pages: describeStudyChanges(getStudyAssessment('shortCircuit')).
  */
 
-import { PART_NAMES, describeInputField, isLinkField, isWorkedOutField } from './studyInputFields.mjs';
+import { PART_NAMES, describeInputField, isLinkField } from './studyInputFields.mjs';
 import { listInputChanges } from './studyInputRecord.mjs';
 import { studyName } from './studyNames.mjs';
 
@@ -57,7 +57,7 @@ function valueSentence(subject, before, after, unit) {
 }
 
 /** Fields that follow from another one: told only when nothing else changed on the same row. @param {string} field */
-const isFollower = field => isWorkedOutField(field) || isLinkField(field) || /(^|\.)(impedance\.|manual_length$|impedance_entered_for$|line_on_drawing$)/.test(field);
+const isFollower = field => isLinkField(field) || /(^|\.)(impedance\.|manual_length$|impedance_entered_for$|line_on_drawing$)/.test(field);
 
 /** @param {string} name */
 const capital = name => (name.startsWith('the ') ? `T${name.slice(1)}` : name);

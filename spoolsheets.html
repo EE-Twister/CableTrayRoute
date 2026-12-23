@@ -176,7 +176,7 @@
                 <button class="helpBtn" data-doc="docs/standards.html"
                         aria-label="Help - grid cell">?</button>
               </label>
-              <input type="number" id="gridCell" data-base-unit="ft" min="5" max="100" step="5"
+              <input type="number" id="gridCell" data-base-unit="ft" min="5" max="100" step="any"
                      value="20" aria-describedby="gridCellHint">
               <p id="gridCellHint" class="field-hint">
                 Larger cells combine more nearby tray segments into each spool.
@@ -187,7 +187,7 @@
               <label for="elevBand">
                 <span>Elevation band (ft)</span>
               </label>
-              <input type="number" id="elevBand" data-base-unit="ft" min="0.5" max="20" step="0.5"
+              <input type="number" id="elevBand" data-base-unit="ft" min="0.5" max="20" step="any"
                      value="2" aria-describedby="elevBandHint">
               <p id="elevBandHint" class="field-hint">
                 Trays inside the same band are treated as the same fabrication level.
@@ -214,7 +214,7 @@
                 <label for="splicePlatePairsPerJoint">
                   <span>Splice plate pairs / joint</span>
                 </label>
-                <input type="number" id="splicePlatePairsPerJoint" min="0" max="8" step="0.5"
+                <input type="number" id="splicePlatePairsPerJoint" min="0" max="8" step="any"
                        value="1" aria-describedby="splicePlatePairsPerJointHint">
                 <p id="splicePlatePairsPerJointHint" class="field-hint">
                   Applied to section joints created by straight tray cuts.
@@ -236,7 +236,7 @@
                 <label for="clampKitsPerSupport">
                   <span>Clamp kits / support</span>
                 </label>
-                <input type="number" id="clampKitsPerSupport" min="0" max="8" step="0.5"
+                <input type="number" id="clampKitsPerSupport" min="0" max="8" step="any"
                        value="2" aria-describedby="clampKitsPerSupportHint">
                 <p id="clampKitsPerSupportHint" class="field-hint">
                   Multiplied by support brackets for tray hold-downs.
@@ -247,7 +247,7 @@
                 <label for="groundJumpersPerJoint">
                   <span>Ground jumpers / joint</span>
                 </label>
-                <input type="number" id="groundJumpersPerJoint" min="0" max="8" step="0.5"
+                <input type="number" id="groundJumpersPerJoint" min="0" max="8" step="any"
                        value="1" aria-describedby="groundJumpersPerJointHint">
                 <p id="groundJumpersPerJointHint" class="field-hint">
                   Bonding jumpers added where field policy requires them.
@@ -258,7 +258,7 @@
                 <label for="expansionFittingIntervalFt">
                   <span>Expansion fitting interval (ft)</span>
                 </label>
-                <input type="number" id="expansionFittingIntervalFt" data-base-unit="ft" min="0" max="500" step="10"
+                <input type="number" id="expansionFittingIntervalFt" data-base-unit="ft" min="0" max="500" step="any"
                        value="100" aria-describedby="expansionFittingIntervalFtHint">
                 <p id="expansionFittingIntervalFtHint" class="field-hint">
                   Set to 0 when expansion fittings are handled outside this takeoff.
@@ -269,7 +269,7 @@
                 <label for="fieldCutAllowancePct">
                   <span>Field-cut allowance (%)</span>
                 </label>
-                <input type="number" id="fieldCutAllowancePct" min="0" max="25" step="0.5"
+                <input type="number" id="fieldCutAllowancePct" min="0" max="25" step="any"
                        value="5" aria-describedby="fieldCutAllowancePctHint">
                 <p id="fieldCutAllowancePctHint" class="field-hint">
                   Added to spool material length for trim and fit-up.
@@ -280,7 +280,7 @@
                 <label for="spareHardwarePct">
                   <span>Hardware spare (%)</span>
                 </label>
-                <input type="number" id="spareHardwarePct" min="0" max="50" step="1"
+                <input type="number" id="spareHardwarePct" min="0" max="50" step="any"
                        value="10" aria-describedby="spareHardwarePctHint">
                 <p id="spareHardwarePctHint" class="field-hint">
                   Rounded up on splice plates, clamps, jumpers, and expansion fittings.
@@ -291,7 +291,7 @@
                 <label for="maxShippingLengthFt">
                   <span>Shipping length target (ft)</span>
                 </label>
-                <input type="number" id="maxShippingLengthFt" data-base-unit="ft" min="1" max="120" step="1"
+                <input type="number" id="maxShippingLengthFt" data-base-unit="ft" min="1" max="120" step="any"
                        value="40" aria-describedby="maxShippingLengthFtHint">
                 <p id="maxShippingLengthFtHint" class="field-hint">
                   Flags spools that may be too long to transport.
@@ -306,7 +306,7 @@
                 <label for="maxHandlingWeightLb">
                   <span>Handling weight target (lb)</span>
                 </label>
-                <input type="number" id="maxHandlingWeightLb" data-base-unit="lb" min="1" max="5000" step="1"
+                <input type="number" id="maxHandlingWeightLb" data-base-unit="lb" min="1" max="5000" step="any"
                        value="250" aria-describedby="maxHandlingWeightLbHint">
                 <p id="maxHandlingWeightLbHint" class="field-hint">
                   Flags assemblies that may need smaller spool breaks.

@@ -183,6 +183,12 @@ if (typeof document !== 'undefined') {
         missing: projectInputModel.missing,
         onRefresh: () => loadBtn.click(),
       });
+      // It says which motors have no source R and X. Once every row has them, nothing is missing any more.
+      const missingLine = document.querySelector('.project-input-panel__missing');
+      const checkMissing = () => { if (missingLine) missingLine.hidden = rowsNow().every(row => ['r', 'x'].every(name => row.querySelector(`.motor-${name}`)?.value.trim())); };
+      inputs.addEventListener('input', checkMissing);
+      loadBtn.addEventListener('click', checkMissing);
+      checkMissing();
     } else {
       loadBtn.hidden = true;
     }
@@ -241,7 +247,7 @@ if (typeof document !== 'undefined') {
       detail.show(ready[0].row.dataset.id, { ifNone: true });
       open.forEach(({ missing }) => missing.forEach(([control, text]) => showFieldMessage(control, text)));
       saveShownStudy('motorStart', study, runContext);
-      say(open.length ? 'warn' : 'ok', `${results.length} of ${all.length} motors studied.`, `${describeWhereSaved()} Largest starting demand: ${study.startingKva.toFixed(1)} kVA, ${study.startingKw.toFixed(1)} kW, ${study.controllingMotor?.label || ''}.${open.length ? ' The others need the marked values.' : ''}`);
+      say(open.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}`);
     });
 
     exportBtn.addEventListener('click', () => {

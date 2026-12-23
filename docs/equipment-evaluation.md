@@ -134,8 +134,8 @@ Open the One-Line editor, select a component, and fill the following properties:
 |-----------|----------|-------------|
 | Breaker/Fuse | `interrupt_rating_ka`, `interrupting_rating_ka` | AIC interrupting rating (kA) |
 | Breaker | `breaker_type` | Construction, which sets the test X/R (UL 489 if blank) |
-| Breaker/Fuse | `short_time_withstand_ka` | Short-time withstand (kA) |
-| Breaker/Fuse | `short_time_withstand_cycles` | Withstand duration (cycles). Needed for a pass. |
+| Breaker, fuse, switch, recloser, contactor, starter, drive, panel, MCC, busway | `short_time_withstand_ka` | Short-time withstand (kA) |
+| Same | `short_time_withstand_cycles` | Withstand duration (60 Hz cycles). Needed for a pass. |
 | Fuse | `fuse_type` | Low voltage, power fuse above 1 kV, or distribution cutout or link |
 | Fuse | `interrupting_rating_asym_ka` | Asymmetrical interrupting rating (kA rms), above 1 kV |
 | Breaker, switch, switchboard | `peak_rating_ka` | Close and latch, making or peak withstand rating (kA peak) |

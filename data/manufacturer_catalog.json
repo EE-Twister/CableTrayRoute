@@ -15,7 +15,7 @@
         "description": "string",
         "standards": "string[]",
         "ratings": "object (loadClass, necListed, ulClassified, ampacity, withstand, etc.)",
-        "dimensions": "object (widthIn, depthIn, angleDeg, weightLb, etc.)",
+        "dimensions": "object (widthIn and depthIn of the tray it belongs to, angleDeg, weightLb, etc.). A maker's page may call the length of a part its depth: that goes in productLengthIn",
         "commercial": "object (unit, listPriceUsd)",
         "bimRef": "object (familyName, typeName, classification, url)",
         "datasheetUrl": "string | null",
@@ -1156,10 +1156,11 @@
       },
       "dimensions": {
         "widthIn": 12,
-        "depthIn": 120,
+        "depthIn": 4,
         "weightLb": 18.053
       },
       "productHeightIn": 3.858,
+      "productLengthIn": 120,
       "datasheetUrl": "https://www.eaton.com/us/en-us/skuPage.KRB4ASB-12-120.html",
       "approved": false,
       "approval": {
@@ -1193,11 +1194,12 @@
       },
       "dimensions": {
         "widthIn": 4,
-        "depthIn": 15.021,
+        "depthIn": 1.75,
         "angleDeg": 45,
         "weightLb": 1.3
       },
       "productHeightIn": 1.75,
+      "productLengthIn": 15.021,
       "radiusIn": 12,
       "datasheetUrl": "https://www.eaton.com/us/en-us/skuPage.ACC-04-45HB12.html",
       "approved": false,
@@ -1226,11 +1228,12 @@
         "Certification not applicable per manufacturer product page"
       ],
       "dimensions": {
-        "widthIn": 9.459,
-        "depthIn": 12,
+        "widthIn": 12,
         "weightLb": 0.927
       },
+      "productWidthIn": 9.459,
       "productHeightIn": 1,
+      "productLengthIn": 12,
       "datasheetUrl": "https://www.eaton.com/us/en-us/skuPage.KRA-SDO-12.html",
       "approved": false,
       "approval": {
@@ -1258,11 +1261,13 @@
         "Certification not applicable per manufacturer product page"
       ],
       "dimensions": {
-        "widthIn": 14.194,
-        "depthIn": 12,
+        "widthIn": 12,
+        "depthIn": 4,
         "weightLb": 1.391
       },
+      "productWidthIn": 14.194,
       "productHeightIn": 4,
+      "productLengthIn": 12,
       "datasheetUrl": "https://www.eaton.com/us/en-us/skuPage.KR4A-END-12.html",
       "approved": false,
       "approval": {

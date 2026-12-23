@@ -107,8 +107,10 @@
       <details class="method-panel">
         <summary>Method &amp; Standards</summary>
         <p>Voltage drop is calculated using the project AC resistance/reactance model and load
-        power factor. Cable Schedule current and voltage take precedence; missing values can be
-        resolved from a converged Load Flow result or the Load List.</p>
+        power factor. The current and voltage of the Cable Schedule come first. A missing current is
+        taken from the saved Load Flow study, then from the Load List. For a feeder with neither, it is the sum of the
+        loads it feeds, all at full load and spread evenly over the phases. One phase may carry more.</p>
+        <p>A control cable is worked out as single phase, and on its own path when its voltage differs from the feeder's.</p>
         <pre>VD₃φ = √3 × I × (R cosφ + X sinφ) × L
 VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
         <p><strong>NEC recommendations (informational notes):</strong></p>
@@ -138,13 +140,13 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
         <button id="apply-recommendations-btn" type="button" disabled>Apply Selected Recommendations</button>
       </div>
 
+      <!-- The answer in words, against the limit -->
+      <div id="summary" data-page-view="project" data-units-text="ft" hidden role="region" data-say-result aria-label="Study summary"></div>
+      <!-- What can be done with the result. Under the answer, so that it isn't read as one -->
       <div id="voltage-drop-readiness" data-page-view="project" class="study-readiness" aria-live="polite"></div>
 
-      <!-- The answer in words, against the limit -->
-      <div id="summary" data-page-view="project" hidden role="region" data-say-result aria-label="Study summary"></div>
-
       <!-- One path from the source to the load, with the voltage under it -->
-      <section id="voltage-path" data-page-view="project" class="sketch" hidden aria-labelledby="voltage-path-title">
+      <section id="voltage-path" data-page-view="project" data-units-text="ft" class="sketch" hidden aria-labelledby="voltage-path-title">
         <div class="vd-path-head">
           <h2 id="voltage-path-title">Where the voltage goes</h2>
           <label for="voltage-path-cable" data-study-lifecycle-ignore>Path that ends with cable
@@ -173,7 +175,8 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
       <p><strong>Typed cables</strong> checks cables you type or paste from a spreadsheet, without a project. Nothing
         is saved. <em>Add to the Cable Schedule</em> puts them into the project if you want to keep them.</p>
       <p><strong>Cable Schedule:</strong> press <em>Run Study</em> to check every cable of the Cable Schedule against its voltage drop
-      limit. A current or voltage that a cable doesn't have is taken from the saved Load Flow study or the Load List.</p>
+      limit. A current or voltage that a cable doesn't have is taken from the saved Load Flow study or the Load List.
+      For a feeder with neither, the current is the sum of the loads it feeds, all at full load.</p>
       <p><strong>The answer</strong> on top says whether the cables are within their limits, shows the
       highest drop on a bar with the limit marked, and says how many cables could be checked.</p>
       <p><strong>Where the voltage goes</strong> draws one path from the source to the load. The line under

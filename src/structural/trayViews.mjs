@@ -64,6 +64,8 @@ export function trayEndView(box, { height, trayWidth, roof = null, wind = null, 
   const covered = Boolean(cover && cover.value && cover.value !== 'none');
   const tray = traySection({ x: left, y: trayTop, width: trayPx, depth, cover: covered, fill });
   const onRoof = roof && share >= 1;
+  // The wind stops at the wall of the building that is drawn around the tray.
+  const inside = Boolean(roof) && !onRoof;
   // Beside a tray on a post the wind's words end where those of its width begin.
   const windRoom = roof ? left - box.x + 10 : Math.min(left - box.x + 60, center - box.x - 6 - (trayWidth ? textWidth(fitText(trayWidth.text, trayPx + 26)) / 2 : 0));
   return h('g', {},
@@ -81,8 +83,8 @@ export function trayEndView(box, { height, trayWidth, roof = null, wind = null, 
       line(roofX, top, roofX, ground, 'sk-dim-line'), line(roofX - 5, top, roofX + 5, top, 'sk-dim-line'), line(roofX - 5, ground, roofX + 5, ground, 'sk-dim-line'),
       label(roofX + 4, top - 10, fitText(`Roof ${roof.text}`, 120), { anchor: 'end', halo: true })) : null,
     wind ? part(wind.key,
-      ...[-9, 9].map(shift => path(`M${box.x} ${bottom - depth / 2 + shift} h${left - box.x - 38}`, 'sk-thin')),
-      arrow({ x1: box.x, y1: bottom - depth / 2, x2: left - 12, y2: bottom - depth / 2 }),
+      ...[-9, 9].map(shift => path(`M${box.x} ${bottom - depth / 2 + shift} h${left - box.x - (inside ? 52 : 38)}`, 'sk-thin')),
+      arrow({ x1: box.x, y1: bottom - depth / 2, x2: inside ? left - 26 : left - 12, y2: bottom - depth / 2 }),
       label(box.x, bottom - depth / 2 - 16, fitText(`Wind ${wind.text}`, windRoom), { halo: true }),
       windForce ? label(box.x, bottom - depth / 2 + 26, fitText(windForce, left - box.x - 4), { bold: true, halo: true }) : null) : null,
     shake ? part(shake.key,
@@ -93,11 +95,14 @@ export function trayEndView(box, { height, trayWidth, roof = null, wind = null, 
 
 export const SIDE_VIEW_HEIGHT = 206;
 
+/** @param {string | string[]} texts @param {number} room */
+const firstFit = (texts, room) => (Array.isArray(texts) ? texts.find(text => textWidth(text) <= room) || texts.at(-1) || '' : texts);
+
 /**
  * The run from its side on two supports, with what lies on it, its span and the longest span allowed.
  * @param {Box} box
  * @param {{ span: SketchValue | null, longest?: { feet: number, text: string } | null, loads: Array<{ field: string, text: string, share: number } | null>,
- *   support?: { field: string, text: string } | null, title?: string }} view
+ *   support?: { field: string, text: string | string[] } | null, title?: string }} view `support.text` may be a list, longest first: the first that fits is written
  *   `loads` lie on each other, the first lowest. `share` from 0 to 1 is how thick each is drawn.
  */
 export function traySideView(box, { span, longest = null, loads, support = null, title = 'Seen from the side' }) {
@@ -119,7 +124,7 @@ export function traySideView(box, { span, longest = null, loads, support = null,
   });
   const each = Math.min(box.width, 420);
   const words = known.map((load, index) => part(load.field, label(box.x, box.y + 32 + index * 17, fitText(load.text, each), { halo: true })));
-  const arrows = known.some(load => load.share > 0) ? [0.62, 0.77, 0.92].map(share => box.x + box.width * share).map(x => arrow({ x1: x, y1: top - 20, x2: x, y2: top - 1 })) : [];
+  const arrows = known.some(load => load.share > 0) ? [0, 0.25, 0.5, 0.75, 1].map(share => from + (second - from) * share).map(x => arrow({ x1: x, y1: top - 17, x2: x, y2: top - 1 })) : [];
   const under = ground - trayY - depth;
   const reach = longest ? px(longest.feet) : 0;
   const roomy = longest ? textWidth(longest.text) + 8 < reach : false;
@@ -132,7 +137,7 @@ export function traySideView(box, { span, longest = null, loads, support = null,
     span ? dimension({ field: span.key, x1: from, y1: trayY + depth, x2: second, y2: trayY + depth, offset: 28, text: fitText(spanFt === null && longest && span.state !== 'missing' ? 'Span not chosen' : `Span ${span.text}`, second - from - 8) }) : null,
     longest ? [dimension({ x1: from, y1: trayY + depth, x2: from + reach, y2: trayY + depth, offset: 54, text: roomy ? longest.text : '' }),
       roomy ? null : label(from + reach + 10, trayY + depth + 58, fitText(longest.text, box.width - reach - 40), { halo: true })] : null,
-    support ? part(support.field, label(box.x + box.width / 2, ground - 8, fitText(support.text, box.width - 60), { anchor: 'middle', halo: true })) : null);
+    support ? part(support.field, label(box.x + box.width / 2, ground - 8, fitText(firstFit(support.text, box.width - 60), box.width - 60), { anchor: 'middle', halo: true })) : null);
 }
 
 export const PLAN_VIEW_HEIGHT = 200;

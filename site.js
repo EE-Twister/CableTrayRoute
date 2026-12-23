@@ -31,7 +31,8 @@ import {
   getDesignBasis,
   getItem,
   removeItem,
-  applyRemoteSnapshot
+  applyRemoteSnapshot,
+  hasNamedProjectContext
 } from "./dataStore.mjs";
 import { getPageStudyOutputKey } from "./src/pageContractReadiness.js";
 import { initStudyLifecycle } from "./src/components/studyLifecycle.js";
@@ -39,6 +40,7 @@ import { pageFileName } from "./src/utils/pageName.js";
 import { initUnsavedResultLine } from "./src/components/unsavedResultLine.js";
 import { initWorkspaceLine } from "./src/components/workspaceLine.js";
 import { initStudyCasePicker } from "./src/components/studyCasePicker.js";
+import { initAnswerInView } from "./src/components/answerInView.js";
 import { confirmProjectImport } from "./src/projectImport.js";
 import { captureProjectTransactionSnapshot, restoreProjectTransactionSnapshot, whenProjectStorageSettled } from "./projectStorage.js";
 import { normalizeProjectMeta } from "./analysis/projectIntegration.mjs";
@@ -1872,11 +1874,13 @@ function initWorkflowStepNav(){
   function syncStatus(){
     const context=getWorkflowPageModeContext(page);
     if(!context) return;
-    const tone=context.project.tone||'neutral';
-    status.className=`workflow-step-nav-status is-${tone}`;
-    statusText.textContent=context.project.status;
-    status.setAttribute('aria-label',`Project status: ${context.project.status}`);
-    status.title=context.project.detail;
+    // With no project nothing is missing: the page is used as a one-off.
+    const shown=hasNamedProjectContext()||context.project.tone==='ready'?context.project
+      :{tone:'neutral',status:'No project open',detail:'This page works on its own. Open a project to follow the workflow.'};
+    status.className=`workflow-step-nav-status is-${shown.tone||'neutral'}`;
+    statusText.textContent=shown.status;
+    status.setAttribute('aria-label',`Project status: ${shown.status}`);
+    status.title=shown.detail;
   }
 
   const links=document.createElement('div');
@@ -2022,6 +2026,7 @@ globalThis.document?.addEventListener('DOMContentLoaded', initStudyLifecycle);
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('unsaved-result-line')) initUnsavedResultLine(); });
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('workspace-line')) initWorkspaceLine(); });
 globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('study-cases')) initStudyCasePicker(); });
+globalThis.document?.addEventListener('DOMContentLoaded', () => { if(claimSharedShellFeature('answer-in-view')) initAnswerInView(); });
 
 function initCommonProjectFieldBindings(){
   if(typeof document==='undefined') return;

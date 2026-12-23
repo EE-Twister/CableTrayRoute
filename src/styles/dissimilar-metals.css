@@ -5,6 +5,8 @@
   margin: 0 auto;
 }
 
+/* The share button is added to the header later, and a grid would stretch it over the whole column. */
+.dissimilar-metals-page .corrosion-page-header > #project-share-btn { justify-self: end; width: auto; }
 .dissimilar-metals-page .corrosion-page-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

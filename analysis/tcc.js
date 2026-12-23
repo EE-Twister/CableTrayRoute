@@ -17,6 +17,7 @@ import {
   getTrayHardwareCatalogCustomProducts
 } from '../dataStore.mjs';
 import { runShortCircuit } from './shortCircuit.mjs';
+import { devicesWithoutCurve, withoutCurveText } from './tcc/projectDevices.mjs';
 import { NO_FAULT_STUDY, resolveTccFaultStudy, showFaultSource } from './tcc/faultStudySource.mjs';
 import { joinOneLineSheetLinks } from './sheetLinkJoin.mjs';
 import { saveProjectOnChange } from '../src/projectSaveState.js';
@@ -1030,6 +1031,11 @@ function renderSelectedSummary() {
   const ids = selectedDeviceIds();
   const relationshipMap = getContextDeviceRelationshipMap();
   const hasComponentContext = Boolean(getActiveComponentId());
+  const curveless = document.getElementById('tcc-no-curve');
+  if (curveless) {
+    curveless.textContent = withoutCurveText(devicesWithoutCurve(componentRecords, item => isProtectiveType(item.type) || isProtectiveType(item.subtype), item => componentDeviceMap.has(item.id), componentLabel));
+    curveless.hidden = !curveless.textContent;
+  }
   renderSelectedDeviceSummaryView({
     container: selectedSummary, deviceButton: deviceModalBtn, doc: document, ids,
     getEntry: uid => deviceMap.get(uid),
@@ -1310,6 +1316,7 @@ function readFaultLineState() {
   return {
     plotted, chart: annotationContext, referral: activePlotVoltageReferral, trials: trialChanges(saved, deviceEntries),
     project: projectFaultCurrent([getActiveComponentId(), ...plotted.map(entry => entry.selection.componentId)], { study: faultStudy, componentFor, readComponentVoltage: inferVoltage, nameOf: componentLabel }),
+    worked: faultStudy.source !== 'none',
     sharedDevices: componentRecords.filter(({ component }) => component.tccId && shown.some(entry => entry.selection.kind === 'library' && entry.selection.baseDeviceId === component.tccId)).length,
     deltaWyeCountOf: entry => deltaWyeCountToSource(entry.selection.componentId, componentFlowMap, componentFor),
   };

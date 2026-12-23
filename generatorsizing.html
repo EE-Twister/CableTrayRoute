@@ -133,6 +133,8 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
       </details>
 
       <div id="site-strip-place"></div>
+      <div class="tool-columns">
+        <div class="tool-columns__inputs">
       <form id="gen-sizing-form" novalidate>
 
         <!-- Project Identification -->
@@ -183,7 +185,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               Site altitude above sea level (ft)
               <button type="button" class="helpBtn" aria-label="Help — altitude">?</button>
             </label>
-            <input type="number" id="altitude-ft" data-base-unit="ft" min="0" step="100" value="0"
+            <input type="number" id="altitude-ft" data-base-unit="ft" min="0" step="any" value="0"
                    aria-describedby="altitude-ft-hint">
             <p id="altitude-ft-hint" class="field-hint" data-units-text="ft">
               Installation altitude above mean sea level. Derating begins above 500 ft.
@@ -197,7 +199,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               Design ambient temperature (°C)
               <button type="button" class="helpBtn" aria-label="Help — ambient temperature">?</button>
             </label>
-            <input type="number" id="ambient-c" step="1" value="40"
+            <input type="number" id="ambient-c" step="any" value="40"
                    required aria-describedby="ambient-c-hint">
             <p id="ambient-c-hint" class="field-hint">
               Maximum ambient temperature at the generator installation location.
@@ -248,7 +250,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               Largest motor (HP)
               <button type="button" class="helpBtn" aria-label="Help — motor HP">?</button>
             </label>
-            <input type="number" id="motor-hp" min="0" step="1" value="0"
+            <input type="number" id="motor-hp" min="0" step="any" value="0"
                    aria-describedby="motor-hp-hint">
             <p id="motor-hp-hint" class="field-hint">
               Nameplate HP of the largest motor that may start across-the-line while on generator power.
@@ -261,7 +263,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               LRC multiplier (× FLA)
               <button type="button" class="helpBtn" aria-label="Help — LRC multiplier">?</button>
             </label>
-            <input type="number" id="lrc-multiplier" min="1" max="10" step="0.5" value="6"
+            <input type="number" id="lrc-multiplier" min="1" max="10" step="any" value="6"
                    aria-describedby="lrc-hint">
             <p id="lrc-hint" class="field-hint">
               Locked-rotor current as a multiple of full-load amps. Typical values:
@@ -272,12 +274,12 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
 
           <div class="field-row">
             <label for="motor-pf">Motor running power factor</label>
-            <input type="number" id="motor-pf" min="0.1" max="1" step="0.01" value="0.85">
+            <input type="number" id="motor-pf" min="0.1" max="1" step="any" value="0.85">
           </div>
 
           <div class="field-row">
             <label for="motor-eff">Motor full-load efficiency</label>
-            <input type="number" id="motor-eff" min="0.1" max="1" step="0.01" value="0.92">
+            <input type="number" id="motor-eff" min="0.1" max="1" step="any" value="0.92">
           </div>
 
           <div class="field-row">
@@ -285,7 +287,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               Generator transient reactance X'd (%)
               <button type="button" class="helpBtn" aria-label="Help — transient reactance">?</button>
             </label>
-            <input type="number" id="xd-prime" min="5" max="50" step="1" value="25"
+            <input type="number" id="xd-prime" min="5" max="50" step="any" value="25"
                    aria-describedby="xd-hint">
             <p id="xd-hint" class="field-hint">
               X'd governs the initial voltage dip during a motor start or sudden step load.
@@ -296,7 +298,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
 
           <div class="field-row">
             <label for="voltage-dip-limit">Project voltage-dip screening limit (%)</label>
-            <input type="number" id="voltage-dip-limit" min="1" max="99" step="1" value="35"
+            <input type="number" id="voltage-dip-limit" min="1" max="99" step="any" value="35"
                    aria-describedby="voltage-dip-limit-hint">
             <p id="voltage-dip-limit-hint" class="field-hint">
               Enter the acceptance threshold established from connected-load ride-through requirements.
@@ -314,7 +316,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               Fuel tank capacity (gal)
               <button type="button" class="helpBtn" aria-label="Help — fuel capacity">?</button>
             </label>
-            <input type="number" id="fuel-cap-gal" data-base-unit="gal" min="0" step="10" value="0"
+            <input type="number" id="fuel-cap-gal" data-base-unit="gal" min="0" step="any" value="0"
                    aria-describedby="fuel-hint">
             <p id="fuel-hint" class="field-hint">
               Usable capacity of the base tank or day tank. Leave at 0 to skip the fuel runtime
@@ -328,7 +330,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
               Specific fuel consumption (lb/hp-hr)
               <button type="button" class="helpBtn" aria-label="Help — SFC">?</button>
             </label>
-            <input type="number" id="sfc" min="0.1" max="1.0" step="0.01" value="0.38"
+            <input type="number" id="sfc" min="0.1" max="1.0" step="any" value="0.38"
                    aria-describedby="sfc-hint">
             <p id="sfc-hint" class="field-hint">
               Diesel SFC at approximately 75% load. Typical range: 0.35–0.45 lb/hp-hr.
@@ -341,8 +343,11 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
         <div class="main-actions"><button type="submit" class="primary-btn">Run Analysis</button></div>
 
       </form>
-
+        </div>
+        <div class="tool-columns__answer">
       <div id="results" role="region" data-say-result aria-label="Generator sizing results"></div>
+        </div>
+      </div>
 
       <!-- Engineer Review / Approval Panel -->
       <section class="card" aria-labelledby="study-review-panel-heading">

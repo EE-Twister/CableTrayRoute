@@ -4,16 +4,18 @@ import { withUnit } from '../../analysis/answerModel.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 import { statusBadgeHtml } from '../components/resultViz.mjs';
 import { drawAtWidth, toMarkup } from '../components/svgKit.mjs';
-import { cableScheduleLink } from '../../analysis/answers/voltageDropAnswer.mjs';
+import { cableScheduleLink, leading } from '../../analysis/answers/voltageDropAnswer.mjs';
 import { cableInputRecords } from './inputRecords.mjs';
 import { describePath, narrowestPath, pathNode, voltagePath } from './pathView.mjs';
 import { valueSourceTagHtml } from '../components/valueSourceTag.js';
 
 const tagOf = result => String(result.tag || result.id);
 
-/** The path to show first: the one that uses the largest share of its limit, else the longest. @param {any[]} results */
+/** The path to show first: the one the answer names, which uses the largest share of its limit, else the longest. @param {any[]} results */
 export function pathToShowFirst(results) {
   const share = result => (result.pathEvaluated && result.combinedLimitPct ? result.combinedDropPct / result.combinedLimitPct : -1);
+  const first = leading(results, result => (share(result) < 0 ? null : share(result)));
+  if (first) return first;
   return results.slice().sort((a, b) => share(b) - share(a) || (b.pathTags?.length || 0) - (a.pathTags?.length || 0) || Number(b.evaluated) - Number(a.evaluated))[0];
 }
 

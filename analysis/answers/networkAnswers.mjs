@@ -105,7 +105,7 @@ export function describeShortCircuit(result, { components = [] } = {}) {
     const kA = numberOrNull(row.threePhaseKA);
     return { id, name: String(row.equipmentTag || id), kA, dutyKA: duty?.dutyKA ?? kA, ratingKA, review: Boolean(ratingKA && duty?.needsReview && (duty.dutyKA <= ratingKA)) };
   });
-  const highest = largest(rows, row => row.kA);
+  const highest = largest(equipmentFirst(rows, components), row => row.kA);
   const rated = rows.filter(row => row.ratingKA && row.dutyKA !== null && !row.review);
   const tightest = largest(rated, row => Number(row.dutyKA) / Number(row.ratingKA));
   const over = rated.filter(row => Number(row.dutyKA) > Number(row.ratingKA));
@@ -132,6 +132,11 @@ export function describeShortCircuit(result, { components = [] } = {}) {
   };
 }
 
+/** Ids of the drawn sources. @param {any[]} components */
+const sourceIds = components => new Set(components.filter(component => /source|utility/i.test(`${component?.type} ${component?.subtype}`)).map(component => String(component.id)));
+/** Equipment first: where a source and the switchboard behind it have the same value, people work on the switchboard. @template T @param {Array<T & { id: string }>} rows @param {any[]} components */
+const equipmentFirst = (rows, components) => { const sources = sourceIds(components); return [...rows].sort((a, b) => Number(sources.has(a.id)) - Number(sources.has(b.id))); };
+
 /** The IEC 60909 page keeps the same rows as Short Circuit, but no other page reads them. @param {any} result @param {AnswerContext} [context] @returns {AnswerInput | null} */
 export function describeIec60909(result, context = {}) {
   const answer = describeShortCircuit(result, context);
@@ -156,7 +161,7 @@ export function describeArcFlash(result, { components = [] } = {}) {
   const entries = arcFlashResultEntries(result);
   if (!entries.length) return null;
   const rows = entries.map(([id, row]) => ({ id, name: String(row.equipmentTag || id), row, energy: isArcFlashResultPlausible(row) ? numberOrNull(row.incidentEnergy) : null, ready: isArcFlashLabelEligible(row) }));
-  const worst = largest(rows, item => item.energy);
+  const worst = largest(equipmentFirst(rows, components), item => item.energy);
   const ready = rows.filter(item => item.ready);
   const missed = rows.filter(item => !item.ready).map(item => ({ label: item.name, reason: arcFlashReadinessLabel(item.row).toLowerCase() }));
   const coverage = { done: ready.length, total: rows.length, unit: 'locations', missed, ...(missed.length ? { text: `${tidyNumber(ready.length, 0)} of ${countOf(rows.length, 'locations')} ${ready.length === 1 ? 'has' : 'have'} every input. The others rest on assumptions, so they can’t be used for labels.` } : {}) };

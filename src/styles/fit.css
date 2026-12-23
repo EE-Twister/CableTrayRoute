@@ -41,8 +41,8 @@
     font-size: var(--font-size-xs);
     font-weight: 600;
 }
-/* The right edge fades while there is more to see. */
-.table-box.is-wide:not(.is-at-end) {
+/* The right edge fades while there is more to see, but not over the buttons of a row that stay in view there. */
+.table-box.is-wide:not(.is-at-end):not(:has(.sticky-action-col)) {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
     mask-image: linear-gradient(to right, #000 calc(100% - 2rem), rgba(0, 0, 0, 0.35));
 }
@@ -128,6 +128,10 @@ table.is-first-column-pinned > thead > tr > :first-child:not([colspan]) {
    A number or a date fills a short box, so its unit and its hint stay beside it. */
 main :where(label, fieldset, .field, .field-row, .form-row, .form-group, .form-field) > input:is([type="number"], [type="date"], [type="time"]) {
     max-width: 14rem;
+}
+/* Where short fields share a line (form-rows.css), each fills its own column. */
+main .field-row-inline > label > input:is([type="number"], [type="date"]) {
+    max-width: 100%;
 }
 
 @media (max-width: 700px) {

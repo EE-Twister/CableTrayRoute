@@ -122,7 +122,7 @@ export function strengthChart(result, { cleatSpacing_mm, rating_kN }) {
     x: { label: 'Distance between cleats', unit: unit.x, min: 0 }, y: { label: 'Strength needed', unit: unit.y, min: 0 },
     series: [{ name: 'Strength needed', points: [[0, 0], [length(end), strength(need(end))]] }],
     limits: rating_kN ? [{ value: strength(rating_kN), label: `Cleat ${formatMeasure(rating_kN, 'kN', { digits: 1, other: 'lbf' })}` }] : [],
-    points: [{ x: length(cleatSpacing_mm), y: strength(need(cleatSpacing_mm)), label: `Planned: ${formatMeasure(need(cleatSpacing_mm), 'kN', { digits: 1, other: 'lbf' })}`, status: weak ? 'fail' : rating_kN ? 'pass' : 'info' }],
+    points: [{ x: length(cleatSpacing_mm), y: strength(need(cleatSpacing_mm)), label: `Planned: ${formatMeasure(Number(need(cleatSpacing_mm).toFixed(2)), 'kN', { digits: 1, other: 'lbf' })}`, status: weak ? 'fail' : rating_kN ? 'pass' : 'info' }],
     marker: { x: length(cleatSpacing_mm) },
   };
 }

@@ -18,7 +18,7 @@ import { digitsApart } from './roundApart.mjs';
  * `min` and `max` are the limits, one or both. `warnAt` is the share of a limit from which it reads "near the
  * limit", 0.8 unless given, 1 for never. With `above` the value has to be more than `min`: `min` itself is too little. `from` and `to` fix the ends of the bar. `item` names what the value belongs to.
  */
-/** @typedef {MeasureInput & { status: AnswerStatus, valueText: string, limitText: string }} Measure */
+/** @typedef {MeasureInput & { status: AnswerStatus, valueText: string, minText: string, maxText: string, limitText: string }} Measure */
 /** @typedef {{ label: string, reason?: string, href?: string }} MissedItem */
 /**
  * @typedef {{
@@ -113,17 +113,45 @@ export function measureStatus({ value, min = null, max = null, above = false, wa
   return isNumber(min) && min > 0 && value * warnAt < min ? 'warn' : 'pass';
 }
 
+/** @param {string} text */
+const shownNumber = text => Number(text.replace(/,/g, ''));
+
+/**
+ * A value and its limit in words that never contradict the verdict. 249.5 A against 250 A must not read "250 A, it can
+ * carry 250 A". Decimals are added to both until a value past its limit also reads as past it.
+ * @param {number | null} value @param {number | null} limit
+ * @param {{ digits?: number, limitDigits?: number, lower?: boolean }} [options] `lower` for a limit that the value has to reach
+ * @returns {{ value: string, limit: string }}
+ */
+export function tellApart(value, limit, { digits, limitDigits, lower = false } = {}) {
+  const plain = { value: tidyNumber(value, digits), limit: tidyNumber(limit, limitDigits) };
+  if (!isNumber(value) || !isNumber(limit)) return plain;
+  const past = (/** @type {number} */ a, /** @type {number} */ b) => (lower ? a < b : a > b);
+  // The last bits of a calculation are no difference.
+  const truth = past(value, limit) && Math.abs(value - limit) > 1e-9 * Math.max(Math.abs(value), Math.abs(limit));
+  const reads = (/** @type {{ value: string, limit: string }} */ pair) => past(shownNumber(pair.value), shownNumber(pair.limit)) === truth;
+  for (let places = 0; places <= 6 && !reads(plain); places += 1) {
+    const pair = { value: value.toLocaleString('en-US', { minimumFractionDigits: Math.min(digits ?? 0, places), maximumFractionDigits: places }), limit: limit.toLocaleString('en-US', { maximumFractionDigits: places }) };
+    if (reads(pair)) return pair;
+  }
+  return plain;
+}
+
+/** @param {string} text a number @param {string} unit */
+const joinUnit = (text, unit) => (text === '–' || !unit ? text : /^[%°]$/.test(unit) ? `${text}${unit}` : `${text} ${unit}`);
+
 /** @param {MeasureInput} input @returns {Measure} */
 export function buildMeasure(input) {
   const { value, unit = '', digits, min = null, max = null, above = false, limitName = 'limit' } = input;
   // The limit the value is closest to decides how many decimals it takes to see on which side it is.
-  const near = isNumber(min) && isNumber(max) && isNumber(value) ? (Math.abs(value - min) < Math.abs(value - max) ? min : max) : max ?? min;
-  const [valueText, nearText] = pairWithUnit(value, near, unit, digits);
-  const limits = isNumber(min) && isNumber(max) ? `${withUnit(min)} to ${withUnit(max, unit)}`
-    : isNumber(max) ? nearText : isNumber(min) ? `${above ? 'more than' : 'at least'} ${nearText}` : '';
+  const nearMax = isNumber(max) && (!isNumber(min) || !isNumber(value) || Math.abs(value - max) <= Math.abs(value - min));
+  const [valueText, nearText] = pairWithUnit(value, nearMax ? max : min, unit, digits);
+  const maxText = isNumber(max) ? (nearMax ? nearText : withUnit(max, unit)) : '';
+  const minText = isNumber(min) ? (nearMax ? withUnit(min, unit) : nearText) : '';
+  const limits = minText && maxText ? `${withUnit(min)} to ${maxText}` : maxText || (minText ? `${above ? 'more than' : 'at least'} ${minText}` : '');
   return {
     ...input, value: isNumber(value) ? value : null, min, max, status: input.status || measureStatus(input),
-    valueText: isNumber(value) ? valueText : 'Not checked', limitText: limits ? `${limitName} ${limits}` : '',
+    valueText: isNumber(value) ? valueText : 'Not checked', minText, maxText, limitText: limits ? `${limitName} ${limits}` : '',
   };
 }
 
@@ -136,6 +164,7 @@ function describeCoverage({ done, total, unit = 'items', text, missed = [] }) {
   if (text) return text;
   if (!total) return `There are no ${unit} to check.`;
   if (done >= total && missed.length) return `${countOf(missed.length, 'entries')} ${missed.length === 1 ? 'was' : 'were'} left out.`;
+  if (done >= total && total === 2) return `Both ${unit} were checked.`;
   if (done >= total) return total === 1 ? `The only ${countOf(1, unit).slice(2)} was checked.` : `All ${tidyNumber(total, 0)} ${unit} were checked.`;
   return `${tidyNumber(done, 0)} of ${countOf(total, unit)} ${done === 1 ? 'was' : 'were'} checked. ${tidyNumber(total - done, 0)} ${total - done === 1 ? 'was' : 'were'} not.`;
 }

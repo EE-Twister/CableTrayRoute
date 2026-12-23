@@ -146,7 +146,7 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
           <div class="study-fields">
             <div class="field-group">
               <label for="inertia">Inertia constant H (s)</label>
-              <input type="number" id="inertia" min="0.5" max="20" step="0.1" value="5.0" aria-describedby="inertia-hint">
+              <input type="number" id="inertia" min="0.5" max="20" step="any" value="5.0" aria-describedby="inertia-hint">
               <p id="inertia-hint" class="field-hint">Typical values from Kundur (1994): hydro 2 to 4 s, two-pole steam or gas 2.5 to 6 s, four-pole steam 4 to 10 s. Use the maker’s value when you have it.</p>
             </div>
             <div class="field-group">
@@ -155,7 +155,7 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
             </div>
             <div class="field-group">
               <label for="mech-power">Turbine power (pu)</label>
-              <input type="number" id="mech-power" min="0.01" max="1.5" step="0.01" value="0.80" aria-describedby="mech-power-hint">
+              <input type="number" id="mech-power" min="0.01" max="1.5" step="any" value="0.80" aria-describedby="mech-power-hint">
               <p id="mech-power-hint" class="field-hint">What the generator makes before the fault.</p>
             </div>
           </div>
@@ -166,16 +166,16 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
           <div class="study-fields">
             <div class="field-group">
               <label for="pmax-pre">Before the fault</label>
-              <input type="number" id="pmax-pre" min="0.1" max="10" step="0.01" value="2.10">
+              <input type="number" id="pmax-pre" min="0.1" max="10" step="any" value="2.10">
             </div>
             <div class="field-group">
               <label for="pmax-fault">During the fault</label>
-              <input type="number" id="pmax-fault" min="0" max="10" step="0.01" value="0.60" aria-describedby="pmax-fault-hint">
+              <input type="number" id="pmax-fault" min="0" max="10" step="any" value="0.60" aria-describedby="pmax-fault-hint">
               <p id="pmax-fault-hint" class="field-hint">0 for a three-phase fault at the generator.</p>
             </div>
             <div class="field-group">
               <label for="pmax-post">After it is cleared</label>
-              <input type="number" id="pmax-post" min="0.01" max="10" step="0.01" value="1.75" aria-describedby="pmax-post-hint">
+              <input type="number" id="pmax-post" min="0.01" max="10" step="any" value="1.75" aria-describedby="pmax-post-hint">
               <p id="pmax-post-hint" class="field-hint">Smaller when a line stays open.</p>
             </div>
           </div>
@@ -203,7 +203,7 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
             </div>
             <div class="field-group">
               <label for="fault-place">Fault, share of the way to the grid (0 to 1)</label>
-              <input type="number" id="fault-place" min="0" max="1" step="0.1" value="0" aria-describedby="fault-place-hint">
+              <input type="number" id="fault-place" min="0" max="1" step="any" value="0" aria-describedby="fault-place-hint">
               <p id="fault-place-hint" class="field-hint">0 is at the transformer, where nothing reaches the grid.</p>
             </div>
             <div class="field-group">
@@ -212,11 +212,11 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
             </div>
             <div class="field-group">
               <label for="e-prime">Voltage behind X′d, E′ (pu)</label>
-              <input type="number" id="e-prime" min="0.5" max="1.5" step="0.01" value="1.05">
+              <input type="number" id="e-prime" min="0.5" max="1.5" step="any" value="1.05">
             </div>
             <div class="field-group">
               <label for="v-grid">Grid voltage (pu)</label>
-              <input type="number" id="v-grid" min="0.5" max="1.2" step="0.01" value="1.00">
+              <input type="number" id="v-grid" min="0.5" max="1.2" step="any" value="1.00">
             </div>
             </div>
             <p id="ts-reactance-note" class="field-hint" aria-live="polite"></p>
@@ -228,12 +228,12 @@ where M = 2H / ωs,  Pe = Pmax × sin(δ)</pre>
           <div class="study-fields">
             <div class="field-group">
               <label for="t-clear">Clearing time (s)</label>
-              <input type="number" id="t-clear" min="0.001" max="2.0" step="0.001" value="0.100" aria-describedby="t-clear-hint">
+              <input type="number" id="t-clear" min="0.001" max="2.0" step="any" value="0.100" aria-describedby="t-clear-hint">
               <p id="t-clear-hint" class="field-hint">Relay, breaker and arc together. 0.1 s is 6 cycles at 60 Hz.</p>
             </div>
             <div class="field-group">
               <label for="t-end">Time to follow the swing (s)</label>
-              <input type="number" id="t-end" min="0.5" max="10" step="0.1" value="2.0" aria-describedby="t-end-hint">
+              <input type="number" id="t-end" min="0.5" max="10" step="any" value="2.0" aria-describedby="t-end-hint">
               <p id="t-end-hint" class="field-hint">2 to 3 s shows the first swing.</p>
             </div>
           </div>

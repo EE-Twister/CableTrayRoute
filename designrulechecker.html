@@ -130,7 +130,7 @@
         <div class="control-row">
           <label for="drc-fill-limit">
             Tray fill limit (%)
-            <input id="drc-fill-limit" type="number" min="1" max="100" value="40"
+            <input id="drc-fill-limit" type="number" step="any" min="1" max="100" value="40"
                    class="input-sm" aria-describedby="drc-fill-limit-hint">
           </label>
           <span id="drc-fill-limit-hint" class="field-hint">Used for a tray with only a typed fill area. It starts from the Design Basis on the Dashboard.</span>
@@ -195,7 +195,9 @@
           cables with more than three current-carrying conductors, using the
           count in each cable (not the tray total), and flags cables whose
           design current (design current, load amps, or the schedule's Est
-          Load) exceeds the adjusted ampacity.</dd>
+          Load) exceeds the adjusted ampacity. A cable without one uses the saved
+          Load Flow study, the Load List, or the sum of the loads it feeds. A sum
+          above the ampacity is a warning, and the cable reads as not checked.</dd>
 
           <dt>DRC-04 — Grounding Conductor (NEC 250.122)</dt>
           <dd>Warns when a power cable record does not include a grounding

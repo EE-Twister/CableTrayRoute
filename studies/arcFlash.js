@@ -4,7 +4,7 @@ import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { staleResultWords } from '../analysis/studyResultReadiness.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { generateArcFlashReport } from '../reports/arcFlashReport.mjs';
-import { arcFlashBarRows, barChartHtml, oldBarsLineHtml, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { arcFlashBarRows, barChartHtml, shareReason, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
 import '../analysis/answers/network.mjs';
 import { tidyNumber } from '../analysis/answerModel.mjs';
@@ -16,6 +16,7 @@ import { mountPlaceDetail } from '../src/quick-network/placeDetail.js';
 import { drawArcSide } from '../src/quick-network/quickSketches.mjs';
 import { formatMeasure } from '../src/units/unitLayer.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { projectLine } from './projectLine.mjs';
 import { assessArcFlashResultPlausibility } from '../analysis/arcFlashResultUnits.mjs';
 import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import {
@@ -81,7 +82,7 @@ export async function runArcFlashStudy() {
 function arcFlashChartReadiness(result, { stale = false } = {}) {
   const plausibility = assessArcFlashResultPlausibility(result);
   if (!plausibility.plausible) return { ready: false, badge: 'Invalid', reason: plausibility.reason, invalid: true };
-  if (stale) return { ready: false, old: true };
+  if (stale) return { ready: false, badge: staleResultWords(getStudyAssessments().arcFlash).headline, reason: 'Run the study again before you rely on it' };
   if (!isArcFlashLabelEligible(result)) return { ready: false, badge: 'Not label-ready', reason: arcFlashReadinessLabel(result) };
   return { ready: true };
 }
@@ -101,13 +102,18 @@ function renderArcFlashChart(entries, { stale = false } = {}) {
     return;
   }
   const invalidCount = rows.filter(row => row.invalid).length;
+  const shown = shareReason(rows);
   chart.innerHTML = `<h3 class="study-chart__title">Incident energy by equipment</h3>
-  ${stale ? oldBarsLineHtml(staleResultWords(getStudyAssessments().arcFlash).headline) : ''}
-  ${barChartHtml(rows, { unit: 'cal/cm²', ariaLabel: 'Incident energy by equipment' })}
-  ${stale ? '' : statusLegendHtml()}
+  ${shown.why ? `<p>${escapeHtml(shown.why)}${stale ? '' : ' What is missing is listed below.'}</p>` : ''}
+  ${barChartHtml(shown.rows, { unit: 'cal/cm²', ariaLabel: 'Incident energy by equipment' })}
+  ${shown.why ? '' : statusLegendHtml()}
   ${invalidCount ? `<p class="field-hint">${invalidCount} ${invalidCount === 1 ? "result contradicts itself" : "results contradict themselves"} and can’t be used. Check the units of the boundary.</p>` : ""}
   <p class="field-hint">The upright line is 40 cal/cm², above which energized work is generally not permitted. Below that, clothing and PPE need an arc rating of at least the energy. These are ratings for the energy method of NFPA 70E, not PPE categories.</p>`;
 }
+
+/** @param {string[]} places @param {number} total */
+const placesText = (places, total) => places.length === total && total > 3 ? `At all ${total} places`
+  : `${places.length === 1 ? 'At' : `${places.length} places:`} ${places.slice(0, 6).join(', ')}${places.length > 6 ? ` and ${places.length - 6} more` : ''}`;
 
 /** The inputs that are missing, each once with the places that need it. */
 function renderMissing(results, scope) {
@@ -115,7 +121,7 @@ function renderMissing(results, scope) {
   if (!host) return;
   const missing = missingArcFlashInputs(results, scope);
   host.hidden = !missing.length;
-  host.innerHTML = missing.length ? `<h3 class="study-chart__title">What is missing</h3><ul>${missing.map(({ input, places }) => `<li>${escapeHtml(input)} <span class="field-hint">${places.length === 1 ? 'At' : `${places.length} places:`} ${escapeHtml(places.slice(0, 6).join(', '))}${places.length > 6 ? ` and ${places.length - 6} more` : ''}.</span></li>`).join('')}</ul><p><a href="oneline.html">Enter them on the One-Line</a></p>` : '';
+  host.innerHTML = missing.length ? `<h3 class="study-chart__title">What is missing</h3><ul>${missing.map(({ input, places }) => `<li>${escapeHtml(input)} <span class="field-hint">${escapeHtml(placesText(places, Object.keys(results).length))}.</span></li>`).join('')}</ul><p><a href="oneline.html">Enter them on the One-Line</a></p>` : '';
 }
 
 let placeDetail = null;
@@ -218,7 +224,7 @@ function renderResults(results, scope = 'project', { stale = false } = {}) {
   });
   const readiness = summarizeArcFlashResults(results, scope);
   summary.innerHTML = '<div id="arcflash-answer" data-units-text="ft"></div><p class="field-hint"></p>';
-  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), stale ? { assessment: getStudyAssessments().arcFlash } : { components: projectComponents() }), { heading: 'h3' });
+  renderAnswer(summary.firstElementChild, describeStudyAnswer('arcFlash', Object.fromEntries(entries), { components: projectComponents(), ...(stale ? { assessment: getStudyAssessments().arcFlash } : {}) }), { heading: 'h3' });
   summary.lastElementChild.textContent = readiness.summary;
   summary.hidden = false;
   renderArcFlashChart(entries, { stale });
@@ -280,8 +286,7 @@ function initializeArcFlashPage() {
     populateScope();
     bindMaximumArcDuration();
     const componentCount = projectComponents().length;
-    const projectName = String(getProjectState()?.name || 'Untitled').trim() || 'Untitled';
-    if (projectContext) projectContext.textContent = `Project: ${projectName}. ${componentCount} One-Line component(s) available.`;
+    if (projectContext) projectContext.textContent = projectLine(getProjectState()?.name, componentCount);
     if (runButton) runButton.disabled = componentCount === 0;
 
     if (!componentCount) {

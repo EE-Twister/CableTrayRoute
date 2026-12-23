@@ -16,7 +16,6 @@ import { initStudyApprovalPanel } from './components/studyApproval.js';
 import { escapeHtml } from './htmlSafety.mjs';
 import { clearFieldMessages, showInputError } from './components/fieldMessage.js';
 import { neededNumber, numberOrBlank } from './components/neededNumber.mjs';
-import { usedStudies } from './quality/usedStudies.mjs';
 import { loadCheck } from '../analysis/answers/thermalEnvAnswer.mjs';
 import { mountChart } from './components/chartKit.mjs';
 import { createInputSketch } from './components/inputSketch.mjs';
@@ -293,7 +292,7 @@ function comparisonHtml(study) {
       <td>${status}</td>
       <td class="num"><strong>${item.rating === null ? '—' : formatNumber(source.deratedAmpacity_A)}</strong></td>
       <td class="num">${item.usedPct === null ? '—' : item.usedPct.toFixed(0)}</td>
-      <td class="num">${load === null || item.rating === null ? '—' : (item.rating - load).toFixed(0)}</td>
+      <td class="num">${load === null || item.rating === null ? '—' : (item.rating - load).toFixed(Math.abs(item.rating - load) < 1 ? 1 : 0)}</td>
       <td class="num">${item.tempAtLoadC === null ? '—' : item.tempAtLoadC.toFixed(0)}</td>
       <td>${escapeHtml(note || item.limit || 'Nothing takes it down')}</td>
       <td class="num">${item.rating === null ? '—' : formatNumber(source.baseAmpacity_A)}</td>

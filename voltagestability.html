@@ -138,17 +138,17 @@
           <div class="study-fields">
             <div class="field-group">
               <label for="lambda-max">Raise the load up to (times today’s)</label>
-              <input type="number" id="lambda-max" min="1.05" max="10" step="0.05" value="3.0" aria-describedby="lambda-max-hint">
+              <input type="number" id="lambda-max" min="1.05" max="10" step="any" value="3.0" aria-describedby="lambda-max-hint">
               <p id="lambda-max-hint" class="field-hint">3 is three times today’s load. It stops earlier when there is no solution.</p>
             </div>
             <div class="field-group">
               <label for="lambda-step">In steps of (times today’s)</label>
-              <input type="number" id="lambda-step" min="0.01" max="0.5" step="0.01" value="0.05" aria-describedby="lambda-step-hint">
+              <input type="number" id="lambda-step" min="0.01" max="0.5" step="any" value="0.05" aria-describedby="lambda-step-hint">
               <p id="lambda-step-hint" class="field-hint">0.05 is 5% of today’s load.</p>
             </div>
             <div class="field-group">
               <label for="min-voltage">Lowest voltage you accept (pu)</label>
-              <input type="number" id="min-voltage" min="0.5" max="1" step="0.01" value="0.90" aria-describedby="min-voltage-hint">
+              <input type="number" id="min-voltage" min="0.5" max="1" step="any" value="0.90" aria-describedby="min-voltage-hint">
               <p id="min-voltage-hint" class="field-hint">0.90 is this page’s own starting value, not a rule. Range A of ANSI C84.1 is 0.95 at the service, and its line is on the chart too.</p>
             </div>
           </div>
@@ -164,12 +164,12 @@
             </div>
             <div class="field-group">
               <label for="q-low-kvar">From (kvar)</label>
-              <input type="number" id="q-low-kvar" step="1" aria-describedby="q-low-hint">
+              <input type="number" id="q-low-kvar" step="any" aria-describedby="q-low-hint">
               <p id="q-low-hint" class="field-hint">Below 0 takes reactive power, above 0 gives it, as a capacitor bank does.</p>
             </div>
             <div class="field-group">
               <label for="q-high-kvar">To (kvar)</label>
-              <input type="number" id="q-high-kvar" step="1">
+              <input type="number" id="q-high-kvar" step="any">
             </div>
             <div class="field-group">
               <label for="q-step-kvar">In steps of (kvar)</label>

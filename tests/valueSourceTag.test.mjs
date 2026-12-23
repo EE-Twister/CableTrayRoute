@@ -144,3 +144,16 @@ it('names a field by its label and not by the help inside it', () => {
   showValueSource($('a'), typedValue(68, '°F'));
   assert.equal($('a').getAttribute('aria-label'), 'Earth (°F)');
 });
+
+it('keeps its button while a field reports its change, so that the press counts', () => {
+  const $ = page('<label for="a">A</label><input id="a" value="1">');
+  let runs = '';
+  showValueSource($('a'), typedValue(2, ''), { label: 'Use project value', run: () => { runs += 'old'; } });
+  const button = tagOf($('a')).querySelector('button');
+  showValueSource($('a'), typedValue(3, ''), { label: 'Use project value', run: () => { runs += 'new'; } });
+  assert.equal(tagOf($('a')).querySelector('button'), button);
+  button.click();
+  assert.equal(runs, 'new');
+  showValueSource($('a'), projectValue(1, '', 'Load List'));
+  assert.equal(tagOf($('a')).querySelector('button'), null);
+});

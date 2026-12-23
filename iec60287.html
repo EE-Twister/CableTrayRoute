@@ -131,7 +131,9 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         <a href="shortCircuit.html">Short Circuit</a>.</p>
       </details>
 
-      <div id="iec60287-sketch"></div>
+      <div class="tool-columns">
+        <div class="tool-columns__sketch"><div id="iec60287-sketch"></div></div>
+        <div class="tool-columns__inputs">
       <form id="iec60287-form" novalidate>
 
         <!-- Conductor -->
@@ -249,7 +251,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               Insulation wall thickness (mm)
               <button type="button" class="helpBtn" aria-label="Help — insulation thickness">?</button>
             </label>
-            <input type="number" id="insul-thick-mm" min="0.5" max="30" step="0.1" value="1.6"
+            <input type="number" id="insul-thick-mm" min="0.5" max="30" step="any" value="1.6"
                    aria-describedby="insul-thick-hint">
             <p id="insul-thick-hint" class="field-hint">
               Nominal insulation wall thickness per IEC 60502-1 or cable data sheet.
@@ -261,7 +263,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
 
           <div class="field-row">
             <label for="outer-sheath-mm">Outer sheath thickness (mm)</label>
-            <input type="number" id="outer-sheath-mm" min="0" max="20" step="0.5" value="3"
+            <input type="number" id="outer-sheath-mm" min="0" max="20" step="any" value="3"
                    aria-describedby="sheath-hint">
             <p id="sheath-hint" class="field-hint">
               Outer jacket/sheath thickness. Use 0 if no outer sheath.
@@ -306,7 +308,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
                 Burial depth to cable centre-line (mm)
                 <button type="button" class="helpBtn" aria-label="Help — burial depth">?</button>
               </label>
-              <input type="number" id="burial-depth-mm" min="300" max="3000" step="50" value="800"
+              <input type="number" id="burial-depth-mm" min="300" max="3000" step="any" value="800"
                      aria-describedby="depth-hint">
               <p id="depth-hint" class="field-hint">
                 Depth from ground surface to the cable centre-line (not top of cable).
@@ -319,7 +321,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
                 Soil thermal resistivity ρ_s (K·m/W)
                 <button type="button" class="helpBtn" aria-label="Help — soil resistivity">?</button>
               </label>
-              <input type="number" id="soil-resistivity" min="0.5" max="5.0" step="0.1" value="1.0"
+              <input type="number" id="soil-resistivity" min="0.5" max="5.0" step="any" value="1.0"
                      aria-describedby="soil-hint">
               <p id="soil-hint" class="field-hint">
                 Thermal resistivity of the surrounding soil. The IEC reference value is 1.0 K·m/W
@@ -333,7 +335,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
           <div id="conduit-fields" class="hidden">
             <div class="field-row">
               <label for="conduit-od-mm">Conduit outer diameter (mm)</label>
-              <input type="number" id="conduit-od-mm" min="20" max="500" step="5" value="80"
+              <input type="number" id="conduit-od-mm" min="20" max="500" step="any" value="80"
                      aria-describedby="conduit-hint">
               <p id="conduit-hint" class="field-hint">
                 Outside diameter of the buried conduit or duct. Used to calculate the external
@@ -365,7 +367,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               Ambient temperature (°C)
               <button type="button" class="helpBtn" aria-label="Help — ambient temperature">?</button>
             </label>
-            <input type="number" id="ambient-temp-c" min="-20" max="60" step="1" value="20"
+            <input type="number" id="ambient-temp-c" min="-20" max="60" step="any" value="20"
                    required aria-describedby="ambient-hint">
             <p id="ambient-hint" class="field-hint">
               Ground (soil) or air temperature at the installation site. IEC reference: 20 °C for
@@ -390,7 +392,7 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
               Phase-to-earth voltage U₀ (kV)
               <button type="button" class="helpBtn" aria-label="Help — phase voltage">?</button>
             </label>
-            <input type="number" id="u0-kv" min="0" max="500" step="0.1" value="0"
+            <input type="number" id="u0-kv" min="0" max="500" step="any" value="0"
                    aria-describedby="u0-hint">
             <p id="u0-hint" class="field-hint">
               Phase-to-earth operating voltage. Used to calculate dielectric losses W_d.
@@ -440,8 +442,11 @@ R_dc_θ = R_20 × [1 + α·(θ − 20)]</pre>
         <div class="main-actions"><button type="submit" class="primary-btn">Calculate Ampacity</button></div>
 
       </form>
-
+        </div>
+        <div class="tool-columns__answer">
       <div id="results" role="region" data-say-result aria-label="Cable ampacity results"></div>
+        </div>
+      </div>
 
       <section id="cable-thermal-detailed" class="card" aria-labelledby="cable-thermal-detailed-heading">
         <h2 id="cable-thermal-detailed-heading">Detailed direct-burial cable thermal screen</h2>

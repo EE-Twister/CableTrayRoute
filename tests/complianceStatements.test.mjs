@@ -150,7 +150,9 @@ describe('code compliance statements', () => {
     const compliance = buildComplianceStatements({ ...sample, routeResults: sample.settings.latestRouteResults });
     assert.deepEqual(compliance.openErrors.map(finding => finding.location), ['CBL-SWBD-XFMR-101', 'CBL-XFMR-LP-102']);
     assert.equal(row(compliance, 'Equipment grounding conductors').status, 'does-not-comply');
-    assert.equal(row(compliance, 'Cable ampacity').status, 'not-checked');
+    // The currents come from the Load List, as in the Cable Schedule. The rows of the schedule hold none.
+    assert.equal(row(compliance, 'Cable ampacity').status, 'complies');
+    assert.match(row(compliance, 'Cable ampacity').text, /^12 power cable runs checked/);
     noClaim(complianceSectionHtml(compliance, '2023'));
   });
 

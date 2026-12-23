@@ -5,6 +5,8 @@ import { pullEnds, pullShare } from '../pullProfile.mjs';
 
 const lbf = (/** @type {number} */ value) => withUnit(Math.round(value), 'lbf');
 const LIMIT_NAMES = { tension: 'tension limit', sidewall: 'sidewall pressure limit', '': '' };
+/** A pull within its limits is near one from the same 80% as every other answer. @param {{ status: string, share: number | null }} item @returns {any} */
+export const pullStatus = ({ status, share }) => (status === 'pass' && Number(share) > 80 ? 'warn' : status);
 /** @param {any} card */
 const measures = card => [
   { label: 'Highest tension', value: card.max_tension_lbs, unit: 'lbf', digits: 0, max: card.allowable_tension_lbs, ...(card.allowable_tension_lbs ? {} : { status: /** @type {const} */ ('na'), note: 'No limit entered.' }) },
@@ -33,7 +35,7 @@ export function describeTypedPull(card) {
   const way = card.pull_direction === 'reverse' ? 'Set the reel at the far end and pull back to the start.' : 'Set the reel at the start and pull to the far end.';
   const where = (card.tension_trace || []).filter((/** @type {any} */ step) => step.type === 'bend').sort((/** @type {any} */ a, /** @type {any} */ b) => b.sidewallPressure - a.sidewallPressure)[0];
   return buildAnswer({
-    status: status === 'na' ? 'info' : status, label: status === 'na' ? 'Result' : undefined,
+    status: status === 'na' ? 'info' : pullStatus({ status, share }), label: status === 'na' ? 'Result' : undefined,
     headline: over
       ? `This pull is over the ${LIMIT_NAMES[by]}, at ${Math.round(share || 0)}% of it.`
       : share === null ? `The highest tension is ${lbf(card.max_tension_lbs)}. Enter the cable maker’s limits to see whether that is allowed.`
@@ -66,7 +68,7 @@ export function describePulls(cards, { leftOut = [] } = {}) {
   const estimated = cards.flatMap(card => card.cables.filter((/** @type {any} */ cable) => cable.weight_source === 'estimate').map((/** @type {any} */ cable) => cable.tag));
   const cables = cards.reduce((sum, card) => sum + card.cable_count, 0);
   return buildAnswer({
-    status: over.length ? 'fail' : known.length ? 'pass' : 'na', label: known.length || !highest ? undefined : 'No limits yet',
+    status: over.length ? 'fail' : known.length ? (known.some(item => pullStatus(item) === 'warn') ? 'warn' : 'pass') : 'na', label: known.length || !highest ? undefined : 'No limits yet',
     headline: over.length ? `${over.length} of ${countOf(cards.length, 'pulls')} ${over.length === 1 ? 'is' : 'are'} over a limit.`
       : known.length === cards.length ? `${cards.length === 1 ? 'The pull is' : `All ${cards.length} pulls are`} within the limits.`
         : known.length ? `${known.length === 1 ? 'The one pull that could be checked is' : `The ${known.length} pulls that could be checked are`} within the limits.`
@@ -93,5 +95,5 @@ export const pullBarRows = cards => cards.map(card => {
   const ends = pullEnds(card);
   const label = `Pull ${card.pull_number}${ends.from && ends.to ? `, ${ends.from} to ${ends.to}` : `, ${card.cable_tags.slice(0, 2).join(', ')}`}`;
   if (share === null) return { label, value: null, missing: true, status: 'na', note: card.max_tension_lbs === null ? 'No tension: the cable weight is missing' : `${lbf(card.max_tension_lbs)}, no limit entered` };
-  return { label, value: share, limit: 100, status: status === 'na' ? 'info' : status, valueLabel: `${Math.round(share)}%`, note: `${by === 'sidewall' ? 'Sidewall pressure' : 'Tension'} decides${tension !== null && sidewall !== null ? '' : by === 'tension' ? ', sidewall limit missing' : ', tension limit missing'}` };
+  return { label, value: share, limit: 100, status: status === 'na' ? 'info' : pullStatus({ status, share }), valueLabel: `${Math.round(share)}%`, note: `${by === 'sidewall' ? 'Sidewall pressure' : 'Tension'} decides${tension !== null && sidewall !== null ? '' : by === 'tension' ? ', sidewall limit missing' : ', tension limit missing'}` };
 });

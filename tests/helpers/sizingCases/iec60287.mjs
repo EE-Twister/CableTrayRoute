@@ -94,4 +94,20 @@ export default {
       page.clean();
     },
   },
+  iec60287Scratch: {
+    title: 'IEC 60287 picks no cable by itself when no project is open',
+    async run() {
+      const page = await openPage('iec60287', store => {
+        store.setCables([{ id: 'c1', tag: 'C-1', conductor_size: '500 kcmil', conductor_material: 'Aluminum', operating_voltage: 480, est_load: 150 }]);
+      }, { project: undefined });
+      assert.equal(page.byId('material').value, 'Cu');
+      assert.notEqual(page.byId('size-mm2').value, '253');
+      const picker = page.all('main select').find(select => /Nothing picked, type the values/.test(text(select)));
+      assert.equal(picker.value, '');
+      picker.value = 'circuit:c1';
+      picker.dispatchEvent(new Event('change', { bubbles: true }));
+      assert.equal(page.byId('material').value, 'Al');
+      page.clean();
+    },
+  },
 };

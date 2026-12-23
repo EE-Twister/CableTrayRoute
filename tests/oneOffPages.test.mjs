@@ -115,6 +115,7 @@ async function runInChild(name, stage, payload, out) {
 const [, self, childPage, childStage] = process.argv;
 if (childStage) {
   let payload = '';
+  process.stdin.setEncoding('utf8');
   if (childStage === 'project') for await (const chunk of process.stdin) payload += chunk;
   try {
     const out = value => fs.writeSync(1, `${JSON.stringify(value)}\n`);

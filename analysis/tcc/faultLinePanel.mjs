@@ -18,7 +18,7 @@ const GAP_MARKS = { holds: ['pass', 'Kept'], close: ['fail', 'Too close'], open:
  * @typedef {{
  *   plotted: any[], chart: { g: any, x: any, y: any, width: number, height: number } | null, referral: any,
  *   project: { kA: number, voltageV: number | null, name: string, saved: boolean } | null,
- *   trials: Array<{ name: string, changes: string[] }>, sharedDevices: number, deltaWyeCountOf: (entry: any) => number | null
+ *   worked?: boolean, trials: Array<{ name: string, changes: string[] }>, sharedDevices: number, deltaWyeCountOf: (entry: any) => number | null
  * }} PanelState `plotted` runs from the load to the source
  */
 
@@ -78,7 +78,7 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
     const back = field => (project ? { label: 'Use the project’s', run: () => { typed[field] = false; refresh(); keep(); replot(); } } : null);
     if (!typed.ka) kaField.value = project ? threeFigures(project.kA) : '';
     const detail = project ? `Three-phase fault at ${project.name}` : '';
-    showValueSource(kaField, typed.ka ? typedValue(kaField.value, 'kA') : !project ? missingValue('kA', 'Type the available fault current, or run Short Circuit on the project.')
+    showValueSource(kaField, typed.ka ? typedValue(kaField.value, 'kA') : !project ? missingValue('kA', state.worked ? 'The chosen devices are not on the One-Line, so none of its fault currents belongs to them. Type the available fault current.' : 'Type the available fault current, or run Short Circuit on the project.')
       : project.saved ? studyValue(project.kA, 'kA', 'Short Circuit', detail) : projectValue(project.kA, 'kA', 'One-Line', `${detail}, worked out on this page`), typed.ka ? back('ka') : null);
     const holder = byId('tcc-fault-volts-field');
     if (!voltsField || !holder) return;

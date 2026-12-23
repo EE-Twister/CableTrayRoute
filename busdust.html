@@ -150,16 +150,16 @@
 
         <div class="field-row-inline">
           <label for="system-voltage">System voltage (V L-L)
-            <input type="number" id="system-voltage" value="480" min="100" step="1" aria-label="System voltage line-to-line in volts">
+            <input type="number" id="system-voltage" value="480" min="100" step="any" aria-label="System voltage line-to-line in volts">
           </label>
           <label for="current-a">Load current (A)
-            <input type="number" id="current-a" value="1500" min="1" step="1" aria-label="Load current in amperes">
+            <input type="number" id="current-a" value="1500" min="1" step="any" aria-label="Load current in amperes">
           </label>
           <label for="length-ft">Run length (ft)
-            <input type="number" id="length-ft" data-base-unit="ft" value="100" min="1" step="1" aria-label="Busway run length">
+            <input type="number" id="length-ft" data-base-unit="ft" value="100" min="1" step="any" aria-label="Busway run length">
           </label>
           <label for="power-factor">Load power factor
-            <input type="number" id="power-factor" value="0.85" min="0.1" max="1" step="0.01">
+            <input type="number" id="power-factor" value="0.85" min="0.1" max="1" step="any">
           </label>
         </div>
 
@@ -175,7 +175,7 @@
             </select>
           </label>
           <label for="ambient-c">Ambient temperature (°C)
-            <input type="number" id="ambient-c" value="40" min="-20" max="74" step="1" aria-label="Ambient temperature in Celsius">
+            <input type="number" id="ambient-c" value="40" min="-20" max="74" step="any" aria-label="Ambient temperature in Celsius">
           </label>
           <label for="stacked-runs">Stacked busway runs
             <input type="number" id="stacked-runs" value="1" min="1" max="10" step="1" aria-label="Number of adjacent stacked busway runs">
@@ -187,13 +187,13 @@
 
         <div class="field-row-inline">
           <label for="fault-ka">Available fault current (kA)
-            <input type="number" id="fault-ka" placeholder="Not entered" min="0.1" step="0.1" aria-label="Symmetrical RMS fault current in kiloamperes">
+            <input type="number" id="fault-ka" placeholder="Not entered" min="0.1" step="any" aria-label="Symmetrical RMS fault current in kiloamperes">
           </label>
           <label for="spacing-in">Conductor spacing (in)
-            <input type="number" id="spacing-in" data-base-unit="in" value="6" min="1" step="0.5" aria-label="Center-to-center conductor spacing">
+            <input type="number" id="spacing-in" data-base-unit="in" value="6" min="1" step="any" aria-label="Center-to-center conductor spacing">
           </label>
           <label for="span-ft">Installed support span (ft)
-            <input type="number" id="span-ft" data-base-unit="ft" value="10" min="1" step="0.5" aria-label="Distance between support hangers">
+            <input type="number" id="span-ft" data-base-unit="ft" value="10" min="1" step="any" aria-label="Distance between support hangers">
           </label>
         </div>
 
@@ -205,8 +205,8 @@
 
       <div>
       <div id="busduct-sketch"></div>
-      <div id="warnings-panel" hidden role="alert" aria-live="assertive" aria-label="Sizing warnings"></div>
       <div id="results" hidden role="region" data-say-result aria-label="Bus duct sizing results"></div>
+      <div id="warnings-panel" hidden role="region" aria-label="Sizing warnings"></div>
       </div>
       </div>
 

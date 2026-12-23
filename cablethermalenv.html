@@ -128,7 +128,7 @@
             <summary><strong>Cable</strong></summary>
             <div class="field-row">
               <label for="ct-size">Conductor cross-section (mm²)</label>
-              <input id="ct-size" type="number" min="1.5" max="1000" step="0.1" value="95" required>
+              <input id="ct-size" type="number" min="1.5" max="1000" step="any" value="95" required>
             </div>
             <div class="field-row">
               <label for="ct-material">Conductor material</label>
@@ -174,11 +174,11 @@
             <summary><strong>Surroundings and grouping</strong></summary>
             <div class="field-row" data-ct-used="tray">
               <label for="ct-ambient-air">Air ambient temperature (°C)</label>
-              <input id="ct-ambient-air" type="number" min="-10" max="80" step="1" value="30">
+              <input id="ct-ambient-air" type="number" min="-10" max="80" step="any" value="30">
             </div>
             <div class="field-row" data-ct-used="conduit duct burial">
               <label for="ct-ambient-soil">Soil ambient temperature (°C)</label>
-              <input id="ct-ambient-soil" type="number" min="-10" max="50" step="1" value="20">
+              <input id="ct-ambient-soil" type="number" min="-10" max="50" step="any" value="20">
             </div>
             <div class="field-row">
               <label for="ct-frequency">System frequency (Hz)</label>
@@ -218,17 +218,17 @@
 
             <div class="field-row" data-ct-used="conduit duct burial">
               <label for="ct-soil-rho">Soil thermal resistivity (K·m/W)</label>
-              <input id="ct-soil-rho" aria-describedby="ct-soil-rho-hint" type="number" min="0.5" max="5.0" step="0.1" value="1.0">
+              <input id="ct-soil-rho" aria-describedby="ct-soil-rho-hint" type="number" min="0.5" max="5.0" step="any" value="1.0">
               <p id="ct-soil-rho-hint" class="field-hint">How badly the soil lets heat out: 0.5 to 0.8 in wet clay, 1.0 is the IEC reference, 1.5 to 2.5 in dry sandy soil.</p>
             </div>
             <div class="field-row" data-ct-used="conduit duct burial">
               <label for="ct-burial-depth">Burial depth (mm)</label>
-              <input id="ct-burial-depth" aria-describedby="ct-burial-depth-hint" type="number" min="200" max="3000" step="50" value="800">
+              <input id="ct-burial-depth" aria-describedby="ct-burial-depth-hint" type="number" min="200" max="3000" step="any" value="800">
               <p id="ct-burial-depth-hint" class="field-hint">From the surface to the middle of the cables. 800 mm is usual for low voltage.</p>
             </div>
             <div class="field-row" data-ct-used="conduit duct">
               <label for="ct-conduit-od">Conduit OD (mm)</label>
-              <input id="ct-conduit-od" aria-describedby="ct-conduit-od-hint" type="number" min="20" max="500" step="5" value="100">
+              <input id="ct-conduit-od" aria-describedby="ct-conduit-od-hint" type="number" min="20" max="500" step="any" value="100">
               <p id="ct-conduit-od-hint" class="field-hint">Outer diameter of the conduit or duct.</p>
             </div>
             <div class="field-row" data-ct-used="duct">
@@ -237,7 +237,7 @@
             </div>
             <div class="field-row" data-ct-used="duct">
               <label for="ct-duct-spacing">Clear distance between ducts (mm)</label>
-              <input id="ct-duct-spacing" aria-describedby="ct-duct-spacing-hint" type="number" min="0" max="1000" step="10" value="200">
+              <input id="ct-duct-spacing" aria-describedby="ct-duct-spacing-hint" type="number" min="0" max="1000" step="any" value="200">
               <p id="ct-duct-spacing-hint" class="field-hint">From the edge of one duct to the edge of the next.</p>
             </div>
             <div class="field-row" data-ct-used="duct">
@@ -250,7 +250,7 @@
             </div>
             <div class="field-row" data-ct-used="burial">
               <label for="ct-burial-spacing">Direct burial clear spacing between cables (mm, blank = one cable diameter)</label>
-              <input id="ct-burial-spacing" type="number" min="0" max="2000" step="10" placeholder="auto">
+              <input id="ct-burial-spacing" type="number" min="0" max="2000" step="any" placeholder="auto">
             </div>
           </details>
 
@@ -278,7 +278,7 @@
             </div>
             <div class="field-row">
               <label for="ct-profile-peak">Peak amps (used for per-unit basis)</label>
-              <input id="ct-profile-peak" type="number" min="1" step="1">
+              <input id="ct-profile-peak" type="number" min="1" step="any">
             </div>
           </details>
         </form>
@@ -294,7 +294,7 @@
         <div id="ctenv-sketch"></div>
         <!-- The answer, the comparison and the working of the last run -->
         <section id="ctenv-results" class="card" role="region" aria-label="Installation comparison" data-say-result data-study-result="cableThermalEnvironment">
-          <p class="ctenv-empty" id="ctenv-empty-msg">Run the analysis to see results.</p>
+          <p class="ctenv-empty" id="ctenv-empty-msg" data-no-result>Run the analysis to see results.</p>
           <div id="ctenv-body"></div>
         </section>
       </div>

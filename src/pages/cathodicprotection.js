@@ -10,7 +10,7 @@ import {
   setStudies
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
-import { keepStudyExtras } from '../studyExtras.mjs';
+import { saveStudyExtras } from '../studyExtras.mjs';
 import { markStudyInputsRestored } from '../components/studyLifecycle.js';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
@@ -784,7 +784,7 @@ bootstrapPage({
     const saved = normalizeSavedStudy(getStudies().cathodicProtection);
     if (!saved) return;
     const extras = { reportExport: buildReportExportData(saved, approval), ...createComplianceRecord(saved, saved, approval) };
-    keepStudyExtras('cathodicProtection', extras);
+    saveStudyExtras('cathodicProtection', extras);
     const study = { ...saved, ...extras };
     renderResults(study, resultsDiv);
     // Drawing the result starts it as current, and an input may have been changed before the approval.
@@ -856,7 +856,7 @@ bootstrapPage({
   renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
   if (saved) {
     if (!saved.reportExport) {
-      keepStudyExtras('cathodicProtection', { reportExport: buildReportExportData(saved, savedApproval) });
+      saveStudyExtras('cathodicProtection', { reportExport: buildReportExportData(saved, savedApproval) });
     }
     renderResults(saved, resultsDiv);
     renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
@@ -869,7 +869,7 @@ bootstrapPage({
     onLayoutChange: (nextLayout) => {
       cpLayoutState = nextLayout;
       // Where things stand on the drawing is no input: what counts is written in the form as they move.
-      keepStudyExtras('cathodicProtection', { cpLayout: nextLayout });
+      saveStudyExtras('cathodicProtection', { cpLayout: nextLayout });
     },
     onSegmentHover: (segmentIndex) => {
       cpProfilesController?.setExternalHoverSegment(segmentIndex);
@@ -879,7 +879,7 @@ bootstrapPage({
 
   function persistTimelineState(nextTimelineState) {
     cpTimelineState = normalizeTimelineState(nextTimelineState);
-    keepStudyExtras('cathodicProtection', { timelineState: cpTimelineState });
+    saveStudyExtras('cathodicProtection', { timelineState: cpTimelineState });
   }
 
   function refreshTableDensity() {
@@ -1353,7 +1353,7 @@ bootstrapPage({
           timelineState: cpTimelineState
         };
         cpComparisonState.baselineStudy = baselineStudy;
-        keepStudyExtras('cathodicProtection', { comparisonBaseline: baselineStudy, timelineState: cpTimelineState });
+        saveStudyExtras('cathodicProtection', { comparisonBaseline: baselineStudy, timelineState: cpTimelineState });
         renderResults(studies.cathodicProtection, resultsDiv);
         setResultsStaleState(resultsAreStale);
         const comparePanel = resultsDiv.querySelector('#cp-compare-panel');
@@ -1445,7 +1445,7 @@ bootstrapPage({
         timelineState: cpTimelineState
       };
       cpComparisonState.baselineStudy = baselineStudy;
-      keepStudyExtras('cathodicProtection', { comparisonBaseline: baselineStudy, timelineState: cpTimelineState });
+      saveStudyExtras('cathodicProtection', { comparisonBaseline: baselineStudy, timelineState: cpTimelineState });
       renderResults(studies.cathodicProtection, resultsDiv);
       setResultsStaleState(resultsAreStale);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);

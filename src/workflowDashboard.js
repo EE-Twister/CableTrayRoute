@@ -139,7 +139,7 @@ function studiesKpi() {
   return {
     label: 'Studies run',
     value: run,
-    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look, because a result or one of its cases is not current.` : ''}`,
+    helper: `${run} of ${total} studies have a saved result.${needAttention ? ` ${needAttention} need another look.` : ''}`,
     href: '#studies-summary',
     warn: needAttention > 0,
   };
@@ -328,11 +328,11 @@ function renderDesignBasisForm(body, controller, basis) {
         </div>
         <div class="modal-form-field">
           <label for="basis-default-pf">Default PF</label>
-          <input id="basis-default-pf" name="defaultPowerFactor" type="number" min="0.1" max="1" step="0.01" value="${esc(numberInputValue(basis.sizingDefaults.defaultPowerFactor))}">
+          <input id="basis-default-pf" name="defaultPowerFactor" type="number" min="0.1" max="1" step="any" value="${esc(numberInputValue(basis.sizingDefaults.defaultPowerFactor))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-voltage-drop">Voltage Drop Limit</label>
-          <input id="basis-voltage-drop" name="voltageDropLimitPct" type="number" min="0.1" max="20" step="0.1" value="${esc(numberInputValue(basis.sizingDefaults.voltageDropLimitPct))}">
+          <input id="basis-voltage-drop" name="voltageDropLimitPct" type="number" min="0.1" max="20" step="any" value="${esc(numberInputValue(basis.sizingDefaults.voltageDropLimitPct))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-continuous-policy">Load Duty</label>
@@ -350,7 +350,7 @@ function renderDesignBasisForm(body, controller, basis) {
       <div class="modal-field-grid">
         <div class="modal-form-field">
           <label for="basis-default-length">Default Length</label>
-          <input id="basis-default-length" name="defaultLengthFt" type="number" min="1" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultLengthFt))}">
+          <input id="basis-default-length" name="defaultLengthFt" type="number" min="1" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultLengthFt))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-id">Starter Raceway</label>
@@ -358,19 +358,19 @@ function renderDesignBasisForm(body, controller, basis) {
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-width">Tray Width</label>
-          <input id="basis-tray-width" name="defaultTrayWidthIn" type="number" min="1" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayWidthIn))}">
+          <input id="basis-tray-width" name="defaultTrayWidthIn" type="number" min="1" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayWidthIn))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-depth">Tray Depth</label>
-          <input id="basis-tray-depth" name="defaultTrayDepthIn" type="number" min="1" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayDepthIn))}">
+          <input id="basis-tray-depth" name="defaultTrayDepthIn" type="number" min="1" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayDepthIn))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-tray-elevation">Elevation</label>
-          <input id="basis-tray-elevation" name="defaultTrayElevationFt" type="number" step="1" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayElevationFt))}">
+          <input id="basis-tray-elevation" name="defaultTrayElevationFt" type="number" step="any" value="${esc(numberInputValue(basis.routingDefaults.defaultTrayElevationFt))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-fill-limit">Fill Limit</label>
-          <input id="basis-fill-limit" name="fillLimitPct" type="number" min="1" max="100" step="1" value="${esc(numberInputValue(basis.routingDefaults.fillLimitPct))}">
+          <input id="basis-fill-limit" name="fillLimitPct" type="number" min="1" max="100" step="any" value="${esc(numberInputValue(basis.routingDefaults.fillLimitPct))}">
         </div>
         <div class="modal-form-field">
           <label for="basis-field-policy">Route Policy</label>

@@ -98,7 +98,7 @@
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Basic wind speed from the ASCE 7 Hazard Tool, the exposure category, the height, the tray width, its covers and the support span.</dd></div>
-          <div><dt>What you get</dt><dd>Design wind pressure and the side force per foot and on each support.</dd></div>
+          <div><dt>What you get</dt><dd>Design wind pressure and the side force along the tray and on each support.</dd></div>
           <div><dt>What it means</dt><dd>The side force is what the support and its bracing must resist. Speed counts most, because the force grows with its square. Tray height, covers and a longer span raise it too.</dd></div>
         </dl>
       </details>
@@ -122,7 +122,10 @@
           <li><strong>V</strong> — basic wind speed (mph) from ASCE 7-22 Fig. 26.5-1A (Risk Cat II)</li>
           <li><strong>G = 0.85</strong> — gust factor for rigid structures (ASCE 7-22 §26.11)</li>
           <li><strong>C_f</strong> — force coefficient from tray construction, fill condition, cover condition, or engineer override</li>
-          <li><strong>A_f</strong> — projected area = tray width (ft) × span length (ft) × optional exposed-area factor</li>
+          <li><strong>A_f</strong> — projected area = tray width (ft) × span length (ft) × optional exposed-area factor.
+          The width is taken for every tray. It is the true face of a tray on edge. On a tray that lies flat it is
+          larger than the side rail that the wind meets, so the force comes out high. To use the real face, enter
+          its height divided by the tray width as the projected area factor.</li>
         </ul>
 
         <p>NEMA tray capacity screening uses traditional load-class definitions. A
@@ -157,10 +160,10 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-speed"
                     aria-label="Help — basic wind speed">?</button>
           </label>
-          <input type="number" id="wind-speed" data-base-unit="mph" min="40" max="300" step="1"
+          <input type="number" id="wind-speed" data-base-unit="mph" min="40" max="300" step="any"
                  placeholder="e.g. 115" aria-describedby="windSpeedHint" aria-required="true">
           <p id="windSpeedHint" class="field-hint" data-units-text="mph ft">
-            From ASCE 7-22 Fig. 26.5-1A (Risk Category II, 3-second gust at 33 ft).
+            From ASCE 7-22 Fig. 26.5-1A (Risk Category II, 3-second gust at <span data-units-only="imperial">33 ft</span><span data-units-only="metric">10 m</span>).
             Typical values: coastal US 130–160 mph, inland US 90–115 mph.
             Use the
             <a href="https://asce7hazardtool.online/" target="_blank" rel="noopener">ASCE 7 Hazard Tool</a>
@@ -187,7 +190,7 @@
           <label for="k-zt">
             K<sub>zt</sub> — Topographic Factor
           </label>
-          <input type="number" id="k-zt" min="1.0" max="3.0" step="0.01"
+          <input type="number" id="k-zt" min="1.0" max="3.0" step="any"
                  value="1.00" aria-describedby="kztHint">
           <p id="kztHint" class="field-hint">
             1.0 for flat terrain (ASCE 7-22 §26.8). Values &gt;1.0 apply near hilltops,
@@ -208,7 +211,7 @@
             <button class="helpBtn" data-doc="docs/standards.html#wind-height"
                     aria-label="Help — installation height">?</button>
           </label>
-          <input type="number" id="tray-height" data-base-unit="ft" min="0" step="0.5"
+          <input type="number" id="tray-height" data-base-unit="ft" min="0" step="any"
                  value="20" aria-describedby="trayHeightHint" aria-required="true">
           <p id="trayHeightHint" class="field-hint">
             Centerline height of the tray above grade. Minimum 15 ft applied per
@@ -220,11 +223,12 @@
           <label for="tray-width">
             Tray Inside Width (inches)
           </label>
-          <input type="number" id="tray-width" data-base-unit="in" min="4" max="48" step="2"
+          <input type="number" id="tray-width" data-base-unit="in" min="4" max="48" step="any"
                  value="12" aria-describedby="trayWidthHint" aria-required="true">
           <p id="trayWidthHint" class="field-hint">
             Standard widths: 4, 6, 9, 12, 18, 24, 30, 36 inches.
-            This is the projected dimension exposed to wind (parallel to wind direction).
+            The calculation takes the full width as the face the wind hits. On a tray that lies flat the real face is
+            the side rail and the cables above it, so a wide tray gets a higher force than it sees.
           </p>
         </div>
 
@@ -232,7 +236,7 @@
           <label for="span-length">
             Support Span Length (ft)
           </label>
-          <input type="number" id="span-length" data-base-unit="ft" min="1" max="30" step="0.5"
+          <input type="number" id="span-length" data-base-unit="ft" min="1" max="30" step="any"
                  value="12" aria-describedby="spanHint" aria-required="true">
           <p id="spanHint" class="field-hint">
             Distance between tray supports. Use the
@@ -282,7 +286,7 @@
 
         <div class="field-row">
           <label for="force-coefficient-override">C<sub>f</sub> Override (optional)</label>
-          <input type="number" id="force-coefficient-override" min="0.1" max="5" step="0.01"
+          <input type="number" id="force-coefficient-override" min="0.1" max="5" step="any"
                  placeholder="Auto" aria-describedby="cfOverrideHint">
           <p id="cfOverrideHint" class="field-hint">
             Leave blank to use the selected assumptions. Enter a project-specific
@@ -292,7 +296,7 @@
 
         <div class="field-row">
           <label for="projected-area-factor">Projected Area Factor</label>
-          <input type="number" id="projected-area-factor" min="0.1" max="5" step="0.05"
+          <input type="number" id="projected-area-factor" min="0.1" max="5" step="any"
                  value="1.00" aria-describedby="areaFactorHint">
           <p id="areaFactorHint" class="field-hint">
             Multiplies tray width × span for unusually exposed covers, side plates,
@@ -304,10 +308,10 @@
           <label for="cable-weight">
             Cable Load (lb/ft of tray)
           </label>
-          <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="0.5"
+          <input type="number" id="cable-weight" data-base-unit="lb/ft" min="0" step="any"
                  value="0" aria-describedby="cableWeightHint">
           <p id="cableWeightHint" class="field-hint">
-            Total vertical cable weight per foot of tray. Use the
+            Weight of all the cables in the tray. Use the
             <a href="supportspan.html">Support Span</a> to derive this
             from the cable schedule. Used for NEMA capacity check only.
           </p>

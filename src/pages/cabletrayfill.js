@@ -1,5 +1,6 @@
 /** Tray Fill (cabletrayfill.html): the cables of one tray, how much of its NEC 392.22 allowance they use, and how they lie in it. */
 import { getCables, getItem, getTrays, removeItem } from '../../dataStore.mjs';
+import { createKeptDraft } from '../keptDraft.mjs';
 import { buildAnswer } from '../../analysis/answerModel.mjs';
 import { summarizeCableWorkflow } from '../../analysis/scheduleWorkflow.mjs';
 import { cablesAssignedToTray, normalizeTrayConstruction, trayInsideWidthIn, trayUsableDepthIn } from '../../analysis/trayFill.mjs';
@@ -82,7 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initCompactMode();
   initNavToggle();
   const byId = id => document.getElementById(id);
-  const dirty = createDirtyTracker();
+  const draft = createKeptDraft('trayFillDraft', () => ({ ...readTray(), cables: table.cables() }));
+  const dirty = createDirtyTracker(undefined, { keep: draft.keep });
   const answerHost = byId('tray-answer');
   const results = byId('results');
   const expandBtn = byId('expandBtn');
@@ -123,10 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
       row.className = 'compartment-row';
       const only = compartments.length === 1;
       row.innerHTML = `<span class="comp-badge">Compartment ${compartment.id}</span>
-        <label>Width (in): <input type="number" data-base-unit="in" min="0.5" step="0.5" data-side="width"${only ? ' disabled' : ''}></label>
-        <label>Depth (in): <input type="number" data-base-unit="in" min="0.5" step="0.5" data-side="depth"${only ? ' disabled' : ''}></label>
-        <label>Label: <input type="text" data-side="label" placeholder="e.g. Power"></label>
-        <button type="button" class="comp-remove-btn" aria-label="Remove compartment ${compartment.id}"${only ? ' disabled' : ''}>Remove</button>`;
+        <label>Width (in) <input type="number" data-base-unit="in" min="0.5" step="any" data-side="width"${only ? ' disabled' : ''}></label>
+        <label>Depth (in) <input type="number" data-base-unit="in" min="0.5" step="any" data-side="depth"${only ? ' disabled' : ''}></label>
+        <label>Label <input type="text" data-side="label" placeholder="e.g. Power"></label>
+        <button type="button" class="btn comp-remove-btn" aria-label="Remove compartment ${compartment.id}"${only ? ' disabled' : ''}>Remove</button>`;
       row.querySelectorAll('[data-side]').forEach(input => {
         const side = input.dataset.side;
         input.value = compartment[side];
@@ -248,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     + '2. Fill in Tag, Cable Type, Conductors, Conductor Size, Cable Rating (V), Operating Voltage (V), OD, Weight, Compartment (1–5), and Circuit Group.\n'
     + "3. Optionally edit the 'Compartments' sheet to define compartment widths, depths, and labels.\n"
     + "4. Save the file then choose it with 'Import Excel'."));
-  mountProfiles({
+  const profiles = {
     read() {
       const tray = readTray();
       dirty.markClean();
@@ -266,7 +268,8 @@ document.addEventListener('DOMContentLoaded', () => {
       calculate({ quiet: true });
       dirty.markClean();
     },
-  });
+  };
+  mountProfiles(profiles);
 
   /** A width that is not in the list is added to it. */
   function setSelect(select, value) {
@@ -284,13 +287,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const trayId = trayIdentity(shownTray.tray);
     const missing = trayId ? '' : String(shownTray.missingTrayId || '').trim();
     const loaded = shownTray.cables?.length || 0;
-    const title = trayId ? `Reviewing ${trayId}` : missing ? `Tray ${missing} is not in the Raceway Schedule` : trays.length ? 'Reviewing a blank tray' : 'No trays in a project yet';
+    const title = trayId ? `Reviewing ${trayId}` : missing ? `Tray ${missing} is not in the Raceway Schedule` : 'Reviewing a blank tray';
     const note = !loaded ? 'No project cables are assigned to this tray yet.' : drawn && describeTrayFill(drawn.check).status !== 'na' ? 'Its Article 392 result is drawn below.' : 'Its Article 392 result needs the values marked Missing below.';
     const detail = trayId
       ? `${loaded} cable(s) are loaded for this tray. ${note} ${summarizeCableWorkflow(allCables).routingReady} cable schedule row(s) are routing-ready. Changes here are not written back to the schedules.`
-      : trays.length ? `${trays.length} tray record(s) are available. Selecting one loads its dimensions, compartments, and cable assignments; New blank tray keeps manual entry.`
-        : 'Type a tray and its cables below. In a project, trays come from the Raceway Schedule and cables from the Cable Schedule.';
+      : `${trays.length} tray record(s) are available. Selecting one loads its dimensions, compartments, and cable assignments; New blank tray keeps manual entry.`;
     const options = trays.map(trayIdentity).filter(Boolean).map(id => `<option value="${escapeHtml(id)}"${id.toLowerCase() === trayId.toLowerCase() ? ' selected' : ''}>${escapeHtml(id)}</option>`).join('');
+    // With no tray to pick, the line about the project above says all of it.
+    byId('tray-fill-handoff').hidden = !trayId && !missing && !trays.length;
     byId('tray-fill-handoff').innerHTML = `
       <div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(detail)}</p></div>
       <span>
@@ -359,12 +363,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const projectCables = readStoredList(getCables);
   table.set([blankCable()]);
   const initial = selectInitialTray({ stored: getItem('trayFillData'), search: window.location.search, trays: projectTrays, cablesForTray: id => projectCablesForTray(id, projectCables) });
+  const { search } = window.location;
+  const kept = draft.restore();
   if (initial.source === 'handoff') {
     try { showTray(initial.context); } catch (error) { console.error('Failed to load trayFillData', error); }
     removeItem('trayFillData');
     // The handoff is one-shot; point the URL at the tray so a reload reopens it.
     const tray = findTrayById(projectTrays, trayIdentity(initial.context.tray));
     if (tray) window.history.replaceState(window.history.state, '', trayUrl(trayIdentity(tray)));
+  } else if (!search && kept?.cables?.length) {
+    profiles.load({ tray: { width: kept.trayWidth, depth: kept.trayDepth, type: kept.trayType, tray_id: kept.trayName }, cables: kept.cables, compartments: kept.compartments });
   } else if (initial.tray) {
     showTray({ tray: initial.tray, cables: projectCablesForTray(trayIdentity(initial.tray), projectCables) });
   } else {

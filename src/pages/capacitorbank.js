@@ -127,12 +127,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderResults(result, { restored = false } = {}) {
     const facts = capacitorBankFacts(result);
     const detuning = result.detuning || {};
+    const numbersOpen = Boolean(resultsDiv.querySelector('.study-more')?.open);
     resultsDiv.innerHTML = `
       <div id="cap-answer"></div>
       <div id="cap-orders"></div>
-      ${facts.required > 0 ? `<section class="results-panel" aria-labelledby="results-heading">
-        <h2 id="results-heading">The numbers</h2>
-        ${facts.unavailable ? `<div class="result-badge result-badge--fail"><strong>No adequate standard bank available.</strong></div>` : ''}
+      ${facts.required > 0 ? `<details class="study-more"${numbersOpen ? ' open' : ''}><summary>The numbers and the formula</summary>
         <table class="result-table" aria-label="Capacitor bank sizing">
           <tbody>
             <tr><th scope="row">Required reactive compensation</th><td>${facts.required} kVAR</td></tr>
@@ -150,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ${facts.order === null ? '' : `<h3>Reactor</h3><p>${escapeHtml(String(detuning.rationale || ''))}</p>`}`}
         ${result.warnings?.length ? `<ul class="drc-findings">${result.warnings.map(warning => `<li class="drc-finding drc-warn"><span class="drc-msg">${escapeHtml(String(warning))}</span></li>`).join('')}</ul>` : ''}
         <p class="field-hint result-timestamp">Analysis run: ${new Date(result.timestamp).toLocaleString()}</p>
-      </section>` : ''}`;
+      </details>` : ''}`;
     showStudyAnswer(byId('cap-answer'), 'capacitorBank', result, {
       restored,
       onAction: action => goToField({ fault: 'kva-sc-mva', target: 'pf-target', orders: 'harmonic-3' }[action]),

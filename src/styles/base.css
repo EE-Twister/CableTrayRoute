@@ -90,7 +90,7 @@ th {
     margin: 0;
 }
 body.dark-mode .table-viewport {
-    background-color: #2c3034;
+    background-color: var(--color-surface-strong);
 }
 
 /* A wrapper a page gives a wide table; src/components/tableBox.js does the rest (table-box.css). */

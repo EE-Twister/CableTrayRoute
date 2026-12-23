@@ -82,6 +82,8 @@ function ensureBanner() {
   if (lifecycleState.banner?.isConnected) return lifecycleState.banner;
   const banner = document.createElement('section');
   banner.className = 'study-global-freshness';
+  // "length went from 95 to 1200 ft" follows the Units setting too.
+  banner.dataset.unitsText = 'ft in lb/ft in2 psf mph';
   banner.setAttribute('role', 'status');
   banner.setAttribute('aria-live', 'polite');
   const main = mainElement();
@@ -310,7 +312,8 @@ function refreshStudyLifecycle() {
     : aggregateAssessments(lifecycleState.route);
   // With no project open there is no saved result to call unknown: say only
   // whether the studies run on this page still match its inputs.
-  const shown = lifecycleState.route.mode === 'ephemeral' || hasNamedProjectContext()
+  const quiet = lifecycleState.route.noticeNeedsResult && !aggregate.assessments.some(item => item.assessment?.present);
+  const shown = lifecycleState.route.mode === 'ephemeral' || (hasNamedProjectContext() && !quiet)
     ? aggregate
     : summarizeStudyAssessments(aggregate.assessments
       .filter(({ assessment }) => assessment?.present && assessment.validity.state !== 'unevaluated'));

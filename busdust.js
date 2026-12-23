@@ -17,7 +17,6 @@ import { followSiteStrip, siteStartingValues } from './src/sizing/siteBindings.m
 import { showStudyAnswer } from './src/sizing/studyAnswerView.mjs';
 import { measureHtml, onUnitsChange } from './src/units/unitLayer.mjs';
 import { saveShownStudy } from './src/saveShownStudy.mjs';
-import { studiesOfBindings } from './src/quality/usedStudies.mjs';
 import { initStudyApprovalPanel } from './src/components/studyApproval.js';
 import { escapeHtml } from './src/htmlUtils.mjs';
 import { statusBadgeHtml } from './src/components/resultViz.mjs';
@@ -32,6 +31,7 @@ import {
 import {
   applyLinkedValue,
   bindProjectField,
+  releaseProjectFields,
   renderProjectScopeSelector,
   showProjectValueNote,
 } from './src/components/projectInputBinding.js';
@@ -54,7 +54,13 @@ document.addEventListener('DOMContentLoaded', () => {
     equipment: getEquipment(), loads: getLoads(), cables: getCables(), studies: getStudies(), studyAssessments: getStudyAssessments(),
   });
   const scopeOptions = buildProjectScopeOptions(projectData(), ['load', 'circuit']);
-  let selectedScopeValue = getStudies().busDuctSizing?.projectLink?.scopeValue || scopeOptions[0]?.value || '';
+  // With no project open nobody has picked a load yet, so none of the typed ones is taken as the choice.
+  const savedLink = getStudies().busDuctSizing?.projectLink;
+  let selectedScopeValue = savedLink ? savedLink.scopeValue || '' : hasNamedProjectContext() ? scopeOptions[0]?.value || '' : '';
+  const linkedFields = {
+    label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
+    currentA: 'current-a', lengthFt: 'length-ft', powerFactor: 'power-factor', faultCurrentKA: 'fault-ka',
+  };
   let projectInputModel = null;
 
   calculateBtn.addEventListener('click', calculate);
@@ -62,14 +68,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function applyProjectScope(scopeValue = selectedScopeValue, { force = false, fresh = force } = {}) {
     selectedScopeValue = scopeValue;
+    if (!scopeValue) {
+      projectInputModel = { bindings: releaseProjectFields(linkedFields, projectOverrides) };
+      followSiteStrip(site, { ambientC: 'ambientMaxC' }, projectInputModel.bindings, projectOverrides);
+      showProjectValueNote(document.getElementById('fault-ka'), '');
+      sketch.refresh();
+      return;
+    }
     const scope = resolveProjectScope(scopeValue, projectData());
     projectInputModel = buildBusDuctProjectInputs(scope, getSiteProjectMeta());
-    const fieldIds = {
-      label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
-      currentA: 'current-a', lengthFt: 'length-ft', powerFactor: 'power-factor', faultCurrentKA: 'fault-ka',
-    };
     followSiteStrip(site, { ambientC: 'ambientMaxC' }, projectInputModel.bindings, projectOverrides);
-    Object.entries(fieldIds).forEach(([fieldName, id]) => {
+    Object.entries(linkedFields).forEach(([fieldName, id]) => {
       const element = document.getElementById(id);
       const binding = projectInputModel.bindings[fieldName];
       bindProjectField(element, binding, projectOverrides, fieldName);
@@ -85,7 +94,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputSection = calculateBtn.closest('section') || calculateBtn.parentElement;
   if (scopeOptions.length) renderProjectScopeSelector({
     container: inputSection,
-    title: 'Bus duct project scope',
+    title: 'Which load or cable is this busway for?',
+    typed: true,
     options: scopeOptions,
     selectedValue: selectedScopeValue,
     onSelect: applyProjectScope,
@@ -105,7 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } else if (selectedScopeValue) {
     applyProjectScope(selectedScopeValue, { fresh: true });
   }
-  if (!selectedScopeValue) showNoScope();
+  if (!scopeOptions.length) showNoScope();
 
   // Product values that no schedule holds: the page starts with an example, and the tag says so.
   linkFieldsToProject({
@@ -213,11 +223,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ('supportSpanFt' in inputs && !(inputs.supportSpanFt > 0)) document.getElementById('span-ft').value = '';
     // Older versions saved 0 where the project had no fault current.
     if ('faultCurrentKA' in inputs && !(inputs.faultCurrentKA > 0)) document.getElementById('fault-ka').value = '';
-    const fieldIds = {
-      label: 'run-label', phases: 'phases', systemVoltageV: 'system-voltage',
-      currentA: 'current-a', lengthFt: 'length-ft', powerFactor: 'power-factor', faultCurrentKA: 'fault-ka',
-    };
-    Object.entries(fieldIds).forEach(([fieldName, id]) => {
+    Object.entries(linkedFields).forEach(([fieldName, id]) => {
       const sourcePath = savedLink?.bindings?.[fieldName]?.sourcePath;
       if (sourcePath && !String(sourcePath).startsWith('manual.') && !projectOverrides.has(fieldName)) {
         const element = document.getElementById(id);
@@ -340,7 +346,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderWarnings(result) {
     const el = document.getElementById('warnings-panel');
-    const warnings = result.warnings || [];
+    // The answer above already says when the span or the voltage drop is over its limit or was not checked.
+    const warnings = (result.warnings || []).filter(text => !/^(Support span|The support span was not checked|Voltage drop)/.test(text));
     if (warnings.length === 0) {
       el.hidden = true;
       return;

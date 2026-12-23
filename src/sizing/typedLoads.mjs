@@ -9,7 +9,7 @@ const rowHtml = (number, type) => `<tr>
   <td><input type="text" class="typed-name" aria-label="Load ${number}, name" placeholder="Load ${number}"></td>
   <td><select class="typed-type" aria-label="Load ${number}, type">${categoryOptions(type)}</select></td>
   <td><input type="number" class="typed-kva" min="0" step="any" aria-label="Load ${number}, kVA"></td>
-  <td><input type="number" class="typed-pf" min="0.1" max="1" step="0.01" value="1" aria-label="Load ${number}, power factor"></td>
+  <td><input type="number" class="typed-pf" min="0.1" max="1" step="any" value="1" aria-label="Load ${number}, power factor"></td>
   <td><button type="button" class="btn typed-remove" aria-label="Remove load ${number}">Remove</button></td></tr>`;
 
 /** @param {HTMLElement} host @param {() => void} onChange */

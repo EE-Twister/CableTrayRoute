@@ -78,7 +78,7 @@ describe('Tray Fill analysis sheet', () => {
 
   it('writes clause, utilization, status, governing compartment and limits per compartment', () => {
     const rows = buildTrayFillAnalysisRows(baseInput);
-    assert.deepEqual(rows.find(row => row[0] === 'Overall Article 392 status'), ['Overall Article 392 status', 'Selected-rule pass']);
+    assert.deepEqual(rows.find(row => row[0] === 'Overall Article 392 status'), ['Overall Article 392 status', 'Passes the rule used']);
     assert.deepEqual(rows.find(row => row[0] === 'Governing compartment'), ['Governing compartment', 'Power']);
     const power = dataRow(rows, 'Power');
     assert.equal(power['NEC 2023 clause'], '392.22(A)(1)(b)');
@@ -86,7 +86,7 @@ describe('Tray Fill analysis sheet', () => {
     assert.equal(power['Used cable area (in²)'], 1.571);
     assert.equal(power['Allowable cable area (in²)'], 14);
     assert.equal(power['Utilization of selected allowance (%)'], 11.2);
-    assert.equal(power.Status, 'Selected-rule pass');
+    assert.equal(power.Status, 'Passes the rule used');
     assert.equal(power.Governing, 'Yes');
     assert.match(power['Result note'], /11\.2% of the selected 392\.22\(A\)\(1\)\(b\) allowance/);
     const control = dataRow(rows, 'Compartment 2');
@@ -110,10 +110,10 @@ describe('Tray Fill analysis sheet', () => {
   it('marks an exceeding compartment as governing and the tray as an exceedance', () => {
     const crowded = Array.from({ length: 20 }, (_, index) => cable({ tag: `P-${index + 1}`, zone: 2 }));
     const rows = buildTrayFillAnalysisRows({ ...baseInput, cables: [...baseInput.cables.slice(0, 2), ...crowded] });
-    assert.equal(rows.find(row => row[0] === 'Overall Article 392 status')[1], 'Selected-rule exceedance');
+    assert.equal(rows.find(row => row[0] === 'Overall Article 392 status')[1], 'Over the rule used');
     assert.equal(rows.find(row => row[0] === 'Governing compartment')[1], 'Compartment 2');
     const over = dataRow(rows, 'Compartment 2');
-    assert.equal(over.Status, 'Selected-rule exceedance');
+    assert.equal(over.Status, 'Over the rule used');
     assert.ok(over['Utilization of selected allowance (%)'] > 100);
     assert.equal(over.Governing, 'Yes');
   });

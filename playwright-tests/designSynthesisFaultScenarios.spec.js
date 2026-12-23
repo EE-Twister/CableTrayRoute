@@ -123,7 +123,7 @@ test.describe('Design synthesis fault operating scenarios', () => {
     await expect(page.locator('#synthesis-apply')).toBeEnabled();
     await page.locator('#synthesis-apply').click();
     await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible({ timeout: 10000 });
-    await page.locator('input[id^="project-name-"]').fill('Fault Scenario Persistence Acceptance');
+    await page.locator('input[name="projectName"]').fill('Fault Scenario Persistence Acceptance');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible({ timeout: 10000 });
     await page.locator('[data-template-id="blank"]').click();

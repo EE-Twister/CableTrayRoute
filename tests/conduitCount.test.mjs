@@ -17,7 +17,7 @@ describe('routing conduit count', () => {
     });
 
     assert.equal(result.conduitCount, 2);
-    assert.equal(formatConduitCountText(result.conduitCount, false), 'Conduits added: 2');
+    assert.equal(formatConduitCountText(result.conduitCount, false), '2 conduits of the project can be used for routes, besides the trays.');
   });
 
   it('works for a project with trays and no ductbank', () => {
@@ -44,13 +44,13 @@ describe('routing conduit count', () => {
 
     assert.equal(result.conduitCount, 2);
     assert.equal(result.hasSchedule, true);
-    assert.equal(formatConduitCountText(result.conduitCount, result.hasSchedule), 'Conduits added: 2');
+    assert.equal(formatConduitCountText(result.conduitCount, result.hasSchedule), '2 conduits of the project can be used for routes, besides the trays.');
   });
 
   it('explains when scheduled conduits have no valid geometry', () => {
     assert.equal(
       formatConduitCountText(0, true),
-      'Conduits added: 0 (No valid conduits found; check geometry or IDs)'
+      'No conduit of the Raceway Schedule can be used. Check their coordinates and tags.'
     );
   });
 });

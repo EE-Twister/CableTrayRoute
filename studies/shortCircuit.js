@@ -5,13 +5,14 @@ import { getOneLine, getCables, getStudies, getStudyAssessments, captureStudyRun
 import { siteValue } from '../analysis/siteData.mjs';
 import { getProjectState } from '../projectStorage.js';
 import { downloadPDF } from '../reports/reporting.mjs';
-import { barChartHtml, oldBarsLineHtml, shortCircuitBarRows, statusLegendHtml } from '../src/components/resultViz.mjs';
+import { barChartHtml, shareReason, shortCircuitBarRows, statusLegendHtml } from '../src/components/resultViz.mjs';
 import { loadReferencedProtectiveDevices } from '../src/protectiveDevices/calculationCatalog.mjs';
 import { studyExportMetadata } from '../analysis/studyExportMetadata.mjs';
 import { isStudyResultCurrent } from '../analysis/studyResultContext.mjs';
 import { describeStudyChanges } from '../analysis/studyChanges.mjs';
-import { buildShortCircuitExportTable, shortCircuitInputQuality as inputQuality } from './shortCircuitExportTable.mjs';
+import { buildShortCircuitExportTable, groundFaultNote, shortCircuitInputQuality as inputQuality } from './shortCircuitExportTable.mjs';
 import { escapeHtml } from '../src/htmlSafety.mjs';
+import { projectLine } from './projectLine.mjs';
 import { faultResultRows } from '../analysis/transformerFaultSides.mjs';
 import { withOpenPlaceNotes } from '../analysis/openDevicePlaces.mjs';
 import { describeWhereSaved } from '../src/saveShownStudy.mjs';
@@ -200,7 +201,7 @@ export async function exportShortCircuitReport(results = {}) {
 // its inputs are complete; otherwise it shows why not.
 function shortCircuitChartReadiness(result, freshness) {
   if (!freshness.usable) {
-    return { ready: false, old: true };
+    return { ready: false, badge: freshness.label, reason: `${freshness.label}. Run the study again before relying on it` };
   }
   if (result?.calculationStatus === 'incomplete' || (Array.isArray(result?.requiredInputs) && result.requiredInputs.length)) {
     return { ready: false, badge: 'Incomplete', reason: 'Required inputs are missing for this location' };
@@ -233,11 +234,12 @@ function renderShortCircuitChart(entries, freshness) {
   const notReadyCount = rows.length - verdictRows.length;
   const uncheckedCount = verdictRows.filter(row => row.status === 'na').length;
   const ratedCount = verdictRows.filter(row => row.limit).length - uncheckedCount;
+  const shown = shareReason(rows);
   chart.innerHTML = `<h3 class="study-chart__title">3-phase fault current by location</h3>
-  ${freshness.usable ? '' : oldBarsLineHtml(freshness.label)}
-  ${barChartHtml(rows, { unit: 'kA', ariaLabel: '3-phase fault current by location' })}
-  ${freshness.usable && (ratedCount || uncheckedCount || notReadyCount) ? statusLegendHtml(notReadyCount || uncheckedCount ? ['pass', 'warn', 'fail', 'na'] : undefined) : ''}
-  <p class="field-hint">Each bar has the color of its verdict. A bar without an entered rating is blue, and its note gives the smallest standard interrupting rating that covers the fault. The upright line is the rating entered on the One-Line.</p>`;
+  ${shown.why ? `<p>${escapeHtml(shown.why)}</p>` : ''}
+  ${barChartHtml(shown.rows, { unit: 'kA', ariaLabel: '3-phase fault current by location' })}
+  ${!shown.why && (ratedCount || uncheckedCount || notReadyCount) ? statusLegendHtml(notReadyCount || uncheckedCount ? ['pass', 'warn', 'fail', 'na'] : undefined) : ''}
+  <p class="field-hint">${shown.why ? 'The upright line is the rating entered on the One-Line.' : `Each bar has the color of its verdict. A bar without an entered rating is blue, and its note gives the smallest standard interrupting rating that covers the fault. The upright line is the rating entered on the One-Line.`}</p>`;
 }
 
 /** The first peak, which busbars are braced for: ip in an IEC run, the half-cycle crest in an ANSI run. */
@@ -312,7 +314,7 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
   const assessment = freshness.usable ? null : getStudyAssessments().shortCircuit;
   renderAnswer(summary.firstElementChild, describeStudyAnswer('shortCircuit', results, { components: projectComponents(), assessment }), { heading: 'h3' });
   summary.lastElementChild.textContent = entries.length
-    ? `${entries.length} location(s) calculated; ${assumedCount} location(s) use assumptions or need additional input. Saved ${updatedLabel}.${history.length ? ` ${history.length} previous run(s) retained.` : ''}`
+    ? `${entries.length} location(s) calculated; ${assumedCount} location(s) use assumptions or need additional input.${faultResultRows(entries).length > entries.length ? ' A transformer has a row for each side.' : ''} ${groundFaultNote(entries)} Saved ${updatedLabel}.${history.length ? ` ${history.length} previous run(s) retained.` : ''}`
     : `Saved study summary: ${savedSummary?.availableFaultKa != null ? `${savedSummary.availableFaultKa.toFixed(2)} kA available fault current` : savedSummary?.status || 'result available'}; updated ${updatedLabel}. Rerun the study to create bus-by-bus comparison results.`;
   summary.hidden = false;
   if (freshnessEl) {
@@ -404,8 +406,7 @@ function initializeShortCircuitPage() {
 
     populateScope();
     const componentCount = projectComponents().length;
-    const projectName = String(getProjectState()?.name || 'Untitled').trim() || 'Untitled';
-    if (projectContext) projectContext.textContent = `Project: ${projectName}. ${componentCount} One-Line component(s) available.`;
+    if (projectContext) projectContext.textContent = projectLine(getProjectState()?.name, componentCount);
     if (reviewableResults(latestResults)) {
       renderResults(latestResults, scope?.value || 'project');
       if (exportButton) exportButton.disabled = false;

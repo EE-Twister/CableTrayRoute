@@ -2266,7 +2266,7 @@ window.addEventListener("DOMContentLoaded", () => {
     helperText: 'Total available branch-circuit positions.'
   }));
   fieldAssistive.set('mainRating', ensureFieldAssistiveText(mainInput, {
-    helperText: 'Main ampere rating used for SCCR checks.'
+    helperText: 'Amperes of the main breaker or main lugs. The phases are compared with it.'
   }));
   fieldAssistive.set('shortCircuitRating', ensureFieldAssistiveText(sccrInput, {
     helperText: 'Panel SCCR must meet or exceed the main rating.'
