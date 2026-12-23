@@ -14,6 +14,7 @@ import {
   getProjectInputFingerprint,
   getItem
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { filterRouteResultsForProject } from '../analysis/routeResultFilter.mjs';
 import { normalizeRouteResults } from '../analysis/routeResults.mjs';
@@ -384,7 +385,7 @@ export function getStepStatus(key, overrides = {}) {
     const conduits = meaningfulRecords(conduitsOutsideDuctbanks(conduitRows, ductbankRows)).length;
     const ductbanks = meaningfulRecords(ductbankRows).length;
     const raceways = trays + conduits + ductbanks;
-    const storedRouteResults = readData(overrides, 'latestRouteResults', () => getItem('latestRouteResults', null), null);
+    const storedRouteResults = readData(overrides, 'latestRouteResults', getLatestRouteResults, null);
     const routeResults = filterRouteResultsForProject(storedRouteResults, {
       cables: cableRows,
       trays: trayRows,
@@ -460,7 +461,7 @@ export function getStepStatus(key, overrides = {}) {
   if (canonicalKey === 'deliverables') {
     const packages = readData(overrides, 'lifecyclePackages', getLifecyclePackages, []);
     const snapshots = readData(overrides, 'reportSnapshots', getReportSnapshots, {});
-    const routeResults = readData(overrides, 'latestRouteResults', () => getItem('latestRouteResults', null), null);
+    const routeResults = readData(overrides, 'latestRouteResults', getLatestRouteResults, null);
     const packageCount = Array.isArray(packages) ? packages.length : 0;
     const snapshotCount = countReportSnapshots(snapshots);
     const routeCount = filterRouteResultsForProject(routeResults, {

@@ -39,7 +39,7 @@ const OWN_NAME = { trays: ['tray_id'], conduits: ['conduit_id'] };
 function shownValue(value) {
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   if (typeof value === 'number') return shownNumber(value);
-  const words = (Array.isArray(value) ? value.map(item => (item !== null && typeof item === 'object' ? '…' : typeof item === 'number' ? shownNumber(item) : String(item))).join(', ') : String(value)).trim();
+  const words = (Array.isArray(value) ? value.filter(item => item !== null && item !== '').map(item => (item !== null && typeof item === 'object' ? '…' : typeof item === 'number' ? shownNumber(item) : String(item))).join(', ') : String(value)).trim();
   return words.length > 60 ? `${words.slice(0, 57)}...` : words;
 }
 
@@ -96,6 +96,25 @@ function nameChange(change) {
   return named(valueSentence(`${capital(name)} ${label}`, before, after, unit), label, unit);
 }
 
+/** What a cable is and carries decides most results, so a change to it is told first. */
+const CABLE_FIRST = /^(?:cable\.)?(conductor_size|size|length|length_ft|length_m|manual_length|est_load|current|voltage|operating_voltage|cable_rating|conductor_material|conductors|parallel_count|phases|power_factor)$/;
+/** The same for a load, a source or a piece of equipment. */
+const RATING = /(^|[._])(kw|kva|mva|hp|watts|power|voltage|volts\w*|amps|current|busrating|percent_z|z_percent|xr_ratio|efficiency|demandfactor|loadfactor|powerfactor|quantity)$/i;
+/** Where something is listed or what it is called. */
+const LISTING = /(^|[._])(panelId|panel_id|circuit|circuit_number|label|description|service_description|name|manufacturer|model)$/;
+
+/** The place of a change in the list: the lower, the earlier. @param {NamedChange} named */
+function rank({ change }) {
+  if (change.kind !== 'field') return change.kind === 'order' ? 3 : 1;
+  if (isFollower(change.field) && !change.field.endsWith('manual_length')) return 3;
+  if ((change.part === 'cables' || change.field.startsWith('cable.')) && CABLE_FIRST.test(change.field)) return 0;
+  if (RATING.test(change.field)) return 1;
+  return LISTING.test(change.field) ? 3 : 2;
+}
+
+/** The panel that a load was put on, or null for another change. @param {NamedChange} named */
+const placedOn = ({ change }) => (change.kind === 'field' && change.part === 'loads' && change.field === 'panelId' && change.before === null ? shownValue(/** @type {FieldValue} */ (change.after)) : null);
+
 /** `conduits.C1.` belongs to the list `conduits`. @param {string} item */
 const listOf = item => item.replace(/[^.]*\.$/, '');
 
@@ -132,12 +151,15 @@ function tellOnce(changes) {
 function groupSentences(named) {
   /** @type {Map<string, NamedChange[]>} */
   const groups = new Map();
-  named.forEach(item => {
-    const key = item.name ? `${item.where}\u0001${item.change.kind}\u0001${item.label}` : `\u0001${item.text}`;
+  [...named].sort((a, b) => rank(a) - rank(b)).forEach(item => {
+    const panel = placedOn(item);
+    const key = panel !== null ? `\u0001on ${panel}` : item.name ? `${item.where}\u0001${item.change.kind}\u0001${item.label}` : `\u0001${item.text}`;
     addToGroup(groups, key, item);
   });
   return [...groups.values()].flatMap(items => {
     const names = [...new Set(items.map(item => item.name))];
+    const panel = placedOn(items[0]);
+    if (panel !== null) return [names.length > 1 ? `${names.length} loads were placed on ${panel}: ${listNames(names)}.` : `${names[0]} was placed on ${panel}.`];
     if (names.length < GROUP_FROM) return items.map(item => item.text);
     const { change, where, label } = items[0];
     const many = `${names.length} ${PART_NAMES[change.part].many}`;

@@ -17,6 +17,7 @@ import {
   getDesignBasis, getDesignGateApprovals, getItem, getProjectInputFingerprint, getProjectMeta, setProjectMeta, getSiteData, updateSiteData,
   captureStudyRunContext,
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { assessHeatTraceCase } from './components/heatTraceLifecycle.mjs';
 import { fingerprintStudyValue } from '../analysis/studyLifecycle.mjs';
 import { getProjectState } from '../projectStorage.js';
@@ -311,7 +312,7 @@ function loadProjectData() {
     cables,
     loads: getLoads(),
     equipment: getEquipment(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     designBasis: getDesignBasis(),
     studies: getStudies(),
     studyAssessments: getStudyAssessments(),
@@ -335,7 +336,7 @@ function loadProjectData() {
     designGateApprovals: getDesignGateApprovals(),
     designSynthesisReviewDraft: getItem('designSynthesisReviewDraft', null),
     tccSettings: getItem('tccSettings', null),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     currentInputFingerprint: getProjectInputFingerprint(),
     pullPlans: getItem('pullPlanArtifact', null),
     procurement: getProcurementRegister(),
@@ -1155,7 +1156,7 @@ function currentReportReadinessDiagnostics() {
     drcSummary: projectData.drcRun?.summary || null,
     routeResults: activeLifecyclePkg
       ? snap.latestRouteResults || snap.routeResults || []
-      : getItem('latestRouteResults', null),
+      : getLatestRouteResults(),
     reportSnapshots: activeLifecyclePkg ? snap.reportSnapshots || {} : getReportSnapshots(),
     lifecyclePackages: getLifecyclePackages(),
     designBasis: projectData.designBasis,
@@ -1184,7 +1185,7 @@ function currentDesignBasisReview() {
     ductbanks: projectData.ductbanks,
     studies: projectData.studies,
     studyApprovals: projectData.approvals,
-    routeResults: activeLifecyclePkg ? snap.latestRouteResults || snap.routeResults || [] : getItem('latestRouteResults', null),
+    routeResults: activeLifecyclePkg ? snap.latestRouteResults || snap.routeResults || [] : getLatestRouteResults(),
     tccSettings: projectData.tccSettings,
   });
 }
@@ -1198,7 +1199,7 @@ function currentWorkflowDiagnostics() {
     deliverables: getLifecyclePackages(),
     routeResults: activeLifecyclePkg
       ? snap.latestRouteResults || snap.routeResults || []
-      : getItem('latestRouteResults', null),
+      : getLatestRouteResults(),
     reconcilePending: activeLifecyclePkg
       ? Boolean(snap.oneLineScheduleReconcilePending)
       : Boolean(getItem('oneLineScheduleReconcilePending', false)),
@@ -1250,7 +1251,7 @@ function renderReportReadiness() {
   const blocker = workflow.issueBlockers.find(item => item.label === next?.label) || workflow.issueBlockers[0] || workflow.designReview.deliverableBlockers[0];
   const issueActionsBlocked = !workflow.readyForDeliverables;
   const blockerLabel = blocker?.label || action.label || 'Complete workflow readiness';
-  const savedRoutes = activeLifecyclePkg ? routeCount : normalizeRouteResultState(getItem('latestRouteResults', null) || {}).batchResults.length;
+  const savedRoutes = activeLifecyclePkg ? routeCount : normalizeRouteResultState(getLatestRouteResults() || {}).batchResults.length;
   // Every reason at once: with one named and "3 more after it", nobody could tell how far off a print is.
   const reasons = issueActionsBlocked ? [...new Set([blocker, ...workflow.issueBlockers, ...workflow.designReview.deliverableBlockers].filter(Boolean))] : [];
   const blockerHref = globalThis.projectScopedHref?.(blocker?.href || action.href || 'workflowdashboard.html')

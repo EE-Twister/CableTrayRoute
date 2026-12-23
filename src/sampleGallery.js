@@ -22,6 +22,7 @@ import {
   setItem,
   setStudies
 } from '../dataStore.mjs';
+import { currentRouteInputs } from './savedRoutes.js';
 import {
   captureProjectTransactionSnapshot,
   getProjectState,
@@ -402,6 +403,7 @@ async function openSample(sample, { forceNew = false } = {}) {
       setItem('latestRouteResults', {
         ...routeState,
         inputFingerprint: getProjectInputFingerprint(),
+        routeInputs: currentRouteInputs(),
       });
     }
     const studies = getStudies();

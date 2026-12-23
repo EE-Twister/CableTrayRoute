@@ -18,6 +18,7 @@ import {
   getLifecyclePackages, getReportSnapshots, getItem, addLifecyclePackage, deleteLifecyclePackage,
   getFieldObservationQueue, getFieldObservations,
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 import { conduitsOutsideDuctbanks } from '../analysis/projectConduits.mjs';
 import { countDashboardStudies, listDashboardStudies } from './dashboardStudies.mjs';
 import { readReleaseData } from './releasePackage.mjs';
@@ -233,7 +234,7 @@ function currentDesignBasisReview() {
     ductbanks: getDuctbanks(),
     studies: getStudies(),
     studyApprovals: getStudyApprovals(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     tccSettings: getItem('tccSettings', null)
   });
 }
@@ -812,7 +813,7 @@ function currentProjectForAutomation() {
     trays: getTrays(),
     conduits: getConduits(),
     ductbanks: getDuctbanks(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     designBasis: getDesignBasis()
   };
 }

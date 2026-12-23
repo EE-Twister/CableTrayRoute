@@ -18,7 +18,7 @@ import {
 import { showAlertModal } from '../components/modal.js';
 import { showFieldMessage } from '../components/fieldMessage.js';
 import { renderAnswer } from '../components/answerStrip.mjs';
-import { renderRouteAge } from '../savedRoutes.js';
+import { getLatestRouteResults, renderRouteAge } from '../savedRoutes.js';
 import { EXAMPLE_TRAYS, describeSpools, keepSettings, reelLengths, settingsText, showSavedSettings, typedRun } from '../spool-sheets/parts.js';
 
 const SVG_WIDTH = 860;
@@ -439,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
       conduits: getConduits(),
       ductbanks: getDuctbanks(),
       studies: getStudies(),
-      routeResults: getItem('latestRouteResults', null),
+      routeResults: getLatestRouteResults(),
       reportSnapshots: getReportSnapshots(),
       lifecyclePackages: getLifecyclePackages(),
     });

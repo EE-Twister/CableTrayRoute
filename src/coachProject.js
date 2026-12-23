@@ -3,6 +3,7 @@ import {
   getCables, getConduits, getDesignBasis, getDrcAcceptedFindings, getDuctbanks, getEquipment, getItem, getLoads, getOneLine, getStudies,
   getStudyAssessments, getTrays,
 } from '../dataStore.mjs';
+import { getLatestRouteResults } from './savedRoutes.js';
 
 export const oneLineComponents = () => (getOneLine()?.sheets ?? []).flatMap(sheet => sheet.components ?? []);
 
@@ -16,7 +17,7 @@ export function readCoachProject(deviceCatalog = []) {
     loads: getLoads() || [],
     equipment: getEquipment() || [],
     components: oneLineComponents(),
-    routeResults: getItem('latestRouteResults', null),
+    routeResults: getLatestRouteResults(),
     studies: getStudies() || {},
     studyAssessments: getStudyAssessments() || {},
     designBasis: getDesignBasis(),
