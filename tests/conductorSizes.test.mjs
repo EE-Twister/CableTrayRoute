@@ -14,6 +14,7 @@ import { recommendConductorForDrop, evaluateCable } from '../analysis/voltageDro
 import { applyConductorRecommendations } from '../analysis/egcSizing.mjs';
 import { estimateCableCosts } from '../analysis/costEstimate.mjs';
 import { runDRC } from '../analysis/designRuleChecker.mjs';
+import { getGroupingFactor, getTempCorrectionFactor, lookupAmpacity } from '../analysis/intlCableSize.mjs';
 import { sizeConductor, calculateAmpacity, calculateAmpacityResult } from '../sizing.js';
 import { buildCableTableMarkup } from '../src/routing/manualEntryView.mjs';
 import { optionMarkup } from '../src/routing/optionMarkup.mjs';
@@ -147,11 +148,21 @@ describe('sizing with every table size', () => {
   });
 
   it('does not read AWG numbers in the IEC table, which is in mm²', () => {
-    // #16 AWG (1.3 mm²) was given the 110 A of 16 mm².
+    // #16 AWG (1.3 mm²) was given the ampacity of 16 mm².
     assert.equal(calculateAmpacity({ conductor_size: '#16 AWG', insulation_rating: 70 }, { code: 'IEC' }), null);
-    assert.equal(calculateAmpacity({ conductor_size: '16 mm²', insulation_rating: 70 }, { code: 'IEC' }), 110);
-    // 100 A x 1.25 = 125 A: 16 mm² is 110 A, 25 mm² 145 A.
-    assert.equal(sizeConductor({ current: 100, voltage: 400, phases: 3 }, { code: 'IEC', insulation_rating: 70 }).size, '25 mm²');
+    assert.equal(calculateAmpacity({ conductor_size: '16 mm²', insulation_rating: 70 }, { code: 'IEC' }), 76);
+    // 100 A x 1.25 = 125 A: 35 mm² is 119 A, 50 mm² 144 A.
+    assert.equal(sizeConductor({ current: 100, voltage: 400, phases: 3 }, { code: 'IEC', insulation_rating: 70 }).size, '50 mm²');
+  });
+
+  // The IEC table was 44 to 51 % above IEC 60364-5-52 and its 50 °C factor was 0.87 for 0.71. It has to say
+  // the same as International Cable Sizing, method C with three loaded conductors.
+  it('gives the IEC values of International Cable Sizing', () => {
+    const iec = (size, material, more) => calculateAmpacity({ conductor_size: `${size} mm²`, conductor_material: material, insulation_rating: 70 }, { code: 'IEC', ...more });
+    for (const size of [16, 25, 35, 50, 70]) assert.equal(iec(size, 'cu'), lookupAmpacity('IEC_60364', 'C', 3, 'Cu', 'PVC', size));
+    for (const size of [25, 35, 50, 70]) assert.equal(iec(size, 'al'), lookupAmpacity('IEC_60364', 'C', 3, 'Al', 'PVC', size));
+    for (const ambient of [30, 35, 40, 45, 50, 55, 60]) assert.equal(iec(70, 'cu', { ambient }), 184 * getTempCorrectionFactor('IEC_60364', 'PVC', ambient));
+    for (const circuits of [2, 3, 6, 9, 20]) assert.equal(iec(70, 'cu', { conductors: circuits * 2 }), 184 * getGroupingFactor('C', circuits));
   });
 });
 
