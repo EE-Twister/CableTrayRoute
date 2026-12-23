@@ -124,6 +124,10 @@ rows, and protective-device data comes from the saved `settings.tccSettings`.
 The endpoint evaluates the supplied project data directly and does not depend
 on process-global browser storage.
 
+The study uses the method chosen on the One-Line (`settings.studySettings.shortCircuit.method`,
+`IEC` or `ANSI`). A project with no saved choice is run with IEC, as on the One-Line. Each bus
+result names its `method`.
+
 Computes three-phase (3LG), single-line-to-ground (SLG), line-to-line (L-L), and
 double-line-to-ground (DLG) fault currents for each bus. Each bus result's
 `impedanceProvenance.segments` lists the source of every impedance segment
@@ -138,6 +142,7 @@ currents and voltage at every side.
 {
   "shortCircuit": {
     "BUS-001": {
+      "method": "IEC",
       "threePhaseKA": 12.4,
       "lineToGroundKA": 10.1,
       "lineToLineKA": 10.8,
