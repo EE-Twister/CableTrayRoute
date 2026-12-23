@@ -36,6 +36,9 @@ The largest browser entry points are orchestration layers. New domain, state, an
 | `src/pages/ductbankroute.js` | Thermal constants and pure calculation primitives | `src/ductbank-route/thermalPrimitives.js` |
 | `src/pages/ductbankroute.js` | Injected ductbank ampacity and conductor-temperature model | `src/ductbank-route/ampacityModel.js` |
 | `src/pages/ductbankroute.js` | Input review issues (missing data, duplicates, assignment, fill, thermal, ampacity) and table filter matching | `src/ductbank-route/issueModel.js` |
+| `src/pages/ductbankroute.js` | Finite-difference duct bank temperatures (used when the thermal worker can't start), duct resistance table | `src/ductbank-route/thermalSolver.mjs` |
+| `src/pages/ductbankroute.js` | Calculation report content and the analysis JSON and CSV export | `src/ductbank-route/calcReportModel.mjs` |
+| `src/pages/ductbankroute.js` | Calculation report as a Word document, with the drawing as an image | `src/ductbank-route/calcReportView.mjs` |
 | `src/pages/cableschedule.js` | Spreadsheet I/O and print rendering | `src/cable-schedule/io.js`, `src/cable-schedule/printReport.js` |
 | `src/pages/cableschedule.js` | Raceway and panel selector option model | `src/cable-schedule/optionModel.js` |
 | `src/pages/cableschedule.js` | Template normalization, tag parsing, and schedule configuration | `src/cable-schedule/templateModel.js`, `src/cable-schedule/tagModel.js`, `src/cable-schedule/scheduleConfig.js` |
@@ -62,7 +65,7 @@ The original line counts are immutable baselines. The current budgets equal the 
 | `oneline.js` | 20,852 | 12,775 | 38.7% |
 | `analysis/tcc.js` | 11,308 | 4,306 | 61.9% |
 | `app.mjs` | 6,734 | 4,453 | 33.9% |
-| `src/pages/ductbankroute.js` | 5,377 | 5,185 | 3.6% |
+| `src/pages/ductbankroute.js` | 5,377 | 4,702 | 12.6% |
 | `src/pages/cableschedule.js` | 3,644 | 3,266 | 10.4% |
 | `src/pages/cathodicprotection.js` | 3,401 | 2,764 | 18.7% |
 | `src/panelSchedule.js` | 3,234 | 2,725 | 15.7% |

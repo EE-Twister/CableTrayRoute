@@ -846,7 +846,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Workflow
 - Group: Raceway
-- Source files: `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankBom.mjs`, `analysis/ductbankRouteProfile.mjs`, `analysis/iec60228.mjs`, `analysis/oneLineDataManager.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `soilResistivityConfig.js`, `src/ductbank-route/ampacityModel.js`, `src/ductbank-route/csvModel.mjs`, `src/ductbank-route/finiteAmpacity.mjs`, `src/ductbank-route/issueModel.js`, `src/ductbank-route/thermalPrimitives.js`, `src/ductbankProjectAdapter.mjs`, `src/ductbankroute.js`, `src/htmlSafety.mjs`, `src/pages/ductbankroute.js`, `src/projectManagerEntry.js`, `src/routing/cableOdEstimate.mjs`, `src/validation.mjs`, `utils/conductorSize.mjs`, `utils/csv.mjs`
+- Source files: `analysis/conductorData.mjs`, `analysis/conduitFill.mjs`, `analysis/ductbankBom.mjs`, `analysis/ductbankRouteProfile.mjs`, `analysis/iec60228.mjs`, `analysis/oneLineDataManager.mjs`, `conductorProperties.mjs`, `conductorPropertiesData.mjs`, `data/conductor_properties.js`, `soilResistivityConfig.js`, `src/ductbank-route/ampacityModel.js`, `src/ductbank-route/calcReportModel.mjs`, `src/ductbank-route/calcReportView.mjs`, `src/ductbank-route/csvModel.mjs`, `src/ductbank-route/finiteAmpacity.mjs`, `src/ductbank-route/issueModel.js`, `src/ductbank-route/thermalPrimitives.js`, `src/ductbank-route/thermalSolver.mjs`, `src/ductbankProjectAdapter.mjs`, `src/ductbankroute.js`, `src/htmlSafety.mjs`, `src/pages/ductbankroute.js`, `src/projectManagerEntry.js`, `src/routing/cableOdEstimate.mjs`, `src/validation.mjs`, `utils/conductorSize.mjs`, `utils/csv.mjs`
 
 **Undocumented Reads**
 - None
@@ -868,31 +868,31 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 **Detected Reads**
 - `cableSchedule`
-  - src/pages/ductbankroute.js:1116 getCables()
-  - src/pages/ductbankroute.js:5127 getCables()
+  - src/pages/ductbankroute.js:1100 getCables()
+  - src/pages/ductbankroute.js:4662 getCables()
 - `conduitSchedule`
-  - src/pages/ductbankroute.js:5126 getConduits()
+  - src/pages/ductbankroute.js:4661 getConduits()
 - `ductbankSchedule`
-  - src/pages/ductbankroute.js:5125 getDuctbanks()
-  - src/pages/ductbankroute.js:962 getDuctbanks()
+  - src/pages/ductbankroute.js:4660 getDuctbanks()
+  - src/pages/ductbankroute.js:946 getDuctbanks()
 - `settings.ductbankPanZoom`
-  - src/pages/ductbankroute.js:136 getItem(ductbankPanZoom)
+  - src/pages/ductbankroute.js:139 getItem(ductbankPanZoom)
 - `settings.ductbankRouteData`
-  - src/pages/ductbankroute.js:5142 getItem(ductbankRouteData)
+  - src/pages/ductbankroute.js:4677 getItem(ductbankRouteData)
 - `settings.ductbankSession`
-  - src/pages/ductbankroute.js:1052 getItem(ductbankSession)
-  - src/pages/ductbankroute.js:5129 getItem(ductbankSession)
+  - src/pages/ductbankroute.js:1036 getItem(ductbankSession)
+  - src/pages/ductbankroute.js:4664 getItem(ductbankSession)
 
 **Detected Writes**
 - `ductbankSchedule`
-  - src/pages/ductbankroute.js:977 setDuctbanks()
+  - src/pages/ductbankroute.js:961 setDuctbanks()
 - `settings.ductbankPanZoom`
-  - src/pages/ductbankroute.js:150 setItem(ductbankPanZoom)
+  - src/pages/ductbankroute.js:153 setItem(ductbankPanZoom)
 - `settings.ductbankRouteData`
-  - src/pages/ductbankroute.js:5145 removeItem(ductbankRouteData)
+  - src/pages/ductbankroute.js:4680 removeItem(ductbankRouteData)
 - `settings.ductbankSession`
-  - src/pages/ductbankroute.js:1048 setItem(ductbankSession)
-  - src/pages/ductbankroute.js:4859 removeItem(ductbankSession)
+  - src/pages/ductbankroute.js:1032 setItem(ductbankSession)
+  - src/pages/ductbankroute.js:4394 removeItem(ductbankSession)
 
 ### Tray Fill (`cabletrayfill.html`)
 
