@@ -153,6 +153,10 @@ function updateComponentForRename(component, collection, renamesById, findRename
       changed = true;
     }
   });
+  if (sameToken(component.props?.tag, rename.oldDisplayTokens)) {
+    component.props.tag = rename.replacement;
+    changed = true;
+  }
   return changed;
 }
 
