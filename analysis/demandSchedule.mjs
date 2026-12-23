@@ -172,12 +172,15 @@ export function iecDiversityFactor(count) {
  */
 export function categorise(loadType) {
   const t = (loadType || '').toLowerCase();
+  const driven = /motor|pump|fan|compressor|drive|vfd|elevator|escalator|\blifts?\b|conveyor|hoist|\bcranes?\b/.test(t);
+  // Heating before lighting and receptacles, whose tiers would halve it: a strip heater or a heat lamp is at 100% (NEC 220.51).
+  if (/\bheat(?:er|ers|ing)?\b/.test(t) && !driven && !/kitchen|food/.test(t)) return 'hvac';
   if (/light|luminaire|illum|lamp/.test(t))            return 'lighting';
-  if (/recept|outlet|plug|strip/.test(t))               return 'receptacle';
-  if (/motor|pump|fan|compressor|drive|vfd/.test(t))    return 'motor';
+  if (/recept|outlet|plug|power.?strip/.test(t))        return 'receptacle';
+  if (driven)                                           return 'motor';
   if (/kitchen|cook|oven|range|fryer|dishwash/.test(t)) return 'kitchen';
   if (/hvac|\bheat\b|cool|\bac\b|air.cond|chiller|furnace|boiler/.test(t)) return 'hvac';
-  if (/ev|electric.?vehicle|charger|evse/.test(t))      return 'ev';
+  if (/\bevs?\b|electric.?vehicle|charger|evse/.test(t)) return 'ev';
   if (/appliance|washer|dryer|dishwasher/.test(t))      return 'appliance';
   if (/ups|uninterrupt|critical|server|datacen/.test(t)) return 'critical';
   return 'general';

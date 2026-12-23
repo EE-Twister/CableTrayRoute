@@ -56,14 +56,16 @@ The review panel is intentional. It prevents the estimator from silently applyin
 | Category | Keywords | NEC Reference | Demand Factor |
 |---|---|---|---|
 | Lighting | light, luminaire, lamp, illum | NEC Table 220.45 | 100% (all other occupancies, hospitals included); warehouse and hotel tiers selectable |
-| Receptacles | recept, outlet, plug, strip | NEC 220.44 | 100% first 10 kVA; 50% remainder |
-| Motors | motor, pump, fan, compressor, drive, VFD | NEC 430.24 | 100% all + 25% largest |
+| Receptacles | recept, outlet, plug, power strip | NEC 220.44 | 100% first 10 kVA; 50% remainder |
+| Motors | motor, pump, fan, compressor, drive, VFD, elevator, escalator, lift, conveyor, hoist, crane | NEC 430.24 | 100% all + 25% largest |
 | Kitchen / Cooking | kitchen, cook, oven, range, fryer | NEC Table 220.56 | 65%–100% by unit count, not below the two largest pieces |
-| HVAC / Heating | hvac, heat, cool, AC, chiller, furnace | NEC 220.60 | 100% (verify non-coincident) |
-| EV Charging | ev, electric vehicle, charger, EVSE | NEC 625.42 | 100% (continuous load) |
+| HVAC / Heating | hvac, heat, heater, heating, cool, AC, chiller, furnace | NEC 220.60 | 100% (verify non-coincident) |
+| EV Charging | EV as its own word, electric vehicle, charger, EVSE | NEC 625.42 | 100% (continuous load) |
 | Fixed Appliances | appliance, washer, dryer | NEC 220.53 | 100% (the 75% factor is for dwelling units only) |
 | Critical / UPS | ups, critical, server, datacen | NEC 220 | 100% |
 | General / Other | (all others) | NEC 220 | 100% |
+
+Heating is looked for first, so a strip heater is taken at 100% and not halved as a receptacle.
 
 ### NEC 430.24 — Motor Loads
 
