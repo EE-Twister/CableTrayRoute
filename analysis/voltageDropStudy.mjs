@@ -9,6 +9,7 @@
 
 import { NEC_AMPACITY_TABLE } from './autoSize.mjs';
 import { calculateVoltageDropResult, describeVoltageDropBasis } from '../src/voltageDrop.js';
+import { createCableRacewayMaterial, withRacewayMaterial } from './cableRacewayMaterial.mjs';
 import { awgSizeProblem, conductorMaterialOf, conductorSizeLabel, parseConductorSize } from '../utils/conductorSize.mjs';
 import { enteredPowerFactor, loadCurrent } from './loadPower.mjs';
 import { cableLengthFt } from '../utils/cableLength.mjs';
@@ -369,6 +370,8 @@ export function evaluateCable(cable, lengthFt, limits = NEC_LIMITS) {
       }),
       powerFactor: powerFactorSource,
     },
+    // The Table 9 column the drop was worked out with, and why. Null where a typed resistance or a DC value was used.
+    conduit: describeVoltageDropBasis(normalizedCable).startsWith('NEC Ch. 9 Table 9') ? cable?._racewayMaterial ?? null : null,
     basis: `NEC 2023 voltage-drop informational-note recommendation; ${describeVoltageDropBasis(normalizedCable)}`,
     resultContract: createCalculationResult({
       ...calculatedResult.resultContract,
@@ -495,9 +498,16 @@ export function recommendConductorForDrop(cable, targetDropPct) {
   return null;
 }
 
+/**
+ * @param {any[]} [cables]
+ * @param {{ loads?: any[], loadFlow?: any, limits?: any, source?: any, raceways?: { trays?: any[], conduits?: any[], ductbanks?: any[] } }} [options]
+ *   `raceways` is the Raceway Schedule: the conduit each cable is assigned to decides the Table 9 column
+ */
 export function runVoltageDropStudy(cables = [], options = {}) {
   const limits = { ...NEC_LIMITS, ...options.limits };
-  const resolvedCables = resolveCableStudyInputs(cables, options.loads, options.loadFlow, options.source);
+  const racewayMaterial = createCableRacewayMaterial(options.raceways);
+  const resolvedCables = resolveCableStudyInputs(cables, options.loads, options.loadFlow, options.source)
+    .map(cable => withRacewayMaterial(cable, racewayMaterial));
   let results = addCombinedPathResults(resolvedCables.map(cable => evaluateCable(cable, undefined, limits)), limits);
   results = results.map((result, index) => {
     if (!result.evaluated || !result.pathEvaluated || result.topologyStatus !== 'radial'
@@ -549,6 +559,8 @@ export function runVoltageDropStudy(cables = [], options = {}) {
   if (ratingAssumed) warnings.push(`${ratingAssumed} cable(s) use the insulation rating as the operating voltage because no operating, load-flow or load-list voltage was found; enter the operating voltage for an accurate percent drop.`);
   const phasesAssumed = results.filter(result => result.evaluated && result.inputSource?.phases === 'assumed').length;
   if (phasesAssumed) warnings.push(`${phasesAssumed} cable(s) have no phases entered and were taken as three-phase; a single-phase circuit drops 15% more at the same current. Enter Phases in the Cable Schedule.`);
+  const conduitAssumed = results.filter(result => result.evaluated && result.conduit?.source === 'assumed').length;
+  if (conduitAssumed) warnings.push(`${conduitAssumed} cable(s) have no conduit of a known type and were taken as in PVC conduit; in steel conduit a large conductor drops up to 19% more. Assign them to a conduit in the Raceway Schedule.`);
   if (summary.notEvaluated) warnings.push(`${summary.notEvaluated} cable(s) could not be evaluated.`);
   if (summary.combinedFail) warnings.push(`${summary.combinedFail} feeder-plus-branch path(s) exceed the combined recommendation.`);
   const topologyIssues = results.filter(result => result.topologyStatus !== 'radial');

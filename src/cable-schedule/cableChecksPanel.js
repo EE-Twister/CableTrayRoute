@@ -14,10 +14,11 @@ const MOST_LIVE = 1500;
 const key = value => String(value ?? '').trim().toLowerCase();
 
 function readChecks() {
+  const raceways = { trays: dataStore.getTrays(), conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks() };
   const { result: loadFlow } = savedLoadFlow(dataStore.getStudies(), { loadFlow: dataStore.getStudyAssessment('loadFlow') });
   return checkCables(dataStore.getCables(), {
     loads: dataStore.getLoads(), equipment: dataStore.getEquipment(), loadFlow, limits: voltageDropLimits(dataStore.getDesignBasis()),
-    conduitIds: collectRacewayOptions({ conduits: dataStore.getConduits(), ductbanks: dataStore.getDuctbanks() }),
+    conduitIds: collectRacewayOptions({ conduits: raceways.conduits, ductbanks: raceways.ductbanks }), raceways,
   });
 }
 

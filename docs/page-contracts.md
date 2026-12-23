@@ -1738,6 +1738,9 @@ Coverage: 80 contracts for 80 navigation routes.
 **Project Inputs**
 - `cableSchedule` (schedule, required): Cable tags, endpoints, conductor details, lengths, and raceway assignments.
 - `loadList` (schedule, required): Load tags, source relationships, demand values, and operating metadata.
+- `conduitSchedule` (schedule, optional): Type and material of the conduit a cable is assigned to, for its NEC Table 9 column.
+- `ductbankSchedule` (schedule, optional): The conduits inside ductbanks.
+- `traySchedule` (schedule, optional): Tells a cable in a tray from one whose conduit is missing.
 - `oneLineDiagram` (model, optional): Symbols for the equipment along a cable path.
 - `studyResults.loadFlow` (study-result, optional): Operating current or voltage context when available.
 - `settings.studyProvenance` (setting, optional): Input hash and source provenance used to reject stale study context.

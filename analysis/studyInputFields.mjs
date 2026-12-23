@@ -73,7 +73,8 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   motorStart: ['cables', 'equipment', 'loads', 'oneLine'],
   reliability: ['loads', 'oneLine'],
   // The schedules
-  voltageDropStudy: ['cables', 'loads', 'designBasis'],
+  // The conduit a cable is assigned to decides its Table 9 column
+  voltageDropStudy: ['cables', 'loads', 'conduits', 'ductbanks', 'designBasis'],
   demandSchedule: ['loads'],
   voltageFlicker: SCHEDULED_LOAD,
   busDuctSizing: [...SCHEDULED_LOAD, 'designBasis', 'projectMeta'],

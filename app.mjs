@@ -92,6 +92,7 @@ import { trayCableLoad } from './analysis/supportSpan.mjs';
 import './site.js';
 import { clearConduitCache, getProjectState, setProjectState } from './projectStorage.js';
 import { calculateVoltageDrop } from './src/voltageDrop.js';
+import { createCableRacewayMaterial, withRacewayMaterial } from './analysis/cableRacewayMaterial.mjs';
 import { exportRoutesDXF } from './bimExport.mjs';
 import { exportToGLTF2 } from './src/exporters/gltf2.mjs';
 import { buildRouteDecisionScore, buildRouteMetrics, buildRouteSceneModel } from './src/routing/routeSceneModel.mjs?v=4';
@@ -2794,8 +2795,19 @@ const renderBatchResults = async (results) => {
         elements.cancelRoutingBtn.style.display = 'none';
     };
 
+    // The conduits don't change while a batch is routed, so they are indexed once.
+    const noConduits = [];
+    let racewayMaterial = { conduits: null, ductbanks: null, of: createCableRacewayMaterial() };
+    const racewayMaterialOf = () => {
+        const conduits = state.conduitData || noConduits;
+        const ductbanks = state.ductbankData?.ductbanks || noConduits;
+        if (racewayMaterial.conduits !== conduits || racewayMaterial.ductbanks !== ductbanks) {
+            racewayMaterial = { conduits, ductbanks, of: createCableRacewayMaterial({ conduits, ductbanks }) };
+        }
+        return racewayMaterial.of;
+    };
     const finishResult = (cable, result) => applyResultToCable(cable, result, {
-        voltageDrop: (item, length) => calculateVoltageDrop(item, length, item.phase ?? item.phases ?? 3),
+        voltageDrop: (item, length) => calculateVoltageDrop(withRacewayMaterial(item, racewayMaterialOf()), length, item.phase ?? item.phases ?? 3),
         pullCheck: state.pullChecksEnabled
             ? (item, segments) => buildCablePullPlan(segments, item, {
                 ...getPullCheckOptions(),

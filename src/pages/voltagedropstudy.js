@@ -1,6 +1,7 @@
 import { barChartHtml, stackedBarHtml, statusBadgeHtml, statusLegendHtml, voltageDropBarRows } from '../components/resultViz.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
 import { runVoltageDropStudy } from '../../analysis/voltageDropStudy.mjs';
+import { COLUMN_NAMES } from '../../analysis/cableRacewayMaterial.mjs';
 import { voltageDropLimits } from '../../analysis/designLimits.mjs';
 import { describeStudyAnswer } from '../../analysis/studyAnswers.mjs';
 import '../../analysis/answers/sizing.mjs';
@@ -11,10 +12,13 @@ import { limitRecord } from '../voltage-drop/inputRecords.mjs';
 import { valueSourceTagHtml } from '../components/valueSourceTag.js';
 import {
   getCables,
+  getConduits,
   getDesignBasis,
+  getDuctbanks,
   getLoads,
   getOneLine,
   getStudies,
+  getTrays,
   setCables,
   captureStudyRunContext,
   saveStudyResult,
@@ -147,6 +151,13 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
   }
 
+  /** The Table 9 column behind the drop. A result saved before it was kept has none. */
+  function conduitCell({ conduit }) {
+    if (!conduit) return '—';
+    const why = conduit.source === 'assumed' ? ' (assumed)' : conduit.raceway ? ` (${conduit.raceway})` : '';
+    return `<span title="${esc(conduit.text)}">${esc(COLUMN_NAMES[conduit.column])}${esc(why)}</span>`;
+  }
+
   function renderTable(results) {
     if (!results.length) {
       resultsEl.innerHTML = '<p>No cables to display.</p>';
@@ -179,6 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>${esc(result.from)}</td>
             <td>${esc(result.to)}</td>
             <td>${esc(result.conductorSize)} ${esc(result.material)}</td>
+            <td>${conduitCell(result)}</td>
             <td class="num">${result.lengthFt > 0 ? result.lengthFt.toFixed(0) : '—'}</td>
             <td class="num">${result.currentA > 0 ? result.currentA.toFixed(1) : '—'}</td>
             <td>${esc(result.inputSource?.current || 'missing')}</td>
@@ -190,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <h2 class="study-chart__title">Every cable against its limit, worst first</h2>
       ${barChartHtml(barRows(results), { unit: '%', ariaLabel: 'Voltage drop per cable against its limit' })}
       ${statusLegendHtml(results.some(result => !result.evaluated) ? ['pass', 'warn', 'fail', 'na'] : undefined)}
-      <p class="field-hint">The upright line on each bar marks the drop that cable is allowed. The table below has the details. Press a cable to open it in the Cable Schedule.</p>
+      <p class="field-hint">The upright line on each bar marks the drop that cable is allowed. The table below has the details. Press a cable to open it in the Cable Schedule. The conduit a cable is assigned to decides its resistance and reactance (NEC Chapter 9 Table 9). Without one, PVC is assumed; steel conduit drops more.</p>
       <div class="table-scroll">
         <table class="results-table" aria-label="Voltage drop recommendation results">
           <thead><tr>
@@ -206,6 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <th scope="col">From</th>
             <th scope="col">To</th>
             <th scope="col">Conductor</th>
+            <th scope="col">Conduit used</th>
             <th scope="col" class="num">Length (ft)</th>
             <th scope="col" class="num">Current (A)</th>
             <th scope="col">Current from</th>
@@ -269,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
       study = runVoltageDropStudy(source.cables, {
         loads: source.loads,
         loadFlow: source.loadFlow,
+        raceways: { trays: getTrays(), conduits: getConduits(), ductbanks: getDuctbanks() },
         limits: voltageDropLimits(getDesignBasis()),
       });
       study.loadFlowUse = describeLoadFlowUse(source, study.sourceCounts);
@@ -352,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function exportCSV() {
     if (!resultUsable(lastStudy)) return;
     const headers = [
-      'Cable', 'From', 'To', 'Conductor', 'Length (ft)', 'Current (A)', 'Current Source',
+      'Cable', 'From', 'To', 'Conductor', 'Conduit Used', 'Length (ft)', 'Current (A)', 'Current Source',
       'Voltage (V)', 'Individual Drop (%)', 'Individual Limit (%)', 'Individual Status',
       'Connected Path', 'Combined Drop (%)', 'Combined Limit (%)', 'Combined Status',
       'Recommended Conductor', 'Recommended Drop (%)', 'Basis', 'Validity', 'Units',
@@ -366,6 +380,7 @@ document.addEventListener('DOMContentLoaded', () => {
       From: result.from,
       To: result.to,
       Conductor: `${result.conductorSize} ${result.material}`,
+      'Conduit Used': result.conduit?.text || '',
       'Length (ft)': result.lengthFt || '',
       'Current (A)': result.currentA || '',
       'Current Source': result.inputSource?.current || '',

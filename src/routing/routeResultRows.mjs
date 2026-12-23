@@ -30,9 +30,10 @@ export function rowIndexForCable(cable, rows, cables) {
 export function applyResultToCable(cable, result, { voltageDrop, pullCheck = null }) {
     const routed = Boolean(result.success);
     // voltageDrop gives null when the cable lacks the data (load, voltage,
-    // supported size); that must not abort the batch.
-    const drop = routed ? voltageDrop(cable, result.total_length) : null;
+    // supported size); that must not abort the batch. It gets the cable with its
+    // new route, because the conduit on it decides the resistance.
     cable.route_segments = routed ? result.route_segments : [];
+    const drop = routed ? voltageDrop(cable, result.total_length) : null;
     cable.voltage_drop_pct = Number.isFinite(drop) ? drop : null;
     const pull = routed && pullCheck ? pullCheck(cable, result.route_segments) : null;
     let mode = 'Automatic';
