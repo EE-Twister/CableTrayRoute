@@ -1,7 +1,7 @@
 /** The rows of the Motor Starting page: what each motor's fields hold, where each value is from, and how they are read back. */
 import { escapeHtml } from '../htmlSafety.mjs';
 import { ASSUMED_STARTING_POWER_FACTOR, enteredPowerFactor } from '../../analysis/loadPower.mjs';
-import { getStarterProfile, loadTorqueState, normalizeMotorStartInput } from '../../analysis/motorStartCalc.mjs';
+import { LIBRARY_MOTOR_DATA, getStarterProfile, loadTorqueState, normalizeMotorStartInput, unconfirmedMotorData, unconfirmedWords } from '../../analysis/motorStartCalc.mjs';
 import { defaultValue, missingValue, projectValue, studyValue, typedValue } from '../../analysis/valueRecord.mjs';
 import { showValueSource } from '../components/valueSourceTag.js';
 
@@ -146,7 +146,7 @@ export function readMotorRow(row, source) {
   const speeds = ['speed', 'synchronous_speed_rpm', 'locked_rotor_torque_pct', 'breakdown_torque_pct'];
   const pick = (record, names) => Object.fromEntries(names.filter(key => record?.[key] !== undefined).map(key => [key, record[key]]));
   const motor = { ...pick(source, ['id', 'tag', 'name', 'label', ...speeds]), props: pick(source?.props, speeds) };
-  return normalizeMotorStartInput(motor, {
+  const input = normalizeMotorStartInput(motor, {
     ...(name ? { tag: name } : {}),
     hp: number('hp'),
     voltage: number('volts'), pf: number('pf'), efficiency: number('eff'), inrushMultiple: number('inrush'), starting_pf: number('startpf'),
@@ -158,7 +158,17 @@ export function readMotorRow(row, source) {
     ramp_time_s: ['vfd', 'soft_starter'].includes(type) ? time : undefined,
     wye_delta_switch_time_s: type === 'wye_delta' ? time : undefined,
   });
+  // A number typed here is confirmed, also when it is the library's own.
+  const untouched = part => LIBRARY_MOTOR_DATA[part].fields.every(field => row.querySelector(`.motor-${field}`)?.dataset.projectInputState === 'linked');
+  const unconfirmed = unconfirmedMotorData(input).filter(untouched);
+  return unconfirmed.length ? { ...input, unconfirmed } : input;
 }
+
+/** The fields that still hold the library's values, with the words for beside them. @returns {Array<[Element, string]>} */
+export const unconfirmedInRow = (row, input) => (input.unconfirmed || []).map(part => [
+  row.querySelector(`.motor-${LIBRARY_MOTOR_DATA[part].fields[0]}`),
+  `The ${unconfirmedWords([part])} came with the library symbol. Type the real value, or the same one again to confirm it.`,
+]);
 
 /** The fields a row still lacks, with the words for beside them. @returns {Array<[Element, string]>} */
 export function missingInRow(row, input) {

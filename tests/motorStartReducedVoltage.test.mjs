@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runMotorStart } from '../analysis/motorStartCalc.mjs';
 
-const motor = { id: 'M', type: 'motor', hp: 100, voltage: 480, inertia: 5, thevenin_r: 0.01, thevenin_x: 0.03 };
+// Uncoupled: no load torque at any speed. A blank one would be missing.
+const motor = { id: 'M', type: 'motor', hp: 100, voltage: 480, inertia: 5, thevenin_r: 0.01, thevenin_x: 0.03, load_torque_curve: '0:0 100:0' };
 const start = (props = {}) => runMotorStart({ oneLine: { sheets: [{ components: [{ ...motor, ...props }] }] } }).M;
 const dol = start();
 

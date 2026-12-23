@@ -7,7 +7,7 @@ import { place } from './helpers/oneLinePlacementFixture.mjs';
 
 const run = component => runMotorStart({ oneLine: { sheets: [{ components: [component] }] } })[component.id];
 const near = (actual, expected, tolerance, message) => assert.ok(Math.abs(actual - expected) <= tolerance, `${message}: expected ${expected}, got ${actual}`);
-const motor = { id: 'M', type: 'motor', hp: 100, voltage: 480, inertia: 5, thevenin_r: 0.01, thevenin_x: 0.03 };
+const motor = { id: 'M', type: 'motor', hp: 100, voltage: 480, inertia: 5, thevenin_r: 0.01, thevenin_x: 0.03, load_torque_curve: '0:0 100:0' };
 
 describe('motor acceleration', () => {
   it('matches the closed form of the Kloss curve', () => {
@@ -18,9 +18,9 @@ describe('motor acceleration', () => {
     near(run({ ...motor, thevenin_r: 1e-9, thevenin_x: 0, locked_rotor_torque_pct: 72.129, breakdown_torque_pct: 200 }).accelTime, 2.107, 0.015, 'seconds');
   });
 
-  it('brings a library motor up to speed', () => {
+  it('brings a motor with the load curve of the old library up to speed', () => {
     // 150 hp, 0.5 kg.m2, load rising to 100 % at full speed. It was always 60.01 s.
-    const result = run(place('motor_load', 'L'));
+    const result = run({ ...place('motor_load', 'L'), thevenin_r: 0.02, thevenin_x: 0.08, inertia: 0.5, load_torque_curve: '0:0 100:100' });
     assert.ok(result.accelTime > 0.1 && result.accelTime < 1, `${result.accelTime} s`);
     assert.equal('reachedSpeed' in result, false);
   });

@@ -332,6 +332,25 @@ function stepMotorStart({ hp, volts, lockedRotorAmps, inrushMultiple, zThevenin,
   return { peakLineAmps, deepestDip, accelTime: 60, reachedSpeed: false };
 }
 
+/**
+ * What a motor drawn before December 2026 carried from the symbol library: the same supply, inertia and load torque for
+ * every motor. A value still at these numbers was not entered by anybody, or happens to be the same. Each part has the
+ * fields of the Motor Starting page that hold it.
+ */
+export const LIBRARY_MOTOR_DATA = Object.freeze({
+  supply: { fields: ['r', 'x'], words: 'supply R and X (0.02 and 0.08 Ω)', same: input => input.theveninR === 0.02 && input.theveninX === 0.08 },
+  inertia: { fields: ['inertia'], words: 'inertia (0.5 kg·m²)', same: input => input.inertia === 0.5 },
+  load: { fields: ['load'], words: 'load torque (0:0 100:100)', same: input => [input.loadTorqueCurve ?? ''].flat().join(' ').split(/[,\s]+/).filter(Boolean).join(' ') === '0:0 100:100' },
+});
+
+/** The parts of a motor's data that nobody confirmed. A drive's start rests on the supply alone. @returns {Array<keyof typeof LIBRARY_MOTOR_DATA>} */
+export function unconfirmedMotorData(input = {}) {
+  return Object.keys(LIBRARY_MOTOR_DATA).filter(part => (part === 'supply' || input.type !== 'vfd') && LIBRARY_MOTOR_DATA[part].same(input));
+}
+
+/** "supply R and X (0.02 and 0.08 Ω) and inertia (0.5 kg·m²)" @param {string[]} parts */
+export const unconfirmedWords = parts => parts.map(part => LIBRARY_MOTOR_DATA[part]?.words || part).join(', ').replace(/, ([^,]*)$/, ' and $1');
+
 /** Whether a load torque curve is entered: at least one point, and every point speed:torque in numbers. */
 export function loadTorqueState(spec) {
   const points = Array.isArray(spec) ? spec : String(spec ?? '').split(/[,\s]+/).filter(Boolean);
@@ -385,6 +404,9 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
   const maxAccelerationTimeSec = Number(criteria.maxAccelerationTimeSec) || 10;
   const sagPasses = voltageSagPct <= maxVoltageSagPct;
   const timePasses = accelerationTime === null ? null : reachedSpeed && accelerationTime <= maxAccelerationTimeSec;
+  // Values that came with the library symbol can fail a motor, and never pass it.
+  const unconfirmed = Array.isArray(input.unconfirmed) ? input.unconfirmed : [];
+  const fails = !sagPasses || timePasses === false;
   return {
     ...input,
     ready: true,
@@ -396,9 +418,12 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
     ...(reachedSpeed ? {} : { reachedSpeed: false }),
     starterType: input.type,
     // Without the load torque the time isn't worked out, and a start without a time is no pass.
-    status: !sagPasses || timePasses === false ? 'review' : timePasses === null ? 'incomplete' : 'pass',
+    status: fails ? 'review' : timePasses === null || unconfirmed.length ? 'incomplete' : 'pass',
     // A wye-delta start without a time leaves out the change to delta, whose dip can be the deeper one.
-    checks: { voltageSag: sagPasses && timePasses === null && input.type === 'wye_delta' ? null : sagPasses, accelerationTime: timePasses }
+    checks: {
+      voltageSag: sagPasses && ((timePasses === null && input.type === 'wye_delta') || unconfirmed.includes('supply')) ? null : sagPasses,
+      accelerationTime: timePasses && unconfirmed.length ? null : timePasses
+    }
   };
 }
 
@@ -408,8 +433,8 @@ export function calculateMotorStartCase(input = {}, criteria = {}) {
  *   one-line (e.g. from a saved project snapshot), a sheet array, or an
  *   options object carrying `oneLine`. Defaults to the active project's
  *   stored one-line.
- * @returns {Object<string,{inrushKA:number,voltageSagPct:number|null,accelTime:number|null,starterType:string,reachedSpeed?:false,requiredInputs?:string[]}>}
- *   `accelTime` is null without an inertia. `reachedSpeed` is false, and `accelTime` 60, when the motor stalls.
+ * @returns {Object<string,{inrushKA:number,voltageSagPct:number|null,accelTime:number|null,starterType:string,reachedSpeed?:false,requiredInputs?:string[],unconfirmed?:string[]}>}
+ *   `accelTime` is null without an inertia or a load torque. Values that came with the library symbol are in `unconfirmed` too. `reachedSpeed` is false, and `accelTime` 60, when the motor stalls.
  */
 export function runMotorStart(input = {}) {
   // Accepts an options object ({ oneLine }) or a one-line model ({ sheets }) / sheet array directly.
@@ -464,29 +489,34 @@ export function runMotorStart(input = {}) {
     const inertia = Number(c.inertia ?? c.props?.inertia) || 0;
     const noImpedance = Zth > 0 ? [] : ['Thevenin R or X (source impedance at the motor terminals)'];
     const speed   = firstPositive(c.speed, c.synchronous_speed_rpm, c.props?.synchronous_speed_rpm, c.props?.speed) || 1800;
-    const loadCurve = parseTorqueCurve(
-      c.load_torque_curve ?? c.load_torque ?? c.props?.load_torque_curve ?? c.props?.load_torque
-    );
+    const loadTorqueCurve = c.load_torque_curve ?? c.load_torque ?? c.props?.load_torque_curve ?? c.props?.load_torque;
+    const loadCurve = parseTorqueCurve(loadTorqueCurve);
     const profile = getStarterProfile(c);
+    const unconfirmed = unconfirmedMotorData({ type: profile.type, theveninR, theveninX, inertia, loadTorqueCurve });
+    const notConfirmed = unconfirmed.map(part => `Confirmation of the ${unconfirmedWords([part])}, which came with the library symbol`);
 
     if (profile.type === 'vfd') {
       const limitedI = Ifl * profile.vfdCurrentLimitPu;
       const Vdrop = Math.sqrt(3) * limitedI * Zth;
+      const requiredInputs = [...noImpedance, ...notConfirmed];
       results[c.id] = {
         inrushKA: Number((limitedI / 1000).toFixed(2)),
         voltageSagPct: noImpedance.length ? null : Number(((Vdrop / V) * 100).toFixed(2)),
         accelTime: Number(profile.rampTimeSec.toFixed(2)),
         starterType: 'vfd',
-        ...(noImpedance.length ? { requiredInputs: noImpedance } : {}),
+        ...(requiredInputs.length ? { requiredInputs } : {}),
+        ...(unconfirmed.length ? { unconfirmed } : {}),
       };
       return;
     }
 
+    // Without a load torque the motor is taken at standstill, as without an inertia: a time with no load would be too short.
+    const noLoad = loadTorqueState(loadTorqueCurve) === 'missing';
     const { peakLineAmps, deepestDip, accelTime, reachedSpeed } = stepMotorStart({
-      hp, volts: V, lockedRotorAmps: Ilr, inrushMultiple: multiple, zThevenin: Zth, supply, inertia, speedRpm: speed, profile, loadCurve, curve: motorSpeedCurve(c)
+      hp, volts: V, lockedRotorAmps: Ilr, inrushMultiple: multiple, zThevenin: Zth, supply, inertia: noLoad ? 0 : inertia, speedRpm: speed, profile, loadCurve, curve: motorSpeedCurve(c)
     });
 
-    const requiredInputs = [...noImpedance, ...(inertia > 0 ? [] : ['Combined motor and load inertia'])];
+    const requiredInputs = [...noImpedance, ...(inertia > 0 ? [] : ['Combined motor and load inertia']), ...(noLoad ? ['Load torque curve (speed %:torque %)'] : []), ...notConfirmed];
     results[c.id] = {
       // The highest line current the starter draws, which is what produced the reported sag.
       inrushKA: Number((peakLineAmps / 1000).toFixed(2)),
@@ -495,6 +525,7 @@ export function runMotorStart(input = {}) {
       starterType: profile.type,
       ...(reachedSpeed ? {} : { reachedSpeed: false }),
       ...(requiredInputs.length ? { requiredInputs } : {}),
+      ...(unconfirmed.length ? { unconfirmed } : {}),
     };
   });
   return results;

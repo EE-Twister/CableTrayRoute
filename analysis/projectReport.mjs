@@ -969,7 +969,7 @@ export function buildMotorStartSection(studies = {}, approvals = {}, options = {
     voltageSagPct: e.voltageSagPct ?? e.voltage_sag_pct ?? '—',
     accelTime:    e.reachedSpeed === false ? 'Did not reach speed' : e.accelTime ?? e.accel_time   ?? '—',
     method:       e.starterType  ?? e.method       ?? e.startMethod  ?? '—',
-    status:       e.status ?? (e.ready === false ? 'inputs required' : e.reachedSpeed === false ? 'did not reach speed' : '—'),
+    status:       e.status ?? (e.ready === false ? 'inputs required' : e.reachedSpeed === false ? 'did not reach speed' : e.requiredInputs?.length ? 'incomplete' : '—'),
   }));
 
   return {

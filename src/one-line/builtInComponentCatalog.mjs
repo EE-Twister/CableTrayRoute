@@ -42,8 +42,7 @@ export function createBuiltInComponents({
         code_letter: 'G', locked_rotor_kva_per_hp: 5.6, full_load_efficiency_pct: 95.0,
         full_load_pf: 0.90, service_factor: 1.15, starter_type: 'dol', vfd_current_limit_pu: 1.1,
         initial_voltage_pu: 0.3, ramp_time_s: 10, wye_delta_switch_time_s: 5,
-        autotransformer_tap: 0.65, lr_current_pu: 6.0, thevenin_r: 0.02, thevenin_x: 0.08,
-        inertia: 0.5, load_torque_curve: '0:0 100:100', commissioning_state: 'in_service',
+        autotransformer_tap: 0.65, lr_current_pu: 6.0, commissioning_state: 'in_service',
         service_status: 'normal', notes: ''
       }
     },

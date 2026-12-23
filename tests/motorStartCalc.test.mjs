@@ -83,7 +83,7 @@ it('runMotorStart reports sag as not computed when no Thevenin impedance is give
   ] }] });
   const results = runMotorStart();
   assert.strictEqual(results.MTR.voltageSagPct, null);
-  assert(results.MTR.requiredInputs.length === 1);
+  assert.deepStrictEqual(results.MTR.requiredInputs, ['Thevenin R or X (source impedance at the motor terminals)', 'Load torque curve (speed %:torque %)']);
   assert(results.MTR2.voltageSagPct > 1.5 && results.MTR2.voltageSagPct < 3.5, `${results.MTR2.voltageSagPct}`);
 });
 

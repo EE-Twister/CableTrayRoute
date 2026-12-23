@@ -98,7 +98,7 @@ export function createStudyInputFieldSpecs({
       { name: 'inrushMultiple', label: 'Inrush Multiple (x FLA)', type: 'number', required: false, defaultValue: 6 },
       ...['R', 'X'].map(part => ({ name: `thevenin_${part.toLowerCase()}`, label: `Thevenin ${part} (ohm)`, type: 'number', required: false, defaultValue: '' })),
       { name: 'inertia', label: 'Inertia (kg*m^2)', type: 'number', required: false, defaultValue: '' },
-      { name: 'load_torque_curve', label: 'Load Torque Curve (speed%:torque%)', type: 'textarea', required: false, rows: 3, defaultValue: '0:0 100:100' },
+      { name: 'load_torque_curve', label: 'Load Torque Curve (speed%:torque%)', type: 'textarea', required: false, rows: 3, defaultValue: '' },
       ...[['locked_rotor_torque_pct', 'Locked-Rotor Torque (% of rated)'], ['breakdown_torque_pct', 'Breakdown Torque (% of rated)'],
         ['start_time_s', 'Start Time (s)'], ['stall_time', 'Stall Time (s)']].map(([name, label]) => ({ name, label, type: 'number', required: false, defaultValue: '' })),
       { name: 'synchronous_speed_rpm', label: 'Synchronous Speed (rpm)', type: 'number', required: false, defaultValue: '' },
