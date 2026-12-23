@@ -1,6 +1,7 @@
 /** Stores Data Manager edits: on the diagram, and in the schedule rows its components belong to. */
 import { getEquipment, getLoads, getOneLine, getPanels, setEquipment, setLoads, setOneLine, setPanels } from '../dataStore.mjs';
 import { applyOneLineDataImport } from '../analysis/oneLineDataManager.mjs';
+import { hasOwnRating } from '../analysis/oneLineComponentRatings.mjs';
 import { SHARED_COLLECTIONS, planSharedTagEdits, rowsWithTags, rowsWithVoltage, schedulesOf } from '../analysis/oneLineSharedEdit.mjs';
 
 const readSchedules = () => ({ equipment: getEquipment(), panels: getPanels(), loads: getLoads() });
@@ -35,7 +36,8 @@ export function saveOneLineDataEdits(edits) {
     keep(rowsWithTags(rows, tags));
     voltages.forEach(edit => {
       const component = byId.get(edit.componentId);
-      if (component && result.applied.has(`${edit.componentId}:voltageKv`)) keep(rowsWithVoltage(rows, [component], Number(edit.value)));
+      // The rating of a breaker is not the voltage of its row, which is that of the system.
+      if (component && !hasOwnRating(component) && result.applied.has(`${edit.componentId}:voltageKv`)) keep(rowsWithVoltage(rows, [component], Number(edit.value)));
     });
     if (changed) { store[name](rows); touched.add(SHARED_COLLECTIONS[name]); }
   });
