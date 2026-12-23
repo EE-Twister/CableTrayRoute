@@ -759,6 +759,32 @@ describe('missing group or temperature class is incomplete, not a pass', () => {
     assert.deepEqual(['ta', 'tb', 'tc', 't'].map(type => pass('2', type)), [true, true, true, true]);
   });
 
+  it('an area with gas and dust asks for both groups, and compares each', () => {
+    // IEC 60079-0: Group II equipment is for gas and Group III for dust. Zone 1 and Zone 21, IIB and IIIB.
+    //   https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf
+    const both = { id: 'a', label: 'Mill', standard: 'IEC', iecZone: '1', dustZone: '21', gasGroup: 'IIB', dustGroup: 'IIIB', tRating: 'T4' };
+    const sensor = over => ({ id: 'e', label: 'Sensor', hazAreaId: 'a', exProtection: 'ia', tRating: 'T4', certNumber: 'X', ...over });
+    const row = (area, over) => study(area, sensor(over)).equipment[0];
+    // The dust-only marking passed here before.
+    const dustOnly = row({ ...both, dustGroup: undefined }, { exGroup: 'IIIC' });
+    assert.strictEqual(dustOnly.pass, null);
+    assert.ok(dustOnly.warnings.some(text => /its dust group is not specified/.test(text)) && dustOnly.warnings.some(text => /no gas group is entered for the equipment/.test(text)));
+    assert.strictEqual(row(both, { exGroup: 'IIIC' }).pass, null);
+    assert.strictEqual(row(both, { exGroup: 'IIC' }).pass, null);
+    assert.strictEqual(row(both, { exGroup: 'IIC', exDustGroup: 'IIIC' }).pass, true);
+    assert.strictEqual(row(both, { exGroup: 'IIA', exDustGroup: 'IIIC' }).pass, false);
+    assert.strictEqual(row(both, { exGroup: 'IIC', exDustGroup: 'IIIA' }).pass, false);
+    assert.strictEqual(row(both, { exGroup: 'I' }).pass, false);
+    // A nameplate with both groups also suits an area with one hazard.
+    const dual = { exGroup: 'IIC', exDustGroup: 'IIIC' };
+    assert.strictEqual(row({ ...both, iecZone: undefined, gasGroup: 'IIIC', dustGroup: undefined }, dual).pass, true);
+    assert.strictEqual(row({ ...both, dustZone: undefined }, dual).pass, true);
+    // A gas group entered for a dust zone is not a dust group.
+    assert.strictEqual(row({ ...both, iecZone: undefined, dustGroup: undefined }, { exGroup: 'IIIA' }).pass, null);
+    const [area] = study(both, sensor(dual)).areas;
+    assert.deepEqual([area.designation, area.gasGroup], ['Zone 1 and Zone 21', 'IIB and IIIB']);
+  });
+
   it('names Group IIIA after combustible flyings, not conductive ones', () => {
     // "IIIA: combustible fibers and lint (flyings)"; conductive dust is IIIC.
     //   https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf

@@ -125,7 +125,7 @@
             </table>
             </div>
             Source: <a href="https://hsa.ie/eng/topics/atex/atex_delivery_guide/organisational_measures" rel="noopener">Health and Safety Authority (Ireland), protection concepts and zones</a>, and <a href="https://download.beckhoff.com/download/Document/Catalog/Beckhoff_Explosion_protection_e.pdf" rel="noopener">Beckhoff, explosion protection</a>, for the levels of d, e and o.</li>
-          <li><strong>Equipment group vs. gas/dust group:</strong> An equipment group must cover the area's hazard severity. Group IIC covers IIB and IIA; Group IIIC covers IIIB and IIIA.</li>
+          <li><strong>Equipment group vs. gas/dust group:</strong> An equipment group must cover the area's hazard severity. Group IIC covers IIB and IIA; Group IIIC covers IIIB and IIIA. An area with a gas zone and a dust zone has two groups, and a device in it needs both on its nameplate.</li>
           <li><strong>T-rating (maximum surface temperature):</strong> Equipment T-rating must be ≤ the area's required T-class (T6 = 85 °C is the most restrictive; T1 = 450 °C is least restrictive).</li>
         </ol>
         <p class="hint"><strong>Note:</strong> This tool provides a compatibility screening check. A formal area classification study per API RP 505 or IEC 60079-10-1 and the Authority Having Jurisdiction (AHJ) approval are required before installation.</p>
@@ -273,7 +273,7 @@
       <ul>
         <li><strong>Area ID:</strong> The area the device stands in. The box offers the IDs of the Classified Areas tab and says so when one doesn't exist.</li>
         <li><strong>Ex Protection Type:</strong> IEC 60079 protection method (db = flameproof, eb and ec = increased safety, ia/ib = intrinsic safety, ta/tb/tc = dust enclosure, etc.). Method &amp; Standards lists the zones each type suits.</li>
-        <li><strong>Equipment Group:</strong> IEC group stamped on the nameplate (IIA/IIB/IIC for gas; IIIA/IIIB/IIIC for dust).</li>
+        <li><strong>Equipment Group:</strong> IEC group stamped on the nameplate (IIA/IIB/IIC for gas; IIIA/IIIB/IIIC for dust). If it has one of each, enter the dust group as the second group.</li>
         <li><strong>T-Rating:</strong> Maximum surface temperature class stamped on the nameplate (T1–T6). Must be ≤ area requirement.</li>
         <li><strong>Cert Number:</strong> ATEX, IECEx, or NEC listing certificate reference for traceability.</li>
       </ul>

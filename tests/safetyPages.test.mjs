@@ -149,6 +149,22 @@ const cases = {
     await page.wait(20);
     assert.match(answer(page), /Partly checked Motor can’t be judged.*Ex e does not state its level, and Zone 1 needs Ex eb\. Select the level on the nameplate/);
     assert.match(text(find('.haz-zones')), /Here, level unknown/);
+    // Gas and dust in one area: the second group appears with the second zone, and both are saved.
+    const set = (selector, value) => { find(selector).value = value; find(selector).dispatchEvent(new Event('change', { bubbles: true })); };
+    assert.equal(find('.area-second-group').hidden, true);
+    set('.area-dust-zone', '21');
+    assert.equal(find('.area-second-group').hidden, false);
+    set('.area-iec-dust-group', 'IIIB');
+    set('.equip-protection', 'ia');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Partly checked.*no dust group is entered for the equipment/);
+    set('.equip-dust-group', 'IIIC');
+    page.byId('run-study-btn').click();
+    await page.wait(20);
+    assert.match(answer(page), /Suitable Motor suits its area/);
+    const { areas: [kept], equipment: [keptDevice] } = getStudies().hazAreaClassification._inputs;
+    assert.deepEqual([kept.gasGroup, kept.dustGroup, keptDevice.exGroup, keptDevice.exDustGroup], ['IIB', 'IIIB', 'IIC', 'IIIC']);
     assert.deepEqual(page.problems, []);
   },
 
