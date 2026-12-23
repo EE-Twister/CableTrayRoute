@@ -108,3 +108,26 @@ export function withCurrentA(component, amps) {
   next.props.rated_current_a = amps;
   return next;
 }
+
+/** Motors and other loads: a nameplate of 460 V is not the voltage of the 480 V bus that feeds them. */
+const isLoad = component => /load|motor/i.test(String(component?.type || ''));
+
+/**
+ * The component after its schedule row went from one voltage to another. Only the copies that hold the old voltage
+ * follow, so a value of its own stays. Transformers, protective devices and loads keep what they have.
+ * @param {any} component
+ * @param {any} before the row's voltage as it was, such as '480/277'
+ * @param {any} after
+ */
+export function withRowVoltage(component, before, after) {
+  const [from, to] = [voltsToKv(before), voltsToKv(after)];
+  if (from === null || to === null || from === to || isTransformer(component) || hasOwnRating(component) || isLoad(component)) return component;
+  const next = { ...component, ...(component.props ? { props: { ...component.props } } : {}) };
+  let changed = false;
+  places(next).forEach(place => SYSTEM_VOLTAGE_FIELDS.forEach(field => {
+    if (readKv(place, field) !== from) return;
+    place[field] = written(place[field], VOLT_FIELDS.has(field) ? round(to * 1000) : to);
+    changed = true;
+  }));
+  return changed ? next : component;
+}

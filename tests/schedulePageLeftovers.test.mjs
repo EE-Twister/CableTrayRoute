@@ -80,4 +80,18 @@ await runPageCases(import.meta.url, {
     window.dispatchEvent(new Event('hashchange'));
     assert.match(text(page.byId('fv-content')), /Operating Voltage ?480Y\/277 V/);
   },
+
+  /** A voltage changed in the Equipment List reaches Load Flow, also where the symbol holds a base voltage of its own. */
+  async equipmentlist() {
+    const page = await openOnSample({ html: 'equipmentlist.html', scripts: ['src/equipmentlist.js'] });
+    const { buildLoadFlowModel } = await import('../analysis/loadFlowModel.js');
+    const busKv = () => buildLoadFlowModel(page.store.getOneLine()).buses.find(bus => bus.id === 'comp-swbd-101').baseKV;
+    assert.equal(busKv(), 0.48);
+    const field = page.document.querySelectorAll('#equipment-table tbody input').find(input => input.name === 'voltage' && input.value === '480/277');
+    field.value = '4160';
+    ['input', 'change', 'blur'].forEach(type => field.dispatchEvent(new Event(type, { bubbles: true })));
+    await page.wait(900);
+    assert.equal(byTag(page.store.getEquipment(), 'SWBD-101').voltage, '4160');
+    assert.equal(busKv(), 4.16);
+  },
 });
