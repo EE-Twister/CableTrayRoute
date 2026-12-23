@@ -2,6 +2,7 @@ import { bootstrapPage } from '../lifecycle/pageBootstrap.js';
 import '../../site.js';
 import * as dataStore from '../../dataStore.mjs';
 import { preliminaryMotorNotice, withCableReviewNotice } from '../design-synthesis/preliminaryProjectNotice.mjs';
+import { shownCableLength } from '../cable-schedule/shownLength.mjs';
 import { createTable, NOT_SET_LABEL, readSheetRow, STORAGE_KEYS } from '../../tableUtils.mjs';
 import { openModal, showAlertModal } from '../components/modal.js';
 import '../components/cableScheduleLinksBoot.js';
@@ -718,7 +719,7 @@ async function initCableSchedule() {
     }
     if (col.baseUnit) field.dataset.baseUnit = col.baseUnit;
     field.name = col.key;
-    const val = rowData[col.key];
+    const val = col.shownValue ? col.shownValue(rowData) : rowData[col.key];
     if (col.multiple) {
       const values = Array.isArray(val) ? val : (val ? [val] : []);
       values.filter(v => v !== undefined && v !== null && v !== '').forEach(v => {
@@ -1891,7 +1892,7 @@ async function initCableSchedule() {
       if (Array.isArray(value)) return value.filter(Boolean).length > 0;
       return `${value || ''}`.trim() !== '';
     }
-    const value = `${row[key] ?? ''}`.trim();
+    const value = `${(key === 'length' ? shownCableLength(row) : row[key]) ?? ''}`.trim();
     if (key === 'length') return value !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
     return value !== '';
   }

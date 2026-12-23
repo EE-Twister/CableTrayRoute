@@ -189,3 +189,31 @@ test('Load Sample Cables asks first, can be undone, and keeps the project\'s typ
   globalThis.__undoManager.undo();
   assert.deepEqual(entered(store.getCables()), before);
 });
+
+test('the Length cell shows the length that the studies use, and leaves the stored one alone', async () => {
+  const base = { from_tag: 'MCC-1', to_tag: 'P-1', conductor_size: '#4 AWG' };
+  const old = [
+    { ...base, id: 'l-1', tag: 'L-1', length: '95 ft' },
+    { ...base, id: 'l-2', tag: 'L-2', length_ft: 140 },
+    // 30 m / 0.3048 = 98.4252 ft
+    { ...base, id: 'l-3', tag: 'L-3', length: 30, length_unit: 'm' },
+    { ...base, id: 'l-4', tag: 'L-4', length: '1 200' },
+    { ...base, id: 'l-5', tag: 'L-5', length: 80 },
+    { ...base, id: 'l-6', tag: 'L-6' },
+  ];
+  store.setCables(old);
+  page.fire('ctr:remote-applied', {});
+  const cells = () => old.map((_, row) => String(page.cell(TABLE, row, 'length').value));
+  assert.deepEqual(cells(), ['95', '140', '98.4252', '1200', '80', '']);
+  assert.match(page.cell(TABLE, 0, 'length').title, /Stored as "95 ft"\. The studies use 95 ft\./);
+  assert.ok(!page.cell(TABLE, 4, 'length').title);
+
+  await page.type(TABLE, page.cell(TABLE, 0, 'notes'), 'checked');
+  const kept = store.getCables().map(({ length, length_ft: feet, length_unit: unit }) => [length, feet, unit]);
+  assert.deepEqual(kept, [['95 ft', undefined, undefined], [undefined, 140, undefined], [30, undefined, 'm'], ['1 200', undefined, undefined], [80, undefined, undefined], [undefined, undefined, undefined]]);
+
+  // A typed length replaces every older one.
+  await page.type(TABLE, page.cell(TABLE, 1, 'length'), '150');
+  await page.type(TABLE, page.cell(TABLE, 2, 'length'), '100');
+  assert.deepEqual(store.getCables().slice(1, 3).map(({ length, length_ft: feet, length_unit: unit }) => [length, feet, unit]), [[150, undefined, undefined], [100, undefined, undefined]]);
+});

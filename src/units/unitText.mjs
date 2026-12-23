@@ -5,6 +5,7 @@
  *
  * Text that isn't understood is returned as it is, which leaves the base number beside its base unit.
  */
+import { withoutThousandsMarks } from '../../utils/numberText.mjs';
 import { UNITS, convert, isUnit, kindOf, scaleOf, shownUnit, unitOf } from './unitTable.mjs';
 
 const NUMBER = String.raw`[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+|(?<=\d)\.?)(?:[eE][-+]?\d+)?`;
@@ -183,6 +184,6 @@ export const headerWithoutUnit = header => String(header ?? '').replace(/\s*\([^
 export function importedMeasure(header, value, base) {
   if (!base || value === '' || value === null || value === undefined) return value;
   const from = headerUnit(header, base);
-  const number = Number(String(value).trim().replace(/,(?=\d{3}\b)/g, ''));
+  const number = Number(withoutThousandsMarks(value).trim());
   return !from || from === base || !Number.isFinite(number) ? value : convert(number, from, base);
 }

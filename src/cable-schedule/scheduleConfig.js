@@ -1,3 +1,4 @@
+import { shownCableLength, shownCableLengthNote } from './shownLength.mjs';
 export const INSULATION_TEMP_LIMIT = { // °C
   THHN: 90,
   XLPE: 90,
@@ -174,7 +175,7 @@ export function createCableScheduleColumns({ getEquipmentOptions, getRacewayOpti
     { key: "ocpd_rating", label: "OCPD Rating (A)", type: "number", group: "Electrical Entry", tooltip: "Overcurrent protective device rating used for NEC 240.4/250.122 screening" },
     { key: "terminal_temp_rating", label: "Terminal Temp (C)", type: "select", options: TERMINAL_TEMP_RATINGS, group: "Electrical Entry", tooltip: "Equipment terminal temperature rating for NEC 110.14(C); blank lets DRC infer 60C through 100A and 75C above 100A" },
     { key: "duty_cycle", label: "Duty Cycle (%)", type: "number", group: "Electrical Entry", tooltip: "Duty cycle percentage" },
-    { key: "length", label: "Length (ft)", type: "number", baseUnit: "ft", group: "Electrical Entry", tooltip: "Length of cable run" },
+    { key: "length", label: "Length (ft)", type: "number", baseUnit: "ft", group: "Electrical Entry", tooltip: "Length of cable run", shownValue: shownCableLength, shownNote: shownCableLengthNote },
     { key: "load_flow_current", label: "Load Flow Current (A)", type: "text", group: "Calculations", tooltip: "Current captured from the latest load flow study" },
     { key: "calc_ampacity", label: "Calc Ampacity (A)", type: "number", group: "Calculations", tooltip: "Ampacity of the installed cable: after ambient and conductor-count factors, limited by the terminal rating (NEC 110.14(C)), times the parallel runs" },
     { key: "impedance", label: "Resistance Override (Ω/1000 ft)", type: "number", baseUnit: "ohm/kft", group: "Calculations", tooltip: "Optional conductor resistance to use for voltage drop; the screening calculation assumes reactance is zero. Leave blank to use the conductor and raceway model." },
