@@ -27,8 +27,9 @@ test('cables pasted into a cell of the voltage drop table', async ({ page }) => 
   await page.locator('#vd-tag-1').focus();
   await page.evaluate(() => {
     const data = new DataTransfer();
-    data.setData('text', 'Cable\tSize\tLength (ft)\tCurrent\tVoltage\tPF\nFDR-1\t500 kcmil\t300\t320\t480\t0.85');
-    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const text = 'Cable\tSize\tLength (ft)\tCurrent\tVoltage\tPF\nFDR-1\t500 kcmil\t300\t320\t480\t0.85';
+    data.setData('text/plain', text);
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, data: text, dataType: 'text/plain', bubbles: true, cancelable: true }));
   });
   await expect(page.locator('#vd-length-1')).toHaveValue('300');
   await expect(page.locator('#typed-cables-answer')).toContainText('1.51%');

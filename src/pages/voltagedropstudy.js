@@ -7,7 +7,7 @@ import '../../analysis/answers/sizing.mjs';
 import { nothingChecked, withUnit } from '../../analysis/answerModel.mjs';
 import { cableGaps, cableScheduleLink } from '../../analysis/answers/voltageDropAnswer.mjs';
 import { mountVoltagePath } from '../voltage-drop/pathPanel.mjs';
-import { limitRecord } from '../voltage-drop/inputRecords.mjs';
+import { limitRecord, metalName } from '../voltage-drop/inputRecords.mjs';
 import { valueSourceTagHtml } from '../components/valueSourceTag.js';
 import {
   getCables,
@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : '—';
         return `
           <tr class="${statusClass(result.combinedStatus === 'fail' ? 'fail' : result.status)}">
-            <th scope="row"><a href="${esc(cableScheduleLink([result.tag]))}">${esc(result.tag)}</a></th>
+            <th scope="row"><a class="vd-cable-link" href="${esc(cableScheduleLink([result.tag]))}">${esc(result.tag)}</a></th>
             <td class="status-cell status-${result.status}">${badge(result.status)}</td>
             <td class="num">${result.evaluated ? result.dropPct.toFixed(2) : '—'}</td>
             <td class="num">${esc(withUnit(result.limitPct ?? result.limit))}</td>
@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <td>${result.pathTags.map(esc).join(' → ') || '—'}</td>
             <td>${esc(result.from)}</td>
             <td>${esc(result.to)}</td>
-            <td>${esc(result.conductorSize)} ${esc(result.material)}</td>
+            <td>${esc(result.conductorSize)} ${metalName(result.material)}</td>
             <td class="num">${result.lengthFt > 0 ? result.lengthFt.toFixed(0) : '—'}</td>
             <td class="num">${result.currentA > 0 ? result.currentA.toFixed(1) : '—'}</td>
             <td>${esc(result.inputSource?.current || 'missing')}</td>
@@ -191,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ${barChartHtml(barRows(results), { unit: '%', ariaLabel: 'Voltage drop per cable against its limit' })}
       ${statusLegendHtml(results.some(result => !result.evaluated) ? ['pass', 'warn', 'fail', 'na'] : undefined)}
       <p class="field-hint">The upright line on each bar marks the drop that cable is allowed. The table below has the details. Press a cable to open it in the Cable Schedule.</p>
-      <div class="table-scroll">
+      <div class="table-scroll-x">
         <table class="results-table" aria-label="Voltage drop recommendation results">
           <thead><tr>
             <th scope="col">Cable</th>
@@ -206,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <th scope="col">From</th>
             <th scope="col">To</th>
             <th scope="col">Conductor</th>
-            <th scope="col" class="num">Length (ft)</th>
+            <th scope="col" class="num" data-base-unit="ft">Length (ft)</th>
             <th scope="col" class="num">Current (A)</th>
             <th scope="col">Current from</th>
             <th scope="col" class="num">Voltage (V)</th>
@@ -234,7 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (!evaluated) {
       setReadiness('warn', 'Nothing to save yet', 'No cable has everything this study needs. The list below says what each one lacks.', study.loadFlowUse);
     } else if (study.runMetadata?.valid === true) {
-      setReadiness('ok', 'Complete', 'Every cable and every path was checked. Scenario Comparison and the Project Report can use the result.', study.loadFlowUse);
+      setReadiness('info', 'Complete', 'Every cable and every path was checked. Scenario Comparison and the Project Report can use the result.', study.loadFlowUse);
     } else {
       setReadiness('info', `Partial result: ${evaluated} of ${total} cables`, 'You can export it. The Project Report holds it back until every cable and path is checked.', `${(study.warnings || []).join(' ')} ${study.loadFlowUse || ''}`.trim());
     }
@@ -365,7 +365,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Cable: result.tag,
       From: result.from,
       To: result.to,
-      Conductor: `${result.conductorSize} ${result.material}`,
+      Conductor: `${result.conductorSize} ${metalName(result.material)}`,
       'Length (ft)': result.lengthFt || '',
       'Current (A)': result.currentA || '',
       'Current Source': result.inputSource?.current || '',

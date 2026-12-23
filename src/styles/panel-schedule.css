@@ -150,7 +150,8 @@
 
 #panel-sticky-summary {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    /* Four figures. The phase bars below span the row, which keeps auto-fit from closing its empty columns. */
+    grid-template-columns: repeat(4, auto);
     position: sticky;
     top: 0.5rem;
     z-index: 7;
@@ -195,8 +196,8 @@
 .panel-validation-hints {
     min-height: 0;
     margin: 0;
-    padding: 0 1rem 0.75rem;
-    font-size: 0.76rem;
+    padding: 0.4rem 1rem 0.6rem;
+    font-size: 0.8rem;
 }
 
 .panel-validation-hints .panel-hint {
@@ -1612,8 +1613,8 @@ body.dark-mode #tcc-controls button:disabled:focus {
 }
 
 .tcc-action-menu summary {
-    min-height: 2.5rem;
-    padding: 0.5rem 0.85rem;
+    min-height: 2.3rem;
+    padding: 0.4rem 0.85rem;
     border: 1px solid var(--border-color, #d1d5db);
     border-radius: 8px;
     background: var(--color-surface, #ffffff);
@@ -2736,10 +2737,6 @@ body.dark-mode .tcc-oneline-preview {
     .tcc-action-menu {
         flex: 1 1 calc(50% - 0.25rem);
         min-width: 0;
-    }
-
-    .tcc-action-menu summary {
-        width: 100%;
     }
 
     .tcc-action-menu .tcc-print-controls,

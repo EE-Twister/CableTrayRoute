@@ -23,7 +23,7 @@ import { siteFieldsFor } from '../siteFieldMap.mjs';
 import { inUnits } from '../units/unitLayer.mjs';
 import { missingValue, projectValue } from '../../analysis/valueRecord.mjs';
 import { scheduleHeightFt } from '../../analysis/trayElevation.mjs';
-import { studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
+import { numbersHtml, redraw, studyAnswerHtml, trayBarsHtml } from '../structural/answerHtml.mjs';
 import { failBeside, firstProblem } from '../structural/pageMessages.mjs';
 import { otherPageInputs } from '../structural/otherPageInputs.mjs';
 import { followUnits } from '../structural/sketchFields.mjs';
@@ -212,13 +212,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Without a cable load there is nothing to hold against the rating, and no limit is known for the wind itself.
     const checked = params.cableWeight > 0;
     const overload = checked && (cap.overCapacity || cap.beyondRatedSpan);
-    const cardClass = overload ? 'result-fail' : '';
 
-    resultsDiv.innerHTML = `
+    redraw(resultsDiv, `
       ${studyAnswerHtml('windLoad', r)}
-      <div class="result-card ${cardClass}">
-        <h2>Wind Load Results</h2>
-        <table class="result-table" aria-label="Wind load results">
+      ${numbersHtml(`<table class="result-table" aria-label="Wind load results">
           <tbody>
             <tr><th scope="row">Basic Wind Speed</th><td>${esc(params.V)} mph</td></tr>
             <tr><th scope="row">Exposure Category</th><td>${esc(params.exposure)}</td></tr>
@@ -249,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
           </tbody>
         </table>
         <p class="field-hint">${r.sideHeight_in ? SIDE_HEIGHT_NOTE : OLD_WIND_NOTE}</p>
-        <div class="result-recommendation">${checked ? esc(cap.note) : 'Enter the cable load to check it against the NEMA load class.'}</div>
+        <p>${checked ? esc(cap.note) : 'Enter the cable load to check it against the NEMA load class.'}</p>`)}
         <details class="method-note" data-units-skip>
           <summary>How this was calculated</summary>
           <p>Per ASCE 7-22 Eq. 26.10-1:<span data-units-only="metric"> (worked in US units, as this equation is written)</span></p>
@@ -264,8 +261,7 @@ F = p × A_f` : `F = q_z × G × C_f × width × span
   = ${r.q_z_psf.toFixed(2)} × ${r.G.toFixed(2)} × ${formatCf(r.Cf)} × ${r.projectedArea_ft2.toFixed(2)}`}
   = ${r.windForce_lbs.toFixed(1)} lbs</pre>
           <p>Force per foot = ${r.windForce_lbs.toFixed(1)} / ${params.spanLength} = ${r.windForce_per_ft.toFixed(1)} lbs/ft</p>
-        </details>
-      </div>`;
+        </details>`);
   }
 
   // ---- Schedule mode ----

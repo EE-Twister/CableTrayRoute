@@ -16,6 +16,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createDuctbankAmpacityModel } from '../src/ductbank-route/ampacityModel.js';
+import { ductWallResistance, solveDuctbankTemperatures } from '../src/ductbank-route/thermalSolver.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const workerSource = fs.readFileSync(path.join(root, 'thermalWorker.js'), 'utf8');
@@ -154,8 +155,32 @@ describe('worker and main-thread solver share one numerical kernel', () => {
     assert.ok(start >= 0 && end > start, 'kernel markers present');
     return source.slice(start, end).replace(/\s+/g, ' ').trim();
   };
-  it('the relaxation kernel is identical in thermalWorker.js and ductbankroute.js', () => {
-    const page = fs.readFileSync(path.join(root, 'src', 'pages', 'ductbankroute.js'), 'utf8');
+  it('the relaxation kernel is identical in thermalWorker.js and thermalSolver.mjs', () => {
+    const page = fs.readFileSync(path.join(root, 'src', 'ductbank-route', 'thermalSolver.mjs'), 'utf8');
     assert.equal(kernel(page), kernel(workerSource));
+  });
+
+  it('a bank with other heat sources solves the same in both', () => {
+    const conduits = [
+      { conduit_id: 'A', conduit_type: 'PVC Sch 40', trade_size: '4', x: 0, y: 0 },
+      { conduit_id: 'B', conduit_type: 'RMC', trade_size: '2', x: 9, y: 5 }
+    ];
+    const cables = [{ ...cableFor('A', 500), heat_loss_w_per_m: 40 }, { ...cableFor('B', 200), heat_loss_w_per_m: 12 }];
+    const heatSourceData = [
+      { shape: 'Circle', width: 6, height: 6, temperature: 150, x: 30, y: 2 },
+      { shape: 'Square', width: 8, height: 4, temperature: 130, x: -6, y: 10 },
+      { shape: 'Square', width: '', height: 4, temperature: 130, x: 0, y: 0 }
+    ];
+    const params = {
+      ductbankDepth: 36, soilResistivity: 90, moistureContent: 10, earthTemp: 20, airTemp: 30, concreteEncasement: true,
+      ductGapByConduit: { A: 0.4 }, ductThermRes: 0.02, gridSize: 20, heatSourceData
+    };
+    const width = 560;
+    const height = 480;
+    const worker = solve(conduits, cables, params, width, height, 20, 0.02, null, heatSourceData);
+    const page = solveDuctbankTemperatures({ conduits, cables, params, width, height, heatLoss: () => assert.fail('the given loss is used') });
+    assert.deepEqual(page.conduitTemps, worker.conduitTemps);
+    assert.deepEqual(page.grid, worker.grid);
+    assert.equal(ductWallResistance(conduits[1], params), getRduct(conduits[1], params));
   });
 });

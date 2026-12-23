@@ -86,6 +86,16 @@ function loadCoverage({ loads = [], components = [] }, result) {
   };
 }
 
+/**
+ * Transformers and panels on the One-Line that the network of a study doesn't have, as those that feed no drawn load.
+ * @param {any[]} components @param {any} model { buses, branches } @returns {string[]}
+ */
+export function drawnButNotInNetwork(components, model) {
+  const inside = new Set([...(model?.buses || []), ...(model?.branches || [])].flatMap(item => [item?.id, item?.componentId, ...(item?.terminalOf || [])]).map(value => String(value ?? '')).filter(Boolean));
+  return (components || []).filter(comp => /transformer|panel|switchboard/i.test(`${comp?.type} ${comp?.subtype}`) && comp.id && ![...inside].some(id => id === String(comp.id) || id.startsWith(`${comp.id}~`)))
+    .map(comp => String(comp.props?.tag || comp.label || comp.ref || comp.id));
+}
+
 /** @param {any} project @returns {Set<any>} the Cable Schedule rows that the One-Line draws */
 function drawnRows({ cables = [], components = [] }) {
   const find = createCableRowFinder(cables);

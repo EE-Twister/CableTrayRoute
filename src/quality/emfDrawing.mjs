@@ -1,7 +1,8 @@
 /** The tray seen end-on with the point that is measured, and the field against distance. */
+import { buildThreePhaseConductors } from '../../analysis/emf.mjs';
 import { inBase } from '../units/sketchMeasure.mjs';
 import { dimension, groundLine, part, traySection, worker } from '../components/sketchParts.mjs';
-import { circle, label, line } from '../components/svgKit.mjs';
+import { circle, h, label, line } from '../components/svgKit.mjs';
 
 export const title = 'Tray seen end-on, with the measured point';
 
@@ -28,14 +29,20 @@ export function draw({ current, sets, trayWidth, cable, distance, height }, { wi
   const rise = clamp((height.num(24) / 24) * 62, 12, 100);
   const point = { x: right - 22, y: floor - rise };
   const count = clamp(Math.round(sets.num(1)), 1, 20);
-  const each = clamp((trayPx / tray) * cable.num(1), 4, Math.min(24, (trayPx / count / 3) * 0.95));
+  // The cables stand where the calculation has them (buildThreePhaseConductors), so the drawn distance is the calculated one.
+  const od = Math.max(0.01, cable.num(1));
+  const laid = buildThreePhaseConductors(1, count, tray, od);
+  const across = trayPx / tray;
+  const apart = laid[1].x - laid[0].x;
+  // Seen at 2 px at least, also where the true size would be a dot.
+  const radius = clamp((apart * across) / 2, 2, 12);
   const setText = `${sets.text} ${sets.number === 1 ? 'set' : 'sets'}, ${current.text} each`;
   return {
     height: 246,
     description: `${setText}, cables of ${cable.text} in a tray ${trayWidth.text} wide. Measured ${distance.text} from the tray edge and ${height.text} above the tray floor`,
     parts: [
       groundLine({ x1: 8, x2: width - 8, y: 226 }),
-      part('sets', part('cable', traySection({ x: left, y: floor - depth, width: trayPx, depth, cables: Array(count * 3).fill(each) }))),
+      part('sets', part('cable', h('g', {}, laid.map(({ x }) => circle(left + trayPx / 2 + x * across, floor - radius, radius, 'sk-jacket')), traySection({ x: left, y: floor - depth, width: trayPx, depth })))),
       part('current', label(left - 12, 30, setText)),
       part('cable', label(left - 12, 48, `Cable diameter ${cable.text}`)),
       dimension({ field: 'trayWidth', x1: left, y1: floor, x2: edge, y2: floor, offset: 26, text: trayWidth.text }),

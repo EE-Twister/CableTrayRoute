@@ -8,7 +8,7 @@
  *
  * @typedef {import('./answerModel.mjs').AnswerInput} StructuralAnswer
  */
-import { OLD_FACTORS_NOTE } from './seismicBracing.mjs';
+import { OLD_FACTORS_NOTE, sdcName, sdcNote } from './seismicBracing.mjs';
 import { DEFAULT_SIDE_HEIGHT_IN, DEFAULT_SIDE_NOTE, OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_FROM, SIDE_HEIGHT_NOTE, sideOf, windOnWidth, windRows } from './windLoad.mjs';
 
 /** @param {number | null | undefined} value @param {number} [digits] */
@@ -85,12 +85,12 @@ export function describeWindLoad(result) {
 export function describeSeismicBracing(result) {
   if (!result?.inputs) return null;
   const next = [{ label: 'Combine it with weight and wind', href: 'structuralcombinations.html' }];
-  const category = `Seismic Design Category ${result.sdc}`;
+  const category = `Seismic Design Category ${sdcName(result.sdc)}`;
   if (!result.bracingRequired) {
     return { status: 'info', headline: `No seismic bracing is required in ${category}.`, meaning: 'ASCE 7 exempts cable tray in categories A and B. Check with the authority that approves the project.', next };
   }
   const perBrace = (/** @type {any} */ row) => `Lateral: ${n(row.lateralForce * result.maxLateralSpacing, 0)} lb each, every ${result.maxLateralSpacing} ft. Longitudinal: ${n(row.longitudinalForce * result.maxLongSpacing, 0)} lb each, every ${result.maxLongSpacing} ft.`;
-  const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.${result.ap ? '' : ` ${OLD_FACTORS_NOTE}`}`;
+  const rule = `Force from the ASCE 7-16 equation, ${category}. The spacing is NEMA VE 2 guidance.${result.ap ? '' : ` ${OLD_FACTORS_NOTE}`}${sdcNote(result.sdc) ? ` ${sdcNote(result.sdc)}` : ''}`;
   if (result.mode === 'schedule') {
     const rows = result.trays || [];
     const ranked = worstFirst(rows, row => row.lateralForce);
@@ -161,6 +161,9 @@ function loadsInWords(result, span) {
   return `${n(down.demand_lbs_ft, 2)} lb/ft down in ${down.id} and ${n(side.demand_lbs_ft, 2)} lb/ft sideways in ${side.id}. On ${n(span)} ft spans that is ${n(down.demand_lbs_ft * span, 0)} lb down and ${n(side.demand_lbs_ft * span, 0)} lb sideways on each support.`;
 }
 
+/** Said only where the wind decides. @param {any} side */
+const windFace = side => (/wind/i.test(side.label || '') && side.demand_lbs_ft > 0 ? ' The wind counts the full tray width as its face, which is high for a wide tray that lies flat.' : '');
+
 /** Whether what governs is gravity, wind, an earthquake or snow. @param {string} label */
 export function governingLoadName(label = '') {
   if (/seismic/i.test(label)) return 'the earthquake';
@@ -207,7 +210,7 @@ export function describeStructuralCombinations(result) {
     return {
       status: 'info', headline: `Design the supports for ${n(down.demand_lbs_ft, 2)} lb/ft down and ${n(side.demand_lbs_ft, 2)} lb/ft sideways.`,
       measures: [{ label: 'Down', value: down.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: down.id }, { label: 'Sideways', value: side.demand_lbs_ft, unit: 'lb/ft', digits: 2, note: side.id }],
-      meaning: `${words} No capacity was entered, so nothing was checked. ${editions}`, next: [],
+      meaning: `${words}${windFace(side)} No capacity was entered, so nothing was checked. ${editions}`, next: [],
     };
   }
   const measures = [
@@ -228,7 +231,7 @@ export function describeStructuralCombinations(result) {
       ? `The support is overloaded ${failed.map(item => item.name).join(' and ')}: ${n(worst.use * 100)}% of its capacity, in ${worst.row.id}.`
       : `The support holds${open.length ? ` ${known.map(item => item.name).join(' and ')}` : ''}, at ${n(worst.use * 100)}% of its capacity ${worst.name}.${open.length ? ` The capacity ${open.join(' and ')} was not entered.` : ''}`,
     measures, worst: { item: worst.row.id, text: `${governingLoadName(worst.row.label)} governs ${worst.name}.` },
-    meaning: `${words} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
+    meaning: `${words}${windFace(side)} Down and sideways are checked one at a time: ask the maker how the two add up. ${editions}`,
     next: failed.length ? [{ label: 'Shorten the span', href: 'supportspan.html' }] : [],
   };
 }

@@ -58,6 +58,7 @@ test('IEC 60909 exposes physical 2LG values, provenance, escaped CSV, and stale 
   await page.evaluate(() => {
     window.dataStore.setOneLine({ activeSheet: 0, sheets: [{ id: 'S', name: 'Main', components: [{ id: 'BUS', subtype: 'Bus', kV: 11, z1: { r: 0.02, x: 0.2 }, z2: { r: 0.05, x: 0.1 }, z0: { r: 0.1, x: 0.3 } }] }] });
   });
+  await page.locator('#page-view-switch button[data-show-view="project"]').click();
   await page.locator('[name="cMode"]').selectOption('max');
   await page.locator('#run-btn').click();
   await expect(page.locator('#results-tbody')).toContainText('evaluated');
@@ -115,6 +116,7 @@ test('IEC 60909 missing impedance is explicitly incomplete', async ({ page }) =>
   await page.goto(`${base}/iec60909.html?e2e=1#iec-missing-project`);
   await page.waitForFunction(() => Boolean(window.dataStore));
   await page.evaluate(() => window.dataStore.setOneLine({ activeSheet: 0, sheets: [{ id: 'S', components: [{ id: 'MISSING', subtype: 'Bus', kV: 11 }] }] }));
+  await page.locator('#page-view-switch button[data-show-view="project"]').click();
   await page.locator('#run-btn').click();
   await expect(page.locator('#results-tbody')).toContainText('unevaluated');
   await expect(page.locator('#results-tbody')).toContainText('impedance');

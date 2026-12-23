@@ -543,25 +543,25 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <form class="pull-assumption-form" data-pull-plan-id="${escAttr(pull.pull_plan_id)}">
           <label>Friction coefficient
-            <input name="coeffFriction" type="number" min="0.01" max="2" step="0.01" required value="${engineeringInputValue(assumptions.coeffFriction)}">
+            <input name="coeffFriction" type="number" min="0.01" max="2" step="any" required value="${engineeringInputValue(assumptions.coeffFriction)}">
           </label>
           <label>Allowable tension (lbf)
-            <input name="allowableTensionLbf" type="number" data-base-unit="lbf" min="0" step="1" value="${engineeringInputValue(assumptions.allowableTensionLbf ?? pull.allowable_tension_lbs)}">
+            <input name="allowableTensionLbf" type="number" data-base-unit="lbf" min="0" step="any" value="${engineeringInputValue(assumptions.allowableTensionLbf ?? pull.allowable_tension_lbs)}">
           </label>
           <label>Allowable sidewall pressure (lbf/ft)
-            <input name="allowableSidewallPressureLbfFt" type="number" data-base-unit="lbf/ft" min="0" step="1" value="${engineeringInputValue(assumptions.allowableSidewallPressureLbfFt ?? pull.allowable_sidewall_pressure)}">
+            <input name="allowableSidewallPressureLbfFt" type="number" data-base-unit="lbf/ft" min="0" step="any" value="${engineeringInputValue(assumptions.allowableSidewallPressureLbfFt ?? pull.allowable_sidewall_pressure)}">
           </label>
           <label>Bend radius (ft)
-            <input name="bendRadiusFt" type="number" data-base-unit="ft" min="0.01" step="0.01" required value="${engineeringInputValue(assumptions.bendRadiusFt)}">
+            <input name="bendRadiusFt" type="number" data-base-unit="ft" min="0.01" step="any" required value="${engineeringInputValue(assumptions.bendRadiusFt)}">
           </label>
           <label>Angle of each bend (degrees)
-            <input name="bendAngleDeg" type="number" min="1" max="360" step="1" required value="${engineeringInputValue(assumptions.bendAngleDeg)}">
+            <input name="bendAngleDeg" type="number" min="1" max="360" step="any" required value="${engineeringInputValue(assumptions.bendAngleDeg)}">
           </label>
           <label>Conduit inside diameter (in)
-            <input name="conduitInnerDiameterIn" type="number" data-base-unit="in" min="0" step="0.01" value="${engineeringInputValue(assumptions.conduitInnerDiameterIn)}">
+            <input name="conduitInnerDiameterIn" type="number" data-base-unit="in" min="0" step="any" value="${engineeringInputValue(assumptions.conduitInnerDiameterIn)}">
           </label>
           <label>Incoming tension (lbf)
-            <input name="incomingTensionLbf" type="number" data-base-unit="lbf" min="0" step="1" required value="${engineeringInputValue(assumptions.incomingTensionLbf)}">
+            <input name="incomingTensionLbf" type="number" data-base-unit="lbf" min="0" step="any" required value="${engineeringInputValue(assumptions.incomingTensionLbf)}">
           </label>
           <label>Pull direction
             <select name="pullDirection">

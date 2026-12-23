@@ -4,17 +4,20 @@ import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { dimension, part } from '../components/sketchParts.mjs';
 import { h, label, line, rect } from '../components/svgKit.mjs';
 
+/** A check that is switched off needs none of its values. */
+const only = (/** @type {string} */ check, /** @type {any} */ field) => ({ ...field, get optional() { return globalThis.document?.getElementById(`${check}-enabled`)?.checked === false; } });
+
 export const title = 'Voltage ladder: how far the insulation stands above the surge';
 export const fields = {
   um: { input: '#um-select', label: 'Highest voltage for equipment' },
   altitude: { input: '#altitude-m', label: 'Site altitude', unit: 'm' },
   insulation: { input: '#insulation-type', label: 'Kind of insulation' },
   li: { input: '#li-enabled', label: 'Lightning impulse' },
-  liSurge: { input: '#li-urp', label: 'Lightning surge at the equipment', unit: 'kV' },
-  liArrester: { input: '#li-ures', label: 'Arrester lightning residual voltage', unit: 'kV' },
+  liSurge: only('li', { input: '#li-urp', label: 'Lightning surge at the equipment', unit: 'kV' }),
+  liArrester: only('li', { input: '#li-ures', label: 'Arrester lightning residual voltage', unit: 'kV' }),
   si: { input: '#si-enabled', label: 'Switching impulse' },
-  siSurge: { input: '#si-urp', label: 'Switching surge at the equipment', unit: 'kV' },
-  siArrester: { input: '#si-ures', label: 'Arrester switching residual voltage', unit: 'kV' },
+  siSurge: only('si', { input: '#si-urp', label: 'Switching surge at the equipment', unit: 'kV' }),
+  siArrester: only('si', { input: '#si-ures', label: 'Arrester switching residual voltage', unit: 'kV' }),
 };
 
 const HEIGHT = 226;

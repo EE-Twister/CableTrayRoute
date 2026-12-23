@@ -1,5 +1,5 @@
 /** What the pulls of a project come to: the answer, a bar for each pull, the table, and the tension along the chosen pull. */
-import { describePulls, pullBarRows } from '../../analysis/answers/pullAnswers.mjs';
+import { describePulls, pullBarRows, pullStatus } from '../../analysis/answers/pullAnswers.mjs';
 import { pullEnds, pullShare } from '../../analysis/pullProfile.mjs';
 import { cableUnitWeight } from '../../analysis/supportSpan.mjs';
 import { renderAnswer } from '../components/answerStrip.mjs';
@@ -16,6 +16,7 @@ export function pullVerdictHtml(pull) {
   const { status, share } = pullShare(pull);
   const part = share === null ? '' : `, ${Math.round(share)}% of limit`;
   if (status === 'fail') return statusBadgeHtml('fail', `Over${part}`);
+  if (pullStatus({ status, share }) === 'warn') return statusBadgeHtml('warn', `Near the limit${part}`);
   if (status === 'pass') return statusBadgeHtml('pass', `Pass${part}`);
   return statusBadgeHtml('na', pull.max_tension_lbs === null ? 'No cable weight' : pull.allowable_tension_lbs || pull.allowable_sidewall_pressure ? 'One limit missing' : 'Limits missing');
 }

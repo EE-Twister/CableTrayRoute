@@ -1,3 +1,4 @@
+import { drawnPoints, ratedEnd } from './curveEnd.mjs';
 import { renderDutyResult } from './dutyLifecycle.mjs';
 import { plottedDutyResults } from './plottedDutyModel.mjs';
 import { currentReferralRatio, plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
@@ -354,24 +355,9 @@ export async function renderTccChart(dependencies = {}) {
     .text(currentAxisLabel);
 
   g.append('text')
-    .attr('x', width / 2)
-    .attr('y', -margin.top + 20)
-    .attr('text-anchor', 'middle')
-    .attr('fill', chartTextColor)
-    .text(currentAxisLabel);
-
-  g.append('text')
     .attr('transform', 'rotate(-90)')
     .attr('x', -height / 2)
     .attr('y', -margin.left + 15)
-    .attr('text-anchor', 'middle')
-    .attr('fill', chartTextColor)
-    .text('Time (s)');
-
-  g.append('text')
-    .attr('transform', 'rotate(-90)')
-    .attr('x', -height / 2)
-    .attr('y', width + margin.right - 20)
     .attr('text-anchor', 'middle')
     .attr('fill', chartTextColor)
     .text('Time (s)');
@@ -1041,15 +1027,15 @@ export async function renderTccChart(dependencies = {}) {
       const mainCurve = entry.scaled.curve || [];
       entry.bandPath
         .datum(envelope)
-        .attr('d', envelope.length ? bandArea(envelope) : null)
+        .attr('d', envelope.length ? bandArea(drawnPoints(envelope)) : null)
         .attr('fill', entry.isFuse ? `url(#${entry.fusePatternId})` : entry.color);
       entry.minPath
         .datum(minCurve)
-        .attr('d', minCurve.length ? line(minCurve) : null)
+        .attr('d', minCurve.length ? line(drawnPoints(minCurve)) : null)
         .attr('stroke', entry.color);
       entry.maxPath
         .datum(maxCurve)
-        .attr('d', maxCurve.length ? line(maxCurve) : null)
+        .attr('d', maxCurve.length ? line(drawnPoints(maxCurve)) : null)
         .attr('stroke', entry.color);
       const peakCurve = Array.isArray(entry.scaled?.peakCurve) ? entry.scaled.peakCurve : [];
       if (entry.peakPath) {
@@ -1071,8 +1057,11 @@ export async function renderTccChart(dependencies = {}) {
       }
       entry.path
         .datum(mainCurve)
-        .attr('d', mainCurve.length ? line(mainCurve) : null)
+        .attr('d', mainCurve.length ? line(drawnPoints(mainCurve)) : null)
         .attr('stroke', () => (duty.overRating(entry) ? 'red' : entry.color));
+      const end = ratedEnd(entry.scaled, entry.selection.baseDevice?.interruptRating);
+      entry.endLabel ||= deviceLayer.append('text').attr('class', 'tcc-curve-end').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', chartTextColor);
+      entry.endLabel.attr('x', end ? x(end.current) - 4 : 0).attr('y', end ? y(end.time) - 5 : 0).text(end ? end.text : '');
     });
     updateDutyResults(duty);
     activeEquipmentOverlays = equipmentOverlays;

@@ -406,6 +406,11 @@
     font-size: 0.85rem;
 }
 
+/* The lines of an answer are its own, not those of the script that writes it. */
+.study-results .answer {
+    white-space: normal;
+}
+
 .study-results-wrapper {
     position: relative;
     margin-top: 0.5rem;
@@ -1557,15 +1562,19 @@ body.dark-mode .template-card.selected {
 }
 
 /* ── Study Review / PE Approval Panel (Gap #19) ──────────────────────────── */
+.study-review-panel > summary {
+  cursor: pointer;
+}
+
 .study-review-panel__heading {
-  margin: 0 0 0.75rem;
+  display: inline;
+  margin: 0 0.75rem 0 0;
   font-size: 1rem;
   font-weight: 600;
 }
 
-.study-review-panel__current {
-  margin-bottom: 1rem;
-  min-height: 1.4em;
+.study-review-panel__form {
+  margin-top: 1rem;
 }
 
 .study-review-panel__form {

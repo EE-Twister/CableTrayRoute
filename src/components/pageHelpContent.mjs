@@ -121,14 +121,14 @@ export const PAGE_HELP = Object.freeze({
     means: 'More than 360 degrees between pull points is not allowed (NEC 358.26), so add a pull point. The marks are for bending in the field: check them against the bender’s own chart.'
   },
   'supportspan.html': {
-    enter: 'The NEMA load class of the tray and the weight of the cables per foot, or the list of cables.',
+    enter: 'The NEMA load class of the tray and the weight of the cables, or the list of cables.',
     get: 'The longest support spacing that the tray can take at this load.',
-    means: 'The span is never more than the rated span of the class, even when the tray is lightly loaded. Wind, snow and a person’s weight are not in it.'
+    means: 'The span is never more than the rated span of the class, even when the tray is lightly loaded. Snow, ice and other loads count when you enter them. Wind, a person’s weight and the tray’s own weight are not in it.'
   },
   'seismicBracing.html': {
-    enter: 'SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight per foot.',
-    get: 'The seismic design category, the force per foot in each direction and the largest brace spacing.',
-    means: 'Multiply the force per foot by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.'
+    enter: 'SDS and SD1 for the site, the risk category, the importance factor, the tray height, the roof height and the weight of the tray with its cables.',
+    get: 'The seismic design category, the force along the tray in each direction and the largest brace spacing.',
+    means: 'Multiply the force along the tray by the brace spacing to get the load on one brace, then choose the brace and its anchor for that load. The method is ASCE 7-16.'
   },
   'cableFaultBracing.html': {
     enter: 'Fault current and X/R from Short Circuit, how the cables lie, the distance between cleats and, if you have one, the cleat’s rating. A cable of the project fills them in.',
@@ -315,7 +315,7 @@ export const PAGE_HELP = Object.freeze({
   'substationlayout.html': {
     enter: 'The equipment, its type and its voltage, typed in or from the One-Line.',
     get: 'How much land the yard needs, and a plan to scale with every item, its clearance, the fence and the outline of the ground grid.',
-    means: 'Use it for a first idea of the land, and type the outline into the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
+    means: 'Use it for a first idea of the land, and open its outline in the Ground Grid study. It has no phase spacing, road access or oil containment, so it is not a general arrangement.'
   },
   'voltagestability.html': {
     enter: 'Buses with load and generation, and branches with resistance and reactance. In a project they come from the One-Line. Then how far to raise the load and the lowest voltage you accept.',

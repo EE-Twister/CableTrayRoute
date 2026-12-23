@@ -117,6 +117,31 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     return { ...value, state: 'default', source: '', detail: 'The starting value of this page. Nobody entered it.' };
   }
 
+  /**
+   * A field's number in the unit of the site data, which is what the strip shows. A field in °F or in metres holds
+   * another number for the same temperature or height.
+   */
+  function inSiteUnits(key, shown) {
+    const { save, fieldUnit } = specs[key] || {};
+    if (!save || !fieldUnit || shown === null || `${shown}`.trim() === '') return shown;
+    const project = projectValue(key).value;
+    // The value of the project is shown as it was entered, not as it comes back from the field's rounding.
+    if (project !== null && sameValue(shown, project)) return siteValue(record(), key) ?? shown;
+    const value = save(`${shown}`)[key];
+    return value === undefined || Number.isNaN(value) ? shown : value;
+  }
+
+  /** A value of the strip in words, with what the field beside it reads when that is another number. */
+  function valueText(key, shown) {
+    const field = siteField(key);
+    const text = showValue(field, inSiteUnits(key, shown));
+    const base = elementOf(key)?.dataset.baseUnit;
+    const unit = specs[key]?.fieldUnit;
+    if (field.type === 'choice' || shown === null || `${shown}`.trim() === '' || !Number.isFinite(Number(shown))) return text;
+    const own = base ? formatMeasure(Number(shown), base.split('>')[0], { other: base.split('>')[1] }) : unit ? `${shown} ${unit}` : text;
+    return own === text ? text : `${text} (${own})`;
+  }
+
   function fill({ force = false, tell = false } = {}) {
     const changed = [];
     applying = true;
@@ -185,7 +210,7 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
       && !sameValue(value.value ?? '', projectValue(value.key).value));
     const own = values.filter(value => value.state === 'typed' && projectValue(value.key).value === null);
     if (project && differing.length) {
-      const list = differing.map(value => `${siteField(value.key).short} ${showValue(siteField(value.key), projectValue(value.key).value)}`).join(', ');
+      const list = differing.map(value => `${siteField(value.key).short} ${valueText(value.key, projectValue(value.key).value)}`).join(', ');
       notice(`This page uses other values than the site data (${list}).`,
         button('Use site data', () => { fromSavedResult = false; fill({ force: true, tell: true }); draw(); }),
         button('Save to site data', () => saveFromFields(differing.map(value => value.key))));
@@ -267,7 +292,9 @@ export function mountSiteDataStrip({ before = null, container = null, fields = {
     edit.setAttribute('aria-expanded', String(open));
     list.replaceChildren(...values.map(value => {
       const item = make('li', 'site-strip__value');
-      item.append(make('span', 'site-strip__name', siteField(value.key).short), ' ', make('b', '', showValue(siteField(value.key), value.value)), ' ', createValueSourceTag(tagRecord(value)));
+      item.append(make('span', 'site-strip__name', siteField(value.key).short), ' ', make('b', '', valueText(value.key, value.value)));
+      // A value that is only listed here, such as snow, is no gap in the page's inputs.
+      if (value.state !== 'missing' || specs[value.key].id) item.append(' ', createValueSourceTag(tagRecord(value)));
       return item;
     }));
     values.forEach(value => showValueSource(elementOf(value.key), tagRecord(value)));

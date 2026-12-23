@@ -385,11 +385,11 @@ function renderResults(result, container) {
 
 /** The five steps of the severity on one line, with the step of this result marked. */
 function renderSeverityScale(result) {
-  const steps = [['Negligible', 'below 0.01'], ['Low', '0.01 to 0.05'], ['Moderate', '0.05 to 0.20'], ['High', '0.20 to 0.50'], ['Severe', '0.50 and more']];
+  const steps = [['Negligible', 'below 0.01 (0.4)'], ['Low', '0.01 to 0.05 (0.4 to 2)'], ['Moderate', '0.05 to 0.20 (2 to 8)'], ['High', '0.20 to 0.50 (8 to 20)'], ['Severe', '0.50 (20) and more']];
   return `
     <figure class="corrosion-rate-scale" data-units-skip>
-      <figcaption>Estimated corrosion rate, mm per year</figcaption>
-      <ol>${steps.map(([name, range]) => `<li class="corrosion-rate-scale__step corrosion-rate-scale__step--${name.toLowerCase()}"${name === result.severity ? ' aria-current="true"' : ''}><strong>${name}</strong><span>${range}</span>${name === result.severity ? `<em>▲ Here: ${escapeHtml(formatRateMmYear(result))}</em>` : ''}</li>`).join('')}</ol>
+      <figcaption>Estimated corrosion rate in mm per year, with mils (thousandths of an inch) per year in brackets</figcaption>
+      <ol>${steps.map(([name, range]) => `<li class="corrosion-rate-scale__step corrosion-rate-scale__step--${name.toLowerCase()}"${name === result.severity ? ' aria-current="true"' : ''}><strong>${name}</strong><span>${range}</span>${name === result.severity ? `<em>▲ Here: ${escapeHtml(formatRateMmYear(result))} (${escapeHtml(formatRateMpy(result))})</em>` : ''}</li>`).join('')}</ol>
     </figure>`;
 }
 

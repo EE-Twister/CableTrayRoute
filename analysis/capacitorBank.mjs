@@ -24,6 +24,17 @@ import { judgeResonance, RESONANCE_CAUTION, RESONANCE_DANGER } from './resonance
 export const STANDARD_KVAR_SIZES = [25, 50, 100, 150, 200, 300, 400, 600, 900, 1200, 1800, 2400];
 
 /**
+ * Smaller banks sold up to 1 kV, for one motor or a small panel. Some of the ratings Eaton lists for 480 V in "Volume 3,
+ * Power Distribution and Control Assemblies", CA08100004E, December 2018, page V3-T2-57
+ * (https://www.carltonbates.com/static/catalog/products/images/PDF/Eaton-xx23xURx-UNIPACKCapacitors-2019.pdf).
+ */
+export const SMALL_LV_KVAR_SIZES = [5, 7.5, 10, 15, 20];
+const LOW_VOLTAGE_KV = 1;
+
+/** The sizes for a voltage. Without one only the common sizes count. @param {number | null} [voltageKv] */
+export const kvarSizesFor = voltageKv => (Number(voltageKv) > 0 && Number(voltageKv) <= LOW_VOLTAGE_KV ? [...SMALL_LV_KVAR_SIZES, ...STANDARD_KVAR_SIZES] : STANDARD_KVAR_SIZES);
+
+/**
  * Harmonic orders most commonly produced by non-linear loads per IEEE 519-2022.
  * Used when identifying resonance risk.
  */
@@ -190,17 +201,19 @@ export function detuningRecommendation(harmonicOrder, riskLevel, harmonics = [])
  * light load).
  *
  * @param {number} kvarRequired  Required reactive power compensation (kVAR)
+ * @param {number | null} [voltageKv]  Bus voltage. Up to 1 kV there are smaller banks
  * @returns {{ recommended: number, twoStage: number, stageKvar: number,
  *             options: number[] }}
  */
-export function standardBankSizes(kvarRequired) {
+export function standardBankSizes(kvarRequired, voltageKv = null) {
+  const sizes = kvarSizesFor(voltageKv);
   if (!Number.isFinite(kvarRequired) || kvarRequired < 0) throw new Error('kvarRequired must be a finite number ≥ 0');
   if (kvarRequired === 0) {
     return { recommended: 0, twoStage: 0, stageKvar: 0, options: [], exceedsCatalog: false, adequate: true };
   }
 
   // Smallest standard size that meets or exceeds requirement
-  const recommended = STANDARD_KVAR_SIZES.find(s => s >= kvarRequired);
+  const recommended = sizes.find(s => s >= kvarRequired);
 
   // Do not substitute the largest catalog item when the requested bank is
   // beyond the catalog.  A capped value looks like an adequate selection and
@@ -221,8 +234,8 @@ export function standardBankSizes(kvarRequired) {
   const twoStage = recommended;
 
   // Return a window of nearby options for the user to choose from
-  const idx = STANDARD_KVAR_SIZES.indexOf(recommended);
-  const options = STANDARD_KVAR_SIZES.slice(Math.max(0, idx - 1), idx + 3);
+  const idx = sizes.indexOf(recommended);
+  const options = sizes.slice(Math.max(0, idx - 1), idx + 3);
 
   return { recommended, twoStage, stageKvar, options, exceedsCatalog: false, adequate: true };
 }
@@ -300,7 +313,7 @@ export function runCapacitorBankAnalysis(inputs) {
   }
 
   // Step 2 — Standard bank size selection
-  const bankResult = standardBankSizes(kvarResult.kvarRequired);
+  const bankResult = standardBankSizes(kvarResult.kvarRequired, voltageKv);
 
   if (!bankResult.adequate) {
     warnings.push(

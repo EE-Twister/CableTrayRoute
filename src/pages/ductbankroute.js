@@ -56,6 +56,9 @@ import { solveFiniteAmpacities } from '../ductbank-route/finiteAmpacity.mjs';
 import { fitDrawing, overText, setAssumedValues, showDuctbankResult, showHeatScale, showScheduleDifferences } from '../ductbank-route/resultView.mjs';
 import { mountSiteDataStrip } from '../components/siteDataStrip.js';
 import { siteFieldsFor } from '../siteFieldMap.mjs';
+import { DUCT_RESISTANCE_TABLE, isCompleteHeatSource, solveDuctbankTemperatures } from '../ductbank-route/thermalSolver.mjs';
+import { buildCalcExport, buildCalcReport, reportNumber } from '../ductbank-route/calcReportModel.mjs';
+import { captureSvgPng, createCalcReportDocument } from '../ductbank-route/calcReportView.mjs';
 import {
   buildDuctbankIssueContext,
   conduitFillLimit,
@@ -267,12 +270,6 @@ SAMPLE_CABLES.forEach(c=>{
  c.shielding_jacket='';
  if(c.est_load===undefined) c.est_load=250;
 });
-
-const RDUCT_TABLE={
-  PVC:{"1/2":0.12,"3/4":0.115,"1":0.11,"1-1/4":0.105,"1-1/2":0.10,"2":0.095,"2-1/2":0.09,"3":0.085,"3-1/2":0.082,"4":0.08,"5":0.078,"6":0.075},
-  steel:{"1/2":0.09,"3/4":0.085,"1":0.08,"1-1/4":0.075,"1-1/2":0.07,"2":0.065,"2-1/2":0.06,"3":0.058,"3-1/2":0.056,"4":0.055,"5":0.053,"6":0.05},
-  concrete:{"1/2":0.10,"3/4":0.10,"1":0.095,"1-1/4":0.09,"1-1/2":0.088,"2":0.085,"2-1/2":0.082,"3":0.08,"3-1/2":0.078,"4":0.075,"5":0.072,"6":0.07}
-};
 
 
 function getConductorRating(){
@@ -720,19 +717,6 @@ function rowToHeatSource(tr){
  return {tag,shape:shape || HEAT_SOURCE_SHAPES[0],width:parseHeatSourceNumber(width),height:parseHeatSourceNumber(height),
          temperature:parseHeatSourceNumber(temperature),
          x:parseHeatSourceNumber(x),y:parseHeatSourceNumber(y)};
-}
-
-function isCompleteHeatSource(src){
- const width=parseFloat(src?.width);
- const height=parseFloat(src?.height);
- const temperature=parseFloat(src?.temperature);
- const x=parseFloat(src?.x);
- const y=parseFloat(src?.y);
- return Number.isFinite(width) && width > 0
-   && Number.isFinite(height) && height > 0
-   && Number.isFinite(temperature)
-   && Number.isFinite(x)
-   && Number.isFinite(y);
 }
 
 function getAllHeatSources({ includeIncomplete = false } = {}){
@@ -1329,7 +1313,7 @@ const ductbankAmpacityModel = createDuctbankAmpacityModel({
   getConductorRating,
   getCableTemperatureRating: cableTemperatureRating,
   normalizeConduitId: normalizeDuctbankId,
-  ductResistanceTable: RDUCT_TABLE
+  ductResistanceTable: DUCT_RESISTANCE_TABLE
 });
 
 function normalizeSizeKey(size){
@@ -1391,7 +1375,6 @@ function conduitTemperatureLimit(conduitId,cables){
 
 // A size or resistance the thermal model can't use. Such a cable adds no heat, so the bank would look cooler.
 const conductorProblem=cable=>ductbankAmpacityModel.conductorProblem(cable);
-const reportNumber=(value,digits)=>Number.isFinite(value)?value.toFixed(digits):'N/A';
 
 function unratedCablesMessage(cables){
  const unrated=cables.map(cable=>[cable.tag,conductorProblem(cable)]).filter(([,problem])=>problem);
@@ -2618,259 +2601,6 @@ function validateMoistureContent(){
   el.value=val;
 }
 
-// <relax-kernel>
-// Far-field temperature (C) at grid node (i,j) from every conduit treated as a
-// line source with its image above the isothermal grade (IEC 60287-2-1 /
-// Kennelly): T = Te + sum P*rho/(2 pi) * ln(d_image / d).
-function ductbankFarFieldTemperature(heatMap,opts){
-  const {earthT,rho,dx,offsetXm,offsetYm}=opts;
-  const sources=Object.values(heatMap).filter(h=>h&&h.power>0).map(h=>({
-    x:h.cx+offsetXm,y:h.cy+offsetYm,c:h.power*rho/(2*Math.PI),r:Math.max(h.r,dx/2)
-  }));
-  return (i,j)=>{
-    const x=i*dx,y=j*dx;
-    let t=earthT;
-    for(const s of sources){
-      const d=Math.max(Math.hypot(x-s.x,y-s.y),s.r);
-      t+=s.c*Math.log(Math.hypot(x-s.x,y+s.y)/d);
-    }
-    return t;
-  };
-}
-
-// Successive over-relaxation for  k * laplacian(T) = -q  on the node grid.
-// Side and bottom edges are held at the far-field temperature (edgeTemp), not at
-// the undisturbed earth temperature: an edge only one burial depth from the bank
-// forced the domain too cool by 13-19%. Iterates until the largest per-sweep
-// change is below RELAX_TOLERANCE_C (the previous Jacobi loop stopped on 0.01 C
-// per sweep and 2000 sweeps, so finer grids returned badly under-converged results).
-function relaxDuctbankGrid(state,progressCb){
-  const {grid,powerGrid,sourceMask,sourceTemp,nx,ny,airT,Bi,edgeTemp}=state;
-  const RELAX_TOLERANCE_C=1e-4,MAX_SWEEPS=20000;
-  const N=nx*ny;
-  const t=new Float64Array(N),pw=new Float64Array(N),fixed=new Uint8Array(N);
-  for(let j=0;j<ny;j++){
-    for(let i=0;i<nx;i++){
-      const n=j*nx+i;
-      pw[n]=powerGrid[j][i];
-      if(sourceMask[j][i]){fixed[n]=1;t[n]=sourceTemp[j][i];}
-      else if(j===ny-1||i===0||i===nx-1){fixed[n]=1;t[n]=edgeTemp(i,j);}
-      else t[n]=edgeTemp(i,j);
-    }
-  }
-  const omega=Math.min(1.98,2/(1+Math.sin(Math.PI/Math.max(nx,ny))));
-  let diff=Infinity,iter=0;
-  while(iter<MAX_SWEEPS&&(iter<4||diff>RELAX_TOLERANCE_C)){
-    diff=0;
-    for(let j=0;j<ny;j++){
-      const base=j*nx;
-      for(let i=0;i<nx;i++){
-        const n=base+i;
-        if(fixed[n])continue;
-        let val;
-        if(j===0){
-          val=(t[n+nx]+Bi*airT)/(1+Bi);
-        }else{
-          const target=0.25*(t[n-1]+t[n+1]+t[n-nx]+t[n+nx]+pw[n]);
-          val=t[n]+omega*(target-t[n]);
-        }
-        const change=Math.abs(val-t[n]);
-        if(change>diff)diff=change;
-        t[n]=val;
-      }
-    }
-    iter++;
-    if(progressCb&&iter%25===0)progressCb(iter,MAX_SWEEPS);
-  }
-  for(let j=0;j<ny;j++){
-    for(let i=0;i<nx;i++)grid[j][i]=t[j*nx+i];
-  }
-  return {iter,diff};
-}
-// </relax-kernel>
-
-function getRduct(conduit,params){
-  if(!conduit||!conduit.conduit_type)return params.concreteEncasement?0.1:0.08;
-  const mat=conduit.conduit_type.includes('PVC')?'PVC':'steel';
-  const base=(RDUCT_TABLE[mat]||{})[conduit.trade_size];
-  let val=base!==undefined?base:(mat==='PVC'?0.1:0.08);
-  if(params.concreteEncasement){
-    const extra=RDUCT_TABLE.concrete[conduit.trade_size];
-    val+=(extra!==undefined?extra:0.05);
-  }
-  return val;
-}
-
-function solveDuctbankTemperatures(conduits,cables,params,progress){
-  const svg=document.getElementById('grid');
-  const width=Math.round(parseFloat(svg.getAttribute('width'))||svg.clientWidth);
-  const height=Math.round(parseFloat(svg.getAttribute('height'))||svg.clientHeight);
-  const scale=40,margin=20;
-  GRID_SIZE=params.gridSize||GRID_SIZE;
-  let minCenterIn=Infinity;
-  conduits.forEach(cd=>{
-    const area=CONDUIT_SPECS[cd.conduit_type]?.[cd.trade_size];
-    if(!Number.isFinite(area) || area<=0) return;
-    const Rin=Math.sqrt(area/Math.PI);
-    minCenterIn=Math.min(minCenterIn,(finiteNumber(cd.y,0)+Rin));
-  });
-  if(!Number.isFinite(minCenterIn)) minCenterIn=0;
-  const depthIn=Math.max(0,finiteNumber(params.ductbankDepth,0));
-  const coverOffsetPx=Math.max(0,(depthIn-minCenterIn)*scale);
-  const boundaryPadPx=Math.max(12,depthIn || 36)*scale;
-  const solverWidth=width+2*boundaryPadPx;
-  const solverHeight=height+coverOffsetPx+boundaryPadPx;
-  const referenceWidth=Math.max(1,finiteNumber(params.solverReferenceWidth,width));
-  const referenceHeight=Math.max(1,finiteNumber(params.solverReferenceHeight,height));
-  const referenceSolverWidth=referenceWidth+2*boundaryPadPx;
-  const referenceSolverHeight=referenceHeight+coverOffsetPx+boundaryPadPx;
-  const requestedStep=Math.ceil(Math.max(solverWidth,solverHeight)/GRID_SIZE);
-  const referenceStep=Math.ceil(Math.max(referenceSolverWidth,referenceSolverHeight)/GRID_SIZE);
-  // Resolve the smallest conduit with about 4 cells across its radius (the grid
-  // setting alone gave a 4 in conduit a single cell), within a cell budget.
-  let minRadiusPx=Infinity;
-  conduits.forEach(cd=>{
-    const area=CONDUIT_SPECS[cd.conduit_type]?.[cd.trade_size];
-    if(Number.isFinite(area)&&area>0)minRadiusPx=Math.min(minRadiusPx,Math.sqrt(area/Math.PI)*scale);
-  });
-  let step=Math.max(4,Math.min(requestedStep,referenceStep,scale*2)); // pixel step for solver grid
-  if(Number.isFinite(minRadiusPx))step=Math.max(4,Math.min(step,Math.floor(minRadiusPx/4)));
-  while((solverWidth/step)*(solverHeight/step)>120000)step+=2;
-  const dx=(0.0254/scale)*step;
-  const nx=Math.ceil(solverWidth/step);
-  const ny=Math.ceil(solverHeight/step);
-  /* Thermal resistivity model based on Neher-McGrath and IEEE Std 835
-     see docs/AMPACITY_METHOD.md#soil-resistivity-ranges */
-  let soil=(params.soilResistivity)||90;
-  soil*=1-Math.min(params.moistureContent||0,100)/200;
-  const k=100/soil;
-  const hConv=10; // W/(m^2*K)
-  const Bi=hConv*dx/k;
-  const earthT=Number.isFinite(params.earthTemp)?params.earthTemp:20;
-  const airT=isNaN(params.airTemp)?earthT:params.airTemp;
-
-  const grid=new Array(ny).fill(0).map(()=>new Array(nx).fill(earthT));
-  const newGrid=new Array(ny).fill(0).map(()=>new Array(nx).fill(earthT));
-  const powerGrid=new Array(ny).fill(0).map(()=>new Array(nx).fill(0));
-  const conduitCells={};
-  const sourceMask=new Array(ny).fill(0).map(()=>new Array(nx).fill(false));
-  const sourceTemp=new Array(ny).fill(0).map(()=>new Array(nx).fill(earthT));
-
-  const heatMap={};
-  cables.forEach(c=>{
-    const cd=conduits.find(d=>d.conduit_id===c.conduit_id);
-    if(!cd)return;
-    const Rin=Math.sqrt(CONDUIT_SPECS[cd.conduit_type][cd.trade_size]/Math.PI);
-    const cx=(cd.x+Rin)*0.0254,cy=(cd.y+Rin)*0.0254;
-    const current=parseFloat(c.est_load)||0;
-    const power=Number.isFinite(c.heat_loss_w_per_m)?c.heat_loss_w_per_m:cableHeatLoss(c,current);
-    if(!heatMap[c.conduit_id]){
-      heatMap[c.conduit_id]={cx,cy,r:Rin*0.0254,power:0};
-    }
-    heatMap[c.conduit_id].power+=power;
-  });
-
-  Object.keys(heatMap).forEach(cid=>{
-    const h=heatMap[cid];
-    const cxPx=Math.round((h.cx/0.0254*scale+margin+boundaryPadPx)/step);
-    const cyPx=Math.round((h.cy/0.0254*scale+margin+coverOffsetPx)/step);
-    const rPx=Math.max(1,Math.round((h.r/0.0254*scale)/step));
-    const cells=[];
-    for(let j=Math.max(0,cyPx-rPx);j<=Math.min(ny-1,cyPx+rPx);j++){
-      for(let i=Math.max(0,cxPx-rPx);i<=Math.min(nx-1,cxPx+rPx);i++){
-        const dxp=i-cxPx,dyp=j-cyPx;
-        if(dxp*dxp+dyp*dyp<=rPx*rPx)cells.push([j,i]);
-      }
-    }
-    // Spread the heat over the cells actually used to represent the conduit, so the
-    // total injected equals the cable loss whatever the grid resolution.
-    if(cells.length){
-      const q=h.power/(cells.length*k);
-      cells.forEach(([j,i])=>{powerGrid[j][i]+=q;});
-      conduitCells[cid]=cells;
-    }
-  });
-
-  const heatSources=(params.heatSourceData||[]).filter(isCompleteHeatSource);
-  heatSources.forEach(src=>{
-    const tempC=fToC(parseFloat(src.temperature));
-    const shape=(src.shape||'').toLowerCase();
-    const x=parseFloat(src.x);
-    const y=parseFloat(src.y);
-    const w=parseFloat(src.width);
-    const ht=parseFloat(src.height);
-    if(shape==='circle'){
-      const r=Math.max(w,ht)/2;
-      const cx=x+r, cy=y+r;
-      const cxPx=Math.round((cx*scale+margin+boundaryPadPx)/step);
-      const cyPx=Math.round((cy*scale+margin+coverOffsetPx)/step);
-      const rPx=Math.max(1,Math.round((r*scale)/step));
-      for(let j=Math.max(0,cyPx-rPx);j<=Math.min(ny-1,cyPx+rPx);j++){
-        for(let i=Math.max(0,cxPx-rPx);i<=Math.min(nx-1,cxPx+rPx);i++){
-          const dxp=i-cxPx,dyp=j-cyPx;
-          if(dxp*dxp+dyp*dyp<=rPx*rPx){
-            sourceMask[j][i]=true;
-            sourceTemp[j][i]=tempC;
-            grid[j][i]=tempC;
-            newGrid[j][i]=tempC;
-          }
-        }
-      }
-    }else{
-      const x1=Math.round((x*scale+margin+boundaryPadPx)/step);
-      const y1=Math.round((y*scale+margin+coverOffsetPx)/step);
-      const x2=Math.round(((x+w)*scale+margin+boundaryPadPx)/step);
-      const y2=Math.round(((y+ht)*scale+margin+coverOffsetPx)/step);
-      for(let j=Math.max(0,y1);j<=Math.min(ny-1,y2);j++){
-        for(let i=Math.max(0,x1);i<=Math.min(nx-1,x2);i++){
-          sourceMask[j][i]=true;
-          sourceTemp[j][i]=tempC;
-          grid[j][i]=tempC;
-          newGrid[j][i]=tempC;
-        }
-      }
-    }
-  });
-
-  const edgeTemp=ductbankFarFieldTemperature(heatMap,{
-    earthT,rho:1/k,dx,
-    offsetXm:(margin+boundaryPadPx)/scale*0.0254,
-    offsetYm:(margin+coverOffsetPx)/scale*0.0254
-  });
-  const {iter,diff}=relaxDuctbankGrid({grid,powerGrid,sourceMask,sourceTemp,nx,ny,airT,Bi,edgeTemp},progress);
-    const temps={};
-    Object.keys(conduitCells).forEach(cid=>{
-      const cells=conduitCells[cid];
-      let sum=0;
-      cells.forEach(([j,i])=>{sum+=grid[j][i];});
-      const base=sum/cells.length;
-      const p=heatMap[cid].power||0;
-      const cd=conduits.find(d=>d.conduit_id===cid)||{};
-      const rduct=getRduct(cd,params)+((params.ductGapByConduit||{})[cid]||0)+(params.ductThermRes||0);
-      temps[cid]=base+p*rduct;
-    });
-    const cropCols=Math.max(1,GRID_SIZE);
-    const cropRows=Math.max(1,Math.ceil((height/Math.max(width,1))*GRID_SIZE));
-    const drawingOriginX=Number.isFinite(params.drawingOriginX)?params.drawingOriginX:margin;
-    const drawingOriginY=Number.isFinite(params.drawingOriginY)?params.drawingOriginY:margin;
-    const cropOriginX=boundaryPadPx+margin-drawingOriginX;
-    const cropOriginY=coverOffsetPx+margin-drawingOriginY;
-    const visibleGrid=[];
-    for(let j=0;j<cropRows;j++){
-      const yPx=cropOriginY+(cropRows===1?0:(j/(cropRows-1))*height);
-      const sourceJ=Math.min(ny-1,Math.max(0,Math.round(yPx/step)));
-      const sourceRow=grid[sourceJ] || [];
-      const row=[];
-      for(let i=0;i<cropCols;i++){
-        const xPx=cropOriginX+(cropCols===1?0:(i/(cropCols-1))*width);
-        const sourceI=Math.min(nx-1,Math.max(0,Math.round(xPx/step)));
-        row.push(Number.isFinite(sourceRow[sourceI])?sourceRow[sourceI]:earthT);
-      }
-      visibleGrid.push(row);
-    }
-  return Promise.resolve({grid:visibleGrid,conduitTemps:temps,iter,diff,ambient:earthT});
-}
-
 // Cable-to-duct air gap per conduit, from the same model that drives the screening ampacity.
 function ductGapResistances(conduits,cables){
   const gaps={};
@@ -2891,7 +2621,11 @@ function solveDuctbankTemperaturesWorker(conduits,scheduledCables,rawParams,prog
   return new Promise((resolve,reject)=>{
     const solveHere=err=>{
       console.warn('Worker failed, running solver on main thread',err);
-      solveDuctbankTemperatures(conduits,cables,{...params,width,height},progress).then(resolve,reject);
+      try{
+        resolve(solveDuctbankTemperatures({conduits,cables,params,width,height,heatLoss:cableHeatLoss,onProgress:progress}));
+      }catch(error){
+        reject(error);
+      }
     };
     let worker;
     try{
@@ -4184,7 +3918,7 @@ async function loadCompleteDuctbankExample(){
  await loadSampleCables({silent:true});
  validateDuctbankInputs({scrollToWarnings:false});
  saveDuctbankSession();
- showToast('Example loaded. CBL29 is over its limit on purpose.');
+ showToast('Example loaded. Press Thermal: one cable is over its limit on purpose.');
 }
 
 document.getElementById('addConduit').addEventListener('click',openConduitEntryModal);
@@ -4403,7 +4137,7 @@ function ductbankBomSpecificationCell(row){
    </select>
   </label>
   <label>Allowance (%)
-   <input type="number" min="0" step="0.5" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
+   <input type="number" min="0" step="any" value="${escapeHtml(ductbankBomOptionState.groundWireWastePct)}" data-bom-option-input="groundWireWastePct" aria-label="Ground wire allowance percent" ${disabled}>
   </label>
  </div>`;
 }
@@ -4552,226 +4286,27 @@ function gatherInputParams(){
  };
 }
 
-function exportCalcData(conduits,cables){
- const params=gatherInputParams();
- const total=cables.length;
- const countMap={};
- cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
- const details=cables.map(c=>{
-   const d=ampacityDetails(c,{...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},countMap[c.conduit_id],total);
-   return {tag:c.tag,...d};
- });
-const exportObj={version:CTR_VERSION,timestamp:new Date().toISOString(),inputs:{params,conduits,cables},results:details};
- const blob=new Blob([JSON.stringify(exportObj,null,2)],{type:'application/json'});
- const a=document.createElement('a');
- a.href=URL.createObjectURL(blob);
- a.download='ductbank_analysis.json';
- document.body.appendChild(a);a.click();document.body.removeChild(a);
- URL.revokeObjectURL(a.href);
- const csvHeaders=['tag','Rdc','Yc','Rcond','Rins','Rduct','Rsoil','Rca','deltaTd','rating','conductorFactor','ampacity'];
- const meta={version:CTR_VERSION,timestamp:new Date().toISOString(),inputs:JSON.stringify(params)};
- exportCSV('ductbank_analysis.csv',csvHeaders,details,meta);
+function calcReportInput(conduits=getAllConduits(),cables=getAllCables()){
+ return {version:CTR_VERSION,timestamp:new Date().toISOString(),params:gatherInputParams(),conduits,cables,ampacityDetails};
 }
 
-function buildCalcReport(){
- const params=gatherInputParams();
- const conduits=getAllConduits();
- const cables=getAllCables();
- const total=cables.length;
- const countMap={};
- cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
- const info={
-  ductbankDepth:{unit:'in'},earthTemp:{unit:'\u00B0F'},
-  airTemp:{unit:'\u00B0F'},soilResistivity:{unit:'\u00B0C\u00B7cm/W'},
-  moistureContent:{unit:'%'},hSpacing:{unit:'in'},vSpacing:{unit:'in'},
-  topPad:{unit:'in'},bottomPad:{unit:'in'},leftPad:{unit:'in'},rightPad:{unit:'in'},
-  conductorRating:{unit:'\u00B0C'}
- };
- const lines=[];
- lines.push('Cable Ampacity Calculation Report');
- lines.push(`Version: ${CTR_VERSION}`);
- lines.push(`Timestamp: ${new Date().toISOString()}`);
- lines.push('');
- lines.push('Input Parameters');
- lines.push('----------------');
- Object.keys(params).forEach(k=>{
-  const unit=info[k]?.unit||'';
-  lines.push(`${k}: ${params[k]}${unit?` ${unit}`:''}`);
- });
- lines.push('');
- lines.push(`Conduits: ${conduits.length}`);
- lines.push(`Cables: ${cables.length}`);
- lines.push('');
- lines.push('Ampacity Results');
- lines.push('----------------');
- lines.push('Cable             Load  Tc  Cond  Screen  Finite  Overload');
- lines.push('----------------------------------------------------------');
- cables.forEach(c=>{
-  const d=ampacityDetails(c,{...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},countMap[c.conduit_id],total);
-  const finite=parseFloat(window.finiteAmpacity?.[c.tag]);
-  const finiteStr=isNaN(finite)?'N/A':finite.toFixed(1);
-  const load=parseFloat(c.est_load)||0;
-  const over=(load>(isNaN(d.ampacity)?Infinity:d.ampacity))||(load>(isNaN(finite)?Infinity:finite));
-  lines.push(`${(c.tag||'').padEnd(16)}${load.toFixed(1).padStart(5)} ${reportNumber(d.rating,0).padStart(3)} ${reportNumber(d.conductorFactor,0).padStart(5)} ${reportNumber(d.ampacity,1).padStart(6)} ${finiteStr.padStart(7)} ${d.problem?'Not checked':(over?'Yes':'No')}`);
-  lines.push(d.problem?`  ${d.problem}`:`  Rdc=${d.Rdc.toFixed(6)}, Yc=${d.Yc.toFixed(3)}, \u0394Td=${d.deltaTd.toFixed(2)}, Rcond=${d.Rcond.toFixed(3)}, Rins=${d.Rins.toFixed(3)}, Rduct=${d.Rduct.toFixed(3)}, Rsoil=${d.Rsoil.toFixed(3)}, Rca=${d.Rca.toFixed(3)}`);
- });
- lines.push('');
- lines.push('The page-level ampacity value uses a simplified Neher-McGrath-style steady-state screening relation with cable-specific temperature ratings and current-carrying conductor count. It is not a standards-compliance result. Formulas for Yc and \u0394Td appear in the AC Resistance Correction documentation. Rdc, Rcond, Rins, Rduct, Rsoil and Rca are defined in Variable Definitions.');
- lines.push('');
- lines.push('Variable Legend');
- lines.push('---------------');
- lines.push('load - estimated cable load (A)');
-lines.push('Screen - simplified steady-state screening ampacity (A)');
-lines.push('Finite - ampacity from finite-element solver (A)');
- lines.push('Tc - cable-specific allowable conductor temperature (\u00B0C)');
- lines.push('Cond - current-carrying conductor count used for heat loss');
- lines.push('Rdc - dc conductor resistance at T_c (\u03A9/m)');
- lines.push('Yc - ac resistance factor (dimensionless)');
- lines.push('\u0394Td - dielectric-loss temperature rise (\u00B0C)');
- lines.push('Rcond - conductor thermal resistance (\u00B0C·m/W)');
- lines.push('Rins - insulation thermal resistance (\u00B0C·m/W)');
- lines.push('Rduct - raceway thermal resistance (\u00B0C·m/W)');
- lines.push('Rsoil - soil thermal resistance (\u00B0C·m/W)');
- lines.push('Rca - total external thermal resistance (\u00B0C·m/W)');
- return lines.join('\n');
+function exportCalcData(conduits,cables){
+ const {analysis,csv}=buildCalcExport(calcReportInput(conduits,cables));
+ downloadBlob(new Blob([JSON.stringify(analysis,null,2)],{type:'application/json'}),'ductbank_analysis.json');
+ exportCSV('ductbank_analysis.csv',csv.headers,csv.rows,csv.meta);
 }
 
 async function downloadCalcReportDocx(){
- const params=gatherInputParams();
- const conduits=getAllConduits();
- const cables=getAllCables();
- const total=cables.length;
- const countMap={};
- cables.forEach(c=>{countMap[c.conduit_id]=(countMap[c.conduit_id]||0)+1;});
- const info={
-  ductbankDepth:{unit:'in'},earthTemp:{unit:'\u00B0F'},
-  airTemp:{unit:'\u00B0F'},soilResistivity:{unit:'\u00B0C\u00B7cm/W'},
-  moistureContent:{unit:'%'},hSpacing:{unit:'in'},vSpacing:{unit:'in'},
-  topPad:{unit:'in'},bottomPad:{unit:'in'},leftPad:{unit:'in'},rightPad:{unit:'in'},
- conductorRating:{unit:'\u00B0C'}
-};
+ const input=calcReportInput();
+ const report=buildCalcReport({...input,finiteAmpacity:window.finiteAmpacity,unratedMessage:unratedCablesMessage(input.cables)});
+ const layout=await captureSvgPng(document.getElementById('grid'));
+ downloadBlob(await docx.Packer.toBlob(createCalcReportDocument(docx,report,layout)),'ampacity_report.docx');
+}
 
-const doc=new docx.Document({
- creator:'Cable Ampacity Tool',
- title:'Cable Ampacity Calculation Report',
- description:'Ampacity results generated by Cable Ampacity Tool',
- sections:[]
-});
-const children=[];
- children.push(new docx.Paragraph({text:'Cable Ampacity Calculation Report',heading:docx.HeadingLevel.HEADING_1}));
- children.push(new docx.Paragraph(`Version: ${CTR_VERSION}`));
- children.push(new docx.Paragraph(`Timestamp: ${new Date().toISOString()}`));
- children.push(new docx.Paragraph(''));
- children.push(new docx.Paragraph('Input Parameters'));
- children.push(new docx.Paragraph('----------------'));
- Object.keys(params).forEach(k=>{
-  const unit=info[k]?.unit||'';
-  children.push(new docx.Paragraph(`${k}: ${params[k]}${unit?` ${unit}`:''}`));
- });
- children.push(new docx.Paragraph(''));
- children.push(new docx.Paragraph(`Conduits: ${conduits.length}`));
- children.push(new docx.Paragraph(`Cables: ${cables.length}`));
- children.push(new docx.Paragraph(''));
- async function captureLayout(){
-  const svg=document.getElementById('grid');
-  if(!svg) return null;
-  const serializer=new XMLSerializer();
-  let source=serializer.serializeToString(svg);
-  if(!source.match(/^<svg[^>]+xmlns=/)){
-   source=source.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-  const svgBlob=new Blob([source],{type:'image/svg+xml;charset=utf-8'});
-  const url=URL.createObjectURL(svgBlob);
-  const img=new Image();
-  await new Promise(res=>{img.onload=res; img.src=url;});
-  const canvas=document.createElement('canvas');
-  canvas.width=img.width; canvas.height=img.height;
-  const ctx=canvas.getContext('2d');
-  ctx.drawImage(img,0,0);
-  URL.revokeObjectURL(url);
-  const buffer=await new Promise(resolve=>
-   canvas.toBlob(b=>b?b.arrayBuffer().then(buf=>resolve(new Uint8Array(buf))):resolve(null),'image/png')
-  );
-  return buffer?{buffer,width:img.width,height:img.height}:null;
- }
- const imgData=await captureLayout();
- if(imgData){
- const image=new docx.ImageRun({data:imgData.buffer,transformation:{width:imgData.width,height:imgData.height}});
- children.push(new docx.Paragraph({children:[image]}));
- children.push(new docx.Paragraph(''));
- }
- children.push(new docx.Paragraph('Ampacity Results'));
- children.push(new docx.Paragraph('----------------'));
-
-  const rows=[new docx.TableRow({children:['Cable','Load','Tc','Cond.','Rdc','Yc','\u0394Td','Rcond','Rins','Rduct','Rsoil','Rca','Screening','Finite','Overload'].map(t=>
-    new docx.TableCell({children:[new docx.Paragraph(t)]}))})];
-
-  cables.forEach(c=>{
-   const d=ampacityDetails(c,{...params,earthTemp:fToC(params.earthTemp),airTemp:isNaN(params.airTemp)?NaN:fToC(params.airTemp)},countMap[c.conduit_id],total);
-   const finite=parseFloat(window.finiteAmpacity?.[c.tag]);
-   const finiteStr=isNaN(finite)?'N/A':finite.toFixed(1);
-   const load=parseFloat(c.est_load)||0;
-   const over=(load>(isNaN(d.ampacity)?Infinity:d.ampacity))||(load>(isNaN(finite)?Infinity:finite));
-   rows.push(new docx.TableRow({children:[
-     new docx.TableCell({children:[new docx.Paragraph(c.tag||'')]}),
-     new docx.TableCell({children:[new docx.Paragraph(load.toFixed(1))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.rating,0))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.conductorFactor,0))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rdc,6))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Yc,3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.deltaTd,2))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rcond,3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rins,3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rduct,3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rsoil,3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.Rca,3))]}),
-     new docx.TableCell({children:[new docx.Paragraph(reportNumber(d.ampacity,1))]}),
-     new docx.TableCell({children:[new docx.Paragraph(finiteStr)]}),
-     new docx.TableCell({children:[new docx.Paragraph(d.problem?'Not checked':(over?'Yes':'No'))]})
-   ]}));
-  });
-  children.push(new docx.Table({rows}));
-  const unrated=unratedCablesMessage(cables);
-  if(unrated) children.push(new docx.Paragraph(unrated));
-
- children.push(new docx.Paragraph(''));
- children.push(new docx.Paragraph('The page-level ampacity value uses a simplified Neher-McGrath-style steady-state screening relation with cable-specific temperature ratings and current-carrying conductor count. It is not a standards-compliance result:'));
- children.push(new docx.Paragraph({
-   children:[
-     new docx.Math({
-       children:[
-         new docx.MathRadical({
-           children:[
-             new docx.MathFraction({
-               numerator:[new docx.MathRun('T_c - (T_a + \u0394T_d)')],
-               denominator:[new docx.MathRun('R_dc \u00D7 (1 + Y_c) \u00D7 R_ca \u00D7 N_c')]
-             })
-           ]
-         })
-       ]
-     })
-   ]
- }));
- children.push(new docx.Paragraph(''));
- children.push(new docx.Paragraph('Variable Legend'));
- children.push(new docx.Paragraph('---------------'));
- children.push(new docx.Paragraph('load - estimated cable load (A)'));
- children.push(new docx.Paragraph('Screening - simplified steady-state screening ampacity (A)'));
- children.push(new docx.Paragraph('Finite - ampacity from finite-element solver (A)'));
- children.push(new docx.Paragraph('Rdc - dc conductor resistance at T_c (\u03A9/m)'));
- children.push(new docx.Paragraph('Yc - ac resistance factor (dimensionless)'));
- children.push(new docx.Paragraph('\u0394Td - dielectric-loss temperature rise (\u00B0C)'));
- children.push(new docx.Paragraph('Rcond - conductor thermal resistance (\u00B0C\u00B7m/W)'));
- children.push(new docx.Paragraph('Rins - insulation thermal resistance (\u00B0C\u00B7m/W)'));
- children.push(new docx.Paragraph('Rduct - raceway thermal resistance (\u00B0C\u00B7m/W)'));
- children.push(new docx.Paragraph('Rsoil - soil thermal resistance (\u00B0C\u00B7m/W)'));
- children.push(new docx.Paragraph('Rca - total external thermal resistance (\u00B0C\u00B7m/W)'));
-
- doc.addSection({properties:{},children});
- const blob=await docx.Packer.toBlob(doc);
+function downloadBlob(blob,filename){
  const a=document.createElement('a');
  a.href=URL.createObjectURL(blob);
- a.download='ampacity_report.docx';
+ a.download=filename;
  document.body.appendChild(a);
  a.click();
  document.body.removeChild(a);

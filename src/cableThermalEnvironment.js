@@ -303,7 +303,7 @@ function comparisonHtml(study) {
       <td>${status}</td>
       <td class="num"><strong>${formatNumber(source.deratedAmpacity_A)}</strong></td>
       <td class="num">${item.usedPct === null ? '—' : item.usedPct.toFixed(0)}</td>
-      <td class="num">${load === null || item.rating === null ? '—' : (item.rating - load).toFixed(0)}</td>
+      <td class="num">${load === null || item.rating === null ? '—' : (item.rating - load).toFixed(Math.abs(item.rating - load) < 1 ? 1 : 0)}</td>
       <td class="num">${item.tempAtLoadC === null ? '—' : item.tempAtLoadC.toFixed(0)}</td>
       <td>${escapeHtml(note || item.limit || 'Nothing takes it down')}</td>
       <td class="num">${formatNumber(source.baseAmpacity_A)}</td>

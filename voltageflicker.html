@@ -138,7 +138,7 @@
           <div class="field-row">
             <label for="load-pf">Load power factor (lagging)</label>
             <input type="number" id="load-pf" min="0.05" max="1" step="any" value="0.9" required aria-describedby="load-pf-hint">
-            <p id="load-pf-hint" class="field-hint">Power factor of the load step. The voltage change is (ΔP·R + ΔQ·X)/V², so a motor start (pf 0.2–0.4) changes the voltage far more per kW than a resistive step. Use the locked-rotor power factor for motor starts.</p>
+            <p id="load-pf-hint" class="field-hint">Used for each load step without a power factor of its own. The voltage change is (ΔP·R + ΔQ·X)/V², so a low power factor changes the voltage far more per kW.</p>
           </div>
 
           <div class="field-row">
@@ -151,10 +151,12 @@
 
         <fieldset>
           <legend><strong>Disturbance Load Steps</strong></legend>
-          <p class="field-hint">One row for each load that switches. A load that goes on and off changes the voltage twice, so count both.</p>
-          <table class="data-table" aria-label="Load steps">
+          <p class="field-hint">One row for each load that switches. A load that goes on and off changes the voltage twice, so count both.
+            For a motor that starts across the line, enter what it draws at the start: about six times its running kVA, at a power factor of 0.2 to 0.4.</p>
+          <p id="load-steps-note" class="field-hint" hidden></p>
+          <table class="data-table load-steps-table" aria-label="Load steps">
             <thead><tr>
-              <th scope="col">Name</th><th scope="col">Step (kW)</th><th scope="col">Changes an hour</th><th scope="col">Type</th><th scope="col"><span class="visually-hidden">Remove</span></th>
+              <th scope="col">Name</th><th scope="col">Step (kW)</th><th scope="col">Power factor</th><th scope="col">Changes an hour</th><th scope="col">Type</th><th scope="col"><span class="visually-hidden">Remove</span></th>
             </tr></thead>
             <tbody id="load-steps-list"><!-- Rows added by the page --></tbody>
           </table>

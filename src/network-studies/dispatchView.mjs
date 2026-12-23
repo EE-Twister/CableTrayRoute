@@ -8,10 +8,10 @@ const SMALL = 12;
 const ROW = 50;
 
 /**
- * @param {{ units: Array<{ name: string, pmin: number, pmax: number, output?: number | null }>, required: number | null }} fleet `output` once it was worked out
+ * @param {{ units: Array<{ name: string, pmin: number, pmax: number, output?: number | null }>, required: number | null, example?: boolean }} fleet `output` once it was worked out, `example` while nobody has changed the example
  * @param {{ width: number }} size
  */
-export function drawFleet({ units, required }, { width }) {
+export function drawFleet({ units, required, example = false }, { width }) {
   const usable = units.filter(unit => unit.pmax > 0 && unit.pmin >= 0 && unit.pmin <= unit.pmax);
   const least = usable.reduce((sum, unit) => sum + unit.pmin, 0);
   const most = usable.reduce((sum, unit) => sum + unit.pmax, 0);
@@ -30,7 +30,7 @@ export function drawFleet({ units, required }, { width }) {
     return y + 19;
   };
   const given = usable.length > 0 && usable.every(unit => Number.isFinite(unit.output));
-  const total = row(0, 'All together', `${mw(least)} to ${mw(most)} MW`, least, most);
+  const total = row(0, example ? 'Example, all together' : 'All together', `${mw(least)} to ${mw(most)} MW`, least, most);
   if (given) {
     let from = 0;
     usable.forEach((unit, index) => {

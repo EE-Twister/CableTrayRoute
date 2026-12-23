@@ -1,6 +1,6 @@
 # Substation Layout
 
-The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with clearances to live parts per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid outline to type into the **Ground Grid** study.
+The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with clearances to live parts per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid outline that a button opens in the **Ground Grid** study.
 
 ## When to Use
 
@@ -43,7 +43,7 @@ The clearance is the horizontal distance to unguarded live parts outdoors, by sy
 
 A voltage between two rows takes the larger row, so 34.5 kV uses 4 ft. From 2.4 to 345 kV every row is at or above figure 2 of National Grid ESB 752, which has 3 ft 4 in at 7.2 kV, 3 ft 6 in at 13.2 kV, 3 ft 9 in at 23 kV and 4 ft at 34.5 kV. The working space in front of equipment (OSHA 1910.303, NEC 110.34) is deeper and is not drawn. The study warns when an item has no voltage or is above 500 kV, because the clearance drawn may be too small.
 
-The **security fence** is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft. The **ground-grid perimeter** extends 3 ft beyond the fence — type its size into the Ground Grid study.
+The **security fence** is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft. The **ground-grid perimeter** extends 3 ft beyond the fence. The button "Open Ground Grid with this outline" fills its two sizes in there.
 
 ### Equipment Footprints
 
@@ -53,7 +53,7 @@ Typical screening footprints (plan, feet) are used per equipment class — power
 
 - **Answer** says how large the fence is, how much land is needed, and which items have no voltage, no type, or a voltage above the table.
 - **Plan view** is to scale and shows the whole yard: each item with its tag, its clearance (dotted), the fence (solid) with its size, the outline of the ground grid (dashed) and a scale bar. Each row has its voltage.
-- **Sizes** gives the fenced area in acres and hectares and the outline to type into the Ground Grid study.
+- **Sizes** gives the fenced area in acres and hectares and the outline of the ground grid.
 - **Equipment placement table** — each item's position, footprint, and clearance.
 
 The layout is **deterministic**: the same equipment list always yields the same geometry.

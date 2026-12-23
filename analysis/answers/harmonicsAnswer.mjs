@@ -18,7 +18,7 @@ export function describeHarmonicNetwork(network) {
     return {
       status: 'na',
       headline: `The network was not checked. ${needsFault ? 'The fault level at the supply is not known.' : network.requiredInputs?.[0] || 'It can’t be modeled as drawn.'}`,
-      meaning: needsFault ? 'Run Short Circuit, or give the supply bus a short-circuit MVA and an X/R ratio on the One-Line.' : '',
+      meaning: needsFault ? `${network.faultLevelReason ? `${network.faultLevelReason} ` : ''}Run Short Circuit, or give the supply bus a short-circuit MVA and an X/R ratio on the One-Line.` : '',
       next: [...(needsFault ? [{ label: 'Run Short Circuit', href: 'shortCircuit.html' }] : []), { label: 'Open the One-Line', href: 'oneline.html' }],
     };
   }
@@ -60,7 +60,7 @@ export function describeHarmonicNetwork(network) {
     worst: { item: worst.label || worst.id, text: `${withUnit(worst.voltageThdPct, '%', 2)}${worst.dominantOrder ? `, mostly order ${worst.dominantOrder}` : ''}` },
     meaning: over.length && worst.dominantOrder ? `Start with order ${worst.dominantOrder} at ${worst.label || worst.id}: it adds the most. A line reactor, a filter for that order or an 18-pulse or active front end lowers it.`
       : 'This is a screening from the drawn impedances and spectra. A measurement at the supply decides about IEEE 519.',
-    notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}, because the drawing has no fault level there.${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`,
+    notes: [`${countOf(sources, 'harmonic sources')} on the drawing.${network.faultLevel ? ` The supply is ${withUnit(network.faultLevel.mva, 'MVA')} from ${network.faultLevel.source}${/ on the One-Line$/.test(network.faultLevel.source) ? '.' : ', because the drawing has no fault level there.'}${network.faultLevel.xrAssumed ? ' Its X/R ratio is taken as 10.' : ''}` : ''}`,
       banks.length ? `${countOf(banks.length, 'capacitor banks')} ${banks.length === 1 ? 'is' : 'are'} included, with all steps on. With fewer steps on, the resonance is at a higher order. Close to a resonance the real distortion is lower than this, because the loads damp it and they are left out.` : ''],
     next: pcc.currentTddEvaluated ? [] : [{ label: 'Enter the demand current', action: 'demand' }],
   };

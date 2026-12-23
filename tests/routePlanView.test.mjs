@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { projectPoint, RoutePlanView, routeRuns, viewBoxAround } from '../src/routing/routePlanView.mjs';
+import { planNames, projectPoint, RoutePlanView, routeRuns, viewBoxAround } from '../src/routing/routePlanView.mjs';
 
 /** Just enough of a page to draw into. */
 const element = name => ({
@@ -59,6 +59,19 @@ test('routes are drawn in runs, solid in raceways and dashed in the field', () =
   assert.equal(shapes(view, 'is-field').length, 0);
 });
 
+test('raceways, equipment and the ends of the chosen cable are named on the drawing, and no name lies on another', () => {
+  const view = draw();
+  const names = () => shapes(view, 'route-plan-name').map(shape => shape.textContent);
+  assert.deepEqual(names(), ['start of the cable', 'end of the cable', 'P1']);
+  assert.equal(shapes(view, 'route-plan-mark').length, 2);
+  view.setLayerVisibility('labels', false);
+  assert.equal(names().length, 0);
+  // Two trays 1 ft apart in a drawing where a name is 14 ft high: only one name fits.
+  const near = [{ id: 'A', path: [[0, 0, 0], [10, 0, 0]] }, { id: 'B', path: [[0, 1, 0], [10, 1, 0]] }];
+  const options = { view: 'plan', unit: 1, selectedRouteIndex: null, selectedRacewayId: 'B' };
+  assert.deepEqual(planNames({ raceways: near, routes: [] }, options).names.map(name => name.text), ['B']);
+});
+
 test('the raceway filter works as in the 3D viewer', () => {
   const view = draw();
   // Cable 1 is power, so the control tray is hidden until all classes are asked for.
@@ -74,7 +87,7 @@ test('clicking a line selects it, and selecting a route brings it to the front',
   const picked = [];
   const view = draw({ onSelect: selection => picked.push(selection) });
   shapes(view, 'route-plan-raceway')[0].listeners.click();
-  view.svg.children.at(-1).listeners.click();
+  shapes(view, 'route-plan-route').at(-1).listeners.click();
   assert.deepEqual(picked, [{ kind: 'raceway', racewayId: 'P1' }, { kind: 'route', routeIndex: 0 }]);
   const whole = view.svg.attributes.viewBox;
   view.selectRaceway('P1', { emit: false });

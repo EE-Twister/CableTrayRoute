@@ -5,6 +5,8 @@ import { iceOnTray, evaluateTrays } from '../analysis/supportSpan.mjs';
 import { projectTrayLoads, snowOnTray, trayCountSentence, traySideForWind } from '../analysis/projectTrayLoads.mjs';
 import { structuralInputsFromProject } from '../analysis/structuralProjectInputs.mjs';
 import { describeSeismicBracing, describeStructuralCombinations, describeSupportSpan, describeWindLoad } from '../analysis/structuralAnswers.mjs';
+import { calcBraceForces, sdcName } from '../analysis/seismicBracing.mjs';
+import { calcWindForce } from '../analysis/windLoad.mjs';
 import { calcStructuralCombinations } from '../analysis/structuralLoadCombinations.mjs';
 import { calcBraceForces } from '../analysis/seismicBracing.mjs';
 import { combinationCharts } from '../src/structural/combinationCharts.mjs';
@@ -179,6 +181,28 @@ check('the two old addresses lead to Load Combinations and keep the project', ()
     assert.match(html, /dist\/movedPage\.js/);
     assert.match(html, /noindex/);
   }
+});
+
+check('a category that needs S1 is not stated as a fact', () => {
+  // SDS 1.0 and SD1 0.6 at Risk Category II are D in ASCE 7-16 Tables 11.6-1 and 11.6-2, which end at D. E or F needs S1 >= 0.75 g.
+  const params = { sds: 1, sd1: 0.6, riskCategory: 'II', wp: 10, z: 12, h: 30, ip: 1 };
+  const result = calcBraceForces(params);
+  assert.equal(result.sdc, 'F', 'the calculation keeps its stand-in');
+  const answer = describeSeismicBracing({ mode: 'single', inputs: params, ...result });
+  assert.match(answer.meaning, /Seismic Design Category D or higher\..*does not ask for S1/);
+  assert.doesNotMatch(`${answer.meaning} ${result.recommendation}`, /(Category|SDC) F\b/);
+  // 0.3 x 1.0 x 10 lb/ft governs over 0.4 x 1.0 / 2.5 x (1 + 2 x 12 / 30) = 0.288: 3.00 lb/ft, whatever the letter.
+  assert.equal(result.lateralForce, 3);
+  assert.equal(calcBraceForces({ ...params, sd1: 0.25 }).lateralForce, 3);
+  assert.equal(sdcName('D'), 'D');
+});
+
+check('the wind says that it takes the full width as the face', () => {
+  // The review's tray: 24 in wide, so 2 ft x 12 ft = 24 ft² on a 12 ft span.
+  const params = { V: 120, z_ft: 20, exposure: 'C', trayWidth_in: 24, spanLength_ft: 12, fillLevel: 'partial', trayConstruction: 'ladder' };
+  const wind = calcWindForce(params);
+  assert.equal(wind.projectedArea_ft2, 24);
+  assert.match(describeWindLoad({ mode: 'single', inputs: params, ...wind, capacity: {} }).meaning, /full width of the tray is counted as the face.*comes out high/);
 });
 
 const link = { href: 'structuralcombinations.html', getAttribute: () => 'structuralcombinations.html', setAttribute(_name, value) { this.href = value; } };

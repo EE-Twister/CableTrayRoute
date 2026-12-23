@@ -75,6 +75,11 @@ const nonReproducibleRouteStatus = getStepStatus('fillRouting', {
 assert.equal(nonReproducibleRouteStatus.complete, false);
 assert.match(nonReproducibleRouteStatus.label, /inputs incomplete/);
 
+// Inputs are complete, so the step says to run, not that something is missing.
+const readyCable = { ...assignedCable, start_x: 0, start_y: 0, start_z: 0, end_x: 10, end_y: 0, end_z: 0 };
+const readyOverrides = { ...emptyOverrides, cables: [readyCable], trays: [{ tray_id: 'TR-1' }] };
+assert.equal(getWorkflowPageModeContext('optimalRoute.html', readyOverrides).project.status, 'Run routing');
+
 const staleProjectRouteStatus = getStepStatus('fillRouting', {
   ...emptyOverrides,
   cables: [{ ...assignedCable, start_x: 0, start_y: 0, start_z: 0, end_x: 25, end_y: 0, end_z: 0 }],
@@ -82,7 +87,7 @@ const staleProjectRouteStatus = getStepStatus('fillRouting', {
   latestRouteResults: { batchResults: [{ cable: 'C-999', status: 'Routed' }] }
 });
 assert.equal(staleProjectRouteStatus.complete, false);
-assert.equal(staleProjectRouteStatus.label, 'Run routing');
+assert.equal(staleProjectRouteStatus.label, 'Run routing again');
 
 const completeOverrides = {
   equipment: [{ id: 'MCC-1' }],

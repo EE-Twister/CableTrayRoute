@@ -10,6 +10,7 @@ import {
   setStudies
 } from '../../dataStore.mjs';
 import { saveShownStudy } from '../saveShownStudy.mjs';
+import { saveStudyExtras } from '../studyExtras.mjs';
 import { studyExportMetadata } from '../../analysis/studyExportMetadata.mjs';
 import { initStudyApprovalPanel } from '../components/studyApproval.js';
 import {
@@ -304,6 +305,12 @@ function focusMeasurementVisualization(checkKey = '') {
   cpLayoutCanvasController?.setMeasurementSetup?.(setupKey);
   const layoutPanel = document.getElementById('cp-layout-canvas-panel');
   layoutPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** The layout, the review and the comparison stand beside the result. They don't change what was calculated. */
+function keepCompanions(study) {
+  const { cpLayout, timelineState, reportExport, compliance, complianceHistory, comparisonBaseline } = study;
+  saveStudyExtras('cathodicProtection', { cpLayout, timelineState, reportExport, compliance, complianceHistory, comparisonBaseline });
 }
 
 function normalizeSavedStudy(saved) {
@@ -792,7 +799,7 @@ bootstrapPage({
         compliance: complianceRecord.compliance,
         complianceHistory: complianceRecord.complianceHistory
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
       renderResults(studies.cathodicProtection, resultsDiv);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
@@ -814,7 +821,7 @@ bootstrapPage({
         compliance: complianceRecord.compliance,
         complianceHistory: complianceRecord.complianceHistory
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
       renderResults(studies.cathodicProtection, resultsDiv);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));
@@ -894,7 +901,7 @@ bootstrapPage({
         ...saved,
         reportExport: buildReportExportData(saved, savedApproval)
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
     }
     renderResults(saved, resultsDiv);
     renderTimelinePanel(timelinePanelEl, saved, cpTimelineState);
@@ -918,7 +925,7 @@ bootstrapPage({
         ...existingStudy,
         cpLayout: nextLayout
       };
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
     },
     onSegmentHover: (segmentIndex) => {
       cpProfilesController?.setExternalHoverSegment(segmentIndex);
@@ -935,7 +942,7 @@ bootstrapPage({
       ...existingStudy,
       timelineState: cpTimelineState
     };
-    setStudies(studies);
+    keepCompanions(studies.cathodicProtection);
   }
 
   function refreshTableDensity() {
@@ -1413,7 +1420,7 @@ bootstrapPage({
           timelineState: cpTimelineState
         };
         cpComparisonState.baselineStudy = baselineStudy;
-        setStudies(studies);
+        keepCompanions(studies.cathodicProtection);
         renderResults(studies.cathodicProtection, resultsDiv);
         const comparePanel = resultsDiv.querySelector('#cp-compare-panel');
         if (comparePanel) {
@@ -1500,7 +1507,7 @@ bootstrapPage({
         timelineState: cpTimelineState
       };
       cpComparisonState.baselineStudy = baselineStudy;
-      setStudies(studies);
+      keepCompanions(studies.cathodicProtection);
       renderResults(studies.cathodicProtection, resultsDiv);
       renderTimelinePanel(timelinePanelEl, studies.cathodicProtection, cpTimelineState);
       cpLayoutCanvasController?.setAssessmentData(buildLayoutAssessmentPayload(studies.cathodicProtection));

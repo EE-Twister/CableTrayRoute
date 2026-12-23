@@ -116,6 +116,14 @@ test('the drawings show what the pages work out', () => {
   assert.match(words(windSketch, {}), /\? mph/);
 });
 
+test('the span drawing shows the hot line at the hot temperature', () => {
+  // The study beside it gives 8.1 ft at 120 °F for the 600 ft span; the drawing said "Hot, 0 °F" with the cold sag.
+  const { service, ...line } = CASES.lineSketch[1][0];
+  const said = words(lineSketch, { ...line, service: '' });
+  assert.match(said, /Cold, 0 °F: 3\.\d ft of sag/);
+  assert.match(said, /Hot, 120 °F: 8\.1 ft of sag/);
+});
+
 test('the strength chart says how far apart a cleat can go', () => {
   const result = calcCableFaultBracing({ faultCurrent_kA: 25, xrRatio: 10, systemType: 'three-phase', arrangement: 'trefoil', spacing_mm: 50, cleatSpacing_mm: 900, safetyFactor: 2.5 });
   for (const rating of [null, 5, 20, 500]) {

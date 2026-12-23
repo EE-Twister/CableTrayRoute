@@ -5,6 +5,7 @@
  * withheld there, as for every other study. Pure computation: no DOM and no dataStore import.
  */
 import { studySection } from './reportSupplementalSections.mjs';
+import { sdcName } from './seismicBracing.mjs';
 import { SITE_FIELDS } from './siteDataFields.mjs';
 import { OLD_WIND_NOTE, SCHEDULE_SIDE_NOTE, SIDE_HEIGHT_NOTE, windOnWidth } from './windLoad.mjs';
 import {
@@ -47,7 +48,7 @@ const TABLES = {
         note: row.weightMissing ? 'Too low: a cable weight is missing.' : '',
       })),
       inputs: {
-        'Seismic Design Category': data.sdc, Bracing: data.bracingRequired ? 'Required' : 'Not required',
+        'Seismic Design Category': data.sdc && sdcName(data.sdc), Bracing: data.bracingRequired ? 'Required' : 'Not required',
         'Most between lateral braces (ft)': data.bracingRequired ? data.maxLateralSpacing : null, 'Most between longitudinal braces (ft)': data.bracingRequired ? data.maxLongSpacing : null,
         'SDS (g)': inputs.sds, 'SD1 (g)': inputs.sd1, 'Risk category': inputs.riskCategory, Ip: inputs.ip, 'Tray height z (ft)': inputs.z, 'Roof height h (ft)': inputs.h,
       },

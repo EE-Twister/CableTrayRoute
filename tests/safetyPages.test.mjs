@@ -290,7 +290,24 @@ const cases = {
     assert.match(map(), /Touch voltage, share of its limit/);
     page.type('overlay-check', 'step');
     assert.match(map(), /Step voltage, share of its limit/);
+    // No word of the drawings lies on another or on a line, or is cut off, whatever the grid.
+    const { findLayoutProblems } = await import('../src/components/svgLayoutCheck.mjs');
+    const asNode = element => {
+      const attrs = Object.fromEntries([...element.attributes].map(({ name: key, value }) => [key, value !== '' && Number.isFinite(Number(value)) ? Number(value) : value]));
+      const children = [...element.childNodes].map(child => (child.nodeType === 1 ? asNode(child) : child.textContent));
+      return { tag: element.tagName.toLowerCase(), attrs, children: children.filter(Boolean) };
+    };
+    const drawingsRead = why => ['ground-grid-preview-top', 'ground-grid-preview-elevation'].forEach(id => assert.deepEqual(findLayoutProblems(asNode(page.byId(id))), [], `${id} ${why}`));
+    drawingsRead('after a run');
+    assert.match(text(page.byId('ground-grid-preview-top')), /Conductor.*Lx = .*Ly = .*Sx = .*Sy = /);
     page.type('soil-rho', '20');
+    drawingsRead('before a run');
+    const size = [page.byId('grid-lx').value, page.byId('grid-ly').value];
+    for (const [lx, ly] of [['1000', '20'], ['20', '1000'], size]) {
+      page.type('grid-lx', lx);
+      page.type('grid-ly', ly);
+      drawingsRead(`of ${lx} by ${ly}`);
+    }
     assert.equal(text(page.byId('results')), '', 'an edit takes the old result away');
     assert.match(answer(page), /Not checked yet/);
     page.type('grid-current', '400');
@@ -325,6 +342,12 @@ const cases = {
         store.setEquipment([{ tag: 'BUS-1', voltage: '13.8 kV' }]);
       },
     });
+    // The page is in feet, and so is its answer: 13.2 m is 43.3 ft.
+    assert.match(answer(page), /Roof point farthest from a terminal \d+(\.\d+)? ?ft.*protected out to \d+(\.\d+)? ft/);
+    assert.doesNotMatch(answer(page), /\d m\b/);
+    // The project assumptions stand once and folded; the parts list points to them.
+    assert.equal(text(page.byId('lp-bom-content')).match(/Assumption: /g), null);
+    assert.match(text(page.byId('lp-bom-content')), /rest on the \d+ project assumptions listed under the design checks/);
     await inMetric();
     const run = async () => { page.byId('lp-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await page.wait(40); };
     // The building the page opens with gets numbers and no verdict. The flash density is the site's.

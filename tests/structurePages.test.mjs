@@ -379,6 +379,9 @@ const CASES = {
     await press(page, 'drawBtn');
     const results = page.byId('results');
     assert.match(headline(results), /^EMT 1 is over by 1\.1 points/);
+    assert.doesNotMatch(text(results), /Counted:|Smallest passing size:/, 'the answer says it once');
+    assert.equal(page.byId('cableTable').parentNode.classList.contains('table-viewport'), true, 'a wide table scrolls in its own box');
+    assert.equal(page.byId('conduit-fill-handoff').hidden, true, 'no box about conduits of a project without one');
     results.querySelector('[data-answer-action="use-passing"]').click();
     await page.wait(30);
     assert.equal(page.byId('tradeSize').value, '1-1/4');

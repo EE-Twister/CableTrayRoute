@@ -202,6 +202,15 @@ describe('standardBankSizes — standard kVAR selection', () => {
     assert.strictEqual(r.recommended, STANDARD_KVAR_SIZES[0]);
   });
 
+  it('small banks count up to 1 kV: 13.3 kVAR at 480 V → 15, not 25', () => {
+    // 20.2 kW from 0.85 to 0.98 needs 20.2 x (0.6197 - 0.2031) = 8.4 kVAR → 10. The review's 13.3 → 15.
+    assert.strictEqual(standardBankSizes(13.3, 0.48).recommended, 15);
+    assert.strictEqual(standardBankSizes(8.4, 0.48).recommended, 10);
+    assert.strictEqual(standardBankSizes(13.3, 4.16).recommended, 25, 'medium voltage has no such banks');
+    assert.strictEqual(standardBankSizes(13.3).recommended, 25, 'nor is one assumed without a voltage');
+    assert.strictEqual(standardBankSizes(300, 0.48).recommended, 300);
+  });
+
   it('zero required → returns zero bank size', () => {
     const r = standardBankSizes(0);
     assert.strictEqual(r.recommended, 0);

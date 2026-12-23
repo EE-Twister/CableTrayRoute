@@ -7,6 +7,9 @@ export default {
     async run() {
       const page = await openPage('cablethermalenv');
       assert.equal(page.byId('ct-cable-row').hidden, true, 'no picker without cables');
+      page.type('ct-ncables', '4');
+      page.type('ct-ncables', '1');
+      assert.doesNotMatch(text(page.byId('main-content') || page.document.querySelector('main')), /Inputs changed/, 'nothing was run yet');
       assert.match(text(page.byId('ctenv-sketch')), /Tray.*Conduit.*Duct bank.*Direct burial/);
       await page.run('#ctenv-run-btn');
       assert.match(page.headline(), /^The 95 mm² copper cable can carry \d+ A in the duct bank and up to 315 A buried in soil\.$/);

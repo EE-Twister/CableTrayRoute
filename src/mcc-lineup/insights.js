@@ -27,6 +27,13 @@ export function sectionHeights(lineup) {
 export function describeMcc(lineup, messages) {
   const sections = sectionHeights(lineup);
   if (!sections.length) return { status: 'na', headline: `${lineup.tag} has no section yet.`, meaning: 'Add a section, then its buckets.' };
+  if (!sections.some(section => section.buckets.length)) {
+    return {
+      status: 'na', label: 'No buckets yet', headline: `${lineup.tag} has ${countOf(sections.length, 'sections')} and no buckets yet, so nothing was checked.`,
+      meaning: 'The buckets can be built from the loads that the Load List feeds from this MCC, or added one by one in each section.',
+      next: [{ label: 'Build from Load List', action: 'build' }],
+    };
+  }
   const errors = messages.filter(message => message.severity === 'error');
   const layout = messages.filter(message => message.severity !== 'error' && !isForPurchase(message));
   const buying = messages.filter(isForPurchase);
@@ -109,7 +116,9 @@ export function renderChecks(list, messages, selectBucket) {
 
 /** @param {any} lineup normalized @param {MccMessage[]} messages */
 export function renderMccInsights(lineup, messages) {
-  renderAnswer(document.getElementById('mcc-answer'), buildAnswer(describeMcc(lineup, messages)), { onAction: () => document.getElementById('mcc-validation-list')?.scrollIntoView?.({ block: 'center' }) });
+  renderAnswer(document.getElementById('mcc-answer'), buildAnswer(describeMcc(lineup, messages)), {
+    onAction: action => (action === 'build' ? document.getElementById('build-mcc-from-loads')?.click() : document.getElementById('mcc-validation-list')?.scrollIntoView?.({ block: 'center' })),
+  });
   const bars = document.getElementById('mcc-section-bars');
   if (bars) bars.innerHTML = sectionBarsHtml(lineup);
   const example = document.getElementById('mcc-example-note');

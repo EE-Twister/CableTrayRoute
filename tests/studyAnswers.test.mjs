@@ -21,18 +21,20 @@ const components = store.getOneLine().sheets.flatMap(sheet => sheet.components);
 const run = (change = cable => cable, options = {}) => runVoltageDropStudy(store.getCables().map(change), { loads: store.getLoads(), loadFlow: studies.loadFlow, ...options });
 
 it('says what passed, what was left out and what a cable still allows', () => {
-  const study = run();
+  // Without the power of the second pump nobody knows the current of its two cables. The feeder has one from Load Flow.
+  const study = run(undefined, { loads: store.getLoads().map(load => (load.tag === 'PMP-102' ? { ...load, kw: '' } : load)), loadFlow: { ...studies.loadFlow, lines: studies.loadFlow.lines.filter(line => !/VFD/.test(line.id)) } });
   const answer = describeStudyAnswer('voltageDropStudy', study);
   assert.deepEqual([answer.status, answer.label], ['warn', 'Partly checked']);
-  assert.equal(answer.headline, 'The 9 cables that were checked are within the limit. The highest drop is 1.71%, limit 3%.');
-  assert.equal(answer.worst.item, 'CTL-MCC2-FAN-101');
-  assert.equal(answer.coverage.text, '9 of 14 cables were checked. 5 were not.');
-  assert.equal(answer.coverage.missed.length, 5);
+  assert.equal(answer.headline, 'The 12 cables that were checked are within the limit. The highest drop of a power cable is 0.82%, limit 3%.');
+  assert.equal(answer.worst.item, 'CBL-MCC2-CMP-101', 'not the 120 V control cable with 1.97%');
+  assert.equal(answer.coverage.text, '12 of 14 cables were checked. 2 were not.');
+  assert.equal(answer.coverage.missed.length, 2);
   assert.equal(answer.coverage.missed[0].reason, 'no current');
-  assert.equal(answer.coverage.missed[0].href, 'cableschedule.html?highlight=CBL-SWBD-XFMR-101&from=Voltage+Drop');
-  // 210 ft at 1.7067% reaches 3% at 210 x 3 / 1.7067 = 369 ft, given as 360.
-  assert.match(answer.meaning, /FAN-101 gets about 118 V of 120 V\. At 2\.0 A the same cable CTL-MCC2-FAN-101 could be about 360 ft long\./);
-  assert.equal(answer.measures[1].item, 'CBL-SWBD-MCC-102 and CTL-MCC2-FAN-101', 'the worst path names its cables');
+  assert.equal(answer.coverage.missed[0].href, 'cableschedule.html?highlight=CBL-MCC-VFD-101&from=Voltage+Drop');
+  // 205 ft at 0.8198% reaches 3% at 205 x 3 / 0.8198 = 750 ft.
+  assert.match(answer.meaning, /CMP-101 gets about 476 V of 480 V\. At 82\.2 A the same cable CBL-MCC2-CMP-101 could be about 750 ft long\./);
+  assert.equal(answer.measures[1].item, 'CBL-SWBD-MCC-102 and CBL-MCC2-CMP-101', 'the worst path names its cables');
+  assert.deepEqual([answer.measures[2].item, answer.measures[2].valueText], ['CTL-MCC2-FAN-101', '1.97%'], 'the control cables have a bar of their own');
 });
 
 it('gives no voltage at the end of a way that was not checked in full', () => {
@@ -57,13 +59,14 @@ it('works out the longest run from what the path has left', () => {
 it('fails with the count, the worst one and what the load is left with', () => {
   const answer = describeStudyAnswer('voltageDropStudy', run(cable => ({ ...cable, length: Number(cable.length) * 8 })));
   assert.deepEqual([answer.status, answer.label], ['fail', 'Fails']);
-  assert.match(answer.headline, /^6 cables of 9 checked drop more than the limit\. The worst is 13\.65%, limit 3%\.$/);
-  assert.match(answer.meaning, /^FAN-101 gets about 104 V of 120 V\./); // 120 x (1 - 0.1365)
+  // 0.8198 x 8 = 6.56% for the compressor. Seven more fail, alone or with the feeder before them, both control cables among them.
+  assert.match(answer.headline, /^8 cables of 14 checked drop more than the limit\. The worst power cable is 6\.56%, limit 3%\.$/);
+  assert.match(answer.meaning, /^CMP-101 gets about/);
 });
 
 it('groups the gaps by what is missing', () => {
   const gaps = voltageDropGaps(run(cable => ({ ...cable, length: cable.tag === 'CBL-MCC-PMP-101' ? '' : cable.length, length_ft: undefined })).results);
-  assert.deepEqual(gaps.map(gap => [gap.reason, gap.cables.length]), [['no length', 1], ['no current', 5]]);
+  assert.deepEqual(gaps.map(gap => [gap.reason, gap.cables.length]), [['no length', 1]]);
   const none = describeStudyAnswer('voltageDropStudy', runVoltageDropStudy([{ tag: 'C-1', conductor_size: '#4 AWG', operating_voltage: 480 }]));
   assert.deepEqual([none.status, none.headline], ['na', 'No cable could be checked. 1 cable needs a length, 1 cable needs a current.']);
 });
@@ -83,7 +86,7 @@ it('reads Load Flow, Short Circuit and Arc Flash from what they save', () => {
   assert.deepEqual([flow.status, flow.label], ['warn', 'Partly checked'], 'no cable of the sample has a rating on the One-Line');
   assert.match(flow.headline, /^Every solved bus is between 0\.95 and 1\.05 pu\. The voltage furthest from normal is 0\.986 pu at CMP-101/);
   const fault = describeStudyAnswer('shortCircuit', studies.shortCircuit, { components });
-  assert.match(fault.headline, /^Every rating that is entered covers its fault current\. The highest three-phase fault is 26\.5 kA at UTILITY-1\.$/);
+  assert.match(fault.headline, /^Every rating that is entered covers its fault current\. The highest three-phase fault is 26\.5 kA at MAIN-SWBD-101\.$/);
   assert.equal(fault.label, 'Partly checked', 'most locations have no rating to compare with');
   assert.match(fault.coverage.text, /^8 of 20 locations compared with a rating\.$/);
   assert.equal(describeStudyAnswer('shortCircuit', studies.shortCircuit).status, 'info', 'without the One-Line there is no verdict');

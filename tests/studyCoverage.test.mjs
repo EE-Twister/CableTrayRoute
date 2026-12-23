@@ -19,7 +19,7 @@ assert.deepEqual(studyCoverage('shortCircuit', project).map(row => row.what), ['
 assert.deepEqual(studyCoverage('windLoad', project), []);
 
 // Voltage Drop says which value stopped a cable.
-const drop = studyCoverage('voltageDropStudy', project, runVoltageDropStudy(store.getCables(), { loads: store.getLoads() }))[0];
+const drop = studyCoverage('voltageDropStudy', project, runVoltageDropStudy(store.getCables(), { loads: store.getLoads().map(load => (load.tag === 'PMP-102' ? { ...load, kw: '' } : load)) }))[0];
 assert.equal(drop.includedCount + drop.left.length, 12);
 assert.ok(drop.left.every(item => item.reason === 'has no load current'), JSON.stringify(drop.left));
 assert.match(drop.sentence, /^\d+ of 12 power cables were checked\. \d+ have no load current\.$/);

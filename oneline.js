@@ -3,7 +3,7 @@ import { siteValue } from './analysis/siteData.mjs';
 import { createEntityIdFactory } from './src/one-line/entityIds.mjs';
 import { bootstrapPage } from './src/lifecycle/pageBootstrap.js';
 import { scheduleNoncriticalWork } from './src/one-line/deferredStartup.js';
-import { createBoxSpatialIndex, createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
+import { createOneLineRenderPerformance, prepareAtomicRenderLayer, snapComponentsToGrid } from './src/one-line/renderPerformance.js';
 import { createProtectiveDeviceCatalogLoader } from './src/protectiveDevices/catalogLoader.mjs';
 import { loadReferencedProtectiveDevices } from './src/protectiveDevices/calculationCatalog.mjs';
 import { attachLinkedCurves } from './src/protectiveDevices/linkedCurve.mjs';
@@ -32,7 +32,7 @@ import { createOneLineTour } from './src/one-line/onboardingTourView.mjs';
 import { applyCableResultToConnection, createConnectionBuilder, hasForwardConnection } from './src/one-line/connectionBuilderModel.mjs';
 import { renderLayerAssignOptions, renderLayerPanelRows } from './src/one-line/layerPanelView.mjs';
 import { registerComponentDefinition } from './src/one-line/componentDefinitionModel.mjs';
-import { createBoundsAccumulator, createConnectionLabelPlacer } from './src/one-line/canvasRenderModel.mjs';
+import { createBoundsAccumulator } from './src/one-line/canvasRenderModel.mjs';
 import { appendJunctionDots, appendSelectionMarquee, renderBackgroundUnderlay } from './src/one-line/canvasRenderView.mjs';
 import { alignmentGuidesFor } from './src/one-line/alignmentGuideModel.mjs';
 import {
@@ -84,7 +84,6 @@ import { askBeforeLosingRows } from './src/replaceWorkPrompt.js';
 import { applyLiveReadings, createLivePollingController, evaluateLiveAlarms, exportLiveTrendCsv, formatLiveReading, formatLiveAlarmRule, getLiveTrendMetrics, getLiveTrendSeries, isLiveReadingStale, normalizeLiveTagConfig, summarizeLiveTrend } from './analysis/liveTagAdapter.mjs';
 import { resolveOneLineProbe } from './src/crossProbe.js';
 import {
-  READINESS_VOCABULARY,
   getContractReadinessCopy
 } from './src/workflowStatus.js';
 import { normalizeVoltageToVolts, toBaseKV } from './utils/voltage.js';
@@ -301,7 +300,7 @@ import {
   getPropertyEditorDeviceLabel
 } from './src/one-line/propertyEditorController.mjs';
 import { renderConnections } from './src/one-line/connectionRenderController.mjs';
-import { resolveRenderedConnectionLabelCollisions, symmetricOffsets } from './src/one-line/connectionLabelLayout.mjs';
+import { layoutRenderedConnectionLabels } from './src/one-line/connectionLabelLayout.mjs';
 import { createLiveTelemetryViewController } from './src/one-line/liveTelemetryViewController.mjs';
 import { LIVE_TELEMETRY_DIALOG, openLiveTelemetryDialog } from './src/one-line/liveTelemetrySettingsView.mjs';
 import { nextFreshnessRedrawDelay } from './src/one-line/liveTelemetrySettingsModel.mjs';
@@ -331,7 +330,6 @@ import {
   formatVoltage,
   formatVoltageString,
   getFiniteVoltageMagnitudes,
-  getTransformerPortRole,
   getVoltageMagnitudeEntries,
   parseVoltageNumber,
   resolveComponentVoltageVolts,
@@ -2232,7 +2230,13 @@ function applyDiagramZoom({ adjustScroll = false, previousZoom, focusPoint } = {
     editor.scrollLeft = Math.max(0, nextLeft);
     editor.scrollTop = Math.max(0, nextTop);
     needsInitialViewportCenter = false;
+    // A drawing larger than the window opens whole, not on one corner.
     pendingInitialCenter = null;
+    const all = getComponentCollectionBounds(components);
+    if (all && Math.max((all.maxX - all.minX) * zoom / editor.clientWidth, (all.maxY - all.minY) * zoom / editor.clientHeight) > 1) {
+      zoomToBounds(all, { pad: 60, maxZoom: zoom });
+      return;
+    }
   }
   if (!adjustScroll) return;
   if (!(editor instanceof HTMLElement)) return;
@@ -3579,7 +3583,6 @@ function renderRightRailProperties() {
       documentRef: document,
       getState: () => ({ components, selected, selection, connectionCount: getConnectionCount() }),
       getReadiness: computeOneLineReadiness,
-      readinessVocabulary: READINESS_VOCABULARY,
       readinessCopy: ONE_LINE_READINESS_COPY,
       getConnectionContext: selectedConnectionContext,
       buildConnectionProtection: context => connectionProtectionController.build(context),
@@ -5797,14 +5800,8 @@ function render() {
   };
   const labelCollisionBoxes = components
     .filter(comp => !isHiddenByLayer(comp))
-    .map(componentVisualBounds)
+    .flatMap(comp => [componentBounds(comp), componentLabelBounds(comp)])
     .filter(Boolean);
-  const resolveConnectionLabelPosition = createConnectionLabelPlacer({
-    boxes: labelCollisionBoxes,
-    createIndex: createBoxSpatialIndex,
-    measureText: estimateTextWidth,
-    symmetricOffsets
-  });
   const connectionRenderResult = renderConnections({
     dropLimitPct: getDropLimitPct(),
     documentRef: document,
@@ -5845,11 +5842,9 @@ function render() {
     },
     isBusComponent,
     connectionLabelPosition,
-    getTransformerPortRole,
     dataStateOverlayMode,
     formatOverlayMetric,
-    getStudyProvenance,
-    resolveConnectionLabelPosition
+    getStudyProvenance
   });
   const junctionPoints = connectionRenderResult.junctions;
   if (connectionRenderResult.lengthsChanged) lengthsChanged = true;
@@ -5924,7 +5919,11 @@ function render() {
   });
   appendJunctionDots({ doc: document, svgNS, surface: renderSurface, points: junctionPoints });
   commitRenderSurface();
-  resolveRenderedConnectionLabelCollisions({ connectionLabels: Array.from(svg.querySelectorAll('.conn-label')), obstacleLabels: Array.from(svg.querySelectorAll('.component-label')) });
+  layoutRenderedConnectionLabels({
+    doc: document, svgNS, svg, surface: renderSurface,
+    placements: connectionRenderResult.labelPlacements, lines: connectionRenderResult.lines, obstacles: labelCollisionBoxes,
+    obstacleElements: Array.from(svg.querySelectorAll('.component-label, .transformer-port-label, .component-attribute, .component-datablock'))
+  });
   if (!engineeringPrint) applyValidationIssueMarkers(svg);
   if (!engineeringPrint) appendSelectionMarquee({ doc: document, svgNS, surface: renderSurface, marquee });
 

@@ -187,6 +187,12 @@ if (typeof document !== 'undefined') {
         missing: projectInputModel.missing,
         onRefresh: () => loadBtn.click(),
       });
+      // It says which motors have no source R and X. Once every row has them, nothing is missing any more.
+      const missingLine = document.querySelector('.project-input-panel__missing');
+      const checkMissing = () => { if (missingLine) missingLine.hidden = rowsNow().every(row => ['r', 'x'].every(name => row.querySelector(`.motor-${name}`)?.value.trim())); };
+      inputs.addEventListener('input', checkMissing);
+      loadBtn.addEventListener('click', checkMissing);
+      checkMissing();
     } else {
       loadBtn.hidden = true;
     }
@@ -247,7 +253,7 @@ if (typeof document !== 'undefined') {
       const untimed = ready.filter((item, index) => results[index].status === 'incomplete');
       untimed.forEach(({ row }) => showFieldMessage(row.querySelector('.motor-load'), 'Enter the load torque to work out the time.'));
       saveShownStudy('motorStart', study, runContext);
-      say(open.length || untimed.length ? 'warn' : 'ok', `${results.length} of ${all.length} motors studied.`, `${describeWhereSaved()} Largest starting demand: ${study.startingKva.toFixed(1)} kVA, ${study.startingKw.toFixed(1)} kW, ${study.controllingMotor?.label || ''}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}`);
+      say(open.length || untimed.length ? 'warn' : 'ok', `${results.length} of ${all.length} ${all.length === 1 ? 'motor' : 'motors'} studied.`, `${describeWhereSaved()} The largest start is ${study.controllingMotor?.label || 'the motor'}, ${study.startingKva.toFixed(0)} kVA${results.find(result => result.id === study.controllingMotor?.id)?.starterType === 'vfd' ? ' through its drive' : ' at a power factor of about 0.2 to 0.4'}.${open.length ? ' The others need the marked values.' : ''}${untimed.length ? ` The time to reach speed is not worked out for ${untimed.length === 1 ? 'one motor' : `${untimed.length} motors`}, because the load torque is missing.` : ''}`);
     });
 
     exportBtn.addEventListener('click', () => {

@@ -91,7 +91,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
     "readiness": {
       "readyWhen": "At least one one-line component exists and its shared project-record links are current.",
       "blockers": [
-        "Diagram is empty or shared-record identities remain unresolved."
+        "The One-Line is empty, or some of its equipment has no matching schedule record yet."
       ]
     },
     "downstream": [

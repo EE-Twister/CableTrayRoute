@@ -13,8 +13,19 @@ const feet = value => withUnit(Math.round(value * 10) / 10, 'ft');
 /** @param {any} item */
 export const lineName = item => [item.cable_type, item.conductors !== 'Unspecified' && item.conductors ? `${item.conductors}C` : '', item.conductor_size].filter(value => value && value !== 'Unspecified').join(' ') || 'Cable';
 
-/** @param {any} report @param {{ basis: 'routes' | 'schedule' | 'typed', missed?: { label: string, reason: string }[] }} from */
-export function describeOrder(report, { basis, missed = [] }) {
+/**
+ * Which cables have two lengths, and which of the two is ordered.
+ * @param {{ tag: string, routedFt: number, scheduledFt: number }[]} gaps from lengthGaps() @param {string} basis
+ */
+export function lengthGapText(gaps, basis) {
+  if (!gaps.length || basis === 'typed') return '';
+  const named = gaps.slice(0, 3).map(gap => `${gap.tag} is ${feet(gap.scheduledFt)} in the Cable Schedule and ${feet(gap.routedFt)} on its route`).join('; ');
+  return `${countOf(gaps.length, 'cables')} ${gaps.length === 1 ? 'has' : 'have'} two different lengths: ${named}${gaps.length > 3 ? `; and ${gaps.length - 3} more` : ''}. This order takes the ${basis === 'routes' ? 'route' : 'Cable Schedule'}. Find out which one is right before you order.`;
+}
+
+/** @param {any} report @param {{ basis: 'routes' | 'schedule' | 'typed', missed?: { label: string, reason: string }[], gaps?: { tag: string, routedFt: number, scheduledFt: number }[] }} from */
+export function describeOrder(report, { basis, missed = [], gaps = [] }) {
+  const gapText = lengthGapText(gaps, basis);
   const { summary, lineItems, coverage } = report;
   if (!lineItems.length) return null;
   const reels = lineItems.reduce((sum, item) => sum + item.num_reels, 0);
@@ -23,14 +34,15 @@ export function describeOrder(report, { basis, missed = [] }) {
   const [wasteful] = [...lineItems].sort((a, b) => b.waste_ft - a.waste_ft);
   const done = summary.total_cut_count;
   return buildAnswer({
-    status: long.length ? 'fail' : missed.length || summary.avg_waste_pct > HIGH_WASTE_PCT || (basis !== 'typed' && !coverage.procurement_ready) ? 'warn' : 'pass',
-    label: long.length ? 'Too long for a reel' : basis === 'routes' ? 'From the routes' : 'Estimated lengths',
+    status: long.length ? 'fail' : gapText || missed.length || summary.avg_waste_pct > HIGH_WASTE_PCT || (basis !== 'typed' && !coverage.procurement_ready) ? 'warn' : 'pass',
+    label: long.length ? 'Too long for a reel' : gapText ? 'Check the lengths' : basis === 'routes' ? 'From the routes' : 'Estimated lengths',
     headline: `Order ${countOf(reels, 'reels')}, ${feet(summary.total_ordered_ft)} in all, for ${countOf(summary.total_cut_count, 'cuts')} of ${feet(summary.total_required_ft)} together.`,
     measures: [{ label: 'Left over', value: summary.avg_waste_pct, unit: '%', digits: 0, max: HIGH_WASTE_PCT, limitName: 'worth a look', warnAt: 1, status: summary.avg_waste_pct > HIGH_WASTE_PCT ? 'warn' : 'pass' }],
     ...(long.length ? { worst: { item: long[0], text: 'longer than the largest reel that is ticked. It needs a longer reel from the maker, or a splice that the design allows.' } }
       : wasteful.waste_ft > 0 ? { worst: { item: lineName(wasteful), text: `${feet(wasteful.waste_ft)} left over, ${tidyNumber(wasteful.waste_pct, 0)}% of what is ordered` } } : {}),
     coverage: { done, total: done + missed.length, unit: 'cables', text: missed.length ? `${countOf(missed.length, 'cables')} ${missed.length === 1 ? 'has' : 'have'} no length and ${missed.length === 1 ? 'is' : 'are'} not in this order.` : 'Every cable with a length is in this order.', missed },
     meaning: `${feet(summary.total_waste_ft)} is left on the reels. ${basis === 'routes' ? 'The lengths come from the routes and include the trim allowance.' : basis === 'schedule' ? 'The lengths come from the Cable Schedule, not from routes, so treat the order as an estimate.' : 'The lengths are the ones typed here.'} Other reel sizes change what is left over.`,
+    notes: gapText ? [gapText] : [],
     next: basis === 'schedule' ? [{ label: 'Route the cables', href: 'optimalRoute.html' }] : [],
   });
 }

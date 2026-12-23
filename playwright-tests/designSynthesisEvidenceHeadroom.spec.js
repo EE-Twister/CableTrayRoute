@@ -33,7 +33,7 @@ test('50-load named project retains owner data and full evidence across reload a
   await importDraft(page, fixture(sample, 25));
   await page.locator('#synthesis-apply').click();
   await expect(page.getByRole('heading', { name: 'Create New Project' })).toBeVisible();
-  await page.locator('input[id^="project-name-"]').fill('Storage Headroom Journey');
+  await page.locator('input[name="projectName"]').fill('Storage Headroom Journey');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Choose a Project Template' })).toBeVisible();
   await page.locator('[data-template-id="blank"]').click();

@@ -283,7 +283,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
       output('settings.oneLineScheduleReconcilePending', 'setting', 'Legacy reconcile flag retained as false for compatibility.', ['workflowdashboard.html']),
       output('settings.liveTelemetryConfig', 'setting', 'Read-only live telemetry endpoint and component/tag mapping configuration.', ['oneline.html'])
     ],
-    readiness: ready('At least one one-line component exists and its shared project-record links are current.', ['Diagram is empty or shared-record identities remain unresolved.']),
+    readiness: ready('At least one one-line component exists and its shared project-record links are current.', ['The One-Line is empty, or some of its equipment has no matching schedule record yet.']),
     downstream: ['cableschedule.html', 'loadFlow.html', 'shortCircuit.html', 'arcFlash.html', 'tcc.html']
   }),
   'datamanager.html': contract({
@@ -512,7 +512,6 @@ export const PAGE_CONTRACTS_BY_HREF = {
     standaloneInputs: ['Rule toggles, accepted-risk notes, and manual validation runs.'],
     projectInputs: [equipment, oneLine, cables, trays, conduits, ductbanks, loads, studies, projectInput('studyResults.loadFlow', 'study-result', false, 'The current of each cable, when that study is still current.'), latestRouteResults, designBasis],
     outputs: [
-      output('cableSchedule', 'schedule', 'Load currents from the Load List or Load Flow, for cables without one, when the user presses the button.', ['cableschedule.html']),
       output('settings.drcAcceptedFindings', 'setting', 'Accepted design rule findings with engineer notes.', ['designrulechecker.html', 'projectreport.html']),
       exportOnly('Design rule checker findings and CSV reports.', ['designcoach.html', 'projectreport.html'])
     ],
@@ -746,7 +745,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'harmonics.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Harmonic source data, impedance assumptions, bus selections, and chart settings.'],
-    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, networkCables, equipment, designBasis])],
+    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), projectInput('settings.siteData', 'setting', false, 'System frequency of the site, for the reactances and the capacitor banks.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, networkCables, equipment, designBasis])],
     outputs: [
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),

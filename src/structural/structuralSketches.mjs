@@ -4,7 +4,7 @@
  * the drawing and the result can't disagree.
  */
 import { calcWindForce } from '../../analysis/windLoad.mjs';
-import { calcBraceForces } from '../../analysis/seismicBracing.mjs';
+import { calcBraceForces, sdcName } from '../../analysis/seismicBracing.mjs';
 import { calcMaxSpan, NEMA_LOAD_CLASSES } from '../../analysis/supportSpan.mjs';
 import { formatMeasure, unitLabel } from '../units/unitLayer.mjs';
 import { measured } from './sketchFields.mjs';
@@ -91,7 +91,7 @@ export const seismicSketch = {
       lateral: `Sideways: ${pounds(forces.lateralForce * forces.maxLateralSpacing)} each, every ${formatMeasure(forces.maxLateralSpacing, 'ft', { digits: 0 })}`,
       long: `Lengthwise: ${pounds(forces.longitudinalForce * forces.maxLongSpacing)} each, every ${formatMeasure(forces.maxLongSpacing, 'ft', { digits: 0 })}`,
     } : null;
-    const none = forces ? `No braces needed in category ${forces.sdc}` : 'Braces show when every value is in';
+    const none = forces ? `No braces needed in category ${sdcName(forces.sdc)}` : 'Braces show when every value is in';
     const views = trayViewsLayout(width, [
       { height: END_VIEW_HEIGHT, draw: box => trayEndView(box, { height: values.height, trayWidth: null, roof: values.roof, shake: values.sds, title: 'Seen from the end' }) },
       { height: PLAN_VIEW_HEIGHT, draw: box => trayPlanView(box, { braces, none, load: all ? { field: 'everyTray', text: FROM_SCHEDULE } : { field: 'weight', text: weightText('Tray and cables', values.weight) } }) },
@@ -136,6 +136,12 @@ export const spanSketch = {
 
 // ---------------------------------------------------------------- Load Combinations
 
+/** What the support takes, in shorter and shorter words. */
+function holds(values) {
+  const [down, side, unit] = [bare(values.down), bare(values.side), unitLabel('lbf/ft').replace('lbf', 'lb')];
+  return [`Holds ${down} down, ${side} sideways (${unit})`, `Holds ${down} and ${side} ${unit}`, `${down} / ${side} ${unit}`];
+}
+
 export const combinationsSketch = {
   title: 'The tray and what acts on it',
   fields: {
@@ -167,7 +173,7 @@ export const combinationsSketch = {
           values.snow.number ? { field: 'snow', text: weightText('Snow', values.snow), share: values.snow.num(0) / 100 } : null,
         ],
         support: values.down.number !== null || values.side.number !== null
-          ? { field: values.down.number !== null ? 'down' : 'side', text: `Holds ${bare(values.down)} down, ${bare(values.side)} sideways (${unitLabel('lbf/ft').replace('lbf', 'lb')})` }
+          ? { field: values.down.number !== null ? 'down' : 'side', text: holds(values) }
           : { field: 'down', text: 'Capacity not entered' },
       }) },
     ]);

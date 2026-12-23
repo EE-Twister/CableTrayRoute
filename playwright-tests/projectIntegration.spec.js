@@ -82,7 +82,8 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#motor-inputs tbody tr')).toContainText('PMP-101');
     await expect(page.locator('#motor-inputs tbody tr')).toContainText('Equipment List');
     await expect(page.locator('#motor-inputs tbody tr')).toContainText('Load List');
-    await expect(page.locator('.motor-hp')).toHaveValue('22.9');
+    // 18.6 kW delivered / 0.746 = 24.9 hp
+    await expect(page.locator('.motor-hp')).toHaveValue('24.9');
     await expect(page.locator('.motor-volts')).toHaveValue('480');
 
     await page.locator('.motor-r').fill('0.01');
@@ -101,7 +102,7 @@ test.describe('shared project data integration', () => {
     await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Starting');
 
     await page.goto(pageUrl('generatorsizing.html'));
-    await expect(page.locator('#motor-hp')).toHaveValue('22.9');
+    await expect(page.locator('#motor-hp')).toHaveValue('24.9');
     await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Motor Starting');
   });
 
@@ -109,9 +110,11 @@ test.describe('shared project data integration', () => {
     await seedProject(page);
     await expect(page.getByRole('region', { name: 'Project data sources' })).toContainText('Load List (2 loads)');
     await expect(page.locator('#system-label')).toHaveValue('North Utility Yard');
-    await expect(page.locator('#avg-load-kw')).toHaveValue('21.8');
+    // The pump draws 18.6 kW / 0.92 = 20.217 kW, and the lighting 3.2 kW.
+    await expect(page.locator('#avg-load-kw')).toHaveValue('23.417');
     await expect(page.locator('#runtime-hours')).toHaveValue('1.5');
-    await expect(page.locator('#ambient-temp-c')).toHaveValue('-20');
+    // A battery room is not as cold as the site's coldest night, so the page keeps its own temperature.
+    await expect(page.locator('#ambient-temp-c')).toHaveValue('25');
     await expect(page.locator('#ups-pf')).toHaveValue('0.92');
 
     await page.goto(pageUrl('generatorsizing.html'));
@@ -120,7 +123,7 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#load-table-body tr')).toHaveCount(2);
     await expect(page.locator('#altitude-ft')).toHaveValue('1250');
     await expect(page.locator('#ambient-c')).toHaveValue('46');
-    await expect(page.locator('#motor-hp')).toHaveValue('22.9');
+    await expect(page.locator('#motor-hp')).toHaveValue('24.9');
   });
 
   test('manual overrides persist and linked study results become stale after upstream changes', async ({ page }) => {
@@ -162,7 +165,7 @@ test.describe('shared project data integration', () => {
     await seedProject(page, 'heattracesizing.html');
     // The Heat Trace page defaults to imperial units, so the linked -20 °C minimum ambient shows as -4 °F
     await expect(page.locator('#ambient-temp-c')).toHaveValue('-4');
-    await expect(page.getByLabel('Linked source: Minimum ambient')).toBeVisible();
+    await expect(page.locator('#ambient-temp-c ~ .value-source, .unit-field:has(#ambient-temp-c) + .value-source').first()).toContainText('From site data');
 
     await page.goto(pageUrl('busdust.html'));
     await expect(page.locator('#ambient-c')).toHaveValue('46');
@@ -175,7 +178,7 @@ test.describe('shared project data integration', () => {
 
   test('specialized studies bind to selected loads, circuits, and upstream results', async ({ page }) => {
     await seedProject(page, 'busdust.html');
-    await expect(page.getByRole('combobox', { name: 'Bus duct project scope' })).toContainText('Cooling water pump motor');
+    await expect(page.getByRole('combobox', { name: 'Which load or cable is this busway for?' })).toContainText('Cooling water pump motor');
     await expect(page.locator('#system-voltage')).toHaveValue('480');
     await expect(page.locator('#length-ft')).toHaveValue('95');
     await expect(page.locator('#ambient-c')).toHaveValue('46');
@@ -190,7 +193,7 @@ test.describe('shared project data integration', () => {
     await expect(page.locator('#load-steps-list .load-label')).toHaveValue('Cooling water pump motor');
 
     await page.goto(pageUrl('iec60287.html'));
-    await expect(page.getByRole('combobox', { name: 'Cable project scope' })).toContainText('CBL-MCC-PMP-101');
+    await expect(page.getByRole('combobox', { name: 'Which cable is this for?' })).toContainText('CBL-MCC-PMP-101');
     // #4 AWG is 21.2 mm2: the link uses the actual area instead of rounding up to 25 mm2
     await expect(page.locator('#size-mm2')).toHaveValue('21.2');
     await expect(page.locator('#n-cables-project-note')).toContainText('assigned to');

@@ -1,6 +1,6 @@
 /** The path of a DC fault: out of the battery, through the cable and the bus to the fault, and back. */
 import { totalCircuitResistance } from '../../analysis/dcShortCircuit.mjs';
-import { tidyNumber } from '../../analysis/answerModel.mjs';
+import { tidyNumber, withUnit } from '../../analysis/answerModel.mjs';
 import { arrow, dimension, part, symbol, worker } from '../components/sketchParts.mjs';
 import { h, label, line, rect, textWidth } from '../components/svgKit.mjs';
 import { formatMeasure, unitLabel } from '../units/unitLayer.mjs';
@@ -41,7 +41,7 @@ export function draw(values, { width }) {
   const middle = (left + busX) / 2 + 10;
   const sets = strings.number > 1 ? `${short(strings.number)} strings` : strings.number === 1 ? '1 string' : '? strings';
   const rows = [
-    { key: 'battery', name: strings.number > 1 ? `Battery ÷ ${short(strings.number)}` : 'Battery', value: loop?.shares.battery, text: battery.text },
+    { key: 'battery', name: strings.number > 1 ? `Battery ÷ ${short(strings.number)}` : 'Battery', value: loop?.shares.battery, text: strings.number > 1 && battery.number !== null ? withUnit(battery.number / strings.number, 'mΩ', 1) : battery.text },
     { key: 'cable', name: 'Cable, both ways', value: loop?.shares.cable, text: cable.number === null ? cable.text : `2 × ${cable.text}` },
     { key: 'bus', name: 'Bus', value: loop?.shares.bus, text: bus.text },
   ];
