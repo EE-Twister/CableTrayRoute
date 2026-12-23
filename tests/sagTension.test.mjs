@@ -325,6 +325,18 @@ console.log('sagTension.test.mjs — all assertions passed');
   const hot = { stringingTemps: { min: 0, max: 212, step: 212 } };
   assert.equal(need(2, { ...hot, conductor: { ...typed, kind: 'acsr' } }).status, 'incomplete');
   assert.equal(need(2, hot).status, 'pass', 'Drake has 14% steel');
+  // The steel of a typed conductor isn't known, so the answer says that and not that it creeps faster.
+  const typedHot = answer(need(2, { ...hot, conductor: { ...typed, kind: 'acsr' } }));
+  assert.equal(typedHot.label, 'Incomplete');
+  assert.match(typedHot.headline, /The page does not know how much steel this conductor has, and with little steel it creeps faster when it runs this hot\. Choose the conductor from the list, or enter its final sag from the maker’s table or a SAG10 run\.$/);
+  // One known to have little steel (below 7.5%) and one with none do creep faster.
+  for (const conductor of [{ ...typed, kind: 'acsr', steelShare: 0.05 }, { ...typed, kind: 'aluminum' }]) assert.match(answer(need(2, { ...hot, conductor })).headline, /This conductor creeps faster when it runs this hot/);
+  assert.equal(need(2, { ...hot, conductor: { ...typed, kind: 'acsr' }, makerFinalSagFt: 52 }).status, 'pass', 'the final sag settles it');
+
+  // Any line clears 0 ft or less, so that is not a clearance to check against.
+  for (const none of [0, -5]) assert.throws(() => need(none), error => /clearance needed must be more than 0 ft, or blank/.test(error.message) && error.field === 'required-clearance');
+  const { status: _status, ...negative } = need(12);
+  assert.equal(answer({ ...negative, inputs: { ...negative.inputs, requiredClearanceFt: -5 } }).status, 'info', 'one saved with -5 ft is no pass');
 
   // A result from before creep was in it was a pass and is no longer shown as one.
   const { longTerm: _longTerm, ...before } = need(12);

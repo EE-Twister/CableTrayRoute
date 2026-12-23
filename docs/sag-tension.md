@@ -64,7 +64,7 @@ solved as a cubic for the positive root (`E` = modulus, `A` = area, `α` = therm
 ## Interpreting Results
 
 - **Largest sag** — the most the longest span hangs, cold, hot or under ice and wind. A hot conductor without ice often hangs lower than an iced one, so this is the sag to hold against the ground.
-- **Clearance to ground** — the height of the attachments minus the largest sag, creep included. It passes when it is at least the clearance you typed. It reads **Incomplete** when the line clears only without creep. The ground is taken as level.
+- **Clearance to ground**: the height of the attachments minus the largest sag, creep included. It passes when it is at least the clearance you typed. It reads **Incomplete** when the line clears only without creep. The ground is taken as level.
 - **Design sag** — the sag of the ruling span at the loaded design condition.
 - **Loading cases** — tension and sag at each NESC district, with the percentage of UTS consumed (NESC limit 60% loaded). The study also reports the unloaded tension at 60 °F and warns above 35% UTS (limit) and 25% UTS (usual no-damper limit for aeolian vibration).
 - **Sag and tension after the design load** — the bare-conductor horizontal and support tension and sag at each temperature, once the conductor has carried the design load. Sag rises and tension falls as temperature increases. Use it for clearance and for the pull on structures, not for stringing.
@@ -91,10 +91,14 @@ and 5% is added to the result. The allowance is generous on purpose. Continuous 
 
 What the clearance then reads:
 
-- **Pass** — the line clears with the allowance in it.
-- **Fail** — it is too low even before creep.
-- **Incomplete** — it clears before creep, but not with the allowance. Enter the **final sag from the maker's table or a SAG10 run** for the longest span. That sag then decides.
-- **Incomplete** also when nothing says what a typed conductor is made of, when a conductor with little or no steel runs at 212 °F (100 °C) or more, where it creeps faster than the allowance, and when the final sag you enter is less than three quarters of the sag worked out here.
+- **Pass**: the line clears with the allowance in it.
+- **Fail**: it is too low even before creep.
+- **Incomplete**: it clears before creep, but not with the allowance. Enter the **final sag from the maker's table or a SAG10 run** for the longest span. That sag then decides.
+- **Incomplete** also in these cases:
+  - Nothing says what a typed conductor is made of.
+  - A conductor with little or no steel runs at 212 °F (100 °C) or more, where it creeps faster than the allowance.
+  - A typed steel-cored conductor runs at 212 °F or more. The page doesn't know how much steel it has. Choose the conductor from the list, or enter its final sag.
+  - The final sag you enter is less than three quarters of the sag worked out here.
 
 A result saved before creep was allowed for reads Incomplete where it read as a pass.
 
@@ -128,8 +132,8 @@ In the CSV file, the comment line above this table used to read `# --- Stringing
 ## References
 
 - USBR, [Transmission Line Design Manual](https://www.usbr.gov/tsc/techreferences/mands//mands-pdfs/TrnsLine.pdf), chapter II section 11 — initial and final sag.
-- [Sag and Tension of Conductor](https://www.academia.edu/40229202/Sag_and_Tension_of_Conductor), tables 14.5 to 14.9 and section 14.3.1.3 — the published values above and the creep of AAC.
-- Power Line Systems, [Elevated Temperature Creep](https://www.powline.com/technotes/Elevated_Temperature_Creep.pdf) — the creep equations of IEEE Std 1283.
+- [Sag and Tension of Conductor](https://www.academia.edu/40229202/Sag_and_Tension_of_Conductor), tables 14.5 to 14.9 and section 14.3.1.3: the published values above and the creep of AAC.
+- Power Line Systems, [Elevated Temperature Creep](https://www.powline.com/technotes/Elevated_Temperature_Creep.pdf): the creep equations of IEEE Std 1283.
 - IEEE Std 524 — Guide to the Installation of Overhead Transmission Line Conductors.
 - NESC (IEEE C2) §250 — Loading districts and load factors.
 - ASCE Manual 74 — Guidelines for Electrical Transmission Line Structural Loading.

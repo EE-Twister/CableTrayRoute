@@ -200,6 +200,9 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
 
     const creep = (result.sagStates || []).every(state => Number.isFinite(state.longTermSagFt));
+    const states = result.sagStates || [];
+    const sagOf = state => (creep ? state.longTermSagFt : state.sagFt);
+    const largest = states.find(state => sagOf(state) === Math.max(...states.map(sagOf)));
     const moreOpen = Boolean(resultsDiv.querySelector('.study-more')?.open);
     resultsDiv.innerHTML = `
       <div id="line-answer"></div>
@@ -237,7 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <h3>Sag of the longest span, ${f(result.longestSpanFt, 0)} ft</h3>
           <table class="data-table" aria-label="Sag of the longest span">
             <thead><tr><th scope="col">Condition</th><th scope="col" data-base-unit="ft">Sag after the design load (ft)</th>${creep ? '<th scope="col" data-base-unit="ft">Sag after years of creep (ft)</th>' : ''}${Number.isFinite(result.inputs.attachmentHeightFt) ? `<th scope="col" data-base-unit="ft">Above ground after ${creep ? 'years of creep' : 'the design load'} (ft)</th>` : ''}</tr></thead>
-            <tbody>${result.sagStates.map(state => `<tr><td>${escapeHtml(state.label)}${state.key === result.maximumSag.key ? ' <strong>(largest)</strong>' : ''}</td><td>${f(state.sagFt, 2)}</td>${creep ? `<td>${f(state.longTermSagFt, 2)}</td>` : ''}${Number.isFinite(result.inputs.attachmentHeightFt) ? `<td>${f(result.inputs.attachmentHeightFt - (creep ? state.longTermSagFt : state.sagFt), 2)}</td>` : ''}</tr>`).join('')}</tbody>
+            <tbody>${result.sagStates.map(state => `<tr><td>${escapeHtml(state.label)}${state === largest ? ' <strong>(largest)</strong>' : ''}</td><td>${f(state.sagFt, 2)}</td>${creep ? `<td>${f(state.longTermSagFt, 2)}</td>` : ''}${Number.isFinite(result.inputs.attachmentHeightFt) ? `<td>${f(result.inputs.attachmentHeightFt - sagOf(state), 2)}</td>` : ''}</tr>`).join('')}</tbody>
           </table>
         </div>` : ''}
 

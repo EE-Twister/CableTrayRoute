@@ -18,7 +18,8 @@ export function describeSagTension(result) {
   const largest = result.maximumSag || (hottest?.sagFt > result.designSagFt
     ? { sagFt: hottest.sagFt, label: `Hot, ${hottest.tempF} °F`, spanFt: result.rulingSpan } : { sagFt: result.designSagFt, label: 'Under ice and wind', spanFt: result.rulingSpan });
   const { groundClearanceFt: afterLoad, inputs = {} } = result;
-  const required = inputs.requiredClearanceFt;
+  // A result saved with a clearance of 0 or less was checked against nothing.
+  const required = inputs.requiredClearanceFt > 0 ? inputs.requiredClearanceFt : null;
   const loaded = Math.max(...(result.loadingCases || []).map((/** @type {any} */ item) => item.tensionPctUts), known(result.designTensionPctUts) ? result.designTensionPctUts : 0);
   const unloaded = result.unloaded60FPctUts;
   const checked = known(afterLoad) && known(required);
@@ -41,6 +42,7 @@ export function describeSagTension(result) {
   const why = /** @type {Record<string, string>} */ ({
     old: 'Creep is not in this result. Run the study again.',
     kind: 'Creep is not in it. Choose what the conductor is made of, or enter its final sag from the maker’s table or a SAG10 run.',
+    steel: 'The page does not know how much steel this conductor has, and with little steel it creeps faster when it runs this hot. Choose the conductor from the list, or enter its final sag from the maker’s table or a SAG10 run.',
     hot: 'This conductor creeps faster when it runs this hot, and that is not in it. Enter its final sag from the maker’s table or a SAG10 run.',
     low: `That sag is much less than the ${feet(largest.sagFt)} worked out here. Check that it is for this conductor, span, tension and temperature.`,
   });

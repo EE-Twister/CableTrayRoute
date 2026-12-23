@@ -523,6 +523,9 @@ const CASES = {
     await run();
     assert.match(headline(results), /^The line clears the ground by 23\.5 ft, and 23 ft is needed\. The 600 ft span sags 11\.5 ft by the final sag that you entered\./);
     page.type('maker-sag', '');
+    page.type('required-clearance', '-5');
+    await run();
+    assert.match(text(page.document.querySelector('.field-message')), /The clearance needed must be more than 0 ft, or blank/);
     page.type('required-clearance', '20');
     // A conductor of one's own: the same numbers as Drake give the same sag.
     page.type('conductor', 'custom');
@@ -535,6 +538,20 @@ const CASES = {
     await run();
     assert.match(headline(results), /^The line clears the ground by 20\.5 ft after years of creep/);
     assert.ok(page.byId('line-sketch').querySelector('svg'));
+    assert.deepEqual(page.problems, []);
+  },
+
+  async 'sag: the condition with the largest sag after creep is the one that is marked'() {
+    const page = await open('sagtension');
+    // Drake on 1,000 ft, 50%, 90 °F at most. After the design load ice and wind sag most, after creep the hot conductor does.
+    Object.entries({ spans: '1000', 'temp-operating': '90' }).forEach(([id, value]) => page.type(id, value));
+    page.byId('st-form').requestSubmit();
+    await page.wait(60);
+    const rows = page.byId('results').querySelector('[aria-label="Sag of the longest span"]').querySelectorAll('tbody tr').map(text);
+    const marked = rows.filter(row => /\(largest\)/.test(row));
+    assert.equal(marked.length, 1);
+    assert.match(marked[0], /^Hot, 90 °F \(largest\) ?\d+\.\d\d ?24\.24/);
+    assert.ok(rows.some(row => /^Ice and wind.*23\.95$/.test(row)), rows.join(' | '));
     assert.deepEqual(page.problems, []);
   },
 };

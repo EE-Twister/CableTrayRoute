@@ -443,6 +443,8 @@ export function runSagTension(config = {}) {
   const maxOperatingTempF = optionalNumber(config.maxOperatingTempF);
   const attachmentHeightFt = optionalNumber(config.attachmentHeightFt);
   const requiredClearanceFt = optionalNumber(config.requiredClearanceFt);
+  // Any line clears 0 ft or less, so that would always pass.
+  if (requiredClearanceFt !== null && requiredClearanceFt <= 0) throw Object.assign(new Error('The clearance needed must be more than 0 ft, or blank.'), { field: 'required-clearance' });
   const longestSpan = Array.isArray(config.spans) && config.spans.length ? Math.max(...config.spans) : RS;
   const hotF = maxOperatingTempF ?? Math.max(...temps);
   const coldF = Math.min(...temps);
@@ -470,7 +472,8 @@ export function runSagTension(config = {}) {
     });
   }
   const worst = strain === null ? null : sagStates.reduce((most, state) => (state.longTermSagFt > most.longTermSagFt ? state : most));
-  const littleSteel = conductor.kind === 'aluminum' || (conductor.kind === 'acsr' && !(conductor.steelShare >= STEEL_ENOUGH));
+  const unknownSteel = conductor.kind === 'acsr' && !Number.isFinite(conductor.steelShare);
+  const littleSteel = conductor.kind === 'aluminum' || (conductor.kind === 'acsr' && conductor.steelShare < STEEL_ENOUGH);
   const longTermSagFt = makerFinalSagFt ?? worst?.longTermSagFt ?? null;
   const longTerm = {
     from: makerFinalSagFt !== null ? 'maker' : worst ? 'allowance' : 'none',
@@ -478,8 +481,8 @@ export function runSagTension(config = {}) {
     label: makerFinalSagFt !== null ? '' : worst?.label ?? '',
     clearanceFt: attachmentHeightFt === null || longTermSagFt === null ? null : attachmentHeightFt - longTermSagFt,
     strain,
-    // Why the sag can't be relied on yet: '', 'kind', 'hot' or 'low'.
-    open: makerFinalSagFt !== null ? (makerFinalSagFt < MAKER_SAG_LOW * largest.sagFt ? 'low' : '') : strain === null ? 'kind' : littleSteel && hotF >= HOT_CREEP_F ? 'hot' : '',
+    // Why the sag can't be relied on yet: '', 'kind', 'steel', 'hot' or 'low'.
+    open: makerFinalSagFt !== null ? (makerFinalSagFt < MAKER_SAG_LOW * largest.sagFt ? 'low' : '') : strain === null ? 'kind' : hotF < HOT_CREEP_F ? '' : unknownSteel ? 'steel' : littleSteel ? 'hot' : '',
   };
   const clearanceStatus = () => {
     if (groundClearanceFt === null || requiredClearanceFt === null) return 'info';
