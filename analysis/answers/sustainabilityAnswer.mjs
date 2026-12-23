@@ -60,7 +60,11 @@ text: `${coverage.includedLines} of ${countOf(coverage.totalInputLines, 'items')
       other ? Math.abs(less) < 0.5 ? 'The other design comes out the same.' : `The other design ${less > 0 ? 'saves' : 'adds'} ${tonnes(Math.abs(less))}, ${tidyNumber(Math.abs(less / total) * 100, 1)}%.` : '',
       result.operating ? '' : 'Losses in the cables are not in it. Over a long life they often outweigh the materials.',
     ].filter(Boolean).join(' '),
-    notes: [stored._inputs?.lossesNote || '', 'The factors are averages for a first look, not for a formal report.'],
+    notes: [
+      stored._inputs?.lossesNote || '', 'The factors are averages for a first look, not for a formal report.',
+      parts.some(part => part.key === 'cable') ? 'A cable counts the metal of its conductors only. Makers’ declarations for whole cables can be 2 to 3 times as high.' : '',
+      other && parts.some(part => part.key === 'cable') ? 'Aluminum is taken at 8.5 kg CO₂e for each kg, the average of North America. The world average is 14.8, so the origin of the metal can turn a comparison with copper around.' : '',
+    ],
     next: [],
   };
 }

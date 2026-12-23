@@ -447,7 +447,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </details>
 
       <p class="hint" style="font-size:.8em">
-        <strong>Disclaimer:</strong> Embodied factors are representative industry EPD averages (IEC/EN 15804, A1–A3 cradle-to-gate).
+        <strong>Disclaimer:</strong> Cables count the metal of their conductors only. The other embodied factors are industry averages (IEC/EN 15804, A1–A3 cradle-to-gate).
         Built-in embodied factors are screening values; the coverage table distinguishes them from product-specific EPD overrides.
         This report is suitable for screening-level design only.
         Verify against manufacturer-specific EPDs and project grid factor before LEED, BREEAM, or formal sustainability submission.

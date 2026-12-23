@@ -6,7 +6,8 @@
  * project lifetime.
  *
  * Factor sources / methodology:
- *   Embodied factors: representative industry EPD averages per IEC/EN 15804
+ *   Cable: the mass of the conductor times a published factor for the metal.
+ *   Other embodied factors: representative industry EPD averages per IEC/EN 15804
  *     (cradle-to-gate, A1–A3).  Values represent typical mid-range for common
  *     cable, tray, conduit, and electrical equipment types.  Item-level
  *     co2eKgPerUnit overrides take precedence when present.
@@ -140,14 +141,38 @@ export const GRID_EMISSION_FACTORS = {
 // ---------------------------------------------------------------------------
 
 /**
- * Cable embodied CO₂e factors in kg CO₂e per metre.
- *
- * Values represent typical LV power cables (Cu or Al conductor, XLPE/PVC
- * insulation, PVC outer jacket) based on published EPD averages from
- * manufacturers including Nexans, Prysmian, and Southwire.
- *
- * Keyed by conductor cross-section band (mm²) — covers common AWG/mm² sizes.
- * Use the closest size; linear interpolation is not required for screening.
+ * Published cradle-to-gate CO₂e of conductor metal and its density. Cathode and ingot only: drawing and stranding are
+ * not in it.
+ *   Copper cathode, world average, 2019 data: 3,965 kg CO₂e per tonne (International Copper Association, table 4)
+ *     https://internationalcopper.org/wp-content/uploads/2023/05/ICA-LCI-GlobalSummary-202305-F.pdf
+ *   Primary aluminum ingot, North America, 2016 data: 8,510 kg CO₂e per tonne (Aluminum Association EPD 102.1)
+ *     https://www.aluminum.org/sites/default/files/2022-10/102.1_EPD_AA_Primary_Ingot.pdf
+ *     The world average is 14.8 kg/kg (2023): https://international-aluminium.org/landing/aluminium-carbon-footprint-faqs/
+ */
+export const CONDUCTOR_METAL = Object.freeze({
+  Cu: Object.freeze({ kgCO2ePerKg: 3.965, densityKgPerM3: 8890 }),
+  Al: Object.freeze({ kgCO2ePerKg: 8.51, densityKgPerM3: 2703 }),
+});
+
+/**
+ * kg CO₂e for a metre of one conductor: its area times the density times the factor above. 240 mm² of copper is
+ * 2.13 kg/m, so 8.46 kg CO₂e/m. Insulation, sheath, screen and armor are not in it, so it is a lower bound. Declarations
+ * for whole cables read 17.0 and 23.4 kg/m at 240 mm²:
+ *   https://materials.oneclicklca.com/en/material/power-cable-with-copper-conductor-and-xlpe-insulation/688d0b0555a7de15631eb3e4
+ *   https://www.aenor.com/documents/d/guest/globalepd-en-50693-042-bruno-baldassari-n1vv-k-unipolar
+ * @param {number} areaMm2 @param {'Cu'|'Al'} material
+ */
+function conductorKgPerM(areaMm2, material) {
+  const { kgCO2ePerKg, densityKgPerM3 } = CONDUCTOR_METAL[material];
+  return Number(((areaMm2 / 1e6) * densityKgPerM3 * kgCO2ePerKg).toFixed(3));
+}
+
+const CABLE_BANDS_MM2 = [2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500, 630];
+/** In the smallest cables the insulation weighs more than the metal, so these keep the earlier figures, which are higher. */
+const SMALL_CABLES = { 2.5: { Cu: 0.110, Al: 0.065 }, 4: { Cu: 0.155 } };
+
+/**
+ * Cable embodied CO₂e in kg per metre of conductor, by conductor area (mm²). A size between two bands takes the larger.
  *
  * AWG to mm² approximate equivalents used for lookup:
  *   14 AWG ≈ 2.5 mm²  | 12 AWG ≈ 4 mm²   | 10 AWG ≈ 6 mm²
@@ -156,27 +181,9 @@ export const GRID_EMISSION_FACTORS = {
  *   2/0 ≈ 70 mm²      | 3/0 ≈ 95 mm²     | 4/0 ≈ 120 mm²
  *  250 kcmil ≈ 127 mm² | 350 kcmil ≈ 177 mm² | 500 kcmil ≈ 253 mm²
  */
-export const CABLE_CO2E = Object.freeze({
-  //  mm²:  { Cu: kg/m,   Al: kg/m  }
-  2.5:  { Cu: 0.110, Al: 0.065 },
-  4:    { Cu: 0.155, Al: 0.090 },
-  6:    { Cu: 0.210, Al: 0.120 },
-  10:   { Cu: 0.310, Al: 0.175 },
-  16:   { Cu: 0.450, Al: 0.250 },
-  25:   { Cu: 0.640, Al: 0.355 },
-  35:   { Cu: 0.870, Al: 0.480 },
-  50:   { Cu: 1.160, Al: 0.635 },
-  70:   { Cu: 1.530, Al: 0.835 },
-  95:   { Cu: 1.980, Al: 1.080 },
-  120:  { Cu: 2.430, Al: 1.325 },
-  150:  { Cu: 2.960, Al: 1.615 },
-  185:  { Cu: 3.540, Al: 1.930 },
-  240:  { Cu: 4.450, Al: 2.430 },
-  300:  { Cu: 5.340, Al: 2.910 },
-  400:  { Cu: 6.850, Al: 3.740 },
-  500:  { Cu: 8.300, Al: 4.530 },
-  630:  { Cu: 10.30, Al: 5.620 },
-});
+export const CABLE_CO2E = Object.freeze(Object.fromEntries(CABLE_BANDS_MM2.map(area => [area, {
+  Cu: conductorKgPerM(area, 'Cu'), Al: conductorKgPerM(area, 'Al'), ...SMALL_CABLES[area],
+}])));
 
 /**
  * AWG size label → nearest mm² band for CO₂e lookup.
@@ -295,6 +302,9 @@ export function cableCO2eFactor(sizeLabel, material = 'Cu') {
 
   const mat = material === 'Al' ? 'Al' : 'Cu';
   const sizes = Object.keys(CABLE_CO2E).map(Number).sort((a, b) => a - b);
+
+  // Above the largest band the metal is counted by its own area.
+  if (targetMm2 > sizes[sizes.length - 1]) return { kgPerM: conductorKgPerM(targetMm2, mat), mm2Used: targetMm2 };
 
   // Find nearest size (round up to be conservative)
   let mm2Used = sizes[sizes.length - 1];
@@ -443,7 +453,7 @@ export function embodiedCO2e(bom = []) {
         subtotalKg: qty * factor,
         source: 'library',
         sourceQuality: 'screening-library',
-        factorNote: `${item.material || 'Cu'} ${f.mm2Used} mm² × ${conductors}c — CABLE_CO2E`,
+        factorNote: `${item.material || 'Cu'} ${f.mm2Used} mm² × ${conductors}c, conductor metal only — CABLE_CO2E`,
       });
       continue;
     }
