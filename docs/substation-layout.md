@@ -1,6 +1,6 @@
 # Substation Layout
 
-The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with electrical working-clearance envelopes per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid outline to type into the **Ground Grid** study.
+The Substation Layout auto-stamps a screening-level 2D physical arrangement from the one-line topology. Equipment is grouped into voltage lanes, placed with clearances to live parts per **IEEE 1119 / NESC §124**, and enclosed by a security fence and a ground-grid outline to type into the **Ground Grid** study.
 
 ## When to Use
 
@@ -20,17 +20,18 @@ The Substation Layout auto-stamps a screening-level 2D physical arrangement from
 
 ## Method
 
-Equipment is grouped into **lanes by voltage level** (highest voltage at the top). Within each lane, items are placed left-to-right, each surrounded by a working-clearance envelope:
+Equipment is grouped into **lanes by voltage level** (highest voltage at the top). Within each lane, items are placed left-to-right, each surrounded by a clearance envelope:
 
 ```
 Envelope = footprint + 2 × clearance(voltage)
 ```
 
-Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage:
+The clearance is the horizontal distance to unguarded live parts outdoors, by system voltage:
 
 | Voltage (kV) | Clearance setback (ft) |
 |--------------|------------------------|
-| Up to 15 | 3 |
+| Up to 1 | 3 |
+| Up to 15 | 3.5 |
 | Up to 35 | 4 |
 | Up to 69 | 6 |
 | Up to 115 | 8 |
@@ -40,7 +41,7 @@ Working clearances follow IEEE 1119 / NESC §124 by maximum system voltage:
 | Up to 345 | 18 |
 | Up to 500 | 25 |
 
-A voltage between two rows takes the larger row, so 34.5 kV uses 4 ft. The study warns when an item has no voltage or is above 500 kV, because the clearance drawn may be too small.
+A voltage between two rows takes the larger row, so 34.5 kV uses 4 ft. From 2.4 to 345 kV every row is at or above figure 2 of National Grid ESB 752, which has 3 ft 4 in at 7.2 kV, 3 ft 6 in at 13.2 kV, 3 ft 9 in at 23 kV and 4 ft at 34.5 kV. The working space in front of equipment (OSHA 1910.303, NEC 110.34) is deeper and is not drawn. The study warns when an item has no voltage or is above 500 kV, because the clearance drawn may be too small.
 
 The **security fence** is offset from the equipment bounding box by the highest-voltage clearance plus 10 ft. The **ground-grid perimeter** extends 3 ft beyond the fence — type its size into the Ground Grid study.
 
@@ -66,5 +67,6 @@ The layout is **deterministic**: the same equipment list always yields the same 
 ## References
 
 - IEEE Std 1119 — Guide for Fence Safety Clearances in Electric-Supply Stations.
-- NESC (IEEE C2) §124 — Working clearances.
+- NESC (IEEE C2) §124 — Guarding live parts.
+- National Grid ESB 752, figure 2 — Outdoor structure electrical clearances: https://www.nationalgridus.com/media/pronet/constr_esb752-94.pdf
 - IEEE Std 605 — Bus design and substation physical layout practice.

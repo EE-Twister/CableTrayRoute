@@ -74,6 +74,11 @@ export const NFPA_UL_MAX_TERMINAL_SPACING_M = 6.096;
 export const NFPA_UL_MAX_TERMINAL_EDGE_DISTANCE_M = 0.6096;
 export const NFPA_UL_MIN_TERMINAL_RISE_M = 0.254;
 export const NFPA_UL_MAX_CONDUCTOR_SUPPORT_SPACING_M = 0.9144;
+/**
+ * NFPA 780 has one rolling sphere for ordinary structures: 150 ft. ABB, NFPA/UL Standards ("single sphere radius of
+ * 150 feet"); EC&M, "A 50-Inch Air Terminal?" ("an imaginary sphere with a radius of 150 ft").
+ */
+export const NFPA_780_SPHERE_RADIUS_M = 45.72;
 export const NFPA_UL_CLASS_II_HEIGHT_M = 22.86;
 export const NFPA_UL_MAX_DOWN_CONDUCTOR_SPACING_M = 30.48;
 
@@ -462,7 +467,7 @@ function buildDesignCompliance({
   protectionMethod,
   terminalArray,
   terminalRiseM,
-  coverageComplete,
+  sphereCoverageComplete,
   downConductorLayout,
   bomAssumptions,
   heightM,
@@ -503,7 +508,7 @@ function buildDesignCompliance({
     {
       id: 'terminal-rise',
       label: 'Air-terminal tips are at least 10 in above the protected surface',
-      pass: terminalRiseM >= NFPA_UL_MIN_TERMINAL_RISE_M,
+      pass: terminalRiseM >= NFPA_UL_MIN_TERMINAL_RISE_M - 1e-9,
       detail: `Entered projection is ${terminalRiseM.toFixed(3)} m; minimum checked value is ${NFPA_UL_MIN_TERMINAL_RISE_M.toFixed(3)} m.`,
     },
     {
@@ -525,9 +530,9 @@ function buildDesignCompliance({
     },
     {
       id: 'rolling-sphere',
-      label: 'Entered reference plane passes the rolling-sphere coverage check',
-      pass: coverageComplete === true,
-      detail: coverageComplete
+      label: 'Entered reference plane passes the NFPA 780 rolling-sphere check',
+      pass: sphereCoverageComplete === true,
+      detail: sphereCoverageComplete
         ? 'Every evaluated roof point is inside at least one terminal protection footprint.'
         : 'Increase terminal projection or revise the layout before design release.',
     },
@@ -949,6 +954,10 @@ export function runLightningProtection(config = {}) {
   const designStandard = config.designStandard === 'nfpa-ul' ? 'nfpa-ul' : 'iec-screening';
 
   const level = lpl.required ? LPL_TABLE[lpl.level] : null;
+  // The NFPA 780 sphere never grows with the class. Class I and II ask for a smaller sphere to stop their share of the
+  // strikes, so the coverage is worked out with that one, and the NFPA 780 check with its own.
+  const isNfpa = designStandard === 'nfpa-ul';
+  const sphereRadius = level ? (isNfpa ? Math.min(NFPA_780_SPHERE_RADIUS_M, level.radius) : level.radius) : null;
   const protectedHeight = Number.isFinite(config.protectedHeight) ? config.protectedHeight : 0;
   const airTerminalHeight = Number.isFinite(config.airTerminalHeight) ? Number(config.airTerminalHeight) : H;
   if (!(airTerminalHeight > 0)) {
@@ -963,11 +972,10 @@ export function runLightningProtection(config = {}) {
   const referencePlaneHeight = protectionMethod === 'roof-array'
     ? Math.max(H, protectedHeight)
     : protectedHeight;
-  const mastProtectiveRadius = level
-    ? protectionMethod === 'roof-array'
-      ? roofTerminalRadius(airTerminalHeight, referencePlaneHeight, level.radius)
-      : singleMastRadius(airTerminalHeight, protectedHeight, level.radius)
-    : null;
+  const reachWith = (/** @type {number} */ radius) => (protectionMethod === 'roof-array'
+    ? roofTerminalRadius(airTerminalHeight, referencePlaneHeight, radius)
+    : singleMastRadius(airTerminalHeight, protectedHeight, radius));
+  const mastProtectiveRadius = sphereRadius ? reachWith(sphereRadius) : null;
   const autoTerminalLayout = designStandard === 'nfpa-ul' && config.autoTerminalLayout !== false;
   const terminalArray = protectionMethod === 'roof-array'
     ? autoTerminalLayout
@@ -994,7 +1002,10 @@ export function runLightningProtection(config = {}) {
   const coverageComplete = level
     ? coverageMargin >= 0
     : null;
-  const minStrikeCurrent = level ? level.iMin : null;
+  const nfpaCoverageComplete = level && isNfpa ? reachWith(NFPA_780_SPHERE_RADIUS_M) - requiredCoverageRadius >= 0 : null;
+  // The smallest stroke that the sphere stands for: the class gives it, and for the NFPA 780 sphere r = 10·I^0.65 does.
+  const usesNfpaSphere = level && sphereRadius < level.radius;
+  const minStrikeCurrent = level ? (usesNfpaSphere ? Math.pow(sphereRadius / 10, 1 / 0.65) : level.iMin) : null;
   const minStrikeDistance = level ? strikingDistance(minStrikeCurrent) : null;
 
   // Down-conductors
@@ -1083,7 +1094,8 @@ export function runLightningProtection(config = {}) {
     expectedStrikesPerYear: nd,
     tolerableFrequency: nc,
     lpl,
-    rollingSphereRadius: level?.radius ?? null,
+    rollingSphereRadius: sphereRadius,
+    nfpaSphereRadiusM: isNfpa ? NFPA_780_SPHERE_RADIUS_M : null,
     minStrikeCurrentKa: minStrikeCurrent,
     minStrikeDistanceM: minStrikeDistance,
     mastProtectiveRadiusM: mastProtectiveRadius,
@@ -1117,7 +1129,7 @@ export function runLightningProtection(config = {}) {
     protectionMethod,
     terminalArray,
     terminalRiseM: Math.max(0, airTerminalHeight - referencePlaneHeight),
-    coverageComplete,
+    sphereCoverageComplete: nfpaCoverageComplete,
     downConductorLayout,
     bomAssumptions: config.bomAssumptions,
     heightM: H,

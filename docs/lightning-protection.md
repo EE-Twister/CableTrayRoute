@@ -18,10 +18,12 @@ The **NFPA 780 + UL 96A design checks** workflow separates calculable design req
 - places the regular terminal grid within 2 ft (0.610 m) of the roof edges;
 - limits terminal spacing to a conservative 20 ft (6.096 m) throughout the grid;
 - requires at least 10 in (254 mm) terminal projection above the protected surface;
-- checks rolling-sphere coverage of the entered reference plane;
+- checks coverage of the entered reference plane with the one rolling sphere of NFPA 780, 150 ft (45.72 m);
 - provides at least two independent paths to ground and an interconnected perimeter network;
 - limits entered roof and down-conductor support spacing to 3 ft (0.914 m);
 - carries the 8 in (203 mm) bend-radius reference and selects a Class I or Class II component basis from the structure height.
+
+The coverage in the drawing and the answer uses the smaller of the NFPA 780 sphere and the sphere of the protection class. Class I (20 m), II (30 m) and III (45 m) ask for a smaller sphere, and class IV (60 m) for a larger one. A layout can therefore pass the NFPA 780 check and still leave part of the roof open for class I or II.
 
 When all calculable checks pass, the result is labeled **Design checks pass — inspection excluded**. This means the geometry and entered takeoff assumptions are ready for detailed design; it is not a UL certification or Master Label.
 

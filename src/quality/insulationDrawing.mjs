@@ -1,5 +1,5 @@
 /** The voltage ladder: what the arrester lets through, the surge, what is needed and the standard level, on one scale. */
-import { atmosphericCorrectionFactor, getStandardLevels, SAFETY_FACTOR_DETERMINISTIC, SAFETY_FACTOR_STATISTICAL } from '../../analysis/insulationCoordination.mjs';
+import { atmosphericCorrectionFactor, getStandardLevels, safetyFactorFor } from '../../analysis/insulationCoordination.mjs';
 import { tidyNumber } from '../../analysis/answerModel.mjs';
 import { dimension, part } from '../components/sketchParts.mjs';
 import { h, label, line, rect } from '../components/svgKit.mjs';
@@ -8,7 +8,7 @@ export const title = 'Voltage ladder: how far the insulation stands above the su
 export const fields = {
   um: { input: '#um-select', label: 'Highest voltage for equipment' },
   altitude: { input: '#altitude-m', label: 'Site altitude', unit: 'm' },
-  approach: { input: '#approach-select', label: 'Coordination approach' },
+  insulation: { input: '#insulation-type', label: 'Kind of insulation' },
   li: { input: '#li-enabled', label: 'Lightning impulse' },
   liSurge: { input: '#li-urp', label: 'Lightning surge at the equipment', unit: 'kV' },
   liArrester: { input: '#li-ures', label: 'Arrester lightning residual voltage', unit: 'kV' },
@@ -29,7 +29,7 @@ function spread(rungs, low, high) {
 }
 
 /** One ladder. `field` is the key of the surge and the arrester among the inputs. */
-function ladder({ name, x, y, width, surge, arrester, surgeField, arresterField, levels, factor }) {
+function ladder({ name, x, y, width, surge, arrester, surgeField, arresterField, levels, factor, notHeld }) {
   const needed = surge.number > 0 ? surge.number * factor : null;
   const chosen = needed === null ? null : levels.find(level => level >= needed) ?? null;
   const known = [surge.number, arrester.number, needed, ...levels].filter(value => value > 0);
@@ -51,10 +51,10 @@ function ladder({ name, x, y, width, surge, arrester, surgeField, arresterField,
   spread([...rungs, ...missing], bottom + 4, high);
   const margin = chosen && arrester.number > 0 ? (chosen / arrester.number - 1) * 100 : null;
   return {
-    words: `${name}: ${[...rungs, ...missing].map(rung => rung.text).join(', ')}${margin === null ? '' : `, margin ${tidyNumber(margin, 0)}%`}${needed && !chosen ? `, no standard level is high enough` : ''}`,
+    words: `${name}: ${[...rungs, ...missing].map(rung => rung.text).join(', ')}${margin === null ? '' : `, margin ${tidyNumber(margin, 0)}%`}${needed && !chosen ? (notHeld ? ', the standard levels at this voltage are not held here' : ', no standard level is high enough') : ''}`,
     parts: [
       label(x, y + 14, name, { bold: true }),
-      needed && !chosen ? label(x, y + 30, levels.length ? 'No standard level is this high' : 'No standard level at this voltage', { className: 'sk-text--muted' }) : null,
+      needed && !chosen ? label(x, y + 30, levels.length ? 'No standard level is this high' : notHeld ? 'Standard levels not held here' : 'No standard level at this voltage', { className: 'sk-text--muted' }) : null,
       line(rail, bottom + 8, rail, high - 6, 'sk-line'), line(end, bottom + 8, end, high - 6, 'sk-line'),
       [rail, end].map(side => line(side - 4, bottom + 12, side + 4, bottom + 6, 'sk-thin')),
       levels.filter(level => level !== chosen).map(level => line(rail - 4, at(level), rail + 4, at(level), 'sk-thin')),
@@ -74,8 +74,7 @@ function ladder({ name, x, y, width, surge, arrester, surgeField, arresterField,
 
 export function draw(values, { width }) {
   const row = values.um.number > 0 ? getStandardLevels(values.um.number) : null;
-  const factor = (values.approach.value === 'statistical' ? SAFETY_FACTOR_STATISTICAL : SAFETY_FACTOR_DETERMINISTIC)
-    * atmosphericCorrectionFactor(Math.max(0, values.altitude.num(0)), 1);
+  const factor = safetyFactorFor(values.insulation.value) * atmosphericCorrectionFactor(Math.max(0, values.altitude.num(0)), 1);
   const wanted = [
     values.li.value && { name: 'Lightning', surge: values.liSurge, arrester: values.liArrester, surgeField: 'liSurge', arresterField: 'liArrester', levels: row?.liwv || [] },
     values.si.value && { name: 'Switching', surge: values.siSurge, arrester: values.siArrester, surgeField: 'siSurge', arresterField: 'siArrester', levels: row?.siwv || [] },
@@ -83,7 +82,7 @@ export function draw(values, { width }) {
   if (!wanted.length) return { height: 60, description: 'No impulse check is switched on', parts: [label(width / 2, 34, 'Switch on a lightning or switching check', { anchor: 'middle' })] };
   const across = width >= 540 && wanted.length > 1;
   const column = across ? width / wanted.length : width;
-  const ladders = wanted.map((item, index) => ladder({ ...item, factor, width: column, x: across ? index * column + 6 : 6, y: across ? 0 : index * HEIGHT }));
+  const ladders = wanted.map((item, index) => ladder({ ...item, factor, notHeld: row?.levelsNotHeld, width: column, x: across ? index * column + 6 : 6, y: across ? 0 : index * HEIGHT }));
   return {
     height: HEIGHT * (across ? 1 : wanted.length) + 4,
     description: `${ladders.map(item => item.words).join('. ')}. Needed is the surge times ${tidyNumber(factor, 3)} for safety and altitude`,

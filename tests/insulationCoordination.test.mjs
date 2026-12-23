@@ -15,9 +15,9 @@ import {
   TOV_FACTOR,
   MIN_PROTECTIVE_MARGIN_LI_PCT,
   MIN_PROTECTIVE_MARGIN_SI_PCT,
-  SAFETY_FACTOR_DETERMINISTIC,
-  SAFETY_FACTOR_STATISTICAL,
+  SAFETY_FACTOR,
 } from '../analysis/insulationCoordination.mjs';
+import { describeInsulationCoordination } from '../analysis/answers/insulationCoordinationAnswer.mjs';
 
 // ---------------------------------------------------------------------------
 // Module constants
@@ -25,8 +25,8 @@ import {
 (function testConstants() {
   assert.equal(MIN_PROTECTIVE_MARGIN_LI_PCT, 20, 'LI margin requirement is 20%');
   assert.equal(MIN_PROTECTIVE_MARGIN_SI_PCT, 15, 'SI margin requirement is 15%');
-  assert.equal(SAFETY_FACTOR_DETERMINISTIC, 1.15, 'deterministic Ks = 1.15');
-  assert.equal(SAFETY_FACTOR_STATISTICAL, 1.05, 'statistical Ks = 1.05');
+  // ABB Switchgear Manual, chapter 4, and IEC 60071-2: "for internal insulation: Ks = 1.15, for external insulation: Ks = 1.05".
+  assert.deepEqual(SAFETY_FACTOR, { internal: 1.15, external: 1.05 });
   assert.ok(IEC60071_RANGE_I.length >= 13, 'Range I has at least 13 entries');
   assert.ok(IEC60071_RANGE_II.length >= 6, 'Range II has at least 6 entries');
   assert.ok(Object.keys(TOV_FACTOR).includes('solidly_grounded'), 'TOV_FACTOR has solidly_grounded');
@@ -85,10 +85,9 @@ import {
   const ka2000 = atmosphericCorrectionFactor(2000, 1.0);
   assert.ok(ka2000 > 1.27 && ka2000 < 1.29, `Ka(2000m) ≈ 1.27, got ${ka2000}`);
 
-  // PF exponent m = 0.75
-  const kaPF1000 = atmosphericCorrectionFactor(1000, 0.75);
-  assert.ok(kaPF1000 < ka1000, 'PF Ka < LI Ka at same altitude');
-  assert.ok(kaPF1000 > 1.0, 'PF Ka > 1 at altitude');
+  // A lower exponent (a polluted insulator) corrects less.
+  assert.ok(atmosphericCorrectionFactor(1000, 0.75) < ka1000);
+  assert.ok(atmosphericCorrectionFactor(1000, 0.75) > 1.0);
 
   // Invalid inputs
   assert.throws(() => atmosphericCorrectionFactor(-10), /non-negative/, 'negative altitude throws');
@@ -109,10 +108,10 @@ import {
   const ucwAlt = coordinationWithstandVoltage(416, 1.15, ka);
   assert.ok(ucwAlt > ucw, 'altitude increases Ucw');
 
-  // Statistical Ks = 1.05
+  // External insulation, Ks = 1.05
   const ucwStat = coordinationWithstandVoltage(416, 1.05, 1.0);
-  assert.ok(ucwStat < ucw, 'statistical Ucw < deterministic Ucw');
-  assert.ok(Math.abs(ucwStat - 436.8) < 0.5, `statistical Ucw ≈ 436.8, got ${ucwStat}`);
+  assert.ok(ucwStat < ucw, 'external Ucw < internal Ucw');
+  assert.ok(Math.abs(ucwStat - 436.8) < 0.5, `external Ucw ≈ 436.8, got ${ucwStat}`);
 
   // Invalid inputs
   assert.throws(() => coordinationWithstandVoltage(0, 1.15, 1.0), /greater than zero/);
@@ -180,10 +179,13 @@ import {
 // temporaryOvervoltage — TOV magnitude by earthing type
 // ---------------------------------------------------------------------------
 (function testTemporaryOvervoltage() {
-  // Solidly earthed (factor 1.0): TOV = Um / √3
+  // Solidly earthed: the healthy phases rise by up to 1.4 during an earth fault (Hinrichsen, Metal-Oxide Surge Arrester
+  // Fundamentals 2024, hst.tu-darmstadt.de: "earth-fault factor k ≤ 1.4"). 1.4 x 145 / √3 = 117.2 kV.
   const tov145 = temporaryOvervoltage(145, 'solidly_grounded');
-  assert.ok(Math.abs(tov145.tovKvRms - 83.72) < 0.1, `TOV rms ≈ 83.7 kV, got ${tov145.tovKvRms}`);
-  assert.equal(tov145.factor, 1.0, 'solidly earthed factor = 1.0');
+  assert.ok(Math.abs(tov145.tovKvRms - 117.2) < 0.1, `TOV rms ≈ 117.2 kV, got ${tov145.tovKvRms}`);
+  assert.equal(tov145.factor, 1.4, 'solidly earthed factor = 1.4');
+  // A neutral resistor doesn't hold the healthy phases down, so never less than solidly earthed.
+  assert.equal(temporaryOvervoltage(145, 'low_resistance').factor, 1.73);
 
   // Isolated (factor 1.73): TOV = Um
   const tov145iso = temporaryOvervoltage(145, 'isolated');
@@ -293,7 +295,7 @@ import {
   // Sea-level Ka = 1.0
   assert.equal(result.atmosphericCorrection.kaLI, 1, 'Ka = 1.0 at sea level');
 
-  // deterministic Ks = 1.15
+  // internal insulation Ks = 1.15
   assert.equal(result.safetyFactor, 1.15, 'Ks = 1.15');
 
   // BIL selection: Ucw = 416 × 1.15 × 1.0 = 478.4 → BIL = 550 kV
@@ -356,7 +358,7 @@ import {
     lightningImpulse: { representativeKvPeak: 416, arresterResidualKvPeak: 340 },
     statisticalLI: { meanKvPeak: 350, cov: 0.20 },
   });
-  assert.equal(r.safetyFactor, SAFETY_FACTOR_STATISTICAL, 'statistical Ks = 1.05');
+  assert.equal(r.safetyFactor, 1.15, 'the approach does not lower the safety factor');
   assert.ok(r.liResult.risk, 'risk estimate present');
   assert.ok(r.liResult.risk.riskOfFailure >= 0, 'risk is non-negative');
   assert.ok(r.liResult.risk.riskOfFailure < 1e-2, 'risk is low for well-coordinated system');
@@ -472,6 +474,62 @@ import {
   assert.equal(insulationVerdict(every), 'pass');
 
   console.log('✓ blank checks are incomplete, never a pass');
+})();
+
+// The safety factor follows the insulation. 138 kV, 520 kV peak: internal 520 x 1.15 = 598 -> BIL 650;
+// external 520 x 1.05 = 546 -> BIL 550. The statistical approach used to give a transformer 1.05 and BIL 550.
+(function testSafetyFactorFollowsInsulation() {
+  const study = extra => runInsulationCoordinationStudy({
+    nominalVoltageKv: 138, umKv: 145, lightningImpulse: { representativeKvPeak: 520, arresterResidualKvPeak: 400 }, ...extra,
+  });
+  for (const approach of ['deterministic', 'statistical']) {
+    const inside = study({ approach, insulationType: 'internal' });
+    assert.deepEqual([inside.liResult.ucwKvPeak, inside.liResult.selectedBilKv], [598, 650]);
+    const outside = study({ approach, insulationType: 'external' });
+    assert.deepEqual([outside.liResult.ucwKvPeak, outside.liResult.selectedBilKv], [546, 550]);
+  }
+  // Not stated counts as internal, and the saved study says so.
+  assert.deepEqual([study({ approach: 'statistical' }).safetyFactor, study({}).inputs.insulationType], [1.15, 'internal']);
+  assert.throws(() => study({ insulationType: 'other' }), /insulationType/);
+  // Power frequency on clean insulators has exponent 1.0: e^(3000 / 8150) = 1.4449, not 1.3178.
+  assert.ok(Math.abs(study({ altitudeM: 3000 }).atmosphericCorrection.kaPF - 1.4449) < 0.0002);
+  console.log('✓ the safety factor follows the insulation');
+})();
+
+// Standard levels above 245 kV, from two published tables:
+//   ABB Switchgear Manual, chapter 4, table 4-2 (from IEC 60071-1), files.engineering.com/files/e177fa9f-1694-479d-a95d-ad354d39b263/Chapter_4.pdf
+//     525 kV: switching 950, 1050, 1175. 765 kV: switching 1300, 1425, 1550 with lightning 1675, 1800, 1950, 2100.
+//   IS/IEC 60071-1:2006 with amendment 1, law.resource.org/pub/in/bis/S05/is.iec.60071.1.2006.pdf
+//     550 kV: switching up to 1175. 800 kV: switching 1300, 1425, 1550 with lightning up to 2100.
+(function testLevelsAbove245kV() {
+  const study = (nominalVoltageKv, umKv, lightning, switching) => runInsulationCoordinationStudy({
+    nominalVoltageKv, umKv, surgeArresterMcovKv: umKv,
+    lightningImpulse: { representativeKvPeak: lightning, arresterResidualKvPeak: lightning },
+    switchingImpulse: { representativeKvPeak: switching, arresterResidualKvPeak: switching },
+  });
+  // 1000 x 1.15 = 1150 kV: 1175 exists at 550 kV, and nothing under 1300 exists at 800 kV.
+  assert.equal(study(500, 550, 1200, 1000).siResult.selectedSilKv, 1175);
+  const at765 = study(765, 800, 1200, 1000);
+  assert.equal(at765.siResult.selectedSilKv, 1300);
+  // 1200 x 1.15 = 1380 kV: the lowest lightning level at 800 kV is 1675.
+  assert.equal(at765.liResult.selectedBilKv, 1675);
+  assert.equal(at765.status, 'pass');
+  // The higher stress has a level too: 1650 x 1.15 = 1897.5 and 1230 x 1.15 = 1414.5.
+  const high = study(765, 800, 1650, 1230);
+  assert.deepEqual([high.liResult.selectedBilKv, high.siResult.selectedSilKv], [1950, 1425]);
+
+  // At 1200 kV no level is held, so the study chooses none and is incomplete, not failed and not passed.
+  for (const um of [1100, 1200]) {
+    const uhv = study(1150, um, 1200, 1000);
+    assert.deepEqual([uhv.liResult.selectedBilKv, uhv.siResult.selectedSilKv, uhv.status, uhv.allPassed], [null, null, 'incomplete', false]);
+    assert.ok(uhv.missingInputs.some(text => /Um = 1200 kV/.test(text)));
+    assert.ok(!uhv.warnings.some(text => /No standard/.test(text)));
+    const answer = describeInsulationCoordination(uhv);
+    assert.equal(answer.status, 'na');
+    assert.match(answer.headline, /does not hold the standard levels for Um 1200 kV/);
+    assert.equal(answer.coverage.done, 1, 'only the arrester rating was checked');
+  }
+  console.log('✓ standard levels above 245 kV');
 })();
 
 console.log('\nAll insulationCoordination tests passed.');

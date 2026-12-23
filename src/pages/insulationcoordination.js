@@ -38,9 +38,9 @@ document.addEventListener('DOMContentLoaded', () => {
     ],
     assumptions: [
       'Standard insulation levels from IEC 60071-1 Tables 2 (Range I, Um ≤ 245 kV) and 3 (Range II, Um > 245 kV)',
-      'Deterministic safety factor Ks = 1.15; statistical Ks = 1.05',
-      'Lightning Ka uses exponent m = 1.0 (self-restoring air gaps)',
-      'Power-frequency Ka uses exponent m = 0.75 (non-self-restoring insulation)',
+      'Safety factor Ks = 1.15 for internal insulation and 1.05 for external insulation',
+      'Ka uses exponent m = 1.0 for impulses and for power frequency (clean insulators in air)',
+      'Ka is applied to internal insulation too, which is on the safe side',
     ],
     limitations: [
       'Switching impulse PFWV not separately tabulated for Range II (governed by SIWV)',
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sel.appendChild(Object.assign(document.createElement('option'), { value: '', textContent: 'Choose Um' }));
     const all = [
       ...IEC60071_RANGE_I.map(e => ({ um: e.um, range: 'I' })),
-      ...IEC60071_RANGE_II.map(e => ({ um: e.um, range: 'II' })),
+      ...IEC60071_RANGE_II.map(e => ({ um: e.um, range: e.levelsNotHeld ? 'II, levels not held here' : 'II' })),
     ];
     all.forEach(({ um, range }) => {
       const opt = document.createElement('option');
@@ -177,6 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
       altitudeM: number('altitude-m'),
       groundingType: byId('grounding-type').value,
       approach,
+      insulationType: byId('insulation-type').value,
       lightningImpulse: ticked('li-enabled') ? { representativeKvPeak: number('li-urp'), arresterResidualKvPeak: number('li-ures') } : undefined,
       switchingImpulse: ticked('si-enabled') ? { representativeKvPeak: number('si-urp'), arresterResidualKvPeak: number('si-ures') } : undefined,
       surgeArresterMcovKv: mcov ?? undefined,
@@ -225,6 +226,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const aSel = document.getElementById('approach-select');
     if (aSel && inputs.approach) aSel.value = inputs.approach;
 
+    // A study saved before the page asked has no kind: it stays on Internal, the higher factor.
+    if (inputs.insulationType) document.getElementById('insulation-type').value = inputs.insulationType;
+
     // Studies saved before the impulse inputs were kept hold only the result, so
     // the arrester voltage comes back blank rather than as the form's example.
     const fill = (id, value) => { const el = document.getElementById(id); if (el) el.value = value ?? ''; };
@@ -254,11 +258,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const { standardRow, atmosphericCorrection: air, safetyFactor, mcovCheck, tovResult: tov, liResult: li, siResult: si, warnings } = result;
     const kv = value => (Number.isFinite(value) ? `${tidyNumber(value, value % 1 ? 1 : 0)} kV` : '–');
     const percent = value => (value === null || value === undefined ? '–' : `${tidyNumber(value, 1)}%`);
-    const list = levels => (levels?.length ? levels.map(level => ([li?.selectedBilKv, si?.selectedSilKv, tov?.selectedPfwvKv].includes(level) && levels.length > 1 ? `<strong>${level}</strong>` : level)).join(', ') : 'None listed');
+    const noLevel = standardRow.levelsNotHeld ? 'Not held here' : 'No standard level';
+    const list = levels => (levels?.length ? levels.map(level => ([li?.selectedBilKv, si?.selectedSilKv, tov?.selectedPfwvKv].includes(level) && levels.length > 1 ? `<strong>${level}</strong>` : level)).join(', ') : standardRow.levelsNotHeld ? noLevel : 'None listed');
     const verdict = pass => (pass === null || pass === undefined ? 'Not checked' : pass ? 'Pass' : 'Fail');
     const impulse = (name, part, chosen, levels) => {
       if (!part) return [`<tr><th scope="row">${name}</th><td>–</td><td>–</td><td>–</td><td>–</td><td>Not checked</td></tr>`];
-      const none = levels?.length ? 'None is high enough' : 'No standard level';
+      const none = levels?.length ? 'None is high enough' : noLevel;
       return [
         `<tr><th scope="row">${name}: level against the surge</th><td>${kv(part.representativeKvPeak)} × ${part.ks} × ${part.ka}</td><td>${kv(part.ucwKvPeak)}</td><td>${chosen ? kv(chosen) : none}</td><td>${percent(sparePct(chosen, part.ucwKvPeak))}</td><td>${verdict(chosen ? true : levels?.length ? false : null)}</td></tr>`,
         `<tr><th scope="row">${name}: level against the arrester</th><td>Residual voltage</td><td>${part.protectiveMargin ? `${part.protectiveMargin.minMarginPct}% above` : '–'}</td><td>${chosen ? kv(chosen) : '–'}</td><td>${percent(part.protectiveMargin?.marginPct)}</td><td>${verdict(part.protectiveMargin?.pass)}</td></tr>`,
@@ -285,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody>${rows.join('')}</tbody>
           </table>
         </div>
-        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.approach === 'deterministic' ? 'deterministic' : 'statistical'}). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
+        <p class="field-hint">Impulse voltages are peak values. Safety factor ${safetyFactor} (${result.inputs?.insulationType === 'external' ? 'external' : 'internal'} insulation). Altitude correction at ${tidyNumber(air.altitudeM, 0)} m: ${air.kaLI} for impulses, ${air.kaPF} for power frequency.</p>
         <h3>Standard levels at Um ${standardRow.um} kV</h3>
         <div class="table-scroll-x">
           <table class="data-table" aria-label="Standard insulation levels">
@@ -293,7 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <tbody><tr><td>${list(standardRow.liwv)}</td><td>${list(standardRow.siwv)}</td><td>${list(standardRow.pfwv)}</td></tr></tbody>
           </table>
         </div>
-        <p class="field-hint">IEC 60071-1, ${standardRow.rangeII ? 'Range II' : 'Range I'}. The level in bold is the one that was chosen.</p>
+        <p class="field-hint">IEC 60071-1, ${standardRow.rangeII ? 'Range II' : 'Range I'}. ${standardRow.levelsNotHeld ? 'This study does not hold the levels for this voltage. Take them from Table 3 of the standard.' : 'The level in bold is the one that was chosen.'}</p>
         ${risk ? `<h3>Risk of a flashover per lightning surge</h3>
         <p><strong>${risk.riskOfFailure > 0 ? risk.riskOfFailure.toExponential(2) : 'Below 1e-8'}</strong>. The usual targets are 1e-4 or less for transmission and 1e-3 or less for distribution (IEC 60071-2 Annex A).</p>
         <p class="field-hint">Insulation that flashes over in half of all cases at ${kv(risk.u50)}, z = ${risk.z}.</p>` : ''}

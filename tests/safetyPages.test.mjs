@@ -298,6 +298,30 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  // One protection criterion is enough for steel, and a missing reading is never a pass.
+  async cathodicEvidence() {
+    const page = await open('cathodicprotection');
+    const run = async () => { page.byId('cp-form').requestSubmit(); await page.wait(120); };
+    const badge = () => text(page.document.querySelector('#cp-criteria-results .result-badge'));
+    page.byId('criteria-evidence-enabled').click();
+    page.type('test-point-count', '5');
+    page.type('test-point-pass-count', '5');
+    await run();
+    assert.match(text(page.byId('measured-off-potential').closest('.field-row')), /Enter the potential here or the polarization shift below\./);
+    page.type('measured-off-potential', '-780');
+    await run();
+    assert.match(badge(), /^Incomplete/);
+    assert.match(text(page.byId('cp-criteria-results')), /One of the two potential criteria is enough.*A reading is missing.*Not entered.*Not evaluated/);
+    assert.match(answer(page), /Field readings: a reading is missing/);
+    page.type('simulated-polarization-shift', '150');
+    await run();
+    assert.match(badge(), /^Pass/);
+    page.type('simulated-polarization-shift', '60');
+    await run();
+    assert.match(badge(), /^Fail/);
+    assert.deepEqual(page.problems, []);
+  },
+
   async cathodicSaved() {
     // A study from before the pipe dimensions came first: it had an area, a soil of its own and a potential.
     const page = await open('cathodicprotection', {

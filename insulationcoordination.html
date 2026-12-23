@@ -102,10 +102,10 @@
         <p>Insulation coordination selects the lowest <strong>standard insulation level</strong> (BIL and SIL from IEC 60071-1 Tables 2 and 3) that satisfies the required coordination withstand voltage at the equipment location, accounting for altitude, safety factor, and surge arrester protective levels.</p>
         <p><strong>Step 1 — Required coordination withstand voltage (IEC 60071-2 §3):</strong></p>
         <pre>Ucw = Urp × Ks × Ka</pre>
-        <p>where Urp = representative overvoltage at the equipment (kV peak), Ks = safety factor (1.15 deterministic / 1.05 statistical), Ka = atmospheric correction factor.</p>
+        <p>where Urp = representative overvoltage at the equipment (kV peak), Ks = safety factor (1.15 for internal insulation, 1.05 for external), Ka = atmospheric correction factor.</p>
         <p><strong>Step 2 — Atmospheric correction (IEC 60071-2 §3.3):</strong></p>
         <pre>Ka = e^(m × H / 8150)</pre>
-        <p>H = altitude (m), m = 1.0 for lightning impulse self-restoring, 0.75 for power frequency non-self-restoring.</p>
+        <p>H = altitude (m), m = 1.0 for impulses and for power frequency on clean insulators in air. The correction is applied to internal insulation too, which is on the safe side.</p>
         <p><strong>Step 3 — Standard BIL selection:</strong> Lowest standard LIWV ≥ Ucw from IEC 60071-1 Table 2 (Range I: Um ≤ 245 kV) or Table 3 (Range II: Um &gt; 245 kV).</p>
         <p><strong>Step 4 — Surge arrester protective margin (IEEE 1313.2 §6):</strong></p>
         <pre>Mp (%) = (selected BIL or SIL / Ures − 1) × 100</pre>
@@ -153,21 +153,30 @@
           <div class="field-row">
             <label for="grounding-type">System earthing type</label>
             <select id="grounding-type" aria-describedby="grounding-type-hint">
-              <option value="solidly_grounded">Solidly earthed (TOV factor 1.0×)</option>
-              <option value="low_resistance">Low-resistance earthed (TOV factor 1.3×)</option>
+              <option value="solidly_grounded">Solidly earthed (TOV factor 1.4×)</option>
+              <option value="low_resistance">Low-resistance earthed (TOV factor 1.73×)</option>
               <option value="high_resistance">High-resistance earthed (TOV factor 1.73×)</option>
               <option value="isolated">Isolated / unearthed (TOV factor 1.73×)</option>
             </select>
-            <p id="grounding-type-hint" class="field-hint">Sets the voltage during an earth fault (TOV), and the MCOV that the arrester needs.</p>
+            <p id="grounding-type-hint" class="field-hint">Sets the voltage on the healthy phases during an earth fault (TOV), and the MCOV that the arrester needs.</p>
           </div>
 
           <div class="field-row">
             <label for="approach-select">Coordination approach</label>
             <select id="approach-select" aria-describedby="approach-hint">
-              <option value="deterministic">Deterministic (Ks = 1.15)</option>
-              <option value="statistical">Statistical (Ks = 1.05, with the risk)</option>
+              <option value="deterministic">Deterministic</option>
+              <option value="statistical">Statistical (with the risk)</option>
             </select>
-            <p id="approach-hint" class="field-hint">The statistical one uses a lower safety factor and also gives the risk of a flashover.</p>
+            <p id="approach-hint" class="field-hint">The statistical one also gives the risk of a flashover. The safety factor is the same for both.</p>
+          </div>
+
+          <div class="field-row">
+            <label for="insulation-type">Kind of insulation</label>
+            <select id="insulation-type" aria-describedby="insulation-type-hint">
+              <option value="internal">Internal, inside a tank (Ks = 1.15)</option>
+              <option value="external">External, in open air (Ks = 1.05)</option>
+            </select>
+            <p id="insulation-type-hint" class="field-hint">Internal: transformer windings, oil, solid or gas. External: air gaps and the outside of bushings and insulators. When unsure, keep Internal.</p>
           </div>
         </fieldset>
 

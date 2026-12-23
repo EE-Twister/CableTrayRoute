@@ -14,7 +14,7 @@
  *      (temporary/TOV, switching impulse, lightning impulse).
  *   3. Compute the required coordination withstand voltage:
  *        Ucw = Urp × Ks × Ka
- *      where Ks is the safety factor (1.05 statistical / 1.15 deterministic) and
+ *      where Ks is the safety factor (1.15 internal / 1.05 external insulation) and
  *      Ka is the atmospheric correction factor for altitude.
  *   4. Select the lowest standard insulation level from IEC 60071-1 Table 2/3 with
  *      BIL (LIWV) ≥ Ucw_LI and PFWV ≥ Ucw_TOV.
@@ -60,9 +60,11 @@ export const IEC60071_RANGE_II = [
   { um: 300,  liwv: [850, 950, 1050],           siwv: [750, 850] },
   { um: 362,  liwv: [950, 1050, 1175],           siwv: [850, 950] },
   { um: 420,  liwv: [1050, 1175, 1300, 1425],   siwv: [850, 950, 1050] },
-  { um: 550,  liwv: [1175, 1300, 1425, 1550],   siwv: [950, 1050] },
-  { um: 800,  liwv: [1425, 1550, 1800],          siwv: [1050, 1175] },
-  { um: 1200, liwv: [1800, 2100],                siwv: [1300, 1425] },
+  { um: 550,  liwv: [1175, 1300, 1425, 1550],   siwv: [950, 1050, 1175] },
+  { um: 800,  liwv: [1675, 1800, 1950, 2100],   siwv: [1300, 1425, 1550] },
+  // The levels at 1200 kV could not be confirmed in two readable sources, so none are given and the study
+  // stays incomplete there. Take them from IEC 60071-1 Table 3.
+  { um: 1200, liwv: [],                          siwv: [], levelsNotHeld: true },
 ];
 
 /** Minimum protective margin for lightning impulse (%) per IEEE 1313.2 §6. */
@@ -71,21 +73,28 @@ export const MIN_PROTECTIVE_MARGIN_LI_PCT = 20;
 /** Minimum protective margin for switching impulse (%) per IEEE 1313.2 §6. */
 export const MIN_PROTECTIVE_MARGIN_SI_PCT = 15;
 
-/** Safety factor for deterministic approach (IEC 60071-2 §3.22). */
-export const SAFETY_FACTOR_DETERMINISTIC = 1.15;
+/**
+ * Safety factor Ks by kind of insulation (IEC 60071-2, recommended safety factors; ABB Switchgear Manual, chapter 4).
+ * It covers aging and the spread between pieces, so it follows the insulation and not the coordination approach.
+ *   internal: windings, oil, solid or gas inside a tank.  external: gaps and surfaces in open air.
+ */
+export const SAFETY_FACTOR = { internal: 1.15, external: 1.05 };
 
-/** Safety factor for statistical approach (IEC 60071-2 §3.22). */
-export const SAFETY_FACTOR_STATISTICAL = 1.05;
+/** The factor for a kind of insulation. One that isn't stated counts as internal, the higher factor. @param {unknown} insulationType */
+export const safetyFactorFor = insulationType => (insulationType === 'external' ? SAFETY_FACTOR.external : SAFETY_FACTOR.internal);
 
 /**
  * System temporary overvoltage (TOV) factors by earthing type.
  * Values represent U_TOV / (Um / √3) — the TOV expressed as a multiple
- * of the phase-to-earth voltage at Um.
- * Source: IEC 60071-2 Table 1 (informative indicative values).
+ * of the phase-to-earth voltage at Um, on the healthy phases during an earth fault.
+ * A solidly earthed neutral still lets them rise, by up to 1.4 times. A neutral resistor limits the fault
+ * current but not this rise, so a resistance earthed system goes to the phase-to-phase voltage.
+ * Sources: Hinrichsen, Metal-Oxide Surge Arrester Fundamentals 2024 (k up to 1.4 and 1.73);
+ * Hitachi Energy, MV surge arrester guidelines (k up to 1.4 directly earthed).
  */
 export const TOV_FACTOR = {
-  solidly_grounded:    1.0,
-  low_resistance:      1.3,
+  solidly_grounded:    1.4,
+  low_resistance:      1.73,
   high_resistance:     1.73,
   isolated:            1.73,
 };
@@ -100,7 +109,8 @@ function round(v, d = 3) {
  * Returns the exact match or the next higher Um in the combined Range I + II tables.
  *
  * @param {number} umKv  Highest voltage for equipment (kV rms)
- * @returns {{ um: number, liwv: number[], pfwv?: number[], siwv?: number[], rangeII: boolean } | null}
+ * @returns {{ um: number, liwv: number[], pfwv?: number[], siwv?: number[], rangeII: boolean, levelsNotHeld?: boolean } | null}
+ *   `levelsNotHeld` marks a voltage whose standard levels this module does not hold: nothing is chosen there.
  */
 export function getStandardLevels(umKv) {
   if (!Number.isFinite(umKv) || umKv <= 0) throw new Error('umKv must be a positive number');
@@ -128,11 +138,12 @@ export function getStandardLevels(umKv) {
  * where H is the altitude above sea level (m) and m is an exponent depending
  * on the type of discharge path:
  *   m = 1.0 for self-restoring insulation under lightning impulse (air gaps, surge arresters)
- *   m = 0.75 for non-self-restoring under power frequency (transformers, GIS)
- *   m = 0.5 for non-uniform-field short gaps under power frequency
+ *   m = 1.0 for power frequency on air gaps and clean insulators
+ *   m below 1.0 for polluted insulators under power frequency and long gaps under switching impulse
+ * Internal insulation doesn't see the thin air. This study corrects it all the same, which is on the safe side.
  *
  * @param {number} altitudeM   Altitude above sea level (m, ≥ 0)
- * @param {number} [m=1.0]     Exponent (1.0 for LI air gaps, 0.75 for PF non-SR)
+ * @param {number} [m=1.0]     Exponent (1.0 for impulses and for power frequency on clean insulators)
  * @returns {number} Ka (dimensionless; > 1 for altitudes above sea level)
  */
 export function atmosphericCorrectionFactor(altitudeM, m = 1.0) {
@@ -151,7 +162,7 @@ export function atmosphericCorrectionFactor(altitudeM, m = 1.0) {
  *   Ucw = Urp × Ks × Ka  (IEC 60071-2 §3)
  *
  * @param {number} representativeKvPeak  Representative overvoltage at the equipment (kV peak)
- * @param {number} safetyFactor          Ks (1.05 statistical or 1.15 deterministic)
+ * @param {number} safetyFactor          Ks (1.15 internal or 1.05 external insulation, see SAFETY_FACTOR)
  * @param {number} ka                    Atmospheric correction factor (from atmosphericCorrectionFactor())
  * @returns {number} Required coordination withstand voltage (kV peak)
  */
@@ -343,7 +354,8 @@ function standardNormalCDF(z) {
  * @param {number}   [inputs.altitudeM=0]            Site altitude above sea level (m)
  * @param {string}   [inputs.groundingType]          'solidly_grounded' | 'low_resistance' |
  *                                                   'high_resistance' | 'isolated'
- * @param {string}   [inputs.approach='deterministic'] 'deterministic' | 'statistical'
+ * @param {string}   [inputs.approach='deterministic'] 'deterministic' | 'statistical' (adds the risk of a flashover)
+ * @param {string}   [inputs.insulationType='internal'] 'internal' | 'external'; sets the safety factor Ks
  * @param {object}   [inputs.lightningImpulse]       Lightning stress inputs
  * @param {number}   [inputs.lightningImpulse.representativeKvPeak]  Urp for LI (kV peak, = arrester Ures_LI)
  * @param {number}   [inputs.lightningImpulse.arresterResidualKvPeak] Surge arrester LI residual voltage (kV peak)
@@ -368,6 +380,7 @@ export function runInsulationCoordinationStudy(inputs) {
     altitudeM = 0,
     groundingType = 'solidly_grounded',
     approach = 'deterministic',
+    insulationType = 'internal',
     lightningImpulse,
     switchingImpulse,
     surgeArresterMcovKv,
@@ -390,10 +403,14 @@ export function runInsulationCoordinationStudy(inputs) {
     );
   }
 
+  if (standardRow.levelsNotHeld) {
+    missingInputs.push(`Standard insulation levels for Um = ${standardRow.um} kV (this study does not hold them; take them from IEC 60071-1 Table 3)`);
+  }
+
   // 2. Atmospheric correction factor
-  const ks = approach === 'statistical' ? SAFETY_FACTOR_STATISTICAL : SAFETY_FACTOR_DETERMINISTIC;
+  const ks = safetyFactorFor(insulationType);
   const kaLI = atmosphericCorrectionFactor(altitudeM, 1.0);
-  const kaPF = atmosphericCorrectionFactor(altitudeM, 0.75);
+  const kaPF = atmosphericCorrectionFactor(altitudeM, 1.0);
 
   // 3. Temporary overvoltage
   const tov = temporaryOvervoltage(umKv, groundingType);
@@ -448,7 +465,7 @@ export function runInsulationCoordinationStudy(inputs) {
       }
     }
 
-    if (selectedBilKv === null) {
+    if (selectedBilKv === null && !standardRow.levelsNotHeld) {
       warnings.push(
         `No standard BIL in IEC 60071-1 Table 2/3 for Um = ${standardRow.um} kV satisfies the required Ucw = ${ucwLI} kV. Consider a higher voltage class.`
       );
@@ -511,7 +528,7 @@ export function runInsulationCoordinationStudy(inputs) {
       }
     }
 
-    if (availableSiwv.length === 0) {
+    if (availableSiwv.length === 0 && !standardRow.levelsNotHeld) {
       warnings.push(
         `IEC 60071-1 lists no standard switching impulse withstand voltage for Um = ${standardRow.um} kV (Range I). The switching-impulse stress was not assessed against a standard level; verify it in a detailed study.`
       );
@@ -560,7 +577,7 @@ export function runInsulationCoordinationStudy(inputs) {
   }
 
   // Summary
-  const liPass = liResult
+  const liPass = liResult && !standardRow.levelsNotHeld
     ? (liResult.selectedBilKv !== null && (liResult.protectiveMargin ? liResult.protectiveMargin.pass : true))
     : null;
   // With no standard switching level for this Um (Range I) there is nothing to pass.
@@ -574,7 +591,7 @@ export function runInsulationCoordinationStudy(inputs) {
   if (liPass === null && siPass === null && !missingInputs.length) {
     missingInputs.push('A lightning or switching impulse check');
   }
-  if (siResult && siResult.availableSiwv.length === 0) {
+  if (siResult && siResult.availableSiwv.length === 0 && !standardRow.levelsNotHeld) {
     notChecked.push(`Switching impulse (no standard level for Um = ${standardRow.um} kV)`);
   }
   // A failed check decides the result even when others are blank; a pass needs
@@ -594,6 +611,7 @@ export function runInsulationCoordinationStudy(inputs) {
       altitudeM,
       groundingType,
       approach,
+      insulationType,
       surgeArresterMcovKv: surgeArresterMcovKv ?? null,
       lightningImpulse: savedImpulse(lightningImpulse),
       switchingImpulse: savedImpulse(switchingImpulse),
@@ -607,6 +625,7 @@ export function runInsulationCoordinationStudy(inputs) {
       pfwv: standardRow.pfwv ?? null,
       siwv: standardRow.siwv ?? null,
       rangeII: standardRow.rangeII,
+      ...(standardRow.levelsNotHeld ? { levelsNotHeld: true } : {}),
     },
     atmosphericCorrection: { kaLI, kaPF, altitudeM },
     safetyFactor: ks,
@@ -676,5 +695,8 @@ function validateInputs(inputs) {
   }
   if (inputs.approach != null && !['deterministic', 'statistical'].includes(inputs.approach)) {
     throw new Error("approach must be 'deterministic' or 'statistical'");
+  }
+  if (inputs.insulationType != null && !Object.keys(SAFETY_FACTOR).includes(inputs.insulationType)) {
+    throw new Error("insulationType must be 'internal' or 'external'");
   }
 }

@@ -546,11 +546,12 @@ export function validateCathodicProtectionInputs(input) {
   }
 
   if (input.criteriaEvidenceEnabled !== false) {
-    if (!Number.isFinite(input.measuredInstantOffPotentialMv)) {
-      errors.push('measuredInstantOffPotentialMv must be a finite number.');
+    // One criterion can be enough, so one reading is. The check says which one is missing.
+    if (![input.measuredInstantOffPotentialMv, input.simulatedPolarizationShiftMv, input.testMethod === 'coupon' ? input.couponDepolarizationMv : NaN].some(Number.isFinite)) {
+      errors.push('measuredInstantOffPotentialMv or simulatedPolarizationShiftMv must be a finite number.');
     }
 
-    if (!Number.isFinite(input.simulatedPolarizationShiftMv) || input.simulatedPolarizationShiftMv < 0) {
+    if (Number.isFinite(input.simulatedPolarizationShiftMv) && input.simulatedPolarizationShiftMv < 0) {
       errors.push('simulatedPolarizationShiftMv must be zero or greater.');
     }
 
@@ -626,12 +627,8 @@ export function validateCathodicProtectionInputs(input) {
       errors.push('couponDepolarizationMv cannot be negative.');
     }
 
-    if (input.testMethod === 'on-potential' && (!Number.isFinite(input.measuredIrDropMv) || input.measuredIrDropMv <= 0)) {
+    if (input.testMethod === 'on-potential' && Number.isFinite(input.measuredInstantOffPotentialMv) && (!Number.isFinite(input.measuredIrDropMv) || input.measuredIrDropMv <= 0)) {
       errors.push('on-potential testMethod requires measuredIrDropMv greater than 0 mV.');
-    }
-
-    if (input.testMethod === 'coupon' && (!Number.isFinite(input.couponDepolarizationMv) || input.couponDepolarizationMv <= 0)) {
-      errors.push('coupon testMethod requires couponDepolarizationMv greater than 0 mV.');
     }
   }
 

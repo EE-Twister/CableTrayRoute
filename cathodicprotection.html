@@ -482,15 +482,18 @@
           </div>
           <div class="field-row">
             <label for="coupon-depolarization">Coupon depolarization shift (mV)</label>
-            <input type="number" id="coupon-depolarization" min="0" step="1" value="" placeholder="Enter >0 for coupon studies">
+            <input type="number" id="coupon-depolarization" min="0" step="1" value="" placeholder="Enter >0 for coupon studies" aria-describedby="coupon-depolarization-hint">
+            <p id="coupon-depolarization-hint" class="field-hint">How far the coupon drifts back after it is disconnected. It counts as the polarization shift when none is entered below. It is not taken off the potential.</p>
           </div>
           <div class="field-row">
             <label for="measured-off-potential">Measured structure potential (mV vs CSE)</label>
-            <input type="number" id="measured-off-potential" step="1" value="" placeholder="Enter measured value">
+            <input type="number" id="measured-off-potential" step="1" value="" placeholder="Enter measured value" aria-describedby="measured-off-potential-hint">
+            <p id="measured-off-potential-hint" class="field-hint">For steel and ductile iron, −850 mV or more negative is enough by itself. You can leave this or the polarization shift blank.</p>
           </div>
           <div class="field-row">
             <label for="simulated-polarization-shift">Measured polarization shift (mV)</label>
-            <input type="number" id="simulated-polarization-shift" min="0" step="1" value="" placeholder="Enter measured shift">
+            <input type="number" id="simulated-polarization-shift" min="0" step="1" value="" placeholder="Enter measured shift" aria-describedby="simulated-polarization-shift-hint">
+            <p id="simulated-polarization-shift-hint" class="field-hint">Decay or formation of the potential, measured from the instant-off reading. 100 mV or more is enough by itself for steel, ductile iron and copper.</p>
           </div>
           <div class="field-row">
             <label for="test-point-count">Total test points reviewed</label>

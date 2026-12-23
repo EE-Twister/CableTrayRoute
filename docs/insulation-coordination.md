@@ -46,8 +46,11 @@ Ka = e^(m × H / 8150)
 
 | Insulation type | m |
 |---|---|
-| Lightning impulse, self-restoring (air gaps, arresters) | 1.0 |
-| Power frequency, non-self-restoring (transformers, GIS) | 0.75 |
+| Lightning and switching impulse, air gaps and insulators | 1.0 |
+| Power frequency, air gaps and clean insulators | 1.0 |
+
+Internal insulation (windings, oil, solid or gas inside a tank) needs no altitude correction. The study applies it
+all the same, which is on the safe side.
 
 At sea level Ka = 1.0. At 1000 m Ka ≈ 1.13 (LI); at 2000 m Ka ≈ 1.28 (LI).
 
@@ -57,10 +60,14 @@ At sea level Ka = 1.0. At 1000 m Ka ≈ 1.13 (LI); at 2000 m Ka ≈ 1.28 (LI).
 Ucw = Urp × Ks × Ka
 ```
 
-| Approach | Safety factor Ks |
+| Kind of insulation | Safety factor Ks |
 |---|---|
-| Deterministic | 1.15 |
-| Statistical | 1.05 |
+| Internal: windings, oil, solid or gas inside a tank | 1.15 |
+| External: air gaps and the outside of bushings and insulators | 1.05 |
+
+The factor follows the insulation, not the approach (IEC 60071-2, recommended safety factors; ABB Switchgear
+Manual, chapter 4). The statistical approach adds the risk of a flashover and uses the same factor. A study
+that doesn't name the kind counts as internal.
 
 ### 5. Standard BIL selection
 
@@ -101,7 +108,7 @@ Required minimum margins:
   standard switching levels up to Um = 245 kV, so a study at those voltages reads Not fully checked.
 - **FAIL**: at least one check missed its limit.
 - **INCOMPLETE**: a switched-on check has a blank field, no impulse check was made, or the switching
-  check is off above Um = 245 kV. The warnings list what is missing.
+  check is off above Um = 245 kV, or the study does not hold the levels (Um = 1200 kV). The warnings list what is missing.
 
 The page and the project report name the checks that were not made. A study saved earlier as PASS also reads
 Not fully checked when one of its checks was not made.
@@ -133,13 +140,13 @@ Typical CoV values (IEC 60071-2 Annex A):
 
 ## Temporary Overvoltage (TOV)
 
-TOV magnitude at the equipment per IEC 60071-2 Table 1:
+Voltage on the healthy phases during an earth fault, from the arrester guides of Hinrichsen (TU Darmstadt, 2024)
+and Hitachi Energy. A neutral resistor limits the fault current but not this voltage rise.
 
 | Earthing type | TOV factor | U_TOV rms |
 |---|---|---|
-| Solidly earthed | 1.0 × | Um / √3 |
-| Low-resistance earthed | 1.3 × | 1.3 Um / √3 |
-| High-resistance / isolated | 1.73 × | Um (≈ phase-to-phase) |
+| Solidly earthed | 1.4 × | 1.4 Um / √3 |
+| Low-resistance, high-resistance / isolated | 1.73 × | Um (≈ phase-to-phase) |
 
 ---
 
@@ -154,6 +161,20 @@ TOV magnitude at the equipment per IEC 60071-2 Table 1:
 | 123 | 450 / 550 | 230 |
 | 145 | 550 / 650 | 275 |
 | 245 | 850 / 950 / 1050 | 395 / 460 |
+
+### Range II, top voltages
+
+| Um (kV) | Standard BIL (kV peak) | Standard SIL (kV peak) |
+|---|---|---|
+| 550 | 1175 / 1300 / 1425 / 1550 | 950 / 1050 / 1175 |
+| 800 | 1675 / 1800 / 1950 / 2100 | 1300 / 1425 / 1550 |
+| 1200 | Not held here | Not held here |
+
+The study does not hold the levels for Um = 1200 kV. It shows the withstand voltage that is needed, chooses
+no level and reads Incomplete. Take the levels from IEC 60071-1 Table 3.
+
+The BIL and the SIL are chosen one by one. IEC 60071-1 pairs each SIL with certain BIL values, so check that
+the chosen pair is a standard one.
 
 ---
 
@@ -176,6 +197,7 @@ const result = runInsulationCoordinationStudy({
   altitudeM: 0,
   groundingType: 'solidly_grounded',
   approach: 'deterministic',
+  insulationType: 'internal',
   lightningImpulse: {
     representativeKvPeak: 416,  // arrester Ures at 10 kA
     arresterResidualKvPeak: 340,

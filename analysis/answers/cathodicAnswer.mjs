@@ -54,7 +54,7 @@ export function describeCathodicProtection(result) {
   const least = cover.places.length ? cover.places.reduce((/** @type {any} */ a, /** @type {any} */ b) => (b.effectiveness < a.effectiveness ? b : a)) : null;
   const missed = [
     ...(cover.potentialKnown ? [] : [{ label: 'Pipe potential', reason: 'no potential is entered' }]),
-    ...(evidence === 'pass' || evidence === 'fail' ? [] : [{ label: 'Field readings', reason: 'none are entered' }]),
+    ...(evidence === 'pass' || evidence === 'fail' ? [] : [{ label: 'Field readings', reason: evidence === 'incomplete' ? 'a reading is missing' : 'none are entered' }]),
   ];
   return {
     status: failed ? 'fail' : missed.length ? 'warn' : 'pass',
