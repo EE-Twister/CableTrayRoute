@@ -260,7 +260,7 @@ export function voltageDropBarRows(results) {
 }
 
 /** Load-flow bus results -> per-unit voltage rows (ANSI C84.1 style 0.95-1.05 band). */
-export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel || bus.id, { stale = false } = {}) {
+export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel || bus.id, { stale = false, staleWord = 'Out of date' } = {}) {
   return (buses || []).map(bus => {
     const vm = finite(bus?.Vm);
     if (vm === null) return null;
@@ -270,7 +270,7 @@ export function loadFlowVoltageRows(buses, labelFor = bus => bus.displayLabel ||
       value: vm,
       limit: vm < 1 ? 0.95 : 1.05,
       status: stale ? 'na' : off > 0.05 ? 'fail' : off > 0.03 ? 'warn' : 'pass',
-      ...(stale ? { badgeLabel: 'Out of date', note: 'Run the study again before you rely on it', notReady: true } : {}),
+      ...(stale ? { badgeLabel: staleWord, note: 'Run the study again before you rely on it', notReady: true } : {}),
       valueLabel: `${vm.toFixed(3)} pu`,
     };
   }).filter(Boolean);

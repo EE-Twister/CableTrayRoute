@@ -65,15 +65,15 @@ export function loadingStatus({ loadingPct, checked }) {
   return loadingPct > 100 ? 'fail' : loadingPct > 80 ? 'warn' : 'pass';
 }
 
-/** Rows for barChartHtml(). @param {BranchLoading[]} branches @param {{ stale?: boolean }} [options] */
-export function loadingBarRows(branches, { stale = false } = {}) {
+/** Rows for barChartHtml(). @param {BranchLoading[]} branches @param {{ stale?: boolean, staleWord?: string }} [options] `staleWord` is the word the page has for the old result */
+export function loadingBarRows(branches, { stale = false, staleWord = 'Out of date' } = {}) {
   return branches.map(branch => {
     const label = `${branch.name}${branch.phase ? `, phase ${branch.phase}` : ''}`;
     if (branch.loadingPct === null) return { label, value: null, missing: true, status: 'na', badgeLabel: 'No rating', note: `${withUnit(branch.amps, 'A', 1)}. ${branch.gap[0].toUpperCase()}${branch.gap.slice(1)}.` };
     const status = stale ? 'na' : loadingStatus(branch);
     return {
       label, value: branch.loadingPct, limit: 100, status, valueLabel: `${tidyNumber(branch.loadingPct, 0)}%`,
-      ...(stale ? { badgeLabel: 'Out of date' } : branch.checked ? {} : { badgeLabel: status === 'warn' ? 'Above the table value' : 'Estimate' }),
+      ...(stale ? { badgeLabel: staleWord } : branch.checked ? {} : { badgeLabel: status === 'warn' ? 'Above the table value' : 'Estimate' }),
       note: `${withUnit(branch.amps, 'A', 1)}${branch.ratingA ? ` of ${withUnit(branch.ratingA, 'A', 0)}` : ''}, ${branch.basis}`,
     };
   });

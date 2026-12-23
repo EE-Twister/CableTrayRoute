@@ -292,6 +292,20 @@ const cases = {
     assert.deepEqual(page.problems, []);
   },
 
+  async loadFlowUnconfirmed() {
+    const page = await openSample({ html: 'loadFlow.html', scripts: ['src/loadFlow.js'] }, { prepare: async store => {
+      const { runLoadFlow } = await import('../analysis/loadFlow.js');
+      const { buildLoadFlowModel } = await import('../analysis/loadFlowModel.js');
+      // As a project from before runs were recorded: the result, and no record of its run.
+      store.setStudies({ loadFlow: JSON.parse(JSON.stringify(runLoadFlow(buildLoadFlowModel(store.getOneLine(), { cables: store.getCables() }), { baseMVA: 100, balanced: true }))) });
+    } });
+    const words = textOf(page.byId('loadflow-output'));
+    assert.match(answer(page), /Not confirmed/);
+    assert.match(words, /SWBD-101 1\.000 pu – ?Not confirmed/);
+    assert.match(words, /CBL-MCC2-CMP-101 56% – ?Not confirmed/);
+    assert.doesNotMatch(words, /Out of date/, 'one word for one result');
+    assert.deepEqual(page.problems, []);
+  },
   /** Two buses with a cable on the wire between them, as the older gallery samples hold them. The kW is in the Load List only. */
   async noLoadDrawn() {
     const prepare = store => {
@@ -504,6 +518,7 @@ it('Quasi-Dynamic still opens a result saved with every bus of every hour', () =
 it('Quasi-Dynamic runs a day and a year on a typed network', () => inOwnProcess('quasiDynamicBlank'));
 it('Probabilistic shows what is assumed and always marks the limit', () => inOwnProcess('probabilistic'));
 it('Probabilistic brings the inputs of the saved run back', () => inOwnProcess('probabilisticReturn'));
+it('Load Flow has one word for a result without a record of its run', () => inOwnProcess('loadFlowUnconfirmed'));
 it('Load Flow does not count a load whose symbol has no kW', () => inOwnProcess('noLoadDrawn'));
 it('Voltage Stability asks for a load when no bus has one', () => inOwnProcess('noLoadToRaise'));
 it('Voltage Stability starts from the One-Line under its tags, with a range that suits the load', () => inOwnProcess('voltageStability'));
