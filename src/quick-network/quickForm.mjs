@@ -1,6 +1,6 @@
 // @ts-check
 /** The fields of the quick network: one list for the form, its reader, its messages and its drawing. */
-import { CABLE_SIZES, ELECTRODE_LAYOUTS, EQUIPMENT_CLASSES, RACEWAYS, TRANSFORMER_CONNECTIONS } from '../../analysis/quickNetwork.mjs';
+import { CABLE_SIZES, ELECTRODE_LAYOUTS, EQUIPMENT_CLASSES, RACEWAYS, TRANSFORMER_CONNECTIONS } from '../../analysis/quickLists.mjs';
 import { escapeHtml } from '../htmlSafety.mjs';
 
 const MM_PER_IN = 25.4;

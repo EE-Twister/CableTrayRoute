@@ -2,7 +2,7 @@
 import { getDesignBasis } from '../../dataStore.mjs';
 import { buildAnswer, countOf, nothingChecked, tidyNumber, withUnit } from '../../analysis/answerModel.mjs';
 import { cableGaps, describeVoltageDrop } from '../../analysis/answers/voltageDropAnswer.mjs';
-import { CABLE_SIZES, RACEWAYS } from '../../analysis/quickNetwork.mjs';
+import { CABLE_SIZES, RACEWAYS } from '../../analysis/quickLists.mjs';
 import { voltageDropLimits } from '../../analysis/designLimits.mjs';
 import { runVoltageDropStudy } from '../../analysis/voltageDropStudy.mjs';
 import { conductorSizeLabel } from '../../utils/conductorSize.mjs';

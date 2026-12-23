@@ -1836,6 +1836,11 @@ Coverage: 80 contracts for 80 navigation routes.
 - `settings.tccSettings` (setting, optional): Protective device selections, relay settings, chart options, and coordination context.
 - `settings.designBasis` (setting, optional): Project code basis, sizing defaults, routing defaults, and study prerequisites.
 - `settings.studyApprovals` (setting, optional): Engineer review records for study outputs.
+- `loadList` (schedule, optional): Load tags, source relationships, demand values, and operating metadata.
+- `traySchedule` (schedule, optional): Tray IDs, dimensions, fill limits, material, and route geometry.
+- `conduitSchedule` (schedule, optional): Conduit IDs, trade sizes, fill limits, material, and route geometry.
+- `ductbankSchedule` (schedule, optional): Ductbank segments, conduit groups, geometry, and underground routing metadata.
+- `studyResults` (study-result, optional): Saved study results available for reports, cross-checks, and downstream studies.
 - `settings.studyProvenance` (setting, optional): Lifecycle sidecar qualifying study source snapshots, revisions, validity, and freshness.
 
 **Outputs**

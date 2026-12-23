@@ -42,7 +42,7 @@ describe('the parts of the total', () => {
     assert.deepEqual(split.parts.map(part => [part.label, part.value, part.state]), [['Cable', 800, 'priced'], ['Tray supports', 0, 'unpriced'], ['Ductbank', 200, 'partly'], ['Contingency', 150, 'priced']]);
     assert.ok(Math.abs(split.parts.reduce((sum, part) => sum + part.share, 0) - 1) < 1e-9);
     const html = splitBarHtml(split);
-    assert.equal(html.match(/cost-split__part--missing/g).length, 2, 'hatched in the bar and in the list');
+    assert.equal(html.match(/cost-split__bar-fill--missing/g).length, 2, 'hatched in the bar and in the list');
     assert.match(html, /1 of 2 lines have no price/);
   });
   it('say so in the answer', () => {

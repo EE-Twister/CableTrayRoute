@@ -1,6 +1,6 @@
 /** The quick arc flash: one place, from a known fault current or from the supply, transformer and cable. */
 import { buildAnswer, tidyNumber } from '../../analysis/answerModel.mjs';
-import { describeQuickArcFlash } from '../../analysis/answers/quickNetworkAnswers.mjs';
+import { describeQuickArcFlash } from '../../analysis/answers/quickArcFlashAnswer.mjs';
 import { EQUIPMENT_CLASSES, quickAssumptions } from '../../analysis/quickNetwork.mjs';
 import { runQuickArcFlash } from '../../analysis/quickArcFlash.mjs';
 import { defaultValue, typedValue } from '../../analysis/valueRecord.mjs';

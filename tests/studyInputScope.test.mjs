@@ -28,6 +28,7 @@ const EXCEPTIONS = {
   frequencyScan: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   transientStability: { projectMeta: 'only the project\'s name, in the snapshot kept at import' },
   voltageDropStudy: { oneLine: 'only to draw the path, with the names and symbols of what it passes' },
+  arcFlash: Object.fromEntries(['equipment', 'loads', 'trays', 'conduits', 'ductbanks', 'designBasis'].map(part => [part, 'read with the rest of the project to fill the typed quick network, which is never saved'])),
   harmonicScan: { oneLine: 'the panel scans the network typed in it' },
   cableThermalDetailed: Object.fromEntries(ALL_PARTS.map(part => [part, 'the panel runs on its own typed form; the page\'s other study reads the project'])),
   transformerTapOptimization: Object.fromEntries(['equipment', 'loads', 'panels', 'projectMeta', 'designBasis', 'trays', 'conduits', 'ductbanks'].map(part => [part, 'the One-Line page edits these; the review runs on the drawing and its cables'])),

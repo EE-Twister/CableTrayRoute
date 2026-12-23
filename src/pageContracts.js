@@ -997,7 +997,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'arcFlash.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Quick network typed on the page: known fault current or supply, transformer and cable, gap, electrodes, enclosure, working distance, and clearing time or device. Not saved.'],
-    projectInputs: [siteData, oneLine, equipment, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault current results required for arc flash calculations.'), arcFlashStudySettings, tccSettings, designBasis, approvals],
+    projectInputs: [siteData, oneLine, equipment, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault current results required for arc flash calculations.'), arcFlashStudySettings, tccSettings, designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, equipment, cables, designBasis])],
     outputs: [
       output('studyResults.arcFlash', 'study-result', 'Saved incident energy, boundary, PPE, and label data.', ['tcc.html', 'designcoach.html', 'projectreport.html']),
       output('settings.studySettings', 'setting', 'Maximum arc duration used by the arc flash study.', ['oneline.html', 'tcc.html']),

@@ -2,7 +2,7 @@
 /** The drawings of the quick network: its one-line from top to bottom, and the arc seen from the side. */
 import { circle, fitText, h, label, line, rect, textWidth } from '../components/svgKit.mjs';
 import { dimension, enclosure, groundLine, part, symbol, worker } from '../components/sketchParts.mjs';
-import { ELECTRODE_LAYOUTS } from '../../analysis/quickNetwork.mjs';
+import { ELECTRODE_LAYOUTS } from '../../analysis/quickLists.mjs';
 import { fieldId } from './quickForm.mjs';
 
 /** @typedef {import('../components/inputSketch.mjs').SketchValue} SketchValue */
