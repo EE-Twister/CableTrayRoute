@@ -58,7 +58,7 @@ import {
 } from './src/routing/routingFileModel.mjs';
 import { renderSharedRouteMetrics } from './src/routing/sharedRoutesView.mjs';
 import { mergeCanonicalCableRoutes, persistCanonicalCableEdit, removeCanonicalCable } from './src/routing/canonicalCableRouteMerge.mjs';
-import { markTyped, typedTraysBeside } from './src/routing/typedRoutingRows.mjs';
+import { markScheduled, markTyped, typedCablesBeside, typedTraysBeside } from './src/routing/typedRoutingRows.mjs';
 import { createPullOptionElements, getPullAnalysisInputs, readPullCheckOptions, restorePullCheckOptions } from './src/routing/pullOptionsController.mjs';
 
 function emitSticky(name, flagKey) {
@@ -930,9 +930,10 @@ async function initializeApp() {
             state.manualTrays = [...normalizeTraySchedule(trays), ...beside];
         }
         if (cables.length > 0) {
-            state.cableList = normalizeCableSchedule(cables, await ensureConductorProps(), {
+            const beside = hasNamedProjectContext() ? [] : typedCablesBeside({ cableList: state.cableList }, cables);
+            state.cableList = [...normalizeCableSchedule(cables, await ensureConductorProps(), {
                 warningLog: message => console.warn(message)
-            });
+            }), ...beside];
         }
         if ((loaded.ductbanks || []).length > 0) {
             state.ductbankData = normalizedRaceways.ductbankData;
@@ -2818,7 +2819,12 @@ const renderBatchResults = async (results) => {
     const schedulesHaveAHome = () => hasNamedProjectContext() || scratch.describe() !== null;
     const saveRoutesToSchedule = originalCables => {
         if (state.sampleDataMode || !schedulesHaveAHome()) return;
-        setCables(mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables }), { captureUndo: false });
+        const rows = mergeCanonicalCableRoutes(getCables(), state.cableList, { allowAdd: true, originalCables });
+        markScheduled(rows);
+        setCables(rows, { captureUndo: false });
+        if (getCables().length < rows.length) return;
+        markScheduled(state.cableList);
+        saveSession();
     };
 
     // What the user should know about the routes on screen, whether just run, cached or saved.

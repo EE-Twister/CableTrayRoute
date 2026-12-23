@@ -17,6 +17,11 @@ export function markTyped(row, inProject) {
   return inProject ? rest : { ...rest, [MARK]: true };
 }
 
+/** Take the mark off rows that a schedule holds from now on, so that deleting them there is the end of them. @param {any[]} rows */
+export function markScheduled(rows) {
+  rows.forEach(row => { delete row[MARK]; });
+}
+
 const list = (/** @type {any} */ value) => (Array.isArray(value) ? value : []);
 const key = (/** @type {any} */ value) => String(value ?? '').trim().toLowerCase();
 
@@ -27,6 +32,12 @@ const typedRows = (session, name) => (session?.sampleDataMode ? [] : list(sessio
 export function typedTraysBeside(session, scheduled) {
   const known = new Set(list(scheduled).map(tray => key(tray?.tray_id)));
   return typedRows(session, 'manualTrays').filter(tray => !known.has(key(tray.tray_id)));
+}
+
+/** The same for cables, which a schedule names by tag. @param {any} session @param {any[]} scheduled */
+export function typedCablesBeside(session, scheduled) {
+  const known = new Set(list(scheduled).map(cable => key(cable?.tag ?? cable?.name)));
+  return typedRows(session, 'cableList').filter(cable => !known.has(key(cable.tag ?? cable.name)));
 }
 
 /** @param {any} tray as Optimal Route holds it @returns {any} the same tray as a row of the Raceway Schedule */
