@@ -51,3 +51,19 @@ export function assignConduitCables({ conduits = [], ductbanks = [], cables = []
   }
   return { conduits: named, cablesById, unclear, names: new Set(byName.keys()) };
 }
+
+/**
+ * Ductbanks that a cable names without naming a conduit in them, so the fill of its conduit can't be checked.
+ * @param {object[]} ductbanks
+ * @param {object[]} cables
+ * @param {Set<string>} conduitNames every name of a conduit, in lower case, from assignConduitCables
+ * @returns {string[]}
+ */
+export function ductbanksWithoutConduit(ductbanks = [], cables = [], conduitNames = new Set()) {
+  const assigned = cables.map(cable => extractRacewayIds(cable).map(key));
+  return ductbanks.flatMap(bank => {
+    const names = [bank?.tag, bank?.ductbank_id, bank?.id].map(value => String(value ?? '').trim()).filter(Boolean);
+    const open = assigned.some(ids => ids.some(id => names.some(name => key(name) === id)) && !ids.some(id => conduitNames.has(id)));
+    return open ? [names[0]] : [];
+  });
+}

@@ -69,6 +69,22 @@ describe('OCPD against conductor ampacity (DRC-09)', () => {
   });
 });
 
+describe('a cable in a ductbank', () => {
+  it('is no pass when it names the ductbank and no conduit in it', () => {
+    // Before: the tray passed, the conduit rule said "No conduits in this project", and the whole run read Passed.
+    const project = racewayIds => runDRC({
+      trays: [tray('T1', { inside_width: 12 })], ductbanks: [{ tag: 'DB-1', conduits: racewayIds === 'DB-1' ? [] : [{ conduit_id: 'C1', type: 'PVC Sch 40', trade_size: '4' }] }],
+      cables: [cable('S1', { cable_type: 'Signal', raceway_ids: 'T1' }), cable('S2', { cable_type: 'Signal', raceway_ids: racewayIds, diameter: 0.5 })],
+    });
+    const open = project('DB-1');
+    const fill = open.coverage.find(entry => entry.ruleId === 'DRC-10');
+    assert.equal(fill.status, 'not-checked');
+    assert.match(fill.note, /no conduit of it is named: DB-1/);
+    assert.equal(open.summary.status, 'incomplete');
+    assert.equal(project('C1').coverage.find(entry => entry.ruleId === 'DRC-10').status, 'passed');
+  });
+});
+
 describe('what each rule could look at', () => {
   // 12 in ladder tray: Table 392.22(A) Column 1 allows 14 in2; one 1.1 in cable is 0.95 in2.
   // #4 copper is 85 A at 75 °C against 60 A of load; 70 A at 60 °C against a 70 A breaker;
