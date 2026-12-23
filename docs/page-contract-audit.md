@@ -3802,7 +3802,7 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 
 - Section: Studies
 - Group: Power System
-- Source files: `analysis/answerModel.mjs`, `analysis/answers/contingencyAnswer.mjs`, `analysis/answers/dispatchAnswer.mjs`, `analysis/answers/loadVariationAnswers.mjs`, `analysis/answers/motorStartAnswer.mjs`, `analysis/answers/power.mjs`, `analysis/answers/reliabilityAnswer.mjs`, `analysis/answers/transientStabilityAnswer.mjs`, `analysis/answers/voltageStabilityAnswer.mjs`, `analysis/cableFaultEnds.mjs`, `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/equipmentRatings.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/motorStartCalc.mjs`, `analysis/motorStartProfile.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/systemVoltage.mjs`, `analysis/transferLimits.mjs`, `analysis/transientStability.mjs`, `analysis/transientStabilityProjectInputs.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageRange.mjs`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/network-studies/numberField.mjs`, `src/network-studies/powerAngle.mjs`, `src/network-studies/swingChart.mjs`, `src/pages/transientstability.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/transientstability.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`
+- Source files: `analysis/answerModel.mjs`, `analysis/answers/contingencyAnswer.mjs`, `analysis/answers/dispatchAnswer.mjs`, `analysis/answers/loadVariationAnswers.mjs`, `analysis/answers/motorStartAnswer.mjs`, `analysis/answers/power.mjs`, `analysis/answers/reliabilityAnswer.mjs`, `analysis/answers/transientStabilityAnswer.mjs`, `analysis/answers/voltageStabilityAnswer.mjs`, `analysis/cableFaultEnds.mjs`, `analysis/conductorData.mjs`, `analysis/drawnCableImpedance.mjs`, `analysis/equipmentRatings.mjs`, `analysis/governingFault.mjs`, `analysis/iec60228.mjs`, `analysis/loadPower.mjs`, `analysis/motorStartCalc.mjs`, `analysis/motorStartProfile.mjs`, `analysis/sheetLinkJoin.mjs`, `analysis/siteData.mjs`, `analysis/studyAnswers.mjs`, `analysis/studyChanges.mjs`, `analysis/studyInputFields.mjs`, `analysis/studyInputRecord.mjs`, `analysis/studyNames.mjs`, `analysis/studyResultReadiness.mjs`, `analysis/systemFrequency.mjs`, `analysis/systemVoltage.mjs`, `analysis/transferLimits.mjs`, `analysis/transientStability.mjs`, `analysis/transientStabilityProjectInputs.mjs`, `analysis/valueRecord.mjs`, `analysis/voltageRange.mjs`, `data/conductor_properties.js`, `src/components/answerStrip.mjs`, `src/components/chartKit.mjs`, `src/components/fieldMessage.js`, `src/components/inputSketch.mjs`, `src/components/resultViz.mjs`, `src/components/sketchParts.mjs`, `src/components/studyLifecycleMetadata.js`, `src/components/svgKit.mjs`, `src/components/valueSourceTag.js`, `src/htmlSafety.mjs`, `src/necTable9.mjs`, `src/network-studies/numberField.mjs`, `src/network-studies/powerAngle.mjs`, `src/network-studies/swingChart.mjs`, `src/pages/transientstability.js`, `src/quickCalculation.mjs`, `src/saveShownStudy.mjs`, `src/studyCases.mjs`, `src/transientstability.js`, `utils/cableImpedance.js`, `utils/cableLength.mjs`, `utils/cablePhases.js`, `utils/conductorSize.mjs`, `utils/finiteNumber.mjs`
 
 **Undocumented Reads**
 - None
@@ -3814,7 +3814,6 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 - `equipment` - No static read/write evidence was detected for this declared input.
 
 **Declared Indirect Workflow Inputs**
-- `settings.siteData` - Pages with the site data strip read and write it through src/components/siteDataStrip.js.
 - `settings.designBasis` - Broad workflow context; many pages declare design basis as a readiness/handoff input even when the page does not directly read it.
 
 **Declared Outputs Not Statically Written**
@@ -3826,41 +3825,43 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
 **Detected Reads**
 - `oneLineDiagram`
   - analysis/motorStartCalc.mjs:299 getOneLine()
-  - src/pages/transientstability.js:129 getOneLine()
-  - src/pages/transientstability.js:147 getOneLine()
+  - src/pages/transientstability.js:131 getOneLine()
+  - src/pages/transientstability.js:149 getOneLine()
 - `settings.projectMeta`
-  - src/pages/transientstability.js:168 getStudySourceSnapshot()
+  - src/pages/transientstability.js:174 getStudySourceSnapshot()
+- `settings.siteData`
+  - src/pages/transientstability.js:149 getSiteData()
 - `settings.studyProvenance`
-  - src/pages/transientstability.js:118 getStudyAssessments()
-  - src/pages/transientstability.js:121 getStudyProvenance()
-  - src/pages/transientstability.js:129 getStudyAssessments()
-  - src/pages/transientstability.js:147 getStudyAssessments()
-  - src/pages/transientstability.js:166 getStudyProvenance()
+  - src/pages/transientstability.js:120 getStudyAssessments()
+  - src/pages/transientstability.js:123 getStudyProvenance()
+  - src/pages/transientstability.js:131 getStudyAssessments()
+  - src/pages/transientstability.js:149 getStudyAssessments()
+  - src/pages/transientstability.js:172 getStudyProvenance()
   - ... 3 more
 - `studyResults`
-  - src/pages/transientstability.js:115 getStudies()
-  - src/pages/transientstability.js:118 getStudyAssessments()
-  - src/pages/transientstability.js:129 getStudies()
-  - src/pages/transientstability.js:129 getStudyAssessments()
-  - src/pages/transientstability.js:147 getStudies()
+  - src/pages/transientstability.js:117 getStudies()
+  - src/pages/transientstability.js:120 getStudyAssessments()
+  - src/pages/transientstability.js:131 getStudies()
+  - src/pages/transientstability.js:131 getStudyAssessments()
+  - src/pages/transientstability.js:149 getStudies()
   - ... 3 more
 - `studyResults.arcFlash`
-  - analysis/transientStabilityProjectInputs.mjs:27 studies.arcFlash
-  - analysis/transientStabilityProjectInputs.mjs:63 studies.arcFlash
-  - analysis/transientStabilityProjectInputs.mjs:92 studies.arcFlash
+  - analysis/transientStabilityProjectInputs.mjs:28 studies.arcFlash
+  - analysis/transientStabilityProjectInputs.mjs:64 studies.arcFlash
+  - analysis/transientStabilityProjectInputs.mjs:96 studies.arcFlash
 - `studyResults.shortCircuit`
-  - analysis/transientStabilityProjectInputs.mjs:27 studies.shortCircuit
-  - analysis/transientStabilityProjectInputs.mjs:57 studies.shortCircuit
+  - analysis/transientStabilityProjectInputs.mjs:28 studies.shortCircuit
+  - analysis/transientStabilityProjectInputs.mjs:58 studies.shortCircuit
 - `studyResults.transientStability`
-  - src/pages/transientstability.js:115 getStudies().transientStability
+  - src/pages/transientstability.js:117 getStudies().transientStability
 
 **Detected Writes**
 - `settings.studyProvenance`
-  - src/pages/transientstability.js:264 saveShownStudy()
+  - src/pages/transientstability.js:270 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 - `studyResults`
-  - src/pages/transientstability.js:264 saveShownStudy()
+  - src/pages/transientstability.js:270 saveShownStudy()
   - src/saveShownStudy.mjs:33 saveShownStudy()
   - src/saveShownStudy.mjs:37 saveStudyResult()
 
