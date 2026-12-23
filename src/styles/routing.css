@@ -205,7 +205,7 @@ body.dark-mode .large-facility-sample-btn {
   margin-bottom: 0;
 }
 
-.range-field span {
+.range-field > span {
   justify-self: end;
   font-weight: 700;
   color: var(--color-text, #0f172a);
