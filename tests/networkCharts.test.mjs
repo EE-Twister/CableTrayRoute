@@ -51,6 +51,14 @@ it('draws load and voltage of a day and of a year, also from a result saved with
   assert.equal(map.counts.fail + map.counts.pass + map.counts.na, 8760);
   assert.equal(map.counts.na, 1);
   WIDTHS.forEach(width => assert.deepEqual(findLayoutProblems(voltageMapNode(map, { width })), [], `the map at ${width} px`));
+  // Five days of quarter hours: a cell for each hour, with the worst of its four rows.
+  const quarters = Array.from({ length: 480 }, (_, i) => ({ hour: i / 4, loadScale: 1, genScale: 1, converged: true, totalLoadKw: 100, minVm: i === 57 ? 0.94 : 0.98, maxVm: 1 }));
+  const fine = voltageMap({ timeSeries: quarters });
+  assert.deepEqual([fine.cells.size, fine.counts.fail, fine.counts.pass], [120, 1, 119]);
+  assert.equal(fine.cells.get('14|0'), 'fail');
+  const quarterDay = seriesCharts({ timeSeries: quarters.slice(0, 96) });
+  assert.equal(quarterDay.load.x.digits, 2, 'the times in the table under the chart keep their quarters');
+  Object.values(quarterDay).forEach(chart => clean(chart, chart.title));
 });
 
 it('draws every kind of spread, and names the field that stops one', () => {
