@@ -61,6 +61,9 @@ const symbolsOf = oneLine => (Array.isArray(oneLine?.sheets) ? oneLine.sheets : 
 const furnishedRooms = stored => (Array.isArray(stored?.arrangements) ? stored.arrangements : [])
   .filter(arrangement => arrangement?.equipment?.length).length;
 
+/** The bank drawn on the Ductbank page is kept as the state of that page, apart from the Raceway Schedule. */
+const ductbankSections = session => ([session?.conduits, session?.cables].some(rows => Array.isArray(rows) && rows.some(isTypedRow)) ? 1 : 0);
+
 /** The schedules of a snapshot that hold something, by collection name. @param {Record<string, any>} snapshot */
 export const filledSchedules = snapshot => Object.fromEntries(SCHEDULES
   .map(([collection]) => [collection, snapshot?.[collection]])
@@ -78,7 +81,7 @@ export function countWork(snapshot, isOwnWrite = () => false) {
   const studies = Object.keys(settings.studyResults || {}).filter(key => !key.startsWith('_')).length;
   /** @type {RowCount[]} */
   const counts = SCHEDULES.map(([collection, name]) => [typedRows(collection, snapshot?.[collection], isOwnWrite), name]);
-  counts.push([symbolsOf(snapshot?.oneLine), 'One-Line symbol'], [furnishedRooms(settings.equipmentArrangements), 'room layout'], [studies, 'study result']);
+  counts.push([symbolsOf(snapshot?.oneLine), 'One-Line symbol'], [furnishedRooms(settings.equipmentArrangements), 'room layout'], [ductbankSections(settings.ductbankSession), 'ductbank section'], [studies, 'study result']);
   if (!counts.some(([count]) => count > 0) && OTHER_WORK.some(key => holdsValue(settings[key] ?? snapshot?.[key]))) {
     counts.push([1, 'filled-in form']);
   }

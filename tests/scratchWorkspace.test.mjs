@@ -56,6 +56,18 @@ beforeEach(async () => {
 });
 
 describe('work typed with no project open', () => {
+  it('counts a bank drawn on the Ductbank page, so that opening a project puts it aside', async () => {
+    await tab(({ store }) => { store.setCables([]); store.setItem('ductbankSession', { ductbankDepth: '36', conduits: [], cables: [] }); });
+    assert.equal(await tab(({ store }) => store.scratch.describe()), null, 'the settings of an empty bank are no work');
+    await tab(({ store }) => store.setItem('ductbankSession', { ductbankDepth: '36', conduits: [{ conduit_id: 'C1' }], cables: [{ tag: 'CBL1' }] }));
+    assert.equal(await tab(({ store }) => store.scratch.describe().text), '1 ductbank section');
+    await tab(({ store }) => store.loadProject('P'));
+    assert.equal(await tab(({ store }) => store.getItem('ductbankSession', null)), null, 'it is not mixed into the project');
+    assert.deepEqual(await kept(tab), ['1 ductbank section']);
+    await tab(({ store }) => { store.closeProject(); store.scratch.bringBack(); });
+    assert.equal(await tab(({ store }) => store.getItem('ductbankSession').cables[0].tag), 'CBL1');
+  });
+
   it('is kept across a reload and in a new tab, in no saved project', async () => {
     const next = await browser.openTab();
     assert.deepEqual([await nameOf(next), await tags(next)], ['', ['S-1']]);
