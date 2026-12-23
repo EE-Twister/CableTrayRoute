@@ -349,6 +349,9 @@ Coverage: 80 contracts for 80 navigation routes.
 
 **Outputs**
 - `oneLineDiagram` (model): Controlled component label, tag, rating, layer, and position-lock updates saved through One-Line revision history. Consumers: `oneline.html`, `loadFlow.html`, `shortCircuit.html`, `arcFlash.html`, `tcc.html`.
+- `equipment` (schedule): Voltage and tag of the equipment rows that the edited components belong to. Consumers: `equipmentlist.html`.
+- `loadList` (schedule): Voltage and tag of the load rows that the edited components belong to. Consumers: `loadlist.html`.
+- `panelSchedule` (schedule): Voltage and tag of the panel rows that the edited components belong to. Consumers: `panelschedule.html`.
 - `export-only` (export): Filtered One-Line component data-manager CSV/XLSX and previewed controlled CSV/XLSX updates.
 
 **Readiness**

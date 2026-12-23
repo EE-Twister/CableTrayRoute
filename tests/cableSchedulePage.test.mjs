@@ -189,3 +189,61 @@ test('Load Sample Cables asks first, can be undone, and keeps the project\'s typ
   globalThis.__undoManager.undo();
   assert.deepEqual(entered(store.getCables()), before);
 });
+
+test('the Length cell shows the length that the studies use, and leaves the stored one alone', async () => {
+  const base = { from_tag: 'MCC-1', to_tag: 'P-1', conductor_size: '#4 AWG' };
+  const old = [
+    { ...base, id: 'l-1', tag: 'L-1', length: '95 ft' },
+    { ...base, id: 'l-2', tag: 'L-2', length_ft: 140 },
+    // 30 m / 0.3048 = 98.4252 ft
+    { ...base, id: 'l-3', tag: 'L-3', length: 30, length_unit: 'm' },
+    { ...base, id: 'l-4', tag: 'L-4', length: '1 200' },
+    { ...base, id: 'l-5', tag: 'L-5', length: 80 },
+    { ...base, id: 'l-6', tag: 'L-6' },
+  ];
+  store.setCables(old);
+  page.fire('ctr:remote-applied', {});
+  const cells = () => old.map((_, row) => String(page.cell(TABLE, row, 'length').value));
+  assert.deepEqual(cells(), ['95', '140', '98.4252', '1200', '80', '']);
+  assert.match(page.cell(TABLE, 0, 'length').title, /Stored as "95 ft"\. The studies use 95 ft\./);
+  assert.ok(!page.cell(TABLE, 4, 'length').title);
+
+  await page.type(TABLE, page.cell(TABLE, 0, 'notes'), 'checked');
+  const kept = store.getCables().map(({ length, length_ft: feet, length_unit: unit }) => [length, feet, unit]);
+  assert.deepEqual(kept, [['95 ft', undefined, undefined], [undefined, 140, undefined], [30, undefined, 'm'], ['1 200', undefined, undefined], [80, undefined, undefined], [undefined, undefined, undefined]]);
+
+  // A typed length replaces every older one.
+  await page.type(TABLE, page.cell(TABLE, 1, 'length'), '150');
+  await page.type(TABLE, page.cell(TABLE, 2, 'length'), '100');
+  assert.deepEqual(store.getCables().slice(1, 3).map(({ length, length_ft: feet, length_unit: unit }) => [length, feet, unit]), [[150, undefined, undefined], [100, undefined, undefined]]);
+});
+
+test('Route All says how many cables can be routed and opens Optimal Route', async () => {
+  const at = (id, start, end) => cable(id, { start_x: start, start_y: 0, start_z: 0, ...(end === undefined ? {} : { end_x: end, end_y: 0, end_z: 0 }) });
+  // One starts at 0, 0, 0, which is a point like any other.
+  store.setCables([at('r-1', 0, 50), at('r-2', 10, 90), at('r-3', 5)]);
+  page.fire('ctr:remote-applied', {});
+  page.press('auto-route-all-btn');
+  await page.wait(5);
+  assert.match(page.document.body.querySelectorAll('.modal-description').at(-1).textContent, /^2 cables have a start and an end point and can be routed there\. 1 without them is left out until the points are entered\.$/);
+  button('Open Optimal Route →').click();
+  await page.wait(5);
+  assert.match(String(globalThis.window.location.href), /optimalRoute\.html$/);
+});
+
+test('Save keeps a schedule with a half-finished cable, and says what is missing', async () => {
+  // Save refused the whole list while one cable had an empty field, and a refused export showed two boxes.
+  store.setCables([cable('s-1', { cable_type: 'Control', length: '95 ft', vendor_field: 'kept' }), { id: 's-2', tag: 'S-2', cable_type: 'Control' }]);
+  page.fire('ctr:remote-applied', {});
+  const dialogs = () => page.document.body.querySelectorAll('h2').length;
+  const open = dialogs();
+  const before = entered(store.getCables());
+  page.press('save-schedule-btn');
+  await page.wait(20);
+  assert.equal(dialogs(), open, 'no box in the way');
+  assert.match(page.document.getElementById('cable-validation-summary').textContent, /^Kept in this browser\. 1 cable still lacks a required field, marked in the table: Tag, From Tag, To Tag, Conductor Size or Length/);
+  assert.deepEqual(entered(store.getCables()), before);
+  assert.equal(store.getCables()[0].vendor_field, 'kept');
+  await page.type(TABLE, page.cell(TABLE, 1, 'notes'), 'later');
+  assert.match(page.document.getElementById('cable-validation-summary').textContent, /^1 cable still lacks/, 'an edit is not saved yet');
+});

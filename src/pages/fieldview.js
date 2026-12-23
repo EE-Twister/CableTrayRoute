@@ -11,6 +11,7 @@
  * Schedule data and execution records use the centralized project data store.
  */
 
+import { enteredVoltage } from '../../analysis/systemVoltage.mjs';
 import { cableFacts, trayFacts } from '../../analysis/scheduleFacts.mjs';
 import {
   getCables,
@@ -211,6 +212,12 @@ function renderObservationPanel(sourceType, sourceId, options = {}) {
     </section>`;
 }
 
+/** The voltage as entered, such as '480 V' or '480Y/277 V'. */
+function voltageText(cable) {
+  const entered = String(enteredVoltage(cable) ?? '').trim();
+  return entered && !/v$/i.test(entered) ? `${entered} V` : entered;
+}
+
 function renderCableCard(cable, trays, options = {}) {
   const facts = cableFacts(cable);
 
@@ -253,7 +260,7 @@ function renderCableCard(cable, trays, options = {}) {
       ${routeStripHtml(options.preview ? { ...cable, preview: true } : cable, trays)}
       <div class="fv-fields" data-units-text="ft in">
         ${fieldRow('Length', facts.lengthFt ? `${facts.lengthFt} ft${Number(cable.length_assumed_ft) === Number(cable.length) && Number(cable.length) > 0 ? ' (assumed)' : ''}` : '')}
-        ${fieldRow('Operating Voltage', Number(cable.operating_voltage) > 0 ? `${cable.operating_voltage} V` : '')}
+        ${fieldRow('Operating Voltage', voltageText(cable))}
         ${fieldRow('Cable Rating', facts.voltageRatingV ? `${facts.voltageRatingV} V` : '')}
         ${fieldRow('Conductors', cable.conductors)}
         ${fieldRow('Conductor Size', facts.size)}

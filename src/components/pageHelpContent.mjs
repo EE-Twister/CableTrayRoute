@@ -62,7 +62,7 @@ export const PAGE_HELP = Object.freeze({
   'datamanager.html': {
     enter: 'Filter the One-Line components, tick the ones to change, then pick a field and a value. Or send the table to Excel, edit it and import it again.',
     get: 'The common data of every component in one table, and a list of the changes to review before they are applied.',
-    means: 'Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date.',
+    means: 'Changes go straight to the One-Line of the active scenario and make studies that used the old values out of date. A component with a row in the Equipment List, Load List or Panel Schedule shares its voltage and tag with that row, so both change.',
     open: false
   },
   'designsynthesis.html': {

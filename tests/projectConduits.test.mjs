@@ -31,7 +31,7 @@ test('the dashboard reports real duplicates and not copies', () => {
   assert.equal(duplicateIds([...copies, alone]), 0);
   assert.equal(duplicateIds([...copies, alone, { ...alone }]), 2);
   assert.equal(duplicateIds([{ conduit_id: 'C1', type: 'EMT', trade_size: '1' }]), 2, 'a conduit outside the ductbank with the same ID');
-  assert.equal(duplicateIds([{ conduit_id: 'C1', ductbankTag: 'DB-09' }]), 2, 'a conduit of another ductbank with the same ID');
+  assert.equal(duplicateIds([{ conduit_id: 'C1', ductbankTag: 'DB-09' }]), 0, 'a conduit of another ductbank with the same ID');
 });
 
 test('the raceway counts are the same with and without copies', () => {

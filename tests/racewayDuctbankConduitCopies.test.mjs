@@ -15,11 +15,13 @@ const page = await openFakePage({
     store.setTrays([{ tray_id: 'T-1', inside_width: '24', tray_depth: '4', ...ends }]);
     store.setDuctbanks([{ tag: 'DB-1', ...ends, conduits: [
       { conduit_id: 'C1', type: 'EMT', trade_size: '2', ...ends },
-      { conduit_id: 'C2', type: 'PVC', trade_size: '4', material: 'HDPE', ...ends }
+      { conduit_id: 'C2', type: 'PVC', trade_size: '4', material: 'HDPE', ...ends },
+      { conduit_id: 'C3', type: 'EMT', trade_size: '1', ...ends }
     ] }]);
     store.setConduits([
       { ductbankTag: 'DB-1', conduit_id: 'C1', type: 'EMT', trade_size: '2', material: 'Aluminum', ...ends, end_x: '50', catalog_number: 'CAT-7', description: 'spare' },
       { ductbankTag: 'DB-1', conduit_id: 'C1', type: 'EMT', trade_size: '3', ...ends, capacity: 40 },
+      { conduit_id: 'C3', type: 'EMT', trade_size: '1', ...ends, description: 'names no ductbank' },
       { conduit_id: 'S1', type: 'EMT', trade_size: '1', ...ends }
     ]);
   }
@@ -31,7 +33,8 @@ test('a ductbank conduit takes the values only the list has', async () => {
   await page.type('trayTable', page.cell('trayTable', 0, 'start_x'), '1');
   await page.wait(200);
   const listed = store.getDuctbanks()[0].conduits;
-  assert.deepEqual(listed.map(row => row.conduit_id), ['C1', 'C2']);
+  assert.deepEqual(listed.map(row => row.conduit_id), ['C1', 'C2', 'C3']);
+  assert.equal(listed[2].description, 'names no ductbank');
   const { material, catalog_number: catalogNumber, description, capacity, trade_size: tradeSize, end_x: endX } = listed[0];
   assert.deepEqual({ material, catalogNumber, description, capacity, tradeSize, endX: Number(endX) },
     { material: 'Aluminum', catalogNumber: 'CAT-7', description: 'spare', capacity: 40, tradeSize: '2', endX: 50 });

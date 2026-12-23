@@ -185,4 +185,18 @@ const future = {
   );
 }
 
+{
+  // Conduits inside ductbanks count, and C1 of two ductbanks is two conduits. Only the one in DB-2 was changed.
+  const project = size => ({
+    conduits: [{ conduit_id: 'S1' }],
+    ductbanks: [
+      { tag: 'DB-1', conduits: [{ conduit_id: 'C1', trade_size: '4' }] },
+      { tag: 'DB-2', conduits: [{ conduit_id: 'C1', trade_size: size }] },
+    ],
+  });
+  const conduits = compareProjectScenarios(project('4'), project('5')).domains.find(domain => domain.key === 'conduits');
+  assert.deepEqual([conduits.counts.before, conduits.counts.after, conduits.counts.changed], [3, 3, 1]);
+  assert.deepEqual(conduits.changes.map(change => [change.after.ductbankTag, change.fields]), [['DB-2', ['trade_size']]]);
+}
+
 console.log('scenario portfolio comparison tests passed');

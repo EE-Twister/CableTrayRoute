@@ -48,7 +48,9 @@ export function createSheetPersistenceController({
   confirmDialog,
   showToast,
   // Runs first on every save, so a pending deferred save (a nudge burst) can stand down.
-  beforeSave = () => {}
+  beforeSave = () => {},
+  // With no project open the drawing is kept in this browser only.
+  isInProject = () => true
 }) {
   const renderTabs = () => {
     const { sheets, activeSheet } = getState();
@@ -73,7 +75,9 @@ export function createSheetPersistenceController({
     const synchronized = synchronizeProjectData();
     const issues = validateDiagram({ notify: false, revealPanel: false });
     if (!notify) return synchronized;
-    if (issues.length === 0) {
+    if (!isInProject()) {
+      showToast(`Drawing kept in this browser. It is not in a project yet.${issues.length ? ' Some checks are still open.' : ''}`);
+    } else if (issues.length === 0) {
       const changeCount = synchronized.creates + synchronized.updates;
       showToast(changeCount
         ? `One-line saved; shared project data updated (${synchronized.creates} new, ${synchronized.updates} changed).`

@@ -1,3 +1,4 @@
+import { withRowVoltage } from './oneLineComponentRatings.mjs';
 import { cableRacewayUses, listRacewayNames, racewayLabel } from './racewayReferences.mjs';
 import { findMissingRacewayAssignments } from './racewayAssignments.mjs';
 
@@ -153,6 +154,10 @@ function updateComponentForRename(component, collection, renamesById, findRename
       changed = true;
     }
   });
+  if (sameToken(component.props?.tag, rename.oldDisplayTokens)) {
+    component.props.tag = rename.replacement;
+    changed = true;
+  }
   return changed;
 }
 
@@ -257,6 +262,29 @@ function updateOneLine(oneLine, collection, changes, findRename) {
   return { changed, value: next };
 }
 
+/**
+ * A symbol holds copies of its row's voltage, and Load Flow reads one of them (`baseKV`). They follow a voltage that
+ * was changed in the row, or the study would go on with the old one.
+ */
+function followRowVoltages(oneLine, collection, previousRecords, nextRecords) {
+  const link = COMPONENT_LINK_KEYS[collection];
+  const before = new Map((Array.isArray(previousRecords) ? previousRecords : []).map(record => [token(record?.id), record]));
+  const edits = (Array.isArray(nextRecords) ? nextRecords : []).flatMap(record => {
+    const previous = token(record?.id) && before.get(token(record.id));
+    return previous && text(previous.voltage) && text(previous.voltage) !== text(record.voltage) ? [{ id: token(record.id), names: recordTokens(previous), from: previous.voltage, to: record.voltage }] : [];
+  });
+  if (!edits.length || !Array.isArray(oneLine?.sheets)) return { changed: false, value: oneLine };
+  let changed = false;
+  const sheets = oneLine.sheets.map(sheet => (!Array.isArray(sheet?.components) ? sheet : { ...sheet, components: sheet.components.map(component => {
+    const edit = edits.find(item => (component?.entityId ? token(component.entityId) === item.id
+      : [component?.scheduleLinks?.[link.scheduleKey], component?.[link.directKey], component?.ref, component?.tag].some(name => sameToken(name, item.names))));
+    const next = edit ? withRowVoltage(component, edit.from, edit.to) : component;
+    if (next !== component) changed = true;
+    return next;
+  }) }));
+  return { changed, value: changed ? { ...oneLine, sheets } : oneLine };
+}
+
 export function propagateProjectEntityLifecycle({
   collection,
   previousRecords = [],
@@ -292,6 +320,10 @@ export function propagateProjectEntityLifecycle({
   const loadChanges = collection === 'equipment' ? collectionChanges(loads, nextLoads) : null;
   if (loadChanges?.renames.length) {
     const followed = updateOneLine(diagram.value, 'loads', loadChanges, renameFinder(loads, loadChanges.renames));
+    diagram = { changed: diagram.changed || followed.changed, value: followed.value };
+  }
+  if (collection === 'equipment' || collection === 'panels') {
+    const followed = followRowVoltages(diagram.value, collection, previousRecords, nextRecords);
     diagram = { changed: diagram.changed || followed.changed, value: followed.value };
   }
   return {

@@ -35,6 +35,21 @@ export function describeRoom(equipment, details) {
   });
 }
 
+/**
+ * Blocks with the row they stand for. A block is linked by the tag of its row, and by the row's id from then on, so
+ * that it follows a new tag. A block whose name was the old tag takes the new one.
+ * @param {any[]} blocks @param {any[]} list @returns {any[]}
+ */
+export function linkedToList(blocks, list) {
+  const rows = (list || []).filter(row => row?.tag && row?.id);
+  return (blocks || []).map(block => {
+    if (!block?.listTag) return block;
+    const row = rows.find(item => String(item.id) === String(block.listId ?? '')) || rows.find(item => String(item.tag) === String(block.listTag));
+    if (!row || (block.listId === row.id && block.listTag === row.tag)) return block;
+    return { ...block, listId: row.id, listTag: row.tag, name: block.name === block.listTag ? row.tag : block.name };
+  });
+}
+
 const FIELDS = Object.freeze([['width', 'width'], ['depth', 'depth'], ['height', 'height']]);
 
 /**
