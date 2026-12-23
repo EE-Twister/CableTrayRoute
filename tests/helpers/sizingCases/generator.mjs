@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { runGeneratorSizingAnalysis } from '../../../analysis/generatorSizing.mjs';
 import { openPage, text } from '../sizingOpen.mjs';
 
 const LOADS = [
@@ -81,6 +82,52 @@ export default {
       assert.deepEqual(rows(page), ['Emergency lighting'], 'the run must not bring the row back');
       assert.equal(page.store.getStudies().generatorSizing.continuousKw, 40);
       assert.equal(page.store.getStudies().generatorSizing.motorLoadKw, null, 'a table that was changed here may not hold the motor');
+      page.clean();
+    },
+  },
+  generatorMotorGone: {
+    title: 'Generator Sizing forgets the Load List kW of a motor that left the list, and keeps a typed one',
+    async run() {
+      const lighting = { id: 'L1', tag: 'LTG-1', description: 'Lighting', kw: '200', powerFactor: '1', loadFactor: '100', demandFactor: '100' };
+      const pump = { id: 'P-1', tag: 'P-1', description: 'Fire pump', category: 'Motor', hp: '50', efficiency: '92' };
+      const saved = overrides => store => {
+        store.setLoads([lighting]);
+        store.setEquipment([pump]);
+        const inputs = { altitudeFt: 0, ambientC: 25, motorHp: 50, motorPf: 0.85, motorEff: 0.92, motorLoadKw: 40.543 };
+        const result = runGeneratorSizingAnalysis({ ...inputs, loads: [{ label: 'Lighting', kw: 200, demandFactor: 1 }, { label: 'Fire pump', kw: 40.543, demandFactor: 1 }] });
+        store.setStudies({ generatorSizing: { ...result, ...inputs, projectLink: { overrides, bindings: { motorLoadKw: { sourcePath: 'loads.L2' }, motorHp: { sourcePath: 'equipment.P-1' } } } } });
+      };
+      const page = await openPage('generatorsizing', saved([]));
+      assert.equal(page.byId('motor-load-kw').value, '');
+      await page.run('#gen-sizing-form');
+      // The start takes 50 x 0.746 / (0.85 x 0.92) x 6 x 0.3 = 85.9 kW on top of all 200 kW. With 40.5 kW taken off it read 245.4 and picked 250 kW.
+      const study = page.store.getStudies().generatorSizing;
+      assert.deepEqual([study.motorLoadKw, study.engineStart.otherLoadKw, study.engineStart.peakKw, study.selectedSizeKw], [null, 200, 285.9, 300]);
+      page.type('motor-load-kw', '12');
+      await page.run('#gen-sizing-form');
+      assert.equal(page.store.getStudies().generatorSizing.motorLoadKw, 12);
+      page.clean();
+    },
+  },
+  generatorTypedMotorKept: {
+    title: 'Generator Sizing keeps the motor kW that was typed, and drops the linked one when another motor is typed',
+    async run() {
+      const page = await openPage('generatorsizing', store => {
+        store.setLoads(LOADS.filter(load => /Emergency|Fire/.test(load.description)));
+      });
+      await page.run('#gen-sizing-form');
+      const study = () => page.store.getStudies().generatorSizing;
+      assert.equal(study().motorLoadKw, 37.3);
+      page.type('motor-hp', '100');
+      await page.run('#gen-sizing-form');
+      assert.deepEqual([study().motorHp, study().motorLoadKw, study().engineStart.otherLoadKw], [100, null, study().continuousKw], 'the 37.3 kW are of the 50 hp pump');
+      page.type('motor-hp', '50.5');
+      await page.run('#gen-sizing-form');
+      assert.equal(study().motorLoadKw, 37.3, 'the same motor again');
+      page.type('motor-load-kw', '20');
+      page.type('motor-hp', '100');
+      await page.run('#gen-sizing-form');
+      assert.equal(study().motorLoadKw, 20, 'a typed kW stays');
       page.clean();
     },
   },
