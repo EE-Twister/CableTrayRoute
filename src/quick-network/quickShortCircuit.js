@@ -51,7 +51,7 @@ export function mountQuickShortCircuit({ host, startQuick, method, options = () 
     },
     detail: (outcome, input, detailHost) => {
       detailHost.innerHTML = `<div id="quick-share-chart" data-units-text="ft"></div><div id="quick-iec"></div>${resultTable(outcome, input, method())}
-        <div class="quick-basis"><h3>What was assumed</h3><ul>${quickAssumptions(input, { method: method() }).map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul></div>`;
+        <div class="quick-basis"><h3>What was assumed</h3><ul>${quickAssumptions(input, { ...options(), method: method() }).map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul></div>`;
       chart?.destroy?.();
       chart = mountChart(detailHost.querySelector('#quick-share-chart'), shareChart(outcome.bus), { heading: 'h3' });
       if (method() === 'IEC') drawIecPlace(detailHost.querySelector('#quick-iec'), outcome.bus, options());

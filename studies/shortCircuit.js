@@ -349,7 +349,8 @@ function renderResults(results, scope = 'project', freshness = getShortCircuitFr
         segment.conductorSize,
         segment.conductorMaterial,
         segment.lengthFt ? `${segment.lengthFt} ft` : '',
-        segment.parallelCount > 1 ? `${segment.parallelCount} parallel` : ''
+        segment.parallelCount > 1 ? `${segment.parallelCount} parallel` : '',
+        segment.conductorTemperatureC ? `${segment.conductorTemperatureC} °C` : ''
       ].filter(Boolean).join(' · ');
       lines.push(
         `  ${index + 1}. ${segment.type}: ${segment.tag || 'Unnamed'}${source}`,

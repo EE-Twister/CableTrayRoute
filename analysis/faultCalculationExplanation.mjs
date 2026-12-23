@@ -6,7 +6,7 @@
 
 import { governingFault } from './governingFault.mjs';
 import { interruptingDuty } from './interruptingDuty.mjs';
-/** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number }} ImpedanceSegment */
+/** @typedef {{ type?: string, tag?: string, method?: string, rOhm?: number, xOhm?: number, conductorTemperatureC?: number }} ImpedanceSegment */
 
 /** @param {number} ohm */
 function formatOhm(ohm) {
@@ -39,7 +39,7 @@ export function explainFaultCurrent(shortCircuit, { ratingKA = null, component =
   /** @type {string[]} */
   const lines = [`Fault bus voltage: ${sig(kv)} kV line to line.`];
   for (const segment of segments) {
-    const label = `${segment.tag || segment.type || 'segment'}${segment.type ? ` (${segment.type}${segment.method ? `, ${segment.method}` : ''})` : ''}`;
+    const label = `${segment.tag || segment.type || 'segment'}${segment.type ? ` (${segment.type}${segment.method ? `, ${segment.method}` : ''}${segment.conductorTemperatureC ? ` at ${segment.conductorTemperatureC} °C` : ''})` : ''}`;
     lines.push(`${label}: R ${formatOhm(Number(segment.rOhm) || 0)}, X ${formatOhm(Number(segment.xOhm) || 0)}.`);
   }
   const motors = provenance.network?.motors;

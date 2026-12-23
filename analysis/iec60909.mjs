@@ -114,6 +114,34 @@ export function cFactor(kV, mode = 'max', lvTolerancePct = 10) {
 }
 
 // ---------------------------------------------------------------------------
+// Conductor temperature for cable resistance
+// ---------------------------------------------------------------------------
+
+/**
+ * Conductor temperature at the end of the fault where none is entered: the short-circuit limit of XLPE and EPR
+ * insulation, the highest in the table, so the minimum current isn't overstated. PVC is 160 up to 300 mm².
+ * https://www.electrical-installation.org/enwiki/Verification_of_the_withstand_capabilities_of_cables_under_short-circuit_conditions
+ */
+export const DEFAULT_END_TEMPERATURE_C = 250;
+export const END_TEMPERATURE_RANGE_C = Object.freeze([20, 400]);
+
+/**
+ * The conductor temperature IEC 60909 asks for: 20 °C for the maximum current, the end of the fault for the minimum.
+ * https://mycableengineering.com/iec-60909-fault-calculations/
+ * @param {{ cMode?: string, endTemperatureC?: any }} [options]
+ * @returns {{ temperatureC: number, text: string }}
+ */
+export function cableTemperature({ cMode = 'max', endTemperatureC } = {}) {
+  const typed = 'Ohms entered for a cable are used as entered.';
+  if (cMode !== 'min') return { temperatureC: 20, text: `NEC Table 9 resistance brought from 75 °C to 20 °C, for the maximum current. ${typed}` };
+  const entered = Number(endTemperatureC);
+  if (entered >= END_TEMPERATURE_RANGE_C[0] && entered <= END_TEMPERATURE_RANGE_C[1]) {
+    return { temperatureC: entered, text: `NEC Table 9 resistance brought from 75 °C to ${entered} °C, the end temperature entered. ${typed}` };
+  }
+  return { temperatureC: DEFAULT_END_TEMPERATURE_C, text: `NEC Table 9 resistance brought from 75 °C to ${DEFAULT_END_TEMPERATURE_C} °C, the short-circuit limit of XLPE and EPR insulation, because no end temperature was entered. ${typed}` };
+}
+
+// ---------------------------------------------------------------------------
 // IEC 60909-0:2016 — Peak factor κ (§4.3.1.1, Equation 14)
 // ---------------------------------------------------------------------------
 

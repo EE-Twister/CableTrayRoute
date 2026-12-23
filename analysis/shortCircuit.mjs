@@ -5,7 +5,7 @@ import { siteValue } from './siteData.mjs';
 import { scaleCurve } from './tccUtils.js';
 import { isFiniteNumber } from '../utils/finiteNumber.mjs';
 
-/** @typedef {{ cMode?: string, lvTolerancePct?: number }} IecCorrections */
+/** @typedef {{ cMode?: string, lvTolerancePct?: number, cable?: { temperatureC: number, text: string } }} IecCorrections */
 /** @typedef {import('./drawnCableImpedance.mjs').CableResolver} CableResolver */
 import { resolveCtForComponent } from './ctMetadata.mjs';
 import { resolvePtVtForComponent } from './ptVtMetadata.mjs';
@@ -26,6 +26,7 @@ import {
   computeDoubleLineGroundCurrents,
   motorBreakingCurrent,
   cFactor as iecCFactor,
+  cableTemperature,
   generatorCorrectionKG,
   transformerCorrectionKT,
   xrFromImpedance,
@@ -532,7 +533,8 @@ function createIecCorrectionContext(opts = {}) {
   if (requested !== 'IEC') return null;
   return {
     cMode: opts.cMode || 'max',
-    lvTolerancePct: opts.lvTolerancePct ?? 10
+    lvTolerancePct: opts.lvTolerancePct ?? 10,
+    cable: cableTemperature(opts)
   };
 }
 
@@ -1612,7 +1614,8 @@ function solveFaults(comps, cables, opts, only = null) {
   });
   const impedanceCache = new Map();
   const iecCorrections = createIecCorrectionContext(opts);
-  const cableResolver = createCableScheduleResolver(cables);
+  const cableResolver = createCableScheduleResolver(cables, { temperatureC: iecCorrections?.cable?.temperatureC ?? null });
+  const cableNote = { cableResistance: iecCorrections?.cable?.text ?? 'NEC Table 9 resistance at 75 °C.', cableTemperatureC: iecCorrections?.cable?.temperatureC ?? 75 };
   const voltageCache = new Map();
   const voltageNotes = new Map();
   const systemFrequencyHz = resolveSystemFrequencyHz(comps, opts);
@@ -1958,7 +1961,7 @@ function solveFaults(comps, cables, opts, only = null) {
         calculationStatus: 'incomplete',
         requiredInputs: missingInputs,
         warnings: [],
-        provenance: { standard: 'IEC 60909-0:2016', method: 'equivalent-voltage-source' },
+        provenance: { ...cableNote, standard: 'IEC 60909-0:2016', method: 'equivalent-voltage-source' },
         modelLimits: {
           thermalEquivalent: 'Screening-only simplified m+n approximation; verify against the adopted study method before issue.',
           nearGeneratorThermal: 'Near-generator thermal decay is not a validated time-domain integration.'
@@ -1995,7 +1998,8 @@ function solveFaults(comps, cables, opts, only = null) {
         meshed: Boolean(network?.notes.has(comp.id)),
         generatorContributionKA: iRatedKA === null || ikTotalKA === null ? null : ikTotalKA * sourceFraction,
         generatorRatedCurrentKA: iRatedKA,
-        minTimeDelayS: opts.minTimeDelayS ?? 0.05
+        minTimeDelayS: opts.minTimeDelayS ?? 0.05,
+        provenance: cableNote
       });
       entry = {
         method: 'IEC',
