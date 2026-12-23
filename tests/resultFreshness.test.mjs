@@ -107,16 +107,15 @@ const EXTRA = {
     await page.click('calc-btn');
     // 12 in tray, one cable set: 100 A gives 0.589 uT, and 20,000 A gives 200 times that, 117.8 uT.
     assert.match(page.shown('results'), /0\.589 µT/);
-    await page.click('profile-btn');
-    const curve = () => page.document.querySelector('polyline').getAttribute('points');
+    const curve = () => page.document.querySelector('#emf-profile .ck-line').getAttribute('d');
     const first = curve();
     await page.set('load-current', '20000');
     assert.match(page.shown('results'), /117\.\d+ µT/);
     assert.notEqual(curve(), first, 'the profile follows the inputs too');
     await page.set('load-current', '0');
-    assert.equal(page.shown('results') + page.shown('emf-chart'), '');
+    assert.equal(page.shown('results'), '');
     assert.equal(page.notes().length, 1);
-    assert.match(page.notes()[0], /Load current must be greater than zero/);
+    assert.match(page.notes()[0], /Enter a load current above 0 A/);
   },
   async schedules() {
     const { openPage } = await import('./helpers/calculatorPage.mjs');
@@ -195,13 +194,13 @@ const EXTRA = {
     const { openPage, settle } = await import('./helpers/calculatorPage.mjs');
     const page = await openPage('derinterconnect.html', 'src/pages/derinterconnect.js', { registry: true });
     await page.click('run-study-btn');
-    assert.match(page.shown('overall-badge'), /pass/);
+    assert.match(page.shown('der-answer'), /pass/);
     await page.set('der-label', 'Roof PV');
-    assert.match(page.shown('overall-badge'), /pass/, 'a label changes no result');
+    assert.match(page.shown('der-answer'), /pass/, 'a label changes no result');
     await page.set('ai-trip-time', '3');
     assert.equal(page.shown('study-results'), '');
     // A result drawn now belongs to the inputs from before this edit.
-    page.byId('overall-badge').textContent = 'late';
+    page.byId('der-answer').textContent = 'late';
     await settle();
     assert.equal(page.shown('study-results'), '');
     await page.click('run-study-btn');
@@ -271,7 +270,7 @@ if (process.send) {
   // A new study page has to choose: be in the registry, calculate live, or mark its old result itself.
   const OWN = {
     'demandschedule.html': 'clears its result on every change',
-    'equipmentevaluation.html': 'has no inputs of its own, only filters',
+    'equipmentevaluation.html': 'has filters, and a form for one item that answers as you type',
     'groundgrid.html': 'clears its result on every change',
     'cathodicprotection.html': 'marks its result and offers to calculate again',
     'heattracesizing.html': 'draws a live preview',

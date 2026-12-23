@@ -19,7 +19,6 @@
   <link rel="dns-prefetch" href="https://fonts.gstatic.com">
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="style.css">
-  <script src="dist/vendor/d3.min.js"></script>
   <!-- JSON-LD Breadcrumb -->
   <script type="application/ld+json">
   {
@@ -101,28 +100,57 @@
       <details id="page-help" class="page-help" open>
         <summary>How to use this page</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Loads with a harmonic spectrum on the One-Line, and the maximum demand current at the point of common coupling.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage and current distortion for each bus and branch, with the IEEE 519 limit beside it.</dd></div>
-          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the point of common coupling, not at each machine. If a bus is over its limit, look at the dominant order and at its local sources first.</dd></div>
+          <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
+          <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
+          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
         </dl>
       </details>
       <!-- /page-help -->
       <div class="alert warning"><strong>Network screening only—not final IEEE 519 compliance.</strong> Bus and PCC results use the modeled radial impedances and source spectra. Current TDD is shown only when maximum demand load current is provided; field measurements and frequency-dependent equipment data remain required for final evaluation.</div>
 
+      <section class="card" id="quick-harmonics" aria-labelledby="quick-harmonics-heading" data-study-lifecycle-ignore>
+        <h2 id="quick-harmonics-heading">One drive at one bus</h2>
+        <p>For a quick answer without a drawing. Type the bus and the load. Nothing here is saved or changes the project.</p>
+        <div class="tool-columns">
+          <div class="tool-columns__inputs">
+            <div class="form-row"><label for="qh-kv">Bus voltage (kV)</label><input type="number" id="qh-kv" min="0.001" step="any" value="0.48"></div>
+            <div class="form-row"><label for="qh-sc">Short-circuit strength at the bus (MVA)</label><input type="number" id="qh-sc" min="0.001" step="any" value="20" aria-describedby="qh-sc-hint">
+              <p id="qh-sc-hint" class="field-hint">√3 × kV × the fault current in kA. At 0.48 kV, 20 MVA is 24 kA.</p></div>
+            <div class="form-row"><label for="qh-xr">Supply X/R ratio</label><input type="number" id="qh-xr" min="0.1" step="any" value="10"></div>
+            <div class="form-row"><label for="qh-amps">Load current (A)</label><input type="number" id="qh-amps" min="0.001" step="any" value="300"></div>
+            <div class="form-row"><label for="qh-preset">Kind of load</label><select id="qh-preset"></select></div>
+            <div class="form-row"><label for="qh-spectrum">Harmonic currents (order:percent)</label><input type="text" id="qh-spectrum" aria-describedby="qh-spectrum-hint">
+              <p id="qh-spectrum-hint" class="field-hint">Each order with its share of the load current. The list above fills in typical values. Use the maker's when you have them.</p></div>
+            <div class="form-row"><label for="qh-cap">Capacitor bank at the bus (kVAR, optional)</label><input type="number" id="qh-cap" min="0" step="any" value=""></div>
+            <button id="qh-run" class="btn primary-btn" type="button">Check this load</button>
+          </div>
+          <div class="tool-columns__answer"><div id="qh-results" role="region" aria-live="polite" aria-label="Result for one load"></div></div>
+        </div>
+      </section>
+
       <section class="card" id="harmonic-network-section" aria-labelledby="harmonic-network-heading">
         <h2 id="harmonic-network-heading">Network and PCC Results</h2>
-        <div id="harmonic-network-summary" class="result-card" role="status"><span data-no-result>Run the One-Line harmonic study to populate network results.</span></div>
-        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:end;margin:1rem 0;">
+        <p>From the loads on the One-Line that have a harmonic spectrum. It runs when the page opens.</p>
+        <div id="harmonic-network-summary" role="status"><span data-no-result>Working out the network.</span></div>
+        <div class="controls-row">
           <label for="harmonic-max-demand">PCC maximum demand current (A)
-            <input id="harmonic-max-demand" type="number" min="0" step="1" placeholder="Required for TDD">
+            <input id="harmonic-max-demand" type="number" min="0" step="any" placeholder="Required for TDD">
           </label>
-          <button id="harmonic-network-rerun" class="btn btn-primary" type="button">Recalculate Network</button>
+          <button id="harmonic-network-rerun" class="btn" type="button">Recalculate Network</button>
+        </div>
+        <div id="harmonics-chart" hidden></div>
+        <div id="harmonic-spectrum" hidden>
+          <label for="harmonic-spectrum-bus" data-study-lifecycle-ignore>Show the orders at bus
+            <select id="harmonic-spectrum-bus" data-study-lifecycle-ignore></select>
+          </label>
+          <div id="harmonic-spectrum-chart"></div>
+        </div>
+        <details id="harmonic-bus-details" hidden>
+          <summary>Every bus in a table</summary>
           <label for="harmonic-bus-filter">Find a bus
             <input id="harmonic-bus-filter" type="search" placeholder="Bus ID or label" autocomplete="off">
           </label>
           <span id="harmonic-bus-status" class="field-hint"></span>
-        </div>
-        <div class="table-scroll">
           <table class="data-table" aria-label="Per-bus harmonic network results">
             <thead>
               <tr>
@@ -138,10 +166,7 @@
             </thead>
             <tbody id="harmonic-bus-results"></tbody>
           </table>
-        </div>
-      </section>
-      <section class="card">
-        <svg id="harmonics-chart" width="800" height="600" xmlns="http://www.w3.org/2000/svg"></svg>
+        </details>
       </section>
 
       <section class="card" id="unbalanced-section">
@@ -203,16 +228,17 @@
       <section class="card" id="freq-scan-section">
         <h2>Frequency Scan <small style="font-weight:normal;font-size:0.8em;">(harmonic resonance)</small></h2>
         <p>Sweep system impedance Z(h) vs. harmonic order to identify parallel resonance peaks.
-           A peak near an integer harmonic order means that harmonic current is amplified — a
-           common hazard when adding capacitor banks for power factor correction.</p>
+           A peak near an order that your loads make means that this harmonic is amplified, a common
+           hazard when a capacitor bank is added. <a href="frequencyscan.html">Frequency Scan</a> does the same with
+           filters, cables and project data. Use that one for the record.</p>
 
         <div style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;align-items:flex-end;">
           <label>Bus Voltage (kV)
-            <input type="number" id="fs-bus-kv" value="13.8" min="0.1" step="0.1"
+            <input type="number" id="fs-bus-kv" value="13.8" min="0.001" step="any"
                    style="display:block;width:7rem" aria-label="Bus voltage in kV">
           </label>
           <label>Short-Circuit MVA
-            <input type="number" id="fs-sc-mva" value="100" min="1" step="1"
+            <input type="number" id="fs-sc-mva" value="100" min="0.001" step="any"
                    style="display:block;width:7rem" aria-label="Short-circuit MVA">
           </label>
           <label>Fundamental Frequency
@@ -220,6 +246,10 @@
               <option value="60" selected>60 Hz</option>
               <option value="50">50 Hz</option>
             </select>
+          </label>
+          <label>Orders the loads make
+            <input type="text" id="fs-orders" value="5, 7, 11, 13, 17, 19, 23, 25"
+                   style="display:block;width:16rem;max-width:100%" aria-label="Harmonic orders that the loads make">
           </label>
           <label>Max Harmonic Order
             <input type="number" id="fs-hmax" value="25" min="5" max="50" step="1"
@@ -250,16 +280,9 @@
           <button id="fs-run-btn" class="btn btn-primary">Run Frequency Scan</button>
         </div>
 
-        <svg id="freq-scan-chart" width="800" height="350"
-             xmlns="http://www.w3.org/2000/svg" aria-label="Impedance vs harmonic order chart"
-             style="max-width:100%;height:auto;"></svg>
-
         <div id="fs-results" data-study-result="harmonicScan" hidden style="margin-top:1rem;">
-          <div id="fs-danger-banner" hidden role="alert"
-               style="background:var(--color-danger-bg,#fef2f2);border:1px solid var(--color-danger,crimson);border-radius:4px;padding:0.75rem 1rem;margin-bottom:1rem;color:var(--color-danger,crimson);font-weight:600;">
-            &#x26A0; Dangerous resonance detected — parallel resonance coincides with a harmonic injection order.
-            Amplified currents may violate IEEE 519 limits. See recommendations below.
-          </div>
+          <div id="fs-answer"></div>
+          <div id="freq-scan-chart"></div>
           <div style="overflow-x:auto;">
             <table class="data-table" id="fs-results-table" aria-label="Frequency scan resonance results">
               <thead>

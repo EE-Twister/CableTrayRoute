@@ -736,7 +736,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'harmonics.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Harmonic source data, impedance assumptions, bus selections, and chart settings.'],
-    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals],
+    projectInputs: [oneLine, networkCables, equipment, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating bus values used for harmonic context.'), projectInput('studyResults.harmonicScan', 'study-result', false, 'Previously saved resonance sweep restored by the embedded frequency-scan panel.'), projectInput('studyResults.frequencyScan', 'study-result', false, 'Resonance sweep of an older project, where both scan pages shared one record.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, networkCables, equipment, designBasis])],
     outputs: [
       output('studyResults.harmonics', 'study-result', 'Saved harmonic distortion results and source contributions.', ['designcoach.html', 'projectreport.html']),
       output('studyResults.harmonicNetwork', 'study-result', 'Saved per-source, per-bus, per-branch, and PCC radial network screening results.', ['oneline.html', 'projectreport.html']),
@@ -752,7 +752,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'capacitorbank.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Power factor target, load kW/kVAR, short-circuit strength, and capacitor step settings.'],
-    projectInputs: [loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Bus P/Q values used to seed existing power factor.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Short-circuit strength used for resonance checks.'), designBasis, approvals],
+    projectInputs: [loads, projectInput('studyResults.loadFlow', 'study-result', false, 'Bus P/Q values used to seed existing power factor.'), projectInput('studyResults.shortCircuit', 'study-result', false, 'Short-circuit strength used for resonance checks.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [loads, designBasis])],
     outputs: [
       output('studyResults.capacitorBank', 'study-result', 'Saved capacitor bank sizing, step recommendation, and resonance warning result.', ['frequencyscan.html', 'projectreport.html']),
       studyApprovalOutput,
@@ -859,7 +859,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'derinterconnect.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['DER size, utility limits, protection settings, voltage/frequency ride-through, and checklist inputs.'],
-    projectInputs: [equipment, oneLine, projectInput('studyResults.ibr', 'study-result', false, 'IBR model results used for DER checks.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, oneLine, projectInput('studyResults.ibr', 'study-result', false, 'IBR model results used for DER checks.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, equipment, designBasis])],
     outputs: [
       output('studyResults.derInterconnect', 'study-result', 'Saved DER interconnection screening, checklist, and pass/fail result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1023,7 +1023,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'dcshortcircuit.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['DC source, battery/string data, cable impedance, protection, and arc-flash inputs.'],
-    projectInputs: [equipment, cables, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery model context for DC fault contribution.'), designBasis, approvals],
+    projectInputs: [equipment, cables, projectInput('studyResults.batterySizing', 'study-result', false, 'Battery model context for DC fault contribution.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [equipment, cables, designBasis])],
     outputs: [
       output('studyResults.dcShortCircuit', 'study-result', 'Saved DC short-circuit and DC arc-flash screening result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1035,7 +1035,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'differentialprotection.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['CT ratios, relay slopes, restraint settings, differential pickup, and through-fault data.'],
-    projectInputs: [oneLine, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Through-fault current context.'), designBasis, approvals],
+    projectInputs: [oneLine, equipment, projectInput('studyResults.shortCircuit', 'study-result', false, 'Through-fault current context.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [oneLine, equipment, designBasis])],
     outputs: [
       output('studyResults.differentialProtection', 'study-result', 'Saved differential protection settings and operating checks.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1047,7 +1047,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'equipmentevaluation.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Manual equipment rating checks, protective device context, and acceptance selections.'],
-    projectInputs: [equipment, oneLine, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault duty results used for equipment rating checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Arc flash context for equipment safety review.'), tccSettings],
+    projectInputs: [equipment, oneLine, cables, projectInput('studyResults.shortCircuit', 'study-result', true, 'Fault duty results used for equipment rating checks.'), projectInput('studyResults.arcFlash', 'study-result', false, 'Arc flash context for equipment safety review.'), tccSettings, ...optionalUnless(sharedValueInputs, [equipment, oneLine, cables])],
     outputs: [
       exportOnly('Equipment duty, interrupting rating, and evaluation reports.', ['designcoach.html', 'projectreport.html'])
     ],
@@ -1092,7 +1092,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'insulationcoordination.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['BIL/SIL levels, arrester ratings, altitude, voltage class, and surge assumptions.'],
-    projectInputs: [siteData, equipment, loads, cables, oneLine, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'System strength and voltage context.'), designBasis, approvals],
+    projectInputs: [siteData, equipment, loads, cables, oneLine, projectMeta, projectInput('studyResults.shortCircuit', 'study-result', false, 'System strength and voltage context.'), designBasis, approvals, ...optionalUnless(sharedValueInputs, [equipment, loads, cables, oneLine, designBasis])],
     outputs: [
       output('studyResults.insulationCoordination', 'study-result', 'Saved insulation coordination and protective margin result.', ['projectreport.html']),
       studyApprovalOutput,
@@ -1193,7 +1193,7 @@ export const PAGE_CONTRACTS_BY_HREF = {
   'emf.html': contract({
     workflowStep: 'studies',
     standaloneInputs: ['Conductor geometry, current, phase arrangement, exposure criteria, and profile settings.'],
-    projectInputs: [siteData, cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis],
+    projectInputs: [siteData, cables, trays, conduits, projectInput('studyResults.loadFlow', 'study-result', false, 'Operating current context for routed conductors.'), designBasis, ...optionalUnless(sharedValueInputs, [cables, trays, conduits, designBasis])],
     outputs: [
       exportOnly('EMF profile plots, exposure checks, and reports.', ['projectreport.html'])
     ],

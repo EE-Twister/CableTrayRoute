@@ -18,6 +18,8 @@
  *   NEMA CP 1-2000  — Shunt Capacitors (application guidelines)
  */
 
+import { judgeResonance, RESONANCE_CAUTION, RESONANCE_DANGER } from './resonanceRisk.mjs';
+
 /** Standard fixed capacitor bank kVAR ratings per NEMA CP 1 / manufacturer standard. */
 export const STANDARD_KVAR_SIZES = [25, 50, 100, 150, 200, 300, 400, 600, 900, 1200, 1800, 2400];
 
@@ -27,9 +29,9 @@ export const STANDARD_KVAR_SIZES = [25, 50, 100, 150, 200, 300, 400, 600, 900, 1
  */
 const DOMINANT_HARMONICS = [5, 7, 11, 13];
 
-/** Resonance proximity threshold (in harmonic orders) for danger / caution classification. */
-const DANGER_BAND = 0.5;
-const CAUTION_BAND = 1.0;
+/** How near, in harmonic orders, a resonance may come. The rule is shared with Frequency Scan and Harmonics. */
+export const DANGER_BAND = RESONANCE_DANGER;
+export const CAUTION_BAND = RESONANCE_CAUTION;
 
 /**
  * Compute the capacitor kVAR required to correct from an existing power factor
@@ -89,22 +91,10 @@ export function resonanceOrder({ kvaScMva, kvarCap, dominantHarmonics = DOMINANT
   const kvaScKva = kvaScMva * 1000;
   const hr = Math.sqrt(kvaScKva / kvarCap);
 
-  let riskLevel = 'safe';
-  let nearestDominant = null;
-
-  for (const h of dominantHarmonics) {
-    const dist = Math.abs(hr - h);
-    if (dist <= DANGER_BAND) {
-      riskLevel = 'danger';
-      nearestDominant = h;
-      break;
-    } else if (dist <= CAUTION_BAND) {
-      if (riskLevel !== 'danger') {
-        riskLevel = 'caution';
-        nearestDominant = h;
-      }
-    }
-  }
+  const { risk, nearest } = judgeResonance(hr, dominantHarmonics);
+  const near = risk === 'danger' || risk === 'caution';
+  const riskLevel = near ? risk : 'safe';
+  const nearestDominant = near ? nearest : null;
 
   return {
     harmonicOrder: Math.round(hr * 100) / 100,
@@ -243,7 +233,8 @@ function achievedPowerFactor(pKw, tanDeltaExisting, selectedKvar) {
  * @param {number}  inputs.pfTarget          Target power factor (e.g. 0.95)
  * @param {number}  inputs.voltageKv         System voltage (kV), used for annotation only
  * @param {number}  inputs.kvaScMva          Short-circuit MVA at bus (for resonance check)
- * @param {number[]} [inputs.dominantHarmonics] Dominant harmonic orders present (default [5,7])
+ * @param {number[]} [inputs.dominantHarmonics] Dominant harmonic orders present (default [5,7]). An empty
+ *   list means that none was ticked: the resonance is worked out but not judged.
  * @returns {object} Full analysis result
  */
 export function runCapacitorBankAnalysis(inputs) {
@@ -340,9 +331,13 @@ export function runCapacitorBankAnalysis(inputs) {
   let detuning = { needed: false, detuningPct: null, tunedToOrder: null,
     rationale: 'Short-circuit MVA not provided — resonance check skipped.' };
 
-  if (kvaScMva > 0) {
-    // Screen against the caller's dominant harmonics (the default list is only a fallback)
-    const harmonics = Array.isArray(dominantHarmonics) && dominantHarmonics.length ? dominantHarmonics : DOMINANT_HARMONICS;
+  const harmonics = Array.isArray(dominantHarmonics) ? dominantHarmonics : DOMINANT_HARMONICS;
+  let unjudgedOrder = null;
+  if (kvaScMva > 0 && !harmonics.length) {
+    unjudgedOrder = resonanceOrder({ kvaScMva, kvarCap: bankResult.recommended }).harmonicOrder;
+    detuning = { ...detuning, rationale: 'No harmonic order is ticked, so the resonance was not judged.' };
+    warnings.push(`The bank resonates at order ${unjudgedOrder}, but no harmonic order is ticked to compare it with. Tick the orders that the loads on this bus make.`);
+  } else if (kvaScMva > 0) {
     resonance = resonanceOrder({ kvaScMva, kvarCap: bankResult.recommended, dominantHarmonics: harmonics });
     detuning = detuningRecommendation(resonance.harmonicOrder, resonance.riskLevel);
 
@@ -379,6 +374,8 @@ export function runCapacitorBankAnalysis(inputs) {
     standardSizes: bankResult.options,
     achievedPf: achievedPowerFactor(pKw, kvarResult.tanDeltaExisting, bankResult.recommended),
     bankSelection: { adequate: true, exceedsCatalog: false, status: 'selected' },
+    dominantHarmonics: harmonics,
+    ...(unjudgedOrder === null ? {} : { unjudgedOrder }),
     resonance,
     detuning,
     warnings,

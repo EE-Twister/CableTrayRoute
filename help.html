@@ -662,18 +662,18 @@
       <details class="page-help page-help--index">
         <summary>Differential Protection (87)</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, voltages, tap, slopes and pickup from the relay setting sheet, and the currents to test.</dd></div>
-          <div><dt>What you get</dt><dd>The relay’s operating curve with your test point on it, and whether the relay would trip.</dd></div>
-          <div><dt>What it means</dt><dd>A point above the curve trips. Test an outside fault, which must stay below, as well as an inside one, which must be above.</dd></div>
+          <div><dt>What to enter</dt><dd>The kind of zone, both CT ratios, the voltages of a transformer and the relay settings. Then the case to test and its currents.</dd></div>
+          <div><dt>What you get</dt><dd>The relay’s curve with your test point on it, the tap that fits, and whether the relay does the right thing in that case.</dd></div>
+          <div><dt>What it means</dt><dd>A relay must stay quiet for load, an outside fault and inrush, and trip for an inside fault. Test all four before you use the settings.</dd></div>
         </dl>
         <p><a href="differentialprotection.html">Open Differential Protection (87)</a></p>
       </details>
       <details class="page-help page-help--index">
         <summary>Equipment Evaluation</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Interrupting and withstand ratings on the One-Line, and a current Short Circuit result.</dd></div>
-          <div><dt>What you get</dt><dd>Rating, fault current and margin for each device, with pass, fail or incomplete.</dd></div>
-          <div><dt>What it means</dt><dd>A negative margin is equipment that is not rated for its place. Incomplete means that a rating or a result is missing, so it is not a pass.</dd></div>
+          <div><dt>What to enter</dt><dd>Interrupting and withstand ratings on the One-Line, and a current Short Circuit result. For one breaker, open “Check one item” and type them.</dd></div>
+          <div><dt>What you get</dt><dd>How much of each rating is used, the failed ones first, and a list of what could not be checked.</dd></div>
+          <div><dt>What it means</dt><dd>Above 100 percent the equipment is not rated for its place. A check that needs a value is not a pass.</dd></div>
         </dl>
         <p><a href="equipmentevaluation.html">Open Equipment Evaluation</a></p>
       </details>
@@ -717,9 +717,9 @@
       <details class="page-help page-help--index">
         <summary>Harmonics</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Loads with a harmonic spectrum on the One-Line, and the maximum demand current at the point of common coupling.</dd></div>
-          <div><dt>What you get</dt><dd>Voltage and current distortion for each bus and branch, with the IEEE 519 limit beside it.</dd></div>
-          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the point of common coupling, not at each machine. If a bus is over its limit, look at the dominant order and at its local sources first.</dd></div>
+          <div><dt>What to enter</dt><dd>For one load: voltage, fault level, current and the kind of drive. For a project: give loads a harmonic spectrum on the One-Line, and enter the maximum demand current here.</dd></div>
+          <div><dt>What you get</dt><dd>Voltage distortion against the IEEE 519 limit, in total and for each order, at one bus or at every bus of the drawing.</dd></div>
+          <div><dt>What it means</dt><dd>IEEE 519 limits apply at the supply point, not at each machine. If a bus is over its limit, start with its strongest order.</dd></div>
         </dl>
         <p><a href="harmonics.html">Open Harmonics</a></p>
       </details>
@@ -735,9 +735,9 @@
       <details class="page-help page-help--index">
         <summary>Frequency Scan</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, and each capacitor bank, filter and series cable.</dd></div>
-          <div><dt>What you get</dt><dd>Impedance against harmonic order from the 1st to the 50th, with the resonant peaks marked.</dd></div>
-          <div><dt>What it means</dt><dd>A peak within 0.5 of an order that your drives make will raise the voltage distortion. Move it with a detuning reactor or a different bank size.</dd></div>
+          <div><dt>What to enter</dt><dd>Source strength and X/R at the bus, each capacitor bank, filter and series cable, and the harmonic orders that the loads make.</dd></div>
+          <div><dt>What you get</dt><dd>Impedance against harmonic order, with each resonance named and its distance from the nearest order that is present.</dd></div>
+          <div><dt>What it means</dt><dd>A resonance within 0.5 of an order that your loads make raises the voltage distortion. Move it with a detuned reactor or a different bank size.</dd></div>
         </dl>
         <p><a href="frequencyscan.html">Open Frequency Scan</a></p>
       </details>
@@ -745,8 +745,8 @@
         <summary>Voltage Flicker</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Short-circuit strength at the point of common coupling, and each load step with its size and how often it repeats.</dd></div>
-          <div><dt>What you get</dt><dd>Short-term flicker (Pst) for the steps together, and long-term flicker (Plt) when you enter a measured series.</dd></div>
-          <div><dt>What it means</dt><dd>Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Fewer or softer starts lower it.</dd></div>
+          <div><dt>What you get</dt><dd>Short-term flicker (Pst) for the steps together, long-term flicker (Plt), and each step on the flicker curve.</dd></div>
+          <div><dt>What it means</dt><dd>Up to 0.8 is comfortable, up to 1.0 is marginal, and above 1.0 people will see the light flicker. Smaller or rarer steps lower it.</dd></div>
         </dl>
         <p><a href="voltageflicker.html">Open Voltage Flicker</a></p>
       </details>
@@ -764,8 +764,8 @@
         <summary>DER Interconnection</summary>
         <dl class="page-help__lines">
           <div><dt>What to enter</dt><dd>Rating of the resource, strength and voltage at the connection point, existing fault duty, trip settings and harmonic currents.</dd></div>
-          <div><dt>What you get</dt><dd>A result for each of the six IEEE 1547 screens, with the limit and the calculated value.</dd></div>
-          <div><dt>What it means</dt><dd>One failed screen usually leads the utility to ask for a detailed study. A pass here does not replace the utility’s own review.</dd></div>
+          <div><dt>What you get</dt><dd>Six checks against IEEE 1547 and ANSI C84.1, the failed ones first and then those nearest to their limit.</dd></div>
+          <div><dt>What it means</dt><dd>This is a screening. One failed check usually leads the utility to ask for a detailed study, and a pass here does not replace its own review.</dd></div>
         </dl>
         <p><a href="derinterconnect.html">Open DER Interconnection</a></p>
       </details>
@@ -837,8 +837,8 @@
       <details class="page-help page-help--index">
         <summary>Magnetic Field (EMF) Analysis</summary>
         <dl class="page-help__lines">
-          <div><dt>What to enter</dt><dd>Phase current, number of cable sets, tray width, cable diameter and the distance from the tray.</dd></div>
-          <div><dt>What you get</dt><dd>The magnetic field at that distance and a curve out to 120 inches.</dd></div>
+          <div><dt>What to enter</dt><dd>Phase current, number of cable sets, tray width, cable diameter, and where the field is measured. In a project, pick a tray or a cable to fill them.</dd></div>
+          <div><dt>What you get</dt><dd>The magnetic field at that point against both limits, and a curve of the field against distance.</dd></div>
           <div><dt>What it means</dt><dd>The ICNIRP 2010 reference levels are 200 µT for the public and 1000 µT at work. A trefoil arrangement or more distance lowers the field.</dd></div>
         </dl>
         <p><a href="emf.html">Open Magnetic Field (EMF) Analysis</a></p>
