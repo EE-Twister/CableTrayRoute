@@ -77,3 +77,24 @@
 .tcc-settings-grid :is(input, select) { width: 100%; min-width: 0; margin: 0; }
 @media (max-width: 900px) { .tcc-reading__split { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .device-selection-models { max-height: none; flex: 0 0 auto; padding: 0 1rem; } }
+
+/* ---- fields and tables that the network studies share ---- */
+.study-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.75rem 1.25rem; align-items: start; }
+.study-fields .field-group { margin: 0; }
+.study-fields :is(input, select) { width: 100%; min-width: 0; margin: 0; }
+.study-fields .field-hint { margin: 0.2rem 0 0; }
+.study-check { display: flex; align-items: center; gap: 0.5rem; }
+.study-check input { width: auto; margin: 0; }
+.contingency-table small { display: block; font-weight: 400; color: var(--color-text-muted); }
+.contingency-table :is(th, td) { vertical-align: top; }
+.outage-word { font-weight: 650; }
+.outage-word[data-status="fail"] { color: var(--error-text); }
+.outage-word[data-status="warn"] { color: var(--warning-text); }
+.outage-word[data-status="pass"] { color: var(--success-text); }
+.outage-kw { text-align: right; font-variant-numeric: tabular-nums; }
+.outage-load span { display: block; min-width: 4.5rem; overflow-wrap: anywhere; }
+.outage-cell { text-align: center; font-weight: 700; }
+.outage-cell[data-status="pass"] { background: var(--success-bg); color: var(--success-text); }
+.outage-cell[data-status="warn"] { background: var(--warning-bg); color: var(--warning-text); }
+.outage-cell[data-status="fail"] { background: var(--error-bg); color: var(--error-text); }
+.outage-cell[data-status="na"] { background: var(--status-na-bg); color: var(--status-na-text); }

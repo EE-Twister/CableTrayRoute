@@ -18,5 +18,12 @@ export default {
     regions: ['motorstart-results', 'motor-sketch'],
     shows: [/takes 1\.0 s to reach speed/, /Turning mass 2\.107\d* kg·m²/],
     neverShows: [/lb·ft²/]
+  },
+  contingency: {
+    press: '#contingency-form',
+    type: { 'net-1-lengthFt': ['200', '60.96'] },
+    regions: ['contingency-output', 'network-sketch'],
+    shows: [/250 kcmil, 61\.0 m/, /cuts off 100\.0 kW/],
+    neverShows: [/\d ft\b/]
   }
 };

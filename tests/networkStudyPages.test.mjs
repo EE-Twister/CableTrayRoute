@@ -127,6 +127,57 @@ const cases = {
     assert.deepEqual(page.fired('ctr:project-required'), []);
     assert.deepEqual(page.problems, []);
   },
+
+  async contingency() {
+    const page = await openSample({ html: 'contingency.html', scripts: ['src/contingency.js'] });
+    assert.match(network(page), /9 buses, 8 branches and 1 source/);
+    page.byId('contingency-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(120);
+    assert.match(answer(page), /No second path.*3 of 3 single outages cut off loads\. Losing FDR-MCC-102 hurts most: it cuts off 95\.9 kW.*145\.4 of 164\.1 kW included/);
+    const rows = () => [...page.byId('contingency-tbody').querySelectorAll('tr')].map(textOf);
+    // The load the model counts for CMP-101 is 59.5 kW and for AHU-101 and FAN-101 24.1 and 12.3 kW: 95.9 kW together.
+    assert.match(rows()[0], /^FDR-MCC-102 ?Fuse Loads lost ?Radial: no second path 95\.9 ?None ✕ ?Lost ?✓ ?Fine/);
+    const saved = page.store.getStudies().contingency;
+    assert.equal(saved.persisted, true);
+    assert.equal(saved.criteria.voltageMinPu, 0.95);
+    // A slip in a field is said beside it, and the saved result stays.
+    page.type('voltage-min', '1.2');
+    page.byId('contingency-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(60);
+    assert.match(textOf(page.document.querySelector('.field-message')), /Enter a number from 0\.5 to 1 pu/);
+    assert.match(textOf(page.byId('contingency-output')), /last saved result was kept/);
+    assert.ok(page.store.getStudies().contingency);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async contingencyReturn() {
+    const { runContingency } = await import('../analysis/contingency.mjs');
+    const page = await openSample({ html: 'contingency.html', scripts: ['src/contingency.js'] }, { prepare: store => {
+      const options = { voltageMinPu: 0.9, voltageMaxPu: 1.05, overloadThresholdPct: 100, baseMVA: 100 };
+      const context = store.captureStudyRunContext('contingency', { inputs: options, options });
+      store.saveStudyResult('contingency', { ...runContingency(null, options), persisted: true }, context);
+    } });
+    assert.equal(page.byId('voltage-min').value, '0.9', 'the limits of the saved run');
+    assert.match(answer(page), /Losing FDR-MCC-102 hurts most/, 'the saved result is drawn on opening');
+    assert.equal(page.byId('contingency-tbody').querySelectorAll('tr').length, 3);
+    assert.deepEqual(page.problems, []);
+  },
+
+  async contingencyBlank() {
+    const page = await openBlank({ html: 'contingency.html', scripts: ['src/contingency.js'] });
+    assert.equal(page.byId('network-from-typed').checked, true);
+    page.byId('contingency-form').dispatchEvent(new Event('submit', { bubbles: true }));
+    await page.wait(120);
+    assert.match(answer(page), /cuts off 100\.0 kW.*network you typed/);
+    // The table follows what is typed: 90 kW at P-1.
+    page.type('net-2-loadKw', '90');
+    await page.wait(30);
+    assert.match(answer(page), /cuts off 150\.0 kW/);
+    assert.equal(page.byId('export-contingency-btn').disabled, true);
+    assert.deepEqual(page.fired('ctr:project-required'), []);
+    assert.doesNotMatch(page.stored(), /contingency/);
+    assert.deepEqual(page.problems, []);
+  },
 };
 
 const inOwnProcess = await runCases(import.meta.url, cases);
@@ -135,3 +186,6 @@ it('Load Flow answers first, shows loading and the network, and keeps a typed on
 it('Load Flow works on a typed network with no project', () => inOwnProcess('loadFlowBlank'));
 it('Motor Starting reads the starters off the drawing, marks each value and names what is left out', () => inOwnProcess('motorStart'));
 it('Motor Starting takes one typed motor with no project', () => inOwnProcess('motorStartBlank'));
+it('Contingency puts the worst outage first and says when a load has no second path', () => inOwnProcess('contingency'));
+it('Contingency works on a typed network with no project', () => inOwnProcess('contingencyBlank'));
+it('Contingency draws the saved result again on return', () => inOwnProcess('contingencyReturn'));

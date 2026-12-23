@@ -126,7 +126,7 @@
         <p>For each branch (cable, transformer, or tie) in the one-line diagram, the branch is removed and a Newton–Raphson load flow is re-solved. The cable that ends at a single load is not removed, because that only takes the load off. Violations are flagged when:</p>
         <ul>
           <li>A bus with load is left with no path to a source; its load is counted as interrupted</li>
-          <li>Bus voltage departs from the configured per-unit bounds (default 0.95–1.05 pu)</li>
+          <li>A bus voltage is outside the limits set below</li>
           <li>A branch loading exceeds the configurable threshold (default 100% of rating)</li>
           <li>The modified network fails to converge (indicates severe overload)</li>
         </ul>
@@ -136,80 +136,45 @@
       </details>
 
       <section class="card">
-        <h2>Study Parameters</h2>
         <form id="contingency-form" novalidate>
-          <label>
-            Base MVA
-            <input type="number" name="baseMVA" value="100" min="0.1" step="any" aria-describedby="basemva-hint">
-          </label>
-          <span id="basemva-hint" class="field-hint">System base power in MVA (typically 100).</span>
-
-          <label>
-            Voltage Min (pu)
-            <input type="number" name="voltageMin" value="0.95" min="0.5" max="1.0" step="0.01" aria-describedby="vmin-hint">
-          </label>
-          <span id="vmin-hint" class="field-hint">Lower voltage threshold in per-unit (default 0.95).</span>
-
-          <label>
-            Voltage Max (pu)
-            <input type="number" name="voltageMax" value="1.05" min="1.0" max="1.2" step="0.01" aria-describedby="vmax-hint">
-          </label>
-          <span id="vmax-hint" class="field-hint">Upper voltage threshold in per-unit (default 1.05).</span>
-
-          <label>
-            Overload Threshold (%)
-            <input type="number" name="overloadPct" value="100" min="50" max="200" step="1" aria-describedby="overload-hint">
-          </label>
-          <span id="overload-hint" class="field-hint">Branch loading percentage above which a violation is flagged (default 100%).</span>
-
+          <div id="network-source"></div>
           <fieldset>
-            <legend>Transient Stability (optional)</legend>
-            <label>
-              <input type="checkbox" name="checkTransientStability" value="1">
-              Check rotor angle stability after each contingency
-            </label>
-            <span class="field-hint">Requires generator buses (Pg &gt; 0) in the one-line model.</span>
-
-            <label>
-              Generator Inertia H (MW·s/MVA)
-              <input type="number" name="generatorInertiaH" value="5.0" min="1" max="20" step="0.5" aria-describedby="inertia-hint">
-            </label>
-            <span id="inertia-hint" class="field-hint">Machine inertia constant. Typical: 2–4 s (gas turbine), 4–6 s (steam), 6–10 s (hydro).</span>
-
-            <label>
-              Fault Clearing Time (s)
-              <input type="number" name="faultClearingTime_s" value="0.1" min="0.02" max="1.0" step="0.01" aria-describedby="fct-hint">
-            </label>
-            <span id="fct-hint" class="field-hint">Primary protection clearing time (default 0.1 s = 6-cycle at 60 Hz).</span>
+            <legend>Limits</legend>
+            <div class="study-fields">
+              <div class="field-group"><label for="voltage-min">Lowest voltage (pu)</label>
+                <input type="number" id="voltage-min" name="voltageMin" value="0.95" min="0.5" max="1.0" step="0.01" aria-describedby="vmin-hint">
+                <p id="vmin-hint" class="field-hint">0.95 and 1.05 are Range A of ANSI C84.1 at the service.</p></div>
+              <div class="field-group"><label for="voltage-max">Highest voltage (pu)</label>
+                <input type="number" id="voltage-max" name="voltageMax" value="1.05" min="1.0" max="1.5" step="0.01"></div>
+              <div class="field-group"><label for="overload-pct">Overload above (% of rating)</label>
+                <input type="number" id="overload-pct" name="overloadPct" value="100" min="0" step="1" aria-describedby="overload-hint">
+                <p id="overload-hint" class="field-hint">100% is the rating. Some owners allow more for a short time.</p></div>
+              <div class="field-group"><label for="base-mva">Base MVA</label>
+                <input type="number" id="base-mva" name="baseMVA" value="100" min="0" step="any" aria-describedby="basemva-hint">
+                <p id="basemva-hint" class="field-hint">Only the base of the calculation. It doesn’t change the answer.</p></div>
+            </div>
           </fieldset>
-
-          <button type="submit" class="primary-btn">Run N-1 Contingency</button>
+          <fieldset>
+            <legend>Generators</legend>
+            <label class="study-check"><input type="checkbox" name="checkTransientStability" value="1"> Also check that generators stay in step after each outage</label>
+            <p class="field-hint">This needs a generator with an output on the One-Line.</p>
+            <div id="contingency-stability" class="study-fields" hidden>
+              <div class="field-group"><label for="generator-inertia">Generator inertia H (s)</label>
+                <input type="number" id="generator-inertia" name="generatorInertiaH" value="5.0" min="1" max="20" step="0.5" aria-describedby="inertia-hint">
+                <p id="inertia-hint" class="field-hint">H is on the machine’s own rating. Typical values from Kundur (1994): hydro 2 to 4 s, two-pole steam or gas 2.5 to 6 s, four-pole steam 4 to 10 s. Use the maker’s value when you have it.</p></div>
+              <div class="field-group"><label for="fault-clearing">Fault clearing time (s)</label>
+                <input type="number" id="fault-clearing" name="faultClearingTime_s" value="0.1" min="0.02" max="1.0" step="0.01" aria-describedby="fct-hint">
+                <p id="fct-hint" class="field-hint">0.1 s is 6 cycles at 60 Hz.</p></div>
+            </div>
+          </fieldset>
+          <button type="submit" class="btn primary-btn">Run N-1 Contingency</button>
           <button id="export-contingency-btn" type="button" disabled>Export Valid Result</button>
         </form>
-        <div id="contingency-readiness" class="study-readiness" aria-live="polite"></div>
-        <p id="contingency-status" aria-live="polite"></p>
       </section>
 
-      <section class="card" id="contingency-results-section" aria-label="Contingency results">
-        <h2>Results</h2>
-        <div id="contingency-summary" aria-live="polite"></div>
-        <div style="overflow-x:auto">
-          <table class="contingency-table" aria-label="N-1 contingency results">
-            <thead>
-              <tr>
-                <th scope="col">Branch Removed</th>
-                <th scope="col">Type</th>
-                <th scope="col">Converged</th>
-                <th scope="col">Violations</th>
-                <th scope="col">Status</th>
-                <th scope="col">Transient Stability</th>
-              </tr>
-            </thead>
-            <tbody id="contingency-tbody">
-              <tr><td colspan="6">Run the study to see results.</td></tr>
-            </tbody>
-          </table>
-        </div>
+      <section class="card" id="contingency-results-section" aria-labelledby="contingency-results-heading">
+        <h2 id="contingency-results-heading">Results</h2>
+        <div id="contingency-output" data-study-result aria-live="polite"></div>
       </section>
       <section class="card" aria-labelledby="study-review-panel-heading">
         <div id="study-review-panel"></div>

@@ -1,0 +1,38 @@
+/** What the studies of a network say, from results as they are saved. */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { describeStudyAnswer } from '../analysis/studyAnswers.mjs';
+import '../analysis/answers/power.mjs';
+import { outageGrid, outageTableHtml } from '../src/network-studies/contingencyView.mjs';
+
+describe('Contingency', () => {
+  const lost = (busId, kW) => ({ type: 'interrupted load', element: busId.toUpperCase(), busId, value: `${kW} kW, no path to a source`, magnitude: kW });
+  const outage = (branchName, violations, more = {}) => ({ branchId: branchName, branchName, branchType: 'cable', converged: true, violations, preExistingViolations: [], critical: violations.length > 0, interruptedLoadKW: violations.reduce((sum, item) => sum + (item.type === 'interrupted load' ? item.magnitude : 0), 0), deEnergizedBuses: [], transientStability: { checked: false, stable: null }, ...more });
+  const study = contingencies => ({ criteria: { voltageMinPu: 0.95, voltageMaxPu: 1.05, overloadThresholdPct: 100 }, baseCaseViolations: [], baseCase: { converged: true, buses: [{ id: 'a', label: 'A', Pd: 40 }, { id: 'b', label: 'B', Pd: 60 }] }, contingencies });
+
+  it('calls a radial outage what it is, and an overload a failure', () => {
+    const radial = describeStudyAnswer('contingency', study([outage('F1', [lost('a', 40)]), outage('F2', [])]));
+    assert.equal(radial.status, 'warn');
+    assert.equal(radial.label, 'No second path');
+    const loop = describeStudyAnswer('contingency', study([outage('F1', [{ type: 'overload', element: 'F2', value: '130.0%', magnitude: 130 }]), outage('F2', [])]));
+    assert.equal(loop.status, 'fail');
+    assert.match(loop.measures.find(measure => /branch/.test(measure.label)).item, /F2, without F1/);
+    assert.equal(describeStudyAnswer('contingency', study([outage('F1', [])])).status, 'pass');
+  });
+
+  it('puts an outage without a solution on top and never calls its loads fine', () => {
+    const grid = outageGrid(study([outage('F1', [lost('a', 40)]), outage('F2', [{ type: 'convergence', element: 'system', value: 'did not converge' }], { converged: false })]));
+    assert.deepEqual(grid.rows.map(row => row.name), ['F2', 'F1']);
+    assert.deepEqual(grid.rows[0].cells, ['unknown', 'unknown']);
+    assert.deepEqual(grid.loads.map(load => load.name), ['B', 'A'], 'the largest load first');
+    assert.deepEqual(grid.rows[1].cells, ['ok', 'lost']);
+    assert.equal(describeStudyAnswer('contingency', study([outage('F2', [], { converged: false })])).status, 'fail');
+  });
+
+  it('finds the bus of an older result by its name, and marks a voltage by its side', () => {
+    const grid = outageGrid(study([outage('F1', [{ type: 'voltage', element: 'A', value: '0.9100 pu (low)', magnitude: 0.91 }, { type: 'voltage', element: 'B', value: '1.0800 pu (high)', magnitude: 1.08 }])]));
+    assert.deepEqual(grid.rows[0].cells, ['high', 'low']);
+    assert.deepEqual(grid.rows[0].words, ['Low voltage', 'High voltage']);
+    assert.match(outageTableHtml(grid).body, /Low voltage/);
+  });
+});
