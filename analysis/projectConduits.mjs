@@ -129,7 +129,9 @@ export function locateConduit(racewayIds, { conduits = [], ductbanks = [] } = {}
   };
 }
 
-/** Every name a route or a cable can use for a conduit of the project, short or full, in lower case. @returns {Set<string>} */
+/** Every name a route or a cable can use for a conduit of the project, short or full, in lower case.
+ * @param {{ conduits?: object[], ductbanks?: object[] }} [project]
+ * @returns {Set<string>} */
 export function everyConduitName({ conduits = [], ductbanks = [] } = {}) {
   const names = [
     ...rows(ductbanks).flatMap(ductbank => rows(ductbank.conduits).map(conduit => namesOf(conduit, ductbank))),

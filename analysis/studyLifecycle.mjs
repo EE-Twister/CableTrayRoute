@@ -93,10 +93,10 @@ const CORRECTED_CALCULATION_REVISIONS = {
   seismicBracing: 'seismic-bracing-calculation-v1',
   supportSpan: 'support-span-calculation-v1',
   structuralCombinations: 'structural-combinations-calculation-v1',
-  harmonicNetwork: 'harmonic-network-calculation-v5',
-  harmonics: 'harmonics-calculation-v3',
+  harmonicNetwork: 'harmonic-network-calculation-v6',
+  harmonics: 'harmonics-calculation-v4',
   motorStart: 'motor-start-calculation-v3',
-  voltageStability: 'voltage-stability-calculation-v4',
+  voltageStability: 'voltage-stability-calculation-v5',
   busDuctSizing: 'bus-duct-calculation-v4',
   voltageDropStudy: 'voltage-drop-calculation-v4',
   voltageFlicker: 'voltage-flicker-calculation-v3',
@@ -130,7 +130,7 @@ export const STUDY_LIFECYCLE_REGISTRY = Object.freeze(Object.fromEntries(
   STUDY_KEYS.map(studyKey => [studyKey, Object.freeze({
     studyKey,
     dependencies: Object.freeze([...(DEPENDENCIES[studyKey] || [])]),
-    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v9' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v8' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v9` : studyKey === 'iec60287' ? 'iec60287-calculation-v4' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v3' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
+    calculationRevision: studyKey === 'loadFlow' ? 'load-flow-calculation-v10' : studyKey === 'transformerTapOptimization' ? 'transformer-tap-calculation-v9' : ['contingency', 'probabilisticLoadFlow', 'quasiDynamic'].includes(studyKey) ? `${studyKey}-calculation-v10` : studyKey === 'iec60287' ? 'iec60287-calculation-v5' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-calculation-v3' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-calculation-v1' : 'calculation-v1',
     modelRevision: studyKey === 'iec60287' ? 'iec60287-model-v2' : studyKey === 'cableThermalEnvironment' ? 'cable-thermal-environment-model-v2' : studyKey === 'cableThermalDetailed' ? 'cable-thermal-detailed-model-v1' : STUDY_LIFECYCLE_MODEL_REVISION,
     settings: Object.freeze([...(STUDY_SETTINGS[studyKey] || [])]),
     ...(CORRECTED_CALCULATION_REVISIONS[studyKey]
