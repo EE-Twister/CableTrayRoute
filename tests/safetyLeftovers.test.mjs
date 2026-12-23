@@ -76,6 +76,27 @@ const cases = {
     page.clean();
   },
 
+  async cathodicApproval() {
+    const page = await open('cathodicprotection', inProject);
+    await page.run('#cp-form');
+    const panel = page.byId('study-review-panel');
+    panel.querySelector('form').requestSubmit();
+    await page.wait(20);
+    assert.ok(page.store.getStudyApprovals().cathodicProtection, 'the approval is stored');
+    assert.equal(page.store.getStudies().cathodicProtection.complianceHistory.length, 2);
+    assert.equal(freshness(page, 'cathodicProtection'), 'current', 'a review changes no number');
+    assert.equal(page.byId('cp-stale-results-alert').hidden, true);
+    // The kept baseline takes the place of a later design, with its inputs in the form.
+    page.document.querySelector('[data-cp-action="save-baseline"]').click();
+    page.type('installed-mass', '900');
+    await page.run('#cp-form');
+    page.document.querySelector('[data-cp-action="promote-baseline"]').click();
+    await page.wait(20);
+    assert.equal(Number(page.byId('installed-mass').value), 500);
+    assert.equal(page.byId('cp-stale-results-alert').hidden, true, 'the form and the promoted result agree');
+    page.clean();
+  },
+
   async cathodicDemand() {
     const page = await open('cathodicprotection', inProject);
     assert.equal(page.document.querySelectorAll('.cp-layout-hotspot').length, 0, 'no colors before there is a result');
