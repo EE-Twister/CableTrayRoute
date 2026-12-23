@@ -31,3 +31,26 @@ describe('links to the pages of the studies', () => {
     assert.deepEqual([...new Set(pages)].filter(page => !files.has(page)), []);
   });
 });
+
+describe('pages that were drawn wrong', () => {
+  it('stacks the blocks of Cyber Compliance', () => {
+    // Before: main was the flex row itself, so title, scope, inputs and results stood side by side above 768 px.
+    const html = read('cybercompliance.html');
+    assert.match(html, /<div class="container">\s*<main id="main-content" class="main-content">/);
+    assert.match(read('src/styles/auth.css'), /\n\.container \{\s*display: flex;/);
+    const rows = fs.readdirSync(root).filter(file => file.endsWith('.html') && /<main[^>]*class="[^"]*\bcontainer\b/.test(read(file)));
+    assert.deepEqual(rows, [], 'no page has a flex row for its main area');
+  });
+
+  it('draws the grid of Custom Components as lines', () => {
+    // Before: a path with a corner and no fill of its own is filled in black.
+    const grid = read('custom-components.js').match(/'M 10 0 L 0 0 0 10'[\s\S]*?appendChild\(path\)/)[0];
+    assert.match(grid, /setAttribute\('fill', 'none'\)/);
+  });
+
+  it('sends people from Help to samples that open', () => {
+    const help = read('help.html');
+    assert.doesNotMatch(help, /tray_project|helpSamples|to open a downloaded file/);
+    assert.match(help, /<h2>Sample Projects<\/h2>\s*<p>The <a href="samplegallery\.html">/);
+  });
+});

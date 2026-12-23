@@ -52,6 +52,7 @@ const entries = {
   arcFlash: 'src/arcFlash.js',
   tcc: 'src/tcc.js',
   library: 'src/library.js',
+  account: 'src/account.js',
   harmonics: 'src/harmonics.js',
   'harmonicNetwork.lazy': 'src/harmonicNetwork.lazy.js',
   loadFlow: 'src/loadFlow.js',

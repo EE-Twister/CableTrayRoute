@@ -33,7 +33,7 @@ test.afterAll(async () => {
 
 // Pages that show no project badge, or that only account holders can open.
 const NO_PROJECT_BADGE = new Set([
-  '404.html', '500.html', 'account.html', 'admin.html', 'forgot-password.html', 'library.html', 'login.html',
+  '404.html', '500.html', 'account.html', 'admin.html', 'forgot-password.html', 'login.html',
   'offline.html', 'oidc-relay.html', 'reset-password.html'
 ]);
 

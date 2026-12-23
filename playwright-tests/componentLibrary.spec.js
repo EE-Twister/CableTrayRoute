@@ -87,7 +87,8 @@ test.describe('Component Library structured workflows', () => {
 
     // Firefox does not report file:// subresource requests, so the script list is only observable in Chromium.
     if (browserName === 'chromium') {
-      expect(startupScripts).toHaveLength(2);
+      // The page bundle, the spreadsheet library and the undo patch library of the shared header.
+      expect(startupScripts).toHaveLength(3);
       expect(startupScripts.some(pathname => pathname.endsWith('/dist/vendor/xlsx.full.min.js'))).toBe(true);
       expect(startupScripts.some(pathname => /\/dist\/library(?:\.[0-9a-f]{8,})?\.js$/.test(pathname))).toBe(true);
       expect(startupScripts.some(pathname => pathname.includes('/src/components/navigation.js'))).toBe(false);
