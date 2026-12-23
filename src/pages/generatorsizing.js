@@ -237,6 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const aspiration = get('aspiration').value;
+    const entered = id => (get(id).value.trim() === '' ? null : getFloat(id));
     const nfpa110Type = get('nfpa110-type').value;
     const motorHp = getFloat('motor-hp') || 0;
     const motorPf = getFloat('motor-pf') || 0.85;
@@ -259,6 +260,8 @@ document.addEventListener('DOMContentLoaded', () => {
       altitudeFt,
       ambientC,
       aspiration,
+      freeAltitudeFt: entered('free-altitude-ft'),
+      altitudeLossPct: entered('altitude-loss'),
       nfpa110Type,
       motorHp,
       motorPf,
@@ -286,6 +289,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typedHere('altitudeFt')) set('altitude-ft', r.altitudeFt);
     if (typedHere('ambientC')) set('ambient-c', r.ambientC);
     set('aspiration', r.aspiration);
+    set('free-altitude-ft', r.freeAltitudeFt);
+    set('altitude-loss', r.altitudeLossPct);
     set('nfpa110-type', r.nfpa110Type);
     set('motor-hp', r.motorHp);
     set('motor-pf', r.motorPf);

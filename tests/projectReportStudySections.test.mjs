@@ -113,6 +113,11 @@ function lifecycleOptions(studyKey, result) {
   assert.strictEqual(section.rows[0].method, 'dol');
   assert.strictEqual(section.rows[0].status, results[0].status);
 
+  // Neither a stalled motor's 60 s nor a missing time may read as a time to reach speed.
+  const open = [{ ...results[0], reachedSpeed: false, accelTime: 60, status: 'review' }, { ...results[0], accelTime: null, status: 'incomplete' }];
+  const openSection = buildMotorStartSection({ motorStart: { ...stored, results: open } }, {}, lifecycleOptions('motorStart', { ...stored, results: open }));
+  assert.deepStrictEqual(openSection.rows.map(row => [row.accelTime, row.status]), [['Did not reach speed', 'review'], ['—', 'incomplete']]);
+
   // One-Line study button saves a map of motor id -> result.
   const mapShaped = { 'motor-1': { label: 'M-201', inrushKA: 2.1, voltageSagPct: 6.5, accelTime: 3.2, starterType: 'dol' } };
   const mapSection = buildMotorStartSection({ motorStart: mapShaped }, {}, lifecycleOptions('motorStart', mapShaped));

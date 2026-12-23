@@ -46,6 +46,8 @@ describe('time to reach speed on the Motor Starting page', () => {
       assert.deepEqual([result.status, result.accelTime, result.checks.accelerationTime], ['incomplete', null, null], starter_type);
     }
     assert.equal(page({ load_torque_curve: '', thevenin_x: 1 }).status, 'review');
+    // The dip of a wye-delta start is only half checked: the change to delta is left out.
+    assert.deepEqual(STARTERS.map(starter_type => page({ starter_type, load_torque_curve: '' }).checks.voltageSag), [true, true, null, true]);
     // A drive holds the speed to its ramp.
     assert.deepEqual([page({ starter_type: 'vfd', load_torque_curve: '' }).accelTime, page({ starter_type: 'vfd', load_torque_curve: '' }).status], [10, 'pass']);
   });

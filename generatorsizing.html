@@ -103,12 +103,13 @@
         <summary>Method &amp; Assumptions</summary>
         <p>This preliminary workflow is informed by <strong>NFPA 110-2022</strong> (Emergency and Standby Power Systems),
         <strong>NEC Articles 700–702</strong>, and <strong>IEEE 446-1995</strong> (Recommended Practice
-        for Emergency Power Systems). Site derating uses manufacturer-published correction curves as
-        and ISO 8528-1. The displayed generic factors are screening assumptions, not manufacturer curves.</p>
+        for Emergency Power Systems). Altitude derating uses the
+        maker's figures where you enter them. The typical factors below are screening assumptions, not manufacturer curves.</p>
 
-        <p><strong>Altitude derating</strong> (NFPA 110 Annex B):</p>
-        <pre>altitudeFactor = 1 − 0.03 × max(0, (altitude_ft − 500) / 1000)   [naturally-aspirated]
-altitudeFactor = 1 − 0.01 × max(0, (altitude_ft − 500) / 1000)   [turbocharged]</pre>
+        <p><strong>Altitude derating</strong> (the maker's figures where entered, otherwise typical ones):</p>
+        <pre>altitudeFactor = 1 − loss × max(0, (altitude_ft − full-rating altitude) / 1000)
+3% above 500 ft     [naturally-aspirated]
+3.5% above 2,300 ft [turbocharged]</pre>
 
         <p><strong>Temperature derating</strong> (ISO 8528-1, standard rating point 40 °C):</p>
         <pre>tempFactor = 1 − 0.01 × max(0, ambientC − 40)</pre>
@@ -187,9 +188,8 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
             <input type="number" id="altitude-ft" data-base-unit="ft" min="0" step="100" value="0"
                    aria-describedby="altitude-ft-hint">
             <p id="altitude-ft-hint" class="field-hint" data-units-text="ft">
-              Installation altitude above mean sea level. Derating begins above 500 ft.
-              Generator output decreases by 3% per 1,000 ft (naturally-aspirated) or 1% per 1,000 ft
-              (turbocharged) above 500 ft per NFPA 110 Annex B.
+              Installation altitude above mean sea level. An engine gives less power in thinner air. How much less
+              depends on the engine, below.
             </p>
           </div>
 
@@ -210,13 +210,31 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
           <div class="field-row">
             <label for="aspiration">Engine aspiration</label>
             <select id="aspiration" aria-describedby="aspiration-hint">
-              <option value="naturally-aspirated">Naturally-aspirated (3%/1,000 ft derating)</option>
-              <option value="turbocharged">Turbocharged (1%/1,000 ft derating)</option>
+              <option value="naturally-aspirated">Naturally-aspirated</option>
+              <option value="turbocharged">Turbocharged</option>
             </select>
             <p id="aspiration-hint" class="field-hint">
-              Turbocharged engines maintain output better at altitude. Most modern generators
-              above 150 kW are turbocharged; smaller portable units are often naturally-aspirated.
-              Confirm with the manufacturer's data sheet.
+              Most modern generators above 150 kW are turbocharged. Smaller portable units are often
+              naturally-aspirated. The data sheet says which.
+            </p>
+          </div>
+
+          <div class="field-row">
+            <label for="free-altitude-ft">Altitude up to which the set gives its full rating (ft)</label>
+            <input type="number" id="free-altitude-ft" data-base-unit="ft" min="0" step="any"
+                   aria-describedby="free-altitude-ft-hint">
+            <p id="free-altitude-ft-hint" class="field-hint" data-units-text="ft">
+              From the maker's data sheet, for your ambient temperature. Leave it blank to use 500 ft for a
+              naturally-aspirated engine and 2,300 ft for a turbocharged one.
+            </p>
+          </div>
+
+          <div class="field-row">
+            <label for="altitude-loss">Loss for each 1,000 ft (305 m) above that altitude (%)</label>
+            <input type="number" id="altitude-loss" min="0.1" max="20" step="any" aria-describedby="altitude-loss-hint">
+            <p id="altitude-loss-hint" class="field-hint">
+              From the same data sheet. Leave it blank to use 3% for a naturally-aspirated engine and 3.5% for a
+              turbocharged one.
             </p>
           </div>
 
@@ -379,8 +397,8 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
       <ol>
         <li>Enter all loads that must be served by the generator in the <strong>Load Schedule</strong>
           table. Obtain load kW from nameplates or the <a href="loadFlow.html">Load Flow</a> study.</li>
-        <li>Enter the site altitude and design ambient temperature. The tool applies NFPA 110
-          Annex B derating automatically.</li>
+        <li>Enter the site altitude and design ambient temperature. Enter
+          the maker's altitude figures as well when you have them.</li>
         <li>Enter the largest motor HP and LRC multiplier to check the motor start voltage dip.
           For VFD-driven motors, use a low LRC multiplier (1.0–1.5×).</li>
         <li>Enter the fuel tank capacity to calculate estimated runtime.</li>
@@ -388,7 +406,7 @@ runtime (hr) = tankCapacity_gal / fuelRate</pre>
       </ol>
       <h3>Standards</h3>
       <ul>
-        <li><strong>NFPA 110-2022</strong> — §6 (site conditions), §8.3.1 (fuel requirements)</li>
+        <li><strong>NFPA 110-2022</strong> — §8.3.1 (fuel requirements)</li>
         <li><strong>NEC Article 700</strong> — Emergency systems (Type 10)</li>
         <li><strong>NEC Article 701</strong> — Legally required standby (Type 60)</li>
         <li><strong>NEC Article 702</strong> — Optional standby (Type 120)</li>
