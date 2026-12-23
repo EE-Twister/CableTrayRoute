@@ -108,7 +108,7 @@ export function mountFaultLinePanel({ doc, marginInput, read, replot, moveDevice
       const move = (delta, words) => `<button type="button" class="tcc-move" data-move="${delta}" data-uid="${escapeHtml(row.uid)}" aria-label="Move ${escapeHtml(row.name)} ${words}"${index + delta < 0 || index + delta >= reading.rows.length ? ' disabled' : ''}>${delta < 0 ? '↑' : '↓'}</button>`;
       return `<tr><td><span class="tcc-swatch" style="background:${escapeHtml(row.color)}"></span>${escapeHtml(row.name)}${row.ready ? '' : ' <small class="tcc-screening">Screening</small>'}</td>
         <td>${escapeHtml(row.text)}${row.note ? `<br><small>${escapeHtml(row.note)}</small>` : ''}</td>
-        <td>${gap ? `<span class="tcc-gap-word" data-status="${status}">${word}</span> ${escapeHtml(gap.text)}<br><small>${escapeHtml(gap.note)}</small>` : '<small>Nearest the source</small>'}</td>
+        <td>${gap ? `<span class="tcc-gap-word" data-status="${status}">${word}</span>${gap.text === word ? '' : ` ${escapeHtml(gap.text)}`}<br><small>${escapeHtml(gap.note)}</small>` : '<small>Nearest the source</small>'}</td>
         <td>${move(-1, 'toward the load')} ${move(1, 'toward the source')}</td></tr>`;
     }).join('');
     tableHost.innerHTML = `<table class="tcc-trip-table"><caption>Opening times at ${escapeHtml(faultText)}, from the load to the source</caption>

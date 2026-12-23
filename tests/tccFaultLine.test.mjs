@@ -5,9 +5,10 @@ import { describe, it } from 'node:test';
 import { evaluateOperatingTime } from '../analysis/tccAutoCoord.mjs';
 import { scaleCurve } from '../analysis/tccUtils.js';
 import { deviceHasCurveData } from '../analysis/tcc/deviceCurveData.mjs';
-import { drawnPoints, ratedEnd } from '../analysis/tcc/curveEnd.mjs';
+import { drawnPoints, labelLifts, ratedEnd } from '../analysis/tcc/curveEnd.mjs';
 import { devicesWithoutCurve, withoutCurveText } from '../analysis/tcc/projectDevices.mjs';
 import { deviceQuickFilters, searchDevices, startingDevices } from '../analysis/tcc/deviceFilters.mjs';
+import { referScaledCurve } from '../analysis/tcc/voltageReferralModel.mjs';
 import { describeFaultLine, faultLineReading, loadToSource } from '../analysis/tcc/faultLineModel.mjs';
 import { currentAfterKey, drawFaultLine } from '../analysis/tcc/faultLineChart.mjs';
 import { faultPathDraw } from '../analysis/tcc/faultPathSketch.mjs';
@@ -162,6 +163,21 @@ describe('the fault line', () => {
     assert.equal(rows[0].slowS, slow);
     assert.equal(faultLineReading({ plotted: pair, currentA: 1000, marginS: 5 }).gaps[0].state, 'close');
     assert.equal(faultLineReading({ plotted: [...pair].reverse(), currentA: 1000 }).gaps[0].state, 'close');
+  });
+
+  // Seen in the coordination sample: the device at the chart's own voltage was "of unknown voltage", so no pair across a transformer was compared.
+  it('compares a pair across a transformer when the upper device is at the voltage of the chart', () => {
+    const lower = plotted(relay(400, 0.1));
+    // 5 kA at 480 V is 577 A at 4.16 kV.
+    lower.scaled = referScaledCurve({ ...lower.scaled, voltageV: 480 }, 4160);
+    const { gaps } = faultLineReading({ plotted: [lower, pair[1]], currentA: 577, referenceVoltageV: 4160 });
+    assert.notEqual(gaps[0].state, 'unknown', gaps[0].note);
+    assert.ok(gaps[0].gapS > 0);
+  });
+
+  it('keeps the labels at the ends of the curves apart', () => {
+    const label = { x: 300, y: 200, text: '42 kA interrupting rating at 480 V' };
+    assert.deepEqual(labelLifts([label, { ...label, x: 380, text: '25 kA interrupting rating' }, { ...label, x: 700 }, { ...label, text: '' }]), [0, 14, 0, 0]);
   });
 
   it('never gives a time where there is none', () => {

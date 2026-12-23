@@ -2215,8 +2215,8 @@ The audit is intentionally conservative: `--check` fails on actionable drift, re
   - analysis/tcc.js:2164 getStudyAssessment()
   - analysis/tcc/chartRenderer.mjs:234 getStudies()
 - `studyResults.arcFlash`
-  - analysis/tcc/chartRenderer.mjs:1239 studies.arcFlash
-  - analysis/tcc/chartRenderer.mjs:1239 studies?.arcFlash
+  - analysis/tcc/chartRenderer.mjs:1246 studies.arcFlash
+  - analysis/tcc/chartRenderer.mjs:1246 studies?.arcFlash
   - analysis/tcc/chartRenderer.mjs:240 studies?.arcFlash
 - `studyResults.shortCircuit`
   - analysis/tcc.js:2163 getStudies().shortCircuit

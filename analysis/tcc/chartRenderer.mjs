@@ -1,4 +1,4 @@
-import { drawnPoints, ratedEnd } from './curveEnd.mjs';
+import { drawnPoints, labelLifts, ratedEnd } from './curveEnd.mjs';
 import { renderDutyResult } from './dutyLifecycle.mjs';
 import { plottedDutyResults } from './plottedDutyModel.mjs';
 import { currentReferralRatio, plotCurrentAxisLabel, plotReadyStatus } from './voltageReferralModel.mjs';
@@ -1060,9 +1060,16 @@ export async function renderTccChart(dependencies = {}) {
         .datum(mainCurve)
         .attr('d', mainCurve.length ? line(drawnPoints(mainCurve)) : null)
         .attr('stroke', () => (duty.overRating(entry) ? 'red' : entry.color));
+    });
+    const ends = plotted.map(entry => {
       const end = ratedEnd(entry.scaled, entry.selection.baseDevice?.interruptRating);
-      entry.endLabel ||= deviceLayer.append('text').attr('class', 'tcc-curve-end').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', chartTextColor);
-      entry.endLabel.attr('x', end ? x(end.current) - 4 : 0).attr('y', end ? y(end.time) - 5 : 0).text(end ? end.text : '');
+      return { x: end ? x(end.current) - 4 : 0, y: end ? y(end.time) - 5 : 0, text: end ? end.text : '' };
+    });
+    labelLifts(ends).forEach((lift, index) => {
+      const entry = plotted[index];
+      entry.endLabel ||= deviceLayer.append('text').attr('class', 'tcc-curve-end').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', chartTextColor)
+        .attr('stroke', chartSurfaceColor).attr('stroke-width', 3).attr('paint-order', 'stroke');
+      entry.endLabel.attr('x', ends[index].x).attr('y', ends[index].y - lift).text(ends[index].text);
     });
     updateDutyResults(duty);
     activeEquipmentOverlays = equipmentOverlays;

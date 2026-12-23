@@ -51,9 +51,14 @@ export function faultLineReading({ plotted, currentA, marginS = 0.3, referenceVo
   if (!(Number(currentA) > 0)) return { rows: [], gaps: [] };
   const amps = Number(currentA);
   const rows = plotted.map(entry => tripAt(entry, amps));
+  // A curve drawn at the chart's own voltage carries no voltage. Said here, or a pair across a transformer reads as unknown.
   const scaledOf = entry => {
     const count = deltaWyeCountOf(entry);
-    return count === null || count === undefined ? entry.scaled : { ...entry.scaled, deltaWyeCount: count };
+    return {
+      ...entry.scaled,
+      ...(referenceVoltageV && !entry.scaled?.voltageV ? { voltageV: referenceVoltageV } : {}),
+      ...(count === null || count === undefined ? {} : { deltaWyeCount: count }),
+    };
   };
   const gaps = rows.slice(1).map((up, index) => {
     const down = rows[index];
