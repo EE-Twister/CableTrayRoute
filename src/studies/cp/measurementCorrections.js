@@ -41,15 +41,14 @@ export function applyMeasurementCorrections(input) {
     }
   }
 
+  // The coupon is read right after it is disconnected, so the reading is a polarized potential already. The
+  // decay that follows is the evidence for the 100 mV criterion (49 CFR 192, Appendix D, section III), not an
+  // error in the reading. Adding it back would give the potential without any protection.
   if (testMethod === 'coupon') {
-    if (Number.isFinite(rawInstantOffPotentialMv) && Number.isFinite(couponDepolarizationMv)) {
-      correctedInstantOffPotentialMv = rawInstantOffPotentialMv + Math.abs(couponDepolarizationMv);
-      correctionSummary = `Coupon depolarization normalization applied using +${Math.abs(couponDepolarizationMv)} mV.`;
-    } else {
-      warnings.push('Coupon method selected without coupon depolarization data; potential is treated as uncorrected.');
-    }
+    correctionSummary = 'No correction applied (coupon read right after it was disconnected).';
   }
 
+  // The decay of the coupon is its polarization shift.
   let correctedPolarizationShiftMv = rawPolarizationShiftMv;
   if (testMethod === 'coupon' && Number.isFinite(couponDepolarizationMv) && !Number.isFinite(rawPolarizationShiftMv)) {
     correctedPolarizationShiftMv = Math.abs(couponDepolarizationMv);
@@ -63,8 +62,8 @@ export function applyMeasurementCorrections(input) {
     warnings.push('Reference electrode location was not provided; gradient-related uncertainty cannot be assessed.');
   }
 
-  if ((testMethod === 'on-potential' || testMethod === 'coupon') && irDropCompensationMethod === 'none') {
-    warnings.push('Selected test method usually requires IR-drop compensation, but compensation method is set to none.');
+  if (testMethod === 'on-potential' && irDropCompensationMethod === 'none') {
+    warnings.push('An on-potential reading needs IR-drop compensation, but the compensation method is set to none.');
   }
 
   return {

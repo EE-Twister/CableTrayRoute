@@ -68,7 +68,7 @@ The following field-measurement inputs are disabled until **Use field-measuremen
 | Reference electrode location | — | categorical | Records whether reference placement is local, remote, coupon lead, or unknown. |
 | IR-drop compensation method | — | categorical | Documents compensation source (`instant-off`, `coupon`, `calculated`, `none`, `unknown`). |
 | Measured IR-drop magnitude | ΔV<sub>IR</sub> | mV | Used to normalize ON-potential readings when provided. |
-| Coupon depolarization shift | ΔV<sub>coupon</sub> | mV | Used for coupon-based normalization and polarization substitution when needed. |
+| Coupon depolarization shift | ΔV<sub>coupon</sub> | mV | Decay of the coupon after it is disconnected. Used as the polarization shift when none is entered. |
 
 ## Equations Used
 
@@ -149,10 +149,10 @@ The preliminary ICCP source passes only when both headroom values are zero or gr
 Acceptance checks evaluate **corrected** values and retain raw values in output only after field evidence is explicitly enabled:
 
 - For `on-potential` tests with supplied IR drop: `V_corrected = V_raw + |ΔV_IR|`
-- For `coupon` tests with supplied depolarization: `V_corrected = V_raw + |ΔV_coupon|`
-- For coupon workflows with missing explicit polarization shift, the shift defaults to `|ΔV_coupon|`
+- For `coupon` tests the reading stays as it is: it is taken right after the coupon is disconnected, so it holds no IR drop. This reading is the base from which the decay is measured (49 CFR 192, Appendix D, section III)
+- For `coupon` tests without an entered polarization shift, the shift is the decay `|ΔV_coupon|`
 
-When required metadata is missing (unknown context/location, no compensation value for ON/coupon methods, or compensation explicitly set to `none`), the study reports validation warnings so acceptance decisions can be reviewed with caution. In addition, `on-potential` requires `ΔV_IR > 0` and `coupon` requires `ΔV_coupon > 0` at validation time so default/zero correction values cannot be treated as corrected evidence.
+When required metadata is missing (unknown context/location, no compensation value for the ON method, or compensation explicitly set to `none`), the study reports validation warnings so acceptance decisions can be reviewed with caution. In addition, `on-potential` requires `ΔV_IR > 0` and `coupon` requires `ΔV_coupon > 0` at validation time so default/zero correction values cannot be treated as corrected evidence.
 
 ### 10) Design-stage interference screening
 
