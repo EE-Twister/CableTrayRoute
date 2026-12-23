@@ -1051,7 +1051,7 @@ export const PAGE_CONTRACT_READINESS = Object.freeze({
   },
   "voltagedropstudy.html": {
     "readiness": {
-      "readyWhen": "Ready when every cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List.",
+      "readyWhen": "Ready when a cable has valid length and conductor data plus current/voltage from the cable row, converged Load Flow, or Load List. The result is complete when every cable has them.",
       "blockers": [
         "Missing cable length, unresolved current/voltage, invalid conductor data, or incomplete feeder-plus-branch path."
       ]

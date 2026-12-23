@@ -108,8 +108,9 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
           <li>Combined feeder + branch — ≤ 5 % recommended</li>
         </ul>
         <p>Feeder and branch results are also accumulated along connected cable paths for the
-        combined 5% recommendation. Cables without length, load current, voltage, or conductor-size data are marked
-        <strong>Not Evaluated</strong> but remain listed in the table. A cable counts as a
+        combined 5% recommendation. The 3% for one cable is replaced by the voltage drop limit of the project's design
+        basis, set on the Dashboard. Cables without length, load current, voltage, or conductor-size data are marked
+        <strong>Not checked</strong> but remain listed in the table. A cable counts as a
         feeder when the equipment at its far end feeds other circuits: a Load List row names it as the source, two or
         more cables leave it, or one cable leaves it with a different current. A cable that only carries on with the
         same current, for example through a disconnect, stays part of its branch circuit. Imported cables that carry a
@@ -124,10 +125,22 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
 
       <div id="voltage-drop-readiness" class="study-readiness" aria-live="polite"></div>
 
-      <!-- Summary cards -->
+      <!-- The answer in words, against the limit -->
       <div id="summary" hidden role="region" aria-live="polite" aria-label="Study summary"></div>
 
-      <!-- Detailed results table -->
+      <!-- One path from the source to the load, with the voltage under it -->
+      <section id="voltage-path" class="sketch" hidden aria-labelledby="voltage-path-title">
+        <div class="vd-path-head">
+          <h2 id="voltage-path-title">Where the voltage goes</h2>
+          <label for="voltage-path-cable" data-study-lifecycle-ignore>Path that ends with cable
+            <select id="voltage-path-cable" data-study-lifecycle-ignore></select>
+          </label>
+        </div>
+        <div id="voltage-path-picture"></div>
+        <ol id="voltage-path-legs" class="vd-legs"></ol>
+      </section>
+
+      <!-- Every cable -->
       <div id="results" role="region" aria-live="polite" aria-label="Voltage drop recommendation table"></div>
 
       <nav class="step-nav" aria-label="Workflow navigation">
@@ -141,23 +154,26 @@ VD₁φ = 2 × I × (R cosφ + X sinφ) × L</pre>
     <div class="modal-content">
       <button id="close-help-btn" class="close-btn" aria-label="Close Help">&times;</button>
       <h2 id="help-title">Voltage Drop Help</h2>
-      <p>Click <em>Run Study</em> to analyze all cables in the current project against NEC
-      voltage-drop informational-note recommendations. Cable values are supplemented by a valid
-      saved Load Flow result or matching Load List records when needed.</p>
-      <p><strong>Status indicators:</strong></p>
+      <p>Press <em>Run Study</em> to check every cable of the Cable Schedule against its voltage drop
+      limit. A current or voltage that a cable doesn't have is taken from the saved Load Flow study or the Load List.</p>
+      <p><strong>The answer</strong> on top says whether the cables are within their limits, shows the
+      highest drop on a bar with the limit marked, and says how many cables could be checked.</p>
+      <p><strong>Where the voltage goes</strong> draws one path from the source to the load. The line under
+      it falls along each cable, so you can see which part of the path uses up the limit. Under the drawing,
+      each value has a tag that says where it came from. <em>Default</em> marks a value nobody entered.</p>
+      <p><strong>Status of a cable:</strong></p>
       <ul>
-        <li><strong>PASS</strong> — drop is below 80 % of the NEC recommended threshold</li>
-        <li><strong>WARN</strong> — drop is between 80 % and 100 % of the recommended threshold</li>
-        <li><strong>FAIL</strong> — drop exceeds the NEC recommended threshold</li>
-        <li><strong>NOT EVALUATED</strong> — length, current, voltage, or conductor size is missing</li>
+        <li><strong>Pass</strong>: the drop is up to 80% of the limit</li>
+        <li><strong>Review</strong>: the drop is between 80% and 100% of the limit</li>
+        <li><strong>Fail</strong>: the drop is above the limit</li>
+        <li><strong>Not checked</strong>: the length, current, voltage or conductor size is missing. A path that
+        holds such a cable isn't checked as a whole</li>
       </ul>
-      <p>Rows without sufficient data show a dash and are counted separately from recommendation results.</p>
-      <p>Only a complete, current result is saved and exportable. If project inputs change, rerun
-      the study before using the saved result in a report.</p>
-      <p><strong>Conductor recommendations:</strong> Failing rows may offer the next modeled size
-      that meets the available path allowance. Select recommendations and apply them to the Cable
-      Schedule; the study reruns immediately to verify the change. The recorded equipment
-      grounding conductor is increased by the same ratio (NEC 250.122(B)).</p>
+      <p>The result is saved even when some cables can't be checked. It then says how many were left out, and
+      the reports hold it back until every cable is checked. If project inputs change, run the study again.</p>
+      <p><strong>Larger sizes:</strong> a cable that fails may offer the next size that meets the limit
+      of its path. Tick the ones you want and apply them to the Cable Schedule. The study then runs
+      again. The equipment grounding conductor grows by the same ratio (NEC 250.122(B)).</p>
     </div>
   </div>
 

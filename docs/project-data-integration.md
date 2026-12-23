@@ -34,7 +34,7 @@ Specialized project-scope selectors are available where a study must target a pa
 - **IEC 60287** selects a cable and derives conductor size/material, insulation basis, core count, installation method, operating voltage, and maximum ambient.
 - **BESS Hazard** reuses the selected Battery Sizing bank energy, chemistry, rack layout, equipment context, and maximum ambient.
 - **Insulation Coordination** selects equipment or a circuit and derives the study label, nominal voltage, IEC highest-voltage class, site altitude, and arrester MCOV where available.
-- **Voltage Drop** takes the current of a cable from the Cable Schedule, then from Load Flow, then from the Load List, and says how many cables used Load Flow.
+- **Voltage Drop** takes the current of a cable from the Cable Schedule, then from Load Flow, then from the Load List, and says how many cables used Load Flow. Its limit for one cable is the voltage drop limit of the design basis. See [Voltage Drop](voltage-drop.md).
 
 A value from another study is used only while that study matches the project. When it is missing, out of date or incomplete, the field stays blank and the page says which study to run.
 

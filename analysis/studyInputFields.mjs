@@ -67,7 +67,7 @@ export const STUDY_INPUTS = /** @type {Record<string, InputPart[]>} */ (Object.f
   motorStart: ['cables', 'equipment', 'loads', 'oneLine'],
   reliability: ['loads', 'oneLine'],
   // The schedules
-  voltageDropStudy: ['cables', 'loads'],
+  voltageDropStudy: ['cables', 'loads', 'designBasis'],
   demandSchedule: ['loads'],
   voltageFlicker: SCHEDULED_LOAD,
   busDuctSizing: [...SCHEDULED_LOAD, 'projectMeta'],
@@ -106,6 +106,11 @@ const BATTERY_ROOM = ['minAmbientTempC', 'batteryAmbientTempC', 'batteryRuntimeH
  * dot stands for the whole section. The readers are the build...ProjectInputs() functions in projectIntegration.mjs.
  */
 const UNREAD_VALUES = /** @type {Record<string, string[]>} */ ({
+  // Only the voltage drop limit of the Design Basis
+  voltageDropStudy: [
+    'codeBasis.', 'routingDefaults.', 'sizingDefaults.conductorMaterial', 'sizingDefaults.insulationType', 'sizingDefaults.temperatureRatingC',
+    'sizingDefaults.installationType', 'sizingDefaults.defaultPowerFactor', 'sizingDefaults.continuousLoadPolicy',
+  ],
   batterySizing: ['maxAmbientTempC', 'altitudeFt', 'codeBasis.', 'routingDefaults.'],
   generatorSizing: BATTERY_ROOM,
   busDuctSizing: [...BATTERY_ROOM, 'altitudeFt'],

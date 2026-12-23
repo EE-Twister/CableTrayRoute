@@ -60,12 +60,15 @@ export function ppeCategoryForEnergy(calCm2) {
 
 /**
  * Horizontal bar chart rendered with HTML/CSS (responsive and themeable).
- * rows: [{ label, value, status?, valueLabel?, note?, limit?, marker? }]
+ * rows: [{ label, value, status?, valueLabel?, note?, limit?, missing? }]
  * Each row may carry its own `limit` (drawn as a tick); `max` fixes the scale.
+ * A row with `missing: true` has no value: it stands at the end as an empty grey bar with its `note`, so
+ * that what was not checked is seen and not left out.
  */
 export function barChartHtml(rows, { unit = '', max = null, min = 0, ariaLabel = 'Bar chart', sort = 'desc' } = {}) {
   const usable = (rows || []).filter(row => finite(row.value) !== null);
-  if (!usable.length) return '';
+  const missing = (rows || []).filter(row => row.missing && finite(row.value) === null);
+  if (!usable.length && !missing.length) return '';
   const ordered = usable.slice();
   if (sort === 'desc') ordered.sort((a, b) => b.value - a.value);
   const scale = Math.max(
@@ -89,7 +92,12 @@ export function barChartHtml(rows, { unit = '', max = null, min = 0, ariaLabel =
       <span class="viz-bar__value">${escapeText(valueLabel)}${row.status && !row.noBadge ? ` ${statusBadgeHtml(status, row.badgeLabel)}` : ''}</span>
       ${note}
     </li>`;
-  }).join('');
+  }).join('') + missing.map(row => `<li class="viz-bar viz-bar--na">
+      <span class="viz-bar__label">${escapeText(row.label)}</span>
+      <span class="viz-bar__track viz-bar__track--missing"></span>
+      <span class="viz-bar__value">${statusBadgeHtml('na', row.badgeLabel || 'Not checked')}</span>
+      ${row.note ? `<span class="viz-bar__note">${escapeText(row.note)}</span>` : ''}
+    </li>`).join('');
   return `<ul class="viz-bars" role="list" aria-label="${escapeText(ariaLabel)}">${items}</ul>`;
 }
 
