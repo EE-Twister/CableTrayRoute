@@ -18,7 +18,7 @@ The drawing beside the inputs shows the room from above and from the side. Lumin
 |----------|-------------|
 | NFPA 101-2021 §7.9.2.1 | Egress illuminance: avg ≥ 1.0 fc, min ≥ 0.1 fc |
 | IES HB-10-11 §9 | Lumen method calculation procedure |
-| ANSI/IES LM-63-2019 | IES photometric data file format |
+| ANSI/IES LM-63, 1986 to 2019 | IES photometric data file format, photometric type C |
 | NEC 700/701 | Emergency / Legally Required Standby Systems |
 
 ## Lumen Method
@@ -32,7 +32,7 @@ E_avg = (N × F × CU × LLF) / A
 | Symbol | Parameter | Notes |
 |--------|-----------|-------|
 | N | Number of luminaires | — |
-| F | Initial lumens per luminaire | From IES file or manufacturer data |
+| F | Initial lumens per luminaire | From IES file or manufacturer data. The light that leaves the luminaire, not the rating of its lamps |
 | CU | Coefficient of Utilization | From CU table (function of RCR and reflectances) |
 | LLF | Light Loss Factor | 0.80 typical for LED; accounts for depreciation and dirt |
 | A | Room area (ft²) | L × W |
@@ -48,14 +48,25 @@ where H_c = fixture mounting height − workplane height.
 With an IES LM-63 file the tool calculates the light at a grid of points using:
 
 ```
-E = I(θ) × cos(θ) / D²   [fc]
+E = I(θ, φ) × cos(θ) / D²   [fc]
 ```
 
 where:
-- I(θ) = candela value at vertical angle θ (linearly interpolated from IES table)
+- I(θ, φ) = candela value in the direction of the point, interpolated between the measured angles both ways, times the ballast factor of the file
+- φ = angle around the luminaire from its 0° plane
 - θ = angle from nadir (straight down)
 - H = fixture mounting height **above the workplane** (mounting height AFF − workplane height); D = slant distance from fixture to point = √(H² + d²)
 - cos(θ) = H / D
+
+### Which way the luminaires are turned
+
+Many egress luminaires throw more light to some sides than to others. The last horizontal angle of the file tells its symmetry: one plane is the same all round, 0 to 90° is one quadrant, 0 to 180° one half, 90 to 270° the half around the 90° plane, and 0 to 360° has no symmetry. See [Autodesk's description of the format](https://help.autodesk.com/cloudhelp/2023/ENU/AutoCAD-Core/files/GUID-45CAAF1C-7C9D-49A7-B18D-00CA5E2ED380.htm).
+
+"Direction of the 0° plane" is counted counterclockwise from the length of the room, seen from above: 0 is along the length, 90 is across. All luminaires are turned the same way. A blank field counts as 0. A luminaire that isn't the same all round then stays **Incomplete** when its light is enough, because it may hang another way.
+
+Programs differ in whether the angles of a file run clockwise or counterclockwise. The page takes counterclockwise, seen from above, and warns when that makes a difference.
+
+Projects saved before every direction was read hold one side of the luminaire. They open with their old numbers, but a pass is shown as **Incomplete** until the IES file is loaded again.
 
 ## NFPA 101 Egress Requirements
 
@@ -71,9 +82,11 @@ The minimum and uniformity checks require a point-by-point grid (IES file + fixt
 
 Without the file the page uses an evenly diffuse luminaire (Lambert's cosine law): I(θ) = Φ / π × cos θ, with Φ the lumens per luminaire. It counts direct light only and applies the light loss factor. The result is marked as an estimate everywhere. It can say that a path is likely too dark, but it never makes a pass: the egress result stays **Incomplete** until an IES file is loaded.
 
-## IES files with absolute photometry
+## Lumens and factors in the IES file
 
-LED luminaire files often give lumens per lamp as -1 (absolute photometry). The loaded luminaire output is then found by integrating the candela data over the angles in the file (zonal method), so the lumens-per-luminaire field is filled in correctly. If another number was typed there, the page shows both and offers to use the one in the file.
+The luminaire output is always found by integrating the candela data over the angles in the file (zonal method). Each horizontal plane counts for the part of the circle that it stands for. The rated lumens of the lamps are shown beside it. They are higher, because part of that light stays in the fixture. If another number was typed there, the page shows both and offers to use the one in the file.
+
+The candelas are multiplied by the multiplier and by the ballast factor of the file. The next number on that line is a factor only in files of 1986 and 1991. Radiance reads files the same way, see [ies2rad.c](https://raw.githubusercontent.com/NREL/Radiance/master/src/cv/ies2rad.c). Files of photometric type A and B, and files with tilt data, are refused.
 
 ## Positions
 

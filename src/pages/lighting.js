@@ -129,7 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const lamps = !iesData.lampLumens ? ''
       : ` The bare lamps give ${Math.round(iesData.lampLumens)} lm${lumens > iesData.lampLumens * 1.05 ? ', which is less. Check the file' : ''}.`;
     iesStatus.textContent = `Loaded ${iesFileName}: ${lumens} lm out of the luminaire${iesData.inputWatts ? `, ${iesData.inputWatts} W` : ''}.${lamps} `
-      + `${lightDependsOnDirection(iesData.photometry) ? 'Its light is not the same all round, so enter the direction of its 0° plane. ' : 'Its light is the same all round. '}`;
+      + `${lightDependsOnDirection(iesData.photometry) ? 'Its light is not the same all round, so the direction of its 0° plane matters. ' : 'Its light is the same all round. '}`;
     if (Math.abs(Number(field.value) - lumens) <= lumens * 0.01) return;
     const take = document.createElement('button');
     take.type = 'button';
@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const inputs = readInputs();
-    // The candelas are large, so they are kept once.
+    // The candelas are large, so the record of the run keeps them once.
     const runContext = captureStudyRunContext('lighting', { inputs, options: { ...inputs, photometry: null } });
     const result = runLightingStudy(inputs);
     const toStore = { ...result, _inputs: inputs, _iesData: iesData && { ...iesData, photometry: undefined }, _iesFileName: iesFileName };
