@@ -49,6 +49,42 @@ export function routeRuns(route) {
   return runs;
 }
 
+/**
+ * The names and end marks of the drawing. The ends of the chosen cable come first, then the other equipment, then the
+ * raceways. A name that would lie on another is left out; its line still says it when pointed at.
+ * @param {{ raceways: any[], routes: any[] }} shown @param {{ view: string, unit: number, selectedRouteIndex: number | null, selectedRacewayId: string | null }} options `unit`: one screen pixel in the units of the drawing
+ */
+export function planNames({ raceways, routes }, { view, unit, selectedRouteIndex, selectedRacewayId }) {
+  const marks = new Map();
+  [...routes].sort((a, b) => (b.index === selectedRouteIndex) - (a.index === selectedRouteIndex)).forEach(route => {
+    const chosen = route.index === selectedRouteIndex;
+    const [first, last] = [route.segments[0], route.segments.at(-1)];
+    if (!first) return;
+    [['start', first.displayStart || first.start, route.startTag], ['end', last.displayEnd || last.end, route.endTag]].forEach(([end, point, tag]) => {
+      const at = projectPoint(view, point);
+      const key = at.map(value => value.toFixed(1)).join();
+      if (!marks.has(key)) marks.set(key, { at, tag: String(tag || ''), end: chosen ? end : '' });
+      else if (!marks.get(key).tag) marks.get(key).tag = String(tag || '');
+    });
+  });
+  const wanted = [
+    ...[...marks.values()].map(({ at, tag, end }) => ({ at, end, text: end ? `${tag ? `${tag}, ` : ''}${end} of the cable` : tag })),
+    ...[...raceways].sort((a, b) => (b.id === selectedRacewayId) - (a.id === selectedRacewayId)).map(raceway => {
+      const [a, b] = [raceway.path[0], raceway.path.at(-1)].map(point => projectPoint(view, point));
+      return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], end: null, text: raceway.id };
+    })
+  ].filter(item => item.text);
+  const taken = [];
+  const names = wanted.flatMap(({ at: [x, y], text, end }) => {
+    const width = text.length * 7 * unit;
+    const box = { left: x + 8 * unit, right: x + 8 * unit + width, top: y - 18 * unit, bottom: y - 4 * unit };
+    if (taken.some(other => box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)) return [];
+    taken.push(box);
+    return [{ x: box.left, y: y - 6 * unit, text, bold: Boolean(end) }];
+  });
+  return { marks: [...marks.values()], names };
+}
+
 export class RoutePlanView {
   constructor({ container, onSelect = null }) {
     this.container = container;
@@ -107,7 +143,7 @@ export class RoutePlanView {
         title: route.label, select: { kind: 'route', routeIndex: route.index }
       })));
     });
-    this.svg.replaceChildren(...shapes);
+    this.shapes = shapes;
     this.svg.setAttribute('aria-label',
       `Flat drawing of ${this.model.raceways.length} raceways and ${this.model.routes.length} routes`);
     this.frame();
@@ -133,7 +169,32 @@ export class RoutePlanView {
       || route?.segments.flatMap(segment => [segment.displayStart || segment.start, segment.displayEnd || segment.end])
       || [...this.model.raceways.flatMap(item => item.path),
         ...this.model.routes.flatMap(item => item.segments.flatMap(segment => [segment.start, segment.end]))];
-    this.svg.setAttribute('viewBox', viewBoxAround(points.map(point => projectPoint(this.view, point))));
+    const box = viewBoxAround(points.map(point => projectPoint(this.view, point)));
+    this.svg.setAttribute('viewBox', box);
+    this.svg.replaceChildren(...this.shapes, ...this.marksAndNames(box));
+  }
+
+  /** Marks and names keep their size on the screen, whatever part is shown. */
+  marksAndNames(box) {
+    if (this.layers.labels === false) return [];
+    const [, , width, height] = box.split(' ').map(Number);
+    const unit = Math.max(width / (this.svg.clientWidth || 900), height / (this.svg.clientHeight || 500));
+    const { marks, names } = planNames({ raceways: this.visibleRaceways(), routes: this.model.routes }, {
+      view: this.view, unit, selectedRouteIndex: this.selectedRouteIndex, selectedRacewayId: this.selectedRacewayId
+    });
+    const make = (name, attributes, text = '') => {
+      const node = this.document.createElementNS(SVG, name);
+      Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, typeof value === 'number' ? Number(value.toFixed(4)) : value));
+      if (text) node.textContent = text;
+      return node;
+    };
+    // The start of the chosen cable is round and filled, its end is square, and other equipment is a small ring.
+    return [
+      ...marks.map(({ at: [x, y], end }) => (end === 'end'
+        ? make('rect', { class: 'route-plan-mark', x: x - 5 * unit, y: y - 5 * unit, width: 10 * unit, height: 10 * unit, fill: '#0f172a' })
+        : make('circle', { class: `route-plan-mark${end ? '' : ' is-ring'}`, cx: x, cy: y, r: (end ? 5.5 : 3.5) * unit, fill: end ? '#0f172a' : '#ffffff', stroke: '#0f172a', 'stroke-width': 1.5 * unit }))),
+      ...names.map(({ x, y, text, bold }) => make('text', { class: 'route-plan-name', x, y, fill: '#0f172a', 'font-size': 12 * unit, 'font-family': 'sans-serif', 'font-weight': bold ? '700' : '400' }, text))
+    ];
   }
 
   selectRoute(index, { focus = true, emit = true } = {}) {

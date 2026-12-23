@@ -112,6 +112,7 @@ import {
     renderRouteSummaryPanel as renderRouteSummaryPanelView
 } from './src/routing/routeReviewView.mjs';
 import { createRoutingState } from './src/routing/routingState.mjs';
+import { savedRoutesHtml } from './src/routing/savedRoutesPanel.mjs';
 import { ROUTE_CACHE_PREFIX, routingCacheKey, routingInputsHash, routingResultHash } from './src/routing/projectHash.mjs';
 import { sendRoutedLengths } from './src/routing/sendRoutedLengths.mjs';
 import { applyResultToCable, buildTrayCableMap, cableForRow, rowIndexForCable, sizeSharedRoutes } from './src/routing/routeResultRows.mjs';
@@ -1093,6 +1094,14 @@ async function initializeApp() {
         freshnessTimer = setTimeout(showResultsFreshness, 200);
     };
 
+    // Routes from before a change are listed with their lengths until a new run replaces them.
+    const showSavedRoutes = (rows, saved) => {
+        const panel = document.getElementById('saved-routes');
+        if (!panel) return;
+        panel.innerHTML = savedRoutesHtml(rows, saved, formatRouteDistance);
+        panel.hidden = !panel.innerHTML;
+    };
+
     const hydrateSavedRouteResults = () => {
         const saved = getItem('latestRouteResults', null);
         const normalizedState = normalizeRouteResultState(saved, { cables: state.cableList });
@@ -1115,6 +1124,7 @@ async function initializeApp() {
         if (routeHashChanged || fingerprintChanged || structurallyStale) {
             state.latestRouteData = [];
             if (elements.resultsSection) elements.resultsSection.style.display = 'none';
+            showSavedRoutes(rows, saved);
             elements.routeViewerRouteList?.replaceChildren();
             if (elements.routeViewerRouteListCount) elements.routeViewerRouteListCount.textContent = '0';
             if (elements.routeSelectionStatus) {
@@ -1952,6 +1962,7 @@ let routeResultRenderVersion = 0;
 
 const renderBatchResults = async (results) => {
         const renderVersion = ++routeResultRenderVersion;
+        showSavedRoutes([], null);
         let totalLength = 0;
         let totalField = 0;
         let routedCount = 0;

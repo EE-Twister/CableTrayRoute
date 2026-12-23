@@ -6,6 +6,7 @@ import { buildCableTableMarkup } from '../src/routing/manualEntryView.mjs';
 import { buildRoutingReadiness } from '../src/routing/routingReadinessModel.mjs';
 import { getTrayNecUse } from '../src/routing/trayNecAdvisory.mjs';
 import { describeRoutes, editScopeText, useBarHtml } from '../src/routing/routeAnswer.mjs';
+import { savedRoutesHtml } from '../src/routing/savedRoutesPanel.mjs';
 
 const row = (cable, total, more = {}) => ({ cable, status: 'Routed', total_length: total.toFixed(2), field_length: '0.00', ...more });
 const options = { formatDistance: feet => `${feet.toFixed(1)} ft` };
@@ -78,4 +79,16 @@ test('a tray under the fill limit but over the NEC table is a warning, not green
   const under = answer(14);
   assert.equal(under.status, 'pass');
   assert.equal(under.measures.find(measure => /NEC table/.test(measure.label)).valueText, '50%');
+});
+
+test('routes from before a change are still listed with their lengths', () => {
+  const rows = [
+    { ...row('C-1', 145), route_segments: [{ tray_id: 'TR-1' }, { tray_id: 'TR-1' }, { conduit_id: 'CND-1' }] },
+    row('C-2', 55), { cable: 'C-3', status: 'Failed: no path', total_length: '0.00' }];
+  const html = savedRoutesHtml(rows, { updatedAt: '2026-07-16T12:20:00.000Z' }, options.formatDistance);
+  // 145 + 55 = 200 ft; the cable without a route is not in it.
+  assert.match(html, /routed 2 cables, 200\.0 ft in all/);
+  assert.match(html, /<td>C-1<\/td><td>145\.0 ft<\/td><td>TR-1, CND-1<\/td>/);
+  assert.ok(!html.includes('C-3'));
+  assert.equal(savedRoutesHtml([], null, options.formatDistance), '');
 });
