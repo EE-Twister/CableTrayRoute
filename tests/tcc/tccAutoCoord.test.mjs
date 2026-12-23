@@ -356,18 +356,20 @@ describe('checkCoordination', () => {
 // ──────────────────────────────────────────────────────────────────────────────
 describe('findCoordinatingTimeDial', () => {
   // Disable instantaneous to test long-time inverse curve coordination only
+  // Without a list of settings the dial is searched for between 0.05 and 10.
+  const freeDial = device => ({ ...device, settingOptions: undefined });
   const downstream = scaleCurve(abb, { pickup: 160, time: 0.2, instantaneous: 0 });
   const faultCurrents = generateFaultCurrents(100, 700, 50); // stay below inst threshold (800A)
 
   it('finds a valid time dial for a coordinatable pair', () => {
-    const r = findCoordinatingTimeDial(abb, { pickup: 160 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.3);
     assert.strictEqual(r.found, true, 'Should find a coordinating dial');
     assert(r.timeDial >= 0.05, `timeDial ${r.timeDial} below minimum`);
     assert(r.timeDial <= 10.0, `timeDial ${r.timeDial} above maximum`);
   });
 
   it('applying the returned dial achieves coordination', () => {
-    const r = findCoordinatingTimeDial(abb, { pickup: 160 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.3);
     if (!r.found) return; // skip if not found (upstream check)
     const reScaled = scaleCurve(abb, { pickup: 160, time: r.timeDial });
     const reCheck = checkCoordination(reScaled, downstream, faultCurrents, 0.3);
@@ -378,7 +380,7 @@ describe('findCoordinatingTimeDial', () => {
     const longTimeDownstream = scaleCurve(ge, { pickup: 150, longTimeDelay: 0.2, instantaneous: 0, shortTimePickup: 0 });
     const longTimeFaultCurrents = generateFaultCurrents(100, 700, 50);
     const r = findCoordinatingTimeDial(
-      ge,
+      freeDial(ge),
       { pickup: 150, longTimeDelay: 0.15, instantaneous: 0, shortTimePickup: 0 },
       longTimeDownstream,
       longTimeFaultCurrents,
@@ -389,7 +391,7 @@ describe('findCoordinatingTimeDial', () => {
   });
 
   it('scaledResult has settings.time equal to timeDial', () => {
-    const r = findCoordinatingTimeDial(abb, { pickup: 160 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.3);
     assert(r.scaledResult, 'scaledResult must be set');
     assert(
       Math.abs((r.scaledResult.settings?.time ?? 0) - r.timeDial) < 1e-6 ||
@@ -399,15 +401,15 @@ describe('findCoordinatingTimeDial', () => {
   });
 
   it('smaller margin produces a smaller or equal time dial', () => {
-    const r1 = findCoordinatingTimeDial(abb, { pickup: 160 }, downstream, faultCurrents, 0.1);
-    const r2 = findCoordinatingTimeDial(abb, { pickup: 160 }, downstream, faultCurrents, 0.5);
+    const r1 = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.1);
+    const r2 = findCoordinatingTimeDial(freeDial(abb), { pickup: 160 }, downstream, faultCurrents, 0.5);
     if (r1.found && r2.found) {
       assert(r1.timeDial <= r2.timeDial + 1e-6, `Smaller margin should give smaller or equal dial: ${r1.timeDial} vs ${r2.timeDial}`);
     }
   });
 
   it('preserves pickup override in scaledResult', () => {
-    const r = findCoordinatingTimeDial(abb, { pickup: 200 }, downstream, faultCurrents, 0.3);
+    const r = findCoordinatingTimeDial(freeDial(abb), { pickup: 200 }, downstream, faultCurrents, 0.3);
     if (!r.found) return;
     // The curve should be scaled by pickup 200 not 160
     assert(r.scaledResult.settings?.pickup === 200 ||
@@ -533,6 +535,46 @@ describe('devices without a time setting', () => {
     assert.strictEqual(dialOverrideKey({ type: 'fuse', settings: { time: 1 } }), null);
     assert.strictEqual(dialOverrideKey(abb), 'time');
     assert.strictEqual(dialOverrideKey(byId('iec_ni_relay')), 'tms');
+  });
+});
+
+describe('devices with a list of time settings', () => {
+  // IEC 60255-151 times, t = TMS × K / ((I / Is)^E - 1), constants in the NPAG chapter C1:
+  // https://www.se.com/ww/en/tools/npag-online-re14y/pdf/C1-Overcurrent_Protection_for_Phase_and_Earthfaults.pdf
+  const byId = id => rawDevices.find(d => d.id === id);
+  const recheck = (entry, r, down, faultA) => checkCoordination(r.scaledResult, down, generateFaultCurrents(down.curve[0].current, faultA, 50), 0.3);
+
+  it('takes the next higher setting, not the nearest one', () => {
+    // NI 400 A over NI 100 A at TMS 0.1 and 1900 A. Downstream: 0.1 × 0.14 / (19^0.02 - 1) = 0.2308 s, 0.2424 s with
+    // its +5%. Upstream: 0.14 / (4.75^0.02 - 1) = 4.423 s per TMS, 4.202 s with its -5%.
+    // TMS >= (0.2424 + 0.3) / 4.202 = 0.129. The relay offers 0.1 and 0.2, and 0.1 leaves 0.178 s.
+    const ni = byId('iec_ni_relay');
+    const entries = [{ id: 'R1', device: ni, overrides: { tms: 0.1, pickup: 100 } }, { id: 'R2', device: ni, overrides: { pickup: 400 } }];
+    const { results, allCoordinated } = greedyCoordinate(entries, 1900, { margin: 0.3 });
+    assert.strictEqual(allCoordinated, true);
+    assert.strictEqual(results[1].timeDial, 0.2);
+    assert.strictEqual(results[1].scaledResult.settings.tms, 0.2);
+    assert.strictEqual(recheck(entries[1], results[1], results[0].scaledResult, 1900).coordinated, true);
+    assert.strictEqual(describeCoordinationResult(results[1]), 'time dial set to 0.200');
+  });
+
+  it('says so when even the highest setting is too low', () => {
+    // EI 200 A over VI 100 A at TMS 1.5 and 1900 A: 1.5 × 13.5 / 18 × 1.05 + 0.3 = 1.481 s is needed, and the upstream
+    // relay gives 80 / (9.5² - 1) × 0.95 = 0.8515 s per TMS, so TMS 1.74. Its highest setting is 1.5.
+    const entries = [{ id: 'R1', device: byId('iec_vi_relay'), overrides: { tms: 1.5, pickup: 100 } }, { id: 'R2', device: byId('iec_ei_relay'), overrides: { pickup: 200 } }];
+    const { results, allCoordinated } = greedyCoordinate(entries, 1900, { margin: 0.3 });
+    assert.strictEqual(allCoordinated, false);
+    assert.strictEqual(results[1].found, false);
+    assert.strictEqual(results[1].timeDial, 1.5);
+    assert.ok(Math.abs(Math.min(...results[1].violations.map(v => v.gap)) - 0.096) < 0.001);
+    assert.match(describeCoordinationResult(results[1]), /cannot achieve coordination, even at time dial 1.500, the highest/);
+  });
+
+  it('rounds a free dial up to what the settings panel shows', () => {
+    const ni = { ...byId('iec_ni_relay'), settingOptions: undefined };
+    const { results } = greedyCoordinate([{ id: 'R1', device: ni, overrides: { tms: 0.1, pickup: 100 } }, { id: 'R2', device: ni, overrides: { pickup: 400 } }], 1900, { margin: 0.3 });
+    assert.ok(results[1].timeDial >= 0.129 && results[1].timeDial <= 0.131, String(results[1].timeDial));
+    assert.strictEqual(results[1].timeDial, Number(results[1].timeDial.toFixed(3)));
   });
 });
 

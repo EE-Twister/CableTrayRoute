@@ -451,7 +451,7 @@ The protective device library (`data/protectiveDevices.json`) includes four IEC 
 
 **Tolerance:** ±5% on operating time per IEC 60255-151 Class E1 (minCurve = 95%, maxCurve = 105% of nominal time).
 
-These relay types are fully supported by the Auto-Coordinate algorithm (`greedyCoordinate`), which searches for the minimum TMS value that achieves selective coordination with the downstream device.
+These relay types are fully supported by the Auto-Coordinate algorithm (`greedyCoordinate`), which picks the lowest TMS setting that achieves selective coordination with the downstream device.
 
 **Example — use NI relay in a TCC study via the REST API:**
 
@@ -472,6 +472,7 @@ curl -X PUT http://localhost:3000/api/v1/projects/myproject/cables \
 `greedyCoordinate(entries, faultA, { margin })` works from the load to the source and gives each upstream device the lowest time setting that keeps the margin above the device below it.
 
 - Only a time setting that the device has is changed: TMS for an IEC relay, TD for an IEEE or SEL relay, otherwise the long-time delay, time or delay that the device lists. A fuse and a breaker with a fixed curve have none. They are checked as they stand: `timeDial` is `null`, `found` says whether the margin is met, and the page suggests a slower device where it is not.
+- A device with a list of settings gets the lowest one on the list that passes the check, never the nearest one below it. If even the highest falls short, the result is `found: false` with that setting and its gaps. Without a list the dial is searched for between 0.05 and 10 and rounded up to 0.001.
 
 ---
 
