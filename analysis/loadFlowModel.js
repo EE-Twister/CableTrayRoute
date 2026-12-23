@@ -1772,8 +1772,8 @@ export function busesFromSupply(buses) {
   return supplyBus ? { supplyBus, buses: buses.filter(bus => !ahead.has(bus.id)) } : { supplyBus: slack, buses };
 }
 
-/** Voltages within this ratio are one level (a 460 V motor on a 480 V bus). */
-const SAME_LEVEL = 1.25;
+/** Voltages within this ratio are one level: 440 V and 480 V are, 208 V and 240 V, or 480 V and 600 V, are not. */
+const SAME_LEVEL = 1.1;
 
 /**
  * The wires that run straight from one bus to another. The solver reads them from the bus. Listed as branches, they

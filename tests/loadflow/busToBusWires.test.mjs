@@ -40,6 +40,10 @@ test('N-1 Contingency takes that cable out too', () => {
 test('a wire without a cable is a tie at one voltage, and a missing transformer between two', () => {
   assert.deepEqual(validateLoadFlowModel(plant({})).errors, []);
   assert.match(validateLoadFlowModel(plant({}, 208)).errors.join(' '), /MCC is isolated/);
+  // 600 V and 400 V beside 480 V are other systems too, 1.25 and 1.2 times apart. They passed as one, with 480 V on the 600 V board.
+  for (const volts of [600, 400]) assert.match(validateLoadFlowModel(plant({}, volts)).errors.join(' '), /MCC is isolated/, `${volts} V`);
+  // 460 V and 440 V are names for a 480 V system.
+  for (const volts of [460, 440]) assert.deepEqual(validateLoadFlowModel(plant({}, volts)).errors, [], `${volts} V`);
 });
 
 test('a circuit in the sheet\'s list and on the bus is one cable', () => {
